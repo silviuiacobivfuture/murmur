@@ -2824,7 +2824,7 @@ dependencies = [
  "tempfile",
  "tiny-skia",
  "x11rb 0.13.2",
- "x11rb-protocol 0.13.2",
+ "x11rb-protocol 0.14.0",
  "zbus 6.8.0",
 ]
 

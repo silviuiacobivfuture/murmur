@@ -42,7 +42,7 @@ notify-rust = "4.19"
 png = "0.18"
 
 [target.'cfg(target_os = "linux")'.dev-dependencies]
-x11rb-protocol = { version = "0.13", features = ["request-parsing", "randr", "shape"] }
+x11rb-protocol = { version = "0.14", features = ["request-parsing", "randr", "shape"] }
 
 [lints]
 workspace = true
