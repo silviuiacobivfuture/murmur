@@ -221,7 +221,15 @@ async fn files_are_downloads_that_a_browser_will_not_open() {
     assert_eq!(answer.header("x-content-type-options"), Some("nosniff"));
     assert_eq!(answer.body, data::file(&data::LOG_HASH).1);
     let folder = setup.folder.path().join("downloads");
-    assert_eq!(std::fs::read_dir(&folder).unwrap().count(), 0);
+    // The last bytes can arrive just before the copy is deleted.
+    let deleted = async {
+        while std::fs::read_dir(&folder).unwrap().count() > 0 {
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+    };
+    let limit = Duration::from_secs(5);
+    let deleted = tokio::time::timeout(limit, deleted).await;
+    deleted.expect("the copy was left behind");
 
     for bad in ["../../etc/passwd", "ab", "%2e%2e"] {
         let answer = setup.get(&format!("/api/file/{bad}"), &cookie).await;
