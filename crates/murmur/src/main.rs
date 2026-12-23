@@ -5,6 +5,7 @@ mod background;
 mod clip;
 mod companion;
 mod hotkeys;
+mod pasted;
 mod settings;
 mod update;
 mod welcome;

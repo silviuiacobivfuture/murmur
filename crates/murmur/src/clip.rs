@@ -1,7 +1,10 @@
 //! `murmur copy` and `murmur paste`: between this machine's clipboard and the
 //! one that the session shares.
 
-use std::io::{BufRead, BufReader, Read, Write};
+use std::{
+    io::{BufRead, BufReader, Read, Write},
+    time::SystemTime,
+};
 
 use clap::ArgMatches;
 use murmur_cli::exit;
@@ -11,7 +14,7 @@ use murmur_proto::{Event, Failure, Reply, Request};
 use serde::{Deserialize, Serialize};
 use tokio::task::block_in_place;
 
-use crate::{Outcome, failure, start_again};
+use crate::{Outcome, failure, pasted, start_again};
 
 const PAGE: u16 = 200;
 const READY: &str = "ready";
@@ -50,9 +53,11 @@ pub async fn paste(_: ArgMatches) -> Outcome {
     let content = match newest(&mut client).await? {
         Event::ClipFiles(files) => {
             let folder = murmur_cli::data_folder().join("pasted");
+            let names: Vec<_> = files.iter().map(|file| pasted::name(&file.hash)).collect();
+            block_in_place(|| pasted::clean(&folder, &names, SystemTime::now()));
             let mut paths = Vec::new();
-            for file in files {
-                let folder = folder.join(short(&file.hash));
+            for (file, name) in files.into_iter().zip(names) {
+                let folder = folder.join(name);
                 let known = folder.join(&file.name);
                 // Pasting twice must not leave numbered copies behind.
                 if known.is_file() {
@@ -179,10 +184,6 @@ async fn ask(client: &mut Client, request: &Request) -> Result<Reply, Failure> {
         .request(request)
         .await
         .map_err(|error| error.failure())
-}
-
-fn short(hash: &[u8; 32]) -> String {
-    hash[..8].iter().map(|byte| format!("{byte:02x}")).collect()
 }
 
 fn unexpected() -> Failure {

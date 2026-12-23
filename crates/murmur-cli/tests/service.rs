@@ -18,6 +18,8 @@ Restart=on-failure
 RestartSec=1
 RestartSteps=6
 RestartMaxDelaySec=60
+# Otherwise the C library keeps freed memory apart for each thread.
+Environment=MALLOC_ARENA_MAX=1
 
 [Install]
 WantedBy=default.target
