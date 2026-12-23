@@ -3,7 +3,7 @@
 use std::{
     fs,
     io::ErrorKind,
-    net::{Ipv4Addr, Ipv6Addr, UdpSocket},
+    net::{Ipv4Addr, UdpSocket},
     path::Path,
 };
 
@@ -94,16 +94,9 @@ fn shields_up(env: &mut Env) -> Option<bool> {
     prefs["ShieldsUp"].as_bool()
 }
 
-/// Binds the port for a moment. Nothing is sent.
+/// Binds the port for a moment, as the daemon would. Nothing is sent.
 fn port(number: u16) -> Port {
-    let result = match UdpSocket::bind((Ipv6Addr::UNSPECIFIED, number)) {
-        // IPv6 may be turned off.
-        Err(error) if error.kind() != ErrorKind::AddrInUse => {
-            UdpSocket::bind((Ipv4Addr::UNSPECIFIED, number))
-        }
-        other => other,
-    };
-    match result {
+    match UdpSocket::bind((Ipv4Addr::UNSPECIFIED, number)) {
         Ok(_) => Port::Free,
         Err(error) if error.kind() == ErrorKind::AddrInUse => Port::Taken,
         Err(error) => Port::Unusable(error.to_string()),

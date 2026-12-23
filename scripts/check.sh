@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # Runs the local quality gate. CI runs this same script, one step per job.
 # Usage: check.sh [lines] [fmt] [clippy] [test]. Without arguments, all of them.
+# The steps are called by name at the end, which shellcheck cannot see.
+# shellcheck disable=SC2317,SC2329
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
 readonly MAX_LINES=400
 
-# The steps are called by name at the end.
-# shellcheck disable=SC2329
 check_lines() {
   local failed=0 file lines
   while IFS= read -r -d '' file; do
@@ -21,20 +21,17 @@ check_lines() {
   return "$failed"
 }
 
-# shellcheck disable=SC2329
 check_fmt() {
   cargo fmt --all -- --check
 }
 
 # Clippy and tests use separate target directories so neither waits for the
 # other's build lock.
-# shellcheck disable=SC2329
 check_clippy() {
   CARGO_TARGET_DIR=target/clippy cargo clippy --quiet --workspace \
     --all-targets --locked --jobs "$jobs" -- -D warnings
 }
 
-# shellcheck disable=SC2329
 check_test() {
   CARGO_TARGET_DIR=target/test cargo test --quiet --workspace --locked \
     --no-fail-fast --jobs "$jobs"

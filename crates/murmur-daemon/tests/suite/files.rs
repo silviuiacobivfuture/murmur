@@ -13,7 +13,8 @@ use crate::common::{
 use murmur_proto::{Attachment, Event, FileAnswer, FileRequest, Reply, Request};
 use tokio::time::{sleep, timeout};
 
-const LARGE: usize = 5_000_000;
+/// More than the network layer buffers for one file.
+const LARGE: usize = 10_000_000;
 
 fn contents() -> Vec<u8> {
     (0..LARGE).map(|i| (i * 7 % 253) as u8).collect()
@@ -152,14 +153,13 @@ async fn one_machine_cannot_keep_every_file_open() {
             let limit = Duration::from_secs(1);
             let answer = timeout(limit, hear::<FileAnswer>(&mut receive)).await;
             let follows = matches!(answer, Ok(Ok(FileAnswer::Follows)));
-            sleep(limit).await;
-            drop((send, receive));
-            follows
+            (follows, send, receive)
         }));
     }
-    let mut served = 0;
+    // Closing one would make room for another, so all stay open until the end.
+    let mut open = Vec::new();
     for answer in answers {
-        served += usize::from(answer.await.unwrap());
+        open.push(answer.await.unwrap());
     }
-    assert_eq!(served, 8);
+    assert_eq!(open.iter().filter(|(follows, ..)| *follows).count(), 8);
 }

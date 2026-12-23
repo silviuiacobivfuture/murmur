@@ -37,10 +37,19 @@ unwrap_used = "deny"
 expect_used = "deny"
 panic = "deny"
 
-# Password stretching is unusably slow without optimisation.
+# Encryption and password stretching are very slow without optimisation. The
+# generic part of the first is compiled into murmur-store.
 [profile.dev.package.argon2]
 opt-level = 3
 [profile.dev.package.blake2]
+opt-level = 3
+[profile.dev.package.blake3]
+opt-level = 3
+[profile.dev.package.chacha20]
+opt-level = 3
+[profile.dev.package.poly1305]
+opt-level = 3
+[profile.dev.package.murmur-store]
 opt-level = 3
 
 [profile.release]

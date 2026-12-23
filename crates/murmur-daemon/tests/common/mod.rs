@@ -19,7 +19,8 @@ use tokio::{sync::oneshot, task::JoinHandle, time::timeout};
 pub const PASSWORD: &str = "correct horse battery";
 pub mod raw;
 
-const PATIENCE: Duration = Duration::from_secs(20);
+/// Longer than the 30 seconds that a machine may wait between two attempts.
+const PATIENCE: Duration = Duration::from_secs(60);
 
 pub type Addresses = Arc<Mutex<Vec<SocketAddr>>>;
 

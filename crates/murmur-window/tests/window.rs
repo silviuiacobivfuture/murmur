@@ -1,4 +1,6 @@
 //! Finding the way around, sizes, drops and the connection.
+// The window needs i3, and its stand-in for the daemon a Unix socket.
+#![cfg(unix)]
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 mod support;
