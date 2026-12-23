@@ -90,8 +90,9 @@ person who would approve them wrote them. `inbox` and `block` still apply.
 - Each machine writes its own append-only log with a gapless sequence number.
 - On connect, peers exchange version vectors and send only missing entries.
 - Delivery is at least once on the wire and once to the agent, by deduplicating
-  on message ID. A message is handed out again if its reader ended before reading
-  it, so one that dies in the middle can leave a message to be read twice.
+  on message ID. Readers confirm what they read. A message is handed out again if its
+  reader ended before that, so one that dies in the middle can leave a message
+  to be read twice.
 - Ordering for display uses a hybrid logical clock, so clock skew cannot reorder
   a conversation.
 - Messages for offline machines stay queued on the sender until acknowledged or

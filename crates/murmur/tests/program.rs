@@ -8,6 +8,7 @@ use std::{
     io::{BufRead, BufReader, Write},
     net::UdpSocket,
     os::unix::fs::PermissionsExt,
+    path::PathBuf,
     process::{Child, Command, Output, Stdio},
     time::{Duration, Instant},
 };
@@ -55,6 +56,16 @@ impl Home {
             port,
             daemon: None,
         }
+    }
+
+    /// Where the daemon keeps its data, which depends on the system.
+    fn data(&self) -> PathBuf {
+        let base = if cfg!(target_os = "macos") {
+            "Library/Application Support"
+        } else {
+            "data"
+        };
+        self.folder.path().join(base).join("murmur")
     }
 
     fn command(&self, arguments: &[&str]) -> Command {
@@ -175,7 +186,7 @@ fn a_session_works_from_setup_to_leaving() {
     let history = home.ok(&["history"], "");
     assert!(history.contains("Is it done?"), "{history}");
 
-    let files = home.folder.path().join("data/murmur");
+    let files = home.data();
     let key = || fs::read(files.join("machine.key")).ok();
     let old_key = key();
     home.ok(&["leave", "--yes"], "");
@@ -248,7 +259,7 @@ fn the_added_commands_explain_themselves() {
     }
     home.ok(&["config", "set", "cursor", "files"], "");
     assert_eq!(home.json(&["config", "--json"])["cursor"], "files");
-    let settings = home.folder.path().join("data/murmur/settings.json");
+    let settings = home.data().join("settings.json");
     fs::write(&settings, "{").unwrap();
     let damaged = home.run(&["config", "set", "cursor", "all"], "");
     assert!(text(&damaged.stderr).contains("error[config.file]"));

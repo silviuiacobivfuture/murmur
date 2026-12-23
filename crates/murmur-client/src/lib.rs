@@ -25,10 +25,17 @@ impl Client {
     }
 
     /// Sends a request and waits for its reply. A failure reported by the
-    /// daemon is returned as an error.
+    /// daemon is returned as an error. Messages for an agent are confirmed, or
+    /// the daemon would hand them out again.
     pub async fn request(&mut self, request: &Request) -> Result<Reply, ClientError> {
         self.lines.write(request).await?;
-        self.next().await
+        let reply = self.next().await?;
+        let is_for_agent = matches!(request, Request::Receive { .. } | Request::Wait { .. });
+        if is_for_agent && matches!(&reply, Reply::Items { items } if !items.is_empty()) {
+            // They are here in any case. At worst they come once more.
+            let _ = self.lines.write(&Request::Received).await;
+        }
+        Ok(reply)
     }
 
     /// Waits for the next reply after `Request::Subscribe`.

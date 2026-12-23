@@ -128,6 +128,8 @@ pub enum Request {
     Wait {
         claude_session: String,
     },
+    /// Confirms that the messages just handed out were read. Has no reply.
+    Received,
     /// Answers an approval request, on any machine. The first answer wins.
     Decide {
         message: EntryId,

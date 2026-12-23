@@ -63,7 +63,7 @@ something named in the notes.
 
 | # | Request | State | Notes |
 |---|---|---|---|
-| 33 | Linux, macOS and Windows | Partial | All tests pass on Linux (x86_64 and arm64) and Windows in CI. macOS is waiting for a runner |
+| 33 | Linux, macOS and Windows | Partial | All tests pass on Linux (x86_64 and arm64) and Windows in CI. On macOS all but three did; those are fixed and being run again |
 | 34 | Install with `curl` | Partial | `install.sh` tested; `install.ps1` tested on Windows in CI. Needs a first release |
 | 35 | `murmur update` | Partial | Update, check and rollback are built and tested; the signing key exists. Needs a first release |
 | 36 | Repository, CI and releases | Partial | Workflows, signing key and release environment are ready; no release yet |

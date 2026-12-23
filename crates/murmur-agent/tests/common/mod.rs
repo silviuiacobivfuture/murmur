@@ -126,6 +126,10 @@ impl Fake {
 async fn serve(stream: Stream, state: Arc<Mutex<State>>, changed: Arc<Notify>) {
     let mut lines = Lines::new(stream);
     while let Ok(Some(request)) = lines.read::<Request>().await {
+        // The only one without a reply.
+        if request == Request::Received {
+            continue;
+        }
         state.lock().unwrap().requests.push(request.clone());
         let reply = match request {
             Request::Wait { claude_session } => wait(&claude_session, &state, &changed).await,

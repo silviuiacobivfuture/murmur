@@ -42,6 +42,7 @@ pub(crate) async fn serve(hub: Arc<Hub>, net: Net, stream: Stream) {
             }
         };
         let done = match request {
+            Request::Received => Ok(None),
             Request::Subscribe => stream_activity(&hub, &mut lines).await.map(|()| None),
             Request::Wait { claude_session } => wait(&hub, &mut lines, claude_session).await,
             Request::Unlock { pin } => {
@@ -269,7 +270,9 @@ async fn handle(
             Reply::Done
         }
         // Handled by `serve`, since they use the connection themselves.
-        Request::Subscribe | Request::Wait { .. } | Request::Unlock { .. } => Reply::Done,
+        Request::Subscribe | Request::Received | Request::Wait { .. } | Request::Unlock { .. } => {
+            Reply::Done
+        }
     };
     Ok((reply, After::Nothing))
 }

@@ -71,9 +71,9 @@ pub(crate) fn take(
     Ok((items, handed))
 }
 
-/// Reads the next request. It also shows what became of `handed`: the system
-/// reports a reset if the client ended without reading its messages, so they
-/// stay ready. Anything else counts as delivered.
+/// Reads the next request. It also shows what became of `handed`: any request
+/// means that the client read its messages, usually `Received`. If it ends
+/// without one, they stay ready.
 pub(crate) async fn next_request(
     lines: &mut Lines<Stream>,
     handed: Option<Handed>,
@@ -82,11 +82,11 @@ pub(crate) async fn next_request(
     tokio::pin!(read);
     if let Some(handed) = handed {
         match timeout(GRACE, &mut read).await {
-            Ok(Err(ClientError::Disconnected)) => return Err(ClientError::Disconnected),
-            Ok(result) => {
+            Ok(Ok(Some(request))) => {
                 handed.confirm();
-                return result;
+                return Ok(Some(request));
             }
+            Ok(ended) => return ended,
             Err(_) => handed.confirm(),
         }
     }

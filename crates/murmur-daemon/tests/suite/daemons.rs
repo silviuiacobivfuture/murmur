@@ -3,7 +3,10 @@ use std::{fs, os::unix::fs::PermissionsExt, time::Duration};
 use crate::common::{Addresses, Machine, PASSWORD, all_online, items, pair};
 use murmur_core::Policy;
 use murmur_proto::{AgentStatus, Delivery, Event, Reply, Request, Scope, Secret, Sender};
-use tokio::{io::AsyncWriteExt, time::timeout};
+use tokio::{
+    io::{AsyncReadExt, AsyncWriteExt},
+    time::timeout,
+};
 
 fn message(from: Sender, to: &str, text: &str) -> Request {
     Request::Send {
@@ -358,9 +361,8 @@ async fn messages_nobody_read_are_handed_out_again() {
     a.create("alpha").await;
     a.enable("sa", "One").await;
     let text = "do not lose this";
-    a.ask(message(Sender::User, "one@alpha", text))
-        .await
-        .unwrap();
+    let send = message(Sender::User, "one@alpha", text);
+    a.ask(send).await.unwrap();
     for ask in [
         Request::Receive {
             claude_session: "sa".into(),
@@ -372,9 +374,15 @@ async fn messages_nobody_read_are_handed_out_again() {
         let mut client = tokio::net::UnixStream::connect(a.socket()).await.unwrap();
         let line = serde_json::to_string(&ask).unwrap() + "\n";
         client.write_all(line.as_bytes()).await.unwrap();
-        // The reply is there, but the client ends without reading it.
+        // The reply is there, but the client ends without confirming it.
         let reply = timeout(Duration::from_secs(5), client.readable()).await;
         reply.expect("the message was not handed out").unwrap();
+        if matches!(ask, Request::Wait { .. }) {
+            client
+                .read_buf(&mut Vec::with_capacity(65536))
+                .await
+                .unwrap();
+        }
     }
     let received = async {
         loop {
