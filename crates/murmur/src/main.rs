@@ -1,0 +1,211 @@
+//! The murmur program: the command line, plus the commands that need more than
+//! the daemon's local API.
+
+mod background;
+mod clip;
+mod companion;
+mod hotkeys;
+mod settings;
+mod update;
+mod welcome;
+
+use std::{
+    io::Write,
+    path::PathBuf,
+    process::{Command as Process, ExitCode, Stdio},
+};
+
+use clap::{Arg, ArgAction, ArgMatches, Command};
+use murmur_agent::{Context, InstalledClaude, Output};
+use murmur_cli::{Extra, exit};
+use murmur_core::Diagnostic;
+use murmur_proto::Failure;
+
+/// Every command here ends with an exit code or with something to explain.
+type Outcome = Result<u8, Failure>;
+
+#[tokio::main]
+async fn main() -> ExitCode {
+    show_missed_notices();
+    let code = murmur_cli::run(std::env::args_os(), extras()).await;
+    // Arguments that are not text belong to no option checked here.
+    let arguments: Vec<_> = std::env::args_os()
+        .map(|argument| argument.to_string_lossy().into_owned())
+        .collect();
+    if code == exit::OK && welcome::wanted(&arguments) {
+        tokio::task::block_in_place(welcome::offer);
+    }
+    ExitCode::from(code)
+}
+
+fn extras() -> Vec<Extra> {
+    let command = |name: &'static str, about: &'static str| Command::new(name).about(about);
+    let hidden = |name: &'static str| Command::new(name).hide(true);
+    let on_error = Arg::new("notify")
+        .long("notify")
+        .action(ArgAction::SetTrue)
+        .help("Report errors as a notification, for use with hotkeys");
+    let words = Arg::new("arguments").num_args(0..);
+    vec![
+        extra(
+            command("copy", "Share what this machine's clipboard holds")
+                .arg(
+                    Arg::new("secret")
+                        .long("secret")
+                        .action(ArgAction::SetTrue)
+                        .help("Share it even if a password manager marked it as secret"),
+                )
+                .arg(on_error.clone()),
+            clip::copy,
+        ),
+        extra(
+            command(
+                "paste",
+                "Put the newest shared clip on this machine's clipboard",
+            )
+            .arg(on_error.clone()),
+            clip::paste,
+        ),
+        extra(
+            command("ui", "Open the window (needs i3)").arg(on_error),
+            window,
+        ),
+        extra(hotkeys::command(), hotkeys::run),
+        extra(settings::command(), settings::run),
+        extra(plugin_command(), plugin),
+        extra(update::command(), update::run),
+        extra(
+            command("bar", "Print one line for a status bar"),
+            companion::bar,
+        ),
+        extra(background::command(), background::run),
+        extra(
+            command("desktop", "Show notifications in this desktop session"),
+            companion::run,
+        ),
+        extra(hidden("hold"), clip::hold),
+        extra(
+            command("mcp", "Serve Claude Code over standard input and output"),
+            mcp,
+        ),
+        Extra::new(hidden("hook").arg(words.clone()), |matches| async move {
+            let event = arguments(&matches).join(" ");
+            finish(&murmur_agent::run_hook(&event, &context()).await)
+        }),
+        Extra::new(
+            hidden("skill").arg(words.allow_hyphen_values(true)),
+            |matches| async move {
+                let arguments = arguments(&matches).join(" ");
+                finish(&murmur_agent::run_skill(&arguments, &context()).await)
+            },
+        ),
+    ]
+}
+
+fn extra<F, T>(command: Command, run: F) -> Extra
+where
+    F: FnOnce(ArgMatches) -> T + 'static,
+    T: Future<Output = Outcome> + 'static,
+{
+    Extra::new(command, |matches| async move {
+        let notify = matches!(matches.try_get_one::<bool>("notify"), Ok(Some(true)));
+        run(matches).await.unwrap_or_else(|failure| {
+            eprintln!("{failure}");
+            if notify {
+                companion::show_problem(failure);
+            }
+            exit::FAILED
+        })
+    })
+}
+
+fn failure(error: &impl Diagnostic) -> Failure {
+    Failure::from(error)
+}
+
+fn arguments(matches: &ArgMatches) -> Vec<String> {
+    let values = matches.get_many::<String>("arguments");
+    values.unwrap_or_default().cloned().collect()
+}
+
+fn context() -> Context {
+    Context::from_env(murmur_client::default_path())
+}
+
+/// Hooks tell Claude Code what to do through these exact bytes and codes.
+fn finish(output: &Output) -> u8 {
+    let _ = std::io::stdout().write_all(output.stdout.as_bytes());
+    let _ = std::io::stderr().write_all(output.stderr.as_bytes());
+    output.code
+}
+
+async fn mcp(_: ArgMatches) -> Outcome {
+    let served = murmur_agent::serve_mcp(context()).await;
+    served.map(|()| exit::OK).map_err(|error| error.failure())
+}
+
+async fn window(_: ArgMatches) -> Outcome {
+    let home = std::env::home_dir().unwrap_or_default();
+    let options = murmur_window::Options {
+        socket: murmur_client::default_path(),
+        preferences: Some(murmur_cli::data_folder().join("window.json")),
+        downloads: home.join("Downloads"),
+    };
+    let shown = murmur_window::run(options);
+    shown.map(|_| exit::OK).map_err(|error| failure(&error))
+}
+
+fn plugin_command() -> Command {
+    Command::new("plugin")
+        .about("Add murmur to Claude Code, or take it out")
+        .subcommand_required(true)
+        .subcommand(Command::new("install").about("Install or update the Claude Code plugin"))
+        .subcommand(Command::new("remove").about("Remove the Claude Code plugin"))
+}
+
+async fn plugin(matches: ArgMatches) -> Outcome {
+    let done = if matches.subcommand_name() == Some("install") {
+        install_plugin()?
+    } else {
+        murmur_agent::uninstall_plugin(&InstalledClaude).map_err(|error| error.failure())?;
+        "Removed from Claude Code."
+    };
+    println!("{done}");
+    Ok(exit::OK)
+}
+
+fn plugin_folder() -> PathBuf {
+    murmur_cli::data_folder().join("plugin")
+}
+
+fn install_plugin() -> Result<&'static str, Failure> {
+    let folder = plugin_folder();
+    murmur_agent::install_plugin(&InstalledClaude, &folder).map_err(|error| error.failure())?;
+    Ok("Installed. Start a new Claude Code session and run /murmur in it.")
+}
+
+/// Starts this program again, in the background and without a terminal.
+fn start_again(argument: &str) -> std::io::Result<Process> {
+    let mut process = Process::new(std::env::current_exe()?);
+    process
+        .arg(argument)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null());
+    Ok(process)
+}
+
+/// Prints what no other channel could show, but only to people.
+fn show_missed_notices() {
+    use std::io::IsTerminal;
+    let first = std::env::args().nth(1).unwrap_or_default();
+    let for_programs = ["bar", "daemon", "desktop", "hold", "hook", "mcp", "skill"];
+    if for_programs.contains(&first.as_str()) || !std::io::stderr().is_terminal() {
+        return;
+    }
+    if let Ok(notices) = murmur_desktop::notify::take_pending(&companion::notices()) {
+        for notice in notices {
+            eprintln!("{notice}");
+        }
+    }
+}

@@ -1,0 +1,156 @@
+//! The ways to reach the user, and what each must be able to do.
+
+use std::{fmt, str::FromStr, sync::Arc};
+
+use murmur_core::{Diagnostic, Label};
+use murmur_proto::{EntryId, Moving, Transfer};
+use serde::{Deserialize, Serialize};
+
+use super::Notice;
+use crate::DesktopError;
+
+/// What the cursor badge is used for.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum CursorMode {
+    Off,
+    Files,
+    Clips,
+    #[default]
+    All,
+}
+
+impl CursorMode {
+    pub(super) fn covers(self, what: Moving) -> bool {
+        match self {
+            Self::Off => false,
+            Self::Files => what == Moving::File,
+            Self::Clips => what == Moving::Clip,
+            Self::All => true,
+        }
+    }
+}
+
+impl FromStr for CursorMode {
+    type Err = String;
+
+    fn from_str(value: &str) -> Result<Self, String> {
+        match value {
+            "off" => Ok(Self::Off),
+            "files" => Ok(Self::Files),
+            "clips" => Ok(Self::Clips),
+            "all" => Ok(Self::All),
+            _ => Err("use off, files, clips or all".into()),
+        }
+    }
+}
+
+/// Ways to reach the user, best first.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Channel {
+    CursorBadge,
+    SystemNotification,
+    StatusBar,
+    NextCommand,
+}
+
+impl fmt::Display for Channel {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            Self::CursorBadge => "cursor badge",
+            Self::SystemNotification => "system notification",
+            Self::StatusBar => "status bar",
+            Self::NextCommand => "next command",
+        })
+    }
+}
+
+/// The user's answer to an approval request, for `Request::Decide`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Decision {
+    pub message: EntryId,
+    pub allow: bool,
+}
+
+pub(super) type Decide = Arc<dyn Fn(Decision) + Send + Sync>;
+
+/// One line of `murmur doctor`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct ChannelReport {
+    pub channel: Channel,
+    pub works: bool,
+    /// The one ordinary events go to now.
+    pub active: bool,
+    /// Why it does not work and what to do, or empty.
+    pub why: String,
+    pub fix: String,
+}
+
+pub(super) trait BadgeChannel: Send {
+    fn moved(&mut self, transfer: &Transfer) -> Result<(), Missed>;
+    fn approval(&mut self, machine: &Label) -> Result<(), Missed>;
+    fn hide(&mut self);
+    fn check(&mut self) -> Result<(), Missed>;
+}
+
+pub(super) trait SystemChannel: Send {
+    fn send(&mut self, notice: &Notice) -> Result<(), DesktopError>;
+    /// Withdraws an approval request, where the platform allows it.
+    fn close(&mut self, message: &EntryId);
+    fn check(&mut self) -> Result<(), DesktopError>;
+    fn is_paused(&mut self) -> bool;
+}
+
+/// Why a channel cannot be used now.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) struct Missed {
+    pub why: String,
+    pub fix: String,
+}
+
+impl Missed {
+    pub fn new(why: &str, fix: &str) -> Self {
+        Self {
+            why: why.into(),
+            fix: fix.into(),
+        }
+    }
+}
+
+impl From<&DesktopError> for Missed {
+    fn from(error: &DesktopError) -> Self {
+        Self {
+            why: error.why(),
+            fix: error.fix(),
+        }
+    }
+}
+
+/// For systems and displays without a badge.
+pub(super) struct NoBadge;
+
+impl NoBadge {
+    fn missed() -> Missed {
+        Missed::new(
+            "the badge needs Linux with X11",
+            "nothing to do; murmur uses the next channel",
+        )
+    }
+}
+
+impl BadgeChannel for NoBadge {
+    fn moved(&mut self, _transfer: &Transfer) -> Result<(), Missed> {
+        Err(Self::missed())
+    }
+
+    fn approval(&mut self, _machine: &Label) -> Result<(), Missed> {
+        Err(Self::missed())
+    }
+
+    fn hide(&mut self) {}
+
+    fn check(&mut self) -> Result<(), Missed> {
+        Err(Self::missed())
+    }
+}

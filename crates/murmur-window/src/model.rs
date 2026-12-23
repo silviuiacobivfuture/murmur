@@ -1,0 +1,224 @@
+//! What the window knows about the swarm, updated by the background thread.
+
+use std::sync::Arc;
+
+use murmur_core::{Address, Label, MachineId, Policy, PolicySource, Recipient};
+use murmur_proto::{AgentInfo, Failure, MachineInfo, Status, Transfer};
+
+use crate::{
+    history::History,
+    link::Update,
+    names::{self, Names, Renames},
+    outbox::Outbox,
+    text,
+    threads::Sorted,
+};
+
+/// Finished transfers kept for reference.
+const MAX_TRANSFERS: usize = 100;
+
+pub enum Connection {
+    Connecting,
+    Online,
+    Offline(Failure),
+}
+
+pub struct Model {
+    pub connection: Connection,
+    /// The last known state. It is kept while disconnected.
+    pub status: Option<Arc<Status>>,
+    pub history: History,
+    pub sorted: Sorted,
+    pub names: Names,
+    pub outbox: Outbox,
+    /// Most recent first.
+    pub transfers: Vec<Transfer>,
+    pub unlocked: bool,
+}
+
+/// What the app has to do after an update.
+pub enum Follow {
+    Nothing,
+    LoadOlder(murmur_core::Timestamp),
+    Report(Failure),
+    Renamed(Renames),
+}
+
+impl Model {
+    pub fn new() -> Self {
+        Self {
+            connection: Connection::Connecting,
+            status: None,
+            history: History::default(),
+            sorted: Sorted::default(),
+            names: Names::default(),
+            outbox: Outbox::default(),
+            transfers: Vec::new(),
+            unlocked: false,
+        }
+    }
+
+    pub fn apply(&mut self, update: Update) -> Follow {
+        match update {
+            Update::Offline(failure) => {
+                self.connection = Connection::Offline(failure);
+                self.history.loading = false;
+            }
+            Update::Status(status) => {
+                self.connection = Connection::Online;
+                for transfer in &status.transfers {
+                    self.moved(transfer.clone());
+                }
+                let old = self.status.replace(status.clone());
+                let renamed = self.names.update(old.as_deref(), &status);
+                self.outbox.update(&status);
+                if !renamed.is_empty() {
+                    self.sorted.invalidate();
+                    self.sorted.update(&self.history, &self.names);
+                    return Follow::Renamed(renamed);
+                }
+            }
+            Update::History { before, items } => {
+                self.connection = Connection::Online;
+                let next = self.history.absorb(before, items);
+                self.sorted.update(&self.history, &self.names);
+                if let Some(before) = next {
+                    return Follow::LoadOlder(before);
+                }
+            }
+            Update::HistoryFailed(failure) => {
+                self.history.loading = false;
+                self.history.failure = Some(failure);
+            }
+            Update::Moved(transfer) => self.moved(transfer),
+            Update::Unlocked(unlocked) => self.unlocked = unlocked,
+            Update::Problem(failure) => return Follow::Report(failure),
+            // Handled by the app, which knows what was asked.
+            Update::Answer { .. } => {}
+        }
+        Follow::Nothing
+    }
+
+    fn moved(&mut self, transfer: Transfer) {
+        match self
+            .transfers
+            .iter_mut()
+            .find(|known| known.id == transfer.id)
+        {
+            Some(known) => *known = transfer,
+            None => self.transfers.insert(0, transfer),
+        }
+        if self.transfers.len() > MAX_TRANSFERS
+            && let Some(old) = self.transfers.iter().rposition(is_over)
+        {
+            self.transfers.remove(old);
+        }
+    }
+
+    /// Whether the user's own actions will ask for the PIN.
+    pub fn is_locked(&self) -> bool {
+        !self.unlocked && self.status.as_ref().is_some_and(|status| status.pin_set)
+    }
+
+    pub fn is_online(&self) -> bool {
+        matches!(self.connection, Connection::Online)
+    }
+
+    /// Why nothing can be changed right now.
+    pub fn blocked(&self) -> Option<&'static str> {
+        match self.connection {
+            Connection::Online => None,
+            Connection::Connecting => Some("Still connecting to the murmur daemon"),
+            Connection::Offline(_) => Some("Not connected to the murmur daemon"),
+        }
+    }
+
+    pub fn machine(&self, id: MachineId) -> Option<&MachineInfo> {
+        self.status.as_ref()?.machines.iter().find(|m| m.id == id)
+    }
+
+    pub fn agent(&self, address: &Address) -> Option<(&MachineInfo, &AgentInfo)> {
+        let machines = &self.status.as_ref()?.machines;
+        let machine = machines.iter().find(|m| m.name == address.machine)?;
+        let agent = machine.agents.iter().find(|a| a.name == address.agent)?;
+        Some((machine, agent))
+    }
+
+    /// Every agent in the session, as addresses.
+    pub fn agents(&self) -> impl Iterator<Item = Address> + '_ {
+        self.status
+            .iter()
+            .flat_map(|status| &status.machines)
+            .flat_map(|machine| {
+                let agents = machine.agents.iter();
+                agents.map(|agent| names::address(machine, agent))
+            })
+    }
+
+    /// The name to show for an agent: its session's title if it has one.
+    pub fn title(&self, address: &Address) -> String {
+        self.agent(address)
+            .map_or_else(|| address.agent.to_string(), |(_, agent)| title(agent))
+    }
+
+    pub fn title_of(&self, recipient: &Recipient) -> String {
+        match recipient {
+            Recipient::Agent(address) => self.title(address),
+            Recipient::Team(_) => recipient.to_string(),
+        }
+    }
+
+    pub fn recipients(&self) -> Vec<Recipient> {
+        let teams = self.status.iter().flat_map(|status| &status.teams);
+        teams
+            .map(|team| Recipient::Team(team.name.clone()))
+            .chain(self.agents().map(Recipient::Agent))
+            .collect()
+    }
+
+    pub fn teams_of(&self, address: &Address) -> Vec<&Label> {
+        self.status
+            .iter()
+            .flat_map(|status| &status.teams)
+            .filter(|team| team.members.contains(address))
+            .map(|team| &team.name)
+            .collect()
+    }
+
+    pub fn active_transfers(&self) -> usize {
+        self.transfers.iter().filter(|t| !is_over(t)).count()
+    }
+}
+
+/// The policy of a machine as far as its agents reveal it: the daemon reports
+/// only what applies to each agent.
+pub fn machine_policy(machine: &MachineInfo) -> MachinePolicy {
+    for agent in &machine.agents {
+        match agent.policy.source {
+            PolicySource::Machine => return MachinePolicy::Set(agent.policy.policy),
+            PolicySource::Default => return MachinePolicy::Inherited,
+            PolicySource::Agent => {}
+        }
+    }
+    MachinePolicy::Unknown
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum MachinePolicy {
+    Set(Policy),
+    Inherited,
+    /// Every agent has its own policy, or there are none.
+    Unknown,
+}
+
+pub fn is_over(transfer: &Transfer) -> bool {
+    transfer.failed || transfer.done >= transfer.total
+}
+
+/// The agent's title, which is untrusted, or its name without one.
+pub fn title(agent: &AgentInfo) -> String {
+    match text::one_line(&agent.title, 80) {
+        title if title.is_empty() => agent.name.to_string(),
+        title => title,
+    }
+}

@@ -1,0 +1,143 @@
+//! Requests to the daemon, with a time limit on each.
+
+use std::{path::Path, time::Duration};
+
+use murmur_client::{Client, ClientError};
+use murmur_core::{Label, Timestamp};
+use murmur_proto::{Item, Reply, Request, Status};
+use tokio::time::timeout;
+
+use crate::{CliError, Env};
+
+const QUICK: Duration = Duration::from_secs(15);
+/// May derive keys or wait for a slow connection.
+const SLOW: Duration = Duration::from_secs(120);
+/// Joining a session with a long history takes as long as it needs. The daemon
+/// gives up when nothing more arrives.
+const JOINING: Duration = Duration::from_secs(60 * 60);
+const PAGE: u16 = 200;
+/// Bounds how far back a filtered view searches.
+const MAX_PAGES: usize = 25;
+
+pub struct Daemon {
+    client: Client,
+}
+
+pub struct Found {
+    pub items: Vec<Item>,
+    /// True if the search stopped before the oldest entry.
+    pub gave_up: bool,
+}
+
+impl Daemon {
+    pub async fn connect(env: &Env) -> Result<Self, CliError> {
+        Self::open(&env.socket).await
+    }
+
+    pub async fn open(socket: &Path) -> Result<Self, CliError> {
+        let client = timeout(QUICK, Client::connect(socket))
+            .await
+            .map_err(|_| CliError::DaemonTimeout)??;
+        Ok(Self { client })
+    }
+
+    /// Sends a request. If only the user may do this, asks for the PIN once.
+    pub async fn request(&mut self, env: &mut Env, request: &Request) -> Result<Reply, CliError> {
+        let locked = match self.send(request).await {
+            Err(CliError::Client(ClientError::Refused(failure)))
+                if failure.code == "control.locked" =>
+            {
+                CliError::Client(ClientError::Refused(failure))
+            }
+            result => return result,
+        };
+        let Some(pin) = env.pin("PIN: ")? else {
+            return Err(locked);
+        };
+        // This unlocks only the current connection, so it ends with the command.
+        self.send(&Request::Unlock { pin }).await?;
+        self.send(request).await
+    }
+
+    async fn send(&mut self, request: &Request) -> Result<Reply, CliError> {
+        let limit = match request {
+            Request::Status | Request::History { .. } => QUICK,
+            Request::Join { .. } => JOINING,
+            _ => SLOW,
+        };
+        timeout(limit, self.client.request(request))
+            .await
+            .map_err(|_| CliError::DaemonTimeout)?
+            .map_err(CliError::from)
+    }
+
+    /// For requests that have nothing to report but success.
+    pub async fn perform(&mut self, env: &mut Env, request: &Request) -> Result<Reply, CliError> {
+        match self.request(env, request).await? {
+            Reply::Done => Ok(Reply::Done),
+            _ => Err(CliError::UnexpectedReply),
+        }
+    }
+
+    pub async fn status(&mut self) -> Result<Status, CliError> {
+        match self.send(&Request::Status).await? {
+            Reply::Status(status) => Ok(status),
+            _ => Err(CliError::UnexpectedReply),
+        }
+    }
+
+    /// Newest first.
+    pub async fn history(
+        &mut self,
+        before: Option<Timestamp>,
+        limit: u16,
+    ) -> Result<Vec<Item>, CliError> {
+        match self.send(&Request::History { before, limit }).await? {
+            Reply::Items { items } => Ok(items),
+            _ => Err(CliError::UnexpectedReply),
+        }
+    }
+
+    /// Finds up to `limit` matching entries, newest first.
+    pub async fn search(
+        &mut self,
+        limit: usize,
+        keep: impl Fn(&Item) -> bool,
+    ) -> Result<Found, CliError> {
+        let mut items = Vec::new();
+        let mut before = None;
+        for _ in 0..MAX_PAGES {
+            let page = self.history(before, PAGE).await?;
+            let last = page.last().map(|item| item.timestamp);
+            let full = page.len() >= usize::from(PAGE);
+            items.extend(page.into_iter().filter(|item| keep(item)));
+            if items.len() >= limit {
+                items.truncate(limit);
+                return Ok(Found {
+                    items,
+                    gave_up: false,
+                });
+            }
+            if !full || last == before {
+                return Ok(Found {
+                    items,
+                    gave_up: false,
+                });
+            }
+            before = last;
+        }
+        Ok(Found {
+            items,
+            gave_up: true,
+        })
+    }
+}
+
+/// This machine's name in the session.
+pub fn this_machine(status: &Status) -> Option<&Label> {
+    status
+        .machines
+        .iter()
+        .find(|machine| machine.is_this)
+        .map(|machine| &machine.name)
+}

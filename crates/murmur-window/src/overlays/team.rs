@@ -1,0 +1,199 @@
+//! Creates a team or adds agents to one.
+
+use eframe::egui::{Id, Key, Modifiers, ScrollArea, Ui};
+use murmur_core::{Address, Diagnostic, Label};
+use murmur_proto::Request;
+
+use super::{Next, focus_once};
+use crate::{
+    action::Action,
+    app::App,
+    icons,
+    kit::{self, Button, Field, Row, row},
+    names::Renames,
+    text,
+    theme::{self, Tone},
+};
+
+pub struct TeamEdit {
+    /// `None` while creating a team.
+    team: Option<Label>,
+    name: String,
+    filter: String,
+    chosen: Vec<Address>,
+    focused: bool,
+}
+
+impl TeamEdit {
+    pub fn new(team: Option<Label>) -> Self {
+        Self {
+            team,
+            name: String::new(),
+            filter: String::new(),
+            chosen: Vec::new(),
+            focused: false,
+        }
+    }
+
+    pub fn renamed(&mut self, renames: &Renames) {
+        for address in &mut self.chosen {
+            *address = renames.address(address);
+        }
+    }
+
+    pub fn show(&mut self, app: &mut App, ui: &mut Ui) -> Next {
+        let title = match &self.team {
+            Some(team) => format!("Add agents to @{team}"),
+            None => "New team".into(),
+        };
+        if super::title(ui, &title) {
+            return Next::Close;
+        }
+        let submit = ui.input_mut(|input| input.consume_key(Modifiers::COMMAND, Key::Enter));
+        let name = self.name(app, ui);
+        let filter = Field::new("team filter", "Find agents")
+            .icon(icons::MAGNIFYING_GLASS)
+            .show(ui, &mut self.filter);
+        focus_once(&mut self.focused, &filter);
+        self.agents(app, ui);
+
+        let none = self
+            .chosen
+            .is_empty()
+            .then_some("Choose at least one agent");
+        let reason = name.as_ref().err().map(String::as_str).or(none);
+        let blocked = app.model.blocked().or(reason);
+        let count = text::plural(self.chosen.len() as u64, "agent", "agents");
+        let label = match (&self.team, self.chosen.is_empty()) {
+            (Some(_), true) => "Add".into(),
+            (Some(_), false) => format!("Add {count}"),
+            (None, true) => "Create team".into(),
+            (None, false) => format!("Create with {count}"),
+        };
+        let mut next = Next::Stay;
+        kit::line(ui, theme::CONTROL, |ui| {
+            kit::right(ui, |ui| {
+                let button = Button::new(&label)
+                    .primary()
+                    .tip("Ctrl+Enter")
+                    .blocked(blocked);
+                let clicked = ui.add(button).clicked();
+                if ui.add(Button::new("Cancel")).clicked() {
+                    next = Next::Close;
+                }
+                if (clicked || submit)
+                    && blocked.is_none()
+                    && let Ok(team) = &name
+                {
+                    for agent in std::mem::take(&mut self.chosen) {
+                        add(app, team, agent);
+                    }
+                    next = Next::Close;
+                }
+            });
+        });
+        next
+    }
+
+    /// Asks for the name of a new team. Returns it, or what is wrong with it.
+    fn name(&mut self, app: &App, ui: &mut Ui) -> Result<Label, String> {
+        if let Some(team) = &self.team {
+            return Ok(team.clone());
+        }
+        let field = Field::new("team name", "Team name, such as frontend").show(ui, &mut self.name);
+        focus_once(&mut self.focused, &field);
+        let typed = self.name.trim().trim_start_matches('@');
+        if typed.is_empty() {
+            return Err("Give the team a name".into());
+        }
+        let result = typed
+            .parse::<Label>()
+            .map_err(|error| error.why())
+            .and_then(|name| {
+                let mut teams = app.model.status.iter().flat_map(|status| &status.teams);
+                if teams.any(|team| team.name == name) {
+                    return Err(format!("@{name} exists already. Add agents to it instead"));
+                }
+                Ok(name)
+            });
+        if let Err(reason) = &result {
+            kit::text(ui, reason, theme::regular(theme::SMALL), Some(Tone::Warn));
+        }
+        result
+    }
+
+    fn agents(&mut self, app: &App, ui: &mut Ui) {
+        let teams = app.model.status.iter().flat_map(|status| &status.teams);
+        let members = teams
+            .into_iter()
+            .find(|team| Some(&team.name) == self.team.as_ref())
+            .map_or(&[][..], |team| &team.members);
+        let filter = self.filter.trim().to_lowercase();
+        let agents: Vec<_> = app
+            .model
+            .agents()
+            .filter(|address| !members.contains(address))
+            .filter(|address| {
+                address.to_string().contains(&filter)
+                    || app.model.title(address).to_lowercase().contains(&filter)
+            })
+            .collect();
+        if agents.is_empty() {
+            kit::note(
+                ui,
+                match filter.is_empty() {
+                    true => "Every agent is in this team already, or none has joined murmur yet.",
+                    false => "No other agent has this name.",
+                },
+            );
+            return;
+        }
+        ScrollArea::vertical().max_height(260.0).show(ui, |ui| {
+            ui.spacing_mut().item_spacing.y = 2.0;
+            for address in agents {
+                let place = self.chosen.iter().position(|chosen| *chosen == address);
+                let title = app.model.title(&address);
+                let name = format!("{title}, {address}");
+                let line = Row {
+                    id: Id::unique(("candidate", &address)),
+                    height: 34.0,
+                    selected: place.is_some(),
+                    bleed: 0.0,
+                    name: &name,
+                };
+                let response = row(ui, &line, |ui| {
+                    let (glyph, tone) = match place {
+                        Some(_) => (icons::CHECK_SQUARE, Tone::Accent),
+                        None => (icons::SQUARE, Tone::Plain),
+                    };
+                    kit::icon(ui, glyph, 18.0, tone);
+                    kit::text(ui, title, theme::medium(theme::BODY), None);
+                    kit::faint(ui, address.to_string());
+                });
+                if response.clicked() {
+                    match place {
+                        Some(place) => {
+                            self.chosen.remove(place);
+                        }
+                        None => self.chosen.push(address),
+                    }
+                }
+            }
+        });
+    }
+}
+
+fn add(app: &mut App, team: &Label, agent: Address) {
+    app.act(
+        Action::Team {
+            team: team.clone(),
+            agent: agent.clone(),
+            member: true,
+        },
+        Request::SetTeam {
+            team: team.clone(),
+            agent,
+            member: true,
+        },
+    );
+}

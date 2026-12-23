@@ -1,0 +1,213 @@
+//! Messages that wait for the user's answer.
+
+use eframe::egui::{self, Align, Key, Label, Layout, RichText, ScrollArea, Ui};
+use murmur_proto::{Item, MAX_HOPS, Message, Request};
+
+use crate::{
+    action::Action,
+    app::App,
+    icons,
+    kit::{self, Button},
+    look,
+    outbox::Change,
+    text,
+    theme::{self, Palette, Tone},
+    threads,
+};
+
+pub fn show(app: &mut App, ui: &mut Ui) {
+    let Some(status) = app.model.status.clone() else {
+        return;
+    };
+    let items = &status.approvals;
+    let about = match items.len() {
+        0 => String::new(),
+        1 => "1 message is waiting for you".into(),
+        count => format!("{count} messages are waiting for you"),
+    };
+    super::header(ui, "Approvals", &about, |_| {});
+    if items.is_empty() {
+        kit::empty(
+            ui,
+            icons::SHIELD_CHECK,
+            "Nothing needs your approval",
+            "Messages between agents wait here if the receiving agent's policy is Ask, whichever \
+             machine it is on. You can change policies under Settings.",
+        );
+        return;
+    }
+    let mut answer = None;
+    kit::column(ui, "approvals", 820.0, |ui| {
+        let next = items
+            .iter()
+            .find(|item| !is_answering(app, item))
+            .map(|item| item.id);
+        for item in items {
+            if let Some(message) = threads::message(item) {
+                kit::card(ui, |ui| {
+                    if let Some(allow) = request(app, ui, item, message, next == Some(item.id)) {
+                        answer = Some((item, message, allow));
+                    }
+                });
+                ui.add_space(4.0);
+            }
+        }
+    });
+    let key = |key| {
+        !app.typing
+            && app.overlay.is_none()
+            && ui.input(|i| i.modifiers.is_none() && i.key_pressed(key))
+    };
+    if answer.is_none()
+        && let Some(item) = items.iter().find(|item| !is_answering(app, item))
+        && let Some(message) = threads::message(item)
+        && app.model.is_online()
+    {
+        if key(Key::A) {
+            answer = Some((item, message, true));
+        } else if key(Key::D) {
+            answer = Some((item, message, false));
+        }
+    }
+    if let Some((item, message, allow)) = answer {
+        let from = writer(app, item, message);
+        app.act(
+            Action::Change(Change::Decide {
+                message: item.id,
+                machine: message.machine,
+                allow,
+                from,
+            }),
+            Request::Decide {
+                message: item.id,
+                allow,
+            },
+        );
+    }
+}
+
+fn is_answering(app: &App, item: &Item) -> bool {
+    let pending = |action: &Action| matches!(action, Action::Change(Change::Decide { message, .. }) if *message == item.id);
+    app.model.outbox.answer(item.id).is_some() || app.is_pending(pending)
+}
+
+fn writer(app: &App, item: &Item, message: &Message) -> String {
+    match app.model.names.author(item, message) {
+        Some(address) => app.model.title(&address),
+        None => format!("the user on {}", item.machine),
+    }
+}
+
+fn request(app: &App, ui: &mut Ui, item: &Item, message: &Message, first: bool) -> Option<bool> {
+    let mut answer = None;
+    let now = text::now();
+    let to = app.model.names.receiver(message);
+    ui.push_id(item.id, |ui| {
+        for (name, title, address) in [
+            (
+                "From",
+                writer(app, item, message),
+                app.model.names.author(item, message).map(|a| a.to_string()),
+            ),
+            ("To", app.model.title(&to), Some(to.to_string())),
+        ] {
+            ui.horizontal(|ui| {
+                ui.set_height(20.0);
+                ui.allocate_ui(egui::vec2(36.0, 18.0), |ui| {
+                    ui.set_width(36.0);
+                    kit::faint(ui, name);
+                });
+                kit::right(ui, |ui| {
+                    if name == "From" {
+                        kit::faint(ui, text::when(item.timestamp.millis, now))
+                            .on_hover_text(text::exact(item.timestamp.millis));
+                    }
+                    ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
+                        kit::text(ui, title, theme::bold(theme::BODY), None);
+                        kit::faint(ui, address.unwrap_or_default());
+                        if let (Some(team), "To") = (&message.team, name) {
+                            kit::faint(ui, format!("through @{team}"));
+                        }
+                    });
+                });
+            });
+        }
+        if message.hops >= MAX_HOPS {
+            ui.horizontal_top(|ui| {
+                kit::icon(ui, icons::WARNING, 16.0, Tone::Warn);
+                kit::note(
+                    ui,
+                    format!(
+                        "Agents have exchanged {} messages without you. Allow it only if they \
+                         are still making progress.",
+                        message.hops
+                    ),
+                );
+            });
+        }
+        ui.add_space(4.0);
+        kit::well(ui, false).inner_margin(12).show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            // Inside another scrolling area, egui would offer it almost no height.
+            let area = ScrollArea::vertical().max_height(300.0);
+            area.min_scrolled_height(300.0).show(ui, |ui| {
+                ui.set_width(ui.available_width());
+                let color = Palette::of(ui).text;
+                let body = match text::clean(&message.text) {
+                    body if body.trim().is_empty() => "(no text)".into(),
+                    body => body,
+                };
+                ui.add(
+                    Label::new(RichText::new(body).color(color))
+                        .wrap()
+                        .selectable(true),
+                );
+            });
+        });
+        for file in &message.attachments {
+            ui.horizontal(|ui| {
+                kit::icon(ui, icons::PAPERCLIP, 15.0, Tone::Plain);
+                kit::text(
+                    ui,
+                    look::attachment(file),
+                    theme::regular(theme::BODY),
+                    None,
+                );
+                kit::faint(ui, text::one_line(&file.media_type, 60));
+            });
+        }
+        ui.add_space(4.0);
+        if let Some(allowed) = app.model.outbox.answer(item.id) {
+            let word = if allowed { "Allowed" } else { "Denied" };
+            let machine = app.model.machine(message.machine);
+            let line = match machine.filter(|machine| !machine.online) {
+                Some(machine) => format!("{word}. Waiting for {} to be reachable", machine.name),
+                None => format!("{word}. Waiting for the other machine to confirm"),
+            };
+            ui.horizontal_top(|ui| {
+                kit::icon(ui, icons::CLOCK, 16.0, Tone::Plain);
+                kit::note(ui, line);
+            });
+            return;
+        }
+        let waiting = is_answering(app, item).then_some("Your answer is on its way");
+        let blocked = app.model.blocked().or(waiting);
+        kit::line(ui, theme::CONTROL, |ui| {
+            let allow = Button::new("Allow")
+                .icon(icons::CHECK)
+                .primary()
+                .blocked(blocked);
+            if ui.add(allow).clicked() {
+                answer = Some(true);
+            }
+            let deny = Button::new("Deny").icon(icons::X).danger().blocked(blocked);
+            if ui.add(deny).clicked() {
+                answer = Some(false);
+            }
+            if first {
+                kit::faint(ui, "Press A to allow or D to deny");
+            }
+        });
+    });
+    answer
+}

@@ -1,0 +1,199 @@
+//! One message: who wrote it, its text and files, and how far it got.
+
+use eframe::egui::{Align, CornerRadius, Frame, Label, Layout, Margin, RichText, Sense, Ui, Vec2};
+use murmur_core::Recipient;
+use murmur_proto::{Attachment, Delivery, EntryId, Message};
+
+use crate::{
+    app::App,
+    icons,
+    kit::{self, Button},
+    look, text,
+    theme::{self, Palette, Tone},
+    threads::Entry,
+};
+
+/// Longer texts are cut until they are expanded.
+const EXCERPT: usize = 2_500;
+/// More recipients than this are summed up by state.
+const LISTED: usize = 4;
+
+/// What the user asked for on a message.
+pub enum Wish {
+    Reply(EntryId, String),
+    Expand(EntryId),
+    Save(Attachment),
+}
+
+pub fn draw(app: &App, ui: &mut Ui, with: &Recipient, entry: &Entry, wish: &mut Option<Wish>) {
+    let Some(message) = entry.message() else {
+        return;
+    };
+    let p = Palette::of(ui);
+    let author = app.model.names.author(&entry.item, message);
+    // The user's own messages stand out by their background and their name.
+    let fill = if author.is_none() { p.card } else { p.page };
+    Frame::new()
+        .fill(fill)
+        .corner_radius(CornerRadius::same(10))
+        .inner_margin(Margin::symmetric(12, 9))
+        .show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            ui.spacing_mut().item_spacing.y = 4.0;
+            title(app, ui, with, entry, message, wish);
+            if let Some(answered) = message.reply_to {
+                quote(app, ui, answered);
+            }
+            body(app, ui, entry, message, wish);
+            for file in &message.attachments {
+                attachment(app, ui, file, wish);
+            }
+            states(app, ui, entry, wish);
+        });
+}
+
+fn title(
+    app: &App,
+    ui: &mut Ui,
+    with: &Recipient,
+    entry: &Entry,
+    message: &Message,
+    wish: &mut Option<Wish>,
+) {
+    let author = app.model.names.author(&entry.item, message);
+    let (glyph, name) = match &author {
+        Some(address) => (icons::ROBOT, app.model.title(address)),
+        None => (icons::USER, "You".to_owned()),
+    };
+    let to = app.model.names.receiver(message);
+    let route = match (&author, &message.team, with) {
+        (_, Some(team), Recipient::Agent(_)) => Some(format!("to @{team}")),
+        (Some(_), None, Recipient::Agent(here)) if *here != to => {
+            Some(format!("to {}", app.model.title(&to)))
+        }
+        (None, ..) => Some(format!("on {}", entry.item.machine)),
+        _ => None,
+    };
+    kit::line(ui, 28.0, |ui| {
+        kit::icon(ui, glyph, 15.0, Tone::Plain);
+        kit::right(ui, |ui| {
+            let time = entry.item.timestamp.millis;
+            kit::faint(ui, text::when(time, text::now())).on_hover_text(text::exact(time));
+            let reply = Button::new("Reply")
+                .icon(icons::ARROW_BEND_UP_LEFT)
+                .small()
+                .bare();
+            if ui.add(reply).clicked() {
+                *wish = Some(Wish::Reply(entry.id(), text::one_line(&message.text, 80)));
+            }
+            ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
+                let shown = kit::text(ui, name, theme::bold(theme::BODY), None);
+                if let Some(address) = author {
+                    shown.on_hover_text(address.to_string());
+                }
+                if let Some(route) = route {
+                    kit::faint(ui, route);
+                }
+            });
+        });
+    });
+}
+
+fn quote(app: &App, ui: &mut Ui, answered: EntryId) {
+    let line = match app.model.history.get(answered).map(|item| &item.event) {
+        Some(murmur_proto::Event::Message(message)) => text::one_line(&message.text, 120),
+        _ => "an earlier message".into(),
+    };
+    ui.horizontal(|ui| {
+        kit::icon(ui, icons::ARROW_BEND_UP_LEFT, 13.0, Tone::Plain);
+        kit::faint(ui, line);
+    });
+}
+
+fn body(app: &App, ui: &mut Ui, entry: &Entry, message: &Message, wish: &mut Option<Wish>) {
+    if message.text.trim().is_empty() {
+        return;
+    }
+    let expanded = app.talk.expanded.contains(&entry.id());
+    let limit = if expanded { usize::MAX } else { EXCERPT };
+    let (body, cut) = text::excerpt(&message.text, limit);
+    let color = Palette::of(ui).text;
+    ui.add(
+        Label::new(RichText::new(body).color(color))
+            .wrap()
+            .selectable(true),
+    );
+    if cut || expanded {
+        let label = if expanded {
+            "Show less"
+        } else {
+            "Show the whole message"
+        };
+        if ui.add(Button::new(label).small()).clicked() {
+            *wish = Some(Wish::Expand(entry.id()));
+        }
+    }
+}
+
+fn attachment(app: &App, ui: &mut Ui, file: &Attachment, wish: &mut Option<Wish>) {
+    ui.push_id(file.hash, |ui| {
+        kit::line(ui, 28.0, |ui| {
+            kit::icon(ui, icons::PAPERCLIP, 15.0, Tone::Plain);
+            let save = Button::new("Save").icon(icons::DOWNLOAD_SIMPLE).small();
+            if ui.add(save.blocked(app.model.blocked())).clicked() {
+                *wish = Some(Wish::Save(file.clone()));
+            }
+            let line = look::attachment(file);
+            kit::text(ui, &line, theme::regular(theme::BODY), None).on_hover_text(line);
+        });
+    });
+}
+
+fn states(app: &App, ui: &mut Ui, entry: &Entry, wish: &mut Option<Wish>) {
+    let many = entry.copies.len() > LISTED;
+    let each = !many || app.talk.expanded.contains(&entry.id());
+    ui.horizontal_wrapped(|ui| {
+        ui.spacing_mut().item_spacing = Vec2::splat(5.0);
+        if each {
+            for copy in &entry.copies {
+                let Some(state) = copy.state else { continue };
+                let look = look::delivery(state);
+                let word = match entry.copies.len() {
+                    1 => look.word.to_owned(),
+                    _ => format!("{}: {}", app.model.title(&copy.to), look.word),
+                };
+                let tip = format!("{}. {}", copy.to, look::explain_delivery(state));
+                kit::badge(ui, look.icon, &word, look.tone).on_hover_text(tip);
+            }
+        } else {
+            for (state, count) in counts(entry) {
+                let look = look::delivery(state);
+                let word = format!("{count} {}", look.word.to_lowercase());
+                kit::badge(ui, look.icon, &word, look.tone)
+                    .on_hover_text(look::explain_delivery(state));
+            }
+        }
+        if many {
+            let label = if each {
+                "Show totals"
+            } else {
+                "Show each agent"
+            };
+            if ui.add(Button::new(label).small().bare()).clicked() {
+                *wish = Some(Wish::Expand(entry.id()));
+            }
+        }
+        ui.allocate_exact_size(Vec2::ZERO, Sense::hover());
+    });
+}
+
+fn counts(entry: &Entry) -> Vec<(Delivery, usize)> {
+    let mut counts: Vec<(Delivery, usize)> = Vec::new();
+    for state in entry.copies.iter().filter_map(|copy| copy.state) {
+        match counts.iter_mut().find(|(known, _)| *known == state) {
+            Some((_, count)) => *count += 1,
+            None => counts.push((state, 1)),
+        }
+    }
+    counts
+}

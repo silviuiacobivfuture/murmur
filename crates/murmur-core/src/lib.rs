@@ -1,0 +1,13 @@
+//! Domain types and rules for murmur. This crate performs no I/O.
+
+mod address;
+mod clock;
+mod error;
+mod policy;
+mod sync;
+
+pub use address::{Address, Label, Recipient};
+pub use clock::{Clock, Timestamp};
+pub use error::{CoreError, Diagnostic, render};
+pub use policy::{Policy, PolicySource, Resolved};
+pub use sync::{Entry, MachineId, Range, VersionVector};

@@ -1,0 +1,4 @@
+# The same bytes on every system. Tests and the installers depend on it.
+* text=auto eol=lf
+*.png binary
+*.ttf binary

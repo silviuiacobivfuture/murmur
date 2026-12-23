@@ -1,0 +1,12 @@
+{
+  "name": "murmur",
+  "description": "Connects Claude Code to murmur on this machine.",
+  "owner": { "name": "murmur" },
+  "plugins": [
+    {
+      "name": "murmur",
+      "source": "./murmur",
+      "description": "Messages, files and shared clipboard between Claude agents and their user, across machines."
+    }
+  ]
+}

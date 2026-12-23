@@ -1,0 +1,173 @@
+//! Checks made before any request is answered.
+
+use std::{net::SocketAddr, time::Duration};
+
+use hyper::{
+    HeaderMap, Method,
+    header::{CONTENT_TYPE, COOKIE, HOST, HeaderName, ORIGIN},
+    http::request::Parts,
+};
+
+use crate::WebError;
+
+/// The longest lifetime browsers allow a cookie.
+const COOKIE_LIFETIME: Duration = Duration::from_secs(400 * 24 * 60 * 60);
+
+pub(crate) struct Gate {
+    /// Every value of the Host header that means this server.
+    hosts: Vec<String>,
+    cookie: String,
+}
+
+impl Gate {
+    pub fn new(address: SocketAddr, names: &[String]) -> Self {
+        let port = address.port();
+        let mut hosts = vec![address.to_string()];
+        let mut plain = vec![match address {
+            SocketAddr::V4(v4) => v4.ip().to_string(),
+            SocketAddr::V6(v6) => format!("[{}]", v6.ip()),
+        }];
+        for name in names {
+            let name = name.trim_end_matches('.').to_ascii_lowercase();
+            hosts.push(format!("{name}:{port}"));
+            plain.push(name);
+        }
+        // Browsers leave out the default port.
+        if port == 80 {
+            hosts.append(&mut plain);
+        }
+        Self {
+            hosts,
+            // Browsers share cookies between all ports of a host, so another
+            // murmur on the same address needs its own name.
+            cookie: format!("murmur-{port}"),
+        }
+    }
+
+    /// Refuses unknown hosts, which stops DNS rebinding, and requests made by
+    /// other sites.
+    pub fn check(&self, request: &Parts) -> Result<(), WebError> {
+        let host = single(&request.headers, &HOST)
+            .map(str::to_ascii_lowercase)
+            .filter(|host| self.hosts.contains(host))
+            .ok_or(WebError::WrongHost)?;
+        // Only requests to a proxy name the host in the request line.
+        if request.uri.authority().is_some() {
+            return Err(WebError::WrongHost);
+        }
+        let reads = request.method == Method::GET;
+        if !request.headers.contains_key(ORIGIN) {
+            return if reads {
+                Ok(())
+            } else {
+                Err(WebError::WrongOrigin)
+            };
+        }
+        let expected = format!("http://{host}");
+        match single(&request.headers, &ORIGIN) {
+            Some(origin) if origin.eq_ignore_ascii_case(&expected) => Ok(()),
+            _ => Err(WebError::WrongOrigin),
+        }
+    }
+
+    pub fn token<'a>(&self, headers: &'a HeaderMap) -> Option<&'a str> {
+        headers
+            .get_all(COOKIE)
+            .iter()
+            .filter_map(|value| value.to_str().ok())
+            .flat_map(|value| value.split(';'))
+            .filter_map(|pair| pair.trim().split_once('='))
+            .find(|(name, _)| *name == self.cookie)
+            .map(|(_, token)| token)
+    }
+
+    pub fn set_cookie(&self, token: &str) -> String {
+        self.cookie(token, COOKIE_LIFETIME)
+    }
+
+    pub fn clear_cookie(&self) -> String {
+        self.cookie("", Duration::ZERO)
+    }
+
+    /// `Secure` is left out because browsers would then drop the cookie: the
+    /// page is served over plain HTTP inside the encrypted tailnet.
+    fn cookie(&self, value: &str, lifetime: Duration) -> String {
+        format!(
+            "{}={value}; Path=/; Max-Age={}; HttpOnly; SameSite=Strict",
+            self.cookie,
+            lifetime.as_secs()
+        )
+    }
+}
+
+pub(crate) fn require_json(headers: &HeaderMap) -> Result<(), WebError> {
+    let is_json = single(headers, &CONTENT_TYPE)
+        .and_then(|value| value.split(';').next())
+        .is_some_and(|kind| kind.trim().eq_ignore_ascii_case("application/json"));
+    if is_json {
+        Ok(())
+    } else {
+        Err(WebError::Invalid("the body must be JSON".into()))
+    }
+}
+
+/// `None` if the header is missing, repeated or not plain text.
+fn single<'a>(headers: &'a HeaderMap, name: &HeaderName) -> Option<&'a str> {
+    let mut values = headers.get_all(name).iter();
+    let value = values.next()?;
+    values
+        .next()
+        .is_none()
+        .then_some(value)
+        .and_then(|value| value.to_str().ok())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use hyper::Request;
+
+    fn check(gate: &Gate, method: &str, headers: &[(&str, &str)]) -> Result<(), WebError> {
+        let mut request = Request::builder().method(method).uri("/");
+        for (name, value) in headers {
+            request = request.header(*name, *value);
+        }
+        gate.check(&request.body(()).unwrap().into_parts().0)
+    }
+
+    #[test]
+    fn only_known_hosts_and_the_same_origin_pass() {
+        let address = "100.64.0.1:8787".parse().unwrap();
+        let gate = Gate::new(address, &["Station.example.ts.net.".into()]);
+        for host in ["100.64.0.1:8787", "station.example.ts.net:8787"] {
+            assert_eq!(check(&gate, "GET", &[("host", host)]), Ok(()));
+            let origin = format!("http://{host}");
+            let same = [("host", host), ("origin", origin.as_str())];
+            assert_eq!(check(&gate, "POST", &same), Ok(()));
+        }
+        let good = ("host", "100.64.0.1:8787");
+        for bad in [
+            &[][..],
+            &[("host", "evil.example:8787")],
+            &[("host", "100.64.0.1")],
+            &[good, good],
+        ] {
+            assert_eq!(check(&gate, "GET", bad), Err(WebError::WrongHost));
+        }
+        for origin in ["null", "https://100.64.0.1:8787", "http://100.64.0.1:9000"] {
+            let headers = [good, ("origin", origin)];
+            for method in ["GET", "POST"] {
+                let result = check(&gate, method, &headers);
+                assert_eq!(result, Err(WebError::WrongOrigin), "{origin}");
+            }
+        }
+        assert_eq!(check(&gate, "POST", &[good]), Err(WebError::WrongOrigin));
+    }
+
+    #[test]
+    fn default_ports_and_ipv6_are_understood() {
+        let gate = Gate::new("[fd7a::1]:80".parse().unwrap(), &[]);
+        assert_eq!(check(&gate, "GET", &[("host", "[fd7a::1]")]), Ok(()));
+        assert_eq!(check(&gate, "GET", &[("host", "[fd7a::1]:80")]), Ok(()));
+    }
+}

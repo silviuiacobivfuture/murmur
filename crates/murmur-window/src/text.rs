@@ -1,0 +1,164 @@
+//! Turns untrusted text and raw numbers into something safe and readable.
+
+use std::time::{SystemTime, UNIX_EPOCH};
+
+use jiff::{Timestamp, tz::TimeZone};
+
+const MINUTE: u64 = 60_000;
+const HOUR: u64 = 60 * MINUTE;
+const DAY: u64 = 24 * HOUR;
+
+/// Removes characters that could hide or reorder text. Line breaks and tabs stay.
+pub fn clean(text: &str) -> String {
+    text.chars()
+        .filter(|&c| c == '\n' || c == '\t' || !(c.is_control() || is_invisible(c)))
+        .collect()
+}
+
+/// Overrides of the text direction and characters without any width can make a
+/// name look like a different one.
+fn is_invisible(c: char) -> bool {
+    matches!(c, '\u{200b}' | '\u{200e}' | '\u{200f}' | '\u{202a}'..='\u{202e}'
+        | '\u{2028}' | '\u{2029}' | '\u{2060}'..='\u{2069}' | '\u{feff}' | '\u{fff9}'..='\u{fffb}'
+        | '\u{e0000}'..='\u{e007f}')
+}
+
+/// The start of a text on one line, for lists and tooltips.
+pub fn one_line(text: &str, limit: usize) -> String {
+    // Reading only the start keeps this cheap for very long texts.
+    let start: String = text.chars().take(limit.saturating_mul(4)).collect();
+    let words = clean(&start)
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ");
+    if words.chars().count() > limit || start.len() < text.len() {
+        let mut short: String = words.chars().take(limit).collect();
+        short.push('…');
+        short
+    } else {
+        words
+    }
+}
+
+/// A cleaned text cut to at most `limit` characters, and whether it was cut.
+pub fn excerpt(text: &str, limit: usize) -> (String, bool) {
+    match text.char_indices().nth(limit) {
+        Some((end, _)) => (clean(&text[..end]), true),
+        None => (clean(text), false),
+    }
+}
+
+pub fn now() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |elapsed| {
+            u64::try_from(elapsed.as_millis()).unwrap_or(u64::MAX)
+        })
+}
+
+/// How long something has lasted.
+pub fn span(since: u64, now: u64) -> String {
+    let elapsed = now.saturating_sub(since);
+    match elapsed {
+        0..MINUTE => "under a minute".into(),
+        MINUTE..HOUR => format!("{} min", elapsed / MINUTE),
+        HOUR..DAY => match elapsed % HOUR / MINUTE {
+            0 => format!("{} h", elapsed / HOUR),
+            minutes => format!("{} h {minutes} min", elapsed / HOUR),
+        },
+        _ => plural(elapsed / DAY, "day", "days"),
+    }
+}
+
+/// When something happened, relative for today and as a date before that.
+pub fn when(millis: u64, now: u64) -> String {
+    match now.saturating_sub(millis) {
+        0..MINUTE => "just now".into(),
+        elapsed @ MINUTE..HOUR => format!("{} min ago", elapsed / MINUTE),
+        elapsed @ HOUR..DAY => format!("{} h ago", elapsed / HOUR),
+        elapsed if elapsed < 300 * DAY => local(millis, "%-d %b, %H:%M"),
+        _ => local(millis, "%-d %b %Y"),
+    }
+}
+
+/// The exact local date and time, for tooltips.
+pub fn exact(millis: u64) -> String {
+    local(millis, "%a %-d %b %Y, %H:%M:%S")
+}
+
+fn local(millis: u64, format: &str) -> String {
+    i64::try_from(millis)
+        .ok()
+        .and_then(|millis| Timestamp::from_millisecond(millis).ok())
+        .map_or_else(
+            || "unknown time".into(),
+            |time| {
+                time.to_zoned_datetime(TimeZone::system())
+                    .strftime(format)
+                    .to_string()
+            },
+        )
+}
+
+pub fn size(bytes: u64) -> String {
+    const UNITS: [&str; 5] = ["kB", "MB", "GB", "TB", "PB"];
+    if bytes < 1000 {
+        return format!("{bytes} B");
+    }
+    let mut value = bytes as f64 / 1000.0;
+    let mut unit = 0;
+    while value >= 999.5 && unit < UNITS.len() - 1 {
+        value /= 1000.0;
+        unit += 1;
+    }
+    let digits = usize::from(value < 9.95);
+    format!("{value:.digits$} {}", UNITS[unit])
+}
+
+pub fn latency(micros: u64) -> String {
+    match micros {
+        0..1000 => "under 1 ms".into(),
+        1000..10_000 => format!("{:.1} ms", micros as f64 / 1000.0),
+        10_000..1_000_000 => format!("{} ms", micros / 1000),
+        _ => format!("{:.1} s", micros as f64 / 1_000_000.0),
+    }
+}
+
+pub fn plural(count: u64, one: &str, many: &str) -> String {
+    format!("{count} {}", if count == 1 { one } else { many })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn hidden_and_control_characters_are_removed() {
+        assert_eq!(clean("a\u{1b}[31mb\r\n\tc\0"), "a[31mb\n\tc");
+        assert_eq!(clean("invoice\u{202e}fdp.exe"), "invoicefdp.exe");
+    }
+
+    #[test]
+    fn long_text_becomes_one_short_line() {
+        assert_eq!(one_line("one\n\n  two", 20), "one two");
+        assert_eq!(one_line("abcdef", 3), "abc…");
+        assert_eq!(one_line(&"x ".repeat(1_000_000), 5), "x x x…");
+        assert_eq!(excerpt("héllo", 2), ("hé".into(), true));
+    }
+
+    #[test]
+    fn times_and_sizes_read_naturally() {
+        let now = 100 * DAY;
+        assert_eq!(span(now - 5_000, now), "under a minute");
+        assert_eq!(span(now - 200 * MINUTE, now), "3 h 20 min");
+        assert_eq!(span(now - DAY, now), "1 day");
+        assert_eq!(span(now + DAY, now), "under a minute");
+        assert_eq!(when(now - 5 * MINUTE, now), "5 min ago");
+        assert_eq!(when(u64::MAX, now), "just now");
+        assert_eq!(size(999), "999 B");
+        assert_eq!(size(1_500), "1.5 kB");
+        assert_eq!(size(999_999), "1.0 MB");
+        assert_eq!(size(u64::MAX), "18447 PB");
+        assert_eq!(latency(4_200), "4.2 ms");
+    }
+}

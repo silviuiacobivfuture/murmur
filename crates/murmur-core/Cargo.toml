@@ -1,0 +1,17 @@
+[package]
+name = "murmur-core"
+description = "Domain types and rules for murmur. Performs no I/O."
+version.workspace = true
+license.workspace = true
+publish = false
+edition.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+serde.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true
+
+[lints]
+workspace = true

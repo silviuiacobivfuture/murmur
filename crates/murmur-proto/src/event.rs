@@ -1,0 +1,126 @@
+//! Contents of the replicated log. Variants and fields may only be appended,
+//! because older entries must stay readable.
+
+use murmur_core::{Address, Label, MachineId, Policy};
+use serde::{Deserialize, Serialize};
+
+/// After this many messages between agents without a user, one must approve.
+pub const MAX_HOPS: u8 = 16;
+
+/// A log position. It is unique in the session, so it also identifies a message.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+pub struct EntryId {
+    pub author: MachineId,
+    pub sequence: u64,
+}
+
+/// Who wrote a message. The machine is always the log entry's author, so it is
+/// not repeated here where it could disagree.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Sender {
+    User,
+    Agent(Label),
+}
+
+/// A file, identified by the BLAKE3 hash of its contents.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Attachment {
+    pub hash: [u8; 32],
+    pub size: u64,
+    /// A display name chosen by the sender. Never use it as a path.
+    pub name: String,
+    pub media_type: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Message {
+    pub from: Sender,
+    /// The receiving agent, by the names known when it was sent.
+    pub to: Address,
+    /// The receiving machine. Decides delivery, whatever it is called now.
+    pub machine: MachineId,
+    /// Set if it was sent to a whole team.
+    pub team: Option<Label>,
+    pub text: String,
+    pub attachments: Vec<Attachment>,
+    pub reply_to: Option<EntryId>,
+    /// Messages between agents since a user was last involved.
+    pub hops: u8,
+}
+
+/// Where a message is on its way to the agent.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Delivery {
+    /// Waiting on the sender for the other machine.
+    Queued,
+    /// On the other machine, held for the agent's next turn.
+    Received,
+    /// Cleared to wake the agent now.
+    Ready,
+    AwaitingApproval,
+    Delivered,
+    Rejected,
+    Expired,
+}
+
+impl Delivery {
+    pub fn is_final(self) -> bool {
+        matches!(self, Self::Delivered | Self::Rejected | Self::Expired)
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Event {
+    Message(Message),
+    /// Written by the receiving machine.
+    Progress {
+        message: EntryId,
+        state: Delivery,
+    },
+    /// Text put on the shared clipboard.
+    ClipText(String),
+    /// Files or images put on the shared clipboard.
+    ClipFiles(Vec<Attachment>),
+    MachineJoined {
+        machine: MachineId,
+        name: Label,
+    },
+    /// Final: a removed machine must join again with a new key.
+    /// Entries it wrote after `last` are ignored by every machine.
+    MachineRemoved {
+        machine: MachineId,
+        last: u64,
+    },
+    /// Adds an agent to a team or takes it out. The latest change wins.
+    TeamChanged {
+        team: Label,
+        machine: MachineId,
+        agent: Label,
+        member: bool,
+    },
+    /// The latest name wins.
+    MachineRenamed {
+        machine: MachineId,
+        name: Label,
+    },
+    /// An answer given on another machine. The receiving machine uses the first
+    /// one that reaches it.
+    Decision {
+        message: EntryId,
+        allow: bool,
+    },
+    /// A receive policy set from another machine, for one agent or for all.
+    PolicySet {
+        machine: MachineId,
+        agent: Option<Label>,
+        policy: Option<Policy>,
+    },
+    /// An agent taken out of the swarm from another machine.
+    AgentDismissed {
+        machine: MachineId,
+        agent: Label,
+    },
+}

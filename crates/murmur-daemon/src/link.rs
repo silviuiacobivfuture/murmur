@@ -1,0 +1,176 @@
+//! One connection to another machine, from its start to its end.
+
+use std::{
+    sync::{Arc, atomic::Ordering},
+    time::{Duration, Instant},
+};
+
+use murmur_net::{NetError, Peer};
+use murmur_proto::{Greeting, Outdated};
+use tokio::time::{sleep, timeout};
+
+use crate::{
+    DaemonError,
+    exchange::{Known, receive_changes, send_changes},
+    files,
+    hold::{USEFUL, is_lasting},
+    host::{hear, say},
+    hub::{Hub, Link, lock},
+};
+
+/// Two machines that dial each other at once must agree on which connection to
+/// keep. After this long, a new connection means the old one is dead.
+const SIMULTANEOUS: Duration = Duration::from_secs(4);
+const GREETING_TIMEOUT: Duration = Duration::from_secs(10);
+/// A removed machine is told so, but keeps its connection no longer than this.
+pub(crate) const GOODBYE: Duration = Duration::from_secs(2);
+
+/// Adopts a connection to a member and serves it on its own task.
+pub(crate) fn start(hub: &Arc<Hub>, peer: Peer, dialled: bool) {
+    {
+        let mut links = lock(&hub.links);
+        if let Some(current) = links.get(&peer.id) {
+            let should_be_dialled = hub.key.id() < peer.id;
+            let replace = current.since.elapsed() > SIMULTANEOUS
+                || current.peer.connection.close_reason().is_some()
+                || (dialled == should_be_dialled && current.dialled != should_be_dialled);
+            if !replace {
+                peer.connection.close(0_u32.into(), b"duplicate");
+                return;
+            }
+            current.peer.connection.close(0_u32.into(), b"replaced");
+        }
+        let link = Link {
+            peer: peer.clone(),
+            since: Instant::now(),
+            dialled,
+            greeted: false,
+            clock: None,
+        };
+        links.insert(peer.id, link);
+    }
+    hub.found(peer.id, peer.connection.remote_address());
+    hub.changed();
+    let task_hub = hub.clone();
+    hub.spawn(async move {
+        let result = serve(&task_hub, &peer).await;
+        finish(&task_hub, &peer, result.err());
+    });
+}
+
+/// Closes a connection, and decides when to try again.
+fn finish(hub: &Hub, peer: &Peer, error: Option<DaemonError>) {
+    let problem = match error {
+        Some(DaemonError::Net(NetError::Lost(_) | NetError::Unreachable)) => {
+            // The other machine may have said why it closed the connection.
+            let end = peer.end().map(DaemonError::Net);
+            end.filter(is_lasting)
+        }
+        other => other,
+    };
+    if let Some(DaemonError::Net(NetError::Outdated { here })) = problem {
+        peer.close_outdated(here);
+    }
+    peer.connection.close(0_u32.into(), b"");
+
+    let stable = peer.connection.stable_id();
+    let ended = {
+        let mut links = lock(&hub.links);
+        let is_current = links
+            .get(&peer.id)
+            .is_some_and(|link| link.peer.connection.stable_id() == stable);
+        is_current.then(|| links.remove(&peer.id)).flatten()
+    };
+    if problem == Some(DaemonError::Removed) {
+        if !hub.told_removed.swap(true, Ordering::Relaxed) {
+            hub.problem(&DaemonError::Removed);
+        }
+    } else if let Some(link) = ended {
+        hold_off(hub, peer, problem, link.since.elapsed());
+    }
+    hub.changed();
+    hub.look.notify_one();
+}
+
+/// Waits before the next attempt unless the connection was useful, and shows a
+/// new problem once.
+fn hold_off(hub: &Hub, peer: &Peer, problem: Option<DaemonError>, lasted: Duration) {
+    let others_accept = lock(&hub.links).values().any(|link| link.greeted);
+    let refused = |problem: &Option<DaemonError>| {
+        matches!(problem, Some(DaemonError::Net(NetError::NotMember)))
+    };
+    let show = {
+        let mut holds = lock(&hub.holds);
+        if lasted >= USEFUL {
+            holds.remove(&peer.id);
+            if problem.is_none() {
+                return;
+            }
+        }
+        let known = holds
+            .values()
+            .any(|hold| hold.told && refused(&hold.problem));
+        let hold = holds.entry(peer.id).or_default();
+        let is_new = problem.is_some();
+        hold.fail(problem, Instant::now());
+        // While another machine accepts this one, a refusal only means that
+        // the refusing machine has some catching up to do.
+        let quiet = refused(&hold.problem) && (known || others_accept);
+        let show = is_new && !hold.told && !quiet;
+        hold.told |= show;
+        show.then(|| hold.problem.clone()).flatten()
+    };
+    if let Some(problem) = show {
+        hub.problem(&problem.about(hub.machine_name(peer.id)));
+    }
+}
+
+async fn serve(hub: &Arc<Hub>, peer: &Peer) -> Result<(), DaemonError> {
+    let known = Known::default();
+    let greeted = timeout(GREETING_TIMEOUT, greet(peer)).await;
+    let (send, receive) = greeted.map_err(|_| NetError::Unreachable)??;
+    tokio::select! {
+        result = send_changes(hub, peer, &known, send) => result,
+        result = receive_changes(hub, peer, &known, receive) => result,
+        result = answer_files(hub, peer) => result,
+        // Ends the connection even if the other machine stops reading.
+        () = async { removed(hub, peer).await; sleep(GOODBYE).await } => Ok(()),
+    }
+}
+
+/// Opens the streams for messages, and agrees on a protocol. There is only one
+/// so far, so the version chosen does not matter yet.
+async fn greet(peer: &Peer) -> Result<(quinn::SendStream, quinn::RecvStream), DaemonError> {
+    let mut send = peer.connection.open_uni().await.map_err(NetError::from)?;
+    // A higher priority keeps messages ahead of file contents.
+    let _ = send.set_priority(1);
+    say(&mut send, &Greeting::OWN).await?;
+    let mut receive = peer.connection.accept_uni().await.map_err(NetError::from)?;
+    let theirs: Greeting = hear(&mut receive).await?;
+    match Greeting::OWN.agree(theirs) {
+        Ok(_) => Ok((send, receive)),
+        Err(outdated) => {
+            let here = outdated == Outdated::This;
+            Err(NetError::Outdated { here }.into())
+        }
+    }
+}
+
+/// Completes once the other machine is no longer trusted.
+async fn removed(hub: &Hub, peer: &Peer) {
+    let mut changes = hub.changes.subscribe();
+    loop {
+        changes.borrow_and_update();
+        if !hub.trusts(peer.id) || changes.changed().await.is_err() {
+            return;
+        }
+    }
+}
+
+/// Serves files only for as long as the other machine is trusted.
+async fn answer_files(hub: &Arc<Hub>, peer: &Peer) -> Result<(), DaemonError> {
+    tokio::select! {
+        result = files::answer_requests(hub, peer) => result,
+        () = removed(hub, peer) => std::future::pending().await,
+    }
+}

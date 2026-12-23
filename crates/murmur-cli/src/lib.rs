@@ -1,0 +1,127 @@
+//! The `murmur` command line: a thin client of the daemon.
+//!
+//! The binary calls `run` with its arguments and the commands it adds itself.
+
+mod args;
+mod ask;
+mod check;
+mod commands;
+mod daemon;
+mod env;
+mod error;
+mod explain;
+mod help;
+mod ids;
+mod json;
+mod look;
+mod service;
+mod table;
+mod text;
+
+use std::{ffi::OsString, future::Future, pin::Pin};
+
+use clap::{ArgMatches, CommandFactory, FromArgMatches, error::ErrorKind};
+
+pub use ask::Ask;
+pub use check::{Check, Claude, Desktop, Facts, Host, Level, Port, judge};
+pub use env::{Env, data_folder};
+pub use error::{CliError, exit};
+pub use explain::{Explanation, all as explanations, find as explanation};
+pub use service::{Manager, Ran, Service, System, Tools, launch_agent, logon_task, systemd_unit};
+
+type Run = Box<dyn FnOnce(ArgMatches) -> Pin<Box<dyn Future<Output = u8>>>>;
+
+/// A command that the binary provides, such as `murmur daemon`.
+pub struct Extra {
+    command: clap::Command,
+    run: Run,
+}
+
+impl Extra {
+    /// `run` receives the command's own arguments and returns the exit code.
+    pub fn new<F, T>(command: clap::Command, run: F) -> Self
+    where
+        F: FnOnce(ArgMatches) -> T + 'static,
+        T: Future<Output = u8> + 'static,
+    {
+        Self {
+            command,
+            run: Box::new(|matches| Box::pin(run(matches))),
+        }
+    }
+}
+
+/// Runs one command and returns the process's exit code. `args` starts with
+/// the program's name.
+pub async fn run(args: impl IntoIterator<Item = OsString>, extras: Vec<Extra>) -> u8 {
+    run_with(args, extras, &mut Env::real()).await
+}
+
+/// As `run`, with a chosen environment.
+pub async fn run_with(
+    args: impl IntoIterator<Item = OsString>,
+    extras: Vec<Extra>,
+    env: &mut Env,
+) -> u8 {
+    let args: Vec<OsString> = args.into_iter().collect();
+    let options = args.iter().take_while(|arg| *arg != "--");
+    env.json |= options.into_iter().any(|arg| arg == "--json");
+
+    let mut command = args::Cli::command();
+    for extra in &extras {
+        command = command.subcommand(extra.command.clone());
+    }
+    let secret = handles_secrets(&args);
+    let matches = match help::grouped(command).try_get_matches_from(args) {
+        Ok(matches) => matches,
+        Err(error) => return stopped(env, &error, secret),
+    };
+    if let Some((name, inner)) = matches.subcommand()
+        && let Some(extra) = extras.into_iter().find(|e| e.command.get_name() == name)
+    {
+        return (extra.run)(inner.clone()).await;
+    }
+    let result = match args::Cli::from_arg_matches(&matches) {
+        Ok(cli) => commands::run(cli.command, env).await,
+        Err(error) => return stopped(env, &error, secret),
+    };
+    result.unwrap_or_else(|error| {
+        env.report(&error);
+        error.exit_code()
+    })
+}
+
+/// Whether a stray argument may be a password or PIN.
+fn handles_secrets(args: &[OsString]) -> bool {
+    let command = args.iter().skip(1).find_map(|arg| {
+        let arg = arg.to_str()?;
+        (!arg.starts_with('-')).then_some(arg)
+    });
+    matches!(command, Some("setup" | "join" | "session" | "pin"))
+}
+
+/// Handles help and version requests, and arguments that make no sense.
+fn stopped(env: &mut Env, error: &clap::Error, secret: bool) -> u8 {
+    let styled = error.render();
+    match error.kind() {
+        ErrorKind::DisplayHelp | ErrorKind::DisplayVersion => {
+            let text = if env.out_color {
+                styled.ansi().to_string()
+            } else {
+                styled.to_string()
+            };
+            match env.print(&text) {
+                Ok(()) => exit::OK,
+                Err(error) => error.exit_code(),
+            }
+        }
+        ErrorKind::DisplayHelpOnMissingArgumentOrSubcommand if !env.json => {
+            env.note(&styled.to_string());
+            exit::USAGE
+        }
+        _ => {
+            env.report(&help::usage_error(error, secret));
+            exit::USAGE
+        }
+    }
+}

@@ -1,0 +1,22 @@
+[package]
+name = "murmur-client"
+description = "Local connection between the murmur daemon and its clients."
+version.workspace = true
+license.workspace = true
+publish = false
+edition.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+murmur-core.workspace = true
+murmur-proto.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tokio = { workspace = true, features = ["io-util", "net", "time"] }
+
+[dev-dependencies]
+tempfile = "3"
+tokio = { workspace = true, features = ["macros", "rt"] }
+
+[lints]
+workspace = true

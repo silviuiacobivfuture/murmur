@@ -1,0 +1,113 @@
+//! The background hook that wakes an idle Claude when a message arrives.
+
+use std::time::Duration;
+
+use murmur_client::{Client, ClientError};
+use murmur_proto::{Event, Item, Reply, Request};
+use tokio::time::{Instant, sleep, sleep_until};
+
+use crate::{Context, Output, context::within, frame, hook::Input, instances};
+
+/// How long one hook waits. It ends just before the timeout in hooks.json, so
+/// that Claude Code never stops it while it is taking a message. Messages that
+/// arrive later stay queued for the agent's next turn.
+pub const WAIT_LIMIT: Duration = Duration::from_secs(86_400 - 60);
+
+/// Claude Code shows stderr to Claude and starts a turn on this exit code.
+const WAKE: u8 = 2;
+const STOP_REPORTED: Duration = Duration::from_millis(50);
+const FIRST_PAUSE: Duration = Duration::from_millis(250);
+const LONGEST_PAUSE: Duration = Duration::from_secs(30);
+/// Connections that break this quickly, this often, will not get better.
+const SHORT_WAIT: Duration = Duration::from_secs(10);
+const MAX_SHORT_WAITS: u32 = 20;
+
+pub(crate) async fn wait(input: &Input, context: &Context) -> Output {
+    let started = Instant::now();
+    let messages = tokio::select! {
+        messages = next_messages(input, context) => messages,
+        () = sleep(WAIT_LIMIT) => None,
+        // Otherwise it would take messages that no one reads.
+        () = instances::claude_ended(context) => None,
+    };
+    let Some(items) = messages else {
+        return Output::default();
+    };
+    let shown = frame::messages(&items, frame::HOOK_BUDGET);
+    if shown.is_empty() {
+        return Output::default();
+    }
+    // The first Stop hook runs at the same time and must not report last.
+    sleep_until(started + STOP_REPORTED).await;
+    start_turn(input, context, &items).await;
+    Output {
+        stderr: format!(
+            "murmur woke you because a message arrived.\n{shown}\
+             To answer, call murmur's send tool with the sender as `to` and the id as \
+             `reply_to`. If no answer is needed, just finish.\n"
+        ),
+        code: WAKE,
+        ..Output::default()
+    }
+}
+
+/// Waits through restarts of the daemon. `None` means there is nothing more to
+/// wait for: a newer hook took over, or this instance is not enabled.
+async fn next_messages(input: &Input, context: &Context) -> Option<Vec<Item>> {
+    let request = Request::Wait {
+        claude_session: input.session_id.clone(),
+    };
+    let mut was_connected = false;
+    let mut short_waits = 0;
+    let mut pause = FIRST_PAUSE;
+    loop {
+        let started = Instant::now();
+        match attempt(input, context, &request, &mut was_connected).await {
+            Ok(Reply::Items { items }) if !items.is_empty() => return Some(items),
+            Ok(_) | Err(ClientError::Refused(_)) => return None,
+            Err(_) if !was_connected => return None,
+            Err(ClientError::NotRunning) => {}
+            Err(_) if started.elapsed() >= SHORT_WAIT => {
+                short_waits = 0;
+                pause = FIRST_PAUSE;
+            }
+            Err(_) => short_waits += 1,
+        }
+        if short_waits >= MAX_SHORT_WAITS {
+            return None;
+        }
+        sleep_until(Instant::now() + pause).await;
+        pause = (pause * 2).min(LONGEST_PAUSE);
+    }
+}
+
+async fn attempt(
+    input: &Input,
+    context: &Context,
+    request: &Request,
+    was_connected: &mut bool,
+) -> Result<Reply, ClientError> {
+    let mut client = Client::connect(&context.socket).await?;
+    if std::mem::replace(was_connected, true) {
+        // A restarted daemon takes every agent for offline.
+        client
+            .request(&input.turn(false, false, Some(input.outcome())))
+            .await?;
+    }
+    client.request(request).await
+}
+
+/// Being woken is not a prompt, so no other hook reports this turn.
+async fn start_turn(input: &Input, context: &Context, items: &[Item]) {
+    let sender = items.iter().find_map(|item| match &item.event {
+        Event::Message(message) => Some(frame::sender(item, message)),
+        _ => None,
+    });
+    let activity = format!("Reading a message from {}", sender.unwrap_or_default());
+    let turn = input.turn(true, false, Some(activity));
+    let _ = within(Duration::from_secs(1), async {
+        let mut client = Client::connect(&context.socket).await?;
+        Ok(client.request(&turn).await?)
+    })
+    .await;
+}

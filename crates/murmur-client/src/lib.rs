@@ -1,0 +1,42 @@
+//! Local connection between the murmur daemon and its clients: one JSON value
+//! per line, over a Unix socket or a Windows named pipe.
+
+mod error;
+mod lines;
+mod socket;
+
+use murmur_proto::{Reply, Request};
+
+pub use error::ClientError;
+pub use lines::Lines;
+pub use socket::{Listener, Stream, default_path};
+
+/// A client's connection to the daemon.
+pub struct Client {
+    lines: Lines<Stream>,
+}
+
+impl Client {
+    pub async fn connect(path: &std::path::Path) -> Result<Self, ClientError> {
+        let stream = socket::connect(path).await?;
+        Ok(Self {
+            lines: Lines::new(stream),
+        })
+    }
+
+    /// Sends a request and waits for its reply. A failure reported by the
+    /// daemon is returned as an error.
+    pub async fn request(&mut self, request: &Request) -> Result<Reply, ClientError> {
+        self.lines.write(request).await?;
+        self.next().await
+    }
+
+    /// Waits for the next reply after `Request::Subscribe`.
+    pub async fn next(&mut self) -> Result<Reply, ClientError> {
+        match self.lines.read().await? {
+            Some(Reply::Failed(failure)) => Err(ClientError::Refused(failure)),
+            Some(reply) => Ok(reply),
+            None => Err(ClientError::Disconnected),
+        }
+    }
+}

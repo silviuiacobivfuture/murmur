@@ -1,0 +1,283 @@
+//! Opens and accepts connections, and decides who may do what on them.
+
+use std::{net::SocketAddr, sync::Arc, time::Duration};
+
+use murmur_core::MachineId;
+use quinn::{
+    Connection, IdleTimeout, MtuDiscoveryConfig, TransportConfig, VarInt,
+    crypto::rustls::{HandshakeData, QuicClientConfig, QuicServerConfig},
+};
+use rustls::{
+    client::{AlwaysResolvesClientRawPublicKeys, Resumption},
+    crypto::CryptoProvider,
+    pki_types::CertificateDer,
+    server::AlwaysResolvesServerRawPublicKeys,
+    version::TLS13,
+};
+
+use crate::{MachineKey, NetError, identity::machine_id, verify::KeyVerifier};
+
+const ALPN_MEMBER: &[u8] = b"murmur/1";
+const ALPN_PAIR: &[u8] = b"murmur-pair/1";
+pub(crate) const CLOSE_NOT_MEMBER: u32 = 1;
+/// The side that receives this code must be updated.
+pub(crate) const CLOSE_UPDATE_RECEIVER: u32 = 2;
+/// The side that sends this code must be updated.
+pub(crate) const CLOSE_UPDATE_SENDER: u32 = 3;
+
+const KEEP_ALIVE: Duration = Duration::from_secs(5);
+const IDLE_TIMEOUT_MILLIS: u32 = 15_000;
+/// Largest UDP payload that fits the tailnet's 1280-byte packets over IPv6.
+const TAILNET_PAYLOAD: u16 = 1232;
+const STREAM_WINDOW: u32 = 8 * 1024 * 1024;
+const CONNECTION_WINDOW: u32 = 32 * 1024 * 1024;
+/// What anyone may make this machine buffer. Members get more once known.
+const STRANGER_WINDOW: u32 = 2 * 1024 * 1024;
+/// Streams a peer may have open at once: one for messages, one for each file.
+const MESSAGE_STREAMS: u32 = 2;
+const FILE_STREAMS: u32 = 32;
+/// Wi-Fi and the tailnet reorder packets. With the usual thresholds, 3 packets
+/// and 9/8 of a round trip, late packets count as lost and halve the speed.
+const REORDERED_PACKETS: u32 = 64;
+const REORDERED_ROUND_TRIPS: f32 = 2.0;
+
+/// Current session membership.
+pub trait Members: Send + Sync + 'static {
+    fn contains(&self, machine: &MachineId) -> bool;
+}
+
+/// A connection to a machine that has proved it holds the key `id`.
+#[derive(Debug, Clone)]
+pub struct Peer {
+    pub id: MachineId,
+    pub connection: Connection,
+}
+
+impl Peer {
+    fn new(connection: Connection) -> Result<Self, NetError> {
+        let id = connection
+            .peer_identity()
+            .and_then(|identity| identity.downcast::<Vec<CertificateDer<'static>>>().ok())
+            .and_then(|chain| machine_id(chain.first()?))
+            .ok_or(NetError::WrongMachine)?;
+        Ok(Self { id, connection })
+    }
+
+    /// Lets a member send at full speed.
+    fn trusted(self) -> Self {
+        self.connection.set_receive_window(CONNECTION_WINDOW.into());
+        self
+    }
+
+    /// Closes the connection because the two versions share no protocol, and
+    /// tells the other machine which of them is too old.
+    pub fn close_outdated(&self, here: bool) {
+        let code = if here {
+            CLOSE_UPDATE_SENDER
+        } else {
+            CLOSE_UPDATE_RECEIVER
+        };
+        self.connection.close(code.into(), b"");
+    }
+
+    /// Why the connection ended, if it has. More exact than an error from one
+    /// of its streams.
+    pub fn end(&self) -> Option<NetError> {
+        self.connection.close_reason().map(NetError::from)
+    }
+
+    /// A value only the two ends of this connection know. It ties password
+    /// pairing to this connection.
+    pub fn channel_binding(&self) -> Result<[u8; 32], NetError> {
+        let mut binding = [0; 32];
+        self.connection
+            .export_keying_material(&mut binding, b"EXPORTER-murmur-pair", b"")
+            .map_err(|_| NetError::Lost("the secure channel is not ready".into()))?;
+        Ok(binding)
+    }
+}
+
+/// An authenticated incoming connection.
+#[derive(Debug)]
+pub enum Accepted {
+    /// Enrolled in the session.
+    Member(Peer),
+    /// Not trusted. May only attempt password pairing.
+    Joiner(Peer),
+}
+
+/// An incoming connection whose handshake has not finished. Complete each one
+/// on its own task so a slow peer cannot hold up the others.
+pub struct Handshake {
+    incoming: quinn::Incoming,
+    members: Arc<dyn Members>,
+}
+
+impl Handshake {
+    pub fn address(&self) -> SocketAddr {
+        self.incoming.remote_address()
+    }
+
+    /// Asks the other side to show that it really is at its address, which
+    /// costs nothing here. Returns the handshake if it already did.
+    pub fn prove_address(self) -> Option<Self> {
+        if self.incoming.remote_address_validated() {
+            return Some(self);
+        }
+        // It tries again with the proof, as a new handshake.
+        let _ = self.incoming.retry();
+        None
+    }
+
+    pub async fn complete(self) -> Result<Accepted, NetError> {
+        let connection = self.incoming.await?;
+        let protocol = connection
+            .handshake_data()
+            .and_then(|data| data.downcast::<HandshakeData>().ok())
+            .and_then(|data| data.protocol);
+        let peer = Peer::new(connection)?;
+        if protocol.as_deref() == Some(ALPN_PAIR) {
+            return Ok(Accepted::Joiner(peer));
+        }
+        if protocol.as_deref() == Some(ALPN_MEMBER) && self.members.contains(&peer.id) {
+            return Ok(Accepted::Member(peer.trusted()));
+        }
+        peer.connection.close(CLOSE_NOT_MEMBER.into(), b"");
+        Err(NetError::NotMember)
+    }
+}
+
+pub struct Endpoint {
+    inner: quinn::Endpoint,
+    key: MachineKey,
+    provider: Arc<CryptoProvider>,
+    transport: Arc<TransportConfig>,
+    members: Arc<dyn Members>,
+}
+
+impl Endpoint {
+    /// Must be called within a Tokio runtime.
+    pub fn bind(
+        address: SocketAddr,
+        key: MachineKey,
+        members: Arc<dyn Members>,
+    ) -> Result<Self, NetError> {
+        let provider = Arc::new(rustls::crypto::aws_lc_rs::default_provider());
+        let transport = Arc::new(transport());
+        let server = server_config(&key, &provider, transport.clone())?;
+        let inner = quinn::Endpoint::server(server, address)
+            .map_err(|error| NetError::Bind(format!("{address}: {error}")))?;
+        Ok(Self {
+            inner,
+            key,
+            provider,
+            transport,
+            members,
+        })
+    }
+
+    pub fn local_address(&self) -> Result<SocketAddr, NetError> {
+        self.inner
+            .local_addr()
+            .map_err(|error| NetError::Bind(error.to_string()))
+    }
+
+    /// Returns `None` once the endpoint is closed.
+    pub async fn accept(&self) -> Option<Handshake> {
+        Some(Handshake {
+            incoming: self.inner.accept().await?,
+            members: self.members.clone(),
+        })
+    }
+
+    /// Connects to an enrolled machine and checks that it is that machine.
+    pub async fn connect(&self, address: SocketAddr, id: MachineId) -> Result<Peer, NetError> {
+        let peer = self.dial(address, ALPN_MEMBER, Some(id)).await?;
+        Ok(peer.trusted())
+    }
+
+    /// Connects to a machine not yet trusted, for password pairing only.
+    pub async fn connect_to_pair(&self, address: SocketAddr) -> Result<Peer, NetError> {
+        self.dial(address, ALPN_PAIR, None).await
+    }
+
+    async fn dial(
+        &self,
+        address: SocketAddr,
+        alpn: &[u8],
+        expected: Option<MachineId>,
+    ) -> Result<Peer, NetError> {
+        let mut tls = rustls::ClientConfig::builder_with_provider(self.provider.clone())
+            .with_protocol_versions(&[&TLS13])
+            .map_err(|_| NetError::InvalidKey)?
+            .dangerous()
+            .with_custom_certificate_verifier(KeyVerifier::new(self.provider.clone(), expected))
+            .with_client_cert_resolver(Arc::new(AlwaysResolvesClientRawPublicKeys::new(
+                self.key.certified(),
+            )));
+        tls.alpn_protocols = vec![alpn.to_vec()];
+        tls.resumption = Resumption::disabled();
+        let crypto = QuicClientConfig::try_from(tls).map_err(|_| NetError::InvalidKey)?;
+        let mut config = quinn::ClientConfig::new(Arc::new(crypto));
+        config.transport_config(self.transport.clone());
+        let connection = self
+            .inner
+            .connect_with(config, address, "murmur")
+            .map_err(|error| NetError::Lost(error.to_string()))?
+            .await
+            .map_err(|error| match error {
+                // Raised by our own verifier when the key is not the expected one.
+                quinn::ConnectionError::TransportError(_) if expected.is_some() => {
+                    NetError::WrongMachine
+                }
+                other => other.into(),
+            })?;
+        Peer::new(connection)
+    }
+
+    /// Closes every connection and waits for peers to be told.
+    pub async fn close(&self) {
+        self.inner.close(VarInt::from_u32(0), b"");
+        self.inner.wait_idle().await;
+    }
+}
+
+fn server_config(
+    key: &MachineKey,
+    provider: &Arc<CryptoProvider>,
+    transport: Arc<TransportConfig>,
+) -> Result<quinn::ServerConfig, NetError> {
+    let mut tls = rustls::ServerConfig::builder_with_provider(provider.clone())
+        .with_protocol_versions(&[&TLS13])
+        .map_err(|_| NetError::InvalidKey)?
+        .with_client_cert_verifier(KeyVerifier::new(provider.clone(), None))
+        .with_cert_resolver(Arc::new(AlwaysResolvesServerRawPublicKeys::new(
+            key.certified(),
+        )));
+    tls.alpn_protocols = vec![ALPN_MEMBER.to_vec(), ALPN_PAIR.to_vec()];
+    tls.send_tls13_tickets = 0;
+    let crypto = QuicServerConfig::try_from(tls).map_err(|_| NetError::InvalidKey)?;
+    let mut config = quinn::ServerConfig::with_crypto(Arc::new(crypto));
+    config.transport_config(transport);
+    Ok(config)
+}
+
+fn transport() -> TransportConfig {
+    let mut discovery = MtuDiscoveryConfig::default();
+    discovery.upper_bound(TAILNET_PAYLOAD);
+    let mut config = TransportConfig::default();
+    config
+        .keep_alive_interval(Some(KEEP_ALIVE))
+        .max_idle_timeout(Some(IdleTimeout::from(VarInt::from_u32(
+            IDLE_TIMEOUT_MILLIS,
+        ))))
+        .mtu_discovery_config(Some(discovery))
+        .stream_receive_window(STREAM_WINDOW.into())
+        .receive_window(STRANGER_WINDOW.into())
+        .max_concurrent_uni_streams(MESSAGE_STREAMS.into())
+        .max_concurrent_bidi_streams(FILE_STREAMS.into())
+        .send_window(CONNECTION_WINDOW.into())
+        .packet_threshold(REORDERED_PACKETS)
+        .time_threshold(REORDERED_ROUND_TRIPS);
+    config
+}

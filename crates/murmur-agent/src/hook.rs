@@ -1,0 +1,286 @@
+//! Claude Code hooks. They must never block or break Claude, so every failure
+//! ends in silence, and every wait for the daemon is short.
+
+use std::{io::Read, str::FromStr, time::Duration};
+
+use murmur_client::Client;
+use murmur_proto::{Reply, Request};
+use serde::Deserialize;
+use serde_json::json;
+
+use crate::{
+    AgentError, Context, Output,
+    context::within,
+    frame,
+    identity::identify,
+    instances::{self, Note},
+    overview, text, wait,
+};
+
+const LIMIT: Duration = Duration::from_secs(2);
+/// Claude Code gives hooks little time while it exits.
+const END_LIMIT: Duration = Duration::from_millis(500);
+const MAX_INPUT: u64 = 32 * 1024 * 1024;
+
+/// The events in the plugin's hooks.json.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum HookEvent {
+    SessionStart,
+    UserPromptSubmit,
+    Stop,
+    /// The second `Stop` hook, which waits in the background for a message.
+    Wait,
+    StopFailure,
+    Interrupt,
+    SessionEnd,
+}
+
+impl FromStr for HookEvent {
+    type Err = ();
+
+    fn from_str(value: &str) -> Result<Self, ()> {
+        Ok(match value {
+            "session-start" => Self::SessionStart,
+            "user-prompt-submit" => Self::UserPromptSubmit,
+            "stop" => Self::Stop,
+            "wait" => Self::Wait,
+            "stop-failure" => Self::StopFailure,
+            "interrupt" => Self::Interrupt,
+            "session-end" => Self::SessionEnd,
+            _ => return Err(()),
+        })
+    }
+}
+
+/// The fields murmur uses. Any event may carry a title, though Claude Code
+/// documents it only for `SessionStart` and `UserPromptSubmit`.
+#[derive(Debug, Default, Deserialize)]
+#[serde(default)]
+pub(crate) struct Input {
+    pub(crate) session_id: String,
+    pub(crate) session_title: Option<String>,
+    source: String,
+    reason: String,
+    prompt: String,
+    last_assistant_message: Option<String>,
+}
+
+impl Input {
+    pub(crate) fn title(&self) -> Option<&str> {
+        self.session_title
+            .as_deref()
+            .filter(|title| !title.trim().is_empty())
+    }
+
+    pub(crate) fn turn(&self, working: bool, by_user: bool, activity: Option<String>) -> Request {
+        Request::Turn {
+            claude_session: self.session_id.clone(),
+            working,
+            by_user,
+            activity,
+            title: self.title().map(Into::into),
+        }
+    }
+
+    pub(crate) fn outcome(&self) -> String {
+        text::headline(self.last_assistant_message.as_deref().unwrap_or_default())
+    }
+}
+
+/// `murmur hook <event>`: reads the hook's input from stdin. An unknown event,
+/// as a newer plugin might send, does nothing.
+pub async fn run_hook(event: &str, context: &Context) -> Output {
+    let stdin = std::io::stdin();
+    if std::io::IsTerminal::is_terminal(&stdin) {
+        return Output {
+            stderr: "`murmur hook` is run by Claude Code. Install the plugin to use it.\n".into(),
+            ..Output::default()
+        };
+    }
+    let mut input = Vec::new();
+    match (
+        event.parse(),
+        stdin.lock().take(MAX_INPUT).read_to_end(&mut input),
+    ) {
+        (Ok(event), Ok(_)) => handle_hook(event, &input, context).await,
+        _ => Output::default(),
+    }
+}
+
+/// As `run_hook`, with the input given.
+pub async fn handle_hook(event: HookEvent, input: &[u8], context: &Context) -> Output {
+    let Ok(input) = serde_json::from_slice::<Input>(input) else {
+        return Output::default();
+    };
+    if input.session_id.is_empty() {
+        return Output::default();
+    }
+    let done = match event {
+        HookEvent::SessionStart => session_start(&input, context).await,
+        HookEvent::UserPromptSubmit => prompt(&input, context).await,
+        HookEvent::Stop => report(&input, context, input.outcome()).await,
+        HookEvent::StopFailure => report(&input, context, "Stopped by an error".into()).await,
+        HookEvent::Interrupt => report(&input, context, "Interrupted by the user".into()).await,
+        HookEvent::Wait => Ok(wait::wait(&input, context).await),
+        HookEvent::SessionEnd => {
+            if !matches!(input.reason.as_str(), "clear" | "resume") {
+                instances::remove(context);
+            }
+            ended(&input, context).await
+        }
+    };
+    done.unwrap_or_default()
+}
+
+async fn ended(input: &Input, context: &Context) -> Result<Output, AgentError> {
+    let request = Request::AgentOffline {
+        claude_session: input.session_id.clone(),
+    };
+    within(END_LIMIT, async {
+        let mut client = Client::connect(&context.socket).await?;
+        Ok(client.request(&request).await?)
+    })
+    .await?;
+    Ok(Output::default())
+}
+
+async fn session_start(input: &Input, context: &Context) -> Result<Output, AgentError> {
+    let found = within(LIMIT, async {
+        let mut client = Client::connect(&context.socket).await?;
+        // Compaction happens during a turn. Otherwise Claude waits for a prompt.
+        let working = input.source == "compact";
+        client.request(&input.turn(working, false, None)).await?;
+        identify(&mut client, &input.session_id).await
+    })
+    .await;
+    note(input, context, found.is_ok());
+    let identity = found?;
+    let me = &identity.address;
+    let others = identity
+        .status
+        .machines
+        .iter()
+        .flat_map(|machine| &machine.agents)
+        .count()
+        .saturating_sub(1);
+    let context = format!(
+        "murmur: you are the agent {me}. {} Other agents in the session: {others}. \
+         murmur's status tool lists them, and its messaging skill explains how to work \
+         with them. The user may rename you, so look up your address when you need it.",
+        overview::policy(&identity.status, me),
+    );
+    Ok(add_context("SessionStart", &context))
+}
+
+async fn prompt(input: &Input, context: &Context) -> Result<Output, AgentError> {
+    let by_user = is_from_user(&input.prompt);
+    let activity = if by_user {
+        text::headline(&input.prompt)
+    } else {
+        "Handling a notification".into()
+    };
+    let turn = input.turn(true, by_user, Some(activity));
+    let received = within(LIMIT, async {
+        let mut client = Client::connect(&context.socket).await?;
+        client.request(&turn).await?;
+        match client
+            .request(&Request::Receive {
+                claude_session: input.session_id.clone(),
+            })
+            .await?
+        {
+            Reply::Items { items } => Ok(items),
+            _ => Err(AgentError::UnexpectedReply),
+        }
+    })
+    .await;
+    note(input, context, received.is_ok());
+    let messages = frame::messages(&received?, frame::HOOK_BUDGET);
+    if messages.is_empty() {
+        return Ok(Output::default());
+    }
+    let context = format!("New murmur messages, separate from the user's prompt:\n{messages}");
+    Ok(add_context("UserPromptSubmit", &context))
+}
+
+async fn report(input: &Input, context: &Context, activity: String) -> Result<Output, AgentError> {
+    let turn = input.turn(false, false, Some(activity));
+    within(LIMIT, async {
+        let mut client = Client::connect(&context.socket).await?;
+        Ok(client.request(&turn).await?)
+    })
+    .await?;
+    Ok(Output::default())
+}
+
+/// Instances that never used murmur leave no trace. An existing note is kept
+/// up to date, because it may be about the session this process was in before.
+fn note(input: &Input, context: &Context, enabled: bool) {
+    let calls_skill = input
+        .prompt
+        .lines()
+        .filter_map(|line| line.split_whitespace().next())
+        .any(|word| matches!(word, "/murmur" | "/murmur:murmur"));
+    if enabled || calls_skill || instances::read(context).is_some() {
+        let note = Note {
+            claude_session: input.session_id.clone(),
+            title: input.title().map(Into::into),
+        };
+        instances::write(context, &note);
+    }
+}
+
+/// Claude Code also submits prompts of its own, for example when a background
+/// task ends. They must not reset the limit on messages between agents.
+fn is_from_user(prompt: &str) -> bool {
+    const NOT_FROM_USER: [&str; 8] = [
+        "<system-reminder",
+        "<system-note",
+        "<task-notification",
+        "<cross-session-message",
+        "<agent-message",
+        "<wake",
+        "<relay",
+        "Stop hook",
+    ];
+    let start = prompt.trim_start();
+    // Some of them have a label in brackets first.
+    let tag = match start
+        .strip_prefix('[')
+        .and_then(|rest| rest.split_once(']'))
+    {
+        Some((label, rest)) if label.len() <= 80 => rest.trim_start(),
+        _ => start,
+    };
+    let is_internal = |text: &str| NOT_FROM_USER.iter().any(|name| text.starts_with(name));
+    !is_internal(start) && !is_internal(tag) && !prompt.contains("<murmur-message ")
+}
+
+fn add_context(event: &str, context: &str) -> Output {
+    let output = json!({
+        "hookSpecificOutput": { "hookEventName": event, "additionalContext": context }
+    });
+    Output {
+        stdout: format!("{output}\n"),
+        ..Output::default()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_the_user_counts_as_the_user() {
+        for prompt in ["Fix the login", "[draft] fix it", "<div> is not closed", ""] {
+            assert!(is_from_user(prompt), "{prompt:?}");
+        }
+        for prompt in [
+            "<task-notification>\n<task-id>1</task-id>",
+            " [agent] <cross-session-message from=\"x\">",
+            "Stop hook feedback: <murmur-message id=\"a-1\"",
+        ] {
+            assert!(!is_from_user(prompt), "{prompt:?}");
+        }
+    }
+}

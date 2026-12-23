@@ -1,0 +1,185 @@
+//! `murmur desktop`: turns what the daemon reports into notifications. It is a
+//! process of its own because a background service may have no display.
+
+use std::{
+    collections::HashSet,
+    fs::{File, OpenOptions, TryLockError},
+    path::PathBuf,
+    sync::mpsc,
+    time::Duration,
+};
+
+use clap::ArgMatches;
+use murmur_cli::exit;
+use murmur_client::{Client, ClientError};
+use murmur_desktop::{
+    bar::Bar,
+    notify::{Decision, Notifier, Options},
+};
+use murmur_proto::{Activity, EntryId, Failure, Reply, Request, Status};
+
+use crate::{Outcome, settings::Settings};
+
+/// The exit code when another one is running.
+pub const ALREADY: u8 = 5;
+const RETRY: Duration = Duration::from_secs(1);
+/// How long the daemon may take to answer a status bar.
+const BAR_PATIENCE: Duration = Duration::from_secs(1);
+
+/// Where notices wait that no channel could show.
+pub fn notices() -> PathBuf {
+    murmur_cli::data_folder().join("notices")
+}
+
+enum News {
+    Activity(Box<Activity>),
+    Status(Box<Status>),
+}
+
+pub async fn run(_: ArgMatches) -> Outcome {
+    let Some(_lock) = lock()? else {
+        return Ok(ALREADY);
+    };
+    let (news, incoming) = mpsc::channel();
+    let runtime = tokio::runtime::Handle::current();
+    // Notifying can block, so it has a thread of its own.
+    std::thread::spawn(move || show(&incoming, &runtime));
+    loop {
+        // The daemon may be starting, stopping or being updated.
+        let _ = follow(&news).await;
+        tokio::time::sleep(RETRY).await;
+    }
+}
+
+/// The system releases the lock if this process crashes.
+fn lock() -> Result<Option<File>, Failure> {
+    let path = murmur_client::default_path().with_file_name("desktop.lock");
+    let failed = |error: std::io::Error| Failure {
+        code: "desktop.lock".into(),
+        message: format!("{} could not be used", path.display()),
+        why: error.to_string(),
+        fix: "check the folder's permissions and free space".into(),
+    };
+    if let Some(folder) = path.parent() {
+        std::fs::create_dir_all(folder).map_err(failed)?;
+    }
+    let file = OpenOptions::new()
+        .create(true)
+        .write(true)
+        .truncate(false)
+        .open(&path)
+        .map_err(failed)?;
+    match file.try_lock() {
+        Ok(()) => Ok(Some(file)),
+        Err(TryLockError::WouldBlock) => Ok(None),
+        Err(TryLockError::Error(error)) => Err(failed(error)),
+    }
+}
+
+async fn follow(news: &mpsc::Sender<News>) -> Result<(), ClientError> {
+    let socket = murmur_client::default_path();
+    let mut stream = Client::connect(&socket).await?;
+    let mut client = Client::connect(&socket).await?;
+    stream.request(&Request::Subscribe).await?;
+    let send = |item| news.send(item).map_err(|_| ClientError::Disconnected);
+    // Approvals that arrived while nothing was listening still need an answer.
+    let mut known = HashSet::new();
+    let mut status = ask_status(&mut client).await?;
+    loop {
+        for item in &status.approvals {
+            if known.insert(item.id) {
+                send(News::Activity(Box::new(Activity::ApprovalNeeded(
+                    item.clone(),
+                ))))?;
+            }
+        }
+        send(News::Status(Box::new(status)))?;
+        status = loop {
+            match stream.next().await? {
+                Reply::Activity(Activity::StatusChanged) => break ask_status(&mut client).await?,
+                Reply::Activity(Activity::HistoryChanged) => {}
+                Reply::Activity(Activity::ApprovalNeeded(item)) => {
+                    if known.insert(item.id) {
+                        send(News::Activity(Box::new(Activity::ApprovalNeeded(item))))?;
+                    }
+                }
+                Reply::Activity(activity) => send(News::Activity(Box::new(activity)))?,
+                _ => return Err(ClientError::Malformed),
+            }
+        };
+    }
+}
+
+async fn ask_status(client: &mut Client) -> Result<Status, ClientError> {
+    match client.request(&Request::Status).await? {
+        Reply::Status(status) => Ok(status),
+        _ => Err(ClientError::Malformed),
+    }
+}
+
+fn show(incoming: &mpsc::Receiver<News>, runtime: &tokio::runtime::Handle) {
+    let runtime = runtime.clone();
+    let mut notifier = Notifier::new(options(), move |decision| {
+        runtime.spawn(decide(decision));
+    });
+    let mut waiting: HashSet<EntryId> = HashSet::new();
+    while let Ok(news) = incoming.recv() {
+        match news {
+            News::Status(status) => {
+                notifier.set_status(&status);
+                let open: HashSet<_> = status.approvals.iter().map(|item| item.id).collect();
+                for answered in waiting.difference(&open) {
+                    notifier.answered(answered);
+                }
+                waiting.retain(|id| open.contains(id));
+            }
+            News::Activity(activity) => {
+                if let Activity::ApprovalNeeded(item) = &*activity {
+                    waiting.insert(item.id);
+                }
+                notifier.set_cursor(Settings::load().cursor);
+                // It falls back by itself; what is left is for `murmur doctor`.
+                let _ = notifier.notify(&activity);
+            }
+        }
+    }
+}
+
+fn options() -> Options {
+    Options {
+        display: None,
+        cursor: Settings::load().cursor,
+        folder: notices(),
+    }
+}
+
+/// Carries out the answer given in a notification.
+async fn decide(Decision { message, allow }: Decision) {
+    let answer = async {
+        let mut client = Client::connect(&murmur_client::default_path()).await?;
+        client.request(&Request::Decide { message, allow }).await
+    };
+    if let Err(error) = answer.await {
+        // With a PIN the notification cannot allow anything, and says so.
+        tokio::task::spawn_blocking(move || show_problem(error.failure()));
+    }
+}
+
+/// For errors of commands that no terminal shows.
+pub fn show_problem(problem: Failure) {
+    let mut notifier = Notifier::new(options(), |_| {});
+    let _ = notifier.notify(&Activity::Problem(problem));
+}
+
+pub async fn bar(matches: ArgMatches) -> Outcome {
+    let status = async {
+        let mut client = Client::connect(&murmur_client::default_path()).await?;
+        ask_status(&mut client).await
+    };
+    let status = tokio::time::timeout(BAR_PATIENCE, status).await;
+    let status = status.ok().and_then(Result::ok);
+    let bar = Bar::new(status.as_ref(), &notices());
+    let json = matches!(matches.try_get_one::<bool>("json"), Ok(Some(true)));
+    println!("{}", if json { bar.json() } else { bar.text() });
+    Ok(exit::OK)
+}

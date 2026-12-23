@@ -1,0 +1,225 @@
+//! Keeps everything that follows from the log right while entries arrive.
+
+use std::collections::BTreeSet;
+
+use murmur_core::{Entry, MachineId, Timestamp, VersionVector};
+use murmur_proto::{EntryId, Event, Message, decode};
+
+use crate::{
+    Engine, EngineError,
+    history::{Bucket, History, Weight},
+    log::id_of,
+    members::Members,
+    messages::Messages,
+    teams::Teams,
+};
+
+const READ_ENTRIES: usize = 256;
+
+impl Engine {
+    /// Updates everything derived from the log. Entries written by a newer
+    /// version may not decode; they are kept and relayed, but have no effect.
+    pub(crate) fn take(&mut self, entry: &Entry, event: Option<&Event>, received: u64) {
+        let id = id_of(entry);
+        let latest = self.latest.entry(entry.author).or_default();
+        *latest = entry.timestamp.max(*latest);
+        if let Some(event @ (Event::MachineJoined { .. } | Event::MachineRemoved { .. })) = event {
+            self.learn(id, entry.timestamp, event);
+        }
+        if entry.is_short() {
+            return;
+        }
+        let weight = Weight {
+            signed: entry.timestamp.millis,
+            received,
+            size: entry.body.len(),
+        };
+        let counts = self.members.counts(id);
+        if !entry.lasting {
+            match event {
+                Some(event) if counts => self.keep(id, event, weight),
+                None if counts => self.history.add(id, weight, Bucket::Unknown, None, &[]),
+                _ => self.history.add_useless(id, weight),
+            }
+        }
+        if let Some(event) = event.filter(|_| counts) {
+            let removed = self.members.removed_at(entry.author);
+            let at = removed.map_or(entry.timestamp, |at| at.min(entry.timestamp));
+            self.apply(id, at, event, received);
+        }
+    }
+
+    /// Notes an entry whose body will be deleted one day.
+    fn keep(&mut self, id: EntryId, event: &Event, weight: Weight) {
+        match event {
+            Event::Message(message) => {
+                let bucket = self.bucket_of(message);
+                let files = &message.attachments;
+                self.history
+                    .add(id, weight, bucket, message.reply_to, files);
+            }
+            Event::ClipFiles(files) => {
+                self.history.add(id, weight, Bucket::Clips, None, files);
+            }
+            Event::ClipText(_) => self.history.add(id, weight, Bucket::Clips, None, &[]),
+            Event::Progress { message, .. } | Event::Decision { message, .. } => {
+                self.history.add_about(*message, id, weight);
+            }
+            _ => {}
+        }
+    }
+
+    /// An agent here is recognised by its former names too. Of those elsewhere
+    /// only the name in the message is known.
+    fn bucket_of(&self, message: &Message) -> Bucket {
+        let session = (message.machine == self.id())
+            .then(|| self.agents.session_of(&message.to.agent))
+            .flatten();
+        session.map_or_else(
+            || Bucket::Agent(message.machine, message.to.agent.clone()),
+            Bucket::Session,
+        )
+    }
+
+    /// Notes a change of membership. If that alters which stored entries count,
+    /// everything has to be derived again.
+    fn learn(&mut self, id: EntryId, at: Timestamp, event: &Event) {
+        let nothing = VersionVector::default();
+        let held: Vec<_> = self
+            .versions
+            .missing_from(&nothing)
+            .map(|range| (range.author, range.last))
+            .collect();
+        let before = self.what_counts(&held);
+        if !self.members.learn(id, at, event) {
+            return;
+        }
+        let after = self.what_counts(&held);
+        self.outdated |= before.0 != after.0 || !before.1.is_subset(&after.1);
+        for machine in after.1.difference(&before.1) {
+            self.messages.give_up_on(*machine);
+            self.remote_agents.remove(machine);
+        }
+    }
+
+    /// For each author how many held entries count, and the time after which
+    /// theirs count as written then. Also the removed machines.
+    #[allow(clippy::type_complexity)]
+    fn what_counts(
+        &self,
+        held: &[(MachineId, u64)],
+    ) -> (Vec<(u64, Option<Timestamp>)>, BTreeSet<MachineId>) {
+        let view = |&(author, last): &(MachineId, u64)| {
+            let latest = self.latest.get(&author).copied().unwrap_or_default();
+            let removed = self.members.removed_at(author).filter(|at| *at < latest);
+            (self.members.limit(author).min(last), removed)
+        };
+        let removed = self.members.removed_machines().collect();
+        (held.iter().map(view).collect(), removed)
+    }
+
+    fn apply(&mut self, id: EntryId, at: Timestamp, event: &Event, received: u64) {
+        let moment = (at, id.author, id.sequence);
+        match event {
+            Event::Message(message) => {
+                let given_up = self.members.is_removed(message.machine);
+                self.messages.add(id, message.clone(), received, given_up);
+            }
+            Event::Progress { message, state } => {
+                if !self.is_gone(*message) {
+                    self.messages.report(id.author, *message, *state);
+                }
+            }
+            Event::Decision { message, allow } => {
+                if !self.is_gone(*message) {
+                    self.messages.decide(*message, moment, *allow);
+                }
+            }
+            Event::MachineJoined { machine, name } | Event::MachineRenamed { machine, name } => {
+                self.members.rename(*machine, moment, name.clone());
+            }
+            Event::TeamChanged {
+                team,
+                machine,
+                agent,
+                member,
+            } => {
+                let key = (team.clone(), *machine, agent.clone());
+                self.teams.change(key, *member, moment);
+            }
+            Event::ClipText(_)
+            | Event::ClipFiles(_)
+            | Event::MachineRemoved { .. }
+            | Event::PolicySet { .. }
+            | Event::AgentDismissed { .. } => {}
+        }
+    }
+
+    /// Whether a message arrived here but is no longer known. While the log is
+    /// read, it may only not have been read yet.
+    fn is_gone(&self, message: EntryId) -> bool {
+        !self.scanning
+            && !self.messages.is_known(message)
+            && self.versions.seen(message.author) >= message.sequence
+    }
+
+    /// Derives everything again if membership changed what counts.
+    pub(crate) fn refresh(&mut self, now: u64) -> Result<(), EngineError> {
+        if self.outdated {
+            self.flush(now)?;
+            self.rebuild()?;
+        }
+        Ok(())
+    }
+
+    /// Derives everything from the stored log.
+    pub(crate) fn rebuild(&mut self) -> Result<(), EngineError> {
+        self.members = Members::new(self.session.founder);
+        self.latest.clear();
+        self.outdated = false;
+        self.scanning = true;
+        let mut result = self.scan();
+        // Something about membership came after an entry it applies to. It is
+        // known now, so a second reading is always enough.
+        if self.outdated && result.is_ok() {
+            result = self.scan();
+        }
+        self.scanning = false;
+        result?;
+        self.outdated = false;
+        let versions = &self.versions;
+        self.messages
+            .forget_leftovers(|id| versions.seen(id.author) >= id.sequence);
+        let members = &self.members;
+        self.remote_agents.retain(|id, _| !members.is_removed(*id));
+        Ok(())
+    }
+
+    fn scan(&mut self) -> Result<(), EngineError> {
+        self.members.clear_names();
+        self.teams = Teams::default();
+        self.messages = Messages::default();
+        self.history = History::default();
+        let nothing = VersionVector::default();
+        let mut left: Vec<_> = self.versions.missing_from(&nothing).collect();
+        // Those who vouch for others come first.
+        while let Some(index) = left
+            .iter()
+            .position(|range| self.members.is_vouched(range.author))
+        {
+            let mut range = left.swap_remove(index);
+            while range.first <= range.last {
+                let stored = self.store.stored(range, READ_ENTRIES)?;
+                if stored.is_empty() {
+                    break;
+                }
+                range.first += stored.len() as u64;
+                for stored in stored {
+                    let event = decode(&stored.entry.body).ok();
+                    self.take(&stored.entry, event.as_ref(), stored.received);
+                }
+            }
+        }
+        Ok(())
+    }
+}

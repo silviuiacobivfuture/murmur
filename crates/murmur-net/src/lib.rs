@@ -1,0 +1,15 @@
+//! Encrypted, mutually authenticated connections between machines.
+//!
+//! A machine's TLS identity is its raw Ed25519 public key, so there are no
+//! certificates to issue, expire or renew.
+
+mod endpoint;
+mod error;
+mod frame;
+mod identity;
+mod verify;
+
+pub use endpoint::{Accepted, Endpoint, Handshake, Members, Peer};
+pub use error::NetError;
+pub use frame::{MAX_FRAME, read_frame, write_frame};
+pub use identity::{MachineKey, verify_signature};

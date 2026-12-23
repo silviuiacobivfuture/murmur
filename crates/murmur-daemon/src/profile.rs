@@ -1,0 +1,255 @@
+//! Keys and session details kept in the data folder. They are what makes a
+//! restart need no password, so the folder is private to the user.
+
+use std::{
+    fs::{self, OpenOptions},
+    io::{ErrorKind, Write},
+    path::{Path, PathBuf},
+};
+
+use murmur_core::{Label, MachineId};
+use murmur_net::MachineKey;
+use serde::{Deserialize, Serialize, de::DeserializeOwned};
+use zeroize::Zeroizing;
+
+use crate::DaemonError;
+
+const KEY: &str = "machine.key";
+const SESSION: &str = "session.json";
+/// The session file of a session being left, until everything else is gone.
+const LEAVING: &str = "leaving.json";
+pub(crate) const DATABASE: &str = "murmur.db";
+pub(crate) const FILES: &str = "files";
+pub(crate) const PHONES: &str = "phones.json";
+/// Whether the mobile page is on.
+pub(crate) const PAGE: &str = "page.json";
+/// Files on their way to a paired phone.
+pub(crate) const DOWNLOADS: &str = "downloads";
+/// What belongs to one session, apart from its own file and the key.
+const CONTENTS: [&str; 5] = [DATABASE, FILES, PHONES, PAGE, DOWNLOADS];
+
+/// Everything needed to reopen the session after a restart.
+#[derive(Clone, Serialize, Deserialize)]
+pub(crate) struct Enrolment {
+    pub(crate) session: [u8; 16],
+    pub(crate) name: Label,
+    pub(crate) founder: MachineId,
+    /// The machine that let this one in. Trusted until the log arrives.
+    pub(crate) introducer: Option<MachineId>,
+    pub(crate) storage_key: [u8; 32],
+}
+
+#[derive(Clone)]
+pub(crate) struct Profile {
+    folder: PathBuf,
+}
+
+impl Profile {
+    pub(crate) fn open(folder: &Path) -> Result<Self, DaemonError> {
+        fs::create_dir_all(folder)?;
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            fs::set_permissions(folder, fs::Permissions::from_mode(0o700))?;
+        }
+        Ok(Self {
+            folder: folder.to_owned(),
+        })
+    }
+
+    pub(crate) fn path(&self, name: &str) -> PathBuf {
+        self.folder.join(name)
+    }
+
+    /// Loads this machine's key, creating it on first use.
+    pub(crate) fn machine_key(&self) -> Result<MachineKey, DaemonError> {
+        let seed = match self.read(KEY)? {
+            Some(bytes) => bytes,
+            None => {
+                let seed = Zeroizing::new(random::<32>()?.to_vec());
+                self.write(KEY, &seed)?;
+                seed
+            }
+        };
+        let seed = seed
+            .as_slice()
+            .try_into()
+            .map_err(|_| murmur_net::NetError::InvalidKey)?;
+        Ok(MachineKey::from_seed(seed)?)
+    }
+
+    pub(crate) fn enrolment(&self) -> Result<Option<Enrolment>, DaemonError> {
+        self.load(SESSION)
+    }
+
+    pub(crate) fn enrol(&self, enrolment: &Enrolment) -> Result<(), DaemonError> {
+        self.save(SESSION, enrolment)
+    }
+
+    pub(crate) fn load<T: DeserializeOwned>(&self, name: &str) -> Result<Option<T>, DaemonError> {
+        self.read(name)?
+            .map(|json| {
+                serde_json::from_slice(&json)
+                    .map_err(|error| DaemonError::Io(format!("{name}: {error}")))
+            })
+            .transpose()
+    }
+
+    pub(crate) fn save<T: Serialize>(&self, name: &str, value: &T) -> Result<(), DaemonError> {
+        let json = serde_json::to_vec(value)
+            .map(Zeroizing::new)
+            .map_err(|error| DaemonError::Io(error.to_string()))?;
+        self.write(name, &json)
+    }
+
+    /// Deletes the session and this machine's key. A machine that joins again
+    /// must do so with a new key.
+    ///
+    /// The session ends with one rename. If this is interrupted later, the next
+    /// start finds the renamed file and finishes the work.
+    pub(crate) fn erase(&self) -> Result<(), DaemonError> {
+        match fs::rename(self.path(SESSION), self.path(LEAVING)) {
+            Err(error) if error.kind() != ErrorKind::NotFound => return Err(error.into()),
+            _ => self.sync()?,
+        }
+        self.finish_erasing()
+    }
+
+    /// Completes an interrupted `erase`, if there was one.
+    pub(crate) fn finish_erasing(&self) -> Result<(), DaemonError> {
+        if !self.path(LEAVING).try_exists()? {
+            return Ok(());
+        }
+        self.delete(KEY)?;
+        self.delete_contents()?;
+        self.sync()?;
+        self.delete(LEAVING)
+    }
+
+    /// Makes room for a new session. The session file is written last, so
+    /// without one anything here is left from a setup that did not finish. Its
+    /// key was never stored, so nobody can read it any more.
+    pub(crate) fn clear(&self) -> Result<(), DaemonError> {
+        if self.path(SESSION).try_exists()? {
+            return Err(DaemonError::AlreadyInSession);
+        }
+        self.delete_contents()
+    }
+
+    fn delete_contents(&self) -> Result<(), DaemonError> {
+        CONTENTS.iter().try_for_each(|name| self.delete(name))
+    }
+
+    /// Deletes a file or folder, and what an interrupted `write` left of it.
+    fn delete(&self, name: &str) -> Result<(), DaemonError> {
+        let path = self.path(name);
+        for path in [path.with_extension("new"), path] {
+            let is_folder = fs::symlink_metadata(&path).is_ok_and(|found| found.is_dir());
+            let deleted = if is_folder {
+                fs::remove_dir_all(&path)
+            } else {
+                fs::remove_file(&path)
+            };
+            match deleted {
+                Err(error) if error.kind() != ErrorKind::NotFound => return Err(error.into()),
+                _ => {}
+            }
+        }
+        Ok(())
+    }
+
+    /// Makes renames and deletions durable. Windows does that by itself.
+    fn sync(&self) -> Result<(), DaemonError> {
+        #[cfg(unix)]
+        fs::File::open(&self.folder)?.sync_all()?;
+        Ok(())
+    }
+
+    fn read(&self, name: &str) -> Result<Option<Zeroizing<Vec<u8>>>, DaemonError> {
+        match fs::read(self.path(name)) {
+            Ok(bytes) => Ok(Some(Zeroizing::new(bytes))),
+            Err(error) if error.kind() == ErrorKind::NotFound => Ok(None),
+            Err(error) => Err(error.into()),
+        }
+    }
+
+    /// Replaces a file completely or not at all.
+    fn write(&self, name: &str, contents: &[u8]) -> Result<(), DaemonError> {
+        let new = self.path(name).with_extension("new");
+        let mut options = OpenOptions::new();
+        options.write(true).create(true).truncate(true);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::OpenOptionsExt;
+            options.mode(0o600);
+        }
+        let mut file = options.open(&new)?;
+        file.write_all(contents)?;
+        file.sync_all()?;
+        fs::rename(new, self.path(name))?;
+        self.sync()
+    }
+}
+
+pub(crate) fn random<const N: usize>() -> Result<[u8; N], DaemonError> {
+    let mut bytes = [0; N];
+    getrandom::fill(&mut bytes).map_err(|error| DaemonError::Io(error.to_string()))?;
+    Ok(bytes)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn names(profile: &Profile) -> Vec<String> {
+        let found = fs::read_dir(&profile.folder).unwrap();
+        let mut names: Vec<_> = found
+            .map(|entry| entry.unwrap().file_name().into_string().unwrap())
+            .collect();
+        names.sort();
+        names
+    }
+
+    /// Everything a session leaves in the folder, with half-written files.
+    fn used() -> (tempfile::TempDir, Profile) {
+        let folder = tempfile::tempdir().unwrap();
+        let profile = Profile::open(folder.path()).unwrap();
+        for name in [KEY, SESSION, DATABASE, PHONES, PAGE, "machine.new"] {
+            fs::write(profile.path(name), "x").unwrap();
+        }
+        for name in [FILES, DOWNLOADS] {
+            fs::create_dir(profile.path(name)).unwrap();
+            fs::write(profile.path(name).join("a"), "x").unwrap();
+        }
+        (folder, profile)
+    }
+
+    #[test]
+    fn leaving_can_be_interrupted_anywhere() {
+        // In the order in which `erase` deletes them.
+        let steps: Vec<_> = [KEY].into_iter().chain(CONTENTS).collect();
+        for done in 0..=steps.len() {
+            let (_folder, profile) = used();
+            fs::rename(profile.path(SESSION), profile.path(LEAVING)).unwrap();
+            for name in &steps[..done] {
+                profile.delete(name).unwrap();
+            }
+            assert!(profile.enrolment().unwrap().is_none());
+            profile.finish_erasing().unwrap();
+            assert!(names(&profile).is_empty(), "{done}: {:?}", names(&profile));
+        }
+        let (_folder, profile) = used();
+        profile.erase().unwrap();
+        assert!(names(&profile).is_empty());
+    }
+
+    #[test]
+    fn leftovers_go_but_a_session_and_the_key_stay() {
+        let (_folder, profile) = used();
+        assert_eq!(profile.clear(), Err(DaemonError::AlreadyInSession));
+        assert_eq!(names(&profile).len(), 8);
+        fs::remove_file(profile.path(SESSION)).unwrap();
+        profile.clear().unwrap();
+        assert_eq!(names(&profile), [KEY, "machine.new"]);
+    }
+}

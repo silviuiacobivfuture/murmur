@@ -1,0 +1,125 @@
+use std::fmt;
+
+use murmur_core::{Address, Diagnostic, Label};
+use murmur_net::NetError;
+use murmur_store::StoreError;
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum EngineError {
+    Store(StoreError),
+    Net(NetError),
+    UnknownMachine(Label),
+    UnknownAgent(Address),
+    UnknownTeam(Label),
+    NotEnabled,
+    NameTaken(Label),
+    MachineNameTaken(Label),
+    TextTooLong(usize),
+    TooManyFiles(usize),
+    /// An entry would not fit into what machines send each other.
+    EventTooLarge(usize),
+    /// The setting to change claims to be from the end of time.
+    Overruled,
+    AlreadyDecided,
+    LastMachine,
+    Internal,
+}
+
+impl From<StoreError> for EngineError {
+    fn from(error: StoreError) -> Self {
+        Self::Store(error)
+    }
+}
+
+impl From<NetError> for EngineError {
+    fn from(error: NetError) -> Self {
+        Self::Net(error)
+    }
+}
+
+impl fmt::Display for EngineError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Store(error) => error.fmt(f),
+            Self::Net(error) => error.fmt(f),
+            Self::UnknownMachine(name) => write!(f, "there is no machine named {name}"),
+            Self::UnknownAgent(address) => write!(f, "there is no agent {address}"),
+            Self::UnknownTeam(name) => write!(f, "there is no one to reach in team {name}"),
+            Self::NotEnabled => f.write_str("this Claude instance is not in the swarm"),
+            Self::NameTaken(name) => write!(f, "another agent here is named {name}"),
+            Self::MachineNameTaken(name) => write!(f, "another machine is named {name}"),
+            Self::TextTooLong(size) => write!(f, "a text of {size} bytes is too long"),
+            Self::TooManyFiles(count) => write!(f, "{count} files at once are too many"),
+            Self::EventTooLarge(size) => write!(f, "a message of {size} bytes is too large"),
+            Self::Overruled => f.write_str("the present value cannot be replaced"),
+            Self::AlreadyDecided => f.write_str("this message is not waiting for approval"),
+            Self::LastMachine => f.write_str("a machine cannot remove itself"),
+            Self::Internal => f.write_str("murmur could not encode an event"),
+        }
+    }
+}
+
+impl std::error::Error for EngineError {}
+
+impl Diagnostic for EngineError {
+    fn code(&self) -> &'static str {
+        match self {
+            Self::Store(error) => error.code(),
+            Self::Net(error) => error.code(),
+            Self::UnknownMachine(_) => "machine.unknown",
+            Self::UnknownAgent(_) => "agent.unknown",
+            Self::UnknownTeam(_) => "team.unknown",
+            Self::NotEnabled => "agent.not_enabled",
+            Self::NameTaken(_) => "agent.name_taken",
+            Self::MachineNameTaken(_) => "machine.name_taken",
+            Self::TextTooLong(_) => "message.too_long",
+            Self::TooManyFiles(_) => "message.too_many_files",
+            Self::EventTooLarge(_) => "message.too_large",
+            Self::Overruled => "engine.overruled",
+            Self::AlreadyDecided => "approval.already_decided",
+            Self::LastMachine => "machine.is_this",
+            Self::Internal => "engine.internal",
+        }
+    }
+
+    fn why(&self) -> String {
+        match self {
+            Self::Store(error) => return error.why(),
+            Self::Net(error) => return error.why(),
+            Self::UnknownMachine(_) => "it never joined this session, or it was removed",
+            Self::UnknownAgent(_) => "no Claude instance on that machine enabled that name",
+            Self::UnknownTeam(_) => "it has no members other than the sender",
+            Self::NotEnabled => "agents take part only after they are enabled",
+            Self::NameTaken(_) => "agent names are unique on each machine",
+            Self::MachineNameTaken(_) => "machine names are unique in a session",
+            Self::TextTooLong(_) => "the limit is 512 KiB",
+            Self::TooManyFiles(_) => "the limit is 256 files in one message or clip",
+            Self::EventTooLarge(_) => "its text and file names exceed what machines can exchange",
+            Self::Overruled => "a machine set it with a clock at the end of time",
+            Self::AlreadyDecided => "it was already answered, possibly on another screen",
+            Self::LastMachine => "removal must come from another machine",
+            Self::Internal => "this is a bug in murmur",
+        }
+        .into()
+    }
+
+    fn fix(&self) -> String {
+        match self {
+            Self::Store(error) => return error.fix(),
+            Self::Net(error) => return error.fix(),
+            Self::UnknownMachine(_) => "run `murmur status` to list machines",
+            Self::UnknownAgent(_) => "run `murmur agents` to list agents",
+            Self::UnknownTeam(_) => "run `murmur teams` to list teams, or add an agent to it",
+            Self::NotEnabled => "run /murmur in that Claude instance",
+            Self::NameTaken(_) | Self::MachineNameTaken(_) => "choose another name",
+            Self::TextTooLong(_) => "send it as a file attachment",
+            Self::TooManyFiles(_) => "send fewer files at once, or an archive of them",
+            Self::EventTooLarge(_) => "send a shorter text, or fewer files at once",
+            Self::Overruled => "remove the machine that set it from the session, then try again",
+            Self::AlreadyDecided => "run `murmur history` to see the outcome",
+            Self::LastMachine => "run `murmur leave` to leave the session",
+            Self::Internal => "please report it with the output of `murmur doctor`",
+        }
+        .into()
+    }
+}

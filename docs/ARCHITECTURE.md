@@ -1,0 +1,226 @@
+# murmur architecture
+
+Peer-to-peer messaging, file transfer and shared clipboard history for Claude
+agents and the people running them, over any Tailscale or Headscale tailnet.
+
+## Model
+
+    session 1--* machine 1--* agent
+
+- **Session**: a trust domain. Identified by a random ID; the name is a label.
+- **Machine**: an enrolled device. Identified by its Ed25519 public key, never
+  by hostname or IP address.
+- **Agent**: one opted-in Claude instance on one machine. Keyed by the Claude
+  `session_id`, so a resumed instance keeps its identity and inbox.
+- **Team**: a named group of agents from any machines. An agent can be in many.
+  `@team` addresses all of its members, each under its own receive policy.
+- **Swarm**: all agents in a session. Address: `agent@machine`.
+- **Names**: an agent is named after its Claude session and follows its renames.
+  A machine's hostname is only the suggested name, and it can be renamed from any
+  machine. Messages and teams refer to machine IDs, so renaming breaks nothing.
+
+Machines and agents are separate types with separate status. An agent is never
+reported online when its machine is unreachable.
+
+## Processes
+
+One binary, `murmur`:
+
+- `murmur daemon`: owns all state, network connections and policy decisions.
+- `murmur desktop`: shows notifications and the cursor badge. It is separate
+  because a background service may have no display. It runs once per desktop
+  session, started by i3 or by the daemon.
+- Everything else (CLI, `murmur mcp`, hooks, UI) is a thin client of the daemon
+  over a local socket (Unix socket, or named pipe on Windows) that only the
+  current OS user can open.
+
+No client reads the store or opens a peer connection itself.
+
+## Security
+
+- The tailnet provides reachability, not trust. Every peer must authenticate.
+- Joining uses a PAKE. The password never crosses the network, and captured
+  traffic does not allow offline guessing. Failed attempts are rate limited.
+- After joining, machines authenticate by key over mutually authenticated QUIC.
+- Membership changes are signed by an enrolled machine. Removal always wins over
+  concurrent older state, but a removal made by a machine that had itself been
+  removed earlier is undone. A removed machine keeps what it already received, and
+  still knows the password, so change the password after removing a machine
+  that may be in someone else's hands.
+- History and blobs are encrypted at rest. Keys live in an owner-only file
+  in the data folder. They are not in the OS keyring, so startup never waits
+  for one to be unlocked.
+- Before joining, a machine reveals its session name and ID only to nodes owned
+  by the same tailnet user. Other machines, such as tagged ones, join with
+  `murmur join --through <address>`, and learn the name only after proving the
+  password.
+- An optional PIN protects actions only the user may take: approving, changing
+  policies, writing as the user, removing machines, changing the password and
+  pairing phones. It applies on every machine and unlocks one connection at a
+  time; a new PIN locks them all again. `murmur pin reset` replaces a forgotten
+  one, with the session password. It stops agents that use murmur's commands from
+  acting as the user, but a program can still pose as an agent of its own machine,
+  because hooks cannot know the PIN. Nor can it stop a program running as the same
+  user from reading murmur's files or controlling the screen.
+- Text from another agent is untrusted input and is always labelled with its
+  origin when shown to an agent.
+
+## Receive policy
+
+Resolved per agent, then per machine, then the built-in default.
+
+| Policy | Effect |
+|---|---|
+| `ask` (default) | Notify the user; deliver after approval |
+| `auto` | Deliver and wake the agent immediately |
+| `inbox` | Deliver on the agent's next turn; never wake |
+| `block` | Reject and tell the sender |
+
+Policy controls delivery only. It never changes the receiving Claude instance's
+own permission mode. The receiving machine is the authority for an approval, and
+the first answer wins. Every control works from every machine in the session:
+policies, approvals, teams, renaming and removal. Changes to another machine
+travel through the signed log, and wait if it is offline. Hop and rate limits apply under every policy.
+
+Messages written by the user, on any machine in the session, skip `ask`: the
+person who would approve them wrote them. `inbox` and `block` still apply.
+
+## Reconciliation
+
+- Each machine writes its own append-only log with a gapless sequence number.
+- On connect, peers exchange version vectors and send only missing entries.
+- Delivery is at least once on the wire and once to the agent, by deduplicating
+  on message ID. A message is handed out again if its reader ended before reading
+  it, so one that dies in the middle can leave a message to be read twice.
+- Ordering for display uses a hybrid logical clock, so clock skew cannot reorder
+  a conversation.
+- Messages for offline machines stay queued on the sender until acknowledged or
+  expired.
+- An agent is offline when its Claude instance ends or its machine cannot be
+  reached. Its messages wait for it.
+- Wake from sleep triggers an immediate reconnect. Otherwise a missing machine is
+  tried again after 1 to 60 seconds.
+- Peer addresses are stored and shared between members, so machines still find
+  each other while the coordination server is down.
+
+## Startup and persistence
+
+- The password is entered once per machine, when creating or joining a session.
+  It is not stored. The machine key is, so restarts, reboots and upgrades never
+  prompt for it.
+- Autostart is on by default and set with `murmur service enable|disable`:
+  systemd user unit on Linux, LaunchAgent on macOS, per-user logon task on
+  Windows. None of them needs the UI to be open.
+- The daemon restarts after a crash with backoff. Queued messages, pending
+  approvals and partial transfers are durable and resume.
+- If the tailnet is down at startup, the daemon stays up, serves local history
+  and connects when the tailnet returns.
+
+## Errors and guidance
+
+Every error has the same form in the CLI, MCP, UI and `--json`:
+
+    error[tailnet.shields_up]: other machines cannot reach this one
+      why: Tailscale is blocking all incoming connections
+      fix: tailscale set --shields-up=false
+
+- Codes are stable and documented. `murmur explain <code>` gives the full text.
+- `murmur doctor` checks every layer (tailnet, firewall, daemon, keys, peers,
+  hooks, hotkeys) and prints one fix per problem. It changes nothing unless
+  run with `--fix`, which asks before each change.
+- Empty states say what to do next, for example how to enable a first agent.
+- Setup can be interrupted and rerun safely. It starts again from nothing.
+
+## Updates
+
+- `murmur update` installs the latest release; `--check` only reports it, and
+  `--version` selects one.
+- Releases are signed. The public key is compiled into the binary, and an
+  unsigned or badly signed download is never executed.
+- The binary is replaced atomically and the previous one is kept. If the
+  restarted daemon fails its health check, the previous version is restored.
+- Storage migrations are versioned and take a backup first, so a rollback can
+  open its own data.
+- Peers use the newest protocol both know, so machines can be updated one at a
+  time. If they share none, the error names the machine that must be updated.
+
+## Transfers
+
+Files are content-addressed, sent in chunks on their own streams, verified on
+receipt and resumable. Messages have priority over bulk data. Storage limits
+apply per machine, and pinned items are never evicted.
+
+## Mobile page
+
+A small web app, embedded in the binary, for checking on the swarm from a phone.
+
+- Status first: machines, what each agent is working on and for how long,
+  approvals waiting, transfers and problems. Updates are pushed live.
+- Approvals can be answered, policies changed and messages sent to any agent,
+  but it is not a chat app.
+- Off until `murmur web enable`. It listens only on the tailnet address.
+- Being on the tailnet grants nothing. Each phone is paired once by scanning a
+  single-use QR code that expires, and can be revoked with `murmur web devices`.
+- Traffic is encrypted by the tailnet. Cookies are HttpOnly and SameSite=Strict;
+  the Host and Origin headers are checked, and no third-party content is loaded.
+
+## Cursor badge
+
+On X11 with i3, a small badge appears beside the pointer when a clip, file or
+agent message is sent, arrives, fails or needs approval.
+
+- It shows direction, the other machine and, for files, progress. It follows
+  the pointer and disappears about a second after the activity ends.
+- It never takes focus and clicks pass through it.
+- Simultaneous events are combined into one badge.
+- It never shows message text or clipboard contents, since the screen may be
+  shared.
+- `murmur config set cursor off|files|clips|all` controls it. The default is
+  `all`. It is hidden while a window is fullscreen or notifications are paused.
+- It uses no CPU when idle: no window exists and the pointer is not polled.
+
+## Notifications
+
+Every event goes to the best channel that works, in this order: cursor badge,
+system notification, status bar item, then the next CLI command's output. A
+channel that fails is skipped and reported by `murmur doctor`. Approval requests
+always also use a system notification, and stay listed until answered.
+
+## Window
+
+- Views: overview (machines and their agents), conversations, clipboard history,
+  transfers, approvals and settings.
+- A user can write directly to any agent in the swarm. The sender is recorded as
+  the user on that machine, never as an agent.
+- Every action shows its result: queued, received, awaiting approval, delivered,
+  rejected or expired. Nothing fails silently.
+- Everything works from the keyboard, and state is never shown by colour alone.
+
+## Platforms
+
+| | Linux + i3 | Linux other | macOS | Windows |
+|---|---|---|---|---|
+| Daemon, CLI, MCP | yes | yes | yes | yes |
+| Notifications, clipboard | yes | yes | yes | yes |
+| Hotkeys | set up by murmur | bind them yourself | bind them yourself | bind them yourself |
+| Window | yes | no | no | no |
+| Cursor badge | yes | no | no | no |
+
+Default hotkeys: `Ctrl+Alt+Shift` with `C` (share the clipboard), `V` (paste the
+newest shared clip) and `M` (window, with the full history). Setup checks for conflicts and offers a
+custom combination. Elsewhere, bind keys to `murmur copy` and `murmur paste` in the
+system's own settings.
+
+## Engineering rules
+
+1. No source file exceeds 400 lines. `scripts/check.sh` enforces this.
+2. Dependencies point inwards: clients -> protocol <- daemon. Domain types do no
+   I/O.
+3. Each crate has one public error enum. Errors carry a stable code, a message
+   saying what failed, and a hint saying what to do. No `unwrap` outside tests.
+4. Every feature is one daemon request type. CLI, MCP and UI expose that same
+   request, with the same names and fields.
+5. Every CLI view supports `--json`. Prompts appear only on a terminal, and each
+   prompt has an equivalent flag.
+6. All queues and buffers are bounded.
+7. Performance claims need a benchmark in the repository.

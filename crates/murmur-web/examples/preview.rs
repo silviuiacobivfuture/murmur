@@ -1,0 +1,83 @@
+//! Serves the page against a fake daemon, to work on its design. Prints a
+//! pairing link, then reads commands such as `approval` or `pause`.
+#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+
+#[path = "../tests/common/mod.rs"]
+mod common;
+
+use common::data;
+use murmur_proto::{Activity, AgentStatus, Failure};
+use tokio::io::{AsyncBufReadExt, BufReader};
+
+#[tokio::main(flavor = "current_thread")]
+async fn main() {
+    let port = std::env::args()
+        .nth(1)
+        .map_or(0, |port| port.parse().unwrap());
+    let mut setup = common::setup(port).await;
+    println!("{}", setup.server.pair_phone().unwrap().url);
+    let mut lines = BufReader::new(tokio::io::stdin()).lines();
+    while let Some(line) = lines.next_line().await.unwrap() {
+        let mut activity = Activity::StatusChanged;
+        let world = setup.daemon.world.clone();
+        match line.as_str() {
+            "pause" => setup.daemon.pause().await,
+            "resume" => setup.daemon.resume().await,
+            "code" => println!("{}", setup.server.pair_phone().unwrap().url),
+            "revoke" => {
+                for phone in setup.phones.list() {
+                    setup.phones.revoke(&phone.name).unwrap();
+                }
+            }
+            "asked" => println!("{:?}", setup.daemon.asked()),
+            "rename-agent" => {
+                let agent = &mut world.lock().unwrap().status.machines[0].agents[0];
+                agent.name = data::label("error-codes");
+                agent.title = "Error codes <b>\u{202e}audit".into();
+            }
+            "rename-machine" => {
+                world.lock().unwrap().status.machines[0].name = data::label("desk");
+            }
+            "studio-back" => {
+                let machine = &mut world.lock().unwrap().status.machines[3];
+                machine.online = true;
+                machine.agents[0].status = AgentStatus::Idle;
+            }
+            "approval" => {
+                let item = data::message(
+                    77,
+                    (2, "build-box", "nightly"),
+                    (1, "api-review@station"),
+                    0,
+                    &"All twelve targets build. The Windows one needs a newer SDK.\n".repeat(14),
+                );
+                world.lock().unwrap().status.approvals.push(item.clone());
+                activity = Activity::ApprovalNeeded(item);
+            }
+            "progress" => activity = Activity::Moved(data::transfer(41_000_000)),
+            "problem" => {
+                activity = Activity::Problem(Failure {
+                    code: "net.unreachable".into(),
+                    message: "studio stopped answering".into(),
+                    why: "it left the tailnet 5 hours ago".into(),
+                    fix: "wake it, or run `murmur doctor` there".into(),
+                });
+            }
+            "empty" => {
+                let status = &mut world.lock().unwrap().status;
+                status.machines.truncate(1);
+                status.machines[0].agents.clear();
+                status.teams.clear();
+                status.approvals.clear();
+                status.transfers.clear();
+            }
+            "no-session" => {
+                let status = &mut world.lock().unwrap().status;
+                status.session = None;
+                status.machines.clear();
+            }
+            other => eprintln!("unknown command {other}"),
+        }
+        setup.daemon.tell(activity);
+    }
+}

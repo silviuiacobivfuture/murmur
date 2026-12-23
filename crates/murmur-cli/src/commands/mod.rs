@@ -1,0 +1,106 @@
+//! One function per command. Each returns the exit code.
+
+mod agents;
+mod approvals;
+mod clip;
+mod doctor;
+mod files;
+mod history;
+mod machines;
+mod messages;
+mod pin;
+mod policy;
+mod send;
+mod service;
+mod session;
+mod setup;
+mod status;
+mod storage;
+mod teams;
+mod watch;
+mod watch_log;
+mod web;
+
+use murmur_core::Label;
+use murmur_proto::{Reply, Request, Status};
+
+use crate::{
+    CliError, Env, args,
+    daemon::Daemon,
+    error::exit,
+    explain,
+    look::{State, Tone},
+};
+
+type Outcome = Result<u8, CliError>;
+
+const NO_SESSION: &str = "This machine is not in a session yet. Run `murmur setup` to create \
+                          or join one.";
+
+pub async fn run(command: args::Command, env: &mut Env) -> Outcome {
+    use args::Command;
+    match command {
+        Command::Setup(args) => setup::run(env, args).await,
+        Command::Join(args) => session::join(env, args).await,
+        Command::Leave(args) => session::leave(env, args.yes).await,
+        Command::Session(args::Session::Password { password_stdin }) => {
+            session::password(env, password_stdin).await
+        }
+        Command::Status => status::run(env).await,
+        Command::Agents { command } => agents::run(env, command).await,
+        Command::Send(args) => send::run(env, args).await,
+        Command::Inbox(args) => history::inbox(env, args).await,
+        Command::History(args) => history::run(env, args).await,
+        Command::Clip { command } => clip::run(env, command).await,
+        Command::Files { command } => files::run(env, command).await,
+        Command::Transfers => files::transfers(env).await,
+        Command::Approvals { command } => approvals::run(env, command).await,
+        Command::Policy { command } => policy::run(env, command).await,
+        Command::Teams { command } => teams::run(env, command).await,
+        Command::Machines { command } => machines::run(env, command).await,
+        Command::Pin(command) => pin::run(env, command).await,
+        Command::Web { command } => web::run(env, command).await,
+        Command::Watch => watch::run(env).await,
+        Command::Storage { command } => storage::run(env, command).await,
+        Command::Service { command } => service::run(env, command),
+        Command::Doctor(args) => doctor::run(env, args).await,
+        Command::Explain { code } => explain::run(env, code.as_deref()),
+    }
+}
+
+/// Performs a request that has nothing to report but success.
+async fn perform(env: &mut Env, request: &Request, done: &str) -> Outcome {
+    let reply = Daemon::connect(env).await?.perform(env, request).await?;
+    finish(env, &reply, done)
+}
+
+fn finish(env: &mut Env, reply: &Reply, done: &str) -> Outcome {
+    if env.json {
+        env.print_json(reply)?;
+    } else {
+        let line = success(env, done);
+        env.print(&line)?;
+    }
+    Ok(exit::OK)
+}
+
+fn success(env: &Env, text: &str) -> String {
+    format!("{} {text}", env.look().paint(Tone::Good, "✓"))
+}
+
+/// What to add when a change concerns a machine that cannot hear it yet.
+fn when_back(status: &Status, machine: &Label) -> String {
+    let away = status
+        .machines
+        .iter()
+        .any(|other| other.name == *machine && !other.online && !other.is_this);
+    if away {
+        format!(" {machine} is offline, so this takes effect there when it returns.")
+    } else {
+        String::new()
+    }
+}
+
+fn show_state(env: &Env, (symbol, word, tone): State) -> String {
+    env.look().paint(tone, &format!("{symbol} {word}"))
+}

@@ -1,0 +1,99 @@
+#![cfg(unix)]
+#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+
+mod common;
+
+use common::{LAPTOP, World, daemon, file, item, label, message, status};
+use murmur_core::Policy;
+use murmur_proto::{Event, Item, Reply, Request};
+
+#[tokio::test]
+async fn files_are_saved_by_hash_into_an_existing_folder() {
+    let items = vec![item(
+        1,
+        Event::ClipFiles(vec![file(0xc1, "../../x.png")]),
+        None,
+    )];
+    let mut world = World::new();
+    let path = world.folder.path().canonicalize().unwrap();
+    let saved = path.join("x.png");
+    let mut reads = daemon(status(), items);
+    let reply = move |request: &Request| match request {
+        Request::SaveFile { .. } => Reply::Saved {
+            path: saved.clone(),
+        },
+        other => reads(other),
+    };
+    assert_eq!(world.run(&["files", "save", "c1c1c1c1"], reply).await, 0);
+    let expected = Request::SaveFile {
+        hash: [0xc1; 32],
+        folder: path,
+    };
+    assert_eq!(world.changes(), [expected]);
+    let line = ["files", "save", "c1", "--to", "missing"];
+    assert_eq!(world.run(&line, daemon(status(), vec![])).await, 1);
+    assert!(world.err.text().contains("file.unusable"));
+}
+
+#[tokio::test]
+async fn clips_print_exactly_when_piped() {
+    let text = "a\x1b[1m\tb\n\n";
+    let items = vec![item(4, Event::ClipText(text.into()), None)];
+    let mut world = World::new();
+    let line = ["clip", "show", "bbbbbb-4"];
+    assert_eq!(world.run(&line, daemon(status(), items)).await, 0);
+    assert_eq!(world.out.text(), text);
+}
+
+#[tokio::test]
+async fn searching_reads_older_pages_until_it_has_enough() {
+    let mut items: Vec<Item> = (2..=450)
+        .rev()
+        .map(|n| item(n, Event::ClipText("x".into()), None))
+        .collect();
+    items.push(message(1, "the oldest entry"));
+    let mut world = World::new();
+    world.run(&["inbox"], daemon(status(), items)).await;
+    assert!(world.out.text().contains("the oldest entry"));
+}
+
+#[tokio::test]
+async fn history_pages_and_describes_changes_by_name() {
+    let events = [
+        Event::PolicySet {
+            machine: LAPTOP,
+            agent: Some(label("reviewer")),
+            policy: Some(Policy::Auto),
+        },
+        Event::MachineRenamed {
+            machine: common::DESK,
+            name: label("old-desk"),
+        },
+        Event::AgentDismissed {
+            machine: common::DESK,
+            agent: label("notes"),
+        },
+    ];
+    let mut items: Vec<_> = (1..).zip(events).map(|(n, e)| item(n, e, None)).collect();
+    items.reverse();
+    let mut world = World::new();
+    let line = ["history", "-n", "3"];
+    world.run(&line, daemon(status(), items.clone())).await;
+    let text = world.out.text();
+    for part in [
+        "set the policy for reviewer@laptop to auto",
+        "gave desk the name old-desk",
+        "took notes@desk out of the swarm",
+    ] {
+        assert!(text.contains(part), "{part}: {text}");
+    }
+    let next = text
+        .lines()
+        .find_map(|l| l.split_once("--before "))
+        .unwrap()
+        .1;
+    let mut world = World::new();
+    let line = ["history", "--before", next];
+    assert_eq!(world.run(&line, daemon(status(), items)).await, 0);
+    assert!(world.out.text().contains("nothing older"));
+}

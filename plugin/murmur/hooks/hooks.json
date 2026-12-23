@@ -1,0 +1,104 @@
+{
+  "description": "Reports what this instance is doing to murmur and delivers its messages. Does nothing until /murmur enables the instance.",
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "murmur",
+            "args": [
+              "hook",
+              "session-start"
+            ],
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "murmur",
+            "args": [
+              "hook",
+              "user-prompt-submit"
+            ],
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "murmur",
+            "args": [
+              "hook",
+              "stop"
+            ],
+            "timeout": 5
+          },
+          {
+            "type": "command",
+            "command": "murmur",
+            "args": [
+              "hook",
+              "wait"
+            ],
+            "asyncRewake": true,
+            "timeout": 86400
+          }
+        ]
+      }
+    ],
+    "StopFailure": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "murmur",
+            "args": [
+              "hook",
+              "stop-failure"
+            ],
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "Interrupt": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "murmur",
+            "args": [
+              "hook",
+              "interrupt"
+            ],
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "SessionEnd": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "murmur",
+            "args": [
+              "hook",
+              "session-end"
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

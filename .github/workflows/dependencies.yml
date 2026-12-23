@@ -1,0 +1,26 @@
+name: Dependencies
+
+on:
+  workflow_call:
+  workflow_dispatch:
+  schedule:
+    # New advisories appear without any change here.
+    - cron: "23 5 * * 1"
+
+permissions:
+  contents: read
+
+jobs:
+  deny:
+    name: Advisories, licences and sources
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install cargo-deny
+        uses: taiki-e/install-action@4fead11d320dd82fe0017341561c0da863a5896b # v2.91.7
+        with:
+          tool: cargo-deny
+      - run: cargo deny --locked check

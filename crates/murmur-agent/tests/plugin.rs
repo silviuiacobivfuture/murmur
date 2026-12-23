@@ -1,0 +1,110 @@
+#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+
+use std::{cell::RefCell, fs, path::Path};
+
+use murmur_agent::{
+    AgentError, Claude, HookEvent, WAIT_LIMIT, install_plugin, uninstall_plugin, write_plugin,
+};
+use serde_json::Value;
+
+/// Records commands instead of running them.
+#[derive(Default)]
+struct Recorder {
+    commands: RefCell<Vec<String>>,
+    fails_at: Option<&'static str>,
+}
+
+impl Claude for Recorder {
+    fn run(&self, arguments: &[&str]) -> Result<String, AgentError> {
+        let command = arguments.join(" ");
+        self.commands.borrow_mut().push(command.clone());
+        match self.fails_at {
+            Some(at) if command.contains(at) => Err(AgentError::ClaudeFailed {
+                command: format!("claude {command}"),
+                detail: "no network".into(),
+            }),
+            _ => Ok(String::new()),
+        }
+    }
+}
+
+fn json(path: &Path) -> Value {
+    serde_json::from_str(&fs::read_to_string(path).unwrap()).unwrap()
+}
+
+#[test]
+fn installing_writes_the_plugin_and_can_be_repeated() {
+    let folder = tempfile::tempdir().unwrap();
+    let target = folder.path().join("my data/plugin");
+    let claude = Recorder::default();
+    install_plugin(&claude, &target).unwrap();
+    install_plugin(&claude, &target).unwrap();
+    let expected = [
+        format!("plugin marketplace add {}", target.display()),
+        "plugin marketplace update murmur".into(),
+        "plugin install murmur@murmur".into(),
+        "plugin update murmur@murmur".into(),
+    ];
+    assert_eq!(claude.commands.borrow()[..4], expected);
+    uninstall_plugin(&claude).unwrap();
+    assert_eq!(claude.commands.borrow().len(), 10);
+}
+
+#[test]
+fn a_failing_command_stops_the_installation() {
+    let folder = tempfile::tempdir().unwrap();
+    let claude = Recorder {
+        fails_at: Some("marketplace update"),
+        ..Recorder::default()
+    };
+    let error = install_plugin(&claude, folder.path()).unwrap_err();
+    assert_eq!(claude.commands.borrow().len(), 2);
+    let shown = error.failure().to_string();
+    assert!(shown.contains("`claude plugin marketplace update murmur` failed"));
+    assert!(shown.contains("why: no network"));
+    let blocked = folder.path().join("file");
+    fs::write(&blocked, "").unwrap();
+    let error = write_plugin(&blocked).unwrap_err();
+    assert_eq!(error.failure().code, "plugin.files");
+}
+
+#[test]
+fn the_written_plugin_is_complete_and_matches_the_code() {
+    let folder = tempfile::tempdir().unwrap();
+    write_plugin(folder.path()).unwrap();
+    let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../plugin");
+    let count = |root: &Path| {
+        let mut folders = vec![root.to_owned()];
+        let mut files = 0;
+        while let Some(folder) = folders.pop() {
+            for entry in fs::read_dir(folder).unwrap() {
+                let path = entry.unwrap().path();
+                if path.is_dir() {
+                    folders.push(path);
+                } else {
+                    files += 1;
+                }
+            }
+        }
+        files
+    };
+    assert_eq!(
+        count(folder.path()),
+        count(&source),
+        "a file is not embedded"
+    );
+
+    let plugin = json(&folder.path().join("murmur/.claude-plugin/plugin.json"));
+    assert_eq!(plugin["version"], env!("CARGO_PKG_VERSION"));
+    let hooks = json(&folder.path().join("murmur/hooks/hooks.json"));
+    for (event, groups) in hooks["hooks"].as_object().unwrap() {
+        for hook in groups[0]["hooks"].as_array().unwrap() {
+            let name = hook["args"][1].as_str().unwrap();
+            assert!(name.parse::<HookEvent>().is_ok(), "{event}: {name}");
+            if hook["asyncRewake"] == true {
+                assert_eq!(name, "wait");
+                assert!(hook["timeout"].as_u64().unwrap() > WAIT_LIMIT.as_secs());
+            }
+        }
+    }
+}

@@ -1,0 +1,28 @@
+[package]
+name = "murmur"
+description = "Messages, files and clipboard between your machines and their Claude agents."
+version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+edition.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+clap = "4.6.10"
+murmur-agent.workspace = true
+murmur-cli.workspace = true
+murmur-client.workspace = true
+murmur-core.workspace = true
+murmur-daemon.workspace = true
+murmur-desktop.workspace = true
+murmur-proto.workspace = true
+murmur-update.workspace = true
+murmur-window.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tempfile = "3"
+tokio = { workspace = true, features = ["io-util", "macros", "process", "rt-multi-thread", "signal", "sync", "time"] }
+
+[lints]
+workspace = true

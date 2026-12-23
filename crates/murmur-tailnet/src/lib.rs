@@ -1,0 +1,10 @@
+//! Finds this user's machines on a Tailscale or Headscale tailnet. Uses only the
+//! local `tailscale` client, so the coordination server does not matter.
+
+mod client;
+mod error;
+mod status;
+
+pub use client::Client;
+pub use error::TailnetError;
+pub use status::{Node, Status};

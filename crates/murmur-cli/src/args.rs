@@ -1,0 +1,229 @@
+//! The command line. To add a command: add a variant to `Command`, a function
+//! in `commands`, its line in `commands::run` and its name in `help::GROUPS`.
+
+mod groups;
+
+use std::path::PathBuf;
+
+use clap::{Args, Parser, Subcommand};
+
+pub use groups::*;
+
+#[derive(Debug, Parser)]
+#[command(
+    name = "murmur",
+    version,
+    about = "Messages, files and clipboard between your machines and their Claude agents.",
+    arg_required_else_help = true,
+    subcommand_required = true,
+    disable_help_subcommand = true
+)]
+pub struct Cli {
+    /// Print the result as JSON and never ask questions
+    #[arg(long, global = true)]
+    pub json: bool,
+    #[command(subcommand)]
+    pub command: Command,
+}
+
+#[derive(Debug, Subcommand)]
+pub enum Command {
+    /// Set up this machine: create a session or join one
+    Setup(Setup),
+    /// Join a session that another machine created
+    Join(Join),
+    /// Leave the session and delete its data from this machine
+    Leave(Yes),
+    /// Manage the session itself
+    #[command(subcommand)]
+    Session(Session),
+    /// Show the session, its machines and what needs your attention
+    Status,
+    /// List agents and what they are working on, or remove one
+    Agents {
+        #[command(subcommand)]
+        command: Option<Agents>,
+    },
+    /// Send a message to an agent or a team
+    Send(Send),
+    /// Show messages for agents on this machine
+    Inbox(Inbox),
+    /// Show recent messages, clips and changes in the session
+    History(History),
+    /// Share text and files through the clipboard history
+    Clip {
+        #[command(subcommand)]
+        command: Option<Clip>,
+    },
+    /// List and save files that were sent or shared
+    Files {
+        #[command(subcommand)]
+        command: Option<Files>,
+    },
+    /// Show data moving between machines
+    Transfers,
+    /// Answer messages that need your approval
+    Approvals {
+        #[command(subcommand)]
+        command: Option<Approvals>,
+    },
+    /// Choose what happens when messages arrive for an agent
+    #[command(after_help = POLICIES)]
+    Policy {
+        #[command(subcommand)]
+        command: Option<Policy>,
+    },
+    /// Group agents, so that one message reaches all of them
+    Teams {
+        #[command(subcommand)]
+        command: Option<Teams>,
+    },
+    /// List, rename or remove machines
+    Machines {
+        #[command(subcommand)]
+        command: Option<Machines>,
+    },
+    /// Protect your own actions with a PIN
+    #[command(subcommand)]
+    Pin(Pin),
+    /// Check on your agents from a phone
+    Web {
+        #[command(subcommand)]
+        command: Option<Web>,
+    },
+    /// Follow the session live
+    Watch,
+    /// Show how much this machine stores, or change how much it keeps
+    Storage {
+        #[command(subcommand)]
+        command: Option<Storage>,
+    },
+    /// Run murmur in the background and start it at login
+    Service {
+        #[command(subcommand)]
+        command: Option<Service>,
+    },
+    /// Find problems and how to fix them
+    Doctor(Doctor),
+    /// Explain an error code
+    Explain {
+        /// A code such as tailnet.shields_up; leave it out to list all codes
+        code: Option<String>,
+    },
+}
+
+pub const POLICIES: &str = "\
+Policies:
+  ask    Notify you, and deliver after you approve (default)
+  auto   Deliver and wake the agent immediately
+  inbox  Deliver on the agent's next turn, without waking it
+  block  Reject, and tell the sender";
+
+#[derive(Debug, Args)]
+pub struct Yes {
+    /// Do not ask for confirmation
+    #[arg(long, short)]
+    pub yes: bool,
+}
+
+#[derive(Debug, Args)]
+pub struct Entry {
+    /// This machine's name in the session [default: its tailnet name]
+    #[arg(long, value_name = "NAME")]
+    pub machine: Option<String>,
+    /// Read the session password from the first line of standard input
+    #[arg(long)]
+    pub password_stdin: bool,
+}
+
+#[derive(Debug, Args)]
+pub struct Setup {
+    /// Create a session with this name
+    #[arg(long, value_name = "SESSION", conflicts_with = "join")]
+    pub create: Option<String>,
+    /// Join the session with this name
+    #[arg(long, value_name = "SESSION")]
+    pub join: Option<String>,
+    /// Join through this machine, or this tailnet address
+    #[arg(long, value_name = "MACHINE", conflicts_with = "create")]
+    pub through: Option<String>,
+    #[command(flatten)]
+    pub entry: Entry,
+    /// Do not start murmur at login
+    #[arg(long)]
+    pub no_autostart: bool,
+    /// Do not offer to set a PIN
+    #[arg(long)]
+    pub no_pin: bool,
+    #[command(flatten)]
+    pub yes: Yes,
+}
+
+#[derive(Debug, Args)]
+pub struct Join {
+    /// The session's name; not needed if there is only one
+    pub session: Option<String>,
+    /// Join through this machine, or this tailnet address
+    #[arg(long, value_name = "MACHINE")]
+    pub through: Option<String>,
+    #[command(flatten)]
+    pub entry: Entry,
+}
+
+#[derive(Debug, Subcommand)]
+pub enum Session {
+    /// Change the password that new machines need
+    Password {
+        /// Read the new password from the first line of standard input
+        #[arg(long)]
+        password_stdin: bool,
+    },
+}
+
+#[derive(Debug, Args)]
+pub struct Send {
+    /// agent@machine, or @team
+    pub to: String,
+    /// The message; leave it out to read standard input
+    pub text: Option<String>,
+    /// Attach a file; can be repeated
+    #[arg(long = "file", short, value_name = "PATH")]
+    pub files: Vec<PathBuf>,
+    /// Send as this agent on this machine instead of as yourself
+    #[arg(long = "as", value_name = "AGENT")]
+    pub sender: Option<String>,
+    /// Answer an earlier message
+    #[arg(long, value_name = "ID")]
+    pub reply_to: Option<String>,
+}
+
+#[derive(Debug, Args)]
+pub struct Inbox {
+    /// Only messages for this agent
+    pub agent: Option<String>,
+    /// Include messages that were already delivered, rejected or expired
+    #[arg(long, short)]
+    pub all: bool,
+    #[command(flatten)]
+    pub limit: Limit,
+}
+
+#[derive(Debug, Args)]
+pub struct Limit {
+    /// Show at most this many
+    #[arg(long, short = 'n', default_value_t = 20, value_name = "COUNT",
+          value_parser = clap::value_parser!(u16).range(1..=1000))]
+    pub limit: u16,
+}
+
+#[derive(Debug, Args)]
+pub struct History {
+    #[command(flatten)]
+    pub limit: Limit,
+    /// Continue from an earlier page, as printed at its end
+    #[arg(long, value_name = "POSITION")]
+    pub before: Option<String>,
+    /// Show long texts in full
+    #[arg(long)]
+    pub full: bool,
+}

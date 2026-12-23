@@ -1,0 +1,27 @@
+//! The background service: links to other machines and the local API.
+
+mod dial;
+mod door;
+mod error;
+mod exchange;
+mod files;
+mod guard;
+mod handover;
+mod hold;
+mod host;
+mod hub;
+mod join;
+mod link;
+mod network;
+mod profile;
+mod requests;
+mod serve;
+mod shared;
+mod slots;
+mod status;
+mod upkeep;
+mod web;
+
+pub use error::DaemonError;
+pub use network::{Network, PORT};
+pub use serve::{Config, run};

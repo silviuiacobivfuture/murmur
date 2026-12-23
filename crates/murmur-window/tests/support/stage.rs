@@ -1,0 +1,171 @@
+//! Runs the window off-screen against a fake daemon.
+
+use std::{
+    path::PathBuf,
+    sync::{Arc, Mutex},
+    time::{Duration, Instant},
+};
+
+use eframe::egui::{
+    Key, Modifiers, OutputCommand, UiBuilder, ViewportCommand, accesskit::Role, vec2,
+};
+use egui_kittest::{
+    Harness, HarnessBuilder,
+    kittest::{By, Queryable},
+};
+use murmur_proto::Request;
+use murmur_window::{App, Options};
+
+use super::{Fake, State};
+
+pub struct Stage {
+    pub window: Harness<'static, Option<App>>,
+    pub daemon: Option<Fake>,
+    pub folder: tempfile::TempDir,
+    pub wishes: Arc<Mutex<Wishes>>,
+}
+
+/// What the window asked of the desktop. The harness carries it out at once,
+/// so it is noted in the frame where it happens.
+#[derive(Default)]
+pub struct Wishes {
+    pub close: bool,
+    pub copied: Vec<String>,
+}
+
+impl Stage {
+    pub fn new(state: Option<State>, size: (f32, f32)) -> Self {
+        Self::build(state, size, |builder| builder)
+    }
+
+    pub fn build(
+        state: Option<State>,
+        size: (f32, f32),
+        adjust: impl FnOnce(HarnessBuilder<Option<App>>) -> HarnessBuilder<Option<App>>,
+    ) -> Self {
+        let folder = tempfile::tempdir().unwrap();
+        let socket = folder.path().join("daemon.sock");
+        let daemon = state.map(|state| Fake::start(socket.clone(), state));
+        let options = Options {
+            socket,
+            preferences: Some(folder.path().join("window.json")),
+            downloads: "/home/dev/Downloads".into(),
+        };
+        let wishes = Arc::new(Mutex::new(Wishes::default()));
+        let noted = wishes.clone();
+        let builder = Harness::builder().with_size(vec2(size.0, size.1));
+        let window = adjust(builder).build_ui_state(
+            move |ui, app: &mut Option<App>| {
+                let app = app.get_or_insert_with(|| App::new(ui.ctx(), options.clone()).unwrap());
+                // The real window has no margin around the root.
+                let all = ui.ctx().content_rect();
+                let mut root = ui.new_child(UiBuilder::new().max_rect(all));
+                root.set_clip_rect(all);
+                app.ui(&mut root);
+                let mut wishes = noted.lock().unwrap();
+                wishes.close |= ui
+                    .ctx()
+                    .viewport(|v| v.commands.contains(&ViewportCommand::Close));
+                ui.ctx().output(|output| {
+                    for command in &output.commands {
+                        if let OutputCommand::CopyText(text) = command {
+                            wishes.copied.push(text.clone());
+                        }
+                    }
+                });
+            },
+            None,
+        );
+        let mut stage = Self {
+            window,
+            daemon,
+            folder,
+            wishes,
+        };
+        stage.settle();
+        stage
+    }
+
+    pub fn socket(&self) -> PathBuf {
+        self.folder.path().join("daemon.sock")
+    }
+
+    /// Lets the background thread and the window catch up with each other.
+    pub fn settle(&mut self) {
+        for _ in 0..12 {
+            std::thread::sleep(Duration::from_millis(12));
+            self.window.step();
+        }
+    }
+
+    pub fn shows(&self, text: &str) -> bool {
+        self.window
+            .query_all_by_label_contains(text)
+            .next()
+            .is_some()
+    }
+
+    /// Whether a text field holds this.
+    pub fn holds(&self, text: &str) -> bool {
+        let filled = By::new().predicate(|node| {
+            matches!(node.role(), Role::TextInput | Role::MultilineTextInput)
+                && node.value().is_some_and(|value| value.contains(text))
+        });
+        self.window.query_all(filled).next().is_some()
+    }
+
+    /// Everything the window asked the daemon to do, oldest first.
+    pub fn seen(&self) -> Vec<Request> {
+        self.daemon
+            .as_ref()
+            .map(|daemon| daemon.state.lock().unwrap().seen.clone())
+            .unwrap_or_default()
+    }
+
+    /// Stops the daemon and starts another one with the same state.
+    pub fn restart(&mut self, while_down: impl FnOnce(&mut Self)) {
+        let state = self.daemon.take().unwrap().state.clone();
+        self.wait_for("Disconnected");
+        while_down(self);
+        self.daemon = Some(Fake::share(self.socket(), state));
+        self.wait_for("Connected");
+        self.settle();
+    }
+
+    pub fn wait_for(&mut self, text: &str) {
+        let start = Instant::now();
+        while !self.shows(text) {
+            assert!(
+                start.elapsed() < Duration::from_secs(8),
+                "{text:?} did not appear"
+            );
+            std::thread::sleep(Duration::from_millis(10));
+            self.window.step();
+        }
+    }
+
+    pub fn press(&mut self, modifiers: Modifiers, key: Key) {
+        self.window.key_press_modifiers(modifiers, key);
+        self.window.step();
+        self.settle();
+    }
+
+    pub fn key(&mut self, key: Key) {
+        self.press(Modifiers::NONE, key);
+    }
+
+    pub fn ctrl(&mut self, key: Key) {
+        self.press(Modifiers::COMMAND, key);
+    }
+
+    pub fn write(&mut self, text: &str) {
+        self.window.event(eframe::egui::Event::Text(text.into()));
+        self.settle();
+    }
+
+    /// Clicks the first widget with exactly this name.
+    pub fn click(&mut self, label: &str) {
+        self.window.get_all_by_label(label).next().unwrap().click();
+        self.settle();
+    }
+}

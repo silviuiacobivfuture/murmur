@@ -1,0 +1,210 @@
+//! The building blocks every view is made of.
+
+mod button;
+mod field;
+mod row;
+
+use eframe::egui::{
+    self, Align, CornerRadius, FontId, Frame, Label, Layout, Margin, Response, RichText,
+    ScrollArea, Stroke, StrokeKind, Ui, Vec2,
+};
+
+use crate::theme::{self, Palette, RADIUS, Tone};
+
+pub use button::{Button, icon_button};
+pub use field::{Field, segmented};
+pub use row::{Row, row};
+
+pub fn text(ui: &mut Ui, text: impl Into<String>, font: FontId, tone: Option<Tone>) -> Response {
+    let p = Palette::of(ui);
+    let color = tone.map_or(p.text, |tone| p.tone(tone));
+    ui.add(Label::new(RichText::new(text).font(font).color(color)).truncate())
+}
+
+/// Secondary text on one line.
+pub fn faint(ui: &mut Ui, text: impl Into<String>) -> Response {
+    let color = Palette::of(ui).faint;
+    ui.add(
+        Label::new(
+            RichText::new(text)
+                .font(theme::regular(theme::SMALL))
+                .color(color),
+        )
+        .truncate(),
+    )
+}
+
+/// An explanation that may take several lines.
+pub fn note(ui: &mut Ui, text: impl Into<String>) -> Response {
+    let color = Palette::of(ui).soft;
+    ui.add(
+        Label::new(
+            RichText::new(text)
+                .font(theme::regular(theme::BODY))
+                .color(color),
+        )
+        .wrap(),
+    )
+}
+
+pub fn heading(ui: &mut Ui, title: &str) -> Response {
+    text(ui, title, theme::bold(theme::HEADING), None)
+}
+
+pub fn icon(ui: &mut Ui, glyph: &str, size: f32, tone: Tone) -> Response {
+    let color = Palette::of(ui).tone(tone);
+    let (rect, response) = ui.allocate_exact_size(Vec2::splat(size), egui::Sense::hover());
+    ui.painter().text(
+        rect.center(),
+        egui::Align2::CENTER_CENTER,
+        glyph,
+        theme::icon(size),
+        color,
+    );
+    response
+}
+
+/// An icon and a word, so that a state never depends on its colour.
+pub fn badge(ui: &mut Ui, glyph: &str, word: &str, tone: Tone) -> Response {
+    let p = Palette::of(ui);
+    let color = p.tone(tone);
+    let painter = ui.painter();
+    let icon = painter.layout_no_wrap(glyph.into(), theme::icon(14.0), color);
+    let word = painter.layout_no_wrap(word.into(), theme::medium(theme::SMALL), color);
+    let size = Vec2::new(icon.size().x + word.size().x + 5.0 + 14.0, 22.0);
+    let (rect, response) = ui.allocate_exact_size(size, egui::Sense::hover());
+    let name = word.text().to_owned();
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, &name));
+    let painter = ui.painter();
+    painter.rect_filled(rect, CornerRadius::same(6), p.wash(tone));
+    let middle = |height: f32| rect.center().y - height / 2.0;
+    let left = rect.left() + 7.0;
+    let word_left = left + icon.size().x + 5.0;
+    painter.galley(egui::pos2(left, middle(icon.size().y)), icon, color);
+    painter.galley(egui::pos2(word_left, middle(word.size().y)), word, color);
+    response
+}
+
+pub fn card<R>(ui: &mut Ui, contents: impl FnOnce(&mut Ui) -> R) -> R {
+    let p = Palette::of(ui);
+    Frame::new()
+        .fill(p.card)
+        .stroke(Stroke::new(1.0, p.line))
+        .corner_radius(CornerRadius::same(10))
+        .inner_margin(Margin::same(14))
+        .show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            contents(ui)
+        })
+        .inner
+}
+
+/// A line across the current width.
+pub fn divider(ui: &mut Ui) {
+    let line = Palette::of(ui).line;
+    let (rect, _) =
+        ui.allocate_exact_size(Vec2::new(ui.available_width(), 1.0), egui::Sense::hover());
+    ui.painter().rect_filled(rect, 0.0, line);
+}
+
+/// What an empty list says: what belongs here and how to get it.
+pub fn empty(ui: &mut Ui, glyph: &str, title: &str, help: &str) {
+    ui.vertical_centered(|ui| {
+        ui.add_space((ui.available_height() * 0.22).clamp(12.0, 140.0));
+        icon(ui, glyph, 36.0, Tone::Plain);
+        ui.add_space(4.0);
+        heading(ui, title);
+        let width = 420.0_f32.min(ui.available_width());
+        ui.allocate_ui(Vec2::new(width, 0.0), |ui| note(ui, help));
+    });
+}
+
+/// Shown until the first data arrives.
+pub fn loading(ui: &mut Ui, what: &str) {
+    empty(
+        ui,
+        crate::icons::HOURGLASS,
+        what,
+        "This usually takes a moment.",
+    );
+}
+
+/// Marks the widget the keyboard acts on.
+pub fn focus_ring(ui: &Ui, response: &Response, radius: u8) {
+    if response.has_focus() {
+        let accent = Palette::of(ui).accent;
+        ui.painter().rect_stroke(
+            response.rect,
+            CornerRadius::same(radius),
+            Stroke::new(2.0, accent),
+            StrokeKind::Inside,
+        );
+        if response.gained_focus() {
+            response.scroll_to_me(None);
+        }
+    }
+}
+
+/// A scrolling column that fills the rest of the view, with the content kept
+/// clear of the scroll bar and to a readable width.
+pub fn column<R>(ui: &mut Ui, id: &str, widest: f32, contents: impl FnOnce(&mut Ui) -> R) -> R {
+    ScrollArea::vertical()
+        .id_salt(id)
+        .auto_shrink(false)
+        .show(ui, |ui| {
+            let width = (ui.available_width() - 6.0).min(widest);
+            ui.allocate_ui_with_layout(Vec2::new(width, 0.0), Layout::top_down(Align::Min), |ui| {
+                ui.set_width(width);
+                let result = contents(ui);
+                ui.add_space(theme::GAP);
+                result
+            })
+            .inner
+        })
+        .inner
+}
+
+/// A line of a known height. egui aligns widgets only to those before them, so
+/// a small icon followed by a taller button would otherwise sit too high.
+pub fn line<R>(ui: &mut Ui, height: f32, contents: impl FnOnce(&mut Ui) -> R) -> R {
+    ui.horizontal(|ui| {
+        ui.set_height(height);
+        contents(ui)
+    })
+    .inner
+}
+
+/// Places contents at the right end of the current line, first item outermost.
+pub fn right<R>(ui: &mut Ui, contents: impl FnOnce(&mut Ui) -> R) -> R {
+    ui.with_layout(Layout::right_to_left(Align::Center), contents)
+        .inner
+}
+
+/// How far something is, with the amount as text beside it by the caller.
+pub fn progress(ui: &mut Ui, share: f32, tone: Tone) {
+    let p = Palette::of(ui);
+    let (rect, response) =
+        ui.allocate_exact_size(Vec2::new(ui.available_width(), 6.0), egui::Sense::hover());
+    let share = share.clamp(0.0, 1.0);
+    response.widget_info(|| egui::WidgetInfo::new(egui::Role::ProgressIndicator));
+    ui.painter()
+        .rect_filled(rect, CornerRadius::same(3), p.raised);
+    let mut filled = rect;
+    filled.set_width(rect.width() * share);
+    ui.painter()
+        .rect_filled(filled, CornerRadius::same(3), p.tone(tone));
+}
+
+/// A frame for text fields and other wells.
+pub fn well(ui: &Ui, focused: bool) -> Frame {
+    let p = Palette::of(ui);
+    let stroke = if focused {
+        Stroke::new(2.0, p.accent)
+    } else {
+        Stroke::new(1.0, p.line)
+    };
+    Frame::new()
+        .fill(p.page)
+        .stroke(stroke)
+        .corner_radius(CornerRadius::same(RADIUS))
+}

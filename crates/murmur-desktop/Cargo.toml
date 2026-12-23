@@ -1,0 +1,48 @@
+[package]
+name = "murmur-desktop"
+description = "Clipboard, notifications, cursor badge and hotkeys for murmur."
+version.workspace = true
+license.workspace = true
+publish = false
+edition.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+glob = "0.3"
+global-hotkey = "0.11"
+murmur-core.workspace = true
+murmur-proto.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tempfile = "3"
+
+[target.'cfg(target_os = "linux")'.dependencies]
+percent-encoding = "2.3"
+tiny-skia = "0.12"
+# The version global-hotkey and arboard use, so that only one is built.
+x11rb = { version = "0.13", features = ["randr", "shape"] }
+zbus = "6.8"
+
+[target.'cfg(not(target_os = "linux"))'.dependencies]
+arboard = "3.7"
+notify-rust = "4.19"
+png = "0.18"
+
+[target.'cfg(windows)'.dependencies]
+clipboard-win = "5"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSPasteboard"] }
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSArray", "NSString"] }
+
+[dev-dependencies]
+# Lets Linux type-check and test the code for the other platforms.
+arboard = "3.7"
+notify-rust = "4.19"
+png = "0.18"
+
+[target.'cfg(target_os = "linux")'.dev-dependencies]
+x11rb-protocol = { version = "0.13", features = ["request-parsing", "randr", "shape"] }
+
+[lints]
+workspace = true

@@ -1,0 +1,270 @@
+//! Telling the user what happened, through the best channel that works:
+//! cursor badge, system notification, status bar, then the next CLI command.
+
+mod channel;
+mod notice;
+mod pending;
+#[cfg(target_os = "linux")]
+mod system_linux;
+#[cfg(any(not(target_os = "linux"), test))]
+#[cfg_attr(target_os = "linux", allow(dead_code))]
+mod system_other;
+
+use std::{
+    collections::HashMap,
+    path::{Path, PathBuf},
+    sync::Arc,
+    time::{Duration, Instant},
+};
+
+use murmur_proto::{Activity, EntryId, Status};
+
+use crate::DesktopError;
+#[cfg(not(target_os = "linux"))]
+use channel::NoBadge;
+use channel::{BadgeChannel, Decide, Missed, SystemChannel};
+pub use channel::{Channel, ChannelReport, CursorMode, Decision};
+pub(crate) use notice::Notice;
+use notice::Titles;
+pub(crate) use pending::Pending;
+
+#[cfg(target_os = "linux")]
+use system_linux::System;
+#[cfg(not(target_os = "linux"))]
+use system_other::System;
+
+/// Repeats of one problem within this time are not shown again.
+const QUIET: Duration = Duration::from_secs(60);
+/// How long the answer to "are notifications paused?" is reused.
+const PAUSE_CHECK: Duration = Duration::from_secs(1);
+
+pub struct Options {
+    /// The X display for the badge. `None` uses the current one.
+    pub display: Option<String>,
+    pub cursor: CursorMode,
+    /// A private folder shared with [`crate::bar`] and [`take_pending`].
+    pub folder: PathBuf,
+}
+
+/// Sends every event to the best channel. Calls can take a moment.
+pub struct Notifier {
+    badge: Box<dyn BadgeChannel>,
+    system: Box<dyn SystemChannel>,
+    pending: Pending,
+    cursor: CursorMode,
+    paused: bool,
+    pause_checked: Option<(Instant, bool)>,
+    titles: Titles,
+    /// When each problem was last shown.
+    problems: HashMap<String, Instant>,
+}
+
+impl Notifier {
+    /// `decide` is called from another thread when the user answers an approval
+    /// request in a system notification.
+    pub fn new(options: Options, decide: impl Fn(Decision) + Send + Sync + 'static) -> Self {
+        Self::with(
+            platform_badge(options.display.as_deref()),
+            Box::new(System::new(Arc::new(decide))),
+            options.cursor,
+            &options.folder,
+        )
+    }
+
+    fn with(
+        badge: Box<dyn BadgeChannel>,
+        system: Box<dyn SystemChannel>,
+        cursor: CursorMode,
+        folder: &Path,
+    ) -> Self {
+        Self {
+            badge,
+            system,
+            pending: Pending::new(folder),
+            cursor,
+            paused: false,
+            pause_checked: None,
+            titles: Titles::default(),
+            problems: HashMap::new(),
+        }
+    }
+
+    pub fn set_cursor(&mut self, mode: CursorMode) {
+        self.cursor = mode;
+        if mode == CursorMode::Off {
+            self.badge.hide();
+        }
+    }
+
+    /// While paused, events wait in the status bar and for the next command.
+    /// Approval requests are still sent to the system's notification service,
+    /// which applies its own rules.
+    pub fn set_paused(&mut self, paused: bool) {
+        self.paused = paused;
+        if paused {
+            self.badge.hide();
+        }
+    }
+
+    /// Learns the agents' titles. Call it whenever the status changed.
+    pub fn set_status(&mut self, status: &Status) {
+        self.titles = Titles::new(status);
+    }
+
+    /// Tells the user about an activity and returns the channels used. Empty if
+    /// there is nothing to tell yet.
+    pub fn notify(&mut self, activity: &Activity) -> Result<Vec<Channel>, DesktopError> {
+        match activity {
+            Activity::StatusChanged | Activity::HistoryChanged => Ok(Vec::new()),
+            Activity::Moved(transfer) => {
+                if self.cursor.covers(transfer.what)
+                    && !self.is_paused()
+                    && self.badge.moved(transfer).is_ok()
+                {
+                    return Ok(vec![Channel::CursorBadge]);
+                }
+                match notice::transfer(transfer) {
+                    Some(notice) => Ok(vec![self.fall_back(&notice)?]),
+                    None => Ok(Vec::new()),
+                }
+            }
+            Activity::Problem(failure) => {
+                let now = Instant::now();
+                self.problems
+                    .retain(|_, shown| now.duration_since(*shown) < QUIET);
+                if self.problems.insert(failure.code.clone(), now).is_some() {
+                    return Ok(Vec::new());
+                }
+                Ok(vec![self.fall_back(&notice::problem(failure))?])
+            }
+            Activity::ApprovalNeeded(item) => {
+                let Some(notice) = notice::approval(item, &self.titles) else {
+                    return Ok(Vec::new());
+                };
+                let mut used = Vec::new();
+                if self.cursor == CursorMode::All
+                    && !self.is_paused()
+                    && self.badge.approval(&item.machine).is_ok()
+                {
+                    used.push(Channel::CursorBadge);
+                }
+                match self.system.send(&notice) {
+                    Ok(()) => used.push(Channel::SystemNotification),
+                    // The badge disappears, so it is not enough on its own.
+                    Err(_) => used.push(self.leave(&notice)?),
+                }
+                Ok(used)
+            }
+        }
+    }
+
+    /// Withdraws an approval request that was answered, here or elsewhere.
+    pub fn answered(&mut self, message: &EntryId) {
+        self.system.close(message);
+    }
+
+    fn is_paused(&mut self) -> bool {
+        if self.paused {
+            return true;
+        }
+        if let Some((at, paused)) = self.pause_checked
+            && at.elapsed() < PAUSE_CHECK
+        {
+            return paused;
+        }
+        let paused = self.system.is_paused();
+        self.pause_checked = Some((Instant::now(), paused));
+        if paused {
+            self.badge.hide();
+        }
+        paused
+    }
+
+    fn fall_back(&mut self, notice: &Notice) -> Result<Channel, DesktopError> {
+        if !self.is_paused() && self.system.send(notice).is_ok() {
+            return Ok(Channel::SystemNotification);
+        }
+        self.leave(notice)
+    }
+
+    /// Leaves a notice where the user will find it.
+    fn leave(&self, notice: &Notice) -> Result<Channel, DesktopError> {
+        let line = notice.line();
+        if self.pending.has_bar() && self.pending.tell_bar(&line).is_ok() {
+            return Ok(Channel::StatusBar);
+        }
+        self.pending.add(&line)?;
+        Ok(Channel::NextCommand)
+    }
+
+    /// Checks every channel, for `murmur doctor`. Shows nothing.
+    pub fn report(&mut self) -> Vec<ChannelReport> {
+        self.pause_checked = None;
+        let paused = self.is_paused().then(|| {
+            Missed::new(
+                "notifications are paused",
+                "resume them, for example with `dunstctl set-paused false`",
+            )
+        });
+        let badge = if self.cursor == CursorMode::Off {
+            Err(Missed::new(
+                "it is turned off",
+                "run `murmur config set cursor all`",
+            ))
+        } else {
+            paused.clone().map_or_else(|| self.badge.check(), Err)
+        };
+        let system = self.system.check().map_err(|error| Missed::from(&error));
+        let bar = if self.pending.has_bar() {
+            Ok(())
+        } else {
+            Err(Missed::new(
+                "no status bar has asked murmur for its line",
+                "add `murmur bar` to i3blocks or py3status; this is optional",
+            ))
+        };
+        let results = [
+            (Channel::CursorBadge, badge),
+            (Channel::SystemNotification, paused.map_or(system, Err)),
+            (Channel::StatusBar, bar),
+            (Channel::NextCommand, Ok(())),
+        ];
+        let active = results
+            .iter()
+            .find(|(_, result)| result.is_ok())
+            .map(|(channel, _)| *channel);
+        results
+            .into_iter()
+            .map(|(channel, result)| {
+                let works = result.is_ok();
+                let missed = result.err().unwrap_or_else(|| Missed::new("", ""));
+                ChannelReport {
+                    channel,
+                    works,
+                    active: active == Some(channel),
+                    why: missed.why,
+                    fix: missed.fix,
+                }
+            })
+            .collect()
+    }
+}
+
+/// Takes the notices that no other channel could show. Every CLI command should
+/// print them, on standard error, before its own output.
+pub fn take_pending(folder: &Path) -> Result<Vec<String>, DesktopError> {
+    Pending::new(folder).take()
+}
+
+#[cfg(target_os = "linux")]
+mod badge_x11;
+#[cfg(target_os = "linux")]
+use badge_x11::platform_badge;
+
+#[cfg(not(target_os = "linux"))]
+fn platform_badge(_display: Option<&str>) -> Box<dyn BadgeChannel> {
+    Box::new(NoBadge)
+}
+
+#[cfg(test)]
+mod tests;

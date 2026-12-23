@@ -1,0 +1,230 @@
+//! Commands that have commands of their own.
+
+use std::path::PathBuf;
+
+use clap::{ArgGroup, Args, Subcommand};
+
+use super::{Limit, POLICIES, Yes};
+
+/// A PIN is always typed on a terminal, so none of these takes one.
+#[derive(Debug, Clone, Copy, Subcommand)]
+pub enum Pin {
+    /// Set a PIN for the whole session
+    Set,
+    /// Replace the PIN
+    Change,
+    /// Remove the PIN
+    Remove,
+    /// Replace or remove a forgotten PIN, with the session password
+    Reset,
+}
+
+#[derive(Debug, Subcommand)]
+pub enum Clip {
+    /// Show recent clips
+    List(Limit),
+    /// Share text or files
+    Copy {
+        /// The text; leave it out to read standard input
+        #[arg(conflicts_with = "files")]
+        text: Option<String>,
+        /// Share a file instead; can be repeated
+        #[arg(long = "file", short, value_name = "PATH")]
+        files: Vec<PathBuf>,
+    },
+    /// Print the full text of a clip
+    Show { id: String },
+    /// Save the files of a clip
+    Save {
+        id: String,
+        #[command(flatten)]
+        folder: Folder,
+    },
+}
+
+#[derive(Debug, Args)]
+pub struct Folder {
+    /// Save into this folder; existing files are never replaced
+    #[arg(long = "to", value_name = "FOLDER", default_value = ".")]
+    pub to: PathBuf,
+}
+
+#[derive(Debug, Subcommand)]
+pub enum Files {
+    /// Show recent files
+    List(Limit),
+    /// Save files
+    Save {
+        #[arg(required = true, value_name = "ID")]
+        ids: Vec<String>,
+        #[command(flatten)]
+        folder: Folder,
+    },
+}
+
+#[derive(Debug, Subcommand)]
+pub enum Approvals {
+    /// Show messages waiting for your answer
+    List,
+    /// Deliver messages
+    Allow {
+        #[arg(required = true, value_name = "ID")]
+        ids: Vec<String>,
+    },
+    /// Reject messages and tell the sender
+    Deny {
+        #[arg(required = true, value_name = "ID")]
+        ids: Vec<String>,
+    },
+}
+
+#[derive(Debug, Args)]
+pub struct Target {
+    /// A machine, or one agent as agent@machine [default: this machine]
+    pub target: Option<String>,
+}
+
+#[derive(Debug, Subcommand)]
+pub enum Agents {
+    /// Show agents and what they are working on
+    List,
+    /// Take an agent on any machine out of the swarm
+    Remove {
+        #[arg(value_name = "AGENT@MACHINE")]
+        agent: String,
+        #[command(flatten)]
+        yes: Yes,
+    },
+}
+
+#[derive(Debug, Subcommand)]
+pub enum Policy {
+    /// Show the policy of each agent
+    List,
+    /// Set the policy
+    #[command(after_help = POLICIES)]
+    Set {
+        /// ask, auto, inbox or block
+        policy: String,
+        #[command(flatten)]
+        target: Target,
+    },
+    /// Return to the machine's policy, or to the default for a machine
+    Clear {
+        #[command(flatten)]
+        target: Target,
+    },
+}
+
+#[derive(Debug, Subcommand)]
+pub enum Teams {
+    /// Show teams and their members
+    List,
+    /// Add agents to a team, which creates it if needed
+    Add {
+        team: String,
+        #[arg(required = true, value_name = "AGENT@MACHINE")]
+        agents: Vec<String>,
+    },
+    /// Take agents out of a team
+    Remove {
+        team: String,
+        #[arg(required = true, value_name = "AGENT@MACHINE")]
+        agents: Vec<String>,
+    },
+}
+
+#[derive(Debug, Subcommand)]
+pub enum Machines {
+    /// Show the machines in the session
+    List,
+    /// Give a machine another name
+    Rename { machine: String, name: String },
+    /// Remove a machine from the session for good
+    Remove {
+        machine: String,
+        #[command(flatten)]
+        yes: Yes,
+    },
+}
+
+#[derive(Debug, Subcommand)]
+pub enum Web {
+    /// Show whether the mobile page is on
+    Status,
+    /// Turn the mobile page on
+    Enable,
+    /// Turn the mobile page off
+    Disable,
+    /// Pair a phone with a QR code
+    Pair,
+    /// List paired phones
+    Devices,
+    /// Remove a phone's access
+    Revoke {
+        phone: String,
+        #[command(flatten)]
+        yes: Yes,
+    },
+}
+
+#[derive(Debug, Clone, Copy, Subcommand)]
+pub enum Service {
+    /// Show whether murmur runs, and whether it starts at login
+    Status,
+    /// Start murmur now and at every login
+    Enable,
+    /// Stop starting murmur at login; it keeps running until you stop it
+    Disable,
+    /// Start murmur now
+    Start,
+    /// Stop murmur until the next start or login
+    Stop,
+    /// Restart murmur
+    Restart,
+}
+
+#[derive(Debug, Subcommand)]
+pub enum Storage {
+    /// Show what is stored, and the limits
+    Show,
+    /// Change how much history this machine keeps; the oldest goes first
+    Keep(Keep),
+}
+
+#[derive(Debug, Args)]
+#[command(group(
+    ArgGroup::new("limits").required(true).multiple(true).args(["messages", "clips"])
+))]
+pub struct Keep {
+    /// Messages for each agent, or `all`
+    #[arg(long, value_name = "COUNT", value_parser = maximum)]
+    pub messages: Option<Maximum>,
+    /// Clips, or `all`
+    #[arg(long, value_name = "COUNT", value_parser = maximum)]
+    pub clips: Option<Maximum>,
+    #[command(flatten)]
+    pub yes: Yes,
+}
+
+/// Inside is `None` for no limit. Clap treats a plain `Option` differently.
+#[derive(Debug, Clone, Copy)]
+pub struct Maximum(pub Option<u32>);
+
+fn maximum(text: &str) -> Result<Maximum, String> {
+    match text.parse() {
+        _ if text == "all" => Ok(Maximum(None)),
+        Ok(count) if count > 0 => Ok(Maximum(Some(count))),
+        _ => Err("use a number above 0, or `all`".into()),
+    }
+}
+
+#[derive(Debug, Args)]
+pub struct Doctor {
+    /// Offer to fix what can be fixed, asking before each change
+    #[arg(long)]
+    pub fix: bool,
+    /// With --fix, make every change without asking
+    #[arg(long, short, requires = "fix")]
+    pub yes: bool,
+}

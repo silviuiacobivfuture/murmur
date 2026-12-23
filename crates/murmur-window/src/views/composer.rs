@@ -1,0 +1,182 @@
+//! Writes a message to an agent or team, always as the user.
+
+use eframe::egui::{
+    self, Frame, Id, Key, KeyboardShortcut, Margin, Modifiers, RichText, Role, TextEdit, Ui,
+    WidgetInfo,
+};
+use murmur_core::{Policy, Recipient};
+use murmur_proto::{Request, Sender};
+
+use crate::{
+    action::Action,
+    app::App,
+    icons,
+    kit::{self, Button, icon_button},
+    overlays::{Overlay, files::FilePicker},
+    text,
+    theme::{self, Palette, Tone},
+};
+
+const ROWS: usize = 2;
+const TALLEST: f32 = 180.0;
+
+pub fn show(app: &mut App, ui: &mut Ui, with: &Recipient) {
+    let id = Id::unique("composer");
+    let mut draft = app.talk.drafts.remove(with).unwrap_or_default();
+    let focused = ui.memory(|memory| memory.has_focus(id));
+    let open = app.overlay.is_none();
+    // `consume_key` alone would also take Shift+Enter.
+    let mut send = focused
+        && open
+        && ui.input_mut(|i| i.modifiers.is_none() && i.consume_key(Modifiers::NONE, Key::Enter));
+    if open && ui.input_mut(|i| i.consume_key(Modifiers::COMMAND, Key::O)) {
+        app.overlay = Some(Overlay::Files(FilePicker::attach(with.clone(), ui.ctx())));
+    }
+
+    let faint = Palette::of(ui).faint;
+    let hint = format!("Write to {}", app.model.title_of(with));
+    kit::well(ui, focused)
+        .inner_margin(Margin::symmetric(12, 9))
+        .show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            ui.spacing_mut().item_spacing.y = 6.0;
+            if let Some((_, start)) = draft.reply.clone() {
+                kit::line(ui, theme::CONTROL, |ui| {
+                    kit::icon(ui, icons::ARROW_BEND_UP_LEFT, 14.0, Tone::Accent);
+                    kit::right(ui, |ui| {
+                        if icon_button(ui, icons::X, "Do not reply to this message").clicked() {
+                            draft.reply = None;
+                        }
+                        ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
+                            kit::faint(ui, format!("Reply to: {start}"));
+                        });
+                    });
+                });
+            }
+            egui::ScrollArea::vertical()
+                .max_height(TALLEST)
+                .show(ui, |ui| {
+                    let newline = KeyboardShortcut::new(Modifiers::SHIFT, Key::Enter);
+                    let edit = TextEdit::multiline(&mut draft.text)
+                        .id(id)
+                        .frame(Frame::NONE)
+                        .margin(Margin::ZERO)
+                        .hint_text(RichText::new(&hint).color(faint))
+                        .desired_width(f32::INFINITY)
+                        .desired_rows(ROWS)
+                        .return_key(newline)
+                        .interactive(!draft.sending);
+                    let response = ui.add(edit);
+                    response
+                        .widget_info(|| WidgetInfo::labeled(Role::MultilineTextInput, true, &hint));
+                    if app.talk.focus && open {
+                        app.talk.focus = false;
+                        response.request_focus();
+                    }
+                });
+            files(ui, &mut draft.files);
+            send |= actions(app, ui, with, draft.is_empty(), draft.sending);
+        });
+
+    let ready = !draft.is_empty() && !draft.sending && app.model.is_online();
+    if send && ready {
+        let request = Request::Send {
+            from: Sender::User,
+            to: with.clone(),
+            text: draft.text.trim_end().to_owned(),
+            files: draft.files.clone(),
+            reply_to: draft.reply.as_ref().map(|(id, _)| *id),
+        };
+        draft.sending = app.act(Action::Send(with.clone()), request);
+        app.talk.focus = true;
+    }
+    if !draft.is_empty() || draft.reply.is_some() {
+        app.talk.drafts.insert(with.clone(), draft);
+    }
+}
+
+fn files(ui: &mut Ui, files: &mut Vec<std::path::PathBuf>) {
+    if files.is_empty() {
+        return;
+    }
+    let mut removed = None;
+    ui.horizontal_wrapped(|ui| {
+        for (index, file) in files.iter().enumerate() {
+            let name = file
+                .file_name()
+                .unwrap_or(file.as_os_str())
+                .to_string_lossy();
+            let name = text::one_line(&name, 40);
+            ui.push_id(index, |ui| {
+                let label = format!("{name}  ×");
+                let chip = Button::new(&label).icon(icons::PAPERCLIP).small();
+                let tip = format!("Remove {}", text::one_line(&file.to_string_lossy(), 200));
+                if ui.add(chip.tip(&tip)).clicked() {
+                    removed = Some(index);
+                }
+            });
+        }
+    });
+    if let Some(index) = removed {
+        files.remove(index);
+    }
+}
+
+/// The line under the text. Returns whether to send.
+fn actions(app: &mut App, ui: &mut Ui, with: &Recipient, empty: bool, sending: bool) -> bool {
+    let mut send = false;
+    kit::line(ui, 28.0, |ui| {
+        let attach = Button::new("Attach")
+            .icon(icons::PAPERCLIP)
+            .small()
+            .tip("Ctrl+O");
+        if ui.add(attach).clicked() {
+            app.overlay = Some(Overlay::Files(FilePicker::attach(with.clone(), ui.ctx())));
+        }
+        kit::right(ui, |ui| {
+            let blocked = if sending {
+                Some("It is being sent")
+            } else if empty {
+                Some("Write something or attach a file first")
+            } else {
+                app.model.blocked()
+            };
+            let label = if sending { "Sending" } else { "Send" };
+            let button = Button::new(label)
+                .icon(icons::PAPER_PLANE_RIGHT)
+                .primary()
+                .small();
+            send = ui.add(button.tip("Enter").blocked(blocked)).clicked();
+            ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
+                let (line, tone) = explain(app, with);
+                kit::text(ui, line, theme::regular(theme::SMALL), Some(tone));
+            });
+        });
+    });
+    send
+}
+
+/// What will happen to the message, before it is sent.
+fn explain(app: &App, with: &Recipient) -> (String, Tone) {
+    let Recipient::Agent(address) = with else {
+        return ("Sent as you to every agent in the team".into(), Tone::Plain);
+    };
+    match app.model.agent(address) {
+        Some((_, agent)) if agent.policy.policy == Policy::Block => (
+            "This agent blocks messages, so it will be rejected".into(),
+            Tone::Warn,
+        ),
+        Some((machine, _)) if !machine.online => (
+            format!("{} is unreachable, so it will wait", machine.name),
+            Tone::Warn,
+        ),
+        Some((_, agent)) if agent.policy.policy == Policy::Inbox => (
+            "Sent as you. The agent reads it on its next turn".into(),
+            Tone::Plain,
+        ),
+        _ => (
+            "Sent as you. Shift+Enter for a new line".into(),
+            Tone::Plain,
+        ),
+    }
+}

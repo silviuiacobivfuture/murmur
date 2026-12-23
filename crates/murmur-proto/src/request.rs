@@ -1,0 +1,178 @@
+//! Requests to the local daemon. The CLI, MCP server, hooks and window all use
+//! these, with the same names and fields.
+
+use std::{fmt, net::SocketAddr, path::PathBuf};
+
+use murmur_core::{Address, Label, Policy, Recipient, Timestamp};
+use serde::{Deserialize, Serialize};
+
+use crate::{EntryId, Limits, Sender};
+
+/// Text that must never appear in logs or error messages.
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(transparent)]
+pub struct Secret(pub String);
+
+impl fmt::Debug for Secret {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("Secret(..)")
+    }
+}
+
+/// Which receive policy to change, on any machine in the session.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Scope {
+    /// Every agent on a machine without a policy of its own.
+    Machine(Label),
+    Agent(Address),
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "request", rename_all = "snake_case")]
+pub enum Request {
+    Status,
+    /// Keeps the connection open and sends `Reply::Activity` as things happen.
+    Subscribe,
+    /// Creates a session with this machine as its first member.
+    CreateSession {
+        session: Label,
+        machine: Label,
+        password: Secret,
+    },
+    /// Looks for sessions on this user's other machines.
+    FindSessions,
+    /// Joins through an enrolled machine, as listed by `FindSessions`.
+    Join {
+        through: SocketAddr,
+        machine: Label,
+        password: Secret,
+    },
+    /// Changes the password for future joins.
+    ChangePassword {
+        password: Secret,
+    },
+    /// Sets, changes or removes the PIN that protects the user's own actions,
+    /// for the whole session. Needs the current one, if there is one.
+    SetPin {
+        current: Option<Secret>,
+        new: Option<Secret>,
+    },
+    /// Replaces or removes a forgotten PIN. The session password shows that
+    /// the user asks.
+    ResetPin {
+        password: Secret,
+        new: Option<Secret>,
+    },
+    /// Allows protected actions on this connection, until the PIN changes.
+    Unlock {
+        pin: Secret,
+    },
+    RemoveMachine {
+        machine: Label,
+    },
+    RenameMachine {
+        machine: Label,
+        name: Label,
+    },
+    /// Takes an agent on any machine out of the swarm.
+    DismissAgent {
+        agent: Address,
+    },
+    /// Leaves the session and deletes its data from this machine.
+    Leave,
+    /// Opts a Claude instance in. Repeating it for the same instance is safe.
+    EnableAgent {
+        claude_session: String,
+        /// Overrides the name taken from `title`, until the title changes.
+        name: Option<Label>,
+        /// The Claude session's own name, if it has one.
+        title: Option<String>,
+        folder: PathBuf,
+    },
+    DisableAgent {
+        claude_session: String,
+    },
+    /// Asks for an instance's address, without changing anything.
+    FindAgent {
+        claude_session: String,
+    },
+    /// Reported by hooks when a Claude instance ends.
+    AgentOffline {
+        claude_session: String,
+    },
+    Send {
+        from: Sender,
+        to: Recipient,
+        text: String,
+        files: Vec<PathBuf>,
+        reply_to: Option<EntryId>,
+    },
+    /// Reported by hooks when a turn starts or ends.
+    Turn {
+        claude_session: String,
+        working: bool,
+        /// True if a user started the turn, rather than a message.
+        by_user: bool,
+        /// `None` keeps the current one.
+        activity: Option<String>,
+        /// The Claude session's name. A new one renames the agent.
+        title: Option<String>,
+    },
+    /// Takes the messages that are ready for an agent.
+    Receive {
+        claude_session: String,
+    },
+    /// As `Receive`, but waits until there is one. A newer wait for the same
+    /// agent replaces it.
+    Wait {
+        claude_session: String,
+    },
+    /// Answers an approval request, on any machine. The first answer wins.
+    Decide {
+        message: EntryId,
+        allow: bool,
+    },
+    /// `None` returns to the inherited policy.
+    SetPolicy {
+        scope: Scope,
+        policy: Option<Policy>,
+    },
+    /// Adds an agent to a team or takes it out. A team exists while it has members.
+    SetTeam {
+        team: Label,
+        agent: Address,
+        member: bool,
+    },
+    CopyText {
+        text: String,
+    },
+    CopyFiles {
+        files: Vec<PathBuf>,
+    },
+    /// Writes a received file into a folder, without replacing existing files.
+    SaveFile {
+        hash: [u8; 32],
+        folder: PathBuf,
+    },
+    /// Turns the mobile page on or off.
+    SetWeb {
+        enabled: bool,
+    },
+    /// Creates a single-use code that pairs one phone.
+    PairPhone,
+    RevokePhone {
+        phone: Label,
+    },
+    /// How much this machine stores, and its limits.
+    Storage,
+    /// Older messages and clips on this machine are deleted beyond these.
+    SetLimits {
+        limits: Limits,
+    },
+    /// Newest first.
+    History {
+        before: Option<Timestamp>,
+        limit: u16,
+    },
+}

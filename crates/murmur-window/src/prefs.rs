@@ -1,0 +1,71 @@
+//! The window's own settings. They are a convenience, so a missing or damaged
+//! file means the defaults.
+
+use std::path::{Path, PathBuf};
+
+use eframe::egui::ThemePreference;
+use serde::{Deserialize, Serialize};
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Look {
+    #[default]
+    Dark,
+    Light,
+    System,
+}
+
+impl From<Look> for ThemePreference {
+    fn from(look: Look) -> Self {
+        match look {
+            Look::Dark => Self::Dark,
+            Look::Light => Self::Light,
+            Look::System => Self::System,
+        }
+    }
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Prefs {
+    pub theme: Look,
+    /// Where files are saved, if not the default.
+    pub folder: Option<PathBuf>,
+}
+
+impl Prefs {
+    pub fn load(path: Option<&Path>) -> Self {
+        path.and_then(|path| std::fs::read(path).ok())
+            .and_then(|bytes| serde_json::from_slice(&bytes).ok())
+            .unwrap_or_default()
+    }
+
+    /// Replaces the file in one step, so a crash cannot leave half of it.
+    pub fn save(&self, path: &Path) -> std::io::Result<()> {
+        if let Some(folder) = path.parent() {
+            std::fs::create_dir_all(folder)?;
+        }
+        let new = path.with_extension("new");
+        std::fs::write(&new, serde_json::to_vec_pretty(self)?)?;
+        std::fs::rename(new, path)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn settings_survive_and_damage_is_ignored() {
+        let folder = tempfile::tempdir().unwrap();
+        let path = folder.path().join("deep/window.json");
+        let prefs = Prefs {
+            theme: Look::Light,
+            folder: Some("/tmp/x".into()),
+        };
+        prefs.save(&path).unwrap();
+        assert_eq!(Prefs::load(Some(&path)), prefs);
+        std::fs::write(&path, "{").unwrap();
+        assert_eq!(Prefs::load(Some(&path)), Prefs::default());
+    }
+}

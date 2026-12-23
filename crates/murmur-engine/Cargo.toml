@@ -1,0 +1,24 @@
+[package]
+name = "murmur-engine"
+description = "Session state: membership, messages, agents and policy. No networking."
+version.workspace = true
+license.workspace = true
+publish = false
+edition.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+blake3 = "1.8"
+murmur-core.workspace = true
+murmur-net.workspace = true
+murmur-proto.workspace = true
+murmur-store.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+redb = "5.0.1"
+tempfile = "3"
+
+[lints]
+workspace = true

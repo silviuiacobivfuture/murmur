@@ -1,0 +1,204 @@
+//! Finding the way around, sizes, drops and the connection.
+#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+
+mod support;
+
+use std::path::PathBuf;
+
+use eframe::egui::{DroppedFile, HoveredFile, Key, Modifiers, pos2};
+use egui_kittest::kittest::Queryable;
+use support::{data, stage::Stage};
+
+const SIZE: (f32, f32) = (1120.0, 740.0);
+const VIEWS: [(Key, &str); 7] = [
+    (Key::Num1, "Overview"),
+    (Key::Num2, "Conversations"),
+    (Key::Num3, "Clipboard"),
+    (Key::Num4, "Transfers"),
+    (Key::Num5, "Teams"),
+    (Key::Num6, "Approvals"),
+    (Key::Num7, "Settings"),
+];
+
+fn busy() -> Stage {
+    Stage::new(Some(data::busy()), SIZE)
+}
+
+fn asked_to_close(stage: &Stage) -> bool {
+    stage.wishes.lock().unwrap().close
+}
+
+#[test]
+fn every_view_opens_by_key_at_every_size_with_and_without_data() {
+    for size in [SIZE, (460.0, 620.0), (320.0, 240.0), (2560.0, 1440.0)] {
+        for state in [data::busy(), data::empty()] {
+            let mut stage = Stage::new(Some(state), size);
+            for (key, name) in VIEWS {
+                stage.ctrl(key);
+                assert!(stage.shows(name), "{name} at {size:?}");
+            }
+        }
+    }
+}
+
+#[test]
+fn help_opens_and_escape_closes_it_before_the_window() {
+    let mut stage = busy();
+    stage.key(Key::F1);
+    assert!(stage.shows("Keyboard shortcuts"));
+    stage.window.key_press(Key::Escape);
+    stage.window.step();
+    assert!(!asked_to_close(&stage));
+    stage.settle();
+    assert!(!stage.shows("Open a view"));
+    stage.window.key_press(Key::Escape);
+    stage.window.step();
+    assert!(asked_to_close(&stage));
+}
+
+#[test]
+fn closing_with_unsent_text_asks_first() {
+    let mut stage = busy();
+    stage.ctrl(Key::Num2);
+    stage.write("Half a thought");
+    stage.key(Key::Escape);
+    stage.window.key_press(Key::Escape);
+    stage.window.step();
+    assert!(!asked_to_close(&stage));
+    stage.settle();
+    assert!(stage.shows("not sent yet"));
+}
+
+#[test]
+fn the_key_that_opens_a_dialog_does_nothing_in_it() {
+    let mut stage = busy();
+    let button = stage.window.get_by_label("New message");
+    button.focus();
+    stage.settle();
+    stage.key(Key::Enter);
+    assert!(stage.shows("Overview"));
+    stage.write("frontend@laptop");
+    stage.key(Key::Enter);
+    assert!(stage.shows("Write to Frontend: settings page"));
+}
+
+#[test]
+fn the_window_connects_by_itself_once_the_daemon_runs() {
+    let mut stage = Stage::new(None, SIZE);
+    assert!(stage.shows("daemon.not_running"));
+    assert!(stage.shows("murmur service start"));
+    stage.daemon = Some(support::Fake::start(stage.socket(), data::busy()));
+    stage.wait_for("api-refactor@desk");
+    assert!(!stage.shows("daemon.not_running"));
+}
+
+#[test]
+fn a_change_in_the_session_appears_by_itself() {
+    let mut stage = busy();
+    stage.daemon.as_ref().unwrap().change(|state| {
+        state.status.machines[0].agents[0].activity = "Writing the migration".into();
+    });
+    stage.wait_for("Writing the migration");
+}
+
+#[derive(Debug)]
+struct Dropped(PathBuf);
+
+impl DroppedFile for Dropped {
+    fn path(&self) -> &std::path::Path {
+        &self.0
+    }
+
+    fn bytes(&self) -> Result<Vec<u8>, String> {
+        Err("the window never reads a dropped file".into())
+    }
+}
+
+fn drop_files(stage: &mut Stage, at: eframe::egui::Pos2) {
+    stage.window.hover_at(at);
+    let input = stage.window.input_mut();
+    input.hovered_files = vec![HoveredFile::default()];
+    stage.window.step();
+    let input = stage.window.input_mut();
+    input.hovered_files.clear();
+    input.dropped_files = vec![std::sync::Arc::new(Dropped("/tmp/notes/plan.md".into()))];
+    stage.window.step();
+    stage.window.input_mut().dropped_files.clear();
+    stage.settle();
+}
+
+#[test]
+fn files_dropped_on_an_agent_are_attached_for_it() {
+    let mut stage = busy();
+    let agent = stage
+        .window
+        .get_all_by_label_contains("Code reviewer, reviewer@desk")
+        .next()
+        .unwrap()
+        .rect()
+        .center();
+    drop_files(&mut stage, agent);
+    assert!(stage.shows("Write to Code reviewer"));
+    assert!(stage.shows("plan.md"));
+    stage.key(Key::Enter);
+    let sent = stage.seen().into_iter().any(|request| {
+        matches!(request, murmur_proto::Request::Send { files, .. }
+            if files == [PathBuf::from("/tmp/notes/plan.md")])
+    });
+    assert!(sent);
+}
+
+#[test]
+fn files_dropped_elsewhere_ask_who_gets_them() {
+    let mut stage = busy();
+    drop_files(&mut stage, pos2(700.0, 690.0));
+    stage.write("frontend@laptop");
+    stage.key(Key::Enter);
+    assert!(stage.shows("Write to Frontend: settings page"));
+    assert!(stage.shows("plan.md"));
+}
+
+#[test]
+fn the_clipboard_search_finds_old_items_and_copies() {
+    let mut stage = busy();
+    stage.ctrl(Key::Num3);
+    stage.ctrl(Key::F);
+    stage.write("journalctl");
+    stage.settle();
+    assert!(stage.shows("1 match"));
+    stage
+        .window
+        .key_press_modifiers(Modifiers::NONE, Key::Enter);
+    stage.window.step();
+    let wishes = stage.wishes.lock().unwrap();
+    assert_eq!(
+        wishes.copied,
+        ["ssh dev@build-box 'journalctl -u builder -n 200'"]
+    );
+}
+
+#[test]
+fn thousands_of_items_stay_quick() {
+    let mut state = data::busy();
+    let more = state.history.clone();
+    for round in 1..7_u64 {
+        state.history.extend(more.iter().cloned().map(|mut item| {
+            item.id.sequence += round * 1_000_000;
+            item.timestamp.millis -= round * 40 * 24 * 3_600_000;
+            item
+        }));
+    }
+    assert!(state.history.len() > 18_000);
+    let mut stage = Stage::new(Some(state), SIZE);
+    for key in [Key::Num2, Key::Num3] {
+        stage.ctrl(key);
+        let start = std::time::Instant::now();
+        for _ in 0..20 {
+            stage.window.step();
+        }
+        let frame = start.elapsed() / 20;
+        println!("{key:?}: {frame:?} a frame");
+        // Generous: this is an unoptimised build on a machine with other work.
+        assert!(frame.as_millis() < 50, "{frame:?}");
+    }
+}

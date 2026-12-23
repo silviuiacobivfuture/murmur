@@ -1,0 +1,207 @@
+//! Real daemons on this computer, talking over loopback.
+
+// Each test file uses only some of this.
+#![allow(dead_code)]
+
+use std::{
+    net::SocketAddr,
+    path::PathBuf,
+    sync::{Arc, Mutex},
+    time::Duration,
+};
+
+use murmur_client::{Client, ClientError};
+use murmur_daemon::{Config, DaemonError, Network, run};
+use murmur_proto::{Item, Reply, Request, Secret, Status};
+use tempfile::TempDir;
+use tokio::{sync::oneshot, task::JoinHandle, time::timeout};
+
+pub const PASSWORD: &str = "correct horse battery";
+pub mod raw;
+
+const PATIENCE: Duration = Duration::from_secs(20);
+
+pub type Addresses = Arc<Mutex<Vec<SocketAddr>>>;
+
+type Running = (oneshot::Sender<()>, JoinHandle<Result<(), DaemonError>>);
+
+pub struct Machine {
+    pub folder: TempDir,
+    pub addresses: Addresses,
+    running: Option<Running>,
+}
+
+impl Machine {
+    pub async fn start(addresses: &Addresses) -> Self {
+        let mut machine = Self {
+            folder: tempfile::tempdir().unwrap(),
+            addresses: addresses.clone(),
+            running: None,
+        };
+        machine.resume().await;
+        machine
+    }
+
+    pub fn socket(&self) -> PathBuf {
+        self.folder.path().join("daemon.sock")
+    }
+
+    pub async fn resume(&mut self) {
+        let (stop, stopped) = oneshot::channel();
+        let config = Config {
+            folder: self.folder.path().join("data"),
+            socket: self.socket(),
+            network: Network::Fixed(self.addresses.clone()),
+        };
+        let task = tokio::spawn(run(config, async {
+            let _ = stopped.await;
+        }));
+        self.running = Some((stop, task));
+        for _ in 0..200 {
+            if Client::connect(&self.socket()).await.is_ok() {
+                return;
+            }
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+        panic!("the daemon did not start");
+    }
+
+    pub async fn stop(&mut self) {
+        let (stop, task) = self.running.take().unwrap();
+        let _ = stop.send(());
+        timeout(PATIENCE, task)
+            .await
+            .expect("the daemon did not stop")
+            .unwrap()
+            .unwrap();
+    }
+
+    pub async fn client(&self) -> Client {
+        Client::connect(&self.socket()).await.unwrap()
+    }
+
+    pub async fn ask(&self, request: Request) -> Result<Reply, ClientError> {
+        let mut client = self.client().await;
+        timeout(PATIENCE, client.request(&request))
+            .await
+            .expect("no reply")
+    }
+
+    /// Fails with the daemon's error code.
+    pub async fn code(&self, request: Request) -> String {
+        self.ask(request).await.unwrap_err().failure().code
+    }
+
+    pub async fn status(&self) -> Status {
+        match self.ask(Request::Status).await.unwrap() {
+            Reply::Status(status) => status,
+            other => panic!("unexpected {other:?}"),
+        }
+    }
+
+    pub async fn until(&self, what: &str, done: impl Fn(&Status) -> bool) -> Status {
+        let search = async {
+            loop {
+                let status = self.status().await;
+                if done(&status) {
+                    return status;
+                }
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+        };
+        match timeout(PATIENCE, search).await {
+            Ok(status) => status,
+            Err(_) => panic!("never happened: {what}; {:#?}", self.status().await),
+        }
+    }
+
+    pub async fn create(&self, name: &str) {
+        let request = Request::CreateSession {
+            session: "home".parse().unwrap(),
+            machine: name.parse().unwrap(),
+            password: Secret(PASSWORD.into()),
+        };
+        self.ask(request).await.unwrap();
+    }
+
+    pub async fn join(&self, name: &str, password: &str) -> Result<Reply, ClientError> {
+        let Reply::Sessions { sessions } = self.ask(Request::FindSessions).await.unwrap() else {
+            panic!("no sessions");
+        };
+        let through = sessions.first().expect("no session found").address;
+        self.join_at(through, name, password).await
+    }
+
+    /// Waits until the daemon has restarted after leaving.
+    pub async fn until_left(&self) {
+        let left = async {
+            while self.client().await.request(&Request::Status).await.is_err()
+                || self.status().await.session.is_some()
+            {
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+        };
+        timeout(PATIENCE, left).await.expect("still in the session");
+    }
+
+    pub async fn join_at(
+        &self,
+        through: SocketAddr,
+        name: &str,
+        password: &str,
+    ) -> Result<Reply, ClientError> {
+        self.ask(Request::Join {
+            through,
+            machine: name.parse().unwrap(),
+            password: Secret(password.into()),
+        })
+        .await
+    }
+
+    pub async fn enable(&self, claude: &str, title: &str) {
+        self.ask(Request::EnableAgent {
+            claude_session: claude.into(),
+            name: None,
+            title: Some(title.into()),
+            folder: "/work".into(),
+        })
+        .await
+        .unwrap();
+    }
+
+    pub async fn receive(&self, claude: &str) -> Vec<Item> {
+        items(
+            self.ask(Request::Receive {
+                claude_session: claude.into(),
+            })
+            .await
+            .unwrap(),
+        )
+    }
+}
+
+pub fn items(reply: Reply) -> Vec<Item> {
+    match reply {
+        Reply::Items { items } => items,
+        other => panic!("unexpected {other:?}"),
+    }
+}
+
+/// `alpha`, which created the session, and `beta`, which joined it.
+pub async fn pair() -> (Machine, Machine) {
+    let addresses = Addresses::default();
+    let (a, b) = (
+        Machine::start(&addresses).await,
+        Machine::start(&addresses).await,
+    );
+    a.create("alpha").await;
+    b.join("beta", PASSWORD).await.unwrap();
+    for machine in [&a, &b] {
+        machine.until("both online", all_online(2)).await;
+    }
+    (a, b)
+}
+
+pub fn all_online(count: usize) -> impl Fn(&Status) -> bool {
+    move |status| status.machines.len() == count && status.machines.iter().all(|m| m.online)
+}

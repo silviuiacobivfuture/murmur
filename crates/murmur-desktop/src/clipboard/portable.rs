@@ -1,0 +1,203 @@
+//! macOS and Windows, where the system stores the clipboard.
+
+use std::io::Cursor;
+
+use arboard::{Error, ImageData};
+
+use super::{Clip, Content, MAX_BYTES};
+use crate::DesktopError;
+
+impl From<Error> for DesktopError {
+    fn from(error: Error) -> Self {
+        match error {
+            Error::ContentNotAvailable => Self::ClipboardEmpty,
+            other => Self::Clipboard(other.to_string()),
+        }
+    }
+}
+
+pub(super) struct Owner {
+    clipboard: arboard::Clipboard,
+}
+
+impl Owner {
+    pub fn new(_display: Option<&str>) -> Result<Self, DesktopError> {
+        let clipboard = arboard::Clipboard::new()?;
+        Ok(Self { clipboard })
+    }
+
+    pub fn write(&mut self, clip: Clip) -> Result<(), DesktopError> {
+        let set = self.clipboard.set();
+        #[cfg(target_os = "macos")]
+        let set = match clip.sensitive {
+            true => arboard::SetExtApple::exclude_from_history(set),
+            false => set,
+        };
+        #[cfg(windows)]
+        let set = match clip.sensitive {
+            true => arboard::SetExtWindows::exclude_from_history(
+                arboard::SetExtWindows::exclude_from_cloud(
+                    arboard::SetExtWindows::exclude_from_monitoring(set),
+                ),
+            ),
+            false => set,
+        };
+        match clip.content {
+            Content::Text(text) => set.text(text)?,
+            Content::Image(png) => set.image(from_png(&png)?)?,
+            Content::Files(files) => set.file_list(&files)?,
+        }
+        Ok(())
+    }
+
+    /// The system already has the contents.
+    pub fn wait(&self) {}
+}
+
+pub(super) fn read() -> Result<Clip, DesktopError> {
+    let mut clipboard = arboard::Clipboard::new()?;
+    let content = read_content(&mut clipboard)?;
+    Ok(Clip {
+        content,
+        sensitive: is_sensitive(),
+    })
+}
+
+fn read_content(clipboard: &mut arboard::Clipboard) -> Result<Content, DesktopError> {
+    match clipboard.get().file_list() {
+        Ok(files) if !files.is_empty() => return Ok(Content::Files(files)),
+        _ => {}
+    }
+    match clipboard.get_text() {
+        Ok(text) if text.len() > MAX_BYTES => return Err(DesktopError::ClipboardTooLarge),
+        Ok(text) if !text.is_empty() => return Ok(Content::Text(text)),
+        _ => {}
+    }
+    to_png(&clipboard.get_image()?).map(Content::Image)
+}
+
+#[cfg(target_os = "macos")]
+fn is_sensitive() -> bool {
+    use objc2_app_kit::NSPasteboard;
+    use objc2_foundation::NSString;
+
+    // Agreed between password managers, see nspasteboard.org.
+    let marks = [
+        "org.nspasteboard.ConcealedType",
+        "com.agilebits.onepassword",
+    ];
+    NSPasteboard::generalPasteboard()
+        .types()
+        .is_some_and(|types| {
+            marks
+                .iter()
+                .any(|mark| types.containsObject(&NSString::from_str(mark)))
+        })
+}
+
+#[cfg(windows)]
+fn is_sensitive() -> bool {
+    use clipboard_win::{is_format_avail, register_format};
+
+    ["ExcludeClipboardContentFromMonitorProcessing"]
+        .iter()
+        .filter_map(|name| register_format(name))
+        .any(|format| is_format_avail(format.get()))
+}
+
+#[cfg(not(any(target_os = "macos", windows)))]
+fn is_sensitive() -> bool {
+    false
+}
+
+fn to_png(image: &ImageData<'_>) -> Result<Vec<u8>, DesktopError> {
+    let failed = |error: png::EncodingError| DesktopError::Clipboard(error.to_string());
+    let size = |length: usize| u32::try_from(length).map_err(|_| DesktopError::ClipboardTooLarge);
+    let mut file = Vec::new();
+    let mut encoder = png::Encoder::new(&mut file, size(image.width)?, size(image.height)?);
+    encoder.set_color(png::ColorType::Rgba);
+    encoder.set_depth(png::BitDepth::Eight);
+    encoder.set_compression(png::Compression::Fast);
+    let mut writer = encoder.write_header().map_err(failed)?;
+    writer.write_image_data(&image.bytes).map_err(failed)?;
+    writer.finish().map_err(failed)?;
+    Ok(file)
+}
+
+fn from_png(file: &[u8]) -> Result<ImageData<'static>, DesktopError> {
+    let failed = |error: png::DecodingError| DesktopError::Clipboard(error.to_string());
+    let mut decoder = png::Decoder::new_with_limits(
+        Cursor::new(file),
+        png::Limits {
+            bytes: MAX_BYTES * 4,
+        },
+    );
+    decoder.set_transformations(png::Transformations::normalize_to_color8());
+    let mut reader = decoder.read_info().map_err(failed)?;
+    // The image comes from another machine and may claim any size.
+    let size = reader
+        .output_buffer_size()
+        .filter(|size| *size <= MAX_BYTES * 4)
+        .ok_or(DesktopError::ClipboardTooLarge)?;
+    let mut pixels = vec![0; size];
+    let info = reader.next_frame(&mut pixels).map_err(failed)?;
+    pixels.truncate(info.buffer_size());
+    let rgba: Vec<u8> = match info.color_type {
+        png::ColorType::Rgba => pixels,
+        png::ColorType::Rgb => pixels
+            .as_chunks()
+            .0
+            .iter()
+            .flat_map(|[r, g, b]| [*r, *g, *b, 255])
+            .collect(),
+        png::ColorType::GrayscaleAlpha => pixels
+            .as_chunks()
+            .0
+            .iter()
+            .flat_map(|[grey, a]| [*grey, *grey, *grey, *a])
+            .collect(),
+        _ => pixels.iter().flat_map(|p| [*p, *p, *p, 255]).collect(),
+    };
+    Ok(ImageData {
+        width: info.width as usize,
+        height: info.height as usize,
+        bytes: rgba.into(),
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn images_survive_conversion() {
+        let image = ImageData {
+            width: 2,
+            height: 1,
+            bytes: vec![1, 2, 3, 4, 250, 251, 252, 255].into(),
+        };
+        let file = to_png(&image).unwrap();
+        let back = from_png(&file).unwrap();
+        assert_eq!((back.width, back.height), (2, 1));
+        assert_eq!(back.bytes, image.bytes);
+    }
+
+    #[test]
+    fn grey_images_become_rgba() {
+        let mut file = Vec::new();
+        let mut encoder = png::Encoder::new(&mut file, 2, 1);
+        encoder.set_color(png::ColorType::Grayscale);
+        encoder
+            .write_header()
+            .unwrap()
+            .write_image_data(&[7, 9])
+            .unwrap();
+        let image = from_png(&file).unwrap();
+        assert_eq!(*image.bytes, [7, 7, 7, 255, 9, 9, 9, 255]);
+    }
+
+    #[test]
+    fn damaged_images_are_reported() {
+        assert!(from_png(b"\x89PNG\r\n\x1a\nnonsense").is_err());
+    }
+}

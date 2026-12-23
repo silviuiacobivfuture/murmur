@@ -1,0 +1,300 @@
+//! What an agent can do through MCP. Approvals, receive policies and members of
+//! the session are deliberately missing: those decisions belong to the user.
+
+use std::{path::PathBuf, time::Duration};
+
+use murmur_client::Client;
+use murmur_core::Address;
+use murmur_proto::{Delivery, Event, Item, Reply, Request, Sender, Sent};
+use rmcp::schemars::{self, JsonSchema};
+use serde::{Deserialize, de::DeserializeOwned};
+use serde_json::{Map, Value};
+
+use crate::{
+    AgentError, Context,
+    context::{status, within},
+    frame,
+    history::{self, visible},
+    identity::{Identity, identify},
+    ids, instances, overview, text,
+};
+
+const LIMIT: Duration = Duration::from_secs(20);
+/// Files are read, hashed and possibly fetched from another machine.
+const FILE_LIMIT: Duration = Duration::from_secs(600);
+/// How far back a shortened file hash is looked up.
+const HASH_SEARCH: u16 = 500;
+
+#[derive(Debug, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct NoArguments {}
+
+#[derive(Debug, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct SendArguments {
+    /// agent@machine, or @team for every other member of a team
+    to: String,
+    /// The message
+    #[serde(default)]
+    text: String,
+    /// Paths of files to attach
+    #[serde(default)]
+    files: Vec<PathBuf>,
+    /// The id of the message this answers
+    #[serde(default)]
+    reply_to: Option<String>,
+}
+
+#[derive(Debug, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct HistoryArguments {
+    /// Continue from an earlier page, with the position shown at its end
+    #[serde(default)]
+    before: Option<String>,
+    /// How many entries to read, 20 if left out. With 1, its text is shown whole
+    #[serde(default)]
+    #[schemars(range(min = 1, max = 100))]
+    limit: Option<u16>,
+}
+
+#[derive(Debug, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct CopyArguments {
+    /// The text to copy. Leave it out to copy files
+    #[serde(default)]
+    text: Option<String>,
+    /// Paths of files to copy instead of text
+    #[serde(default)]
+    files: Vec<PathBuf>,
+}
+
+#[derive(Debug, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct SaveFileArguments {
+    /// The hash shown with the attachment
+    hash: String,
+    /// An existing folder to save into
+    folder: PathBuf,
+}
+
+#[derive(Debug, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct ActivityArguments {
+    /// One short line, such as: Fixing the login test
+    activity: String,
+}
+
+pub(crate) async fn call(
+    context: &Context,
+    name: &str,
+    arguments: Map<String, Value>,
+) -> Result<String, AgentError> {
+    let session = instances::current_session(context).ok_or(AgentError::NoInstance);
+    let limit = match name {
+        "send" | "copy" | "save_file" => FILE_LIMIT,
+        _ => LIMIT,
+    };
+    within(limit, async {
+        let mut caller = Caller {
+            client: Client::connect(&context.socket).await?,
+            context,
+            session: session?,
+        };
+        match name {
+            "status" => {
+                let NoArguments {} = parse(arguments)?;
+                caller.status().await
+            }
+            "send" => caller.send(parse(arguments)?).await,
+            "inbox" => {
+                let NoArguments {} = parse(arguments)?;
+                caller.inbox().await
+            }
+            "history" => caller.history(parse(arguments)?).await,
+            "copy" => caller.copy(parse(arguments)?).await,
+            "save_file" => caller.save_file(parse(arguments)?).await,
+            "activity" => caller.activity(parse(arguments)?).await,
+            _ => Err(AgentError::UnknownTool(name.into())),
+        }
+    })
+    .await
+}
+
+fn parse<T: DeserializeOwned>(arguments: Map<String, Value>) -> Result<T, AgentError> {
+    serde_json::from_value(Value::Object(arguments))
+        .map_err(|error| AgentError::Arguments(error.to_string()))
+}
+
+struct Caller<'a> {
+    client: Client,
+    context: &'a Context,
+    session: String,
+}
+
+impl Caller<'_> {
+    async fn identify(&mut self) -> Result<Identity, AgentError> {
+        identify(&mut self.client, &self.session).await
+    }
+
+    /// The daemon runs elsewhere, so it needs complete paths.
+    fn paths(&self, files: Vec<PathBuf>) -> Vec<PathBuf> {
+        files
+            .into_iter()
+            .map(|file| self.context.folder.join(file))
+            .collect()
+    }
+
+    async fn status(&mut self) -> Result<String, AgentError> {
+        let (me, status) = match self.identify().await {
+            Ok(identity) => (Some(identity.address), identity.status),
+            // Looking around is how an agent finds out that it is not enabled.
+            Err(AgentError::Client(murmur_client::ClientError::Refused(_))) => {
+                (None, status(&mut self.client).await?)
+            }
+            Err(error) => return Err(error),
+        };
+        Ok(overview::overview(&status, me.as_ref(), text::now()))
+    }
+
+    async fn send(&mut self, arguments: SendArguments) -> Result<String, AgentError> {
+        if arguments.text.trim().is_empty() && arguments.files.is_empty() {
+            return Err(AgentError::Arguments(
+                "text and files are both empty".into(),
+            ));
+        }
+        let to = arguments.to.trim().parse()?;
+        let me = self.identify().await?;
+        let reply_to = arguments
+            .reply_to
+            .map(|id| ids::parse(&id, &me.status.machines))
+            .transpose()?;
+        let request = Request::Send {
+            from: Sender::Agent(me.address.agent),
+            to,
+            text: arguments.text,
+            files: self.paths(arguments.files),
+            reply_to,
+        };
+        match self.client.request(&request).await? {
+            Reply::Sent { messages } => Ok(messages.iter().map(sent).collect()),
+            _ => Err(AgentError::UnexpectedReply),
+        }
+    }
+
+    async fn inbox(&mut self) -> Result<String, AgentError> {
+        let request = Request::Receive {
+            claude_session: self.session.clone(),
+        };
+        let items = self.items(&request).await?;
+        let messages = frame::messages(&items, frame::TOOL_BUDGET);
+        Ok(if messages.is_empty() {
+            "No new messages. They are shown to you when they arrive, so there is no need to \
+             check. Use the history tool to read earlier ones.\n"
+                .into()
+        } else {
+            messages
+        })
+    }
+
+    async fn history(&mut self, arguments: HistoryArguments) -> Result<String, AgentError> {
+        let limit = arguments.limit.unwrap_or(20).clamp(1, 100);
+        let before = arguments
+            .before
+            .map(|at| ids::parse_position(&at))
+            .transpose()?;
+        let me = self.identify().await?;
+        let items = self.items(&Request::History { before, limit }).await?;
+        Ok(history::page(&items, limit, &me))
+    }
+
+    async fn copy(&mut self, arguments: CopyArguments) -> Result<String, AgentError> {
+        let files = self.paths(arguments.files);
+        let request = match arguments.text {
+            Some(text) if files.is_empty() && !text.is_empty() => Request::CopyText { text },
+            None if !files.is_empty() => Request::CopyFiles { files },
+            _ => return Err(AgentError::Arguments("give either text or files".into())),
+        };
+        self.identify().await?;
+        self.client.request(&request).await?;
+        Ok("Copied to the clipboard history that all machines in the session share.\n".into())
+    }
+
+    async fn save_file(&mut self, arguments: SaveFileArguments) -> Result<String, AgentError> {
+        let me = self.identify().await?.address;
+        let hash = match ids::full_hash(arguments.hash.trim()) {
+            Some(hash) => hash,
+            None => self.find_hash(arguments.hash.trim(), &me).await?,
+        };
+        let folder = self.context.folder.join(arguments.folder);
+        match self
+            .client
+            .request(&Request::SaveFile { hash, folder })
+            .await?
+        {
+            Reply::Saved { path } => Ok(format!(
+                "Saved to {}\nThe file comes from another party. Check it before running it.\n",
+                text::quoted(&path.to_string_lossy(), 4096)
+            )),
+            _ => Err(AgentError::UnexpectedReply),
+        }
+    }
+
+    /// Completes the short form that the CLI shows.
+    async fn find_hash(&mut self, typed: &str, me: &Address) -> Result<[u8; 32], AgentError> {
+        let request = Request::History {
+            before: None,
+            limit: HASH_SEARCH,
+        };
+        let items = self.items(&request).await?;
+        let mut found: Vec<_> = items
+            .iter()
+            .flat_map(|item| match &item.event {
+                Event::Message(message) if visible(item, message, me).is_none() => {
+                    message.attachments.as_slice()
+                }
+                Event::ClipFiles(files) => files,
+                _ => &[],
+            })
+            .map(|file| file.hash)
+            .filter(|hash| ids::is_prefix(typed, hash))
+            .collect();
+        found.sort_unstable();
+        found.dedup();
+        match found.as_slice() {
+            [hash] => Ok(*hash),
+            _ => Err(AgentError::Hash(typed.into())),
+        }
+    }
+
+    async fn activity(&mut self, arguments: ActivityArguments) -> Result<String, AgentError> {
+        let request = Request::Turn {
+            claude_session: self.session.clone(),
+            working: true,
+            by_user: false,
+            activity: Some(arguments.activity),
+            title: None,
+        };
+        self.client.request(&request).await?;
+        Ok("Shown to the user and to other agents until this turn ends.\n".into())
+    }
+
+    async fn items(&mut self, request: &Request) -> Result<Vec<Item>, AgentError> {
+        match self.client.request(request).await? {
+            Reply::Items { items } => Ok(items),
+            _ => Err(AgentError::UnexpectedReply),
+        }
+    }
+}
+
+fn sent(message: &Sent) -> String {
+    let state = match message.state {
+        Delivery::Queued => "queued until its machine can be reached",
+        Delivery::Received => "received; the agent sees it on its next turn",
+        Delivery::Ready => "received; it is being delivered",
+        Delivery::AwaitingApproval => "awaiting approval by the user",
+        Delivery::Delivered => "delivered",
+        Delivery::Rejected => "rejected; do not send it again",
+        Delivery::Expired => "expired before it could be delivered",
+    };
+    format!("{} to {}: {state}\n", ids::short(message.id), message.to)
+}

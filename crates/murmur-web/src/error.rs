@@ -1,0 +1,148 @@
+use std::fmt;
+
+use murmur_client::ClientError;
+use murmur_core::{Diagnostic, Label};
+use murmur_proto::Failure;
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum WebError {
+    /// The address would expose the page beyond the tailnet.
+    OpenAddress,
+    AddressInUse,
+    AddressMissing,
+    Io(String),
+    /// The daemon's phone storage failed.
+    Store(String),
+    UnknownPhone(Label),
+    TooManyPhones,
+    NotPaired,
+    BadCode,
+    Throttled {
+        retry_after_secs: u64,
+    },
+    WrongHost,
+    WrongOrigin,
+    NotOffered,
+    Invalid(String),
+    TooLarge,
+    TooSlow,
+    Busy,
+    Daemon(ClientError),
+}
+
+impl WebError {
+    /// The error in the form all interfaces show.
+    pub fn failure(&self) -> Failure {
+        match self {
+            Self::Daemon(error) => error.failure(),
+            other => Failure::from(other),
+        }
+    }
+}
+
+impl From<ClientError> for WebError {
+    fn from(error: ClientError) -> Self {
+        Self::Daemon(error)
+    }
+}
+
+impl fmt::Display for WebError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            Self::OpenAddress => "the mobile page cannot listen on every address",
+            Self::AddressInUse => "the mobile page's port is already in use",
+            Self::AddressMissing => "this machine does not have the mobile page's address",
+            Self::Io(_) => "the mobile page could not do its work",
+            Self::Store(_) => "the list of paired phones could not be read or saved",
+            Self::UnknownPhone(name) => return write!(f, "no paired phone is called {name}"),
+            Self::TooManyPhones => "no more phones can be paired",
+            Self::NotPaired => "this phone is not paired",
+            Self::BadCode => "this pairing code does not work",
+            Self::Throttled { .. } => "too many failed attempts",
+            Self::WrongHost => "the page was opened at an unknown address",
+            Self::WrongOrigin => "the request came from another page",
+            Self::NotOffered => "the mobile page does not offer this",
+            Self::Invalid(_) => "the request could not be understood",
+            Self::TooLarge => "the message is too long to send from the page",
+            Self::TooSlow => "the request took too long",
+            Self::Busy => "too much is open at once",
+            Self::Daemon(error) => return error.fmt(f),
+        })
+    }
+}
+
+impl std::error::Error for WebError {}
+
+impl Diagnostic for WebError {
+    fn code(&self) -> &'static str {
+        match self {
+            Self::OpenAddress => "web.open_address",
+            Self::AddressInUse => "web.address_in_use",
+            Self::AddressMissing => "web.address_missing",
+            Self::Io(_) => "web.io",
+            Self::Store(_) => "web.store",
+            Self::UnknownPhone(_) => "web.unknown_phone",
+            Self::TooManyPhones => "web.too_many_phones",
+            Self::NotPaired => "web.not_paired",
+            Self::BadCode => "web.bad_code",
+            Self::Throttled { .. } => "web.throttled",
+            Self::WrongHost => "web.wrong_host",
+            Self::WrongOrigin => "web.wrong_origin",
+            Self::NotOffered => "web.not_offered",
+            Self::Invalid(_) => "web.invalid",
+            Self::TooLarge => "web.too_large",
+            Self::TooSlow => "web.too_slow",
+            Self::Busy => "web.busy",
+            Self::Daemon(error) => error.code(),
+        }
+    }
+
+    fn why(&self) -> String {
+        match self {
+            Self::OpenAddress => "it may be reached only over the tailnet",
+            Self::AddressInUse => "another program is listening there",
+            Self::AddressMissing => "the tailnet is down, or its address changed",
+            Self::Io(detail) | Self::Store(detail) | Self::Invalid(detail) => detail,
+            Self::UnknownPhone(_) => "it was never paired, or was already revoked",
+            Self::TooManyPhones => "the limit is 16",
+            Self::NotPaired => "it was never paired, or was revoked",
+            Self::BadCode => "codes work once, for 5 minutes, and a newer one replaces them",
+            Self::Throttled { retry_after_secs } => {
+                return format!("this device must wait {retry_after_secs} seconds");
+            }
+            Self::WrongHost => "only this machine's tailnet address and name are accepted",
+            Self::WrongOrigin => "only murmur's own page may ask for changes",
+            Self::NotOffered => "setup, passwords and membership can only be changed on a computer",
+            Self::TooLarge => "the limit is 64 KB",
+            Self::TooSlow => "the connection is slow, or the daemon is busy",
+            Self::Busy => "the page limits open connections and downloads",
+            Self::Daemon(error) => return error.why(),
+        }
+        .into()
+    }
+
+    fn fix(&self) -> String {
+        match self {
+            Self::OpenAddress => "give it the machine's tailnet address",
+            Self::AddressInUse => "stop the other program, or choose another port",
+            Self::AddressMissing => "connect Tailscale, then run `murmur web enable`",
+            Self::Io(_) => "try again; if it repeats, run `murmur doctor`",
+            Self::Store(_) => "run `murmur doctor`, then try again",
+            Self::UnknownPhone(_) => "run `murmur web devices` to see the paired phones",
+            Self::TooManyPhones => "revoke one with `murmur web devices`",
+            Self::NotPaired | Self::BadCode => {
+                "make a new code with murmur on the computer, and scan it"
+            }
+            Self::Throttled { .. } => "wait, then try again with a new code",
+            Self::WrongHost => "open the address shown by `murmur status`",
+            Self::WrongOrigin => "open the page itself and try there",
+            Self::NotOffered => "use murmur on the computer",
+            Self::Invalid(_) => "reload the page",
+            Self::TooLarge => "shorten it, or send it from a computer",
+            Self::TooSlow => "try again",
+            Self::Busy => "close other murmur tabs, then try again",
+            Self::Daemon(error) => return error.fix(),
+        }
+        .into()
+    }
+}

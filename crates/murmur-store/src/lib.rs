@@ -1,0 +1,24 @@
+//! Encrypted, durable storage for murmur's log and settings.
+//!
+//! Values are encrypted. Machine IDs, sequence numbers, timestamps, setting
+//! names and value sizes are not.
+
+mod blobs;
+mod codec;
+mod database;
+mod error;
+mod file_name;
+mod partial;
+mod room;
+mod seal;
+mod store;
+mod tidy;
+mod timeline;
+
+pub use blobs::{Blobs, CHUNK, Hash, Reader};
+pub use database::{Disk, Space};
+pub use error::StoreError;
+pub use partial::Partial;
+pub use room::{AUTOMATIC_DOWNLOADS, Limits, Refusal, Reservation};
+pub use store::{Batch, Shown, Store, Stored};
+pub use tidy::{Tidied, nearly_full, spare};

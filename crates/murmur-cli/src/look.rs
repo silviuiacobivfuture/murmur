@@ -1,0 +1,153 @@
+//! Colour, symbols and time. Colour only repeats what a word already says.
+
+use jiff::{Timestamp, tz::TimeZone};
+use murmur_proto::{AgentInfo, AgentStatus, Delivery, MachineInfo};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Tone {
+    Plain,
+    Strong,
+    Quiet,
+    Good,
+    Warn,
+    Bad,
+}
+
+/// How to draw for one output.
+#[derive(Debug, Clone)]
+pub struct Look {
+    pub color: bool,
+    /// `None` when the output is not a terminal: nothing is shortened then.
+    pub width: Option<usize>,
+    /// Unix milliseconds.
+    pub now: u64,
+    pub zone: TimeZone,
+}
+
+impl Look {
+    pub fn paint(&self, tone: Tone, text: &str) -> String {
+        let code = match tone {
+            Tone::Plain => "",
+            Tone::Strong => "1",
+            Tone::Quiet => "2",
+            Tone::Good => "32",
+            Tone::Warn => "33",
+            Tone::Bad => "1;31",
+        };
+        if self.color && !code.is_empty() && !text.is_empty() {
+            format!("\x1b[{code}m{text}\x1b[0m")
+        } else {
+            text.to_owned()
+        }
+    }
+
+    pub fn heading(&self, text: &str) -> String {
+        self.paint(Tone::Strong, text) + "\n"
+    }
+
+    pub fn hint(&self, text: &str) -> String {
+        let lines = crate::text::wrap(text, self.width);
+        lines
+            .iter()
+            .map(|line| self.paint(Tone::Quiet, line) + "\n")
+            .collect()
+    }
+
+    /// A local time, as short as it can be without being ambiguous.
+    pub fn time(&self, millis: u64) -> String {
+        let local = |millis: u64| {
+            let time = Timestamp::from_millisecond(i64::try_from(millis).ok()?).ok()?;
+            Some(time.to_zoned(self.zone.clone()))
+        };
+        let (Some(time), Some(now)) = (local(millis), local(self.now)) else {
+            return "unknown time".into();
+        };
+        let format = if time.date() == now.date() {
+            "%H:%M"
+        } else if time.year() == now.year() {
+            "%b %-d %H:%M"
+        } else {
+            "%Y-%m-%d %H:%M"
+        };
+        time.strftime(format).to_string()
+    }
+
+    pub fn since(&self, millis: u64) -> String {
+        duration(self.now.saturating_sub(millis) / 1000)
+    }
+}
+
+pub fn duration(seconds: u64) -> String {
+    match seconds {
+        0..60 => format!("{seconds}s"),
+        60..3600 => format!("{}m", seconds / 60),
+        3600..86_400 => format!("{}h", seconds / 3600),
+        _ => format!("{}d", seconds / 86_400),
+    }
+}
+
+/// A state as symbol, word and tone.
+pub type State = (&'static str, &'static str, Tone);
+
+pub fn agent_state(machine: &MachineInfo, agent: &AgentInfo) -> State {
+    // The agent's own status is stale while its machine is unreachable.
+    if !machine.online && !machine.is_this {
+        return ("-", "unreachable", Tone::Quiet);
+    }
+    match agent.status {
+        AgentStatus::Idle => ("○", "idle", Tone::Good),
+        AgentStatus::Working => ("●", "working", Tone::Warn),
+        AgentStatus::Offline => ("-", "offline", Tone::Quiet),
+    }
+}
+
+pub fn machine_state(machine: &MachineInfo) -> State {
+    if machine.is_this {
+        ("●", "this machine", Tone::Good)
+    } else if machine.online {
+        ("●", "online", Tone::Good)
+    } else {
+        ("-", "offline", Tone::Quiet)
+    }
+}
+
+pub fn delivery_state(state: Delivery) -> State {
+    match state {
+        Delivery::Queued => ("…", "queued", Tone::Warn),
+        Delivery::Received => ("○", "received", Tone::Plain),
+        Delivery::Ready => ("●", "ready", Tone::Plain),
+        Delivery::AwaitingApproval => ("?", "awaiting approval", Tone::Warn),
+        Delivery::Delivered => ("✓", "delivered", Tone::Good),
+        Delivery::Rejected => ("✗", "rejected", Tone::Bad),
+        Delivery::Expired => ("✗", "expired", Tone::Bad),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn look(color: bool) -> Look {
+        Look {
+            color,
+            width: None,
+            now: 1_798_034_400_000,
+            zone: TimeZone::UTC,
+        }
+    }
+
+    #[test]
+    fn times_show_the_date_only_when_needed() {
+        let look = look(false);
+        assert_eq!(look.time(look.now), "14:00");
+        assert_eq!(look.time(look.now - 86_400_000), "Dec 22 14:00");
+        assert_eq!(look.time(0), "1970-01-01 00:00");
+        assert_eq!(look.time(u64::MAX), "unknown time");
+    }
+
+    #[test]
+    fn no_color_means_no_escape_codes() {
+        assert_eq!(look(false).paint(Tone::Bad, "x"), "x");
+        assert_eq!(look(true).paint(Tone::Bad, "x"), "\x1b[1;31mx\x1b[0m");
+    }
+}

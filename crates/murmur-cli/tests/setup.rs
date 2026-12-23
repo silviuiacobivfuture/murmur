@@ -1,0 +1,317 @@
+#![cfg(unix)]
+#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+
+mod common;
+
+use std::sync::{Arc, Mutex};
+
+use common::{World, daemon, empty, healthy, label, ran, refuse, serve, status, tailscale};
+use murmur_client::Listener;
+use murmur_proto::{FoundSession, Reply, Request, Secret};
+
+fn found(id: u8, name: &str, machine: &str, port: u16) -> FoundSession {
+    FoundSession {
+        id: [id; 16],
+        name: label(name),
+        machine: label(machine),
+        address: format!("100.64.0.{id}:{port}").parse().unwrap(),
+    }
+}
+
+/// A daemon that enrolls when asked to, and may refuse some attempts first.
+fn enrolling(
+    sessions: Vec<FoundSession>,
+    mut refusals: Vec<&'static str>,
+) -> impl FnMut(&Request) -> Reply + Send {
+    let mut enrolled = false;
+    move |request| match request {
+        Request::Status if enrolled => Reply::Status(status()),
+        Request::Status => Reply::Status(empty()),
+        Request::FindSessions => Reply::Sessions {
+            sessions: sessions.clone(),
+        },
+        Request::CreateSession { .. } | Request::Join { .. } => match refusals.pop() {
+            Some(code) => refuse(code),
+            None => {
+                enrolled = true;
+                Reply::Done
+            }
+        },
+        _ => Reply::Done,
+    }
+}
+
+#[tokio::test]
+async fn a_first_machine_creates_a_session() {
+    let mut world = World::new();
+    world.person(&[
+        "",
+        "Bad Name",
+        "tower",
+        "correct horse",
+        "correct horse",
+        "n",
+    ]);
+    let code = world.run(&["setup"], enrolling(vec![], vec![])).await;
+    assert_eq!(code, 0, "{}", world.err.text());
+    assert_eq!(
+        world.changes(),
+        [Request::CreateSession {
+            session: label("home"),
+            machine: label("tower"),
+            password: Secret("correct horse".into()),
+        }]
+    );
+    let shown = world.out.text() + &world.err.text();
+    assert!(shown.contains("any name you like") && shown.contains("name.invalid"));
+    assert!(shown.contains("in session home") && shown.contains("/murmur"));
+    assert!(!shown.contains("correct horse"), "the password was shown");
+    let prompts = world.prompts.lock().unwrap().join("|");
+    assert!(prompts.contains("Machine name [hazel]"), "{prompts}");
+}
+
+#[tokio::test]
+async fn a_second_machine_joins_and_can_retype_the_password() {
+    let mut world = World::new();
+    world.person(&["9", "1", "", "wrong", "right one", "n"]);
+    let sessions = vec![found(1, "home", "laptop", 1), found(1, "home", "tower", 2)];
+    let reply = enrolling(sessions, vec!["pair.rejected"]);
+    assert_eq!(
+        world.run(&["setup"], reply).await,
+        0,
+        "{}",
+        world.err.text()
+    );
+    let joins = world.changes();
+    assert_eq!(joins.len(), 2);
+    let Request::Join {
+        through,
+        machine,
+        password,
+    } = &joins[1]
+    else {
+        panic!("{joins:?}")
+    };
+    assert_eq!(through.port(), 1);
+    assert_eq!(
+        (machine.as_str(), password.0.as_str()),
+        ("hazel", "right one")
+    );
+    assert!(world.err.text().contains("home (on laptop, tower)"));
+}
+
+#[tokio::test]
+async fn an_unreachable_machine_is_replaced_by_another_with_the_session() {
+    let mut world = World::new();
+    world.stdin("right one\nnot this\n");
+    let sessions = vec![found(1, "home", "laptop", 1), found(1, "home", "tower", 2)];
+    let reply = enrolling(sessions, vec!["net.unreachable"]);
+    let line = ["join", "home", "--password-stdin", "--machine", "desk"];
+    assert_eq!(world.run(&line, reply).await, 0, "{}", world.err.text());
+    let Request::Join {
+        through, password, ..
+    } = &world.changes()[1]
+    else {
+        panic!()
+    };
+    assert_eq!((through.port(), password.0.as_str()), (2, "right one"));
+}
+
+#[tokio::test]
+async fn sessions_with_the_same_name_are_never_confused() {
+    let mut world = World::new();
+    world.stdin("right one\n");
+    let sessions = vec![
+        found(1, "home", "laptop", 1),
+        found(2, "home", "stranger", 2),
+    ];
+    let line = ["join", "home", "--password-stdin"];
+    let code = world.run(&line, enrolling(sessions.clone(), vec![])).await;
+    assert_eq!(code, 1);
+    assert!(world.err.text().contains("session.ambiguous"));
+    assert_eq!(world.changes(), []);
+
+    let line = ["join", "home", "--password-stdin", "--through", "laptop"];
+    assert_eq!(world.run(&line, enrolling(sessions, vec![])).await, 0);
+}
+
+#[tokio::test]
+async fn interrupting_changes_nothing_and_rerunning_is_safe() {
+    let mut world = World::new();
+    world.person(&["home", "", "^C"]);
+    assert_eq!(world.run(&["setup"], enrolling(vec![], vec![])).await, 130);
+    assert_eq!(world.changes(), []);
+
+    let mut world = World::new();
+    assert_eq!(world.run(&["setup"], daemon(status(), vec![])).await, 0);
+    assert!(world.out.text().contains("desk in session home"));
+    let other = ["setup", "--create", "work"];
+    assert_eq!(world.run(&other, daemon(status(), vec![])).await, 1);
+    assert_eq!(world.changes(), []);
+}
+
+#[tokio::test]
+async fn different_passwords_are_asked_again() {
+    let mut world = World::new();
+    world.person(&["one", "two", "three", "three"]);
+    let code = world
+        .run(&["session", "password"], daemon(status(), vec![]))
+        .await;
+    assert_eq!(code, 0);
+    let password = Secret("three".into());
+    assert_eq!(world.changes(), [Request::ChangePassword { password }]);
+}
+
+#[tokio::test]
+async fn without_a_terminal_missing_values_name_their_flags() {
+    let mut world = World::new();
+    let reply = enrolling(vec![], vec![]);
+    assert_eq!(world.run(&["setup"], reply).await, 2);
+    assert!(
+        world
+            .err
+            .text()
+            .contains("--create <name> or --join <name>")
+    );
+    let line = ["setup", "--create", "home"];
+    assert_eq!(world.run(&line, enrolling(vec![], vec![])).await, 2);
+    assert!(world.err.text().contains("--password-stdin"));
+    assert_eq!(world.changes(), []);
+}
+
+#[tokio::test]
+async fn passwords_are_never_accepted_or_repeated_as_arguments() {
+    let mut world = World::new();
+    for line in [
+        &["join", "home", "--password", "hunter2"][..],
+        &["join", "home", "--password=hunter2"],
+        &["setup", "--password", "hunter2"],
+        &["session", "password", "--password-stdin=hunter2"],
+        &["--json", "session", "password", "hunter2"],
+        &["join", "home", "hunter2"],
+        &["pin", "set", "hunter2"],
+    ] {
+        assert_eq!(world.alone(line).await, 2, "{line:?}");
+    }
+    let shown = world.err.text() + &world.out.text();
+    assert!(!shown.contains("hunter2"), "{shown}");
+}
+
+#[tokio::test]
+async fn setup_starts_the_daemon_after_asking() {
+    let mut world = World::new();
+    world.person(&["y", "", "", "long password", "long password", "n"]);
+    let socket = world.env.socket.clone();
+    let requests = Arc::clone(&world.requests);
+    let started = Arc::new(Mutex::new(false));
+    let flag = Arc::clone(&started);
+    world.system(move |line| {
+        *flag.lock().unwrap() |= line.contains("enable --now");
+        healthy(line)
+    });
+    tokio::spawn(async move {
+        while !*started.lock().unwrap() {
+            tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+        }
+        let listener = Listener::bind(&socket).await.unwrap();
+        serve(listener, requests, enrolling(vec![], vec![])).await;
+    });
+    let code = world.alone(&["setup"]).await;
+    assert_eq!(code, 0, "{}", world.err.text());
+    assert_eq!(world.changes().len(), 1);
+    assert!(world.env.service.folder.join("murmur.service").exists());
+}
+
+#[tokio::test]
+async fn a_missing_requirement_stops_setup_before_any_change() {
+    let mut world = World::new();
+    world.person(&[]);
+    world.env.tailnet = murmur_tailnet::Client::with_program("no-such-tailscale");
+    assert_eq!(world.alone(&["setup", "--yes"]).await, 1);
+    let shown = world.err.text();
+    assert!(shown.contains("sudo pacman -S tailscale"), "{shown}");
+    assert!(shown.contains("setup.requirements"));
+    let commands = world.commands.lock().unwrap().join("\n");
+    assert!(!commands.contains("enable") && !commands.contains("pacman"));
+    assert!(!world.env.service.folder.exists());
+
+    // It continues once the requirement is met.
+    world.env.ask = None;
+    world.env.tailnet =
+        murmur_tailnet::Client::with_program(tailscale(world.folder.path(), common::CONNECTED));
+    world.stdin("long password\n");
+    let line = ["setup", "--create", "home", "--password-stdin"];
+    assert_eq!(world.run(&line, enrolling(vec![], vec![])).await, 0);
+}
+
+#[tokio::test]
+async fn optional_items_do_not_stop_setup() {
+    let mut world = World::new();
+    world.system(|line| match line {
+        l if l.starts_with("claude") || l.starts_with("i3") || l.starts_with("systemctl") => {
+            Err(std::io::ErrorKind::NotFound.into())
+        }
+        l if l.starts_with("busctl") => ran(true, "org.other 1 x\n"),
+        other => healthy(other),
+    });
+    world.stdin("long password\n");
+    let line = ["setup", "--create", "home", "--password-stdin"];
+    let code = world.run(&line, enrolling(vec![], vec![])).await;
+    let shown = world.err.text();
+    assert_eq!(code, 0, "{shown}");
+    for text in ["no agents", "sudo pacman -S i3-wm", "sudo pacman -S dunst"] {
+        assert!(shown.contains(text), "{text}: {shown}");
+    }
+}
+
+#[tokio::test]
+async fn failed_requirements_are_one_json_document() {
+    let mut world = World::new();
+    world.env.tailnet = murmur_tailnet::Client::with_program("no-such-tailscale");
+    assert_eq!(world.alone(&["setup", "--json", "--yes"]).await, 1);
+    let json = world.json();
+    assert_eq!(json["error"]["code"], "setup.requirements");
+    let checks = json["checks"].as_array().unwrap();
+    assert!(checks.iter().any(|c| c["code"] == "tailnet.not_installed"));
+}
+
+#[tokio::test]
+async fn the_suggested_name_avoids_names_in_the_session() {
+    // Known before joining, from the machines that offered the session.
+    let mut world = World::new();
+    world.stdin("right one\n");
+    let sessions = vec![found(1, "home", "hazel", 1)];
+    let line = ["join", "--password-stdin"];
+    assert_eq!(world.run(&line, enrolling(sessions, vec![])).await, 0);
+    assert!(matches!(&world.changes()[0],
+        Request::Join { machine, .. } if machine.as_str() == "hazel-2"));
+
+    // Known only from the refusal: the password is not asked again.
+    let mut world = World::new();
+    world.person(&["", "right one", ""]);
+    let sessions = vec![found(1, "home", "laptop", 1)];
+    let reply = enrolling(sessions, vec!["machine.name_taken"]);
+    assert_eq!(world.run(&["join"], reply).await, 0, "{}", world.err.text());
+    assert!(matches!(&world.changes()[1],
+        Request::Join { machine, .. } if machine.as_str() == "hazel-2"));
+
+    // Without a tailnet the hostname is used.
+    let mut world = World::new();
+    world.env.tailnet = murmur_tailnet::Client::with_program("no-such-tailscale");
+    world.stdin("right one\n");
+    let line = ["join", "--password-stdin", "--through", "100.64.0.9:47800"];
+    assert_eq!(world.run(&line, enrolling(vec![], vec![])).await, 0);
+    assert!(matches!(&world.changes()[0],
+        Request::Join { machine, .. } if machine.as_str() == "desk"));
+}
+
+#[tokio::test]
+async fn an_address_without_a_port_uses_the_usual_one() {
+    let mut world = World::new();
+    world.env.port = 47_800;
+    world.stdin("right one\n");
+    let line = ["join", "--password-stdin", "--through", "100.64.0.9"];
+    assert_eq!(world.run(&line, enrolling(vec![], vec![])).await, 0);
+    assert!(matches!(&world.changes()[0],
+        Request::Join { through, .. } if through.to_string() == "100.64.0.9:47800"));
+}

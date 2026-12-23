@@ -1,0 +1,85 @@
+//! What a command needs to know about where it runs.
+
+use std::{future::Future, path::PathBuf, process::ExitCode, time::Duration};
+
+use murmur_client::Client;
+use murmur_proto::{Reply, Request, Status};
+
+use crate::AgentError;
+
+/// Which Claude instance started this process, and how to reach the daemon.
+#[derive(Debug, Clone)]
+pub struct Context {
+    pub socket: PathBuf,
+    /// From the environment. Hooks use the ID in their input instead.
+    pub claude_session: Option<String>,
+    /// The process ID of Claude Code.
+    pub claude_pid: Option<u32>,
+    /// The folder the Claude instance works in.
+    pub folder: PathBuf,
+}
+
+impl Context {
+    pub fn from_env(socket: PathBuf) -> Self {
+        let text = |name| std::env::var(name).ok().filter(|value| !value.is_empty());
+        Self {
+            socket,
+            claude_session: text("CLAUDE_CODE_SESSION_ID"),
+            // Claude Code sets CLAUDE_PID for hooks and shell commands, but not
+            // for MCP servers, which it starts directly.
+            claude_pid: text("CLAUDE_PID")
+                .and_then(|pid| pid.parse().ok())
+                .or_else(parent),
+            folder: std::env::var_os("CLAUDE_PROJECT_DIR")
+                .filter(|folder| !folder.is_empty())
+                .map(PathBuf::from)
+                .or_else(|| std::env::current_dir().ok())
+                .unwrap_or_default(),
+        }
+    }
+}
+
+#[cfg(unix)]
+pub(crate) fn parent() -> Option<u32> {
+    Some(std::os::unix::process::parent_id())
+}
+
+#[cfg(not(unix))]
+pub(crate) fn parent() -> Option<u32> {
+    None
+}
+
+/// What a command prints, and its exit code.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Output {
+    pub stdout: String,
+    pub stderr: String,
+    pub code: u8,
+}
+
+impl Output {
+    pub fn emit(&self) -> ExitCode {
+        use std::io::Write;
+        // If nobody reads the output, there is nobody to tell about it.
+        let _ = std::io::stdout().write_all(self.stdout.as_bytes());
+        let _ = std::io::stderr().write_all(self.stderr.as_bytes());
+        ExitCode::from(self.code)
+    }
+}
+
+/// Runs a request to the daemon that must not hang.
+pub(crate) async fn within<T>(
+    limit: Duration,
+    work: impl Future<Output = Result<T, AgentError>>,
+) -> Result<T, AgentError> {
+    tokio::time::timeout(limit, work)
+        .await
+        .unwrap_or(Err(AgentError::Timeout))
+}
+
+pub(crate) async fn status(client: &mut Client) -> Result<Status, AgentError> {
+    match client.request(&Request::Status).await? {
+        Reply::Status(status) => Ok(status),
+        _ => Err(AgentError::UnexpectedReply),
+    }
+}

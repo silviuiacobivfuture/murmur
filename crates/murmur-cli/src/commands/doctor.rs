@@ -1,0 +1,277 @@
+//! `murmur doctor`: every layer from the system to the other machines.
+
+use murmur_client::ClientError;
+use murmur_proto::Status;
+
+use super::{Outcome, setup::wait_for_daemon, success};
+use crate::{
+    CliError, Env, args,
+    check::{self, Check, Level, Repair},
+    daemon::Daemon,
+    error::exit,
+    service::Action,
+    text::count,
+};
+
+pub async fn run(env: &mut Env, args: args::Doctor) -> Outcome {
+    if args.fix && !args.yes && !env.can_ask() {
+        return Err(CliError::NeedsInput {
+            what: "your confirmation for each change",
+            flag: "--fix --yes",
+        });
+    }
+    let mut checks = examine(env).await;
+    if args.fix {
+        if !env.json {
+            let text = check::view(&env.look(), &checks);
+            env.print(&(text + "\n"))?;
+        }
+        if !repair(env, &checks, args.yes).await? {
+            return finish(env, &checks, false);
+        }
+        checks = examine(env).await;
+    }
+    finish(env, &checks, true)
+}
+
+fn finish(env: &mut Env, checks: &[Check], show: bool) -> Outcome {
+    let number = |level| checks.iter().filter(|check| check.level == level).count();
+    let (problems, warnings) = (number(Level::Problem), number(Level::Warning));
+    if env.json {
+        env.print_json(&serde_json::json!({ "checks": checks }))?;
+    } else {
+        let mut text = String::new();
+        if show {
+            text = check::view(&env.look(), checks) + "\n";
+        }
+        text += &match (problems, warnings) {
+            (0, 0) => "Everything works.".to_owned(),
+            (0, _) => format!("No problems, {}.", count(warnings, "warning", "warnings")),
+            _ => format!(
+                "{} and {}.",
+                count(problems, "problem", "problems"),
+                count(warnings, "warning", "warnings")
+            ),
+        };
+        let fixable = checks.iter().any(|check| check.repair.is_some());
+        if show && fixable {
+            text += " murmur can fix some of this: run `murmur doctor --fix`.";
+        }
+        env.print(&text)?;
+    }
+    Ok(if problems > 0 { exit::FAILED } else { exit::OK })
+}
+
+async fn examine(env: &mut Env) -> Vec<Check> {
+    let mut checks = check::judge(&check::gather(env).await);
+    let status = match Daemon::connect(env).await {
+        Ok(mut daemon) => daemon.status().await,
+        Err(error) => Err(error),
+    };
+    checks.push(daemon(&status));
+    checks.push(service(env));
+    if let Ok(status) = &status {
+        checks.push(session(status));
+        if status.session.is_some() {
+            checks.push(peers(status));
+            checks.push(pin(status));
+        }
+    } else {
+        for name in ["Session", "Machines"] {
+            checks.push(Check {
+                level: Level::Warning,
+                ..Check::bad(
+                    name,
+                    "daemon.not_running",
+                    "not checked, because the daemon does not answer",
+                    "fix the daemon first, then run `murmur doctor` again",
+                )
+            });
+        }
+    }
+    checks
+}
+
+fn daemon(status: &Result<Status, CliError>) -> Check {
+    const NAME: &str = "Daemon";
+    match status {
+        Ok(status) if status.version != env!("CARGO_PKG_VERSION") => Check::warning(
+            NAME,
+            "daemon.outdated",
+            format!(
+                "it runs version {}, and this command is {}",
+                status.version,
+                env!("CARGO_PKG_VERSION")
+            ),
+            "changes in the newer version",
+            "murmur service restart",
+        )
+        .repaired_by(Repair::RestartService),
+        Ok(status) => Check::ok(NAME, true, format!("running version {}", status.version)),
+        Err(error) => {
+            let failure = error.failure();
+            let found = format!("{}: {}", failure.message, failure.why);
+            // Codes of the daemon itself are not known here.
+            let code = match error {
+                CliError::Client(error) => murmur_core::Diagnostic::code(error),
+                other => murmur_core::Diagnostic::code(other),
+            };
+            // Sending people back to this command would not help them.
+            let fix = if failure.fix.contains("murmur doctor") {
+                "murmur service restart".into()
+            } else {
+                failure.fix
+            };
+            let check = Check::bad(NAME, code, found, fix);
+            if *error == CliError::Client(ClientError::NotRunning) {
+                check.repaired_by(Repair::EnableService)
+            } else {
+                check.repaired_by(Repair::RestartService)
+            }
+        }
+    }
+}
+
+fn service(env: &mut Env) -> Check {
+    const NAME: &str = "Autostart";
+    match env.service.state(env.system.as_mut()) {
+        // Reported once already, as a requirement.
+        Err(_) => Check::warning(
+            NAME,
+            "service.unsupported",
+            "there is no service manager",
+            "murmur does not start at login",
+            "start `murmur daemon` from your own startup script",
+        ),
+        Ok(state) if !state.enabled => Check::warning(
+            NAME,
+            "service.not_enabled",
+            "murmur does not start at login",
+            "messages do not arrive after a restart until you start murmur",
+            "murmur service enable",
+        )
+        .repaired_by(Repair::EnableService),
+        Ok(state) if state.outdated => Check::warning(
+            NAME,
+            "service.outdated",
+            "the service file belongs to another murmur version or location",
+            "the wrong murmur may start at the next login",
+            "murmur service restart",
+        )
+        .repaired_by(Repair::RestartService),
+        Ok(state) => Check::ok(NAME, false, format!("at login; now {}", state.detail)),
+    }
+}
+
+fn session(status: &Status) -> Check {
+    match &status.session {
+        Some(name) => Check::ok("Session", true, name.as_str()),
+        None => Check::warning(
+            "Session",
+            "session.none",
+            "this machine is not in a session",
+            "nothing can be sent or received",
+            "murmur setup",
+        ),
+    }
+}
+
+fn peers(status: &Status) -> Check {
+    const NAME: &str = "Machines";
+    let others: Vec<_> = status.machines.iter().filter(|m| !m.is_this).collect();
+    let away: Vec<_> = others
+        .iter()
+        .filter(|machine| !machine.online)
+        .map(|machine| machine.name.as_str())
+        .collect();
+    if others.is_empty() {
+        Check::warning(
+            NAME,
+            "machine.alone",
+            "this is the only machine in the session",
+            "there is nothing to exchange with yet",
+            "run `murmur setup` on another machine",
+        )
+    } else if away.is_empty() {
+        let online = count(others.len(), "other machine is", "other machines are");
+        Check::ok(NAME, false, format!("{online} online"))
+    } else {
+        Check::warning(
+            NAME,
+            "net.unreachable",
+            format!("not reachable: {}", away.join(", ")),
+            "messages for them wait here until they return",
+            "if they should be online, run `murmur doctor` there",
+        )
+    }
+}
+
+/// Information only: a PIN is a choice, so its absence is not a warning.
+fn pin(status: &Status) -> Check {
+    let found = if status.pin_set {
+        "set; your own actions need it"
+    } else {
+        "not set; `murmur pin set` stops agents with shell access from simply acting as you"
+    };
+    Check::ok("PIN", false, found)
+}
+
+/// Offers each change once. Returns whether anything was changed.
+async fn repair(env: &mut Env, checks: &[Check], yes: bool) -> Result<bool, CliError> {
+    let mut done: Vec<Repair> = Vec::new();
+    let mut changed = false;
+    for repair in checks.iter().filter_map(|check| check.repair) {
+        // Enabling also starts, so both are never needed.
+        let covered = done.contains(&repair)
+            || (repair == Repair::RestartService && done.contains(&Repair::EnableService));
+        if covered {
+            continue;
+        }
+        done.push(repair);
+        let question = match repair {
+            Repair::AllowIncoming => {
+                "Let other machines connect (tailscale set --shields-up=false)?"
+            }
+            Repair::EnableService => "Start murmur now and at every login (murmur service enable)?",
+            Repair::RestartService => "Restart murmur (murmur service restart)?",
+        };
+        if !yes && !env.agree(question, false, "--yes")? {
+            continue;
+        }
+        match apply(env, repair).await {
+            Ok(()) => {
+                changed = true;
+                let line = success(env, "Done.");
+                env.note(&line);
+            }
+            Err(error) => env.warn(&error.failure()),
+        }
+    }
+    if done.is_empty() {
+        env.note("There is nothing murmur can fix by itself.");
+    }
+    Ok(changed)
+}
+
+async fn apply(env: &mut Env, repair: Repair) -> Result<(), CliError> {
+    match repair {
+        Repair::AllowIncoming => {
+            let program = env.tailscale.clone();
+            let ran = env.system.run(&program, &["set", "--shields-up=false"]);
+            match ran {
+                Ok(ran) if ran.success => Ok(()),
+                Ok(ran) => Err(CliError::SettingFailed(ran.stderr.trim().into())),
+                Err(error) => Err(CliError::SettingFailed(error.to_string())),
+            }
+        }
+        Repair::EnableService | Repair::RestartService => {
+            let action = if repair == Repair::EnableService {
+                Action::Enable
+            } else {
+                Action::Restart
+            };
+            env.service.apply(action, env.system.as_mut())?;
+            wait_for_daemon(env).await.map(|_| ())
+        }
+    }
+}

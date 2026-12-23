@@ -1,0 +1,31 @@
+[package]
+name = "murmur-update"
+description = "Installs, checks and rolls back murmur releases."
+version.workspace = true
+license.workspace = true
+publish = false
+edition.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+murmur-core.workspace = true
+aws-lc-rs = { version = "1", default-features = false, features = ["aws-lc-sys"] }
+flate2 = "1.1.11"
+minisign-verify = "0.3.2"
+rustls = { version = "0.23.49", default-features = false, features = ["aws_lc_rs", "prefer-post-quantum", "std", "tls12"] }
+semver = "1.0.28"
+tar = { version = "0.4.47", default-features = false }
+tempfile = "3"
+# The system's certificates, so that networks with their own authority work.
+ureq = { version = "3.6.0", default-features = false, features = ["platform-verifier", "rustls-no-provider"] }
+
+# Only Windows releases are zip files. The tests cover them on every system.
+[target.'cfg(windows)'.dependencies]
+zip = { version = "9.10.1", default-features = false, features = ["deflate-flate2"] }
+
+[dev-dependencies]
+minisign = "0.11.0"
+zip = { version = "9.10.1", default-features = false, features = ["deflate-flate2"] }
+
+[lints]
+workspace = true

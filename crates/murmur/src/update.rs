@@ -1,0 +1,272 @@
+//! `murmur update`: checks for, installs and rolls back releases.
+
+use std::{
+    io::{IsTerminal, Write},
+    path::{Path, PathBuf},
+    process::{Command as Process, Stdio},
+    time::{Duration, Instant},
+};
+
+use clap::{Arg, ArgAction, ArgMatches, Command};
+use murmur_cli::exit;
+use murmur_client::Client;
+use murmur_proto::{Failure, Reply, Request};
+use murmur_update::{Outcome as Updated, Progress, Service, Source, Updater, Version};
+use serde_json::{Value, json};
+use tokio::{runtime::Handle, task::spawn_blocking, time::timeout};
+
+use crate::{Outcome, failure, plugin_folder};
+
+const RELEASES: &str = concat!(env!("CARGO_PKG_REPOSITORY"), "/releases");
+/// The minisign key that signs releases, as in the install scripts.
+const PUBLIC_KEY: &str = "RWSyy94YEqK7ZaHuxy2W7BIJSAz7RujQVS2+YPm9JLaWyKiNJDVbXKbM";
+/// Starting includes opening the storage and finding the network.
+const START: Duration = Duration::from_secs(30);
+const ANSWER: Duration = Duration::from_secs(2);
+const PAUSE: Duration = Duration::from_millis(100);
+
+pub fn command() -> Command {
+    let flag = |name: &'static str| Arg::new(name).long(name).action(ArgAction::SetTrue);
+    Command::new("update")
+        .about("Install the newest murmur, or go back to the previous one")
+        .arg(flag("check").help("Only say whether there is a newer version"))
+        .arg(
+            flag("rollback")
+                .conflicts_with_all(["check", "version"])
+                .help("Return to the version before the last update"),
+        )
+        .arg(
+            Arg::new("version")
+                .long("version")
+                .value_name("VERSION")
+                .conflicts_with("check")
+                .help("Install this version, which may be an older one"),
+        )
+}
+
+pub async fn run(matches: ArgMatches) -> Outcome {
+    let json = matches!(matches.try_get_one::<bool>("json"), Ok(Some(true)));
+    let program = std::env::current_exe().map_err(|error| Failure {
+        code: "update.io".into(),
+        message: "murmur could not find its own program file".into(),
+        why: error.to_string(),
+        fix: "install murmur again with the install script".into(),
+    })?;
+    let source = Source {
+        base_url: RELEASES.into(),
+        public_key: PUBLIC_KEY.into(),
+    };
+    let current = env!("CARGO_PKG_VERSION");
+    let updater = Updater::new(source, current, &program).map_err(|error| failure(&error))?;
+
+    if matches.get_flag("check") {
+        let latest = blocking(move || updater.check()).await?;
+        let version = &latest.version;
+        let text = if latest.newer {
+            format!("murmur {version} is available. Install it with `murmur update`.")
+        } else {
+            format!("murmur {current} is the newest version.")
+        };
+        let facts = json!({
+            "current": current, "latest": version.to_string(), "newer": latest.newer,
+        });
+        show(json, &text, &facts);
+        return Ok(exit::OK);
+    }
+
+    // Stopping halfway is safe, but would leave the rest for the next update.
+    let ignoring = tokio::spawn(async {
+        while tokio::signal::ctrl_c().await.is_ok() {
+            eprintln!("\nPlease wait, murmur is replacing its own program.");
+        }
+    });
+    let wanted = matches.get_one::<String>("version").cloned();
+    let back = matches.get_flag("rollback");
+    let runtime = Handle::current();
+    let result = blocking(move || {
+        let mut daemon = Daemon::new(&program, runtime);
+        let result = if back {
+            updater.roll_back(&mut daemon)
+        } else {
+            updater.install(wanted.as_deref(), &mut daemon)
+        };
+        daemon.end_line();
+        result.map(|updated| (updated, daemon.program))
+    })
+    .await;
+    ignoring.abort();
+    let (updated, program) = result?;
+    match updated {
+        Updated::UpToDate(version) => show(
+            json,
+            &format!("murmur {version} is already installed."),
+            &json!({ "from": version.to_string(), "to": version.to_string() }),
+        ),
+        Updated::Changed { from, to } => {
+            show(
+                json,
+                &format!(
+                    "murmur {to} is installed. Return to {from} with `murmur update --rollback`."
+                ),
+                &json!({ "from": from.to_string(), "to": to.to_string() }),
+            );
+            finish(&program, &to).await;
+        }
+    }
+    Ok(exit::OK)
+}
+
+fn show(json: bool, text: &str, facts: &Value) {
+    if json {
+        println!("{facts}");
+    } else {
+        println!("{text}");
+    }
+}
+
+async fn blocking<T: Send + 'static>(
+    work: impl FnOnce() -> Result<T, murmur_update::UpdateError> + Send + 'static,
+) -> Result<T, Failure> {
+    let result = spawn_blocking(work).await.map_err(|error| Failure {
+        code: "update.io".into(),
+        message: "the update stopped unexpectedly".into(),
+        why: error.to_string(),
+        fix: "run `murmur update` again, which also completes a half-finished one".into(),
+    })?;
+    result.map_err(|error| failure(&error))
+}
+
+/// What still runs the old version after the program was replaced.
+async fn finish(program: &Path, version: &Version) {
+    if let Some(running) = running_version().await
+        && running != version.to_string()
+    {
+        eprintln!("The daemon still runs {running}. Start it again to use the new version.");
+    }
+    if !plugin_folder().exists() {
+        return;
+    }
+    if murmur(program, &["plugin", "install"]).is_none() {
+        eprintln!("The Claude Code plugin is still the old one. Run `murmur plugin install`.");
+    }
+}
+
+/// Runs another copy of murmur and returns what it printed, if it succeeded.
+fn murmur(program: &Path, arguments: &[&str]) -> Option<Vec<u8>> {
+    let output = Process::new(program)
+        .args(arguments)
+        .stdin(Stdio::null())
+        .output()
+        .ok()?;
+    output.status.success().then_some(output.stdout)
+}
+
+async fn running_version() -> Option<String> {
+    let ask = async {
+        let mut client = Client::connect(&murmur_client::default_path()).await.ok()?;
+        match client.request(&Request::Status).await.ok()? {
+            Reply::Status(status) => Some(status.version),
+            _ => None,
+        }
+    };
+    timeout(ANSWER, ask).await.ok().flatten()
+}
+
+struct Daemon {
+    /// The path of the installed program. The running program's own path no
+    /// longer names it once the files have been swapped.
+    program: PathBuf,
+    /// Seen before anything changes, as a broken version also stops it.
+    in_service: bool,
+    runtime: Handle,
+    terminal: bool,
+    /// A line on the terminal that the next one replaces.
+    open_line: bool,
+}
+
+impl Daemon {
+    fn new(program: &Path, runtime: Handle) -> Self {
+        let state = murmur(program, &["service", "status", "--json"]);
+        let state = state.and_then(|json| serde_json::from_slice::<Value>(&json).ok());
+        Self {
+            program: program.into(),
+            in_service: state.is_some_and(|state| state["service"]["running"] == true),
+            runtime,
+            terminal: std::io::stderr().is_terminal(),
+            open_line: false,
+        }
+    }
+
+    fn end_line(&mut self) {
+        if std::mem::take(&mut self.open_line) {
+            eprintln!();
+        }
+    }
+}
+
+impl Service for Daemon {
+    fn confirm(&mut self, program: &Path, version: &Version) -> Result<(), String> {
+        self.program = program.into();
+        if !self.in_service {
+            return Ok(());
+        }
+        if murmur(program, &["service", "restart"]).is_none() {
+            return Err("the service could not be restarted".into());
+        }
+        let started = Instant::now();
+        let mut seen = None;
+        while started.elapsed() < START {
+            seen = self.runtime.block_on(running_version()).or(seen);
+            if seen.as_ref() == Some(&version.to_string()) {
+                return Ok(());
+            }
+            std::thread::sleep(PAUSE);
+        }
+        Err(seen.map_or_else(
+            || "the service did not answer in time".into(),
+            |seen| format!("the service still answers as version {seen}"),
+        ))
+    }
+
+    fn progress(&mut self, progress: Progress) {
+        if !self.terminal {
+            return;
+        }
+        let megabytes = |bytes: u64| bytes / 1_000_000;
+        let text = match progress {
+            Progress::Downloading { done, total } => {
+                let total = total.map(|total| format!(" of {}", megabytes(total)));
+                format!(
+                    "Downloading: {}{} MB",
+                    megabytes(done),
+                    total.unwrap_or_default()
+                )
+            }
+            Progress::Installing => "Installing".into(),
+            Progress::Confirming => "Checking that the new version works".into(),
+            Progress::Restoring => "Putting the old version back".into(),
+        };
+        // Clears what a longer line before it left behind.
+        eprint!("\r{text}\x1b[K");
+        let _ = std::io::stderr().flush();
+        self.open_line = true;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_install_scripts_use_the_same_address_and_key() {
+        let repository = RELEASES
+            .trim_start_matches("https://github.com/")
+            .trim_end_matches("/releases");
+        let shell = include_str!("../../../scripts/install.sh");
+        assert!(shell.contains(&format!("\nREPOSITORY={repository}\n")));
+        assert!(shell.contains(&format!("\nPUBLIC_KEY={PUBLIC_KEY}\n")));
+        let windows = include_str!("../../../scripts/install.ps1");
+        assert!(windows.contains(&format!("$Repository = '{repository}'")));
+        assert!(windows.contains(&format!("$PublicKey = '{PUBLIC_KEY}'")));
+    }
+}

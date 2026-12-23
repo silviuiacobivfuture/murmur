@@ -1,0 +1,84 @@
+//! One icon, word and tone for every state, used everywhere it is shown.
+
+use murmur_core::{Policy, PolicySource, Resolved};
+use murmur_proto::{AgentStatus, Attachment, Delivery};
+
+use crate::{icons, theme::Tone};
+
+pub struct Look {
+    pub icon: &'static str,
+    pub word: &'static str,
+    pub tone: Tone,
+}
+
+const fn look(icon: &'static str, word: &'static str, tone: Tone) -> Look {
+    Look { icon, word, tone }
+}
+
+pub fn delivery(state: Delivery) -> Look {
+    match state {
+        Delivery::Queued => look(icons::CLOCK, "Queued", Tone::Plain),
+        Delivery::Received => look(icons::TRAY, "Received", Tone::Accent),
+        Delivery::Ready => look(icons::LIGHTNING, "Waking agent", Tone::Accent),
+        Delivery::AwaitingApproval => look(icons::HAND_PALM, "Awaiting approval", Tone::Warn),
+        Delivery::Delivered => look(icons::CHECKS, "Delivered", Tone::Good),
+        Delivery::Rejected => look(icons::PROHIBIT, "Rejected", Tone::Bad),
+        Delivery::Expired => look(icons::HOURGLASS, "Expired", Tone::Bad),
+    }
+}
+
+pub fn explain_delivery(state: Delivery) -> &'static str {
+    match state {
+        Delivery::Queued => "Waiting for the other machine to be reachable",
+        Delivery::Received => "On the other machine, held for the agent's next turn",
+        Delivery::Ready => "On the other machine, about to be delivered",
+        Delivery::AwaitingApproval => "Waiting for somebody to allow it on the other machine",
+        Delivery::Delivered => "The agent has it",
+        Delivery::Rejected => "Denied, or blocked by the agent's receive policy",
+        Delivery::Expired => "It could not be delivered in time. Send it again",
+    }
+}
+
+/// An agent on an unreachable machine is never shown as online.
+pub fn agent(status: AgentStatus, machine_online: bool) -> Look {
+    match (machine_online, status) {
+        (false, _) => look(icons::WIFI_SLASH, "Unreachable", Tone::Plain),
+        (true, AgentStatus::Working) => look(icons::LIGHTNING, "Working", Tone::Accent),
+        (true, AgentStatus::Idle) => look(icons::CHECK_CIRCLE, "Idle", Tone::Good),
+        (true, AgentStatus::Offline) => look(icons::CIRCLE_DASHED, "Offline", Tone::Plain),
+    }
+}
+
+pub fn policy(policy: Policy) -> Look {
+    match policy {
+        Policy::Ask => look(icons::HAND_PALM, "Ask", Tone::Warn),
+        Policy::Auto => look(icons::LIGHTNING, "Auto", Tone::Accent),
+        Policy::Inbox => look(icons::TRAY, "Inbox", Tone::Plain),
+        Policy::Block => look(icons::PROHIBIT, "Block", Tone::Bad),
+    }
+}
+
+pub fn explain_policy(policy: Policy) -> &'static str {
+    match policy {
+        Policy::Ask => "You approve each message from another agent before it is delivered.",
+        Policy::Auto => "Messages are delivered and wake the agent immediately.",
+        Policy::Inbox => "Messages wait for the agent's next turn and never wake it.",
+        Policy::Block => "Messages are rejected and the sender is told.",
+    }
+}
+
+pub fn source(resolved: Resolved) -> &'static str {
+    match resolved.source {
+        PolicySource::Agent => "set for this agent",
+        PolicySource::Machine => "set for its machine",
+        PolicySource::Default => "the default",
+    }
+}
+
+pub fn attachment(file: &Attachment) -> String {
+    format!(
+        "{}, {}",
+        crate::text::one_line(&file.name, 80),
+        crate::text::size(file.size)
+    )
+}

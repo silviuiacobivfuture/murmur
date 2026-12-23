@@ -1,0 +1,70 @@
+#!/usr/bin/env bash
+# Runs the local quality gate. CI runs this same script, one step per job.
+# Usage: check.sh [lines] [fmt] [clippy] [test]. Without arguments, all of them.
+set -euo pipefail
+cd "$(dirname "${BASH_SOURCE[0]}")/.."
+
+readonly MAX_LINES=400
+
+# The steps are called by name at the end.
+# shellcheck disable=SC2329
+check_lines() {
+  local failed=0 file lines
+  while IFS= read -r -d '' file; do
+    lines=$(wc -l < "$file")
+    if (( lines > MAX_LINES )); then
+      echo "error: $file has $lines lines (limit $MAX_LINES)" >&2
+      failed=1
+    fi
+  done < <(find . \( -name target -o -name .git \) -prune -o \
+    -type f \( -name '*.rs' -o -name '*.sh' -o -name '*.ps1' \) -print0)
+  return "$failed"
+}
+
+# shellcheck disable=SC2329
+check_fmt() {
+  cargo fmt --all -- --check
+}
+
+# Clippy and tests use separate target directories so neither waits for the
+# other's build lock.
+# shellcheck disable=SC2329
+check_clippy() {
+  CARGO_TARGET_DIR=target/clippy cargo clippy --quiet --workspace \
+    --all-targets --locked --jobs "$jobs" -- -D warnings
+}
+
+# shellcheck disable=SC2329
+check_test() {
+  CARGO_TARGET_DIR=target/test cargo test --quiet --workspace --locked \
+    --no-fail-fast --jobs "$jobs"
+}
+
+steps=("$@")
+(( $# > 0 )) || steps=(lines fmt clippy test)
+for step in "${steps[@]}"; do
+  case "$step" in
+    lines | fmt | clippy | test) ;;
+    *) echo "error: unknown step '$step'; use lines, fmt, clippy or test" >&2; exit 2 ;;
+  esac
+done
+
+# Steps run at once, so they share the cores.
+cores=$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo "${NUMBER_OF_PROCESSORS:-2}")
+jobs=$cores
+(( ${#steps[@]} == 1 )) || jobs=$(( (cores + 1) / 2 ))
+
+pids=()
+for step in "${steps[@]}"; do
+  "check_$step" &
+  pids+=("$!")
+done
+
+failed=0
+for index in "${!steps[@]}"; do
+  if ! wait "${pids[$index]}"; then
+    echo "error: the '${steps[$index]}' check failed" >&2
+    failed=1
+  fi
+done
+exit "$failed"

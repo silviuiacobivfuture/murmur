@@ -1,0 +1,221 @@
+//! How log entries look, wherever they are listed.
+
+use std::collections::HashMap;
+
+use murmur_core::{Label, MachineId};
+use murmur_proto::{Attachment, Event, Item, Message, Sender, Status};
+
+use super::agents::policy_name;
+use crate::{
+    ids::{attachments, short, short_hash},
+    look::{Look, Tone, delivery_state},
+    text::{bytes, clean, clean_lines, count, indent, width},
+};
+
+const PREVIEW_LINES: usize = 6;
+
+/// Whether an entry means anything to a person. Progress is shown as the state
+/// of its message instead.
+pub fn is_visible(item: &Item) -> bool {
+    !matches!(item.event, Event::Progress { .. })
+}
+
+/// The user is never shown in the form of an agent address.
+pub fn sender(message: &Message, machine: &Label) -> String {
+    match &message.from {
+        Sender::Agent(name) => format!("{name}@{machine}"),
+        Sender::User => format!("user on {machine}"),
+    }
+}
+
+/// Current machine names. Log entries name machines by key.
+pub struct Names(HashMap<MachineId, String>);
+
+impl Names {
+    pub fn new(status: &Status, items: &[Item]) -> Self {
+        // Removed machines are only named in the log.
+        let logged = items.iter().rev().filter_map(|item| match &item.event {
+            Event::MachineJoined { machine, name } | Event::MachineRenamed { machine, name } => {
+                Some((*machine, name.to_string()))
+            }
+            _ => None,
+        });
+        let current = status.machines.iter().map(|m| (m.id, m.name.to_string()));
+        Self(logged.chain(current).collect())
+    }
+
+    fn get(&self, id: MachineId) -> String {
+        let unknown = || format!("machine {}...", crate::json::hex(&id.0[..3]));
+        self.0.get(&id).cloned().unwrap_or_else(unknown)
+    }
+}
+
+pub fn summary(names: &Names, item: &Item) -> String {
+    let who = &item.machine;
+    match &item.event {
+        Event::Message(message) => {
+            let team = message
+                .team
+                .as_ref()
+                .map_or(String::new(), |team| format!(" (@{team})"));
+            format!("{} → {}{team}", sender(message, who), message.to)
+        }
+        Event::Progress { state, .. } => {
+            format!("{who} marked a message {}", delivery_state(*state).1)
+        }
+        Event::ClipText(_) => format!("{who} shared text"),
+        Event::ClipFiles(files) => {
+            format!("{who} shared {}", count(files.len(), "file", "files"))
+        }
+        Event::MachineJoined { name, .. } => format!("{name} joined the session"),
+        Event::MachineRemoved { machine, .. } => format!("{who} removed {}", names.get(*machine)),
+        Event::MachineRenamed { machine, name } if names.get(*machine) == name.as_str() => {
+            format!("{who} gave a machine the name {name}")
+        }
+        Event::MachineRenamed { machine, name } => {
+            format!("{who} gave {} the name {name}", names.get(*machine))
+        }
+        Event::TeamChanged {
+            team,
+            machine,
+            agent,
+            member,
+        } => {
+            let agent = format!("{agent}@{}", names.get(*machine));
+            if *member {
+                format!("{who} added {agent} to @{team}")
+            } else {
+                format!("{who} took {agent} out of @{team}")
+            }
+        }
+        Event::Decision { message, allow } => {
+            let verb = if *allow { "allowed" } else { "denied" };
+            format!("{who} {verb} message {}", short(*message))
+        }
+        Event::PolicySet {
+            machine,
+            agent,
+            policy,
+        } => {
+            let machine = names.get(*machine);
+            let target = match agent {
+                Some(agent) => format!("{agent}@{machine}"),
+                None => format!("agents on {machine}"),
+            };
+            match policy {
+                Some(policy) => {
+                    format!(
+                        "{who} set the policy for {target} to {}",
+                        policy_name(*policy)
+                    )
+                }
+                None => format!("{who} cleared the policy for {target}"),
+            }
+        }
+        Event::AgentDismissed { machine, agent } => {
+            format!(
+                "{who} took {agent}@{} out of the swarm",
+                names.get(*machine)
+            )
+        }
+    }
+}
+
+/// An entry with its text below it.
+pub fn block(look: &Look, names: &Names, item: &Item, full: bool) -> String {
+    let title = summary(names, item);
+    let time = look.time(item.timestamp.millis);
+    let mut details = Vec::new();
+    if let Some(state) = item.state {
+        let (symbol, word, tone) = delivery_state(state);
+        details.push((format!("{symbol} {word}"), tone));
+    }
+    if matches!(
+        item.event,
+        Event::Message(_) | Event::ClipText(_) | Event::ClipFiles(_)
+    ) {
+        details.push((short(item.id), Tone::Quiet));
+    }
+    let size = details
+        .iter()
+        .map(|(text, _)| width(text) + 2)
+        .sum::<usize>();
+    let one_line = look
+        .width
+        .is_none_or(|limit| width(&time) + 2 + width(&title) + size <= limit);
+    let details: Vec<_> = details
+        .iter()
+        .map(|(text, tone)| look.paint(*tone, text))
+        .collect();
+
+    let mut text = format!(
+        "{}  {}",
+        look.paint(Tone::Quiet, &time),
+        look.paint(Tone::Strong, &title)
+    );
+    if !details.is_empty() {
+        text += if one_line { "  " } else { "\n  " };
+        text += &details.join("  ");
+    }
+    text.push('\n');
+    text + &body(look, &item.event, full)
+}
+
+fn body(look: &Look, event: &Event, full: bool) -> String {
+    let content = match event {
+        Event::Message(message) => message.text.as_str(),
+        Event::ClipText(content) => content.as_str(),
+        _ => "",
+    };
+    let mut text = String::new();
+    if !content.is_empty() {
+        let content = indent(clean_lines(content).trim_end(), 2, look.width);
+        let total = content.lines().count();
+        // A cut that hides one line would only replace it with a notice.
+        if full || total <= PREVIEW_LINES + 1 {
+            text += &content;
+        } else {
+            for line in content.lines().take(PREVIEW_LINES) {
+                text += &format!("{line}\n");
+            }
+            let hidden = count(total - PREVIEW_LINES, "more line", "more lines");
+            text += &format!("  {}\n", look.paint(Tone::Quiet, &format!("… {hidden}")));
+        }
+    }
+    for file in attachments(event) {
+        text += &format!("  {}\n", file_line(look, file));
+    }
+    text
+}
+
+fn file_line(look: &Look, file: &Attachment) -> String {
+    let id = look.paint(Tone::Quiet, &short_hash(&file.hash));
+    format!("+ {}  {}  {id}", file_name(file), bytes(file.size))
+}
+
+pub fn file_name(file: &Attachment) -> String {
+    let name = clean(&file.name);
+    if name.trim().is_empty() {
+        "unnamed file".into()
+    } else {
+        name
+    }
+}
+
+/// The start of a text, on one line.
+pub fn preview(event: &Event) -> String {
+    let text = match event {
+        Event::Message(message) => &message.text,
+        Event::ClipText(text) => text,
+        _ => "",
+    };
+    // Far more than any terminal shows in one line.
+    let start: String = text.trim_start().chars().take(500).collect();
+    // Indented code would otherwise waste most of the line.
+    let line = clean(&start.split_whitespace().collect::<Vec<_>>().join(" "));
+    if !line.is_empty() {
+        return line;
+    }
+    let names: Vec<_> = attachments(event).iter().map(file_name).collect();
+    names.join(", ")
+}

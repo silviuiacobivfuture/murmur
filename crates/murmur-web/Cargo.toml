@@ -1,0 +1,28 @@
+[package]
+name = "murmur-web"
+description = "Murmur's mobile page and the small HTTP server behind it."
+version.workspace = true
+license.workspace = true
+publish = false
+edition.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+blake3 = "1.8.9"
+getrandom = "0.3"
+http-body-util = { version = "0.1.5", features = ["channel"] }
+hyper = { version = "1.13.1", features = ["http1", "server"] }
+hyper-util = { version = "0.1.22", features = ["tokio"] }
+murmur-client.workspace = true
+murmur-core.workspace = true
+murmur-proto.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tempfile = "3"
+tokio = { workspace = true, features = ["fs", "io-util", "macros", "net", "rt", "sync", "time"] }
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["io-std", "test-util"] }
+
+[lints]
+workspace = true

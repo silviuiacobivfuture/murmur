@@ -1,0 +1,222 @@
+//! Things the user asked for, and how their results are described.
+
+use std::path::PathBuf;
+
+use murmur_core::{Address, Label, Recipient};
+use murmur_proto::{Delivery, Failure, Reply};
+
+use crate::{look, outbox::Change, text};
+
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub enum Action {
+    Send(Recipient),
+    /// Something another machine may have to carry out.
+    Change(Change),
+    RenameMachine {
+        from: Label,
+        to: Label,
+    },
+    Team {
+        team: Label,
+        agent: Address,
+        member: bool,
+    },
+    /// Holds the name for display only.
+    Save(String),
+    ShareFiles(u64),
+    Web(bool),
+    Pair,
+    Revoke(Label),
+    RemoveMachine(Label),
+    Unlock,
+    SetPin(PinChange),
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum PinChange {
+    Set,
+    Change,
+    Remove,
+}
+
+impl Action {
+    /// What failed, as the start of the error.
+    pub fn failed(&self) -> String {
+        match self {
+            Self::Send(to) => format!("The message to {to} was not sent. Your text is kept"),
+            Self::Change(Change::Decide { from, .. }) => {
+                format!("The message from {from} was not answered")
+            }
+            Self::Change(Change::Policy { whose, .. }) => {
+                format!("The policy of {whose} was not changed")
+            }
+            Self::Change(Change::Dismiss { agent, .. }) => format!("{agent} was not removed"),
+            Self::RenameMachine { from, .. } => format!("{from} was not renamed"),
+            Self::Team { team, .. } => format!("Team @{team} was not changed"),
+            Self::Save(name) => format!("{name} was not saved"),
+            Self::ShareFiles(_) => "The files were not put on the clipboard".into(),
+            Self::Web(true) => "The mobile page was not turned on".into(),
+            Self::Web(false) => "The mobile page was not turned off".into(),
+            Self::Pair => "No pairing code was created".into(),
+            Self::Revoke(phone) => format!("{phone} was not removed"),
+            Self::RemoveMachine(machine) => format!("{machine} was not removed"),
+            Self::Unlock => "The window stays locked".into(),
+            Self::SetPin(_) => "The PIN is unchanged".into(),
+        }
+    }
+
+    pub fn succeeded(&self, reply: &Reply) -> String {
+        match self {
+            Self::Send(to) => sent(to, reply),
+            Self::Change(Change::Decide { from, allow, .. }) => match allow {
+                true => format!("Allowed the message from {from}"),
+                false => format!("Denied the message from {from}"),
+            },
+            Self::Change(Change::Policy { whose, policy, .. }) => {
+                let word = policy.map_or("inherited", |policy| look::policy(policy).word);
+                format!("Policy of {whose}: {}", word.to_lowercase())
+            }
+            Self::Change(Change::Dismiss { agent, .. }) => {
+                format!("Removed {agent} from the swarm")
+            }
+            Self::RenameMachine { from, to } => format!("Renamed {from} to {to}"),
+            Self::Team {
+                team,
+                agent,
+                member: true,
+            } => format!("Added {agent} to @{team}"),
+            Self::Team { team, agent, .. } => format!("Removed {agent} from @{team}"),
+            Self::Save(name) => match reply {
+                Reply::Saved { path } => format!("Saved {}", show_path(path)),
+                _ => format!("Saved {name}"),
+            },
+            Self::ShareFiles(count) => format!(
+                "Put {} on the shared clipboard",
+                text::plural(*count, "file", "files")
+            ),
+            Self::Web(true) => "The mobile page is on".into(),
+            Self::Web(false) => "The mobile page is off".into(),
+            Self::Pair => "Pairing code created".into(),
+            Self::Revoke(phone) => format!("Removed the phone {phone}"),
+            Self::RemoveMachine(machine) => format!("Removed {machine} from the session"),
+            Self::Unlock => "Unlocked".into(),
+            Self::SetPin(PinChange::Set) => "Control PIN set".into(),
+            Self::SetPin(PinChange::Change) => "Control PIN changed".into(),
+            Self::SetPin(PinChange::Remove) => "Control PIN removed".into(),
+        }
+    }
+}
+
+fn sent(to: &Recipient, reply: &Reply) -> String {
+    let Reply::Sent { messages } = reply else {
+        return format!("Sent to {to}");
+    };
+    match messages.as_slice() {
+        [] => format!("Nobody received it: {to} has no members"),
+        [one] => format!(
+            "To {}: {}",
+            one.to,
+            look::delivery(one.state).word.to_lowercase()
+        ),
+        many => {
+            let mut counts: Vec<(Delivery, u64)> = Vec::new();
+            for message in many {
+                match counts.iter_mut().find(|(state, _)| *state == message.state) {
+                    Some((_, count)) => *count += 1,
+                    None => counts.push((message.state, 1)),
+                }
+            }
+            let parts: Vec<_> = counts
+                .iter()
+                .map(|(state, count)| {
+                    format!("{count} {}", look::delivery(*state).word.to_lowercase())
+                })
+                .collect();
+            format!("To {to}: {}", parts.join(", "))
+        }
+    }
+}
+
+pub fn show_path(path: &std::path::Path) -> String {
+    text::one_line(&path.display().to_string(), 200)
+}
+
+/// The result of an action or a problem in the background.
+#[derive(Clone)]
+pub struct Problem {
+    pub title: String,
+    pub failure: Failure,
+}
+
+/// The last result, and every error until it is dismissed.
+#[derive(Default)]
+pub struct Notices {
+    pub done: Option<Done>,
+    pub problems: Vec<Problem>,
+}
+
+pub struct Done {
+    pub text: String,
+    pub at: u64,
+    /// A saved file, so that its path can be copied.
+    pub path: Option<PathBuf>,
+}
+
+const MAX_PROBLEMS: usize = 20;
+
+impl Notices {
+    pub fn done(&mut self, text: String, path: Option<PathBuf>) {
+        self.done = Some(Done {
+            text,
+            at: text::now(),
+            path,
+        });
+    }
+
+    pub fn problem(&mut self, title: String, failure: Failure) {
+        // The same problem again says nothing new.
+        self.problems
+            .retain(|known| known.failure != failure || known.title != title);
+        self.problems.insert(0, Problem { title, failure });
+        self.problems.truncate(MAX_PROBLEMS);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use murmur_core::MachineId;
+    use murmur_proto::{EntryId, Sent};
+
+    #[test]
+    fn a_team_send_counts_each_state() {
+        let messages = [Delivery::Delivered, Delivery::Queued, Delivery::Delivered]
+            .into_iter()
+            .map(|state| Sent {
+                id: EntryId {
+                    author: MachineId([0; 32]),
+                    sequence: 1,
+                },
+                to: "a@b".parse().unwrap(),
+                state,
+            })
+            .collect();
+        let text = Action::Send("@web".parse().unwrap()).succeeded(&Reply::Sent { messages });
+        assert_eq!(text, "To @web: 2 delivered, 1 queued");
+    }
+
+    #[test]
+    fn repeated_problems_are_listed_once() {
+        let failure = Failure {
+            code: "a.b".into(),
+            message: "m".into(),
+            why: "w".into(),
+            fix: "f".into(),
+        };
+        let mut notices = Notices::default();
+        notices.problem("one".into(), failure.clone());
+        notices.problem("one".into(), failure.clone());
+        notices.problem("two".into(), failure);
+        assert_eq!(notices.problems.len(), 2);
+    }
+}

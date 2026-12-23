@@ -1,0 +1,69 @@
+//! One module for each view.
+
+pub mod approvals;
+pub mod clipboard;
+pub mod composer;
+pub mod conversations;
+pub mod message;
+pub mod messages;
+pub mod mobile;
+pub mod overview;
+pub mod settings;
+pub mod teams;
+pub mod transfers;
+
+use eframe::egui::{Align, Layout, Ui};
+
+use crate::{
+    app::{App, View},
+    icons, kit,
+    theme::{self, Tone},
+};
+
+pub fn show(app: &mut App, ui: &mut Ui) {
+    ui.push_id(app.view.name(), |ui| match &app.model.status {
+        None if app.model.is_online() || app.model.blocked().is_none() => {}
+        None if matches!(app.model.connection, crate::model::Connection::Connecting) => {
+            kit::loading(ui, "Connecting to the murmur daemon");
+        }
+        None => kit::empty(
+            ui,
+            icons::PLUGS,
+            "The murmur daemon is not answering",
+            "Everything here comes from it. Follow the fix above; this window connects \
+             by itself as soon as the daemon runs.",
+        ),
+        Some(status) if status.session.is_none() => kit::empty(
+            ui,
+            icons::LAPTOP,
+            "This machine is not in a session yet",
+            "A session connects your machines and their agents. Run `murmur setup` in a \
+             terminal to create or join one. This window then fills in by itself.",
+        ),
+        Some(_) => match app.view {
+            View::Overview => overview::show(app, ui),
+            View::Conversations => conversations::show(app, ui),
+            View::Clipboard => clipboard::show(app, ui),
+            View::Transfers => transfers::show(app, ui),
+            View::Teams => teams::show(app, ui),
+            View::Approvals => approvals::show(app, ui),
+            View::Settings => settings::show(app, ui),
+        },
+    });
+}
+
+/// The title line of a view, with its actions at the right.
+pub fn header(ui: &mut Ui, title: &str, about: &str, actions: impl FnOnce(&mut Ui)) {
+    ui.horizontal(|ui| {
+        ui.set_height(theme::CONTROL);
+        kit::right(ui, |ui| {
+            actions(ui);
+            ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
+                ui.spacing_mut().item_spacing.x = 10.0;
+                kit::text(ui, title, theme::bold(theme::TITLE), None);
+                kit::text(ui, about, theme::regular(theme::BODY), Some(Tone::Plain));
+            });
+        });
+    });
+    ui.add_space(4.0);
+}

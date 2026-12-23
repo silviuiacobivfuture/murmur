@@ -1,0 +1,129 @@
+//! `murmur history` and `murmur inbox`.
+
+use murmur_core::{Label, Timestamp};
+use murmur_proto::{Delivery, Event, Item, Reply};
+
+use super::{
+    NO_SESSION, Outcome,
+    messages::{Names, block, is_visible},
+};
+use crate::{CliError, Env, args, daemon::Daemon, error::exit};
+
+pub async fn run(env: &mut Env, args: args::History) -> Outcome {
+    let before = args.before.as_deref().map(position).transpose()?;
+    let mut daemon = Daemon::connect(env).await?;
+    let limit = args.limit.limit;
+    let items = daemon.history(before, limit).await?;
+    if env.json {
+        env.print_json(&Reply::Items { items })?;
+        return Ok(exit::OK);
+    }
+    let more = (items.len() >= usize::from(limit))
+        .then(|| items.last().map(|item| item.timestamp))
+        .flatten();
+    let look = env.look();
+    let status = daemon.status().await?;
+    let names = Names::new(&status, &items);
+    // Newest last, next to the prompt, as in a conversation.
+    let blocks: Vec<_> = items
+        .iter()
+        .rev()
+        .filter(|item| is_visible(item))
+        .map(|item| block(&look, &names, item, args.full))
+        .collect();
+    let mut text = blocks.join("\n");
+    if blocks.is_empty() && before.is_none() {
+        text = if status.session.is_none() {
+            NO_SESSION.into()
+        } else {
+            "Nothing has happened in this session yet. Send a first message with \
+             `murmur send <agent@machine> <text>`."
+                .into()
+        };
+    } else if blocks.is_empty() && more.is_none() {
+        text = "There is nothing older.".into();
+    }
+    if let Some(Timestamp { millis, counter }) = more {
+        text += &format!(
+            "\n{}",
+            look.hint(&format!(
+                "Older: murmur history --before {millis}.{counter}"
+            ))
+        );
+    }
+    env.print(&text)?;
+    Ok(exit::OK)
+}
+
+fn position(text: &str) -> Result<Timestamp, CliError> {
+    let parse = || {
+        let (millis, counter) = text.split_once('.').unwrap_or((text, "0"));
+        Some(Timestamp {
+            millis: millis.parse().ok()?,
+            counter: counter.parse().ok()?,
+        })
+    };
+    parse().ok_or_else(|| CliError::Usage {
+        message: format!("{text:?} is not a position in the history"),
+        fix: "copy the command from the end of `murmur history`".into(),
+    })
+}
+
+pub async fn inbox(env: &mut Env, args: args::Inbox) -> Outcome {
+    let agent: Option<Label> = args.agent.as_deref().map(str::parse).transpose()?;
+    let mut daemon = Daemon::connect(env).await?;
+    let status = daemon.status().await?;
+    let here = status.machines.iter().find(|m| m.is_this).map(|m| m.id);
+    let wanted = |item: &Item| match &item.event {
+        Event::Message(message) => {
+            // The key stays the same when a machine is renamed.
+            Some(message.machine) == here
+                && agent
+                    .as_ref()
+                    .is_none_or(|agent| *agent == message.to.agent)
+                && (args.all || item.state.is_none_or(|state| !state.is_final()))
+        }
+        _ => false,
+    };
+    let found = daemon.search(args.limit.limit.into(), wanted).await?;
+    if env.json {
+        env.print_json(&Reply::Items { items: found.items })?;
+        return Ok(exit::OK);
+    }
+    let look = env.look();
+    let names = Names::new(&status, &found.items);
+    let blocks: Vec<_> = found
+        .items
+        .iter()
+        .rev()
+        .map(|item| block(&look, &names, item, false))
+        .collect();
+    let mut text = blocks.join("\n");
+    if status.session.is_none() {
+        text = NO_SESSION.into();
+    } else if blocks.is_empty() {
+        let who = agent.map_or("agents on this machine".into(), String::from);
+        text = if args.all {
+            format!("There are no messages for {who}.")
+        } else {
+            format!(
+                "No messages are waiting for {who}. `murmur inbox --all` also shows delivered ones."
+            )
+        };
+    } else if found
+        .items
+        .iter()
+        .any(|item| item.state == Some(Delivery::AwaitingApproval))
+    {
+        text += &format!(
+            "\n{}",
+            look.hint("Answer waiting messages with `murmur approvals allow <id>` or `deny <id>`.")
+        );
+    }
+    if found.gave_up {
+        let note = "Only the most recent part of the history was searched.";
+        text += &format!("\n{}", look.hint(note));
+    }
+    env.print(&text)?;
+    Ok(exit::OK)
+}

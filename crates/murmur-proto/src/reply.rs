@@ -1,0 +1,289 @@
+//! The daemon's answers to local clients.
+
+use std::{fmt, net::SocketAddr, path::PathBuf};
+
+use murmur_core::{Address, Diagnostic, Label, MachineId, Resolved, Timestamp};
+use serde::{Deserialize, Serialize};
+
+use crate::{Delivery, EntryId, Event};
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "reply", rename_all = "snake_case")]
+// These are sent at once and never stored in bulk, so their size is no concern.
+#[allow(clippy::large_enum_variant)]
+pub enum Reply {
+    Done,
+    Activity(Activity),
+    Sessions {
+        sessions: Vec<FoundSession>,
+    },
+    /// The path a file was saved to, which may have a number added.
+    Saved {
+        path: PathBuf,
+    },
+    PairCode {
+        url: String,
+        expires: u64,
+    },
+    Status(Status),
+    /// Answers `EnableAgent` and `FindAgent`.
+    Enabled {
+        address: Address,
+    },
+    /// One result per recipient.
+    Sent {
+        messages: Vec<Sent>,
+    },
+    Items {
+        items: Vec<Item>,
+    },
+    Storage(Storage),
+    Failed(Failure),
+}
+
+/// How much history a machine keeps. `None` means no limit.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Limits {
+    /// Newest messages to keep for each recipient.
+    pub messages: Option<u32>,
+    pub clips: Option<u32>,
+    /// Bytes for all messages and clips together, without files.
+    pub bytes: Option<u64>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Storage {
+    /// Messages and clips that can still be read, and the bytes they use.
+    pub kept: u64,
+    pub bytes: u64,
+    pub disk_free: u64,
+    pub disk_total: u64,
+    pub limits: Limits,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Status {
+    pub version: String,
+    /// `None` until this machine creates or joins a session.
+    pub session: Option<Label>,
+    pub machines: Vec<MachineInfo>,
+    pub teams: Vec<TeamInfo>,
+    /// Messages on any machine that need an answer.
+    pub approvals: Vec<Item>,
+    pub transfers: Vec<Transfer>,
+    /// The mobile page's address, if it is on.
+    pub web: Option<String>,
+    pub phones: Vec<Label>,
+    /// Whether the user's own actions need a PIN.
+    pub pin_set: bool,
+    /// Lasting problems with the session or another machine that only the user
+    /// can solve, such as probably having been removed.
+    #[serde(default)]
+    pub problems: Vec<Failure>,
+}
+
+/// Something a screen may want to react to.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "activity", rename_all = "snake_case")]
+// These are sent at once and never stored in bulk, so their size is no concern.
+#[allow(clippy::large_enum_variant)]
+pub enum Activity {
+    /// Request `Status` again.
+    StatusChanged,
+    /// Request `History` again.
+    HistoryChanged,
+    /// A message on any machine needs an answer.
+    ApprovalNeeded(Item),
+    Moved(Transfer),
+    /// A background task failed.
+    Problem(Failure),
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Direction {
+    Sending,
+    Receiving,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Moving {
+    Message,
+    Clip,
+    File,
+}
+
+/// Data on its way between this machine and another. It is complete when
+/// `done` equals `total`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Transfer {
+    /// Stays the same for all updates about one transfer.
+    pub id: u64,
+    pub direction: Direction,
+    pub what: Moving,
+    pub machine: Label,
+    /// A file name, or empty.
+    pub name: String,
+    pub done: u64,
+    pub total: u64,
+    pub failed: bool,
+}
+
+/// A session on another machine that can be joined.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FoundSession {
+    pub id: [u8; 16],
+    pub name: Label,
+    pub machine: Label,
+    pub address: SocketAddr,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Sent {
+    pub id: EntryId,
+    pub to: Address,
+    pub state: Delivery,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TeamInfo {
+    pub name: Label,
+    pub members: Vec<Address>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct MachineInfo {
+    pub id: MachineId,
+    pub name: Label,
+    pub is_this: bool,
+    pub online: bool,
+    pub round_trip_micros: Option<u64>,
+    /// Messages waiting here for that machine.
+    pub queued: u32,
+    pub agents: Vec<AgentInfo>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum AgentStatus {
+    /// Waiting for messages.
+    Idle,
+    /// In the middle of a turn.
+    Working,
+    /// Its Claude instance stopped responding. Its inbox is kept.
+    Offline,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AgentInfo {
+    /// Used in addresses.
+    pub name: Label,
+    /// The Claude session's own name, for display. May be empty.
+    pub title: String,
+    pub status: AgentStatus,
+    pub policy: Resolved,
+    pub folder: String,
+    /// What it is working on, or the outcome of its last turn.
+    pub activity: String,
+    /// When `status` last changed, in Unix milliseconds.
+    pub since: u64,
+}
+
+/// One log entry, ready to show.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Item {
+    pub id: EntryId,
+    pub machine: Label,
+    pub timestamp: Timestamp,
+    pub event: Event,
+    /// Set for messages.
+    pub state: Option<Delivery>,
+}
+
+/// An error in transit to a client.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Failure {
+    pub code: String,
+    pub message: String,
+    pub why: String,
+    pub fix: String,
+}
+
+impl fmt::Display for Failure {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(
+            f,
+            "error[{}]: {}\n  why: {}\n  fix: {}",
+            self.code, self.message, self.why, self.fix
+        )
+    }
+}
+
+impl<E: Diagnostic> From<&E> for Failure {
+    fn from(error: &E) -> Self {
+        Self {
+            code: error.code().into(),
+            message: error.to_string(),
+            why: error.why(),
+            fix: error.fix(),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{Request, Secret, Sender};
+    use murmur_core::CoreError;
+
+    fn round_trip<T>(value: &T) -> String
+    where
+        T: Serialize + serde::de::DeserializeOwned + PartialEq + std::fmt::Debug,
+    {
+        let json = serde_json::to_string(value).unwrap();
+        assert_eq!(&serde_json::from_str::<T>(&json).unwrap(), value);
+        json
+    }
+
+    #[test]
+    fn requests_and_replies_round_trip_as_json() {
+        let json = round_trip(&Request::Send {
+            from: Sender::Agent("builder".parse().unwrap()),
+            to: "reviewer@laptop".parse().unwrap(),
+            text: "line one\nline two".into(),
+            files: vec!["a b.png".into()],
+            reply_to: None,
+        });
+        assert!(json.contains(r#""request":"send""#));
+        round_trip(&Reply::Items {
+            items: vec![Item {
+                id: EntryId {
+                    author: MachineId([1; 32]),
+                    sequence: 1,
+                },
+                machine: "laptop".parse().unwrap(),
+                timestamp: Timestamp::default(),
+                event: Event::ClipText("x".into()),
+                state: None,
+            }],
+        });
+    }
+
+    #[test]
+    fn failures_keep_the_full_guidance() {
+        let failure = Failure::from(&CoreError::InvalidAddress("bob".into()));
+        assert_eq!(failure.code, "address.invalid");
+        assert!(failure.fix.contains("agent@machine"));
+        round_trip(&Reply::Failed(failure));
+    }
+
+    #[test]
+    fn passwords_never_show_in_debug_output() {
+        let request = Request::ChangePassword {
+            password: Secret("hunter2hunter2".into()),
+        };
+        assert!(!format!("{request:?}").contains("hunter2"));
+        round_trip(&request);
+    }
+}

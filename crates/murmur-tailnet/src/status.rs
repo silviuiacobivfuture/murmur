@@ -1,0 +1,157 @@
+//! Reads `tailscale status --json`.
+
+use std::{collections::HashMap, net::IpAddr};
+
+use serde::Deserialize;
+
+use crate::TailnetError;
+
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+pub struct Node {
+    #[serde(rename = "HostName")]
+    pub hostname: String,
+    /// Its full name in the tailnet's DNS, if that is on.
+    #[serde(rename = "DNSName", default, deserialize_with = "dns_name")]
+    pub dns_name: Option<String>,
+    #[serde(rename = "OS", default)]
+    pub os: String,
+    #[serde(rename = "UserID")]
+    pub owner: u64,
+    #[serde(rename = "TailscaleIPs", default, deserialize_with = "null_as_empty")]
+    pub addresses: Vec<IpAddr>,
+    #[serde(rename = "Online", default)]
+    pub online: bool,
+    #[serde(rename = "Tags", default, deserialize_with = "null_as_empty")]
+    pub tags: Vec<String>,
+}
+
+/// The client writes empty Go slices as `null`.
+fn null_as_empty<'de, D, T>(deserializer: D) -> Result<Vec<T>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+    T: Deserialize<'de>,
+{
+    Ok(Option::deserialize(deserializer)?.unwrap_or_default())
+}
+
+/// Written with a final dot, or empty if there is none.
+fn dns_name<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<Option<String>, D::Error> {
+    let name = String::deserialize(deserializer)?;
+    let name = name.trim_end_matches('.');
+    Ok((!name.is_empty()).then(|| name.to_owned()))
+}
+
+#[derive(Deserialize)]
+struct Raw {
+    #[serde(rename = "Self")]
+    this: Option<Node>,
+    #[serde(rename = "Peer")]
+    peers: Option<HashMap<String, Node>>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Status {
+    pub this: Node,
+    pub peers: Vec<Node>,
+}
+
+impl Status {
+    pub(crate) fn parse(json: &[u8]) -> Result<Self, TailnetError> {
+        // Check the state first: other fields can be absent when logged out.
+        let value: serde_json::Value = serde_json::from_slice(json).map_err(unreadable)?;
+        let state = value["BackendState"].as_str().unwrap_or("unknown");
+        if state != "Running" {
+            return Err(TailnetError::NotConnected(state.to_owned()));
+        }
+        let raw: Raw = serde_json::from_value(value).map_err(unreadable)?;
+        let this = raw
+            .this
+            .ok_or_else(|| TailnetError::Unreadable("this machine is missing".into()))?;
+        let mut peers: Vec<_> = raw.peers.unwrap_or_default().into_values().collect();
+        peers.sort_by(|a, b| (&a.hostname, &a.addresses).cmp(&(&b.hostname, &b.addresses)));
+        Ok(Self { this, peers })
+    }
+
+    /// Online desktops and servers owned by the same user. Tagged nodes have no
+    /// personal owner, so they are never included.
+    pub fn candidates(&self) -> impl Iterator<Item = &Node> {
+        let personal = self.this.tags.is_empty();
+        self.peers.iter().filter(move |peer| {
+            personal
+                && peer.online
+                && peer.owner == self.this.owner
+                && peer.tags.is_empty()
+                && !peer.addresses.is_empty()
+                && matches!(peer.os.as_str(), "linux" | "macOS" | "windows")
+        })
+    }
+}
+
+fn unreadable(error: serde_json::Error) -> TailnetError {
+    TailnetError::Unreadable(error.to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn node(name: &str, os: &str, owner: u64, online: bool, tags: &str) -> String {
+        format!(
+            r#"{{"HostName":"{name}","OS":"{os}","UserID":{owner},"Online":{online},
+            "TailscaleIPs":["100.64.0.1","fd7a::1"],"Tags":{tags},"Future":1}}"#
+        )
+    }
+
+    fn status(self_tags: &str) -> Status {
+        let peers = [
+            node("mine", "linux", 11, true, "null"),
+            node("mac", "macOS", 11, true, "[]"),
+            node("asleep", "linux", 11, false, "null"),
+            node("phone", "iOS", 11, true, "null"),
+            node("tagged", "linux", 11, true, r#"["tag:prod"]"#),
+            node("stranger", "linux", 12, true, "null"),
+        ];
+        let peers: Vec<_> = peers
+            .iter()
+            .enumerate()
+            .map(|(i, p)| format!(r#""key{i}":{p}"#))
+            .collect();
+        let json = format!(
+            r#"{{"BackendState":"Running","Self":{},"Peer":{{{}}}}}"#,
+            node("this", "linux", 11, true, self_tags),
+            peers.join(",")
+        );
+        Status::parse(json.as_bytes()).unwrap()
+    }
+
+    #[test]
+    fn only_own_online_computers_are_candidates() {
+        let status = status("null");
+        let names: Vec<_> = status.candidates().map(|n| n.hostname.as_str()).collect();
+        assert_eq!(names, ["mac", "mine"]);
+    }
+
+    #[test]
+    fn a_tagged_machine_discovers_nobody() {
+        assert_eq!(status(r#"["tag:ci"]"#).candidates().count(), 0);
+    }
+
+    #[test]
+    fn logged_out_is_not_confused_with_bad_data() {
+        let result = Status::parse(br#"{"BackendState":"NeedsLogin","Self":null}"#);
+        assert_eq!(
+            result.unwrap_err(),
+            TailnetError::NotConnected("NeedsLogin".into())
+        );
+    }
+
+    #[test]
+    fn no_peers_and_garbage_are_handled() {
+        let this = node("this", "linux", 1, true, "null");
+        let json = format!(r#"{{"BackendState":"Running","Self":{this},"Peer":null}}"#);
+        assert!(Status::parse(json.as_bytes()).unwrap().peers.is_empty());
+        for bad in ["", "[]", "not json", r#"{"BackendState":"Running"}"#] {
+            assert!(Status::parse(bad.as_bytes()).is_err(), "{bad:?}");
+        }
+    }
+}

@@ -1,0 +1,253 @@
+//! What a paired phone can and cannot ask for.
+#![cfg(unix)]
+#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+
+mod common;
+
+use std::time::Duration;
+
+use common::{data, http::*, setup};
+use murmur_core::Policy;
+use murmur_proto::{Activity, Failure, Request, Scope, Sender};
+use serde_json::{Value, json};
+use tokio::io::AsyncReadExt;
+
+#[tokio::test]
+async fn allowed_requests_reach_the_daemon_as_the_user() {
+    let setup = setup(0).await;
+    let cookie = setup.pair().await;
+    let message = json!({"author": vec![2; 32], "sequence": 41});
+    for (path, body, status) in [
+        ("decide", json!({"message": message, "allow": true}), 204),
+        (
+            "policy",
+            json!({"scope": {"agent": {"agent": "docs", "machine": "laptop"}}, "policy": "inbox"}),
+            204,
+        ),
+        (
+            "policy",
+            json!({"scope": {"machine": "laptop"}, "policy": null}),
+            204,
+        ),
+        (
+            "team",
+            json!({"team": "x", "agent": {"agent": "docs", "machine": "laptop"}, "member": true}),
+            204,
+        ),
+        (
+            "send",
+            json!({"to": "@release", "text": "hi", "reply_to": null}),
+            200,
+        ),
+        (
+            "machine",
+            json!({"machine": "laptop", "name": "notebook"}),
+            204,
+        ),
+        (
+            "dismiss",
+            json!({"agent": {"agent": "docs", "machine": "notebook"}}),
+            204,
+        ),
+    ] {
+        let answer = setup
+            .post(&format!("/api/{path}"), &cookie, &body.to_string())
+            .await;
+        assert_eq!(answer.status, status, "{path}: {}", answer.text());
+    }
+    let asked = setup.daemon.asked();
+    assert!(matches!(asked[0], Request::Decide { allow: true, .. }));
+    assert_eq!(
+        asked[1],
+        Request::SetPolicy {
+            scope: Scope::Agent("docs@laptop".parse().unwrap()),
+            policy: Some(Policy::Inbox),
+        }
+    );
+    assert_eq!(
+        asked[4],
+        Request::Send {
+            from: Sender::User,
+            to: "@release".parse().unwrap(),
+            text: "hi".into(),
+            files: Vec::new(),
+            reply_to: None,
+        }
+    );
+    assert!(matches!(asked[6], Request::DismissAgent { .. }));
+}
+
+#[tokio::test]
+async fn everything_else_is_refused_even_when_paired() {
+    let setup = setup(0).await;
+    let cookie = setup.pair().await;
+    for path in [
+        "leave",
+        "remove_machine",
+        "change_password",
+        "create_session",
+        "join",
+        "pair_phone",
+        "revoke_phone",
+        "set_web",
+        "save_file",
+        "copy_text",
+        "enable_agent",
+        "subscribe",
+        "status",
+        "",
+        "../api/send",
+        "send/",
+    ] {
+        let answer = setup.post(&format!("/api/{path}"), &cookie, "{}").await;
+        assert_eq!(answer.status, 404, "{path}");
+        assert!(answer.text().contains("web.not_offered"));
+    }
+    // A raw daemon request, or extra fields, sent to paths that do exist.
+    let smuggled = [
+        json!({"request": "leave"}),
+        json!({"request": "remove_machine", "machine": "laptop"}),
+        json!({"to": "docs@laptop", "text": "x", "reply_to": null, "files": ["/etc/passwd"]}),
+        json!({"to": "docs@laptop", "text": "x", "reply_to": null, "from": {"agent": "docs"}}),
+        json!({"agent": {"agent": "docs", "machine": "laptop"}, "request": "leave"}),
+    ];
+    for path in ["decide", "policy", "team", "send", "machine", "dismiss"] {
+        for body in &smuggled {
+            let answer = setup
+                .post(&format!("/api/{path}"), &cookie, &body.to_string())
+                .await;
+            assert_eq!(answer.status, 400, "{path} {body}");
+        }
+    }
+    let host = &setup.host;
+    for method in ["PUT", "DELETE", "OPTIONS"] {
+        let request = format!(
+            "{method} /api/status HTTP/1.1\r\nHost: {host}\r\nOrigin: http://{host}\r\nCookie: {cookie}\r\nConnection: close\r\n\r\n"
+        );
+        assert_eq!(exchange(host, request.as_bytes()).await.status, 404);
+    }
+    let form = format!(
+        "POST /api/send HTTP/1.1\r\nHost: {host}\r\nOrigin: http://{host}\r\nCookie: {cookie}\r\nContent-Type: text/plain\r\nContent-Length: 2\r\nConnection: close\r\n\r\n{{}}"
+    );
+    assert_eq!(exchange(host, form.as_bytes()).await.status, 400);
+    assert!(setup.daemon.asked().is_empty());
+}
+
+#[tokio::test]
+async fn long_bodies_are_refused_however_they_are_sent() {
+    let setup = setup(0).await;
+    let cookie = setup.pair().await;
+    let long = "x".repeat(65 * 1024);
+    let declared = setup.post("/api/send", &cookie, &long).await;
+    assert_eq!(declared.status, 413);
+    let host = &setup.host;
+    let chunked = format!(
+        "POST /api/send HTTP/1.1\r\nHost: {host}\r\nOrigin: http://{host}\r\nCookie: {cookie}\r\nContent-Type: application/json\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n{:x}\r\n{long}\r\n0\r\n\r\n",
+        long.len()
+    );
+    assert_eq!(exchange(host, chunked.as_bytes()).await.status, 413);
+}
+
+#[tokio::test]
+async fn status_and_history_are_passed_on() {
+    let setup = setup(0).await;
+    let cookie = setup.pair().await;
+    let overview: Value =
+        serde_json::from_slice(&setup.get("/api/status", &cookie).await.body).unwrap();
+    assert_eq!(overview["status"]["session"], "home");
+    assert!(overview["now"].as_u64().unwrap() > 0);
+
+    setup.daemon.world.lock().unwrap().history.insert(
+        0,
+        data::message(
+            999,
+            (1, "station", ""),
+            (3, "docs@laptop"),
+            0,
+            &"é".repeat(9000),
+        ),
+    );
+    let page = setup.get("/api/history?limit=2", &cookie).await;
+    let items: Vec<murmur_proto::Item> = serde_json::from_slice(&page.body).unwrap();
+    assert_eq!(items.len(), 2);
+    assert!(page.text().contains("cut short"));
+    assert!(page.body.len() < 12_000);
+    assert_eq!(
+        setup.get("/api/history?before=x", &cookie).await.status,
+        400
+    );
+}
+
+#[tokio::test]
+async fn live_updates_arrive_and_problems_are_remembered() {
+    let mut setup = setup(0).await;
+    let cookie = setup.pair().await;
+    let mut stream = setup.stream(&cookie).await;
+    let failure = Failure {
+        code: "net.lost".into(),
+        message: "studio stopped answering".into(),
+        why: "w".into(),
+        fix: "f".into(),
+    };
+    setup.daemon.tell(Activity::Problem(failure));
+    read_until(&mut stream, "studio stopped answering").await;
+    let status = setup.get("/api/status", &cookie).await.text();
+    assert!(status.contains("net.lost"));
+
+    setup.daemon.pause().await;
+    read_until(&mut stream, "daemon_lost").await;
+    let answer = setup.get("/api/status", &cookie).await;
+    assert_eq!(answer.status, 503);
+    assert!(answer.text().contains("daemon.not_running"));
+    setup.daemon.resume().await;
+    read_until(&mut stream, "status_changed").await;
+}
+
+#[tokio::test]
+async fn files_are_downloads_that_a_browser_will_not_open() {
+    let setup = setup(0).await;
+    let cookie = setup.pair().await;
+    let file = format!("/api/file/{}", "ab".repeat(32));
+    let answer = setup.get(&file, &cookie).await;
+    assert_eq!(answer.status, 200);
+    assert_eq!(
+        answer.header("content-type"),
+        Some("application/octet-stream")
+    );
+    assert_eq!(
+        answer.header("content-disposition"),
+        Some("attachment; filename*=UTF-8''bench%20results%20%3C1%3E.html")
+    );
+    assert_eq!(answer.header("x-content-type-options"), Some("nosniff"));
+    assert_eq!(answer.body, data::file(&data::LOG_HASH).1);
+    let folder = setup.folder.path().join("downloads");
+    assert_eq!(std::fs::read_dir(&folder).unwrap().count(), 0);
+
+    for bad in ["../../etc/passwd", "ab", "%2e%2e"] {
+        let answer = setup.get(&format!("/api/file/{bad}"), &cookie).await;
+        assert_eq!(answer.status, 400, "{bad}");
+    }
+}
+
+#[tokio::test]
+async fn a_revoked_phone_does_not_get_the_rest_of_a_file() {
+    let setup = setup(0).await;
+    // Larger than the socket buffers, so that the download has to wait.
+    let cookie = setup.pair().await;
+    let host = &setup.host;
+    let mut stream = tokio::net::TcpStream::connect(host).await.unwrap();
+    let request = format!(
+        "GET /api/file/{} HTTP/1.1\r\nHost: {host}\r\nCookie: {cookie}\r\nConnection: close\r\n\r\n",
+        "cd".repeat(32)
+    );
+    tokio::io::AsyncWriteExt::write_all(&mut stream, request.as_bytes())
+        .await
+        .unwrap();
+    read_until(&mut stream, "\r\n\r\n").await;
+    setup.phones.revoke(&"pixel".parse().unwrap()).unwrap();
+    let mut rest = Vec::new();
+    let _ = tokio::time::timeout(Duration::from_secs(5), stream.read_to_end(&mut rest))
+        .await
+        .unwrap();
+    assert!(rest.len() < data::LARGE, "{} bytes arrived", rest.len());
+}

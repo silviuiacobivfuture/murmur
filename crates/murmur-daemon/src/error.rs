@@ -1,0 +1,216 @@
+use std::{fmt, path::PathBuf};
+
+use murmur_client::ClientError;
+use murmur_core::{Diagnostic, Label};
+use murmur_engine::EngineError;
+use murmur_net::NetError;
+use murmur_pair::PairError;
+use murmur_store::StoreError;
+use murmur_tailnet::TailnetError;
+use murmur_web::WebError;
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum DaemonError {
+    NoSession,
+    AlreadyInSession,
+    Removed,
+    Locked,
+    NotOffered,
+    JoinIncomplete,
+    FileUnavailable,
+    NotAFile(PathBuf),
+    PageOff,
+    Io(String),
+    Engine(EngineError),
+    Store(StoreError),
+    Net(NetError),
+    Pair(PairError),
+    Tailnet(TailnetError),
+    Client(ClientError),
+    Web(WebError),
+    /// A problem with one machine, if its name is known.
+    About(Option<Label>, Box<Self>),
+    /// The clocks of this machine and another one are too far apart, or this
+    /// one's seems wrong.
+    Clock(Option<Label>),
+    /// Too many local clients.
+    Busy,
+}
+
+macro_rules! wrap {
+    ($($variant:ident($source:ty)),+) => {
+        $(impl From<$source> for DaemonError {
+            fn from(error: $source) -> Self {
+                Self::$variant(error)
+            }
+        })+
+
+        impl DaemonError {
+            /// The library error this wraps, which explains itself.
+            fn inner(&self) -> Option<&dyn Diagnostic> {
+                match self {
+                    $(Self::$variant(error) => Some(error),)+
+                    Self::About(_, error) => Some(error.as_ref()),
+                    _ => None,
+                }
+            }
+        }
+    };
+}
+
+wrap!(
+    Engine(EngineError),
+    Store(StoreError),
+    Net(NetError),
+    Pair(PairError),
+    Tailnet(TailnetError),
+    Client(ClientError),
+    Web(WebError)
+);
+
+impl From<std::io::Error> for DaemonError {
+    fn from(error: std::io::Error) -> Self {
+        Self::Io(error.to_string())
+    }
+}
+
+impl DaemonError {
+    /// Adds which machine it is about.
+    pub(crate) fn about(self, machine: Option<Label>) -> Self {
+        Self::About(machine, Box::new(self))
+    }
+
+    /// Code, message, reason and fix of this crate's own errors.
+    fn parts(&self) -> (&'static str, String, String, &'static str) {
+        let (code, message, why, fix) = match self {
+            Self::NoSession => (
+                "session.none",
+                "this machine is not in a session",
+                "nothing can be sent or received until it is",
+                "run `murmur setup`",
+            ),
+            Self::AlreadyInSession => (
+                "session.already_joined",
+                "this machine is already in a session",
+                "a machine belongs to one session at a time",
+                "run `murmur leave` first to switch",
+            ),
+            Self::Removed => (
+                "session.removed",
+                "this machine was removed from the session",
+                "another machine in the session removed it",
+                "run `murmur leave`, then `murmur join` to come back",
+            ),
+            Self::Locked => (
+                "control.locked",
+                "this action needs your PIN",
+                "a PIN protects actions that only the user may take",
+                "run the command in a terminal, or use the window or your phone",
+            ),
+            Self::NotOffered => (
+                "session.not_offered",
+                "that machine has no session to join",
+                "it has not created or joined one yet",
+                "run `murmur status` on that machine",
+            ),
+            Self::JoinIncomplete => (
+                "session.join_incomplete",
+                "the password was accepted, but the session did not arrive",
+                "the connection to the other machine was interrupted",
+                "keep both machines online; it continues by itself",
+            ),
+            Self::Clock(machine) => {
+                let message = match machine {
+                    Some(name) => format!("the clocks here and on {name} are over a day apart"),
+                    None => "this machine's clock seems to be wrong".into(),
+                };
+                return (
+                    "session.clock",
+                    message,
+                    "the newest password and PIN win, and a wrong clock makes that unclear".into(),
+                    "set the time automatically on both machines, then try again",
+                );
+            }
+            Self::FileUnavailable => (
+                "file.unavailable",
+                "the file is not here yet",
+                "no machine that has it is online",
+                "bring the machine that sent it online, then try again",
+            ),
+            Self::NotAFile(path) => {
+                return (
+                    "file.not_a_file",
+                    format!("{} is not a file that can be sent", path.display()),
+                    "it does not exist, is a folder, or its path is not absolute".into(),
+                    "check the path; send a folder as an archive",
+                );
+            }
+            Self::Busy => (
+                "daemon.busy",
+                "too many programs use murmur at once",
+                "each open window, phone and waiting agent counts as one",
+                "close some, then try again",
+            ),
+            Self::PageOff => (
+                "web.off",
+                "the mobile page is off",
+                "a phone can only be paired while the page is on",
+                "run `murmur web enable`",
+            ),
+            Self::Io(detail) => {
+                return (
+                    "daemon.storage",
+                    "murmur could not use its data folder".into(),
+                    detail.clone(),
+                    "check the folder's permissions and free space",
+                );
+            }
+            _ => (
+                "daemon.internal",
+                "murmur failed",
+                "",
+                "run `murmur doctor`",
+            ),
+        };
+        (code, message.into(), why.into(), fix)
+    }
+}
+
+impl fmt::Display for DaemonError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        if let Self::About(machine, error) = self {
+            let name = machine.as_ref().map_or("the other machine", Label::as_str);
+            return match error.as_ref() {
+                Self::Net(NetError::NotMember) => write!(f, "{name} refused this machine"),
+                Self::Net(NetError::Outdated { here: true }) => {
+                    write!(f, "murmur here is too old to talk to {name}")
+                }
+                Self::Net(NetError::Outdated { here: false }) => {
+                    write!(f, "murmur on {name} is too old to talk to this machine")
+                }
+                other => write!(f, "{name}: {other}"),
+            };
+        }
+        match self.inner() {
+            Some(error) => fmt::Display::fmt(error, f),
+            None => f.write_str(&self.parts().1),
+        }
+    }
+}
+
+impl std::error::Error for DaemonError {}
+
+impl Diagnostic for DaemonError {
+    fn code(&self) -> &'static str {
+        self.inner().map_or_else(|| self.parts().0, |e| e.code())
+    }
+
+    fn why(&self) -> String {
+        self.inner().map_or_else(|| self.parts().2, |e| e.why())
+    }
+
+    fn fix(&self) -> String {
+        self.inner()
+            .map_or_else(|| self.parts().3.into(), |e| e.fix())
+    }
+}
