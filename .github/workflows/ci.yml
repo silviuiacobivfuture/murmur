@@ -164,8 +164,24 @@ jobs:
     needs: [style, clippy, test, installers, oldest-rust, dependencies]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
+    permissions:
+      actions: read
     steps:
+      # GitHub does not count a job that never got a runner as failed or
+      # cancelled in `needs`, so this also asks for the jobs themselves.
       - name: Every job succeeded
         env:
-          FAILED: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') || contains(needs.*.result, 'skipped') }}
-        run: test "$FAILED" = false
+          NEEDS: ${{ toJSON(needs) }}
+          GH_TOKEN: ${{ github.token }}
+          JOBS: repos/${{ github.repository }}/actions/runs/${{ github.run_id }}/jobs?per_page=100
+        run: |
+          jq -r 'map_values(.result)' <<< "$NEEDS"
+          jq -e 'length > 0 and all(.[]; .result == "success")' <<< "$NEEDS"
+          bad=$(gh api --paginate "$JOBS" --jq '.jobs[]
+            | select(.status == "completed" and .conclusion != "success")
+            | "\(.name): \(.conclusion)"')
+          if [[ -n "$bad" ]]; then
+            echo "::error::not every job succeeded"
+            echo "$bad"
+            exit 1
+          fi
