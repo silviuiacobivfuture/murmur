@@ -43,8 +43,8 @@ No client reads the store or opens a peer connection itself.
   traffic does not allow offline guessing. Failed attempts are rate limited.
 - After joining, machines authenticate by key over mutually authenticated QUIC.
 - Membership changes are signed by an enrolled machine. Removal always wins over
-  concurrent older state, but a removal made by a machine that had itself been
-  removed earlier is undone. A removed machine keeps what it already received, and
+  concurrent older state. Two machines that remove each other are both removed,
+  because otherwise a stolen one could win. A removed machine keeps what it already received, and
   still knows the password, so change the password after removing a machine
   that may be in someone else's hands.
 - History and blobs are encrypted at rest. Keys live in an owner-only file
@@ -139,16 +139,30 @@ Every error has the same form in the CLI, MCP, UI and `--json`:
   unsigned or badly signed download is never executed.
 - The binary is replaced atomically and the previous one is kept. If the
   restarted daemon fails its health check, the previous version is restored.
-- Storage migrations are versioned and take a backup first, so a rollback can
-  open its own data.
+- Stored data has a format number. A version that does not know it changes nothing
+  and says so. A version that raises it must convert older data.
 - Peers use the newest protocol both know, so machines can be updated one at a
   time. If they share none, the error names the machine that must be updated.
 
 ## Transfers
 
 Files are content-addressed, sent in chunks on their own streams, verified on
-receipt and resumable. Messages have priority over bulk data. Storage limits
-apply per machine, and pinned items are never evicted.
+receipt and resumable. Messages have priority over bulk data.
+
+## Storage limits
+
+Every machine cleans up by itself, at start and every hour, oldest first.
+
+- It keeps the newest 1,000 messages for each recipient and 1,000 clips, and at
+  most 1 GiB of history. `murmur storage keep` changes the counts. Open messages
+  and everything from the last 8 days stay, so machines that were away miss nothing.
+- A deleted entry keeps its signed header of about 200 bytes, because the logs must
+  stay gapless. Entries that shape the session, such as names and teams, stay whole.
+- Received files use at most 10 GiB. A deleted one is fetched again on request, if
+  another machine still has it. Partial downloads end after 7 days without progress.
+- When the disk runs low, files go first and then history. When it is almost full,
+  new clips and files are refused so that messages still fit.
+- Messages that nobody took expire after 7 days, and the sender is told.
 
 ## Mobile page
 

@@ -5,7 +5,7 @@
 //! next use, so a full disk stops nothing for longer than it is full.
 
 use std::{
-    fs, io,
+    io,
     path::{Path, PathBuf},
     sync::{PoisonError, RwLock, RwLockReadGuard},
 };
@@ -153,7 +153,7 @@ impl Held {
 
 #[cfg(unix)]
 fn restrict(path: &Path) -> Result<(), StoreError> {
-    use std::os::unix::fs::PermissionsExt;
+    use std::{fs, os::unix::fs::PermissionsExt};
     fs::set_permissions(path, fs::Permissions::from_mode(0o600))
         .map_err(|error| StoreError::Io(error.to_string()))
 }
@@ -161,6 +161,5 @@ fn restrict(path: &Path) -> Result<(), StoreError> {
 /// Windows profile folders are already private to the user.
 #[cfg(not(unix))]
 fn restrict(_: &Path) -> Result<(), StoreError> {
-    let _ = fs::metadata;
     Ok(())
 }

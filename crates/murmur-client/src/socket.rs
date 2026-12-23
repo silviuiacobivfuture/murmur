@@ -1,8 +1,6 @@
 //! The local socket. Only the current OS user can open it.
 
-use std::path::{Path, PathBuf};
-
-use crate::ClientError;
+use std::path::PathBuf;
 
 #[cfg(unix)]
 pub type Stream = tokio::net::UnixStream;
@@ -38,11 +36,13 @@ mod unix {
         fs,
         io::ErrorKind,
         os::unix::fs::{DirBuilderExt, PermissionsExt},
+        path::{Path, PathBuf},
     };
 
     use tokio::net::{UnixListener, UnixStream};
 
-    use super::{ClientError, Path, PathBuf, Stream};
+    use super::Stream;
+    use crate::ClientError;
 
     pub(crate) async fn connect(path: &Path) -> Result<Stream, ClientError> {
         UnixStream::connect(path)

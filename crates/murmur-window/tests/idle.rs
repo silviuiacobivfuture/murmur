@@ -1,5 +1,6 @@
 //! How much the window does while nothing happens. It is alone in its file, so
 //! that no other test adds to the processor time of this process.
+#![cfg(target_os = "linux")]
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 mod support;
@@ -27,7 +28,6 @@ fn run(stage: &mut Stage, wake: &Arc<Mutex<Option<Instant>>>, length: Duration) 
     frames
 }
 
-#[cfg(target_os = "linux")]
 fn processor_millis() -> u64 {
     let stat = std::fs::read_to_string("/proc/self/stat").unwrap();
     let after_name = stat.rsplit(')').next().unwrap();
@@ -37,7 +37,6 @@ fn processor_millis() -> u64 {
 }
 
 #[test]
-#[cfg(target_os = "linux")]
 fn an_idle_window_neither_draws_nor_asks_the_daemon() {
     let mut stage = Stage::new(Some(data::busy()), (1120.0, 740.0));
     let wake = Arc::new(Mutex::new(Some(Instant::now())));

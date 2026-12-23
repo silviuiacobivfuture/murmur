@@ -205,6 +205,14 @@ pub(super) const ENTRIES: &[Explanation] = &[
         &["Check that you own the data folder. `murmur doctor` shows where it is."],
     ),
     entry(
+        "store.other_format",
+        "The data was written by a version of murmur that stores it in another form, usually a newer one that was then replaced by an older one. The data was not changed.",
+        &[
+            "Run `murmur update`.",
+            "Otherwise run `murmur leave` and join the session again. Other machines still hold the shared history.",
+        ],
+    ),
+    entry(
         "store.wrong_key",
         "The data on this machine is encrypted with a different key than the one that was found. This happens when only some files were restored from a backup.",
         &[

@@ -24,6 +24,9 @@ const SETTINGS: TableDefinition<&str, &[u8]> = TableDefinition::new("settings");
 const RELEASED: TableDefinition<(), u64> = TableDefinition::new("released");
 
 const KEY_CHECK: &str = "internal.key_check";
+/// The value of `KEY_CHECK`. Raised when older versions could not use the data;
+/// a version that raises it must also convert the older form.
+const FORMAT: &[u8] = b"1";
 /// Compacting is not worth the wait for less than this.
 const COMPACT_BYTES: u64 = 16 * 1024 * 1024;
 
@@ -79,8 +82,9 @@ impl Store {
         };
         store.create_tables()?;
         match store.setting(KEY_CHECK) {
-            Ok(Some(_)) => {}
-            Ok(None) => store.set_setting(KEY_CHECK, b"ok")?,
+            Ok(Some(format)) if format.as_slice() == FORMAT => {}
+            Ok(Some(_)) => return Err(StoreError::OtherFormat),
+            Ok(None) => store.set_setting(KEY_CHECK, FORMAT)?,
             Err(StoreError::Damaged(_)) => return Err(StoreError::WrongKey),
             Err(error) => return Err(error),
         }

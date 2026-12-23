@@ -107,8 +107,6 @@ pub(crate) fn check(program: &Path) -> Result<(), UpdateError> {
 
 #[cfg(test)]
 mod tests {
-    use std::fs;
-
     use super::*;
 
     #[test]
@@ -145,6 +143,8 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn links_and_the_previous_version_lead_to_the_program() {
+        use std::fs;
+
         let folder = tempfile::tempdir().unwrap();
         let root = folder.path().canonicalize().unwrap();
         let program = root.join("murmur");

@@ -217,6 +217,18 @@ fn wrong_key_and_second_daemon_are_told_apart() {
 }
 
 #[test]
+fn data_in_another_format_is_refused_and_not_changed() {
+    let (_folder, path) = place();
+    let store = Store::open(&path, &KEY).unwrap();
+    store.set_setting("internal.key_check", b"2").unwrap();
+    drop(store);
+    for _ in 0..2 {
+        let refused = Store::open(&path, &KEY).err();
+        assert_eq!(refused, Some(StoreError::OtherFormat));
+    }
+}
+
+#[test]
 fn a_file_that_is_not_ours_is_an_error_and_is_left_alone() {
     let (_folder, path) = place();
     fs::write(&path, b"holiday photos").unwrap();

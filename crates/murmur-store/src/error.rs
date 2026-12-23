@@ -6,6 +6,8 @@ use murmur_core::Diagnostic;
 pub enum StoreError {
     InUse,
     WrongKey,
+    /// Written by a version of murmur that stores data differently.
+    OtherFormat,
     Damaged(String),
     DiskFull,
     /// Messages still work, but nothing larger is accepted.
@@ -56,6 +58,7 @@ impl fmt::Display for StoreError {
         f.write_str(match self {
             Self::InUse => "murmur's data is already open",
             Self::WrongKey => "murmur's data cannot be unlocked",
+            Self::OtherFormat => "this version of murmur cannot read this machine's data",
             Self::Damaged(_) => "murmur's data is damaged",
             Self::DiskFull => "the disk is full",
             Self::LowSpace => "the disk is almost full",
@@ -71,6 +74,7 @@ impl Diagnostic for StoreError {
         match self {
             Self::InUse => "store.in_use",
             Self::WrongKey => "store.wrong_key",
+            Self::OtherFormat => "store.other_format",
             Self::Damaged(_) => "store.damaged",
             Self::DiskFull => "store.disk_full",
             Self::LowSpace => "store.low_space",
@@ -82,6 +86,7 @@ impl Diagnostic for StoreError {
         match self {
             Self::InUse => "another murmur daemon is running".into(),
             Self::WrongKey => "the key on this machine does not match the data".into(),
+            Self::OtherFormat => "another version of murmur wrote it in a different form".into(),
             Self::Damaged(detail) | Self::Io(detail) => detail.clone(),
             Self::DiskFull => "there is no space left for new messages".into(),
             Self::LowSpace => "the last space is kept for messages, so clips and files wait".into(),
@@ -92,6 +97,7 @@ impl Diagnostic for StoreError {
         match self {
             Self::InUse => "run `murmur status` to use it, or `murmur service restart`",
             Self::WrongKey => "restore the original key file, or join the session again",
+            Self::OtherFormat => "run `murmur update`",
             Self::Damaged(_) => "run `murmur doctor`; other machines still hold shared history",
             Self::DiskFull => "free some space; murmur then continues by itself",
             Self::LowSpace => "free some space, then try again",
