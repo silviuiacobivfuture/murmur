@@ -10,6 +10,12 @@ updates:
     groups:
       minor:
         update-types: [minor, patch]
+    # opaque-ke needs exactly these; they move together with it.
+    ignore:
+      - dependency-name: sha2
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+      - dependency-name: rand
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
   - package-ecosystem: github-actions
     directory: /
     schedule:
