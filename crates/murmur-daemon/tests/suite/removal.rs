@@ -206,7 +206,9 @@ async fn a_removal_by_a_removed_machine_is_undone() {
     })
     .await;
     c.ask(remove("beta")).await.unwrap();
-    b.until("removed", has("session.removed")).await;
+    // On a busy computer gamma may cut beta off before beta hears why.
+    let told = |s: &Status| has("session.removed")(s) || has("net.not_member")(s);
+    b.until("removed", told).await;
     c.stop().await;
 
     a.resume().await;

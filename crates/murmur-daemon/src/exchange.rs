@@ -299,6 +299,8 @@ fn take_entries(
             return Err(DaemonError::Removed);
         }
         hub.told_removed.store(false, Ordering::Relaxed);
+        // The greeting came before this machine knew who is a member.
+        hub.remember_addresses()?;
         // There may be a new machine to connect to.
         hub.look.notify_one();
     }

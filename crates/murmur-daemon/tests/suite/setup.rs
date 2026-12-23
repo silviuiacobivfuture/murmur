@@ -137,6 +137,20 @@ async fn a_machine_nobody_can_find_joins_by_address_and_stays_reachable() {
     }
 }
 
+/// Only gamma can make the connection, and it learns the members after the
+/// greeting.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_machine_that_restarts_right_after_joining_finds_the_way_back() {
+    let a = Machine::start(&Addresses::default()).await;
+    a.create("alpha").await;
+    let through = a.addresses.lock().unwrap()[0];
+    let mut c = Machine::start(&Addresses::default()).await;
+    c.join_at(through, "gamma", PASSWORD).await.unwrap();
+    c.stop().await;
+    c.resume().await;
+    c.until("both online", all_online(2)).await;
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn a_stranger_is_told_nothing_about_the_session() {
     use crate::common::raw::{hear, say};
