@@ -16,7 +16,7 @@ something named in the notes.
 | 3 | Auto-discover my machines | Done | Two real machines found each other in 3 s |
 | 4 | End-to-end encryption, direct between machines | Done | Tested between the same two machines |
 | 5 | Encrypted history on disk | Done | |
-| 6 | Real time and highly optimised | Partial | Between two real machines: message wakes an agent in 5 to 8 ms (median), files reach about 75 % of the speed of plain SSH. Disk writes are combined. A full history of 100,000 entries opens in under 1 s |
+| 6 | Real time and highly optimised | Partial | Between two real machines: message wakes an agent in 5 to 8 ms (median), files reach about 75 % of the speed of plain SSH. Files that are not being read no longer hold up messages (after 0.1.0). Disk writes are combined. A full history of 100,000 entries opens in under 1 s |
 | 7 | Files up to 400 lines, enforced | Done | `scripts/check.sh` |
 | 8 | Clear interfaces, concise errors, consistency | Done | One error form; `murmur explain` covers every code, enforced by a test |
 | 9 | Test thoroughly for silly mistakes | Partial | An independent review found 18 numbered defects, 11 of them serious. All are fixed, and the two-machine test passes with the fixed build. 470 tests. On a disk filled to the last byte, new messages and files are refused with a clear error, nothing saved is lost, and it works again once there is space |

@@ -7,11 +7,18 @@ use std::{
 };
 
 use crate::common::{
-    Machine, all_online, items, pair,
+    Machine, PATIENCE, all_online, items, pair,
     raw::{Raw, hear, hello, say},
 };
-use murmur_proto::{Attachment, Event, FileAnswer, FileRequest, Reply, Request};
-use tokio::time::{sleep, timeout};
+use murmur_net::Peer;
+use murmur_proto::{
+    Attachment, Event, FileAnswer, FileRequest, PeerMessage, Reply, Request, encode,
+};
+use quinn::{RecvStream, SendStream};
+use tokio::{
+    task::JoinSet,
+    time::{sleep, timeout},
+};
 
 /// More than the network layer buffers for one file.
 const LARGE: usize = 10_000_000;
@@ -131,35 +138,65 @@ async fn too_many_files_are_refused_before_they_are_copied() {
     assert_eq!(stored.flatten().filter(|f| f.path().is_file()).count(), 0);
 }
 
-#[tokio::test(flavor = "multi_thread")]
-async fn one_machine_cannot_keep_every_file_open() {
-    let (a, mut b) = pair().await;
-    let file = copy(&a, "large.bin", &contents()).await;
-    b.stop().await;
-    let raw = Raw::instead_of(&b);
-    let address = a.addresses.lock().unwrap()[0];
-    let peer = raw.connect(&a, address).await;
-    let _streams = hello(&peer).await;
-    let mut answers = Vec::new();
-    for _ in 0..12 {
+type Opened = (bool, SendStream, RecvStream);
+
+/// Asks for a file several times. Hears the answers, but never reads the file.
+async fn ask_without_reading(peer: &Peer, file: &Attachment, times: usize) -> JoinSet<Opened> {
+    let mut answers = JoinSet::new();
+    for _ in 0..times {
         let (mut send, mut receive) = peer.connection.open_bi().await.unwrap();
         let request = FileRequest {
             hash: file.hash,
             offset: 0,
         };
         say(&mut send, &request).await;
-        // Hears the answer, but never reads the file.
-        answers.push(tokio::spawn(async move {
-            let limit = Duration::from_secs(1);
-            let answer = timeout(limit, hear::<FileAnswer>(&mut receive)).await;
-            let follows = matches!(answer, Ok(Ok(FileAnswer::Follows)));
+        answers.spawn(async move {
+            let answer = hear::<FileAnswer>(&mut receive).await;
+            let follows = matches!(answer, Ok(FileAnswer::Follows));
             (follows, send, receive)
-        }));
+        });
     }
+    answers
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn unread_files_leave_room_for_messages_but_not_for_more_files() {
+    let (a, mut b) = pair().await;
+    let file = copy(&a, "large.bin", &contents()).await;
+    b.stop().await;
+    let raw = Raw::instead_of(&b);
+    let address = a.addresses.lock().unwrap()[0];
+    let peer = raw.connect(&a, address).await;
+    let (_send, mut messages) = hello(&peer).await;
+    let mut answers = ask_without_reading(&peer, &file, 12).await;
     // Closing one would make room for another, so all stay open until the end.
     let mut open = Vec::new();
-    for answer in answers {
-        open.push(answer.await.unwrap());
+    while open.len() < 8 {
+        let answer = timeout(PATIENCE, answers.join_next()).await;
+        let answer = answer.expect("fewer than 8 files").unwrap().unwrap();
+        assert!(answer.0);
+        open.push(answer);
     }
-    assert_eq!(open.iter().filter(|(follows, ..)| *follows).count(), 8);
+    // By then the files have filled all the space they can get.
+    let ninth = timeout(Duration::from_secs(1), answers.join_next()).await;
+    assert!(ninth.is_err(), "a ninth file was opened");
+
+    let text = "still arrives";
+    a.ask(Request::CopyText { text: text.into() })
+        .await
+        .unwrap();
+    let arrives = async {
+        loop {
+            let message: PeerMessage = hear(&mut messages).await.unwrap();
+            let bytes = encode(&message).unwrap();
+            if bytes
+                .windows(text.len())
+                .any(|part| part == text.as_bytes())
+            {
+                return;
+            }
+        }
+    };
+    let waited = timeout(PATIENCE, arrives).await;
+    waited.expect("the message waits behind the files");
 }

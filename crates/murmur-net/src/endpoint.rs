@@ -29,8 +29,11 @@ const KEEP_ALIVE: Duration = Duration::from_secs(5);
 const IDLE_TIMEOUT_MILLIS: u32 = 15_000;
 /// Largest UDP payload that fits the tailnet's 1280-byte packets over IPv6.
 const TAILNET_PAYLOAD: u16 = 1232;
-const STREAM_WINDOW: u32 = 8 * 1024 * 1024;
-const CONNECTION_WINDOW: u32 = 32 * 1024 * 1024;
+/// Files a machine sends to another at once. More have to wait.
+pub const PARALLEL_FILES: u32 = 8;
+const STREAM_WINDOW: u32 = 4 * 1024 * 1024;
+/// Always leaves room for messages, even if no file is being read.
+const CONNECTION_WINDOW: u32 = (PARALLEL_FILES + 1) * STREAM_WINDOW;
 /// What anyone may make this machine buffer. Members get more once known.
 const STRANGER_WINDOW: u32 = 2 * 1024 * 1024;
 /// Streams a peer may have open at once: one for messages, one for each file.

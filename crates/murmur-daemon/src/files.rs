@@ -11,7 +11,7 @@ use std::{
 };
 
 use murmur_engine::{EngineError, MAX_FILES};
-use murmur_net::{NetError, Peer};
+use murmur_net::{NetError, PARALLEL_FILES, Peer};
 use murmur_proto::{Attachment, Direction, Event, FileAnswer, FileRequest, WireEntry, decode};
 use murmur_store::{Blobs, CHUNK, Hash, StoreError};
 use quinn::{RecvStream, SendStream};
@@ -27,8 +27,6 @@ use crate::{
 /// Larger files are fetched only when someone asks for them.
 const AUTOMATIC_LIMIT: u64 = 1024 * 1024 * 1024;
 const RECENT: usize = 200;
-/// Files sent to one machine at once. Its other requests wait.
-const PARALLEL: usize = 8;
 /// A machine that sends nothing for this long is given up, or it could occupy
 /// all automatic downloads.
 const STALLED: Duration = Duration::from_secs(120);
@@ -290,7 +288,7 @@ async fn read_exact(receive: &mut RecvStream, buffer: &mut [u8]) -> Result<(), D
 
 /// Serves files to one machine until its connection closes.
 pub(crate) async fn answer_requests(hub: &Arc<Hub>, peer: &Peer) -> Result<(), DaemonError> {
-    let slots = Arc::new(Semaphore::new(PARALLEL));
+    let slots = Arc::new(Semaphore::new(PARALLEL_FILES as usize));
     loop {
         // The semaphore is never closed.
         let Ok(slot) = slots.clone().acquire_owned().await else {
