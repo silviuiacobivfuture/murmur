@@ -57,7 +57,7 @@ impl Look {
     pub fn time(&self, millis: u64) -> String {
         let local = |millis: u64| {
             let time = Timestamp::from_millisecond(i64::try_from(millis).ok()?).ok()?;
-            Some(time.to_zoned(self.zone.clone()))
+            Some(time.to_zoned_datetime(self.zone.clone()))
         };
         let (Some(time), Some(now)) = (local(millis), local(self.now)) else {
             return "unknown time".into();

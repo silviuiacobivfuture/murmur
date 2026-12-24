@@ -19,14 +19,14 @@ something named in the notes.
 | 6 | Real time and highly optimised | Partial | Between two real machines: message wakes an agent in 5 to 8 ms (median), files reach about 75 % of the speed of plain SSH. Disk writes are combined. A full history of 100,000 entries opens in under 1 s |
 | 7 | Files up to 400 lines, enforced | Done | `scripts/check.sh` |
 | 8 | Clear interfaces, concise errors, consistency | Done | One error form; `murmur explain` covers every code, enforced by a test |
-| 9 | Test thoroughly for silly mistakes | Partial | An independent review found 18 numbered defects, 11 of them serious. All are fixed, and the two-machine test passes with the fixed build. 470 tests |
+| 9 | Test thoroughly for silly mistakes | Partial | An independent review found 18 numbered defects, 11 of them serious. All are fixed, and the two-machine test passes with the fixed build. 470 tests. On a disk filled to the last byte, new messages and files are refused with a clear error, nothing saved is lost, and it works again once there is space |
 
 ## Sessions, machines and agents
 
 | # | Request | State | Notes |
 |---|---|---|---|
 | 10 | First machine creates a named session and password | Done | `murmur setup` |
-| 11 | Other machines detect the session and join | Done | `murmur setup` or `murmur join`; joining took 0.16 s |
+| 11 | Other machines detect the session and join | Done | `murmur setup` or `murmur join`; joining took 0.15 s |
 | 12 | Enter the password once per machine | Done | The password is never stored |
 | 13 | Survive restarts, configurable autostart | Partial | Tested across daemon restarts; the login service itself has not been run here. Interrupted setup recovers, and a machine that restarts right after joining finds its way back |
 | 14 | Machines and agents kept separate | Done | |
@@ -63,10 +63,10 @@ something named in the notes.
 
 | # | Request | State | Notes |
 |---|---|---|---|
-| 33 | Linux, macOS and Windows | Partial | All tests pass on Linux (x86_64 and arm64) and Windows in CI. On macOS all but three did; those are fixed and being run again |
-| 34 | Install with `curl` | Partial | `install.sh` tested; `install.ps1` tested on Windows in CI. Needs a first release |
-| 35 | `murmur update` | Partial | Update, check and rollback are built and tested; the signing key exists. Needs a first release |
-| 36 | Repository, CI and releases | Partial | Workflows, signing key and release environment are ready; no release yet |
+| 33 | Linux, macOS and Windows | Done | All tests pass in CI on Linux (x86_64 and arm64), macOS and Windows |
+| 34 | Install with `curl` | Done | Version 0.1.0 installed from the published release on Linux, with its checksum and signature checked. The macOS and Windows installers are tested in CI, not yet with the published release |
+| 35 | `murmur update` | Done | Tested on Linux: a running 0.0.9 with a session updated to the published 0.1.0, kept its data, and went back |
+| 36 | Repository, CI and releases | Done | Version 0.1.0 is on GitHub Releases for five systems, signed, with a record of where it was built |
 | 37 | This tracker | Done | |
 | 38 | Agents named after their Claude session, following renames | Done | Tested live |
 | 39 | Rename any machine, from any machine | Done | |
