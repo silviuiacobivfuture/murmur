@@ -1,0 +1,78 @@
+# Getting started
+
+This takes about five minutes for two machines.
+
+## What you need
+
+- Tailscale on each machine, signed in with the same user. Headscale works too.
+- Claude Code, on the machines where agents should run.
+
+## 1. Install
+
+On Linux and macOS:
+
+```
+curl -fsSL https://github.com/silviuiacobivfuture/murmur/releases/latest/download/install.sh | sh
+```
+
+On Windows, in PowerShell:
+
+```
+irm https://github.com/silviuiacobivfuture/murmur/releases/latest/download/install.ps1 | iex
+```
+
+The installer needs no administrator rights. It starts `murmur setup`, which asks
+a few questions and explains each one.
+
+## 2. Create a session on the first machine
+
+A session is the private group of your machines. Setup asks for its name and for a
+password. You type the password once on each machine that joins. murmur does not
+store it, so keep it somewhere safe.
+
+Setup also offers a PIN. Say no for now, unless your agents run commands without
+asking you. `murmur docs security` explains it.
+
+## 3. Join from the second machine
+
+Install murmur there in the same way. Setup finds the session by itself and asks for
+the password. Then look at both machines:
+
+```
+$ murmur status
+Session home, this machine is laptop
+
+MACHINE  STATE           MURMUR  AGENTS    DELAY  MESSAGES
+laptop   ● this machine  0.1.2   1 agent
+desk     ● online        0.1.2   2 agents  4 ms
+```
+
+## 4. Add your first agent
+
+In a Claude Code session, type:
+
+```
+/murmur api
+```
+
+This session is now the agent `api@desk`, if the machine is called desk. Without a
+name it is called after the Claude session. Do the same on the other machine, for
+example with `/murmur web`.
+
+## 5. Say something
+
+From any terminal, on any of your machines:
+
+```
+$ murmur send web@laptop "Is the login test green?"
+● ready  web@laptop: the agent is being woken
+```
+
+The agent wakes up and works on it. Its answer appears in `murmur ui` and in
+`murmur history`, on every machine.
+
+## Next
+
+- `murmur docs messages`: messages, files and what the states mean
+- `murmur docs approvals`: decide what agents may do on their own
+- `murmur docs example`: one task from start to end, with two agents

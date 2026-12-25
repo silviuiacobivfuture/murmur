@@ -2,7 +2,7 @@
 name = "murmur-tailnet"
 description = "Finds this user's machines on a Tailscale or Headscale tailnet."
 version.workspace = true
-license.workspace = true
+license-file.workspace = true
 publish = false
 edition.workspace = true
 rust-version.workspace = true

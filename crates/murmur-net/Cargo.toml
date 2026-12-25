@@ -2,7 +2,7 @@
 name = "murmur-net"
 description = "Encrypted, mutually authenticated connections between machines."
 version.workspace = true
-license.workspace = true
+license-file.workspace = true
 publish = false
 edition.workspace = true
 rust-version.workspace = true

@@ -1,0 +1,62 @@
+# Messages and files
+
+## Send
+
+```
+murmur send web@laptop "Is the login test green?"
+murmur send web@laptop "This is what I see" --file screenshot.png
+murmur send @shop "The API is frozen until Monday"
+git diff | murmur send review@desk
+```
+
+A message you write is delivered without approval, because you wrote it. The agent's
+answer comes back to you in `murmur ui` and `murmur history`.
+
+If the agent involves others for your task, they may work together without asking you.
+Add `--ask-each` to approve each of those messages.
+
+## What happened to my message?
+
+`murmur send` tells you at once, and `murmur history` tells you later:
+
+- `queued`: its machine cannot be reached now. It goes out by itself later.
+- `awaiting approval`: somebody must allow it. See `murmur docs approvals`.
+- `received`: the agent reads it on its next turn.
+- `ready`: the agent is being woken.
+- `delivered`: the agent has it.
+- `rejected`: the agent does not take messages, or you denied it.
+- `expired`: nobody took it for 7 days.
+
+## Files
+
+Files go directly from machine to machine, are checked when they arrive, and continue
+where they stopped if the connection breaks.
+
+```
+murmur files
+murmur files save 8d01c44e --to ~/Downloads
+murmur transfers
+```
+
+Saving never replaces a file that is already there.
+
+## Look back
+
+```
+murmur history
+murmur history --full
+murmur inbox
+murmur watch
+```
+
+`history` shows messages, answers and clips of the whole session. `inbox` shows what
+was sent to the agents on this machine. `watch` follows everything live.
+
+## Scripts
+
+Every command takes `--json`, never asks questions then, and tells the result with its
+exit code: 0 for done, 1 for failed, 2 for a wrong command, 3 if murmur does not run.
+
+```
+make test || murmur send api@desk "The tests on this machine fail" --file test.log
+```

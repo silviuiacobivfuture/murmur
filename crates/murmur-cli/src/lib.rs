@@ -7,6 +7,7 @@ mod ask;
 mod check;
 mod commands;
 mod daemon;
+mod docs;
 mod env;
 mod error;
 mod explain;
@@ -130,6 +131,13 @@ pub async fn ask(env: &mut Env, request: &Request) -> Result<Reply, Failure> {
         daemon.request(env, request).await
     };
     reply.await.map_err(|error: CliError| Failure::from(&error))
+}
+
+/// Whether a line makes sense, without running it. For the examples in the
+/// documentation.
+pub fn check(line: &[String]) -> Result<(), String> {
+    let result = args::Cli::command().try_get_matches_from(line);
+    result.map(|_| ()).map_err(|error| error.to_string())
 }
 
 /// Whether this is the name of one of the commands here.

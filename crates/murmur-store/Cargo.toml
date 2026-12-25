@@ -2,7 +2,7 @@
 name = "murmur-store"
 description = "Encrypted, durable storage for murmur's log and settings."
 version.workspace = true
-license.workspace = true
+license-file.workspace = true
 publish = false
 edition.workspace = true
 rust-version.workspace = true

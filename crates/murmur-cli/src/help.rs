@@ -12,7 +12,10 @@ use crate::{
 };
 
 const GROUPS: [(&str, &[&str]); 5] = [
-    ("Start here", &["setup", "join", "doctor", "explain"]),
+    (
+        "Start here",
+        &["setup", "join", "docs", "doctor", "explain"],
+    ),
     (
         "See what is happening",
         &["status", "watch", "agents", "inbox", "history", "transfers"],
@@ -73,7 +76,8 @@ pub fn grouped(command: Command) -> Command {
     );
     let template = format!(
         "{{about}}\n\n{} murmur [--json] <command> [options]\n\n{text}{}\n{{options}}\
-         \n\nRun `murmur <command> --help` for details.{{after-help}}",
+         \n\nRun `murmur <command> --help` for details, and `murmur docs` for the \
+         guide.{{after-help}}",
         styled(TITLE, "Usage:"),
         styled(TITLE, "Options"),
     );

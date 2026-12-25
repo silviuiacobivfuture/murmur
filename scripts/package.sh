@@ -18,9 +18,9 @@ cp "$binary" "$staging/$name/"
 # The licences of the fonts inside the program must travel with it.
 cp crates/murmur-desktop/assets/OFL.txt "$staging/$name/OFL-badge.txt"
 cp crates/murmur-window/assets/AdwaitaSans-LICENSE.txt "$staging/$name/OFL-window.txt"
-for file in LICENSE*; do
-  [[ ! -f $file ]] || cp "$file" "$staging/$name/"
-done
+cp LICENSE "$staging/$name/"
+python=$(command -v python3 || command -v python)
+"$python" scripts/third-party.py "$target" "$staging/$name/THIRD-PARTY.txt"
 
 if [[ $target == *windows* ]]; then
   output=$PWD/dist/$name.zip

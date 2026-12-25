@@ -100,6 +100,26 @@ something named in the notes.
 | 65 | Analysis of what goes over the network, with fixes | In progress | |
 | 66 | Memory leak and performance analysis, with fixes | In progress | The nightly run of 2026-12-25 used too much memory, and a processor core at rest. 0.1.2 waits for this |
 | 67 | User experience analysis from installation to daily use, with fixes and suggestions | In progress | |
+| 68 | A README for people, with real examples, pictures and drawings | Done | Pictures from the real window and page, with made-up data. Tests check that every command in it exists |
+| 69 | A `docs` command and a proper guide | Done | `murmur docs`, `murmur docs <topic or word>`, and the same pages in `docs/guide` |
+| 70 | Licence: free for all except Anthropic | Done | MIT + NO CLAUDE 1.0. 0.1.0 stays under Apache-2.0. Releases contain the licences of all libraries |
+| 71 | If Tailscale is missing, the installer offers to install its latest version | Not started | |
+| 72 | That works on Linux, macOS and Windows | Not started | |
+| 73 | Setup then asks which network to use: Tailscale's own servers or a private one | Not started | |
+| 74 | For a private one it asks for the Headscale address and whatever else is needed | Not started | |
+| 75 | Both ways are tested from start to end | Not started | |
+| 76 | All of this can be changed later in the settings | Not started | |
+| 77 | These settings are encrypted | Not started | |
+| 78 | Every change to them asks for the password again, in every interface, also for the user | Not started | |
+| 79 | The session password is never shown anywhere, and hard to find, above all for agents | Not started | |
+| 80 | The password uses a standard, proven method, and this is checked | Not started | |
+| 81 | Trusted nets: register several Tailscale or Headscale connections | Not started | |
+| 82 | A machine can have several nets, with one active at a time | Not started | |
+| 83 | Registering a machine includes choosing the trusted nets it may work on | Not started | |
+| 84 | Creating a session includes choosing its net | Not started | |
+| 85 | A session accepts only machines that are registered for its net | Not started | |
+| 86 | Clear messages and instructions when a machine or session is on another net, and it works after switching | Not started | |
+| 87 | Switch the net directly from the window, the page, the command line and Claude Code | Not started | |
 
 ## Waiting for a look on real machines
 

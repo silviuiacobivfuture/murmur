@@ -2,7 +2,7 @@
 name = "murmur-proto"
 description = "Every message murmur stores, sends to peers or accepts from clients."
 version.workspace = true
-license.workspace = true
+license-file.workspace = true
 publish = false
 edition.workspace = true
 rust-version.workspace = true

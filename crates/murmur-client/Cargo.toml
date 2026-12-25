@@ -2,7 +2,7 @@
 name = "murmur-client"
 description = "Local connection between the murmur daemon and its clients."
 version.workspace = true
-license.workspace = true
+license-file.workspace = true
 publish = false
 edition.workspace = true
 rust-version.workspace = true

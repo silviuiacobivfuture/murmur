@@ -2,7 +2,7 @@
 name = "murmur"
 description = "Messages, files and clipboard between your machines and their Claude agents."
 version.workspace = true
-license.workspace = true
+license-file.workspace = true
 repository.workspace = true
 publish = false
 edition.workspace = true

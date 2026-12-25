@@ -110,6 +110,12 @@ pub enum Command {
     },
     /// Find problems and how to fix them
     Doctor(Doctor),
+    /// Read the guide, with examples
+    Docs {
+        /// A page or any word, such as start or phone; leave it out to list the
+        /// pages
+        topic: Option<String>,
+    },
     /// Explain an error code
     Explain {
         /// A code such as tailnet.shields_up; leave it out to list all codes

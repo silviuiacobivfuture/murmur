@@ -51,6 +51,7 @@ pub enum CliError {
     AmbiguousItem(String),
     NoFiles(String),
     UnknownCode(String),
+    UnknownTopic(String),
     AlreadyJoined(String),
     UnknownSession(String),
     AmbiguousSession(String),
@@ -134,6 +135,7 @@ impl fmt::Display for CliError {
             Self::AmbiguousItem(id) => write!(f, "{id:?} matches more than one item"),
             Self::NoFiles(id) => write!(f, "{id} has no files to save"),
             Self::UnknownCode(code) => write!(f, "there is no error code {code:?}"),
+            Self::UnknownTopic(topic) => write!(f, "the guide has nothing about {topic:?}"),
             Self::AlreadyJoined(name) => write!(f, "this machine is already in session {name}"),
             Self::UnknownSession(name) => write!(f, "no session {name:?} was found"),
             Self::AmbiguousSession(name) => {
@@ -177,6 +179,7 @@ impl Diagnostic for CliError {
             Self::AmbiguousItem(_) => "item.ambiguous",
             Self::NoFiles(_) => "item.no_files",
             Self::UnknownCode(_) => "explain.unknown",
+            Self::UnknownTopic(_) => "docs.unknown",
             Self::AlreadyJoined(_) => "session.already_joined",
             Self::UnknownSession(_) => "session.not_found",
             Self::AmbiguousSession(_) => "session.ambiguous",
@@ -225,6 +228,7 @@ impl Diagnostic for CliError {
             Self::AmbiguousItem(_) => "short IDs show only the first characters",
             Self::NoFiles(_) => "it contains only text",
             Self::UnknownCode(_) => "codes look like tailnet.shields_up",
+            Self::UnknownTopic(_) => "no page has that name or mentions that word",
             Self::AlreadyJoined(_) => "a machine belongs to one session at a time",
             Self::UnknownSession(_) | Self::NoSessions => {
                 "none of your online machines on this tailnet reported it"
@@ -265,6 +269,7 @@ impl Diagnostic for CliError {
             Self::Input(_) => "send data that is not plain text with --file",
             Self::AmbiguousItem(_) => "use the full ID, which --json prints",
             Self::UnknownCode(_) => "run `murmur explain` to list all codes",
+            Self::UnknownTopic(_) => "run `murmur docs` to list the pages",
             Self::AlreadyJoined(_) => "run `murmur leave` first to join another session",
             Self::UnknownSession(_) | Self::NoSessions => {
                 "run `murmur doctor` on both machines, or name one with \

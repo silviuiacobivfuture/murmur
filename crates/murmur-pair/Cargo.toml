@@ -2,7 +2,7 @@
 name = "murmur-pair"
 description = "Password pairing for murmur, using OPAQUE."
 version.workspace = true
-license.workspace = true
+license-file.workspace = true
 publish = false
 edition.workspace = true
 rust-version.workspace = true

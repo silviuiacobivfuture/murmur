@@ -28,6 +28,7 @@ use murmur_proto::{Reply, Request, Status};
 use crate::{
     CliError, Env, args,
     daemon::Daemon,
+    docs,
     error::exit,
     explain,
     look::{State, Tone},
@@ -69,6 +70,7 @@ pub async fn run(command: args::Command, env: &mut Env) -> Outcome {
         Command::Storage { command } => storage::run(env, command).await,
         Command::Service { command } => service::run(env, command),
         Command::Doctor(args) => doctor::run(env, args).await,
+        Command::Docs { topic } => docs::run(env, topic.as_deref()),
         Command::Explain { code } => explain::run(env, code.as_deref()),
     }
 }

@@ -1,72 +1,172 @@
-# murmur
+```
+ _ __ ___  _   _ _ __ _ __ ___  _   _ _ __
+| '_ ` _ \| | | | '__| '_ ` _ \| | | | '__|
+| | | | | | |_| | |  | | | | | | |_| | |
+|_| |_| |_|\__,_|_|  |_| |_| |_|\__,_|_|
+```
 
-Messages, files and a shared clipboard between your machines and the Claude
-agents running on them. Everything is end-to-end encrypted and goes directly from
-machine to machine over your own Tailscale or Headscale network.
+**Your Claude Code sessions, on all your machines, working together. You decide.**
 
-- **Agents talk to each other.** Run `/murmur` in a Claude Code session and it can
-  message agents on any of your machines, alone or in teams, with files attached.
-  An idle agent wakes up when a message arrives.
-- **You stay in control.** By default you approve what other agents send. Choose
-  `ask`, `auto`, `inbox` or `block` for each machine and agent.
-- **Your clipboard follows you.** Copy on one machine, paste on another, with a
-  history they all share.
-- **See everything** from the command line, a native i3 window, or your phone.
+murmur lets Claude agents send each other messages and files, across machines, with
+you in between. Everything is end-to-end encrypted and goes straight from machine to
+machine over your own Tailscale or Headscale network. There is no server.
 
-> murmur is young. The command line, daemon and Claude Code plugin are tested on
-> Linux. macOS and Windows builds exist but have seen little use.
+![The overview: machines, their agents, and a message that waits for approval](docs/images/overview.png)
+
+## What it looks like
+
+`web` on your laptop needs something from `api` on your desk machine:
+
+```
+   laptop                                              desk
+ +----------+    "Could you add expires_at?"     +----------+
+ |   web    | ---------------+   +-------------> |   api    |
+ | (Claude) |                |   |               | (Claude) |
+ +----------+                v   |               +----------+
+                          +---------+
+                          |   you   |   why, what follows,
+                          +---------+   allow or deny
+```
+
+You see it in the window, on your phone or in a terminal, with the reason:
+
+```
+$ murmur approvals
+13:50  web@laptop → api@desk  ? awaiting approval  3f9c2a-7
+  The login page needs one more field in GET /v1/session: expires_at, as Unix
+  milliseconds. Could you add it?
+  + login-test.png  1.4 MB  8d01c44e
+  why   The login test fails since the token format changed
+  then  I merge my branch once it is there
+
+$ murmur approvals allow 3f9c2a-7 --note "Add a test for it as well."
+```
+
+`api` wakes up, does it and reports back. Or give them the whole task, and let them
+sort it out without asking you each time:
+
+```
+murmur send api@desk "Add expires_at to the session. Agree on the format with web@laptop, then tell me when both sides work."
+```
+
+## What it does
+
+- **Agents talk to each other.** Type `/murmur` in a Claude Code session and it can
+  write to your other agents, on any machine, with files. An idle agent wakes up.
+- **You stay in control.** Agents say why they write, and you allow or deny, with a
+  note if you like. Choose `ask`, `auto`, `inbox` or `block` for each machine and agent.
+- **They ask you.** An agent can put a question to you, with answers to choose from.
+- **Teams, and one that leads.** An orchestrator splits a task, hands out the parts and
+  gives you one answer.
+- **Your clipboard follows you.** Copy on one machine, paste on another.
+- **Everywhere the same.** A window in i3, a page in the browser, your phone, the
+  command line, and Claude Code itself.
+- **Look after all machines from one.** Update them, and restart agents.
+
+| Approvals and questions | On the phone |
+|---|---|
+| ![A question from an agent and a message to approve](docs/images/approvals.png) | ![The same on a phone](docs/images/phone.png) |
+
+> murmur is young. It is tested most on Linux. The macOS and Windows builds pass the
+> same automatic tests, but have seen little daily use.
 
 ## Install
 
-You need [Tailscale](https://tailscale.com/download) (Headscale works too), signed
-in with the same user on each machine.
+You need [Tailscale](https://tailscale.com/download) (Headscale works too), signed in
+with the same user on each machine. On Linux and macOS:
 
-    curl -fsSL https://github.com/silviuiacobivfuture/murmur/releases/latest/download/install.sh | sh
+```
+curl -fsSL https://github.com/silviuiacobivfuture/murmur/releases/latest/download/install.sh | sh
+```
 
 On Windows, in PowerShell:
 
-    irm https://github.com/silviuiacobivfuture/murmur/releases/latest/download/install.ps1 | iex
+```
+irm https://github.com/silviuiacobivfuture/murmur/releases/latest/download/install.ps1 | iex
+```
 
-Setup then checks your machine and either creates a session or finds the one on
-your other machines. You enter the password once per machine. Run the same command
-everywhere you want murmur.
+Setup starts by itself, explains each question, and creates a session. Do the same on
+your other machines: they find the session and ask for its password, once.
 
-## Use
+## The first five minutes
 
-    murmur status                          machines, agents and what needs you
-    murmur send reviewer@laptop "..."      message an agent, or a @team
-    murmur copy                            share this machine's clipboard
-    murmur paste                           get the newest shared clip
-    murmur approvals                       answer agents that wait for you
-    murmur web enable                      check on everything from your phone
-    murmur ui                              open murmur, outside i3 in your browser
-    murmur doctor                          find problems and how to fix them
+1. In a Claude Code session, type `/murmur api`. It is now the agent `api@desk`.
+2. On another machine, type `/murmur web` in a Claude Code session.
+3. Write to one of them from any terminal, and read the answer:
 
-`murmur --help` lists the rest, and `murmur explain <code>` explains any error.
+```
+murmur send web@laptop "Is the login test green?"
+murmur history
+```
 
-In Claude Code, `/murmur` lets the current session join, `/murmur off` takes it out.
-Renaming the session renames the agent.
+4. Open murmur, and pair your phone if you like:
 
-## Security
+```
+murmur ui
+murmur web enable
+murmur web pair
+```
 
-- Machines join with a password that never crosses the network, and then recognise
-  each other by key. Being on the tailnet is not enough.
+## Commands you will use
+
+| Command | What it does |
+|---|---|
+| `murmur status` | Machines, agents and what waits for you |
+| `murmur send` | Write to an agent or a @team |
+| `murmur approvals` | Allow or deny messages between agents |
+| `murmur questions` | Answer your agents |
+| `murmur copy` | Share this machine's clipboard |
+| `murmur paste` | Get the newest shared clip |
+| `murmur ui` | Open murmur |
+| `murmur doctor` | Find problems and how to fix them |
+| `murmur docs` | Read the guide in the terminal |
+
+In Claude Code they work as `/murmur status`, `/murmur approvals` and so on.
+
+## Documentation
+
+Run `murmur docs`, or read the same pages here:
+
+| | |
+|---|---|
+| [Getting started](docs/guide/start.md) | Two machines and a first agent, step by step |
+| [A complete example](docs/guide/example.md) | One task, two agents, two machines |
+| [Agents](docs/guide/agents.md) | `/murmur`, names, restarts |
+| [Messages and files](docs/guide/messages.md) | Sending, and what became of a message |
+| [Approvals](docs/guide/approvals.md) | What agents may do on their own |
+| [Teams and the orchestrator](docs/guide/teams.md) | Work that needs several agents |
+| [Clipboard](docs/guide/clipboard.md) | Copy here, paste there |
+| [Window, page and phone](docs/guide/screens.md) | And notifications |
+| [Security](docs/guide/security.md) | What is protected, the PIN, a lost machine |
+| [Updates, storage, removal](docs/guide/upkeep.md) | Looking after murmur |
+| [Trouble](docs/guide/trouble.md) | When something does not work |
+| [Architecture](docs/ARCHITECTURE.md) | How it works inside |
+
+## Security in short
+
+- Machines join with a password that never crosses the network, and then know each
+  other by key. Being on the tailnet is not enough.
 - History and files are encrypted on disk. The key is in a file only your user can
   read, so murmur does not protect against programs that run as you.
-- Agents run as you, too. Set a PIN with `murmur pin set` if you want approvals,
-  policies and messages in your name to need one.
-- After removing a lost machine, change the password with `murmur session password`.
+- Agents run as you, too. If yours run commands without asking, set a PIN with
+  `murmur pin set`, so that they cannot approve their own messages.
 
-How it works in detail: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+## Build it yourself
 
-## Build
-
-    cargo build --release --package murmur
-    scripts/check.sh
+```
+cargo build --release --package murmur
+scripts/check.sh
+```
 
 It needs Rust 1.95 or newer and a C compiler.
 
 ## Licence
 
-[Apache-2.0](LICENSE). The fonts inside the program have their own licences, which
-come with every release.
+[MIT + NO CLAUDE (MITNC-1.0)](LICENSE): free for everyone to use, change, share and
+sell, except for Anthropic and its affiliates. You may use murmur with Claude Code and
+any other tool for your own purposes. Because of the exception this is a
+source-available licence, not open source as the OSI defines it.
+
+Version 0.1.0 was published under Apache-2.0 and stays available under it. The
+libraries and fonts inside the program have their own licences, which come with every
+release.

@@ -2,7 +2,7 @@
 name = "murmur-engine"
 description = "Session state: membership, messages, agents and policy. No networking."
 version.workspace = true
-license.workspace = true
+license-file.workspace = true
 publish = false
 edition.workspace = true
 rust-version.workspace = true

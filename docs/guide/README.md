@@ -1,0 +1,17 @@
+# murmur guide
+
+The same pages are in the program: run `murmur docs`, or `murmur docs <topic>`.
+
+- [Getting started](start.md): install, two machines, the first agent
+- [One task, two agents, two machines](example.md): a complete example
+- [Agents](agents.md): `/murmur`, names, restarts
+- [Messages and files](messages.md): sending, and what the states mean
+- [Approvals](approvals.md): what agents may do on their own, and their questions
+- [Teams and the orchestrator](teams.md): work that needs several agents
+- [The shared clipboard](clipboard.md): copy here, paste there
+- [The window, the page and your phone](screens.md): and notifications
+- [Security](security.md): what is protected, the PIN, a lost machine
+- [Updates, storage and removal](upkeep.md)
+- [When something does not work](trouble.md)
+
+How murmur works inside: [ARCHITECTURE.md](../ARCHITECTURE.md).

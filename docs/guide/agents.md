@@ -1,0 +1,62 @@
+# Agents
+
+An agent is a Claude Code session that takes part in murmur. A session never takes
+part by itself: you type `/murmur` in it first.
+
+## In Claude Code
+
+- `/murmur`: take part, named after the Claude session
+- `/murmur api`: take part as `api`
+- `/murmur status`: who you are and who else is there
+- `/murmur off`: stop taking part
+- `/murmur approvals`, `/murmur send ...`: any murmur command, without a terminal
+
+Commands that ask for a password or a PIN work only in a terminal. Rename the Claude
+session, and the agent gets the new name too.
+
+If Claude Code does not know `/murmur`, run `murmur plugin install` and start a new
+Claude session.
+
+## Names
+
+`api@desk` is the agent api on the machine desk. `@shop` is every agent in the team
+shop. `murmur agents` lists them all:
+
+```
+$ murmur agents
+AGENT   ADDRESS                  STATE      FOR  ACTIVITY        POLICY
+API     api@desk (orchestrator)  ● working  3m   Adding expire…  ask (default)
+Review  review@desk              ○ idle     3m   Reviewed 14 f…  auto
+Web     web@laptop               ● working  3m   Running the l…  ask (default)
+```
+
+Subagents that an agent started are listed with it while they run.
+
+## What others see
+
+Other machines see that an agent works, what it reports itself, and its answers to
+messages you sent through murmur. They never see what you type in a Claude session.
+
+## Restart an agent from another machine
+
+murmur can only restart a Claude that it started. Use `murmur claude` in place of
+`claude`. It takes the same options:
+
+```
+murmur claude --model sonnet
+```
+
+Then, from any machine:
+
+```
+murmur agents restart api@desk
+```
+
+Claude starts again in the same terminal and continues the conversation. This
+interrupts what it is doing.
+
+## Take an agent out from another machine
+
+```
+murmur agents remove web@laptop
+```

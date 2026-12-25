@@ -39,6 +39,11 @@ pub(super) const ENTRIES: &[Explanation] = &[
         &["Run the command with --help to see what it accepts."],
     ),
     entry(
+        "docs.unknown",
+        "The guide has no page with that name, and no page mentions that word.",
+        &["Run `murmur docs` to list the pages, or `murmur --help` to list the commands."],
+    ),
+    entry(
         "explain.unknown",
         "murmur has no error code with that name. Codes have two parts, such as tailnet.shields_up.",
         &["Run `murmur explain` to list all codes."],

@@ -2,7 +2,7 @@
 name = "murmur-desktop"
 description = "Clipboard, notifications, cursor badge and hotkeys for murmur."
 version.workspace = true
-license.workspace = true
+license-file.workspace = true
 publish = false
 edition.workspace = true
 rust-version.workspace = true

@@ -2,7 +2,7 @@
 name = "murmur-window"
 description = "The murmur window, for desktops running i3."
 version.workspace = true
-license.workspace = true
+license-file.workspace = true
 publish = false
 edition.workspace = true
 rust-version.workspace = true

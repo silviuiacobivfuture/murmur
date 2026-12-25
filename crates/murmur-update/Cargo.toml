@@ -2,7 +2,7 @@
 name = "murmur-update"
 description = "Installs, checks and rolls back murmur releases."
 version.workspace = true
-license.workspace = true
+license-file.workspace = true
 publish = false
 edition.workspace = true
 rust-version.workspace = true

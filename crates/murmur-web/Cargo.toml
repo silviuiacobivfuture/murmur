@@ -2,7 +2,7 @@
 name = "murmur-web"
 description = "Murmur's mobile page and the small HTTP server behind it."
 version.workspace = true
-license.workspace = true
+license-file.workspace = true
 publish = false
 edition.workspace = true
 rust-version.workspace = true

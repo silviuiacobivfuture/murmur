@@ -2,7 +2,7 @@
 name = "murmur-cli"
 description = "The command line interface of murmur."
 version.workspace = true
-license.workspace = true
+license-file.workspace = true
 publish = false
 edition.workspace = true
 rust-version.workspace = true
