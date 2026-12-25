@@ -166,15 +166,18 @@ impl Endpoint {
         members: Arc<dyn Members>,
     ) -> Result<Self, NetError> {
         let provider = Arc::new(rustls::crypto::aws_lc_rs::default_provider());
-        let transport = Arc::new(transport());
-        let server = server_config(&key, &provider, transport.clone())?;
+        let server = server_config(&key, &provider, Arc::new(transport()))?;
+        // One side is enough to keep a connection alive, since the other one
+        // answers. If both do, it takes more than twice the packets.
+        let mut transport = transport();
+        transport.keep_alive_interval(Some(KEEP_ALIVE));
         let inner = quinn::Endpoint::server(server, address)
             .map_err(|error| NetError::Bind(format!("{address}: {error}")))?;
         Ok(Self {
             inner,
             key,
             provider,
-            transport,
+            transport: Arc::new(transport),
             members,
         })
     }
@@ -270,7 +273,6 @@ fn transport() -> TransportConfig {
     discovery.upper_bound(TAILNET_PAYLOAD);
     let mut config = TransportConfig::default();
     config
-        .keep_alive_interval(Some(KEEP_ALIVE))
         .max_idle_timeout(Some(IdleTimeout::from(VarInt::from_u32(
             IDLE_TIMEOUT_MILLIS,
         ))))
