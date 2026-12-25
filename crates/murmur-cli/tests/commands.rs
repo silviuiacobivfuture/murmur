@@ -43,7 +43,7 @@ async fn send_takes_text_files_and_teams() {
     assert_eq!((from, to.to_string().as_str()), (&Sender::User, "@core"));
     assert_eq!(text, "look at this");
     assert_eq!(files, &vec![world.folder.path().join("a b.png"); 2]);
-    assert!(world.out.text().contains("laptop is offline"));
+    assert!(world.out.text().contains("laptop has not confirmed it"));
 }
 
 #[tokio::test]
