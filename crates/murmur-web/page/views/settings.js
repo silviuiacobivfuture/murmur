@@ -10,6 +10,7 @@ function settingsView() {
     header('Settings', ''),
     column('settings', 820,
       settingsPart('Machines and agents', 'Changes work from any machine in the session.', updateAll(), machines().map(machineSettings)),
+      settingsPart('Trusted nets', 'The networks this session may live on. It belongs to one at a time.', netSettings()),
       settingsPart('Web page', 'Check on your agents from a phone in the same tailnet.', mobileSettings(status)),
       settingsPart('PIN', 'Stops agents with shell access from acting as you.', pinSettings(status.pin_set)),
       settingsPart('Storage', `How much ${thisMachine()} keeps.`, storageSettings()),

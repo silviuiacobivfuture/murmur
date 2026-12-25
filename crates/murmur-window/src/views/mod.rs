@@ -8,6 +8,7 @@ pub mod fleet;
 pub mod message;
 pub mod messages;
 pub mod mobile;
+pub mod nets;
 pub mod overview;
 pub mod popups;
 pub mod questions;

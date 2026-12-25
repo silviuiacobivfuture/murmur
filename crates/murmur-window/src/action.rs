@@ -3,7 +3,7 @@
 use std::path::PathBuf;
 
 use murmur_core::{Address, Label, Popups, Recipient};
-use murmur_proto::{Delivery, EntryId, Failure, Reply};
+use murmur_proto::{Delivery, EntryId, Failure, NetChange, Reply};
 
 use crate::{look, outbox::Change, text};
 
@@ -36,6 +36,7 @@ pub enum Action {
     FastSending(bool),
     /// Of what this machine keeps.
     Limits,
+    Net(NetChange),
     Pair,
     Revoke(Label),
     RemoveMachine(Label),
@@ -74,6 +75,8 @@ impl Action {
             Self::Popups(_) => "The notifications are unchanged".into(),
             Self::FastSending(_) => "The way of sending is unchanged".into(),
             Self::Limits => "The storage limits are unchanged".into(),
+            Self::Net(NetChange::Use { net }) => format!("This machine did not switch to {net}"),
+            Self::Net(_) => "The trusted nets are unchanged".into(),
             Self::Web(true) => "The web page was not turned on".into(),
             Self::Web(false) => "The web page was not turned off".into(),
             Self::Pair => "No pairing code was created".into(),
@@ -122,6 +125,7 @@ impl Action {
             Self::FastSending(true) => "Faster sending is on".into(),
             Self::FastSending(false) => "Faster sending is off".into(),
             Self::Limits => "Storage limits changed".into(),
+            Self::Net(change) => net(change),
             Self::Web(true) => "The web page is on".into(),
             Self::Web(false) => "The web page is off".into(),
             Self::Pair => "Pairing code created".into(),
@@ -132,6 +136,24 @@ impl Action {
             Self::SetPin(PinChange::Change) => "PIN changed".into(),
             Self::SetPin(PinChange::Remove) => "PIN removed".into(),
         }
+    }
+}
+
+fn net(change: &NetChange) -> String {
+    match change {
+        NetChange::Add { name } => format!("{name} is a trusted net now"),
+        NetChange::Rename { net, name } => format!("Renamed the net {net} to {name}"),
+        NetChange::Remove { net } => format!("{net} is no longer trusted"),
+        NetChange::Allow {
+            net,
+            machine,
+            allowed: true,
+        } => format!("{machine} may work on {net} now"),
+        NetChange::Allow { net, machine, .. } => format!("Took {machine} off {net}"),
+        NetChange::Move { net } => {
+            format!("The session belongs to {net} now. Switch each machine to it")
+        }
+        NetChange::Use { net } => format!("This machine is on {net} now"),
     }
 }
 

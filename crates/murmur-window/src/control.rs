@@ -152,6 +152,9 @@ fn is_controlled(request: &Request) -> bool {
             | Request::SaveFile { .. }
             | Request::Preview { .. }
             | Request::Storage
+            | Request::Nets
+            // Needs the session password instead, and can take a while.
+            | Request::ChangeNets { .. }
             | Request::CopyFiles { .. }
     )
 }

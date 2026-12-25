@@ -24,6 +24,7 @@ const state = {
   phone: null,
   unlocked: false,
   storage: null,
+  nets: null,
   // Most recent first.
   transfers: [],
   view: 'Overview',

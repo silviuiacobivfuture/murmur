@@ -42,6 +42,12 @@ pub fn show(app: &mut App, ui: &mut Ui) {
         }
         section(
             ui,
+            "Trusted nets",
+            "The networks this session may live on. It belongs to one at a time.",
+        );
+        kit::card(ui, |ui| super::nets::show(app, ui, &status));
+        section(
+            ui,
             "Web page",
             "Check on your agents from a phone in the same tailnet.",
         );

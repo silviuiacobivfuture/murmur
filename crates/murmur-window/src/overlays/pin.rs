@@ -10,7 +10,6 @@ use crate::{
     app::App,
     kit::{self, Button, Field},
     names::Renames,
-    text,
     theme::{self, Tone},
 };
 
@@ -172,10 +171,7 @@ impl PinPrompt {
             }
         }
         if let Some(failure) = &self.failure {
-            let line = format!("{} [{}]", text::clean(&failure.message), failure.code);
-            kit::text(ui, line, theme::medium(theme::BODY), Some(Tone::Bad));
-            kit::note(ui, format!("Why: {}", text::clean(&failure.why)));
-            kit::note(ui, format!("Fix: {}", text::clean(&failure.fix)));
+            super::failure_lines(ui, failure);
         }
         let missing = if self.waiting {
             Some("Checking the PIN")
@@ -227,9 +223,10 @@ impl PinPrompt {
     }
 }
 
-/// Text fields remember earlier text for undo, which must not include a PIN.
+/// Text fields remember earlier text for undo, which must not include a PIN
+/// or a password.
 pub fn forget(ctx: &eframe::egui::Context) {
-    for name in ["current", "new", "repeated"] {
+    for name in ["current", "new", "repeated", "session"] {
         let id = Id::unique(("field", ("pin", name)));
         if let Some(mut state) = TextEdit::load_state(ctx, id) {
             state.clear_undoer();

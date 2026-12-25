@@ -51,6 +51,7 @@ const SCRIPT: &str = concat!(
     include_str!("../page/views/settings.js"),
     include_str!("../page/views/mobile.js"),
     include_str!("../page/views/storage.js"),
+    include_str!("../page/views/nets.js"),
     include_str!("../page/overlays/overlays.js"),
     include_str!("../page/overlays/confirm.js"),
     include_str!("../page/overlays/finder.js"),
