@@ -1,4 +1,4 @@
-//! Turns the mobile page on and off, and remembers its paired phones.
+//! Turns the web page on and off, and remembers its paired phones.
 
 use std::{net::Ipv4Addr, sync::Arc, time::Duration};
 

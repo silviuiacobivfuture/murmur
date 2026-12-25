@@ -35,7 +35,7 @@ pub(crate) enum Unlocked {
     No,
     /// It gave this PIN, or there was none. Ends when the PIN changes.
     With(StoredPin),
-    /// It is the mobile page. Pairing a phone needed the PIN.
+    /// It is the web page. Pairing a phone needed the PIN.
     Page,
 }
 
@@ -81,7 +81,7 @@ pub(crate) fn check(hub: &Hub, unlocked: &Unlocked, request: &Request) -> Result
     }
 }
 
-/// Allows protected actions for the right PIN, and for the mobile page.
+/// Allows protected actions for the right PIN, and for the web page.
 pub(crate) async fn unlock_client(hub: &Hub, pin: Secret) -> Result<Unlocked, DaemonError> {
     if hub.web.issued(&pin) {
         return Ok(Unlocked::Page);

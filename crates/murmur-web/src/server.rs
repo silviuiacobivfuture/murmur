@@ -60,7 +60,7 @@ pub struct PairCode {
     pub expires: u64,
 }
 
-/// The running mobile page. Dropping it closes every connection.
+/// The running web page. Dropping it closes every connection.
 pub struct Server {
     address: SocketAddr,
     context: Arc<Context>,

@@ -151,7 +151,6 @@ fn dialogs(shots: &Shots) {
     shots.save(&mut stage, "22-new-team");
     stage.key(Key::Escape);
     stage.ctrl(Key::Num7);
-    scroll(&mut stage, 700.0, -2_000.0);
     stage.click("Pair a phone");
     shots.save(&mut stage, "23-pair-phone");
     stage.key(Key::Escape);
@@ -159,7 +158,7 @@ fn dialogs(shots: &Shots) {
     stage.click("Rename");
     shots.save(&mut stage, "24-rename-machine");
     stage.key(Key::Escape);
-    stage.click("Remove api-refactor@desk from the swarm");
+    stage.click("Remove api-refactor@desk from the session");
     shots.save(&mut stage, "25-remove-agent");
     stage.key(Key::Escape);
     stage.ctrl(Key::Num2);

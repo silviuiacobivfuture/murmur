@@ -260,7 +260,7 @@ struct Overview {
     problems: Vec<Problem>,
     /// The name of the phone that asks.
     phone: Label,
-    /// Whether it gave the control PIN lately.
+    /// Whether it gave the PIN lately.
     unlocked: bool,
 }
 

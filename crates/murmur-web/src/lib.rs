@@ -1,4 +1,4 @@
-//! Murmur's mobile page and the small HTTP server behind it. The page looks and
+//! Murmur's web page and the small HTTP server behind it. The page looks and
 //! works like the window (`murmur-window`), and has the same parts.
 //!
 //! The daemon keeps one [`Phones`] for as long as it runs, and a [`Server`]

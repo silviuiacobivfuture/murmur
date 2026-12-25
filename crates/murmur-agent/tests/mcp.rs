@@ -225,7 +225,10 @@ async fn an_instance_that_is_not_enabled_can_only_look() {
     let mut fake = Fake::start().await;
     let mut client = Client::start(&fake.context);
     let (text, failed) = client.call("status", json!({})).await;
-    assert!(!failed && text.contains("not in the swarm"), "{text}");
+    assert!(
+        !failed && text.contains("not in the murmur session"),
+        "{text}"
+    );
     for (tool, arguments) in [
         (
             "send",
@@ -356,5 +359,5 @@ async fn tools_follow_the_session_of_the_running_claude() {
     hook(SessionEnd, json!({"session_id": "s2", "reason": "clear"})).await;
     hook(SessionStart, json!({"session_id": "s3", "source": "clear"})).await;
     let (text, _) = client.call("status", json!({})).await;
-    assert!(text.contains("not in the swarm"), "{text}");
+    assert!(text.contains("not in the murmur session"), "{text}");
 }

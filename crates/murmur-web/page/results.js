@@ -38,7 +38,7 @@ function refused(action, failure) {
   if (action.kind === 'page' && !action.on && failure === OFFLINE) {
     // The server that would have answered is the one that was turned off.
     state.turnedOff = true;
-    addDone('The mobile page is off');
+    addDone('The web page is off');
     return;
   }
   if (action.kind === 'send') {

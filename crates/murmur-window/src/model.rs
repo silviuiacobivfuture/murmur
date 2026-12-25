@@ -1,4 +1,4 @@
-//! What the window knows about the swarm, updated by the background thread.
+//! What the window knows about the session, updated by the background thread.
 
 use std::sync::Arc;
 

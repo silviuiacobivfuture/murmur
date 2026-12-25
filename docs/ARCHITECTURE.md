@@ -14,7 +14,8 @@ agents and the people running them, over any Tailscale or Headscale tailnet.
   `session_id`, so a resumed instance keeps its identity and inbox.
 - **Team**: a named group of agents from any machines. An agent can be in many.
   `@team` addresses all of its members, each under its own receive policy.
-- **Swarm**: all agents in a session. Address: `agent@machine`.
+- **Agent**: one Claude Code instance that was added with `/murmur`. Address:
+  `agent@machine`.
 - **Names**: an agent is named after its Claude session and follows its renames.
   A machine's hostname is only the suggested name, and it can be renamed from any
   machine. Messages and teams refer to machine IDs, so renaming breaks nothing.
@@ -210,7 +211,7 @@ Every machine cleans up by itself, at start and every hour, oldest first.
   new clips and files are refused so that messages still fit.
 - Messages that nobody took expire after 7 days, and the sender is told.
 
-## Mobile page
+## Web page
 
 The same views and actions as the window, embedded in the binary. It is murmur's
 window on macOS, on Windows and on Linux without i3, where `murmur ui` turns it on
@@ -268,7 +269,7 @@ Each machine has its own setting, under Settings or with
 
 - Views: overview (machines and their agents), conversations, clipboard history,
   transfers, approvals and settings.
-- A user can write directly to any agent in the swarm. The sender is recorded as
+- A user can write directly to any agent in the session. The sender is recorded as
   the user on that machine, never as an agent.
 - Every action shows its result: queued, received, awaiting approval, delivered,
   rejected or expired. Nothing fails silently.

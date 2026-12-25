@@ -1,4 +1,4 @@
-//! What decides who has access, with and without a control PIN.
+//! What decides who has access, with and without a PIN.
 #![cfg(unix)]
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 

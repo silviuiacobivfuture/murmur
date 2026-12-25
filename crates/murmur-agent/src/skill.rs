@@ -1,4 +1,4 @@
-//! The `/murmur` skill: puts this Claude instance in the swarm or takes it out.
+//! The `/murmur` skill: puts this Claude instance in the session or takes it out.
 
 use std::time::Duration;
 
@@ -89,7 +89,7 @@ async fn act(arguments: &str, context: &Context) -> Result<String, AgentError> {
             };
             return match client.request(&request).await.map_err(AgentError::from) {
                 Ok(_) => Ok(
-                    "Disabled. This Claude instance left the swarm and gets no more \
+                    "Disabled. This Claude instance left the murmur session and gets no more \
                              messages. Use /murmur to enable it again.\n"
                         .into(),
                 ),

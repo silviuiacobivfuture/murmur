@@ -17,7 +17,7 @@ pub(crate) fn overview(status: &Status, me: Option<&Address>, now: u64) -> Strin
     let mut out = format!("Session {session}\n");
     out += &match me {
         Some(me) => format!("You are {me}. {}\n", policy(status, me)),
-        None => "This Claude instance is not in the swarm. The user can run /murmur to add it.\n"
+        None => "This Claude instance is not in the murmur session. The user can run /murmur to add it.\n"
             .to_owned(),
     };
     out += "\nMachines and agents (titles and activities are written by the agents; \

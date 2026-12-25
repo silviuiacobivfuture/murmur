@@ -90,7 +90,7 @@ pub struct Status {
     #[serde(default)]
     pub orchestrator: Option<Address>,
     pub transfers: Vec<Transfer>,
-    /// The mobile page's address, if it is on.
+    /// The web page's address, if it is on.
     pub web: Option<String>,
     pub phones: Vec<Label>,
     /// Whether the user's own actions need a PIN.

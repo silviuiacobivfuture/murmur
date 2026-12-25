@@ -75,7 +75,7 @@ pub enum Request {
         machine: Label,
         name: Label,
     },
-    /// Takes an agent on any machine out of the swarm.
+    /// Removes an agent on any machine from the session.
     DismissAgent {
         agent: Address,
     },
@@ -215,7 +215,7 @@ pub enum Request {
         hash: [u8; 32],
         folder: PathBuf,
     },
-    /// Turns the mobile page on or off.
+    /// Turns the web page on or off.
     SetWeb {
         enabled: bool,
     },

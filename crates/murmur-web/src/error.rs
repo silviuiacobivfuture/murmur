@@ -55,10 +55,10 @@ impl From<ClientError> for WebError {
 impl fmt::Display for WebError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(match self {
-            Self::OpenAddress => "the mobile page cannot listen on every address",
-            Self::AddressInUse => "the mobile page's port is already in use",
-            Self::AddressMissing => "this machine does not have the mobile page's address",
-            Self::Io(_) => "the mobile page could not do its work",
+            Self::OpenAddress => "the web page cannot listen on every address",
+            Self::AddressInUse => "the web page's port is already in use",
+            Self::AddressMissing => "this machine does not have the web page's address",
+            Self::Io(_) => "the web page could not do its work",
             Self::Store(_) => "the list of paired phones could not be read or saved",
             Self::UnknownPhone(name) => return write!(f, "no paired phone is called {name}"),
             Self::TooManyPhones => "no more phones can be paired",
@@ -67,7 +67,7 @@ impl fmt::Display for WebError {
             Self::Throttled { .. } => "too many failed attempts",
             Self::WrongHost => "the page was opened at an unknown address",
             Self::WrongOrigin => "the request came from another page",
-            Self::NotOffered => "the mobile page does not offer this",
+            Self::NotOffered => "the web page does not offer this",
             Self::Invalid(_) => "the request could not be understood",
             Self::TooLarge(_) => "this is too large to send from the page",
             Self::TooSlow => "the request took too long",

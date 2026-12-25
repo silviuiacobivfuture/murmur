@@ -331,7 +331,7 @@ async fn the_skill_enables_with_the_title_and_disables() {
     assert!(output.stdout.starts_with("Disabled."));
     let output = run_skill("status", &fake.context).await;
     assert!(
-        output.stdout.contains("not in the swarm"),
+        output.stdout.contains("not in the murmur session"),
         "{}",
         output.stdout
     );

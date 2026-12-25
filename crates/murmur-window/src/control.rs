@@ -1,4 +1,4 @@
-//! Sends requests to the daemon. With a control PIN set, the user's own actions
+//! Sends requests to the daemon. With a PIN set, the user's own actions
 //! work only on a connection that was unlocked, so one is kept for them. The
 //! PIN itself is never kept: locking means closing that connection.
 

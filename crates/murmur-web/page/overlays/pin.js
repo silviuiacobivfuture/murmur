@@ -1,4 +1,4 @@
-// Asks for the control PIN, and sets, changes or removes it. The PIN is held
+// Asks for the PIN, and sets, changes or removes it. The PIN is held
 // only while this is open.
 
 const pinPrompt = (purpose, held = []) => ({
@@ -37,7 +37,7 @@ function cancelPin(overlay) {
   for (const action of overlay.held) {
     refused(action, {
       code: LOCKED,
-      message: 'the control PIN was not entered',
+      message: 'the PIN was not entered',
       why: 'this session asks for a PIN before you can change who has access',
       fix: 'try again and enter the PIN',
     });
@@ -46,10 +46,10 @@ function cancelPin(overlay) {
 
 const PIN_TEXTS = {
   unlock: ['Unlock', 'Changing who has access then works until the page locks again.', 'Unlock'],
-  held: ['Enter your control PIN', 'This session asks for it before you can change who has access. What you asked for then happens.', 'Continue'],
-  set: ['Set a control PIN', 'It applies to the whole session. This page never stores it, so keep it somewhere safe.', 'Set PIN'],
-  change: ['Change the control PIN', 'It applies to the whole session.', 'Change PIN'],
-  remove: ['Remove the control PIN', 'Anything that can run commands on your machines can then act as you.', 'Remove PIN'],
+  held: ['Enter your PIN', 'This session asks for it before you can change who has access. What you asked for then happens.', 'Continue'],
+  set: ['Set a PIN', 'It applies to the whole session. This page never stores it, so keep it somewhere safe.', 'Set PIN'],
+  change: ['Change the PIN', 'It applies to the whole session.', 'Change PIN'],
+  remove: ['Remove the PIN', 'Anything that can run commands on your machines can then act as you.', 'Remove PIN'],
 };
 
 function pinView(overlay) {

@@ -180,7 +180,7 @@ impl DaemonError {
             }
             Self::PageOff => (
                 "web.off",
-                "the mobile page is off",
+                "the web page is off",
                 "a phone can only be paired while the page is on",
                 "run `murmur web enable`",
             ),

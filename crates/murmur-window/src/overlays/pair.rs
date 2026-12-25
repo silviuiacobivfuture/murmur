@@ -35,6 +35,7 @@ pub struct Pair {
     state: State,
     /// Paired before this was opened, to notice the new one.
     known: Vec<Label>,
+    since: u64,
 }
 
 impl Pair {
@@ -42,6 +43,7 @@ impl Pair {
         Self {
             state: State::Waiting,
             known,
+            since: text::now(),
         }
     }
 
@@ -72,6 +74,11 @@ impl Pair {
             State::Ready { expires, .. } => expires.saturating_sub(text::now()),
             _ => 0,
         };
+        let arrived = app
+            .model
+            .status
+            .as_ref()
+            .is_some_and(|status| status.visits.iter().any(|visit| visit.at >= self.since));
         let mut renew = false;
         match &self.state {
             State::Waiting => {
@@ -122,6 +129,15 @@ impl Pair {
                         ui.ctx().copy_text(url.clone());
                     }
                 });
+                kit::note(
+                    ui,
+                    if arrived {
+                        "A device opened the page. Confirm on it to pair it."
+                    } else {
+                        "If the page does not open on the phone, run `murmur web` in a terminal: \
+                         it says why."
+                    },
+                );
                 // The countdown needs one frame a second while it is visible.
                 ui.ctx().request_repaint_after(Duration::from_secs(1));
             }

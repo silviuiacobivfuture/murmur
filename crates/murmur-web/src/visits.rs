@@ -12,22 +12,24 @@ use murmur_proto::Visit;
 use crate::codes::unix_millis;
 
 const MAX: usize = 8;
+/// Milliseconds between two reports about the same address.
+const QUIET: u64 = 30_000;
 
 /// The last visit of each address, latest first.
 #[derive(Default)]
 pub(crate) struct Visits(Mutex<Vec<Visit>>);
 
 impl Visits {
-    /// Returns whether this address is a new one.
+    /// Returns whether this address is new, or was away for a while.
     pub fn note(&self, address: IpAddr) -> bool {
         let at = unix_millis(SystemTime::now());
         let mut all = self.0.lock().unwrap_or_else(PoisonError::into_inner);
-        let before = all.len();
+        let last = all.iter().find(|visit| visit.address == address);
+        let is_news = last.is_none_or(|visit| at.saturating_sub(visit.at) > QUIET);
         all.retain(|visit| visit.address != address);
-        let is_new = all.len() == before;
         all.insert(0, Visit { address, at });
         all.truncate(MAX);
-        is_new
+        is_news
     }
 
     pub fn list(&self) -> Vec<Visit> {

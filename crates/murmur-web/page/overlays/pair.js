@@ -1,7 +1,7 @@
 // Shows the code that pairs another phone.
 
 function pairPhone() {
-  openOverlay({ kind: 'pair', known: state.status.phones, waiting: true, failure: null, url: null });
+  openOverlay({ kind: 'pair', known: state.status.phones, seen: visitors(), waiting: true, failure: null, url: null });
   askForCode();
 }
 
@@ -38,8 +38,16 @@ function pairBody(overlay) {
       h('p', { class: 'medium' }, `Valid for ${Math.floor(seconds / 60)}:${two(seconds % 60)}`),
       h('p', { class: 'small address' }, overlay.url),
       button('Copy address', () => copyText(overlay.url, 'Copied the address'), { icon: 'COPY', small: true })),
+    note(hasArrived(overlay)
+      ? 'A device opened the page. Confirm on it to pair it.'
+      : 'If the page does not open on the phone, run `murmur web` in a terminal: it says why.'),
   ];
 }
+
+const visitors = () => (state.status.visits || []).map(({ address }) => address);
+
+// Only addresses that are new count, since this device visits the page as well.
+const hasArrived = ({ seen }) => visitors().some((address) => !seen.includes(address));
 
 // Always dark on white, because scanners expect it, with the empty border that
 // they need.

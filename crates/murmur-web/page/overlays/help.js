@@ -12,7 +12,7 @@ const SHORTCUTS = [
     ['Enter or Space', 'Use the marked control'],
     [`${COMMAND}+D`, 'Dismiss the shown problem'],
     [`${COMMAND}+R`, 'Reconnect now'],
-    [`${COMMAND}+L`, 'Lock or unlock, if a control PIN is set'],
+    [`${COMMAND}+L`, 'Lock or unlock, if a PIN is set'],
     [`${COMMAND}+Plus, ${COMMAND}+Minus`, 'Larger or smaller'],
     ['F1 or ?', 'This list'],
     ['Escape', 'Close a dialog'],

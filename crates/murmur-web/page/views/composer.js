@@ -126,7 +126,7 @@ function composerNote(to) {
   const found = agentAt(to);
   const policy = found && found.agent.policy.policy;
   if (policy === 'block') return word('This agent blocks messages, so it will be rejected', 'small warn');
-  if (found && !found.machine.online) return word(`${found.machine.name} is unreachable, so it will wait`, 'small warn');
+  if (found && !found.machine.online) return word(`${found.machine.name} is offline, so it will wait`, 'small warn');
   if (policy === 'inbox') return word('Sent as you. The agent reads it on its next turn', 'small soft');
   return word(isTouch.matches ? 'Sent as you' : 'Sent as you. Shift+Enter for a new line', 'small soft');
 }

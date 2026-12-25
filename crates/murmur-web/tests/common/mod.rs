@@ -118,7 +118,7 @@ fn refused(code: &str, message: &str) -> Reply {
     Reply::Failed(Failure {
         code: code.into(),
         message: message.into(),
-        why: "the session has a control PIN".into(),
+        why: "the session has a PIN".into(),
         fix: "enter it".into(),
     })
 }
@@ -131,11 +131,11 @@ fn guard(request: &Request, world: &mut World, unlocked: &mut bool) -> Reply {
             *unlocked = pin.0 == PASS || is_pin(&Some(pin.clone()));
             match *unlocked {
                 true => Reply::Done,
-                false => refused("control.wrong_pin", "that is not the control PIN"),
+                false => refused("control.wrong_pin", "that is not the PIN"),
             }
         }
         Request::SetPin { current, .. } if !is_pin(current) => {
-            refused("control.wrong_pin", "that is not the control PIN")
+            refused("control.wrong_pin", "that is not the PIN")
         }
         Request::Status | Request::History { .. } | Request::Storage | Request::SaveFile { .. } => {
             answer(request, world)

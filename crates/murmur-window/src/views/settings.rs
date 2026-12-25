@@ -1,4 +1,4 @@
-//! Appearance, machines and agents, the mobile page and phones.
+//! Appearance, machines and agents, the web page and phones.
 
 use eframe::egui::{
     Align, Button as MenuItem, ComboBox, Label, Layout, RichText, Role, Ui, WidgetInfo,
@@ -21,6 +21,8 @@ use crate::{
     theme::{self, Tone},
 };
 
+const NARROW: f32 = 560.0;
+
 pub fn show(app: &mut App, ui: &mut Ui) {
     let Some(status) = app.model.status.clone() else {
         return;
@@ -40,13 +42,13 @@ pub fn show(app: &mut App, ui: &mut Ui) {
         }
         section(
             ui,
-            "Mobile page",
+            "Web page",
             "Check on your agents from a phone in the same tailnet.",
         );
         kit::card(ui, |ui| super::mobile::show(app, ui, &status));
         section(
             ui,
-            "Control PIN",
+            "PIN",
             "Stops agents with shell access from acting as you.",
         );
         kit::card(ui, |ui| control_pin(app, ui, status.pin_set));
@@ -74,8 +76,25 @@ fn section(ui: &mut Ui, title: &str, about: &str) {
     });
 }
 
+fn machine_buttons(app: &mut App, ui: &mut Ui, machine: &MachineInfo) {
+    let blocked = app.model.blocked();
+    let remove = Button::new("Remove").icon(icons::TRASH).small();
+    let own = "Remove this machine from another one, or leave the session in a terminal";
+    let refused = if machine.is_this { Some(own) } else { blocked };
+    if ui.add(remove.blocked(refused)).clicked() {
+        app.overlay = Some(Overlay::Confirm(remove_machine(machine)));
+    }
+    let rename = Button::new("Rename").icon(icons::PENCIL_SIMPLE).small();
+    if ui.add(rename.blocked(blocked)).clicked() {
+        app.overlay = Some(Overlay::Rename(Rename::new(machine)));
+    }
+    super::fleet::update_button(app, ui, machine);
+}
+
 fn machine_card(app: &mut App, ui: &mut Ui, machine: &MachineInfo) {
     let blocked = app.model.blocked();
+    // On a small window the buttons would leave no room for the name.
+    let narrow = ui.available_width() < NARROW;
     kit::line(ui, theme::CONTROL, |ui| {
         let glyph = if machine.is_this {
             icons::DESKTOP
@@ -84,33 +103,26 @@ fn machine_card(app: &mut App, ui: &mut Ui, machine: &MachineInfo) {
         };
         kit::icon(ui, glyph, 20.0, Tone::Plain);
         kit::right(ui, |ui| {
-            let remove = Button::new("Remove").icon(icons::TRASH).small().blocked(
-                if machine.is_this {
-                    Some("Remove this machine from another one, or leave the session in a terminal")
-                } else {
-                    blocked
-                },
-            );
-            if ui.add(remove).clicked() {
-                app.overlay = Some(Overlay::Confirm(remove_machine(machine)));
+            if !narrow {
+                machine_buttons(app, ui, machine);
             }
-            let rename = Button::new("Rename").icon(icons::PENCIL_SIMPLE).small();
-            if ui.add(rename.blocked(blocked)).clicked() {
-                app.overlay = Some(Overlay::Rename(Rename::new(machine)));
-            }
-            super::fleet::update_button(app, ui, machine);
             ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
                 kit::heading(ui, machine.name.as_str());
                 let place = match (machine.is_this, machine.online) {
                     (true, _) => "This machine",
                     (_, true) => "Online",
-                    (_, false) => "Unreachable. Changes apply when it is back",
+                    (_, false) => "Offline. Changes apply when it is back",
                 };
                 kit::faint(ui, place);
                 super::fleet::version(ui, machine);
             });
         });
     });
+    if narrow {
+        kit::line(ui, theme::CONTROL, |ui| {
+            kit::right(ui, |ui| machine_buttons(app, ui, machine));
+        });
+    }
     kit::divider(ui);
     kit::line(ui, theme::CONTROL, |ui| {
         kit::right(ui, |ui| {
@@ -135,7 +147,7 @@ fn machine_card(app: &mut App, ui: &mut Ui, machine: &MachineInfo) {
                     let address = names::address(machine, agent);
                     let leaving = app.model.outbox.is_leaving(machine.id, &agent.name);
                     ui.add_enabled_ui(blocked.is_none() && !leaving, |ui| {
-                        let name = format!("Remove {address} from the swarm");
+                        let name = format!("Remove {address} from the session");
                         if icon_button(ui, icons::X, &name).clicked() {
                             app.overlay = Some(Overlay::Confirm(dismiss(machine, &agent.name)));
                         }
@@ -264,7 +276,7 @@ fn dismiss(machine: &MachineInfo, agent: &Name) -> Confirm {
         machine: machine.name.clone(),
     };
     Confirm::act(
-        format!("Remove {address} from the swarm?"),
+        format!("Remove {address} from the session?"),
         "It stops receiving messages and leaves its teams. The Claude session keeps running and \
          can join again. Its messages stay in the history."
             .into(),
@@ -320,10 +332,18 @@ fn control_pin(app: &mut App, ui: &mut Ui, set: bool) {
             });
         });
     });
+    if !set {
+        kit::note(
+            ui,
+            "Recommended only if your agents run commands without asking you: they could then \
+             use murmur to allow their own messages or write as you.",
+        );
+    }
     kit::note(
         ui,
         "With a PIN, sending as you, allowing messages and changing settings ask for it once. \
-         The window locks again after 10 minutes without input, or with Ctrl+L.",
+         The window locks again after 10 minutes without input, or with Ctrl+L. Notifications \
+         can then no longer allow a message.",
     );
     if let Some(change) = change {
         app.overlay = Some(Overlay::Pin(PinPrompt::edit(change)));
