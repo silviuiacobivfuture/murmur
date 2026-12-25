@@ -10,14 +10,15 @@ mod request;
 mod wire;
 
 pub use event::{
-    Answer, Attachment, Delivery, EntryId, Event, MAX_HOPS, Message, Question, Reason, Sender,
+    Answer, Attachment, Delivery, EntryId, Event, MAX_HOPS, Message, Order, Question, Reason,
+    Sender,
 };
 pub use reply::{
-    Activity, AgentInfo, AgentStatus, Direction, Failure, FoundSession, Item, Limits, MachineInfo,
-    Moving, Reply, Sent, Status, Storage, TeamInfo, Transfer,
+    Activity, AgentInfo, AgentStatus, Direction, Facts, Failure, FoundSession, Item, Limits,
+    MachineInfo, Moving, Reply, Sent, Status, Storage, Subagent, TeamInfo, Transfer, Update,
 };
 pub use request::{Request, Scope, Secret};
 pub use wire::{
-    FileAnswer, FileRequest, Greeting, HostMessage, JoinerMessage, OLDEST_PROTOCOL, Outdated,
-    PROTOCOL, PeerMessage, WireEntry, WireError, decode, encode, signing_bytes,
+    FACTS_PROTOCOL, FileAnswer, FileRequest, Greeting, HostMessage, JoinerMessage, OLDEST_PROTOCOL,
+    Outdated, PROTOCOL, PeerMessage, WireEntry, WireError, decode, encode, signing_bytes,
 };

@@ -13,7 +13,7 @@ use std::{
 
 use murmur_core::{Entry, Label, MachineId};
 use murmur_engine::{Engine, Session};
-use murmur_net::{Endpoint, MachineKey, Members, Peer};
+use murmur_net::{Endpoint, MachineKey, Peer};
 use murmur_pair::PairError;
 use murmur_proto::{Activity, EntryId, Failure, Item, Transfer, decode, encode};
 use murmur_store::{Blobs, Hash, Store};
@@ -25,6 +25,7 @@ use tokio::{
 use crate::{
     DaemonError, Network,
     door::Door,
+    fleet::{self, Fleet},
     hold::Hold,
     profile::{DATABASE, Enrolment, FILES, Profile},
     web::Web,
@@ -62,6 +63,7 @@ pub(crate) struct Hub {
     pub(crate) profile: Profile,
     pub(crate) key: MachineKey,
     pub(crate) network: Network,
+    pub(crate) fleet: Fleet,
     /// Where local clients connect.
     pub(crate) socket: PathBuf,
     pub(crate) web: Web,
@@ -106,6 +108,7 @@ impl Hub {
         profile: Profile,
         network: Network,
         socket: PathBuf,
+        fleet: Fleet,
     ) -> Result<Arc<Self>, DaemonError> {
         let activity = broadcast::Sender::new(ACTIVITY_BACKLOG);
         profile.finish_erasing()?;
@@ -117,6 +120,7 @@ impl Hub {
             profile,
             key,
             network,
+            fleet,
             active: Mutex::default(),
             blobs: Mutex::default(),
             links: Mutex::default(),
@@ -237,6 +241,7 @@ impl Hub {
             |active| Ok(trusted(active, machine)),
             |engine| engine.receive(entries, now()),
         )?;
+        fleet::carry_out(self);
         Ok(added.unwrap_or(0))
     }
 
@@ -372,15 +377,6 @@ pub(crate) fn trusted(active: &Active, machine: MachineId) -> bool {
 
 pub(crate) fn is_removed(engine: &Engine) -> bool {
     !engine.machines().is_empty() && !engine.is_member(engine.id())
-}
-
-/// Lets the endpoint ask about membership.
-pub(crate) struct Membership(pub(crate) std::sync::Weak<Hub>);
-
-impl Members for Membership {
-    fn contains(&self, machine: &MachineId) -> bool {
-        self.0.upgrade().is_some_and(|hub| hub.trusts(*machine))
-    }
 }
 
 pub(crate) type Net = Arc<Endpoint>;

@@ -27,7 +27,7 @@ const GROUPS: [(&str, &[&str]); 5] = [
             "policy", "teams", "machines", "session", "web", "pin", "leave",
         ],
     ),
-    ("murmur itself", &["storage", "service", "update"]),
+    ("murmur itself", &["storage", "service", "update", "claude"]),
 ];
 
 const EXIT_CODES: &str = "\

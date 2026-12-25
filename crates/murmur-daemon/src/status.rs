@@ -52,6 +52,11 @@ pub(crate) fn status(hub: &Hub) -> Result<Status, DaemonError> {
                 queued: engine.queued_for(id),
                 name,
                 agents,
+                facts: if is_this {
+                    Some(hub.fleet.own(engine))
+                } else {
+                    hub.fleet.of(id)
+                },
             }
         };
         status.session = Some(active.enrolment.name.clone());

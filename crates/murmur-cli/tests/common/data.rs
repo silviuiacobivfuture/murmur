@@ -47,6 +47,7 @@ pub fn machine(name: &str, id: MachineId, online: bool, agents: Vec<AgentInfo>) 
         round_trip_micros: online.then_some(4_200),
         queued: u32::from(!online) * 2,
         agents,
+        facts: None,
     }
 }
 

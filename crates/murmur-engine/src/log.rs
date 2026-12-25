@@ -218,7 +218,7 @@ impl Engine {
         self.refresh(now)?;
         for (id, event) in requests {
             if id.author != self.id() && self.members.counts(id) {
-                self.obey(&event, now)?;
+                self.obey(id, &event, now)?;
             }
         }
         let obeyed = encode(&self.versions).map_err(|_| EngineError::Internal)?;
@@ -333,7 +333,8 @@ fn is_lasting(event: &Event) -> bool {
         | Event::ClipFiles(_)
         | Event::Answer(_)
         | Event::Reason { .. }
-        | Event::Question(_) => false,
+        | Event::Question(_)
+        | Event::Order { .. } => false,
     }
 }
 
@@ -341,6 +342,6 @@ fn is_lasting(event: &Event) -> bool {
 fn is_request(event: &Event) -> bool {
     matches!(
         event,
-        Event::PolicySet { .. } | Event::AgentDismissed { .. }
+        Event::PolicySet { .. } | Event::AgentDismissed { .. } | Event::Order { .. }
     )
 }

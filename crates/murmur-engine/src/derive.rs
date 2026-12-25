@@ -76,6 +76,8 @@ impl Engine {
             | Event::Reason { message, .. } => {
                 self.history.add_about(*message, id, weight);
             }
+            // It was carried out when it arrived.
+            Event::Order { .. } => self.history.add_useless(id, weight),
             _ => {}
         }
     }
@@ -169,7 +171,8 @@ impl Engine {
             | Event::Answer(_)
             | Event::MachineRemoved { .. }
             | Event::PolicySet { .. }
-            | Event::AgentDismissed { .. } => {}
+            | Event::AgentDismissed { .. }
+            | Event::Order { .. } => {}
         }
     }
 

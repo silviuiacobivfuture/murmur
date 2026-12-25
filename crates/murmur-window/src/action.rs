@@ -12,6 +12,9 @@ pub enum Action {
     Send(Recipient),
     /// To a question of this agent.
     Answer(EntryId, Address),
+    /// Of this machine, or of all.
+    Update(Option<Label>),
+    Restart(Address),
     /// Who leads the work of the session.
     Orchestrator(Address),
     /// Something another machine may have to carry out.
@@ -49,6 +52,9 @@ impl Action {
         match self {
             Self::Send(to) => format!("The message to {to} was not sent. Your text is kept"),
             Self::Answer(_, agent) => format!("{agent} did not get your answer. Your text is kept"),
+            Self::Update(Some(machine)) => format!("{machine} was not asked to update"),
+            Self::Update(None) => "The machines were not asked to update".into(),
+            Self::Restart(agent) => format!("{agent} was not restarted"),
             Self::Orchestrator(agent) => format!("{agent} did not become the orchestrator"),
             Self::Change(Change::Decide { from, .. }) => {
                 format!("The message from {from} was not answered")
@@ -75,6 +81,9 @@ impl Action {
         match self {
             Self::Send(to) => sent(to, reply),
             Self::Answer(_, agent) => format!("Answered {agent}"),
+            Self::Update(Some(machine)) => format!("Asked {machine} to update"),
+            Self::Update(None) => "Asked every machine to update".into(),
+            Self::Restart(agent) => format!("Restarting {agent}"),
             Self::Orchestrator(agent) => format!("{agent} is the orchestrator now"),
             Self::Change(Change::Decide { from, allow, .. }) => match allow {
                 true => format!("Allowed the message from {from}"),

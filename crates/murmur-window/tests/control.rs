@@ -332,3 +332,41 @@ fn the_orchestrator_is_shown_and_can_be_changed() {
     let is_change = |request: &Request| matches!(request, Request::SetOrchestrator { agent } if agent.to_string() == "reviewer@desk");
     assert_eq!(count(&stage, is_change), 1);
 }
+
+fn with_facts() -> State {
+    let mut state = data::busy();
+    let running = |kind: &str, id: &str| murmur_proto::Subagent {
+        id: id.into(),
+        kind: kind.into(),
+        since: data::now() - 240_000,
+    };
+    state.status.machines[0].facts = Some(murmur_proto::Facts {
+        version: "0.1.2".into(),
+        subagents: [(
+            "api-refactor".parse().unwrap(),
+            vec![running("Explore", "1"), running("Explore", "2")],
+        )]
+        .into(),
+        restartable: vec!["api-refactor".parse().unwrap()],
+        ..murmur_proto::Facts::default()
+    });
+    state
+}
+
+#[test]
+fn versions_subagents_updates_and_restarts_are_within_reach() {
+    let mut stage = Stage::new(Some(with_facts()), SIZE);
+    assert!(stage.shows("· Subagents: 2 Explore"));
+    stage.ctrl(Key::Num7);
+    assert!(stage.shows("murmur 0.1.2") && stage.shows("murmur 0.1.1 or older"));
+    stage.click("Update every machine");
+    stage.click("Restart api-refactor@desk");
+    stage.click("Restart agent");
+    let is_update =
+        |request: &Request| matches!(request, Request::Update { machines } if machines.is_empty());
+    let is_restart = |request: &Request| matches!(request, Request::RestartAgent { .. });
+    assert_eq!(
+        (count(&stage, is_update), count(&stage, is_restart)),
+        (1, 1)
+    );
+}

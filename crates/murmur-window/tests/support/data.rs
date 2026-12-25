@@ -83,6 +83,7 @@ fn machine(id: MachineId, name: &str, online: bool, agents: Vec<AgentInfo>) -> M
         round_trip_micros: (online && id != DESK).then_some(3_400),
         queued: if online { 0 } else { 3 },
         agents,
+        facts: None,
     }
 }
 

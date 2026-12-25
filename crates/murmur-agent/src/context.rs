@@ -7,6 +7,9 @@ use murmur_proto::{Reply, Request, Status};
 
 use crate::AgentError;
 
+/// The environment variable by which `murmur claude` is known to the hooks.
+pub const LAUNCHER: &str = "MURMUR_LAUNCHER";
+
 /// Which Claude instance started this process, and how to reach the daemon.
 #[derive(Debug, Clone)]
 pub struct Context {
@@ -17,6 +20,8 @@ pub struct Context {
     pub claude_pid: Option<u32>,
     /// The folder the Claude instance works in.
     pub folder: PathBuf,
+    /// Set if `murmur claude` started the Claude instance.
+    pub launcher: Option<String>,
 }
 
 impl Context {
@@ -35,6 +40,7 @@ impl Context {
                 .map(PathBuf::from)
                 .or_else(|| std::env::current_dir().ok())
                 .unwrap_or_default(),
+            launcher: text(LAUNCHER),
         }
     }
 }

@@ -3,7 +3,8 @@
 use std::{path::PathBuf, sync::Arc, time::Duration};
 
 use murmur_client::{Lines, Listener, Stream};
-use murmur_net::{Accepted, Endpoint, Handshake};
+use murmur_core::MachineId;
+use murmur_net::{Accepted, Endpoint, Handshake, Members};
 use murmur_proto::{Failure, Reply, Request};
 use tokio::{
     sync::Semaphore,
@@ -11,8 +12,10 @@ use tokio::{
 };
 
 use crate::{
-    DaemonError, Network, dial, host,
-    hub::{Hub, Membership, Net, lock},
+    DaemonError, Network, dial,
+    fleet::{Fleet, Updater},
+    host,
+    hub::{Hub, Net, lock},
     link,
     profile::Profile,
     requests,
@@ -27,6 +30,7 @@ const MAX_CLIENTS: usize = 256;
 const MAX_REFUSALS: usize = 16;
 const ACCEPT_RETRIES: u32 = 100;
 const ACCEPT_PAUSE: Duration = Duration::from_millis(200);
+const REOPEN: Duration = Duration::from_secs(1);
 /// Handshakes with other machines at once, for one address and for all.
 const HANDSHAKES_EACH: usize = 16;
 const HANDSHAKES: usize = 128;
@@ -39,6 +43,18 @@ pub struct Config {
     /// Where local clients connect.
     pub socket: PathBuf,
     pub network: Network,
+    /// `None` where updates cannot be installed.
+    pub updater: Option<Updater>,
+}
+
+/// What follows once the daemon has stopped its work.
+enum Next {
+    End,
+    /// Begin without a session, after leaving one.
+    Forget,
+    /// The network socket failed, and nobody can reach this machine until it is
+    /// opened again.
+    Reopen,
 }
 
 /// Runs the daemon until `shutdown` completes. Needs a multi-threaded runtime.
@@ -50,30 +66,41 @@ pub async fn run(config: Config, shutdown: impl Future<Output = ()>) -> Result<(
             Profile::open(&config.folder)?,
             config.network.clone(),
             config.socket.clone(),
+            Fleet::new(config.updater.clone()),
         )?;
         let members = Arc::new(Membership(Arc::downgrade(&hub)));
         let address = config.network.listen_address();
         let net = Arc::new(Endpoint::bind(address, hub.key.clone(), members)?);
         config.network.bound(net.local_address()?);
 
-        hub.spawn(accept_machines(hub.clone(), net.clone()));
         hub.spawn(dial::connector(hub.clone(), net.clone()));
         hub.spawn(dial::watch_sleep(hub.clone()));
         hub.spawn(upkeep::run(hub.clone()));
         hub.spawn(web::resume(hub.clone()));
-        let leaving = tokio::select! {
-            () = &mut shutdown => false,
-            () = hub.restart.notified() => true,
+        let next = tokio::select! {
+            () = &mut shutdown => Next::End,
+            () = hub.restart.notified() => Next::Forget,
+            () = accept_machines(hub.clone(), net.clone()) => Next::Reopen,
             error = accept_clients(&hub, &net, &mut listener) => {
                 stop(&hub, &net).await;
                 return Err(error);
             }
         };
         stop(&hub, &net).await;
-        if !leaving {
-            return Ok(());
+        match next {
+            Next::End => return Ok(()),
+            Next::Forget => hub.profile.erase()?,
+            Next::Reopen => sleep(REOPEN).await,
         }
-        hub.profile.erase()?;
+    }
+}
+
+/// Lets the endpoint ask about membership.
+pub(crate) struct Membership(pub(crate) std::sync::Weak<Hub>);
+
+impl Members for Membership {
+    fn contains(&self, machine: &MachineId) -> bool {
+        self.0.upgrade().is_some_and(|hub| hub.trusts(*machine))
     }
 }
 

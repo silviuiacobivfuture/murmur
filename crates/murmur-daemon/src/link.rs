@@ -128,9 +128,9 @@ fn hold_off(hub: &Hub, peer: &Peer, problem: Option<DaemonError>, lasted: Durati
 async fn serve(hub: &Arc<Hub>, peer: &Peer) -> Result<(), DaemonError> {
     let known = Known::default();
     let greeted = timeout(GREETING_TIMEOUT, greet(peer)).await;
-    let (send, receive) = greeted.map_err(|_| NetError::Unreachable)??;
+    let (send, receive, protocol) = greeted.map_err(|_| NetError::Unreachable)??;
     tokio::select! {
-        result = send_changes(hub, peer, &known, send) => result,
+        result = send_changes(hub, peer, &known, send, protocol) => result,
         result = receive_changes(hub, peer, &known, receive) => result,
         result = answer_files(hub, peer) => result,
         // Ends the connection even if the other machine stops reading.
@@ -138,9 +138,8 @@ async fn serve(hub: &Arc<Hub>, peer: &Peer) -> Result<(), DaemonError> {
     }
 }
 
-/// Opens the streams for messages, and agrees on a protocol. There is only one
-/// so far, so the version chosen does not matter yet.
-async fn greet(peer: &Peer) -> Result<(quinn::SendStream, quinn::RecvStream), DaemonError> {
+/// Opens the streams for messages, and agrees on a protocol.
+async fn greet(peer: &Peer) -> Result<(quinn::SendStream, quinn::RecvStream, u16), DaemonError> {
     let mut send = peer.connection.open_uni().await.map_err(NetError::from)?;
     // A higher priority keeps messages ahead of file contents.
     let _ = send.set_priority(1);
@@ -148,7 +147,7 @@ async fn greet(peer: &Peer) -> Result<(quinn::SendStream, quinn::RecvStream), Da
     let mut receive = peer.connection.accept_uni().await.map_err(NetError::from)?;
     let theirs: Greeting = hear(&mut receive).await?;
     match Greeting::OWN.agree(theirs) {
-        Ok(_) => Ok((send, receive)),
+        Ok(protocol) => Ok((send, receive, protocol)),
         Err(outdated) => {
             let here = outdated == Outdated::This;
             Err(NetError::Outdated { here }.into())

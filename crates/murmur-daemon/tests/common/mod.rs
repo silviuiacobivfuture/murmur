@@ -6,12 +6,15 @@
 use std::{
     net::SocketAddr,
     path::PathBuf,
-    sync::{Arc, Mutex},
+    sync::{
+        Arc, Mutex,
+        atomic::{AtomicU32, Ordering},
+    },
     time::Duration,
 };
 
 use murmur_client::{Client, ClientError};
-use murmur_daemon::{Config, DaemonError, Network, run};
+use murmur_daemon::{Config, DaemonError, Network, Updater, run};
 use murmur_proto::{Item, Reply, Request, Secret, Status};
 use tempfile::TempDir;
 use tokio::{sync::oneshot, task::JoinHandle, time::timeout};
@@ -29,6 +32,8 @@ type Running = (oneshot::Sender<()>, JoinHandle<Result<(), DaemonError>>);
 pub struct Machine {
     pub folder: TempDir,
     pub addresses: Addresses,
+    /// How often it was made to install an update.
+    pub updates: Arc<AtomicU32>,
     running: Option<Running>,
 }
 
@@ -37,6 +42,7 @@ impl Machine {
         let mut machine = Self {
             folder: tempfile::tempdir().unwrap(),
             addresses: addresses.clone(),
+            updates: Arc::default(),
             running: None,
         };
         machine.resume().await;
@@ -49,17 +55,27 @@ impl Machine {
 
     pub async fn resume(&mut self) {
         let (stop, stopped) = oneshot::channel();
+        let updates = self.updates.clone();
+        let updater: Updater = Arc::new(move || {
+            updates.fetch_add(1, Ordering::Relaxed);
+            Ok(())
+        });
         let config = Config {
             folder: self.folder.path().join("data"),
             socket: self.socket(),
             network: Network::Fixed(self.addresses.clone()),
+            updater: Some(updater),
         };
         let task = tokio::spawn(run(config, async {
             let _ = stopped.await;
         }));
         self.running = Some((stop, task));
         for _ in 0..200 {
-            if Client::connect(&self.socket()).await.is_ok() {
+            // An answer means that it is on the network as well. Before that,
+            // the next machine could take the first place in `addresses`.
+            if let Ok(mut client) = Client::connect(&self.socket()).await
+                && client.request(&Request::Status).await.is_ok()
+            {
                 return;
             }
             tokio::time::sleep(Duration::from_millis(10)).await;

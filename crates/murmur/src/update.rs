@@ -8,14 +8,14 @@ use std::{
 };
 
 use clap::{Arg, ArgAction, ArgMatches, Command};
-use murmur_cli::exit;
+use murmur_cli::{Env, exit};
 use murmur_client::Client;
 use murmur_proto::{Failure, Reply, Request};
 use murmur_update::{Outcome as Updated, Progress, Service, Source, Updater, Version};
 use serde_json::{Value, json};
 use tokio::{runtime::Handle, task::spawn_blocking, time::timeout};
 
-use crate::{Outcome, failure, plugin_folder};
+use crate::{Outcome, failure, plugin_folder, spread};
 
 const RELEASES: &str = concat!(env!("CARGO_PKG_REPOSITORY"), "/releases");
 /// The minisign key that signs releases, as in the install scripts.
@@ -36,6 +36,20 @@ pub fn command() -> Command {
                 .help("Return to the version before the last update"),
         )
         .arg(
+            flag("everywhere")
+                .conflicts_with_all(["check", "rollback", "version", "machine"])
+                .help("Update every machine in the session"),
+        )
+        .arg(
+            Arg::new("machine")
+                .long("machine")
+                .value_name("NAME")
+                .action(ArgAction::Append)
+                .conflicts_with_all(["check", "rollback", "version"])
+                .help("Update this machine, from here"),
+        )
+        .arg(flag(spread::ASKED).hide(true))
+        .arg(
             Arg::new("version")
                 .long("version")
                 .value_name("VERSION")
@@ -45,6 +59,23 @@ pub fn command() -> Command {
 }
 
 pub async fn run(matches: ArgMatches) -> Outcome {
+    let machines: Vec<String> = matches
+        .get_many("machine")
+        .unwrap_or_default()
+        .cloned()
+        .collect();
+    if matches.get_flag("everywhere") || !machines.is_empty() {
+        return Ok(murmur_cli::update_machines(&mut Env::real(), machines).await);
+    }
+    let asked = matches.get_flag(spread::ASKED);
+    let result = install(matches).await;
+    if asked {
+        spread::tell(result.as_ref().err().cloned()).await;
+    }
+    result
+}
+
+async fn install(matches: ArgMatches) -> Outcome {
     let json = matches!(matches.try_get_one::<bool>("json"), Ok(Some(true)));
     let program = std::env::current_exe().map_err(|error| Failure {
         code: "update.io".into(),

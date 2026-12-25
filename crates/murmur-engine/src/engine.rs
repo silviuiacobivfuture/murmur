@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 
 use murmur_core::{Label, MachineId, Timestamp, VersionVector};
 use murmur_net::MachineKey;
-use murmur_proto::{AgentInfo, Attachment, EntryId, Event, Item, Reason, decode};
+use murmur_proto::{AgentInfo, Attachment, EntryId, Event, Item, Order, Reason, decode};
 use murmur_store::{Shown, Store};
 use serde::de::DeserializeOwned;
 
@@ -41,6 +41,8 @@ pub struct Engine {
     pub(crate) remote_agents: BTreeMap<MachineId, Vec<AgentInfo>>,
     pub(crate) messages: Messages,
     pub(crate) history: History,
+    /// What other machines want this one to do, for the daemon.
+    pub(crate) orders: Vec<(EntryId, Order)>,
     pub(crate) retention: Retention,
     pub(crate) pending: Pending,
     /// An operation is running and will store `pending` when it ends.
@@ -76,6 +78,7 @@ impl Engine {
             remote_agents: BTreeMap::new(),
             messages: Messages::default(),
             history: History::default(),
+            orders: Vec::new(),
             retention,
             pending: Pending::default(),
             writing: false,

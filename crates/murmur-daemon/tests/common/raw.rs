@@ -67,9 +67,9 @@ pub async fn hear<T: serde::de::DeserializeOwned>(receive: &mut RecvStream) -> R
 }
 
 /// Opens the message streams as a member would.
-async fn greet(peer: &Peer) -> (SendStream, RecvStream) {
+async fn greet(peer: &Peer, own: Greeting) -> (SendStream, RecvStream) {
     let mut send = peer.connection.open_uni().await.unwrap();
-    say(&mut send, &Greeting::OWN).await;
+    say(&mut send, &own).await;
     let mut receive = peer.connection.accept_uni().await.unwrap();
     let theirs: Greeting = hear(&mut receive).await.unwrap();
     assert_eq!(theirs, Greeting::OWN);
@@ -78,7 +78,12 @@ async fn greet(peer: &Peer) -> (SendStream, RecvStream) {
 
 /// Exchanges greetings and says that nothing is known yet.
 pub async fn hello(peer: &Peer) -> (SendStream, RecvStream) {
-    let (mut send, receive) = greet(peer).await;
+    hello_as(peer, Greeting::OWN).await
+}
+
+/// As `hello`, as a version that speaks other protocols.
+pub async fn hello_as(peer: &Peer, own: Greeting) -> (SendStream, RecvStream) {
+    let (mut send, receive) = greet(peer, own).await;
     let hello = PeerMessage::Hello {
         name: "beta".parse().unwrap(),
         versions: Default::default(),

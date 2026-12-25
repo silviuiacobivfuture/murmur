@@ -106,6 +106,16 @@ fn handles_secrets(args: &[OsString]) -> bool {
     matches!(command, Some("setup" | "join" | "session" | "pin"))
 }
 
+/// Asks machines to update, all of them if none is named, and returns the exit
+/// code.
+pub async fn update_machines(env: &mut Env, machines: Vec<String>) -> u8 {
+    let result = commands::update_machines(env, &machines).await;
+    result.unwrap_or_else(|error| {
+        env.report(&error);
+        error.exit_code()
+    })
+}
+
 /// Whether this is the name of one of the commands here.
 pub fn is_command(name: &str) -> bool {
     args::Cli::command().find_subcommand(name).is_some()

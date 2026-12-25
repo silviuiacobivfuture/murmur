@@ -16,6 +16,7 @@ async fn main() {
         socket: folder.join("daemon.sock"),
         folder: folder.join("data"),
         network: Network::tailnet(PORT),
+        updater: None,
     };
     let input_closed = async {
         let mut byte = [0];

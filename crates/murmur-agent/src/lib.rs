@@ -19,7 +19,7 @@ mod tools;
 mod typed;
 mod wait;
 
-pub use context::{Context, Output};
+pub use context::{Context, LAUNCHER, Output};
 pub use error::AgentError;
 pub use hook::{HookEvent, handle_hook, run_hook};
 pub use mcp::{serve_mcp, serve_mcp_on};

@@ -33,6 +33,8 @@ pub enum HookEvent {
     StopFailure,
     Interrupt,
     SessionEnd,
+    SubagentStart,
+    SubagentStop,
 }
 
 impl FromStr for HookEvent {
@@ -47,6 +49,8 @@ impl FromStr for HookEvent {
             "stop-failure" => Self::StopFailure,
             "interrupt" => Self::Interrupt,
             "session-end" => Self::SessionEnd,
+            "subagent-start" => Self::SubagentStart,
+            "subagent-stop" => Self::SubagentStop,
             _ => return Err(()),
         })
     }
@@ -63,6 +67,8 @@ pub(crate) struct Input {
     reason: String,
     prompt: String,
     last_assistant_message: Option<String>,
+    agent_id: String,
+    agent_type: String,
 }
 
 impl Input {
@@ -134,6 +140,15 @@ pub async fn handle_hook(event: HookEvent, input: &[u8], context: &Context) -> O
             let turn = input.turn(false, false, Some("Interrupted by the user".into()));
             report(turn, context).await
         }
+        HookEvent::SubagentStart | HookEvent::SubagentStop => {
+            let request = Request::Subagent {
+                claude_session: input.session_id.clone(),
+                id: input.agent_id.clone(),
+                kind: input.agent_type.clone(),
+                running: event == HookEvent::SubagentStart,
+            };
+            report(request, context).await
+        }
         HookEvent::Wait => Ok(wait::wait(&input, context).await),
         HookEvent::SessionEnd => {
             if !matches!(input.reason.as_str(), "clear" | "resume") {
@@ -162,6 +177,7 @@ async fn session_start(input: &Input, context: &Context) -> Result<Output, Agent
         let mut client = Client::connect(&context.socket).await?;
         // Compaction happens during a turn. Otherwise Claude waits for a prompt.
         let working = input.source == "compact";
+        launched(&mut client, input, context).await?;
         client.request(&input.turn(working, false, None)).await?;
         identify(&mut client, &input.session_id).await
     })
@@ -191,6 +207,7 @@ async fn prompt(input: &Input, context: &Context) -> Result<Output, AgentError> 
     let turn = input.turn(true, by_user, Some(activity.into()));
     let received = within(LIMIT, async {
         let mut client = Client::connect(&context.socket).await?;
+        launched(&mut client, input, context).await?;
         client.request(&turn).await?;
         match client
             .request(&Request::Receive {
@@ -210,6 +227,22 @@ async fn prompt(input: &Input, context: &Context) -> Result<Output, AgentError> 
     }
     let context = format!("New murmur messages, separate from the user's prompt:\n{messages}");
     Ok(add_context("UserPromptSubmit", &context))
+}
+
+/// Lets the daemon find the `murmur claude` that can restart this instance.
+pub(crate) async fn launched(
+    client: &mut Client,
+    input: &Input,
+    context: &Context,
+) -> Result<(), AgentError> {
+    if let Some(launcher) = &context.launcher {
+        let request = Request::Launched {
+            claude_session: input.session_id.clone(),
+            launcher: launcher.clone(),
+        };
+        client.request(&request).await?;
+    }
+    Ok(())
 }
 
 async fn report(turn: Request, context: &Context) -> Result<Output, AgentError> {

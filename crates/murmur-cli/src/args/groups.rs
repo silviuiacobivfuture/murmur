@@ -112,6 +112,16 @@ pub enum Agents {
         #[arg(value_name = "AGENT@MACHINE")]
         agent: String,
     },
+    /// Start an agent's Claude again, in the same conversation
+    ///
+    /// Works for agents that were started with `murmur claude`. A turn in
+    /// progress is interrupted.
+    Restart {
+        #[arg(value_name = "AGENT@MACHINE")]
+        agent: String,
+        #[command(flatten)]
+        yes: Yes,
+    },
     /// Take an agent on any machine out of the swarm
     Remove {
         #[arg(value_name = "AGENT@MACHINE")]

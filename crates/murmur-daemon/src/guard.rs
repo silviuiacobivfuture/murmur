@@ -55,6 +55,8 @@ fn is_protected(request: &Request) -> bool {
             | Request::SetTeam { .. }
             | Request::SetOrchestrator { .. }
             | Request::DismissAgent { .. }
+            | Request::Update { .. }
+            | Request::RestartAgent { .. }
             | Request::RenameMachine { .. }
             | Request::RemoveMachine { .. }
             | Request::Leave

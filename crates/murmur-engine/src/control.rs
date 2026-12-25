@@ -2,7 +2,7 @@
 //! machine travels through the log, and that machine carries it out.
 
 use murmur_core::{Address, Label, Policy};
-use murmur_proto::{Delivery, EntryId, Event, Item, Scope};
+use murmur_proto::{Delivery, EntryId, Event, Item, Order, Scope};
 
 use crate::{Engine, EngineError};
 
@@ -91,7 +91,7 @@ impl Engine {
     }
 
     /// Carries out a change another machine asked this one to make.
-    pub(crate) fn obey(&mut self, event: &Event, now: u64) -> Result<(), EngineError> {
+    pub(crate) fn obey(&mut self, id: EntryId, event: &Event, now: u64) -> Result<(), EngineError> {
         let own = self.id();
         match event {
             Event::PolicySet {
@@ -102,8 +102,50 @@ impl Engine {
             Event::AgentDismissed { machine, agent } if *machine == own => {
                 self.apply_dismissal(agent, now)
             }
+            Event::Order { machine, order } if *machine == own => {
+                self.orders.push((id, order.clone()));
+                Ok(())
+            }
             _ => Ok(()),
         }
+    }
+
+    /// Asks machines to do something. Returns whether this one is among them.
+    pub fn order(
+        &mut self,
+        machines: &[Label],
+        order: &Order,
+        now: u64,
+    ) -> Result<bool, EngineError> {
+        let own = self.id();
+        let mut ids = Vec::new();
+        for machine in machines {
+            ids.push(self.require_machine(machine)?);
+        }
+        let here = ids.contains(&own);
+        ids.retain(|id| *id != own);
+        self.transact(now, |engine| {
+            for machine in ids {
+                let order = order.clone();
+                engine.record(Event::Order { machine, order }, now)?;
+            }
+            Ok(here)
+        })
+    }
+
+    /// Orders from other machines that arrived since the last call, with how
+    /// long ago they were given.
+    pub fn take_orders(&mut self, now: u64) -> Vec<(Order, u64)> {
+        let orders = std::mem::take(&mut self.orders);
+        let age = |id: EntryId| {
+            let found = self.items(vec![id]).unwrap_or_default();
+            let given = found.first().map_or(0, |item| item.timestamp.millis);
+            now.saturating_sub(given)
+        };
+        orders
+            .into_iter()
+            .map(|(id, order)| (order, age(id)))
+            .collect()
     }
 
     /// An agent that left before the change arrived needs none.

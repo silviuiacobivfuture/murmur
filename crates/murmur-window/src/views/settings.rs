@@ -32,6 +32,7 @@ pub fn show(app: &mut App, ui: &mut Ui) {
             "Machines and agents",
             "Changes work from any machine in the session.",
         );
+        super::fleet::update_all(app, ui, &status);
         for machine in &status.machines {
             ui.push_id(machine.id.0, |ui| {
                 kit::card(ui, |ui| machine_card(app, ui, machine));
@@ -91,6 +92,7 @@ fn machine_card(app: &mut App, ui: &mut Ui, machine: &MachineInfo) {
             if ui.add(rename.blocked(blocked)).clicked() {
                 app.overlay = Some(Overlay::Rename(Rename::new(machine)));
             }
+            super::fleet::update_button(app, ui, machine);
             ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
                 kit::heading(ui, machine.name.as_str());
                 let place = match (machine.is_this, machine.online) {
@@ -99,6 +101,7 @@ fn machine_card(app: &mut App, ui: &mut Ui, machine: &MachineInfo) {
                     (_, false) => "Unreachable. Changes apply when it is back",
                 };
                 kit::faint(ui, place);
+                super::fleet::version(ui, machine);
             });
         });
     });
@@ -131,6 +134,7 @@ fn machine_card(app: &mut App, ui: &mut Ui, machine: &MachineInfo) {
                             app.overlay = Some(Overlay::Confirm(dismiss(machine, &agent.name)));
                         }
                     });
+                    super::fleet::restart(app, ui, machine, &address);
                     let policy = look::policy(agent.policy.policy).word;
                     let own = agent.policy.source == PolicySource::Agent;
                     let current = Some(own.then_some(agent.policy.policy));

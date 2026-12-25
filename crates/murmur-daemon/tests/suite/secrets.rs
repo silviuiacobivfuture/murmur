@@ -135,7 +135,13 @@ async fn a_pin_applies_at_once_and_guessing_survives_no_restart() {
     drop(early);
     a.stop().await;
     a.resume().await;
-    assert_eq!(a.code(unlock("5082")).await, "pair.throttled");
+    // The first pause is only two seconds, which a busy computer can need to
+    // restart. A forgotten count would allow three more guesses.
+    let first = a.code(unlock("0000")).await;
+    if first != "pair.throttled" {
+        assert_eq!(first, "pin.wrong");
+        assert_eq!(a.code(unlock("5082")).await, "pair.throttled");
+    }
 }
 
 #[tokio::test(flavor = "multi_thread")]

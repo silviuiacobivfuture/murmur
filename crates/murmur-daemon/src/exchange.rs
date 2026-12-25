@@ -11,7 +11,8 @@ use murmur_core::{Entry, MachineId, VersionVector};
 use murmur_net::{NetError, Peer};
 use murmur_pair::Verifier;
 use murmur_proto::{
-    Activity, AgentInfo, Direction, Event, Moving, PeerMessage, Transfer, WireEntry, decode,
+    Activity, AgentInfo, Direction, Event, FACTS_PROTOCOL, Facts, Moving, PeerMessage, Transfer,
+    WireEntry, decode,
 };
 use quinn::{RecvStream, SendStream};
 use tokio::{sync::Notify, time::timeout};
@@ -43,6 +44,7 @@ struct Shown {
     agents: Vec<AgentInfo>,
     password: Option<Stamped<Vec<u8>>>,
     pin: StoredPin,
+    facts: Facts,
 }
 
 pub(crate) async fn send_changes(
@@ -50,6 +52,7 @@ pub(crate) async fn send_changes(
     peer: &Peer,
     known: &Known,
     mut send: SendStream,
+    protocol: u16,
 ) -> Result<(), DaemonError> {
     let mut changes = hub.changes.subscribe();
     let name = hub.machine_name(hub.key.id());
@@ -69,6 +72,7 @@ pub(crate) async fn send_changes(
 
     let mut told = versions;
     let mut agents = None;
+    let mut facts = None;
     let mut password = None;
     let mut pin = StoredPin::default();
     let mut addresses = Vec::new();
@@ -92,6 +96,11 @@ pub(crate) async fn send_changes(
         if agents.as_ref() != Some(&now.agents) {
             say(&mut send, &PeerMessage::Agents(now.agents.clone())).await?;
             agents = Some(now.agents);
+        }
+        if protocol >= FACTS_PROTOCOL && facts.as_ref() != Some(&now.facts) {
+            let text = serde_json::to_string(&now.facts).map_err(|_| NetError::Incompatible)?;
+            say(&mut send, &PeerMessage::Facts(text)).await?;
+            facts = Some(now.facts);
         }
         if now.password != password {
             if let Some((changed, bytes)) = now.password.clone() {
@@ -127,6 +136,7 @@ fn shown(hub: &Hub, peer: MachineId) -> Result<Option<Shown>, DaemonError> {
             agents: engine.agents(),
             password: shared::load(engine, PASSWORD)?,
             pin: stored_pin(engine)?,
+            facts: hub.fleet.own(engine),
         }))
     })
 }
@@ -223,6 +233,10 @@ pub(crate) async fn receive_changes(
             }
             PeerMessage::Pin { changed, hash } => early.pin = Some((changed, hash)),
             PeerMessage::Addresses(addresses) => take_hints(hub, peer, addresses),
+            PeerMessage::Facts(facts) => {
+                hub.fleet.heard(peer.id, &facts);
+                hub.changed();
+            }
             PeerMessage::Hello { .. } => return Err(NetError::Incompatible.into()),
         }
         settle(hub, peer, PASSWORD, &mut early.password)?;

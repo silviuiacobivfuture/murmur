@@ -196,6 +196,7 @@ mod tests {
                 round_trip_micros: None,
                 queued: 0,
                 agents: agents.map(agent).collect(),
+                facts: None,
             }],
             teams: teams
                 .iter()

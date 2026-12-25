@@ -64,6 +64,7 @@ fn machine(n: u8, name: &str, online: bool, agents: Vec<AgentInfo>) -> MachineIn
         round_trip_micros: (online && n != 1).then_some(u64::from(n) * 6_100),
         queued: if online { 0 } else { 2 },
         agents,
+        facts: None,
     }
 }
 

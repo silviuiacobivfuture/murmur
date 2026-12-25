@@ -171,6 +171,18 @@ fn xclip(server: &Server, arguments: &[&str], input: Option<&[u8]>) -> Option<Ve
     Some(child.wait_with_output().ok()?.stdout)
 }
 
+/// `xclip -i` returns a moment before its copy is on the clipboard.
+fn becomes(display: Option<&str>, expected: &Result<Clip, DesktopError>) -> bool {
+    let end = Instant::now() + Duration::from_secs(5);
+    while read(display) != *expected {
+        if Instant::now() > end {
+            return false;
+        }
+        thread::sleep(Duration::from_millis(10));
+    }
+    true
+}
+
 #[test]
 fn works_with_xclip() {
     let server = Server::start();
@@ -194,15 +206,12 @@ fn works_with_xclip() {
 
     xclip(&server, &["-i"], Some("from xclip ž".as_bytes())).unwrap();
     clipboard.wait();
-    assert_eq!(read(display).unwrap(), text("from xclip ž"));
+    assert!(becomes(display, &Ok(text("from xclip ž"))));
     xclip(&server, &["-i", "-t", "image/png"], Some(&image)).unwrap();
-    assert!(read(display).unwrap() == plain(Content::Image(image)));
+    assert!(becomes(display, &Ok(plain(Content::Image(image)))));
     xclip(&server, &["-i", "-t", "application/pdf"], Some(b"%PDF")).unwrap();
-    let error = read(display).unwrap_err();
-    assert_eq!(
-        error,
-        DesktopError::ClipboardUnsupported(vec!["application/pdf".into()])
-    );
+    let unsupported = DesktopError::ClipboardUnsupported(vec!["application/pdf".into()]);
+    assert!(becomes(display, &Err(unsupported)));
     // Takes over, so that the last xclip ends as well.
     clipboard.write(text("done")).unwrap();
 }

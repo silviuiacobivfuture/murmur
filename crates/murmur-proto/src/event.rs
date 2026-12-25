@@ -90,6 +90,16 @@ pub struct Question {
     pub options: Vec<String>,
 }
 
+/// See `Event::Order`. It can only lead to things that are safe to repeat.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Order {
+    /// Install the newest signed release.
+    Update,
+    /// Start an agent's Claude again, in the same conversation.
+    Restart(Label),
+}
+
 /// Where a message is on its way to the agent.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -177,5 +187,10 @@ pub enum Event {
     Orchestrator {
         machine: MachineId,
         agent: Label,
+    },
+    /// Something the user wants another machine to do once.
+    Order {
+        machine: MachineId,
+        order: Order,
     },
 }

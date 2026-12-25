@@ -6,6 +6,7 @@ use eframe::egui::{Align, Id, Layout, Rect, Ui, UiBuilder, Vec2};
 use murmur_core::Recipient;
 use murmur_proto::{AgentInfo, AgentStatus, MachineInfo, Status};
 
+use super::fleet;
 use crate::{
     app::App,
     icons,
@@ -187,6 +188,10 @@ fn agent_row(app: &mut App, ui: &mut Ui, machine: &MachineInfo, agent: &AgentInf
                     let small = theme::regular(theme::SMALL);
                     let doing = format!("{} for {lasting}", state.word);
                     kit::text(ui, doing, theme::medium(theme::SMALL), Some(state.tone));
+                    if let Some(some) = fleet::subagents(machine, agent) {
+                        let some = format!("· Subagents: {some}");
+                        kit::text(ui, some, small.clone(), Some(Tone::Accent));
+                    }
                     kit::text(ui, format!("· {activity}"), small, Some(Tone::Plain));
                 });
             });
@@ -203,6 +208,9 @@ fn agent_row(app: &mut App, ui: &mut Ui, machine: &MachineInfo, agent: &AgentInf
             ui,
             format!("Folder: {}", text::one_line(&agent.folder, 200)),
         );
+        for one in fleet::subagent_list(machine, agent) {
+            kit::faint(ui, format!("Subagent: {one}"));
+        }
         if !teams.is_empty() {
             kit::faint(ui, format!("Teams: {}", teams.join(", ")));
         }

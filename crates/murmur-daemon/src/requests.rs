@@ -8,7 +8,7 @@ use murmur_proto::{Activity, Failure, Reply, Request};
 use tokio::{sync::broadcast::error::RecvError, task::block_in_place};
 
 use crate::{
-    DaemonError, files,
+    DaemonError, files, fleet,
     guard::{self, Unlocked},
     handover::{self, Handed, next_request, wait, write},
     hub::{Hub, Net, now},
@@ -45,6 +45,10 @@ pub(crate) async fn serve(hub: Arc<Hub>, net: Net, stream: Stream) {
             Request::Received => Ok(None),
             Request::Subscribe => stream_activity(&hub, &mut lines).await.map(|()| None),
             Request::Wait { claude_session } => wait(&hub, &mut lines, claude_session).await,
+            Request::Launch { launcher } => {
+                let waited = fleet::wait(&hub, &mut lines, launcher).await;
+                waited.map(|()| None)
+            }
             Request::Unlock { pin } => {
                 let reply = match guard::unlock_client(&hub, pin).await {
                     Ok(shown) => {
@@ -203,6 +207,34 @@ async fn handle(
             }
             Reply::Done
         }
+        Request::Subagent {
+            claude_session,
+            id,
+            kind,
+            running,
+        } => {
+            hub.update(|engine| engine.subagent(&claude_session, id, &kind, running, now()))?;
+            Reply::Done
+        }
+        Request::Update { machines } => {
+            fleet::update(hub, machines)?;
+            Reply::Done
+        }
+        Request::UpdateEnded { failure } => {
+            fleet::update_ended(hub, failure);
+            Reply::Done
+        }
+        Request::RestartAgent { agent } => {
+            fleet::restart(hub, &agent)?;
+            Reply::Done
+        }
+        Request::Launched {
+            claude_session,
+            launcher,
+        } => {
+            fleet::launched(hub, claude_session, launcher);
+            Reply::Done
+        }
         Request::Send {
             from,
             to,
@@ -305,9 +337,11 @@ async fn handle(
             Reply::Done
         }
         // Handled by `serve`, since they use the connection themselves.
-        Request::Subscribe | Request::Received | Request::Wait { .. } | Request::Unlock { .. } => {
-            Reply::Done
-        }
+        Request::Subscribe
+        | Request::Received
+        | Request::Wait { .. }
+        | Request::Launch { .. }
+        | Request::Unlock { .. } => Reply::Done,
     };
     Ok((reply, After::Nothing))
 }

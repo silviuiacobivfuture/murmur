@@ -157,6 +157,7 @@ fn machine(id: u8, name: &str, agent: &str, title: &str) -> MachineInfo {
             activity: String::new(),
             since: 0,
         }],
+        facts: None,
     }
 }
 

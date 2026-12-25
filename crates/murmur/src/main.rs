@@ -5,8 +5,10 @@ mod background;
 mod clip;
 mod companion;
 mod hotkeys;
+mod launch;
 mod pasted;
 mod settings;
+mod spread;
 mod typed;
 mod update;
 mod welcome;
@@ -78,6 +80,7 @@ fn extras() -> Vec<Extra> {
         extra(settings::command(), settings::run),
         extra(plugin_command(), plugin),
         extra(update::command(), update::run),
+        extra(launch::command(), launch::run),
         extra(
             command("bar", "Print one line for a status bar"),
             companion::bar,

@@ -57,6 +57,7 @@ impl Fake {
                 claude_session: Some("s1".into()),
                 claude_pid: Some(std::process::id()),
                 folder: PathBuf::from("/work/app"),
+                launcher: None,
             },
             task: None,
             _folder: folder,
@@ -280,6 +281,7 @@ fn status(state: &State) -> Status {
         round_trip_micros: None,
         queued: 0,
         agents,
+        facts: None,
     };
     let mut own: Vec<_> = state.agents.values().cloned().collect();
     own.sort_by(|a, b| a.name.cmp(&b.name));

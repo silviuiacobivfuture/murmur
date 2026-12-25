@@ -1,0 +1,233 @@
+//! `murmur claude`: runs Claude Code so that it can be started again from any
+//! machine. Nothing else can restart a program in someone's terminal.
+
+use std::{
+    process::{Command as Process, Stdio},
+    time::Duration,
+};
+
+use clap::{Arg, ArgMatches, Command};
+use murmur_agent::LAUNCHER;
+use murmur_client::Client;
+use murmur_proto::{Failure, Reply, Request};
+use tokio::{process::Child, time::timeout};
+
+use crate::{Outcome, arguments};
+
+/// Claude Code saves the conversation as it goes, and tidies up when it ends.
+const END: Duration = Duration::from_secs(10);
+const RECONNECT: Duration = Duration::from_secs(5);
+/// Leaves the full screen, shows the cursor, and stops reporting the mouse.
+const RESET: &str = "\x1b[?1049l\x1b[?1000l\x1b[?1002l\x1b[?1006l\x1b[?2004l\x1b[?25h\x1b[0m";
+/// Also makes Claude listen for messages again, which it does after a turn.
+const GO_ON: &str = "murmur restarted this session because the user asked for it. Continue with \
+                     what you were doing. If nothing was open, say so in one sentence.";
+/// Options that need no value, before a prompt that is not repeated.
+const SWITCHES: [&str; 9] = [
+    "--dangerously-skip-permissions",
+    "--allow-dangerously-skip-permissions",
+    "--verbose",
+    "--chrome",
+    "--no-chrome",
+    "--ide",
+    "--continue",
+    "-c",
+    "--fork-session",
+];
+
+pub fn command() -> Command {
+    Command::new("claude")
+        .about("Start Claude Code so that it can be restarted from any machine")
+        .disable_help_flag(true)
+        .arg(
+            Arg::new("arguments")
+                .num_args(0..)
+                .trailing_var_arg(true)
+                .allow_hyphen_values(true)
+                .value_name("OPTIONS")
+                .help("Everything after `claude` is passed on"),
+        )
+}
+
+pub async fn run(matches: ArgMatches) -> Outcome {
+    let given = arguments(&matches);
+    let mut now = given.clone();
+    let launcher = format!("{}-{}", std::process::id(), started());
+    let terminal = terminal_state();
+    // Claude decides what Ctrl+C means. It must not end this program.
+    let ignoring = tokio::spawn(async { while tokio::signal::ctrl_c().await.is_ok() {} });
+    let code = loop {
+        let mut claude = tokio::process::Command::new("claude")
+            .args(&now)
+            .env(LAUNCHER, &launcher)
+            .spawn()
+            .map_err(|error| missing(&error))?;
+        let session = tokio::select! {
+            ended = claude.wait() => {
+                let code = ended.ok().and_then(|status| status.code());
+                break code.and_then(|code| u8::try_from(code).ok()).unwrap_or(1);
+            }
+            session = asked(&launcher) => session,
+        };
+        end(&mut claude).await;
+        restore(terminal.as_deref());
+        now = again(&given, session.as_deref());
+    };
+    ignoring.abort();
+    Ok(code)
+}
+
+/// Tells apart two processes that had the same number one after the other.
+fn started() -> u128 {
+    let time = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH);
+    time.unwrap_or_default().as_millis()
+}
+
+fn missing(error: &std::io::Error) -> Failure {
+    Failure {
+        code: "claude.missing".into(),
+        message: "the claude command could not be started".into(),
+        why: error.to_string(),
+        fix: "install Claude Code, or make sure `claude` is on the PATH".into(),
+    }
+}
+
+/// Completes when the user wants a restart, with the session to continue.
+/// Claude works the same while the daemon is away.
+async fn asked(launcher: &str) -> Option<String> {
+    loop {
+        let wait = async {
+            let mut client = Client::connect(&murmur_client::default_path()).await.ok()?;
+            let launcher = launcher.to_owned();
+            match client.request(&Request::Launch { launcher }).await.ok()? {
+                Reply::Restart { claude_session } => Some(claude_session),
+                _ => None,
+            }
+        };
+        if let Some(session) = wait.await {
+            return session;
+        }
+        tokio::time::sleep(RECONNECT).await;
+    }
+}
+
+async fn end(claude: &mut Child) {
+    #[cfg(unix)]
+    if let Some(pid) = claude.id() {
+        let _ = quiet("kill", &["-TERM", &pid.to_string()]);
+        if timeout(END, claude.wait()).await.is_ok() {
+            return;
+        }
+    }
+    let _ = timeout(END, claude.kill()).await;
+}
+
+/// The same options, but in the conversation it was in. A first prompt was
+/// answered long ago.
+fn again(given: &[String], session: Option<&str>) -> Vec<String> {
+    let mut kept: Vec<String> = Vec::new();
+    let mut all = given.iter().peekable();
+    while let Some(word) = all.next() {
+        match word.as_str() {
+            "-c" | "--continue" | "--fork-session" => {}
+            "-r" | "--resume" | "--session-id" => {
+                all.next_if(|next| !next.starts_with('-'));
+            }
+            one if one.starts_with("--resume=") || one.starts_with("--session-id=") => {}
+            // Whatever follows is a prompt.
+            "--" => break,
+            _ => kept.push(word.clone()),
+        }
+    }
+    // The word before it tells whether the last one is a value or a prompt.
+    let ends_with_prompt = match kept.as_slice() {
+        [.., before, last] if !last.starts_with('-') => {
+            let is_value = before.starts_with('-')
+                && !before.contains('=')
+                && !SWITCHES.contains(&before.as_str());
+            !is_value && !takes_several(&kept)
+        }
+        [only] => !only.starts_with('-'),
+        _ => false,
+    };
+    if ends_with_prompt {
+        kept.pop();
+    }
+    match session {
+        Some(session) => kept.extend(["--resume".into(), session.into()]),
+        None => kept.push("--continue".into()),
+    }
+    kept.push(GO_ON.into());
+    kept
+}
+
+/// Whether the last words are values of an option that takes any number.
+fn takes_several(words: &[String]) -> bool {
+    const SEVERAL: [&str; 8] = [
+        "--add-dir",
+        "--allowedTools",
+        "--allowed-tools",
+        "--disallowedTools",
+        "--disallowed-tools",
+        "--mcp-config",
+        "--betas",
+        "--tools",
+    ];
+    let option = words.iter().rfind(|word| word.starts_with('-'));
+    option.is_some_and(|option| SEVERAL.contains(&option.as_str()))
+}
+
+fn quiet(program: &str, arguments: &[&str]) -> Option<String> {
+    let output = Process::new(program)
+        .args(arguments)
+        .stdin(Stdio::inherit())
+        .stderr(Stdio::null())
+        .output()
+        .ok()?;
+    let text = String::from_utf8_lossy(&output.stdout).trim().to_owned();
+    output.status.success().then_some(text)
+}
+
+fn terminal_state() -> Option<String> {
+    cfg!(unix).then(|| quiet("stty", &["-g"])).flatten()
+}
+
+/// Claude may not have put the terminal back.
+fn restore(state: Option<&str>) {
+    if let Some(state) = state {
+        let _ = quiet("stty", &[state]);
+        eprint!("{RESET}");
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn options_are_kept_and_the_first_prompt_is_not() {
+        let words = |text: &str| text.split(' ').map(String::from).collect::<Vec<_>>();
+        for (given, kept) in [
+            (
+                "--dangerously-skip-permissions",
+                "--dangerously-skip-permissions",
+            ),
+            (
+                "--dangerously-skip-permissions fix-it",
+                "--dangerously-skip-permissions",
+            ),
+            ("--model opus", "--model opus"),
+            ("--model opus fix-it", "--model opus"),
+            ("--resume abc --model opus", "--model opus"),
+            ("-c --verbose", "--verbose"),
+            ("--resume --verbose", "--verbose"),
+            ("--session-id=1 --add-dir a b", "--add-dir a b"),
+            ("--verbose -- --odd prompt", "--verbose"),
+        ] {
+            let mut expected = words(kept);
+            expected.extend(["--resume".into(), "s1".into(), GO_ON.into()]);
+            assert_eq!(again(&words(given), Some("s1")), expected, "{given}");
+        }
+        assert_eq!(again(&["fix it".into()], None), ["--continue", GO_ON]);
+    }
+}

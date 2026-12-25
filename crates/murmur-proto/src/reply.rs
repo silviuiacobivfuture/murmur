@@ -1,6 +1,6 @@
 //! The daemon's answers to local clients.
 
-use std::{fmt, net::SocketAddr, path::PathBuf};
+use std::{collections::BTreeMap, fmt, net::SocketAddr, path::PathBuf};
 
 use murmur_core::{Address, Diagnostic, Label, MachineId, Resolved, Timestamp};
 use serde::{Deserialize, Serialize};
@@ -16,6 +16,10 @@ pub enum Reply {
     Activity(Activity),
     Sessions {
         sessions: Vec<FoundSession>,
+    },
+    /// Answers `Launch`: the session to continue, if it is known.
+    Restart {
+        claude_session: Option<String>,
     },
     /// The path a file was saved to, which may have a number added.
     Saved {
@@ -172,6 +176,43 @@ pub struct MachineInfo {
     /// Messages waiting here for that machine.
     pub queued: u32,
     pub agents: Vec<AgentInfo>,
+    /// `None` for a machine that never said, which means 0.1.1 or older.
+    #[serde(default)]
+    pub facts: Option<Facts>,
+}
+
+/// What a machine tells about itself. Fields may be added at any time.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Facts {
+    /// The version of murmur that runs there.
+    pub version: String,
+    pub update: Option<Update>,
+    /// Running subagents of each agent, oldest first.
+    pub subagents: BTreeMap<Label, Vec<Subagent>>,
+    /// Agents that were started with `murmur claude`, so murmur can restart
+    /// them.
+    pub restartable: Vec<Label>,
+}
+
+/// An update that was asked for from any machine.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Update {
+    Running,
+    /// The newest version is installed already.
+    Current,
+    Failed(Failure),
+}
+
+/// An agent that a Claude instance started for a part of its work.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Subagent {
+    pub id: String,
+    /// Such as "Explore".
+    pub kind: String,
+    /// In Unix milliseconds.
+    pub since: u64,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

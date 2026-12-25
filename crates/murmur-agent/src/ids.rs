@@ -81,6 +81,7 @@ mod tests {
             round_trip_micros: None,
             queued: 0,
             agents: vec![],
+            facts: None,
         }
     }
 

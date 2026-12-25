@@ -86,6 +86,7 @@ fn entry(item: &Item, max: usize, me: &Identity) -> String {
             return format!("{sent}: you answered the user\n{}\n", shown.text);
         }
         Event::ClipFiles(files) => return clip(frame::attachments(files)),
+        Event::Order { .. } => return String::new(),
         // Each message already shows whether it was delivered.
         Event::Progress { .. } | Event::Decision { .. } | Event::Reason { .. } => {
             return String::new();

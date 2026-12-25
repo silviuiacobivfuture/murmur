@@ -1,7 +1,7 @@
 use std::{fmt, path::PathBuf};
 
 use murmur_client::ClientError;
-use murmur_core::{Diagnostic, Label};
+use murmur_core::{Address, Diagnostic, Label};
 use murmur_engine::EngineError;
 use murmur_net::NetError;
 use murmur_pair::PairError;
@@ -35,6 +35,10 @@ pub enum DaemonError {
     Clock(Option<Label>),
     /// Too many local clients.
     Busy,
+    UpdateStart(String),
+    /// An update was started and never heard of again.
+    UpdateSilent,
+    NotRestartable(Address),
 }
 
 macro_rules! wrap {
@@ -151,6 +155,29 @@ impl DaemonError {
                 "each open window, phone and waiting agent counts as one",
                 "close some, then try again",
             ),
+            Self::UpdateStart(detail) => {
+                return (
+                    "update.start",
+                    "the update could not be started".into(),
+                    detail.clone(),
+                    "run `murmur update` in a terminal on that machine",
+                );
+            }
+            Self::UpdateSilent => (
+                "update.silent",
+                "the update did not finish",
+                "it was started, but said nothing for 15 minutes",
+                "run `murmur update` in a terminal on that machine",
+            ),
+            Self::NotRestartable(agent) => {
+                return (
+                    "agent.not_restartable",
+                    format!("{agent} cannot be restarted from here"),
+                    "only a Claude that was started with `murmur claude` can be started again"
+                        .into(),
+                    "end it, and continue it in its terminal with `murmur claude --continue`",
+                );
+            }
             Self::PageOff => (
                 "web.off",
                 "the mobile page is off",

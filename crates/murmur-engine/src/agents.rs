@@ -6,7 +6,7 @@ use std::{
 };
 
 use murmur_core::{Label, Policy};
-use murmur_proto::{AgentInfo, AgentStatus, EntryId};
+use murmur_proto::{AgentInfo, AgentStatus, EntryId, Subagent};
 use serde::{Deserialize, Serialize};
 
 use crate::EngineError;
@@ -64,6 +64,8 @@ pub(crate) struct Agent {
     /// Two hooks report the end of a turn, and its answer counts once.
     #[serde(skip)]
     pub(crate) answered: bool,
+    #[serde(skip)]
+    pub(crate) subagents: Vec<Subagent>,
 }
 
 fn offline() -> AgentStatus {
@@ -75,6 +77,9 @@ impl Agent {
         if self.status != status {
             self.status = status;
             self.since = now;
+            if status == AgentStatus::Offline {
+                self.subagents.clear();
+            }
         }
     }
 
@@ -107,7 +112,7 @@ impl Agent {
 }
 
 /// The first line with content, without control characters.
-fn one_line(text: &str, limit: usize) -> String {
+pub(crate) fn one_line(text: &str, limit: usize) -> String {
     let line = text.lines().map(str::trim).find(|line| !line.is_empty());
     line.unwrap_or_default()
         .chars()
@@ -170,6 +175,7 @@ impl Agents {
                 answering: None,
                 task: None,
                 answered: false,
+                subagents: Vec::new(),
             };
             self.by_session.insert(session.to_owned(), agent);
         }
@@ -218,6 +224,7 @@ impl Agents {
                 agent.answering.clone_from(&before.answering);
                 agent.task = before.task;
                 agent.answered = before.answered;
+                agent.subagents.clone_from(&before.subagents);
             }
         }
     }
@@ -261,6 +268,10 @@ impl Agents {
         current
             .or_else(|| agents.find(|(_, agent)| agent.former.contains(name)))
             .map(|(session, _)| session.clone())
+    }
+
+    pub(crate) fn iter(&self) -> impl Iterator<Item = (&String, &Agent)> {
+        self.by_session.iter()
     }
 
     pub(crate) fn list(&self) -> Vec<AgentInfo> {

@@ -1,0 +1,218 @@
+//! What machines tell about themselves, and what they do for each other:
+//! installing updates and starting agents again.
+
+use std::{
+    collections::{BTreeMap, HashMap},
+    sync::{Arc, Mutex},
+    time::{Duration, Instant},
+};
+
+use murmur_client::{ClientError, Lines, Stream};
+use murmur_core::{Address, Label, MachineId};
+use murmur_proto::{Facts, Failure, Order, Reply, Request, Update};
+use tokio::sync::watch;
+
+use crate::{
+    DaemonError,
+    handover::write,
+    hub::{Hub, lock, now},
+};
+
+/// Starts `murmur update` on this machine, outside the daemon, which it will
+/// restart.
+pub type Updater = Arc<dyn Fn() -> std::io::Result<()> + Send + Sync>;
+
+/// An agent is not restarted long after the user wanted it, for example when a
+/// laptop wakes up the next morning.
+const RESTART_WITHIN_MILLIS: u64 = 10 * 60 * 1000;
+/// An update that says nothing for this long has failed.
+const UPDATE_LIMIT: Duration = Duration::from_secs(15 * 60);
+/// More than a machine with every agent and subagent needs.
+const MAX_FACTS: usize = 256 * 1024;
+
+#[derive(Default)]
+pub(crate) struct Fleet {
+    updater: Option<Updater>,
+    /// From other machines.
+    facts: Mutex<BTreeMap<MachineId, Facts>>,
+    update: Mutex<Option<(Update, Instant)>>,
+    /// `murmur claude` processes by the ID they gave their Claude. Each waits
+    /// for its number to grow.
+    launchers: Mutex<HashMap<String, watch::Sender<u64>>>,
+    /// The launcher of each Claude session.
+    launched: Mutex<HashMap<String, String>>,
+}
+
+impl Fleet {
+    pub(crate) fn new(updater: Option<Updater>) -> Self {
+        Self {
+            updater,
+            ..Self::default()
+        }
+    }
+
+    pub(crate) fn heard(&self, machine: MachineId, facts: &str) {
+        // Something unreadable is ignored. The machine still works.
+        if facts.len() <= MAX_FACTS
+            && let Ok(facts) = serde_json::from_str(facts)
+        {
+            lock(&self.facts).insert(machine, facts);
+        }
+    }
+
+    pub(crate) fn of(&self, machine: MachineId) -> Option<Facts> {
+        lock(&self.facts).get(&machine).cloned()
+    }
+
+    /// What this machine tells the others.
+    pub(crate) fn own(&self, engine: &murmur_engine::Engine) -> Facts {
+        let is_waiting = |session: &str| {
+            let launched = lock(&self.launched);
+            launched
+                .get(session)
+                .is_some_and(|launcher| lock(&self.launchers).contains_key(launcher))
+        };
+        Facts {
+            version: env!("CARGO_PKG_VERSION").into(),
+            update: self.update(),
+            subagents: engine.subagents(),
+            restartable: engine.agents_where(is_waiting),
+        }
+    }
+
+    fn update(&self) -> Option<Update> {
+        let update = lock(&self.update);
+        match update.as_ref()? {
+            (Update::Running, since) if since.elapsed() > UPDATE_LIMIT => {
+                Some(Update::Failed(Failure::from(&DaemonError::UpdateSilent)))
+            }
+            (update, _) => Some(update.clone()),
+        }
+    }
+
+    fn set_update(&self, update: Update) {
+        *lock(&self.update) = Some((update, Instant::now()));
+    }
+}
+
+/// Installs the newest release on some machines, or on all.
+pub(crate) fn update(hub: &Hub, mut machines: Vec<Label>) -> Result<(), DaemonError> {
+    if machines.is_empty() {
+        let all = hub.with(|active| Ok::<_, DaemonError>(active.engine.machines()))?;
+        machines = all.into_iter().map(|(_, name)| name).collect();
+    }
+    let here = hub.update(|engine| engine.order(&machines, &Order::Update, now()))?;
+    if here {
+        update_this(hub);
+    }
+    Ok(())
+}
+
+fn update_this(hub: &Hub) {
+    if matches!(hub.fleet.update(), Some(Update::Running)) {
+        return;
+    }
+    let started = match &hub.fleet.updater {
+        Some(updater) => updater().map_err(|error| DaemonError::UpdateStart(error.to_string())),
+        None => Err(DaemonError::UpdateStart("it is not installed here".into())),
+    };
+    hub.fleet.set_update(match started {
+        Ok(()) => Update::Running,
+        Err(error) => {
+            hub.problem(&error);
+            Update::Failed(Failure::from(&error))
+        }
+    });
+    hub.changed();
+}
+
+pub(crate) fn update_ended(hub: &Hub, failure: Option<Failure>) {
+    hub.fleet
+        .set_update(failure.map_or(Update::Current, Update::Failed));
+    hub.changed();
+}
+
+pub(crate) fn restart(hub: &Hub, agent: &Address) -> Result<(), DaemonError> {
+    let order = Order::Restart(agent.agent.clone());
+    let known = hub.with(|active| {
+        let engine = &active.engine;
+        let id = engine.find_agent(agent)?;
+        let facts = if id == engine.id() {
+            Some(hub.fleet.own(engine))
+        } else {
+            hub.fleet.of(id)
+        };
+        Ok::<_, DaemonError>(facts)
+    })?;
+    let can = known.is_some_and(|facts| facts.restartable.contains(&agent.agent));
+    if !can {
+        return Err(DaemonError::NotRestartable(agent.clone()));
+    }
+    let machines = [agent.machine.clone()];
+    if hub.update(|engine| engine.order(&machines, &order, now()))? {
+        restart_here(hub, &agent.agent);
+    }
+    Ok(())
+}
+
+fn restart_here(hub: &Hub, agent: &Label) {
+    let session = hub.with(|active| Ok::<_, DaemonError>(active.engine.session_named(agent)));
+    let Ok(Some(session)) = session else { return };
+    let launcher = lock(&hub.fleet.launched).get(&session).cloned();
+    if let Some(launcher) = launcher
+        && let Some(waiting) = lock(&hub.fleet.launchers).get(&launcher)
+    {
+        waiting.send_modify(|count| *count += 1);
+    }
+}
+
+/// Does what other machines asked for since the last time.
+pub(crate) fn carry_out(hub: &Hub) {
+    let orders = hub.with(|active| Ok::<_, DaemonError>(active.engine.take_orders(now())));
+    for (order, age) in orders.unwrap_or_default() {
+        match order {
+            Order::Update => update_this(hub),
+            Order::Restart(agent) if age < RESTART_WITHIN_MILLIS => restart_here(hub, &agent),
+            Order::Restart(_) => {}
+        }
+    }
+}
+
+pub(crate) fn launched(hub: &Hub, session: String, launcher: String) {
+    let mut launched = lock(&hub.fleet.launched);
+    let launchers = lock(&hub.fleet.launchers);
+    launched.retain(|_, launcher| launchers.contains_key(launcher));
+    drop(launchers);
+    launched.insert(session, launcher);
+    drop(launched);
+    hub.changed();
+}
+
+/// Answers a `murmur claude` once its Claude has to start again.
+pub(crate) async fn wait(
+    hub: &Hub,
+    lines: &mut Lines<Stream>,
+    launcher: String,
+) -> Result<(), ClientError> {
+    let mut asked = {
+        let mut launchers = lock(&hub.fleet.launchers);
+        let waiting = launchers.entry(launcher.clone()).or_default();
+        waiting.subscribe()
+    };
+    hub.changed();
+    let result = tokio::select! {
+        _ = asked.changed() => {
+            let session = {
+                let launched = lock(&hub.fleet.launched);
+                let mut all = launched.iter();
+                all.find(|(_, by)| **by == launcher).map(|(session, _)| session.clone())
+            };
+            write(lines, &Reply::Restart { claude_session: session }).await
+        }
+        // The process ended, or has nothing to wait for.
+        _ = lines.read::<Request>() => Err(ClientError::Disconnected),
+    };
+    lock(&hub.fleet.launchers).remove(&launcher);
+    hub.changed();
+    result
+}

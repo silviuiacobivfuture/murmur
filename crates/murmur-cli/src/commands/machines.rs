@@ -1,7 +1,7 @@
 //! `murmur machines`.
 
 use murmur_core::Label;
-use murmur_proto::{Request, Status};
+use murmur_proto::{MachineInfo, Request, Status, Update};
 
 use super::{NO_SESSION, Outcome, finish};
 use crate::{
@@ -10,8 +10,8 @@ use crate::{
     daemon::Daemon,
     error::exit,
     look::{Look, Tone, machine_state},
-    table::{cell, column, state_cell, table},
-    text::count,
+    table::{Cell, cell, column, state_cell, table},
+    text::{clean, count},
 };
 
 pub async fn run(env: &mut Env, command: Option<Machines>) -> Outcome {
@@ -55,6 +55,38 @@ pub async fn run(env: &mut Env, command: Option<Machines>) -> Outcome {
     }
 }
 
+/// Asks machines to install the newest release. All of them if none is named.
+pub async fn update(env: &mut Env, machines: &[String]) -> Outcome {
+    let machines: Vec<Label> = machines
+        .iter()
+        .map(|name| name.parse())
+        .collect::<Result<_, _>>()?;
+    let mut daemon = Daemon::connect(env).await?;
+    let status = daemon.status().await?;
+    let request = Request::Update {
+        machines: machines.clone(),
+    };
+    daemon.perform(env, &request).await?;
+    let is_wanted = |name: &Label| machines.is_empty() || machines.contains(name);
+    let mut lines = Vec::new();
+    for machine in status.machines.iter().filter(|m| is_wanted(&m.name)) {
+        let name = &machine.name;
+        lines.push(match (&machine.facts, machine.online) {
+            (_, false) => format!("{name} is offline, and updates when it is back."),
+            (None, true) => {
+                format!("{name} is too old for this. Run `murmur update` there once, by hand.")
+            }
+            (Some(facts), true) => {
+                let version = clean(&facts.version);
+                format!("{name} runs {version} and looks for a newer version now.")
+            }
+        });
+    }
+    lines.push("Follow it with `murmur machines`.".into());
+    env.print(&lines.join("\n"))?;
+    Ok(exit::OK)
+}
+
 pub fn view(look: &Look, status: &Status) -> String {
     let rows: Vec<_> = status
         .machines
@@ -64,6 +96,7 @@ pub fn view(look: &Look, status: &Status) -> String {
             vec![
                 cell(Tone::Strong, machine.name.as_str()),
                 state_cell(machine_state(machine)),
+                version(machine),
                 count(machine.agents.len(), "agent", "agents").into(),
                 cell(Tone::Quiet, delay.map_or(String::new(), round_trip)),
                 match machine.queued {
@@ -76,11 +109,31 @@ pub fn view(look: &Look, status: &Status) -> String {
     let columns = [
         column("MACHINE"),
         column("STATE"),
+        column("MURMUR").optional(4),
         column("AGENTS").optional(2),
         column("DELAY").optional(3),
         column("MESSAGES").optional(1),
     ];
     table(look, &columns, &rows)
+}
+
+/// Its version, and what became of an update.
+fn version(machine: &MachineInfo) -> Cell {
+    let Some(facts) = &machine.facts else {
+        return match machine.online {
+            true => cell(Tone::Warn, "0.1.1 or older"),
+            false => "".into(),
+        };
+    };
+    let version = clean(&facts.version);
+    match &facts.update {
+        Some(Update::Running) => cell(Tone::Warn, format!("{version}, updating")),
+        Some(Update::Failed(failure)) => cell(
+            Tone::Bad,
+            format!("{version}, update failed: {}", clean(&failure.message)),
+        ),
+        Some(Update::Current) | None => cell(Tone::Quiet, version),
+    }
 }
 
 fn round_trip(micros: u64) -> String {

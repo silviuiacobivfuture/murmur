@@ -1,0 +1,64 @@
+//! Updates that another machine or the window asked for.
+
+use std::process::{Command as Process, Stdio};
+
+use murmur_client::Client;
+use murmur_proto::{Failure, Request};
+
+/// Marks an update that the daemon started, which wants to know its end.
+pub const ASKED: &str = "asked";
+
+/// Starts `murmur update` so that it survives the daemon, which it restarts.
+pub fn start() -> std::io::Result<()> {
+    let program = std::env::current_exe()?;
+    let flag = format!("--{ASKED}");
+    // systemd ends everything a service started when it restarts the service.
+    if std::env::var_os("INVOCATION_ID").is_some() {
+        let status = Process::new("systemd-run")
+            .args(["--user", "--collect", "--quiet", "--"])
+            .arg(&program)
+            .args(["update", &flag])
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .status();
+        if status.is_ok_and(|status| status.success()) {
+            return Ok(());
+        }
+    }
+    let mut process = Process::new(program);
+    process
+        .args(["update", &flag])
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null());
+    #[cfg(unix)]
+    {
+        use std::os::unix::process::CommandExt;
+        // launchd ends the daemon's process group.
+        process.process_group(0);
+    }
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        const NO_WINDOW: u32 = 0x0800_0000;
+        const LEAVE_JOB: u32 = 0x0100_0000;
+        // The task scheduler ends the daemon's job. Not every job may be left.
+        process.creation_flags(NO_WINDOW | LEAVE_JOB);
+        if process.spawn().is_ok() {
+            return Ok(());
+        }
+        process.creation_flags(NO_WINDOW);
+    }
+    let mut child = process.spawn()?;
+    // Nobody else would clean up after it if it fails.
+    std::thread::spawn(move || child.wait());
+    Ok(())
+}
+
+/// Tells the daemon how an update ended that did not replace it.
+pub async fn tell(failure: Option<Failure>) {
+    if let Ok(mut client) = Client::connect(&murmur_client::default_path()).await {
+        let _ = client.request(&Request::UpdateEnded { failure }).await;
+    }
+}

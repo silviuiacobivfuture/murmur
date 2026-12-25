@@ -1,9 +1,9 @@
 //! Questions, reasons and permissions between two real daemons.
 
 use murmur_client::ClientError;
-use murmur_proto::{Delivery, EntryId, Event, Reply, Request, Secret, Sender};
+use murmur_proto::{Delivery, EntryId, Event, Item, Reply, Request, Secret, Sender};
 
-use crate::common::{Machine, items, pair};
+use crate::common::{Machine, PATIENCE, items, pair};
 
 fn send(from: Sender, to: &str, together: bool) -> Request {
     Request::Send {
@@ -69,7 +69,19 @@ async fn the_user_sees_why_and_can_say_what_to_do_instead() {
 async fn agents_work_together_on_a_task_that_allows_it() {
     let (a, b) = agents().await;
     a.ask(send(Sender::User, "one@alpha", true)).await.unwrap();
-    assert_eq!(a.receive("sa").await.len(), 1);
+    let task = a.receive("sa").await[0].id;
+    // The daemon learns just after the agent did that it has the message.
+    let given = async {
+        let newest = || Request::History {
+            before: None,
+            limit: 20,
+        };
+        let is_done = |item: &Item| item.id == task && item.state == Some(Delivery::Delivered);
+        while !items(a.ask(newest()).await.unwrap()).iter().any(is_done) {
+            tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+        }
+    };
+    tokio::time::timeout(PATIENCE, given).await.unwrap();
     sent(&a, send(one(), "two@beta", false)).await;
     let wait = Request::Wait {
         claude_session: "sb".into(),

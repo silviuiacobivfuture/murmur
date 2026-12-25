@@ -86,9 +86,9 @@ something named in the notes.
 | 51 | A message that waits for approval cannot be missed | Done | Allow and Deny are on every page and on the message itself |
 | 52 | Share only answers to my messages, not what I type to an agent | Done | 0.1.0 also shared the start of each prompt and reply as the agent's activity |
 | 53 | The web page looks and works exactly like the window | Not started | It is the window on macOS and Windows, where `murmur ui` opens it in the browser, and on phones. Only Linux with i3 has a native window |
-| 54 | Update every machine from any machine, and cope with different versions | Not started | 0.1.0 cannot be told to update, so each machine needs `murmur update` by hand once |
-| 55 | Restart any connected agent | Not started | Claude Code cannot be restarted from outside in its own terminal, so agents have to be started through murmur for this |
-| 56 | See the subagents of each agent | Not started | Claude Code reports when they start and stop, with their type |
+| 54 | Update every machine from any machine, and cope with different versions | In progress | `murmur update --everywhere` and `--machine`, and in the window, with each machine's version. Machines with 0.1.0 or 0.1.1 need `murmur update` by hand once. The web page follows with 53 |
+| 55 | Restart any connected agent | In progress | For agents started with `murmur claude`, which takes the same options as `claude`. From the window and with `murmur agents restart`. To be tried with a real Claude; the web page follows with 53 |
+| 56 | See the subagents of each agent | In progress | Their type and how long they run, in the window and `murmur agents`. To be tried with a real Claude; the web page follows with 53 |
 | 57 | Choose how each desktop notifies: simple, with buttons, or off | Not started | Simple is the default: it closes by itself, and a click opens the window |
 | 58 | See and answer every request with its context, in every interface | In progress | Window, command line and notifications are done. The web page follows with 53 |
 | 59 | Agents give the user what is needed to decide | Done | `send` needs a reason. Shown wherever the message waits |

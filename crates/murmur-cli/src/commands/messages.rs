@@ -3,7 +3,7 @@
 use std::collections::HashMap;
 
 use murmur_core::{Label, MachineId};
-use murmur_proto::{Attachment, Event, Item, Message, Sender, Status};
+use murmur_proto::{Attachment, Event, Item, Message, Order, Sender, Status};
 
 use super::agents::policy_name;
 use crate::{
@@ -122,6 +122,13 @@ pub fn summary(names: &Names, item: &Item) -> String {
                     )
                 }
                 None => format!("{who} cleared the policy for {target}"),
+            }
+        }
+        Event::Order { machine, order } => {
+            let machine = names.get(*machine);
+            match order {
+                Order::Update => format!("{who} asked {machine} to update murmur"),
+                Order::Restart(agent) => format!("{who} asked to restart {agent}@{machine}"),
             }
         }
         Event::AgentDismissed { machine, agent } => {

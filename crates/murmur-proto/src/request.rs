@@ -6,7 +6,7 @@ use std::{fmt, net::SocketAddr, path::PathBuf};
 use murmur_core::{Address, Label, Policy, Recipient, Timestamp};
 use serde::{Deserialize, Serialize};
 
-use crate::{EntryId, Limits, Sender};
+use crate::{EntryId, Failure, Limits, Sender};
 
 /// Text that must never appear in logs or error messages.
 #[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -143,6 +143,36 @@ pub enum Request {
         /// they wrote the message that the agent worked on.
         #[serde(default)]
         answer: Option<String>,
+    },
+    /// Reported by hooks when an agent starts a subagent, or it ends.
+    Subagent {
+        claude_session: String,
+        id: String,
+        kind: String,
+        running: bool,
+    },
+    /// Installs the newest release on these machines, or on all if empty.
+    Update {
+        machines: Vec<Label>,
+    },
+    /// Reported by an update that a daemon started, unless a new version
+    /// answers instead.
+    UpdateEnded {
+        failure: Option<Failure>,
+    },
+    /// Starts an agent's Claude again. Needs `murmur claude`.
+    RestartAgent {
+        agent: Address,
+    },
+    /// From `murmur claude`: answers with `Reply::Restart` when its Claude
+    /// has to start again.
+    Launch {
+        launcher: String,
+    },
+    /// Reported by a hook of a Claude that `murmur claude` started.
+    Launched {
+        claude_session: String,
+        launcher: String,
     },
     /// Takes the messages that are ready for an agent.
     Receive {

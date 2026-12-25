@@ -115,6 +115,21 @@ The user decides with the reason in view, from any machine and interface.
 - **Orchestrator.** One agent leads the work: the first that joins, until the user
   chooses another. The latest choice wins everywhere. It gives no extra rights.
 
+## Looking after the other machines
+
+- **Facts.** Machines that speak protocol 2 tell each other their version, running
+  subagents, which agents can be restarted, and how an update went. The message is
+  JSON, so later versions can add to it. Older machines are never sent it, and are
+  shown as 0.1.1 or older.
+- **Orders.** `Event::Order` asks a machine to update or to restart an agent. It is
+  carried out once, when it arrives. A machine that was away updates when it is
+  back; a restart older than 10 minutes is dropped. Both need the PIN if one is set.
+- **Updates.** The daemon starts `murmur update` outside its own service, because
+  the update restarts it. Only the newest signed release can be installed this way.
+- **Restarts.** Nothing can restart a program in someone's terminal from outside.
+  `murmur claude` therefore runs Claude Code itself, waits for the daemon, and
+  starts it again with the same options and `--resume`.
+
 ## Reconciliation
 
 - Each machine writes its own append-only log with a gapless sequence number.

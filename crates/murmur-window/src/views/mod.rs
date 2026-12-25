@@ -4,6 +4,7 @@ pub mod approvals;
 pub mod clipboard;
 pub mod composer;
 pub mod conversations;
+pub mod fleet;
 pub mod message;
 pub mod messages;
 pub mod mobile;

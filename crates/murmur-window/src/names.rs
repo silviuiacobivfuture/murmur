@@ -180,6 +180,7 @@ mod tests {
                         since: 0,
                     })
                     .collect(),
+                facts: None,
             }],
             teams: vec![],
             approvals: vec![],

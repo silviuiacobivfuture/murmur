@@ -147,6 +147,7 @@ mod tests {
                     activity: String::new(),
                     since: 0,
                 }],
+                facts: None,
             }],
             teams: vec![],
             approvals: vec![],

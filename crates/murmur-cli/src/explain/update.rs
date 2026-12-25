@@ -58,6 +58,24 @@ pub(super) const ENTRIES: &[Explanation] = &[
         ],
     ),
     entry(
+        "update.start",
+        "A daemon was asked to update, but could not start the update. The error names the reason.",
+        &["Run `murmur update` in a terminal on that machine."],
+    ),
+    entry(
+        "update.silent",
+        "A daemon started an update that never said how it ended.",
+        &["Run `murmur update` in a terminal on that machine."],
+    ),
+    entry(
+        "agent.not_restartable",
+        "Nothing can restart a program in somebody's terminal from outside, so murmur has to be the one that starts Claude.",
+        &[
+            "Start agents with `murmur claude` instead of `claude`. It takes the same options.",
+            "To move a running one, end it and use `murmur claude --continue` in the same folder.",
+        ],
+    ),
+    entry(
         "update.io",
         "A file in the program's folder could not be read or written. The error names it and the reason.",
         &["Check the folder and the disk, then try again."],

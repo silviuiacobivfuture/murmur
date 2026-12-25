@@ -8,6 +8,7 @@ mod common;
 
 mod daemons;
 mod files;
+mod fleet;
 mod removal;
 mod secrets;
 mod setup;

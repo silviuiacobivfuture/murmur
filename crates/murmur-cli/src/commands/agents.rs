@@ -1,7 +1,7 @@
 //! `murmur agents`.
 
 use murmur_core::{Address, Policy, PolicySource, Resolved};
-use murmur_proto::{AgentInfo, MachineInfo, Request, Status};
+use murmur_proto::{AgentInfo, MachineInfo, Request, Status, Subagent};
 
 use super::{NO_SESSION, Outcome, finish, when_back};
 use crate::{
@@ -39,6 +39,17 @@ pub async fn run(env: &mut Env, command: Option<Agents>) -> Outcome {
         let reply = daemon.perform(env, &request).await?;
         return finish(env, &reply, &done);
     }
+    if let Some(Agents::Restart { agent, yes }) = command {
+        let agent: Address = agent.parse()?;
+        if !yes.yes {
+            env.note("What it is doing now is interrupted. It then continues the conversation.");
+        }
+        env.confirm(&format!("Restart {agent}?"), yes.yes)?;
+        let done = format!("Restarting {agent}.");
+        let request = Request::RestartAgent { agent };
+        let reply = daemon.perform(env, &request).await?;
+        return finish(env, &reply, &done);
+    }
     if env.json {
         env.print_json(&list(&status))?;
         return Ok(exit::OK);
@@ -64,6 +75,7 @@ fn list(status: &Status) -> serde_json::Value {
                     "machine_online": machine.online || machine.is_this,
                     "state": agent_state(machine, agent).1,
                     "orchestrator": is_orchestrator(status, machine, agent),
+                    "subagents": subagents(machine, agent),
                     "agent": agent,
                 })
             })
@@ -89,7 +101,7 @@ pub fn view(look: &Look, status: &Status) -> String {
                 format!("{}@{}{role}", agent.name, machine.name).into(),
                 state_cell(state),
                 cell(Tone::Quiet, look.since(agent.since)),
-                clean(&agent.activity).into(),
+                doing(machine, agent).into(),
                 policy_text(agent.policy).into(),
                 cell(Tone::Quiet, folder(machine, &agent.folder)),
             ]
@@ -108,6 +120,32 @@ pub fn view(look: &Look, status: &Status) -> String {
         column("FOLDER").flexible().optional(5),
     ];
     table(look, &columns, &rows)
+}
+
+fn subagents<'a>(machine: &'a MachineInfo, agent: &AgentInfo) -> &'a [Subagent] {
+    let facts = machine.facts.as_ref();
+    let all = facts.and_then(|facts| facts.subagents.get(&agent.name));
+    all.map_or(&[], Vec::as_slice)
+}
+
+/// Its activity, and the subagents that work for it, such as "2 Explore".
+fn doing(machine: &MachineInfo, agent: &AgentInfo) -> String {
+    let mut kinds: Vec<(&str, usize)> = Vec::new();
+    for one in subagents(machine, agent) {
+        match kinds.iter_mut().find(|(kind, _)| *kind == one.kind) {
+            Some((_, count)) => *count += 1,
+            None => kinds.push((&one.kind, 1)),
+        }
+    }
+    let activity = clean(&agent.activity);
+    if kinds.is_empty() {
+        return activity;
+    }
+    let kinds: Vec<_> = kinds
+        .into_iter()
+        .map(|(kind, count)| format!("{count} {}", clean(kind)))
+        .collect();
+    format!("[subagents: {}] {activity}", kinds.join(", "))
 }
 
 fn is_orchestrator(status: &Status, machine: &MachineInfo, agent: &AgentInfo) -> bool {

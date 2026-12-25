@@ -8,7 +8,9 @@ use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use crate::AgentInfo;
 
 /// Raised only for changes that older versions cannot read.
-pub const PROTOCOL: u16 = 1;
+pub const PROTOCOL: u16 = 2;
+/// The first protocol with `PeerMessage::Facts`.
+pub const FACTS_PROTOCOL: u16 = 2;
 /// The oldest protocol this version still speaks.
 pub const OLDEST_PROTOCOL: u16 = 1;
 
@@ -116,6 +118,9 @@ pub enum PeerMessage {
     /// Where the sender reaches other members, for machines that cannot find
     /// each other. Only a hint: the key is checked on connecting.
     Addresses(Vec<(MachineId, SocketAddr)>),
+    /// `Facts` as JSON, so that later versions can add to them. Only for
+    /// machines that speak `FACTS_PROTOCOL`. Replaces the previous ones.
+    Facts(String),
 }
 
 /// First message on a stream that asks for a file. The answer is a `FileAnswer`
