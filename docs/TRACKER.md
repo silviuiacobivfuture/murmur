@@ -95,7 +95,7 @@ something named in the notes.
 | 60 | Steer agents: deny with a reason, add instructions, answer their questions | In progress | A note with Allow or Deny, and questions with suggested answers. The web page follows with 53 |
 | 61 | Allow agents to work together on one request without asking, on by default when I write to an agent | In progress | The switch next to Send, and `--ask-each`. The web page follows with 53 |
 | 62 | One orchestrator for each session: the first agent, movable from any machine and interface | In progress | Window and `murmur agents orchestrator`. The web page follows with 53 |
-| 63 | Every command also works inside Claude Code | Not started | Decisions only when the user types them |
+| 63 | Every command also works inside Claude Code | Done | `/murmur approvals`, `/murmur send …` and so on. Only what you type yourself runs, once. Commands that ask for a password or PIN stay in the terminal |
 
 ## Waiting for a look on real machines
 

@@ -165,6 +165,30 @@ fn a_session_works_from_setup_to_leaving() {
     let skill = skill.env("CLAUDE_CODE_SESSION_ID", "s1").output().unwrap();
     assert!(text(&skill.stdout).contains("login-fix@desk"), "{skill:?}");
 
+    // Every command works there, but only when the user types it.
+    let type_in_claude = |words: &str| {
+        let prompt = json!({"prompt": format!("/murmur {words}")});
+        assert!(home.hook("user-prompt-submit", prompt).status.success());
+        let run = || {
+            let mut skill = home.command(&["skill"]);
+            let skill = skill
+                .env("CLAUDE_CODE_SESSION_ID", "s1")
+                .env("CLAUDECODE", "1");
+            text(&skill.output().unwrap().stdout)
+        };
+        let shown = run();
+        assert!(run().contains("error[skill.not_typed]"));
+        shown
+    };
+    let help = type_in_claude("help");
+    assert!(help.contains("approvals"), "{help}");
+    assert!(type_in_claude("policy set login-fix@desk auto").contains("login-fix"));
+    let agents = type_in_claude("agents");
+    assert!(agents.contains("login-fix"), "{agents}");
+    assert!(type_in_claude("send nobody@desk \"Don't\"").contains("error["));
+    assert!(type_in_claude("pin set").contains("error[skill.terminal]"));
+    assert!(type_in_claude("status").contains("login-fix@desk"));
+
     // A message from the user wakes the idle agent through the waiting hook.
     let mut wait = home.command(&["hook", "wait"]);
     let mut wait = wait.stdin(Stdio::piped()).spawn().unwrap();

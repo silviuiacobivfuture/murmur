@@ -11,6 +11,7 @@ pub enum AgentError {
     /// Not started by Claude Code, or by a version that does not say which
     /// instance it is.
     NoInstance,
+    NotTyped,
     Timeout,
     UnexpectedReply,
     Arguments(String),
@@ -59,6 +60,7 @@ impl fmt::Display for AgentError {
         match self {
             Self::Client(error) => error.fmt(f),
             Self::Core(error) => error.fmt(f),
+            Self::NotTyped => f.write_str("no /murmur command was typed just now"),
             Self::NoInstance => f.write_str("murmur cannot tell which Claude instance this is"),
             Self::Timeout => f.write_str("the murmur daemon did not answer in time"),
             Self::UnexpectedReply => f.write_str("the murmur daemon gave an unexpected answer"),
@@ -83,6 +85,7 @@ impl Diagnostic for AgentError {
         match self {
             Self::Client(error) => error.code(),
             Self::Core(error) => error.code(),
+            Self::NotTyped => "skill.not_typed",
             Self::NoInstance => "claude.no_instance",
             Self::Timeout => "daemon.timeout",
             Self::UnexpectedReply => "daemon.unexpected_reply",
@@ -103,6 +106,10 @@ impl Diagnostic for AgentError {
         match self {
             Self::Client(error) => error.why(),
             Self::Core(error) => error.why(),
+            Self::NotTyped => {
+                "murmur only runs what the user types after /murmur, and its hook saw nothing"
+                    .into()
+            }
             Self::NoInstance => "CLAUDE_CODE_SESSION_ID is not set".into(),
             Self::Timeout => "it may be busy; the request may still take effect".into(),
             Self::UnexpectedReply => "the daemon may be an older or newer version".into(),
@@ -127,6 +134,10 @@ impl Diagnostic for AgentError {
         match self {
             Self::Client(error) => return error.fix(),
             Self::Core(error) => return error.fix(),
+            Self::NotTyped => {
+                "type the command again; if it repeats, run `murmur plugin install` and start a new \
+                 Claude session"
+            }
             Self::NoInstance => "ask the user to run /murmur in this Claude instance",
             Self::Timeout => "check the result with `murmur history` before trying again",
             Self::UnexpectedReply => "run `murmur service restart`",

@@ -51,6 +51,10 @@ impl Extra {
             run: Box::new(|matches| Box::pin(run(matches))),
         }
     }
+
+    pub fn name(&self) -> &str {
+        self.command.get_name()
+    }
 }
 
 /// Runs one command and returns the process's exit code. `args` starts with
@@ -100,6 +104,11 @@ fn handles_secrets(args: &[OsString]) -> bool {
         (!arg.starts_with('-')).then_some(arg)
     });
     matches!(command, Some("setup" | "join" | "session" | "pin"))
+}
+
+/// Whether this is the name of one of the commands here.
+pub fn is_command(name: &str) -> bool {
+    args::Cli::command().find_subcommand(name).is_some()
 }
 
 /// Handles help and version requests, and arguments that make no sense.
