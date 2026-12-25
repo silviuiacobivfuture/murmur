@@ -116,6 +116,22 @@ impl Use {
     }
 }
 
+/// A pair in which the receiver has the smaller ID. A start may read the log in
+/// the order of the IDs, and then finds reports before their messages, which is
+/// the harder case.
+async fn reports_first() -> (Machine, Machine) {
+    loop {
+        let (mut a, mut b) = pair().await;
+        let machines = a.status().await.machines;
+        let (this, other): (Vec<_>, Vec<_>) = machines.iter().partition(|m| m.is_this);
+        if other[0].id < this[0].id {
+            return (a, b);
+        }
+        a.stop().await;
+        b.stop().await;
+    }
+}
+
 /// Runs the real test with the setting that the installed service has.
 #[test]
 fn long_use_does_not_pile_up_and_rest_costs_nothing() {
@@ -132,7 +148,7 @@ async fn soak() {
     let seconds = std::env::var("MURMUR_SOAK_SECONDS").ok();
     let seconds = seconds.map_or(20, |s| s.parse().unwrap());
     let phase = Duration::from_secs(seconds) / 2;
-    let (a, b) = pair().await;
+    let (a, b) = reports_first().await;
     b.enable("sb", "Two").await;
     let scope = Scope::Machine("beta".parse().unwrap());
     let policy = Some(Policy::Auto);
