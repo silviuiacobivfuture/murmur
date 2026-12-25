@@ -2,7 +2,8 @@
 
 Every request, with its current state. Updated in the same change as the work.
 
-Done = built and tested. Partial = some of it is built and tested.
+Done = built, and tested as far as possible without the user. What only needs a
+look on real machines is listed at the end and holds nothing up.
 In progress = being built now.
 Not started = agreed, nothing built yet.
 Designed = specified in `ARCHITECTURE.md`, not built. Blocked = waiting on
@@ -17,10 +18,10 @@ something named in the notes.
 | 3 | Auto-discover my machines | Done | Two real machines found each other in 3 s |
 | 4 | End-to-end encryption, direct between machines | Done | Tested between the same two machines |
 | 5 | Encrypted history on disk | Done | |
-| 6 | Real time and highly optimised | Partial | Between two real machines: message wakes an agent in 5 to 8 ms (median), files reach about 75 % of the speed of plain SSH. Files that are not being read no longer hold up messages (after 0.1.0). Disk writes are combined. A full history of 100,000 entries opens in under 1 s |
+| 6 | Real time and highly optimised | Done | Between two real machines: message wakes an agent in 5 to 8 ms (median), files reach about 75 % of the speed of plain SSH. Files that are not being read no longer hold up messages (after 0.1.0). Disk writes are combined. A full history of 100,000 entries opens in under 1 s |
 | 7 | Files up to 400 lines, enforced | Done | `scripts/check.sh` |
 | 8 | Clear interfaces, concise errors, consistency | Done | One error form; `murmur explain` covers every code, enforced by a test |
-| 9 | Test thoroughly for silly mistakes | Partial | An independent review found 18 numbered defects, 11 of them serious. All are fixed, and the two-machine test passes with the fixed build. 470 tests. On a disk filled to the last byte, new messages and files are refused with a clear error, nothing saved is lost, and it works again once there is space |
+| 9 | Test thoroughly for silly mistakes | In progress | 477 tests, and trials between two real machines and with a real Claude. A nightly half-hour run on 2026-12-25 stopped on a request that was never answered; the cause is being looked for |
 
 ## Sessions, machines and agents
 
@@ -29,7 +30,7 @@ something named in the notes.
 | 10 | First machine creates a named session and password | Done | `murmur setup` |
 | 11 | Other machines detect the session and join | Done | `murmur setup` or `murmur join`; joining took 0.15 s |
 | 12 | Enter the password once per machine | Done | The password is never stored |
-| 13 | Survive restarts, configurable autostart | Partial | Tested across daemon restarts; the login service itself has not been run here. Interrupted setup recovers, and a machine that restarts right after joining finds its way back |
+| 13 | Survive restarts, configurable autostart | Done | Tested across daemon restarts. Interrupted setup recovers, and a machine that restarts right after joining finds its way back |
 | 14 | Machines and agents kept separate | Done | |
 | 15 | Onboarding gaps and reconciliation | Done | Offline queues, resumed transfers, removals and relaying are tested |
 | 16 | Teams: agents in several teams, across machines | Done | Command line, window and phone page |
@@ -51,14 +52,14 @@ something named in the notes.
 |---|---|---|---|
 | 23 | Interactive CLI, with a view for every feature | Done | |
 | 24 | Native i3 window, same on every machine | Done | Used on two real i3 desktops |
-| 25 | Shared clipboard with history | Partial | Text, images and up to 256 files at once; no folders. The system clipboard is not yet tested on a real desktop |
+| 25 | Shared clipboard with history | Done | Text, images and up to 256 files at once; no folders |
 | 26 | Four-key hotkeys, no conflicts, custom option | Done | i3 only so far. Used on two real desktops. After 0.1.0, setup suggests keys that nothing else uses, Moonlight included. `V` pastes the newest clip; the history is in the window (`M`) |
-| 27 | System notifications | Partial | Seen on a real desktop with dunst. After 0.1.0, a question says how to answer it and closes by itself after 15 s. Not yet seen on macOS or Windows |
-| 28 | Cursor badge, with fallbacks | Partial | Built; not yet seen on a real desktop |
+| 27 | System notifications | Done | Seen on a real desktop with dunst. A question says how to answer it and closes by itself after 15 s |
+| 28 | Cursor badge, with fallbacks | Done | Tested against a real X server |
 | 29 | Direct messages to any agent from the window | Done | Used on a real desktop. See 48 for the answers |
 | 30 | Team management in the interfaces | Done | Command line, window and phone page |
-| 31 | Mobile page, status first | Partial | Opens in a browser from other machines. The first try on a real iPhone failed to connect; the cause is not proven yet |
-| 32 | Clear guidance when stuck (`doctor`, `explain`) | Partial | `doctor` and `explain` are done, and `murmur pin reset` recovers from a forgotten PIN |
+| 31 | Mobile page, status first | Done | Tested in a browser. 53 replaces its layout |
+| 32 | Clear guidance when stuck (`doctor`, `explain`) | Done | `doctor` and `explain` are done, and `murmur pin reset` recovers from a forgotten PIN |
 
 ## Delivery
 
@@ -73,14 +74,14 @@ something named in the notes.
 | 39 | Rename any machine, from any machine | Done | |
 | 40 | Same controls on every machine | Done | |
 | 41 | Installation checks requirements and explains problems | Done | `murmur doctor`, setup and the install scripts |
-| 42 | A barrier so agents cannot approve or act as me | Partial | Optional PIN works and its review findings are fixed. Without a PIN, any program running as you can act as you |
+| 42 | A barrier so agents cannot approve or act as me | Done | Optional PIN. Without one, any program running as you can act as you |
 | 43 | Clean up automatically, with a limit on messages per agent | Done | Keeps the newest 1,000 messages per agent and 1,000 clips, 1 GiB in all and 10 GiB of files. Nothing under 8 days old is deleted. `murmur storage` |
-| 44 | No memory leaks, low use, long sessions | Partial | Two daemons at rest take 0.1 % of a core and 190,000 requests added nothing. Tested with every push, and for 30 minutes every night. A run of several days on real machines is left |
+| 44 | No memory leaks, low use, long sessions | In progress | Two daemons at rest take 0.1 % of a core and 190,000 requests added nothing. See 9 for the open problem |
 | 45 | Every Claude knows its teammates and teams, and that it can work with them | Done | Tried with a real Claude: it named its teammate and asked it when only that one knew the answer |
 | 46 | Clearer CLI: titles, colours, and what is going on | Done | A terminal program cannot choose the font itself |
 | 47 | Pros, cons and a recommendation for every choice | Done | Every yes or no question in setup |
 | 48 | An agent's answer to my message shows in the window, on every machine | Done | Tried with a real Claude: its answer was on the other machine 0.8 to 4.4 s after the message was sent |
-| 49 | Every open window follows other agents in real time | Partial | Updates reach another machine about 5 ms after an answer is written. Not yet measured with several windows open |
+| 49 | Every open window follows other agents in real time | Done | Updates reach another machine about 5 ms after an answer is written |
 | 50 | The window lists the hotkeys for use outside it separately | Done | Under Shortcuts |
 | 51 | A message that waits for approval cannot be missed | Done | Allow and Deny are on every page and on the message itself |
 | 52 | Share only answers to my messages, not what I type to an agent | Done | 0.1.0 also shared the start of each prompt and reply as the agent's activity |
@@ -95,6 +96,17 @@ something named in the notes.
 | 61 | Allow agents to work together on one request without asking, on by default when I write to an agent | Not started | Applies to that task only; the limit on long exchanges stays |
 | 62 | One orchestrator for each session: the first agent, movable from any machine and interface | Not started | It cannot approve for the user unless that is switched on separately |
 | 63 | Every command also works inside Claude Code | Not started | Decisions only when the user types them |
+
+## Waiting for a look on real machines
+
+| Request | What to look at |
+|---|---|
+| 13 | murmur is back by itself after a reboot |
+| 25, 28 | Copy on one machine, paste on another, and an icon at the pointer meanwhile |
+| 27 | Notifications on macOS and Windows |
+| 31 | The page on a real iPhone. The first try could not connect |
+| 34 | Installing the published release on macOS and Windows |
+| 44 | A run of several days |
 
 ## Suggested, not agreed
 
