@@ -1,7 +1,7 @@
 //! What decides who has access: machines, phones, the page itself, the PIN and
 //! the storage limits. A paired phone writes messages and answers approvals
 //! without the PIN, but for these the daemon asks for it here as well.
-//! Otherwise a lost phone could pair others or lock the user out.
+//! Otherwise a lost phone could pair others or lock the Human out.
 
 use std::{
     collections::HashMap,
@@ -183,7 +183,7 @@ impl Owners {
         Ok(done())
     }
 
-    /// Reads a request of type `T` and asks for it as the user.
+    /// Reads a request of type `T` and asks for it as the Human.
     pub async fn forward<T>(&self, body: &[u8], paired: &Paired) -> Result<Response, WebError>
     where
         T: serde::de::DeserializeOwned + Into<Request>,

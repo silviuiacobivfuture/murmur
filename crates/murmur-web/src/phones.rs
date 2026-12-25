@@ -30,7 +30,7 @@ pub struct Phone {
 }
 
 /// Keeps the list of phones across restarts. The daemon implements it. Calls
-/// may block, and errors are shown to the user as the reason.
+/// may block, and errors are shown to the Human as the reason.
 pub trait PhoneStore: Send + Sync {
     fn load(&self) -> Result<Vec<Phone>, String>;
     /// Replaces the whole list.

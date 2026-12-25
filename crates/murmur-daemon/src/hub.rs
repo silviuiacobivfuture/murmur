@@ -84,7 +84,7 @@ pub(crate) struct Hub {
     pub(crate) door: Arc<Door>,
     /// Held while creating or joining, so that two attempts cannot mix.
     pub(crate) entering: tokio::sync::Mutex<()>,
-    /// Whether the user was told that this machine was removed.
+    /// Whether the Human was told that this machine was removed.
     pub(crate) told_removed: AtomicBool,
     /// The newest wait of each agent. An older one gives up.
     pub(crate) waits: Mutex<HashMap<String, u64>>,

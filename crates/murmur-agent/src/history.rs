@@ -10,7 +10,7 @@ const EXCERPT: usize = 1_500;
 
 /// Why a message must stay hidden from `me`, or `None` if it may be read.
 ///
-/// History holds messages the user has not approved, or has rejected. Reading
+/// History holds messages the Human has not approved, or has rejected. Reading
 /// them here would go around that decision.
 pub(crate) fn visible(item: &Item, message: &Message, me: &Address) -> Option<&'static str> {
     let is_mine = item.machine == me.machine
@@ -78,12 +78,12 @@ fn entry(item: &Item, max: usize, me: &Identity) -> String {
         }
         Event::Answer(answer) => {
             let from = format!("{}@{}", answer.from, item.machine);
-            // What the user and another agent talk about is between them.
+            // What the Human and another agent talk about is between them.
             if me.address.to_string() != from {
                 return String::new();
             }
             let shown = text::block(&answer.text, max);
-            return format!("{sent}: you answered the user\n{}\n", shown.text);
+            return format!("{sent}: you answered the Human\n{}\n", shown.text);
         }
         Event::ClipFiles(files) => return clip(frame::attachments(files)),
         Event::Order { .. } => return String::new(),
@@ -98,7 +98,7 @@ fn entry(item: &Item, max: usize, me: &Identity) -> String {
             }
             let shown = text::block(&question.text, max);
             let id = ids::short(item.id);
-            return format!("{sent}: you asked the user, id {id}\n{}\n", shown.text);
+            return format!("{sent}: you asked the Human, id {id}\n{}\n", shown.text);
         }
         Event::Orchestrator { machine: id, agent } => {
             format!("{agent}@{} became the orchestrator", machine(*id))

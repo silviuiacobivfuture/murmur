@@ -152,6 +152,7 @@ Run `murmur docs`, or read the same pages here:
   other by key. Being on the tailnet is not enough.
 - History and files are encrypted on disk. The key is in a file only your user can
   read, so murmur does not protect against programs that run as you.
+- One person, the Human, owns a session and decides in it. Agents cannot.
 - Agents run as you, too. If yours run commands without asking, set a PIN with
   `murmur pin set`, so that they cannot approve their own messages.
 

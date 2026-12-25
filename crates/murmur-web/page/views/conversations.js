@@ -9,7 +9,7 @@ const talk = {
   filter: '',
   // By recipient: { text, files, reply, sending, askEach }.
   drafts: new Map(),
-  // By message or question: what the user adds to the answer.
+  // By message or question: what the Human adds to the answer.
   notes: new Map(),
   // Messages that are shown in full.
   expanded: new Set(),

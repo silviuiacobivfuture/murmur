@@ -103,7 +103,7 @@ async function loadHistory(before) {
 }
 
 function loadOlder() {
-  // After an error it is up to the user to try again.
+  // After an error it is up to the Human to try again.
   if (log.loading || log.failure || !isOnline() || !hasOlder()) return;
   loadHistory(log.sorted[0].timestamp);
 }

@@ -130,7 +130,7 @@ pub async fn status(env: &Env) -> Result<Status, Failure> {
     status.await.map_err(|error| Failure::from(&error))
 }
 
-/// Asks the daemon as the user, who types the PIN if there is one.
+/// Asks the daemon as the Human, who types the PIN if there is one.
 pub async fn ask(env: &mut Env, request: &Request) -> Result<Reply, Failure> {
     let reply = async {
         let mut daemon = daemon::Daemon::connect(env).await?;

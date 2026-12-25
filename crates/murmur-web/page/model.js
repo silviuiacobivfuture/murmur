@@ -1,4 +1,4 @@
-// What the page knows about the session, and what the user has open.
+// What the page knows about the session, and what the Human has open.
 
 const VIEWS = [
   ['Overview', 'SQUARES_FOUR'],
@@ -72,7 +72,7 @@ function moved(transfer) {
   }
 }
 
-// Keeps whatever the user has open or written with an agent that has a new name.
+// Keeps whatever the Human has open or written with an agent that has a new name.
 function renamed(rename) {
   renameTalk(rename);
   const follow = (action) => { if (action.kind === 'send') action.to = rename(action.to); };

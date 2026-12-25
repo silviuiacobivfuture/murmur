@@ -269,8 +269,9 @@ async fn handle(
             why,
             options,
         } => {
-            let ask =
-                |engine: &mut Engine| engine.ask_user(&claude_session, &text, &why, options, now());
+            let ask = |engine: &mut Engine| {
+                engine.ask_human(&claude_session, &text, &why, options, now())
+            };
             let question = hub.update(ask)?;
             hub.tell(Activity::HistoryChanged);
             Reply::Asked { question }

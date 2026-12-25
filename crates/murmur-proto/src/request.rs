@@ -52,14 +52,14 @@ pub enum Request {
     ChangePassword {
         password: Secret,
     },
-    /// Sets, changes or removes the PIN that protects the user's own actions,
+    /// Sets, changes or removes the PIN that protects the Human's own actions,
     /// for the whole session. Needs the current one, if there is one.
     SetPin {
         current: Option<Secret>,
         new: Option<Secret>,
     },
     /// Replaces or removes a forgotten PIN. The session password shows that
-    /// the user asks.
+    /// the Human asks.
     ResetPin {
         password: Secret,
         new: Option<Secret>,
@@ -107,18 +107,18 @@ pub enum Request {
         text: String,
         files: Vec<PathBuf>,
         reply_to: Option<EntryId>,
-        /// Why an agent sends it, and what happens then. Shown to the user
+        /// Why an agent sends it, and what happens then. Shown to the Human
         /// when they decide about it.
         #[serde(default)]
         why: String,
         #[serde(default)]
         next: String,
-        /// In a message from the user: agents may write to each other about it
+        /// In a message from the Human: agents may write to each other about it
         /// without asking.
         #[serde(default)]
         together: bool,
     },
-    /// Asks the user something for an agent. The answer comes as a message.
+    /// Asks the Human something for an agent. The answer comes as a message.
     AskUser {
         claude_session: String,
         text: String,
@@ -133,13 +133,13 @@ pub enum Request {
     Turn {
         claude_session: String,
         working: bool,
-        /// True if a user started the turn, rather than a message.
+        /// True if a Human started the turn, rather than a message.
         by_user: bool,
         /// `None` keeps the current one.
         activity: Option<String>,
         /// The Claude session's name. A new one renames the agent.
         title: Option<String>,
-        /// What the agent said last, when a turn ends. The user gets it if
+        /// What the agent said last, when a turn ends. The Human gets it if
         /// they wrote the message that the agent worked on.
         #[serde(default)]
         answer: Option<String>,
@@ -246,7 +246,7 @@ pub enum Request {
     SetFastSending {
         enabled: bool,
     },
-    /// How this machine's desktop notifies the user.
+    /// How this machine's desktop notifies the Human.
     SetPopups {
         popups: Popups,
     },

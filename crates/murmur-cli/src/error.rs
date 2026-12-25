@@ -37,7 +37,7 @@ pub enum CliError {
     PinNotSet,
     PinNeedsTerminal,
     NothingToSend,
-    /// Inside Claude Code, where the user is not the one typing.
+    /// Inside Claude Code, where the Human is not the one typing.
     UnnamedAgent,
     File {
         path: PathBuf,
@@ -236,7 +236,7 @@ impl Diagnostic for CliError {
             Self::NothingToSend => "there is no text and no file",
             Self::UnnamedAgent => {
                 "this runs inside Claude Code, and a message without a named agent \
-                 would count as written by the user"
+                 would count as written by the Human"
             }
             Self::UnknownItem { .. } => "it does not exist, or it is no longer listed",
             Self::AmbiguousItem(_) => "short IDs show only the first characters",

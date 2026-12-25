@@ -1,4 +1,4 @@
-// What agents ask the user, with the answers they offer.
+// What agents ask the Human, with the answers they offer.
 
 const openQuestions = () => (state.status ? state.status.questions : []).filter((item) => item.event.question);
 
@@ -36,7 +36,7 @@ function questionCard(item) {
       button('Answer', send, { look: 'primary', blocked: reason || (written.trim() ? null : 'Write an answer first') })));
 }
 
-// What the user adds to a decision, or answers to a question.
+// What the Human adds to a decision, or answers to a question.
 const noteField = (key, hint, submit) => field(`note ${key}`, hint, talk.notes.get(key) || '', (text) => {
   if (text) talk.notes.set(key, text);
   else talk.notes.delete(key);

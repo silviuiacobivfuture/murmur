@@ -16,7 +16,7 @@ use tempfile::NamedTempFile;
 use crate::Outcome;
 
 const LOOK_AGAIN: Duration = Duration::from_millis(500);
-/// For the user to confirm it. The code works for five minutes.
+/// For the Human to confirm it. The code works for five minutes.
 const PATIENCE: Duration = Duration::from_secs(2 * 60);
 
 /// `asked` is false for a click on a notification, which must not make this
@@ -160,7 +160,7 @@ fn show(link: &OsStr) -> std::io::Result<()> {
     }
 }
 
-/// Opens an address with the user's own browser. None of them uses a shell.
+/// Opens an address with the Human's own browser. None of them uses a shell.
 fn opener() -> Command {
     if cfg!(target_os = "macos") {
         Command::new("/usr/bin/open")

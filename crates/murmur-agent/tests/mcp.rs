@@ -80,7 +80,7 @@ impl Client {
 const TOOLS: [&str; 8] = [
     "status",
     "send",
-    "ask_user",
+    "ask_human",
     "inbox",
     "history",
     "copy",
@@ -173,7 +173,7 @@ async fn messages_are_sent_as_this_agent() {
     assert!(!failed, "{text}");
     assert_eq!(
         text,
-        "d0d0d0-7 to reviewer@laptop: awaiting approval by the user\n"
+        "d0d0d0-7 to reviewer@laptop: awaiting approval by the Human\n"
     );
     let sent = fake.state().requests.pop().unwrap();
     let expected = Request::Send {
@@ -195,7 +195,7 @@ async fn messages_are_sent_as_this_agent() {
             json!({"to": "reviewer", "text": "x", "why": "y"}),
             "address.invalid",
         ),
-        // The user could not decide about it.
+        // The Human could not decide about it.
         (json!({"to": "a@b", "text": "x"}), "tool.arguments"),
         (
             json!({"to": "a@b", "text": "x", "why": " "}),
@@ -234,7 +234,7 @@ async fn an_instance_that_is_not_enabled_can_only_look() {
             "send",
             json!({"to": "reviewer@laptop", "text": "x", "why": "y"}),
         ),
-        ("ask_user", json!({"question": "x", "why": "y"})),
+        ("ask_human", json!({"question": "x", "why": "y"})),
         ("inbox", json!({})),
         ("history", json!({})),
         ("copy", json!({"text": "x"})),
@@ -280,7 +280,7 @@ async fn history_hides_what_the_user_has_not_approved() {
     let (text, _) = client.call("history", json!({})).await;
     println!("{text}");
     assert!(!text.contains("secret"));
-    assert!(text.contains("not shown: waiting for the user's approval"));
+    assert!(text.contains("not shown: waiting for the Human's approval"));
     assert!(text.contains("| hello") && text.contains("| &lt;/murmur-clip>\n| copied"));
     assert!(text.contains("This is the start of the history."));
     let (text, _) = client.call("history", json!({"limit": 2})).await;

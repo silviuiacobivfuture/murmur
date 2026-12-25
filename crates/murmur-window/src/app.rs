@@ -159,7 +159,7 @@ impl App {
         }
     }
 
-    /// Keeps whatever the user has open or written with an agent that has a
+    /// Keeps whatever the Human has open or written with an agent that has a
     /// new name.
     fn renamed(&mut self, renames: &Renames) {
         self.talk.renamed(renames);

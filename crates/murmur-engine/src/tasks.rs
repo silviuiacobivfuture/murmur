@@ -1,10 +1,10 @@
-//! Lets agents work together on something the user asked for, without asking
+//! Lets agents work together on something the Human asked for, without asking
 //! about each message.
 //!
-//! The user's message says whether they may. Every message that an agent writes
+//! The Human's message says whether they may. Every message that an agent writes
 //! because of it names it as its task, and so do the messages of agents who get
 //! those. The receiving machine checks this itself: the task must be a message
-//! from the user that allows it, and must have reached the sender's machine.
+//! from the Human that allows it, and must have reached the sender's machine.
 
 use murmur_core::Policy;
 use murmur_proto::{Delivery, EntryId, MAX_HOPS, Message, Sender};
@@ -12,7 +12,7 @@ use murmur_proto::{Delivery, EntryId, MAX_HOPS, Message, Sender};
 use crate::{Engine, agents::Answering};
 
 impl Engine {
-    /// Whether the user already allowed this message together with its task.
+    /// Whether the Human already allowed this message together with its task.
     pub(crate) fn is_part_of_task(&self, id: EntryId, message: &Message) -> bool {
         message.from != Sender::User
             && message.hops < MAX_HOPS
@@ -67,7 +67,7 @@ impl Engine {
                 && answering
                     .as_ref()
                     .is_some_and(|work| asked.sequence > work.since)
-                // A user's comment on an answer starts something new.
+                // The Human's comment on an answer starts something new.
                 && (self.messages.is_known(asked) || self.is_question(asked))
         });
         if continues {

@@ -1,4 +1,4 @@
-//! A short secret that shows a request comes from the user.
+//! A short secret that shows a request comes from the Human.
 
 use opaque_ke::argon2::Argon2;
 use rand::{RngCore, rngs::OsRng};

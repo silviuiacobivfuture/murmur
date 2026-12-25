@@ -83,7 +83,7 @@ pub enum UpdateError {
 }
 
 impl UpdateError {
-    /// Sorts a file error into what the user can do about it.
+    /// Sorts a file error into what the Human can do about it.
     pub(crate) fn file(path: &Path, error: &io::Error) -> Self {
         let path = path.to_path_buf();
         match error.kind() {

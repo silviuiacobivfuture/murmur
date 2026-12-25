@@ -1,6 +1,6 @@
-// Messages that wait for the user's answer.
+// Messages that wait for the Human's answer.
 
-// As in the daemon: from here on agents have talked for long without the user.
+// As in the daemon: from here on agents have talked for long without the Human.
 const MAX_HOPS = 16;
 
 const nextApproval = () => openApprovals().find((item) => !isAnswering(item));

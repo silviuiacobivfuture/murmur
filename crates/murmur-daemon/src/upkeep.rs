@@ -82,7 +82,7 @@ pub(crate) fn fast_sending(engine: &Engine) -> bool {
     stored.is_some_and(|(_, fast)| fast)
 }
 
-/// Makes new connections send the way the user chose.
+/// Makes new connections send the way the Human chose.
 pub(crate) fn apply_sending(hub: &Hub, net: &Endpoint) -> Result<(), DaemonError> {
     // Without a session there is no choice yet.
     let fast = hub.with(|active| Ok::<_, DaemonError>(fast_sending(&active.engine)));

@@ -100,7 +100,7 @@ impl Diagnostic for EngineError {
             Self::EventTooLarge(_) => "its text and file names exceed what machines can exchange",
             Self::Overruled => "a machine set it with a clock at the end of time",
             Self::AlreadyDecided => "it was already answered, possibly on another screen",
-            Self::TooManyQuestions => "the user has not answered the earlier ones yet",
+            Self::TooManyQuestions => "the Human has not answered the earlier ones yet",
             Self::LastMachine => "removal must come from another machine",
             Self::Internal => "this is a bug in murmur",
         }

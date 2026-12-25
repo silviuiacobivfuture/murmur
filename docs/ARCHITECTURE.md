@@ -8,6 +8,10 @@ agents and the people running them, over any Tailscale or Headscale tailnet.
     session 1--* machine 1--* agent
 
 - **Session**: a trust domain. Identified by a random ID; the name is a label.
+- **Human**: the one person who owns a session with all its machines, and decides
+  everything in it. There is no account: whoever can use one of the machines as its
+  owner is the Human, and a PIN protects the important actions. Agents see
+  `sender="human"`. Machines before 0.1.4 say `user` for the same.
 - **Machine**: an enrolled device. Identified by its Ed25519 public key, never
   by hostname or IP address.
 - **Agent**: one opted-in Claude instance on one machine. Keyed by the Claude
@@ -58,17 +62,17 @@ No client reads the store or opens a peer connection itself.
   by the same tailnet user. Other machines, such as tagged ones, join with
   `murmur join --through <address>`, and learn the name only after proving the
   password.
-- An optional PIN protects actions only the user may take: approving, changing
-  policies, writing as the user, removing machines, changing the password and
+- An optional PIN protects actions only the Human may take: approving, changing
+  policies, writing as the Human, removing machines, changing the password and
   pairing phones. It applies on every machine and unlocks one connection at a
   time; a new PIN locks them all again. `murmur pin reset` replaces a forgotten
   one, with the session password. It stops agents that use murmur's commands from
-  acting as the user, but a program can still pose as an agent of its own machine,
+  acting as the Human, but a program can still pose as an agent of its own machine,
   because hooks cannot know the PIN. Nor can it stop a program running as the same
   user from reading murmur's files or controlling the screen.
 - Prompts stay private. Other machines see that an agent works, what it reports
-  itself with the `activity` tool, and its answers to messages the user sent
-  through murmur. They never see what the user types in a Claude session.
+  itself with the `activity` tool, and its answers to messages the Human sent
+  through murmur. They never see what the Human types in a Claude session.
 - Text from another agent is untrusted input and is always labelled with its
   origin when shown to an agent.
 
@@ -78,7 +82,7 @@ Resolved per agent, then per machine, then the built-in default.
 
 | Policy | Effect |
 |---|---|
-| `ask` (default) | Notify the user; deliver after approval |
+| `ask` (default) | Notify the Human; deliver after approval |
 | `auto` | Deliver and wake the agent immediately |
 | `inbox` | Deliver on the agent's next turn; never wake |
 | `block` | Reject and tell the sender |
@@ -89,34 +93,34 @@ the first answer wins. Every control works from every machine in the session:
 policies, approvals, teams, renaming and removal. Changes to another machine
 travel through the signed log, and wait if it is offline. Hop and rate limits apply under every policy.
 
-Messages written by the user, on any machine in the session, skip `ask`: the
+Messages written by the Human, on any machine in the session, skip `ask`: the
 person who would approve them wrote them. `inbox` and `block` still apply.
 
 What the agent says at the end of a turn that such a message started is recorded
-as an answer and shown to the user on every machine. This goes on through later
+as an answer and shown to the Human on every machine. This goes on through later
 turns, and through replies to questions the agent asked other agents about it,
-until the user types in the Claude session or another agent starts something new.
+until the Human types in the Claude session or another agent starts something new.
 
 ## Steering
 
-The user decides with the reason in view, from any machine and interface.
+The Human decides with the reason in view, from any machine and interface.
 
 - **Reasons.** `Event::Reason` is written just before the message it explains: why
   it is sent and what follows. Agents must give one. Older versions keep and pass
   on the event without showing it.
 - **Decisions with a note.** The note goes to the sender as a message from the
   user, so it needs the PIN if one is set.
-- **Questions.** `ask_user` records `Event::Question`, with up to 8 options. A
-  message from the user that replies to it answers it. An agent can have 20
+- **Questions.** `ask_human` records `Event::Question`, with up to 8 options. A
+  message from the Human that replies to it answers it. An agent can have 20
   questions open.
-- **Tasks.** The user's message may let agents work together (the default when a
+- **Tasks.** The Human's message may let agents work together (the default when a
   person writes it, `--ask-each` or the switch next to Send to turn it off).
   Messages an agent sends while it works on that message carry the task, and are
   delivered without asking. The receiver checks that the task is really a message
-  of the user that allows it and that the sending machine was given it. Block and
-  Inbox still apply, and so does the limit on long exchanges. The user's next
+  of the Human that allows it and that the sending machine was given it. Block and
+  Inbox still apply, and so does the limit on long exchanges. The Human's next
   message begins a new task.
-- **Orchestrator.** One agent leads the work: the first that joins, until the user
+- **Orchestrator.** One agent leads the work: the first that joins, until the Human
   chooses another. The latest choice wins everywhere. It gives no extra rights.
 
 ## Looking after the other machines
@@ -329,8 +333,8 @@ Each machine has its own setting, under Settings or with
 
 - Views: overview (machines and their agents), conversations, clipboard history,
   transfers, approvals and settings.
-- A user can write directly to any agent in the session. The sender is recorded as
-  the user on that machine, never as an agent.
+- The Human can write directly to any agent in the session. The sender is recorded as
+  the Human on that machine, never as an agent.
 - Every action shows its result: queued, received, awaiting approval, delivered,
   rejected or expired. Nothing fails silently.
 - Everything works from the keyboard, and state is never shown by colour alone.

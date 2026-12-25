@@ -108,7 +108,7 @@ impl DaemonError {
             Self::Locked => (
                 "control.locked",
                 "this action needs your PIN",
-                "a PIN protects actions that only the user may take",
+                "a PIN protects actions that only the Human may take",
                 "run the command in a terminal, or use the window or your phone",
             ),
             Self::NotOffered => (

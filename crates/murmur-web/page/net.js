@@ -143,7 +143,7 @@ async function reconnect() {
 
 function retryNow() {
   delay = 1000;
-  // After an error it is up to the user to load the history again.
+  // After an error it is up to the Human to load the history again.
   log.failure = null;
   if (state.phase !== 'unpaired') reconnect();
 }

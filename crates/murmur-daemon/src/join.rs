@@ -149,7 +149,7 @@ pub(crate) async fn join(
         .map_err(|_| NetError::Unreachable)?;
     let offered = match described {
         Ok((_, offer)) => Some(Offer::from(offer)),
-        // It does not count this machine as its user's own. The user named it
+        // It does not count this machine as its user's own. The Human named it
         // directly, so the password alone decides.
         Err(DaemonError::NotOffered) => None,
         Err(error) => return Err(error),
@@ -232,7 +232,7 @@ impl From<FoundSession> for Offer {
     }
 }
 
-/// Proves that the user knows the password, and learns the session's founder.
+/// Proves that the Human knows the password, and learns the session's founder.
 /// The exchange also proves that the other machine belongs to a session with
 /// this password, so what it says about the session afterwards can be believed.
 async fn prove(

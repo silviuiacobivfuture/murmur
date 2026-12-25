@@ -50,7 +50,7 @@ function entriesWith(who) {
   return sorted.byName.get(who);
 }
 
-// What an agent tells or asks the user is shown like any message of that agent.
+// What an agent tells or asks the Human is shown like any message of that agent.
 function asMessage(item) {
   const { question } = item.event;
   const answer = question ? { ...question, team: null, to: null } : item.event.answer;

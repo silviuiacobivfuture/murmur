@@ -17,10 +17,10 @@ pub struct Draft {
     pub text: String,
     pub attachments: Vec<Attachment>,
     pub reply_to: Option<EntryId>,
-    /// Why an agent sends it, and what follows, for the user to decide.
+    /// Why an agent sends it, and what follows, for the Human to decide.
     pub why: String,
     pub next: String,
-    /// In a message from the user: agents may write to each other about it
+    /// In a message from the Human: agents may write to each other about it
     /// without asking.
     pub together: bool,
 }

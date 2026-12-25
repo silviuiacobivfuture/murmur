@@ -121,7 +121,7 @@ async fn carry_out(words: &[String]) -> String {
         let output = Command::new(std::env::current_exe()?)
             .args(words)
             .env("MURMUR_NO_TERMINAL", "1")
-            // The user typed this, not Claude.
+            // The Human typed this, not Claude.
             .env_remove("CLAUDECODE")
             .stdin(Stdio::null())
             .kill_on_drop(true)

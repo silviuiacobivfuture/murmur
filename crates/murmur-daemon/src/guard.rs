@@ -1,11 +1,11 @@
-//! The optional PIN that keeps other programs from acting as the user. It is
+//! The optional PIN that keeps other programs from acting as the Human. It is
 //! the same for the whole session, so no machine is a way around it.
 //!
 //! Its limit: hooks and agents cannot know the PIN, so what they need stays
 //! open. That is sending as an agent of this machine, and `Turn`, which can
-//! claim that a user started the turn and so resets the agent's hop limit. An
+//! claim that a Human started the turn and so resets the agent's hop limit. An
 //! agent that runs commands can therefore pose as another local agent, but not
-//! as the user.
+//! as the Human.
 
 use murmur_engine::Engine;
 use murmur_pair::{Attempts, PairError, Verifier, check_pin, hash_pin};
@@ -39,9 +39,9 @@ pub(crate) enum Unlocked {
     Page,
 }
 
-/// Whether only the user may ask for this.
+/// Whether only the Human may ask for this.
 fn is_protected(request: &Request) -> bool {
-    // A note is a message in the user's name, also when it goes with a denial.
+    // A note is a message in the Human's name, also when it goes with a denial.
     if matches!(request, Request::Decide { note, .. } if !note.trim().is_empty()) {
         return true;
     }
@@ -150,7 +150,7 @@ pub(crate) async fn set_pin(
 }
 
 /// For a forgotten PIN. The session password is a stronger secret, which only
-/// the user knows.
+/// the Human knows.
 pub(crate) async fn reset_pin(
     hub: &Hub,
     password: Secret,

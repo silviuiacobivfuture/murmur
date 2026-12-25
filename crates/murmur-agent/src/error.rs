@@ -107,7 +107,7 @@ impl Diagnostic for AgentError {
             Self::Client(error) => error.why(),
             Self::Core(error) => error.why(),
             Self::NotTyped => {
-                "murmur only runs what the user types after /murmur, and its hook saw nothing"
+                "murmur only runs what the Human types after /murmur, and its hook saw nothing"
                     .into()
             }
             Self::NoInstance => "CLAUDE_CODE_SESSION_ID is not set".into(),
@@ -138,7 +138,7 @@ impl Diagnostic for AgentError {
                 "type the command again; if it repeats, run `murmur plugin install` and start a new \
                  Claude session"
             }
-            Self::NoInstance => "ask the user to run /murmur in this Claude instance",
+            Self::NoInstance => "ask the Human to run /murmur in this Claude instance",
             Self::Timeout => "check the result with `murmur history` before trying again",
             Self::UnexpectedReply => "run `murmur service restart`",
             Self::Arguments(_) => "correct the arguments and call the tool again",

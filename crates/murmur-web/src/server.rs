@@ -47,14 +47,14 @@ pub struct Config {
     pub daemon: PathBuf,
     /// A private folder for copies of files while a phone downloads or sends them.
     pub downloads: PathBuf,
-    /// Unlocks the daemon's protected actions, since the user paired each phone.
+    /// Unlocks the daemon's protected actions, since the Human paired each phone.
     pub pass: Option<Secret>,
 }
 
 /// A link that pairs one phone, to be shown as a QR code.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PairCode {
-    /// Holds a secret: show it to the user, and never log it.
+    /// Holds a secret: show it to the Human, and never log it.
     pub url: String,
     /// Unix milliseconds.
     pub expires: u64,

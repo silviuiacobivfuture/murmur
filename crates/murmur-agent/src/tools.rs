@@ -1,5 +1,5 @@
 //! What an agent can do through MCP. Approvals, receive policies and members of
-//! the session are deliberately missing: those decisions belong to the user.
+//! the session are deliberately missing: those decisions belong to the Human.
 
 use std::{path::PathBuf, time::Duration};
 
@@ -37,7 +37,7 @@ pub(crate) struct SendArguments {
     /// The message
     #[serde(default)]
     text: String,
-    /// Why this is needed now, for the user. They may have to allow the message, and see only this and the text
+    /// Why this is needed now, for the Human. They may have to allow the message, and see only this and the text
     why: String,
     /// What happens once it is delivered, such as how many more messages will follow and what changes. Leave it out if nothing does
     #[serde(default)]
@@ -52,12 +52,12 @@ pub(crate) struct SendArguments {
 
 #[derive(Debug, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
-pub(crate) struct AskUserArguments {
+pub(crate) struct AskHumanArguments {
     /// The question, complete enough to answer without seeing your conversation
     question: String,
     /// Why you ask, and what depends on the answer
     why: String,
-    /// Up to 8 short answers to choose from. The user can always write another
+    /// Up to 8 short answers to choose from. The Human can always write another
     #[serde(default)]
     options: Vec<String>,
 }
@@ -123,7 +123,8 @@ pub(crate) async fn call(
                 caller.status().await
             }
             "send" => caller.send(parse(arguments)?).await,
-            "ask_user" => caller.ask_user(parse(arguments)?).await,
+            // Its name until 0.1.3.
+            "ask_human" | "ask_user" => caller.ask_human(parse(arguments)?).await,
             "inbox" => {
                 let NoArguments {} = parse(arguments)?;
                 caller.inbox().await
@@ -180,16 +181,16 @@ impl Caller<'_> {
                 "text and files are both empty".into(),
             ));
         }
-        if arguments.to.trim() == "user" {
+        if ["human", "user"].contains(&arguments.to.trim().to_lowercase().as_str()) {
             return Err(AgentError::Arguments(
-                "the user is not an address: use ask_user for a question. Anything else, say \
+                "the Human is not an address: use ask_human for a question. Anything else, say \
                  at the end of this turn, and they are shown it if they wrote to you"
                     .into(),
             ));
         }
         if arguments.why.trim().is_empty() {
             return Err(AgentError::Arguments(
-                "why is empty: the user needs it to decide about the message".into(),
+                "why is empty: the Human needs it to decide about the message".into(),
             ));
         }
         let to = arguments.to.trim().parse()?;
@@ -214,7 +215,7 @@ impl Caller<'_> {
         }
     }
 
-    async fn ask_user(&mut self, arguments: AskUserArguments) -> Result<String, AgentError> {
+    async fn ask_human(&mut self, arguments: AskHumanArguments) -> Result<String, AgentError> {
         if arguments.question.trim().is_empty() {
             return Err(AgentError::Arguments("the question is empty".into()));
         }
@@ -227,7 +228,7 @@ impl Caller<'_> {
         };
         match self.client.request(&request).await? {
             Reply::Asked { question } => Ok(format!(
-                "Asked, id {}. The user sees it on all their machines, and the answer arrives \
+                "Asked, id {}. The Human sees it on all their machines, and the answer arrives \
                  as a message that replies to it. Carry on with what does not depend on it, or \
                  finish your turn: the answer wakes you.\n",
                 ids::short(question)
@@ -331,7 +332,7 @@ impl Caller<'_> {
             answer: None,
         };
         self.client.request(&request).await?;
-        Ok("Shown to the user and to other agents until this turn ends.\n".into())
+        Ok("Shown to the Human and to other agents until this turn ends.\n".into())
     }
 
     async fn items(&mut self, request: &Request) -> Result<Vec<Item>, AgentError> {
@@ -349,7 +350,7 @@ fn sent(message: &Sent) -> String {
         }
         Delivery::Received => "received; the agent sees it on its next turn",
         Delivery::Ready => "received; it is being delivered",
-        Delivery::AwaitingApproval => "awaiting approval by the user",
+        Delivery::AwaitingApproval => "awaiting approval by the Human",
         Delivery::Delivered => "delivered",
         Delivery::Rejected => "rejected; do not send it again",
         Delivery::Expired => "expired before it could be delivered",

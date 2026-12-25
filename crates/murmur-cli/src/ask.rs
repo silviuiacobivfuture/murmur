@@ -232,7 +232,7 @@ impl Env {
         }
     }
 
-    /// Stops unless the user agrees to something that cannot be undone.
+    /// Stops unless the Human agrees to something that cannot be undone.
     pub fn confirm(&mut self, question: &str, yes: bool) -> Result<(), CliError> {
         if yes || self.agree(question, false, "--yes")? {
             Ok(())

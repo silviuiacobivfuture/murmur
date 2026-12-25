@@ -1,4 +1,4 @@
-//! What the user sees before deciding, and how they steer agents.
+//! What the Human sees before deciding, and how they steer agents.
 #![allow(clippy::unwrap_used, clippy::panic)]
 
 mod common;
@@ -88,7 +88,7 @@ fn agents_work_together_on_what_the_user_allowed_and_on_nothing_else() {
     sync(&mut a.engine, &mut b.engine);
     assert_eq!(b.engine.state(asked), Some(Delivery::AwaitingApproval));
 
-    // So has whatever the user types in Claude itself.
+    // So has whatever the Human types in Claude itself.
     write(&mut a.engine, None, "one@alpha", task(true));
     read(&mut a.engine, "sa");
     a.engine.turn("sa", true, true, None, None, 1_000).unwrap();
@@ -107,7 +107,7 @@ fn an_answer_to_a_question_allows_nothing_new() {
     sync(&mut a.engine, &mut b.engine);
     b.engine.decide(part, true, 1_000).unwrap();
     read(&mut b.engine, "sb");
-    let question = b.engine.ask_user("sb", "Tabs?", "", vec![], 1_000);
+    let question = b.engine.ask_human("sb", "Tabs?", "", vec![], 1_000);
     let answer = Draft {
         reply_to: Some(question.unwrap()),
         ..task(true)
@@ -171,7 +171,7 @@ fn a_machine_cannot_claim_a_task_it_never_got() {
 #[test]
 fn a_task_that_arrives_late_still_counts() {
     let (mut a, mut b) = pair();
-    // The user writes on beta. Alpha gets it, and its answer comes back to a
+    // The Human writes on beta. Alpha gets it, and its answer comes back to a
     // third machine before the task does.
     let mut c = machine(3);
     a.engine
@@ -230,7 +230,7 @@ fn questions_wait_on_every_machine_until_the_user_answers() {
     let options = vec!["Yes".into(), " ".into(), "No".into()];
     let question = a
         .engine
-        .ask_user("sa", "Delete the old data?", "it is 40 GB", options, 1_000)
+        .ask_human("sa", "Delete the old data?", "it is 40 GB", options, 1_000)
         .unwrap();
     sync(&mut a.engine, &mut b.engine);
     for engine in [&a.engine, &b.engine] {
@@ -253,9 +253,9 @@ fn questions_wait_on_every_machine_until_the_user_answers() {
     assert_eq!(read(a, "sa"), ["Yes"]);
 
     for _ in 0..20 {
-        a.ask_user("sa", "?", "", vec![], 1_000).unwrap();
+        a.ask_human("sa", "?", "", vec![], 1_000).unwrap();
     }
-    let one_more = a.ask_user("sa", "?", "", vec![], 1_000);
+    let one_more = a.ask_human("sa", "?", "", vec![], 1_000);
     assert_eq!(one_more, Err(EngineError::TooManyQuestions));
 }
 
@@ -264,7 +264,7 @@ fn an_answered_question_continues_the_task() {
     let (mut a, mut b) = pair();
     let first = write(&mut a.engine, None, "one@alpha", task(true));
     read(&mut a.engine, "sa");
-    let question = a.engine.ask_user("sa", "Now?", "", vec![], 1_000).unwrap();
+    let question = a.engine.ask_human("sa", "Now?", "", vec![], 1_000).unwrap();
     let reply = Draft {
         text: "Yes".into(),
         reply_to: Some(question),

@@ -41,7 +41,7 @@ pub struct Options {
     pub socket: PathBuf,
     /// The file for the window's own settings. `None` keeps them in memory.
     pub preferences: Option<PathBuf>,
-    /// Where received files are saved until the user chooses another folder.
+    /// Where received files are saved until the Human chooses another folder.
     pub downloads: PathBuf,
     /// Hotkeys that work outside the window, with what they do. Empty if they
     /// are not set up.

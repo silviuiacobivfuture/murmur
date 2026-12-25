@@ -4,7 +4,7 @@
 use murmur_core::{Address, Label, MachineId, Policy};
 use serde::{Deserialize, Serialize};
 
-/// After this many messages between agents without a user, one must approve.
+/// After this many messages between agents without a Human, one must approve.
 pub const MAX_HOPS: u8 = 16;
 
 /// A log position. It is unique in the session, so it also identifies a message.
@@ -45,24 +45,24 @@ pub struct Message {
     pub text: String,
     pub attachments: Vec<Attachment>,
     pub reply_to: Option<EntryId>,
-    /// Messages between agents since a user was last involved.
+    /// Messages between agents since a Human was last involved.
     pub hops: u8,
 }
 
-/// What an agent said at the end of a turn that the user started with a message.
-/// It is for the user, so it needs no delivery and no approval.
+/// What an agent said at the end of a turn that the Human started with a message.
+/// It is for the Human, so it needs no delivery and no approval.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Answer {
     /// An agent on the machine that wrote the entry.
     pub from: Label,
-    /// The user's message.
+    /// The Human's message.
     pub to: EntryId,
     /// Set if that message went to a whole team.
     pub team: Option<Label>,
     pub text: String,
 }
 
-/// What the user should know before deciding about a message. Written just
+/// What the Human should know before deciding about a message. Written just
 /// before the message, so that it is there when the message arrives.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Reason {
@@ -70,14 +70,14 @@ pub struct Reason {
     pub why: String,
     /// What happens once it is delivered.
     pub next: String,
-    /// The user's message that the sending agent works on.
+    /// The Human's message that the sending agent works on.
     pub task: Option<EntryId>,
-    /// In a message from the user: agents may write to each other about this
+    /// In a message from the Human: agents may write to each other about this
     /// task without asking.
     pub together: bool,
 }
 
-/// Something only the user can answer. A message from the user that replies to
+/// Something only the Human can answer. A message from the Human that replies to
 /// it is the answer.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Question {
@@ -86,7 +86,7 @@ pub struct Question {
     pub text: String,
     /// Why it asks, and what depends on the answer.
     pub why: String,
-    /// Answers to choose from. The user may always write another one.
+    /// Answers to choose from. The Human may always write another one.
     pub options: Vec<String>,
 }
 
@@ -188,7 +188,7 @@ pub enum Event {
         machine: MachineId,
         agent: Label,
     },
-    /// Something the user wants another machine to do once.
+    /// Something the Human wants another machine to do once.
     Order {
         machine: MachineId,
         order: Order,

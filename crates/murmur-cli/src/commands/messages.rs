@@ -20,11 +20,11 @@ pub fn is_visible(item: &Item) -> bool {
     !matches!(item.event, Event::Progress { .. } | Event::Reason { .. })
 }
 
-/// The user is never shown in the form of an agent address.
+/// The Human is never shown in the form of an agent address.
 pub fn sender(message: &Message, machine: &Label) -> String {
     match &message.from {
         Sender::Agent(name) => format!("{name}@{machine}"),
-        Sender::User => format!("user on {machine}"),
+        Sender::User => format!("Human on {machine}"),
     }
 }
 
@@ -184,7 +184,7 @@ pub fn block(look: &Look, names: &Names, item: &Item, full: bool) -> String {
     text + &body(look, &item.event, full) + &context(look, item)
 }
 
-/// What helps the user to decide.
+/// What helps the Human to decide.
 fn context(look: &Look, item: &Item) -> String {
     let mut text = String::new();
     let mut line = |name: &str, content: &str| {

@@ -49,7 +49,7 @@ async fn a_machine_removed_while_it_was_off_says_so_and_stays_calm() {
     assert!(problem.fix.contains("leave"));
     let (problems, others) = news(&b, Duration::from_millis(1500)).await;
     // The news of the first refusal may still be on its way.
-    assert!(problems <= 1, "the user was told {problems} times");
+    assert!(problems <= 1, "the Human was told {problems} times");
     assert!(others < 10, "{others} updates without any change");
 
     // The advice works.

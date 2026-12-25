@@ -8,7 +8,7 @@ const LISTED = 4;
 function messageView(who, entry) {
   const { item, message } = entry;
   const author = authorOf(item, message);
-  // The user's own messages stand out by their background and their name.
+  // The Human's own messages stand out by their background and their name.
   return h('article', { key: entry.key, class: `message ${author ? '' : 'mine'}`, 'data-message': '' },
     messageTitle(who, entry, author),
     message.reply_to && quote(message.reply_to),
@@ -42,7 +42,7 @@ function messageTitle(who, entry, author) {
 
 function messageRoute(who, item, message, author) {
   const to = receiverOf(message);
-  // An answer to the user is not addressed to the team.
+  // An answer to the Human is not addressed to the team.
   if (author && message.team && author === to) return null;
   if (message.team && !isTeam(who)) return `to @${message.team}`;
   if (author && !message.team && !isTeam(who) && who !== to) return `to ${titleOf(to)}`;

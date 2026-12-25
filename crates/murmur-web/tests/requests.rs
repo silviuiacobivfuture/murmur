@@ -286,6 +286,30 @@ async fn live_updates_arrive_and_problems_are_remembered() {
 }
 
 #[tokio::test]
+async fn pictures_are_small_copies_for_paired_devices_only() {
+    let setup = setup(0).await;
+    let cookie = setup.pair().await;
+    let picture = format!("/api/picture/{}/144", "07".repeat(32));
+    assert_eq!(setup.get(&picture, "").await.status, 401);
+    let answer = setup.get(&picture, &cookie).await;
+    assert_eq!(answer.status, 200);
+    assert_eq!(answer.header("content-type"), Some("image/png"));
+    assert!(answer.body.starts_with(b"\x89PNG"));
+    // Not a picture, whatever the sender called it.
+    let other = format!("/api/picture/{}/144", "08".repeat(32));
+    assert_eq!(setup.get(&other, &cookie).await.status, 404);
+    for bad in [
+        "07/144",
+        "x",
+        &"07".repeat(32),
+        &format!("{}/99999999", "07".repeat(32)),
+    ] {
+        let answer = setup.get(&format!("/api/picture/{bad}"), &cookie).await;
+        assert_eq!(answer.status, 400, "{bad}");
+    }
+}
+
+#[tokio::test]
 async fn files_are_downloads_that_a_browser_will_not_open() {
     let setup = setup(0).await;
     let cookie = setup.pair().await;

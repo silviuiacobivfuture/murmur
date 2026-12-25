@@ -89,7 +89,7 @@ pub async fn find(
     }
 }
 
-/// Which of the user's computers could have answered, but had no session.
+/// Which of the Human's computers could have answered, but had no session.
 pub async fn seen(env: &Env) -> String {
     let Ok(tailnet) = env.tailnet.status().await else {
         return "Tailscale does not say which computers there are".into();

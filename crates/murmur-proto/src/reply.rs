@@ -67,7 +67,7 @@ pub struct Status {
     pub teams: Vec<TeamInfo>,
     /// Messages on any machine that need an answer.
     pub approvals: Vec<Item>,
-    /// Questions from agents on any machine that the user has not answered.
+    /// Questions from agents on any machine that the Human has not answered.
     #[serde(default)]
     pub questions: Vec<Item>,
     /// The agent that coordinates the others, while there is one.
@@ -77,13 +77,13 @@ pub struct Status {
     /// The web page's address, if it is on.
     pub web: Option<String>,
     pub phones: Vec<Label>,
-    /// Whether the user's own actions need a PIN.
+    /// Whether the Human's own actions need a PIN.
     pub pin_set: bool,
-    /// Lasting problems with the session or another machine that only the user
+    /// Lasting problems with the session or another machine that only the Human
     /// can solve, such as probably having been removed.
     #[serde(default)]
     pub problems: Vec<Failure>,
-    /// How this machine's desktop notifies the user.
+    /// How this machine's desktop notifies the Human.
     #[serde(default)]
     pub popups: Popups,
     /// Experimental: see `Request::SetFastSending`.

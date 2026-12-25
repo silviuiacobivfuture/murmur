@@ -299,7 +299,7 @@ fn an_answer_that_needed_a_teammate_still_reaches_the_user() {
     let from = Sender::Agent("one".parse().unwrap());
     let to = "two@beta".parse().unwrap();
     let reply = a.engine.send(from, &to, reply, 1_000).unwrap()[0].id;
-    // It is not an answer to the user itself.
+    // It is not an answer to the Human itself.
     assert!(!a.engine.answer("sa", "I told them", 1_000).unwrap());
     sync(&mut a.engine, &mut b.engine);
     b.engine.delivered("sb", &[reply], 1_000).unwrap();

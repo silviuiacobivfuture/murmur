@@ -6,7 +6,7 @@
     {
       "name": "murmur",
       "source": "./murmur",
-      "description": "Messages, files and shared clipboard between Claude agents and their user, across machines."
+      "description": "Messages, files and shared clipboard between Claude agents and their Human, across machines."
     }
   ]
 }

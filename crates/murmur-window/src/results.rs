@@ -72,7 +72,7 @@ impl App {
         }
     }
 
-    /// Shows why an action did not happen, where the user is looking.
+    /// Shows why an action did not happen, where the Human is looking.
     pub(crate) fn refused(&mut self, action: &Action, failure: Failure) {
         match action {
             Action::Send(to) => self.talk.sent(to, false),

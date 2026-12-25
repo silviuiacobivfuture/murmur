@@ -1,4 +1,4 @@
-//! Things the user asked for, and how their results are described.
+//! Things the Human asked for, and how their results are described.
 
 use std::path::PathBuf;
 

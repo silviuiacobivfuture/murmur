@@ -1,4 +1,4 @@
-//! How this machine's desktop notifies the user, as part of the settings.
+//! How this machine's desktop notifies the Human, as part of the settings.
 
 use eframe::egui::Ui;
 use murmur_core::Popups;

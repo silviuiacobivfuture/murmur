@@ -83,7 +83,7 @@ mod unix {
         }
     }
 
-    /// A connection to oneself tells the user without a call into C.
+    /// A connection to oneself tells the Human without a call into C.
     fn own_user() -> Result<u32, ClientError> {
         let user = || Ok(UnixStream::pair()?.0.peer_cred()?.uid());
         user().map_err(|error: std::io::Error| io(&error))

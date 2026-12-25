@@ -15,7 +15,7 @@ use crate::{
 /// Bounds the work for configs that include far too much.
 const MAX_FILES: usize = 200;
 
-/// Where the user's folders are. Given explicitly, so that nothing here
+/// Where the Human's folders are. Given explicitly, so that nothing here
 /// depends on the environment.
 #[derive(Debug, Clone)]
 pub struct Folders {
@@ -34,7 +34,7 @@ impl Folders {
         Some(Self { home, config })
     }
 
-    /// The user's own config, in the order i3 looks for it.
+    /// The Human's own config, in the order i3 looks for it.
     pub fn i3_config(&self) -> Result<PathBuf, DesktopError> {
         [self.home.join(".i3/config"), self.config.join("i3/config")]
             .into_iter()

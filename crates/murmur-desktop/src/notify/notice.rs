@@ -21,9 +21,9 @@ fn how_to_answer(popups: Popups) -> &'static str {
 pub(crate) struct Notice {
     pub title: String,
     pub body: String,
-    /// Set if the user can answer it with Allow or Deny.
+    /// Set if the Human can answer it with Allow or Deny.
     pub approval: Option<EntryId>,
-    /// An agent waits for the user.
+    /// An agent waits for the Human.
     pub asks: bool,
 }
 
@@ -139,7 +139,7 @@ pub(super) fn question(item: &Item, titles: &Titles) -> Option<Notice> {
     })
 }
 
-/// `None` if the item is not an agent's answer to the user.
+/// `None` if the item is not an agent's answer to the Human.
 pub(super) fn answer(item: &Item, titles: &Titles) -> Option<Notice> {
     let Event::Answer(answer) = &item.event else {
         return None;

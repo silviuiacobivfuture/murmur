@@ -311,7 +311,7 @@ pub(super) const ENTRIES: &[Explanation] = &[
     ),
     entry(
         "question.too_many",
-        "An agent asked the user so much that its new questions are refused until some are answered.",
+        "An agent asked the Human so much that its new questions are refused until some are answered.",
         &["Run `murmur questions` to read and answer them."],
     ),
     entry(

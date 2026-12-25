@@ -115,7 +115,7 @@ impl Model {
         }
     }
 
-    /// Whether the user's own actions will ask for the PIN.
+    /// Whether the Human's own actions will ask for the PIN.
     pub fn is_locked(&self) -> bool {
         !self.unlocked && self.status.as_ref().is_some_and(|status| status.pin_set)
     }

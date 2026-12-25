@@ -1,4 +1,4 @@
-//! Telling the user what happened, through the best channel that works:
+//! Telling the Human what happened, through the best channel that works:
 //! cursor badge, system notification, status bar, then the next CLI command.
 
 mod channel;
@@ -64,7 +64,7 @@ pub struct Notifier {
 }
 
 impl Notifier {
-    /// `decide` is called from another thread when the user answers an approval
+    /// `decide` is called from another thread when the Human answers an approval
     /// request in a system notification.
     pub fn new(options: Options, decide: impl Fn(Decision) + Send + Sync + 'static) -> Self {
         Self::with(
@@ -117,7 +117,7 @@ impl Notifier {
         self.popups = status.popups;
     }
 
-    /// Tells the user about an activity and returns the channels used. Empty if
+    /// Tells the Human about an activity and returns the channels used. Empty if
     /// there is nothing to tell yet.
     pub fn notify(&mut self, activity: &Activity) -> Result<Vec<Channel>, DesktopError> {
         match activity {
@@ -166,7 +166,7 @@ impl Notifier {
         }
     }
 
-    /// Tells the user that an agent answered them.
+    /// Tells the Human that an agent answered them.
     pub fn answer(&mut self, item: &Item) -> Result<Option<Channel>, DesktopError> {
         match notice::answer(item, &self.titles) {
             Some(notice) => self.fall_back(&notice).map(Some),
@@ -207,7 +207,7 @@ impl Notifier {
         self.leave(notice)
     }
 
-    /// Leaves a notice where the user will find it.
+    /// Leaves a notice where the Human will find it.
     fn leave(&self, notice: &Notice) -> Result<Channel, DesktopError> {
         let line = notice.line();
         if self.pending.has_bar() && self.pending.tell_bar(&line).is_ok() {

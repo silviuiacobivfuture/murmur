@@ -1,4 +1,4 @@
-//! `murmur questions`: what agents ask the user.
+//! `murmur questions`: what agents ask the Human.
 
 use murmur_core::{Address, Recipient};
 use murmur_proto::{Event, Item, Reply, Request, Sender, Status};
@@ -26,7 +26,7 @@ pub async fn run(env: &mut Env, command: Option<Questions>) -> Outcome {
     let Some(Questions::Answer { id, text }) = command else {
         return list(env, &status);
     };
-    // An agent must not answer in the user's name.
+    // An agent must not answer in the Human's name.
     if env.inside_claude {
         return Err(CliError::UnnamedAgent);
     }

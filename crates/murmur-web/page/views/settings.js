@@ -12,7 +12,7 @@ function settingsView() {
       settingsPart('Machines and agents', 'Changes work from any machine in the session.', updateAll(), machines().map(machineSettings)),
       settingsPart('Web page', 'Check on your agents from a phone in the same tailnet.', mobileSettings(status)),
       settingsPart('PIN', 'Stops agents with shell access from acting as you.', pinSettings(status.pin_set)),
-      settingsPart('Storage', `How much history ${thisMachine()} keeps.`, storageSettings()),
+      settingsPart('Storage', `How much ${thisMachine()} keeps.`, storageSettings()),
       settingsPart('Notifications', `How ${thisMachine()} tells you that an agent needs you.`, popupSettings(status.popups)),
       settingsPart('Experimental', 'May change or go away.', sendingSettings(status.fast_sending)),
       settingsPart('This page', 'Kept in this browser.', pageSettings()),

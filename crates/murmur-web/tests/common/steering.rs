@@ -1,4 +1,4 @@
-//! What lets the user steer agents, added to the sample session.
+//! What lets the Human steer agents, added to the sample session.
 
 use std::collections::BTreeMap;
 

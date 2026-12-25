@@ -32,7 +32,7 @@ async function act(action, again) {
   draw();
 }
 
-// Shows why an action did not happen, where the user is looking.
+// Shows why an action did not happen, where the Human is looking.
 function refused(action, failure) {
   const { overlay } = state;
   if (action.kind === 'page' && !action.on && failure === OFFLINE) {

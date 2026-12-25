@@ -1,4 +1,4 @@
-//! How the user steers agents: questions they ask, notes on decisions, and the
+//! How the Human steers agents: questions they ask, notes on decisions, and the
 //! agent that coordinates the others.
 
 use murmur_core::{Address, Label, MachineId, Recipient};
@@ -10,7 +10,7 @@ use crate::{Draft, Engine, EngineError, engine::MAX_TEXT, members::Moment};
 pub(crate) const MAX_REASON: usize = 4 * 1024;
 const MAX_OPTIONS: usize = 8;
 const MAX_OPTION: usize = 200;
-/// Unanswered questions of one agent. A stuck one must not flood the user.
+/// Unanswered questions of one agent. A stuck one must not flood the Human.
 const MAX_QUESTIONS: usize = 20;
 
 /// The latest choice, so machines that hear of them in any order agree.
@@ -27,8 +27,8 @@ pub(crate) fn cut(text: &str, limit: usize) -> String {
 }
 
 impl Engine {
-    /// Asks the user something. Their answer comes as a message.
-    pub fn ask_user(
+    /// Asks the Human something. Their answer comes as a message.
+    pub fn ask_human(
         &mut self,
         claude_session: &str,
         text: &str,
@@ -61,7 +61,7 @@ impl Engine {
         self.record(Event::Question(question), now)
     }
 
-    /// Questions on any machine that the user has not answered, oldest first.
+    /// Questions on any machine that the Human has not answered, oldest first.
     pub fn questions(&self) -> Vec<Item> {
         let open = self.messages.questions().filter(|id| {
             self.members.counts(*id)
@@ -78,7 +78,7 @@ impl Engine {
         self.messages.questions().any(|question| question == id)
     }
 
-    /// As `decide`, and tells the agent concerned what the user thinks: the
+    /// As `decide`, and tells the agent concerned what the Human thinks: the
     /// sender if the message was denied, else the one who gets it.
     pub fn decide_with(
         &mut self,

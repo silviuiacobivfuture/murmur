@@ -1,4 +1,4 @@
-//! What agents ask the user, with the answers they offer.
+//! What agents ask the Human, with the answers they offer.
 
 use eframe::egui::{Key, Label, RichText, Ui};
 use murmur_core::{Address, Recipient};

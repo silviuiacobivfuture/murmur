@@ -51,7 +51,7 @@ pub enum Update {
     HistoryFailed(Failure),
     Moved(Transfer),
     Problem(Failure),
-    /// Whether the user's own actions work without asking for the PIN.
+    /// Whether the Human's own actions work without asking for the PIN.
     Unlocked(bool),
     Answer {
         id: u64,
@@ -128,7 +128,7 @@ impl Link {
         self.retry.notify_one();
     }
 
-    /// Notes that the user is here. Returns how long it has been, in milliseconds.
+    /// Notes that the Human is here. Returns how long it has been, in milliseconds.
     pub fn touch(&self) -> u64 {
         let now = text::now();
         now.saturating_sub(self.touched.swap(now, Ordering::Relaxed))
@@ -140,7 +140,7 @@ impl Link {
         self.touched.store(text::now() - millis, Ordering::Relaxed);
     }
 
-    /// Makes the user's own actions need the PIN again.
+    /// Makes the Human's own actions need the PIN again.
     pub fn lock(&self) -> bool {
         self.commands.try_send(Command::Lock).is_ok()
     }

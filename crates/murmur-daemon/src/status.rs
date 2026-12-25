@@ -84,7 +84,7 @@ pub(crate) fn status(hub: &Hub) -> Result<Status, DaemonError> {
     })
 }
 
-/// What only the user can solve.
+/// What only the Human can solve.
 fn problems(hub: &Hub, active: &Active) -> Vec<DaemonError> {
     if is_removed(&active.engine) {
         return vec![DaemonError::Removed];
