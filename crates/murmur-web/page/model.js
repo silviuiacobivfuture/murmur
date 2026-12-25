@@ -46,6 +46,8 @@ function applyStatus(reply) {
   if (rename) {
     sortThreads(true);
     renamed(rename);
+    log.renamed = true;
+    loadHistory();
   }
   for (const problem of [...reply.problems].reverse()) {
     if (problem.at > prefs.seen) addProblem('A background task failed', problem, problem.at);

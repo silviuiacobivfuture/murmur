@@ -223,6 +223,9 @@ and opens it in the browser. Phones use the same page.
 - It looks like the window: same font, icons, wording and layout. `crates/murmur-web`
   has one file for each view, as `crates/murmur-window` does. A change to one belongs
   in the other as well.
+- Answers are compressed. A browser keeps the page's own files and asks each time
+  whether they are still the same; what belongs to the session is never kept. After
+  a change the page loads the 20 newest entries, and more only if there is a gap.
 - Off until `murmur web enable` or `murmur ui`. It listens only on the tailnet
   address. A click on a notification never turns it on.
 - Being on the tailnet grants nothing. Each device is paired once with a single-use

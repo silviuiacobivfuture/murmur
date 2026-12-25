@@ -19,7 +19,8 @@ async fn an_unpaired_phone_gets_the_page_and_nothing_else() {
     for (name, value) in [
         ("x-content-type-options", "nosniff"),
         ("referrer-policy", "no-referrer"),
-        ("cache-control", "no-store"),
+        // Kept, but never used without asking whether it is still the same.
+        ("cache-control", "private, no-cache"),
     ] {
         assert_eq!(page.header(name), Some(value));
     }
@@ -38,6 +39,7 @@ async fn an_unpaired_phone_gets_the_page_and_nothing_else() {
             let answer = setup.get(path, cookie).await;
             assert_eq!(answer.status, 401, "{path}");
             assert!(answer.text().contains("web.not_paired"));
+            assert_eq!(answer.header("cache-control"), Some("no-store"));
         }
     }
     for path in ["decide", "policy", "team", "send", "machine", "dismiss"] {

@@ -9,6 +9,7 @@
 //! - `gate`: checks made before any request is answered.
 //! - `routes`, `api`, `history`, `owner`, `live`: the requests themselves.
 //! - `download`, `upload`: files, through private folders that are cleaned up.
+//! - `squeeze`: compression, and what a browser may keep.
 //! - `hub`: one subscription to the daemon, shared by all open pages.
 
 mod api;
@@ -27,6 +28,7 @@ mod phones;
 mod respond;
 mod routes;
 mod server;
+mod squeeze;
 mod upload;
 
 pub use error::WebError;

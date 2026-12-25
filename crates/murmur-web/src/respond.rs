@@ -14,7 +14,7 @@ use hyper::{
 use murmur_client::ClientError;
 use serde::Serialize;
 
-use crate::WebError;
+use crate::{WebError, squeeze::Whole};
 
 pub(crate) type Body = UnsyncBoxBody<Bytes, io::Error>;
 pub(crate) type Response = hyper::Response<Body>;
@@ -36,7 +36,7 @@ pub(crate) fn protect(headers: &mut HeaderMap) {
     ] {
         headers.insert(name, HeaderValue::from_static(value));
     }
-    // Only the font may be kept, and it says so itself.
+    // Only the page's own files may be kept, and they say so themselves.
     headers
         .entry(CACHE_CONTROL)
         .or_insert(HeaderValue::from_static("no-store"));
@@ -66,7 +66,10 @@ pub(crate) fn with_body(kind: &'static str, body: Body) -> Response {
 
 pub(crate) fn json(value: &impl Serialize) -> Result<Response, WebError> {
     let text = serde_json::to_vec(value).map_err(|error| WebError::Io(error.to_string()))?;
-    Ok(bytes("application/json", text))
+    let text = Bytes::from(text);
+    let mut response = bytes("application/json", text.clone());
+    response.extensions_mut().insert(Whole(text));
+    Ok(response)
 }
 
 pub(crate) fn done() -> Response {
@@ -104,6 +107,6 @@ fn status(error: &WebError) -> StatusCode {
     }
 }
 
-fn never(error: Infallible) -> io::Error {
+pub(crate) fn never(error: Infallible) -> io::Error {
     match error {}
 }

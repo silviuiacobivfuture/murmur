@@ -2875,6 +2875,7 @@ name = "murmur-web"
 version = "0.1.2"
 dependencies = [
  "blake3",
+ "flate2",
  "getrandom 0.4.4",
  "http-body-util",
  "hyper",

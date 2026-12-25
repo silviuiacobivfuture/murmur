@@ -1,6 +1,13 @@
 //! The page, compiled into the binary.
 
-use crate::respond::{Response, bytes, cached};
+use std::{collections::BTreeMap, sync::LazyLock};
+
+use hyper::HeaderMap;
+
+use crate::{
+    respond::{Response, bytes, cached},
+    squeeze::Lasting,
+};
 
 /// One script, so that the page needs few round trips. Its files have the same
 /// parts as the window's. Only `dom.js` must be first and `start.js`, which runs
@@ -63,7 +70,33 @@ const STYLE: &str = concat!(
 /// The window's font, made smaller by `tools/assets.py`.
 const FONT: &[u8] = include_bytes!("../page/sans.woff");
 
-pub(crate) fn find(path: &str) -> Option<Response> {
+/// Compressed once, when a page is opened for the first time.
+static LASTING: LazyLock<BTreeMap<&str, Lasting>> = LazyLock::new(|| {
+    let page = [
+        ("/", include_bytes!("../page/index.html").as_slice()),
+        ("/page.js", SCRIPT.as_bytes()),
+        ("/page.css", STYLE.as_bytes()),
+        ("/sans.woff", FONT),
+        ("/icon.svg", include_bytes!("../page/icon.svg")),
+        ("/icon.png", include_bytes!("../page/icon.png")),
+        (
+            "/manifest.webmanifest",
+            include_bytes!("../page/manifest.webmanifest"),
+        ),
+    ];
+    page.map(|(path, content)| (path, Lasting::new(content)))
+        .into()
+});
+
+pub(crate) fn find(path: &str, asked: &HeaderMap) -> Option<Response> {
+    let response = whole(path)?;
+    Some(match LASTING.get(path) {
+        Some(lasting) => lasting.prepare(asked, response),
+        None => response,
+    })
+}
+
+fn whole(path: &str) -> Option<Response> {
     Some(match path {
         "/" => bytes(
             "text/html; charset=utf-8",
