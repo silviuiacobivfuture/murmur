@@ -317,17 +317,42 @@ fn murmur_opens_in_the_browser() {
     refused(&home, &["ui", "--notify"], "ui.page_off");
     assert!(home.json(&["web", "--json"])["web"].is_null());
 
+    // The code must not be in the arguments, which other accounts can read.
     let browser = home.folder.path().join("bin/browser");
-    fs::write(&browser, "#!/bin/sh\necho \"$1\" > opened\n").unwrap();
+    fs::write(
+        &browser,
+        "#!/bin/sh\necho \"$1\" > argument\nls -l \"$1\" > rights\ncat \"$1\" > opened\n",
+    )
+    .unwrap();
     fs::set_permissions(&browser, fs::Permissions::from_mode(0o755)).unwrap();
     let mut command = home.command(&["ui"]);
-    let output = command.env("MURMUR_BROWSER", &browser).output().unwrap();
-    assert!(output.status.success(), "{}", text(&output.stderr));
-    let opened = fs::read_to_string(home.folder.path().join("opened")).unwrap();
+    let mut shown = command.env("MURMUR_BROWSER", &browser).spawn().unwrap();
+    let read = |name: &str| fs::read_to_string(home.folder.path().join(name)).unwrap_or_default();
+    let started = Instant::now();
+    while !read("opened").contains("refresh") {
+        assert!(started.elapsed() < PATIENCE, "the browser was not opened");
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    let page = PathBuf::from(read("argument").trim());
+    let link = read("opened");
+    assert!(link.contains("/#pair=") && link.contains("&amp;name=desk-browser"));
+    assert!(!page.to_string_lossy().contains("pair=") && page.exists());
     assert!(
-        opened.contains("/#pair=") && opened.ends_with("&name=desk-browser\n"),
-        "{opened}"
+        read("rights").starts_with("-rw-------"),
+        "{}",
+        read("rights")
     );
+    // Ctrl+C ends the wait, and the file with it.
+    let pid = shown.id().to_string();
+    assert!(
+        Command::new("kill")
+            .args(["-INT", &pid])
+            .status()
+            .unwrap()
+            .success()
+    );
+    assert!(shown.wait().unwrap().success());
+    assert!(!page.exists());
     assert!(home.json(&["web", "--json"])["web"].is_string());
 
     home.ok(&["config", "set", "notifications", "off"], "");

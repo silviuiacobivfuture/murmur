@@ -8,7 +8,7 @@ const askerOf = (item) => currentAddress(hex(item.id.author),
 function answerQuestion(item, text) {
   act({
     kind: 'answer', path: 'send', key: idOf(item.id), agent: askerOf(item),
-    body: { to: askerOf(item), text, reply_to: item.id, files: [], together: true },
+    body: { to: askerOf(item), text, reply_to: item.id, files: [], together: false },
   });
 }
 

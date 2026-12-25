@@ -97,6 +97,28 @@ fn agents_work_together_on_what_the_user_allowed_and_on_nothing_else() {
     assert_eq!(b.engine.state(asked), Some(Delivery::AwaitingApproval));
 }
 
+/// Otherwise an agent could ask something harmless to be allowed more.
+#[test]
+fn an_answer_to_a_question_allows_nothing_new() {
+    let (mut a, mut b) = pair();
+    write(&mut a.engine, None, "one@alpha", task(false));
+    read(&mut a.engine, "sa");
+    let part = send(&mut a.engine, Some("one"), "two@beta");
+    sync(&mut a.engine, &mut b.engine);
+    b.engine.decide(part, true, 1_000).unwrap();
+    read(&mut b.engine, "sb");
+    let question = b.engine.ask_user("sb", "Tabs?", "", vec![], 1_000);
+    let answer = Draft {
+        reply_to: Some(question.unwrap()),
+        ..task(true)
+    };
+    write(&mut b.engine, None, "two@beta", answer);
+    read(&mut b.engine, "sb");
+    let asked = send(&mut b.engine, Some("two"), "one@alpha");
+    sync(&mut a.engine, &mut b.engine);
+    assert_eq!(a.engine.state(asked), Some(Delivery::AwaitingApproval));
+}
+
 #[test]
 fn a_task_does_not_override_blocking_or_the_inbox() {
     use murmur_core::Policy::{Block, Inbox};

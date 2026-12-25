@@ -3,14 +3,21 @@
 
 use std::{
     ffi::OsStr,
+    io::Write,
     process::{Command, Stdio},
+    time::Duration,
 };
 
 use murmur_cli::{Env, exit};
 use murmur_core::Label;
 use murmur_proto::{Failure, Reply, Request, Status};
+use tempfile::NamedTempFile;
 
 use crate::Outcome;
+
+const LOOK_AGAIN: Duration = Duration::from_millis(500);
+/// For the user to confirm it. The code works for five minutes.
+const PATIENCE: Duration = Duration::from_secs(2 * 60);
 
 /// `asked` is false for a click on a notification, which must not make this
 /// machine reachable by itself.
@@ -41,23 +48,72 @@ pub async fn open(env: &mut Env, asked: bool) -> Outcome {
         );
         status = murmur_cli::status(env).await?;
     }
-    let link = match address(&status, &browser) {
-        Some(known) => known,
-        None => match murmur_cli::ask(env, &Request::PairPhone).await? {
-            Reply::PairCode { url, .. } => {
-                env.note("Confirm in the browser that it may show and control murmur.");
-                format!("{url}&name={browser}")
-            }
-            _ => return Err(unexpected()),
-        },
+    if let Some(known) = address(&status, &browser) {
+        show(OsStr::new(&known)).map_err(|error| not_opened(&error))?;
+        return Ok(exit::OK);
+    }
+    let Reply::PairCode { url, .. } = murmur_cli::ask(env, &Request::PairPhone).await? else {
+        return Err(unexpected());
     };
-    show(&link).map_err(|error| Failure {
+    // Noticed from here on, so that the file never stays behind.
+    let mut stopped = std::pin::pin!(tokio::signal::ctrl_c());
+    tokio::select! {
+        biased;
+        _ = &mut stopped => return Ok(exit::OK),
+        () = std::future::ready(()) => {}
+    }
+    let page = redirect(&format!("{url}&name={browser}")).map_err(|error| not_opened(&error))?;
+    show(page.path().as_os_str()).map_err(|error| not_opened(&error))?;
+    env.note("Confirm in the browser that it may show and control murmur.");
+    // The file is deleted when this ends.
+    let paired = async {
+        while !is_paired(env, &browser).await {
+            tokio::time::sleep(LOOK_AGAIN).await;
+        }
+    };
+    tokio::select! {
+        () = paired => env.note("This browser is paired. `murmur ui` opens it at once from now on."),
+        () = tokio::time::sleep(PATIENCE) => env.note("It is not paired yet. Run `murmur ui` again to try once more."),
+        _ = &mut stopped => {}
+    }
+    Ok(exit::OK)
+}
+
+async fn is_paired(env: &Env, browser: &Label) -> bool {
+    let status = murmur_cli::status(env).await;
+    status.is_ok_and(|status| status.phones.contains(browser))
+}
+
+/// A page that leads to the pairing link. Other accounts on this computer can
+/// read the arguments of a program, but not this file.
+fn redirect(link: &str) -> std::io::Result<NamedTempFile> {
+    let folder = std::env::home_dir().unwrap_or_else(std::env::temp_dir);
+    // Browsers in a sandbox cannot read hidden folders or the one for temporary
+    // files.
+    let mut file = tempfile::Builder::new()
+        .prefix("murmur-pairing-")
+        .suffix(".html")
+        .tempfile_in(folder)?;
+    let link = link
+        .replace('&', "&amp;")
+        .replace('"', "&quot;")
+        .replace('<', "&lt;");
+    write!(
+        file,
+        "<!DOCTYPE html><meta charset=\"utf-8\"><title>murmur</title>\
+         <meta http-equiv=\"refresh\" content=\"0;url={link}\">"
+    )?;
+    file.flush()?;
+    Ok(file)
+}
+
+fn not_opened(error: &std::io::Error) -> Failure {
+    Failure {
         code: "ui.browser".into(),
         message: "the browser could not be opened".into(),
         why: error.to_string(),
         fix: "run `murmur web pair` and open the link it shows".into(),
-    })?;
-    Ok(exit::OK)
+    }
 }
 
 fn unexpected() -> Failure {
@@ -85,7 +141,7 @@ fn browser_name(machine: &Label) -> Label {
     name.parse().unwrap_or_else(|_| machine.clone())
 }
 
-fn show(link: &str) -> std::io::Result<()> {
+fn show(link: &OsStr) -> std::io::Result<()> {
     // For tests, and for whoever prefers another browser.
     let chosen = std::env::var_os("MURMUR_BROWSER").filter(|chosen| !chosen.is_empty());
     let mut command = match &chosen {
@@ -93,7 +149,7 @@ fn show(link: &str) -> std::io::Result<()> {
         None => opener(),
     };
     let done = command
-        .arg(OsStr::new(link))
+        .arg(link)
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null())

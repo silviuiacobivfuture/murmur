@@ -79,7 +79,12 @@ impl Engine {
                 team: message.team.clone(),
                 since,
             };
-            return (Some(work), Some(id));
+            // An answer to its question allows nothing new: the task stays.
+            let is_answer = message
+                .reply_to
+                .is_some_and(|asked| self.is_question(asked));
+            let task = task.filter(|_| is_answer).or(Some(id));
+            return (Some(work), task);
         }
         // Another agent started something new, maybe for the same user's task.
         let task = self.messages.reason(id).and_then(|reason| reason.task);

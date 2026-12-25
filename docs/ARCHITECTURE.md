@@ -223,7 +223,8 @@ and opens it in the browser. Phones use the same page.
   address. A click on a notification never turns it on.
 - Being on the tailnet grants nothing. Each device is paired once with a single-use
   code that expires, and can be revoked. `murmur ui` pairs this machine's browser
-  under the name `<machine>-browser`, and still asks there first.
+  under the name `<machine>-browser`, and still asks there first. The code reaches
+  the browser in a private file, since other accounts can read program arguments.
 - Traffic is encrypted by the tailnet. Cookies are HttpOnly and SameSite=Strict;
   the Host and Origin headers are checked, and no third-party content is loaded.
 - Not offered: creating, joining or leaving a session, its password, and resetting

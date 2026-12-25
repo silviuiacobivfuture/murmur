@@ -111,7 +111,7 @@ fn send(app: &mut App, item: &Item, question: &Question, text: String) {
         reply_to: Some(item.id),
         why: String::new(),
         next: String::new(),
-        together: true,
+        together: false,
     };
     app.act(Action::Answer(item.id, to), request);
 }

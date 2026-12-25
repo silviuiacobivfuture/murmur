@@ -58,7 +58,7 @@ pub async fn run(env: &mut Env, command: Option<Questions>) -> Outcome {
         reply_to: Some(item.id),
         why: String::new(),
         next: String::new(),
-        together: true,
+        together: false,
     };
     let reply = daemon.perform(env, &request).await?;
     finish(env, &reply, &done)
