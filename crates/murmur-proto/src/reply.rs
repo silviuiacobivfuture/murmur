@@ -1,6 +1,11 @@
 //! The daemon's answers to local clients.
 
-use std::{collections::BTreeMap, fmt, net::SocketAddr, path::PathBuf};
+use std::{
+    collections::BTreeMap,
+    fmt,
+    net::{IpAddr, SocketAddr},
+    path::PathBuf,
+};
 
 use murmur_core::{Address, Diagnostic, Label, MachineId, Popups, Resolved, Timestamp};
 use serde::{Deserialize, Serialize};
@@ -97,6 +102,18 @@ pub struct Status {
     /// How this machine's desktop notifies the user.
     #[serde(default)]
     pub popups: Popups,
+    /// Other devices that reached the web page since it was turned on, latest
+    /// first. It tells a phone that cannot connect from one that is not paired.
+    #[serde(default)]
+    pub visits: Vec<Visit>,
+}
+
+/// The last time a device reached the web page, paired or not.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Visit {
+    pub address: IpAddr,
+    /// Unix milliseconds.
+    pub at: u64,
 }
 
 /// Something a screen may want to react to.

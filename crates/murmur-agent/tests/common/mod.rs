@@ -305,6 +305,7 @@ fn status(state: &State) -> Status {
         orchestrator: None,
         questions: vec![],
         popups: Default::default(),
+        visits: Vec::new(),
     }
 }
 

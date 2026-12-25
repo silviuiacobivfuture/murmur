@@ -11,7 +11,7 @@ use std::{
 
 use hyper::{server::conn::http1, service::service_fn};
 use hyper_util::rt::{TokioIo, TokioTimer};
-use murmur_proto::Secret;
+use murmur_proto::{Secret, Visit};
 use tokio::{
     net::{TcpListener, TcpStream},
     task::{JoinHandle, JoinSet},
@@ -28,6 +28,7 @@ use crate::{
     owner::Owners,
     routes::Context,
     upload::Uploads,
+    visits::Visits,
 };
 
 /// Also closes connections that stay idle this long.
@@ -89,6 +90,7 @@ impl Server {
             phones,
             codes: Codes::default(),
             attempts: Attempts::default(),
+            visits: Visits::default(),
             hub: hub.clone(),
             downloads: Downloads::open(config.downloads.clone())?,
             uploads: Uploads::open(config.downloads)?,
@@ -124,6 +126,14 @@ impl Server {
             url: format!("{}#pair={code}", self.url()),
             expires,
         })
+    }
+
+    /// Other devices that got here, paired or not.
+    pub fn visits(&self) -> Vec<Visit> {
+        let own = self.address.ip().to_canonical();
+        let mut visits = self.context.visits.list();
+        visits.retain(|visit| visit.address != own);
+        visits
     }
 
     /// Closes every connection and waits until the port is free again.
@@ -171,6 +181,9 @@ async fn accept(listener: TcpListener, context: Arc<Context>) {
             continue;
         };
         let from = from.ip().to_canonical();
+        if context.visits.note(from) {
+            context.phones.visited();
+        }
         if let Some(slot) = connections.open(from) {
             let context = context.clone();
             open.spawn(async move {

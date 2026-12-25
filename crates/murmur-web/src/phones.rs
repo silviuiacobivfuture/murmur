@@ -35,6 +35,8 @@ pub trait PhoneStore: Send + Sync {
     fn load(&self) -> Result<Vec<Phone>, String>;
     /// Replaces the whole list.
     fn save(&self, phones: &[Phone]) -> Result<(), String>;
+    /// A device got to the page that was not seen since it was turned on.
+    fn visited(&self) {}
 }
 
 struct Entry {
@@ -68,6 +70,10 @@ impl Phones {
             entries: Mutex::new(phones.into_iter().map(Entry::new).collect()),
             saving: Mutex::new(()),
         }))
+    }
+
+    pub(crate) fn visited(&self) {
+        self.store.visited();
     }
 
     pub fn list(&self) -> Vec<Phone> {

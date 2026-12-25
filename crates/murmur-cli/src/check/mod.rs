@@ -4,6 +4,7 @@
 mod facts;
 mod install;
 mod judge;
+mod phones;
 
 use serde::Serialize;
 
@@ -12,9 +13,10 @@ use crate::{
     text::{clean, indent, width},
 };
 
-pub use facts::{Claude, Desktop, Facts, Port, gather};
+pub use facts::{Claude, Desktop, Facts, Port, gather, shields_up};
 pub use install::Host;
 pub use judge::judge;
+pub use phones::phones;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]

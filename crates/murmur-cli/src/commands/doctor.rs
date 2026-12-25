@@ -75,6 +75,7 @@ async fn examine(env: &mut Env) -> Vec<Check> {
         if status.session.is_some() {
             checks.push(peers(status));
             checks.push(pin(status));
+            checks.push(web(status));
         }
     } else {
         for name in ["Session", "Machines"] {
@@ -125,6 +126,8 @@ fn daemon(status: &Result<Status, CliError>) -> Check {
             let check = Check::bad(NAME, code, found, fix);
             if *error == CliError::Client(ClientError::NotRunning) {
                 check.repaired_by(Repair::EnableService)
+            } else if code == "daemon.path_too_long" {
+                check
             } else {
                 check.repaired_by(Repair::RestartService)
             }
@@ -214,6 +217,16 @@ fn pin(status: &Status) -> Check {
         "not set; `murmur pin set` stops agents with shell access from simply acting as you"
     };
     Check::ok("PIN", false, found)
+}
+
+/// The state of single phones belongs to `murmur web`: an idle one is no fault.
+fn web(status: &Status) -> Check {
+    let found = if status.web.is_some() {
+        "on; if a phone cannot open it, `murmur web` says why"
+    } else {
+        "off; `murmur web pair` turns it on and connects a phone"
+    };
+    Check::ok("Web page", false, found)
 }
 
 /// Offers each change once. Returns whether anything was changed.

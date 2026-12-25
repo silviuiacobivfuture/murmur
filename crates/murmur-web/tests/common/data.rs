@@ -356,6 +356,7 @@ pub fn world() -> World {
             orchestrator: None,
             questions: vec![],
             popups: Default::default(),
+            visits: Vec::new(),
         },
         history,
         asked: Vec::new(),

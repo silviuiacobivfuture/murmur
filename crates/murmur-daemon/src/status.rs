@@ -25,6 +25,7 @@ pub(crate) fn status(hub: &Hub) -> Result<Status, DaemonError> {
         pin_set: false,
         problems: Vec::new(),
         popups: Popups::default(),
+        visits: hub.web.visits(),
     };
     if !hub.has_session() {
         return Ok(status);

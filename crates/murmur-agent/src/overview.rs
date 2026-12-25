@@ -214,6 +214,7 @@ mod tests {
             pin_set: false,
             problems: vec![],
             popups: Default::default(),
+            visits: Vec::new(),
         };
         (status, "me@desk".parse().unwrap())
     }

@@ -2,7 +2,7 @@
 
 use std::{net::Ipv4Addr, sync::Arc, time::Duration};
 
-use murmur_proto::{Activity, Reply, Secret};
+use murmur_proto::{Activity, Reply, Secret, Visit};
 use murmur_web::{Config, Phone, PhoneStore, Phones, Server, WebError};
 use tokio::{
     sync::{Mutex, broadcast},
@@ -54,6 +54,15 @@ impl Web {
         lock(&self.address).clone()
     }
 
+    /// Empty while the page is being turned on or off.
+    pub(crate) fn visits(&self) -> Vec<Visit> {
+        let server = self.server.try_lock();
+        server.map_or_else(
+            |_| Vec::new(),
+            |server| server.as_ref().map_or_else(Vec::new, Server::visits),
+        )
+    }
+
     pub(crate) fn phones(&self) -> Vec<murmur_core::Label> {
         self.phones.list().into_iter().map(|p| p.name).collect()
     }
@@ -71,6 +80,10 @@ impl PhoneStore for Stored {
         let saved = self.0.save(PHONES, &phones);
         let _ = self.1.send(Activity::StatusChanged);
         saved.map_err(|error| error.to_string())
+    }
+
+    fn visited(&self) {
+        let _ = self.1.send(Activity::StatusChanged);
     }
 }
 
