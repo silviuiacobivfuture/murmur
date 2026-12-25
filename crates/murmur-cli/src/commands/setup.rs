@@ -147,7 +147,14 @@ async fn enroll(env: &mut Env, daemon: &mut Daemon, args: &args::Setup) -> Resul
         Ok(found) => session::group(found, None),
         Err(CliError::Client(ClientError::Refused(failure))) => {
             env.warn(&failure);
-            env.note("You can still create a session now and connect other machines later.");
+            env.note(
+                "murmur could not look for your other machines, so they may have a session \
+                 already. A new one here would be separate from it.",
+            );
+            let question = "Create a new session anyway?";
+            if !env.agree(question, false, "--create <name>")? {
+                return Err(CliError::Declined);
+            }
             Vec::new()
         }
         Err(error) => return Err(error),

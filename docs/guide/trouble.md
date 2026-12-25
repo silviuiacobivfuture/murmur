@@ -42,6 +42,8 @@ Both offer to install Tailscale and to log in.
   included, can then change Tailscale too.
 - macOS shows no connection after the installation: open the Tailscale app, and allow
   its system extension and VPN configuration.
+- `tailnet.unreadable` on a Mac: murmur up to 0.1.4 could not use the Tailscale app from
+  the background. Run `murmur update`.
 
 ## The page does not open on my phone
 

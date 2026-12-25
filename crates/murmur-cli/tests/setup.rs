@@ -76,6 +76,22 @@ async fn a_first_machine_creates_a_session() {
 }
 
 #[tokio::test]
+async fn a_failed_search_does_not_lead_into_a_second_session() {
+    let mut world = World::new();
+    world.person(&["", ""]);
+    let mut others = enrolling(vec![], vec![]);
+    let reply = move |request: &Request| match request {
+        Request::FindSessions => refuse("tailnet.unreadable"),
+        _ => others(request),
+    };
+    let code = world.run(&["setup"], reply).await;
+    assert_eq!(code, 4, "{}", world.err.text());
+    assert!(world.changes().is_empty());
+    let prompts = world.prompts.lock().unwrap().join("|");
+    assert!(prompts.contains("Create a new session anyway? [y/N]"));
+}
+
+#[tokio::test]
 async fn a_second_machine_joins_and_can_retype_the_password() {
     let mut world = World::new();
     world.person(&["", "9", "1", "", "wrong", "right one", "n"]);

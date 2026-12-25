@@ -127,6 +127,7 @@ something named in the notes.
 | 92 | Windows: murmur's commands refuse a background service that belongs to another account of the same computer | Done | Found by the security analysis. Passes on GitHub's Windows machines, where it refuses what another account owns. In 0.1.4; the user will try it on Windows |
 | 93 | Faster sending on poor connections (the BBR method of congestion control) as an experimental setting, off by default | Done | In the settings and as `murmur config set fast-sending on`. 8 MB took 0.8 instead of 24.5 seconds in a test that loses 1.5 % of the packets. In 0.1.4 |
 | 94 | The person who owns the session is called Human everywhere: for agents, on screens, in commands and in the documentation | Done | Asked on 2026-12-25. `user` still works, for older machines and saved history. In 0.1.4 |
+| 95 | Setup on a Mac: the background service could not read the Tailscale app, and setup went on to create a second session | Done | Reported from a real Mac on 2026-12-25. The app is now told to act as a command, and after a failed search setup asks first, with no as the default. Tested with a stand-in, not yet on a real Mac. In 0.1.5 |
 
 ## Waiting for a look on real machines
 

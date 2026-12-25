@@ -50,6 +50,9 @@ impl Client {
             }
             None => Command::new(self.program()),
         };
+        // The macOS app guesses from the terminal's variables whether to be a
+        // window or a command. A background service has none of them.
+        command.env("TAILSCALE_BE_CLI", "1");
         command.args(args).stdin(Stdio::null()).kill_on_drop(true);
         command
     }
@@ -163,6 +166,15 @@ mod tests {
             client.status().await.unwrap_err(),
             TailnetError::NotInstalled
         );
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn the_mac_app_is_told_to_be_a_command() {
+        let app = r#"[ "$TAILSCALE_BE_CLI" = 1 ] || { echo "The window opens"; exit 0; }
+echo '{"BackendState":"Running","CurrentTailnet":{"Name":"home.example"}}'"#;
+        let name = crate::stand_in::with(app, async |client| client.tailnet().await).await;
+        assert_eq!(name.unwrap(), "home.example");
     }
 
     #[tokio::test]
