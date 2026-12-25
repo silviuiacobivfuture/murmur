@@ -20,7 +20,7 @@ const TERMINAL_ONLY: [&str; 15] = [
 /// printed like a result.
 pub async fn run(given: &[String]) -> Output {
     let context = crate::context();
-    // Plugins before 0.1.2 pass on what was typed. That is no proof of who
+    // Plugins before 0.1.3 pass on what was typed. That is no proof of who
     // typed it, so it only reaches the instance itself.
     if !given.is_empty() {
         return run_skill(&given.join(" "), &context).await;

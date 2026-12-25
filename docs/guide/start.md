@@ -43,8 +43,8 @@ $ murmur status
 Session home, this machine is laptop
 
 MACHINE  STATE           MURMUR  AGENTS    DELAY  MESSAGES
-laptop   ● this machine  0.1.2   1 agent
-desk     ● online        0.1.2   2 agents  4 ms
+laptop   ● this machine  0.1.3   1 agent
+desk     ● online        0.1.3   2 agents  4 ms
 ```
 
 ## 4. Add your first agent

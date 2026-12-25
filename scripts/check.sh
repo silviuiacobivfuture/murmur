@@ -16,7 +16,7 @@ check_lines() {
       echo "error: $file has $lines lines (limit $MAX_LINES)" >&2
       failed=1
     fi
-  done < <(find . \( -name target -o -name .git \) -prune -o \
+  done < <(find . \( -name target -o -name .git -o -name .claude \) -prune -o \
     -type f \( -name '*.rs' -o -name '*.sh' -o -name '*.ps1' \) -print0)
   return "$failed"
 }

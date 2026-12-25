@@ -96,9 +96,9 @@ something named in the notes.
 | 61 | Allow agents to work together on one request without asking, on by default when I write to an agent | Done | The switch next to Send in the window and the page, and `--ask-each` |
 | 62 | One orchestrator for each session: the first agent, movable from any machine and interface | Done | Window, page and `murmur agents orchestrator`. Tried with three real Claudes: the orchestrator handed out two parts, checked both and gave one result |
 | 63 | Every command also works inside Claude Code | Done | `/murmur approvals`, `/murmur send …` and so on. Only what you type yourself runs, once. Commands that ask for a password or PIN stay in the terminal |
-| 64 | Security analysis of everything, with fixes | In progress | |
+| 64 | Security analysis of everything, with fixes | Done | Five problems fixed, the worst in `murmur paste` and in what `/murmur` commands show Claude. Open question below |
 | 65 | Analysis of what goes over the network, with fixes | In progress | |
-| 66 | Memory leak and performance analysis, with fixes | In progress | The nightly run of 2026-12-25 used too much memory, and a processor core at rest. 0.1.2 waits for this |
+| 66 | Memory leak and performance analysis, with fixes | In progress | Fixed: with more than 10,000 messages from one machine, a restart could give agents old messages again and write new entries each time. Half an hour of use must confirm it before 0.1.3 is published. The rest of the analysis goes on |
 | 67 | User experience analysis from installation to daily use, with fixes and suggestions | In progress | |
 | 68 | A README for people, with real examples, pictures and drawings | Done | Pictures from the real window and page, with made-up data. Tests check that every command in it exists |
 | 69 | A `docs` command and a proper guide | Done | `murmur docs`, `murmur docs <topic or word>`, and the same pages in `docs/guide` |
@@ -120,6 +120,7 @@ something named in the notes.
 | 85 | A session accepts only machines that are registered for its net | Not started | |
 | 86 | Clear messages and instructions when a machine or session is on another net, and it works after switching | Not started | |
 | 87 | Switch the net directly from the window, the page, the command line and Claude Code | Not started | |
+| 88 | Previews of pictures and other files in the clipboard, transfers and messages | Not started | Asked about on 2026-12-25. Texts have a preview; files show only name and size |
 
 ## Waiting for a look on real machines
 
@@ -131,7 +132,7 @@ something named in the notes.
 | 31 | The page on a real iPhone. The first try could not connect |
 | 34 | Installing the published release on macOS and Windows |
 | 53 | `murmur ui` on macOS and Windows, which opens the page in the browser |
-| 54 | One machine updating another, from 0.1.2 to the version after it |
+| 54 | One machine updating another, from 0.1.3 to the version after it |
 | 44 | A run of several days |
 
 ## Suggested, not agreed
