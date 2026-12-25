@@ -316,7 +316,7 @@ pub(super) const ENTRIES: &[Explanation] = &[
         "web.not_reached",
         "The phone is connected to the tailnet, but nothing from it has arrived at the web page since the page was turned on.",
         &[
-            "Open the address shown by `murmur web` on the phone. The camera may open it in an app that cannot use Tailscale: then use the browser.",
+            "Open the address shown by `murmur web` on the phone.",
             "Allow the port in that address in this machine's firewall, for example with `sudo ufw allow in on tailscale0`.",
             "If your tailnet has its own access rules, let the phone reach this machine.",
         ],

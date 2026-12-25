@@ -1,7 +1,7 @@
 //! `murmur doctor`: every layer from the system to the other machines.
 
 use murmur_client::ClientError;
-use murmur_proto::Status;
+use murmur_proto::{Failure, Status};
 
 use super::{Outcome, setup::wait_for_daemon, success};
 use crate::{
@@ -9,6 +9,7 @@ use crate::{
     check::{self, Check, Level, Repair},
     daemon::Daemon,
     error::exit,
+    explain,
     service::Action,
     text::count,
 };
@@ -72,6 +73,7 @@ async fn examine(env: &mut Env) -> Vec<Check> {
     checks.push(service(env));
     if let Ok(status) = &status {
         checks.push(session(status));
+        checks.extend(status.problems.iter().map(reported));
         if status.session.is_some() {
             checks.push(peers(status));
             checks.push(pin(status));
@@ -176,6 +178,17 @@ fn session(status: &Status) -> Check {
             "nothing can be sent or received",
             "murmur setup",
         ),
+    }
+}
+
+/// What the daemon itself noticed, such as that this machine was removed.
+fn reported(problem: &Failure) -> Check {
+    let found = format!("{}: {}", problem.message, problem.why);
+    Check {
+        level: Level::Problem,
+        fix: Some(problem.fix.clone()),
+        code: explain::find(&problem.code).map(|known| known.code),
+        ..Check::ok("Reported", true, found)
     }
 }
 

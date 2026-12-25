@@ -228,6 +228,10 @@ and opens it in the browser. Phones use the same page.
   the browser in a private file, since other accounts can read program arguments.
 - Traffic is encrypted by the tailnet. Cookies are HttpOnly and SameSite=Strict;
   the Host and Origin headers are checked, and no third-party content is loaded.
+- To find out why a phone cannot connect, the daemon remembers in memory when each
+  other address last reached the page. `murmur web` combines that with what
+  Tailscale says about the user's phones: none seen, offline, or online but never
+  here. The window and the page show the last visit and point to that command.
 - Not offered: creating, joining or leaving a session, its password, and resetting
   the PIN. They decide who belongs to the session.
 - If a PIN is set, the page asks for it before it removes machines, pairs or removes

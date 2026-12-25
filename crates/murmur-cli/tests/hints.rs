@@ -184,3 +184,20 @@ async fn a_missing_session_says_which_machines_were_asked() {
     let shown = world.err.text();
     assert!(shown.contains("asked tower"), "{shown}");
 }
+
+#[tokio::test]
+async fn doctor_repeats_what_the_daemon_noticed() {
+    let state = Status {
+        problems: vec![murmur_proto::Failure {
+            code: "session.removed".into(),
+            message: "this machine was removed from the session".into(),
+            why: "another machine removed it".into(),
+            fix: "run `murmur leave`".into(),
+        }],
+        ..status()
+    };
+    let mut world = World::new();
+    assert_eq!(world.run(&["doctor"], daemon(state, vec![])).await, 1);
+    let shown = world.out.text();
+    assert!(shown.contains("was removed from the session") && shown.contains("1 problem"));
+}

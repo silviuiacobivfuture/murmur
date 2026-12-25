@@ -9,6 +9,7 @@ mod support;
 use std::{path::PathBuf, time::Duration};
 
 use eframe::egui::{self, Key, Modifiers, pos2};
+use egui_kittest::kittest::Queryable;
 use support::{State, data, stage::Stage};
 
 const LARGE: (f32, f32) = (1120.0, 740.0);
@@ -151,6 +152,10 @@ fn dialogs(shots: &Shots) {
     shots.save(&mut stage, "22-new-team");
     stage.key(Key::Escape);
     stage.ctrl(Key::Num7);
+    // Only what can be seen can be clicked.
+    let pair = stage.window.get_by_label("Pair a phone");
+    pair.scroll_to_me();
+    stage.settle();
     stage.click("Pair a phone");
     shots.save(&mut stage, "23-pair-phone");
     stage.key(Key::Escape);
