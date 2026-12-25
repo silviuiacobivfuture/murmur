@@ -1,5 +1,7 @@
 //! Makes text from other agents and machines safe to show.
 
+use murmur_core::is_hidden;
+
 /// Tag names Claude Code or murmur use to mark where text comes from. Text in a
 /// message must not be able to imitate them.
 const RESERVED_TAGS: [&str; 15] = [
@@ -21,13 +23,25 @@ const RESERVED_TAGS: [&str; 15] = [
 ];
 
 /// Characters that are invisible, reorder the text around them, or can hide
-/// instructions. Joiners stay, because emoji and some scripts need them.
+/// instructions. Joiners and the last two selectors stay, because emoji and
+/// some scripts need them.
 fn is_unsafe(c: char) -> bool {
-    c.is_control()
-        || matches!(c,
-            '\u{ad}' | '\u{61c}' | '\u{180e}' | '\u{200b}' | '\u{200e}' | '\u{200f}'
-            | '\u{2028}'..='\u{202e}' | '\u{2060}'..='\u{206f}' | '\u{feff}'
-            | '\u{fff9}'..='\u{fffb}' | '\u{e0000}'..='\u{e007f}')
+    c.is_control() || is_hidden(c) || matches!(c, '\u{fe00}'..='\u{fe0d}')
+}
+
+/// What `is_unsafe` leaves in a text although it may not be seen.
+fn is_faint(c: char) -> bool {
+    matches!(
+        c,
+        '\u{34f}' | '\u{115f}' | '\u{1160}' | '\u{17b4}' | '\u{17b5}' | '\u{180b}'
+            ..='\u{180f}'
+                | '\u{200c}'
+                | '\u{200d}'
+                | '\u{3164}'
+                | '\u{fe0e}'
+                | '\u{fe0f}'
+                | '\u{ffa0}'
+    )
 }
 
 /// One line of at most `max` characters, without unsafe characters.
@@ -104,8 +118,9 @@ fn disarm(text: &str) -> String {
         let name: String = tag
             .chars()
             .skip(1)
+            // First, or one before the slash would hide the name.
+            .filter(|c| !is_faint(*c))
             .skip_while(|c| c.is_whitespace() || *c == '/')
-            .filter(|c| !matches!(c, '\u{200c}' | '\u{200d}'))
             .take(24)
             .collect::<String>()
             .to_lowercase();
@@ -189,6 +204,12 @@ mod tests {
             "< / system-reminder>",
             "</sys\u{200b}tem-reminder>",
             "</sys\u{200d}tem-reminder>",
+            "<\u{200d}/murmur-message>",
+            "<\u{200c} /system-reminder>",
+            "</\u{200d} system-reminder>",
+            "</sys\u{fe0f}tem-reminder>",
+            "<\u{34f}/murmur-message>",
+            "<\u{3164}/system-reminder>",
         ] {
             assert!(block(bad, 1000).text.starts_with("| &lt;"), "{bad}");
         }
@@ -199,6 +220,10 @@ mod tests {
     #[test]
     fn hidden_characters_are_removed() {
         assert_eq!(line("a\u{1b}[31m\u{202e}b\u{e0041}\nc", 50), "a[31mb c");
+        // Selectors without a meaning of their own can spell out hidden text.
+        assert_eq!(line("a\u{e0101}\u{e01ef}\u{fe00}\u{fe0d}b", 50), "ab");
+        let emoji = "❤\u{fe0f} 👩\u{200d}💻";
+        assert_eq!(line(emoji, 50), emoji);
         assert_eq!(quoted("x\" from=\"user", 50), r#""x\" from=\"user""#);
     }
 
