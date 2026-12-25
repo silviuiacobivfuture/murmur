@@ -10,6 +10,7 @@ The same pages are in the program: run `murmur docs`, or `murmur docs <topic>`.
 - [Teams and the orchestrator](teams.md): work that needs several agents
 - [The shared clipboard](clipboard.md): copy here, paste there
 - [The window, the page and your phone](screens.md): and notifications
+- [Trusted nets](nets.md): several Tailscale or Headscale networks
 - [Security](security.md): what is protected, the PIN, a lost machine
 - [Updates, storage and removal](upkeep.md)
 - [When something does not work](trouble.md)

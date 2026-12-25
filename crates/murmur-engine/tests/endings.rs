@@ -64,7 +64,7 @@ fn a_crash_after_storing_loses_no_effect() {
     assert_eq!(b.state(id), Some(Delivery::Rejected));
     assert_eq!(b.state(earlier), Some(Delivery::Ready));
 
-    // It was carried out once, and does not undo what the user does later.
+    // It was carried out once, and does not undo what the Human does later.
     b.set_policy(&scope, Some(Policy::Auto), 3_000).unwrap();
     drop(b);
     let mut b = open(&folder, seed);

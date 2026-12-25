@@ -133,7 +133,7 @@ fn threads(history: &History, names: &Names) -> Vec<Thread> {
     threads
 }
 
-/// What an agent tells or asks the user is shown like any message of that agent.
+/// What an agent tells or asks the Human is shown like any message of that agent.
 fn as_message(item: &Arc<Item>) -> Arc<Item> {
     let (from, team, text, reply_to) = match &item.event {
         Event::Answer(answer) => (&answer.from, &answer.team, &answer.text, Some(answer.to)),

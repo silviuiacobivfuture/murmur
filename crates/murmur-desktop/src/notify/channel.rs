@@ -1,4 +1,4 @@
-//! The ways to reach the user, and what each must be able to do.
+//! The ways to reach the Human, and what each must be able to do.
 
 use std::{fmt, str::FromStr, sync::Arc};
 
@@ -45,7 +45,7 @@ impl FromStr for CursorMode {
     }
 }
 
-/// Ways to reach the user, best first.
+/// Ways to reach the Human, best first.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Channel {
@@ -66,7 +66,7 @@ impl fmt::Display for Channel {
     }
 }
 
-/// The user's answer to an approval request, for `Request::Decide`.
+/// The Human's answer to an approval request, for `Request::Decide`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Decision {
     pub message: EntryId,

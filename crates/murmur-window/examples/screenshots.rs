@@ -43,10 +43,22 @@ fn main() {
     views(&shots);
     pictures(&shots);
     steering(&shots);
+    nets(&shots);
     dialogs(&shots);
     states(&shots);
     small(&shots);
     light(&shots);
+}
+
+/// The settings with two trusted nets, and the question before switching.
+fn nets(shots: &Shots) {
+    let mut state = data::busy();
+    state.status.net = Some("home".parse().unwrap());
+    let mut stage = open(Some(state), (1120.0, 1500.0));
+    stage.ctrl(Key::Num7);
+    shots.save(&mut stage, "nets-settings");
+    stage.click("Switch this machine to home");
+    shots.save(&mut stage, "nets-switch");
 }
 
 /// Reasons, a question with offered answers, and the orchestrator.

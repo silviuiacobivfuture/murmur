@@ -11,6 +11,7 @@ use crate::{
     DaemonError,
     door::Guest,
     hub::{Hub, now},
+    nets,
     shared::{self, PASSWORD},
 };
 
@@ -41,7 +42,11 @@ async fn answer(
 ) -> Result<(), DaemonError> {
     match hear(receive).await? {
         JoinerMessage::Describe => {
-            let offer = if guest.own { offer(hub) } else { None };
+            let offer = if guest.own && nets::may_offer(hub) {
+                offer(hub)
+            } else {
+                None
+            };
             say(send, &offer.unwrap_or(HostMessage::Nothing)).await
         }
         JoinerMessage::Join { request } => {
@@ -77,7 +82,7 @@ async fn admit(
     send: &mut SendStream,
     receive: &mut RecvStream,
 ) -> Result<(), DaemonError> {
-    if !hub.has_session() {
+    if !hub.has_session() || !nets::may_offer(hub) {
         return say(send, &HostMessage::Nothing).await;
     }
     let attempt = hub.door.attempt(guest, now() / 1000);

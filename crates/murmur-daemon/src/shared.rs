@@ -10,7 +10,7 @@ use crate::{DaemonError, hub::Hub, hub::lock, hub::now};
 
 pub(crate) const PASSWORD: &str = "verifier";
 pub(crate) const PIN: &str = "pin";
-/// How this machine's desktop notifies the user. Not shared.
+/// How this machine's desktop notifies the Human. Not shared.
 pub(crate) const POPUPS: &str = "popups";
 /// Whether this machine tries the faster way of sending. Not shared.
 pub(crate) const FAST_SENDING: &str = "fast_sending";

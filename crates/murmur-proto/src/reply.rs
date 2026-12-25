@@ -10,7 +10,7 @@ use std::{
 use murmur_core::{Address, Diagnostic, Label, MachineId, Popups, Resolved, Timestamp};
 use serde::{Deserialize, Serialize};
 
-use crate::{Delivery, EntryId, Event, Picture, Reason, Storage};
+use crate::{Delivery, EntryId, Event, Nets, Picture, Reason, Storage};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "reply", rename_all = "snake_case")]
@@ -50,6 +50,7 @@ pub enum Reply {
     Items {
         items: Vec<Item>,
     },
+    Nets(Nets),
     Storage(Storage),
     /// Answers `Preview`. `None` if the file is not a picture murmur can show.
     Preview {
@@ -67,7 +68,7 @@ pub struct Status {
     pub teams: Vec<TeamInfo>,
     /// Messages on any machine that need an answer.
     pub approvals: Vec<Item>,
-    /// Questions from agents on any machine that the user has not answered.
+    /// Questions from agents on any machine that the Human has not answered.
     #[serde(default)]
     pub questions: Vec<Item>,
     /// The agent that coordinates the others, while there is one.
@@ -77,18 +78,21 @@ pub struct Status {
     /// The web page's address, if it is on.
     pub web: Option<String>,
     pub phones: Vec<Label>,
-    /// Whether the user's own actions need a PIN.
+    /// Whether the Human's own actions need a PIN.
     pub pin_set: bool,
-    /// Lasting problems with the session or another machine that only the user
+    /// Lasting problems with the session or another machine that only the Human
     /// can solve, such as probably having been removed.
     #[serde(default)]
     pub problems: Vec<Failure>,
-    /// How this machine's desktop notifies the user.
+    /// How this machine's desktop notifies the Human.
     #[serde(default)]
     pub popups: Popups,
     /// Experimental: see `Request::SetFastSending`.
     #[serde(default)]
     pub fast_sending: bool,
+    /// The net the session belongs to.
+    #[serde(default)]
+    pub net: Option<Label>,
     /// Other devices that reached the web page since it was turned on, latest
     /// first. It tells a phone that cannot connect from one that is not paired.
     #[serde(default)]

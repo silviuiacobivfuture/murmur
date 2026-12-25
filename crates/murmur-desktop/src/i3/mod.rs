@@ -1,6 +1,6 @@
 //! Hotkeys, window rule and autostart for i3, in a file of their own.
 //!
-//! The user's config is changed in one case only: if it does not include
+//! The Human's config is changed in one case only: if it does not include
 //! `config.d`, a marked `include` line is added at its end, after a backup.
 //! [`remove`] takes out exactly what was added. Including files needs i3 4.20.
 
@@ -276,7 +276,7 @@ pub fn remove(config: &Path) -> Result<Changes, DesktopError> {
         if String::from_utf8_lossy(&contents).contains(FOLDER_MARK)
             && let Some(folder) = file.parent()
         {
-            // Fails if the user has added files to it, which is right.
+            // Fails if the Human has added files to it, which is right.
             let _ = fs::remove_dir(folder);
         }
         changes.changed.push(file);

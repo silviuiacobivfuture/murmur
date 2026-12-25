@@ -22,7 +22,7 @@ use crate::{
 /// restart.
 pub type Updater = Arc<dyn Fn() -> std::io::Result<()> + Send + Sync>;
 
-/// An agent is not restarted long after the user wanted it, for example when a
+/// An agent is not restarted long after the Human wanted it, for example when a
 /// laptop wakes up the next morning.
 const RESTART_WITHIN_MILLIS: u64 = 10 * 60 * 1000;
 /// An update that says nothing for this long has failed.

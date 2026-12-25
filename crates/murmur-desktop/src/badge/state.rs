@@ -20,7 +20,7 @@ const MAX_ITEMS: usize = 256;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum BadgeEvent {
     Moved(Transfer),
-    /// A message from this machine waits for the user's approval.
+    /// A message from this machine waits for the Human's approval.
     ApprovalNeeded(Label),
 }
 

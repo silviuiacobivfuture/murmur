@@ -307,7 +307,7 @@ fn status_line(app: &mut App, ui: &mut Ui) {
     });
 }
 
-/// Whether the user's own actions need the PIN, for sessions that have one.
+/// Whether the Human's own actions need the PIN, for sessions that have one.
 fn lock(app: &mut App, ui: &mut Ui) {
     if !app
         .model

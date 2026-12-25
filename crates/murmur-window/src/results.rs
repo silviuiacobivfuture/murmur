@@ -14,14 +14,17 @@ use crate::{
 pub struct Pending {
     pub action: Action,
     /// Kept to carry the action out after unlocking. `None` for requests that
-    /// hold a PIN, and for those that were already repeated once.
+    /// hold a PIN or password, and for those that were already repeated once.
     repeat: Option<Request>,
 }
 
 impl App {
     /// Starts an action. Its result is shown when it arrives.
     pub(crate) fn act(&mut self, action: Action, request: Request) -> bool {
-        let secret = matches!(request, Request::Unlock { .. } | Request::SetPin { .. });
+        let secret = matches!(
+            request,
+            Request::Unlock { .. } | Request::SetPin { .. } | Request::ChangeNets { .. }
+        );
         let repeat = (!secret).then(|| request.clone());
         self.start(Pending { action, repeat }, request)
     }
@@ -72,7 +75,7 @@ impl App {
         }
     }
 
-    /// Shows why an action did not happen, where the user is looking.
+    /// Shows why an action did not happen, where the Human is looking.
     pub(crate) fn refused(&mut self, action: &Action, failure: Failure) {
         match action {
             Action::Send(to) => self.talk.sent(to, false),
@@ -85,6 +88,13 @@ impl App {
             Action::Unlock | Action::SetPin(_) => {
                 if let Some(Overlay::Pin(pin)) = &mut self.overlay {
                     pin.refused(failure);
+                    return;
+                }
+            }
+            Action::Net(_) => {
+                self.loaded.want_nets();
+                if let Some(Overlay::Net(edit)) = &mut self.overlay {
+                    edit.refused(failure);
                     return;
                 }
             }
@@ -130,6 +140,10 @@ impl App {
                 }
             }
             Action::Limits => self.loaded.want_storage(),
+            Action::Net(_) => {
+                self.overlay.take_if(|open| matches!(open, Overlay::Net(_)));
+                self.loaded.want_nets();
+            }
             _ => {}
         }
         self.notices.done(done, path);

@@ -22,6 +22,7 @@ What to do:
 ## The machines do not see each other
 
 1. Run `tailscale status` on both. Both must be listed and online.
+   `murmur net` says whether they are on the session's net.
 2. Run `murmur doctor` on both.
 3. Setup finds only machines of the same Tailscale user. For another one, give its
    address: `murmur join --through <address>`.

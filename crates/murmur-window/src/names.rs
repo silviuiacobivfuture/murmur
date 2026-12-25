@@ -106,7 +106,7 @@ impl Names {
         self.current(message.machine, &message.to)
     }
 
-    /// The agent that wrote a message, or `None` for the user.
+    /// The agent that wrote a message, or `None` for the Human.
     pub fn author(&self, item: &Item, message: &Message) -> Option<Address> {
         match &message.from {
             Sender::User => None,
@@ -193,6 +193,7 @@ mod tests {
             questions: vec![],
             popups: Default::default(),
             fast_sending: false,
+            net: None,
             visits: Vec::new(),
         }
     }

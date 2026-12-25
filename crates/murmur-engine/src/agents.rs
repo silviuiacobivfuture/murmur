@@ -12,7 +12,7 @@ use serde::{Deserialize, Serialize};
 use crate::EngineError;
 
 const RATE_WINDOW_MILLIS: u64 = 60_000;
-/// Messages from other agents per window before a user must approve.
+/// Messages from other agents per window before a Human must approve.
 const RATE_LIMIT: usize = 30;
 const ACTIVITY_CHARS: usize = 160;
 const TITLE_CHARS: usize = 80;
@@ -21,7 +21,7 @@ const FORMER_NAMES: usize = 8;
 /// Beyond this, those that have been away longest are forgotten.
 const MAX_AGENTS: usize = 500;
 
-/// The user's message that an agent works on.
+/// The Human's message that an agent works on.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Answering {
     pub to: EntryId,
@@ -58,7 +58,7 @@ pub(crate) struct Agent {
     arrivals: VecDeque<u64>,
     #[serde(skip)]
     pub(crate) answering: Option<Answering>,
-    /// The user's message that led to its work, also through other agents.
+    /// The Human's message that led to its work, also through other agents.
     #[serde(skip)]
     pub(crate) task: Option<EntryId>,
     /// Two hooks report the end of a turn, and its answer counts once.

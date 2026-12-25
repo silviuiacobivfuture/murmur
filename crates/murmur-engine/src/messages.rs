@@ -66,7 +66,7 @@ pub(crate) struct Messages {
     /// By message, which often arrives just after its reason.
     reasons: BTreeMap<EntryId, Known>,
     questions: BTreeSet<EntryId>,
-    /// Messages from the user that let agents work together and just arrived.
+    /// Messages from the Human that let agents work together and just arrived.
     new_tasks: Vec<EntryId>,
     /// The stored log is being read, so the messages of early reports follow.
     reading: bool,
@@ -214,14 +214,14 @@ impl Messages {
         self.reasons.get(&message).copied()
     }
 
-    /// Whether `task` is a message from the user that lets the agents of
+    /// Whether `task` is a message from the Human that lets the agents of
     /// `machine` write to others about it.
     pub(crate) fn may_work_together(&self, task: EntryId, machine: MachineId) -> bool {
         let Some(user) = self.tracked.get(&task).filter(|task| task.from_user) else {
             return false;
         };
         let is_allowed = self.reasons.get(&task).is_some_and(|r| r.together);
-        // It got the task from the user, or from an agent that works on it.
+        // It got the task from the Human, or from an agent that works on it.
         let has_it = user.receiver == machine
             || self.reasons.iter().any(|(id, reason)| {
                 reason.task == Some(task)

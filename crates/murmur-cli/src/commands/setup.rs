@@ -40,6 +40,12 @@ pub async fn run(env: &mut Env, args: args::Setup) -> Outcome {
         None => {
             let created = enroll(env, &mut daemon, &args).await?;
             status = daemon.status().await?;
+            if let Some(net) = &status.net {
+                env.note(&format!(
+                    "\nThe session is on the net {net}. Only machines that you let onto this net \
+                     can take part. `murmur net` shows and changes that."
+                ));
+            }
             // One PIN covers the session, so only its first machine asks.
             if created && !status.pin_set && !args.no_pin && !args.yes.yes && env.can_ask() {
                 offer_pin(env, &mut daemon).await?;

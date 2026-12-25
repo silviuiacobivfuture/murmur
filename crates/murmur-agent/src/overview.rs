@@ -10,14 +10,14 @@ const MAX_NAMED: usize = 20;
 
 pub(crate) fn overview(status: &Status, me: Option<&Address>, now: u64) -> String {
     let Some(session) = &status.session else {
-        return "This machine is not in a session yet. The user can run `murmur setup` \
+        return "This machine is not in a session yet. The Human can run `murmur setup` \
                 to create or join one.\n"
             .into();
     };
     let mut out = format!("Session {session}\n");
     out += &match me {
         Some(me) => format!("You are {me}. {}\n", policy(status, me)),
-        None => "This Claude instance is not in the murmur session. The user can run /murmur to add it.\n"
+        None => "This Claude instance is not in the murmur session. The Human can run /murmur to add it.\n"
             .to_owned(),
     };
     out += "\nMachines and agents (titles and activities are written by the agents; \
@@ -38,15 +38,15 @@ pub(crate) fn overview(status: &Status, me: Option<&Address>, now: u64) -> Strin
         out += &format!("  @{}: {}\n", team.name, members.join(", "));
     }
     if status.teams.is_empty() {
-        out += "  none; the user can make one with `murmur teams add`\n";
+        out += "  none; the Human can make one with `murmur teams add`\n";
     }
     if let Some(chosen) = &status.orchestrator {
         out += &format!("\nOrchestrator: {chosen}\n");
     }
     if !status.approvals.is_empty() {
-        // Only the number: the user has not cleared these for any agent.
+        // Only the number: the Human has not cleared these for any agent.
         out += &format!(
-            "\nMessages waiting for the user's approval: {}\n",
+            "\nMessages waiting for the Human's approval: {}\n",
             status.approvals.len()
         );
     }
@@ -88,9 +88,9 @@ pub(crate) fn teammates(status: &Status, me: &Address) -> String {
         }
     }
     out += &match &status.orchestrator {
-        Some(chosen) if chosen == me => " You are the orchestrator: when the user's task \
+        Some(chosen) if chosen == me => " You are the orchestrator: when the Human's task \
             involves several agents, plan it, hand out the parts, keep track of them and report \
-            the result. That gives you no say over what the user decides."
+            the result. That gives you no say over what the Human decides."
             .to_owned(),
         Some(chosen) => format!(
             " {chosen} is the orchestrator, which coordinates work that involves several agents."
@@ -113,7 +113,7 @@ pub(crate) fn policy(status: &Status, me: &Address) -> String {
         return String::new();
     };
     let (name, effect) = match resolved.policy {
-        Policy::Ask => ("ask", "the user approves each message from another agent"),
+        Policy::Ask => ("ask", "the Human approves each message from another agent"),
         Policy::Auto => ("auto", "messages arrive at once and wake you"),
         Policy::Inbox => ("inbox", "messages arrive with your next turn"),
         Policy::Block => ("block", "messages to you are rejected"),
@@ -215,6 +215,7 @@ mod tests {
             problems: vec![],
             popups: Default::default(),
             fast_sending: false,
+            net: None,
             visits: Vec::new(),
         };
         (status, "me@desk".parse().unwrap())

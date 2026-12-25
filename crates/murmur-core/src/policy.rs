@@ -9,7 +9,7 @@ use crate::CoreError;
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Policy {
-    /// Notify the user and deliver after approval.
+    /// Notify the Human and deliver after approval.
     #[default]
     Ask,
     /// Deliver and wake the agent immediately.

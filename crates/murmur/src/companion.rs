@@ -33,7 +33,7 @@ pub fn notices() -> PathBuf {
 
 enum News {
     Activity(Box<Activity>),
-    /// An agent answered the user.
+    /// An agent answered the Human.
     Answer(Box<Item>),
     Status(Box<Status>),
 }

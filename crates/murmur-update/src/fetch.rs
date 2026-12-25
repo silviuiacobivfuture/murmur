@@ -38,7 +38,7 @@ fn parse(address: &str) -> Result<Address, UpdateError> {
     }
     let uri: Uri = address.parse().map_err(|_| refuse())?;
     let host = uri.host().unwrap_or_default();
-    // A user name in an address only serves to disguise the real host.
+    // The Human name in an address only serves to disguise the real host.
     if host.is_empty() || uri.authority().is_some_and(|a| a.as_str().contains('@')) {
         return Err(refuse());
     }

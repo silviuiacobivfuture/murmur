@@ -11,9 +11,9 @@ use crate::{
     DaemonError, files, fleet,
     guard::{self, Unlocked},
     handover::{self, Handed, next_request, wait, write},
-    hub::{Hub, Net, lock, now},
-    join, preview,
-    shared::{self, FAST_SENDING, POPUPS},
+    hub::{Hub, Net, now},
+    join, nets, preview,
+    shared::{self, POPUPS},
     status::status,
     upkeep, web,
 };
@@ -26,6 +26,8 @@ enum After {
     /// Find out whether the messages arrived.
     Handed(Handed),
     Restart,
+    /// Open everything again, on another net.
+    Reopen,
 }
 
 /// Serves one client until it disconnects.
@@ -95,6 +97,7 @@ async fn respond(
         // Even if the client is gone, or the machine would have left the
         // session without forgetting it.
         After::Restart => hub.restart.notify_one(),
+        After::Reopen => hub.reopen.notify_one(),
     }
     written.map(|()| None)
 }
@@ -112,6 +115,13 @@ async fn handle(
             password,
         } => {
             join::create(hub, session, machine, password).await?;
+            Reply::Done
+        }
+        Request::Nets => Reply::Nets(nets::nets(hub).await?),
+        Request::ChangeNets { change, password } => {
+            if nets::change(hub, change, password).await? {
+                return Ok((Reply::Done, After::Reopen));
+            }
             Reply::Done
         }
         Request::FindSessions => Reply::Sessions {
@@ -269,8 +279,9 @@ async fn handle(
             why,
             options,
         } => {
-            let ask =
-                |engine: &mut Engine| engine.ask_user(&claude_session, &text, &why, options, now());
+            let ask = |engine: &mut Engine| {
+                engine.ask_human(&claude_session, &text, &why, options, now())
+            };
             let question = hub.update(ask)?;
             hub.tell(Activity::HistoryChanged);
             Reply::Asked { question }
@@ -341,13 +352,7 @@ async fn handle(
             Reply::Done
         }
         Request::SetFastSending { enabled } => {
-            hub.with(|active| shared::save_here(&active.engine, FAST_SENDING, &enabled))?;
-            upkeep::apply_sending(hub, net)?;
-            // Connections keep the way they began with, so they begin again.
-            for link in lock(&hub.links).values() {
-                link.peer.connection.close(0_u32.into(), b"changed");
-            }
-            hub.changed();
+            upkeep::set_fast_sending(hub, net, enabled)?;
             Reply::Done
         }
         Request::SetWeb { enabled } => {

@@ -169,7 +169,7 @@ fn earlier(app: &mut App, ui: &Ui, loaded: bool) {
 
 pub fn load_older(app: &mut App) {
     let history = &app.model.history;
-    // After an error it is up to the user to try again.
+    // After an error it is up to the Human to try again.
     if history.loading || history.failure.is_some() || !app.model.is_online() {
         return;
     }
@@ -210,7 +210,7 @@ fn measure(app: &App, ui: &mut Ui, with: &Recipient, entry: &Entry, width: f32) 
     child.min_rect().height()
 }
 
-/// Asks the daemon to write a file into the user's folder. The daemon chooses
+/// Asks the daemon to write a file into the Human's folder. The daemon chooses
 /// the final name, so the sender's name is never used as a path here.
 pub fn save(app: &mut App, file: &Attachment) {
     let folder = app.save_folder();

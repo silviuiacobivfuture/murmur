@@ -38,8 +38,9 @@ pub enum CliError {
     PinAlreadySet,
     PinNotSet,
     PinNeedsTerminal,
+    PasswordNeedsTerminal,
     NothingToSend,
-    /// Inside Claude Code, where the user is not the one typing.
+    /// Inside Claude Code, where the Human is not the one typing.
     UnnamedAgent,
     File {
         path: PathBuf,
@@ -134,6 +135,7 @@ impl CliError {
             | Self::NeedsInput { .. }
             | Self::ServerAddress(_)
             | Self::PinNeedsTerminal
+            | Self::PasswordNeedsTerminal
             | Self::NothingToSend
             | Self::UnnamedAgent => exit::USAGE,
             Self::Declined => exit::DECLINED,
@@ -162,6 +164,9 @@ impl fmt::Display for CliError {
             Self::PinAlreadySet => f.write_str("this session already has a PIN"),
             Self::PinNotSet => f.write_str("this session has no PIN"),
             Self::PinNeedsTerminal => f.write_str("the PIN can only be typed on a terminal"),
+            Self::PasswordNeedsTerminal => {
+                f.write_str("the session password can only be typed on a terminal here")
+            }
             Self::NothingToSend => f.write_str("there is nothing to send"),
             Self::UnnamedAgent => f.write_str("the sending agent is not named"),
             Self::File { path, .. } => write!(f, "{} cannot be used", path.display()),
@@ -217,6 +222,7 @@ impl Diagnostic for CliError {
             Self::PinAlreadySet => "pin.already_set",
             Self::PinNotSet => "pin.not_set",
             Self::PinNeedsTerminal => "pin.needs_terminal",
+            Self::PasswordNeedsTerminal => "session.password_needs_terminal",
             Self::NothingToSend => "message.empty",
             Self::UnnamedAgent => "agent.unnamed",
             Self::File { .. } => "file.unusable",
@@ -273,10 +279,13 @@ impl Diagnostic for CliError {
             Self::PinNeedsTerminal => {
                 "a PIN given by a script, by an agent or in a file would protect nothing"
             }
+            Self::PasswordNeedsTerminal => {
+                "this change is only for the Human, and an agent could use any other way"
+            }
             Self::NothingToSend => "there is no text and no file",
             Self::UnnamedAgent => {
                 "this runs inside Claude Code, and a message without a named agent \
-                 would count as written by the user"
+                 would count as written by the Human"
             }
             Self::UnknownItem { .. } => "it does not exist, or it is no longer listed",
             Self::AmbiguousItem(_) => "short IDs show only the first characters",
@@ -312,7 +321,7 @@ impl Diagnostic for CliError {
             Self::PinMismatch => "run the command again and type the same PIN twice",
             Self::PinAlreadySet => "run `murmur pin change`",
             Self::PinNotSet => "run `murmur pin set`",
-            Self::PinNeedsTerminal => {
+            Self::PinNeedsTerminal | Self::PasswordNeedsTerminal => {
                 "run the command yourself in a terminal, outside Claude Code and without --json"
             }
             Self::NothingToSend => "add a text, pipe one in, or add --file <path>",

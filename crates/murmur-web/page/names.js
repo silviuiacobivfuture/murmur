@@ -67,7 +67,7 @@ function currentAddress(id, recorded) {
 
 const receiverOf = (message) => currentAddress(hex(message.machine), message.to);
 
-// The agent that wrote a message, or null for the user. The machine comes from
+// The agent that wrote a message, or null for the Human. The machine comes from
 // the log entry, which is signed.
 const authorOf = (item, message) => (message.from === 'user' ? null
   : currentAddress(hex(item.id.author), { agent: message.from.agent, machine: item.machine }));

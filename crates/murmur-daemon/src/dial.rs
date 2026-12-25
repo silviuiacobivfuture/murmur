@@ -9,12 +9,15 @@ use std::{
 
 use murmur_core::MachineId;
 use murmur_net::NetError;
+use murmur_pair::PairError;
+use murmur_proto::encode;
 
 use crate::{
     DaemonError,
-    hub::{Hub, Net, lock, now},
+    hub::{ADDRESSES, Hub, Net, Places, lock, now},
     join::identify,
     link::start,
+    nets,
 };
 
 const DIAL_TIMEOUT: Duration = Duration::from_secs(4);
@@ -32,9 +35,15 @@ pub(crate) async fn connector(hub: Arc<Hub>, net: Net) {
     let mut round = 0_u32;
     loop {
         let absent = absent(&hub);
+        let mut waiting = false;
+        if !absent.is_empty() {
+            nets::refresh(&hub).await;
+            // It goes on looking, since the net may change at any time.
+            waiting = !nets::may_dial(&hub);
+        }
         let (held, due) = held(&hub, &absent);
         let free: BTreeSet<_> = absent.difference(&held).copied().collect();
-        if !free.is_empty() {
+        if !free.is_empty() && !waiting {
             dial(&hub, &net, &free);
             if round < SEARCHES || round.is_multiple_of(SEARCHES) {
                 locate(&hub, &net).await;
@@ -176,6 +185,26 @@ async fn locate(hub: &Arc<Hub>, net: &Net) {
                 try_at(&hub, &net, id, address);
             }
         });
+    }
+}
+
+impl Hub {
+    /// Stores where members were last reached, for the next start. Some cannot
+    /// be found in any other way.
+    pub(crate) fn remember_addresses(&self) -> Result<(), DaemonError> {
+        let known = lock(&self.addresses).clone();
+        self.with(|active| {
+            let engine = &active.engine;
+            let known: Places = known
+                .into_iter()
+                .filter(|(id, _)| engine.is_member(*id))
+                .collect();
+            let bytes = encode(&known).map_err(|_| PairError::Internal)?;
+            if engine.setting(ADDRESSES)?.as_ref() != Some(&bytes) {
+                engine.set_setting(ADDRESSES, &bytes)?;
+            }
+            Ok::<_, DaemonError>(())
+        })
     }
 }
 

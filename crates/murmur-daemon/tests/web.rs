@@ -70,7 +70,7 @@ async fn a_paired_phone_controls_the_session_until_revoked() {
         .unwrap()
         .to_owned();
 
-    // The PIN stops local programs, but not a phone that the user paired.
+    // The PIN stops local programs, but not a phone that the Human paired.
     let pin = Request::SetPin {
         current: None,
         new: Some(Secret("4071".into())),

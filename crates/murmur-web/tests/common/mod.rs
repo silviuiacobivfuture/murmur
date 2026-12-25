@@ -4,6 +4,7 @@
 
 pub mod data;
 pub mod http;
+pub mod nets;
 pub mod steering;
 
 use std::{
@@ -102,6 +103,7 @@ async fn client(stream: Stream, world: Arc<Mutex<World>>, activity: broadcast::S
                 | Request::History { .. }
                 | Request::SaveFile { .. }
                 | Request::Storage
+                | Request::Nets
                 | Request::Unlock { .. }
         );
         if lines.write(&reply).await.is_err() {
@@ -137,9 +139,16 @@ fn guard(request: &Request, world: &mut World, unlocked: &mut bool) -> Reply {
         Request::SetPin { current, .. } if !is_pin(current) => {
             refused("control.wrong_pin", "that is not the PIN")
         }
-        Request::Status | Request::History { .. } | Request::Storage | Request::SaveFile { .. } => {
-            answer(request, world)
+        Request::Status
+        | Request::History { .. }
+        | Request::Storage
+        | Request::Nets
+        | Request::SaveFile { .. } => answer(request, world),
+        // The daemon asks for the session password instead.
+        Request::ChangeNets { password, .. } if password.0 != nets::PASSWORD => {
+            refused("pair.rejected", "that is not the password")
         }
+        Request::ChangeNets { .. } => answer(request, world),
         _ if world.pin.is_some() && !*unlocked => refused("control.locked", "this needs the PIN"),
         _ => answer(request, world),
     }
@@ -167,6 +176,7 @@ fn answer(request: &Request, world: &mut World) -> Reply {
             };
         }
         Request::Storage => return Reply::Storage(world.storage),
+        Request::Nets => return Reply::Nets(nets::nets()),
         Request::Send { files, .. } | Request::CopyFiles { files } => {
             world.asked.push(request.clone());
             if let Some(reply) = take(world, files) {
@@ -292,6 +302,7 @@ fn answer(request: &Request, world: &mut World) -> Reply {
         }
         Request::SetLimits { limits } => world.storage.limits = *limits,
         Request::SetFileLimits { limits } => world.storage.files = *limits,
+        Request::ChangeNets { .. } => {}
         Request::Preview { hash, .. } => {
             // Only what starts with this is a picture.
             let picture = (hash[0] == 7).then(data::picture);

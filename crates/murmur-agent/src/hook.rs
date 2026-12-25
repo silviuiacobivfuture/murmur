@@ -90,7 +90,7 @@ impl Input {
     }
 
     /// The end of a turn, with what Claude said last. The daemon passes that on
-    /// only if the turn answers a message the user sent through murmur.
+    /// only if the turn answers a message the Human sent through murmur.
     pub(crate) fn ended(&self) -> Request {
         let mut turn = self.turn(false, false, Some(String::new()));
         if let Request::Turn { answer, .. } = &mut turn {
@@ -137,7 +137,7 @@ pub async fn handle_hook(event: HookEvent, input: &[u8], context: &Context) -> O
             report(turn, context).await
         }
         HookEvent::Interrupt => {
-            let turn = input.turn(false, false, Some("Interrupted by the user".into()));
+            let turn = input.turn(false, false, Some("Interrupted by the Human".into()));
             report(turn, context).await
         }
         HookEvent::SubagentStart | HookEvent::SubagentStop => {
@@ -187,7 +187,7 @@ async fn session_start(input: &Input, context: &Context) -> Result<Output, Agent
     let me = &identity.address;
     let context = format!(
         "murmur: you are the agent {me}, one of several Claude agents working for the same \
-         user. {} {} The user may rename agents and change teams, so look addresses up with \
+         Human, your user. {} {} The Human may rename agents and change teams, so look addresses up with \
          murmur's status tool when you need them.",
         overview::policy(&identity.status, me),
         overview::teammates(&identity.status, me),
@@ -198,7 +198,7 @@ async fn session_start(input: &Input, context: &Context) -> Result<Output, Agent
 async fn prompt(input: &Input, context: &Context) -> Result<Output, AgentError> {
     typed::note(context, &input.session_id, &input.prompt);
     let by_user = is_from_user(&input.prompt);
-    // What the user types here stays here: other machines only see that it works.
+    // What the Human types here stays here: other machines only see that it works.
     let activity = if by_user {
         "Working in its own session"
     } else {
@@ -225,7 +225,7 @@ async fn prompt(input: &Input, context: &Context) -> Result<Output, AgentError> 
     if messages.is_empty() {
         return Ok(Output::default());
     }
-    let context = format!("New murmur messages, separate from the user's prompt:\n{messages}");
+    let context = format!("New murmur messages, separate from the Human's prompt:\n{messages}");
     Ok(add_context("UserPromptSubmit", &context))
 }
 

@@ -27,7 +27,7 @@ impl Popups {
         }
     }
 
-    /// For every interface that lets the user choose.
+    /// For every interface that lets the Human choose.
     pub fn about(self) -> &'static str {
         match self {
             Self::Simple => {

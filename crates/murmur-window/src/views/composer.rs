@@ -1,4 +1,4 @@
-//! Writes a message to an agent or team, always as the user.
+//! Writes a message to an agent or team, always as the Human.
 
 use eframe::egui::{
     self, Frame, Id, Key, KeyboardShortcut, Margin, Modifiers, RichText, Role, TextEdit, Ui,

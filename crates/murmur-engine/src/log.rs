@@ -337,6 +337,9 @@ fn is_lasting(event: &Event) -> bool {
         | Event::TeamChanged { .. }
         | Event::PolicySet { .. }
         | Event::AgentDismissed { .. }
+        | Event::NetNamed { .. }
+        | Event::NetAllowed { .. }
+        | Event::SessionMoved { .. }
         | Event::Orchestrator { .. } => true,
         Event::Message(_)
         | Event::Progress { .. }

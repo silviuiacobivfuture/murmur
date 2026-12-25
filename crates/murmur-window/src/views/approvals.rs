@@ -1,4 +1,4 @@
-//! Messages that wait for the user's answer.
+//! Messages that wait for the Human's answer.
 
 use eframe::egui::{self, Align, Key, Label, Layout, RichText, ScrollArea, Ui};
 use murmur_proto::{Item, MAX_HOPS, Message};

@@ -53,7 +53,7 @@ fn marker() -> AgentInfo {
 }
 
 /// Beta says that the password and the PIN changed at a time in the future.
-/// What the user does on alpha afterwards must work all the same.
+/// What the Human does on alpha afterwards must work all the same.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_change_works_whatever_stamps_other_machines_sent() {
     for ahead in [HOUR, u64::MAX / 2] {

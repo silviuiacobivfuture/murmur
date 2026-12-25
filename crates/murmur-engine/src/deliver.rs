@@ -124,9 +124,9 @@ impl Engine {
         })
     }
 
-    /// Tells the user what an agent said at the end of a turn, if they wrote
+    /// Tells the Human what an agent said at the end of a turn, if they wrote
     /// the message it works on. Returns whether it did. Later turns answer the
-    /// same message, until the user or another agent starts something new.
+    /// same message, until the Human or another agent starts something new.
     pub fn answer(
         &mut self,
         claude_session: &str,
@@ -292,7 +292,7 @@ impl Engine {
         }
     }
 
-    /// Carries out the user's answer. Allowing a message does not let it wake
+    /// Carries out the Human's answer. Allowing a message does not let it wake
     /// an agent whose messages only go to its inbox.
     pub(crate) fn settle(
         &mut self,

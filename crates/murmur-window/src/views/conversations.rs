@@ -32,7 +32,7 @@ pub struct Draft {
     /// The message it answers, and the start of its text.
     pub reply: Option<(EntryId, String)>,
     pub sending: bool,
-    /// Whether the user wants to approve each message this one leads to.
+    /// Whether the Human wants to approve each message this one leads to.
     pub ask_each: bool,
 }
 
@@ -42,13 +42,13 @@ impl Draft {
     }
 }
 
-/// What the user has open and written.
+/// What the Human has open and written.
 #[derive(Default)]
 pub struct Talk {
     pub selected: Option<Recipient>,
     pub filter: String,
     pub drafts: HashMap<Recipient, Draft>,
-    /// What the user adds to a decision, or answers to a question.
+    /// What the Human adds to a decision, or answers to a question.
     pub notes: HashMap<EntryId, String>,
     pub expanded: HashSet<EntryId>,
     pub layout: messages::Heights,

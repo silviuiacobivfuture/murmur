@@ -182,6 +182,39 @@ pub enum Machines {
     },
 }
 
+/// The session password is always typed on a terminal, so none of these takes
+/// it.
+#[derive(Debug, Subcommand)]
+pub enum Net {
+    /// Show the trusted nets, their machines and where this machine is
+    List,
+    /// Trust the network this machine is on now
+    Add {
+        /// What to call it
+        name: String,
+    },
+    /// Give a net another name
+    Rename { net: String, name: String },
+    /// Stop trusting a net
+    Remove { net: String },
+    /// Let a machine work on a net
+    Allow { net: String, machine: String },
+    /// Take a machine off a net
+    Deny { net: String, machine: String },
+    /// Move the whole session to another net
+    Move {
+        net: String,
+        #[command(flatten)]
+        yes: Yes,
+    },
+    /// Switch this machine to a net
+    Use {
+        net: String,
+        #[command(flatten)]
+        yes: Yes,
+    },
+}
+
 #[derive(Debug, Subcommand)]
 pub enum Web {
     /// Show whether the web page is on, and why a phone cannot open it

@@ -5,6 +5,7 @@
 //! - `request`, `reply`: CLI, MCP server, hooks and window to the daemon, encoded as JSON.
 
 mod event;
+mod net;
 mod reply;
 mod request;
 mod storage;
@@ -14,6 +15,7 @@ pub use event::{
     Answer, Attachment, Delivery, EntryId, Event, MAX_HOPS, Message, Order, Question, Reason,
     Sender,
 };
+pub use net::{FoundNet, NetChange, NetId, NetInfo, Nets};
 pub use reply::{
     Activity, AgentInfo, AgentStatus, Direction, Facts, Failure, FoundSession, Item, MachineInfo,
     Moving, Reply, Sent, Status, Subagent, TeamInfo, Transfer, Update, Visit,

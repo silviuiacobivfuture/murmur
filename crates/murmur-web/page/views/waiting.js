@@ -9,7 +9,7 @@ function decide(item, allow) {
   });
 }
 
-// What the sender told the user about a message.
+// What the sender told the Human about a message.
 const reasonLines = ({ reason }) => (reason ? [reasonLine('Why', reason.why), reasonLine('Then', reason.next)] : null);
 
 const reasonLine = (name, said) => (clean(said).trim()
@@ -24,7 +24,7 @@ function isAnswering(item) {
 
 function writerOf(item) {
   const author = authorOf(item, messageOf(item));
-  return author ? titleOf(author) : `the user on ${item.machine}`;
+  return author ? titleOf(author) : `the Human on ${item.machine}`;
 }
 
 // The oldest open question, above every page but the one that lists them all.

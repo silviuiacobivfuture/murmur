@@ -22,7 +22,7 @@ async function act(action, again) {
   } catch (failure) {
     pending.delete(id);
     // A PIN is never kept to be sent again.
-    const repeat = !again && !['unlock', 'pin'].includes(action.kind);
+    const repeat = !again && !['unlock', 'pin', 'net'].includes(action.kind);
     if (failure.code === LOCKED && repeat) {
       state.unlocked = false;
       holdForPin(action);
@@ -32,7 +32,7 @@ async function act(action, again) {
   draw();
 }
 
-// Shows why an action did not happen, where the user is looking.
+// Shows why an action did not happen, where the Human is looking.
 function refused(action, failure) {
   const { overlay } = state;
   if (action.kind === 'page' && !action.on && failure === OFFLINE) {
@@ -40,6 +40,13 @@ function refused(action, failure) {
     state.turnedOff = true;
     addDone('The web page is off');
     return;
+  }
+  if (action.kind === 'net') {
+    loadNets();
+    if (overlay && overlay.kind === 'net') {
+      refuseNet(overlay, action.net.change === 'use' && failure === OFFLINE ? NET_GONE : failure);
+      return;
+    }
   }
   if (action.kind === 'send') {
     markSending(action.to, false);
@@ -74,6 +81,10 @@ function succeeded(action, reply) {
     acceptPin();
   }
   if (action.kind === 'limits' || action.kind === 'space') loadStorage();
+  if (action.kind === 'net') {
+    if (state.overlay && state.overlay.kind === 'net') state.overlay = null;
+    loadNets();
+  }
   if (change) {
     const machine = machineById(change.machine);
     const absent = machine && !machine.online;

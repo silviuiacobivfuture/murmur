@@ -171,7 +171,7 @@ impl State {
             return failure(
                 "control.locked",
                 "this action needs your PIN",
-                "a PIN protects actions that only the user may take",
+                "a PIN protects actions that only the Human may take",
                 "run the command in a terminal, or use the window or your phone",
             );
         }
@@ -233,6 +233,15 @@ impl State {
                 };
             }
             Request::Storage => return Reply::Storage(data::storage()),
+            Request::Nets => return Reply::Nets(data::nets()),
+            Request::ChangeNets { password, .. } if password.0 != data::PASSWORD => {
+                return Reply::Failed(Failure {
+                    code: "pair.rejected".into(),
+                    message: "that is not the password".into(),
+                    why: "it differs".into(),
+                    fix: "try again".into(),
+                });
+            }
             Request::SetWeb { enabled } => {
                 self.status.web = enabled.then(|| "https://desk.tail1234.ts.net:8443".into());
             }

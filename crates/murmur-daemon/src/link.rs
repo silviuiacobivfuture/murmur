@@ -16,6 +16,7 @@ use crate::{
     hold::{USEFUL, is_lasting},
     host::{hear, say},
     hub::{Hub, Link, lock},
+    nets,
     relay::Known,
 };
 
@@ -28,6 +29,10 @@ pub(crate) const GOODBYE: Duration = Duration::from_secs(2);
 
 /// Adopts a connection to a member and serves it on its own task.
 pub(crate) fn start(hub: &Arc<Hub>, peer: Peer, dialled: bool) {
+    if !nets::may_link(hub, peer.id, dialled) {
+        peer.connection.close(0_u32.into(), b"other net");
+        return;
+    }
     {
         let mut links = lock(&hub.links);
         if let Some(current) = links.get(&peer.id) {
@@ -167,12 +172,13 @@ async fn greet(
     }
 }
 
-/// Completes once the other machine is no longer trusted.
+/// Completes once the other machine is no longer trusted, or not on this net.
 async fn removed(hub: &Hub, peer: &Peer) {
     let mut changes = hub.changes.subscribe();
     loop {
         changes.borrow_and_update();
-        if !hub.trusts(peer.id) || changes.changed().await.is_err() {
+        if !hub.trusts(peer.id) || !nets::may_stay(hub, peer.id) || changes.changed().await.is_err()
+        {
             return;
         }
     }

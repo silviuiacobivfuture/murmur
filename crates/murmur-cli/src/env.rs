@@ -170,7 +170,7 @@ impl Env {
         self.note(&format!("\n{}{}", look.heading(title), look.hint(about)));
     }
 
-    /// What the user should know before a yes or no. "+" speaks for yes.
+    /// What the Human should know before a yes or no. "+" speaks for yes.
     pub fn weigh(&mut self, pros: &[&str], cons: &[&str], advice: &str) {
         let look = self.err_look();
         self.note(look.weigh(pros, cons, advice).trim_end());

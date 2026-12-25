@@ -1,7 +1,7 @@
 //! What decides who has access: machines, phones, the page itself, the PIN and
 //! the storage limits. A paired phone writes messages and answers approvals
 //! without the PIN, but for these the daemon asks for it here as well.
-//! Otherwise a lost phone could pair others or lock the user out.
+//! Otherwise a lost phone could pair others or lock the Human out.
 
 use std::{
     collections::HashMap,
@@ -12,7 +12,7 @@ use std::{
 
 use murmur_client::{Client, ClientError};
 use murmur_core::Label;
-use murmur_proto::{FileLimits, Limits, Reply, Request, Secret};
+use murmur_proto::{FileLimits, Limits, NetChange, Reply, Request, Secret};
 use qrcodegen::{QrCode, QrCodeEcc};
 use serde::{Deserialize, Serialize};
 use tokio::{sync::Mutex as AsyncMutex, sync::watch, time::Instant};
@@ -26,6 +26,8 @@ use crate::{
 };
 
 const PATIENCE: Duration = Duration::from_secs(20);
+/// The computer may have to connect to another network.
+const SWITCHING: Duration = Duration::from_secs(50);
 /// As in the window.
 const IDLE: Duration = Duration::from_secs(10 * 60);
 
@@ -91,6 +93,14 @@ pub(crate) struct SetLimits {
 pub(crate) struct SetSpace {
     space: u64,
     automatic: u64,
+}
+
+/// The daemon checks the session password itself, so no PIN is needed.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ChangeNets {
+    change: NetChange,
+    password: Secret,
 }
 
 impl From<SetSpace> for Request {
@@ -183,7 +193,7 @@ impl Owners {
         Ok(done())
     }
 
-    /// Reads a request of type `T` and asks for it as the user.
+    /// Reads a request of type `T` and asks for it as the Human.
     pub async fn forward<T>(&self, body: &[u8], paired: &Paired) -> Result<Response, WebError>
     where
         T: serde::de::DeserializeOwned + Into<Request>,
@@ -204,6 +214,15 @@ impl Owners {
             }),
             _ => Err(unexpected()),
         }
+    }
+
+    pub async fn change_nets(&self, body: &[u8]) -> Result<Response, WebError> {
+        let ChangeNets { change, password } = parse(body)?;
+        let request = Request::ChangeNets { change, password };
+        let mut client = Client::connect(&self.socket).await?;
+        let reply = tokio::time::timeout(SWITCHING, client.request(&request)).await;
+        reply.map_err(|_| WebError::TooSlow)??;
+        Ok(done())
     }
 
     /// Closes connections that were not used for a while, and those of phones
@@ -273,6 +292,13 @@ async fn ask(client: &mut Client, request: &Request) -> Result<Reply, WebError> 
 pub(crate) async fn storage(daemon: &Daemon) -> Result<Response, WebError> {
     match daemon.ask(&Request::Storage).await? {
         Reply::Storage(storage) => json(&storage),
+        _ => Err(unexpected()),
+    }
+}
+
+pub(crate) async fn nets(daemon: &Daemon) -> Result<Response, WebError> {
+    match daemon.ask(&Request::Nets).await? {
+        Reply::Nets(nets) => json(&nets),
         _ => Err(unexpected()),
     }
 }

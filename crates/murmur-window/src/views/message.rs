@@ -19,7 +19,7 @@ const EXCERPT: usize = 2_500;
 /// More recipients than this are summed up by state.
 const LISTED: usize = 4;
 
-/// What the user asked for on a message.
+/// What the Human asked for on a message.
 pub enum Wish {
     Reply(EntryId, String),
     Expand(EntryId),
@@ -34,7 +34,7 @@ pub fn draw(app: &App, ui: &mut Ui, with: &Recipient, entry: &Entry, wish: &mut 
     };
     let p = Palette::of(ui);
     let author = app.model.names.author(&entry.item, message);
-    // The user's own messages stand out by their background and their name.
+    // The Human's own messages stand out by their background and their name.
     let fill = if author.is_none() { p.card } else { p.page };
     Frame::new()
         .fill(fill)
@@ -71,7 +71,7 @@ fn title(
     };
     let to = app.model.names.receiver(message);
     let route = match (&author, &message.team, with) {
-        // An answer to the user is not addressed to the team.
+        // An answer to the Human is not addressed to the team.
         (Some(here), Some(_), _) if *here == to => None,
         (_, Some(team), Recipient::Agent(_)) => Some(format!("to @{team}")),
         (Some(_), None, Recipient::Agent(here)) if *here != to => {

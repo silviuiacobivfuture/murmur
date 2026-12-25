@@ -25,7 +25,7 @@ pub async fn run(env: &mut Env, args: args::Send) -> Outcome {
     let to: Recipient = args.to.parse()?;
     let from = match &args.sender {
         Some(name) => Sender::Agent(name.parse()?),
-        // The user's own messages skip approval, so an agent must not send any.
+        // The Human's own messages skip approval, so an agent must not send any.
         None if env.inside_claude => return Err(CliError::UnnamedAgent),
         None => Sender::User,
     };

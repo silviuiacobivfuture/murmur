@@ -138,3 +138,29 @@ async fn a_pin_that_was_changed_elsewhere_locks_the_page() {
     let (_, text) = post(&setup, &cookie, "limits", limits).await;
     assert!(text.contains("control.locked"), "{text}");
 }
+
+#[tokio::test]
+async fn nets_are_changed_with_the_session_password_and_nothing_else() {
+    let setup = setup(0).await;
+    let cookie = setup.pair().await;
+    let nets = setup.get("/api/nets", &cookie).await;
+    let nets: Value = serde_json::from_slice(&nets.body).unwrap();
+    assert_eq!(nets["session"], "home");
+    let change = json!({"change": "move", "net": "work"});
+    let ask = |password: &str| json!({"change": change, "password": password});
+    let (status, text) = post(&setup, &cookie, "nets", ask("a guess")).await;
+    assert_ne!(status, 204);
+    assert!(text.contains("pair.rejected") && !text.contains("a guess"));
+    let (status, _) = post(&setup, &cookie, "nets", json!({"change": change})).await;
+    assert_eq!(status, 400);
+    assert_eq!(setup.daemon.asked(), []);
+    let password = "correct horse battery";
+    let (status, text) = post(&setup, &cookie, "nets", ask(password)).await;
+    assert_eq!(status, 204, "{text}");
+    let net = "work".parse().unwrap();
+    let expected = Request::ChangeNets {
+        change: murmur_proto::NetChange::Move { net },
+        password: murmur_proto::Secret(password.into()),
+    };
+    assert_eq!(setup.daemon.asked(), [expected]);
+}

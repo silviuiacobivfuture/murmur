@@ -48,6 +48,9 @@ A session is the private group of your machines. Setup asks for its name and for
 password with at least 10 characters. You type the password once on each machine that joins. murmur does not
 store it, so keep it somewhere safe.
 
+The session belongs to the network this machine is on. `murmur docs nets` explains how
+to use several.
+
 Setup also offers a PIN. Say no for now, unless your agents run commands without
 asking you. `murmur docs security` explains it.
 

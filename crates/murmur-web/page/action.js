@@ -1,4 +1,4 @@
-// Things the user asked for, and how their results are described.
+// Things the Human asked for, and how their results are described.
 //
 // An action has a kind, what its texts need, and the request: a path and a body.
 
@@ -53,6 +53,7 @@ function failedText(action) {
     case 'pair': return 'No pairing code was created';
     case 'revoke': return `${action.phone} was not removed`;
     case 'remove': return `${action.machine} was not removed`;
+    case 'net': return action.net.change === 'use' ? `${thisMachine()} did not switch to ${action.net.net}` : 'The trusted nets are unchanged';
     case 'space':
     case 'limits': return 'The storage limits are unchanged';
     case 'unlock': return 'The page stays locked';
@@ -86,6 +87,7 @@ function doneText(action, reply) {
     case 'page': return `The web page is ${action.on ? 'on' : 'off'}`;
     case 'revoke': return `Removed the device ${action.phone}`;
     case 'remove': return `Removed ${action.machine} from the session`;
+    case 'net': return netDone(action.net);
     case 'space':
     case 'limits': return 'Storage limits changed';
     case 'unlock': return 'Unlocked';

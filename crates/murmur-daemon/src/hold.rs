@@ -21,11 +21,11 @@ pub(crate) struct Hold {
     until: Option<Instant>,
     /// Shown in the status while there is no connection.
     pub(crate) problem: Option<DaemonError>,
-    /// Whether the user was told about this problem.
+    /// Whether the Human was told about this problem.
     pub(crate) told: bool,
 }
 
-/// Whether only the user can solve this.
+/// Whether only the Human can solve this.
 pub(crate) fn is_lasting(error: &DaemonError) -> bool {
     use NetError::{Incompatible, NotMember, Outdated};
     matches!(

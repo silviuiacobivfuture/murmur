@@ -14,7 +14,7 @@ pub fn short_hash(hash: &[u8; 32]) -> String {
     hex(&hash[..4])
 }
 
-/// Whether what the user typed names this entry.
+/// Whether what the Human typed names this entry.
 pub fn matches(typed: &str, id: EntryId) -> bool {
     typed.rsplit_once('-').is_some_and(|(author, sequence)| {
         is_prefix(author, &id.author.0) && sequence.parse() == Ok(id.sequence)

@@ -84,7 +84,7 @@ fn agree(env: &mut Env, (yes, delete): (bool, bool)) -> Result<bool, CliError> {
 struct Done {
     env: Env,
     removed: Vec<String>,
-    /// What the user still has to do.
+    /// What the Human still has to do.
     left: Vec<String>,
 }
 
@@ -237,7 +237,7 @@ fn delete_folder(folder: &Path) -> Result<(), Failure> {
         why,
         fix: "check its permissions, then run `murmur uninstall` again".into(),
     };
-    // Without a home folder the path would start wherever the user is.
+    // Without a home folder the path would start wherever the Human is.
     if !folder.is_absolute() {
         return Err(failed("it is not a complete path".into()));
     }

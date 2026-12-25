@@ -1,0 +1,167 @@
+//! `murmur net`: the networks this session may live on. Every change needs the
+//! session password, typed by the Human at a terminal.
+
+use murmur_core::Label;
+use murmur_proto::{NetChange, Nets, Reply, Request};
+
+use super::{NO_SESSION, Outcome, finish};
+use crate::{
+    CliError, Env,
+    args::Net,
+    daemon::Daemon,
+    error::exit,
+    look::{Look, Tone},
+    table::{cell, column, table},
+    text::clean,
+};
+
+/// Switching ends more than murmur's own connections.
+const CUTS: &str = "Everything that uses the current network is cut off here: SSH, remote \
+                    desktop and murmur's page on your phone.";
+
+pub async fn run(env: &mut Env, command: Option<Net>) -> Outcome {
+    let mut daemon = Daemon::connect(env).await?;
+    if daemon.status().await?.session.is_none() {
+        return finish(env, &Reply::Done, NO_SESSION);
+    }
+    let Reply::Nets(nets) = daemon.request(env, &Request::Nets).await? else {
+        return Err(CliError::UnexpectedReply);
+    };
+    let (change, done) = match command.unwrap_or(Net::List) {
+        Net::List => {
+            if env.json {
+                env.print_json(&nets)?;
+            } else {
+                let text = view(&env.look(), &nets);
+                env.print(&text)?;
+            }
+            return Ok(exit::OK);
+        }
+        Net::Add { name } => {
+            let name: Label = name.parse()?;
+            if let Some(active) = &nets.active {
+                env.note(&format!(
+                    "This machine is on {}, run by {}.",
+                    clean(&active.tailnet),
+                    clean(&active.server)
+                ));
+            }
+            let done = format!("{name} is a trusted net now, and this machine may work on it.");
+            (NetChange::Add { name }, done)
+        }
+        Net::Rename { net, name } => {
+            let (net, name): (Label, Label) = (net.parse()?, name.parse()?);
+            let done = format!("{net} is now called {name}.");
+            (NetChange::Rename { net, name }, done)
+        }
+        Net::Remove { net } => {
+            let net: Label = net.parse()?;
+            let done = format!("{net} is no longer trusted.");
+            (NetChange::Remove { net }, done)
+        }
+        Net::Allow { net, machine } => allow(&net, &machine, true)?,
+        Net::Deny { net, machine } => allow(&net, &machine, false)?,
+        Net::Move { net, yes } => {
+            let net: Label = net.parse()?;
+            if !yes.yes {
+                env.note(
+                    "Every machine then has to switch to that net itself. Machines on other nets \
+                     cannot reach each other.",
+                );
+            }
+            env.confirm(&format!("Move the whole session to {net}?"), yes.yes)?;
+            let done = format!(
+                "The session belongs to {net} now. Run `murmur net use {net}` on each machine."
+            );
+            (NetChange::Move { net }, done)
+        }
+        Net::Use { net, yes } => {
+            let net: Label = net.parse()?;
+            if !yes.yes {
+                env.note(CUTS);
+            }
+            env.confirm(&format!("Switch this machine to {net}?"), yes.yes)?;
+            let done = format!("This machine is on {net} now.");
+            (NetChange::Use { net }, done)
+        }
+    };
+    let password = env.pin("Session password: ")?;
+    let password = password.ok_or(CliError::PasswordNeedsTerminal)?;
+    if password.0.is_empty() {
+        return Err(CliError::PasswordMissing);
+    }
+    let request = Request::ChangeNets { change, password };
+    let reply = daemon.perform(env, &request).await?;
+    finish(env, &reply, &done)
+}
+
+fn allow(net: &str, machine: &str, allowed: bool) -> Result<(NetChange, String), CliError> {
+    let (net, machine): (Label, Label) = (net.parse()?, machine.parse()?);
+    let done = if allowed {
+        format!("{machine} may work on {net} now.")
+    } else {
+        format!("{machine} may no longer work on {net}.")
+    };
+    let change = NetChange::Allow {
+        net,
+        machine,
+        allowed,
+    };
+    Ok((change, done))
+}
+
+fn view(look: &Look, nets: &Nets) -> String {
+    let mut text = String::new();
+    if nets.trusted.is_empty() {
+        text += "No net is trusted yet, so this session works on any network.\n";
+    } else {
+        let rows = nets.trusted.iter().map(|net| {
+            let mut state = Vec::new();
+            if nets.session.as_ref() == Some(&net.name) {
+                state.push("session");
+            }
+            if nets.active.as_ref() == Some(&net.id) {
+                state.push("active here");
+            }
+            let machines: Vec<_> = net.machines.iter().map(Label::as_str).collect();
+            vec![
+                cell(Tone::Strong, net.name.as_str()),
+                cell(Tone::Good, state.join(", ")),
+                machines.join(", ").into(),
+                cell(Tone::Quiet, clean(&net.id.server)),
+            ]
+        });
+        let columns = [
+            column("NET"),
+            column("STATE"),
+            column("MACHINES").flexible(),
+            column("SERVER").optional(1),
+        ];
+        text += &table(look, &columns, &rows.collect::<Vec<_>>());
+    }
+    let others = nets.found.iter().filter(|net| net.trusted.is_none());
+    let others: Vec<_> = others
+        .map(|net| match net.nickname.as_str() {
+            "" => clean(&net.tailnet),
+            nickname => format!("{} ({})", clean(nickname), clean(&net.tailnet)),
+        })
+        .collect();
+    if !others.is_empty() {
+        text += &format!(
+            "\nAlso logged in here, but not trusted: {}\n",
+            others.join(", ")
+        );
+    }
+    let is_new = nets.active.as_ref().is_some_and(|active| {
+        let mut trusted = nets.trusted.iter();
+        !trusted.any(|net| net.id == *active)
+    });
+    text += "\n";
+    text += &look.hint(if is_new {
+        "Trust the network this machine is on with `murmur net add <name>`."
+    } else {
+        "Switch this machine with `murmur net use <net>`, and move the session with \
+         `murmur net move <net>`."
+    });
+    text
+}

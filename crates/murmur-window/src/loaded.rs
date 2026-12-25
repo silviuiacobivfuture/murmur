@@ -1,5 +1,5 @@
-//! What views show but the status does not hold: small pictures and the use of
-//! storage. A view only says what it would like to show. It is asked for after
+//! What views show but the status does not hold: small pictures, the use of
+//! storage and the trusted nets. A view only says what it would like to show. It is asked for after
 //! the frame, a few at a time.
 
 use std::{
@@ -13,7 +13,7 @@ use eframe::egui::{
     self, ColorImage, CornerRadius, Image, Response, TextureHandle, TextureOptions, Ui, Vec2, load,
 };
 use image::imageops;
-use murmur_proto::{Attachment, Failure, Reply, Request, Storage};
+use murmur_proto::{Attachment, Failure, Nets, Reply, Request, Storage};
 
 use crate::{link::Link, text};
 
@@ -45,6 +45,7 @@ enum Known {
 enum Asked {
     Picture(Hash),
     Storage,
+    Nets,
 }
 
 #[derive(Default)]
@@ -52,9 +53,42 @@ pub struct Loaded {
     asked: HashMap<u64, Asked>,
     known: HashMap<Hash, Known>,
     wanted: RefCell<Vec<Hash>>,
-    storage: Option<Result<Storage, Failure>>,
-    wants_storage: Cell<bool>,
-    storage_at: Option<Instant>,
+    storage: Slot<Storage>,
+    nets: Slot<Nets>,
+}
+
+/// Something that is asked for again now and then while it is shown.
+struct Slot<T> {
+    known: Option<Result<T, Failure>>,
+    is_wanted: Cell<bool>,
+    at: Option<Instant>,
+}
+
+impl<T> Default for Slot<T> {
+    fn default() -> Self {
+        Self {
+            known: None,
+            is_wanted: Cell::new(false),
+            at: None,
+        }
+    }
+}
+
+impl<T> Slot<T> {
+    fn get(&self) -> Option<&Result<T, Failure>> {
+        if self.at.is_none_or(|at| at.elapsed() > OUTDATED) {
+            self.is_wanted.set(true);
+        }
+        self.known.as_ref()
+    }
+
+    /// `None` is an answer to something else.
+    fn set(&mut self, result: Result<Option<T>, Failure>) {
+        self.at = Some(Instant::now());
+        if let Some(known) = result.transpose() {
+            self.known = Some(known);
+        }
+    }
 }
 
 impl Loaded {
@@ -105,15 +139,20 @@ impl Loaded {
     }
 
     pub fn want_storage(&self) {
-        self.wants_storage.set(true);
+        self.storage.is_wanted.set(true);
     }
 
     /// The use of storage, which is asked for again now and then.
     pub fn storage(&self) -> Option<&Result<Storage, Failure>> {
-        if self.storage_at.is_none_or(|at| at.elapsed() > OUTDATED) {
-            self.want_storage();
-        }
-        self.storage.as_ref()
+        self.storage.get()
+    }
+
+    pub fn want_nets(&self) {
+        self.nets.is_wanted.set(true);
+    }
+
+    pub fn nets(&self) -> Option<&Result<Nets, Failure>> {
+        self.nets.get()
     }
 
     /// Called after each frame. What does not fit now is wanted again by the
@@ -129,11 +168,18 @@ impl Loaded {
             }
         }
         let is_storage = |asked: &Asked| matches!(asked, Asked::Storage);
-        if self.wants_storage.take()
+        if self.storage.is_wanted.take()
             && !self.asked.values().any(is_storage)
             && let Some(id) = link.ask(Request::Storage)
         {
             self.asked.insert(id, Asked::Storage);
+        }
+        let is_nets = |asked: &Asked| matches!(asked, Asked::Nets);
+        if self.nets.is_wanted.take()
+            && !self.asked.values().any(is_nets)
+            && let Some(id) = link.ask(Request::Nets)
+        {
+            self.asked.insert(id, Asked::Nets);
         }
     }
 
@@ -156,14 +202,14 @@ impl Loaded {
                 self.known.insert(hash, known);
                 self.forget_old();
             }
-            Some(Asked::Storage) => {
-                self.storage_at = Some(Instant::now());
-                match result {
-                    Ok(Reply::Storage(storage)) => self.storage = Some(Ok(storage)),
-                    Ok(_) => {}
-                    Err(failure) => self.storage = Some(Err(failure)),
-                }
-            }
+            Some(Asked::Storage) => self.storage.set(result.map(|reply| match reply {
+                Reply::Storage(storage) => Some(storage),
+                _ => None,
+            })),
+            Some(Asked::Nets) => self.nets.set(result.map(|reply| match reply {
+                Reply::Nets(nets) => Some(nets),
+                _ => None,
+            })),
         }
         None
     }

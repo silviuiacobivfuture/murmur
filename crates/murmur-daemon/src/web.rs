@@ -99,7 +99,7 @@ async fn start(hub: &Hub) -> Result<(), DaemonError> {
             let ip = *ip.ok_or(WebError::AddressMissing)?;
             ((ip, PORT).into(), this.dns_name.into_iter().collect())
         }
-        Network::Fixed(_) => ((Ipv4Addr::LOCALHOST, 0).into(), Vec::new()),
+        Network::Fixed(_) | Network::FixedNet(..) => ((Ipv4Addr::LOCALHOST, 0).into(), Vec::new()),
     };
     let config = Config {
         listen,

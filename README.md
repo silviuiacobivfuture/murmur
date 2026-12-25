@@ -62,6 +62,8 @@ murmur send api@desk "Add expires_at to the session. Agree on the format with we
   as pictures.
 - **Everywhere the same.** A window in i3, a page in the browser, your phone, the
   command line, and Claude Code itself.
+- **Several networks.** Trust more than one Tailscale or Headscale network, move the
+  session between them, and choose which machines may work where.
 - **Look after all machines from one.** Update them, and restart agents.
 
 | Approvals and questions | On the phone |
@@ -120,6 +122,7 @@ murmur web pair
 | `murmur copy` | Share this machine's clipboard |
 | `murmur paste` | Get the newest shared clip |
 | `murmur ui` | Open murmur |
+| `murmur net` | The networks you trust, and which one the session is on |
 | `murmur storage` | What murmur keeps, and limits for history and files |
 | `murmur doctor` | Find problems and how to fix them |
 | `murmur docs` | Read the guide in the terminal |
@@ -142,6 +145,7 @@ Run `murmur docs`, or read the same pages here:
 | [Teams and the orchestrator](docs/guide/teams.md) | Work that needs several agents |
 | [Clipboard](docs/guide/clipboard.md) | Copy here, paste there |
 | [Window, page and phone](docs/guide/screens.md) | And notifications |
+| [Trusted nets](docs/guide/nets.md) | Several Tailscale or Headscale networks |
 | [Security](docs/guide/security.md) | What is protected, the PIN, a lost machine |
 | [Updates, storage, removal](docs/guide/upkeep.md) | Looking after murmur |
 | [Trouble](docs/guide/trouble.md) | When something does not work |
@@ -151,8 +155,10 @@ Run `murmur docs`, or read the same pages here:
 
 - Machines join with a password that never crosses the network, and then know each
   other by key. Being on the tailnet is not enough.
+- A session lives on one trusted net. Moving it or switching needs its password.
 - History and files are encrypted on disk. The key is in a file only your user can
   read, so murmur does not protect against programs that run as you.
+- One person, the Human, owns a session and decides in it. Agents cannot.
 - Agents run as you, too. If yours run commands without asking, set a PIN with
   `murmur pin set`, so that they cannot approve their own messages.
 

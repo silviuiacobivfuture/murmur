@@ -14,8 +14,7 @@ use std::{
 use murmur_core::{Entry, Label, MachineId};
 use murmur_engine::{Engine, Session};
 use murmur_net::{Endpoint, MachineKey, Peer};
-use murmur_pair::PairError;
-use murmur_proto::{Activity, EntryId, Failure, Item, Transfer, decode, encode};
+use murmur_proto::{Activity, EntryId, Failure, Item, NetId, Transfer, decode};
 use murmur_store::{Blobs, Hash, Store};
 use tokio::{
     sync::{Notify, broadcast, watch},
@@ -35,7 +34,7 @@ use crate::{
 
 const ACTIVITY_BACKLOG: usize = 256;
 /// Where each member was last reached.
-const ADDRESSES: &str = "addresses";
+pub(crate) const ADDRESSES: &str = "addresses";
 
 pub(crate) struct Active {
     pub(crate) enrolment: Enrolment,
@@ -73,6 +72,10 @@ pub(crate) struct Hub {
     active: Mutex<Option<Active>>,
     blobs: Mutex<Option<Arc<Blobs>>>,
     pub(crate) links: Mutex<BTreeMap<MachineId, Link>>,
+    /// The network this machine was on when it last looked.
+    pub(crate) active_net: Mutex<Option<NetId>>,
+    /// The network changed, so everything on it must be opened again.
+    pub(crate) reopen: Notify,
     pub(crate) addresses: Mutex<BTreeMap<MachineId, SocketAddr>>,
     /// Addresses being dialled or identified right now.
     pub(crate) trying: Mutex<HashSet<SocketAddr>>,
@@ -84,7 +87,7 @@ pub(crate) struct Hub {
     pub(crate) door: Arc<Door>,
     /// Held while creating or joining, so that two attempts cannot mix.
     pub(crate) entering: tokio::sync::Mutex<()>,
-    /// Whether the user was told that this machine was removed.
+    /// Whether the Human was told that this machine was removed.
     pub(crate) told_removed: AtomicBool,
     /// The newest wait of each agent. An older one gives up.
     pub(crate) waits: Mutex<HashMap<String, u64>>,
@@ -127,6 +130,8 @@ impl Hub {
             active: Mutex::default(),
             blobs: Mutex::default(),
             links: Mutex::default(),
+            active_net: Mutex::default(),
+            reopen: Notify::new(),
             addresses: Mutex::default(),
             trying: Mutex::default(),
             transfers: Mutex::default(),
@@ -289,24 +294,6 @@ impl Hub {
             .unwrap_or(false)
     }
 
-    /// Stores where members were last reached, for the next start. Some cannot
-    /// be found in any other way.
-    pub(crate) fn remember_addresses(&self) -> Result<(), DaemonError> {
-        let known = lock(&self.addresses).clone();
-        self.with(|active| {
-            let engine = &active.engine;
-            let known: Places = known
-                .into_iter()
-                .filter(|(id, _)| engine.is_member(*id))
-                .collect();
-            let bytes = encode(&known).map_err(|_| PairError::Internal)?;
-            if engine.setting(ADDRESSES)?.as_ref() != Some(&bytes) {
-                engine.set_setting(ADDRESSES, &bytes)?;
-            }
-            Ok::<_, DaemonError>(())
-        })
-    }
-
     /// Tells screens about approval requests they have not been told about.
     fn announce(&self, approvals: Vec<Item>) {
         let mut announced = lock(&self.announced);
@@ -373,7 +360,7 @@ impl Hub {
     }
 }
 
-type Places = BTreeMap<MachineId, SocketAddr>;
+pub(crate) type Places = BTreeMap<MachineId, SocketAddr>;
 
 /// Whether to listen to a machine. For use under the engine's lock.
 pub(crate) fn trusted(active: &Active, machine: MachineId) -> bool {

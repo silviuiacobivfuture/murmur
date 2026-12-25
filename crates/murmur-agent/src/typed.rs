@@ -1,4 +1,4 @@
-//! What the user typed after `/murmur`.
+//! What the Human typed after `/murmur`.
 //!
 //! Only the hook sees the prompt as it was typed, so it notes the words here
 //! and the skill's command takes them, once. An agent that runs the skill's
@@ -11,7 +11,7 @@ use crate::{AgentError, Context, instances};
 /// The command follows the hook at once.
 const FRESH: Duration = Duration::from_secs(60);
 
-/// Takes the words of the `/murmur` the user just typed.
+/// Takes the words of the `/murmur` the Human just typed.
 pub fn take_typed(context: &Context) -> Result<String, AgentError> {
     let session = context
         .claude_session

@@ -79,7 +79,7 @@ pub enum Progress {
 pub trait Service {
     /// Restarts the service with `program` and waits until it answers as
     /// `version`. On an error the previous program is put back, and this is
-    /// called again for that one. Succeed if the user has no service running.
+    /// called again for that one. Succeed if the Human has no service running.
     fn confirm(&mut self, program: &Path, version: &Version) -> Result<(), String>;
 
     fn progress(&mut self, _progress: Progress) {}

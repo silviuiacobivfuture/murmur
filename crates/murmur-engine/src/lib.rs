@@ -12,6 +12,7 @@ mod history;
 mod log;
 mod members;
 mod messages;
+mod nets;
 mod send;
 mod steer;
 mod subagents;

@@ -6,7 +6,9 @@
 - A machine needs the session's password to join. The password never crosses the
   network. Afterwards machines know each other by key.
 - Being on your tailnet is not enough. Unknown machines and phones get nothing.
-- History and files are encrypted on disk.
+- A session belongs to one trusted net, and machines take part only on that one.
+  Changing nets needs the session's password every time. See `murmur docs nets`.
+- History, files and settings are encrypted on disk.
 
 ## What is not
 

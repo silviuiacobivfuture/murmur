@@ -1,4 +1,4 @@
-//! `murmur pin`: makes the user's own actions need something only they know.
+//! `murmur pin`: makes the Human's own actions need something only they know.
 
 use murmur_client::ClientError;
 use murmur_proto::{Reply, Request, Secret};

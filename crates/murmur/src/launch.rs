@@ -20,7 +20,7 @@ const RECONNECT: Duration = Duration::from_secs(5);
 /// Leaves the full screen, shows the cursor, and stops reporting the mouse.
 const RESET: &str = "\x1b[?1049l\x1b[?1000l\x1b[?1002l\x1b[?1006l\x1b[?2004l\x1b[?25h\x1b[0m";
 /// Also makes Claude listen for messages again, which it does after a turn.
-const GO_ON: &str = "murmur restarted this session because the user asked for it. Continue with \
+const GO_ON: &str = "murmur restarted this session because the Human asked for it. Continue with \
                      what you were doing. If nothing was open, say so in one sentence.";
 /// Options that need no value, before a prompt that is not repeated.
 const SWITCHES: [&str; 9] = [
@@ -92,7 +92,7 @@ fn missing(error: &std::io::Error) -> Failure {
     }
 }
 
-/// Completes when the user wants a restart, with the session to continue.
+/// Completes when the Human wants a restart, with the session to continue.
 /// Claude works the same while the daemon is away.
 async fn asked(launcher: &str) -> Option<String> {
     loop {

@@ -1,4 +1,4 @@
-// Writes a message to an agent or team, always as the user.
+// Writes a message to an agent or team, always as the Human.
 
 const TALLEST = 180;
 

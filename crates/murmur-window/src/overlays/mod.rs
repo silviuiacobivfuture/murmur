@@ -5,6 +5,7 @@ pub mod files;
 pub mod finder;
 pub mod help;
 pub mod limits;
+pub mod net;
 pub mod pair;
 pub mod pin;
 pub mod rename;
@@ -14,12 +15,15 @@ use eframe::egui::{
     self, Color32, CornerRadius, Frame, Id, Key, Margin, Modal, Response, Stroke, Ui,
 };
 
+use murmur_proto::Failure;
+
 use crate::{
     app::App,
     icons,
     kit::{self, icon_button},
     names::Renames,
-    theme::{self, Palette},
+    text,
+    theme::{self, Palette, Tone},
 };
 
 pub enum Overlay {
@@ -29,6 +33,7 @@ pub enum Overlay {
     Team(team::TeamEdit),
     Rename(rename::Rename),
     Limits(limits::LimitsEdit),
+    Net(net::NetEdit),
     Pair(pair::Pair),
     Pin(pin::PinPrompt),
     Confirm(confirm::Confirm),
@@ -59,9 +64,12 @@ impl Overlay {
     fn width(&self) -> f32 {
         match self {
             Self::Help => 880.0,
-            Self::Confirm(_) | Self::Pair(_) | Self::Pin(_) | Self::Rename(_) | Self::Limits(_) => {
-                420.0
-            }
+            Self::Net(_)
+            | Self::Confirm(_)
+            | Self::Pair(_)
+            | Self::Pin(_)
+            | Self::Rename(_)
+            | Self::Limits(_) => 420.0,
             _ => 540.0,
         }
     }
@@ -99,7 +107,7 @@ pub fn show(app: &mut App, ctx: &egui::Context) {
         });
     let escaped = !popup && ctx.input(|input| input.key_pressed(Key::Escape));
     let close = modal.inner == Next::Close || escaped || modal.backdrop_response.clicked();
-    if matches!(overlay, Overlay::Pin(_)) {
+    if matches!(overlay, Overlay::Pin(_) | Overlay::Net(_)) {
         pin::forget(ctx);
     }
     match overlay {
@@ -118,6 +126,7 @@ fn contents(overlay: &mut Overlay, app: &mut App, ui: &mut Ui) -> Next {
         Overlay::Team(edit) => edit.show(app, ui),
         Overlay::Rename(rename) => rename.show(app, ui),
         Overlay::Limits(edit) => edit.show(app, ui),
+        Overlay::Net(edit) => edit.show(app, ui),
         Overlay::Pair(pair) => pair.show(app, ui),
         Overlay::Pin(pin) => pin.show(app, ui),
         Overlay::Confirm(confirm) => confirm.show(app, ui),
@@ -135,6 +144,14 @@ fn title(ui: &mut Ui, title: &str) -> bool {
             close
         })
     })
+}
+
+/// Why the last attempt failed, inside the dialog.
+fn failure_lines(ui: &mut Ui, failure: &Failure) {
+    let line = format!("{} [{}]", text::clean(&failure.message), failure.code);
+    kit::text(ui, line, theme::medium(theme::BODY), Some(Tone::Bad));
+    kit::note(ui, format!("Why: {}", text::clean(&failure.why)));
+    kit::note(ui, format!("Fix: {}", text::clean(&failure.fix)));
 }
 
 /// Gives the focus to the first field of a dialog once.

@@ -44,7 +44,7 @@ pub fn is_about_instance(words: &str) -> bool {
     )
 }
 
-/// Does what the user typed after `/murmur`. Errors are printed for Claude to pass on, with exit code 0,
+/// Does what the Human typed after `/murmur`. Errors are printed for Claude to pass on, with exit code 0,
 /// because Claude Code drops the output of a skill's command that fails.
 pub async fn run_skill(arguments: &str, context: &Context) -> Output {
     let text = match within(LIMIT, act(arguments, context)).await {
@@ -65,7 +65,7 @@ async fn act(arguments: &str, context: &Context) -> Result<String, AgentError> {
         .clone()
         .or_else(|| note.as_ref().map(|note| note.claude_session.clone()))
         .ok_or(AgentError::NoInstance)?;
-    // Noted by the hook that saw the user type /murmur.
+    // Noted by the hook that saw the Human type /murmur.
     let title = note
         .filter(|note| note.claude_session == session)
         .and_then(|note| note.title);

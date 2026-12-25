@@ -41,7 +41,7 @@ impl Daemon {
         Ok(Self { client })
     }
 
-    /// Sends a request. If only the user may do this, asks for the PIN once.
+    /// Sends a request. If only the Human may do this, asks for the PIN once.
     pub async fn request(&mut self, env: &mut Env, request: &Request) -> Result<Reply, CliError> {
         let locked = match self.send(request).await {
             Err(CliError::Client(ClientError::Refused(failure)))

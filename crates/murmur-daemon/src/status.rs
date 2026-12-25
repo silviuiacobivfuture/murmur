@@ -7,6 +7,7 @@ use murmur_proto::{AgentStatus, Failure, MachineInfo, Status};
 use crate::{
     DaemonError, guard,
     hub::{Active, Hub, is_removed, lock},
+    nets,
     shared::{self, MAX_AHEAD, POPUPS},
     upkeep,
 };
@@ -27,6 +28,7 @@ pub(crate) fn status(hub: &Hub) -> Result<Status, DaemonError> {
         problems: Vec::new(),
         popups: Popups::default(),
         fast_sending: false,
+        net: None,
         visits: hub.web.visits(),
     };
     if !hub.has_session() {
@@ -73,6 +75,7 @@ pub(crate) fn status(hub: &Hub) -> Result<Status, DaemonError> {
         // Damage here must not hide everything else.
         let popups = shared::load(engine, POPUPS).ok().flatten();
         status.popups = popups.map_or_else(Popups::default, |(_, popups)| popups);
+        status.net = engine.session_net().and_then(|id| engine.net_name(id));
         status.fast_sending = upkeep::fast_sending(engine);
         drop(links);
         status.teams = engine.teams();
@@ -84,10 +87,14 @@ pub(crate) fn status(hub: &Hub) -> Result<Status, DaemonError> {
     })
 }
 
-/// What only the user can solve.
+/// What only the Human can solve.
 fn problems(hub: &Hub, active: &Active) -> Vec<DaemonError> {
     if is_removed(&active.engine) {
         return vec![DaemonError::Removed];
+    }
+    let other = lock(&hub.active_net).clone();
+    if let Some(problem) = nets::problem(&active.engine, other.as_ref()) {
+        return vec![problem];
     }
     let machines = active.engine.machines();
     let name = |id| {

@@ -10,7 +10,7 @@ use murmur_proto::{FileLimits, Limits, Storage};
 
 use crate::{
     DaemonError, files,
-    hub::{Hub, lock, now},
+    hub::{Hub, Net, lock, now},
     shared::{self, FAST_SENDING, FILE_LIMITS},
 };
 
@@ -82,7 +82,18 @@ pub(crate) fn fast_sending(engine: &Engine) -> bool {
     stored.is_some_and(|(_, fast)| fast)
 }
 
-/// Makes new connections send the way the user chose.
+pub(crate) fn set_fast_sending(hub: &Hub, net: &Net, enabled: bool) -> Result<(), DaemonError> {
+    hub.with(|active| shared::save_here(&active.engine, FAST_SENDING, &enabled))?;
+    apply_sending(hub, net)?;
+    // Connections keep the way they began with, so they begin again.
+    for link in lock(&hub.links).values() {
+        link.peer.connection.close(0_u32.into(), b"changed");
+    }
+    hub.changed();
+    Ok(())
+}
+
+/// Makes new connections send the way the Human chose.
 pub(crate) fn apply_sending(hub: &Hub, net: &Endpoint) -> Result<(), DaemonError> {
     // Without a session there is no choice yet.
     let fast = hub.with(|active| Ok::<_, DaemonError>(fast_sending(&active.engine)));

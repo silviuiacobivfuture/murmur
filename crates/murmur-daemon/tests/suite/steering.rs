@@ -114,7 +114,7 @@ async fn a_question_is_answered_from_another_machine() {
     assert_eq!(a.receive("sa").await.len(), 1);
 }
 
-/// A note is written in the user's name, so it needs the PIN as well.
+/// A note is written in the Human's name, so it needs the PIN as well.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_pin_protects_notes_and_the_choice_of_the_orchestrator() {
     let (a, _b) = agents().await;

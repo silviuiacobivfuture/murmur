@@ -88,6 +88,7 @@ impl Context {
                 "/api/history" => history::page(daemon, parts.uri.query()).await,
                 "/api/item" => history::whole(daemon, parts.uri.query()).await,
                 "/api/storage" => owner::storage(daemon).await,
+                "/api/nets" => owner::nets(daemon).await,
                 "/api/events" => live::open(&self.hub, &self.phones, paired),
                 _ => match (
                     path.strip_prefix("/api/file/"),
@@ -139,6 +140,7 @@ impl Context {
             "/api/pairing" => owners.pair(body, paired).await,
             "/api/revoke" => owners.forward::<owner::Revoke>(body, paired).await,
             "/api/page" => owners.forward::<owner::SetPage>(body, paired).await,
+            "/api/nets" => owners.change_nets(body).await,
             "/api/space" => owners.forward::<owner::SetSpace>(body, paired).await,
             "/api/limits" => owners.forward::<owner::SetLimits>(body, paired).await,
             _ => Err(WebError::NotOffered),
@@ -190,7 +192,7 @@ impl Context {
 
 /// Checked before the body is read.
 fn is_known(path: &str) -> bool {
-    const CHANGES: [&str; 23] = [
+    const CHANGES: [&str; 24] = [
         "decide",
         "policy",
         "team",
@@ -209,6 +211,7 @@ fn is_known(path: &str) -> bool {
         "page",
         "limits",
         "space",
+        "nets",
         "orchestrator",
         "restart",
         "update",

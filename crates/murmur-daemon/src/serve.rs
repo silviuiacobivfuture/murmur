@@ -16,7 +16,7 @@ use crate::{
     fleet::{Fleet, Updater},
     host,
     hub::{Hub, Net, lock},
-    link,
+    link, nets,
     profile::Profile,
     requests,
     slots::Slots,
@@ -55,6 +55,8 @@ enum Next {
     /// The network socket failed, and nobody can reach this machine until it is
     /// opened again.
     Reopen,
+    /// This machine is on another net now.
+    Switched,
 }
 
 /// Runs the daemon until `shutdown` completes. Needs a multi-threaded runtime.
@@ -74,6 +76,7 @@ pub async fn run(config: Config, shutdown: impl Future<Output = ()>) -> Result<(
         config.network.bound(net.local_address()?);
         upkeep::apply_sending(&hub, &net)?;
 
+        nets::refresh(&hub).await;
         hub.spawn(dial::connector(hub.clone(), net.clone()));
         hub.spawn(dial::watch_sleep(hub.clone()));
         hub.spawn(upkeep::run(hub.clone()));
@@ -81,6 +84,7 @@ pub async fn run(config: Config, shutdown: impl Future<Output = ()>) -> Result<(
         let next = tokio::select! {
             () = &mut shutdown => Next::End,
             () = hub.restart.notified() => Next::Forget,
+            () = hub.reopen.notified() => Next::Switched,
             () = accept_machines(hub.clone(), net.clone()) => Next::Reopen,
             error = accept_clients(&hub, &net, &mut listener) => {
                 stop(&hub, &net).await;
@@ -91,6 +95,7 @@ pub async fn run(config: Config, shutdown: impl Future<Output = ()>) -> Result<(
         match next {
             Next::End => return Ok(()),
             Next::Forget => hub.profile.erase()?,
+            Next::Switched => {}
             Next::Reopen => sleep(REOPEN).await,
         }
     }

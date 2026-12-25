@@ -33,7 +33,7 @@ pub fn decide(app: &mut App, item: &Item, message: &Message, allow: bool) {
     );
 }
 
-/// What the sender told the user about a message.
+/// What the sender told the Human about a message.
 pub fn context(ui: &mut Ui, item: &Item) {
     if let Some(given) = &item.reason {
         reason(ui, "Why", &given.why);
@@ -63,7 +63,7 @@ pub fn is_answering(app: &App, item: &Item) -> bool {
 pub fn writer(app: &App, item: &Item, message: &Message) -> String {
     match app.model.names.author(item, message) {
         Some(address) => app.model.title(&address),
-        None => format!("the user on {}", item.machine),
+        None => format!("the Human on {}", item.machine),
     }
 }
 

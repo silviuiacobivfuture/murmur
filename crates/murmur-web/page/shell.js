@@ -11,7 +11,10 @@ function openView(view) {
   trail.splice(0, trail.length - 20);
   state.view = view;
   state.menu = null;
-  if (view === 'Settings') loadStorage();
+  if (view === 'Settings') {
+    loadStorage();
+    loadNets();
+  }
   draw();
 }
 

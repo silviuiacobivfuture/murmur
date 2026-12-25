@@ -24,7 +24,7 @@ impl SystemChannel for System {
     fn send(&mut self, notice: &Notice, popups: Popups) -> Result<(), DesktopError> {
         let mut notification = Notification::new();
         notification.summary(&notice.title).body(&notice.body);
-        // Only for what waits for the user, since each one needs a thread.
+        // Only for what waits for the Human, since each one needs a thread.
         if !notice.asks {
             return notification
                 .show()

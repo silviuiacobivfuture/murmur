@@ -38,6 +38,9 @@ pub fn title(look: &Look, status: &Status) -> String {
             look.paint(Tone::Strong, machine.as_str())
         );
     }
+    if let Some(net) = &status.net {
+        text += &format!(", on the net {}", look.paint(Tone::Strong, net.as_str()));
+    }
     text + "\n"
 }
 

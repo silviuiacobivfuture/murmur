@@ -1,5 +1,9 @@
 # Agents
 
+murmur calls you the *Human*: the one person who owns the session and its machines.
+Agents see who wrote a message, the Human or another agent, and only the Human approves
+messages, changes policies and adds machines.
+
 An agent is a Claude Code session that takes part in murmur. A session never takes
 part by itself: you type `/murmur` in it first.
 

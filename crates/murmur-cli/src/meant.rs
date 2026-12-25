@@ -95,7 +95,7 @@ fn address(status: &Status, typed: &str) -> Option<String> {
             Some(found.1.clone())
         }
         [] => closest(typed, all.iter().map(|(_, full)| full.as_str())).map(String::from),
-        // Which of them is a question only the user can answer.
+        // Which of them is a question only the Human can answer.
         _ => None,
     }
 }

@@ -13,6 +13,7 @@ mod host;
 mod hub;
 mod join;
 mod link;
+mod nets;
 mod network;
 mod preview;
 mod profile;

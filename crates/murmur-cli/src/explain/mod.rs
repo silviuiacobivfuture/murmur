@@ -2,6 +2,7 @@
 //! sure that no code in the workspace is missing.
 
 mod local;
+mod nets;
 mod network;
 mod screens;
 mod tailnet;
@@ -39,6 +40,7 @@ const fn entry(
 pub fn all() -> Vec<Explanation> {
     let mut entries = [
         local::ENTRIES,
+        nets::ENTRIES,
         network::ENTRIES,
         screens::ENTRIES,
         tailnet::ENTRIES,
