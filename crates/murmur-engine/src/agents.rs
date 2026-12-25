@@ -1,4 +1,4 @@
-//! Claude instances on this machine that joined the swarm.
+//! Claude instances on this machine that joined the session.
 
 use std::{
     collections::{BTreeMap, VecDeque},

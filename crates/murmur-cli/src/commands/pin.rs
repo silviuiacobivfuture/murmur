@@ -7,7 +7,7 @@ use super::{NO_SESSION, Outcome, finish};
 use crate::{CliError, Env, args::Pin, daemon::Daemon};
 
 /// Honest about its limit, so that nobody relies on it too much.
-pub const PURPOSE: &str = "a PIN stops agents that can run commands from simply acting as you, \
+pub const PURPOSE: &str = "A PIN stops agents that can run commands from simply acting as you, \
     for example by approving their own messages.\nIt is not complete protection: a program \
     running as your user can still read murmur's files.";
 

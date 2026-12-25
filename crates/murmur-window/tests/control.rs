@@ -219,10 +219,10 @@ fn removing_an_agent_asks_first() {
     let mut stage = Stage::new(Some(data::busy()), SIZE);
     stage.ctrl(Key::Num7);
     let is_dismiss = |request: &Request| matches!(request, Request::DismissAgent { .. });
-    stage.click("Remove api-refactor@desk from the swarm");
+    stage.click("Remove api-refactor@desk from the session");
     stage.key(Key::Enter);
     assert_eq!(count(&stage, is_dismiss), 0, "Enter means cancel");
-    stage.click("Remove api-refactor@desk from the swarm");
+    stage.click("Remove api-refactor@desk from the session");
     stage.click("Remove agent");
     assert_eq!(count(&stage, is_dismiss), 1);
 }

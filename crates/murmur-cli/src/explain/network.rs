@@ -283,7 +283,7 @@ pub(super) const ENTRIES: &[Explanation] = &[
     ),
     entry(
         "agent.not_enabled",
-        "This Claude session has not joined the swarm. Agents take part only after someone enables them.",
+        "This Claude instance was not added to murmur. Agents take part only after someone enables them.",
         &["Run /murmur in that Claude session."],
     ),
     entry(

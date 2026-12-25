@@ -1,6 +1,6 @@
 //! What decides who has access: machines, phones, the page itself, the PIN and
 //! the storage limits. A paired phone writes messages and answers approvals
-//! without the control PIN, but for these the daemon asks for it here as well.
+//! without the PIN, but for these the daemon asks for it here as well.
 //! Otherwise a lost phone could pair others or lock the user out.
 
 use std::{

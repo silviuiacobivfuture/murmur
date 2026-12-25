@@ -148,7 +148,8 @@ impl App {
             && let Some(status) = &self.model.status
             && let Some(phone) = pair.newly_paired(&status.phones)
         {
-            self.notices.done(format!("Paired the phone {phone}"), None);
+            self.notices
+                .done(format!("Paired the device {phone}"), None);
             self.overlay = None;
         }
     }

@@ -69,8 +69,8 @@ impl Action {
             Self::Save(name) => format!("{name} was not saved"),
             Self::ShareFiles(_) => "The files were not put on the clipboard".into(),
             Self::Popups(_) => "The notifications are unchanged".into(),
-            Self::Web(true) => "The mobile page was not turned on".into(),
-            Self::Web(false) => "The mobile page was not turned off".into(),
+            Self::Web(true) => "The web page was not turned on".into(),
+            Self::Web(false) => "The web page was not turned off".into(),
             Self::Pair => "No pairing code was created".into(),
             Self::Revoke(phone) => format!("{phone} was not removed"),
             Self::RemoveMachine(machine) => format!("{machine} was not removed"),
@@ -96,7 +96,7 @@ impl Action {
                 format!("Policy of {whose}: {}", word.to_lowercase())
             }
             Self::Change(Change::Dismiss { agent, .. }) => {
-                format!("Removed {agent} from the swarm")
+                format!("Removed {agent} from the session")
             }
             Self::RenameMachine { from, to } => format!("Renamed {from} to {to}"),
             Self::Team {
@@ -114,15 +114,15 @@ impl Action {
                 text::plural(*count, "file", "files")
             ),
             Self::Popups(popups) => format!("Notifications: {popups}"),
-            Self::Web(true) => "The mobile page is on".into(),
-            Self::Web(false) => "The mobile page is off".into(),
+            Self::Web(true) => "The web page is on".into(),
+            Self::Web(false) => "The web page is off".into(),
             Self::Pair => "Pairing code created".into(),
-            Self::Revoke(phone) => format!("Removed the phone {phone}"),
+            Self::Revoke(phone) => format!("Removed the device {phone}"),
             Self::RemoveMachine(machine) => format!("Removed {machine} from the session"),
             Self::Unlock => "Unlocked".into(),
-            Self::SetPin(PinChange::Set) => "Control PIN set".into(),
-            Self::SetPin(PinChange::Change) => "Control PIN changed".into(),
-            Self::SetPin(PinChange::Remove) => "Control PIN removed".into(),
+            Self::SetPin(PinChange::Set) => "PIN set".into(),
+            Self::SetPin(PinChange::Change) => "PIN changed".into(),
+            Self::SetPin(PinChange::Remove) => "PIN removed".into(),
         }
     }
 }

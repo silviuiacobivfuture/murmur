@@ -159,6 +159,7 @@ mod tests {
             orchestrator: None,
             questions: vec![],
             popups: Default::default(),
+            visits: Vec::new(),
         }
     }
 

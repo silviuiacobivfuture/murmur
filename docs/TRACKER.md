@@ -99,7 +99,7 @@ something named in the notes.
 | 64 | Security analysis of everything, with fixes | Done | Five problems fixed, the worst in `murmur paste` and in what `/murmur` commands show Claude. Open question below |
 | 65 | Analysis of what goes over the network, with fixes | In progress | |
 | 66 | Memory leak and performance analysis, with fixes | In progress | Fixed: with more than 10,000 messages from one machine, a restart could give agents old messages again and write new entries each time. Half an hour of use must confirm it before 0.1.3 is published. The rest of the analysis goes on |
-| 67 | User experience analysis from installation to daily use, with fixes and suggestions | In progress | |
+| 67 | User experience analysis from installation to daily use, with fixes and suggestions | Done | About 20 fixes, released after 0.1.3. `murmur web` says why a phone cannot connect. Still open: whether to add `murmur uninstall` |
 | 68 | A README for people, with real examples, pictures and drawings | Done | Pictures from the real window and page, with made-up data. Tests check that every command in it exists |
 | 69 | A `docs` command and a proper guide | Done | `murmur docs`, `murmur docs <topic or word>`, and the same pages in `docs/guide` |
 | 70 | Licence: free for all except Anthropic | Done | MIT + NO CLAUDE 1.0. 0.1.0 stays under Apache-2.0. Releases contain the licences of all libraries |

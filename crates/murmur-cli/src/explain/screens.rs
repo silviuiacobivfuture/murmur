@@ -1,4 +1,4 @@
-//! Claude Code, the desktop, the window and the mobile page.
+//! Claude Code, the desktop, the window and the web page.
 
 use super::{Explanation, entry};
 
@@ -74,6 +74,14 @@ pub(super) const ENTRIES: &[Explanation] = &[
         "skill.option",
         "/murmur was given an option it does not know.",
         &["Run /murmur without options."],
+    ),
+    entry(
+        "skill.misspelled",
+        "One unknown word after /murmur becomes the name of this Claude instance. This one looks like a misspelled command.",
+        &[
+            "Type the command again.",
+            "If it is the name you want, use `/murmur on <name>`.",
+        ],
     ),
     entry(
         "skill.not_typed",
@@ -261,12 +269,12 @@ pub(super) const ENTRIES: &[Explanation] = &[
     ),
     entry(
         "web.address_in_use",
-        "Another program uses the port of the mobile page.",
+        "Another program uses the port of the web page.",
         &["Stop that program, then run `murmur web enable`."],
     ),
     entry(
         "web.address_missing",
-        "The mobile page listens only on this machine's tailnet address, which is missing now.",
+        "The web page listens only on this machine's tailnet address, which is missing now.",
         &["Connect Tailscale, then run `murmur web enable`."],
     ),
     entry(
@@ -276,18 +284,23 @@ pub(super) const ENTRIES: &[Explanation] = &[
     ),
     entry(
         "web.busy",
-        "Too many connections to the mobile page are open.",
+        "Too many connections to the web page are open.",
         &["Close other murmur tabs, then try again."],
     ),
     entry(
         "web.invalid",
-        "The mobile page sent something murmur could not read.",
+        "The web page sent something murmur could not read.",
         &["Reload the page."],
     ),
     entry(
         "web.io",
-        "The mobile page could not do its work.",
+        "The web page could not do its work.",
         &[AGAIN, DOCTOR],
+    ),
+    entry(
+        "web.no_phone",
+        "A phone reaches the web page only through Tailscale. This machine sees no phone in your tailnet that belongs to you.",
+        &["Install Tailscale on the phone and sign in with the same user as here."],
     ),
     entry(
         "web.not_offered",
@@ -296,22 +309,39 @@ pub(super) const ENTRIES: &[Explanation] = &[
     ),
     entry(
         "web.not_paired",
-        "This phone was never paired, or its access was removed.",
+        "This device was never paired, or its access was removed.",
         &[NEW_CODE],
     ),
     entry(
+        "web.not_reached",
+        "The phone is connected to the tailnet, but nothing from it has arrived at the web page since the page was turned on.",
+        &[
+            "Open the address shown by `murmur web` on the phone.",
+            "Allow the port in that address in this machine's firewall, for example with `sudo ufw allow in on tailscale0`.",
+            "If your tailnet has its own access rules, let the phone reach this machine.",
+        ],
+    ),
+    entry(
         "web.off",
-        "A phone can only be paired while the mobile page is on.",
-        &["Run `murmur web enable`, then `murmur web pair`."],
+        "A phone can only be paired while the web page is on.",
+        &["Run `murmur web pair`, which offers to turn it on."],
     ),
     entry(
         "web.open_address",
-        "The mobile page refuses to listen on every address, because it must be reachable only over the tailnet.",
+        "The web page refuses to listen on every address, because it must be reachable only over the tailnet.",
         &["Use this machine's tailnet address."],
     ),
     entry(
+        "web.phone_offline",
+        "The phone belongs to your tailnet, but Tailscale is not connected on it now.",
+        &[
+            "Open Tailscale on the phone and connect it.",
+            "Phones allow one VPN at a time. Turn off any other.",
+        ],
+    ),
+    entry(
         "web.store",
-        "The list of paired phones could not be read or saved.",
+        "The list of paired devices could not be read or saved.",
         &[DOCTOR],
     ),
     entry(
@@ -321,18 +351,18 @@ pub(super) const ENTRIES: &[Explanation] = &[
     ),
     entry(
         "web.too_large",
-        "The message is too long to send from the mobile page.",
+        "The message is too long to send from the web page.",
         &["Shorten it, or send it from a computer."],
     ),
     entry(
         "web.too_many_phones",
-        "No more phones can be paired.",
-        &["Remove one with `murmur web revoke <phone>`."],
+        "No more devices can be paired.",
+        &["Remove one with `murmur web revoke <device>`."],
     ),
     entry("web.too_slow", "The request took too long.", &[AGAIN]),
     entry(
         "web.unknown_phone",
-        "No paired phone has that name.",
+        "No paired device has that name.",
         &["Run `murmur web devices` to see the names."],
     ),
     entry(

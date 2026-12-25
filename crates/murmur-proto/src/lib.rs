@@ -15,7 +15,7 @@ pub use event::{
 };
 pub use reply::{
     Activity, AgentInfo, AgentStatus, Direction, Facts, Failure, FoundSession, Item, Limits,
-    MachineInfo, Moving, Reply, Sent, Status, Storage, Subagent, TeamInfo, Transfer, Update,
+    MachineInfo, Moving, Reply, Sent, Status, Storage, Subagent, TeamInfo, Transfer, Update, Visit,
 };
 pub use request::{Request, Scope, Secret};
 pub use wire::{

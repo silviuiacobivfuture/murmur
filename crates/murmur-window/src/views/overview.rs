@@ -18,6 +18,8 @@ use crate::{
 };
 
 const COLUMN: f32 = 400.0;
+const ALONE: &str = "Only this machine is in the session. To add another, install murmur there and \
+    run `murmur setup`. It finds this session and asks for its password.";
 
 pub fn show(app: &mut App, ui: &mut Ui) {
     let Some(status) = app.model.status.clone() else {
@@ -48,6 +50,9 @@ pub fn show(app: &mut App, ui: &mut Ui) {
     });
     kit::column(ui, "overview", f32::INFINITY, |ui| {
         machines(app, ui, &status);
+        if status.machines.len() == 1 {
+            kit::note(ui, ALONE);
+        }
     });
 }
 
@@ -95,7 +100,7 @@ fn card(app: &mut App, ui: &mut Ui, machine: &MachineInfo) {
         kit::right(ui, |ui| {
             match machine.online {
                 true => kit::badge(ui, icons::CHECK_CIRCLE, "Online", Tone::Good),
-                false => kit::badge(ui, icons::WIFI_SLASH, "Unreachable", Tone::Bad),
+                false => kit::badge(ui, icons::WIFI_SLASH, "Offline", Tone::Bad),
             };
             if icon_button(ui, icons::PENCIL_SIMPLE, "Rename this machine").clicked() {
                 app.overlay = Some(Overlay::Rename(Rename::new(machine)));

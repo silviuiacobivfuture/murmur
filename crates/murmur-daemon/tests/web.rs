@@ -1,4 +1,4 @@
-//! The mobile page of a real daemon, used over HTTP as a phone would.
+//! The web page of a real daemon, used over HTTP as a phone would.
 #![cfg(unix)]
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 

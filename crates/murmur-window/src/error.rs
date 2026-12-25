@@ -51,7 +51,7 @@ impl Diagnostic for WindowError {
 
     fn fix(&self) -> String {
         match self {
-            Self::NoI3 => "use the murmur command or the mobile page on this machine",
+            Self::NoI3 => "use the murmur command or the web page on this machine",
             Self::Open(_) | Self::Background(_) => "run `murmur doctor`",
             Self::AlreadyOpen => "close the other murmur window, then open it again",
             Self::Lock(_) => "check that you own the folder of the murmur socket",

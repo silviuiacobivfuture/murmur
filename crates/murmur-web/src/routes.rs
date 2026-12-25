@@ -25,6 +25,7 @@ use crate::{
     phones::{Paired, Phones},
     respond::{self, Response},
     upload::Uploads,
+    visits::Visits,
 };
 
 const JSON: &str = "application/json";
@@ -38,6 +39,7 @@ pub(crate) struct Context {
     pub phones: Arc<Phones>,
     pub codes: Codes,
     pub attempts: Attempts,
+    pub visits: Visits,
     pub daemon: Daemon,
     pub hub: Arc<Hub>,
     pub downloads: Downloads,

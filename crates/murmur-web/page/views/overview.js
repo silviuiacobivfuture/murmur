@@ -1,6 +1,7 @@
 // Machines and what their agents are doing.
 
 const COLUMN = 400;
+const ALONE = 'Only one machine is in the session. To add another, install murmur there and run `murmur setup`. It finds this session and asks for its password.';
 
 function overviewView() {
   const agents = machines().flatMap((machine) => machine.agents.map((agent) => ({ machine, agent })));
@@ -10,7 +11,7 @@ function overviewView() {
     header('Overview', about, button('New message', () => openOverlay(finder('write')), {
       icon: 'PLUS', look: 'primary', tip: 'Alt+N',
     })),
-    column('overview', null, machineColumns()),
+    column('overview', null, machineColumns(), machines().length === 1 && note(ALONE)),
   ];
 }
 
@@ -35,7 +36,7 @@ function machineCard(machine) {
       iconButton('PENCIL_SIMPLE', `Rename ${machine.name}`, () => openOverlay(rename(machine)), { tip: 'Rename this machine' }),
       machine.online
         ? badge('CHECK_CIRCLE', 'Online', 'good')
-        : badge('WIFI_SLASH', 'Unreachable', 'bad')),
+        : badge('WIFI_SLASH', 'Offline', 'bad')),
     h('p', { class: 'faint cut facts' }, machineFacts(machine)),
     machine.agents.length
       ? machine.agents.map((agent) => [h('div', { key: `line ${agent.name}`, class: 'divider' }), agentRow(machine, agent)])

@@ -171,7 +171,7 @@ pub fn delivery_state(state: Delivery) -> State {
     match state {
         Delivery::Queued => ("…", "queued", Tone::Warn),
         Delivery::Received => ("○", "received", Tone::Plain),
-        Delivery::Ready => ("●", "ready", Tone::Plain),
+        Delivery::Ready => ("●", "waking agent", Tone::Plain),
         Delivery::AwaitingApproval => ("?", "awaiting approval", Tone::Warn),
         Delivery::Delivered => ("✓", "delivered", Tone::Good),
         Delivery::Rejected => ("✗", "rejected", Tone::Bad),

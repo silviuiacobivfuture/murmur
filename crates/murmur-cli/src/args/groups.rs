@@ -122,7 +122,7 @@ pub enum Agents {
         #[command(flatten)]
         yes: Yes,
     },
-    /// Take an agent on any machine out of the swarm
+    /// Remove an agent on any machine from the session
     Remove {
         #[arg(value_name = "AGENT@MACHINE")]
         agent: String,
@@ -184,18 +184,19 @@ pub enum Machines {
 
 #[derive(Debug, Subcommand)]
 pub enum Web {
-    /// Show whether the mobile page is on
+    /// Show whether the web page is on, and why a phone cannot open it
     Status,
-    /// Turn the mobile page on
+    /// Turn the web page on
     Enable,
-    /// Turn the mobile page off
+    /// Turn the web page off
     Disable,
     /// Pair a phone with a QR code
     Pair,
-    /// List paired phones
+    /// List paired devices
     Devices,
-    /// Remove a phone's access
+    /// Remove a device's access
     Revoke {
+        #[arg(value_name = "DEVICE")]
         phone: String,
         #[command(flatten)]
         yes: Yes,

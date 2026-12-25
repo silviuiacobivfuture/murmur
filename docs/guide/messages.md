@@ -22,7 +22,7 @@ Add `--ask-each` to approve each of those messages.
 - `queued`: its machine cannot be reached now. It goes out by itself later.
 - `awaiting approval`: somebody must allow it. See `murmur docs approvals`.
 - `received`: the agent reads it on its next turn.
-- `ready`: the agent is being woken.
+- `waking agent`: the message is there and the agent is starting to work on it.
 - `delivered`: the agent has it.
 - `rejected`: the agent does not take messages, or you denied it.
 - `expired`: nobody took it for 7 days.

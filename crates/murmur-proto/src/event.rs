@@ -169,7 +169,7 @@ pub enum Event {
         agent: Option<Label>,
         policy: Option<Policy>,
     },
-    /// An agent taken out of the swarm from another machine.
+    /// An agent removed from the session from another machine.
     AgentDismissed {
         machine: MachineId,
         agent: Label,

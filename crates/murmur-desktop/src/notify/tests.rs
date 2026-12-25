@@ -179,6 +179,7 @@ fn status() -> Status {
         orchestrator: None,
         questions: vec![],
         popups: Default::default(),
+        visits: Vec::new(),
     }
 }
 

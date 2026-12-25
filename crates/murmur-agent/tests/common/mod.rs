@@ -266,7 +266,7 @@ fn retitle(agent: &mut AgentInfo, title: Option<String>) {
 fn not_enabled() -> Reply {
     Reply::Failed(Failure {
         code: "agent.not_enabled".into(),
-        message: "this Claude instance is not in the swarm".into(),
+        message: "this Claude instance is not in the murmur session".into(),
         why: "agents take part only after they are enabled".into(),
         fix: "run /murmur in that Claude instance".into(),
     })
@@ -305,6 +305,7 @@ fn status(state: &State) -> Status {
         orchestrator: None,
         questions: vec![],
         popups: Default::default(),
+        visits: Vec::new(),
     }
 }
 

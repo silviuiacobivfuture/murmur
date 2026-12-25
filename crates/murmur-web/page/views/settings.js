@@ -1,4 +1,4 @@
-// Machines and agents, the mobile page and phones, the PIN, storage and
+// Machines and agents, the web page and phones, the PIN, storage and
 // appearance.
 
 const settingsPart = (title, about, ...cards) => h('section', { key: title, class: 'group' },
@@ -10,8 +10,8 @@ function settingsView() {
     header('Settings', ''),
     column('settings', 820,
       settingsPart('Machines and agents', 'Changes work from any machine in the session.', updateAll(), machines().map(machineSettings)),
-      settingsPart('Mobile page', 'Check on your agents from a phone in the same tailnet.', mobileSettings(status)),
-      settingsPart('Control PIN', 'Stops agents with shell access from acting as you.', pinSettings(status.pin_set)),
+      settingsPart('Web page', 'Check on your agents from a phone in the same tailnet.', mobileSettings(status)),
+      settingsPart('PIN', 'Stops agents with shell access from acting as you.', pinSettings(status.pin_set)),
       settingsPart('Storage', `How much history ${thisMachine()} keeps.`, storageSettings()),
       settingsPart('Notifications', `How ${thisMachine()} tells you that an agent needs you.`, popupSettings(status.popups)),
       settingsPart('This page', 'Kept in this browser.', pageSettings()),
@@ -24,7 +24,7 @@ const thisMachine = () => (machines().find((machine) => machine.is_this) || { na
 function machineSettings(machine) {
   const id = hex(machine.id);
   const place = machine.is_this ? 'Serves this page'
-    : (machine.online ? 'Online' : 'Unreachable. Changes apply when it is back');
+    : (machine.online ? 'Online' : 'Offline. Changes apply when it is back');
   const current = machinePolicy(machine);
   const label = current === undefined ? 'Choose' : (current ? look('policy', current).word : 'Default (Ask)');
   return card({ key: id, 'aria-label': machine.name },
@@ -57,7 +57,7 @@ function agentSettings(machine, agent) {
       policyWaiting(machine, agent.name),
       policyButton(machine, agent.name, own ? policy : null, own ? name : `Inherited (${name})`),
       restartButton(machine, agent.name),
-      iconButton('X', `Remove ${to} from the swarm`, () => openOverlay(dismissAgent(machine, agent.name)), {
+      iconButton('X', `Remove ${to} from the session`, () => openOverlay(dismissAgent(machine, agent.name)), {
         blocked: blocked() || (leaving ? 'It is removed when its machine is back' : null),
       })),
   ];
@@ -93,7 +93,7 @@ function policyButton(machine, agent, current, label) {
   return menuButton(`policy-${hex(machine.id)}-${agent || ''}`, `Receive policy for ${whose}: ${label}`, label, options, current, choose);
 }
 
-const dismissAgent = (machine, agent) => askFirst(`Remove ${agent}@${machine.name} from the swarm?`,
+const dismissAgent = (machine, agent) => askFirst(`Remove ${agent}@${machine.name} from the session?`,
   'It stops receiving messages and leaves its teams. The Claude session keeps running and can join again. Its messages stay in the history.',
   'Remove agent', {
     kind: 'dismiss', path: 'dismiss', body: { agent: { agent, machine: machine.name } },
@@ -113,7 +113,8 @@ function pinSettings(set) {
       ? [button('Change', edit('change'), { blocked: blocked() }),
         button('Remove', edit('remove'), { icon: 'TRASH', blocked: blocked() })]
       : button('Set a PIN', edit('set'), { icon: 'LOCK', blocked: blocked() })),
-    note('With a PIN, this page asks for it once before you remove machines, pair or remove phones, turn the page off or change storage limits. It locks again 10 minutes after the last use. Paired phones write messages, answer approvals and change policies without it.'));
+    !set && note('Recommended only if your agents run commands without asking you: they could then use murmur to allow their own messages or write as you.'),
+    note('With a PIN, this page asks for it once before you remove machines, pair or remove devices, turn the page off or change storage limits. It locks again 10 minutes after the last use. Paired devices write messages, answer approvals and change policies without it.'));
 }
 
 // As in murmur-core.

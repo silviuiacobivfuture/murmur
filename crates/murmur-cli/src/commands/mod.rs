@@ -21,6 +21,7 @@ mod teams;
 mod watch;
 mod watch_log;
 mod web;
+mod welcome;
 
 use murmur_core::Label;
 use murmur_proto::{Reply, Request, Status};
@@ -37,7 +38,7 @@ use crate::{
 type Outcome = Result<u8, CliError>;
 
 pub use machines::update as update_machines;
-pub use session::next_steps;
+pub use welcome::next_steps;
 
 const NO_SESSION: &str = "This machine is not in a session yet. Run `murmur setup` to create \
                           or join one.";

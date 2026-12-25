@@ -25,7 +25,7 @@ pub async fn run(env: &mut Env, command: Option<Agents>) -> Outcome {
         if !yes.yes {
             env.note("It gets no more messages until /murmur is run in that Claude session again.");
         }
-        env.confirm(&format!("Take {agent} out of the swarm?"), yes.yes)?;
+        env.confirm(&format!("Remove {agent} from the session?"), yes.yes)?;
         let done = format!("Removed {agent}.{}", when_back(&status, &agent.machine));
         let reply = daemon
             .perform(env, &Request::DismissAgent { agent })
@@ -34,7 +34,7 @@ pub async fn run(env: &mut Env, command: Option<Agents>) -> Outcome {
     }
     if let Some(Agents::Orchestrator { agent }) = command {
         let agent: Address = agent.parse()?;
-        let done = format!("{agent} now coordinates the other agents.");
+        let done = format!("{agent} is the orchestrator now. It coordinates the other agents.");
         let request = Request::SetOrchestrator { agent };
         let reply = daemon.perform(env, &request).await?;
         return finish(env, &reply, &done);

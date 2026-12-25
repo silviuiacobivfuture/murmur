@@ -1,4 +1,4 @@
-//! Asks for the control PIN, and sets, changes or removes it. The PIN is held
+//! Asks for the PIN, and sets, changes or removes it. The PIN is held
 //! only while this is open.
 
 use eframe::egui::{Id, Key, TextEdit, Ui};
@@ -106,7 +106,7 @@ impl PinPrompt {
                     &action,
                     Failure {
                         code: crate::control::LOCKED.into(),
-                        message: "the control PIN was not entered".into(),
+                        message: "the PIN was not entered".into(),
                         why: "this session asks for a PIN before you can act".into(),
                         fix: "try again and enter the PIN".into(),
                     },
@@ -123,23 +123,23 @@ impl PinPrompt {
                 "Unlock",
             ),
             Purpose::Unlock(_) => (
-                "Enter your control PIN",
+                "Enter your PIN",
                 "This session asks for it before you can act. What you asked for then happens.",
                 "Continue",
             ),
             Purpose::Edit(PinChange::Set) => (
-                "Set a control PIN",
+                "Set a PIN",
                 "It applies to the whole session. The window never stores it, so keep it \
                  somewhere safe.",
                 "Set PIN",
             ),
             Purpose::Edit(PinChange::Change) => (
-                "Change the control PIN",
+                "Change the PIN",
                 "It applies to the whole session.",
                 "Change PIN",
             ),
             Purpose::Edit(PinChange::Remove) => (
-                "Remove the control PIN",
+                "Remove the PIN",
                 "Anything that can run commands on your machines can then act as you.",
                 "Remove PIN",
             ),

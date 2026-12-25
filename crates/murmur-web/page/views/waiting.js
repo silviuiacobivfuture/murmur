@@ -31,7 +31,7 @@ function writerOf(item) {
 function waitingBar() {
   if (state.view === 'Approvals') return null;
   const [item, ...more] = openApprovals().filter((other) => !isAnswering(other));
-  if (!item) return null;
+  if (!item) return questionBar();
   const message = messageOf(item);
   const to = receiverOf(message);
   const question = `Allow ${writerOf(item)} on ${item.machine} to message ${titleOf(to)} on ${address(to).machine}?`;
@@ -42,6 +42,17 @@ function waitingBar() {
     h('div', { class: 'line' }, answerButtons((allow) => decide(item, allow)),
       grow(faint('Not delivered until you answer')),
       button(more.length ? `${more.length} more` : 'Details', () => openView('Approvals'), { look: 'bare' })));
+}
+
+// The oldest question of an agent, once no message waits.
+function questionBar() {
+  const [item, ...more] = openQuestions();
+  if (!item) return null;
+  const { from, text } = item.event.question;
+  return h('section', { key: `asked ${idOf(item.id)}`, class: 'notice warn', 'aria-label': 'Question' },
+    h('div', { class: 'line notice-line' }, icon('BELL_RINGING', 18, 'warn'), h('h2', { class: 'strong' }, `${from}@${item.machine} asks you`)),
+    note(oneLine(text, 300)),
+    line(button(more.length ? `Answer, ${more.length} more` : 'Answer', () => openView('Approvals'), { look: 'primary' })));
 }
 
 const answerButtons = (answer, reason = blocked()) => [

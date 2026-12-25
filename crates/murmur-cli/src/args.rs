@@ -91,7 +91,7 @@ pub enum Command {
     /// Protect your own actions with a PIN
     #[command(subcommand)]
     Pin(Pin),
-    /// Check on your agents from a phone
+    /// Use murmur from your phone, and find out why it cannot connect
     Web {
         #[command(subcommand)]
         command: Option<Web>,

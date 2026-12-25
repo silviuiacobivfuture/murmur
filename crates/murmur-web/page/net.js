@@ -9,7 +9,7 @@ const OFFLINE = {
 
 const TURNED_OFF = {
   code: 'page.off',
-  message: 'the mobile page was turned off',
+  message: 'the web page was turned off',
   why: 'it was turned off from this page',
   fix: 'turn it on in murmur on the computer, or run `murmur web enable` there',
 };

@@ -183,7 +183,7 @@ fn explain(app: &App, with: &Recipient) -> (String, Tone) {
             Tone::Warn,
         ),
         Some((machine, _)) if !machine.online => (
-            format!("{} is unreachable, so it will wait", machine.name),
+            format!("{} is offline, so it will wait", machine.name),
             Tone::Warn,
         ),
         Some((_, agent)) if agent.policy.policy == Policy::Inbox => (

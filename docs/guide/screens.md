@@ -25,7 +25,8 @@ murmur web enable
 murmur web pair
 ```
 
-Scan the code with the camera and confirm. The code works once, for five minutes. Add
+Scan the code with the camera and confirm. murmur waits and tells you when the phone
+arrives, or what keeps it away. The code works once, for five minutes. Add
 the page to your home screen to open it like an app.
 
 ```

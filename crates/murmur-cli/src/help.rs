@@ -8,6 +8,7 @@ use clap::{
 
 use crate::{
     CliError,
+    meant::closest,
     text::{clean, wrap},
 };
 
@@ -18,23 +19,41 @@ const GROUPS: [(&str, &[&str]); 5] = [
     ),
     (
         "See what is happening",
-        &["status", "watch", "agents", "inbox", "history", "transfers"],
+        &[
+            "ui",
+            "status",
+            "watch",
+            "agents",
+            "inbox",
+            "history",
+            "transfers",
+        ],
     ),
     (
         "Send and share",
-        &["send", "clip", "files", "approvals", "questions"],
+        &[
+            "send",
+            "copy",
+            "paste",
+            "clip",
+            "files",
+            "approvals",
+            "questions",
+        ],
     ),
     (
         "Manage",
         &[
-            "policy", "teams", "machines", "session", "web", "pin", "leave",
+            "policy", "teams", "machines", "session", "web", "pin", "config", "hotkeys", "leave",
         ],
     ),
-    ("murmur itself", &["storage", "service", "update", "claude"]),
+    (
+        "murmur itself",
+        &["storage", "service", "update", "plugin", "claude"],
+    ),
 ];
 
-const EXIT_CODES: &str = "\
-  0    Done
+const EXIT_CODES: &str = "  0    Done
   1    It failed, a message was rejected, or doctor found a problem
   2    The command line is wrong or incomplete
   3    The murmur daemon cannot be reached
@@ -71,7 +90,7 @@ pub fn grouped(command: Command) -> Command {
     }
     let grouped = |name: &str| GROUPS.iter().any(|(_, names)| names.contains(&name));
     section(
-        "More",
+        "Used by murmur itself, or for status bars and scripts",
         visible().filter(|c| !grouped(c.get_name())).collect(),
     );
     let template = format!(
@@ -126,9 +145,18 @@ pub fn usage_error(error: &clap::Error, secret: bool) -> CliError {
         .lines()
         .find_map(|line| line.trim().strip_prefix("Usage: "))
         .map(|usage| format!("use `{}`", clean(usage)));
+    let known = error.get(ContextKind::SuggestedSubcommand);
+    let meant = match (error.get(ContextKind::InvalidSubcommand), known) {
+        (Some(ContextValue::String(typed)), Some(ContextValue::Strings(names))) => {
+            closest(typed, names.iter().map(String::as_str))
+        }
+        _ => None,
+    };
+    let meant = meant.map(|name| format!("did you mean `{name}`?"));
     CliError::Usage {
         message,
-        fix: tip
+        fix: meant
+            .or(tip)
             .or(usage)
             .unwrap_or_else(|| "run the command with --help".into()),
     }

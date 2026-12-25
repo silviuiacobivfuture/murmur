@@ -87,7 +87,7 @@ pub async fn gather(env: &mut Env) -> Facts {
     }
 }
 
-fn shields_up(env: &mut Env) -> Option<bool> {
+pub fn shields_up(env: &mut Env) -> Option<bool> {
     let program = env.tailscale.clone();
     let ran = env.system.run(&program, &["debug", "prefs"]).ok()?;
     let prefs: serde_json::Value = serde_json::from_str(&ran.stdout).ok()?;

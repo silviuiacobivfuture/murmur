@@ -28,7 +28,7 @@ const GROUPS: [Group; 4] = [
             ("Enter or Space", "Use the marked control"),
             ("Ctrl+D", "Dismiss the shown problem"),
             ("Ctrl+R", "Reconnect now"),
-            ("Ctrl+L", "Lock or unlock, if a control PIN is set"),
+            ("Ctrl+L", "Lock or unlock, if a PIN is set"),
             ("Ctrl+Plus, Ctrl+Minus", "Larger or smaller"),
             ("F1 or ?", "This list"),
             ("Escape", "Close a dialog or the window"),

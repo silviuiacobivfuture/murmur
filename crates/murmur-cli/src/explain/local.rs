@@ -262,6 +262,6 @@ pub(super) const ENTRIES: &[Explanation] = &[
     entry(
         "system.unsupported",
         "murmur is built for Linux, macOS and Windows on 64-bit Intel, AMD and ARM processors.",
-        &["Use another machine. A phone can use the mobile page instead: `murmur web enable`."],
+        &["Use another machine. A phone can use the web page instead: `murmur web enable`."],
     ),
 ];

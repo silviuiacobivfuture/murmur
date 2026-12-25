@@ -48,7 +48,7 @@ function failedText(action) {
     case 'rename': return `${action.from} was not renamed`;
     case 'team': return `Team @${action.team} was not changed`;
     case 'share': return 'The files were not put on the clipboard';
-    case 'page': return `The mobile page was not turned ${action.on ? 'on' : 'off'}`;
+    case 'page': return `The web page was not turned ${action.on ? 'on' : 'off'}`;
     case 'pair': return 'No pairing code was created';
     case 'revoke': return `${action.phone} was not removed`;
     case 'remove': return `${action.machine} was not removed`;
@@ -58,7 +58,7 @@ function failedText(action) {
   }
 }
 
-const PIN_DONE = { set: 'Control PIN set', change: 'Control PIN changed', remove: 'Control PIN removed' };
+const PIN_DONE = { set: 'PIN set', change: 'PIN changed', remove: 'PIN removed' };
 
 function doneText(action, reply) {
   const { change } = action;
@@ -74,14 +74,14 @@ function doneText(action, reply) {
       const word = change.policy ? look('policy', change.policy).word : 'inherited';
       return `Policy of ${change.whose}: ${word.toLowerCase()}`;
     }
-    case 'dismiss': return `Removed ${change.agent} from the swarm`;
+    case 'dismiss': return `Removed ${change.agent} from the session`;
     case 'rename': return `Renamed ${action.from} to ${action.to}`;
     case 'team': return action.member
       ? `Added ${action.agent} to @${action.team}`
       : `Removed ${action.agent} from @${action.team}`;
     case 'share': return `Put ${plural(action.count, 'file', 'files')} on the shared clipboard`;
-    case 'page': return `The mobile page is ${action.on ? 'on' : 'off'}`;
-    case 'revoke': return `Removed the phone ${action.phone}`;
+    case 'page': return `The web page is ${action.on ? 'on' : 'off'}`;
+    case 'revoke': return `Removed the device ${action.phone}`;
     case 'remove': return `Removed ${action.machine} from the session`;
     case 'limits': return 'Storage limits changed';
     case 'unlock': return 'Unlocked';

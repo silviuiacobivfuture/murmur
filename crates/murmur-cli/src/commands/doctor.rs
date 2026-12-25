@@ -1,7 +1,7 @@
 //! `murmur doctor`: every layer from the system to the other machines.
 
 use murmur_client::ClientError;
-use murmur_proto::Status;
+use murmur_proto::{Failure, Status};
 
 use super::{Outcome, setup::wait_for_daemon, success};
 use crate::{
@@ -9,6 +9,7 @@ use crate::{
     check::{self, Check, Level, Repair},
     daemon::Daemon,
     error::exit,
+    explain,
     service::Action,
     text::count,
 };
@@ -72,9 +73,11 @@ async fn examine(env: &mut Env) -> Vec<Check> {
     checks.push(service(env));
     if let Ok(status) = &status {
         checks.push(session(status));
+        checks.extend(status.problems.iter().map(reported));
         if status.session.is_some() {
             checks.push(peers(status));
             checks.push(pin(status));
+            checks.push(web(status));
         }
     } else {
         for name in ["Session", "Machines"] {
@@ -125,6 +128,8 @@ fn daemon(status: &Result<Status, CliError>) -> Check {
             let check = Check::bad(NAME, code, found, fix);
             if *error == CliError::Client(ClientError::NotRunning) {
                 check.repaired_by(Repair::EnableService)
+            } else if code == "daemon.path_too_long" {
+                check
             } else {
                 check.repaired_by(Repair::RestartService)
             }
@@ -176,6 +181,17 @@ fn session(status: &Status) -> Check {
     }
 }
 
+/// What the daemon itself noticed, such as that this machine was removed.
+fn reported(problem: &Failure) -> Check {
+    let found = format!("{}: {}", problem.message, problem.why);
+    Check {
+        level: Level::Problem,
+        fix: Some(problem.fix.clone()),
+        code: explain::find(&problem.code).map(|known| known.code),
+        ..Check::ok("Reported", true, found)
+    }
+}
+
 fn peers(status: &Status) -> Check {
     const NAME: &str = "Machines";
     let others: Vec<_> = status.machines.iter().filter(|m| !m.is_this).collect();
@@ -214,6 +230,16 @@ fn pin(status: &Status) -> Check {
         "not set; `murmur pin set` stops agents with shell access from simply acting as you"
     };
     Check::ok("PIN", false, found)
+}
+
+/// The state of single phones belongs to `murmur web`: an idle one is no fault.
+fn web(status: &Status) -> Check {
+    let found = if status.web.is_some() {
+        "on; if a phone cannot open it, `murmur web` says why"
+    } else {
+        "off; `murmur web pair` turns it on and connects a phone"
+    };
+    Check::ok("Web page", false, found)
 }
 
 /// Offers each change once. Returns whether anything was changed.

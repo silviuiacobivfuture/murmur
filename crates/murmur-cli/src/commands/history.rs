@@ -31,7 +31,7 @@ pub async fn run(env: &mut Env, args: args::History) -> Outcome {
         .filter(|item| is_visible(item))
         .map(|item| block(&look, &names, item, args.full))
         .collect();
-    let mut text = blocks.join("\n");
+    let mut text = joined(&blocks);
     if blocks.is_empty() && before.is_none() {
         text = if status.session.is_none() {
             NO_SESSION.into()
@@ -53,6 +53,22 @@ pub async fn run(env: &mut Env, args: args::History) -> Outcome {
     }
     env.print(&text)?;
     Ok(exit::OK)
+}
+
+/// An empty line sets off entries with a text; short events follow each other.
+fn joined(blocks: &[String]) -> String {
+    let is_long = |block: &str| block.lines().count() > 1;
+    let mut text = String::new();
+    let mut before_long = false;
+    for (index, block) in blocks.iter().enumerate() {
+        let long = is_long(block);
+        if index > 0 && (long || before_long) {
+            text.push('\n');
+        }
+        text += block;
+        before_long = long;
+    }
+    text
 }
 
 fn position(text: &str) -> Result<Timestamp, CliError> {
@@ -98,7 +114,7 @@ pub async fn inbox(env: &mut Env, args: args::Inbox) -> Outcome {
         .rev()
         .map(|item| block(&look, &names, item, false))
         .collect();
-    let mut text = blocks.join("\n");
+    let mut text = joined(&blocks);
     if status.session.is_none() {
         text = NO_SESSION.into();
     } else if blocks.is_empty() {

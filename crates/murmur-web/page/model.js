@@ -55,7 +55,7 @@ function applyStatus(reply) {
     const fresh = reply.status.phones.find((phone) => !overlay.known.includes(phone));
     if (fresh) {
       state.overlay = null;
-      addDone(`Paired the phone ${fresh}`);
+      addDone(`Paired the device ${fresh}`);
     }
   }
 }

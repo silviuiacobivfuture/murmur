@@ -1,4 +1,4 @@
-//! The mobile page and its phones, as part of the settings.
+//! The web page and its phones, as part of the settings.
 
 use eframe::egui::{Align, Layout, Ui};
 use murmur_proto::{Request, Status};
@@ -37,10 +37,13 @@ pub fn show(app: &mut App, ui: &mut Ui, status: &Status) {
             });
         });
     });
+    if on {
+        kit::note(ui, visit(status));
+    }
     kit::divider(ui);
     kit::line(ui, theme::CONTROL, |ui| {
         kit::right(ui, |ui| {
-            let off = (!on).then_some("Turn on the mobile page first");
+            let off = (!on).then_some("Turn on the web page first");
             let pair = Button::new("Pair a phone")
                 .icon(icons::QR_CODE)
                 .blocked(blocked.or(off));
@@ -49,12 +52,9 @@ pub fn show(app: &mut App, ui: &mut Ui, status: &Status) {
                 app.act(Action::Pair, Request::PairPhone);
             }
             ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
-                kit::text(ui, "Phones", theme::medium(theme::BODY), None);
+                kit::text(ui, "Paired devices", theme::medium(theme::BODY), None);
                 if status.phones.is_empty() {
-                    kit::faint(
-                        ui,
-                        "None paired. Each phone is paired once by scanning a code",
-                    );
+                    kit::faint(ui, "None. Each is paired once by scanning a code");
                 }
             });
         });
@@ -70,9 +70,9 @@ pub fn show(app: &mut App, ui: &mut Ui, status: &Status) {
                         .blocked(blocked);
                     if ui.add(remove).clicked() {
                         app.overlay = Some(Overlay::Confirm(Confirm::act(
-                            format!("Remove the phone {phone}?"),
+                            format!("Remove the device {phone}?"),
                             "It loses access at once and must be paired again to come back.".into(),
-                            "Remove phone",
+                            "Remove device",
                             Action::Revoke(phone.clone()),
                             Request::RevokePhone {
                                 phone: phone.clone(),
@@ -85,5 +85,19 @@ pub fn show(app: &mut App, ui: &mut Ui, status: &Status) {
                 });
             });
         });
+    }
+}
+
+/// Tells a phone that cannot connect from one that is not paired.
+fn visit(status: &Status) -> String {
+    match status.visits.first() {
+        Some(visit) => format!(
+            "Last opened from {}, {} ago.",
+            visit.address,
+            text::span(visit.at, text::now())
+        ),
+        None => "No other device has opened it yet. If a phone cannot, run `murmur web` in a \
+                 terminal: it says why."
+            .into(),
     }
 }

@@ -101,7 +101,7 @@ fn entry(item: &Item, max: usize, me: &Identity) -> String {
             return format!("{sent}: you asked the user, id {id}\n{}\n", shown.text);
         }
         Event::Orchestrator { machine: id, agent } => {
-            format!("{agent}@{} coordinates the others", machine(*id))
+            format!("{agent}@{} became the orchestrator", machine(*id))
         }
         Event::MachineJoined { name, .. } => format!("{name} joined the session"),
         Event::MachineRemoved { machine: id, .. } => {
@@ -126,7 +126,7 @@ fn entry(item: &Item, max: usize, me: &Identity) -> String {
             None => format!("the receive policy of {} changed", machine(*id)),
         },
         Event::AgentDismissed { machine: id, agent } => {
-            format!("{agent}@{} was taken out of the swarm", machine(*id))
+            format!("{agent}@{} was removed from the session", machine(*id))
         }
     };
     format!("{sent}, from {}: {change}\n", item.machine)

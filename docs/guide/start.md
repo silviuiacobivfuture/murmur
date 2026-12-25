@@ -27,7 +27,7 @@ a few questions and explains each one.
 ## 2. Create a session on the first machine
 
 A session is the private group of your machines. Setup asks for its name and for a
-password. You type the password once on each machine that joins. murmur does not
+password with at least 10 characters. You type the password once on each machine that joins. murmur does not
 store it, so keep it somewhere safe.
 
 Setup also offers a PIN. Say no for now, unless your agents run commands without
@@ -42,9 +42,9 @@ the password. Then look at both machines:
 $ murmur status
 Session home, this machine is laptop
 
-MACHINE  STATE           MURMUR  AGENTS    DELAY  MESSAGES
-laptop   ● this machine  0.1.3   1 agent
-desk     ● online        0.1.3   2 agents  4 ms
+MACHINE  STATE           VERSION  AGENTS    DELAY
+laptop   ● this machine  0.1.3    1 agent
+desk     ● online        0.1.3    2 agents  4 ms
 ```
 
 ## 4. Add your first agent
@@ -65,7 +65,7 @@ From any terminal, on any of your machines:
 
 ```
 $ murmur send web@laptop "Is the login test green?"
-● ready  web@laptop: the agent is being woken
+● waking agent  web@laptop
 ```
 
 The agent wakes up and works on it. Its answer appears in `murmur ui` and in

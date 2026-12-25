@@ -28,12 +28,14 @@ What to do:
 
 ## The page does not open on my phone
 
-1. Is Tailscale switched on in the phone's app, with the same user?
-2. Is the page on? Run `murmur web status`.
-3. Is the phone online? Run `tailscale status` on the machine that has the page.
-4. Can that machine reach it? Run `tailscale ping` with the phone's name.
-5. If only the ping fails, switch Tailscale off and on again, first on the phone, then
-   on the machine.
+```
+murmur web
+```
+
+It says whether the page is on, whether your phone is online in your tailnet, and
+whether it ever reached the page, with what to do in each case. If the phone is online
+and still cannot reach it, switch Tailscale off and on again, first on the phone, then
+on the machine.
 
 ## An agent does not react
 

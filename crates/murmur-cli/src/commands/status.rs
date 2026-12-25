@@ -65,7 +65,7 @@ pub fn view(look: &Look, status: &Status) -> String {
     }
     text += "\n";
     text += &machines::view(look, status);
-    if status.machines.len() < 2 {
+    if status.machines.len() < 2 && status.problems.is_empty() {
         text += &look.hint("Run `murmur setup` on another machine to connect it.");
     }
     text += "\n";
@@ -81,7 +81,7 @@ pub fn view(look: &Look, status: &Status) -> String {
         text += &files::transfer_view(look, &moving);
     }
     if let Some(address) = &status.web {
-        text += &format!("\nMobile page: {}\n", clean(address));
+        text += &format!("\nWeb page: {}\n", clean(address));
     }
     text
 }

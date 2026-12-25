@@ -35,7 +35,10 @@ async fn the_binary_can_add_commands() {
         0
     );
     let help = world.out.text();
-    assert!(help.contains("More\n  daemon     Run the daemon"), "{help}");
+    assert!(
+        help.contains("status bars and scripts\n  daemon     Run the daemon"),
+        "{help}"
+    );
     for text in [
         "Exit codes",
         "  setup ",
@@ -46,7 +49,7 @@ async fn the_binary_can_add_commands() {
         assert!(help.contains(text), "{text}: {help}");
     }
     // Only the binary's own command has no group.
-    let more = help.split_once("More\n").unwrap().1;
+    let more = help.split_once("status bars and scripts\n").unwrap().1;
     assert_eq!(more.lines().take_while(|l| !l.is_empty()).count(), 1);
 }
 

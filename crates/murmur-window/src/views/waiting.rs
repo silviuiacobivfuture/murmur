@@ -1,8 +1,8 @@
 //! The question whether a message may be delivered. It is on every page, since
 //! agents stand still until it is answered.
 
-use eframe::egui::{Align, CornerRadius, Frame, Layout, Margin, Ui, vec2};
-use murmur_proto::{Item, Message, Request};
+use eframe::egui::{Align, CornerRadius, Frame, Label, Layout, Margin, RichText, Ui, vec2};
+use murmur_proto::{Event, Item, Message, Request, Status};
 
 use crate::{
     action::Action,
@@ -77,7 +77,7 @@ pub fn bar(app: &mut App, ui: &mut Ui) {
     };
     let mut open = status.approvals.iter().filter(|i| !is_answering(app, i));
     let Some((item, message)) = open.find_map(|item| Some((item, threads::message(item)?))) else {
-        return;
+        return asked(app, ui, &status);
     };
     let more = open.count();
     let to = app.model.names.receiver(message);
@@ -96,10 +96,7 @@ pub fn bar(app: &mut App, ui: &mut Ui) {
         .show(ui, |ui| {
             ui.set_width(ui.available_width());
             ui.spacing_mut().item_spacing.y = 4.0;
-            kit::line(ui, theme::CONTROL, |ui| {
-                kit::icon(ui, icons::BELL_RINGING, 18.0, Tone::Warn);
-                kit::text(ui, question, theme::bold(theme::BODY), None);
-            });
+            title(ui, question);
             let said = match text::one_line(&message.text, 300) {
                 said if said.trim().is_empty() => "(no text)".into(),
                 said => said,
@@ -126,6 +123,47 @@ pub fn bar(app: &mut App, ui: &mut Ui) {
     if let Some(allow) = answer {
         decide(app, item, message, allow);
     }
+}
+
+/// Wraps, because it holds the names that the answer depends on.
+fn title(ui: &mut Ui, text: String) {
+    ui.horizontal_top(|ui| {
+        kit::icon(ui, icons::BELL_RINGING, 18.0, Tone::Warn);
+        let text = RichText::new(text).font(theme::bold(theme::BODY));
+        ui.add(Label::new(text).wrap());
+    });
+}
+
+/// The oldest question of an agent, once no message waits.
+fn asked(app: &mut App, ui: &mut Ui, status: &Status) {
+    let mut questions = status
+        .questions
+        .iter()
+        .filter_map(|item| match &item.event {
+            Event::Question(question) => Some((item, question)),
+            _ => None,
+        });
+    let Some((item, question)) = questions.next() else {
+        return;
+    };
+    let more = questions.count();
+    Frame::new()
+        .fill(Palette::of(ui).wash(Tone::Warn))
+        .corner_radius(CornerRadius::same(10))
+        .inner_margin(Margin::symmetric(14, 10))
+        .show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            title(ui, format!("{}@{} asks you", question.from, item.machine));
+            kit::note(ui, text::one_line(&question.text, 300));
+            let label = match more {
+                0 => "Answer".to_owned(),
+                _ => format!("Answer, {more} more"),
+            };
+            if ui.add(Button::new(&label).primary()).clicked() {
+                app.view = View::Approvals;
+            }
+        });
+    ui.add_space(theme::GAP);
 }
 
 /// Returns the answer if one of the buttons was pressed.

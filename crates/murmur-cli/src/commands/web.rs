@@ -1,41 +1,52 @@
-//! `murmur web`: the page for phones.
+//! `murmur web`: the page for phones and browsers.
+
+use std::time::Duration;
 
 use murmur_core::Label;
 use murmur_proto::{Reply, Request, Status};
 use qrcode::{Color, EcLevel, QrCode};
 
-use super::{Outcome, finish};
-use crate::{CliError, Env, args::Web, daemon::Daemon, error::exit, look::duration, text::clean};
+use tokio::time::sleep;
+
+use super::{Outcome, finish, success};
+use crate::{
+    CliError, Env,
+    args::Web,
+    check::{self, Check},
+    daemon::Daemon,
+    error::exit,
+    look::duration,
+    text::clean,
+};
 
 /// The standard asks for four empty modules around a code.
 const MARGIN: usize = 4;
+const LOOK_AGAIN: Duration = Duration::from_millis(500);
+/// Long enough to scan a code, in milliseconds.
+const EXPLAIN_AFTER: u64 = 25_000;
 
 pub async fn run(env: &mut Env, command: Option<Web>) -> Outcome {
     let mut daemon = Daemon::connect(env).await?;
     match command.unwrap_or(Web::Status) {
         Web::Status => {
             let status = daemon.status().await?;
-            show(env, &status)
+            show(env, &status).await
         }
         Web::Enable => {
-            let reply = daemon
-                .perform(env, &Request::SetWeb { enabled: true })
-                .await?;
+            let reply = turn(env, &mut daemon, true).await?;
             let address = daemon.status().await?.web.unwrap_or_default();
             let done = format!(
-                "The mobile page is on: {}\n  Pair a phone with `murmur web pair`.",
+                "The web page is on: {}\n  Pair a phone with `murmur web pair`.",
                 clean(&address)
             );
             finish(env, &reply, &done)
         }
         Web::Disable => {
-            let reply = daemon
-                .perform(env, &Request::SetWeb { enabled: false })
-                .await?;
+            let reply = turn(env, &mut daemon, false).await?;
             finish(
                 env,
                 &reply,
-                "The mobile page is off. Paired phones stay paired.",
+                "The web page is off. Paired devices stay paired.",
             )
         }
         Web::Pair => pair(env, &mut daemon).await,
@@ -44,12 +55,12 @@ pub async fn run(env: &mut Env, command: Option<Web>) -> Outcome {
             if env.json {
                 env.print_json(&serde_json::json!({ "phones": phones }))?;
             } else if phones.is_empty() {
-                env.print("No phones are paired. Pair one with `murmur web pair`.")?;
+                env.print("No devices are paired. Pair a phone with `murmur web pair`.")?;
             } else {
                 let names: Vec<_> = phones.iter().map(Label::as_str).collect();
                 let hint = env
                     .look()
-                    .hint("Remove one with `murmur web revoke <phone>`.");
+                    .hint("Remove one with `murmur web revoke <device>`.");
                 env.print(&format!("{}\n{hint}", names.join("\n")))?;
             }
             Ok(exit::OK)
@@ -66,24 +77,66 @@ pub async fn run(env: &mut Env, command: Option<Web>) -> Outcome {
     }
 }
 
-fn show(env: &mut Env, status: &Status) -> Outcome {
+async fn turn(env: &mut Env, daemon: &mut Daemon, enabled: bool) -> Result<Reply, CliError> {
+    daemon.perform(env, &Request::SetWeb { enabled }).await
+}
+
+/// What stands between a phone and the page.
+async fn diagnose(env: &mut Env, status: &Status) -> Vec<Check> {
+    let tailnet = env.tailnet.status().await;
+    let shields_up = check::shields_up(env);
+    check::phones(status, &tailnet, shields_up, &env.host, &env.look())
+}
+
+async fn show(env: &mut Env, status: &Status) -> Outcome {
+    let checks = match status.web {
+        Some(_) => diagnose(env, status).await,
+        None => Vec::new(),
+    };
     if env.json {
-        env.print_json(&serde_json::json!({ "web": status.web, "phones": status.phones }))?;
+        env.print_json(&serde_json::json!({
+            "web": status.web, "phones": status.phones, "visits": status.visits, "checks": checks,
+        }))?;
         return Ok(exit::OK);
     }
     let text = match &status.web {
-        Some(address) => format!(
-            "The mobile page is on: {}\nPaired phones: {}\n",
-            clean(address),
-            status.phones.len()
-        ),
-        None => "The mobile page is off. Turn it on with `murmur web enable`.".into(),
+        Some(address) => {
+            let names: Vec<_> = status.phones.iter().map(Label::as_str).collect();
+            let paired = match names.as_slice() {
+                [] => "none. Pair a phone with `murmur web pair`.".into(),
+                names => names.join(", "),
+            };
+            format!(
+                "The web page is on: {}\nPaired devices: {paired}\n\n{}",
+                clean(address),
+                check::view(&env.look(), &checks)
+            )
+        }
+        None => "The web page is off. Turn it on with `murmur web enable`.".into(),
     };
     env.print(&text)?;
     Ok(exit::OK)
 }
 
+/// Pairing needs the page, so a person is asked instead of sent away.
+async fn offer_page(env: &mut Env, daemon: &mut Daemon) -> Result<(), CliError> {
+    if !env.can_ask() || daemon.status().await?.web.is_some() {
+        return Ok(());
+    }
+    env.note("The web page is off, and a phone can only be paired while it is on.");
+    env.weigh(
+        &["You see your agents and answer them from your phone."],
+        &["Your other devices on the tailnet can reach the page. Each must be paired first."],
+        "yes. `murmur web disable` turns it off again.",
+    );
+    if !env.agree("Turn it on now?", true, "`murmur web enable` first")? {
+        return Err(CliError::Declined);
+    }
+    turn(env, daemon, true).await.map(|_| ())
+}
+
 async fn pair(env: &mut Env, daemon: &mut Daemon) -> Outcome {
+    offer_page(env, daemon).await?;
     let reply = daemon.request(env, &Request::PairPhone).await?;
     if env.json {
         env.print_json(&reply)?;
@@ -105,13 +158,48 @@ async fn pair(env: &mut Env, daemon: &mut Daemon) -> Outcome {
         text.push('\n');
     }
     text += &format!("{}\n", clean(&url));
-    let left = expires.saturating_sub((env.now)()) / 1000;
+    // Rounded up, since a moment has passed already.
+    let left = expires.saturating_sub((env.now)()).div_ceil(60_000) * 60;
     text += &format!(
         "It works once and expires in {}. Do not share it.\n",
         duration(left)
     );
     env.print(&text)?;
+    if env.can_ask() && env.width.is_some() {
+        wait(env, daemon, expires).await?;
+    }
     Ok(exit::OK)
+}
+
+/// Says what becomes of the code, and why nothing happens if nothing does.
+async fn wait(env: &mut Env, daemon: &mut Daemon, expires: u64) -> Result<(), CliError> {
+    env.note("Waiting for the phone. Ctrl+C stops waiting; the code keeps working.");
+    let start = (env.now)();
+    let known = daemon.status().await?.phones;
+    let (mut arrived, mut explained) = (false, false);
+    while (env.now)() < expires {
+        let status = daemon.status().await?;
+        if let Some(phone) = status.phones.iter().find(|phone| !known.contains(phone)) {
+            let line = success(env, &format!("{phone} is paired."));
+            return env.print(&line);
+        }
+        if !arrived && let Some(visit) = status.visits.iter().find(|visit| visit.at >= start) {
+            arrived = true;
+            let address = visit.address;
+            env.note(&format!(
+                "A device ({address}) opened the page. Confirm on it to pair it."
+            ));
+        }
+        if !arrived && !explained && (env.now)() >= start + EXPLAIN_AFTER {
+            explained = true;
+            let checks = diagnose(env, &status).await;
+            let text = check::view(&env.err_look(), &checks);
+            env.note(&format!("\nNo device has opened the page yet:\n{text}"));
+        }
+        sleep(LOOK_AGAIN).await;
+    }
+    env.note("The code has expired. Run `murmur web pair` for a new one.");
+    Ok(())
 }
 
 /// A QR code with two rows of modules per line, and its width in columns.

@@ -46,7 +46,7 @@ impl fmt::Display for EngineError {
             Self::UnknownMachine(name) => write!(f, "there is no machine named {name}"),
             Self::UnknownAgent(address) => write!(f, "there is no agent {address}"),
             Self::UnknownTeam(name) => write!(f, "there is no one to reach in team {name}"),
-            Self::NotEnabled => f.write_str("this Claude instance is not in the swarm"),
+            Self::NotEnabled => f.write_str("this Claude instance is not in the murmur session"),
             Self::NameTaken(name) => write!(f, "another agent here is named {name}"),
             Self::MachineNameTaken(name) => write!(f, "another machine is named {name}"),
             Self::TextTooLong(size) => write!(f, "a text of {size} bytes is too long"),
