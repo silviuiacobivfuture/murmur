@@ -8,7 +8,10 @@ use std::{
     collections::{BTreeMap, HashSet},
     fs::{self, File},
     path::PathBuf,
-    sync::{Mutex, PoisonError},
+    sync::{
+        Mutex, PoisonError,
+        atomic::{AtomicU64, Ordering},
+    },
     time::SystemTime,
 };
 
@@ -46,7 +49,8 @@ pub enum Refusal {
 
 /// Space promised to downloads that have not finished.
 pub(crate) struct Room {
-    limits: Limits,
+    /// See `Limits::received`.
+    received: AtomicU64,
     promised: Mutex<Promised>,
 }
 
@@ -59,9 +63,13 @@ struct Promised {
 impl Room {
     pub(crate) fn new(limits: Limits) -> Self {
         Self {
-            limits,
+            received: AtomicU64::new(limits.received),
             promised: Mutex::default(),
         }
+    }
+
+    fn limit(&self) -> u64 {
+        self.received.load(Ordering::Relaxed)
     }
 }
 
@@ -89,6 +97,16 @@ pub(crate) struct Received {
 }
 
 impl Blobs {
+    /// Applies to the next download or cleanup.
+    pub fn set_limits(&self, limits: Limits) {
+        self.room.received.store(limits.received, Ordering::Relaxed);
+    }
+
+    /// Bytes that files from other machines use now.
+    pub fn received(&self) -> Result<u64, StoreError> {
+        Ok(self.received_files()?.iter().map(|file| file.size).sum())
+    }
+
     /// Makes room for a file nobody asked for, by evicting older ones that are
     /// not in `keep`. Changes nothing if there would still be too little.
     pub fn reserve_automatic(
@@ -180,7 +198,7 @@ impl Blobs {
             .map(|file| file.size)
             .sum();
         let wanted = settled.saturating_add(promises).saturating_add(size);
-        let over_limit = wanted.saturating_sub(self.room.limits.received);
+        let over_limit = wanted.saturating_sub(self.room.limit());
 
         let space = (self.space)()?;
         let reserve = if automatic { spare(space) } else { 0 };
@@ -210,7 +228,7 @@ impl Blobs {
         let used: u64 = files.iter().map(|file| file.size).sum();
         let space = (self.space)()?;
         let to_free = used
-            .saturating_sub(self.room.limits.received)
+            .saturating_sub(self.room.limit())
             .max(spare(space).saturating_sub(space.free));
         files.retain(|file| !kept.contains(&file.name));
         Ok(self.evict(files, to_free))

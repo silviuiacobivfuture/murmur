@@ -12,6 +12,8 @@ pub(crate) const PASSWORD: &str = "verifier";
 pub(crate) const PIN: &str = "pin";
 /// How this machine's desktop notifies the user. Not shared.
 pub(crate) const POPUPS: &str = "popups";
+/// How much this machine takes in the way of files. Not shared.
+pub(crate) const FILE_LIMITS: &str = "file_limits";
 
 /// Two clocks may differ by this much: a wrong time zone is harmless. A change
 /// from further in the future is refused, or it would block all later ones.

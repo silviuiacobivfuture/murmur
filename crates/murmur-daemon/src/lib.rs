@@ -14,6 +14,7 @@ mod hub;
 mod join;
 mod link;
 mod network;
+mod preview;
 mod profile;
 mod requests;
 mod serve;

@@ -22,10 +22,9 @@ use crate::{
     DaemonError,
     host::{hear, say},
     hub::{Hub, lock, now},
+    upkeep,
 };
 
-/// Larger files are fetched only when someone asks for them.
-const AUTOMATIC_LIMIT: u64 = 1024 * 1024 * 1024;
 const RECENT: usize = 200;
 /// A machine that sends nothing for this long is given up, or it could occupy
 /// all automatic downloads.
@@ -145,7 +144,10 @@ async fn fetch_all(hub: &Arc<Hub>, files: &[Attachment]) -> bool {
     // None of these may make room for another of them.
     let mut keep: HashSet<Hash> = files.iter().map(|file| file.hash).collect();
     let mut arrived = false;
-    for file in files.iter().filter(|file| file.size <= AUTOMATIC_LIMIT) {
+    let Ok(limits) = upkeep::file_limits(hub) else {
+        return false;
+    };
+    for file in files.iter().filter(|file| file.size <= limits.automatic) {
         match fetch_unasked(hub, file, &mut keep).await {
             Ok(is_new) => arrived |= is_new,
             // Tried again when a machine that has it connects.

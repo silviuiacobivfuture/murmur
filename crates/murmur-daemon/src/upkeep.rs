@@ -2,12 +2,15 @@
 
 use std::{sync::Arc, time::Duration};
 
-use murmur_engine::Retention;
-use murmur_proto::{Limits, Storage};
+use murmur_engine::{Engine, Retention};
+use tokio::task::block_in_place;
+
+use murmur_proto::{FileLimits, Limits, Storage};
 
 use crate::{
     DaemonError, files,
     hub::{Hub, lock, now},
+    shared::{self, FILE_LIMITS},
 };
 
 const EVERY: Duration = Duration::from_secs(60 * 60);
@@ -28,6 +31,8 @@ pub(crate) async fn run(hub: Arc<Hub>) {
 }
 
 pub(crate) fn storage(hub: &Hub) -> Result<Storage, DaemonError> {
+    let received = block_in_place(|| hub.blobs()?.received().map_err(DaemonError::from))?;
+    let files = file_limits(hub)?;
     hub.with(|active| {
         let used = active.engine.storage()?;
         let Retention {
@@ -45,6 +50,8 @@ pub(crate) fn storage(hub: &Hub) -> Result<Storage, DaemonError> {
                 clips,
                 bytes,
             },
+            received,
+            files,
         })
     })
 }
@@ -57,6 +64,26 @@ pub(crate) fn set_limits(hub: &Hub, limits: Limits) -> Result<(), DaemonError> {
     };
     hub.with(|active| active.engine.set_retention(retention, now()))?;
     hub.tidy.notify_one();
+    Ok(())
+}
+
+pub(crate) fn file_limits(hub: &Hub) -> Result<FileLimits, DaemonError> {
+    hub.with(|active| stored_file_limits(&active.engine))
+}
+
+pub(crate) fn stored_file_limits(engine: &Engine) -> Result<FileLimits, DaemonError> {
+    let stored = shared::load(engine, FILE_LIMITS)?;
+    Ok(stored.map(|(_, limits)| limits).unwrap_or_default())
+}
+
+pub(crate) fn set_file_limits(hub: &Arc<Hub>, limits: FileLimits) -> Result<(), DaemonError> {
+    hub.with(|active| shared::save_here(&active.engine, FILE_LIMITS, &limits))?;
+    hub.blobs()?.set_limits(murmur_store::Limits {
+        received: limits.space,
+    });
+    hub.tidy.notify_one();
+    // With higher limits, some that were left out may come now.
+    files::fetch_missing(hub);
     Ok(())
 }
 

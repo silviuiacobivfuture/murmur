@@ -200,3 +200,28 @@ async fn unread_files_leave_room_for_messages_but_not_for_more_files() {
     let waited = timeout(PATIENCE, arrives).await;
     waited.expect("the message waits behind the files");
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_picture_from_another_machine_can_be_looked_at() {
+    let (a, b) = pair().await;
+    // One white pixel.
+    let png = b"\x89PNG\x0d\x0a\x1a\x0a\x00\x00\x00\x0dIHDR\x00\x00\x00\x01\x00\x00\x00\x01\x08\x00\x00\x00\x00:~\x9bU\x00\x00\x00\x0aIDATx\x9cc\xf8\x0f\x00\x01\x01\x01\x00\xb18\xf6\x14\x00\x00\x00\x00IEND\xaeB`\x82";
+    let picture = copy(&a, "dot.png", png).await;
+    let fake = copy(&a, "fake.png", b"no picture").await;
+    let text = copy(&a, "notes.txt", b"hello").await;
+    let look = async |file: &Attachment| {
+        let started = std::time::Instant::now();
+        loop {
+            match b.ask(Request::Preview { hash: file.hash }).await {
+                Ok(Reply::Preview { picture }) => return picture,
+                // The clip itself may still be on its way.
+                other => assert!(started.elapsed() < PATIENCE, "{other:?}"),
+            }
+            sleep(Duration::from_millis(50)).await;
+        }
+    };
+    let seen = look(&picture).await.unwrap();
+    assert_eq!((seen.width, seen.height), (1, 1));
+    assert_eq!(look(&fake).await, None);
+    assert_eq!(look(&text).await, None);
+}

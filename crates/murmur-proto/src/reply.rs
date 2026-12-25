@@ -51,6 +51,10 @@ pub enum Reply {
         items: Vec<Item>,
     },
     Storage(Storage),
+    /// Answers `Preview`. `None` if the file is not a picture murmur can show.
+    Preview {
+        picture: Option<Picture>,
+    },
     Failed(Failure),
 }
 
@@ -72,6 +76,39 @@ pub struct Storage {
     pub disk_free: u64,
     pub disk_total: u64,
     pub limits: Limits,
+    /// Bytes that files from other machines use.
+    #[serde(default)]
+    pub received: u64,
+    #[serde(default)]
+    pub files: FileLimits,
+}
+
+/// How much this machine takes in the way of files from other machines.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FileLimits {
+    /// Bytes that all of them may use together.
+    pub space: u64,
+    /// The largest file, in bytes, that is fetched before anyone asks for it.
+    pub automatic: u64,
+}
+
+impl Default for FileLimits {
+    fn default() -> Self {
+        const GIB: u64 = 1024 * 1024 * 1024;
+        Self {
+            space: 10 * GIB,
+            automatic: GIB,
+        }
+    }
+}
+
+/// A picture made small, as PNG or JPEG.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Picture {
+    pub width: u32,
+    pub height: u32,
+    /// In Base64.
+    pub data: String,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]

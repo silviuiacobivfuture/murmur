@@ -28,6 +28,7 @@ use crate::{
     fleet::{self, Fleet},
     hold::Hold,
     profile::{DATABASE, Enrolment, FILES, Profile},
+    upkeep,
     web::Web,
 };
 
@@ -159,6 +160,9 @@ impl Hub {
         };
         let engine = Engine::open(store, self.key.clone(), session)?;
         let blobs = Blobs::open(&self.profile.path(FILES), &enrolment.storage_key)?;
+        blobs.set_limits(murmur_store::Limits {
+            received: upkeep::stored_file_limits(&engine)?.space,
+        });
         let known = engine.setting(ADDRESSES)?;
         let known: Option<Known> = known.and_then(|bytes| decode(&bytes).ok());
         lock(&self.addresses).extend(known.unwrap_or_default());

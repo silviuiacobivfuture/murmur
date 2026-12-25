@@ -12,7 +12,7 @@ use crate::{
     guard::{self, Unlocked},
     handover::{self, Handed, next_request, wait, write},
     hub::{Hub, Net, now},
-    join,
+    join, preview,
     shared::{self, POPUPS},
     status::status,
     upkeep, web,
@@ -317,6 +317,9 @@ async fn handle(
             let path = block_in_place(|| blobs.export(&hash, &folder, &file.name))?;
             Reply::Saved { path }
         }
+        Request::Preview { hash } => Reply::Preview {
+            picture: preview::make(hub, &hash).await?,
+        },
         Request::History { before, limit } => {
             let limit = usize::from(limit.min(MAX_HISTORY));
             Reply::Items {
@@ -326,6 +329,10 @@ async fn handle(
         Request::Storage => Reply::Storage(upkeep::storage(hub)?),
         Request::SetLimits { limits } => {
             upkeep::set_limits(hub, limits)?;
+            Reply::Done
+        }
+        Request::SetFileLimits { limits } => {
+            upkeep::set_file_limits(hub, limits)?;
             Reply::Done
         }
         Request::SetPopups { popups } => {

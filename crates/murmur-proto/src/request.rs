@@ -6,7 +6,7 @@ use std::{fmt, net::SocketAddr, path::PathBuf};
 use murmur_core::{Address, Label, Policy, Popups, Recipient, Timestamp};
 use serde::{Deserialize, Serialize};
 
-use crate::{EntryId, Failure, Limits, Sender};
+use crate::{EntryId, Failure, FileLimits, Limits, Sender};
 
 /// Text that must never appear in logs or error messages.
 #[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -215,6 +215,11 @@ pub enum Request {
         hash: [u8; 32],
         folder: PathBuf,
     },
+    /// A small copy of a picture, fetched first if it is not large. Screens
+    /// show this instead of opening what another machine sent.
+    Preview {
+        hash: [u8; 32],
+    },
     /// Turns the web page on or off.
     SetWeb {
         enabled: bool,
@@ -229,6 +234,10 @@ pub enum Request {
     /// Older messages and clips on this machine are deleted beyond these.
     SetLimits {
         limits: Limits,
+    },
+    /// Older files from other machines are deleted beyond the new space.
+    SetFileLimits {
+        limits: FileLimits,
     },
     /// How this machine's desktop notifies the user.
     SetPopups {
