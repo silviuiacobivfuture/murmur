@@ -58,6 +58,9 @@ pub(crate) struct Agent {
     arrivals: VecDeque<u64>,
     #[serde(skip)]
     pub(crate) answering: Option<Answering>,
+    /// The user's message that led to its work, also through other agents.
+    #[serde(skip)]
+    pub(crate) task: Option<EntryId>,
     /// Two hooks report the end of a turn, and its answer counts once.
     #[serde(skip)]
     pub(crate) answered: bool,
@@ -165,6 +168,7 @@ impl Agents {
                 hops: 0,
                 arrivals: VecDeque::new(),
                 answering: None,
+                task: None,
                 answered: false,
             };
             self.by_session.insert(session.to_owned(), agent);
@@ -212,6 +216,7 @@ impl Agents {
                 agent.hops = before.hops;
                 agent.arrivals.clone_from(&before.arrivals);
                 agent.answering.clone_from(&before.answering);
+                agent.task = before.task;
                 agent.answered = before.answered;
             }
         }

@@ -37,9 +37,12 @@ jobs:
         with:
           workspaces: ". -> target/test"
           save-if: false
+      - name: Install a debugger, to see where a daemon stopped answering
+        run: sudo apt-get update && sudo apt-get install --yes gdb
       - name: Use two daemons for half an hour
         run: >
           cargo test --locked --package murmur-daemon --test soak
           --target-dir target/test -- --nocapture
         env:
           MURMUR_SOAK_SECONDS: 1800
+          MURMUR_TEST_DEBUGGER: sudo gdb

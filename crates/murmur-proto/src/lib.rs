@@ -9,7 +9,9 @@ mod reply;
 mod request;
 mod wire;
 
-pub use event::{Answer, Attachment, Delivery, EntryId, Event, MAX_HOPS, Message, Sender};
+pub use event::{
+    Answer, Attachment, Delivery, EntryId, Event, MAX_HOPS, Message, Question, Reason, Sender,
+};
 pub use reply::{
     Activity, AgentInfo, AgentStatus, Direction, Failure, FoundSession, Item, Limits, MachineInfo,
     Moving, Reply, Sent, Status, Storage, TeamInfo, Transfer,

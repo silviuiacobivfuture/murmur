@@ -21,6 +21,7 @@ pub enum EngineError {
     /// The setting to change claims to be from the end of time.
     Overruled,
     AlreadyDecided,
+    TooManyQuestions,
     LastMachine,
     Internal,
 }
@@ -53,6 +54,7 @@ impl fmt::Display for EngineError {
             Self::EventTooLarge(size) => write!(f, "a message of {size} bytes is too large"),
             Self::Overruled => f.write_str("the present value cannot be replaced"),
             Self::AlreadyDecided => f.write_str("this message is not waiting for approval"),
+            Self::TooManyQuestions => f.write_str("this agent has too many open questions"),
             Self::LastMachine => f.write_str("a machine cannot remove itself"),
             Self::Internal => f.write_str("murmur could not encode an event"),
         }
@@ -77,6 +79,7 @@ impl Diagnostic for EngineError {
             Self::EventTooLarge(_) => "message.too_large",
             Self::Overruled => "engine.overruled",
             Self::AlreadyDecided => "approval.already_decided",
+            Self::TooManyQuestions => "question.too_many",
             Self::LastMachine => "machine.is_this",
             Self::Internal => "engine.internal",
         }
@@ -97,6 +100,7 @@ impl Diagnostic for EngineError {
             Self::EventTooLarge(_) => "its text and file names exceed what machines can exchange",
             Self::Overruled => "a machine set it with a clock at the end of time",
             Self::AlreadyDecided => "it was already answered, possibly on another screen",
+            Self::TooManyQuestions => "the user has not answered the earlier ones yet",
             Self::LastMachine => "removal must come from another machine",
             Self::Internal => "this is a bug in murmur",
         }
@@ -117,6 +121,7 @@ impl Diagnostic for EngineError {
             Self::EventTooLarge(_) => "send a shorter text, or fewer files at once",
             Self::Overruled => "remove the machine that set it from the session, then try again",
             Self::AlreadyDecided => "run `murmur history` to see the outcome",
+            Self::TooManyQuestions => "wait for the answers, which arrive as messages",
             Self::LastMachine => "run `murmur leave` to leave the session",
             Self::Internal => "please report it with the output of `murmur doctor`",
         }

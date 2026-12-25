@@ -7,6 +7,7 @@ mod companion;
 mod hotkeys;
 mod pasted;
 mod settings;
+mod typed;
 mod update;
 mod welcome;
 
@@ -98,8 +99,8 @@ fn extras() -> Vec<Extra> {
         Extra::new(
             hidden("skill").arg(words.allow_hyphen_values(true)),
             |matches| async move {
-                let arguments = arguments(&matches).join(" ");
-                finish(&murmur_agent::run_skill(&arguments, &context()).await)
+                let given = arguments(&matches);
+                finish(&typed::run(&given).await)
             },
         ),
     ]

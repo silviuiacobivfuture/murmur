@@ -94,6 +94,14 @@ pub(super) fn approval(item: &Item, titles: &Titles) -> Option<Notice> {
     if body.is_empty() {
         body.push_str("(no text)");
     }
+    if let Some(reason) = &item.reason {
+        for (name, text) in [("Why", &reason.why), ("Then", &reason.next)] {
+            let text = one_line(text, MAX_PREVIEW);
+            if !text.is_empty() {
+                body.push_str(&format!("\n{name}: {text}"));
+            }
+        }
+    }
     body.push_str(HOW_TO_ANSWER);
     Some(Notice {
         title: format!(
@@ -103,6 +111,22 @@ pub(super) fn approval(item: &Item, titles: &Titles) -> Option<Notice> {
         ),
         body: body.trim_start().to_owned(),
         approval: Some(item.id),
+    })
+}
+
+/// `None` if the item is not a question.
+pub(super) fn question(item: &Item, titles: &Titles) -> Option<Notice> {
+    let Event::Question(question) = &item.event else {
+        return None;
+    };
+    let from = Address {
+        agent: question.from.clone(),
+        machine: item.machine.clone(),
+    };
+    Some(Notice {
+        title: format!("{} on {} asks you", titles.of(&from), item.machine),
+        body: one_line(&question.text, MAX_PREVIEW),
+        approval: None,
     })
 }
 

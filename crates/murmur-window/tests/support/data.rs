@@ -99,6 +99,7 @@ pub fn item(author: MachineId, machine: &str, n: u64, ago: u64, event: Event) ->
         },
         event,
         state: None,
+        reason: None,
     }
 }
 
@@ -148,6 +149,8 @@ pub fn empty() -> State {
             phones: vec![],
             pin_set: false,
             problems: vec![],
+            orchestrator: None,
+            questions: vec![],
         },
         history: vec![],
         pin: None,

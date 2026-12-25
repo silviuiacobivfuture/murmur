@@ -77,9 +77,10 @@ impl Client {
     }
 }
 
-const TOOLS: [&str; 7] = [
+const TOOLS: [&str; 8] = [
     "status",
     "send",
+    "ask_user",
     "inbox",
     "history",
     "copy",
@@ -166,7 +167,7 @@ async fn messages_are_sent_as_this_agent() {
     let mut client = Client::start(&fake.context);
     let arguments = json!({
         "to": "reviewer@laptop", "text": "Look", "files": ["a.txt", "/b.txt"],
-        "reply_to": "1a1a1a-9",
+        "reply_to": "1a1a1a-9", "why": "It blocks the release", "next": "I merge it",
     });
     let (text, failed) = client.call("send", arguments).await;
     assert!(!failed, "{text}");
@@ -181,20 +182,32 @@ async fn messages_are_sent_as_this_agent() {
         text: "Look".into(),
         files: vec!["/work/app/a.txt".into(), "/b.txt".into()],
         reply_to: Some(common::id(common::LAPTOP, 9)),
+        why: "It blocks the release".into(),
+        next: "I merge it".into(),
+        together: false,
     };
     assert_eq!(sent, expected);
     // Asking for the address must not change what others see.
     assert_eq!(fake.state().agents["s1"].activity, "Earlier work");
 
     for (arguments, code) in [
-        (json!({"to": "reviewer", "text": "x"}), "address.invalid"),
+        (
+            json!({"to": "reviewer", "text": "x", "why": "y"}),
+            "address.invalid",
+        ),
+        // The user could not decide about it.
+        (json!({"to": "a@b", "text": "x"}), "tool.arguments"),
+        (
+            json!({"to": "a@b", "text": "x", "why": " "}),
+            "tool.arguments",
+        ),
         (json!({"to": "a@b"}), "tool.arguments"),
         (
-            json!({"to": "a@b", "text": "x", "sender": "user"}),
+            json!({"to": "a@b", "text": "x", "why": "y", "sender": "user"}),
             "tool.arguments",
         ),
         (
-            json!({"to": "a@b", "text": "x", "reply_to": "nope"}),
+            json!({"to": "a@b", "text": "x", "why": "y", "reply_to": "nope"}),
             "message.unknown",
         ),
     ] {
@@ -214,7 +227,11 @@ async fn an_instance_that_is_not_enabled_can_only_look() {
     let (text, failed) = client.call("status", json!({})).await;
     assert!(!failed && text.contains("not in the swarm"), "{text}");
     for (tool, arguments) in [
-        ("send", json!({"to": "reviewer@laptop", "text": "x"})),
+        (
+            "send",
+            json!({"to": "reviewer@laptop", "text": "x", "why": "y"}),
+        ),
+        ("ask_user", json!({"question": "x", "why": "y"})),
         ("inbox", json!({})),
         ("history", json!({})),
         ("copy", json!({"text": "x"})),

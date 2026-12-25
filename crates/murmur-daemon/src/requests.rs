@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use murmur_client::{ClientError, Lines, Stream};
-use murmur_engine::Draft;
+use murmur_engine::{Draft, Engine};
 use murmur_proto::{Activity, Failure, Reply, Request};
 use tokio::{sync::broadcast::error::RecvError, task::block_in_place};
 
@@ -209,12 +209,18 @@ async fn handle(
             text,
             files,
             reply_to,
+            why,
+            next,
+            together,
         } => {
             let attachments = files::import(&*hub.blobs()?, &files)?;
             let draft = Draft {
                 text,
                 attachments,
                 reply_to,
+                why,
+                next,
+                together,
             };
             let messages = hub.update(|engine| engine.send(from, &to, draft, now()))?;
             hub.tell(Activity::HistoryChanged);
@@ -224,8 +230,28 @@ async fn handle(
             let (items, handed) = handover::take(hub, &claude_session, false)?;
             return Ok((Reply::Items { items }, After::Handed(handed)));
         }
-        Request::Decide { message, allow } => {
-            hub.update(|engine| engine.decide(message, allow, now()))?;
+        Request::AskUser {
+            claude_session,
+            text,
+            why,
+            options,
+        } => {
+            let ask =
+                |engine: &mut Engine| engine.ask_user(&claude_session, &text, &why, options, now());
+            let question = hub.update(ask)?;
+            hub.tell(Activity::HistoryChanged);
+            Reply::Asked { question }
+        }
+        Request::SetOrchestrator { agent } => {
+            hub.update(|engine| engine.set_orchestrator(&agent, now()))?;
+            Reply::Done
+        }
+        Request::Decide {
+            message,
+            allow,
+            note,
+        } => {
+            hub.update(|engine| engine.decide_with(message, allow, &note, now()))?;
             Reply::Done
         }
         Request::SetPolicy { scope, policy } => {

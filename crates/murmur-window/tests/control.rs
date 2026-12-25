@@ -140,7 +140,7 @@ fn approvals_are_answered_by_key_for_the_marked_message() {
         .seen()
         .into_iter()
         .filter_map(|request| match request {
-            Request::Decide { message, allow } => Some((message.sequence, allow)),
+            Request::Decide { message, allow, .. } => Some((message.sequence, allow)),
             _ => None,
         })
         .collect();
@@ -153,7 +153,7 @@ fn a_waiting_message_can_be_answered_on_every_page() {
     let mut stage = Stage::new(Some(data::busy()), SIZE);
     let answers = |stage: &Stage| -> Vec<_> {
         let answer = |request| match request {
-            Request::Decide { message, allow } => Some((message.sequence, allow)),
+            Request::Decide { message, allow, .. } => Some((message.sequence, allow)),
             _ => None,
         };
         stage.seen().into_iter().filter_map(answer).collect()
@@ -245,4 +245,90 @@ fn a_change_for_an_offline_machine_is_waiting_until_it_is_back() {
     });
     stage.settle();
     assert!(!stage.shows("Auto waiting"));
+}
+
+fn with_question() -> support::State {
+    let mut state = data::busy();
+    let event = murmur_proto::Event::Question(murmur_proto::Question {
+        from: "design-tokens".parse().unwrap(),
+        text: "Which blue is the brand colour?".into(),
+        why: "the buttons depend on it".into(),
+        options: vec!["The dark one".into(), "The light one".into()],
+    });
+    let author = state.status.machines[1].id;
+    state
+        .status
+        .questions
+        .push(data::item(author, "laptop", 950, 60_000, event));
+    state
+}
+
+#[test]
+fn a_question_shows_its_reason_and_takes_an_offered_or_a_written_answer() {
+    for written in [false, true] {
+        let mut stage = Stage::new(Some(with_question()), SIZE);
+        stage.ctrl(Key::Num6);
+        assert!(stage.shows("Which blue is the brand colour?"));
+        assert!(stage.shows("the buttons depend on it"));
+        if written {
+            stage.click("Write another answer");
+            stage.write("Ask the designer");
+            stage.key(Key::Enter);
+        } else {
+            stage.click("The light one");
+        }
+        let answers: Vec<_> = stage
+            .seen()
+            .into_iter()
+            .filter_map(|request| match request {
+                Request::Send { text, reply_to, .. } => Some((text, reply_to.unwrap().sequence)),
+                _ => None,
+            })
+            .collect();
+        let expected = if written {
+            "Ask the designer"
+        } else {
+            "The light one"
+        };
+        assert_eq!(answers, [(expected.to_owned(), 950)]);
+    }
+}
+
+#[test]
+fn a_decision_can_carry_a_note() {
+    let mut state = data::busy();
+    state.status.approvals.truncate(1);
+    state.status.approvals[0].reason = Some(murmur_proto::Reason {
+        why: "The tests are red".into(),
+        next: "Two more messages follow".into(),
+        ..murmur_proto::Reason::default()
+    });
+    let mut stage = Stage::new(Some(state), SIZE);
+    // The reason is there wherever the question is.
+    assert!(stage.shows("The tests are red") && stage.shows("Two more messages follow"));
+    stage.ctrl(Key::Num6);
+    stage.click("Add a note (optional): why not, or what to do instead");
+    stage.write("Wait for me");
+    stage.click("Deny");
+    let notes: Vec<_> = stage
+        .seen()
+        .into_iter()
+        .filter_map(|request| match request {
+            Request::Decide { allow, note, .. } => Some((allow, note)),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(notes, [(false, "Wait for me".to_owned())]);
+}
+
+#[test]
+fn the_orchestrator_is_shown_and_can_be_changed() {
+    let mut state = data::busy();
+    state.status.orchestrator = Some("api-refactor@desk".parse().unwrap());
+    let mut stage = Stage::new(Some(state), SIZE);
+    assert!(stage.shows("Orchestrator"));
+    stage.ctrl(Key::Num7);
+    stage.click("Make reviewer@desk the orchestrator");
+    let is_change = |request: &Request| matches!(request, Request::SetOrchestrator { agent } if agent.to_string() == "reviewer@desk");
+    assert_eq!(count(&stage, is_change), 1);
 }

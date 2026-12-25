@@ -173,6 +173,10 @@ fn agent_row(app: &mut App, ui: &mut Ui, machine: &MachineInfo, agent: &AgentInf
                 format_args!("This is {}.", look::source(agent.policy))
             );
             kit::badge(ui, policy.icon, policy.word, policy.tone).on_hover_text(about);
+            if app.model.is_orchestrator(&address) {
+                kit::badge(ui, icons::CROWN, "Orchestrator", Tone::Accent)
+                    .on_hover_text(look::ORCHESTRATOR);
+            }
             ui.with_layout(Layout::top_down(Align::Min), |ui| {
                 ui.spacing_mut().item_spacing.y = 1.0;
                 ui.add_space(9.0);

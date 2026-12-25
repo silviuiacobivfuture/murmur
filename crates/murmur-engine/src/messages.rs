@@ -4,10 +4,10 @@
 //! on it, and so does everyone once the receiving machine is removed. A final
 //! report by the receiver beats giving up, in whichever order they arrive.
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use murmur_core::{Clock, MachineId};
-use murmur_proto::{Delivery, EntryId, Message};
+use murmur_proto::{Delivery, EntryId, Message, Reason, Sender};
 
 use crate::members::Moment;
 
@@ -26,6 +26,7 @@ pub(crate) struct Open {
 #[derive(Debug)]
 struct Tracked {
     receiver: MachineId,
+    from_user: bool,
     hops: u8,
     reported: Delivery,
     given_up: bool,
@@ -41,6 +42,15 @@ impl Tracked {
     }
 }
 
+/// What is kept in memory of the reason for a message.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Known {
+    /// Where the rest of it can be read.
+    pub(crate) entry: EntryId,
+    pub(crate) task: Option<EntryId>,
+    together: bool,
+}
+
 /// Holds only messages that still have a body, so it is as large as the history.
 #[derive(Debug, Default)]
 pub(crate) struct Messages {
@@ -51,6 +61,11 @@ pub(crate) struct Messages {
     early: BTreeMap<(EntryId, MachineId), Delivery>,
     /// The earliest answer to each approval request.
     decisions: BTreeMap<EntryId, (Moment, bool)>,
+    /// By message, which often arrives just after its reason.
+    reasons: BTreeMap<EntryId, Known>,
+    questions: BTreeSet<EntryId>,
+    /// Messages from the user that let agents work together and just arrived.
+    new_tasks: Vec<EntryId>,
 }
 
 impl Messages {
@@ -58,12 +73,17 @@ impl Messages {
         let early = self.early.remove(&(id, message.machine));
         let tracked = Tracked {
             receiver: message.machine,
+            from_user: message.from == Sender::User,
             hops: message.hops,
             reported: early.unwrap_or(Delivery::Queued),
             given_up,
         };
         if !tracked.state().is_final() {
             self.open.insert(id, Open { message, since });
+        }
+        let is_task = tracked.from_user && self.reasons.get(&id).is_some_and(|r| r.together);
+        if is_task {
+            self.new_tasks.push(id);
         }
         self.tracked.insert(id, tracked);
     }
@@ -122,6 +142,8 @@ impl Messages {
         self.open.remove(&id);
         self.tracked.remove(&id);
         self.decisions.remove(&id);
+        self.reasons.remove(&id);
+        self.questions.remove(&id);
     }
 
     /// Drops what is known only about messages for which `is_gone` holds.
@@ -129,6 +151,8 @@ impl Messages {
         let tracked = &self.tracked;
         self.early.retain(|(id, _), _| !is_gone(*id));
         self.decisions
+            .retain(|id, _| tracked.contains_key(id) || !is_gone(*id));
+        self.reasons
             .retain(|id, _| tracked.contains_key(id) || !is_gone(*id));
     }
 
@@ -160,6 +184,52 @@ impl Messages {
     pub(crate) fn unfinished_hops(&self, id: EntryId, receiver: MachineId) -> Option<u8> {
         let tracked = self.tracked.get(&id)?;
         (tracked.receiver == receiver && !tracked.reported.is_final()).then_some(tracked.hops)
+    }
+
+    pub(crate) fn explain(&mut self, message: EntryId, entry: EntryId, reason: &Reason) {
+        let known = Known {
+            entry,
+            task: reason.task,
+            together: reason.together,
+        };
+        // The first one was there when the message was decided about.
+        self.reasons.entry(message).or_insert(known);
+    }
+
+    pub(crate) fn reason(&self, message: EntryId) -> Option<Known> {
+        self.reasons.get(&message).copied()
+    }
+
+    /// Whether `task` is a message from the user that lets the agents of
+    /// `machine` write to others about it.
+    pub(crate) fn may_work_together(&self, task: EntryId, machine: MachineId) -> bool {
+        let Some(user) = self.tracked.get(&task).filter(|task| task.from_user) else {
+            return false;
+        };
+        let is_allowed = self.reasons.get(&task).is_some_and(|r| r.together);
+        // It got the task from the user, or from an agent that works on it.
+        let has_it = user.receiver == machine
+            || self.reasons.iter().any(|(id, reason)| {
+                reason.task == Some(task)
+                    && self.tracked.get(id).is_some_and(|m| m.receiver == machine)
+            });
+        is_allowed && has_it
+    }
+
+    pub(crate) fn new_tasks(&mut self) -> Vec<EntryId> {
+        std::mem::take(&mut self.new_tasks)
+    }
+
+    pub(crate) fn ask(&mut self, question: EntryId) {
+        self.questions.insert(question);
+    }
+
+    pub(crate) fn questions(&self) -> impl Iterator<Item = EntryId> + '_ {
+        self.questions.iter().copied()
+    }
+
+    pub(crate) fn is_from_user(&self, message: EntryId) -> bool {
+        self.tracked.get(&message).is_some_and(|m| m.from_user)
     }
 
     pub(crate) fn decide(&mut self, id: EntryId, at: Moment, allow: bool) {

@@ -73,7 +73,9 @@ impl Env {
             && ansi_works();
         let out_terminal = io::stdout().is_terminal();
         let err_terminal = io::stderr().is_terminal();
-        let can_ask = io::stdin().is_terminal() && err_terminal;
+        // Set by programs that show the output elsewhere, such as Claude Code.
+        let can_use_terminal = !set("MURMUR_NO_TERMINAL");
+        let can_ask = can_use_terminal && io::stdin().is_terminal() && err_terminal;
         let hostname = gethostname::gethostname().to_string_lossy().into_owned();
         Self {
             socket: murmur_client::default_path(),
@@ -81,7 +83,7 @@ impl Env {
             err: Box::new(io::stderr()),
             stdin: Box::new(io::stdin()),
             ask: can_ask.then(|| Box::new(Terminal) as Box<dyn Ask>),
-            pin_terminal: ControllingTerminal::exists()
+            pin_terminal: (can_use_terminal && ControllingTerminal::exists())
                 .then(|| Box::new(ControllingTerminal) as Box<dyn Ask>),
             out_color: color && out_terminal,
             err_color: color && err_terminal,

@@ -67,6 +67,9 @@ impl Use {
                 text: "Something an agent could say to another. ".repeat(20),
                 files: vec![],
                 reply_to: None,
+                next: String::new(),
+                together: false,
+                why: String::new(),
             };
             let (sent, received) = tokio::join!(a.ask(send), b.ask(wait));
             sent.unwrap();

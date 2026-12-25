@@ -136,6 +136,7 @@ fn item() -> Item {
             hops: 0,
         }),
         state: None,
+        reason: None,
     }
 }
 
@@ -174,6 +175,8 @@ fn status() -> Status {
         phones: Vec::new(),
         pin_set: false,
         problems: Vec::new(),
+        orchestrator: None,
+        questions: vec![],
     }
 }
 

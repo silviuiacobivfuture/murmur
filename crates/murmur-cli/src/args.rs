@@ -67,6 +67,11 @@ pub enum Command {
         #[command(subcommand)]
         command: Option<Approvals>,
     },
+    /// Answer what your agents ask you
+    Questions {
+        #[command(subcommand)]
+        command: Option<Questions>,
+    },
     /// Choose what happens when messages arrive for an agent
     #[command(after_help = POLICIES)]
     Policy {
@@ -195,6 +200,13 @@ pub struct Send {
     /// Answer an earlier message
     #[arg(long, value_name = "ID")]
     pub reply_to: Option<String>,
+    /// Approve each message that agents write to each other because of this
+    /// one. Otherwise they may work together on it without asking you
+    #[arg(long, conflicts_with = "sender")]
+    pub ask_each: bool,
+    /// With --as: why the message is needed, shown to whoever approves it
+    #[arg(long, value_name = "TEXT", requires = "sender")]
+    pub why: Option<String>,
 }
 
 #[derive(Debug, Args)]

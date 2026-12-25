@@ -70,11 +70,30 @@ pub enum Approvals {
     Allow {
         #[arg(required = true, value_name = "ID")]
         ids: Vec<String>,
+        /// Tell the agent that gets it something as well
+        #[arg(long, value_name = "TEXT")]
+        note: Option<String>,
     },
     /// Reject messages and tell the sender
     Deny {
         #[arg(required = true, value_name = "ID")]
         ids: Vec<String>,
+        /// Tell the sender why, or what to do instead
+        #[arg(long, value_name = "TEXT")]
+        note: Option<String>,
+    },
+}
+
+#[derive(Debug, Subcommand)]
+pub enum Questions {
+    /// Show questions waiting for your answer
+    List,
+    /// Answer a question
+    Answer {
+        id: String,
+        /// Your answer, or the number of one that is offered; leave it out to
+        /// read standard input
+        text: Option<String>,
     },
 }
 
@@ -88,6 +107,11 @@ pub struct Target {
 pub enum Agents {
     /// Show agents and what they are working on
     List,
+    /// Choose the one agent that coordinates the others
+    Orchestrator {
+        #[arg(value_name = "AGENT@MACHINE")]
+        agent: String,
+    },
     /// Take an agent on any machine out of the swarm
     Remove {
         #[arg(value_name = "AGENT@MACHINE")]

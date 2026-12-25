@@ -3,7 +3,7 @@
 use murmur_core::Label;
 use murmur_proto::{Reply, Status};
 
-use super::{NO_SESSION, Outcome, agents, approvals, files, machines};
+use super::{NO_SESSION, Outcome, agents, approvals, files, machines, questions};
 use crate::{
     Env,
     daemon::{Daemon, this_machine},
@@ -57,6 +57,11 @@ pub fn view(look: &Look, status: &Status) -> String {
         let waiting = count(status.approvals.len(), "message needs", "messages need");
         text += &format!("\n{}", look.heading(&format!("? {waiting} your approval")));
         text += &approvals::view(look, &status.approvals);
+    }
+    if !status.questions.is_empty() {
+        let open = count(status.questions.len(), "question", "questions");
+        text += &format!("\n{}", look.heading(&format!("? {open} for you")));
+        text += &questions::view(look, &status.questions);
     }
     text += "\n";
     text += &machines::view(look, status);

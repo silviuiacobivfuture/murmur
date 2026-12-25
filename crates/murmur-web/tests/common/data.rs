@@ -94,6 +94,7 @@ pub fn message(n: u64, from: (u8, &str, &str), to: (u8, &str), minutes: u64, tex
             hops: 2,
         }),
         state: Some(Delivery::AwaitingApproval),
+        reason: None,
     }
 }
 
@@ -351,6 +352,8 @@ pub fn world() -> World {
             phones: Vec::new(),
             pin_set: false,
             problems: Vec::new(),
+            orchestrator: None,
+            questions: vec![],
         },
         history,
         asked: Vec::new(),

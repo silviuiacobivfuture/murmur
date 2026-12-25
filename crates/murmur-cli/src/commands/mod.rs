@@ -10,6 +10,7 @@ mod machines;
 mod messages;
 mod pin;
 mod policy;
+mod questions;
 mod send;
 mod service;
 mod session;
@@ -57,6 +58,7 @@ pub async fn run(command: args::Command, env: &mut Env) -> Outcome {
         Command::Files { command } => files::run(env, command).await,
         Command::Transfers => files::transfers(env).await,
         Command::Approvals { command } => approvals::run(env, command).await,
+        Command::Questions { command } => questions::run(env, command).await,
         Command::Policy { command } => policy::run(env, command).await,
         Command::Teams { command } => teams::run(env, command).await,
         Command::Machines { command } => machines::run(env, command).await,

@@ -1,6 +1,10 @@
 //! Hands messages to an agent, and finds out whether they arrived.
 
-use std::{sync::Arc, time::Duration};
+use std::{
+    collections::HashMap,
+    sync::{Arc, Mutex},
+    time::Duration,
+};
 
 use murmur_client::{ClientError, Lines, Stream};
 use murmur_proto::{EntryId, Failure, Item, Reply, Request};
@@ -102,31 +106,33 @@ pub(crate) async fn write(lines: &mut Lines<Stream>, reply: &Reply) -> Result<()
 
 /// Marks the newest wait of an agent until it ends.
 struct Waiting<'a> {
-    hub: &'a Hub,
+    waits: &'a Mutex<HashMap<String, u64>>,
     claude_session: &'a str,
     ticket: u64,
 }
 
 impl<'a> Waiting<'a> {
-    fn begin(hub: &'a Hub, claude_session: &'a str) -> Self {
-        let ticket = hub.next_id();
-        lock(&hub.waits).insert(claude_session.to_owned(), ticket);
+    fn begin(waits: &'a Mutex<HashMap<String, u64>>, claude_session: &'a str, ticket: u64) -> Self {
+        lock(waits).insert(claude_session.to_owned(), ticket);
         Self {
-            hub,
+            waits,
             claude_session,
             ticket,
         }
     }
 
     fn is_newest(&self) -> bool {
-        lock(&self.hub.waits).get(self.claude_session) == Some(&self.ticket)
+        lock(self.waits).get(self.claude_session) == Some(&self.ticket)
     }
 }
 
 impl Drop for Waiting<'_> {
     fn drop(&mut self) {
-        if self.is_newest() {
-            lock(&self.hub.waits).remove(self.claude_session);
+        // Checked and removed under one lock. In between, the agent's next wait
+        // could begin, and would be taken for one that was replaced.
+        let mut waits = lock(self.waits);
+        if waits.get(self.claude_session) == Some(&self.ticket) {
+            waits.remove(self.claude_session);
         }
     }
 }
@@ -137,7 +143,7 @@ pub(crate) async fn wait(
     lines: &mut Lines<Stream>,
     claude_session: String,
 ) -> Result<Option<Handed>, ClientError> {
-    let waiting = Waiting::begin(hub, &claude_session);
+    let waiting = Waiting::begin(&hub.waits, &claude_session, hub.next_id());
     let mut changes = hub.changes.subscribe();
     hub.changed();
     loop {
@@ -188,5 +194,26 @@ mod tests {
         }
         assert!(written > 0);
         assert!(started.elapsed() < PATIENCE * 2);
+    }
+
+    /// An agent whose wait is taken for a replaced one stops listening.
+    #[test]
+    fn a_wait_that_begins_while_another_ends_is_kept() {
+        let waits = Mutex::default();
+        let start = std::sync::Barrier::new(2);
+        std::thread::scope(|scope| {
+            for round in 0..50_000 {
+                let old = Waiting::begin(&waits, "s", round * 2);
+                let ending = scope.spawn(|| {
+                    start.wait();
+                    drop(old);
+                });
+                start.wait();
+                let new = Waiting::begin(&waits, "s", round * 2 + 1);
+                ending.join().unwrap();
+                assert!(new.is_newest(), "round {round}");
+            }
+        });
+        assert!(lock(&waits).is_empty());
     }
 }

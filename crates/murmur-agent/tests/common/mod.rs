@@ -300,6 +300,8 @@ fn status(state: &State) -> Status {
         phones: vec![],
         pin_set: false,
         problems: Vec::new(),
+        orchestrator: None,
+        questions: vec![],
     }
 }
 
@@ -341,6 +343,7 @@ pub fn item(sequence: u64, from: Sender, text: &str) -> Item {
             hops: 0,
         }),
         state: Some(Delivery::Delivered),
+        reason: None,
     }
 }
 

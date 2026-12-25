@@ -105,6 +105,8 @@ pub fn pair() -> (Machine, Machine) {
             1_000,
         )
         .unwrap();
+    // Beta knows by then who the orchestrator is, so it writes nothing.
+    sync(&mut a.engine, &mut b.engine);
     b.engine
         .enable_agent(
             "sb",
@@ -153,12 +155,12 @@ pub fn members(engine: &Engine, team: &str) -> Vec<String> {
 
 /// An entry as `seed`'s machine would write it, whatever it claims.
 pub fn forge(seed: u8, sequence: u64, millis: u64, event: &Event) -> Entry {
-    use Event::{ClipFiles, ClipText, Decision, Message, Progress};
+    use Event::{ClipFiles, ClipText, Decision, Message, Progress, Reason};
     let key = key(seed);
     let body = encode(event).unwrap();
     let passing = matches!(
         event,
-        Message(_) | Progress { .. } | Decision { .. } | ClipText(_) | ClipFiles(_)
+        Message(_) | Progress { .. } | Decision { .. } | Reason { .. } | ClipText(_) | ClipFiles(_)
     );
     let mut entry = Entry {
         author: key.id(),

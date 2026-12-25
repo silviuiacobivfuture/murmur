@@ -162,3 +162,29 @@ fn hostile_text_cannot_break_the_window() {
     open(&mut stage, "api-refactor@desk");
     assert!(!nodes(&stage, '\u{1b}'));
 }
+
+#[test]
+fn agents_may_work_together_unless_the_user_says_otherwise() {
+    let mut stage = busy();
+    open(&mut stage, "reviewer@desk");
+    // Choosing the conversation again puts the cursor back into the field.
+    for (text, change) in [("First", false), ("Second", true), ("Third", false)] {
+        if change {
+            stage.click("Let agents work together on this without asking me");
+        }
+        open(&mut stage, "reviewer@desk");
+        stage.write(text);
+        stage.key(Key::Enter);
+        stage.settle();
+    }
+    let allowed: Vec<_> = stage
+        .seen()
+        .into_iter()
+        .filter_map(|request| match request {
+            Request::Send { together, .. } => Some(together),
+            _ => None,
+        })
+        .collect();
+    // It holds for one message, so nobody has to remember to turn it back.
+    assert_eq!(allowed, [true, false, true]);
+}

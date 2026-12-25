@@ -37,12 +37,29 @@ pub(crate) struct SendArguments {
     /// The message
     #[serde(default)]
     text: String,
+    /// Why this is needed now, for the user. They may have to allow the message, and see only this and the text
+    why: String,
+    /// What happens once it is delivered, such as how many more messages will follow and what changes. Leave it out if nothing does
+    #[serde(default)]
+    next: String,
     /// Paths of files to attach
     #[serde(default)]
     files: Vec<PathBuf>,
     /// The id of the message this answers
     #[serde(default)]
     reply_to: Option<String>,
+}
+
+#[derive(Debug, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct AskUserArguments {
+    /// The question, complete enough to answer without seeing your conversation
+    question: String,
+    /// Why you ask, and what depends on the answer
+    why: String,
+    /// Up to 8 short answers to choose from. The user can always write another
+    #[serde(default)]
+    options: Vec<String>,
 }
 
 #[derive(Debug, Deserialize, JsonSchema)]
@@ -106,6 +123,7 @@ pub(crate) async fn call(
                 caller.status().await
             }
             "send" => caller.send(parse(arguments)?).await,
+            "ask_user" => caller.ask_user(parse(arguments)?).await,
             "inbox" => {
                 let NoArguments {} = parse(arguments)?;
                 caller.inbox().await
@@ -164,9 +182,14 @@ impl Caller<'_> {
         }
         if arguments.to.trim() == "user" {
             return Err(AgentError::Arguments(
-                "the user is not an address: say it at the end of this turn, and they are \
-                 shown it if they wrote to you"
+                "the user is not an address: use ask_user for a question. Anything else, say \
+                 at the end of this turn, and they are shown it if they wrote to you"
                     .into(),
+            ));
+        }
+        if arguments.why.trim().is_empty() {
+            return Err(AgentError::Arguments(
+                "why is empty: the user needs it to decide about the message".into(),
             ));
         }
         let to = arguments.to.trim().parse()?;
@@ -181,9 +204,34 @@ impl Caller<'_> {
             text: arguments.text,
             files: self.paths(arguments.files),
             reply_to,
+            why: arguments.why,
+            next: arguments.next,
+            together: false,
         };
         match self.client.request(&request).await? {
             Reply::Sent { messages } => Ok(messages.iter().map(sent).collect()),
+            _ => Err(AgentError::UnexpectedReply),
+        }
+    }
+
+    async fn ask_user(&mut self, arguments: AskUserArguments) -> Result<String, AgentError> {
+        if arguments.question.trim().is_empty() {
+            return Err(AgentError::Arguments("the question is empty".into()));
+        }
+        self.identify().await?;
+        let request = Request::AskUser {
+            claude_session: self.session.clone(),
+            text: arguments.question,
+            why: arguments.why,
+            options: arguments.options,
+        };
+        match self.client.request(&request).await? {
+            Reply::Asked { question } => Ok(format!(
+                "Asked, id {}. The user sees it on all their machines, and the answer arrives \
+                 as a message that replies to it. Carry on with what does not depend on it, or \
+                 finish your turn: the answer wakes you.\n",
+                ids::short(question)
+            )),
             _ => Err(AgentError::UnexpectedReply),
         }
     }

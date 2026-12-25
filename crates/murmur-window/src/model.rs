@@ -176,6 +176,11 @@ impl Model {
             .collect()
     }
 
+    pub fn is_orchestrator(&self, agent: &Address) -> bool {
+        let status = self.status.as_ref();
+        status.is_some_and(|status| status.orchestrator.as_ref() == Some(agent))
+    }
+
     pub fn teams_of(&self, address: &Address) -> Vec<&Label> {
         self.status
             .iter()

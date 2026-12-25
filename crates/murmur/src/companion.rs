@@ -92,7 +92,7 @@ async fn follow(news: &mpsc::Sender<News>) -> Result<(), ClientError> {
         .map(|item| item.timestamp);
     let mut status = ask_status(&mut client).await?;
     loop {
-        for item in &status.approvals {
+        for item in status.approvals.iter().chain(&status.questions) {
             if known.insert(item.id) {
                 send(News::Activity(Box::new(Activity::ApprovalNeeded(
                     item.clone(),
@@ -167,7 +167,9 @@ fn show(incoming: &mpsc::Receiver<News>, runtime: &tokio::runtime::Handle) {
                 let _ = notifier.answer(&item);
             }
             News::Activity(activity) => {
-                if let Activity::ApprovalNeeded(item) = &*activity {
+                if let Activity::ApprovalNeeded(item) = &*activity
+                    && matches!(item.event, Event::Message(_))
+                {
                     waiting.insert(item.id);
                 }
                 notifier.set_cursor(Settings::load().cursor);
@@ -202,7 +204,12 @@ fn options() -> Options {
 async fn decide(Decision { message, allow }: Decision) {
     let answer = async {
         let mut client = Client::connect(&murmur_client::default_path()).await?;
-        client.request(&Request::Decide { message, allow }).await
+        let request = Request::Decide {
+            message,
+            allow,
+            note: String::new(),
+        };
+        client.request(&request).await
     };
     if let Err(error) = answer.await {
         // With a PIN the notification cannot allow anything, and says so.

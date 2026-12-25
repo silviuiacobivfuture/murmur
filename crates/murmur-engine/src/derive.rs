@@ -67,7 +67,13 @@ impl Engine {
                 let bucket = self.bucket_for(id.author, &answer.from);
                 self.history.add(id, weight, bucket, Some(answer.to), &[]);
             }
-            Event::Progress { message, .. } | Event::Decision { message, .. } => {
+            Event::Question(question) => {
+                let bucket = self.bucket_for(id.author, &question.from);
+                self.history.add(id, weight, bucket, None, &[]);
+            }
+            Event::Progress { message, .. }
+            | Event::Decision { message, .. }
+            | Event::Reason { message, .. } => {
                 self.history.add_about(*message, id, weight);
             }
             _ => {}
@@ -149,6 +155,15 @@ impl Engine {
                 let key = (team.clone(), *machine, agent.clone());
                 self.teams.change(key, *member, moment);
             }
+            Event::Reason { message, reason } => {
+                if message.author == id.author && !self.is_gone(*message) {
+                    self.messages.explain(*message, id, reason);
+                }
+            }
+            Event::Question(_) => self.messages.ask(id),
+            Event::Orchestrator { machine, agent } => {
+                self.note_orchestrator(moment, *machine, agent);
+            }
             Event::ClipText(_)
             | Event::ClipFiles(_)
             | Event::Answer(_)
@@ -201,6 +216,7 @@ impl Engine {
     fn scan(&mut self) -> Result<(), EngineError> {
         self.members.clear_names();
         self.teams = Teams::default();
+        self.orchestrator = None;
         self.messages = Messages::default();
         self.history = History::default();
         let nothing = VersionVector::default();

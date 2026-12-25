@@ -295,7 +295,7 @@ impl History {
         cuts
     }
 
-    fn is_replied_by(&self, id: EntryId, accept: impl Fn(EntryId) -> bool) -> bool {
+    pub(crate) fn is_replied_by(&self, id: EntryId, accept: impl Fn(EntryId) -> bool) -> bool {
         let replies = self.replies.get(&id).into_iter().flatten();
         replies.copied().any(accept)
     }

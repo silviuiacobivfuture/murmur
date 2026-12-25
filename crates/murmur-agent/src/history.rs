@@ -87,7 +87,21 @@ fn entry(item: &Item, max: usize, me: &Identity) -> String {
         }
         Event::ClipFiles(files) => return clip(frame::attachments(files)),
         // Each message already shows whether it was delivered.
-        Event::Progress { .. } | Event::Decision { .. } => return String::new(),
+        Event::Progress { .. } | Event::Decision { .. } | Event::Reason { .. } => {
+            return String::new();
+        }
+        Event::Question(question) => {
+            let from = format!("{}@{}", question.from, item.machine);
+            if me.address.to_string() != from {
+                return String::new();
+            }
+            let shown = text::block(&question.text, max);
+            let id = ids::short(item.id);
+            return format!("{sent}: you asked the user, id {id}\n{}\n", shown.text);
+        }
+        Event::Orchestrator { machine: id, agent } => {
+            format!("{agent}@{} coordinates the others", machine(*id))
+        }
         Event::MachineJoined { name, .. } => format!("{name} joined the session"),
         Event::MachineRemoved { machine: id, .. } => {
             format!("{} left or was removed", machine(*id))

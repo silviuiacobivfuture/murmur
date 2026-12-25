@@ -5,7 +5,7 @@ use std::{fmt, net::SocketAddr, path::PathBuf};
 use murmur_core::{Address, Diagnostic, Label, MachineId, Resolved, Timestamp};
 use serde::{Deserialize, Serialize};
 
-use crate::{Delivery, EntryId, Event};
+use crate::{Delivery, EntryId, Event, Reason};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "reply", rename_all = "snake_case")]
@@ -33,6 +33,10 @@ pub enum Reply {
     /// One result per recipient.
     Sent {
         messages: Vec<Sent>,
+    },
+    /// Answers `AskUser`.
+    Asked {
+        question: EntryId,
     },
     Items {
         items: Vec<Item>,
@@ -70,6 +74,12 @@ pub struct Status {
     pub teams: Vec<TeamInfo>,
     /// Messages on any machine that need an answer.
     pub approvals: Vec<Item>,
+    /// Questions from agents on any machine that the user has not answered.
+    #[serde(default)]
+    pub questions: Vec<Item>,
+    /// The agent that coordinates the others, while there is one.
+    #[serde(default)]
+    pub orchestrator: Option<Address>,
     pub transfers: Vec<Transfer>,
     /// The mobile page's address, if it is on.
     pub web: Option<String>,
@@ -199,6 +209,9 @@ pub struct Item {
     pub event: Event,
     /// Set for messages.
     pub state: Option<Delivery>,
+    /// Why a message was sent, if its sender said so.
+    #[serde(default)]
+    pub reason: Option<Reason>,
 }
 
 /// An error in transit to a client.
@@ -254,6 +267,9 @@ mod tests {
             text: "line one\nline two".into(),
             files: vec!["a b.png".into()],
             reply_to: None,
+            why: "the tests need it".into(),
+            next: String::new(),
+            together: false,
         });
         assert!(json.contains(r#""request":"send""#));
         round_trip(&Reply::Items {
@@ -266,6 +282,7 @@ mod tests {
                 timestamp: Timestamp::default(),
                 event: Event::ClipText("x".into()),
                 state: None,
+                reason: None,
             }],
         });
     }

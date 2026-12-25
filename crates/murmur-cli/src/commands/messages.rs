@@ -17,7 +17,7 @@ const PREVIEW_LINES: usize = 6;
 /// Whether an entry means anything to a person. Progress is shown as the state
 /// of its message instead.
 pub fn is_visible(item: &Item) -> bool {
-    !matches!(item.event, Event::Progress { .. })
+    !matches!(item.event, Event::Progress { .. } | Event::Reason { .. })
 }
 
 /// The user is never shown in the form of an agent address.
@@ -67,6 +67,13 @@ pub fn summary(names: &Names, item: &Item) -> String {
             let team = answer.team.as_ref();
             let team = team.map_or(String::new(), |team| format!(" (@{team})"));
             format!("{}@{who} → you{team}", answer.from)
+        }
+        Event::Question(question) => format!("{}@{who} asks you", question.from),
+        Event::Reason { message, .. } => {
+            format!("{who} explained message {}", short(*message))
+        }
+        Event::Orchestrator { machine, agent } => {
+            format!("{agent}@{} coordinates the others", names.get(*machine))
         }
         Event::ClipText(_) => format!("{who} shared text"),
         Event::ClipFiles(files) => {
@@ -137,7 +144,11 @@ pub fn block(look: &Look, names: &Names, item: &Item, full: bool) -> String {
     }
     if matches!(
         item.event,
-        Event::Message(_) | Event::Answer(_) | Event::ClipText(_) | Event::ClipFiles(_)
+        Event::Message(_)
+            | Event::Answer(_)
+            | Event::Question(_)
+            | Event::ClipText(_)
+            | Event::ClipFiles(_)
     ) {
         details.push((short(item.id), Tone::Quiet));
     }
@@ -163,13 +174,38 @@ pub fn block(look: &Look, names: &Names, item: &Item, full: bool) -> String {
         text += &details.join("  ");
     }
     text.push('\n');
-    text + &body(look, &item.event, full)
+    text + &body(look, &item.event, full) + &context(look, item)
+}
+
+/// What helps the user to decide.
+fn context(look: &Look, item: &Item) -> String {
+    let mut text = String::new();
+    let mut line = |name: &str, content: &str| {
+        let content = clean_lines(content);
+        if !content.trim().is_empty() {
+            let content = indent(content.trim(), 8, look.width);
+            let name = look.paint(Tone::Quiet, &format!("{name:<5}"));
+            text += &format!("  {name} {}\n", content.trim());
+        }
+    };
+    if let Some(reason) = &item.reason {
+        line("why", &reason.why);
+        line("then", &reason.next);
+    }
+    if let Event::Question(question) = &item.event {
+        line("why", &question.why);
+        for (n, option) in question.options.iter().enumerate() {
+            line(&(n + 1).to_string(), option);
+        }
+    }
+    text
 }
 
 fn body(look: &Look, event: &Event, full: bool) -> String {
     let content = match event {
         Event::Message(message) => message.text.as_str(),
         Event::Answer(answer) => answer.text.as_str(),
+        Event::Question(question) => question.text.as_str(),
         Event::ClipText(content) => content.as_str(),
         _ => "",
     };
@@ -213,6 +249,7 @@ pub fn preview(event: &Event) -> String {
     let text = match event {
         Event::Message(message) => &message.text,
         Event::Answer(answer) => &answer.text,
+        Event::Question(question) => &question.text,
         Event::ClipText(text) => text,
         _ => "",
     };

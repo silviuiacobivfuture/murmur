@@ -71,6 +71,19 @@ pub(super) const ENTRIES: &[Explanation] = &[
         &["Run /murmur without options."],
     ),
     entry(
+        "skill.not_typed",
+        "murmur's Claude Code command ran, but you did not type it. Agents cannot use it for you.",
+        &[
+            "Type the command yourself, such as /murmur approvals.",
+            "If it repeats, run `murmur plugin install` and start a new Claude session.",
+        ],
+    ),
+    entry(
+        "skill.terminal",
+        "This command asks questions, handles a password or PIN, or keeps running.",
+        &["Run it in a terminal instead."],
+    ),
+    entry(
         "mcp.connection",
         "The connection between Claude Code and murmur failed.",
         &["Restart the Claude Code session.", DOCTOR],

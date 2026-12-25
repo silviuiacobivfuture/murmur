@@ -3,11 +3,14 @@
 use eframe::egui::{self, Align, Key, Label, Layout, RichText, ScrollArea, Ui};
 use murmur_proto::{Item, MAX_HOPS, Message};
 
-use super::waiting::{self, is_answering, writer};
+use super::{
+    questions,
+    waiting::{self, is_answering, writer},
+};
 use crate::{
     app::App,
     icons,
-    kit::{self, Button},
+    kit::{self, Button, Field},
     look, text,
     theme::{self, Palette, Tone},
     threads,
@@ -23,30 +26,48 @@ pub fn show(app: &mut App, ui: &mut Ui) {
         1 => "1 message is waiting for you".into(),
         count => format!("{count} messages are waiting for you"),
     };
+    let about = match (status.questions.len(), about.is_empty()) {
+        (0, _) => about,
+        (count, true) => text::plural(count as u64, "question", "questions"),
+        (count, false) => {
+            let asked = text::plural(count as u64, "question", "questions");
+            format!("{about}, and {asked}")
+        }
+    };
     super::header(ui, "Approvals", &about, |_| {});
-    if items.is_empty() {
+    if items.is_empty() && status.questions.is_empty() {
         kit::empty(
             ui,
             icons::SHIELD_CHECK,
             "Nothing needs your approval",
             "Messages between agents wait here if the receiving agent's policy is Ask, whichever \
-             machine it is on. You can change policies under Settings.",
+             machine it is on, and so do questions from your agents. You can change policies \
+             under Settings.",
         );
         return;
     }
     let mut answer = None;
     kit::column(ui, "approvals", 820.0, |ui| {
+        questions::cards(app, ui, &status.questions);
+        if items.is_empty() {
+            return;
+        }
         let next = items
             .iter()
             .find(|item| !is_answering(app, item))
             .map(|item| item.id);
         for item in items {
             if let Some(message) = threads::message(item) {
+                let mut note = app.talk.notes.remove(&item.id).unwrap_or_default();
                 kit::card(ui, |ui| {
-                    if let Some(allow) = request(app, ui, item, message, next == Some(item.id)) {
+                    let first = next == Some(item.id);
+                    if let Some(allow) = request(app, ui, item, message, first, &mut note) {
                         answer = Some((item, message, allow));
                     }
                 });
+                if !note.is_empty() {
+                    app.talk.notes.insert(item.id, note);
+                }
                 ui.add_space(4.0);
             }
         }
@@ -78,7 +99,14 @@ pub fn show(app: &mut App, ui: &mut Ui) {
     }
 }
 
-fn request(app: &App, ui: &mut Ui, item: &Item, message: &Message, first: bool) -> Option<bool> {
+fn request(
+    app: &App,
+    ui: &mut Ui,
+    item: &Item,
+    message: &Message,
+    first: bool,
+    note: &mut String,
+) -> Option<bool> {
     let mut answer = None;
     let now = text::now();
     let to = app.model.names.receiver(message);
@@ -156,6 +184,7 @@ fn request(app: &App, ui: &mut Ui, item: &Item, message: &Message, first: bool) 
                 kit::faint(ui, text::one_line(&file.media_type, 60));
             });
         }
+        waiting::context(ui, item);
         ui.add_space(4.0);
         if let Some(allowed) = app.model.outbox.answer(item.id) {
             let word = if allowed { "Allowed" } else { "Denied" };
@@ -172,6 +201,8 @@ fn request(app: &App, ui: &mut Ui, item: &Item, message: &Message, first: bool) 
         }
         let waiting = is_answering(app, item).then_some("Your answer is on its way");
         let blocked = app.model.blocked().or(waiting);
+        let hint = "Add a note (optional): why not, or what to do instead";
+        Field::new(("note", item.id), hint).show(ui, note);
         kit::line(ui, theme::CONTROL, |ui| {
             let allow = Button::new("Allow")
                 .icon(icons::CHECK)

@@ -140,7 +140,9 @@ impl Notifier {
                 Ok(vec![self.fall_back(&notice::problem(failure))?])
             }
             Activity::ApprovalNeeded(item) => {
-                let Some(notice) = notice::approval(item, &self.titles) else {
+                let notice = notice::approval(item, &self.titles)
+                    .or_else(|| notice::question(item, &self.titles));
+                let Some(notice) = notice else {
                     return Ok(Vec::new());
                 };
                 let mut used = Vec::new();

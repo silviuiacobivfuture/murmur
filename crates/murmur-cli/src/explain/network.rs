@@ -310,6 +310,11 @@ pub(super) const ENTRIES: &[Explanation] = &[
         &["Run `murmur policy --help` to see what each one does."],
     ),
     entry(
+        "question.too_many",
+        "An agent asked the user so much that its new questions are refused until some are answered.",
+        &["Run `murmur questions` to read and answer them."],
+    ),
+    entry(
         "approval.already_decided",
         "The message was already allowed, denied or delivered, possibly from another screen. The first answer counts.",
         &["Run `murmur history` to see the outcome."],

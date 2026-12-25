@@ -35,8 +35,16 @@ fn parse(arguments: &str) -> Result<Action, AgentError> {
     })
 }
 
-/// `murmur skill <arguments>`, run by the `/murmur` skill with what the user
-/// typed after it. Errors are printed for Claude to pass on, with exit code 0,
+/// Whether these words after `/murmur` are about this Claude instance itself.
+pub fn is_about_instance(words: &str) -> bool {
+    let first = words.split_whitespace().next();
+    matches!(
+        first,
+        None | Some("on" | "off" | "enable" | "disable" | "status")
+    )
+}
+
+/// Does what the user typed after `/murmur`. Errors are printed for Claude to pass on, with exit code 0,
 /// because Claude Code drops the output of a skill's command that fails.
 pub async fn run_skill(arguments: &str, context: &Context) -> Output {
     let text = match within(LIMIT, act(arguments, context)).await {

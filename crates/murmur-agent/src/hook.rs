@@ -14,7 +14,7 @@ use crate::{
     frame,
     identity::identify,
     instances::{self, Note},
-    overview, wait,
+    overview, typed, wait,
 };
 
 const LIMIT: Duration = Duration::from_secs(2);
@@ -180,6 +180,7 @@ async fn session_start(input: &Input, context: &Context) -> Result<Output, Agent
 }
 
 async fn prompt(input: &Input, context: &Context) -> Result<Output, AgentError> {
+    typed::note(context, &input.session_id, &input.prompt);
     let by_user = is_from_user(&input.prompt);
     // What the user types here stays here: other machines only see that it works.
     let activity = if by_user {

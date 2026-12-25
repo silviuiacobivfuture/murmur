@@ -75,6 +75,7 @@ pub fn show(app: &mut App, ui: &mut Ui, with: &Recipient) {
                     }
                 });
             files(ui, &mut draft.files);
+            permission(ui, &mut draft.ask_each);
             send |= actions(app, ui, with, draft.is_empty(), draft.sending);
         });
 
@@ -86,13 +87,28 @@ pub fn show(app: &mut App, ui: &mut Ui, with: &Recipient) {
             text: draft.text.trim_end().to_owned(),
             files: draft.files.clone(),
             reply_to: draft.reply.as_ref().map(|(id, _)| *id),
+            why: String::new(),
+            next: String::new(),
+            together: !draft.ask_each,
         };
         draft.sending = app.act(Action::Send(with.clone()), request);
         app.talk.focus = true;
     }
-    if !draft.is_empty() || draft.reply.is_some() {
+    if !draft.is_empty() || draft.reply.is_some() || draft.ask_each {
         app.talk.drafts.insert(with.clone(), draft);
     }
+}
+
+/// Whether agents may write to each other about this message without asking.
+fn permission(ui: &mut Ui, ask_each: &mut bool) {
+    let mut together = !*ask_each;
+    let label = RichText::new("Let agents work together on this without asking me")
+        .font(theme::regular(theme::SMALL));
+    let tip = "On: agents may message each other about this task at once. It ends with your \
+               next message, and policies such as Block still apply.\nOff: you allow each of \
+               those messages, as the receiving agent's policy says.";
+    ui.checkbox(&mut together, label).on_hover_text(tip);
+    *ask_each = !together;
 }
 
 fn files(ui: &mut Ui, files: &mut Vec<std::path::PathBuf>) {

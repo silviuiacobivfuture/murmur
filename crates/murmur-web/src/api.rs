@@ -87,7 +87,11 @@ impl From<Dismiss> for Request {
 
 impl From<Decide> for Request {
     fn from(Decide { message, allow }: Decide) -> Self {
-        Self::Decide { message, allow }
+        Self::Decide {
+            message,
+            allow,
+            note: String::new(),
+        }
     }
 }
 
@@ -131,6 +135,9 @@ pub(crate) async fn send(
         text: send.text,
         files: uploads.find(&send.files, paired)?,
         reply_to: send.reply_to,
+        why: String::new(),
+        next: String::new(),
+        together: true,
     };
     match with_files(daemon, uploads, &request, &send.files).await? {
         Reply::Sent { messages } => json(&messages),

@@ -1,11 +1,14 @@
 //! Writes messages to agents and teams.
 
 use murmur_core::{Address, Label, MachineId, Recipient};
-use murmur_proto::{AgentInfo, Attachment, Delivery, EntryId, Event, Message, Sender, Sent};
+use murmur_proto::{
+    AgentInfo, Attachment, Delivery, EntryId, Event, Message, Reason, Sender, Sent,
+};
 
 use crate::{
     Engine, EngineError,
     engine::{MAX_FILES, MAX_TEXT},
+    steer::{MAX_REASON, cut},
 };
 
 /// The content of a message to send.
@@ -14,6 +17,12 @@ pub struct Draft {
     pub text: String,
     pub attachments: Vec<Attachment>,
     pub reply_to: Option<EntryId>,
+    /// Why an agent sends it, and what follows, for the user to decide.
+    pub why: String,
+    pub next: String,
+    /// In a message from the user: agents may write to each other about it
+    /// without asking.
+    pub together: bool,
 }
 
 impl Engine {
@@ -34,9 +43,18 @@ impl Engine {
         if !draft.attachments.is_empty() {
             self.require_space()?;
         }
-        let hops = match &from {
-            Sender::User => 0,
-            Sender::Agent(name) => self.agents.named(name).ok_or(EngineError::NotEnabled)?.hops,
+        let (hops, task) = match &from {
+            Sender::User => (0, None),
+            Sender::Agent(name) => {
+                let agent = self.agents.named(name).ok_or(EngineError::NotEnabled)?;
+                (agent.hops, agent.task)
+            }
+        };
+        let reason = Reason {
+            why: cut(&draft.why, MAX_REASON),
+            next: cut(&draft.next, MAX_REASON),
+            task,
+            together: draft.together && from == Sender::User,
         };
         let (recipients, team) = match to {
             Recipient::Agent(address) => {
@@ -58,6 +76,9 @@ impl Engine {
                     reply_to: draft.reply_to,
                     hops,
                 };
+                if reason != Reason::default() {
+                    engine.explain_next(reason.clone(), now)?;
+                }
                 ids.push(engine.record(Event::Message(message), now)?);
             }
             engine.route_arrivals(now)?;
@@ -69,6 +90,17 @@ impl Engine {
             state: self.state(id).unwrap_or(Delivery::Queued),
         });
         Ok(sent.collect())
+    }
+
+    /// Records the reason for the message that is recorded next.
+    fn explain_next(&mut self, reason: Reason, now: u64) -> Result<(), EngineError> {
+        let author = self.id();
+        let message = EntryId {
+            author,
+            sequence: self.versions.seen(author) + 2,
+        };
+        self.record(Event::Reason { message, reason }, now)?;
+        Ok(())
     }
 
     fn reachable(&self, team: &Label, from: &Sender) -> Result<Vec<Address>, EngineError> {
