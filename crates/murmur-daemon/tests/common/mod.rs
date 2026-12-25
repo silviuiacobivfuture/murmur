@@ -21,6 +21,7 @@ use tokio::{sync::oneshot, task::JoinHandle, time::timeout};
 
 pub const PASSWORD: &str = "correct horse battery";
 pub mod raw;
+pub mod wire;
 
 /// Longer than the 30 seconds that a machine may wait between two attempts.
 pub const PATIENCE: Duration = Duration::from_secs(60);
