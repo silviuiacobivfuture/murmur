@@ -13,6 +13,7 @@ use crate::{
     handover::{self, Handed, next_request, wait, write},
     hub::{Hub, Net, now},
     join,
+    shared::{self, POPUPS},
     status::status,
     upkeep, web,
 };
@@ -325,6 +326,11 @@ async fn handle(
         Request::Storage => Reply::Storage(upkeep::storage(hub)?),
         Request::SetLimits { limits } => {
             upkeep::set_limits(hub, limits)?;
+            Reply::Done
+        }
+        Request::SetPopups { popups } => {
+            hub.with(|active| shared::save_here(&active.engine, POPUPS, &popups))?;
+            hub.changed();
             Reply::Done
         }
         Request::SetWeb { enabled } => {

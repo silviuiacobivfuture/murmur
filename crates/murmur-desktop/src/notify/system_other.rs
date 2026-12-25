@@ -2,6 +2,7 @@
 
 use std::thread;
 
+use murmur_core::Popups;
 use murmur_proto::EntryId;
 use notify_rust::{Notification, NotificationResponse};
 
@@ -10,27 +11,31 @@ use crate::DesktopError;
 
 pub(super) struct System {
     decide: Decide,
+    window: Option<OpenWindow>,
 }
 
 impl System {
-    /// These systems show buttons themselves, so the window is not needed.
-    pub fn new(decide: Decide, _: Option<OpenWindow>) -> Self {
-        Self { decide }
+    pub fn new(decide: Decide, window: Option<OpenWindow>) -> Self {
+        Self { decide, window }
     }
 }
 
 impl SystemChannel for System {
-    fn send(&mut self, notice: &Notice) -> Result<(), DesktopError> {
+    fn send(&mut self, notice: &Notice, popups: Popups) -> Result<(), DesktopError> {
         let mut notification = Notification::new();
         notification.summary(&notice.title).body(&notice.body);
-        let Some(message) = notice.approval else {
+        // Only for what waits for the user, since each one needs a thread.
+        if !notice.asks {
             return notification
                 .show()
                 .map(|_| ())
                 .map_err(|error| DesktopError::Notifications(error.to_string()));
-        };
-        notification.action("allow", "Allow").action("deny", "Deny");
-        let decide = self.decide.clone();
+        }
+        let message = notice.approval.filter(|_| popups == Popups::Buttons);
+        if message.is_some() {
+            notification.action("allow", "Allow").action("deny", "Deny");
+        }
+        let (decide, window) = (self.decide.clone(), self.window.clone());
         // Both systems report the answer only to whoever waits for it.
         thread::Builder::new()
             .name("approval".into())
@@ -42,9 +47,17 @@ impl SystemChannel for System {
                     let allow = match answer {
                         NotificationResponse::Action(action) if action == "allow" => true,
                         NotificationResponse::Action(action) if action == "deny" => false,
+                        NotificationResponse::Default => {
+                            if let Some(window) = &window {
+                                window();
+                            }
+                            return;
+                        }
                         _ => return,
                     };
-                    decide(Decision { message, allow });
+                    if let Some(message) = message {
+                        decide(Decision { message, allow });
+                    }
                 });
             })
             .map(|_| ())

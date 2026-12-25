@@ -2,7 +2,7 @@
 
 use std::collections::HashMap;
 
-use murmur_core::{Address, Label, MachineId};
+use murmur_core::{Address, Label, MachineId, Popups};
 use murmur_proto::{Direction, EntryId, Event, Failure, Item, Moving, Sender, Status, Transfer};
 
 use crate::text::one_line;
@@ -10,7 +10,12 @@ use crate::text::one_line;
 const MAX_NAME: usize = 60;
 const MAX_PREVIEW: usize = 200;
 /// Without it, a question looks like a message that has already arrived.
-const HOW_TO_ANSWER: &str = "\nNot delivered yet. Allow or deny it here or in murmur's window.";
+fn how_to_answer(popups: Popups) -> &'static str {
+    match popups {
+        Popups::Buttons => "\nNot delivered yet. Allow or deny it here or in murmur.",
+        _ => "\nNot delivered yet. Click to answer it in murmur.",
+    }
+}
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Notice {
@@ -18,6 +23,8 @@ pub(crate) struct Notice {
     pub body: String,
     /// Set if the user can answer it with Allow or Deny.
     pub approval: Option<EntryId>,
+    /// An agent waits for the user.
+    pub asks: bool,
 }
 
 impl Notice {
@@ -65,7 +72,7 @@ impl Titles {
 
 /// Names the receiver as well, because every machine in the session is asked.
 /// `None` if the item is not a message.
-pub(super) fn approval(item: &Item, titles: &Titles) -> Option<Notice> {
+pub(super) fn approval(item: &Item, titles: &Titles, popups: Popups) -> Option<Notice> {
     let Event::Message(message) = &item.event else {
         return None;
     };
@@ -102,7 +109,7 @@ pub(super) fn approval(item: &Item, titles: &Titles) -> Option<Notice> {
             }
         }
     }
-    body.push_str(HOW_TO_ANSWER);
+    body.push_str(how_to_answer(popups));
     Some(Notice {
         title: format!(
             "Allow {sender} to message {} on {}?",
@@ -111,6 +118,7 @@ pub(super) fn approval(item: &Item, titles: &Titles) -> Option<Notice> {
         ),
         body: body.trim_start().to_owned(),
         approval: Some(item.id),
+        asks: true,
     })
 }
 
@@ -127,6 +135,7 @@ pub(super) fn question(item: &Item, titles: &Titles) -> Option<Notice> {
         title: format!("{} on {} asks you", titles.of(&from), item.machine),
         body: one_line(&question.text, MAX_PREVIEW),
         approval: None,
+        asks: true,
     })
 }
 
@@ -143,6 +152,7 @@ pub(super) fn answer(item: &Item, titles: &Titles) -> Option<Notice> {
         title: format!("{} on {} answered you", titles.of(&from), item.machine),
         body: one_line(&answer.text, MAX_PREVIEW),
         approval: None,
+        asks: false,
     })
 }
 
@@ -174,6 +184,7 @@ pub(super) fn transfer(transfer: &Transfer) -> Option<Notice> {
         title,
         body,
         approval: None,
+        asks: false,
     })
 }
 
@@ -183,5 +194,6 @@ pub(super) fn problem(failure: &Failure) -> Notice {
         title: format!("murmur: {}", one_line(&failure.message, MAX_PREVIEW)),
         body: format!("Fix: {fix}"),
         approval: None,
+        asks: false,
     }
 }

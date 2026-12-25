@@ -1,0 +1,146 @@
+// Machines and agents, the mobile page and phones, the PIN, storage and
+// appearance.
+
+const settingsPart = (title, about, ...cards) => h('section', { key: title, class: 'group' },
+  h('div', { class: 'line part' }, heading(title), about && faint(about)), ...cards);
+
+function settingsView() {
+  const { status } = state;
+  return [
+    header('Settings', ''),
+    column('settings', 820,
+      settingsPart('Machines and agents', 'Changes work from any machine in the session.', updateAll(), machines().map(machineSettings)),
+      settingsPart('Mobile page', 'Check on your agents from a phone in the same tailnet.', mobileSettings(status)),
+      settingsPart('Control PIN', 'Stops agents with shell access from acting as you.', pinSettings(status.pin_set)),
+      settingsPart('Storage', `How much history ${thisMachine()} keeps.`, storageSettings()),
+      settingsPart('Notifications', `How ${thisMachine()} tells you that an agent needs you.`, popupSettings(status.popups)),
+      settingsPart('This page', 'Kept in this browser.', pageSettings()),
+      faint(`murmur ${oneLine(status.version, 40)}`)),
+  ];
+}
+
+const thisMachine = () => (machines().find((machine) => machine.is_this) || { name: 'the computer' }).name;
+
+function machineSettings(machine) {
+  const id = hex(machine.id);
+  const place = machine.is_this ? 'Serves this page'
+    : (machine.online ? 'Online' : 'Unreachable. Changes apply when it is back');
+  const current = machinePolicy(machine);
+  const label = current === undefined ? 'Choose' : (current ? look('policy', current).word : 'Default (Ask)');
+  return card({ key: id, 'aria-label': machine.name },
+    h('div', { class: 'line wraps' }, icon(machine.is_this ? 'DESKTOP' : 'LAPTOP', 20),
+      grow(heading(machine.name), faint(place), versionOf(machine)),
+      updateButton(machine),
+      button('Rename', () => openOverlay(rename(machine)), { icon: 'PENCIL_SIMPLE', small: true, blocked: blocked() }),
+      button('Remove', () => openOverlay(removeMachine(machine)), {
+        icon: 'TRASH', small: true,
+        blocked: machine.is_this ? 'Remove this machine from another one, or leave the session in a terminal' : blocked(),
+      })),
+    divider(),
+    h('div', { class: 'line wraps' }, grow(word('Receive policy', 'medium'), faint('for agents without their own')),
+      policyWaiting(machine, null), policyButton(machine, null, current, label)),
+    machine.agents.map((agent) => agentSettings(machine, agent)));
+}
+
+function agentSettings(machine, agent) {
+  const to = `${agent.name}@${machine.name}`;
+  const { policy, source: from } = agent.policy;
+  const own = from === 'agent';
+  const { word: name } = look('policy', policy);
+  const leaving = isLeaving(hex(machine.id), agent.name);
+  return [
+    h('div', { key: `line ${agent.name}`, class: 'divider' }),
+    h('div', { key: agent.name, class: 'line member wraps' },
+      grow(word(titleOfAgent(agent), 'medium'), faint(to)),
+      isOrchestrator(to) ? orchestratorBadge() : !leaving && orchestratorButton(machine, agent.name),
+      leaving && badge('CLOCK', 'Removal waiting', 'warn'),
+      policyWaiting(machine, agent.name),
+      policyButton(machine, agent.name, own ? policy : null, own ? name : `Inherited (${name})`),
+      restartButton(machine, agent.name),
+      iconButton('X', `Remove ${to} from the swarm`, () => openOverlay(dismissAgent(machine, agent.name)), {
+        blocked: blocked() || (leaving ? 'It is removed when its machine is back' : null),
+      })),
+  ];
+}
+
+// The first choice returns to what is inherited.
+const inherited = (agent) => (agent
+  ? ['Inherit', 'Uses the policy of its machine.']
+  : ['Default', 'Uses Ask, the built-in policy.']);
+
+function policyWaiting(machine, agent) {
+  const waiting = waitingPolicy(hex(machine.id), agent);
+  if (!waiting) return null;
+  const name = waiting.policy ? look('policy', waiting.policy).word : inherited(agent)[0];
+  return badge('CLOCK', `${name} waiting`, 'warn', `It takes effect when ${machine.name} is reachable again`);
+}
+
+function policyButton(machine, agent, current, label) {
+  const whose = agent ? `${agent}@${machine.name}` : machine.name;
+  const options = [[null, ...inherited(agent)],
+    ...['ask', 'auto', 'inbox', 'block'].map((policy) => {
+      const { word: name, about } = look('policy', policy);
+      return [policy, name, about];
+    })];
+  const choose = (policy) => {
+    if (policy === current) return;
+    act({
+      kind: 'policy', path: 'policy',
+      body: { scope: agent ? { agent: { agent, machine: machine.name } } : { machine: machine.name }, policy },
+      change: { change: 'policy', machine: hex(machine.id), agent, policy, whose },
+    });
+  };
+  return menuButton(`policy-${hex(machine.id)}-${agent || ''}`, `Receive policy for ${whose}: ${label}`, label, options, current, choose);
+}
+
+const dismissAgent = (machine, agent) => askFirst(`Remove ${agent}@${machine.name} from the swarm?`,
+  'It stops receiving messages and leaves its teams. The Claude session keeps running and can join again. Its messages stay in the history.',
+  'Remove agent', {
+    kind: 'dismiss', path: 'dismiss', body: { agent: { agent, machine: machine.name } },
+    change: { change: 'dismiss', machine: hex(machine.id), agent },
+  });
+
+const removeMachine = (machine) => askFirst(`Remove ${machine.name} from the session?`,
+  'This cannot be undone. The machine must join again with the password. It keeps what it already received, but gets nothing new.',
+  'Remove machine', { kind: 'remove', machine: machine.name, path: 'remove', body: { machine: machine.name } });
+
+function pinSettings(set) {
+  const edit = (purpose) => () => openOverlay(pinPrompt(purpose));
+  let mark = badge('LOCK_OPEN', 'Not set', 'plain');
+  if (set) mark = isLocked() ? badge('LOCK', 'Set, locked', 'good') : badge('LOCK_OPEN', 'Set, unlocked', 'accent');
+  return card({ key: 'pin' },
+    line(grow(mark), set
+      ? [button('Change', edit('change'), { blocked: blocked() }),
+        button('Remove', edit('remove'), { icon: 'TRASH', blocked: blocked() })]
+      : button('Set a PIN', edit('set'), { icon: 'LOCK', blocked: blocked() })),
+    note('With a PIN, this page asks for it once before you remove machines, pair or remove phones, turn the page off or change storage limits. It locks again 10 minutes after the last use. Paired phones write messages, answer approvals and change policies without it.'));
+}
+
+// As in murmur-core.
+const POPUPS = {
+  simple: 'A notification closes by itself, and a click opens murmur. You see the reason there before you decide.',
+  buttons: 'Notifications have Allow and Deny. Quicker, but easier to press by mistake, and with dunst they open a menu that takes the keyboard.',
+  off: 'No notifications. Agents wait until you open murmur or look at its status bar.',
+};
+
+function popupSettings(current) {
+  const options = [['simple', 'BELL_RINGING', 'Simple'], ['buttons', 'SHIELD_CHECK', 'With buttons'], ['off', 'PROHIBIT', 'Off']];
+  return card({ key: 'popups' },
+    h('div', { class: 'line wraps' }, word('Show them', 'medium'), segmented('Notifications', options, current, (popups) => {
+      if (popups !== current && isOnline()) act({ kind: 'popups', path: 'popups', body: { popups } });
+    })),
+    note(POPUPS[current]));
+}
+
+function pageSettings() {
+  const options = [['dark', 'MOON', 'Dark'], ['light', 'SUN', 'Light'], ['system', 'CIRCLE_HALF', 'System']];
+  return card({ key: 'page' },
+    h('div', { class: 'line wraps' }, word('Theme', 'medium'), segmented('Theme', options, prefs.theme, (theme) => {
+      prefs.theme = theme;
+      savePrefs();
+      applyTheme();
+      draw();
+    })),
+    divider(),
+    h('div', { class: 'line tall-line' }, word('Save files to', 'medium'), word("Your browser's download folder", 'soft')));
+}

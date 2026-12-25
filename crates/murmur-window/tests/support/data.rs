@@ -152,6 +152,7 @@ pub fn empty() -> State {
             problems: vec![],
             orchestrator: None,
             questions: vec![],
+            popups: Default::default(),
         },
         history: vec![],
         pin: None,

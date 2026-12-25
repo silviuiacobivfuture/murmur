@@ -304,6 +304,7 @@ fn status(state: &State) -> Status {
         problems: Vec::new(),
         orchestrator: None,
         questions: vec![],
+        popups: Default::default(),
     }
 }
 

@@ -2,7 +2,7 @@
 
 use std::{fmt, str::FromStr, sync::Arc};
 
-use murmur_core::{Diagnostic, Label};
+use murmur_core::{Diagnostic, Label, Popups};
 use murmur_proto::{EntryId, Moving, Transfer};
 use serde::{Deserialize, Serialize};
 
@@ -97,7 +97,7 @@ pub(super) trait BadgeChannel: Send {
 }
 
 pub(super) trait SystemChannel: Send {
-    fn send(&mut self, notice: &Notice) -> Result<(), DesktopError>;
+    fn send(&mut self, notice: &Notice, popups: Popups) -> Result<(), DesktopError>;
     /// Withdraws an approval request, where the platform allows it.
     fn close(&mut self, message: &EntryId);
     fn check(&mut self) -> Result<(), DesktopError>;

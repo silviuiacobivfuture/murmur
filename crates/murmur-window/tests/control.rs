@@ -7,6 +7,7 @@ mod support;
 
 use eframe::egui::Key;
 use egui_kittest::kittest::Queryable;
+use murmur_core::Popups;
 use murmur_proto::Request;
 use support::{State, data, stage::Stage};
 
@@ -356,7 +357,7 @@ fn with_facts() -> State {
 #[test]
 fn versions_subagents_updates_and_restarts_are_within_reach() {
     let mut stage = Stage::new(Some(with_facts()), SIZE);
-    assert!(stage.shows("· Subagents: 2 Explore"));
+    assert!(stage.shows("Subagents: 2 Explore"));
     stage.ctrl(Key::Num7);
     assert!(stage.shows("murmur 0.1.2") && stage.shows("murmur 0.1.1 or older"));
     stage.click("Update every machine");
@@ -369,4 +370,14 @@ fn versions_subagents_updates_and_restarts_are_within_reach() {
         (count(&stage, is_update), count(&stage, is_restart)),
         (1, 1)
     );
+}
+
+#[test]
+fn notifications_are_chosen_in_the_settings() {
+    let mut stage = Stage::new(Some(with_facts()), (1120.0, 2400.0));
+    stage.ctrl(Key::Num7);
+    assert!(stage.shows(Popups::Simple.about()));
+    stage.click("With buttons");
+    let is_set = |request: &Request| matches!(request, Request::SetPopups { popups } if *popups == Popups::Buttons);
+    assert_eq!(count(&stage, is_set), 1);
 }

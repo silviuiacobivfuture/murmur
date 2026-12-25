@@ -39,7 +39,7 @@ everywhere you want murmur.
     murmur paste                           get the newest shared clip
     murmur approvals                       answer agents that wait for you
     murmur web enable                      check on everything from your phone
-    murmur ui                              open the window (i3)
+    murmur ui                              open murmur, outside i3 in your browser
     murmur doctor                          find problems and how to fix them
 
 `murmur --help` lists the rest, and `murmur explain <code>` explains any error.

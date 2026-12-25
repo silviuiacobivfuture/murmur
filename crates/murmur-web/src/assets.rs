@@ -1,25 +1,67 @@
 //! The page, compiled into the binary.
 
-use crate::respond::{Response, bytes};
+use crate::respond::{Response, bytes, cached};
 
-/// One script, so that the page needs few round trips. The order matters only
-/// for `start.js`, which runs the page.
+/// One script, so that the page needs few round trips. Its files have the same
+/// parts as the window's. Only `dom.js` must be first and `start.js`, which runs
+/// the page, last.
 const SCRIPT: &str = concat!(
     include_str!("../page/dom.js"),
-    include_str!("../page/words.js"),
+    include_str!("../page/text.js"),
+    include_str!("../page/icons.js"),
+    include_str!("../page/look.js"),
+    include_str!("../page/prefs.js"),
     include_str!("../page/net.js"),
-    include_str!("../page/pending.js"),
-    include_str!("../page/flock.js"),
-    include_str!("../page/now.js"),
-    include_str!("../page/log.js"),
-    include_str!("../page/sheet.js"),
-    include_str!("../page/pair.js"),
+    include_str!("../page/model.js"),
+    include_str!("../page/history.js"),
+    include_str!("../page/names.js"),
+    include_str!("../page/threads.js"),
+    include_str!("../page/outbox.js"),
+    include_str!("../page/action.js"),
+    include_str!("../page/results.js"),
+    include_str!("../page/upload.js"),
+    include_str!("../page/files.js"),
+    include_str!("../page/kit/kit.js"),
+    include_str!("../page/kit/controls.js"),
+    include_str!("../page/kit/menu.js"),
+    include_str!("../page/kit/tip.js"),
+    include_str!("../page/keys.js"),
+    include_str!("../page/shell.js"),
+    include_str!("../page/unpaired.js"),
+    include_str!("../page/views/overview.js"),
+    include_str!("../page/views/conversations.js"),
+    include_str!("../page/views/messages.js"),
+    include_str!("../page/views/message.js"),
+    include_str!("../page/views/composer.js"),
+    include_str!("../page/views/clipboard.js"),
+    include_str!("../page/views/transfers.js"),
+    include_str!("../page/views/teams.js"),
+    include_str!("../page/views/waiting.js"),
+    include_str!("../page/views/questions.js"),
+    include_str!("../page/views/approvals.js"),
+    include_str!("../page/views/fleet.js"),
+    include_str!("../page/views/settings.js"),
+    include_str!("../page/views/mobile.js"),
+    include_str!("../page/views/storage.js"),
+    include_str!("../page/overlays/overlays.js"),
+    include_str!("../page/overlays/confirm.js"),
+    include_str!("../page/overlays/finder.js"),
+    include_str!("../page/overlays/help.js"),
+    include_str!("../page/overlays/pair.js"),
+    include_str!("../page/overlays/pin.js"),
+    include_str!("../page/overlays/rename.js"),
+    include_str!("../page/overlays/team.js"),
     include_str!("../page/start.js"),
 );
 const STYLE: &str = concat!(
-    include_str!("../page/base.css"),
-    include_str!("../page/parts.css")
+    include_str!("../page/style/theme.css"),
+    include_str!("../page/style/kit.css"),
+    include_str!("../page/style/shell.css"),
+    include_str!("../page/style/views.css"),
+    include_str!("../page/style/touch.css"),
 );
+/// The window's font, made smaller by `tools/assets.py`.
+const FONT: &[u8] = include_bytes!("../page/sans.woff");
 
 pub(crate) fn find(path: &str) -> Option<Response> {
     Some(match path {
@@ -29,6 +71,7 @@ pub(crate) fn find(path: &str) -> Option<Response> {
         ),
         "/page.js" => bytes("text/javascript; charset=utf-8", SCRIPT),
         "/page.css" => bytes("text/css; charset=utf-8", STYLE),
+        "/sans.woff" => cached(bytes("font/woff", FONT)),
         "/icon.svg" => bytes("image/svg+xml", include_str!("../page/icon.svg")),
         "/icon.png" => bytes("image/png", &include_bytes!("../page/icon.png")[..]),
         "/manifest.webmanifest" => bytes(
@@ -42,6 +85,7 @@ pub(crate) fn find(path: &str) -> Option<Response> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::path::{Path, PathBuf};
 
     #[test]
     fn the_whole_page_stays_small() {
@@ -49,20 +93,46 @@ mod tests {
         let icons = include_str!("../page/icon.svg").len()
             + include_bytes!("../page/icon.png").len()
             + include_str!("../page/manifest.webmanifest").len();
-        assert!(page + icons < 100_000, "{} bytes", page + icons);
+        assert!(page + icons < 300_000, "{} bytes", page + icons);
+        // Browsers keep it, so it is loaded once.
+        assert!(FONT.len() < 200_000, "{} bytes", FONT.len());
+    }
+
+    fn files(folder: &Path) -> Vec<PathBuf> {
+        let entries = std::fs::read_dir(folder).unwrap();
+        let paths = entries.map(|entry| entry.unwrap().path());
+        paths
+            .flat_map(|path| match path.is_dir() {
+                true => files(&path),
+                false => vec![path],
+            })
+            .collect()
     }
 
     #[test]
     fn page_files_follow_the_line_limit_and_never_write_markup() {
-        let folder = concat!(env!("CARGO_MANIFEST_DIR"), "/page");
-        for file in std::fs::read_dir(folder).unwrap() {
-            let path = file.unwrap().path();
+        let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("page");
+        for path in files(&folder) {
             let Ok(text) = std::fs::read_to_string(&path) else {
                 continue;
             };
             assert!(text.lines().count() <= 400, "{}", path.display());
             for banned in ["innerHTML", "outerHTML", "insertAdjacentHTML", "eval("] {
                 assert!(!text.contains(banned), "{}: {banned}", path.display());
+            }
+        }
+    }
+
+    #[test]
+    fn every_page_file_is_served() {
+        let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("page");
+        for path in files(&folder) {
+            let kind = path.extension().and_then(|kind| kind.to_str());
+            let text = std::fs::read_to_string(&path).unwrap_or_default();
+            match kind {
+                Some("js") => assert!(SCRIPT.contains(&text), "{}", path.display()),
+                Some("css") => assert!(STYLE.contains(&text), "{}", path.display()),
+                _ => {}
             }
         }
     }

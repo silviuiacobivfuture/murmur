@@ -1,4 +1,5 @@
-//! Murmur's mobile page and the small HTTP server behind it.
+//! Murmur's mobile page and the small HTTP server behind it. The page looks and
+//! works like the window (`murmur-window`), and has the same parts.
 //!
 //! The daemon keeps one [`Phones`] for as long as it runs, and a [`Server`]
 //! while the page is turned on. The server is an ordinary client of the daemon:
@@ -6,7 +7,8 @@
 //!
 //! - `phones`, `codes`: which phones are paired, and how one becomes paired.
 //! - `gate`: checks made before any request is answered.
-//! - `routes`, `api`, `live`, `download`: the requests themselves.
+//! - `routes`, `api`, `history`, `owner`, `live`: the requests themselves.
+//! - `download`, `upload`: files, through private folders that are cleaned up.
 //! - `hub`: one subscription to the daemon, shared by all open pages.
 
 mod api;
@@ -16,13 +18,16 @@ mod daemon;
 mod download;
 mod error;
 mod gate;
+mod history;
 mod hub;
 mod limits;
 mod live;
+mod owner;
 mod phones;
 mod respond;
 mod routes;
 mod server;
+mod upload;
 
 pub use error::WebError;
 pub use phones::{Phone, PhoneStore, Phones};

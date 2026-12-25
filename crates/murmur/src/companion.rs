@@ -92,6 +92,8 @@ async fn follow(news: &mpsc::Sender<News>) -> Result<(), ClientError> {
         .map(|item| item.timestamp);
     let mut status = ask_status(&mut client).await?;
     loop {
+        // First, since it says how to notify.
+        send(News::Status(Box::new(status.clone())))?;
         for item in status.approvals.iter().chain(&status.questions) {
             if known.insert(item.id) {
                 send(News::Activity(Box::new(Activity::ApprovalNeeded(
@@ -99,7 +101,6 @@ async fn follow(news: &mpsc::Sender<News>) -> Result<(), ClientError> {
                 ))))?;
             }
         }
-        send(News::Status(Box::new(status)))?;
         status = loop {
             match stream.next().await? {
                 Reply::Activity(Activity::StatusChanged) => break ask_status(&mut client).await?,
@@ -157,7 +158,8 @@ fn show(incoming: &mpsc::Receiver<News>, runtime: &tokio::runtime::Handle) {
         match news {
             News::Status(status) => {
                 notifier.set_status(&status);
-                let open: HashSet<_> = status.approvals.iter().map(|item| item.id).collect();
+                let open = status.approvals.iter().chain(&status.questions);
+                let open: HashSet<_> = open.map(|item| item.id).collect();
                 for answered in waiting.difference(&open) {
                     notifier.answered(answered);
                 }
@@ -167,9 +169,7 @@ fn show(incoming: &mpsc::Receiver<News>, runtime: &tokio::runtime::Handle) {
                 let _ = notifier.answer(&item);
             }
             News::Activity(activity) => {
-                if let Activity::ApprovalNeeded(item) = &*activity
-                    && matches!(item.event, Event::Message(_))
-                {
+                if let Activity::ApprovalNeeded(item) = &*activity {
                     waiting.insert(item.id);
                 }
                 notifier.set_cursor(Settings::load().cursor);
@@ -196,7 +196,7 @@ fn options() -> Options {
         display: None,
         cursor: Settings::load().cursor,
         folder: notices(),
-        window: murmur_window::i3_is_running().then(|| Arc::new(open_window) as OpenWindow),
+        window: Some(Arc::new(open_window) as OpenWindow),
     }
 }
 

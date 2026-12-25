@@ -149,10 +149,11 @@ fn agent_row(app: &mut App, ui: &mut Ui, machine: &MachineInfo, agent: &AgentInf
     let title = model::title(agent);
     let state = look::agent(agent.status, machine.online);
     let policy = look::policy(agent.policy.policy);
+    let running = fleet::subagents(machine, agent);
     let name = format!("{title}, {address}, {}", state.word);
     let line = Row {
         id: Id::unique(("agent", &address)),
-        height: 72.0,
+        height: if running.is_some() { 90.0 } else { 72.0 },
         selected: false,
         bleed: 10.0,
         name: &name,
@@ -188,12 +189,13 @@ fn agent_row(app: &mut App, ui: &mut Ui, machine: &MachineInfo, agent: &AgentInf
                     let small = theme::regular(theme::SMALL);
                     let doing = format!("{} for {lasting}", state.word);
                     kit::text(ui, doing, theme::medium(theme::SMALL), Some(state.tone));
-                    if let Some(some) = fleet::subagents(machine, agent) {
-                        let some = format!("· Subagents: {some}");
-                        kit::text(ui, some, small.clone(), Some(Tone::Accent));
-                    }
                     kit::text(ui, format!("· {activity}"), small, Some(Tone::Plain));
                 });
+                if let Some(running) = &running {
+                    let running = format!("Subagents: {running}");
+                    let small = theme::regular(theme::SMALL);
+                    kit::text(ui, running, small, Some(Tone::Accent));
+                }
             });
         });
     };

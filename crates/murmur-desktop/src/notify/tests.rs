@@ -60,7 +60,7 @@ impl BadgeChannel for Fake {
 }
 
 impl SystemChannel for Fake {
-    fn send(&mut self, notice: &Notice) -> Result<(), DesktopError> {
+    fn send(&mut self, notice: &Notice, _: Popups) -> Result<(), DesktopError> {
         self.check_system()?;
         self.log().system.push(notice.clone());
         Ok(())
@@ -178,6 +178,7 @@ fn status() -> Status {
         problems: Vec::new(),
         orchestrator: None,
         questions: vec![],
+        popups: Default::default(),
     }
 }
 
@@ -250,6 +251,31 @@ fn approvals_always_use_a_system_notification() {
 
     s.notifier.answered(&ID);
     assert_eq!(s.fake.log().closed, [ID]);
+}
+
+#[test]
+fn popups_can_be_turned_off_or_get_buttons() {
+    let mut s = setup();
+    let approval = Activity::ApprovalNeeded(item());
+    for (popups, count, how) in [
+        (Popups::Simple, 1, "Click to answer it in murmur."),
+        (Popups::Buttons, 2, "Allow or deny it here or in murmur."),
+        (Popups::Off, 2, "Allow or deny it here or in murmur."),
+    ] {
+        let status = Status { popups, ..status() };
+        s.notifier.set_status(&status);
+        let used = s.notifier.notify(&approval).unwrap();
+        // It is never lost.
+        let last = match popups {
+            Popups::Off => Channel::NextCommand,
+            _ => Channel::SystemNotification,
+        };
+        assert_eq!(used, [Channel::CursorBadge, last]);
+        assert_eq!(s.fake.log().system.len(), count);
+        assert!(s.fake.log().system[count - 1].body.ends_with(how));
+    }
+    let report = s.notifier.report();
+    assert!(report[1].fix.contains("murmur config set notifications"));
 }
 
 #[test]

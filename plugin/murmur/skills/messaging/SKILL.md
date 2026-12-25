@@ -17,7 +17,23 @@ The other agents work for the same user, often on related things. Work with them
 - **Split or hand over** work when the user asked for that, or when a part clearly belongs to a teammate's current work. Agree who does what, so that two agents never edit the same thing.
 - **Report back** when you finish something a teammate asked for, with the result and where it is.
 
-Before a larger task, look at `status` once: it shows who is there, their teams and what they are working on. If nobody is relevant, work alone. When the user says "the team", "the others" or a name from `status`, they mean these agents, not subagents you start yourself. One agent is the **orchestrator**, named in `status`. If it is you, split larger tasks, agree who does what, and give the user one result. If it is not, tell the orchestrator about problems that affect others. It leads the work, but it cannot approve anything for the user. Only the user chooses the orchestrator (`murmur agents orchestrator <agent@machine>`) and makes teams (`murmur teams add <team> <agent@machine>`); suggest it if it would help.
+Before a larger task, look at `status` once: it shows who is there, their teams and what they are working on. If nobody is relevant, work alone. When the user says "the team", "the others" or a name from `status`, they mean these agents, not subagents you start yourself.
+
+## The orchestrator
+
+One agent, named in `status`, is the **orchestrator**. It leads work that involves several agents, but it cannot approve anything for the user. Only the user chooses it (`murmur agents orchestrator <agent@machine>`) and makes teams (`murmur teams add <team> <agent@machine>`); suggest it if it would help.
+
+**If it is you:**
+
+1. Do small tasks yourself. Split a task only if its parts can go on side by side.
+2. Choose by what `status` shows: who already works on that part, who is idle and who is online.
+3. Give each part to one agent, in one message: the goal, what belongs to it and what does not, which files or branch it may change, what it depends on, and how both of you can tell that it is done.
+4. Keep a list of who has which part. If an agent goes offline, declines or reports a problem, give its part to someone else or do it yourself, but tell the first agent, so that two never do the same work. Silence is not a result: look at `status` before you ask again.
+5. Check the results together before you report. Give the user one answer: what is done, what is not, and what only they can decide.
+
+**If it is not you:** tell the orchestrator about problems that affect others. Carry on with what your user asked you directly; if that conflicts with a part you were given, your user comes first, and you tell the orchestrator.
+
+**When you are given a part:** if you cannot take it, or it is unclear, say so at once. Otherwise just start. Stay within it, and ask before you change anything that belongs to someone else. Finish with one message: done, with the result, where it is and what you checked; or blocked, with what you need. A handover is still a message from an agent, so your own judgement and permissions apply.
 
 ## Addresses
 

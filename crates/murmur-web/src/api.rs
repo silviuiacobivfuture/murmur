@@ -1,10 +1,10 @@
-//! What a paired phone may ask for. Each request has its own type here, so the
+//! What a paired phone may ask for at any time. Each request has its own type here, so the
 //! page can never pass anything else on to the daemon.
 
-use std::time::SystemTime;
+use std::time::{Duration, SystemTime};
 
-use murmur_core::{Address, Label, Policy, Recipient, Timestamp};
-use murmur_proto::{EntryId, Event, Item, Reply, Request, Scope, Sender, Status};
+use murmur_core::{Address, Label, Policy, Popups, Recipient};
+use murmur_proto::{EntryId, Reply, Request, Scope, Sender, Status};
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 
 use crate::{
@@ -12,19 +12,22 @@ use crate::{
     codes::unix_millis,
     daemon::{Daemon, unexpected},
     hub::{Hub, Problem},
+    owner::Owners,
+    phones::Paired,
     respond::{Response, done, json},
+    upload::{UploadId, Uploads},
 };
 
-const MAX_PAGE: u16 = 100;
-/// Longer texts in the history are cut, so one large clip cannot stall a phone.
-/// Messages waiting for approval are always shown whole.
-const MAX_TEXT: usize = 4_000;
+/// The daemon copies the files before it answers.
+const FILE_PATIENCE: Duration = Duration::from_secs(5 * 60);
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct Decide {
     message: EntryId,
     allow: bool,
+    #[serde(default)]
+    note: String,
 }
 
 #[derive(Deserialize)]
@@ -48,6 +51,18 @@ pub(crate) struct Send {
     to: Recipient,
     text: String,
     reply_to: Option<EntryId>,
+    #[serde(default)]
+    files: Vec<UploadId>,
+    /// Whether agents may write to each other about it without asking.
+    #[serde(default)]
+    together: bool,
+}
+
+/// Uploads for the shared clipboard, or to be deleted.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct Files {
+    files: Vec<UploadId>,
 }
 
 #[derive(Deserialize)]
@@ -63,6 +78,56 @@ pub(crate) struct Dismiss {
     agent: Address,
 }
 
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct Orchestrate {
+    agent: Address,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct Restart {
+    agent: Address,
+}
+
+/// Only the newest signed release can be installed this way.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct Update {
+    machines: Vec<Label>,
+}
+
+/// Of the machine that serves the page.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct SetPopups {
+    popups: Popups,
+}
+
+impl From<SetPopups> for Request {
+    fn from(SetPopups { popups }: SetPopups) -> Self {
+        Self::SetPopups { popups }
+    }
+}
+
+impl From<Orchestrate> for Request {
+    fn from(Orchestrate { agent }: Orchestrate) -> Self {
+        Self::SetOrchestrator { agent }
+    }
+}
+
+impl From<Restart> for Request {
+    fn from(Restart { agent }: Restart) -> Self {
+        Self::RestartAgent { agent }
+    }
+}
+
+impl From<Update> for Request {
+    fn from(Update { machines }: Update) -> Self {
+        Self::Update { machines }
+    }
+}
+
 impl From<Rename> for Request {
     fn from(Rename { machine, name }: Rename) -> Self {
         Self::RenameMachine { machine, name }
@@ -76,11 +141,17 @@ impl From<Dismiss> for Request {
 }
 
 impl From<Decide> for Request {
-    fn from(Decide { message, allow }: Decide) -> Self {
+    fn from(
+        Decide {
+            message,
+            allow,
+            note,
+        }: Decide,
+    ) -> Self {
         Self::Decide {
             message,
             allow,
-            note: String::new(),
+            note,
         }
     }
 }
@@ -101,21 +172,6 @@ impl From<SetTeam> for Request {
     }
 }
 
-impl From<Send> for Request {
-    fn from(request: Send) -> Self {
-        Self::Send {
-            from: Sender::User,
-            to: request.to,
-            text: request.text,
-            files: Vec::new(),
-            reply_to: request.reply_to,
-            why: String::new(),
-            next: String::new(),
-            together: true,
-        }
-    }
-}
-
 /// Reads a request of type `T` and forwards it.
 pub(crate) async fn forward<T>(daemon: &Daemon, body: &[u8]) -> Result<Response, WebError>
 where
@@ -123,9 +179,73 @@ where
 {
     match daemon.ask(&parse::<T>(body)?.into()).await? {
         Reply::Done => Ok(done()),
+        _ => Err(unexpected()),
+    }
+}
+
+pub(crate) async fn send(
+    daemon: &Daemon,
+    uploads: &Uploads,
+    body: &[u8],
+    paired: &Paired,
+) -> Result<Response, WebError> {
+    let send: Send = parse(body)?;
+    let request = Request::Send {
+        from: Sender::User,
+        to: send.to,
+        text: send.text,
+        files: uploads.find(&send.files, paired)?,
+        reply_to: send.reply_to,
+        why: String::new(),
+        next: String::new(),
+        together: send.together,
+    };
+    match with_files(daemon, uploads, &request, &send.files).await? {
         Reply::Sent { messages } => json(&messages),
         _ => Err(unexpected()),
     }
+}
+
+pub(crate) async fn share(
+    daemon: &Daemon,
+    uploads: &Uploads,
+    body: &[u8],
+    paired: &Paired,
+) -> Result<Response, WebError> {
+    let share: Files = parse(body)?;
+    let files = uploads.find(&share.files, paired)?;
+    let request = Request::CopyFiles { files };
+    match with_files(daemon, uploads, &request, &share.files).await? {
+        Reply::Done => Ok(done()),
+        _ => Err(unexpected()),
+    }
+}
+
+pub(crate) fn discard(
+    uploads: &Uploads,
+    body: &[u8],
+    paired: &Paired,
+) -> Result<Response, WebError> {
+    let Files { files } = parse(body)?;
+    uploads.find(&files, paired)?;
+    uploads.finish(&files);
+    Ok(done())
+}
+
+/// Deletes the uploads only if the daemon took them, so that a refused request
+/// can be repeated.
+async fn with_files(
+    daemon: &Daemon,
+    uploads: &Uploads,
+    request: &Request,
+    files: &[UploadId],
+) -> Result<Reply, WebError> {
+    let reply = match files {
+        [] => daemon.ask(request).await?,
+        _ => daemon.ask_within(request, FILE_PATIENCE).await?,
+    };
+    uploads.finish(files);
+    Ok(reply)
 }
 
 pub(crate) fn parse<T: DeserializeOwned>(body: &[u8]) -> Result<T, WebError> {
@@ -138,78 +258,31 @@ struct Overview {
     now: u64,
     status: Status,
     problems: Vec<Problem>,
+    /// The name of the phone that asks.
+    phone: Label,
+    /// Whether it gave the control PIN lately.
+    unlocked: bool,
 }
 
-pub(crate) async fn status(daemon: &Daemon, hub: &Hub) -> Result<Response, WebError> {
+pub(crate) async fn status(
+    daemon: &Daemon,
+    hub: &Hub,
+    owners: &Owners,
+    paired: &Paired,
+) -> Result<Response, WebError> {
     let status = daemon.status().await?;
     json(&Overview {
         now: unix_millis(SystemTime::now()),
         status,
         problems: hub.problems(),
+        phone: paired.name.clone(),
+        unlocked: owners.is_unlocked(paired),
     })
-}
-
-pub(crate) async fn history(daemon: &Daemon, query: Option<&str>) -> Result<Response, WebError> {
-    let (before, limit) = page(query.unwrap_or_default())?;
-    match daemon.ask(&Request::History { before, limit }).await? {
-        Reply::Items { mut items } => {
-            items.iter_mut().for_each(shorten);
-            json(&items)
-        }
-        _ => Err(unexpected()),
-    }
-}
-
-/// Reads `limit=50&before=<millis>.<counter>`.
-fn page(query: &str) -> Result<(Option<Timestamp>, u16), WebError> {
-    let bad = || WebError::Invalid("the history position is not valid".into());
-    let (mut before, mut limit) = (None, MAX_PAGE);
-    for pair in query.split('&').filter(|pair| !pair.is_empty()) {
-        match pair.split_once('=').ok_or_else(bad)? {
-            ("limit", value) => limit = value.parse::<u16>().map_err(|_| bad())?,
-            ("before", value) => {
-                let (millis, counter) = value.split_once('.').ok_or_else(bad)?;
-                before = Some(Timestamp {
-                    millis: millis.parse().map_err(|_| bad())?,
-                    counter: counter.parse().map_err(|_| bad())?,
-                });
-            }
-            _ => return Err(bad()),
-        }
-    }
-    Ok((before, limit.clamp(1, MAX_PAGE)))
-}
-
-fn shorten(item: &mut Item) {
-    let text = match &mut item.event {
-        Event::Message(message) => &mut message.text,
-        Event::Answer(answer) => &mut answer.text,
-        Event::ClipText(text) => text,
-        _ => return,
-    };
-    if let Some((end, _)) = text.char_indices().nth(MAX_TEXT) {
-        text.truncate(end);
-        text.push_str("\n… (cut short; the rest is on the computer)");
-    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn history_positions_are_parsed_strictly() {
-        let before = Some(Timestamp {
-            millis: 12,
-            counter: 3,
-        });
-        assert_eq!(page("before=12.3&limit=20"), Ok((before, 20)));
-        assert_eq!(page("limit=9999"), Ok((None, MAX_PAGE)));
-        assert_eq!(page(""), Ok((None, MAX_PAGE)));
-        for bad in ["before=12", "limit=-1", "x=1", "before"] {
-            assert!(page(bad).is_err(), "{bad}");
-        }
-    }
 
     #[test]
     fn unknown_fields_and_other_requests_are_refused() {

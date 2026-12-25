@@ -9,6 +9,7 @@ use std::{
     time::Duration,
 };
 
+use murmur_core::Popups;
 use murmur_proto::EntryId;
 use zbus::{
     Proxy, Variant, block_on, connection,
@@ -31,10 +32,11 @@ impl From<zbus::Error> for DesktopError {
     }
 }
 
-/// Approval requests on screen, by the service's number for them.
-type Open = Arc<Mutex<HashMap<u32, EntryId>>>;
+/// Our notifications on screen, by the service's number for them, with the
+/// approval that each asks for.
+type Open = Arc<Mutex<HashMap<u32, Option<EntryId>>>>;
 
-fn lock(open: &Open) -> MutexGuard<'_, HashMap<u32, EntryId>> {
+fn lock(open: &Open) -> MutexGuard<'_, HashMap<u32, Option<EntryId>>> {
     open.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
@@ -44,7 +46,7 @@ struct Link {
     markup: bool,
     actions: bool,
     /// It has no buttons. Several actions open a menu that takes the keyboard,
-    /// but a single one runs directly.
+    /// but `default` runs directly.
     is_dunst: bool,
 }
 
@@ -121,7 +123,7 @@ impl System {
         })
     }
 
-    fn send(&mut self, notice: &Notice) -> Result<u32, DesktopError> {
+    fn send(&mut self, notice: &Notice, popups: Popups) -> Result<u32, DesktopError> {
         let has_window = self.window.is_some();
         let link = self.link(true)?;
         let body = if link.markup {
@@ -129,19 +131,21 @@ impl System {
         } else {
             notice.body.clone()
         };
-        let asks = notice.approval.is_some();
-        let actions: &[&str] = if asks && link.actions {
-            if link.is_dunst && has_window {
-                &["default", "Answer in murmur"]
-            } else {
-                &["allow", "Allow", "deny", "Deny"]
-            }
-        } else {
-            &[]
-        };
+        let decides = notice.approval.is_some() && popups == Popups::Buttons;
+        let mut actions = Vec::new();
+        // dunst runs this one at once if there are others, so they need a menu.
+        if has_window && !(decides && link.is_dunst) {
+            actions.extend(["default", "Open murmur"]);
+        }
+        if decides {
+            actions.extend(["allow", "Allow", "deny", "Deny"]);
+        }
+        if !link.actions {
+            actions.clear();
+        }
         // Long enough to answer, but it must not cover the screen until then:
         // the question also waits in the window and in the status bar.
-        let timeout = if asks { QUESTION } else { -1 };
+        let timeout = if notice.asks { QUESTION } else { -1 };
         let hints = HashMap::from([
             ("urgency", Variant::from(1u8)),
             ("desktop-entry", Variant::from("murmur")),
@@ -161,18 +165,16 @@ impl System {
 }
 
 impl SystemChannel for System {
-    fn send(&mut self, notice: &Notice) -> Result<(), DesktopError> {
-        let number = match System::send(self, notice) {
+    fn send(&mut self, notice: &Notice, popups: Popups) -> Result<(), DesktopError> {
+        let number = match System::send(self, notice, popups) {
             Ok(number) => number,
             Err(_) => {
                 // The service may have restarted since the last time.
                 self.link = None;
-                System::send(self, notice)?
+                System::send(self, notice, popups)?
             }
         };
-        if let Some(message) = notice.approval {
-            lock(&self.open).insert(number, message);
-        }
+        lock(&self.open).insert(number, notice.approval);
         Ok(())
     }
 
@@ -181,10 +183,10 @@ impl SystemChannel for System {
             let mut open = lock(&self.open);
             let numbers = open
                 .iter()
-                .filter(|(_, shown)| *shown == message)
+                .filter(|(_, shown)| shown.as_ref() == Some(message))
                 .map(|(number, _)| *number)
                 .collect();
-            open.retain(|_, shown| shown != message);
+            open.retain(|_, shown| shown.as_ref() != Some(message));
             numbers
         };
         if let Some(link) = &self.link {
@@ -257,7 +259,7 @@ fn listen(
                     };
                     // Numbers of other programs' notifications arrive as well.
                     let message = lock(open).remove(&number);
-                    if let Some(message) = message {
+                    if let Some(Some(message)) = message {
                         decide(Decision { message, allow });
                     }
                 }

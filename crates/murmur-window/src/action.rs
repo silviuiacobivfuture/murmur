@@ -2,7 +2,7 @@
 
 use std::path::PathBuf;
 
-use murmur_core::{Address, Label, Recipient};
+use murmur_core::{Address, Label, Popups, Recipient};
 use murmur_proto::{Delivery, EntryId, Failure, Reply};
 
 use crate::{look, outbox::Change, text};
@@ -32,6 +32,7 @@ pub enum Action {
     Save(String),
     ShareFiles(u64),
     Web(bool),
+    Popups(Popups),
     Pair,
     Revoke(Label),
     RemoveMachine(Label),
@@ -67,6 +68,7 @@ impl Action {
             Self::Team { team, .. } => format!("Team @{team} was not changed"),
             Self::Save(name) => format!("{name} was not saved"),
             Self::ShareFiles(_) => "The files were not put on the clipboard".into(),
+            Self::Popups(_) => "The notifications are unchanged".into(),
             Self::Web(true) => "The mobile page was not turned on".into(),
             Self::Web(false) => "The mobile page was not turned off".into(),
             Self::Pair => "No pairing code was created".into(),
@@ -111,6 +113,7 @@ impl Action {
                 "Put {} on the shared clipboard",
                 text::plural(*count, "file", "files")
             ),
+            Self::Popups(popups) => format!("Notifications: {popups}"),
             Self::Web(true) => "The mobile page is on".into(),
             Self::Web(false) => "The mobile page is off".into(),
             Self::Pair => "Pairing code created".into(),

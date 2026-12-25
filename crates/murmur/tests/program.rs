@@ -290,6 +290,59 @@ fn the_added_commands_explain_themselves() {
     assert_eq!(fs::read_to_string(&settings).unwrap(), "{");
 }
 
+/// Outside i3, murmur is a page in the browser.
+#[test]
+fn murmur_opens_in_the_browser() {
+    let mut home = Home::new();
+    home.start();
+    let refused = |home: &Home, arguments: &[&str], code: &str| {
+        let output = home.run(arguments, "");
+        let said = text(&output.stderr);
+        assert!(said.contains(code), "{arguments:?}: {said}");
+    };
+    refused(&home, &["ui"], "ui.no_session");
+    let setup = [
+        "setup",
+        "--create",
+        "home",
+        "--machine",
+        "desk",
+        "--password-stdin",
+        "--no-autostart",
+        "--no-pin",
+        "--yes",
+    ];
+    home.ok(&setup, "correct horse battery\n");
+    // A click must not make this machine reachable.
+    refused(&home, &["ui", "--notify"], "ui.page_off");
+    assert!(home.json(&["web", "--json"])["web"].is_null());
+
+    let browser = home.folder.path().join("bin/browser");
+    fs::write(&browser, "#!/bin/sh\necho \"$1\" > opened\n").unwrap();
+    fs::set_permissions(&browser, fs::Permissions::from_mode(0o755)).unwrap();
+    let mut command = home.command(&["ui"]);
+    let output = command.env("MURMUR_BROWSER", &browser).output().unwrap();
+    assert!(output.status.success(), "{}", text(&output.stderr));
+    let opened = fs::read_to_string(home.folder.path().join("opened")).unwrap();
+    assert!(
+        opened.contains("/#pair=") && opened.ends_with("&name=desk-browser\n"),
+        "{opened}"
+    );
+    assert!(home.json(&["web", "--json"])["web"].is_string());
+
+    home.ok(&["config", "set", "notifications", "off"], "");
+    let settings = home.json(&["config", "--json"]);
+    assert_eq!(
+        (&settings["notifications"], &settings["cursor"]),
+        (&json!("off"), &json!("all"))
+    );
+    refused(
+        &home,
+        &["config", "set", "cursor", "simple"],
+        "config.value",
+    );
+}
+
 #[test]
 fn updating_refuses_a_program_that_cargo_built() {
     let home = Home::new();

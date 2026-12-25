@@ -9,6 +9,7 @@ pub mod message;
 pub mod messages;
 pub mod mobile;
 pub mod overview;
+pub mod popups;
 pub mod questions;
 pub mod settings;
 pub mod teams;

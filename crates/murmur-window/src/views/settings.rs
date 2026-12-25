@@ -50,6 +50,12 @@ pub fn show(app: &mut App, ui: &mut Ui) {
             "Stops agents with shell access from acting as you.",
         );
         kit::card(ui, |ui| control_pin(app, ui, status.pin_set));
+        section(
+            ui,
+            "Notifications",
+            "How this machine tells you that an agent needs you.",
+        );
+        kit::card(ui, |ui| super::popups::show(app, ui, status.popups));
         section(ui, "This window", "");
         kit::card(ui, |ui| window(app, ui));
         ui.add_space(8.0);

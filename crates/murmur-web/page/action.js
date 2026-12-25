@@ -1,0 +1,109 @@
+// Things the user asked for, and how their results are described.
+//
+// An action has a kind, what its texts need, and the request: a path and a body.
+
+const MAX_PROBLEMS = 20;
+
+// The last result, and every error until it is dismissed.
+const notices = { done: null, problems: [] };
+
+function addDone(text) {
+  notices.done = { text, at: now() };
+  say(text);
+}
+
+function addProblem(title, failure, time) {
+  const text = (problem) => [problem.title, problem.code, problem.message, problem.why].join('\n');
+  const { code, message, why, fix } = failure;
+  const problem = { title, code, message, why, fix, at: time || 0 };
+  const known = notices.problems.find((other) => text(other) === text(problem));
+  // Every status repeats the ones that the server remembers.
+  if (known && time && known.at >= time) return;
+  // The same problem again says nothing new.
+  notices.problems = [problem, ...notices.problems.filter((other) => other !== known)].slice(0, MAX_PROBLEMS);
+  if (!known) say(title);
+}
+
+function dismissProblem() {
+  const [first] = notices.problems.splice(0, 1);
+  if (first && first.at > prefs.seen) {
+    prefs.seen = first.at;
+    savePrefs();
+  }
+  draw();
+}
+
+// What failed, as the start of the error.
+function failedText(action) {
+  switch (action.kind) {
+    case 'send': return `The message to ${action.to} was not sent. Your text is kept`;
+    case 'decide': return `The message from ${action.change.from} was not answered`;
+    case 'answer': return `${action.agent} did not get your answer. Your text is kept`;
+    case 'update': return action.machine ? `${action.machine} was not asked to update` : 'The machines were not asked to update';
+    case 'popups': return 'The notifications are unchanged';
+    case 'restart': return `${action.agent} was not restarted`;
+    case 'orchestrator': return `${action.agent} did not become the orchestrator`;
+    case 'policy': return `The policy of ${action.change.whose} was not changed`;
+    case 'dismiss': return `${action.change.agent} was not removed`;
+    case 'rename': return `${action.from} was not renamed`;
+    case 'team': return `Team @${action.team} was not changed`;
+    case 'share': return 'The files were not put on the clipboard';
+    case 'page': return `The mobile page was not turned ${action.on ? 'on' : 'off'}`;
+    case 'pair': return 'No pairing code was created';
+    case 'revoke': return `${action.phone} was not removed`;
+    case 'remove': return `${action.machine} was not removed`;
+    case 'limits': return 'The storage limits are unchanged';
+    case 'unlock': return 'The page stays locked';
+    default: return 'The PIN is unchanged';
+  }
+}
+
+const PIN_DONE = { set: 'Control PIN set', change: 'Control PIN changed', remove: 'Control PIN removed' };
+
+function doneText(action, reply) {
+  const { change } = action;
+  switch (action.kind) {
+    case 'send': return sentText(action.to, reply);
+    case 'decide': return `${change.allow ? 'Allowed' : 'Denied'} the message from ${change.from}`;
+    case 'answer': return `Answered ${action.agent}`;
+    case 'update': return `Asked ${action.machine || 'every machine'} to update`;
+    case 'popups': return `Notifications: ${action.body.popups}`;
+    case 'restart': return `Restarting ${action.agent}`;
+    case 'orchestrator': return `${action.agent} is the orchestrator now`;
+    case 'policy': {
+      const word = change.policy ? look('policy', change.policy).word : 'inherited';
+      return `Policy of ${change.whose}: ${word.toLowerCase()}`;
+    }
+    case 'dismiss': return `Removed ${change.agent} from the swarm`;
+    case 'rename': return `Renamed ${action.from} to ${action.to}`;
+    case 'team': return action.member
+      ? `Added ${action.agent} to @${action.team}`
+      : `Removed ${action.agent} from @${action.team}`;
+    case 'share': return `Put ${plural(action.count, 'file', 'files')} on the shared clipboard`;
+    case 'page': return `The mobile page is ${action.on ? 'on' : 'off'}`;
+    case 'revoke': return `Removed the phone ${action.phone}`;
+    case 'remove': return `Removed ${action.machine} from the session`;
+    case 'limits': return 'Storage limits changed';
+    case 'unlock': return 'Unlocked';
+    default: return PIN_DONE[action.pin];
+  }
+}
+
+function sentText(to, messages) {
+  if (!messages.length) return `Nobody received it: ${to} has no members`;
+  const word = (state) => look('delivery', state).word.toLowerCase();
+  if (messages.length === 1) return `To ${at(messages[0].to)}: ${word(messages[0].state)}`;
+  const counts = countBy(messages.map((message) => message.state));
+  return `To ${to}: ${counts.map(([state, count]) => `${count} ${word(state)}`).join(', ')}`;
+}
+
+function countBy(values) {
+  const counts = new Map();
+  for (const value of values) counts.set(value, (counts.get(value) || 0) + 1);
+  return [...counts];
+}
+
+// Tells screen readers what happened.
+function say(text) {
+  document.getElementById('said').textContent = clean(text);
+}

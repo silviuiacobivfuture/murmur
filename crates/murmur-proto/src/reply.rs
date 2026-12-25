@@ -2,7 +2,7 @@
 
 use std::{collections::BTreeMap, fmt, net::SocketAddr, path::PathBuf};
 
-use murmur_core::{Address, Diagnostic, Label, MachineId, Resolved, Timestamp};
+use murmur_core::{Address, Diagnostic, Label, MachineId, Popups, Resolved, Timestamp};
 use serde::{Deserialize, Serialize};
 
 use crate::{Delivery, EntryId, Event, Reason};
@@ -69,7 +69,7 @@ pub struct Storage {
     pub limits: Limits,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Status {
     pub version: String,
     /// `None` until this machine creates or joins a session.
@@ -94,6 +94,9 @@ pub struct Status {
     /// can solve, such as probably having been removed.
     #[serde(default)]
     pub problems: Vec<Failure>,
+    /// How this machine's desktop notifies the user.
+    #[serde(default)]
+    pub popups: Popups,
 }
 
 /// Something a screen may want to react to.

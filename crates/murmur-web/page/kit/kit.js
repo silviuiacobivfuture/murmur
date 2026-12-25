@@ -1,0 +1,54 @@
+// The building blocks every view is made of, as in the window.
+
+const icon = (name, pixels = 16, tone = 'plain', tip = null) =>
+  svg('svg', {
+    class: `icon ${tone}`, viewBox: '0 0 256 256', 'aria-hidden': 'true', 'data-tip': tip,
+    css: { width: `${pixels}px`, height: `${pixels}px` },
+  }, svg('path', { d: ICONS[name] }));
+
+// Texts on one line, cut where the space ends.
+const word = (text, kind = '', tip = null) => h('span', { class: `cut ${kind}`, 'data-tip': tip }, text);
+const faint = (text, tip = null) => word(text, 'faint', tip);
+// An explanation that may take several lines.
+const note = (text) => h('p', { class: 'note' }, text);
+const heading = (text, tip = null) => h('h2', { class: 'cut heading', 'data-tip': tip }, text);
+
+const line = (...kids) => h('div', { class: 'line' }, ...kids);
+// Fills the line, so that what follows is at the right end.
+const grow = (...kids) => h('div', { class: 'line grow' }, ...kids);
+const card = (props, ...kids) => h('section', { ...props, class: `card ${(props && props.class) || ''}` }, ...kids);
+const divider = () => h('div', { class: 'divider' });
+
+// An icon and a word, so that a state never depends on its colour.
+const badge = (glyph, text, tone, tip = null) =>
+  h('span', { class: `badge ${tone}`, 'data-tip': tip }, icon(glyph, 14, tone), h('span', { class: 'cut' }, text));
+
+// What an empty list says: what belongs here and how to get it.
+const empty = (glyph, title, help) => h('div', { key: `empty ${title}`, class: 'empty' },
+  icon(glyph, 36), h('h2', { class: 'heading' }, title), note(help));
+
+const waitFor = (what) => empty('HOURGLASS', what, 'This usually takes a moment.');
+
+// A scrolling column that fills the rest of the view.
+const column = (name, widest, ...kids) => h('div', { key: name, id: `scroll-${name}`, class: 'scroll' },
+  h('div', { class: 'column', css: { 'max-width': widest ? `${widest}px` : 'none' } }, ...kids));
+
+// How far something is, with the amount as text beside it by the caller.
+const progress = (share, name) => {
+  const percent = Math.round(Math.min(Math.max(share, 0), 1) * 100);
+  return h('div', {
+    class: 'progress', role: 'progressbar', 'aria-label': name,
+    'aria-valuemin': 0, 'aria-valuemax': 100, 'aria-valuenow': percent,
+  }, h('div', { css: { width: `${percent}%` } }));
+};
+
+// The title line of a view, with its actions at the right.
+const header = (title, about, ...actions) => h('header', { class: 'line head' },
+  grow(h('h1', { class: 'cut title' }, title), about && word(about, 'soft')), ...actions);
+
+// What, why and how to fix it.
+const failureLines = (failure) => [
+  h('p', { class: 'problem' }, `${failure.message}${failure.code ? ` [${failure.code}]` : ''}`),
+  note(`Why: ${failure.why}`),
+  note(`Fix: ${failure.fix}`),
+];

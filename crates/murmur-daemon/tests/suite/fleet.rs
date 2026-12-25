@@ -2,6 +2,7 @@
 
 use std::{sync::atomic::Ordering, time::Duration};
 
+use murmur_core::Popups;
 use murmur_proto::{
     Facts, Failure, Greeting, MachineInfo, PeerMessage, Reply, Request, Secret, Status, Update,
 };
@@ -67,8 +68,11 @@ async fn one_machine_updates_all_of_them() {
         .await;
     assert_eq!((updates(&a), updates(&b)), (0, 1));
 
-    // Asking again does not start a second one meanwhile.
-    a.ask(update(&[])).await.unwrap();
+    // Asking again does not start a second one meanwhile. Asked on beta itself,
+    // because an order from alpha could arrive after the update ended.
+    b.ask(update(&["beta"])).await.unwrap();
+    assert_eq!(updates(&b), 1);
+    a.ask(update(&["alpha"])).await.unwrap();
     a.until("alpha updating", |s| {
         facts(s, "alpha").is_some_and(|facts| facts.update == Some(Update::Running))
     })
@@ -169,4 +173,16 @@ async fn an_older_machine_is_not_sent_what_it_cannot_read() {
         let _ = timeout(Duration::from_millis(500), listen).await;
         assert_eq!(told, newest == 2);
     }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn each_desktop_has_its_own_notifications() {
+    let (a, mut b) = pair().await;
+    assert_eq!(b.status().await.popups, Popups::Simple);
+    let popups = Popups::Off;
+    b.ask(Request::SetPopups { popups }).await.unwrap();
+    b.stop().await;
+    b.resume().await;
+    assert_eq!(b.status().await.popups, Popups::Off);
+    assert_eq!(a.status().await.popups, Popups::Simple);
 }

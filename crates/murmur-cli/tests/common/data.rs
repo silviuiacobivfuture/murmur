@@ -65,6 +65,7 @@ pub fn empty() -> Status {
         problems: Vec::new(),
         orchestrator: None,
         questions: vec![],
+        popups: Default::default(),
     }
 }
 

@@ -1,0 +1,128 @@
+// What the page knows about the session, and what the user has open.
+
+const VIEWS = [
+  ['Overview', 'SQUARES_FOUR'],
+  ['Conversations', 'CHAT_TEXT'],
+  ['Clipboard', 'CLIPBOARD_TEXT'],
+  ['Transfers', 'ARROWS_DOWN_UP'],
+  ['Teams', 'USERS_THREE'],
+  ['Approvals', 'SHIELD_CHECK'],
+  ['Settings', 'GEAR'],
+];
+
+// Finished transfers kept for reference.
+const MAX_TRANSFERS = 100;
+
+const state = {
+  phase: 'loading', // loading, unpaired or ready
+  connection: 'connecting', // connecting, online or offline
+  offline: null, // why it is offline
+  // The last known state. It is kept while disconnected.
+  status: null,
+  skew: 0,
+  // The name of this device, as it was paired.
+  phone: null,
+  unlocked: false,
+  storage: null,
+  // Most recent first.
+  transfers: [],
+  view: 'Overview',
+  overlay: null,
+  menu: null,
+  // The agent or team under dragged files, if any.
+  drag: { active: false, target: null },
+};
+
+function applyStatus(reply) {
+  state.skew = reply.now - Date.now();
+  state.phone = reply.phone;
+  state.unlocked = reply.unlocked;
+  const old = state.status;
+  state.status = reply.status;
+  dropNotes(reply.status);
+  for (const transfer of reply.status.transfers) moved(transfer);
+  const rename = followNames(old, reply.status);
+  updateOutbox(reply.status);
+  if (rename) {
+    sortThreads(true);
+    renamed(rename);
+  }
+  for (const problem of [...reply.problems].reverse()) {
+    if (problem.at > prefs.seen) addProblem('A background task failed', problem, problem.at);
+  }
+  const { overlay } = state;
+  if (overlay && overlay.kind === 'pair') {
+    const fresh = reply.status.phones.find((phone) => !overlay.known.includes(phone));
+    if (fresh) {
+      state.overlay = null;
+      addDone(`Paired the phone ${fresh}`);
+    }
+  }
+}
+
+function moved(transfer) {
+  const place = state.transfers.findIndex((known) => known.id === transfer.id);
+  if (place >= 0) state.transfers[place] = transfer;
+  else state.transfers.unshift(transfer);
+  if (state.transfers.length > MAX_TRANSFERS) {
+    const old = state.transfers.findLastIndex(isOver);
+    if (old >= 0) state.transfers.splice(old, 1);
+  }
+}
+
+// Keeps whatever the user has open or written with an agent that has a new name.
+function renamed(rename) {
+  renameTalk(rename);
+  const follow = (action) => { if (action.kind === 'send') action.to = rename(action.to); };
+  for (const action of pending.values()) follow(action);
+  for (let overlay = state.overlay; overlay; overlay = overlay.under) {
+    if (overlay.kind === 'team') overlay.chosen = overlay.chosen.map(rename);
+    if (overlay.held) overlay.held.forEach(follow);
+  }
+}
+
+const isOver = (transfer) => transfer.failed || transfer.done >= transfer.total;
+const isOnline = () => state.connection === 'online';
+const isLocked = () => Boolean(state.status && state.status.pin_set && !state.unlocked);
+
+// Why nothing can be changed right now.
+const blocked = () => ({
+  connecting: 'Still connecting to the murmur daemon',
+  offline: 'Not connected to the murmur daemon',
+}[state.connection] || null);
+
+const machines = () => (state.status ? state.status.machines : []);
+const teams = () => (state.status ? state.status.teams : []);
+const machineById = (id) => machines().find((machine) => hex(machine.id) === id);
+const teamOf = (recipient) => teams().find((team) => `@${team.name}` === recipient);
+
+function agentAt(recipient) {
+  const wanted = address(recipient);
+  const machine = machines().find((other) => other.name === wanted.machine);
+  const agent = machine && machine.agents.find((other) => other.name === wanted.agent);
+  return agent ? { machine, agent } : null;
+}
+
+const allAgents = () => machines().flatMap((machine) =>
+  machine.agents.map((agent) => `${agent.name}@${machine.name}`));
+const recipients = () => [...teams().map((team) => `@${team.name}`), ...allAgents()];
+
+// The agent's title, which is untrusted, or its name without one.
+const titleOfAgent = (agent) => oneLine(agent.title, 80) || agent.name;
+
+// The name to show for an agent or team.
+function titleOf(recipient) {
+  if (isTeam(recipient)) return recipient;
+  const found = agentAt(recipient);
+  return found ? titleOfAgent(found.agent) : address(recipient).agent;
+}
+
+// The policy of a machine as far as its agents reveal it: the daemon reports
+// only what applies to each agent. Undefined if they do not.
+function machinePolicy(machine) {
+  const agent = machine.agents.find((other) => other.policy.source !== 'agent');
+  if (!agent) return undefined;
+  return agent.policy.source === 'machine' ? agent.policy.policy : null;
+}
+
+const openApprovals = () => (state.status ? state.status.approvals : []).filter(messageOf);

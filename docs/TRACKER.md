@@ -85,16 +85,16 @@ something named in the notes.
 | 50 | The window lists the hotkeys for use outside it separately | Done | Under Shortcuts |
 | 51 | A message that waits for approval cannot be missed | Done | Allow and Deny are on every page and on the message itself |
 | 52 | Share only answers to my messages, not what I type to an agent | Done | 0.1.0 also shared the start of each prompt and reply as the agent's activity |
-| 53 | The web page looks and works exactly like the window | Not started | It is the window on macOS and Windows, where `murmur ui` opens it in the browser, and on phones. Only Linux with i3 has a native window |
-| 54 | Update every machine from any machine, and cope with different versions | In progress | `murmur update --everywhere` and `--machine`, and in the window, with each machine's version. Machines with 0.1.0 or 0.1.1 need `murmur update` by hand once. The web page follows with 53 |
-| 55 | Restart any connected agent | In progress | For agents started with `murmur claude`, which takes the same options as `claude`. From the window and with `murmur agents restart`. To be tried with a real Claude; the web page follows with 53 |
-| 56 | See the subagents of each agent | In progress | Their type and how long they run, in the window and `murmur agents`. To be tried with a real Claude; the web page follows with 53 |
-| 57 | Choose how each desktop notifies: simple, with buttons, or off | Not started | Simple is the default: it closes by itself, and a click opens the window |
-| 58 | See and answer every request with its context, in every interface | In progress | Window, command line and notifications are done. The web page follows with 53 |
+| 53 | The web page looks and works exactly like the window | Done | It is the window on macOS and Windows, where `murmur ui` opens it in the browser, on Linux without i3, and on phones. Compared side by side with the window and tried in Firefox at desktop and phone size. Left out for safety: creating, joining or leaving a session, its password, and resetting the PIN |
+| 54 | Update every machine from any machine, and cope with different versions | In progress | `murmur update --everywhere` and `--machine`, and in the window and the page, with each machine's version. Machines with 0.1.0 or 0.1.1 need `murmur update` by hand once. |
+| 55 | Restart any connected agent | In progress | For agents started with `murmur claude`, which takes the same options as `claude`. From the window, the page and `murmur agents restart`. To be tried with a real Claude |
+| 56 | See the subagents of each agent | In progress | Their type and how long they run, in the window, the page and `murmur agents`. To be tried with a real Claude |
+| 57 | Choose how each desktop notifies: simple, with buttons, or off | Done | Under Settings in the window and the page, and `murmur config set notifications simple`, `buttons` or `off`. Simple is the default: it closes by itself, and a click opens murmur |
+| 58 | See and answer every request with its context, in every interface | Done | Window, web page, command line and notifications |
 | 59 | Agents give the user what is needed to decide | Done | `send` needs a reason. Shown wherever the message waits |
-| 60 | Steer agents: deny with a reason, add instructions, answer their questions | In progress | A note with Allow or Deny, and questions with suggested answers. The web page follows with 53 |
-| 61 | Allow agents to work together on one request without asking, on by default when I write to an agent | In progress | The switch next to Send, and `--ask-each`. The web page follows with 53 |
-| 62 | One orchestrator for each session: the first agent, movable from any machine and interface | In progress | Window and `murmur agents orchestrator`. The web page follows with 53 |
+| 60 | Steer agents: deny with a reason, add instructions, answer their questions | Done | A note with Allow or Deny, and questions with suggested answers, in the window, the page and the command line |
+| 61 | Allow agents to work together on one request without asking, on by default when I write to an agent | Done | The switch next to Send in the window and the page, and `--ask-each` |
+| 62 | One orchestrator for each session: the first agent, movable from any machine and interface | Done | Window, page and `murmur agents orchestrator`. Agents are told how to hand out work, follow it up and report |
 | 63 | Every command also works inside Claude Code | Done | `/murmur approvals`, `/murmur send …` and so on. Only what you type yourself runs, once. Commands that ask for a password or PIN stay in the terminal |
 
 ## Waiting for a look on real machines

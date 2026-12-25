@@ -7,7 +7,7 @@ mod common;
 use std::time::Duration;
 
 use common::{data, http::*, setup};
-use murmur_core::Policy;
+use murmur_core::{Policy, Popups};
 use murmur_proto::{Activity, Failure, Request, Scope, Sender};
 use serde_json::{Value, json};
 use tokio::io::AsyncReadExt;
@@ -36,7 +36,7 @@ async fn allowed_requests_reach_the_daemon_as_the_user() {
         ),
         (
             "send",
-            json!({"to": "@release", "text": "hi", "reply_to": null}),
+            json!({"to": "@release", "text": "hi", "reply_to": null, "together": true}),
             200,
         ),
         (
@@ -81,6 +81,54 @@ async fn allowed_requests_reach_the_daemon_as_the_user() {
 }
 
 #[tokio::test]
+async fn agents_can_be_steered_from_the_page() {
+    let setup = setup(0).await;
+    let cookie = setup.pair().await;
+    let message = json!({"author": vec![2; 32], "sequence": 41});
+    let agent = json!({"agent": {"agent": "docs", "machine": "laptop"}});
+    for (path, body) in [
+        (
+            "decide",
+            json!({"message": message, "allow": false, "note": "Use main"}),
+        ),
+        ("orchestrator", agent.clone()),
+        ("restart", agent),
+        ("update", json!({"machines": ["laptop"]})),
+        ("update", json!({"machines": []})),
+        ("popups", json!({"popups": "off"})),
+        // Without a word about it, agents keep asking.
+        (
+            "send",
+            json!({"to": "docs@laptop", "text": "hi", "reply_to": message}),
+        ),
+    ] {
+        let answer = setup
+            .post(&format!("/api/{path}"), &cookie, &body.to_string())
+            .await;
+        assert!(answer.status < 300, "{path}: {}", answer.text());
+    }
+    let asked = setup.daemon.asked();
+    let docs = || "docs@laptop".parse().unwrap();
+    assert!(matches!(&asked[0], Request::Decide { allow: false, note, .. } if note == "Use main"));
+    assert_eq!(asked[1], Request::SetOrchestrator { agent: docs() });
+    assert_eq!(asked[2], Request::RestartAgent { agent: docs() });
+    let machines = vec!["laptop".parse().unwrap()];
+    assert_eq!(asked[3], Request::Update { machines });
+    let machines = Vec::new();
+    assert_eq!(asked[4], Request::Update { machines });
+    let popups = Popups::Off;
+    assert_eq!(asked[5], Request::SetPopups { popups });
+    assert!(matches!(
+        asked[6],
+        Request::Send {
+            together: false,
+            reply_to: Some(_),
+            ..
+        }
+    ));
+}
+
+#[tokio::test]
 async fn everything_else_is_refused_even_when_paired() {
     let setup = setup(0).await;
     let cookie = setup.pair().await;
@@ -95,6 +143,10 @@ async fn everything_else_is_refused_even_when_paired() {
         "set_web",
         "save_file",
         "copy_text",
+        "copy",
+        "password",
+        "reset_pin",
+        "file",
         "enable_agent",
         "subscribe",
         "status",
@@ -114,7 +166,10 @@ async fn everything_else_is_refused_even_when_paired() {
         json!({"to": "docs@laptop", "text": "x", "reply_to": null, "from": {"agent": "docs"}}),
         json!({"agent": {"agent": "docs", "machine": "laptop"}, "request": "leave"}),
     ];
-    for path in ["decide", "policy", "team", "send", "machine", "dismiss"] {
+    for path in [
+        "decide", "policy", "team", "send", "machine", "dismiss", "share", "discard", "remove",
+        "revoke", "page", "limits", "pairing", "unlock", "lock", "pin",
+    ] {
         for body in &smuggled {
             let answer = setup
                 .post(&format!("/api/{path}"), &cookie, &body.to_string())
@@ -141,8 +196,13 @@ async fn long_bodies_are_refused_however_they_are_sent() {
     let setup = setup(0).await;
     let cookie = setup.pair().await;
     let long = "x".repeat(65 * 1024);
-    let declared = setup.post("/api/send", &cookie, &long).await;
+    let declared = setup.post("/api/policy", &cookie, &long).await;
     assert_eq!(declared.status, 413);
+    // A message may be longer.
+    let message = json!({"to": "docs@laptop", "text": "x".repeat(500 * 1024), "reply_to": null});
+    let message = message.to_string();
+    assert_eq!(setup.post("/api/send", &cookie, &message).await.status, 200);
+    let long = "x".repeat(1025 * 1024);
     let host = &setup.host;
     let chunked = format!(
         "POST /api/send HTTP/1.1\r\nHost: {host}\r\nOrigin: http://{host}\r\nCookie: {cookie}\r\nContent-Type: application/json\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n{:x}\r\n{long}\r\n0\r\n\r\n",
@@ -173,8 +233,25 @@ async fn status_and_history_are_passed_on() {
     let page = setup.get("/api/history?limit=2", &cookie).await;
     let items: Vec<murmur_proto::Item> = serde_json::from_slice(&page.body).unwrap();
     assert_eq!(items.len(), 2);
-    assert!(page.text().contains("cut short"));
     assert!(page.body.len() < 12_000);
+    let cut: Value = serde_json::from_slice(&page.body).unwrap();
+    assert_eq!(cut[0]["cut"], true);
+    assert_eq!(cut[1].get("cut"), None);
+    let whole = |sequence| {
+        let time = items[0].timestamp;
+        let author = "01".repeat(32);
+        format!(
+            "/api/item?id={author}.{sequence}&at={}.{}",
+            time.millis, time.counter
+        )
+    };
+    let one: murmur_proto::Item =
+        serde_json::from_slice(&setup.get(&whole(999), &cookie).await.body).unwrap();
+    let murmur_proto::Event::Message(message) = one.event else {
+        panic!("not a message");
+    };
+    assert_eq!(message.text, "é".repeat(9000));
+    assert_eq!(setup.get(&whole(998), &cookie).await.status, 404);
     assert_eq!(
         setup.get("/api/history?before=x", &cookie).await.status,
         400

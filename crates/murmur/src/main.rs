@@ -6,6 +6,7 @@ mod clip;
 mod companion;
 mod hotkeys;
 mod launch;
+mod page;
 mod pasted;
 mod settings;
 mod spread;
@@ -73,7 +74,11 @@ fn extras() -> Vec<Extra> {
             clip::paste,
         ),
         extra(
-            command("ui", "Open the window (needs i3)").arg(on_error),
+            command(
+                "ui",
+                "Open murmur: a window in i3, else a page in your browser",
+            )
+            .arg(on_error),
             window,
         ),
         extra(hotkeys::command(), hotkeys::run),
@@ -151,7 +156,11 @@ async fn mcp(_: ArgMatches) -> Outcome {
     served.map(|()| exit::OK).map_err(|error| error.failure())
 }
 
-async fn window(_: ArgMatches) -> Outcome {
+async fn window(matches: ArgMatches) -> Outcome {
+    if !murmur_window::i3_is_running() {
+        let clicked = matches!(matches.try_get_one::<bool>("notify"), Ok(Some(true)));
+        return page::open(&mut Env::real(), !clicked).await;
+    }
     let home = std::env::home_dir().unwrap_or_default();
     let options = murmur_window::Options {
         socket: murmur_client::default_path(),

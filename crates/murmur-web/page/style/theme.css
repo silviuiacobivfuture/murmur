@@ -1,0 +1,61 @@
+/* Colours, type and sizes, the same as the window's (theme.rs there). */
+
+@font-face {
+  font-family: Sans;
+  src: url("/sans.woff") format("woff");
+  font-weight: 100 900;
+  font-display: block;
+}
+
+:root {
+  --page: #15171c; --side: #101216; --card: #1c1f26; --raised: #262a33;
+  --chosen: #263247; --edge: #2b303a; --text: #e7e9ee; --soft: #aab1be; --faint: #9299a8;
+  --accent: #82aaf5; --on-accent: #0f1420; --good: #7ccb97; --warn: #e3b767; --bad: #f08c93;
+  --dim: rgb(0 0 0 / 67%);
+  color-scheme: dark;
+}
+:root[data-theme="light"] {
+  --page: #f6f7f9; --side: #eceef2; --card: #ffffff; --raised: #eef0f4;
+  --chosen: #dfe8fb; --edge: #d8dce3; --text: #1a1e25; --soft: #4a5261; --faint: #5c6574;
+  --accent: #2a5cc9; --on-accent: #ffffff; --good: #1d6f42; --warn: #855300; --bad: #b0303c;
+  --dim: rgb(0 0 0 / 35%);
+  color-scheme: light;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+[hidden] { display: none !important; }
+
+html { height: 100%; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+body {
+  height: 100dvh; overflow: hidden; background: var(--page); color: var(--text);
+  font: 410 13.5px/1.22 Sans, system-ui, sans-serif;
+  -webkit-tap-highlight-color: transparent;
+}
+button, input, textarea { font: inherit; color: inherit; background: none; border: 0; }
+button { cursor: default; text-align: left; }
+h1, h2, h3 { font: inherit; }
+dd, dt { display: block; }
+::selection { background: color-mix(in srgb, var(--accent) 40%, transparent); }
+::placeholder { color: var(--faint); opacity: 1; }
+* { scrollbar-width: thin; scrollbar-color: var(--edge) transparent; }
+
+/* Tones, for icons and words. */
+.plain, .soft { color: var(--soft); }
+.faint { color: var(--faint); font-size: 12px; }
+.accent { color: var(--accent); }
+.good { color: var(--good); }
+.warn { color: var(--warn); }
+.bad { color: var(--bad); }
+
+.small { font-size: 12px; }
+.medium { font-weight: 520; }
+.strong, .heading, .title, .overlay-title, .name { font-weight: 630; }
+.heading { font-size: 14.5px; }
+.title { font-size: 19px; }
+.overlay-title, .name { font-size: 16px; }
+.cut { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.text { white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
+.note { color: var(--soft); overflow-wrap: anywhere; }
+
+/* For screen readers only. */
+.hidden { position: fixed; top: 0; left: 0; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: pre; }

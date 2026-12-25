@@ -10,9 +10,9 @@ use std::{
     time::Duration,
 };
 
-use murmur_core::{MachineId, Timestamp};
+use murmur_core::{MachineId, Popups, Timestamp};
 use murmur_desktop::notify::{Channel, CursorMode, Decision, Notifier, Options};
-use murmur_proto::{Activity, EntryId, Event, Item, Message, Sender};
+use murmur_proto::{Activity, EntryId, Event, Item, Message, Sender, Status};
 use zbus::{Connection, OwnedVariant, block_on, connection};
 
 const PRIVATE: &str = "MURMUR_TEST_PRIVATE_BUS";
@@ -181,6 +181,11 @@ fn approvals_are_asked_answered_and_withdrawn() {
     })
     .unwrap();
 
+    let choose = |popups| Status {
+        popups,
+        ..Status::default()
+    };
+    notifier.set_status(&choose(Popups::Buttons));
     let system = [Channel::SystemNotification];
     let (first, activity) = approval(1);
     assert_eq!(notifier.notify(&activity).unwrap(), system);
@@ -221,7 +226,8 @@ fn approvals_are_asked_answered_and_withdrawn() {
     let report = notifier.report();
     assert!(report[1].why.contains("paused"), "{report:?}");
 
-    // dunst would show a menu for two buttons, so it gets one that opens the window.
+    // Simple ones only open the window, also in dunst, which would show a menu
+    // for buttons.
     {
         let mut log = log.lock().unwrap();
         log.paused = false;
@@ -240,11 +246,23 @@ fn approvals_are_asked_answered_and_withdrawn() {
         let log = log.lock().unwrap();
         (log.shown.len() as u32, log.shown.last().unwrap().clone())
     };
-    assert_eq!(shown.actions, ["default", "Answer in murmur"]);
+    assert_eq!(shown.actions, ["default", "Open murmur"]);
     click(&service, 99, "default");
     assert!(opened.recv_timeout(Duration::from_millis(300)).is_err());
     click(&service, number, "default");
     opened.recv_timeout(wait).unwrap();
+
+    dunst.set_status(&choose(Popups::Buttons));
+    dunst.notify(&approval(6).1).unwrap();
+    let actions = log.lock().unwrap().shown.last().unwrap().actions.clone();
+    assert_eq!(actions, ["allow", "Allow", "deny", "Deny"]);
+    dunst.set_status(&choose(Popups::Off));
+    let count = log.lock().unwrap().shown.len();
+    assert_eq!(
+        dunst.notify(&approval(7).1).unwrap(),
+        [Channel::NextCommand]
+    );
+    assert_eq!(log.lock().unwrap().shown.len(), count);
 
     // The service is gone: said clearly, and the request is not lost.
     block_on(service.close()).unwrap();

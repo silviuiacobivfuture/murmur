@@ -56,6 +56,11 @@ pub(super) const ENTRIES: &[Explanation] = &[
         &["Check its permissions, or delete it to return to the defaults."],
     ),
     entry(
+        "config.value",
+        "The setting exists, but not with this value.",
+        &["Use one of the values that the error names."],
+    ),
+    entry(
         "desktop.lock",
         "The part that shows notifications uses a file to make sure that it runs only once, and could not open it.",
         &["Check the free space and the permissions of the folder named in the error."],
@@ -180,6 +185,23 @@ pub(super) const ENTRIES: &[Explanation] = &[
         &["If you see no alerts, install one such as dunst."],
     ),
     entry(
+        "web.no_room",
+        "A file from the page was refused because this computer's disk is almost full.",
+        &["Free some space, then send the file again."],
+    ),
+    entry(
+        "web.unknown_item",
+        "The page asked for an older entry that was deleted meanwhile to keep within the storage limits.",
+        &[
+            "Look for it on another machine, which may keep more. `murmur storage` shows the limits.",
+        ],
+    ),
+    entry(
+        "web.unknown_upload",
+        "Uploaded files are deleted after an hour, and when the page restarts.",
+        &["Attach the file again."],
+    ),
+    entry(
         "window.already_open",
         "The murmur window is open, but i3 could not bring it to the front.",
         &["Close the other window, then open it again."],
@@ -200,9 +222,32 @@ pub(super) const ENTRIES: &[Explanation] = &[
         &["Check that you own the folder of the murmur socket."],
     ),
     entry(
+        "ui.browser",
+        "Outside i3, murmur is a page in your browser, and the browser did not start.",
+        &[
+            "Run `murmur web pair` and open the link it shows.",
+            "Or name a browser in the environment variable MURMUR_BROWSER.",
+        ],
+    ),
+    entry(
+        "ui.no_session",
+        "This machine has not created or joined a session, so there are no agents to show.",
+        &["Run `murmur setup`."],
+    ),
+    entry(
+        "ui.page_off",
+        "Outside i3, murmur is a page in your browser. A click on a notification opens it, but does not turn it on, because your other devices could then reach it.",
+        &["Run `murmur ui` in a terminal once."],
+    ),
+    entry(
+        "ui.reply",
+        "The daemon answered with something this program does not know, usually because only one of them was updated.",
+        &["Run `murmur service restart`."],
+    ),
+    entry(
         "window.no_i3",
         "The murmur window works only with the i3 window manager.",
-        &["Use `murmur watch`, or the mobile page: `murmur web enable`."],
+        &["Run `murmur ui`, which opens the same as a page in your browser, or `murmur watch`."],
     ),
     entry(
         "window.open",

@@ -4,10 +4,12 @@ mod address;
 mod clock;
 mod error;
 mod policy;
+mod popups;
 mod sync;
 
 pub use address::{Address, Label, Recipient};
 pub use clock::{Clock, Timestamp};
 pub use error::{CoreError, Diagnostic, render};
 pub use policy::{Policy, PolicySource, Resolved};
+pub use popups::Popups;
 pub use sync::{Entry, MachineId, Range, VersionVector};

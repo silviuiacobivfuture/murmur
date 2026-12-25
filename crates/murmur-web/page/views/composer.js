@@ -1,0 +1,140 @@
+// Writes a message to an agent or team, always as the user.
+
+const TALLEST = 180;
+
+const draftFor = (to) => talk.drafts.get(to) || { text: '', files: [], reply: null, sending: false, askEach: false };
+const isEmptyDraft = (draft) => !draft.text.trim() && !draft.files.length;
+const unsentDrafts = () => [...talk.drafts.values()].filter((draft) => !isEmptyDraft(draft)).length;
+
+function markSending(to, sending) {
+  const draft = talk.drafts.get(to);
+  if (draft) draft.sending = sending;
+}
+
+function attach(to, files) {
+  const draft = draftFor(to);
+  const room = MAX_ATTACHED - draft.files.length;
+  if (files.length > room) {
+    addProblem('Some files were not attached', {
+      code: 'page.too_many_files',
+      message: `a message can have ${MAX_ATTACHED} files`,
+      why: 'the murmur daemon does not take more at once',
+      fix: 'send the rest in another message, or pack them into one file',
+    });
+  }
+  const added = files.slice(0, Math.max(room, 0));
+  draft.files.push(...added);
+  talk.drafts.set(to, draft);
+  startUploads(added);
+  openConversation(to);
+}
+
+const attachTo = (to) => pickFiles((files) => attach(to, files));
+
+function composer(to) {
+  const draft = draftFor(to);
+  const change = () => {
+    if (isEmptyDraft(draft) && !draft.reply && !draft.askEach) talk.drafts.delete(to);
+    else talk.drafts.set(to, draft);
+    draw();
+  };
+  const { reply, sending, files } = draft;
+  const hint = `Write to ${titleOf(to)}`;
+  return h('div', { key: 'composer', class: 'well composer' },
+    reply && h('div', { key: 'reply', class: 'line' }, icon('ARROW_BEND_UP_LEFT', 14, 'accent'),
+      grow(faint(`Reply to: ${reply.start}`)),
+      iconButton('X', 'Do not reply to this message', () => {
+        draft.reply = null;
+        change();
+      })),
+    h('textarea', {
+      id: 'composer', rows: 2, placeholder: hint, 'aria-label': hint, value: draft.text, readonly: sending,
+      oninput: (event) => {
+        draft.text = event.target.value;
+        change();
+      },
+      onkeydown: (event) => {
+        // On a touch keyboard Enter is the only way to a new line.
+        if (event.key !== 'Enter' || !isPlain(event) || event.shiftKey || event.isComposing || isTouch.matches) return;
+        event.preventDefault();
+        sendDraft(to);
+      },
+    }),
+    files.length > 0 && h('div', { key: 'files', class: 'states' }, files.map((file, index) => fileChip(file, `${index}`, () => {
+      dropUpload(file);
+      draft.files = files.filter((other) => other !== file);
+      change();
+    }, sending))),
+    permission(draft, change),
+    h('div', { key: 'actions', class: 'line' },
+      button('Attach', () => attachTo(to), { icon: 'PAPERCLIP', small: true, tip: `${COMMAND}+O`, blocked: sending && 'It is being sent' }),
+      grow(composerNote(to)),
+      button(sending ? 'Sending' : 'Send', () => sendDraft(to), {
+        icon: 'PAPER_PLANE_RIGHT', look: 'primary', small: true, tip: isTouch.matches ? null : 'Enter', blocked: whyNotSend(draft),
+      })));
+}
+
+// Whether agents may write to each other about this message without asking.
+const permission = (draft, change) => h('label', {
+  key: 'permission', class: 'line permission',
+  'data-tip': 'On: agents may message each other about this task at once. It ends with your next message, and policies such as Block still apply.\nOff: you allow each of those messages, as the receiving agent\'s policy says.',
+}, h('input', {
+  type: 'checkbox', checked: !draft.askEach, disabled: draft.sending,
+  onchange: (event) => {
+    draft.askEach = !event.target.checked;
+    change();
+  },
+}), h('span', { class: 'small' }, 'Let agents work together on this without asking me'));
+
+function fileChip(file, key, remove, sending) {
+  const name = oneLine(file.name, 40);
+  let about = '';
+  if (file.failure) about = ', not uploaded';
+  else if (!file.id) about = `, ${Math.floor(file.share * 100)}%`;
+  return button(`${name}${about}\u00a0\u00a0×`, remove, {
+    key, icon: file.failure ? 'WARNING' : 'PAPERCLIP', small: true, look: file.failure ? 'danger' : '',
+    tip: `Remove ${oneLine(file.name, 200)}`, 'aria-label': `Remove ${name}${about}`,
+    blocked: sending && 'It is being sent',
+  });
+}
+
+function whyNotSend(draft) {
+  if (draft.sending) return 'It is being sent';
+  if (isEmptyDraft(draft)) return 'Write something or attach a file first';
+  if (draft.files.some((file) => file.failure)) return 'A file was not uploaded. Remove it, then attach it again';
+  if (draft.files.some(isUploading)) return 'The files are still being uploaded';
+  return blocked();
+}
+
+function sendDraft(to) {
+  const draft = draftFor(to);
+  if (whyNotSend(draft)) return;
+  draft.sending = true;
+  act({
+    kind: 'send', to, path: 'send', patience: draft.files.length ? 300000 : 25000,
+    body: {
+      to, text: draft.text.trimEnd(), reply_to: draft.reply && draft.reply.id, files: draft.files.map((file) => file.id),
+      together: !draft.askEach,
+    },
+  });
+  if (!isTouch.matches) wantFocus('composer');
+}
+
+// What will happen to the message, before it is sent.
+function composerNote(to) {
+  if (isTeam(to)) return word('Sent as you to every agent in the team', 'small soft');
+  const found = agentAt(to);
+  const policy = found && found.agent.policy.policy;
+  if (policy === 'block') return word('This agent blocks messages, so it will be rejected', 'small warn');
+  if (found && !found.machine.online) return word(`${found.machine.name} is unreachable, so it will wait`, 'small warn');
+  if (policy === 'inbox') return word('Sent as you. The agent reads it on its next turn', 'small soft');
+  return word(isTouch.matches ? 'Sent as you' : 'Sent as you. Shift+Enter for a new line', 'small soft');
+}
+
+// Grows with the text, up to a limit.
+function fitComposer() {
+  const text = document.getElementById('composer');
+  if (!text) return;
+  text.style.height = 'auto';
+  text.style.height = `${Math.min(text.scrollHeight, TALLEST)}px`;
+}

@@ -10,7 +10,7 @@ use murmur_proto::{
 
 use super::World;
 
-const MINUTE: u64 = 60_000;
+pub const MINUTE: u64 = 60_000;
 /// The size of the file whose hash is all `cd`.
 pub const LARGE: usize = 64 * 1024 * 1024;
 pub const LOG_HASH: [u8; 32] = [0xab; 32];
@@ -99,7 +99,7 @@ pub fn message(n: u64, from: (u8, &str, &str), to: (u8, &str), minutes: u64, tex
     }
 }
 
-fn event(n: u64, author: (u8, &str), minutes: u64, event: Event) -> Item {
+pub fn event(n: u64, author: (u8, &str), minutes: u64, event: Event) -> Item {
     let mut item = message(n, (author.0, author.1, ""), (1, "a@b"), minutes, "");
     (item.event, item.state) = (event, None);
     item
@@ -355,8 +355,13 @@ pub fn world() -> World {
             problems: Vec::new(),
             orchestrator: None,
             questions: vec![],
+            popups: Default::default(),
         },
         history,
         asked: Vec::new(),
+        pin: None,
+        storage: super::storage(),
+        taken: Vec::new(),
+        refuse: None,
     }
 }

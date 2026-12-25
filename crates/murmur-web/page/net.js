@@ -1,33 +1,23 @@
-// Talks to the server and holds what it said.
-
-const state = {
-  phase: 'loading', // loading, unpaired or ready
-  link: 'connecting', // connecting, live or lost
-  failure: null, // why the last load failed
-  status: null,
-  problems: [],
-  heard: 0,
-  skew: 0,
-  tab: 'now',
-  sheet: null,
-  code: null,
-  history: { items: [], loaded: false, stale: false, more: true, loading: false, failure: null },
-  busy: new Set(),
-  errors: new Map(),
-  results: new Map(),
-};
+// Talks to the server: single requests, and the stream of events.
 
 const OFFLINE = {
   code: 'page.offline',
-  message: 'The computer cannot be reached',
-  why: 'This phone or the computer may be off the tailnet, or asleep.',
-  fix: 'Check that Tailscale is connected on this phone.',
+  message: 'the computer cannot be reached',
+  why: 'this device or the computer may be off the tailnet, or asleep',
+  fix: 'check that Tailscale is connected on this device and that the computer is on',
+};
+
+const TURNED_OFF = {
+  code: 'page.off',
+  message: 'the mobile page was turned off',
+  why: 'it was turned off from this page',
+  fix: 'turn it on in murmur on the computer, or run `murmur web enable` there',
 };
 
 // Resolves to the reply, or throws a failure in the daemon's form.
-async function call(path, body) {
+async function call(path, body, patience = 25000) {
   const options = { credentials: 'same-origin', cache: 'no-store' };
-  if (AbortSignal.timeout) options.signal = AbortSignal.timeout(25000);
+  if (AbortSignal.timeout) options.signal = AbortSignal.timeout(patience);
   if (body !== undefined) {
     options.method = 'POST';
     options.headers = { 'Content-Type': 'application/json' };
@@ -47,13 +37,24 @@ async function call(path, body) {
   throw reply && reply.message ? reply : OFFLINE;
 }
 
+// Nothing of the session stays on a device that has no access any more.
 function unpair() {
+  disconnect();
   state.phase = 'unpaired';
   state.status = null;
-  state.problems = [];
-  state.history = { ...state.history, items: [], loaded: false };
-  disconnect();
-  if (state.sheet) history.back();
+  state.transfers = [];
+  state.overlay = null;
+  state.menu = null;
+  state.unlocked = false;
+  Object.assign(notices, { done: null, problems: [] });
+  Object.assign(talk, { selected: null, filter: '' });
+  talk.drafts.clear();
+  clips.selected = null;
+  outbox = [];
+  names.machines.clear();
+  names.agents.clear();
+  forgetHistory();
+  sortThreads();
   draw();
 }
 
@@ -67,18 +68,16 @@ async function load() {
   }
   loading = true;
   try {
-    const reply = await call('status');
-    if (state.status) followRename(state.status, reply.status);
-    state.status = reply.status;
-    settle();
-    state.problems = reply.problems;
-    state.skew = reply.now - Date.now();
-    state.heard = Date.now();
-    state.failure = null;
+    applyStatus(await call('status'));
     state.phase = 'ready';
+    state.connection = 'online';
+    state.offline = null;
   } catch (failure) {
-    state.failure = failure;
-    if (failure === OFFLINE) lost();
+    if (state.phase !== 'unpaired') {
+      state.connection = 'offline';
+      state.offline = failure;
+      if (failure === OFFLINE) lost();
+    }
   }
   loading = false;
   draw();
@@ -95,20 +94,23 @@ let delay = 1000;
 
 function connect() {
   disconnect();
-  state.link = state.link === 'lost' ? 'lost' : 'connecting';
   beat = Date.now();
-  source = new EventSource('/api/events');
-  source.onmessage = (event) => {
+  let first = true;
+  const stream = new EventSource('/api/events');
+  source = stream;
+  stream.onmessage = (event) => {
+    if (stream !== source) return;
     beat = Date.now();
-    if (state.link !== 'live') {
-      state.link = 'live';
+    if (first) {
+      first = false;
+      state.turnedOff = false;
       delay = 1000;
       load();
-      if (state.history.loaded) loadHistory();
+      loadHistory();
     }
     heard(JSON.parse(event.data));
   };
-  source.onerror = lost;
+  stream.onerror = () => { if (stream === source) lost(); };
 }
 
 function disconnect() {
@@ -122,7 +124,8 @@ function lost() {
   if (state.phase === 'unpaired') return;
   if (source) source.close();
   source = null;
-  state.link = 'lost';
+  state.connection = 'offline';
+  state.offline = state.offline || OFFLINE;
   draw();
   if (retry) return;
   retry = setTimeout(reconnect, delay);
@@ -135,29 +138,40 @@ async function reconnect() {
   clearTimeout(retry);
   retry = null;
   await load();
-  if (state.phase !== 'unpaired' && state.failure !== OFFLINE) connect();
+  if (state.phase !== 'unpaired' && state.offline !== OFFLINE) connect();
+}
+
+function retryNow() {
+  delay = 1000;
+  // After an error it is up to the user to load the history again.
+  log.failure = null;
+  if (state.phase !== 'unpaired') reconnect();
 }
 
 function heard(update) {
-  if (update.activity === 'status_changed') load();
-  else if (update.activity === 'history_changed') historyChanged();
-  else if (update.activity === 'approval_needed') {
-    tell(`New message to approve, from ${author(update)}`);
-    load();
-  } else if (update.activity === 'problem') load();
-  else if (update.activity === 'daemon_lost') {
-    state.failure = update;
-    draw();
-  } else if (update.activity === 'moved') moved(update);
-}
-
-function moved(transfer) {
-  if (!state.status) return;
-  const list = state.status.transfers;
-  const place = list.findIndex((other) => other.id === transfer.id);
-  if (place >= 0) list[place] = transfer;
-  else list.push(transfer);
-  draw();
+  switch (update.activity) {
+    case 'status_changed':
+    case 'problem':
+      load();
+      break;
+    case 'history_changed':
+      loadHistory();
+      break;
+    case 'approval_needed':
+      say('A message needs your approval');
+      load();
+      break;
+    case 'moved':
+      moved(update);
+      draw();
+      break;
+    case 'daemon_lost':
+      state.connection = 'offline';
+      state.offline = update;
+      draw();
+      break;
+    default:
+  }
 }
 
 // Phones freeze hidden pages without closing their connections, so silence is
@@ -165,42 +179,6 @@ function moved(transfer) {
 function checkLink() {
   if (document.hidden || state.phase !== 'ready') return;
   if (source && Date.now() - beat > 35000) lost();
-}
-
-// Runs one action, and keeps its failure next to the thing it concerns.
-async function act(key, path, body, done) {
-  if (state.busy.has(key)) return;
-  state.busy.add(key);
-  state.errors.delete(key);
-  draw();
-  try {
-    done(await call(path, body));
-  } catch (failure) {
-    state.errors.set(key, failure);
-  }
-  state.busy.delete(key);
-  await load();
-  draw();
-}
-
-let toastTimer = null;
-function tell(text) {
-  const toast = placeToast();
-  toast.textContent = clean(text);
-  toast.className = 'shown';
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => {
-    toast.className = '';
-    toast.textContent = '';
-  }, 5000);
-}
-
-// Everything outside an open sheet is hidden from the eye and from screen
-// readers, so notices move into it.
-function placeToast() {
-  const toast = document.getElementById('toast');
-  const dialog = document.getElementById('sheet');
-  const parent = dialog.open ? dialog : document.body;
-  if (toast.parentNode !== parent) parent.append(toast);
-  return toast;
+  // The daemon may have come back while nothing else changed.
+  else if (source && state.connection === 'offline') load();
 }

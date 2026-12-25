@@ -1,0 +1,158 @@
+// Messages by agent and team, with the list of conversations beside them.
+
+// Below this width the list and the messages are shown one at a time.
+const SPLIT = 620;
+const CONVERSATION_HEIGHT = 58;
+
+const talk = {
+  selected: null,
+  filter: '',
+  // By recipient: { text, files, reply, sending, askEach }.
+  drafts: new Map(),
+  // By message or question: what the user adds to the answer.
+  notes: new Map(),
+  // Messages that are shown in full.
+  expanded: new Set(),
+  // How many of the latest messages can be scrolled to.
+  shown: 60,
+};
+
+const isTouch = matchMedia('(pointer: coarse)');
+const isSplit = () => viewWidth() >= SPLIT;
+
+function selectConversation(who) {
+  if (talk.selected !== who) {
+    talk.expanded.clear();
+    talk.shown = STEP;
+  }
+  talk.selected = who;
+}
+
+function openConversation(who) {
+  openView('Conversations');
+  state.overlay = null;
+  selectConversation(who);
+  // The keyboard of a phone would cover what one wants to read.
+  if (who && !isTouch.matches) wantFocus('composer');
+  draw();
+}
+
+function renameTalk(change) {
+  if (talk.selected) talk.selected = change(talk.selected);
+  const drafts = new Map();
+  for (const [to, draft] of talk.drafts) {
+    const other = drafts.get(change(to));
+    if (!other || isEmptyDraft(other)) drafts.set(change(to), draft);
+    else {
+      other.text = `${other.text}\n${draft.text}`;
+      other.files.push(...draft.files);
+    }
+  }
+  talk.drafts = drafts;
+}
+
+function conversationsView() {
+  const split = isSplit();
+  // The most recent conversation is the likely one.
+  if (split && !talk.selected && sorted.threads.length) selectConversation(sorted.threads[0].who);
+  const { selected } = talk;
+  if (!split) {
+    return selected
+      ? conversation(selected, true)
+      : h('div', { key: 'list', class: 'fills' }, conversationList());
+  }
+  return h('div', { key: 'split', class: 'split' },
+    h('div', { class: 'fills conversations' }, conversationList()),
+    selected ? conversation(selected, false) : h('div', { class: 'fills' }, empty('CHAT_TEXT', 'No messages yet',
+      'Choose an agent or team to write the first one. Messages between agents appear here too.')));
+}
+
+// Conversations with messages first, then everybody else.
+function listedConversations() {
+  const all = sorted.threads.map((thread) => thread.who);
+  all.push(...recipients().filter((who) => !sorted.byName.has(who)));
+  return talk.filter.trim() ? all.filter((who) => contains(talk.filter, who, titleOf(who))) : all;
+}
+
+// Alt with the arrow keys moves through the conversations.
+function stepConversation(by) {
+  const all = listedConversations();
+  const place = all.indexOf(talk.selected);
+  const next = place < 0 ? 0 : place + by;
+  if (!all[next]) return;
+  openConversation(all[next]);
+  reveal('conversations', CONVERSATION_HEIGHT, next);
+}
+
+function conversationList() {
+  const all = listedConversations();
+  return [
+    header('Conversations', '', iconButton('PLUS', 'New message', () => openOverlay(finder('write')), { tip: 'New message (Alt+N)' })),
+    field('conversation-filter', 'Find by name', talk.filter, (value) => { talk.filter = value; }, { icon: 'MAGNIFYING_GLASS' }),
+    all.length
+      ? longList('conversations', CONVERSATION_HEIGHT, all, conversationRow)
+      : note(talk.filter ? 'No agent or team has this name.' : 'Agents appear here once they join murmur.'),
+  ];
+}
+
+function conversationRow(who, css) {
+  const title = titleOf(who);
+  const last = (sorted.byName.get(who) || []).at(-1);
+  const [glyph, tone] = conversationIcon(who);
+  const name = `${title}, ${who}`;
+  return row({
+    key: who, height: CONVERSATION_HEIGHT - 8, selected: talk.selected === who, name, tip: name, css,
+  }, () => openConversation(who),
+  icon(glyph, 17, tone),
+  h('span', { class: 'lines grow' },
+    h('span', { class: 'line' }, h('span', { class: 'cut medium grow' }, title),
+      last && h('span', { class: 'faint' }, when(last.item.timestamp.millis))),
+    faint(conversationPreview(who, last))));
+}
+
+function conversationPreview(who, last) {
+  const draft = talk.drafts.get(who);
+  if (draft && !isEmptyDraft(draft)) return `Draft: ${oneLine(draft.text, 80)}`;
+  if (!last) return 'No messages yet';
+  const author = authorOf(last.item, last.message);
+  const { text, attachments } = last.message;
+  const body = oneLine(text, 80) || plural(attachments.length, 'file', 'files');
+  if (!author) return `You: ${body}`;
+  return author === who ? body : `${titleOf(author)}: ${body}`;
+}
+
+function conversationIcon(who) {
+  if (isTeam(who)) return ['USERS_THREE', 'plain'];
+  const found = agentAt(who);
+  if (!found) return ['ROBOT', 'plain'];
+  const mark = agentLook(found.machine, found.agent);
+  return [mark.icon, mark.tone];
+}
+
+function conversation(who, alone) {
+  const title = titleOf(who);
+  return h('div', { key: `with ${who}`, class: 'fills' },
+    h('header', { class: 'line head' },
+      alone && iconButton('ARROW_LEFT', 'All conversations', () => {
+        talk.selected = null;
+        draw();
+      }),
+      grow(h('h1', { class: 'cut overlay-title', 'data-tip': title }, title), title !== who && word(who, 'small soft')),
+      conversationAbout(who)),
+    messageList(who),
+    composer(who));
+}
+
+// Who is on the other side right now.
+function conversationAbout(who) {
+  if (isTeam(who)) {
+    const team = teamOf(who);
+    return button(plural(team ? team.members.length : 0, 'agent', 'agents'), () => openView('Teams'), {
+      icon: 'USERS_THREE', small: true,
+    });
+  }
+  const found = agentAt(who);
+  if (!found) return badge('WARNING', 'Not enabled now', 'warn');
+  const mark = agentLook(found.machine, found.agent);
+  return badge(mark.icon, mark.word, mark.tone);
+}

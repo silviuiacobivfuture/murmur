@@ -1,12 +1,13 @@
 //! Describes everything a screen can show.
 
+use murmur_core::Popups;
 use murmur_net::NetError;
 use murmur_proto::{AgentStatus, Failure, MachineInfo, Status};
 
 use crate::{
     DaemonError, guard,
     hub::{Active, Hub, is_removed, lock},
-    shared::MAX_AHEAD,
+    shared::{self, MAX_AHEAD, POPUPS},
 };
 
 pub(crate) fn status(hub: &Hub) -> Result<Status, DaemonError> {
@@ -23,6 +24,7 @@ pub(crate) fn status(hub: &Hub) -> Result<Status, DaemonError> {
         phones: hub.web.phones(),
         pin_set: false,
         problems: Vec::new(),
+        popups: Popups::default(),
     };
     if !hub.has_session() {
         return Ok(status);
@@ -65,6 +67,9 @@ pub(crate) fn status(hub: &Hub) -> Result<Status, DaemonError> {
             .machines
             .sort_by(|a, b| (!a.is_this, &a.name).cmp(&(!b.is_this, &b.name)));
         status.pin_set = guard::stored_pin(engine)?.1.is_some();
+        // Damage here must not hide everything else.
+        let popups = shared::load(engine, POPUPS).ok().flatten();
+        status.popups = popups.map_or_else(Popups::default, |(_, popups)| popups);
         drop(links);
         status.teams = engine.teams();
         status.approvals = engine.approvals();

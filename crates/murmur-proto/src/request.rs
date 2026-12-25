@@ -3,7 +3,7 @@
 
 use std::{fmt, net::SocketAddr, path::PathBuf};
 
-use murmur_core::{Address, Label, Policy, Recipient, Timestamp};
+use murmur_core::{Address, Label, Policy, Popups, Recipient, Timestamp};
 use serde::{Deserialize, Serialize};
 
 use crate::{EntryId, Failure, Limits, Sender};
@@ -229,6 +229,10 @@ pub enum Request {
     /// Older messages and clips on this machine are deleted beyond these.
     SetLimits {
         limits: Limits,
+    },
+    /// How this machine's desktop notifies the user.
+    SetPopups {
+        popups: Popups,
     },
     /// Newest first.
     History {

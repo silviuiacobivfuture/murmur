@@ -61,6 +61,7 @@ fn is_protected(request: &Request) -> bool {
             | Request::RemoveMachine { .. }
             | Request::Leave
             | Request::SetLimits { .. }
+            | Request::SetPopups { .. }
             | Request::ChangePassword { .. }
             | Request::SetWeb { .. }
             | Request::PairPhone

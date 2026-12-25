@@ -2882,6 +2882,7 @@ dependencies = [
  "murmur-client",
  "murmur-core",
  "murmur-proto",
+ "qrcodegen",
  "serde",
  "serde_json",
  "tempfile",

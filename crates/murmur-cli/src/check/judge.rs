@@ -207,7 +207,7 @@ fn desktop_checks(facts: &Facts, desktop: Desktop, checks: &mut Vec<Check>) {
             } else {
                 "not installed"
             },
-            "the murmur window; the command line and the mobile page show the same",
+            "the murmur window; `murmur ui` opens the same as a page in your browser",
             if installed {
                 "choose i3 on the login screen".into()
             } else {

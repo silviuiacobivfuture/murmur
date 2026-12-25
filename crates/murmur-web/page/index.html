@@ -1,12 +1,11 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
 <meta charset="utf-8">
 <title>murmur</title>
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="color-scheme" content="light dark">
-<meta name="theme-color" content="#e9eeef" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#0f171d" media="(prefers-color-scheme: dark)">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="#101216">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -14,17 +13,21 @@
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/icon.png">
+<link rel="preload" href="/sans.woff" as="font" type="font/woff" crossorigin>
 <link rel="stylesheet" href="/page.css">
 <script src="/page.js" defer></script>
 </head>
 <body>
-<header id="top"></header>
+<nav id="side" aria-label="Views"></nav>
 <main id="main" tabindex="-1">
-<p class="opening">Checking on your machines…</p>
 <noscript><p>This page needs JavaScript. Turn it on in the browser's settings.</p></noscript>
 </main>
-<nav id="tabs" aria-label="Views"></nav>
-<dialog id="sheet" aria-labelledby="sheet-title"><div id="sheet-body"></div></dialog>
-<p id="toast" role="status"></p>
+<footer id="status"></footer>
+<div id="menu" hidden></div>
+<dialog id="overlay" aria-labelledby="overlay-title"><div id="overlay-body"></div></dialog>
+<p id="hint" hidden></p>
+<div id="tip" role="tooltip" hidden></div>
+<p id="said" role="status" class="hidden"></p>
+<input id="pick" type="file" multiple hidden>
 </body>
 </html>

@@ -17,6 +17,7 @@ use std::{
     time::{Duration, Instant},
 };
 
+use murmur_core::Popups;
 use murmur_proto::{Activity, EntryId, Item, Status};
 
 use crate::DesktopError;
@@ -54,6 +55,7 @@ pub struct Notifier {
     system: Box<dyn SystemChannel>,
     pending: Pending,
     cursor: CursorMode,
+    popups: Popups,
     paused: bool,
     pause_checked: Option<(Instant, bool)>,
     titles: Titles,
@@ -84,6 +86,7 @@ impl Notifier {
             system,
             pending: Pending::new(folder),
             cursor,
+            popups: Popups::default(),
             paused: false,
             pause_checked: None,
             titles: Titles::default(),
@@ -108,9 +111,10 @@ impl Notifier {
         }
     }
 
-    /// Learns the agents' titles. Call it whenever the status changed.
+    /// Learns the agents' titles and how to notify. Call it whenever the status changed.
     pub fn set_status(&mut self, status: &Status) {
         self.titles = Titles::new(status);
+        self.popups = status.popups;
     }
 
     /// Tells the user about an activity and returns the channels used. Empty if
@@ -140,7 +144,7 @@ impl Notifier {
                 Ok(vec![self.fall_back(&notice::problem(failure))?])
             }
             Activity::ApprovalNeeded(item) => {
-                let notice = notice::approval(item, &self.titles)
+                let notice = notice::approval(item, &self.titles, self.popups)
                     .or_else(|| notice::question(item, &self.titles));
                 let Some(notice) = notice else {
                     return Ok(Vec::new());
@@ -152,11 +156,11 @@ impl Notifier {
                 {
                     used.push(Channel::CursorBadge);
                 }
-                match self.system.send(&notice) {
-                    Ok(()) => used.push(Channel::SystemNotification),
-                    // The badge disappears, so it is not enough on its own.
-                    Err(_) => used.push(self.leave(&notice)?),
-                }
+                // The badge disappears, so it is not enough on its own.
+                used.push(match self.pop_up(&notice) {
+                    true => Channel::SystemNotification,
+                    false => self.leave(&notice)?,
+                });
                 Ok(used)
             }
         }
@@ -192,8 +196,12 @@ impl Notifier {
         paused
     }
 
+    fn pop_up(&mut self, notice: &Notice) -> bool {
+        self.popups != Popups::Off && self.system.send(notice, self.popups).is_ok()
+    }
+
     fn fall_back(&mut self, notice: &Notice) -> Result<Channel, DesktopError> {
-        if !self.is_paused() && self.system.send(notice).is_ok() {
+        if !self.is_paused() && self.pop_up(notice) {
             return Ok(Channel::SystemNotification);
         }
         self.leave(notice)
@@ -226,7 +234,13 @@ impl Notifier {
         } else {
             paused.clone().map_or_else(|| self.badge.check(), Err)
         };
-        let system = self.system.check().map_err(|error| Missed::from(&error));
+        let system = match self.popups {
+            Popups::Off => Err(Missed::new(
+                "you turned notifications off",
+                "run `murmur config set notifications simple`",
+            )),
+            _ => self.system.check().map_err(|error| Missed::from(&error)),
+        };
         let bar = if self.pending.has_bar() {
             Ok(())
         } else {

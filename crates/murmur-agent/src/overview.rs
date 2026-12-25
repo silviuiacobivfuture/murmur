@@ -213,6 +213,7 @@ mod tests {
             phones: vec![],
             pin_set: false,
             problems: vec![],
+            popups: Default::default(),
         };
         (status, "me@desk".parse().unwrap())
     }

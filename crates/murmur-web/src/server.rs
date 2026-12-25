@@ -25,11 +25,15 @@ use crate::{
     gate::Gate,
     hub::Hub,
     limits::{Attempts, Connections},
+    owner::Owners,
     routes::Context,
+    upload::Uploads,
 };
 
 /// Also closes connections that stay idle this long.
 const HEADER_PATIENCE: Duration = Duration::from_secs(30);
+/// How often unsent files and unused unlocked connections are looked for.
+const CLEAN_EVERY: Duration = Duration::from_secs(60);
 const MAX_HEADERS: usize = 64;
 const BUFFER: usize = 32 * 1024;
 
@@ -40,7 +44,7 @@ pub struct Config {
     pub names: Vec<String>,
     /// The daemon's local socket.
     pub daemon: PathBuf,
-    /// A private folder for copies of files while a phone downloads them.
+    /// A private folder for copies of files while a phone downloads or sends them.
     pub downloads: PathBuf,
     /// Unlocks the daemon's protected actions, since the user paired each phone.
     pub pass: Option<Secret>,
@@ -86,7 +90,9 @@ impl Server {
             codes: Codes::default(),
             attempts: Attempts::default(),
             hub: hub.clone(),
-            downloads: Downloads::open(config.downloads)?,
+            downloads: Downloads::open(config.downloads.clone())?,
+            uploads: Uploads::open(config.downloads)?,
+            owners: Owners::new(config.daemon.clone()),
             daemon: Daemon {
                 socket: config.daemon.clone(),
                 pass: config.pass,
@@ -95,6 +101,7 @@ impl Server {
         let tasks = vec![
             tokio::spawn(async move { hub.run(config.daemon).await }),
             tokio::spawn(accept(listener, context.clone())),
+            tokio::spawn(clean(context.clone())),
         ];
         Ok(Self {
             address,
@@ -140,6 +147,14 @@ impl Drop for Server {
 fn is_open(ip: IpAddr) -> bool {
     let ip = ip.to_canonical();
     ip.is_unspecified() || ip.is_multicast()
+}
+
+async fn clean(context: Arc<Context>) {
+    loop {
+        tokio::time::sleep(CLEAN_EVERY).await;
+        context.uploads.clean();
+        context.owners.clean();
+    }
 }
 
 async fn accept(listener: TcpListener, context: Arc<Context>) {

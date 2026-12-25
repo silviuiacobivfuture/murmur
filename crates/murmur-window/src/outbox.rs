@@ -158,6 +158,7 @@ mod tests {
             problems: vec![],
             orchestrator: None,
             questions: vec![],
+            popups: Default::default(),
         }
     }
 

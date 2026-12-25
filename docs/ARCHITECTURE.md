@@ -212,17 +212,25 @@ Every machine cleans up by itself, at start and every hour, oldest first.
 
 ## Mobile page
 
-A small web app, embedded in the binary, for checking on the swarm from a phone.
+The same views and actions as the window, embedded in the binary. It is murmur's
+window on macOS, on Windows and on Linux without i3, where `murmur ui` turns it on
+and opens it in the browser. Phones use the same page.
 
-- Status first: machines, what each agent is working on and for how long,
-  approvals waiting, transfers and problems. Updates are pushed live.
-- Approvals can be answered, policies changed and messages sent to any agent,
-  but it is not a chat app.
-- Off until `murmur web enable`. It listens only on the tailnet address.
-- Being on the tailnet grants nothing. Each phone is paired once by scanning a
-  single-use QR code that expires, and can be revoked with `murmur web devices`.
+- It looks like the window: same font, icons, wording and layout. `crates/murmur-web`
+  has one file for each view, as `crates/murmur-window` does. A change to one belongs
+  in the other as well.
+- Off until `murmur web enable` or `murmur ui`. It listens only on the tailnet
+  address. A click on a notification never turns it on.
+- Being on the tailnet grants nothing. Each device is paired once with a single-use
+  code that expires, and can be revoked. `murmur ui` pairs this machine's browser
+  under the name `<machine>-browser`, and still asks there first.
 - Traffic is encrypted by the tailnet. Cookies are HttpOnly and SameSite=Strict;
   the Host and Origin headers are checked, and no third-party content is loaded.
+- Not offered: creating, joining or leaving a session, its password, and resetting
+  the PIN. They decide who belongs to the session.
+- If a PIN is set, the page asks for it before it removes machines, pairs or removes
+  devices, turns itself off or changes storage limits. Everything else is what a
+  paired device is for.
 
 ## Cursor badge
 
@@ -245,8 +253,15 @@ Every event goes to the best channel that works, in this order: cursor badge,
 system notification, status bar item, then the next CLI command's output. A
 channel that fails is skipped and reported by `murmur doctor`. Approval requests
 always also use a system notification, and stay listed until answered. On Linux
-that notification closes after 15 seconds. dunst would open a menu for buttons
-that takes the keyboard, so there a click opens the window instead, if i3 runs.
+that notification closes after 15 seconds.
+
+Each machine has its own setting, under Settings or with
+`murmur config set notifications`:
+
+- `simple`, the default: no buttons. A click opens murmur, where the reason stands.
+- `buttons`: Allow and Deny in the notification. dunst shows them in a menu that
+  takes the keyboard.
+- `off`: none. Requests wait in murmur, the status bar and the next command's output.
 
 ## Window
 
@@ -265,7 +280,7 @@ that takes the keyboard, so there a click opens the window instead, if i3 runs.
 | Daemon, CLI, MCP | yes | yes | yes | yes |
 | Notifications, clipboard | yes | yes | yes | yes |
 | Hotkeys | set up by murmur | bind them yourself | bind them yourself | bind them yourself |
-| Window | yes | no | no | no |
+| Window | yes | in the browser | in the browser | in the browser |
 | Cursor badge | yes | no | no | no |
 
 Default hotkeys: `Ctrl+Alt+Shift` with `C` (share the clipboard), `V` (paste the

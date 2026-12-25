@@ -21,6 +21,7 @@ mod text;
 use std::{ffi::OsString, future::Future, pin::Pin};
 
 use clap::{ArgMatches, CommandFactory, FromArgMatches, error::ErrorKind};
+use murmur_proto::{Failure, Reply, Request, Status};
 
 pub use ask::Ask;
 pub use check::{Check, Claude, Desktop, Facts, Host, Level, Port, judge};
@@ -114,6 +115,21 @@ pub async fn update_machines(env: &mut Env, machines: Vec<String>) -> u8 {
         env.report(&error);
         error.exit_code()
     })
+}
+
+/// What the daemon reports, for commands outside this crate.
+pub async fn status(env: &Env) -> Result<Status, Failure> {
+    let status = async { daemon::Daemon::connect(env).await?.status().await };
+    status.await.map_err(|error| Failure::from(&error))
+}
+
+/// Asks the daemon as the user, who types the PIN if there is one.
+pub async fn ask(env: &mut Env, request: &Request) -> Result<Reply, Failure> {
+    let reply = async {
+        let mut daemon = daemon::Daemon::connect(env).await?;
+        daemon.request(env, request).await
+    };
+    reply.await.map_err(|error: CliError| Failure::from(&error))
 }
 
 /// Whether this is the name of one of the commands here.

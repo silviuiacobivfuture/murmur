@@ -16,15 +16,21 @@ use crate::{
     codes::Codes,
     daemon::Daemon,
     download::Downloads,
-    gate::{Gate, require_json},
+    gate::{Gate, require},
+    history,
     hub::Hub,
     limits::Attempts,
     live,
+    owner::{self, Owners},
     phones::{Paired, Phones},
     respond::{self, Response},
+    upload::Uploads,
 };
 
+const JSON: &str = "application/json";
 const MAX_BODY: usize = 64 * 1024;
+/// The daemon takes 512 KB of text, which can be longer as JSON.
+const MAX_MESSAGE: usize = 1024 * 1024;
 const BODY_PATIENCE: Duration = Duration::from_secs(20);
 
 pub(crate) struct Context {
@@ -35,6 +41,8 @@ pub(crate) struct Context {
     pub daemon: Daemon,
     pub hub: Arc<Hub>,
     pub downloads: Downloads,
+    pub uploads: Uploads,
+    pub owners: Owners,
 }
 
 impl Context {
@@ -61,8 +69,8 @@ impl Context {
         let writes = parts.method == Method::POST;
         if writes && path == "/api/pair" {
             self.attempts.check(from)?;
-            require_json(&parts.headers)?;
-            return self.pair(from, &read(body).await?).await;
+            require(&parts.headers, JSON)?;
+            return self.pair(from, &read(body, MAX_BODY).await?).await;
         }
 
         let token = self.gate.token(&parts.headers);
@@ -70,8 +78,10 @@ impl Context {
         let daemon = &self.daemon;
         if reads {
             return match path {
-                "/api/status" => api::status(daemon, &self.hub).await,
-                "/api/history" => api::history(daemon, parts.uri.query()).await,
+                "/api/status" => api::status(daemon, &self.hub, &self.owners, &paired).await,
+                "/api/history" => history::page(daemon, parts.uri.query()).await,
+                "/api/item" => history::whole(daemon, parts.uri.query()).await,
+                "/api/storage" => owner::storage(daemon).await,
                 "/api/events" => live::open(&self.hub, &self.phones, paired),
                 _ => match path.strip_prefix("/api/file/") {
                     Some(hash) => self.downloads.send(daemon, hash, paired).await,
@@ -79,27 +89,46 @@ impl Context {
                 },
             };
         }
-        let known = matches!(
-            path,
-            "/api/decide"
-                | "/api/policy"
-                | "/api/team"
-                | "/api/send"
-                | "/api/machine"
-                | "/api/dismiss"
-        );
-        if !writes || !known {
+        if !writes || !is_known(path) {
             return Err(WebError::NotOffered);
         }
-        require_json(&parts.headers)?;
-        let body = read(body).await?;
+        if path == "/api/upload" {
+            require(&parts.headers, "application/octet-stream")?;
+            let (headers, query) = (&parts.headers, parts.uri.query());
+            let uploads = &self.uploads;
+            return uploads.receive(daemon, headers, query, body, paired).await;
+        }
+        require(&parts.headers, JSON)?;
+        let limit = match path {
+            "/api/send" => MAX_MESSAGE,
+            _ => MAX_BODY,
+        };
+        self.change(path, &read(body, limit).await?, &paired).await
+    }
+
+    async fn change(&self, path: &str, body: &[u8], paired: &Paired) -> Result<Response, WebError> {
+        let (daemon, uploads, owners) = (&self.daemon, &self.uploads, &self.owners);
         match path {
-            "/api/decide" => api::forward::<api::Decide>(daemon, &body).await,
-            "/api/policy" => api::forward::<api::SetPolicy>(daemon, &body).await,
-            "/api/team" => api::forward::<api::SetTeam>(daemon, &body).await,
-            "/api/send" => api::forward::<api::Send>(daemon, &body).await,
-            "/api/machine" => api::forward::<api::Rename>(daemon, &body).await,
-            "/api/dismiss" => api::forward::<api::Dismiss>(daemon, &body).await,
+            "/api/decide" => api::forward::<api::Decide>(daemon, body).await,
+            "/api/policy" => api::forward::<api::SetPolicy>(daemon, body).await,
+            "/api/team" => api::forward::<api::SetTeam>(daemon, body).await,
+            "/api/machine" => api::forward::<api::Rename>(daemon, body).await,
+            "/api/dismiss" => api::forward::<api::Dismiss>(daemon, body).await,
+            "/api/orchestrator" => api::forward::<api::Orchestrate>(daemon, body).await,
+            "/api/restart" => api::forward::<api::Restart>(daemon, body).await,
+            "/api/update" => api::forward::<api::Update>(daemon, body).await,
+            "/api/popups" => api::forward::<api::SetPopups>(daemon, body).await,
+            "/api/send" => api::send(daemon, uploads, body, paired).await,
+            "/api/share" => api::share(daemon, uploads, body, paired).await,
+            "/api/discard" => api::discard(uploads, body, paired),
+            "/api/unlock" => owners.unlock(body, paired).await,
+            "/api/lock" => owners.lock(body, paired),
+            "/api/pin" => owners.set_pin(body, paired).await,
+            "/api/remove" => owners.forward::<owner::Remove>(body, paired).await,
+            "/api/pairing" => owners.pair(body, paired).await,
+            "/api/revoke" => owners.forward::<owner::Revoke>(body, paired).await,
+            "/api/page" => owners.forward::<owner::SetPage>(body, paired).await,
+            "/api/limits" => owners.forward::<owner::SetLimits>(body, paired).await,
             _ => Err(WebError::NotOffered),
         }
     }
@@ -147,17 +176,47 @@ impl Context {
     }
 }
 
-async fn read(body: Incoming) -> Result<Vec<u8>, WebError> {
+/// Checked before the body is read.
+fn is_known(path: &str) -> bool {
+    const CHANGES: [&str; 21] = [
+        "decide",
+        "policy",
+        "team",
+        "machine",
+        "dismiss",
+        "send",
+        "share",
+        "upload",
+        "discard",
+        "unlock",
+        "lock",
+        "pin",
+        "remove",
+        "pairing",
+        "revoke",
+        "page",
+        "limits",
+        "orchestrator",
+        "restart",
+        "update",
+        "popups",
+    ];
+    let name = path.strip_prefix("/api/");
+    name.is_some_and(|name| CHANGES.contains(&name))
+}
+
+async fn read(body: Incoming, limit: usize) -> Result<Vec<u8>, WebError> {
+    let too_large = || WebError::TooLarge(limit as u64);
     // Refuses a declared size at once, and checks what really arrives.
-    if body.size_hint().lower() > MAX_BODY as u64 {
-        return Err(WebError::TooLarge);
+    if body.size_hint().lower() > limit as u64 {
+        return Err(too_large());
     }
-    let whole = tokio::time::timeout(BODY_PATIENCE, Limited::new(body, MAX_BODY).collect())
+    let whole = tokio::time::timeout(BODY_PATIENCE, Limited::new(body, limit).collect())
         .await
         .map_err(|_| WebError::TooSlow)?;
     match whole {
         Ok(collected) => Ok(collected.to_bytes().into()),
-        Err(error) if error.is::<LengthLimitError>() => Err(WebError::TooLarge),
+        Err(error) if error.is::<LengthLimitError>() => Err(too_large()),
         Err(error) => Err(WebError::Invalid(error.to_string())),
     }
 }
