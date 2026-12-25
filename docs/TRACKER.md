@@ -129,6 +129,7 @@ something named in the notes.
 | 94 | The person who owns the session is called Human everywhere: for agents, on screens, in commands and in the documentation | Done | Asked on 2026-12-25. `user` still works, for older machines and saved history. In 0.1.4 |
 | 95 | Setup on a Mac: the background service could not read the Tailscale app, and setup went on to create a second session | Done | Reported from a real Mac on 2026-12-25. The app is now told to act as a command, and after a failed search setup asks first, with no as the default. Tested with a stand-in, not yet on a real Mac. In 0.1.5 |
 | 96 | A phone removed at the very start of its upload could leave an empty file on the computer until the next start | Done | Found by a macOS test on 2026-12-25. The phone lost its access all the same. In 0.1.5 |
+| 97 | Two Macs on one network do not find each other, and typing addresses is no solution | In progress | Reported on 2026-12-25; the cause is not proven yet. In 0.1.6, setup and `murmur doctor` check the firewall of the Mac and offer to let murmur through. Setup names the computers that did not answer, can look again, and joins one that answers without an address. The search waits 5 instead of 3 seconds |
 
 ## Waiting for a look on real machines
 

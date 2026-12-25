@@ -165,7 +165,8 @@ impl Machine {
     }
 
     pub async fn join(&self, name: &str, password: &str) -> Result<Reply, ClientError> {
-        let Reply::Sessions { sessions } = self.ask(Request::FindSessions).await.unwrap() else {
+        let Reply::Sessions { sessions, .. } = self.ask(Request::FindSessions).await.unwrap()
+        else {
             panic!("no sessions");
         };
         let through = sessions.first().expect("no session found").address;

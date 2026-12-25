@@ -124,9 +124,7 @@ async fn handle(
             }
             Reply::Done
         }
-        Request::FindSessions => Reply::Sessions {
-            sessions: join::find(hub, net).await?,
-        },
+        Request::FindSessions => join::find(hub, net).await?,
         Request::Join {
             through,
             machine,

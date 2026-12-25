@@ -21,6 +21,9 @@ pub enum Reply {
     Activity(Activity),
     Sessions {
         sessions: Vec<FoundSession>,
+        /// Computers that were asked and did not answer at all.
+        #[serde(default)]
+        silent: Vec<SocketAddr>,
     },
     /// Answers `Launch`: the session to continue, if it is known.
     Restart {

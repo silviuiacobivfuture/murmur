@@ -259,6 +259,19 @@ pub(super) const ENTRIES: &[Explanation] = &[
         ],
     ),
     entry(
+        "system.firewall",
+        "The firewall of macOS decides for each program whether others may connect to it. It can block murmur although Tailscale works, and for a background program it does not always ask.",
+        &[
+            "Run `murmur doctor --fix`. It lets murmur through and changes nothing else. Every machine must still prove who it is.",
+            "Or allow murmur in System Settings, Network, Firewall, Options.",
+        ],
+    ),
+    entry(
+        "system.firewall_failed",
+        "murmur asked the firewall of macOS to let it through, which needs an administrator's password. On a Mac that an organisation manages, only its administrator may change this.",
+        &["Allow murmur in System Settings, Network, Firewall, Options, or ask the administrator."],
+    ),
+    entry(
         "system.folder_blocked",
         "murmur cannot write to the folder where it keeps its history and keys.",
         &[

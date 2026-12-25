@@ -29,6 +29,7 @@ fn enrolling(
         Request::Status => Reply::Status(empty()),
         Request::FindSessions => Reply::Sessions {
             sessions: sessions.clone(),
+            silent: vec![],
         },
         Request::CreateSession { .. } | Request::Join { .. } => match refusals.pop() {
             Some(code) => refuse(code),

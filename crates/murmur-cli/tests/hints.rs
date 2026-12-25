@@ -144,6 +144,7 @@ fn joining(request: &Request) -> Reply {
                 machine: label("laptop"),
                 address: "100.64.0.2:1".parse().unwrap(),
             }],
+            silent: vec![],
         },
         _ => Reply::Done,
     }
@@ -163,7 +164,10 @@ async fn a_name_in_use_is_refused_before_the_password_is_asked() {
 #[tokio::test]
 async fn a_missing_session_says_which_machines_were_asked() {
     let nothing = |request: &Request| match request {
-        Request::FindSessions => Reply::Sessions { sessions: vec![] },
+        Request::FindSessions => Reply::Sessions {
+            sessions: vec![],
+            silent: vec![],
+        },
         _ => Reply::Status(empty()),
     };
     let mut world = World::new();

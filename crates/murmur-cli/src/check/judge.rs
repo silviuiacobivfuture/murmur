@@ -5,7 +5,7 @@ use murmur_tailnet::TailnetError;
 
 use super::{
     Check, Repair,
-    facts::{Claude, Desktop, Facts, Port, Version},
+    facts::{Claude, Desktop, Facts, Firewall, Port, Version},
     install::Tool,
 };
 use crate::text::bytes;
@@ -17,6 +17,7 @@ const SPACE_NEEDED: u64 = 500_000_000;
 pub fn judge(facts: &Facts) -> Vec<Check> {
     let mut checks = vec![system(facts)];
     tailnet(facts, &mut checks);
+    checks.extend(facts.firewall.map(firewall));
     checks.extend([port(facts), storage(facts), service(facts), claude(facts)]);
     if let Some(desktop) = facts.desktop {
         desktop_checks(facts, desktop, &mut checks);
@@ -95,6 +96,30 @@ fn tailnet(facts: &Facts, checks: &mut Vec<Check>) {
             host.allow_incoming(),
         ),
     });
+}
+
+fn firewall(firewall: Firewall) -> Check {
+    const LOST: &str = "other machines may not find this one or reach it";
+    const NAME: &str = "Firewall";
+    match firewall {
+        Firewall::Allows => Check::ok(NAME, false, "it lets murmur through"),
+        Firewall::MayBlock => Check::warning(
+            NAME,
+            "system.firewall",
+            "this Mac's firewall is on and does not list murmur as allowed",
+            LOST,
+            "murmur doctor --fix",
+        )
+        .repaired_by(Repair::Firewall),
+        Firewall::BlocksAll => Check::warning(
+            NAME,
+            "system.firewall",
+            "this Mac's firewall blocks all incoming connections",
+            LOST,
+            "in System Settings, Network, Firewall, Options, turn off \"Block all incoming \
+             connections\"",
+        ),
+    }
 }
 
 fn port(facts: &Facts) -> Check {

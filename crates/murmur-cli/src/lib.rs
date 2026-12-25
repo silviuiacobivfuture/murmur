@@ -27,7 +27,7 @@ use clap::{ArgMatches, CommandFactory, FromArgMatches, error::ErrorKind};
 use murmur_proto::{Failure, Reply, Request, Status};
 
 pub use ask::Ask;
-pub use check::{Check, Claude, Desktop, Facts, Host, Level, Port, judge};
+pub use check::{Check, Claude, Desktop, Facts, Firewall, Host, Level, Port, judge};
 pub use commands::next_steps;
 pub use env::{Env, data_folder};
 pub use error::{CliError, exit};

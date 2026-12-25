@@ -141,6 +141,7 @@ mod demo {
                         }
                         Request::FindSessions => Reply::Sessions {
                             sessions: Vec::new(),
+                            silent: Vec::new(),
                         },
                         Request::PairPhone => Reply::PairCode {
                             url: "https://desk.example.ts.net:47801/pair#k3Jx9QpLm2Zt".into(),

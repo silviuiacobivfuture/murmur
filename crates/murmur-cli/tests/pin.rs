@@ -148,7 +148,10 @@ async fn setup_offers_a_pin_and_says_what_it_cannot_do() {
         let reply = move |request: &Request| match request {
             Request::Status if enrolled => Reply::Status(status()),
             Request::Status => Reply::Status(empty()),
-            Request::FindSessions => Reply::Sessions { sessions: vec![] },
+            Request::FindSessions => Reply::Sessions {
+                sessions: vec![],
+                silent: vec![],
+            },
             _ => {
                 enrolled = true;
                 Reply::Done

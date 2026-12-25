@@ -8,7 +8,7 @@ use murmur_core::Label;
 use murmur_proto::Request;
 use tokio::time::{Instant, sleep};
 
-use super::{Outcome, network, pin, session, welcome};
+use super::{Outcome, doctor, look, network, pin, session, welcome};
 use crate::{
     CliError, Env, args,
     check::{self, Check, Level, Repair},
@@ -80,6 +80,10 @@ async fn requirements(env: &mut Env, wanted: Option<&str>, yes: bool) -> Result<
         checks = examine(env).await;
     }
     if !checks.iter().any(Check::blocks) {
+        let blocked = |check: &Check| check.repair == Some(Repair::Firewall);
+        if checks.iter().any(blocked) && !yes && env.can_ask() {
+            firewall(env).await?;
+        }
         return Ok(());
     }
     if env.json {
@@ -90,6 +94,30 @@ async fn requirements(env: &mut Env, wanted: Option<&str>, yes: bool) -> Result<
         return Err(CliError::Reported(Box::new(CliError::Requirements)));
     }
     Err(CliError::Requirements)
+}
+
+/// Without this, other machines do not find the session on this one.
+async fn firewall(env: &mut Env) -> Result<(), CliError> {
+    env.part(
+        "This Mac's firewall",
+        "It is on, and may keep your other machines from finding this one. murmur can add itself \
+         to the programs that it lets through.",
+    );
+    env.weigh(
+        &["Your other machines can find and reach this one."],
+        &[
+            "Other computers on your networks can reach murmur's port. murmur still turns away \
+           every machine that does not prove who it is.",
+        ],
+        "yes. macOS asks for your password, which murmur does not see.",
+    );
+    if env.agree("Let murmur, and nothing else, through?", true, "--yes")? {
+        match doctor::apply(env, Repair::Firewall).await {
+            Ok(()) => env.note("The firewall lets murmur through."),
+            Err(error) => env.warn(&error.failure()),
+        }
+    }
+    Ok(())
 }
 
 /// Shows what needs attention.
@@ -142,46 +170,9 @@ async fn enroll(env: &mut Env, daemon: &mut Daemon, args: &args::Setup) -> Resul
         "A session is the private group of your machines. The first machine creates it with a \
          name and a password, and the others join it with that password.",
     );
-    env.note("Looking for sessions on your other machines...");
-    let choices = match session::search(env, daemon).await {
-        Ok(found) => session::group(found, None),
-        Err(CliError::Client(ClientError::Refused(failure))) => {
-            env.warn(&failure);
-            env.note(
-                "murmur could not look for your other machines, so they may have a session \
-                 already. A new one here would be separate from it.",
-            );
-            let question = "Create a new session anyway?";
-            if !env.agree(question, false, "--create <name>")? {
-                return Err(CliError::Declined);
-            }
-            Vec::new()
-        }
-        Err(error) => return Err(error),
-    };
-    if choices.is_empty() {
-        let why = session::seen(env).await;
-        env.note(&format!("No session was found: {why}."));
-        env.note(
-            "This machine will create one now. To join one instead, press Ctrl+C, fix that, and \
-             run `murmur setup` again.\n",
-        );
-    } else {
-        env.note("\nFound. Join one to connect this machine to it:");
-        for (index, choice) in choices.iter().enumerate() {
-            env.note(&format!(
-                "  {}  Join {}",
-                index + 1,
-                session::describe(choice)
-            ));
-        }
-        env.note(&format!("  {}  Create a new session", choices.len() + 1));
-        let count = choices.len() + 1;
-        let index = session::ask_number(env, "What would you like?", count, "--create or --join")?;
-        if let Some(choice) = choices.get(index) {
-            session::enter(env, daemon, choice, &args.entry).await?;
-            return Ok(false);
-        }
+    if let Some(choice) = look::choose(env, daemon).await? {
+        session::enter(env, daemon, &choice, &args.entry).await?;
+        return Ok(false);
     }
     let default = "home".parse().ok();
     let name = session::ask_name(

@@ -57,7 +57,8 @@ asking you. `murmur docs security` explains it.
 ## 3. Join from the second machine
 
 Install murmur there in the same way. Setup finds the session by itself and asks for
-the password. Then look at both machines:
+the password. If it finds none, it says which computers did not answer, and can look
+again. Then look at both machines:
 
 ```
 $ murmur status

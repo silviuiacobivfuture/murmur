@@ -6,6 +6,7 @@ mod clip;
 mod doctor;
 mod files;
 mod history;
+mod look;
 mod machines;
 mod messages;
 mod nets;

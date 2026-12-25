@@ -109,10 +109,10 @@ async fn a_machine_nobody_can_find_joins_by_address_and_stays_reachable() {
         .await
         .unwrap();
     let mut c = Machine::start(&Addresses::default()).await;
-    let Reply::Sessions { sessions } = c.ask(Request::FindSessions).await.unwrap() else {
+    let Reply::Sessions { sessions, silent } = c.ask(Request::FindSessions).await.unwrap() else {
         panic!("no answer");
     };
-    assert!(sessions.is_empty());
+    assert!(sessions.is_empty() && silent.is_empty());
     let wrong = c.join_at(through, "gamma", "wrong horse battery").await;
     assert_eq!(wrong.unwrap_err().failure().code, "pair.rejected");
     c.join_at(through, "gamma", PASSWORD).await.unwrap();

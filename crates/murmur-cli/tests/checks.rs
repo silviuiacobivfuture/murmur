@@ -6,7 +6,7 @@ mod common;
 use std::{fs, path::Path};
 
 use common::{World, daemon, healthy, ran, status};
-use murmur_cli::{Check, Claude, Desktop, Facts, Host, Level, Port, explanation, judge};
+use murmur_cli::{Check, Claude, Desktop, Facts, Firewall, Host, Level, Port, explanation, judge};
 use murmur_tailnet::{Node, Status, TailnetError};
 
 fn good(host: Host) -> Facts {
@@ -34,6 +34,7 @@ fn good(host: Host) -> Facts {
         service: Ok(()),
         claude: Claude::Installed([2, 1, 348]),
         desktop: None,
+        firewall: None,
     }
 }
 
@@ -114,7 +115,7 @@ fn install_commands_match_each_system() {
 #[test]
 fn required_items_block_and_optional_ones_do_not() {
     type Change = fn(&mut Facts);
-    let cases: [(&str, bool, Change); 14] = [
+    let cases: [(&str, bool, Change); 16] = [
         ("system.unsupported", true, |f| {
             f.host = Host::new("linux", "arm", "", false)
         }),
@@ -129,6 +130,12 @@ fn required_items_block_and_optional_ones_do_not() {
         }),
         ("tailnet.shields_up", true, |f| f.shields_up = Some(true)),
         ("tailnet.shields_unknown", false, |f| f.shields_up = None),
+        ("system.firewall", false, |f| {
+            f.firewall = Some(Firewall::MayBlock)
+        }),
+        ("system.firewall", false, |f| {
+            f.firewall = Some(Firewall::BlocksAll)
+        }),
         ("system.port_taken", true, |f| f.port = Port::Taken),
         ("system.port_blocked", true, |f| {
             f.port = Port::Unusable("denied".into())

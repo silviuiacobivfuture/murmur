@@ -5,7 +5,7 @@ use std::{net::SocketAddr, sync::Arc, time::Duration};
 use murmur_core::{Label, MachineId, VersionVector};
 use murmur_net::{NetError, Peer};
 use murmur_pair::{Context, Joiner, PairError, Verifier};
-use murmur_proto::{FoundSession, HostMessage, JoinerMessage, Secret};
+use murmur_proto::{FoundSession, HostMessage, JoinerMessage, Reply, Secret};
 use tokio::{
     sync::watch,
     task::{JoinSet, block_in_place},
@@ -24,6 +24,9 @@ use crate::{
 };
 
 const PROBE_TIMEOUT: Duration = Duration::from_secs(3);
+/// For the search. The other computer first asks its Tailscale who this one
+/// is, and the first packets may take a detour.
+const SEARCH_TIMEOUT: Duration = Duration::from_secs(5);
 const PAIR_TIMEOUT: Duration = Duration::from_secs(20);
 /// Joining fails if nothing arrives for this long.
 const STALLED: Duration = Duration::from_secs(20);
@@ -92,21 +95,31 @@ pub(crate) async fn change_password(hub: &Hub, password: Secret) -> Result<(), D
     shared::change_here(hub, PASSWORD, verifier)
 }
 
-pub(crate) async fn find(hub: &Arc<Hub>, net: &Net) -> Result<Vec<FoundSession>, DaemonError> {
+pub(crate) async fn find(hub: &Arc<Hub>, net: &Net) -> Result<Reply, DaemonError> {
     let own = net.local_address()?;
     let mut probes = JoinSet::new();
     for address in hub.network.candidates().await? {
         if address != own {
             let net = net.clone();
             probes.spawn(async move {
-                let found = timeout(PROBE_TIMEOUT, describe(&net, address)).await;
-                found.ok()?.ok().map(|(_, session)| session)
+                match timeout(SEARCH_TIMEOUT, describe(&net, address)).await {
+                    Ok(Ok((_, session))) => Ok(Some(session)),
+                    Ok(Err(DaemonError::NotOffered)) => Ok(None),
+                    _ => Err(address),
+                }
             });
         }
     }
-    let mut found: Vec<_> = probes.join_all().await.into_iter().flatten().collect();
-    found.sort_by(|a, b| (&a.name, &a.machine).cmp(&(&b.name, &b.machine)));
-    Ok(found)
+    let (mut sessions, mut silent) = (Vec::new(), Vec::new());
+    for answer in probes.join_all().await {
+        match answer {
+            Ok(session) => sessions.extend(session),
+            Err(address) => silent.push(address),
+        }
+    }
+    sessions.sort_by(|a, b| (&a.name, &a.machine).cmp(&(&b.name, &b.machine)));
+    silent.sort();
+    Ok(Reply::Sessions { sessions, silent })
 }
 
 async fn describe(

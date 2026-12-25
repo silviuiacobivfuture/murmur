@@ -61,7 +61,7 @@ pub async fn find(
     let name = name.map(str::parse::<Label>).transpose()?;
     let through = through.map(str::parse::<Label>).transpose()?;
     env.note("Looking for sessions on your other machines...");
-    let choices: Vec<_> = group(search(env, daemon).await?, through.as_ref())
+    let choices: Vec<_> = group(search(env, daemon).await?.sessions, through.as_ref())
         .into_iter()
         .filter(|choice| {
             name.as_ref()
@@ -116,9 +116,16 @@ pub async fn seen(env: &Env) -> String {
     }
 }
 
-pub async fn search(env: &mut Env, daemon: &mut Daemon) -> Result<Vec<FoundSession>, CliError> {
+/// What the other computers said.
+pub struct Search {
+    pub sessions: Vec<FoundSession>,
+    /// Those that did not answer.
+    pub silent: Vec<SocketAddr>,
+}
+
+pub async fn search(env: &mut Env, daemon: &mut Daemon) -> Result<Search, CliError> {
     match daemon.request(env, &Request::FindSessions).await? {
-        Reply::Sessions { sessions } => Ok(sessions),
+        Reply::Sessions { sessions, silent } => Ok(Search { sessions, silent }),
         _ => Err(CliError::UnexpectedReply),
     }
 }

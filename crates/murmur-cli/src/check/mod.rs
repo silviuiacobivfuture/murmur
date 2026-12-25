@@ -14,7 +14,7 @@ use crate::{
     text::{clean, indent, width},
 };
 
-pub use facts::{Claude, Desktop, Facts, Port, gather, shields_up};
+pub use facts::{Claude, Desktop, FIREWALL, Facts, Firewall, Port, gather, shields_up};
 pub use install::{Host, Os};
 pub use judge::judge;
 pub use phones::phones;
@@ -32,6 +32,8 @@ pub enum Level {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Repair {
     AllowIncoming,
+    /// Lets murmur, and nothing else, through the firewall of macOS.
+    Firewall,
     EnableService,
     RestartService,
     /// Installs the client, or logs it in. Both explain themselves and ask.

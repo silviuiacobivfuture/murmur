@@ -258,6 +258,10 @@ async fn repair(env: &mut Env, checks: &[Check], yes: bool) -> Result<bool, CliE
             Repair::AllowIncoming => {
                 "Let other machines connect (tailscale set --shields-up=false)?"
             }
+            Repair::Firewall => {
+                "Let murmur, and nothing else, through this Mac's firewall? macOS asks for your \
+                 password, which murmur does not see."
+            }
             Repair::EnableService => "Start murmur now and at every login (murmur service enable)?",
             Repair::RestartService => "Restart murmur (murmur service restart)?",
             Repair::Tailscale => {
@@ -294,7 +298,7 @@ async fn repair(env: &mut Env, checks: &[Check], yes: bool) -> Result<bool, CliE
     Ok(changed)
 }
 
-async fn apply(env: &mut Env, repair: Repair) -> Result<(), CliError> {
+pub async fn apply(env: &mut Env, repair: Repair) -> Result<(), CliError> {
     match repair {
         // Has asked and acted already.
         Repair::Tailscale => Ok(()),
@@ -306,6 +310,21 @@ async fn apply(env: &mut Env, repair: Repair) -> Result<(), CliError> {
                 Ok(ran) => Err(CliError::SettingFailed(ran.stderr.trim().into())),
                 Err(error) => Err(CliError::SettingFailed(error.to_string())),
             }
+        }
+        Repair::Firewall => {
+            let program = env.service.program.to_string_lossy().into_owned();
+            for change in ["--add", "--unblockapp"] {
+                let args = [check::FIREWALL, change, &program];
+                if !env.system.attach("sudo", &args).unwrap_or(false) {
+                    return Err(CliError::FirewallFailed);
+                }
+            }
+            // A running service keeps the old decision.
+            if Daemon::connect(env).await.is_ok() {
+                env.service.apply(Action::Restart, env.system.as_mut())?;
+                wait_for_daemon(env).await?;
+            }
+            Ok(())
         }
         Repair::EnableService | Repair::RestartService => {
             let action = if repair == Repair::EnableService {

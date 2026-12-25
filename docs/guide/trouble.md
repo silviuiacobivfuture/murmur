@@ -26,6 +26,9 @@ What to do:
 2. Run `murmur doctor` on both.
 3. Setup finds only machines of the same Tailscale user. For another one, give its
    address: `murmur join --through <address>`.
+4. On a Mac, its own firewall can block murmur although Tailscale works.
+   `murmur doctor --fix` lets murmur through, and nothing else. It may be needed again
+   after an update.
 
 ## Tailscale is missing or not logged in
 

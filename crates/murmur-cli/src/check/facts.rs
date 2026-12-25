@@ -12,6 +12,9 @@ use murmur_tailnet::{Status, TailnetError};
 use super::install::{Host, Os};
 use crate::{Env, daemon::Daemon};
 
+/// Shows and changes the firewall of macOS.
+pub const FIREWALL: &str = "/usr/libexec/ApplicationFirewall/socketfilterfw";
+
 pub type Version = [u32; 3];
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -40,6 +43,17 @@ pub struct Desktop {
     pub notifications: Option<bool>,
 }
 
+/// The firewall of macOS, which decides for each program.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Firewall {
+    Allows,
+    /// murmur is blocked, or not on its list. Then macOS asks on the screen,
+    /// or blocks a background program without a word.
+    MayBlock,
+    /// It is set to block every program.
+    BlocksAll,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Facts {
     pub host: Host,
@@ -56,6 +70,8 @@ pub struct Facts {
     pub claude: Claude,
     /// Only on Linux.
     pub desktop: Option<Desktop>,
+    /// Only on macOS, and only if its own firewall is on.
+    pub firewall: Option<Firewall>,
 }
 
 pub async fn gather(env: &mut Env) -> Facts {
@@ -83,8 +99,33 @@ pub async fn gather(env: &mut Env) -> Facts {
         service,
         claude: claude(env),
         desktop: matches!(env.host.os, Os::Linux(_)).then(|| desktop(env)),
+        firewall: matches!(env.host.os, Os::Mac { .. })
+            .then(|| firewall(env))
+            .flatten(),
         host: env.host.clone(),
     }
+}
+
+/// Apple does not promise the wording, so only what is certain counts.
+fn firewall(env: &mut Env) -> Option<Firewall> {
+    let program = env.service.program.to_string_lossy().into_owned();
+    let mut ask = |args: &[&str]| {
+        let ran = env.system.run(FIREWALL, args).ok()?;
+        Some((ran.stdout + &ran.stderr).to_lowercase())
+    };
+    let state = ask(&["--getglobalstate"])?;
+    if state.contains("state = 2") {
+        return Some(Firewall::BlocksAll);
+    }
+    if !state.contains("state = 1") && !state.contains("enabled") {
+        return None;
+    }
+    let listed = ask(&["--getappblocked", &program])?;
+    Some(if listed.contains("permitted") {
+        Firewall::Allows
+    } else {
+        Firewall::MayBlock
+    })
 }
 
 pub fn shields_up(env: &mut Env) -> Option<bool> {

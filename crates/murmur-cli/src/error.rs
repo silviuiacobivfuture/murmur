@@ -71,6 +71,8 @@ pub enum CliError {
     ServiceFailed(String),
     /// A Tailscale setting could not be changed.
     SettingFailed(String),
+    /// The firewall of macOS did not take murmur onto its list.
+    FirewallFailed,
     /// Why Tailscale could not be installed.
     InstallFailed(String),
     /// Why the address of a private network cannot be used. Never repeats it,
@@ -188,6 +190,7 @@ impl fmt::Display for CliError {
             Self::ServiceUnsupported(_) => f.write_str("murmur cannot run as a service here"),
             Self::ServiceFailed(_) => f.write_str("the murmur service could not be changed"),
             Self::SettingFailed(_) => f.write_str("the Tailscale setting was not changed"),
+            Self::FirewallFailed => f.write_str("the firewall was not changed"),
             Self::InstallFailed(_) => f.write_str("Tailscale could not be installed"),
             Self::ServerAddress(_) => {
                 f.write_str("the address of the network's server cannot be used")
@@ -242,6 +245,7 @@ impl Diagnostic for CliError {
             Self::ServiceUnsupported(_) => "service.unsupported",
             Self::ServiceFailed(_) => "service.failed",
             Self::SettingFailed(_) => "tailnet.setting_failed",
+            Self::FirewallFailed => "system.firewall_failed",
             Self::InstallFailed(_) => "setup.install_failed",
             Self::ServerAddress(_) => "setup.server_address",
             Self::ServerUnreachable { .. } => "setup.server_unreachable",
@@ -265,6 +269,7 @@ impl Diagnostic for CliError {
             | Self::ServerUnreachable { detail, .. }
             | Self::Output(detail) => return detail.clone(),
             Self::UnknownSession { why, .. } | Self::NoSessions(why) => return why.clone(),
+            Self::FirewallFailed => "macOS did not accept it, or the password was not given",
             Self::Usage { .. } => "the command line was not understood",
             Self::NeedsInput { .. } => {
                 "murmur asks questions only on a terminal, and never with --json"
@@ -342,6 +347,7 @@ impl Diagnostic for CliError {
             Self::UnexpectedReply => "run `murmur service restart`",
             Self::ServiceUnsupported(_) => "start `murmur daemon` from your own startup script",
             Self::SettingFailed(_) => "run `sudo tailscale set --shields-up=false`",
+            Self::FirewallFailed => "allow murmur in System Settings, Network, Firewall, Options",
             Self::InstallFailed(_) => {
                 "install it from https://tailscale.com/download, then run `murmur setup` again"
             }
