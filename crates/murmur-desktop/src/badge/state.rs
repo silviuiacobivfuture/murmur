@@ -153,7 +153,7 @@ impl State {
         let files = || shown().filter(|item| item.is_file && item.mark != Mark::Failed);
         let total: u128 = files().map(|item| u128::from(item.total)).sum();
         let done: u128 = files().map(|item| u128::from(item.done)).sum();
-        let progress = (mark == Mark::Active && total > 0).then(|| done as f32 / total as f32);
+        let progress = (mark == Mark::Active && total > 0).then_some(done as f32 / total as f32);
 
         let (sending, receiving) = (goes(Direction::Sending), goes(Direction::Receiving));
         let count = shown().count();
