@@ -19,6 +19,8 @@ pub struct State {
     pub left: Option<usize>,
     /// How often it was waited for.
     pub syncs: usize,
+    /// Bytes read so far.
+    pub read: usize,
     pub space: Space,
 }
 
@@ -35,6 +37,7 @@ impl Memory {
             data: Vec::new(),
             left: None,
             syncs: 0,
+            read: 0,
             space,
         })))
     }
@@ -53,10 +56,14 @@ impl Memory {
         Ok(state)
     }
 
-    pub fn engine(&self, seed: u8) -> Engine {
+    pub fn store(&self, seed: u8) -> Store {
         let (disk, measured) = (self.clone(), self.clone());
         let disk = Disk::custom(move || Ok(disk.clone()), move || Ok(measured.state().space));
-        open_on(Store::open_on(disk, &[seed; 32]).unwrap(), seed)
+        Store::open_on(disk, &[seed; 32]).unwrap()
+    }
+
+    pub fn engine(&self, seed: u8) -> Engine {
+        open_on(self.store(seed), seed)
     }
 }
 
@@ -67,7 +74,9 @@ impl StorageBackend for Memory {
 
     fn read(&self, offset: u64, out: &mut [u8]) -> Result<(), BackendError> {
         let start = offset as usize;
-        out.copy_from_slice(&self.state().data[start..start + out.len()]);
+        let mut state = self.state();
+        state.read += out.len();
+        out.copy_from_slice(&state.data[start..start + out.len()]);
         Ok(())
     }
 
