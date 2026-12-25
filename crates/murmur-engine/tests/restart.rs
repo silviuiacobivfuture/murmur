@@ -94,3 +94,35 @@ fn a_restart_takes_no_message_for_new_however_many_there_were() {
         assert_eq!(*engine.versions(), before, "a restart wrote something");
     }
 }
+
+#[test]
+fn a_start_reads_the_log_once() {
+    let [smaller, larger] = peers();
+    for peer in [smaller, larger] {
+        let disk = Memory::new();
+        let mut engine = disk.engine(1);
+        let admitted = [
+            forge(1, 1, 1_000, &joined(1, "alpha")),
+            forge(1, 2, 1_000, &joined(peer, "beta")),
+        ];
+        engine.receive(admitted.into(), 2_000).unwrap();
+        // Several times what the store keeps in memory.
+        let text = "x".repeat(400_000);
+        let clips = (1..=120).map(|n| forge(peer, n, 1_000 + n, &clip(&text)));
+        assert_eq!(engine.receive(clips.collect(), 2_000).unwrap(), 120);
+        drop(engine);
+
+        let read = || disk.state().read;
+        let before = read();
+        let store = disk.store(1);
+        for range in store.versions().unwrap().missing_from(&Default::default()) {
+            store.stored(range, usize::MAX).unwrap();
+        }
+        drop(store);
+        let once = read() - before;
+        let engine = disk.engine(1);
+        let start = read() - before - once;
+        assert!(start < once * 5 / 4, "{start} bytes, once is {once}");
+        assert_eq!(engine.storage().unwrap().kept, 120);
+    }
+}

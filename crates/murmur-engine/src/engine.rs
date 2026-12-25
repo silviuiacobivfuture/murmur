@@ -49,8 +49,8 @@ pub struct Engine {
     pub(crate) writing: bool,
     /// Membership changed what counts, so everything must be derived again.
     pub(crate) outdated: bool,
-    /// The log is being read from the start.
-    pub(crate) scanning: bool,
+    /// While the log is being read from the start: how far that is.
+    pub(crate) read: Option<VersionVector>,
     /// Storing failed, and what is in memory may differ from the disk.
     pub(crate) broken: bool,
     /// The disk was full when this machine wanted to finish earlier work.
@@ -83,7 +83,7 @@ impl Engine {
             pending: Pending::default(),
             writing: false,
             outdated: false,
-            scanning: false,
+            read: None,
             broken: false,
             unrecovered: false,
         };

@@ -94,9 +94,13 @@ impl Engine {
     /// Notes a change of membership. If that alters which stored entries count,
     /// everything has to be derived again.
     fn learn(&mut self, id: EntryId, at: Timestamp, event: &Event) {
+        // While the log is read, only what was read already can be affected.
+        let held = match &self.read {
+            Some(read) => read,
+            None => &self.versions,
+        };
         let nothing = VersionVector::default();
-        let held: Vec<_> = self
-            .versions
+        let held: Vec<_> = held
             .missing_from(&nothing)
             .map(|range| (range.author, range.last))
             .collect();
@@ -179,7 +183,7 @@ impl Engine {
     /// Whether a message arrived here but is no longer known. While the log is
     /// read, it may only not have been read yet.
     fn is_gone(&self, message: EntryId) -> bool {
-        !self.scanning
+        self.read.is_none()
             && !self.messages.is_known(message)
             && self.versions.seen(message.author) >= message.sequence
     }
@@ -198,14 +202,13 @@ impl Engine {
         self.members = Members::new(self.session.founder);
         self.latest.clear();
         self.outdated = false;
-        self.scanning = true;
         let mut result = self.scan();
         // Something about membership came after an entry it applies to. It is
         // known now, so a second reading is always enough.
         if self.outdated && result.is_ok() {
             result = self.scan();
         }
-        self.scanning = false;
+        self.read = None;
         result?;
         self.outdated = false;
         let versions = &self.versions;
@@ -222,6 +225,7 @@ impl Engine {
         self.orchestrator = None;
         self.messages = Messages::reading();
         self.history = History::default();
+        self.read = Some(VersionVector::default());
         let nothing = VersionVector::default();
         let mut left: Vec<_> = self.versions.missing_from(&nothing).collect();
         // Those who vouch for others come first.
@@ -238,6 +242,9 @@ impl Engine {
                 range.first += stored.len() as u64;
                 for stored in stored {
                     let event = decode(&stored.entry.body).ok();
+                    if let Some(read) = &mut self.read {
+                        read.advance(stored.entry.author, stored.entry.sequence);
+                    }
                     self.take(&stored.entry, event.as_ref(), stored.received);
                 }
             }
