@@ -31,8 +31,11 @@ One binary, `murmur`:
   because a background service may have no display. It runs once per desktop
   session, started by i3 or by the daemon.
 - Everything else (CLI, `murmur mcp`, hooks, UI) is a thin client of the daemon
-  over a local socket (Unix socket, or named pipe on Windows) that only the
-  current OS user can open.
+  over a local socket (Unix socket, or named pipe on Windows). Only the current
+  OS user can open the Unix socket. Programs there also refuse a socket or
+  folder that belongs to another user, except root, since they send it passwords
+  and PINs. On Windows another local user can open the pipe for reading, but
+  cannot send requests; who created it is not checked.
 
 No client reads the store or opens a peer connection itself.
 

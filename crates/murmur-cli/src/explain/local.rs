@@ -113,6 +113,14 @@ pub(super) const ENTRIES: &[Explanation] = &[
         ],
     ),
     entry(
+        "daemon.not_yours",
+        "Programs on this computer talk to the daemon through a socket. It is in a folder that other users can write to, and one of them has put a folder or program of their own there. murmur stops, because it would send your password and PIN to that program.",
+        &[
+            "Set MURMUR_SOCKET to a path in a folder of your own, such as ~/.murmur/daemon.sock, where every murmur program gets it.",
+            RESTART,
+        ],
+    ),
+    entry(
         "daemon.timeout",
         "The daemon accepted the request but did not answer in time. It may be busy with a slow connection, or stuck.",
         &["Try again after a few seconds.", RESTART],
