@@ -9,7 +9,7 @@ mod frame;
 mod identity;
 mod verify;
 
-pub use endpoint::{Accepted, Endpoint, Handshake, Members, PARALLEL_FILES, Peer};
+pub use endpoint::{Accepted, Endpoint, Handshake, Members, PARALLEL_FILES, Peer, Sending};
 pub use error::NetError;
 pub use frame::{MAX_FRAME, read_frame, write_frame};
 pub use identity::{MachineKey, verify_signature};

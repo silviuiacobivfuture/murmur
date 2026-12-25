@@ -126,6 +126,13 @@ pub(super) fn apply(
         Action::Restart => load(current, true),
         Action::Stop if loaded => must(system, "launchctl", &["bootout", &target]),
         Action::Stop => Ok(()),
+        Action::Remove => {
+            if loaded {
+                must(system, "launchctl", &["bootout", &target])?;
+            }
+            remove(&paths.login)?;
+            remove(&paths.manual)
+        }
     }
 }
 

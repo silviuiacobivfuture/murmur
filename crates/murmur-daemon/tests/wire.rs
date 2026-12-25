@@ -326,3 +326,43 @@ async fn deliver(fleet: &[Machine], text: &str) -> Duration {
     got.unwrap();
     start.elapsed()
 }
+
+/// Sends a file over a connection that loses packets, and returns how long it
+/// took.
+async fn lossy(fast: bool) -> Duration {
+    let wire = Wire::new(Line {
+        delay: Duration::from_millis(15),
+        lose: 67,
+        rate: 0,
+    });
+    let fleet = wire.fleet(2).await;
+    if fast {
+        let request = Request::SetFastSending { enabled: true };
+        fleet[0].ask(request).await.unwrap();
+        assert!(fleet[0].status().await.fast_sending);
+        assert!(!fleet[1].status().await.fast_sending);
+        // The connection is closed and opened again.
+        sleep(Duration::from_millis(300)).await;
+        for machine in &fleet {
+            machine.until("online again", all_online(2)).await;
+        }
+    }
+    let path = fleet[0].folder.path().join("big");
+    fs::write(&path, vec![7; 3_000_000]).unwrap();
+    let start = Instant::now();
+    let files = vec![path];
+    fleet[0].ask(Request::CopyFiles { files }).await.unwrap();
+    let started = |s: &murmur_proto::Status| !s.transfers.is_empty();
+    fleet[1].until("the file starts", started).await;
+    let ended = |s: &murmur_proto::Status| s.transfers.is_empty();
+    fleet[1].until("the file is here", ended).await;
+    start.elapsed()
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_faster_way_of_sending_copes_with_lost_packets() {
+    // Each has a network of its own.
+    let (standard, fast) = tokio::join!(lossy(false), lossy(true));
+    println!("3 MB with 1.5 % lost: {standard:?}, faster {fast:?}");
+    assert!(fast * 2 < standard, "{fast:?} against {standard:?}");
+}

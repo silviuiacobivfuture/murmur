@@ -46,9 +46,15 @@ pub async fn run(_: ArgMatches) -> Outcome {
     let runtime = tokio::runtime::Handle::current();
     // Notifying can block, so it has a thread of its own.
     std::thread::spawn(move || show(&incoming, &runtime));
+    let program = std::env::current_exe().ok();
     loop {
         // The daemon may be starting, stopping or being updated.
         let _ = follow(&news).await;
+        // An update puts another program in its place, an uninstall does not.
+        let gone = |path: &PathBuf| matches!(path.try_exists(), Ok(false));
+        if program.as_ref().is_some_and(gone) {
+            return Ok(exit::OK);
+        }
         tokio::time::sleep(RETRY).await;
     }
 }

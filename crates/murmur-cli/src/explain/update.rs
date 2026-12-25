@@ -1,4 +1,4 @@
-//! `murmur update`.
+//! `murmur update` and `murmur uninstall`.
 
 use super::{Explanation, entry};
 
@@ -8,6 +8,22 @@ const REPORT: &str = "If it repeats, report it with the output of `murmur doctor
 const RESTART: &str = "Run `murmur service restart`.";
 
 pub(super) const ENTRIES: &[Explanation] = &[
+    entry(
+        "uninstall.files",
+        "The folder with murmur's data could not be deleted completely.",
+        &[
+            "Check who owns the folder and what it allows.",
+            "Run `murmur uninstall` again.",
+        ],
+    ),
+    entry(
+        "uninstall.running",
+        "The service is gone, but another murmur still runs, which would write its files again. The program and the data are still there.",
+        &[
+            "Stop `murmur daemon` in the terminal where it runs.",
+            "Run `murmur uninstall` again.",
+        ],
+    ),
     entry(
         "update.address",
         "Releases are only downloaded over HTTPS. The configured address, or one the server redirected to, is something else.",

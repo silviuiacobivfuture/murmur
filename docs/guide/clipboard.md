@@ -45,3 +45,9 @@ murmur clip save 3f9c2a-5 --to ~/Downloads
 murmur does not share what a password manager marked as secret. `murmur copy --secret`
 shares it all the same. It then stays in the history of all your machines until it is
 cleaned up, so better avoid it.
+
+## Pictures
+
+The window and the page show PNG, JPEG, GIF and WebP pictures instead of only their names,
+in messages, clips and transfers. murmur makes a small copy on your own machine for this.
+Larger files than the ones that come by themselves are shown once you have saved them.

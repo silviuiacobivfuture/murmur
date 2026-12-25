@@ -72,6 +72,7 @@ pub async fn run(config: Config, shutdown: impl Future<Output = ()>) -> Result<(
         let address = config.network.listen_address();
         let net = Arc::new(Endpoint::bind(address, hub.key.clone(), members)?);
         config.network.bound(net.local_address()?);
+        upkeep::apply_sending(&hub, &net)?;
 
         hub.spawn(dial::connector(hub.clone(), net.clone()));
         hub.spawn(dial::watch_sleep(hub.clone()));

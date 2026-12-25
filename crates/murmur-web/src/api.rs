@@ -110,6 +110,18 @@ impl From<SetPopups> for Request {
     }
 }
 
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct SetSending {
+    fast: bool,
+}
+
+impl From<SetSending> for Request {
+    fn from(SetSending { fast }: SetSending) -> Self {
+        Self::SetFastSending { enabled: fast }
+    }
+}
+
 impl From<Orchestrate> for Request {
     fn from(Orchestrate { agent }: Orchestrate) -> Self {
         Self::SetOrchestrator { agent }

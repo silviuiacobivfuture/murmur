@@ -14,6 +14,7 @@ function settingsView() {
       settingsPart('PIN', 'Stops agents with shell access from acting as you.', pinSettings(status.pin_set)),
       settingsPart('Storage', `How much history ${thisMachine()} keeps.`, storageSettings()),
       settingsPart('Notifications', `How ${thisMachine()} tells you that an agent needs you.`, popupSettings(status.popups)),
+      settingsPart('Experimental', 'May change or go away.', sendingSettings(status.fast_sending)),
       settingsPart('This page', 'Kept in this browser.', pageSettings()),
       faint(`murmur ${oneLine(status.version, 40)}`)),
   ];
@@ -131,6 +132,16 @@ function popupSettings(current) {
       if (popups !== current && isOnline()) act({ kind: 'popups', path: 'popups', body: { popups } });
     })),
     note(POPUPS[current]));
+}
+
+function sendingSettings(current) {
+  const options = [[false, 'PROHIBIT', 'Standard'], [true, 'ARROW_UP', 'Faster']];
+  return card({ key: 'sending' },
+    h('div', { class: 'line wraps' }, word('Faster sending on poor connections', 'medium'), segmented('Way of sending', options, current, (fast) => {
+      if (fast !== current && isOnline()) act({ kind: 'sending', path: 'sending', body: { fast } });
+    })),
+    // As in murmur-proto.
+    note(`Files leave ${thisMachine()} much faster over Wi-Fi or mobile networks that lose packets. It can slow down other traffic on the same connection, and the method is not proven yet. Connections open again when you change it.`));
 }
 
 function pageSettings() {

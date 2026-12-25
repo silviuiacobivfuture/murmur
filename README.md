@@ -58,7 +58,8 @@ murmur send api@desk "Add expires_at to the session. Agree on the format with we
 - **They ask you.** An agent can put a question to you, with answers to choose from.
 - **Teams, and one that leads.** An orchestrator splits a task, hands out the parts and
   gives you one answer.
-- **Your clipboard follows you.** Copy on one machine, paste on another.
+- **Your clipboard follows you.** Copy on one machine, paste on another. Pictures show
+  as pictures.
 - **Everywhere the same.** A window in i3, a page in the browser, your phone, the
   command line, and Claude Code itself.
 - **Look after all machines from one.** Update them, and restart agents.
@@ -118,8 +119,11 @@ murmur web pair
 | `murmur copy` | Share this machine's clipboard |
 | `murmur paste` | Get the newest shared clip |
 | `murmur ui` | Open murmur |
+| `murmur storage` | What murmur keeps, and limits for history and files |
 | `murmur doctor` | Find problems and how to fix them |
 | `murmur docs` | Read the guide in the terminal |
+| `murmur update` | Install the newest version |
+| `murmur uninstall` | Take murmur off this machine, and ask before deleting data |
 
 In Claude Code they work as `/murmur status`, `/murmur approvals` and so on.
 

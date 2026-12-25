@@ -73,7 +73,7 @@ function succeeded(action, reply) {
     state.unlocked = action.pin !== 'remove';
     acceptPin();
   }
-  if (action.kind === 'limits') loadStorage();
+  if (action.kind === 'limits' || action.kind === 'space') loadStorage();
   if (change) {
     const machine = machineById(change.machine);
     const absent = machine && !machine.online;

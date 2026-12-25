@@ -60,6 +60,8 @@ pub fn show(app: &mut App, ui: &mut Ui) {
         kit::card(ui, |ui| super::popups::show(app, ui, status.popups));
         section(ui, "Storage", "How much this machine keeps.");
         kit::card(ui, |ui| super::storage::show(app, ui));
+        section(ui, "Experimental", "May change or go away.");
+        kit::card(ui, |ui| super::sending::show(app, ui, status.fast_sending));
         section(ui, "This window", "");
         kit::card(ui, |ui| window(app, ui));
         ui.add_space(8.0);

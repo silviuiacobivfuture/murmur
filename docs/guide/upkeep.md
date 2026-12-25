@@ -19,13 +19,28 @@ it is back. Machines with 0.1.0 need `murmur update` typed on them once.
 ## Storage
 
 murmur cleans up by itself, oldest first. It keeps 1,000 messages for each agent and
-1,000 clips, at most 1 GiB of history and 10 GiB of files, and everything of the last
-8 days.
+1,000 clips, at most 1 GiB of history, and everything of the last 8 days.
+
+Files from other machines have 10 GB. Those up to 1 GB come by themselves, larger ones
+when you ask for them. Both are your choice, on each machine:
 
 ```
 murmur storage
 murmur storage keep --messages 5000
+murmur storage keep --files 50GB --largest 200MB
+murmur storage keep --largest 0
 ```
+
+## Faster sending (experimental)
+
+```
+murmur config set fast-sending on
+murmur config set fast-sending off
+```
+
+Off by default. Files then leave this machine much faster over connections that lose
+packets, such as poor Wi-Fi. It can slow down other traffic on the same connection, and
+the method, called BBR, is not proven yet. Set it on the machine that sends.
 
 ## In the background
 
@@ -42,13 +57,14 @@ murmur starts at login. `disable` changes that.
 On the machine it should leave:
 
 ```
-murmur plugin remove
-murmur hotkeys remove
-murmur leave
-murmur service disable
-murmur service stop
+murmur uninstall
 ```
 
-`leave` deletes the history, files and keys of murmur on this machine. Leave out
-`hotkeys remove` if you do not use i3. Then delete the program: `~/.local/bin/murmur`,
-unless you chose another folder.
+It stops murmur and removes its service, its hotkeys, the Claude Code plugin and the
+program. Then it asks whether to delete the data too: the history, received files,
+settings and keys. If you keep them, a later install continues where this one stopped,
+and the machine stays in the session. If you delete them, the machine leaves the session,
+which cannot be undone.
+
+In a script, `murmur uninstall --yes` keeps the data, and
+`murmur uninstall --yes --delete-data` does not.

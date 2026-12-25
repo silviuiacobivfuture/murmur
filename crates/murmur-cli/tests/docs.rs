@@ -72,8 +72,18 @@ async fn a_word_leads_to_the_pages_about_it() {
 }
 
 /// Commands that the binary adds, which its own tests cover.
-const ELSEWHERE: [&str; 9] = [
-    "copy", "paste", "ui", "hotkeys", "config", "plugin", "update", "claude", "bar",
+const ELSEWHERE: [&str; 11] = [
+    "copy",
+    "paste",
+    "ui",
+    "hotkeys",
+    "config",
+    "plugin",
+    "update",
+    "claude",
+    "bar",
+    "version",
+    "uninstall",
 ];
 
 /// Splits as a shell does, as far as the examples need it.

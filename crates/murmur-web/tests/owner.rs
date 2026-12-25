@@ -32,6 +32,7 @@ async fn without_a_pin_everything_offered_works() {
         ("revoke", json!({"phone": "old"})),
         ("page", json!({"enabled": true})),
         ("limits", limits),
+        ("space", json!({"space": 7, "automatic": 3})),
     ] {
         let (status, text) = post(&setup, &cookie, path, body).await;
         assert_eq!(status, 204, "{path}: {text}");
@@ -45,6 +46,11 @@ async fn without_a_pin_everything_offered_works() {
         bytes: Some(5),
     };
     assert_eq!(asked[3], Request::SetLimits { limits });
+    let limits = murmur_proto::FileLimits {
+        space: 7,
+        automatic: 3,
+    };
+    assert_eq!(asked[4], Request::SetFileLimits { limits });
     let storage = setup.get("/api/storage", &cookie).await;
     let storage: Value = serde_json::from_slice(&storage.body).unwrap();
     assert_eq!(storage["limits"]["messages"], 10);

@@ -122,6 +122,11 @@ something named in the notes.
 | 87 | Switch the net directly from the window, the page, the command line and Claude Code | Not started | |
 | 88 | Previews of pictures in the clipboard, messages and transfers, in the window, the page and on the phone | In progress | Agreed on 2026-12-25, to come before the trusted nets. Common picture types only |
 | 89 | Own limits for each machine: the largest file that downloads by itself, and the space for files | In progress | Agreed on 2026-12-25 |
+| 90 | `murmur uninstall`: removes everything in the right order, and asks separately before it deletes history and keys | In progress | Agreed on 2026-12-25 |
+| 91 | `murmur version`, besides `murmur --version` | In progress | Agreed on 2026-12-25 |
+| 92 | Windows: murmur's commands refuse a background service that belongs to another account of the same computer | In progress | Found by the security analysis. Agreed on 2026-12-25; tested on GitHub's Windows machines first, then by the user |
+| 93 | Faster sending on poor connections (the BBR method of congestion control) as an experimental setting, off by default | In progress | Agreed on 2026-12-25 |
+| 94 | The person who owns the session is called Human everywhere: for agents, on screens, in commands and in the documentation | In progress | Asked on 2026-12-25. The trusted nets build on it. `user` still works, for older machines and saved history |
 
 ## Waiting for a look on real machines
 

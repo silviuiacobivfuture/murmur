@@ -223,13 +223,13 @@ pub enum Service {
 pub enum Storage {
     /// Show what is stored, and the limits
     Show,
-    /// Change how much history this machine keeps; the oldest goes first
+    /// Change how much history and how many files this machine keeps; the oldest go first
     Keep(Keep),
 }
 
 #[derive(Debug, Args)]
 #[command(group(
-    ArgGroup::new("limits").required(true).multiple(true).args(["messages", "clips"])
+    ArgGroup::new("limits").required(true).multiple(true).args(["messages", "clips", "files", "largest"])
 ))]
 pub struct Keep {
     /// Messages for each agent, or `all`
@@ -238,6 +238,12 @@ pub struct Keep {
     /// Clips, or `all`
     #[arg(long, value_name = "COUNT", value_parser = maximum)]
     pub clips: Option<Maximum>,
+    /// Space for files from other machines, such as 20GB
+    #[arg(long, value_name = "SIZE", value_parser = size)]
+    pub files: Option<u64>,
+    /// Largest file that comes by itself, such as 500MB. 0 means only when you ask
+    #[arg(long, value_name = "SIZE", value_parser = size)]
+    pub largest: Option<u64>,
     #[command(flatten)]
     pub yes: Yes,
 }
@@ -252,6 +258,37 @@ fn maximum(text: &str) -> Result<Maximum, String> {
         Ok(count) if count > 0 => Ok(Maximum(Some(count))),
         _ => Err("use a number above 0, or `all`".into()),
     }
+}
+
+/// Units count in thousands, as murmur shows them.
+fn size(text: &str) -> Result<u64, String> {
+    let wrong = || "use a size such as 500MB or 2.5GB".to_owned();
+    let text = text.trim().to_lowercase();
+    let digits = text.trim_end_matches(|c: char| c.is_ascii_alphabetic());
+    let unit: u64 = match &text[digits.len()..] {
+        "b" => 1,
+        "" if digits == "0" => 1,
+        "kb" | "k" => 1_000,
+        "mb" | "m" => 1_000_000,
+        "gb" | "g" => 1_000_000_000,
+        "tb" | "t" => 1_000_000_000_000,
+        _ => return Err(wrong()),
+    };
+    let (whole, part) = digits
+        .trim_end()
+        .split_once('.')
+        .unwrap_or((digits.trim_end(), "0"));
+    let whole: u64 = whole.parse().map_err(|_| wrong())?;
+    if part.is_empty() || part.len() > 9 || !part.bytes().all(|byte| byte.is_ascii_digit()) {
+        return Err(wrong());
+    }
+    let places = 10_u64.pow(u32::try_from(part.len()).map_err(|_| wrong())?);
+    let part: u64 = part.parse().map_err(|_| wrong())?;
+    let part = u128::from(part) * u128::from(unit) / u128::from(places);
+    whole
+        .checked_mul(unit)
+        .and_then(|bytes| bytes.checked_add(u64::try_from(part).ok()?))
+        .ok_or_else(wrong)
 }
 
 #[derive(Debug, Args)]

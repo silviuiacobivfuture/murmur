@@ -35,7 +35,8 @@ function morph(live, next) {
     return;
   }
   for (const { name } of [...live.attributes]) {
-    if (name !== 'style' && !next.hasAttribute(name)) live.removeAttribute(name);
+    // The address of a picture is set after it was drawn.
+    if (name !== 'style' && name !== 'src' && !next.hasAttribute(name)) live.removeAttribute(name);
   }
   for (const { name, value } of [...next.attributes]) {
     if (name !== 'style' && live.getAttribute(name) !== value) live.setAttribute(name, value);

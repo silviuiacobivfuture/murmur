@@ -12,6 +12,8 @@ pub(crate) const PASSWORD: &str = "verifier";
 pub(crate) const PIN: &str = "pin";
 /// How this machine's desktop notifies the user. Not shared.
 pub(crate) const POPUPS: &str = "popups";
+/// Whether this machine tries the faster way of sending. Not shared.
+pub(crate) const FAST_SENDING: &str = "fast_sending";
 /// How much this machine takes in the way of files. Not shared.
 pub(crate) const FILE_LIMITS: &str = "file_limits";
 

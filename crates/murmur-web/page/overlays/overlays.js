@@ -3,7 +3,7 @@
 // An open dialog is an object with its kind, what was typed in it, and for a
 // question about the PIN the dialog that was open before.
 
-const OVERLAY_WIDTHS = { help: 880, confirm: 420, pair: 420, pin: 420, rename: 420, limits: 420 };
+const OVERLAY_WIDTHS = { help: 880, confirm: 420, pair: 420, pin: 420, rename: 420, limits: 420, space: 420 };
 
 function openOverlay(overlay) {
   state.overlay = overlay;
@@ -19,6 +19,7 @@ const OVERLAY_FOCUS = {
   rename: () => 'machine-name',
   pair: () => null,
   limits: () => 'limit-messages',
+  space: () => 'limit-space',
   pin: (overlay) => (overlay.purpose === 'set' ? 'pin-new' : 'pin-current'),
   // The safe choice has the focus, so Enter loses nothing.
   confirm: () => 'confirm-cancel',
@@ -40,6 +41,7 @@ function overlayView(overlay) {
     case 'pair': return pairView(overlay);
     case 'pin': return pinView(overlay);
     case 'limits': return limitsView(overlay);
+    case 'space': return spaceView(overlay);
     default: return confirmView(overlay);
   }
 }

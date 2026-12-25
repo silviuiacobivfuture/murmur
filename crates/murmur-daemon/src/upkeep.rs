@@ -3,6 +3,7 @@
 use std::{sync::Arc, time::Duration};
 
 use murmur_engine::{Engine, Retention};
+use murmur_net::{Endpoint, Sending};
 use tokio::task::block_in_place;
 
 use murmur_proto::{FileLimits, Limits, Storage};
@@ -10,7 +11,7 @@ use murmur_proto::{FileLimits, Limits, Storage};
 use crate::{
     DaemonError, files,
     hub::{Hub, lock, now},
-    shared::{self, FILE_LIMITS},
+    shared::{self, FAST_SENDING, FILE_LIMITS},
 };
 
 const EVERY: Duration = Duration::from_secs(60 * 60);
@@ -74,6 +75,23 @@ pub(crate) fn file_limits(hub: &Hub) -> Result<FileLimits, DaemonError> {
 pub(crate) fn stored_file_limits(engine: &Engine) -> Result<FileLimits, DaemonError> {
     let stored = shared::load(engine, FILE_LIMITS)?;
     Ok(stored.map(|(_, limits)| limits).unwrap_or_default())
+}
+
+pub(crate) fn fast_sending(engine: &Engine) -> bool {
+    let stored = shared::load(engine, FAST_SENDING).ok().flatten();
+    stored.is_some_and(|(_, fast)| fast)
+}
+
+/// Makes new connections send the way the user chose.
+pub(crate) fn apply_sending(hub: &Hub, net: &Endpoint) -> Result<(), DaemonError> {
+    // Without a session there is no choice yet.
+    let fast = hub.with(|active| Ok::<_, DaemonError>(fast_sending(&active.engine)));
+    let sending = if fast.unwrap_or(false) {
+        Sending::Fast
+    } else {
+        Sending::Careful
+    };
+    Ok(net.set_sending(sending)?)
 }
 
 pub(crate) fn set_file_limits(hub: &Arc<Hub>, limits: FileLimits) -> Result<(), DaemonError> {

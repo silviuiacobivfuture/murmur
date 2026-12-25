@@ -23,6 +23,7 @@ function render() {
   show(document.getElementById('status'), inside && statusLine());
   fitComposer();
   keepScroll(before);
+  loadPictures();
   drawOverlay();
   drawMenu();
   dropHint();

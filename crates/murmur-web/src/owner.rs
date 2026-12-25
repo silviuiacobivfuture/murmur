@@ -12,7 +12,7 @@ use std::{
 
 use murmur_client::{Client, ClientError};
 use murmur_core::Label;
-use murmur_proto::{Limits, Reply, Request, Secret};
+use murmur_proto::{FileLimits, Limits, Reply, Request, Secret};
 use qrcodegen::{QrCode, QrCodeEcc};
 use serde::{Deserialize, Serialize};
 use tokio::{sync::Mutex as AsyncMutex, sync::watch, time::Instant};
@@ -83,6 +83,22 @@ pub(crate) struct SetLimits {
     messages: Option<u32>,
     clips: Option<u32>,
     bytes: Option<u64>,
+}
+
+/// For files from other machines.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct SetSpace {
+    space: u64,
+    automatic: u64,
+}
+
+impl From<SetSpace> for Request {
+    fn from(SetSpace { space, automatic }: SetSpace) -> Self {
+        Self::SetFileLimits {
+            limits: FileLimits { space, automatic },
+        }
+    }
 }
 
 impl From<Remove> for Request {

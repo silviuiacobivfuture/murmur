@@ -11,9 +11,9 @@ use crate::{
     DaemonError, files, fleet,
     guard::{self, Unlocked},
     handover::{self, Handed, next_request, wait, write},
-    hub::{Hub, Net, now},
+    hub::{Hub, Net, lock, now},
     join, preview,
-    shared::{self, POPUPS},
+    shared::{self, FAST_SENDING, POPUPS},
     status::status,
     upkeep, web,
 };
@@ -317,8 +317,8 @@ async fn handle(
             let path = block_in_place(|| blobs.export(&hash, &folder, &file.name))?;
             Reply::Saved { path }
         }
-        Request::Preview { hash } => Reply::Preview {
-            picture: preview::make(hub, &hash).await?,
+        Request::Preview { hash, side } => Reply::Preview {
+            picture: preview::make(hub, &hash, side).await?,
         },
         Request::History { before, limit } => {
             let limit = usize::from(limit.min(MAX_HISTORY));
@@ -337,6 +337,16 @@ async fn handle(
         }
         Request::SetPopups { popups } => {
             hub.with(|active| shared::save_here(&active.engine, POPUPS, &popups))?;
+            hub.changed();
+            Reply::Done
+        }
+        Request::SetFastSending { enabled } => {
+            hub.with(|active| shared::save_here(&active.engine, FAST_SENDING, &enabled))?;
+            upkeep::apply_sending(hub, net)?;
+            // Connections keep the way they began with, so they begin again.
+            for link in lock(&hub.links).values() {
+                link.peer.connection.close(0_u32.into(), b"changed");
+            }
             hub.changed();
             Reply::Done
         }

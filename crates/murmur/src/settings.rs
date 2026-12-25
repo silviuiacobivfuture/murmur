@@ -60,6 +60,9 @@ fn failed(error: &std::io::Error) -> Failure {
     }
 }
 
+const UNKNOWN: &str = "unknown, the daemon does not answer";
+/// Experimental.
+const SENDING: &str = "fast-sending";
 const CURSOR: &str = "off, files, clips or all";
 
 fn wrong(name: &str, value: &str, values: &str) -> Failure {
@@ -79,6 +82,17 @@ async fn set_popups(value: &str) -> Outcome {
     Ok(exit::OK)
 }
 
+async fn set_sending(value: &str) -> Outcome {
+    let enabled = match value {
+        "on" => true,
+        "off" => false,
+        _ => return Err(wrong(SENDING, value, "on or off")),
+    };
+    murmur_cli::ask(&mut Env::real(), &Request::SetFastSending { enabled }).await?;
+    println!("Saved. {}", murmur_proto::FAST_SENDING);
+    Ok(exit::OK)
+}
+
 pub fn command() -> Command {
     Command::new("config")
         .about("Show or change this machine's own settings")
@@ -88,16 +102,17 @@ pub fn command() -> Command {
                 .arg(
                     Arg::new("name")
                         .required(true)
-                        .value_parser(["cursor", "notifications"])
+                        .value_parser(["cursor", "notifications", SENDING])
                         .help(
                             "cursor: what the badge beside the pointer shows (off, files, clips, \
-                             all). notifications: simple, buttons or off",
+                             all). notifications: simple, buttons or off. fast-sending \
+                             (experimental): on or off",
                         ),
                 )
                 .arg(
                     Arg::new("value")
                         .required(true)
-                        .value_parser(["off", "files", "clips", "all", "simple", "buttons"]),
+                        .value_parser(["off", "on", "files", "clips", "all", "simple", "buttons"]),
                 ),
         )
 }
@@ -110,6 +125,9 @@ pub async fn run(matches: ArgMatches) -> Outcome {
         if word("name") == "notifications" {
             return set_popups(value).await;
         }
+        if word("name") == SENDING {
+            return set_sending(value).await;
+        }
         settings.cursor = value.parse().map_err(|_| wrong("cursor", value, CURSOR))?;
         settings.save()?;
         println!("Saved. It applies from the next event on.");
@@ -117,11 +135,13 @@ pub async fn run(matches: ArgMatches) -> Outcome {
     }
     // The daemon keeps this one, and may not be running.
     let status = murmur_cli::status(&Env::real()).await.ok();
+    let fast = status.as_ref().map(|status| status.fast_sending);
     let popups = status.map(|status| status.popups);
     if matches!(matches.try_get_one::<bool>("json"), Ok(Some(true))) {
         let mut json = serde_json::to_value(&settings).unwrap_or_default();
         if let Some(settings) = json.as_object_mut() {
             settings.insert("notifications".into(), serde_json::json!(popups));
+            settings.insert("fast_sending".into(), serde_json::json!(fast));
         }
         println!(
             "{}",
@@ -129,8 +149,15 @@ pub async fn run(matches: ArgMatches) -> Outcome {
         );
     } else {
         let cursor = format!("{:?}", settings.cursor).to_lowercase();
-        let shown = popups.map_or("unknown, the daemon does not answer", Popups::as_str);
-        println!("cursor         {cursor}\nnotifications  {shown}\n\nHotkeys: murmur hotkeys");
+        let shown = popups.map_or(UNKNOWN, Popups::as_str);
+        let fast = match fast {
+            Some(true) => "on",
+            Some(false) => "off",
+            None => UNKNOWN,
+        };
+        println!(
+            "cursor         {cursor}\nnotifications  {shown}\nfast-sending   {fast} (experimental)\n\nHotkeys: murmur hotkeys"
+        );
     }
     Ok(exit::OK)
 }

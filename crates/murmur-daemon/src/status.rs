@@ -8,6 +8,7 @@ use crate::{
     DaemonError, guard,
     hub::{Active, Hub, is_removed, lock},
     shared::{self, MAX_AHEAD, POPUPS},
+    upkeep,
 };
 
 pub(crate) fn status(hub: &Hub) -> Result<Status, DaemonError> {
@@ -25,6 +26,7 @@ pub(crate) fn status(hub: &Hub) -> Result<Status, DaemonError> {
         pin_set: false,
         problems: Vec::new(),
         popups: Popups::default(),
+        fast_sending: false,
         visits: hub.web.visits(),
     };
     if !hub.has_session() {
@@ -71,6 +73,7 @@ pub(crate) fn status(hub: &Hub) -> Result<Status, DaemonError> {
         // Damage here must not hide everything else.
         let popups = shared::load(engine, POPUPS).ok().flatten();
         status.popups = popups.map_or_else(Popups::default, |(_, popups)| popups);
+        status.fast_sending = upkeep::fast_sending(engine);
         drop(links);
         status.teams = engine.teams();
         status.approvals = engine.approvals();

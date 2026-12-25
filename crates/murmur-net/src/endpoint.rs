@@ -1,10 +1,15 @@
 //! Opens and accepts connections, and decides who may do what on them.
 
-use std::{net::SocketAddr, sync::Arc, time::Duration};
+use std::{
+    net::SocketAddr,
+    sync::{Arc, Mutex, MutexGuard, PoisonError},
+    time::Duration,
+};
 
 use murmur_core::MachineId;
 use quinn::{
     Connection, IdleTimeout, MtuDiscoveryConfig, TransportConfig, VarInt,
+    congestion::BbrConfig,
     crypto::rustls::{HandshakeData, QuicClientConfig, QuicServerConfig},
 };
 use rustls::{
@@ -150,11 +155,23 @@ impl Handshake {
     }
 }
 
+/// How much this machine sends at once.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Sending {
+    /// Slows down whenever packets are lost.
+    #[default]
+    Careful,
+    /// Goes by the speed it measures, so that a poor connection does not slow
+    /// it down. quinn calls its version of this method, BBR, experimental.
+    Fast,
+}
+
 pub struct Endpoint {
     inner: quinn::Endpoint,
     key: MachineKey,
     provider: Arc<CryptoProvider>,
-    transport: Arc<TransportConfig>,
+    /// For connections that this side opens.
+    transport: Mutex<Arc<TransportConfig>>,
     members: Arc<dyn Members>,
 }
 
@@ -166,20 +183,31 @@ impl Endpoint {
         members: Arc<dyn Members>,
     ) -> Result<Self, NetError> {
         let provider = Arc::new(rustls::crypto::aws_lc_rs::default_provider());
-        let server = server_config(&key, &provider, Arc::new(transport()))?;
-        // One side is enough to keep a connection alive, since the other one
-        // answers. If both do, it takes more than twice the packets.
-        let mut transport = transport();
-        transport.keep_alive_interval(Some(KEEP_ALIVE));
+        let sending = Sending::default();
+        let server = server_config(&key, &provider, Arc::new(transport(sending)))?;
         let inner = quinn::Endpoint::server(server, address)
             .map_err(|error| NetError::Bind(format!("{address}: {error}")))?;
         Ok(Self {
             inner,
             key,
             provider,
-            transport: Arc::new(transport),
+            transport: Mutex::new(Arc::new(dialling(sending))),
             members,
         })
+    }
+
+    /// Applies to connections made from now on.
+    pub fn set_sending(&self, sending: Sending) -> Result<(), NetError> {
+        let server = server_config(&self.key, &self.provider, Arc::new(transport(sending)))?;
+        self.inner.set_server_config(Some(server));
+        *self.transport() = Arc::new(dialling(sending));
+        Ok(())
+    }
+
+    fn transport(&self) -> MutexGuard<'_, Arc<TransportConfig>> {
+        self.transport
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
     }
 
     pub fn local_address(&self) -> Result<SocketAddr, NetError> {
@@ -225,7 +253,7 @@ impl Endpoint {
         tls.resumption = Resumption::disabled();
         let crypto = QuicClientConfig::try_from(tls).map_err(|_| NetError::InvalidKey)?;
         let mut config = quinn::ClientConfig::new(Arc::new(crypto));
-        config.transport_config(self.transport.clone());
+        config.transport_config(self.transport().clone());
         let connection = self
             .inner
             .connect_with(config, address, "murmur")
@@ -268,7 +296,15 @@ fn server_config(
     Ok(config)
 }
 
-fn transport() -> TransportConfig {
+/// One side is enough to keep a connection alive, since the other one answers.
+/// If both do, it takes more than twice the packets.
+fn dialling(sending: Sending) -> TransportConfig {
+    let mut transport = transport(sending);
+    transport.keep_alive_interval(Some(KEEP_ALIVE));
+    transport
+}
+
+fn transport(sending: Sending) -> TransportConfig {
     let mut discovery = MtuDiscoveryConfig::default();
     discovery.upper_bound(TAILNET_PAYLOAD);
     let mut config = TransportConfig::default();
@@ -284,5 +320,8 @@ fn transport() -> TransportConfig {
         .send_window(CONNECTION_WINDOW.into())
         .packet_threshold(REORDERED_PACKETS)
         .time_threshold(REORDERED_ROUND_TRIPS);
+    if sending == Sending::Fast {
+        config.congestion_controller_factory(Arc::new(BbrConfig::default()));
+    }
     config
 }

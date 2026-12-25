@@ -89,7 +89,13 @@ pub(super) fn apply(
     match action {
         Action::Disable if registered => register(service, false, system),
         Action::Stop if before.running => must(system, "schtasks", &["/End", "/TN", &name]),
-        Action::Disable | Action::Stop => Ok(()),
+        Action::Remove if registered => {
+            if before.running {
+                must(system, "schtasks", &["/End", "/TN", &name])?;
+            }
+            must(system, "schtasks", &["/Delete", "/F", "/TN", &name])
+        }
+        Action::Disable | Action::Stop | Action::Remove => Ok(()),
         Action::Enable | Action::Start if before.running => Ok(()),
         Action::Enable | Action::Start => must(system, "schtasks", &["/Run", "/TN", &name]),
         Action::Restart => {

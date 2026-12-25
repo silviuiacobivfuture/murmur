@@ -248,6 +248,52 @@ and opens it in the browser. Phones use the same page.
   devices, turns itself off or changes storage limits. Everything else is what a
   paired device is for.
 
+## Files and pictures
+
+- Each machine has its own limits for files from others: the space (10 GB) and the
+  largest that comes by itself (1 GB). Beyond the space the oldest go first.
+- Previews are made by the daemon: PNG, JPEG, GIF and WebP up to 32 MiB, one at a time
+  and with bounded memory, at most 960 pixels wide or high. Windows and pages only get
+  this copy, never the bytes another machine sent.
+
+## Sending
+
+quinn's standard congestion control (Cubic) slows down for every lost packet. With
+`fast-sending` a machine uses BBR instead, which goes by the measured speed. quinn calls
+its BBR experimental, so it is off by default. It belongs to the sending side, and
+changing it opens the connections again. In a test with 1.5 % of the packets lost, 8 MB
+took 0.8 instead of 24.5 seconds.
+
+## Trusted nets
+
+Being built. A *net* is one Tailscale or Headscale network that the Human has registered.
+
+- **Identity.** A net is the address of its control server plus the tailnet's name, both
+  as the local Tailscale client reports them. Its label is only for people.
+- **Registered on each machine.** `murmur net` lists, adds, renames, removes and switches
+  nets. A net points to a profile of the Tailscale client, so logins and keys stay with
+  Tailscale. One net is active at a time, because the client has one active profile.
+- **A session has one net,** chosen when it is created. It never changes. Sessions from
+  before this have none, and work as before until the Human chooses one, once.
+- **A machine has a list of nets it may work on,** chosen when it is registered. It can
+  join a session only if the session's net is on that list and active on both sides.
+  Both the machine that lets another one in and the one that joins check this.
+- **On another net** the daemon does not dial or accept machines of the session. It says
+  which net the session needs, which one is active, and how to switch.
+- **Password.** Registering, changing, removing and switching nets, and other settings of
+  this kind, ask for the session password every time, in the window, the page and the
+  terminal. There is no unlocking for a while, unlike with the PIN. The daemon checks it
+  against the OPAQUE verifier, with the same limits on wrong attempts as for joining.
+  Inside Claude Code nobody can type it: what is typed there stays in the conversation.
+  `/murmur net use` therefore names the net, and the Human confirms with the password in
+  murmur's window, page or a terminal.
+- **At rest** the list is encrypted and authenticated with this machine's key, like
+  history. The password itself is never stored, logged, shown, put in an argument or in
+  the environment. A program that runs as the same system user can still read that key,
+  and can use Tailscale directly; murmur cannot prevent this, and the guide says so.
+- **Switching** cuts everything that uses the tailnet, such as remote desktops, SSH and
+  the page on the phone. murmur says so first.
+
 ## Cursor badge
 
 On X11 with i3, a small badge appears beside the pointer when a clip, file or

@@ -235,6 +235,7 @@ fn answer(request: &Request, world: &mut World) -> Reply {
             }
         }
         Request::SetPopups { popups } => status.popups = *popups,
+        Request::SetFastSending { enabled } => status.fast_sending = *enabled,
         Request::SetOrchestrator { agent } => status.orchestrator = Some(agent.clone()),
         Request::RestartAgent { .. } | Request::Update { .. } => {}
         Request::DismissAgent { agent } => {
@@ -290,6 +291,12 @@ fn answer(request: &Request, world: &mut World) -> Reply {
             world.pin = new.as_ref().map(|pin| pin.0.clone());
         }
         Request::SetLimits { limits } => world.storage.limits = *limits,
+        Request::SetFileLimits { limits } => world.storage.files = *limits,
+        Request::Preview { hash, .. } => {
+            // Only what starts with this is a picture.
+            let picture = (hash[0] == 7).then(data::picture);
+            return Reply::Preview { picture };
+        }
         other => panic!("the page must never ask for {other:?}"),
     }
     Reply::Done
@@ -306,6 +313,8 @@ pub fn storage() -> Storage {
             clips: Some(500),
             bytes: Some(1_000_000_000),
         },
+        received: 2_300_000_000,
+        files: murmur_proto::FileLimits::default(),
     }
 }
 

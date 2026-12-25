@@ -18,6 +18,7 @@ mod swap;
 use std::path::{Path, PathBuf};
 
 pub use error::UpdateError;
+pub use location::installed_files;
 pub use semver::Version;
 use swap::Place;
 

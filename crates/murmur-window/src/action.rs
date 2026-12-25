@@ -33,6 +33,7 @@ pub enum Action {
     ShareFiles(u64),
     Web(bool),
     Popups(Popups),
+    FastSending(bool),
     /// Of what this machine keeps.
     Limits,
     Pair,
@@ -71,6 +72,7 @@ impl Action {
             Self::Save(name) => format!("{name} was not saved"),
             Self::ShareFiles(_) => "The files were not put on the clipboard".into(),
             Self::Popups(_) => "The notifications are unchanged".into(),
+            Self::FastSending(_) => "The way of sending is unchanged".into(),
             Self::Limits => "The storage limits are unchanged".into(),
             Self::Web(true) => "The web page was not turned on".into(),
             Self::Web(false) => "The web page was not turned off".into(),
@@ -117,6 +119,8 @@ impl Action {
                 text::plural(*count, "file", "files")
             ),
             Self::Popups(popups) => format!("Notifications: {popups}"),
+            Self::FastSending(true) => "Faster sending is on".into(),
+            Self::FastSending(false) => "Faster sending is off".into(),
             Self::Limits => "Storage limits changed".into(),
             Self::Web(true) => "The web page is on".into(),
             Self::Web(false) => "The web page is off".into(),

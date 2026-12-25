@@ -11,9 +11,23 @@ const LIMIT: Duration = Duration::from_secs(110);
 
 /// What was typed here stays in the conversation, there is no terminal to ask
 /// in, and Claude Code waits for the end.
-const TERMINAL_ONLY: [&str; 15] = [
-    "claude", "setup", "join", "session", "pin", "watch", "ui", "daemon", "desktop", "bar", "hold",
-    "hook", "mcp", "skill", "leave",
+const TERMINAL_ONLY: [&str; 16] = [
+    "claude",
+    "setup",
+    "join",
+    "session",
+    "pin",
+    "watch",
+    "ui",
+    "daemon",
+    "desktop",
+    "bar",
+    "hold",
+    "hook",
+    "mcp",
+    "skill",
+    "leave",
+    "uninstall",
 ];
 
 /// Claude Code drops the output of a skill's command that fails, so an error is

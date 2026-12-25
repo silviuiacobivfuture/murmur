@@ -192,6 +192,7 @@ mod tests {
             orchestrator: None,
             questions: vec![],
             popups: Default::default(),
+            fast_sending: false,
             visits: Vec::new(),
         }
     }

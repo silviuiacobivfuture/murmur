@@ -20,6 +20,7 @@ use crate::{link::Link, text};
 type Hash = [u8; 32];
 
 const AT_ONCE: usize = 4;
+const SIDE: u16 = 960;
 /// Pixels of the longer side of the smallest copies, for lists.
 const TINY: u32 = 72;
 /// How many are kept, because each uses up to 4 MB or 20 kB of memory.
@@ -60,8 +61,7 @@ impl Loaded {
     /// Shows a file within `room`, once it is here, if it is a picture.
     pub fn file(&self, ui: &mut Ui, file: &Attachment, room: Vec2) -> Option<Response> {
         let is_picture = file.media_type.starts_with("image/");
-        let shown = is_picture.then(|| self.picture(ui, &file.hash, &file.name, room))?;
-        shown
+        is_picture.then(|| self.picture(ui, &file.hash, &file.name, room))?
     }
 
     pub fn picture(&self, ui: &mut Ui, hash: &Hash, name: &str, room: Vec2) -> Option<Response> {
@@ -124,7 +124,7 @@ impl Loaded {
             if self.asked.len() >= AT_ONCE || self.asked.values().any(is_asked) {
                 continue;
             }
-            if let Some(id) = link.ask(Request::Preview { hash }) {
+            if let Some(id) = link.ask(Request::Preview { hash, side: SIDE }) {
                 self.asked.insert(id, Asked::Picture(hash));
             }
         }

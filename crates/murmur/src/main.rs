@@ -11,6 +11,7 @@ mod pasted;
 mod settings;
 mod spread;
 mod typed;
+mod uninstall;
 mod update;
 mod welcome;
 
@@ -85,7 +86,9 @@ fn extras() -> Vec<Extra> {
         extra(settings::command(), settings::run),
         extra(plugin_command(), plugin),
         extra(update::command(), update::run),
+        extra(uninstall::command(), uninstall::run),
         extra(launch::command(), launch::run),
+        extra(command("version", "Show the version of murmur"), version),
         extra(
             command("bar", "Print one line for a status bar"),
             companion::bar,
@@ -154,6 +157,18 @@ fn finish(output: &Output) -> u8 {
 async fn mcp(_: ArgMatches) -> Outcome {
     let served = murmur_agent::serve_mcp(context()).await;
     served.map(|()| exit::OK).map_err(|error| error.failure())
+}
+
+async fn version(matches: ArgMatches) -> Outcome {
+    let version = env!("CARGO_PKG_VERSION");
+    let mut env = Env::real();
+    env.json = matches!(matches.try_get_one::<bool>("json"), Ok(Some(true)));
+    let shown = if env.json {
+        env.print_json(&serde_json::json!({ "version": version }))
+    } else {
+        env.print(&format!("murmur {version}"))
+    };
+    shown.map(|()| exit::OK).map_err(|error| failure(&error))
 }
 
 async fn window(matches: ArgMatches) -> Outcome {

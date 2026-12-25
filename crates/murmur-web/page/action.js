@@ -40,6 +40,7 @@ function failedText(action) {
     case 'decide': return `The message from ${action.change.from} was not answered`;
     case 'answer': return `${action.agent} did not get your answer. Your text is kept`;
     case 'update': return action.machine ? `${action.machine} was not asked to update` : 'The machines were not asked to update';
+    case 'sending': return 'The way of sending is unchanged';
     case 'popups': return 'The notifications are unchanged';
     case 'restart': return `${action.agent} was not restarted`;
     case 'orchestrator': return `${action.agent} did not become the orchestrator`;
@@ -52,6 +53,7 @@ function failedText(action) {
     case 'pair': return 'No pairing code was created';
     case 'revoke': return `${action.phone} was not removed`;
     case 'remove': return `${action.machine} was not removed`;
+    case 'space':
     case 'limits': return 'The storage limits are unchanged';
     case 'unlock': return 'The page stays locked';
     default: return 'The PIN is unchanged';
@@ -67,6 +69,7 @@ function doneText(action, reply) {
     case 'decide': return `${change.allow ? 'Allowed' : 'Denied'} the message from ${change.from}`;
     case 'answer': return `Answered ${action.agent}`;
     case 'update': return `Asked ${action.machine || 'every machine'} to update`;
+    case 'sending': return `Faster sending is ${action.body.fast ? 'on' : 'off'}`;
     case 'popups': return `Notifications: ${action.body.popups}`;
     case 'restart': return `Restarting ${action.agent}`;
     case 'orchestrator': return `${action.agent} is the orchestrator now`;
@@ -83,6 +86,7 @@ function doneText(action, reply) {
     case 'page': return `The web page is ${action.on ? 'on' : 'off'}`;
     case 'revoke': return `Removed the device ${action.phone}`;
     case 'remove': return `Removed ${action.machine} from the session`;
+    case 'space':
     case 'limits': return 'Storage limits changed';
     case 'unlock': return 'Unlocked';
     default: return PIN_DONE[action.pin];

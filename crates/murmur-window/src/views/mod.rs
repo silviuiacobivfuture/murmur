@@ -11,6 +11,7 @@ pub mod mobile;
 pub mod overview;
 pub mod popups;
 pub mod questions;
+pub mod sending;
 pub mod settings;
 pub mod storage;
 pub mod teams;

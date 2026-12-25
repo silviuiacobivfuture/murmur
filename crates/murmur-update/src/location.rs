@@ -36,6 +36,13 @@ pub(crate) fn previous(program: &Path) -> PathBuf {
     program.with_file_name(format!("{stem}{PREVIOUS}"))
 }
 
+/// The program and the version before it, if murmur itself installed them.
+pub fn installed_files(program: &Path) -> Result<[PathBuf; 2], UpdateError> {
+    let program = resolve(program)?;
+    check(&program)?;
+    Ok([previous(&program), program])
+}
+
 /// Path pieces that belong to a package manager, its name and what to do.
 const MANAGERS: [(&str, &str, &str); 16] = [
     ("/cellar/", "Homebrew", "brew upgrade murmur"),

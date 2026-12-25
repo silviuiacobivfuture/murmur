@@ -16,6 +16,7 @@ const SCRIPT: &str = concat!(
     include_str!("../page/dom.js"),
     include_str!("../page/text.js"),
     include_str!("../page/icons.js"),
+    include_str!("../page/pictures.js"),
     include_str!("../page/look.js"),
     include_str!("../page/prefs.js"),
     include_str!("../page/net.js"),

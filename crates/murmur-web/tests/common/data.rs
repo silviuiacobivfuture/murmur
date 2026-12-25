@@ -357,6 +357,7 @@ pub fn world() -> World {
             orchestrator: None,
             questions: vec![],
             popups: Default::default(),
+            fast_sending: false,
             visits: Vec::new(),
         },
         history,
@@ -365,5 +366,14 @@ pub fn world() -> World {
         storage: super::storage(),
         taken: Vec::new(),
         refuse: None,
+    }
+}
+
+/// One white pixel.
+pub fn picture() -> murmur_proto::Picture {
+    murmur_proto::Picture {
+        width: 1,
+        height: 1,
+        data: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGP4DwABAQEAG7buVgAAAABJRU5ErkJggg==".into(),
     }
 }

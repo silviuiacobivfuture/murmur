@@ -24,3 +24,8 @@ pub use wire::{
     FACTS_PROTOCOL, FileAnswer, FileRequest, Greeting, HostMessage, JoinerMessage, OLDEST_PROTOCOL,
     Outdated, PROTOCOL, PeerMessage, WireEntry, WireError, decode, encode, signing_bytes,
 };
+
+/// What `Request::SetFastSending` does, for every interface that offers it.
+pub const FAST_SENDING: &str = "Files leave this machine much faster over Wi-Fi or mobile networks \
+     that lose packets. It can slow down other traffic on the same connection, and the method is \
+     not proven yet. Connections open again when you change it.";

@@ -62,7 +62,8 @@ function clipRow(item, css) {
   if (place > clips.found.length - 20) loadOlder();
   const name = clipSummary(item);
   return row({ key: item.key, height: CLIP_HEIGHT - 2, selected: clips.selected === item.key, name, css, onfocus: select }, select,
-    icon(item.event.clip_files ? 'FILES' : 'TEXT_T', 17),
+    (item.event.clip_files && item.event.clip_files[0] && filePicture(item.event.clip_files[0], 'tiny'))
+      || icon(item.event.clip_files ? 'FILES' : 'TEXT_T', 17),
     h('span', { class: 'lines grow' }, word(name),
       faint(`${item.machine} · ${when(item.timestamp.millis)}`)));
 }
@@ -112,6 +113,7 @@ function clipPreview(item) {
           button('Save', () => saveFile(file), {
             icon: 'DOWNLOAD_SIMPLE', small: true, blocked: blocked(), 'aria-label': `Save ${oneLine(file.name, 80)}`,
           })),
+        filePicture(file, 'whole'),
       ])));
   }
   // Loaded ahead, because browsers allow copying only right after a click.

@@ -2,7 +2,7 @@
 
 use std::{fs, path::PathBuf};
 
-use super::{Action, Service, ServiceState, System, ask, must, write};
+use super::{Action, Service, ServiceState, System, ask, must, remove, write};
 use crate::CliError;
 
 const UNIT: &str = "murmur.service";
@@ -65,6 +65,12 @@ pub(super) fn apply(
         }
         Action::Stop if path(service).exists() => systemctl(&["stop", UNIT]),
         Action::Stop => Ok(()),
+        Action::Remove if path(service).exists() => {
+            systemctl(&["disable", "--now", UNIT])?;
+            remove(&path(service))?;
+            systemctl(&["daemon-reload"])
+        }
+        Action::Remove => Ok(()),
         Action::Restart => {
             install(&mut systemctl)?;
             systemctl(&["restart", UNIT])

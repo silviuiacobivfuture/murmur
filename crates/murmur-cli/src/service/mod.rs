@@ -86,6 +86,8 @@ pub enum Action {
     Start,
     Stop,
     Restart,
+    /// Stops it and removes what `Enable` and `Start` wrote.
+    Remove,
 }
 
 impl Service {
@@ -127,6 +129,11 @@ impl Service {
             Manager::Launchd => launchd::apply(self, action, system),
             Manager::TaskScheduler => windows::apply(self, action, system),
         }
+    }
+
+    /// Stops the service and removes it from the system.
+    pub fn uninstall(&self, system: &mut dyn System) -> Result<(), CliError> {
+        self.apply(Action::Remove, system)
     }
 
     pub fn state(&self, system: &mut dyn System) -> Result<ServiceState, CliError> {

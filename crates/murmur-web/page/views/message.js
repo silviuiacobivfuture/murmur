@@ -13,12 +13,12 @@ function messageView(who, entry) {
     messageTitle(who, entry, author),
     message.reply_to && quote(message.reply_to),
     messageBody(entry),
-    message.attachments.map((file) => h('div', { key: `file ${hex(file.hash)} ${file.name}`, class: 'line file' },
+    message.attachments.map((file) => [h('div', { key: `file ${hex(file.hash)} ${file.name}`, class: 'line file' },
       icon('PAPERCLIP', 15),
       button('Save', () => saveFile(file), {
         icon: 'DOWNLOAD_SIMPLE', small: true, blocked: blocked(), 'aria-label': `Save ${oneLine(file.name, 80)}`,
       }),
-      word(attachmentLine(file), '', attachmentLine(file)))),
+      word(attachmentLine(file), '', attachmentLine(file))), filePicture(file, 'inside')]),
     messageStates(entry),
     messageQuestion(entry));
 }

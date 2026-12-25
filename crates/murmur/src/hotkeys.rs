@@ -229,11 +229,16 @@ fn plan(hotkeys: &Hotkeys) -> Result<Plan, Failure> {
 }
 
 fn remove() -> Outcome {
+    take_out()?;
+    Ok(exit::OK)
+}
+
+/// Takes everything murmur added out of i3.
+pub fn take_out() -> Result<(), Failure> {
     let folders = Folders::current().ok_or_else(|| explain(&DesktopError::NoI3Config))?;
     let config = folders.i3_config().map_err(|error| explain(&error))?;
     let changes = i3::remove(&config).map_err(|error| explain(&error))?;
-    report(&changes)?;
-    Ok(exit::OK)
+    report(&changes)
 }
 
 fn report(changes: &i3::Changes) -> Result<(), Failure> {

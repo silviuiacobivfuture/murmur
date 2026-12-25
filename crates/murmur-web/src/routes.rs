@@ -23,6 +23,7 @@ use crate::{
     live,
     owner::{self, Owners},
     phones::{Paired, Phones},
+    pictures,
     respond::{self, Response},
     squeeze::squeeze,
     upload::Uploads,
@@ -88,9 +89,13 @@ impl Context {
                 "/api/item" => history::whole(daemon, parts.uri.query()).await,
                 "/api/storage" => owner::storage(daemon).await,
                 "/api/events" => live::open(&self.hub, &self.phones, paired),
-                _ => match path.strip_prefix("/api/file/") {
-                    Some(hash) => self.downloads.send(daemon, hash, paired).await,
-                    None => Err(WebError::NotOffered),
+                _ => match (
+                    path.strip_prefix("/api/file/"),
+                    path.strip_prefix("/api/picture/"),
+                ) {
+                    (Some(hash), _) => self.downloads.send(daemon, hash, paired).await,
+                    (_, Some(wanted)) => pictures::send(daemon, wanted).await,
+                    _ => Err(WebError::NotOffered),
                 },
             };
         }
@@ -122,6 +127,7 @@ impl Context {
             "/api/orchestrator" => api::forward::<api::Orchestrate>(daemon, body).await,
             "/api/restart" => api::forward::<api::Restart>(daemon, body).await,
             "/api/update" => api::forward::<api::Update>(daemon, body).await,
+            "/api/sending" => api::forward::<api::SetSending>(daemon, body).await,
             "/api/popups" => api::forward::<api::SetPopups>(daemon, body).await,
             "/api/send" => api::send(daemon, uploads, body, paired).await,
             "/api/share" => api::share(daemon, uploads, body, paired).await,
@@ -133,6 +139,7 @@ impl Context {
             "/api/pairing" => owners.pair(body, paired).await,
             "/api/revoke" => owners.forward::<owner::Revoke>(body, paired).await,
             "/api/page" => owners.forward::<owner::SetPage>(body, paired).await,
+            "/api/space" => owners.forward::<owner::SetSpace>(body, paired).await,
             "/api/limits" => owners.forward::<owner::SetLimits>(body, paired).await,
             _ => Err(WebError::NotOffered),
         }
@@ -183,7 +190,7 @@ impl Context {
 
 /// Checked before the body is read.
 fn is_known(path: &str) -> bool {
-    const CHANGES: [&str; 21] = [
+    const CHANGES: [&str; 23] = [
         "decide",
         "policy",
         "team",
@@ -201,10 +208,12 @@ fn is_known(path: &str) -> bool {
         "revoke",
         "page",
         "limits",
+        "space",
         "orchestrator",
         "restart",
         "update",
         "popups",
+        "sending",
     ];
     let name = path.strip_prefix("/api/");
     name.is_some_and(|name| CHANGES.contains(&name))

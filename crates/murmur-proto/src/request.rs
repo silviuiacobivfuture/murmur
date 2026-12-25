@@ -219,6 +219,8 @@ pub enum Request {
     /// show this instead of opening what another machine sent.
     Preview {
         hash: [u8; 32],
+        /// At most this many pixels for the longer side.
+        side: u16,
     },
     /// Turns the web page on or off.
     SetWeb {
@@ -238,6 +240,11 @@ pub enum Request {
     /// Older files from other machines are deleted beyond the new space.
     SetFileLimits {
         limits: FileLimits,
+    },
+    /// Experimental: whether this machine sends without slowing down for lost
+    /// packets. Connections are opened again.
+    SetFastSending {
+        enabled: bool,
     },
     /// How this machine's desktop notifies the user.
     SetPopups {

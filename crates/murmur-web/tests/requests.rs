@@ -96,6 +96,7 @@ async fn agents_can_be_steered_from_the_page() {
         ("update", json!({"machines": ["laptop"]})),
         ("update", json!({"machines": []})),
         ("popups", json!({"popups": "off"})),
+        ("sending", json!({"fast": true})),
         // Without a word about it, agents keep asking.
         (
             "send",
@@ -118,8 +119,9 @@ async fn agents_can_be_steered_from_the_page() {
     assert_eq!(asked[4], Request::Update { machines });
     let popups = Popups::Off;
     assert_eq!(asked[5], Request::SetPopups { popups });
+    assert_eq!(asked[6], Request::SetFastSending { enabled: true });
     assert!(matches!(
-        asked[6],
+        asked[7],
         Request::Send {
             together: false,
             reply_to: Some(_),
@@ -168,7 +170,7 @@ async fn everything_else_is_refused_even_when_paired() {
     ];
     for path in [
         "decide", "policy", "team", "send", "machine", "dismiss", "share", "discard", "remove",
-        "revoke", "page", "limits", "pairing", "unlock", "lock", "pin",
+        "revoke", "page", "limits", "space", "sending", "pairing", "unlock", "lock", "pin",
     ] {
         for body in &smuggled {
             let answer = setup

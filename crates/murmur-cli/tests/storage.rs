@@ -54,6 +54,32 @@ async fn storage_limits_are_shown_and_changed_one_at_a_time() {
         ..limits
     });
     assert!(world.changes().contains(&expected));
+
+    // Only what changes is asked for.
+    let files = |space, automatic| Request::SetFileLimits {
+        limits: murmur_proto::FileLimits { space, automatic },
+    };
+    let mut world = World::new();
+    let line = ["storage", "keep", "--files", "12.5GB", "--largest", "0"];
+    assert_eq!(world.run(&line, reply).await, 0, "{}", world.err.text());
+    assert!(world.changes().contains(&files(12_500_000_000, 0)));
+    assert!(!world.changes().iter().any(changed));
+    assert!(world.out.text().contains("only when you ask"));
+    let less = ["storage", "keep", "--files", "1 GB"];
+    let mut world = World::new();
+    assert_ne!(world.run(&less, reply).await, 0);
+    let mut world = World::new();
+    let line = [&less[..], &["--yes"]].concat();
+    assert_eq!(world.run(&line, reply).await, 0, "{}", world.err.text());
+    assert!(
+        world
+            .changes()
+            .contains(&files(1_000_000_000, 1_000_000_000))
+    );
+    for wrong in ["5", "x", "1.GB", "-1GB", "99999999999TB", "1EB"] {
+        let line = ["storage", "keep", "--files", wrong];
+        assert_eq!(World::new().run(&line, reply).await, 2, "{wrong}");
+    }
     for wrong in [
         &["storage", "keep"][..],
         &["storage", "keep", "--clips", "0"],

@@ -8,6 +8,7 @@
 //! - `phones`, `codes`: which phones are paired, and how one becomes paired.
 //! - `gate`: checks made before any request is answered.
 //! - `routes`, `api`, `history`, `owner`, `live`: the requests themselves.
+//! - `pictures`: small copies of pictures.
 //! - `download`, `upload`: files, through private folders that are cleaned up.
 //! - `squeeze`: compression, and what a browser may keep.
 //! - `visits`: which devices got here, for those that cannot connect.
@@ -26,6 +27,7 @@ mod limits;
 mod live;
 mod owner;
 mod phones;
+mod pictures;
 mod respond;
 mod routes;
 mod server;

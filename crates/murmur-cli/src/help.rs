@@ -49,7 +49,15 @@ const GROUPS: [(&str, &[&str]); 5] = [
     ),
     (
         "murmur itself",
-        &["storage", "service", "update", "plugin", "claude"],
+        &[
+            "storage",
+            "service",
+            "update",
+            "plugin",
+            "claude",
+            "version",
+            "uninstall",
+        ],
     ),
 ];
 

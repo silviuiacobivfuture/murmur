@@ -212,7 +212,13 @@ async fn a_picture_from_another_machine_can_be_looked_at() {
     let look = async |file: &Attachment| {
         let started = std::time::Instant::now();
         loop {
-            match b.ask(Request::Preview { hash: file.hash }).await {
+            match b
+                .ask(Request::Preview {
+                    hash: file.hash,
+                    side: 960,
+                })
+                .await
+            {
                 Ok(Reply::Preview { picture }) => return picture,
                 // The clip itself may still be on its way.
                 other => assert!(started.elapsed() < PATIENCE, "{other:?}"),

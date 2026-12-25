@@ -17,7 +17,7 @@ use tokio::{
 use crate::{DaemonError, files, hub::Hub, upkeep};
 
 /// The longer side of the copy, in pixels.
-const SIDE: u32 = 960;
+const MAX_COPY: u16 = 960;
 const QUALITY: u8 = 82;
 /// Bytes of a file that is opened.
 const MAX_FILE: u64 = 32 * 1024 * 1024;
@@ -29,7 +29,11 @@ const MAX_MEMORY: u64 = 256 * 1024 * 1024;
 static TURN: Mutex<()> = Mutex::const_new(());
 
 /// `None` if the file is too large or is not a picture that can be shown.
-pub(crate) async fn make(hub: &Arc<Hub>, hash: &Hash) -> Result<Option<Picture>, DaemonError> {
+pub(crate) async fn make(
+    hub: &Arc<Hub>,
+    hash: &Hash,
+    side: u16,
+) -> Result<Option<Picture>, DaemonError> {
     let file = files::find(hub, hash)?.ok_or(DaemonError::FileUnavailable)?;
     if file.size > MAX_FILE || !file.media_type.starts_with("image/") {
         return Ok(None);
@@ -47,7 +51,7 @@ pub(crate) async fn make(hub: &Arc<Hub>, hash: &Hash) -> Result<Option<Picture>,
     let made = spawn_blocking(move || {
         // Kept until the end, even if nobody waits for the answer any more.
         let _turn: MutexGuard<'static, ()> = turn;
-        Ok(shrink(&read(&blobs, &hash)?))
+        Ok(shrink(&read(&blobs, &hash)?, side))
     });
     // A decoder that panics has only found one more kind of broken picture.
     made.await.unwrap_or(Ok(None))
@@ -65,7 +69,8 @@ fn read(blobs: &Blobs, hash: &Hash) -> Result<Vec<u8>, DaemonError> {
     Ok(contents)
 }
 
-fn shrink(contents: &[u8]) -> Option<Picture> {
+fn shrink(contents: &[u8], side: u16) -> Option<Picture> {
+    let side = u32::from(side.clamp(1, MAX_COPY));
     let mut reader = ImageReader::new(Cursor::new(contents))
         .with_guessed_format()
         .ok()?;
@@ -81,8 +86,8 @@ fn shrink(contents: &[u8]) -> Option<Picture> {
     }
     let orientation = decoder.orientation().ok();
     let mut picture = DynamicImage::from_decoder(decoder).ok()?;
-    if picture.width().max(picture.height()) > SIDE {
-        picture = picture.thumbnail(SIDE, SIDE);
+    if picture.width().max(picture.height()) > side {
+        picture = picture.thumbnail(side, side);
     }
     // Phones store photos as the sensor saw them.
     if let Some(orientation) = orientation {
@@ -125,11 +130,13 @@ mod tests {
     fn a_large_picture_becomes_small_and_keeps_its_shape() {
         let photo = RgbImage::from_pixel(3000, 1500, Rgb([200, 30, 30]));
         for format in [ImageFormat::Png, ImageFormat::Jpeg, ImageFormat::WebP] {
-            let small = shrink(&stored(&photo.clone().into(), format)).unwrap();
+            let small = shrink(&stored(&photo.clone().into(), format), 5000).unwrap();
             assert_eq!((small.width, small.height), (960, 480));
             let seen = opened(&small).to_rgb8();
             assert_eq!(seen.dimensions(), (960, 480));
             assert!(seen.get_pixel(480, 240).0[0] > 180);
+            let tiny = shrink(&stored(&photo.clone().into(), format), 144).unwrap();
+            assert_eq!((tiny.width, tiny.height), (144, 72));
         }
     }
 
@@ -137,7 +144,7 @@ mod tests {
     fn a_small_picture_keeps_its_size_and_what_is_transparent() {
         let icon = RgbaImage::from_pixel(16, 8, Rgba([0, 0, 255, 0]));
         for format in [ImageFormat::Png, ImageFormat::Gif] {
-            let small = shrink(&stored(&icon.clone().into(), format)).unwrap();
+            let small = shrink(&stored(&icon.clone().into(), format), 960).unwrap();
             assert_eq!((small.width, small.height), (16, 8));
             assert_eq!(opened(&small).to_rgba8().get_pixel(3, 3).0[3], 0);
         }
@@ -147,17 +154,17 @@ mod tests {
     fn other_contents_and_enormous_pictures_are_refused() {
         let svg: &[u8] = b"<svg xmlns=\"http://www.w3.org/2000/svg\"/>";
         for bad in [&b""[..], b"hello", svg, b"\x89PNG\r\n\x1a\n", b"GIF89a"] {
-            assert_eq!(shrink(bad), None);
+            assert_eq!(shrink(bad, 960), None);
         }
         let mut cut = stored(&RgbImage::new(500, 500).into(), ImageFormat::Png);
         cut.truncate(60);
-        assert_eq!(shrink(&cut), None);
+        assert_eq!(shrink(&cut, 960), None);
         // Says that it is 60,000 pixels wide and high, in a few bytes.
         let mut bomb = b"GIF89a".to_vec();
         bomb.extend([0x60, 0xea, 0x60, 0xea, 0x80, 0, 0, 0, 0, 0, 255, 255, 255]);
         bomb.extend([
             0x2c, 0, 0, 0, 0, 0x60, 0xea, 0x60, 0xea, 0, 2, 2, 0x4c, 1, 0, 0x3b,
         ]);
-        assert_eq!(shrink(&bomb), None);
+        assert_eq!(shrink(&bomb, 960), None);
     }
 }

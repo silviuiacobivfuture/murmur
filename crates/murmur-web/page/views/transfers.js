@@ -32,6 +32,7 @@ function transferLine(transfer, index) {
   return h('div', { key: `transfer ${transfer.id}`, class: 'transfer' },
     index > 0 && divider(),
     h('div', { class: 'line' }, icon(sending ? 'ARROW_UP' : 'ARROW_DOWN', 18),
+      finished && transfer.picture && pictureView(transfer.picture, transfer.name, 'tiny'),
       h('div', { class: 'lines grow' }, word(title, 'medium', oneLine(transfer.name, 400) || null),
         faint(`${doing} ${sending ? 'to' : 'from'} ${transfer.machine} · ${amount}`)),
       mark),

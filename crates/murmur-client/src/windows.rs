@@ -13,7 +13,7 @@ use tokio::{
     net::windows::named_pipe::{ClientOptions, NamedPipeClient, NamedPipeServer, ServerOptions},
 };
 
-use crate::ClientError;
+use crate::{ClientError, owner::is_trusted};
 
 const NOT_FOUND: i32 = 2;
 
@@ -61,7 +61,15 @@ impl AsyncWrite for Stream {
 
 pub(crate) async fn connect(path: &Path) -> Result<Stream, ClientError> {
     match ClientOptions::new().open(path) {
-        Ok(pipe) => Ok(Stream::Client(pipe)),
+        // Clients send passwords and PINs. The name is free while the daemon is
+        // off, and another user of this computer could take it.
+        Ok(pipe) => match is_trusted(&pipe) {
+            Ok(true) => Ok(Stream::Client(pipe)),
+            Ok(false) => Err(ClientError::NotYours(
+                "another user's program listens there".into(),
+            )),
+            Err(error) => Err(ClientError::Io(error.to_string())),
+        },
         Err(error) if error.raw_os_error() == Some(NOT_FOUND) => Err(ClientError::NotRunning),
         Err(error) => Err(ClientError::Io(error.to_string())),
     }

@@ -3,6 +3,8 @@
 
 mod error;
 mod lines;
+#[cfg(windows)]
+mod owner;
 mod socket;
 
 use murmur_proto::{Reply, Request};

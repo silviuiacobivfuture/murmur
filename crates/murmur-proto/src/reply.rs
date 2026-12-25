@@ -86,6 +86,9 @@ pub struct Status {
     /// How this machine's desktop notifies the user.
     #[serde(default)]
     pub popups: Popups,
+    /// Experimental: see `Request::SetFastSending`.
+    #[serde(default)]
+    pub fast_sending: bool,
     /// Other devices that reached the web page since it was turned on, latest
     /// first. It tells a phone that cannot connect from one that is not paired.
     #[serde(default)]
