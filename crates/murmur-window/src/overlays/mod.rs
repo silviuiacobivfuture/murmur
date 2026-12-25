@@ -108,7 +108,7 @@ pub fn show(app: &mut App, ctx: &egui::Context) {
 
 fn contents(overlay: &mut Overlay, app: &mut App, ui: &mut Ui) -> Next {
     match overlay {
-        Overlay::Help => help::show(ui),
+        Overlay::Help => help::show(ui, &app.options.hotkeys),
         Overlay::Finder(finder) => finder.show(app, ui),
         Overlay::Files(picker) => picker.show(app, ui),
         Overlay::Team(edit) => edit.show(app, ui),

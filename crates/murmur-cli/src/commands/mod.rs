@@ -34,6 +34,8 @@ use crate::{
 
 type Outcome = Result<u8, CliError>;
 
+pub use session::next_steps;
+
 const NO_SESSION: &str = "This machine is not in a session yet. Run `murmur setup` to create \
                           or join one.";
 
@@ -85,7 +87,9 @@ fn finish(env: &mut Env, reply: &Reply, done: &str) -> Outcome {
 }
 
 fn success(env: &Env, text: &str) -> String {
-    format!("{} {text}", env.look().paint(Tone::Good, "✓"))
+    let look = env.look();
+    let text = look.commands(Tone::Plain, text);
+    format!("{} {text}", look.paint(Tone::Good, "✓"))
 }
 
 /// What to add when a change concerns a machine that cannot hear it yet.

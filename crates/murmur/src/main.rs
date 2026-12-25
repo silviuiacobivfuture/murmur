@@ -18,7 +18,7 @@ use std::{
 
 use clap::{Arg, ArgAction, ArgMatches, Command};
 use murmur_agent::{Context, InstalledClaude, Output};
-use murmur_cli::{Extra, exit};
+use murmur_cli::{Env, Extra, exit};
 use murmur_core::Diagnostic;
 use murmur_proto::Failure;
 
@@ -28,12 +28,14 @@ type Outcome = Result<u8, Failure>;
 #[tokio::main]
 async fn main() -> ExitCode {
     show_missed_notices();
-    let code = murmur_cli::run(std::env::args_os(), extras()).await;
     // Arguments that are not text belong to no option checked here.
     let arguments: Vec<_> = std::env::args_os()
         .map(|argument| argument.to_string_lossy().into_owned())
         .collect();
-    if code == exit::OK && welcome::wanted(&arguments) {
+    let mut env = Env::real();
+    env.more_follows = welcome::wanted(&arguments);
+    let code = murmur_cli::run_with(std::env::args_os(), extras(), &mut env).await;
+    if code == exit::OK && env.more_follows {
         tokio::task::block_in_place(welcome::offer);
     }
     ExitCode::from(code)
@@ -111,7 +113,7 @@ where
     Extra::new(command, |matches| async move {
         let notify = matches!(matches.try_get_one::<bool>("notify"), Ok(Some(true)));
         run(matches).await.unwrap_or_else(|failure| {
-            eprintln!("{failure}");
+            Env::real().warn(&failure);
             if notify {
                 companion::show_problem(failure);
             }
@@ -151,6 +153,7 @@ async fn window(_: ArgMatches) -> Outcome {
         socket: murmur_client::default_path(),
         preferences: Some(murmur_cli::data_folder().join("window.json")),
         downloads: home.join("Downloads"),
+        hotkeys: hotkeys::for_window(),
     };
     let shown = murmur_window::run(options);
     shown.map(|_| exit::OK).map_err(|error| failure(&error))

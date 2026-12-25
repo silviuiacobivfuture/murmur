@@ -63,6 +63,11 @@ pub fn summary(names: &Names, item: &Item) -> String {
         Event::Progress { state, .. } => {
             format!("{who} marked a message {}", delivery_state(*state).1)
         }
+        Event::Answer(answer) => {
+            let team = answer.team.as_ref();
+            let team = team.map_or(String::new(), |team| format!(" (@{team})"));
+            format!("{}@{who} → you{team}", answer.from)
+        }
         Event::ClipText(_) => format!("{who} shared text"),
         Event::ClipFiles(files) => {
             format!("{who} shared {}", count(files.len(), "file", "files"))
@@ -132,7 +137,7 @@ pub fn block(look: &Look, names: &Names, item: &Item, full: bool) -> String {
     }
     if matches!(
         item.event,
-        Event::Message(_) | Event::ClipText(_) | Event::ClipFiles(_)
+        Event::Message(_) | Event::Answer(_) | Event::ClipText(_) | Event::ClipFiles(_)
     ) {
         details.push((short(item.id), Tone::Quiet));
     }
@@ -164,6 +169,7 @@ pub fn block(look: &Look, names: &Names, item: &Item, full: bool) -> String {
 fn body(look: &Look, event: &Event, full: bool) -> String {
     let content = match event {
         Event::Message(message) => message.text.as_str(),
+        Event::Answer(answer) => answer.text.as_str(),
         Event::ClipText(content) => content.as_str(),
         _ => "",
     };
@@ -206,6 +212,7 @@ pub fn file_name(file: &Attachment) -> String {
 pub fn preview(event: &Event) -> String {
     let text = match event {
         Event::Message(message) => &message.text,
+        Event::Answer(answer) => &answer.text,
         Event::ClipText(text) => text,
         _ => "",
     };

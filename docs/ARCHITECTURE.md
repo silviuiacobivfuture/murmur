@@ -62,6 +62,9 @@ No client reads the store or opens a peer connection itself.
   acting as the user, but a program can still pose as an agent of its own machine,
   because hooks cannot know the PIN. Nor can it stop a program running as the same
   user from reading murmur's files or controlling the screen.
+- Prompts stay private. Other machines see that an agent works, what it reports
+  itself with the `activity` tool, and its answers to messages the user sent
+  through murmur. They never see what the user types in a Claude session.
 - Text from another agent is untrusted input and is always labelled with its
   origin when shown to an agent.
 
@@ -84,6 +87,11 @@ travel through the signed log, and wait if it is offline. Hop and rate limits ap
 
 Messages written by the user, on any machine in the session, skip `ask`: the
 person who would approve them wrote them. `inbox` and `block` still apply.
+
+What the agent says at the end of a turn that such a message started is recorded
+as an answer and shown to the user on every machine. This goes on through later
+turns, and through replies to questions the agent asked other agents about it,
+until the user types in the Claude session or another agent starts something new.
 
 ## Reconciliation
 
@@ -199,7 +207,9 @@ agent message is sent, arrives, fails or needs approval.
 Every event goes to the best channel that works, in this order: cursor badge,
 system notification, status bar item, then the next CLI command's output. A
 channel that fails is skipped and reported by `murmur doctor`. Approval requests
-always also use a system notification, and stay listed until answered.
+always also use a system notification, and stay listed until answered. On Linux
+that notification closes after 15 seconds. dunst would open a menu for buttons
+that takes the keyboard, so there a click opens the window instead, if i3 runs.
 
 ## Window
 
@@ -222,8 +232,8 @@ always also use a system notification, and stay listed until answered.
 | Cursor badge | yes | no | no | no |
 
 Default hotkeys: `Ctrl+Alt+Shift` with `C` (share the clipboard), `V` (paste the
-newest shared clip) and `M` (window, with the full history). Setup checks for conflicts and offers a
-custom combination. Elsewhere, bind keys to `murmur copy` and `murmur paste` in the
+newest shared clip) and `M` (window, with the full history). Setup suggests the
+first set that nothing else uses, Moonlight included, and accepts others. Elsewhere, bind keys to `murmur copy` and `murmur paste` in the
 system's own settings.
 
 ## Engineering rules

@@ -13,7 +13,6 @@ use crate::{
     CliError, Env, args,
     check::{self, Check, Level},
     daemon::Daemon,
-    look::Look,
     service::Action,
 };
 
@@ -21,6 +20,12 @@ const TRIES: usize = 3;
 
 pub async fn run(env: &mut Env, args: args::Setup) -> Outcome {
     if !is_enrolled(env).await {
+        env.part(
+            "Welcome to murmur",
+            "murmur connects your machines and the Claude agents on them: messages, files and a \
+             shared clipboard, encrypted and without a server in between. This takes about a \
+             minute. You can stop with Ctrl+C and run `murmur setup` again at any time.",
+        );
         requirements(env).await?;
     }
     let mut daemon = ensure_daemon(env, &args).await?;
@@ -49,7 +54,11 @@ async fn is_enrolled(env: &Env) -> bool {
 
 /// Checks the system before anything is changed.
 async fn requirements(env: &mut Env) -> Result<(), CliError> {
-    env.note("Checking this machine...");
+    env.part(
+        "This machine",
+        "Checking what murmur needs. Optional things can be missing; murmur then works without \
+         the part that is named.",
+    );
     let checks = check::judge(&check::gather(env).await);
     let attention: Vec<_> = checks
         .iter()
@@ -57,10 +66,7 @@ async fn requirements(env: &mut Env) -> Result<(), CliError> {
         .cloned()
         .collect();
     let good = checks.len() - attention.len();
-    let look = Look {
-        color: env.err_color,
-        ..env.look()
-    };
+    let look = env.err_look();
     env.note(
         &(check::view(&look, &attention) + &format!("{good} of {} are fine.\n", checks.len())),
     );
@@ -103,6 +109,11 @@ async fn enroll(env: &mut Env, daemon: &mut Daemon, args: &args::Setup) -> Resul
             flag: "--create <name> or --join <name>",
         });
     }
+    env.part(
+        "Your session",
+        "A session is the private group of your machines. The first machine creates it with a \
+         name and a password, and the others join it with that password.",
+    );
     env.note("Looking for sessions on your other machines...");
     let choices = match session::search(env, daemon).await {
         Ok(found) => session::group(found, None),
@@ -117,7 +128,7 @@ async fn enroll(env: &mut Env, daemon: &mut Daemon, args: &args::Setup) -> Resul
         env.note("No existing session was found, so this machine will create one.");
         env.note("If you expected one, press Ctrl+C and run `murmur doctor` on both machines.\n");
     } else {
-        env.note("\nFound:");
+        env.note("\nFound. Join one to connect this machine to it:");
         for (index, choice) in choices.iter().enumerate() {
             env.note(&format!(
                 "  {}  Join {}",
@@ -153,7 +164,9 @@ async fn create(
     let from_stdin = args.entry.password_stdin;
     if !from_stdin {
         env.note(
-            "Other machines need the password once, to join. Several unrelated words work well.",
+            "\nChoose the session's password. You type it once on each machine that joins, and \
+             murmur does not store it, so keep it somewhere safe. Several unrelated words work \
+             well.",
         );
     }
     let mut tries = TRIES;
@@ -177,7 +190,20 @@ async fn create(
 }
 
 async fn offer_pin(env: &mut Env, daemon: &mut Daemon) -> Result<(), CliError> {
-    env.note(&format!("\nOptional: {}", pin::PURPOSE));
+    env.part("A PIN (optional)", pin::PURPOSE);
+    env.weigh(
+        &[
+            "Agents that run commands cannot use murmur to approve their own messages, write as \
+             you or change settings.",
+            "One PIN covers every machine in the session.",
+        ],
+        &[
+            "You type it for each such command in a terminal, and in the window again after 10 \
+             minutes without input.",
+            "You cannot allow a message from its notification.",
+        ],
+        "no, unless your agents run commands without asking you.",
+    );
     if !env.agree("Set a PIN now?", false, "--no-pin")? {
         env.note("You can set one later with `murmur pin set`.");
         return Ok(());
@@ -208,6 +234,16 @@ async fn ensure_daemon(env: &mut Env, args: &args::Setup) -> Result<Daemon, CliE
         if !env.can_ask() {
             return Err(missing);
         }
+        env.part(
+            "Background service",
+            "murmur works quietly in the background, so that messages and clips arrive even when \
+             no window is open.",
+        );
+        env.weigh(
+            &["Messages, clips and agents on this machine work without you starting anything."],
+            &["One more small program runs all the time (about 20 MB of memory)."],
+            "yes. `murmur service disable` turns it off again.",
+        );
         if !env.agree(question, true, "--yes")? {
             return Err(CliError::Declined);
         }

@@ -9,6 +9,8 @@ use crate::text::one_line;
 
 const MAX_NAME: usize = 60;
 const MAX_PREVIEW: usize = 200;
+/// Without it, a question looks like a message that has already arrived.
+const HOW_TO_ANSWER: &str = "\nNot delivered yet. Allow or deny it here or in murmur's window.";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Notice {
@@ -89,14 +91,34 @@ pub(super) fn approval(item: &Item, titles: &Titles) -> Option<Notice> {
         1 => body.push_str(" (1 file)"),
         count => body.push_str(&format!(" ({count} files)")),
     }
+    if body.is_empty() {
+        body.push_str("(no text)");
+    }
+    body.push_str(HOW_TO_ANSWER);
     Some(Notice {
         title: format!(
-            "{sender} wants to message {} on {}",
+            "Allow {sender} to message {} on {}?",
             titles.of(&to),
             to.machine
         ),
         body: body.trim_start().to_owned(),
         approval: Some(item.id),
+    })
+}
+
+/// `None` if the item is not an agent's answer to the user.
+pub(super) fn answer(item: &Item, titles: &Titles) -> Option<Notice> {
+    let Event::Answer(answer) = &item.event else {
+        return None;
+    };
+    let from = Address {
+        agent: answer.from.clone(),
+        machine: item.machine.clone(),
+    };
+    Some(Notice {
+        title: format!("{} on {} answered you", titles.of(&from), item.machine),
+        body: one_line(&answer.text, MAX_PREVIEW),
+        approval: None,
     })
 }
 

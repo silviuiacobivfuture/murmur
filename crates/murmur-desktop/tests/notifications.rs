@@ -43,12 +43,22 @@ struct Log {
     shown: Vec<Shown>,
     closed: Vec<u32>,
     paused: bool,
+    is_dunst: bool,
 }
 
 struct Service(Arc<Mutex<Log>>);
 
 #[zbus::interface(name = "org.freedesktop.Notifications")]
 impl Service {
+    fn get_server_information(&self) -> (String, String, String, String) {
+        let name = if self.0.lock().unwrap().is_dunst {
+            "dunst"
+        } else {
+            "test"
+        };
+        (name.into(), "".into(), "1".into(), "1.2".into())
+    }
+
     fn get_capabilities(&self) -> Vec<String> {
         ["actions", "body", "body-markup"].map(String::from).into()
     }
@@ -153,6 +163,7 @@ fn approvals_are_asked_answered_and_withdrawn() {
         display: Some("127.0.0.1:59".into()),
         cursor: CursorMode::All,
         folder: folder.path().into(),
+        window: None,
     };
     let mut notifier = Notifier::new(options, move |decision| {
         let _ = answers.send(decision);
@@ -175,11 +186,12 @@ fn approvals_are_asked_answered_and_withdrawn() {
     let shown = log.lock().unwrap().shown[0].clone();
     assert_eq!(
         shown.title,
-        "builder on laptop wants to message reviewer on station"
+        "Allow builder on laptop to message reviewer on station?"
     );
-    assert_eq!(shown.body, "is &lt;b&gt;this&lt;/b&gt; &amp; that ok?");
+    let text = shown.body.lines().next().unwrap();
+    assert_eq!(text, "is &lt;b&gt;this&lt;/b&gt; &amp; that ok?");
     assert_eq!(shown.actions, ["allow", "Allow", "deny", "Deny"]);
-    assert_eq!(shown.timeout, 0);
+    assert_eq!(shown.timeout, 15_000);
 
     let wait = Duration::from_secs(3);
     // An answer to somebody else's notification is not ours.
@@ -207,6 +219,31 @@ fn approvals_are_asked_answered_and_withdrawn() {
     log.lock().unwrap().paused = true;
     let report = notifier.report();
     assert!(report[1].why.contains("paused"), "{report:?}");
+
+    // dunst would show a menu for two buttons, so it gets one that opens the window.
+    {
+        let mut log = log.lock().unwrap();
+        log.paused = false;
+        log.is_dunst = true;
+    }
+    let (opens, opened) = mpsc::channel();
+    let options = Options {
+        display: Some("127.0.0.1:59".into()),
+        cursor: CursorMode::All,
+        folder: folder.path().into(),
+        window: Some(Arc::new(move || opens.send(()).unwrap())),
+    };
+    let mut dunst = Notifier::new(options, |_| panic!("nothing was decided"));
+    dunst.notify(&approval(5).1).unwrap();
+    let (number, shown) = {
+        let log = log.lock().unwrap();
+        (log.shown.len() as u32, log.shown.last().unwrap().clone())
+    };
+    assert_eq!(shown.actions, ["default", "Answer in murmur"]);
+    click(&service, 99, "default");
+    assert!(opened.recv_timeout(Duration::from_millis(300)).is_err());
+    click(&service, number, "default");
+    opened.recv_timeout(wait).unwrap();
 
     // The service is gone: said clearly, and the request is not lost.
     block_on(service.close()).unwrap();

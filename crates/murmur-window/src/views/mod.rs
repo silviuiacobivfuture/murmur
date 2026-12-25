@@ -11,6 +11,7 @@ pub mod overview;
 pub mod settings;
 pub mod teams;
 pub mod transfers;
+pub mod waiting;
 
 use eframe::egui::{Align, Layout, Ui};
 

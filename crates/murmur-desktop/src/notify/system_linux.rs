@@ -16,9 +16,11 @@ use zbus::{
     proxy::{MethodFlags, SignalStream},
 };
 
-use super::{Decide, Decision, Notice, SystemChannel};
+use super::{Decide, Decision, Notice, OpenWindow, SystemChannel};
 use crate::DesktopError;
 
+/// How long a question is shown, in milliseconds.
+const QUESTION: i32 = 15_000;
 const SERVICE: &str = "org.freedesktop.Notifications";
 const PATH: &str = "/org/freedesktop/Notifications";
 const PATIENCE: Duration = Duration::from_secs(2);
@@ -41,20 +43,25 @@ struct Link {
     /// The service reads the body as HTML-like markup.
     markup: bool,
     actions: bool,
+    /// It has no buttons. Several actions open a menu that takes the keyboard,
+    /// but a single one runs directly.
+    is_dunst: bool,
 }
 
 pub(super) struct System {
     link: Option<Link>,
     open: Open,
     decide: Decide,
+    window: Option<OpenWindow>,
 }
 
 impl System {
-    pub fn new(decide: Decide) -> Self {
+    pub fn new(decide: Decide, window: Option<OpenWindow>) -> Self {
         Self {
             link: None,
             open: Open::default(),
             decide,
+            window,
         }
     }
 
@@ -78,7 +85,7 @@ impl System {
     }
 
     fn connect(&self, start: bool) -> Result<Link, DesktopError> {
-        let (service, capabilities, signals) = block_on(async {
+        let (service, capabilities, server, signals) = block_on(async {
             let connection = connection::Builder::session()
                 .method_timeout(PATIENCE)
                 .build()
@@ -92,23 +99,30 @@ impl System {
             let capabilities: Option<Vec<String>> = service
                 .call_with_flags("GetCapabilities", flags, &())
                 .await?;
+            // Its name, maker, version and protocol. Not every service says.
+            let server: zbus::Result<(String, String, String, String)> =
+                service.call("GetServerInformation", &()).await;
+            let server = server.map(|(name, ..)| name).unwrap_or_default();
             let signals = service.receive_all_signals().await?;
-            zbus::Result::Ok((service, capabilities.unwrap_or_default(), signals))
+            zbus::Result::Ok((service, capabilities.unwrap_or_default(), server, signals))
         })?;
         let (open, decide) = (self.open.clone(), self.decide.clone());
+        let window = self.window.clone();
         thread::Builder::new()
             .name("notifications".into())
-            .spawn(move || listen(signals, &open, &decide))
+            .spawn(move || listen(signals, &open, &decide, window.as_ref()))
             .map_err(|error| DesktopError::Notifications(error.to_string()))?;
         let has = |name: &str| capabilities.iter().any(|capability| capability == name);
         Ok(Link {
             service,
             markup: has("body-markup"),
             actions: has("actions"),
+            is_dunst: server == "dunst",
         })
     }
 
     fn send(&mut self, notice: &Notice) -> Result<u32, DesktopError> {
+        let has_window = self.window.is_some();
         let link = self.link(true)?;
         let body = if link.markup {
             escape(&notice.body)
@@ -117,12 +131,17 @@ impl System {
         };
         let asks = notice.approval.is_some();
         let actions: &[&str] = if asks && link.actions {
-            &["allow", "Allow", "deny", "Deny"]
+            if link.is_dunst && has_window {
+                &["default", "Answer in murmur"]
+            } else {
+                &["allow", "Allow", "deny", "Deny"]
+            }
         } else {
             &[]
         };
-        // An approval stays until it is answered; others use the default time.
-        let timeout = if asks { 0 } else { -1 };
+        // Long enough to answer, but it must not cover the screen until then:
+        // the question also waits in the window and in the status bar.
+        let timeout = if asks { QUESTION } else { -1 };
         let hints = HashMap::from([
             ("urgency", Variant::from(1u8)),
             ("desktop-entry", Variant::from("murmur")),
@@ -208,7 +227,12 @@ impl SystemChannel for System {
 }
 
 /// Waits for answers until the connection closes.
-fn listen(mut signals: SignalStream<'static>, open: &Open, decide: &Decide) {
+fn listen(
+    mut signals: SignalStream<'static>,
+    open: &Open,
+    decide: &Decide,
+    window: Option<&OpenWindow>,
+) {
     block_on(async {
         while let Some(signal) = poll_fn(|cx| Pin::new(&mut signals).poll_next(cx)).await {
             let header = signal.header();
@@ -223,6 +247,12 @@ fn listen(mut signals: SignalStream<'static>, open: &Open, decide: &Decide) {
                     let allow = match action.as_str() {
                         "allow" => true,
                         "deny" => false,
+                        "default" if lock(open).contains_key(&number) => {
+                            if let Some(window) = window {
+                                window();
+                            }
+                            continue;
+                        }
                         _ => continue,
                     };
                     // Numbers of other programs' notifications arrive as well.

@@ -118,6 +118,10 @@ pub enum Request {
         activity: Option<String>,
         /// The Claude session's name. A new one renames the agent.
         title: Option<String>,
+        /// What the agent said last, when a turn ends. The user gets it if
+        /// they wrote the message that the agent worked on.
+        #[serde(default)]
+        answer: Option<String>,
     },
     /// Takes the messages that are ready for an agent.
     Receive {

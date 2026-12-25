@@ -181,8 +181,13 @@ async fn handle(
             by_user,
             activity,
             title,
+            answer,
         } => {
-            hub.update(|engine| {
+            let answered = hub.update(|engine| {
+                let answered = match answer.filter(|_| !working) {
+                    Some(text) => engine.answer(&claude_session, &text, now())?,
+                    None => false,
+                };
                 engine.turn(
                     &claude_session,
                     working,
@@ -190,8 +195,12 @@ async fn handle(
                     activity.as_deref(),
                     title.as_deref(),
                     now(),
-                )
+                )?;
+                Ok::<_, murmur_engine::EngineError>(answered)
             })?;
+            if answered {
+                hub.tell(Activity::HistoryChanged);
+            }
             Reply::Done
         }
         Request::Send {

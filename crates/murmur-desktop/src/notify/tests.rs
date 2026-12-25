@@ -225,9 +225,11 @@ fn approvals_always_use_a_system_notification() {
     // is called now.
     assert_eq!(
         notice.title,
-        "Fix login on laptop wants to message reviewer on station"
+        "Allow Fix login on laptop to message reviewer on station?"
     );
-    assert_eq!(notice.body, "please [2J look <b>here</b>");
+    let (text, how) = notice.body.split_once('\n').unwrap();
+    assert_eq!(text, "please [2J look <b>here</b>");
+    assert!(how.contains("Not delivered yet"));
     assert_eq!(notice.approval, Some(ID));
     assert_eq!(s.fake.log().badge, ["approve laptop"]);
 

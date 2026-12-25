@@ -4,10 +4,10 @@ use std::path::Path;
 
 use murmur_core::{Address, Label, MachineId, Policy};
 use murmur_proto::{
-    AgentInfo, AgentStatus, Delivery, EntryId, Event, Item, MAX_HOPS, Message, Sender,
+    AgentInfo, AgentStatus, Answer, Delivery, EntryId, Event, Item, MAX_HOPS, Message, Sender,
 };
 
-use crate::{Engine, EngineError};
+use crate::{Engine, EngineError, agents::Answering, engine::MAX_TEXT};
 
 /// Agents remembered for each other machine.
 const MAX_REMOTE_AGENTS: usize = 1000;
@@ -105,10 +105,44 @@ impl Engine {
             if let Some(activity) = activity {
                 agent.set_activity(activity);
             }
+            if working {
+                agent.answered = false;
+            }
             if by_user {
                 agent.hops = 0;
+                // They are in the Claude session now, and see the answer there.
+                agent.answering = None;
             }
             Ok(())
+        })
+    }
+
+    /// Tells the user what an agent said at the end of a turn, if they wrote
+    /// the message it works on. Returns whether it did. Later turns answer the
+    /// same message, until the user or another agent starts something new.
+    pub fn answer(
+        &mut self,
+        claude_session: &str,
+        text: &str,
+        now: u64,
+    ) -> Result<bool, EngineError> {
+        let agent = self.agents.session(claude_session)?;
+        let Some(work) = agent.answering.clone().filter(|_| !agent.answered) else {
+            return Ok(false);
+        };
+        if text.trim().is_empty() {
+            return Ok(false);
+        }
+        let answer = Answer {
+            from: agent.name.clone(),
+            to: work.to,
+            team: work.team,
+            text: text[..text.floor_char_boundary(MAX_TEXT)].to_owned(),
+        };
+        self.transact(now, |engine| {
+            engine.record(Event::Answer(answer), now)?;
+            engine.agents.session(claude_session)?.answered = true;
+            Ok(true)
         })
     }
 
@@ -171,14 +205,33 @@ impl Engine {
     ) -> Result<(), EngineError> {
         self.transact(now, |engine| {
             let own = engine.id();
+            let since = engine.versions().seen(own);
+            let mut answering = engine.agents.session(claude_session)?.answering.clone();
             for id in messages {
                 let Some(hops) = engine.messages.unfinished_hops(*id, own) else {
                     continue;
                 };
+                if let Some(message) = engine.messages.open_message(*id) {
+                    let is_reply = |work: &Answering| {
+                        let asked = message.reply_to;
+                        asked.is_some_and(|id| id.author == own && id.sequence > work.since)
+                    };
+                    if message.from == Sender::User {
+                        answering = Some(Answering {
+                            to: *id,
+                            team: message.team.clone(),
+                            since,
+                        });
+                    } else if !answering.as_ref().is_some_and(is_reply) {
+                        // Another agent started something new.
+                        answering = None;
+                    }
+                }
                 let agent = engine.agents.session(claude_session)?;
                 agent.hops = agent.hops.max(hops.saturating_add(1));
                 engine.progress(*id, Delivery::Delivered, now)?;
             }
+            engine.agents.session(claude_session)?.answering = answering;
             Ok(())
         })
     }

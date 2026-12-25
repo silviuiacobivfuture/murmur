@@ -49,6 +49,19 @@ pub struct Message {
     pub hops: u8,
 }
 
+/// What an agent said at the end of a turn that the user started with a message.
+/// It is for the user, so it needs no delivery and no approval.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Answer {
+    /// An agent on the machine that wrote the entry.
+    pub from: Label,
+    /// The user's message.
+    pub to: EntryId,
+    /// Set if that message went to a whole team.
+    pub team: Option<Label>,
+    pub text: String,
+}
+
 /// Where a message is on its way to the agent.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -123,4 +136,6 @@ pub enum Event {
         machine: MachineId,
         agent: Label,
     },
+    /// Machines with murmur 0.1.0 keep and pass it on, but do not show it.
+    Answer(Answer),
 }

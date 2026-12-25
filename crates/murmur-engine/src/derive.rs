@@ -2,8 +2,8 @@
 
 use std::collections::BTreeSet;
 
-use murmur_core::{Entry, MachineId, Timestamp, VersionVector};
-use murmur_proto::{EntryId, Event, Message, decode};
+use murmur_core::{Entry, Label, MachineId, Timestamp, VersionVector};
+use murmur_proto::{EntryId, Event, decode};
 
 use crate::{
     Engine, EngineError,
@@ -53,7 +53,7 @@ impl Engine {
     fn keep(&mut self, id: EntryId, event: &Event, weight: Weight) {
         match event {
             Event::Message(message) => {
-                let bucket = self.bucket_of(message);
+                let bucket = self.bucket_for(message.machine, &message.to.agent);
                 let files = &message.attachments;
                 self.history
                     .add(id, weight, bucket, message.reply_to, files);
@@ -62,6 +62,11 @@ impl Engine {
                 self.history.add(id, weight, Bucket::Clips, None, files);
             }
             Event::ClipText(_) => self.history.add(id, weight, Bucket::Clips, None, &[]),
+            // It counts towards the same agent's limit as the messages to it.
+            Event::Answer(answer) => {
+                let bucket = self.bucket_for(id.author, &answer.from);
+                self.history.add(id, weight, bucket, Some(answer.to), &[]);
+            }
             Event::Progress { message, .. } | Event::Decision { message, .. } => {
                 self.history.add_about(*message, id, weight);
             }
@@ -71,14 +76,11 @@ impl Engine {
 
     /// An agent here is recognised by its former names too. Of those elsewhere
     /// only the name in the message is known.
-    fn bucket_of(&self, message: &Message) -> Bucket {
-        let session = (message.machine == self.id())
-            .then(|| self.agents.session_of(&message.to.agent))
+    fn bucket_for(&self, machine: MachineId, agent: &Label) -> Bucket {
+        let session = (machine == self.id())
+            .then(|| self.agents.session_of(agent))
             .flatten();
-        session.map_or_else(
-            || Bucket::Agent(message.machine, message.to.agent.clone()),
-            Bucket::Session,
-        )
+        session.map_or_else(|| Bucket::Agent(machine, agent.clone()), Bucket::Session)
     }
 
     /// Notes a change of membership. If that alters which stored entries count,
@@ -149,6 +151,7 @@ impl Engine {
             }
             Event::ClipText(_)
             | Event::ClipFiles(_)
+            | Event::Answer(_)
             | Event::MachineRemoved { .. }
             | Event::PolicySet { .. }
             | Event::AgentDismissed { .. } => {}

@@ -17,13 +17,13 @@ use std::{
     time::{Duration, Instant},
 };
 
-use murmur_proto::{Activity, EntryId, Status};
+use murmur_proto::{Activity, EntryId, Item, Status};
 
 use crate::DesktopError;
 #[cfg(not(target_os = "linux"))]
 use channel::NoBadge;
 use channel::{BadgeChannel, Decide, Missed, SystemChannel};
-pub use channel::{Channel, ChannelReport, CursorMode, Decision};
+pub use channel::{Channel, ChannelReport, CursorMode, Decision, OpenWindow};
 pub(crate) use notice::Notice;
 use notice::Titles;
 pub(crate) use pending::Pending;
@@ -44,6 +44,8 @@ pub struct Options {
     pub cursor: CursorMode,
     /// A private folder shared with [`crate::bar`] and [`take_pending`].
     pub folder: PathBuf,
+    /// Opens murmur's window, if this desktop can show it.
+    pub window: Option<OpenWindow>,
 }
 
 /// Sends every event to the best channel. Calls can take a moment.
@@ -65,7 +67,7 @@ impl Notifier {
     pub fn new(options: Options, decide: impl Fn(Decision) + Send + Sync + 'static) -> Self {
         Self::with(
             platform_badge(options.display.as_deref()),
-            Box::new(System::new(Arc::new(decide))),
+            Box::new(System::new(Arc::new(decide), options.window)),
             options.cursor,
             &options.folder,
         )
@@ -155,6 +157,14 @@ impl Notifier {
                 }
                 Ok(used)
             }
+        }
+    }
+
+    /// Tells the user that an agent answered them.
+    pub fn answer(&mut self, item: &Item) -> Result<Option<Channel>, DesktopError> {
+        match notice::answer(item, &self.titles) {
+            Some(notice) => self.fall_back(&notice).map(Some),
+            None => Ok(None),
         }
     }
 

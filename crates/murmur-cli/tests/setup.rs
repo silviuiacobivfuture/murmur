@@ -63,7 +63,11 @@ async fn a_first_machine_creates_a_session() {
         }]
     );
     let shown = world.out.text() + &world.err.text();
-    assert!(shown.contains("any name you like") && shown.contains("name.invalid"));
+    assert!(
+        shown.contains("docs@hazel")
+            && shown.contains("Recommended: no")
+            && shown.contains("name.invalid")
+    );
     assert!(shown.contains("in session home") && shown.contains("/murmur"));
     assert!(!shown.contains("correct horse"), "the password was shown");
     let prompts = world.prompts.lock().unwrap().join("|");

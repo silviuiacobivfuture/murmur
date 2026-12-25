@@ -74,6 +74,8 @@ pub struct Decision {
 }
 
 pub(super) type Decide = Arc<dyn Fn(Decision) + Send + Sync>;
+/// Called from another thread, so it must not block for long.
+pub type OpenWindow = Arc<dyn Fn() + Send + Sync>;
 
 /// One line of `murmur doctor`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]

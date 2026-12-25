@@ -162,6 +162,13 @@ impl Caller<'_> {
                 "text and files are both empty".into(),
             ));
         }
+        if arguments.to.trim() == "user" {
+            return Err(AgentError::Arguments(
+                "the user is not an address: say it at the end of this turn, and they are \
+                 shown it if they wrote to you"
+                    .into(),
+            ));
+        }
         let to = arguments.to.trim().parse()?;
         let me = self.identify().await?;
         let reply_to = arguments
@@ -273,6 +280,7 @@ impl Caller<'_> {
             by_user: false,
             activity: Some(arguments.activity),
             title: None,
+            answer: None,
         };
         self.client.request(&request).await?;
         Ok("Shown to the user and to other agents until this turn ends.\n".into())
@@ -288,7 +296,9 @@ impl Caller<'_> {
 
 fn sent(message: &Sent) -> String {
     let state = match message.state {
-        Delivery::Queued => "queued until its machine can be reached",
+        Delivery::Queued => {
+            "sent; its machine has not confirmed it yet, and gets it as soon as it is reachable"
+        }
         Delivery::Received => "received; the agent sees it on its next turn",
         Delivery::Ready => "received; it is being delivered",
         Delivery::AwaitingApproval => "awaiting approval by the user",

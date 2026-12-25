@@ -16,6 +16,7 @@ fn main() {
         socket,
         preferences: Some(folder.join("window.json")),
         downloads: folder.join("downloads"),
+        hotkeys: Vec::new(),
     });
     drop(daemon);
     let _ = std::fs::remove_dir_all(folder);

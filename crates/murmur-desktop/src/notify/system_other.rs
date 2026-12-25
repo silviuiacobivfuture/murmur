@@ -5,7 +5,7 @@ use std::thread;
 use murmur_proto::EntryId;
 use notify_rust::{Notification, NotificationResponse};
 
-use super::{Decide, Decision, Notice, SystemChannel};
+use super::{Decide, Decision, Notice, OpenWindow, SystemChannel};
 use crate::DesktopError;
 
 pub(super) struct System {
@@ -13,7 +13,8 @@ pub(super) struct System {
 }
 
 impl System {
-    pub fn new(decide: Decide) -> Self {
+    /// These systems show buttons themselves, so the window is not needed.
+    pub fn new(decide: Decide, _: Option<OpenWindow>) -> Self {
         Self { decide }
     }
 }

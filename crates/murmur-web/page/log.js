@@ -75,6 +75,7 @@ function logRow(item) {
       longText(content.text, 'said'), files(content.attachments),
       item.state && h('p', { class: `small ${item.state}` }, sentence(DELIVERY[item.state] || item.state)),
     ],
+    answer: () => [[h('b', null, `${content.from}@${item.machine}`), ' answered you'], longText(content.text, 'said')],
     clip_text: () => [[h('b', null, item.machine), ' shared a clip'], longText(content, 'said')],
     clip_files: () => [[h('b', null, item.machine), ` shared ${plural(content.length, 'file')}`], files(content)],
     machine_joined: () => [[h('b', null, content.name), ' joined the session']],

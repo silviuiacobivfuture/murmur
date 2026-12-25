@@ -50,6 +50,7 @@ pub fn show(app: &mut App, ui: &mut Ui) {
         }))
         .show(ui, |ui| {
             problems(app, ui);
+            views::waiting::bar(app, ui);
             views::show(app, ui);
         });
 }

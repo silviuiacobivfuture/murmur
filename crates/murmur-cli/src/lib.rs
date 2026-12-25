@@ -24,9 +24,11 @@ use clap::{ArgMatches, CommandFactory, FromArgMatches, error::ErrorKind};
 
 pub use ask::Ask;
 pub use check::{Check, Claude, Desktop, Facts, Host, Level, Port, judge};
+pub use commands::next_steps;
 pub use env::{Env, data_folder};
 pub use error::{CliError, exit};
 pub use explain::{Explanation, all as explanations, find as explanation};
+pub use look::{Look, Tone};
 pub use service::{Manager, Ran, Service, System, Tools, launch_agent, logon_task, systemd_unit};
 
 type Run = Box<dyn FnOnce(ArgMatches) -> Pin<Box<dyn Future<Output = u8>>>>;
@@ -116,7 +118,12 @@ fn stopped(env: &mut Env, error: &clap::Error, secret: bool) -> u8 {
             }
         }
         ErrorKind::DisplayHelpOnMissingArgumentOrSubcommand if !env.json => {
-            env.note(&styled.to_string());
+            let text = if env.err_color {
+                styled.ansi().to_string()
+            } else {
+                styled.to_string()
+            };
+            env.note(&text);
             exit::USAGE
         }
         _ => {

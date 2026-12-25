@@ -85,7 +85,7 @@ impl Conflict {
                 let file = binding.file.display();
                 format!("{command:?}{mode} ({file}:{})", binding.line)
             }
-            With::Moonlight => "Moonlight, while its keyboard capture is off".into(),
+            With::Moonlight => "Moonlight, during a stream".into(),
         }
     }
 }

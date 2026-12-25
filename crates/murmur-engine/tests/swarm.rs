@@ -5,7 +5,7 @@ mod common;
 use common::*;
 use murmur_core::{Address, MachineId, Policy};
 use murmur_engine::EngineError;
-use murmur_proto::{Delivery, Scope, Sender};
+use murmur_proto::{Delivery, EntryId, Event, Scope, Sender};
 
 #[test]
 fn agent_messages_wait_for_approval_by_default() {
@@ -221,4 +221,90 @@ fn approvals_and_policies_work_from_another_machine() {
         .unwrap();
     sync(&mut a.engine, &mut b.engine);
     assert!(b.engine.agents().is_empty());
+}
+
+fn answers(engine: &murmur_engine::Engine) -> Vec<(String, EntryId)> {
+    let items = engine.history(None, 50).unwrap();
+    let texts = items.into_iter().rev().filter_map(|item| match item.event {
+        Event::Answer(answer) => Some((answer.text, answer.to)),
+        _ => None,
+    });
+    texts.collect()
+}
+
+#[test]
+fn the_user_gets_the_answer_on_every_machine() {
+    let (mut a, mut b) = pair();
+    let asked = send(&mut a.engine, None, "two@beta");
+    sync(&mut a.engine, &mut b.engine);
+    assert!(!b.engine.answer("sb", "too early", 1_000).unwrap());
+    b.engine.delivered("sb", &[asked], 1_000).unwrap();
+    let turn = |engine: &mut murmur_engine::Engine, working, by_user| {
+        engine
+            .turn("sb", working, by_user, None, None, 1_000)
+            .unwrap();
+    };
+    turn(&mut b.engine, true, false);
+    assert!(b.engine.answer("sb", "It works", 1_000).unwrap());
+    // Two hooks report the end of the same turn.
+    assert!(!b.engine.answer("sb", "It works", 1_000).unwrap());
+    sync(&mut a.engine, &mut b.engine);
+    let expected = vec![("It works".to_owned(), asked)];
+    assert_eq!(answers(&a.engine), expected);
+    assert_eq!(answers(&b.engine), expected);
+
+    // Background work that ends later still belongs to that message.
+    turn(&mut b.engine, true, false);
+    assert!(
+        b.engine
+            .answer("sb", "And the build is done", 1_000)
+            .unwrap()
+    );
+    // Typing in the Claude session itself ends it.
+    turn(&mut b.engine, true, true);
+    assert!(
+        !b.engine
+            .answer("sb", "Only for the terminal", 1_000)
+            .unwrap()
+    );
+}
+
+#[test]
+fn what_agents_tell_each_other_is_not_an_answer_to_the_user() {
+    let (mut a, mut b) = pair();
+    allow_all(&mut b.engine);
+    let asked = send(&mut a.engine, None, "two@beta");
+    let agent = send(&mut a.engine, Some("one"), "two@beta");
+    sync(&mut a.engine, &mut b.engine);
+    b.engine.delivered("sb", &[asked], 1_000).unwrap();
+    b.engine.delivered("sb", &[agent], 1_000).unwrap();
+    assert!(!b.engine.answer("sb", "For the other agent", 1_000).unwrap());
+}
+
+#[test]
+fn an_answer_that_needed_a_teammate_still_reaches_the_user() {
+    let (mut a, mut b) = pair();
+    allow_all(&mut a.engine);
+    allow_all(&mut b.engine);
+    let asked = send(&mut a.engine, None, "two@beta");
+    sync(&mut a.engine, &mut b.engine);
+    b.engine.delivered("sb", &[asked], 1_000).unwrap();
+    let question = send(&mut b.engine, Some("two"), "one@alpha");
+    assert!(b.engine.answer("sb", "I asked", 1_000).unwrap());
+
+    sync(&mut a.engine, &mut b.engine);
+    a.engine.delivered("sa", &[question], 1_000).unwrap();
+    let mut reply = draft("4711".into());
+    reply.reply_to = Some(question);
+    let from = Sender::Agent("one".parse().unwrap());
+    let to = "two@beta".parse().unwrap();
+    let reply = a.engine.send(from, &to, reply, 1_000).unwrap()[0].id;
+    // It is not an answer to the user itself.
+    assert!(!a.engine.answer("sa", "I told them", 1_000).unwrap());
+    sync(&mut a.engine, &mut b.engine);
+    b.engine.delivered("sb", &[reply], 1_000).unwrap();
+    b.engine.turn("sb", true, false, None, None, 1_000).unwrap();
+    assert!(b.engine.answer("sb", "It is 4711", 1_000).unwrap());
+    sync(&mut a.engine, &mut b.engine);
+    assert_eq!(answers(&a.engine)[1], ("It is 4711".to_owned(), asked));
 }

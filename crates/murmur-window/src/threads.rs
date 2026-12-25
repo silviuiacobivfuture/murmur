@@ -3,7 +3,7 @@
 use std::{collections::HashMap, sync::Arc};
 
 use murmur_core::{Address, Recipient, Timestamp};
-use murmur_proto::{Delivery, EntryId, Event, Item, Message};
+use murmur_proto::{Delivery, EntryId, Event, Item, Message, Sender};
 
 use crate::{history::History, names::Names};
 
@@ -26,6 +26,7 @@ pub struct Entry {
 
 #[derive(Clone, PartialEq, Eq)]
 pub struct Copy {
+    pub id: EntryId,
     pub to: Address,
     pub state: Option<Delivery>,
 }
@@ -92,6 +93,7 @@ impl Sorted {
 fn threads(history: &History, names: &Names) -> Vec<Thread> {
     let mut threads: HashMap<Recipient, Vec<Entry>> = HashMap::new();
     for item in history.oldest_first() {
+        let item = &as_message(item);
         let Some(message) = message(item) else {
             continue;
         };
@@ -99,6 +101,7 @@ fn threads(history: &History, names: &Names) -> Vec<Thread> {
         let entry = Entry {
             item: item.clone(),
             copies: vec![Copy {
+                id: item.id,
                 to: to.clone(),
                 state: item.state,
             }],
@@ -130,6 +133,31 @@ fn threads(history: &History, names: &Names) -> Vec<Thread> {
     threads
 }
 
+/// An answer to the user is shown like any message of that agent.
+fn as_message(item: &Arc<Item>) -> Arc<Item> {
+    let Event::Answer(answer) = &item.event else {
+        return item.clone();
+    };
+    let message = Message {
+        from: Sender::Agent(answer.from.clone()),
+        // Its own address, so that it appears only in its own conversation.
+        to: Address {
+            agent: answer.from.clone(),
+            machine: item.machine.clone(),
+        },
+        machine: item.id.author,
+        team: answer.team.clone(),
+        text: answer.text.clone(),
+        attachments: Vec::new(),
+        reply_to: Some(answer.to),
+        hops: 0,
+    };
+    Arc::new(Item {
+        event: Event::Message(message),
+        ..Item::clone(item)
+    })
+}
+
 fn same_send(last: &Entry, item: &Item, message: &Message, to: &Address) -> bool {
     let close = item
         .timestamp
@@ -152,7 +180,6 @@ fn same_send(last: &Entry, item: &Item, message: &Message, to: &Address) -> bool
 mod tests {
     use super::*;
     use murmur_core::MachineId;
-    use murmur_proto::Sender;
 
     fn sent(n: u64, from: Option<&str>, to: &str, team: Option<&str>, text: &str) -> Item {
         Item {
@@ -202,6 +229,29 @@ mod tests {
         assert_eq!(count(&sorted, "builder@desk"), 1);
         assert_eq!(count(&sorted, "reviewer@laptop"), 2);
         assert_eq!(sorted.threads[0].with.to_string(), "reviewer@laptop");
+    }
+
+    #[test]
+    fn an_answer_appears_in_the_conversation_and_in_the_team() {
+        let mut answer = sent(2, None, "a@desk", None, "");
+        answer.state = None;
+        answer.event = Event::Answer(murmur_proto::Answer {
+            from: "a".parse().unwrap(),
+            to: answer.id,
+            team: Some("web".parse().unwrap()),
+            text: "It works".into(),
+        });
+        let sorted = sorted(vec![
+            sent(1, None, "a@desk", Some("web"), "Test it"),
+            answer,
+        ]);
+        for with in ["a@desk", "@web"] {
+            let thread = sorted.thread(&with.parse().unwrap()).unwrap();
+            assert_eq!(thread.entries.len(), 2, "{with}");
+            let last = thread.entries[1].message().unwrap();
+            assert_eq!(last.text, "It works");
+            assert_ne!(last.from, Sender::User);
+        }
     }
 
     #[test]

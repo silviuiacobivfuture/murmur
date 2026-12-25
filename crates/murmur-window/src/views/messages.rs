@@ -8,7 +8,12 @@ use murmur_proto::{Attachment, EntryId, Request};
 
 use super::message::{Wish, draw};
 
-use crate::{action::Action, app::App, icons, kit, text, threads::Entry};
+use crate::{
+    action::Action,
+    app::App,
+    icons, kit, text,
+    threads::{self, Entry},
+};
 
 /// Messages added each time the start is reached.
 const STEP: usize = 60;
@@ -131,6 +136,15 @@ pub fn show(app: &mut App, ui: &mut Ui, with: &Recipient) {
             app.talk.layout.known.remove(&id);
         }
         Some(Wish::Save(file)) => save(app, &file),
+        Some(Wish::Answer(ids, allow)) => {
+            let status = app.model.status.clone();
+            let open = status.iter().flat_map(|status| &status.approvals);
+            for item in open.filter(|item| ids.contains(&item.id)) {
+                if let Some(message) = threads::message(item) {
+                    super::waiting::decide(app, item, message, allow);
+                }
+            }
+        }
         None => {}
     }
 }

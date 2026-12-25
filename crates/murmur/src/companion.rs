@@ -5,7 +5,7 @@ use std::{
     collections::HashSet,
     fs::{File, OpenOptions, TryLockError},
     path::PathBuf,
-    sync::mpsc,
+    sync::{Arc, mpsc},
     time::Duration,
 };
 
@@ -14,9 +14,9 @@ use murmur_cli::exit;
 use murmur_client::{Client, ClientError};
 use murmur_desktop::{
     bar::Bar,
-    notify::{Decision, Notifier, Options},
+    notify::{Decision, Notifier, OpenWindow, Options},
 };
-use murmur_proto::{Activity, EntryId, Failure, Reply, Request, Status};
+use murmur_proto::{Activity, EntryId, Event, Failure, Item, Reply, Request, Status};
 
 use crate::{Outcome, settings::Settings};
 
@@ -33,6 +33,8 @@ pub fn notices() -> PathBuf {
 
 enum News {
     Activity(Box<Activity>),
+    /// An agent answered the user.
+    Answer(Box<Item>),
     Status(Box<Status>),
 }
 
@@ -84,6 +86,10 @@ async fn follow(news: &mpsc::Sender<News>) -> Result<(), ClientError> {
     let send = |item| news.send(item).map_err(|_| ClientError::Disconnected);
     // Approvals that arrived while nothing was listening still need an answer.
     let mut known = HashSet::new();
+    let mut told = newest(&mut client)
+        .await?
+        .first()
+        .map(|item| item.timestamp);
     let mut status = ask_status(&mut client).await?;
     loop {
         for item in &status.approvals {
@@ -97,7 +103,16 @@ async fn follow(news: &mpsc::Sender<News>) -> Result<(), ClientError> {
         status = loop {
             match stream.next().await? {
                 Reply::Activity(Activity::StatusChanged) => break ask_status(&mut client).await?,
-                Reply::Activity(Activity::HistoryChanged) => {}
+                Reply::Activity(Activity::HistoryChanged) => {
+                    let items = newest(&mut client).await?;
+                    let is_new = |item: &&Item| Some(item.timestamp) > told;
+                    for item in items.iter().filter(is_new).rev() {
+                        if matches!(item.event, Event::Answer(_)) {
+                            send(News::Answer(Box::new(item.clone())))?;
+                        }
+                    }
+                    told = told.max(items.first().map(|item| item.timestamp));
+                }
                 Reply::Activity(Activity::ApprovalNeeded(item)) => {
                     if known.insert(item.id) {
                         send(News::Activity(Box::new(Activity::ApprovalNeeded(item))))?;
@@ -107,6 +122,21 @@ async fn follow(news: &mpsc::Sender<News>) -> Result<(), ClientError> {
                 _ => return Err(ClientError::Malformed),
             }
         };
+    }
+}
+
+/// The last entries of the history, newest first.
+async fn newest(client: &mut Client) -> Result<Vec<Item>, ClientError> {
+    let request = Request::History {
+        before: None,
+        limit: 20,
+    };
+    match client.request(&request).await {
+        Ok(Reply::Items { items }) => Ok(items),
+        // This machine is in no session yet.
+        Err(ClientError::Refused(_)) => Ok(Vec::new()),
+        Ok(_) => Err(ClientError::Malformed),
+        Err(error) => Err(error),
     }
 }
 
@@ -133,6 +163,9 @@ fn show(incoming: &mpsc::Receiver<News>, runtime: &tokio::runtime::Handle) {
                 }
                 waiting.retain(|id| open.contains(id));
             }
+            News::Answer(item) => {
+                let _ = notifier.answer(&item);
+            }
             News::Activity(activity) => {
                 if let Activity::ApprovalNeeded(item) = &*activity {
                     waiting.insert(item.id);
@@ -145,11 +178,23 @@ fn show(incoming: &mpsc::Receiver<News>, runtime: &tokio::runtime::Handle) {
     }
 }
 
+fn open_window() {
+    let program = std::env::current_exe().unwrap_or_else(|_| "murmur".into());
+    let opened = std::process::Command::new(program)
+        .args(["ui", "--notify"])
+        .spawn();
+    if let Ok(mut window) = opened {
+        // Waiting for it keeps no finished process behind.
+        std::thread::spawn(move || window.wait());
+    }
+}
+
 fn options() -> Options {
     Options {
         display: None,
         cursor: Settings::load().cursor,
         folder: notices(),
+        window: murmur_window::i3_is_running().then(|| Arc::new(open_window) as OpenWindow),
     }
 }
 

@@ -4,6 +4,7 @@ use eframe::egui::{Align, CornerRadius, Frame, Label, Layout, Margin, RichText, 
 use murmur_core::Recipient;
 use murmur_proto::{Attachment, Delivery, EntryId, Message};
 
+use super::waiting::{buttons, is_answering};
 use crate::{
     app::App,
     icons,
@@ -23,6 +24,8 @@ pub enum Wish {
     Reply(EntryId, String),
     Expand(EntryId),
     Save(Attachment),
+    /// Whether these copies may be delivered.
+    Answer(Vec<EntryId>, bool),
 }
 
 pub fn draw(app: &App, ui: &mut Ui, with: &Recipient, entry: &Entry, wish: &mut Option<Wish>) {
@@ -49,6 +52,7 @@ pub fn draw(app: &App, ui: &mut Ui, with: &Recipient, entry: &Entry, wish: &mut 
                 attachment(app, ui, file, wish);
             }
             states(app, ui, entry, wish);
+            question(app, ui, entry, wish);
         });
 }
 
@@ -67,6 +71,8 @@ fn title(
     };
     let to = app.model.names.receiver(message);
     let route = match (&author, &message.team, with) {
+        // An answer to the user is not addressed to the team.
+        (Some(here), Some(_), _) if *here == to => None,
         (_, Some(team), Recipient::Agent(_)) => Some(format!("to @{team}")),
         (Some(_), None, Recipient::Agent(here)) if *here != to => {
             Some(format!("to {}", app.model.title(&to)))
@@ -102,6 +108,7 @@ fn title(
 fn quote(app: &App, ui: &mut Ui, answered: EntryId) {
     let line = match app.model.history.get(answered).map(|item| &item.event) {
         Some(murmur_proto::Event::Message(message)) => text::one_line(&message.text, 120),
+        Some(murmur_proto::Event::Answer(answer)) => text::one_line(&answer.text, 120),
         _ => "an earlier message".into(),
     };
     ui.horizontal(|ui| {
@@ -184,6 +191,26 @@ fn states(app: &App, ui: &mut Ui, entry: &Entry, wish: &mut Option<Wish>) {
             }
         }
         ui.allocate_exact_size(Vec2::ZERO, Sense::hover());
+    });
+}
+
+/// The answer can be given where the message is read.
+fn question(app: &App, ui: &mut Ui, entry: &Entry, wish: &mut Option<Wish>) {
+    let Some(status) = &app.model.status else {
+        return;
+    };
+    let is_copy = |id| entry.copies.iter().any(|copy| copy.id == id);
+    let open = status.approvals.iter();
+    let open = open.filter(|item| is_copy(item.id) && !is_answering(app, item));
+    let ids: Vec<_> = open.map(|item| item.id).collect();
+    if ids.is_empty() {
+        return;
+    }
+    kit::line(ui, theme::CONTROL, |ui| {
+        if let Some(allow) = buttons(app, ui) {
+            *wish = Some(Wish::Answer(ids, allow));
+        }
+        kit::faint(ui, "Not delivered until you answer");
     });
 }
 

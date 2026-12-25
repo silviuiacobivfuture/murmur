@@ -91,7 +91,7 @@ async fn attempt(
     if std::mem::replace(was_connected, true) {
         // A restarted daemon takes every agent for offline.
         client
-            .request(&input.turn(false, false, Some(input.outcome())))
+            .request(&input.turn(false, false, Some(String::new())))
             .await?;
     }
     client.request(request).await

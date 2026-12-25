@@ -1,6 +1,8 @@
 //! The list of keyboard shortcuts.
 
-use eframe::egui::{self, CornerRadius, Grid, ScrollArea, Sense, Ui, Vec2};
+use eframe::egui::{
+    self, CornerRadius, Grid, ScrollArea, Sense, Ui, Vec2, WidgetInfo, accesskit::Role,
+};
 
 use super::Next;
 use crate::{
@@ -15,7 +17,7 @@ const KEYS: f32 = 150.0;
 
 const GROUPS: [Group; 4] = [
     (
-        "Everywhere",
+        "In this window",
         &[
             ("Ctrl+1 to Ctrl+7", "Open a view"),
             ("Ctrl+Tab", "Next view, with Shift the previous one"),
@@ -51,11 +53,12 @@ const GROUPS: [Group; 4] = [
     ),
 ];
 
-pub fn show(ui: &mut Ui) -> Next {
+pub fn show(ui: &mut Ui, hotkeys: &[(String, &str)]) -> Next {
     let closed = super::title(ui, "Keyboard shortcuts");
     let tallest = (ui.ctx().content_rect().height() - 140.0).max(120.0);
     ScrollArea::vertical().max_height(tallest).show(ui, |ui| {
         ui.set_width(ui.available_width());
+        outside(ui, hotkeys);
         let (general, others) = GROUPS.split_at(1);
         if ui.available_width() >= 760.0 {
             ui.columns(2, |sides| {
@@ -69,24 +72,45 @@ pub fn show(ui: &mut Ui) -> Next {
     if closed { Next::Close } else { Next::Stay }
 }
 
+/// The hotkeys that need no window, apart from the keys used inside it.
+fn outside(ui: &mut Ui, hotkeys: &[(String, &str)]) {
+    const TITLE: &str = "Anywhere on this machine";
+    if hotkeys.is_empty() {
+        kit::heading(ui, TITLE);
+        let missing = "Not set up. Run `murmur hotkeys install` in a terminal.";
+        kit::text(ui, missing, theme::regular(theme::BODY), None);
+        ui.add_space(8.0);
+    } else {
+        let keys: Vec<_> = hotkeys
+            .iter()
+            .map(|(keys, what)| (keys.as_str(), *what))
+            .collect();
+        list(ui, TITLE, &keys);
+    }
+}
+
 fn groups(ui: &mut Ui, groups: &[Group]) {
     for (title, keys) in groups {
-        kit::heading(ui, title);
-        Grid::new(title)
-            .num_columns(2)
-            .spacing([12.0, 6.0])
-            .show(ui, |ui| {
-                for (key, action) in *keys {
-                    ui.allocate_ui(Vec2::new(KEYS, 24.0), |ui| {
-                        ui.set_width(KEYS);
-                        keycap(ui, key);
-                    });
-                    kit::text(ui, *action, theme::regular(theme::BODY), None);
-                    ui.end_row();
-                }
-            });
-        ui.add_space(8.0);
+        list(ui, title, keys);
     }
+}
+
+fn list(ui: &mut Ui, title: &str, keys: &[(&str, &str)]) {
+    kit::heading(ui, title);
+    Grid::new(title)
+        .num_columns(2)
+        .spacing([12.0, 6.0])
+        .show(ui, |ui| {
+            for (key, action) in keys {
+                ui.allocate_ui(Vec2::new(KEYS, 24.0), |ui| {
+                    ui.set_width(KEYS);
+                    keycap(ui, key);
+                });
+                kit::text(ui, *action, theme::regular(theme::BODY), None);
+                ui.end_row();
+            }
+        });
+    ui.add_space(8.0);
 }
 
 fn keycap(ui: &mut Ui, key: &str) {
@@ -95,7 +119,9 @@ fn keycap(ui: &mut Ui, key: &str) {
         .painter()
         .layout_no_wrap(key.into(), theme::medium(theme::SMALL), p.text);
     let size = Vec2::new(galley.size().x + 14.0, 22.0);
-    let (rect, _) = ui.allocate_exact_size(size, Sense::hover());
+    let (rect, response) = ui.allocate_exact_size(size, Sense::hover());
+    // Painted text is not read out by itself.
+    response.widget_info(|| WidgetInfo::labeled(Role::Label, true, key));
     ui.painter()
         .rect_filled(rect, CornerRadius::same(5), p.raised);
     let place = egui::pos2(rect.left() + 7.0, rect.center().y - galley.size().y / 2.0);

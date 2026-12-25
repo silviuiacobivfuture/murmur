@@ -50,15 +50,6 @@ pub(crate) fn quoted(text: &str, max: usize) -> String {
     format!("\"{inner}\"")
 }
 
-/// The first line that says something, for use as an activity.
-pub(crate) fn headline(text: &str) -> String {
-    text.lines()
-        .map(|l| l.trim().trim_start_matches(['#', '*', '>', '-', '`', ' ']))
-        .find(|l| l.chars().any(char::is_alphanumeric) && !l.starts_with('<'))
-        .map(|l| line(l.trim_end_matches(['*', '`']), 150))
-        .unwrap_or_default()
-}
-
 pub(crate) struct Block {
     pub(crate) text: String,
     /// True if there was more than fitted.
@@ -218,15 +209,6 @@ mod tests {
             assert!(shown.cut && units(&shown.text) <= 100);
         }
         assert!(!block("short", 100).cut);
-    }
-
-    #[test]
-    fn headlines_skip_markup() {
-        assert_eq!(
-            headline("\n---\n<pasted_content id=\"1\">\n## **Fixed the login**\nmore"),
-            "Fixed the login"
-        );
-        assert_eq!(headline("```\n```"), "");
     }
 
     #[test]

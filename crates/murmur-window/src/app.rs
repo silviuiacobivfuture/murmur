@@ -342,6 +342,7 @@ mod tests {
             socket: folder.path().join("none.sock"),
             preferences: None,
             downloads: folder.path().into(),
+            hotkeys: Vec::new(),
         };
         let mut app = App::new(&ctx, options).unwrap();
         app.model.unlocked = true;

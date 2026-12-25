@@ -1,16 +1,14 @@
 //! Messages that wait for the user's answer.
 
 use eframe::egui::{self, Align, Key, Label, Layout, RichText, ScrollArea, Ui};
-use murmur_proto::{Item, MAX_HOPS, Message, Request};
+use murmur_proto::{Item, MAX_HOPS, Message};
 
+use super::waiting::{self, is_answering, writer};
 use crate::{
-    action::Action,
     app::App,
     icons,
     kit::{self, Button},
-    look,
-    outbox::Change,
-    text,
+    look, text,
     theme::{self, Palette, Tone},
     threads,
 };
@@ -52,6 +50,12 @@ pub fn show(app: &mut App, ui: &mut Ui) {
                 ui.add_space(4.0);
             }
         }
+        kit::note(
+            ui,
+            "To stop being asked, set the receiving agent's policy to Auto under Settings. \
+             Messages from your other agents then reach it at once, and can start work \
+             before you have read them.",
+        );
     });
     let key = |key| {
         !app.typing
@@ -70,31 +74,7 @@ pub fn show(app: &mut App, ui: &mut Ui) {
         }
     }
     if let Some((item, message, allow)) = answer {
-        let from = writer(app, item, message);
-        app.act(
-            Action::Change(Change::Decide {
-                message: item.id,
-                machine: message.machine,
-                allow,
-                from,
-            }),
-            Request::Decide {
-                message: item.id,
-                allow,
-            },
-        );
-    }
-}
-
-fn is_answering(app: &App, item: &Item) -> bool {
-    let pending = |action: &Action| matches!(action, Action::Change(Change::Decide { message, .. }) if *message == item.id);
-    app.model.outbox.answer(item.id).is_some() || app.is_pending(pending)
-}
-
-fn writer(app: &App, item: &Item, message: &Message) -> String {
-    match app.model.names.author(item, message) {
-        Some(address) => app.model.title(&address),
-        None => format!("the user on {}", item.machine),
+        waiting::decide(app, item, message, allow);
     }
 }
 

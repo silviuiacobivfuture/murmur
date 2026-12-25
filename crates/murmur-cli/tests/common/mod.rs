@@ -162,6 +162,7 @@ impl World {
             ),
             x11: true,
             wayland: false,
+            more_follows: false,
             start_timeout: Duration::from_secs(3),
         };
         Self {

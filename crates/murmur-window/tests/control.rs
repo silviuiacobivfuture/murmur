@@ -149,6 +149,36 @@ fn approvals_are_answered_by_key_for_the_marked_message() {
 }
 
 #[test]
+fn a_waiting_message_can_be_answered_on_every_page() {
+    let mut stage = Stage::new(Some(data::busy()), SIZE);
+    let answers = |stage: &Stage| -> Vec<_> {
+        let answer = |request| match request {
+            Request::Decide { message, allow } => Some((message.sequence, allow)),
+            _ => None,
+        };
+        stage.seen().into_iter().filter_map(answer).collect()
+    };
+    for page in [
+        Key::Num1,
+        Key::Num2,
+        Key::Num3,
+        Key::Num4,
+        Key::Num5,
+        Key::Num7,
+    ] {
+        stage.ctrl(page);
+        assert!(stage.shows("Not delivered until you answer"), "{page:?}");
+    }
+    stage.ctrl(Key::Num1);
+    stage.click("Allow");
+    assert_eq!(answers(&stage), [(901, true)]);
+    // The next one takes its place.
+    stage.click("Deny");
+    assert_eq!(answers(&stage), [(901, true), (902, false)]);
+    assert!(!stage.shows("Not delivered until you answer"));
+}
+
+#[test]
 fn a_team_is_made_by_choosing_members_of_any_machine() {
     let mut stage = Stage::new(Some(data::busy()), SIZE);
     stage.ctrl(Key::Num5);

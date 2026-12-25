@@ -99,6 +99,10 @@ async fn a_resumed_agent_is_attached_and_told_who_it_is() {
         context.contains("Receive policy: ask (default)"),
         "{context}"
     );
+    // It knows its teammates by name, but not what they wrote about themselves.
+    assert!(context.contains("reviewer@laptop (offline)"), "{context}");
+    assert!(context.contains("Other teams: @frontend"), "{context}");
+    assert!(!context.contains("Earlier work"), "{context}");
     let state = fake.state();
     let agent = &state.agents["s1"];
     assert_eq!(agent.activity, "Earlier work", "the activity was lost");
@@ -132,7 +136,7 @@ async fn prompts_report_the_turn_and_bring_messages() {
     let turn = (
         true,
         true,
-        "Fix the login".to_owned(),
+        "Working in its own session".to_owned(),
         Some("Login".to_owned()),
     );
     assert_eq!(fake.turns(), [turn]);
@@ -193,12 +197,19 @@ async fn stopping_reports_the_outcome() {
     .await;
     hook(HookEvent::Interrupt, &fake.context, json!({})).await;
     let turn = |activity: &str| (false, false, activity.to_owned(), None);
-    let expected = [
-        turn("Fixed the login."),
-        turn(""),
-        turn("Interrupted by the user"),
-    ];
+    let expected = [turn(""), turn(""), turn("Interrupted by the user")];
     assert_eq!(fake.turns(), expected);
+    // The daemon gets the whole text once, as an answer to a murmur message.
+    let answers = fake
+        .state()
+        .requests
+        .iter()
+        .filter_map(|r| match r {
+            Request::Turn { answer, .. } => answer.clone(),
+            _ => None,
+        })
+        .collect::<Vec<_>>();
+    assert_eq!(answers, ["**Fixed the login.**\n\nDetails"]);
 }
 
 #[tokio::test]
@@ -238,7 +249,7 @@ async fn waiting_survives_a_restart_of_the_daemon() {
     fake.restart().await;
     fake.waits(2).await;
     // The restarted daemon learns that the agent is there again.
-    assert_eq!(fake.turns(), [(false, false, "Done".to_owned(), None)]);
+    assert_eq!(fake.turns(), [(false, false, String::new(), None)]);
     fake.arrive(from_agent(1, "Welcome back"));
     assert_eq!(wait.await.unwrap().code, 2);
 }
@@ -292,6 +303,12 @@ async fn the_skill_enables_with_the_title_and_disables() {
     println!("{}", output.stdout);
     assert!(
         output.stdout.contains("login-fix@desk"),
+        "{}",
+        output.stdout
+    );
+
+    assert!(
+        output.stdout.contains("You can work with these agents"),
         "{}",
         output.stdout
     );

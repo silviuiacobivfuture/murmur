@@ -14,7 +14,7 @@ use crate::{
     frame,
     identity::identify,
     instances::{self, Note},
-    overview, text, wait,
+    overview, wait,
 };
 
 const LIMIT: Duration = Duration::from_secs(2);
@@ -79,11 +79,18 @@ impl Input {
             by_user,
             activity,
             title: self.title().map(Into::into),
+            answer: None,
         }
     }
 
-    pub(crate) fn outcome(&self) -> String {
-        text::headline(self.last_assistant_message.as_deref().unwrap_or_default())
+    /// The end of a turn, with what Claude said last. The daemon passes that on
+    /// only if the turn answers a message the user sent through murmur.
+    pub(crate) fn ended(&self) -> Request {
+        let mut turn = self.turn(false, false, Some(String::new()));
+        if let Request::Turn { answer, .. } = &mut turn {
+            answer.clone_from(&self.last_assistant_message);
+        }
+        turn
     }
 }
 
@@ -118,9 +125,15 @@ pub async fn handle_hook(event: HookEvent, input: &[u8], context: &Context) -> O
     let done = match event {
         HookEvent::SessionStart => session_start(&input, context).await,
         HookEvent::UserPromptSubmit => prompt(&input, context).await,
-        HookEvent::Stop => report(&input, context, input.outcome()).await,
-        HookEvent::StopFailure => report(&input, context, "Stopped by an error".into()).await,
-        HookEvent::Interrupt => report(&input, context, "Interrupted by the user".into()).await,
+        HookEvent::Stop => report(input.ended(), context).await,
+        HookEvent::StopFailure => {
+            let turn = input.turn(false, false, Some("Stopped by an error".into()));
+            report(turn, context).await
+        }
+        HookEvent::Interrupt => {
+            let turn = input.turn(false, false, Some("Interrupted by the user".into()));
+            report(turn, context).await
+        }
         HookEvent::Wait => Ok(wait::wait(&input, context).await),
         HookEvent::SessionEnd => {
             if !matches!(input.reason.as_str(), "clear" | "resume") {
@@ -156,30 +169,25 @@ async fn session_start(input: &Input, context: &Context) -> Result<Output, Agent
     note(input, context, found.is_ok());
     let identity = found?;
     let me = &identity.address;
-    let others = identity
-        .status
-        .machines
-        .iter()
-        .flat_map(|machine| &machine.agents)
-        .count()
-        .saturating_sub(1);
     let context = format!(
-        "murmur: you are the agent {me}. {} Other agents in the session: {others}. \
-         murmur's status tool lists them, and its messaging skill explains how to work \
-         with them. The user may rename you, so look up your address when you need it.",
+        "murmur: you are the agent {me}, one of several Claude agents working for the same \
+         user. {} {} The user may rename agents and change teams, so look addresses up with \
+         murmur's status tool when you need them.",
         overview::policy(&identity.status, me),
+        overview::teammates(&identity.status, me),
     );
     Ok(add_context("SessionStart", &context))
 }
 
 async fn prompt(input: &Input, context: &Context) -> Result<Output, AgentError> {
     let by_user = is_from_user(&input.prompt);
+    // What the user types here stays here: other machines only see that it works.
     let activity = if by_user {
-        text::headline(&input.prompt)
+        "Working in its own session"
     } else {
-        "Handling a notification".into()
+        "Handling a notification"
     };
-    let turn = input.turn(true, by_user, Some(activity));
+    let turn = input.turn(true, by_user, Some(activity.into()));
     let received = within(LIMIT, async {
         let mut client = Client::connect(&context.socket).await?;
         client.request(&turn).await?;
@@ -203,8 +211,7 @@ async fn prompt(input: &Input, context: &Context) -> Result<Output, AgentError> 
     Ok(add_context("UserPromptSubmit", &context))
 }
 
-async fn report(input: &Input, context: &Context, activity: String) -> Result<Output, AgentError> {
-    let turn = input.turn(false, false, Some(activity));
+async fn report(turn: Request, context: &Context) -> Result<Output, AgentError> {
     within(LIMIT, async {
         let mut client = Client::connect(&context.socket).await?;
         Ok(client.request(&turn).await?)

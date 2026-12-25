@@ -329,7 +329,8 @@ fn is_lasting(event: &Event) -> bool {
         | Event::Progress { .. }
         | Event::Decision { .. }
         | Event::ClipText(_)
-        | Event::ClipFiles(_) => false,
+        | Event::ClipFiles(_)
+        | Event::Answer(_) => false,
     }
 }
 

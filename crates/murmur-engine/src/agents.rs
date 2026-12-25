@@ -6,7 +6,7 @@ use std::{
 };
 
 use murmur_core::{Label, Policy};
-use murmur_proto::{AgentInfo, AgentStatus};
+use murmur_proto::{AgentInfo, AgentStatus, EntryId};
 use serde::{Deserialize, Serialize};
 
 use crate::EngineError;
@@ -20,6 +20,17 @@ const NAME_CHARS: usize = 40;
 const FORMER_NAMES: usize = 8;
 /// Beyond this, those that have been away longest are forgotten.
 const MAX_AGENTS: usize = 500;
+
+/// The user's message that an agent works on.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Answering {
+    pub to: EntryId,
+    /// Set if the message went to a whole team.
+    pub team: Option<Label>,
+    /// The last entry this machine had written then. A reply to a later message
+    /// of the agent is part of the same work.
+    pub since: u64,
+}
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub(crate) struct Agent {
@@ -45,6 +56,11 @@ pub(crate) struct Agent {
     pub(crate) hops: u8,
     #[serde(skip)]
     arrivals: VecDeque<u64>,
+    #[serde(skip)]
+    pub(crate) answering: Option<Answering>,
+    /// Two hooks report the end of a turn, and its answer counts once.
+    #[serde(skip)]
+    pub(crate) answered: bool,
 }
 
 fn offline() -> AgentStatus {
@@ -148,6 +164,8 @@ impl Agents {
                 since: now,
                 hops: 0,
                 arrivals: VecDeque::new(),
+                answering: None,
+                answered: false,
             };
             self.by_session.insert(session.to_owned(), agent);
         }
@@ -193,6 +211,8 @@ impl Agents {
                 agent.since = before.since;
                 agent.hops = before.hops;
                 agent.arrivals.clone_from(&before.arrivals);
+                agent.answering.clone_from(&before.answering);
+                agent.answered = before.answered;
             }
         }
     }

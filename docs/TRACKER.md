@@ -4,6 +4,7 @@ Every request, with its current state. Updated in the same change as the work.
 
 Done = built and tested. Partial = some of it is built and tested.
 In progress = being built now.
+Not started = agreed, nothing built yet.
 Designed = specified in `ARCHITECTURE.md`, not built. Blocked = waiting on
 something named in the notes.
 
@@ -49,14 +50,14 @@ something named in the notes.
 | # | Request | State | Notes |
 |---|---|---|---|
 | 23 | Interactive CLI, with a view for every feature | Done | |
-| 24 | Native i3 window, same on every machine | Partial | Built, with rendered screenshots; not yet used on a real i3 desktop |
+| 24 | Native i3 window, same on every machine | Done | Used on two real i3 desktops |
 | 25 | Shared clipboard with history | Partial | Text, images and up to 256 files at once; no folders. The system clipboard is not yet tested on a real desktop |
-| 26 | Four-key hotkeys, no conflicts, custom option | Partial | i3 only so far. `V` pastes the newest clip; the history is in the window (`M`). The defaults clash with Moonlight, so setup shows that and accepts other keys |
-| 27 | System notifications | Partial | Built for all three systems; not yet seen on a real desktop |
+| 26 | Four-key hotkeys, no conflicts, custom option | Done | i3 only so far. Used on two real desktops. After 0.1.0, setup suggests keys that nothing else uses, Moonlight included. `V` pastes the newest clip; the history is in the window (`M`) |
+| 27 | System notifications | Partial | Seen on a real desktop with dunst. After 0.1.0, a question says how to answer it and closes by itself after 15 s. Not yet seen on macOS or Windows |
 | 28 | Cursor badge, with fallbacks | Partial | Built; not yet seen on a real desktop |
-| 29 | Direct messages to any agent from the window | Partial | Built; see 24 |
+| 29 | Direct messages to any agent from the window | Done | Used on a real desktop. See 48 for the answers |
 | 30 | Team management in the interfaces | Done | Command line, window and phone page |
-| 31 | Mobile page, status first | Partial | Built and tested in a browser; not yet on a real phone |
+| 31 | Mobile page, status first | Partial | Opens in a browser from other machines. The first try on a real iPhone failed to connect; the cause is not proven yet |
 | 32 | Clear guidance when stuck (`doctor`, `explain`) | Partial | `doctor` and `explain` are done, and `murmur pin reset` recovers from a forgotten PIN |
 
 ## Delivery
@@ -75,6 +76,25 @@ something named in the notes.
 | 42 | A barrier so agents cannot approve or act as me | Partial | Optional PIN works and its review findings are fixed. Without a PIN, any program running as you can act as you |
 | 43 | Clean up automatically, with a limit on messages per agent | Done | Keeps the newest 1,000 messages per agent and 1,000 clips, 1 GiB in all and 10 GiB of files. Nothing under 8 days old is deleted. `murmur storage` |
 | 44 | No memory leaks, low use, long sessions | Partial | Two daemons at rest take 0.1 % of a core and 190,000 requests added nothing. Tested with every push, and for 30 minutes every night. A run of several days on real machines is left |
+| 45 | Every Claude knows its teammates and teams, and that it can work with them | Done | Tried with a real Claude: it named its teammate and asked it when only that one knew the answer |
+| 46 | Clearer CLI: titles, colours, and what is going on | Done | A terminal program cannot choose the font itself |
+| 47 | Pros, cons and a recommendation for every choice | Done | Every yes or no question in setup |
+| 48 | An agent's answer to my message shows in the window, on every machine | Done | Tried with a real Claude: its answer was on the other machine 0.8 to 4.4 s after the message was sent |
+| 49 | Every open window follows other agents in real time | Partial | Updates reach another machine about 5 ms after an answer is written. Not yet measured with several windows open |
+| 50 | The window lists the hotkeys for use outside it separately | Done | Under Shortcuts |
+| 51 | A message that waits for approval cannot be missed | Done | Allow and Deny are on every page and on the message itself |
+| 52 | Share only answers to my messages, not what I type to an agent | Done | 0.1.0 also shared the start of each prompt and reply as the agent's activity |
+| 53 | The web page looks and works exactly like the window | Not started | It is the window on macOS and Windows, where `murmur ui` opens it in the browser, and on phones. Only Linux with i3 has a native window |
+| 54 | Update every machine from any machine, and cope with different versions | Not started | 0.1.0 cannot be told to update, so each machine needs `murmur update` by hand once |
+| 55 | Restart any connected agent | Not started | Claude Code cannot be restarted from outside in its own terminal, so agents have to be started through murmur for this |
+| 56 | See the subagents of each agent | Not started | Claude Code reports when they start and stop, with their type |
+| 57 | Choose how each desktop notifies: simple, with buttons, or off | Not started | Simple is the default: it closes by itself, and a click opens the window |
+| 58 | See and answer every request with its context, in every interface | Not started | Who asks, why, what follows, the files and the conversation so far |
+| 59 | Agents give the user what is needed to decide | Not started | The reason for a message, and what should happen with it |
+| 60 | Steer agents: deny with a reason, add instructions, answer their questions | Not started | |
+| 61 | Allow agents to work together on one request without asking, on by default when I write to an agent | Not started | Applies to that task only; the limit on long exchanges stays |
+| 62 | One orchestrator for each session: the first agent, movable from any machine and interface | Not started | It cannot approve for the user unless that is switched on separately |
+| 63 | Every command also works inside Claude Code | Not started | Decisions only when the user types them |
 
 ## Suggested, not agreed
 

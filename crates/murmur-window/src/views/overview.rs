@@ -7,7 +7,7 @@ use murmur_core::Recipient;
 use murmur_proto::{AgentInfo, AgentStatus, MachineInfo, Status};
 
 use crate::{
-    app::{App, View},
+    app::App,
     icons,
     kit::{self, Button, Row, icon_button, row},
     look, model, names,
@@ -46,33 +46,7 @@ pub fn show(app: &mut App, ui: &mut Ui) {
         }
     });
     kit::column(ui, "overview", f32::INFINITY, |ui| {
-        if !status.approvals.is_empty() {
-            approvals(app, ui, status.approvals.len());
-        }
         machines(app, ui, &status);
-    });
-}
-
-fn approvals(app: &mut App, ui: &mut Ui, count: usize) {
-    kit::card(ui, |ui| {
-        kit::line(ui, theme::CONTROL, |ui| {
-            kit::icon(ui, icons::BELL_RINGING, 20.0, Tone::Warn);
-            kit::right(ui, |ui| {
-                if ui
-                    .add(Button::new("Review").icon(icons::SHIELD_CHECK))
-                    .clicked()
-                {
-                    app.view = View::Approvals;
-                }
-                ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
-                    let line = match count {
-                        1 => "1 message needs your approval".into(),
-                        _ => format!("{count} messages need your approval"),
-                    };
-                    kit::text(ui, line, theme::medium(theme::BODY), None);
-                });
-            });
-        });
     });
 }
 
@@ -184,7 +158,10 @@ fn agent_row(app: &mut App, ui: &mut Ui, machine: &MachineInfo, agent: &AgentInf
     };
     let lasting = text::span(agent.since, text::now());
     let activity = match text::one_line(&agent.activity, 200) {
-        activity if activity.is_empty() => "Nothing reported yet".to_owned(),
+        activity if activity.is_empty() => match agent.status {
+            AgentStatus::Working => "Working".to_owned(),
+            _ => "Nothing to report".to_owned(),
+        },
         activity => activity,
     };
     let contents = |ui: &mut Ui| {

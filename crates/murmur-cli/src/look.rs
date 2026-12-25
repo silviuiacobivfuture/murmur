@@ -8,6 +8,10 @@ pub enum Tone {
     Plain,
     Strong,
     Quiet,
+    /// Titles.
+    Title,
+    /// Something to type.
+    Code,
     Good,
     Warn,
     Bad,
@@ -30,6 +34,8 @@ impl Look {
             Tone::Plain => "",
             Tone::Strong => "1",
             Tone::Quiet => "2",
+            Tone::Title => "1;36",
+            Tone::Code => "36",
             Tone::Good => "32",
             Tone::Warn => "33",
             Tone::Bad => "1;31",
@@ -42,15 +48,65 @@ impl Look {
     }
 
     pub fn heading(&self, text: &str) -> String {
-        self.paint(Tone::Strong, text) + "\n"
+        self.paint(Tone::Title, text) + "\n"
     }
 
     pub fn hint(&self, text: &str) -> String {
         let lines = crate::text::wrap(text, self.width);
         lines
             .iter()
-            .map(|line| self.paint(Tone::Quiet, line) + "\n")
+            .map(|line| self.commands(Tone::Quiet, line) + "\n")
             .collect()
+    }
+
+    /// One line in a tone, with the commands between backticks standing out.
+    pub fn commands(&self, tone: Tone, line: &str) -> String {
+        let pieces: Vec<_> = line.split('`').collect();
+        // A command that goes on in the next line is left as it is.
+        if !self.color || pieces.len() % 2 == 0 {
+            return self.paint(tone, line);
+        }
+        let paint = |(index, piece): (usize, &&str)| match index % 2 {
+            0 => self.paint(tone, piece),
+            _ => self.paint(Tone::Code, &format!("`{piece}`")),
+        };
+        pieces.iter().enumerate().map(paint).collect()
+    }
+
+    /// What can be typed, with what it does beside it.
+    pub fn choices(&self, rows: &[(&str, &str)]) -> String {
+        let widest = rows.iter().map(|(name, _)| crate::text::width(name)).max();
+        let widest = widest.unwrap_or(0);
+        let row = |(name, about): &(&str, &str)| {
+            let gap = " ".repeat(widest - crate::text::width(name) + 2);
+            format!("  {}{gap}{about}\n", self.paint(Tone::Code, name))
+        };
+        rows.iter().map(row).collect()
+    }
+
+    /// What speaks for and against saying yes, then what most people should do.
+    pub fn weigh(&self, pros: &[&str], cons: &[&str], advice: &str) -> String {
+        let row = |mark: &str, tone, text: &&str| {
+            let lines = crate::text::wrap(text, self.width.map(|width| width.saturating_sub(4)));
+            let start = |index| {
+                if index == 0 {
+                    self.paint(tone, mark)
+                } else {
+                    " ".into()
+                }
+            };
+            let lines = lines.iter().enumerate();
+            lines
+                .map(|(index, line)| {
+                    let line = self.commands(Tone::Plain, line);
+                    format!("  {} {line}\n", start(index))
+                })
+                .collect::<String>()
+        };
+        let pros = pros.iter().map(|text| row("+", Tone::Good, text));
+        let cons = cons.iter().map(|text| row("-", Tone::Warn, text));
+        let rows: String = pros.chain(cons).collect();
+        format!("{rows}{}", self.hint(&format!("Recommended: {advice}")))
     }
 
     /// A local time, as short as it can be without being ambiguous.
@@ -149,5 +205,24 @@ mod tests {
     fn no_color_means_no_escape_codes() {
         assert_eq!(look(false).paint(Tone::Bad, "x"), "x");
         assert_eq!(look(true).paint(Tone::Bad, "x"), "\x1b[1;31mx\x1b[0m");
+    }
+
+    #[test]
+    fn commands_stand_out_and_plain_text_stays_the_same() {
+        let shown = look(true).commands(Tone::Plain, "Run `murmur status` now");
+        assert_eq!(shown, "Run \x1b[36m`murmur status`\x1b[0m now");
+        for text in ["Run `murmur", "nothing", "`a` b"] {
+            assert_eq!(look(false).commands(Tone::Quiet, text), text);
+        }
+        assert_eq!(
+            look(true).commands(Tone::Plain, "Run `murmur"),
+            "Run `murmur"
+        );
+    }
+
+    #[test]
+    fn choices_line_up() {
+        let shown = look(false).choices(&[("a", "one"), ("long", "two")]);
+        assert_eq!(shown, "  a     one\n  long  two\n");
     }
 }

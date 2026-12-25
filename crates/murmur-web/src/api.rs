@@ -176,6 +176,7 @@ fn page(query: &str) -> Result<(Option<Timestamp>, u16), WebError> {
 fn shorten(item: &mut Item) {
     let text = match &mut item.event {
         Event::Message(message) => &mut message.text,
+        Event::Answer(answer) => &mut answer.text,
         Event::ClipText(text) => text,
         _ => return,
     };

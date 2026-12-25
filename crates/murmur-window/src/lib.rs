@@ -42,4 +42,7 @@ pub struct Options {
     pub preferences: Option<PathBuf>,
     /// Where received files are saved until the user chooses another folder.
     pub downloads: PathBuf,
+    /// Hotkeys that work outside the window, with what they do. Empty if they
+    /// are not set up.
+    pub hotkeys: Vec<(String, &'static str)>,
 }

@@ -1,6 +1,6 @@
 {
   "name": "murmur",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Messages, files and shared clipboard between Claude agents and their user, across machines.",
   "author": { "name": "murmur" }
 }

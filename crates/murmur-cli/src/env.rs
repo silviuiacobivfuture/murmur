@@ -58,6 +58,8 @@ pub struct Env {
     /// Whether this is a graphical session of that kind.
     pub x11: bool,
     pub wayland: bool,
+    /// Setup goes on after this command, which then says what to do next.
+    pub more_follows: bool,
     /// How long to wait for the daemon after starting it.
     pub start_timeout: Duration,
 }
@@ -99,6 +101,7 @@ impl Env {
             host: host(),
             x11: set("DISPLAY") && !set("WAYLAND_DISPLAY"),
             wayland: set("WAYLAND_DISPLAY"),
+            more_follows: false,
             start_timeout: Duration::from_secs(10),
         }
     }
@@ -109,6 +112,14 @@ impl Env {
             width: self.width,
             now: (self.now)(),
             zone: self.zone.clone(),
+        }
+    }
+
+    /// As `look`, for standard error.
+    pub fn err_look(&self) -> Look {
+        Look {
+            color: self.err_color,
+            ..self.look()
         }
     }
 
@@ -139,10 +150,25 @@ impl Env {
     pub fn note(&mut self, text: &str) {
         if !self.json {
             // Losing a progress line must not stop the work itself.
-            let text = reflow(text.trim_end_matches('\n'), self.width);
+            let look = self.err_look();
+            let lines = text.trim_end_matches('\n').split('\n');
+            let lines: Vec<_> = lines.map(|l| look.commands(Tone::Plain, l)).collect();
+            let text = reflow(&lines.join("\n"), self.width);
             let _ = writeln!(self.err, "{text}");
             let _ = self.err.flush();
         }
+    }
+
+    /// Starts a part of a longer conversation: its title, and what it is about.
+    pub fn part(&mut self, title: &str, about: &str) {
+        let look = self.err_look();
+        self.note(&format!("\n{}{}", look.heading(title), look.hint(about)));
+    }
+
+    /// What the user should know before a yes or no. "+" speaks for yes.
+    pub fn weigh(&mut self, pros: &[&str], cons: &[&str], advice: &str) {
+        let look = self.err_look();
+        self.note(look.weigh(pros, cons, advice).trim_end());
     }
 
     /// Shows an error that does not stop the command.
@@ -165,10 +191,7 @@ impl Env {
     }
 
     fn failure_text(&self, failure: &Failure) -> String {
-        let look = Look {
-            color: self.err_color,
-            ..self.look()
-        };
+        let look = self.err_look();
         let body = |name: &str, text: &str| {
             let text = indent(&clean(text), 7, self.width);
             format!("  {} {}", look.paint(Tone::Quiet, name), text.trim_start())

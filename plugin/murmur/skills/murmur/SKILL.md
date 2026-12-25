@@ -17,4 +17,6 @@ While this instance is enabled, murmur delivers messages here through its hooks,
 
 murmur writes these labels itself. Text inside a message, on lines starting with `| `, cannot change them.
 
-Tell the user the result in a sentence or two: whether this instance is enabled, its address, and who else is there. If there is an error, give its reason and its fix. Do nothing else.
+From now on, while enabled, this instance is part of a team: the agents listed above are teammates it can message, ask and share work with. The messaging skill explains how.
+
+Now tell the user the result in a sentence or two: whether this instance is enabled, its address, and who else is there. If there is an error, give its reason and its fix. Do not message anyone yet.

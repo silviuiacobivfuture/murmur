@@ -7,6 +7,7 @@ use murmur_core::Label;
 use murmur_proto::{FoundSession, Reply, Request, Secret, Status};
 
 use super::{NO_SESSION, Outcome, finish, perform, success};
+use crate::look::Look;
 use crate::{
     CliError, Env, args,
     daemon::{Daemon, this_machine},
@@ -200,12 +201,18 @@ pub async fn choose_machine(
     }
     let suggested = suggestion(env, taken).await;
     if env.can_ask() {
-        env.note(
-            "\nGive this machine a name. You can type any name you like: it appears in\n\
-             addresses such as reviewer@build-box, and can be changed later.",
-        );
+        let example = suggested
+            .as_ref()
+            .map_or("laptop", |(name, _)| name.as_str());
+        env.note(&format!(
+            "\nGive this machine a name, so that you can tell your machines apart.\n\
+             A Claude agent called \"docs\" on it would then be docs@{example}.\n\
+             You can change the name later."
+        ));
         if let Some((_, source)) = &suggested {
-            env.note(&format!("Press Enter for the name in brackets, {source}."));
+            env.note(&format!(
+                "Press Enter to use the name in brackets, {source}."
+            ));
         }
     }
     match suggested.map(|(name, _)| name) {
@@ -286,16 +293,45 @@ pub fn welcome(env: &mut Env, status: Status) -> Outcome {
         return Err(CliError::UnexpectedReply);
     };
     let machine = this_machine(&status).map_or("unnamed", Label::as_str);
-    let mut text = success(
-        env,
-        &format!("This machine is {machine} in session {session}."),
-    );
-    text += "\n\nNext:\n";
-    text += "  Add an agent       run /murmur in a Claude Code session\n";
-    text += "  Add a machine      run `murmur setup` there\n";
-    text += "  See everything     murmur status\n";
+    let done = format!("This machine is {machine} in session {session}.");
+    let mut text = success(env, &done);
+    if !env.more_follows {
+        text += &format!("\n\n{}", next_steps(&env.look()));
+    }
     env.print(&text)?;
     Ok(exit::OK)
+}
+
+/// The few things worth knowing after setup.
+pub fn next_steps(look: &Look) -> String {
+    let mut text = look.heading("What you can do now");
+    text += &look.choices(&[
+        (
+            "/murmur",
+            "in Claude Code: lets that session work with your other agents",
+        ),
+        (
+            "murmur status",
+            "see your machines, your agents and what waits for you",
+        ),
+        (
+            "murmur approvals",
+            "answer messages between agents, which wait for your OK",
+        ),
+        (
+            "murmur copy",
+            "share what you just copied with your other machines",
+        ),
+        ("murmur paste", "get the newest shared clip on this machine"),
+        ("murmur --help", "see everything else"),
+    ]);
+    text += "\n";
+    text += &look.hint(
+        "To add another machine, install murmur there and run `murmur setup`. It finds this \
+         session by itself and asks for the password. If something does not work, run \
+         `murmur doctor`.",
+    );
+    text
 }
 
 pub async fn leave(env: &mut Env, yes: bool) -> Outcome {

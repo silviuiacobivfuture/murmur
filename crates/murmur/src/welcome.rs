@@ -3,19 +3,10 @@
 
 use std::io::{BufRead, IsTerminal, Write};
 
-use murmur_desktop::{
-    DesktopError,
-    hotkeys::{Action, Hotkeys},
-};
+use murmur_cli::{Env, Tone, next_steps};
 use murmur_proto::Failure;
 
 use crate::{hotkeys, install_plugin};
-
-const KEYS: [(Action, &str); 3] = [
-    (Action::SendClipboard, "C"),
-    (Action::History, "V"),
-    (Action::Window, "M"),
-];
 
 /// Only for people: scripts pass options, and get no questions.
 pub fn wanted(arguments: &[String]) -> bool {
@@ -27,58 +18,90 @@ pub fn wanted(arguments: &[String]) -> bool {
 }
 
 pub fn offer() {
-    if confirm("\nAdd murmur to Claude Code, so that /murmur works there?") {
+    let mut env = Env::real();
+    env.part(
+        "Claude Code",
+        "The plugin adds the command /murmur. A Claude session takes part only after you type \
+         /murmur in it. Then it can message your other agents and share files with them. You \
+         approve each message between agents, unless you change that with `murmur policy`.",
+    );
+    env.weigh(
+        &["Your Claude sessions can work together, also across machines."],
+        &["Every new session starts with a few more tools and a short note about murmur."],
+        "yes, if you use Claude Code on this machine.",
+    );
+    if confirm("Add murmur to Claude Code?") {
         match install_plugin() {
-            Ok(done) => eprintln!("{done}"),
-            Err(failure) => later(&failure, "murmur plugin install"),
+            Ok(done) => finished(&mut env, done),
+            Err(failure) => later(&mut env, &failure, "murmur plugin install"),
         }
     }
-    if murmur_window::i3_is_running() && confirm("\nSet up hotkeys in i3?") {
-        choose_hotkeys();
+    if murmur_window::i3_is_running() {
+        env.part(
+            "Hotkeys",
+            "They share and paste between your machines from any program, and open murmur's \
+             window. murmur adds them in a file of its own and keeps a backup of your i3 config.",
+        );
+        env.weigh(
+            &["Copy on one machine and paste on another without a terminal."],
+            &["Three key combinations are taken. You see them, and can change them, first."],
+            "yes. `murmur hotkeys remove` takes them out again.",
+        );
+        if confirm("Set up hotkeys in i3?") {
+            choose_hotkeys(&mut env);
+        }
     }
+    let steps = next_steps(&env.err_look());
+    env.note(&format!("\n{steps}"));
 }
 
-fn choose_hotkeys() {
-    let mut chosen = Hotkeys::default();
+fn finished(env: &mut Env, what: &str) {
+    let tick = env.err_look().paint(Tone::Good, "✓");
+    env.note(&format!("{tick} {what}"));
+}
+
+fn choose_hotkeys(env: &mut Env) {
+    const LATER: &str = "murmur hotkeys install";
+    let mut chosen = match hotkeys::suggested() {
+        Ok((hotkeys, why)) => {
+            if let Some(why) = why {
+                env.note(&format!("\n{why}"));
+            }
+            hotkeys
+        }
+        Err(failure) => return later(env, &failure, LATER),
+    };
     loop {
-        match hotkeys::preview(&chosen) {
-            Ok(preview) => eprintln!("\n{preview}"),
-            Err(failure) => return later(&failure, "murmur hotkeys install"),
+        match hotkeys::preview(&env.err_look(), &chosen) {
+            Ok(preview) => env.note(&format!("\n{preview}")),
+            Err(failure) => return later(env, &failure, LATER),
         }
         let answer = ask(
-            "Press Enter to use these, or type other modifiers such as Super+Alt+Shift, or `skip`:",
+            "\nPress Enter to use these keys. Or type other modifiers, such as \
+             Super+Ctrl+Shift, or `skip`:",
         );
         match answer.as_deref() {
             None | Some("skip") => {
-                eprintln!("Skipped. Later: murmur hotkeys install");
+                env.note(&format!("Skipped. You can do this later with `{LATER}`."));
                 return;
             }
             Some("") => match hotkeys::apply(&chosen) {
                 Ok(()) => return,
-                Err(failure) => eprintln!("{failure}"),
+                Err(failure) => env.warn(&failure),
             },
-            Some(modifiers) => match with_modifiers(modifiers) {
+            Some(modifiers) => match hotkeys::with_modifiers(modifiers) {
                 Ok(other) => chosen = other,
-                Err(failure) => eprintln!("{failure}"),
+                Err(failure) => env.warn(&failure),
             },
         }
     }
 }
 
-fn with_modifiers(modifiers: &str) -> Result<Hotkeys, Failure> {
-    let mut hotkeys = Hotkeys::default();
-    for (action, key) in KEYS {
-        let combo = format!("{}+{key}", modifiers.trim_end_matches('+'));
-        let combo = combo
-            .parse()
-            .map_err(|error: DesktopError| crate::failure(&error))?;
-        hotkeys.set(action, combo);
-    }
-    Ok(hotkeys)
-}
-
-fn later(failure: &Failure, command: &str) {
-    eprintln!("{failure}\nThe rest of setup is done. Try this part again with: {command}");
+fn later(env: &mut Env, failure: &Failure, command: &str) {
+    env.warn(failure);
+    env.note(&format!(
+        "The rest of setup is done. Try this part again with `{command}`."
+    ));
 }
 
 fn confirm(question: &str) -> bool {
@@ -113,15 +136,5 @@ mod tests {
         ] {
             assert!(!wanted(&given(line)), "{line}");
         }
-    }
-
-    #[test]
-    fn other_modifiers_apply_to_every_hotkey() {
-        let hotkeys = with_modifiers("Super+Alt+Shift").unwrap();
-        for (action, key) in KEYS {
-            let combo = hotkeys.get(action).to_string();
-            assert!(combo.ends_with(key) && !combo.contains("Ctrl"), "{combo}");
-        }
-        assert!(with_modifiers("Banana").is_err());
     }
 }

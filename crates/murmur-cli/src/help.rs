@@ -2,6 +2,7 @@
 
 use clap::{
     Command,
+    builder::styling::{AnsiColor, Style, Styles},
     error::{ContextKind, ContextValue, ErrorKind},
 };
 
@@ -27,13 +28,20 @@ const GROUPS: [(&str, &[&str]); 5] = [
 ];
 
 const EXIT_CODES: &str = "\
-Exit codes:
   0    Done
   1    It failed, a message was rejected, or doctor found a problem
   2    The command line is wrong or incomplete
   3    The murmur daemon cannot be reached
   4    Nothing was changed because you answered no
   130  Interrupted with Ctrl+C";
+
+const TITLE: Style = AnsiColor::Cyan.on_default().bold();
+const COMMAND: Style = AnsiColor::Cyan.on_default();
+
+/// clap takes the codes out again where colour is not wanted.
+fn styled(style: Style, text: &str) -> String {
+    format!("{style}{text}{style:#}")
+}
 
 /// Commands without a group, such as those the binary adds, are listed last.
 pub fn grouped(command: Command) -> Command {
@@ -42,10 +50,11 @@ pub fn grouped(command: Command) -> Command {
         if commands.is_empty() {
             return;
         }
-        text += &format!("{title}:\n");
+        text += &format!("{}\n", styled(TITLE, title));
         for item in commands {
             let about = item.get_about().map(ToString::to_string);
-            text += &format!("  {:<10} {}\n", item.get_name(), about.unwrap_or_default());
+            let name = styled(COMMAND, &format!("{:<10}", item.get_name()));
+            text += &format!("  {name} {}\n", about.unwrap_or_default());
         }
         text.push('\n');
     };
@@ -60,10 +69,20 @@ pub fn grouped(command: Command) -> Command {
         visible().filter(|c| !grouped(c.get_name())).collect(),
     );
     let template = format!(
-        "{{about}}\n\nUsage: murmur [--json] <command> [options]\n\n{text}Options:\n{{options}}\
-         \n\nRun `murmur <command> --help` for details.{{after-help}}"
+        "{{about}}\n\n{} murmur [--json] <command> [options]\n\n{text}{}\n{{options}}\
+         \n\nRun `murmur <command> --help` for details.{{after-help}}",
+        styled(TITLE, "Usage:"),
+        styled(TITLE, "Options"),
     );
-    command.help_template(template).after_help(EXIT_CODES)
+    let styles = Styles::styled()
+        .header(TITLE)
+        .usage(TITLE)
+        .literal(COMMAND)
+        .placeholder(COMMAND);
+    command
+        .styles(styles)
+        .help_template(template)
+        .after_help(format!("{}\n{EXIT_CODES}", styled(TITLE, "Exit codes")))
 }
 
 /// Turns clap's message into the form that all errors share.

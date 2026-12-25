@@ -11,7 +11,7 @@ use crate::{
     context::{status, within},
     identity::{enable, identify},
     instances::{self, Note},
-    overview::overview,
+    overview::{overview, teammates},
     text,
 };
 
@@ -99,8 +99,14 @@ async fn act(arguments: &str, context: &Context) -> Result<String, AgentError> {
         Err(error) if error.is_not_enabled() => (None, status(&mut client).await?),
         Err(error) => return Err(error),
     };
-    let overview = overview(&status, me.as_ref(), text::now());
-    Ok(format!("{headline}\n\n{overview}"))
+    let mut text = format!(
+        "{headline}\n\n{}",
+        overview(&status, me.as_ref(), text::now())
+    );
+    if let Some(me) = &me {
+        text += &format!("\n{}\n", teammates(&status, me));
+    }
+    Ok(text)
 }
 
 #[cfg(test)]

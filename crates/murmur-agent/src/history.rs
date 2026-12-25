@@ -76,6 +76,15 @@ fn entry(item: &Item, max: usize, me: &Identity) -> String {
             let cut = if shown.cut { "(Cut here.)\n" } else { "" };
             return clip(format!("{}\n{cut}", shown.text));
         }
+        Event::Answer(answer) => {
+            let from = format!("{}@{}", answer.from, item.machine);
+            // What the user and another agent talk about is between them.
+            if me.address.to_string() != from {
+                return String::new();
+            }
+            let shown = text::block(&answer.text, max);
+            return format!("{sent}: you answered the user\n{}\n", shown.text);
+        }
         Event::ClipFiles(files) => return clip(frame::attachments(files)),
         // Each message already shows whether it was delivered.
         Event::Progress { .. } | Event::Decision { .. } => return String::new(),
