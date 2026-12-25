@@ -96,6 +96,10 @@ something named in the notes.
 | 61 | Allow agents to work together on one request without asking, on by default when I write to an agent | Done | The switch next to Send in the window and the page, and `--ask-each` |
 | 62 | One orchestrator for each session: the first agent, movable from any machine and interface | Done | Window, page and `murmur agents orchestrator`. Tried with three real Claudes: the orchestrator handed out two parts, checked both and gave one result |
 | 63 | Every command also works inside Claude Code | Done | `/murmur approvals`, `/murmur send …` and so on. Only what you type yourself runs, once. Commands that ask for a password or PIN stay in the terminal |
+| 64 | Security analysis of everything, with fixes | In progress | |
+| 65 | Analysis of what goes over the network, with fixes | In progress | |
+| 66 | Memory leak and performance analysis, with fixes | In progress | The nightly run of 2026-12-25 used too much memory, and a processor core at rest. 0.1.2 waits for this |
+| 67 | User experience analysis from installation to daily use, with fixes and suggestions | In progress | |
 
 ## Waiting for a look on real machines
 
