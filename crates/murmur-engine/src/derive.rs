@@ -220,7 +220,7 @@ impl Engine {
         self.members.clear_names();
         self.teams = Teams::default();
         self.orchestrator = None;
-        self.messages = Messages::default();
+        self.messages = Messages::reading();
         self.history = History::default();
         let nothing = VersionVector::default();
         let mut left: Vec<_> = self.versions.missing_from(&nothing).collect();

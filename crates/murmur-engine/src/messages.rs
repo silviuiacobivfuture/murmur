@@ -14,6 +14,8 @@ use crate::members::Moment;
 /// Messages wait this long for their agent, then expire.
 pub const MESSAGE_LIFETIME_MILLIS: u64 = 7 * 24 * 60 * 60 * 1000;
 /// Reports about messages that have not arrived. They normally follow at once.
+/// Does not apply while the stored log is read, where any number of reports can
+/// come before their messages. Without them, those would seem to be new.
 const MAX_EARLY: usize = 10_000;
 
 #[derive(Debug)]
@@ -66,9 +68,19 @@ pub(crate) struct Messages {
     questions: BTreeSet<EntryId>,
     /// Messages from the user that let agents work together and just arrived.
     new_tasks: Vec<EntryId>,
+    /// The stored log is being read, so the messages of early reports follow.
+    reading: bool,
 }
 
 impl Messages {
+    /// To be filled from the stored log, until `forget_leftovers`.
+    pub(crate) fn reading() -> Self {
+        Self {
+            reading: true,
+            ..Self::default()
+        }
+    }
+
     pub(crate) fn add(&mut self, id: EntryId, message: Message, since: u64, given_up: bool) {
         let early = self.early.remove(&(id, message.machine));
         let tracked = Tracked {
@@ -90,7 +102,7 @@ impl Messages {
 
     pub(crate) fn report(&mut self, author: MachineId, id: EntryId, state: Delivery) {
         let Some(tracked) = self.tracked.get_mut(&id) else {
-            if self.early.len() < MAX_EARLY {
+            if self.reading || self.early.len() < MAX_EARLY {
                 let early = self.early.entry((id, author)).or_insert(state);
                 if !early.is_final() {
                     *early = state;
@@ -146,8 +158,10 @@ impl Messages {
         self.questions.remove(&id);
     }
 
-    /// Drops what is known only about messages for which `is_gone` holds.
+    /// Ends reading the log. Drops what is known only about messages for which
+    /// `is_gone` holds.
     pub(crate) fn forget_leftovers(&mut self, is_gone: impl Fn(EntryId) -> bool) {
+        self.reading = false;
         let tracked = &self.tracked;
         self.early.retain(|(id, _), _| !is_gone(*id));
         self.decisions
@@ -233,7 +247,8 @@ impl Messages {
     }
 
     pub(crate) fn decide(&mut self, id: EntryId, at: Moment, allow: bool) {
-        if !self.tracked.contains_key(&id) && self.decisions.len() >= MAX_EARLY {
+        let is_early = !self.tracked.contains_key(&id);
+        if is_early && !self.reading && self.decisions.len() >= MAX_EARLY {
             return;
         }
         let decision = self.decisions.entry(id).or_insert((at, allow));
