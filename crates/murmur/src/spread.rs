@@ -14,8 +14,13 @@ pub fn start() -> std::io::Result<()> {
     let flag = format!("--{ASKED}");
     // systemd ends everything a service started when it restarts the service.
     if std::env::var_os("INVOCATION_ID").is_some() {
+        // It starts with systemd's own variables, not with those of the daemon.
+        let kept = ["MURMUR_SOCKET", "XDG_DATA_HOME", "PATH"];
+        let kept = kept.iter().filter(|name| std::env::var_os(name).is_some());
         let status = Process::new("systemd-run")
-            .args(["--user", "--collect", "--quiet", "--"])
+            .args(["--user", "--collect", "--quiet"])
+            .args(kept.map(|name| format!("--setenv={name}")))
+            .arg("--")
             .arg(&program)
             .args(["update", &flag])
             .stdin(Stdio::null())

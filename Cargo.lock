@@ -2660,7 +2660,7 @@ dependencies = [
 
 [[package]]
 name = "murmur"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "clap",
  "murmur-agent",
@@ -2680,7 +2680,7 @@ dependencies = [
 
 [[package]]
 name = "murmur-agent"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "murmur-client",
  "murmur-core",
@@ -2694,7 +2694,7 @@ dependencies = [
 
 [[package]]
 name = "murmur-cli"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "clap",
  "crossterm",
@@ -2716,7 +2716,7 @@ dependencies = [
 
 [[package]]
 name = "murmur-client"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "murmur-core",
  "murmur-proto",
@@ -2728,7 +2728,7 @@ dependencies = [
 
 [[package]]
 name = "murmur-core"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "serde",
  "serde_json",
@@ -2736,7 +2736,7 @@ dependencies = [
 
 [[package]]
 name = "murmur-daemon"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "getrandom 0.4.4",
  "murmur-client",
@@ -2758,7 +2758,7 @@ dependencies = [
 
 [[package]]
 name = "murmur-desktop"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "arboard",
  "clipboard-win",
@@ -2782,7 +2782,7 @@ dependencies = [
 
 [[package]]
 name = "murmur-engine"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "blake3",
  "murmur-core",
@@ -2797,7 +2797,7 @@ dependencies = [
 
 [[package]]
 name = "murmur-net"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "aws-lc-rs",
  "murmur-core",
@@ -2810,7 +2810,7 @@ dependencies = [
 
 [[package]]
 name = "murmur-pair"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "murmur-core",
  "opaque-ke",
@@ -2821,7 +2821,7 @@ dependencies = [
 
 [[package]]
 name = "murmur-proto"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "murmur-core",
  "postcard",
@@ -2831,7 +2831,7 @@ dependencies = [
 
 [[package]]
 name = "murmur-store"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "blake3",
  "chacha20poly1305",
@@ -2845,7 +2845,7 @@ dependencies = [
 
 [[package]]
 name = "murmur-tailnet"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "murmur-core",
  "serde",
@@ -2855,7 +2855,7 @@ dependencies = [
 
 [[package]]
 name = "murmur-update"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "aws-lc-rs",
  "flate2",
@@ -2872,7 +2872,7 @@ dependencies = [
 
 [[package]]
 name = "murmur-web"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "blake3",
  "getrandom 0.4.4",
@@ -2891,7 +2891,7 @@ dependencies = [
 
 [[package]]
 name = "murmur-window"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "eframe",
  "egui-phosphor",
