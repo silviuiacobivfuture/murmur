@@ -58,9 +58,8 @@ pub async fn paste(_: ArgMatches) -> Outcome {
             let mut paths = Vec::new();
             for (file, name) in files.into_iter().zip(names) {
                 let folder = folder.join(name);
-                let known = folder.join(&file.name);
                 // Pasting twice must not leave numbered copies behind.
-                if known.is_file() {
+                if let Some(known) = pasted::known(&folder, &file.name) {
                     paths.push(known);
                     continue;
                 }
