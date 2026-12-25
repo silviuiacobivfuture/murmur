@@ -50,7 +50,7 @@ fn tailnet(facts: &Facts, checks: &mut Vec<Check>) {
                     host.start_tailscale().into()
                 }
                 TailnetError::NotConnected(_) => host.connect_tailscale().into(),
-                TailnetError::Unreadable(_) => error.fix(),
+                _ => error.fix(),
             };
             let found = format!("{error}: {}", error.why());
             checks.push(Check::bad(NAME, error.code(), found, fix));

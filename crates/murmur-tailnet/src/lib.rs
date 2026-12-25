@@ -3,8 +3,10 @@
 
 mod client;
 mod error;
+mod profiles;
 mod status;
 
 pub use client::Client;
 pub use error::TailnetError;
+pub use profiles::{Profile, TAILSCALE_SERVER, server_address};
 pub use status::{Node, Status};
