@@ -15,6 +15,8 @@ async fn storage_limits_are_shown_and_changed_one_at_a_time() {
     };
     let reply = move |request: &Request| match request {
         Request::Storage => Reply::Storage(Storage {
+            received: 2_000_000_000,
+            files: murmur_proto::FileLimits::default(),
             kept: 12,
             bytes: 34_000,
             disk_free: 5_000_000_000,

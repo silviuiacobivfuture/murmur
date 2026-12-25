@@ -3,7 +3,7 @@
 use std::{
     collections::BTreeMap,
     net::SocketAddr,
-    sync::{Arc, Mutex, atomic::Ordering},
+    sync::{Arc, atomic::Ordering},
     time::Instant,
 };
 
@@ -15,7 +15,7 @@ use murmur_proto::{
     WireEntry, decode,
 };
 use quinn::{RecvStream, SendStream};
-use tokio::{sync::Notify, time::timeout};
+use tokio::time::{sleep_until, timeout};
 
 use crate::{
     DaemonError, dial, files,
@@ -23,20 +23,11 @@ use crate::{
     host::{hear, say},
     hub::{Hub, lock, now, trusted},
     link::GOODBYE,
+    relay::{Known, next_batch},
     shared::{self, MAX_AHEAD, PASSWORD, PIN, Stamped, Verdict},
 };
 
-const BATCH_ENTRIES: usize = 256;
-/// Leaves room within a frame for one text of the maximum length.
-const BATCH_BYTES: usize = 384 * 1024;
 const MAX_HINTS: usize = 256;
-
-/// What this link knows about the other machine.
-#[derive(Default)]
-pub(crate) struct Known {
-    versions: Mutex<VersionVector>,
-    greeted: Notify,
-}
 
 /// What a machine tells others besides the log.
 struct Shown {
@@ -47,6 +38,24 @@ struct Shown {
     facts: Facts,
 }
 
+/// Follows the greeting at once, which saves a round trip. Protocols that
+/// change it need a higher `OLDEST_PROTOCOL`.
+pub(crate) fn hello(hub: &Hub) -> Result<(PeerMessage, VersionVector), DaemonError> {
+    let versions = hub.with(|active| Ok::<_, DaemonError>(active.engine.versions().clone()))?;
+    let name = match hub.machine_name(hub.key.id()) {
+        Some(name) => name,
+        None => "new"
+            .parse()
+            .map_err(|_| murmur_engine::EngineError::Internal)?,
+    };
+    let hello = PeerMessage::Hello {
+        name,
+        versions: versions.clone(),
+        clock: now(),
+    };
+    Ok((hello, versions))
+}
+
 pub(crate) async fn send_changes(
     hub: &Hub,
     peer: &Peer,
@@ -55,22 +64,8 @@ pub(crate) async fn send_changes(
     protocol: u16,
 ) -> Result<(), DaemonError> {
     let mut changes = hub.changes.subscribe();
-    let name = hub.machine_name(hub.key.id());
-    let versions = hub.with(|active| Ok::<_, DaemonError>(active.engine.versions().clone()))?;
-    let hello = PeerMessage::Hello {
-        name: match name {
-            Some(name) => name,
-            None => "new"
-                .parse()
-                .map_err(|_| murmur_engine::EngineError::Internal)?,
-        },
-        versions: versions.clone(),
-        clock: now(),
-    };
-    say(&mut send, &hello).await?;
     known.greeted.notified().await;
 
-    let mut told = versions;
     let mut agents = None;
     let mut facts = None;
     let mut password = None;
@@ -78,6 +73,12 @@ pub(crate) async fn send_changes(
     let mut addresses = Vec::new();
     loop {
         changes.borrow_and_update();
+        // First, because it tells the other machine what it need not send.
+        let reachable = reachable(hub, peer.id);
+        if reachable != addresses && hub.trusts(peer.id) {
+            say(&mut send, &PeerMessage::Addresses(reachable.clone())).await?;
+            addresses = reachable;
+        }
         while let Some(entries) = next_batch(hub, peer.id, known)? {
             announce(hub, peer.id, &entries, Direction::Sending);
             say(&mut send, &PeerMessage::Entries(entries)).await?;
@@ -89,9 +90,8 @@ pub(crate) async fn send_changes(
             let _ = timeout(GOODBYE, send.stopped()).await;
             return Ok(());
         };
-        if now.versions != told {
-            say(&mut send, &PeerMessage::Stored(now.versions.clone())).await?;
-            told = now.versions;
+        if let Some(versions) = known.report(&now.versions) {
+            say(&mut send, &PeerMessage::Stored(versions)).await?;
         }
         if agents.as_ref() != Some(&now.agents) {
             say(&mut send, &PeerMessage::Agents(now.agents.clone())).await?;
@@ -113,13 +113,18 @@ pub(crate) async fn send_changes(
             say(&mut send, &PeerMessage::Pin { changed, hash }).await?;
             pin = now.pin;
         }
-        let reachable = reachable(hub, peer.id);
-        if reachable != addresses {
-            say(&mut send, &PeerMessage::Addresses(reachable.clone())).await?;
-            addresses = reachable;
-        }
-        if changes.changed().await.is_err() {
-            return Ok(());
+        let due = async {
+            match known.due() {
+                Some(due) => sleep_until(due.into()).await,
+                None => std::future::pending().await,
+            }
+        };
+        tokio::select! {
+            changed = changes.changed() => if changed.is_err() {
+                return Ok(());
+            },
+            () = known.news.notified() => {}
+            () = due => {}
         }
     }
 }
@@ -153,40 +158,6 @@ fn reachable(hub: &Hub, except: MachineId) -> Vec<(MachineId, SocketAddr)> {
         .collect()
 }
 
-fn next_batch(
-    hub: &Hub,
-    peer: MachineId,
-    known: &Known,
-) -> Result<Option<Vec<WireEntry>>, DaemonError> {
-    let mut versions = lock(&known.versions);
-    let mut entries = hub.with(|active| {
-        let mut entries = active.engine.missing_from(&versions, BATCH_ENTRIES)?;
-        if !trusted(active, peer) {
-            // It may still learn of its removal and what came before.
-            let removal = entries.iter().position(|entry| removes(entry, peer));
-            entries.truncate(removal.map_or(0, |last| last + 1));
-        }
-        Ok::<_, DaemonError>(entries)
-    })?;
-    let mut size = 0;
-    let mut batch = Vec::new();
-    for entry in entries.drain(..) {
-        size += entry.body.len();
-        if size > BATCH_BYTES && !batch.is_empty() {
-            break;
-        }
-        // The other machine would not accept an entry out of order either.
-        if versions.advance(entry.author, entry.sequence) {
-            batch.push(WireEntry::from(entry));
-        }
-    }
-    Ok((!batch.is_empty()).then_some(batch))
-}
-
-fn removes(entry: &Entry, peer: MachineId) -> bool {
-    matches!(decode(&entry.body), Ok(Event::MachineRemoved { machine, .. }) if machine == peer)
-}
-
 /// Values stamped too far in the future. Tried again later, because it may be
 /// this machine's clock that is wrong and about to be set.
 #[derive(Default)]
@@ -207,9 +178,8 @@ pub(crate) async fn receive_changes(
     else {
         return Err(NetError::Incompatible.into());
     };
-    *lock(&known.versions) = versions;
     welcome(hub, peer, clock)?;
-    known.greeted.notify_one();
+    known.greeted(versions);
     files::fetch_missing(hub);
     let mut early = Early::default();
     loop {
@@ -218,7 +188,7 @@ pub(crate) async fn receive_changes(
         // removed machine still says is ignored until its connection closes.
         match message {
             PeerMessage::Entries(entries) => take_entries(hub, peer, known, &entries)?,
-            PeerMessage::Stored(versions) => lock(&known.versions).merge(&versions),
+            PeerMessage::Stored(versions) => known.stored(&versions),
             PeerMessage::Agents(agents) => {
                 hub.update_from(peer.id, |engine| {
                     engine.set_remote_agents(peer.id, agents);
@@ -232,7 +202,10 @@ pub(crate) async fn receive_changes(
                 }
             }
             PeerMessage::Pin { changed, hash } => early.pin = Some((changed, hash)),
-            PeerMessage::Addresses(addresses) => take_hints(hub, peer, addresses),
+            PeerMessage::Addresses(addresses) => {
+                known.reaches(addresses.iter().take(MAX_HINTS).map(|a| a.0).collect());
+                take_hints(hub, peer, addresses);
+            }
             PeerMessage::Facts(facts) => {
                 hub.fleet.heard(peer.id, &facts);
                 hub.changed();
@@ -289,12 +262,7 @@ fn take_entries(
     known: &Known,
     entries: &[WireEntry],
 ) -> Result<(), DaemonError> {
-    {
-        let mut versions = lock(&known.versions);
-        for entry in entries {
-            versions.advance(entry.author, entry.sequence);
-        }
-    }
+    known.received(entries);
     let received: Vec<Entry> = entries.iter().cloned().map(Entry::from).collect();
     if hub.receive(peer.id, received)? == 0 {
         return Ok(());

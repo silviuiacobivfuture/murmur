@@ -2,6 +2,8 @@
 // from the newest item down to the oldest loaded one.
 
 const PAGE = 200;
+// Asked for when something has changed. Usually that is one item.
+const NEWS = 20;
 // Bounds memory use.
 const MAX_ITEMS = 10000;
 // Pages read again to update messages that are still on their way.
@@ -17,6 +19,8 @@ const log = {
   complete: false,
   loading: false,
   stale: false,
+  // Whether the names in the loaded part are out of date.
+  renamed: false,
   failure: null,
   gap: null,
   unsettled: null,
@@ -34,7 +38,7 @@ function forgetHistory() {
 
 // Adds a page. Returns where the next page must start if there would otherwise
 // be a gap.
-function absorb(before, page) {
+function absorb(before, page, limit) {
   if (!before) {
     log.gap = log.sorted.length ? log.sorted.at(-1).timestamp : null;
     const open = log.sorted.find((item) => item.state && !FINAL.includes(item.state));
@@ -50,7 +54,7 @@ function absorb(before, page) {
       earlier(a.timestamp, b.timestamp) || (a.key < b.key ? -1 : 1));
     log.version += 1;
   }
-  if (page.length < PAGE) {
+  if (page.length < limit) {
     log.complete = true;
     return null;
   }
@@ -83,8 +87,10 @@ async function loadHistory(before) {
   try {
     do {
       log.stale = log.stale && Boolean(start);
-      const page = await call(`history?limit=${PAGE}${start ? `&before=${timeOf(start)}` : ''}`);
-      start = absorb(start, page);
+      const limit = start || !log.loaded || log.renamed ? PAGE : NEWS;
+      log.renamed = false;
+      const page = await call(`history?limit=${limit}${start ? `&before=${timeOf(start)}` : ''}`);
+      start = absorb(start, page, limit);
       sortThreads();
       draw();
     } while (start);

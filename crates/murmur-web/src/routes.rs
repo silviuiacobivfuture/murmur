@@ -24,6 +24,7 @@ use crate::{
     owner::{self, Owners},
     phones::{Paired, Phones},
     respond::{self, Response},
+    squeeze::squeeze,
     upload::Uploads,
     visits::Visits,
 };
@@ -49,6 +50,7 @@ pub(crate) struct Context {
 
 impl Context {
     pub async fn answer(&self, from: IpAddr, request: Request<Incoming>) -> Response {
+        let asked = request.headers().clone();
         let mut response = self.route(from, request).await.unwrap_or_else(|error| {
             let mut response = respond::error(&error);
             if error == WebError::NotPaired {
@@ -56,6 +58,7 @@ impl Context {
             }
             response
         });
+        squeeze(&asked, &mut response);
         respond::protect(response.headers_mut());
         response
     }
@@ -65,7 +68,7 @@ impl Context {
         self.gate.check(&parts)?;
         let path = parts.uri.path();
         let reads = parts.method == Method::GET;
-        if reads && let Some(asset) = assets::find(path) {
+        if reads && let Some(asset) = assets::find(path, &parts.headers) {
             return Ok(asset);
         }
         let writes = parts.method == Method::POST;

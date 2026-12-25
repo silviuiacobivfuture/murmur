@@ -104,6 +104,7 @@ fn moved(what: Moving, done: u64) -> Activity {
 
 fn transfer(what: Moving, done: u64) -> Transfer {
     Transfer {
+        picture: None,
         id: 1,
         direction: Direction::Receiving,
         what,

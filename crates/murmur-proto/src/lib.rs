@@ -7,6 +7,7 @@
 mod event;
 mod reply;
 mod request;
+mod storage;
 mod wire;
 
 pub use event::{
@@ -14,11 +15,11 @@ pub use event::{
     Sender,
 };
 pub use reply::{
-    Activity, AgentInfo, AgentStatus, Direction, Facts, Failure, FileLimits, FoundSession, Item,
-    Limits, MachineInfo, Moving, Picture, Reply, Sent, Status, Storage, Subagent, TeamInfo,
-    Transfer, Update, Visit,
+    Activity, AgentInfo, AgentStatus, Direction, Facts, Failure, FoundSession, Item, MachineInfo,
+    Moving, Reply, Sent, Status, Subagent, TeamInfo, Transfer, Update, Visit,
 };
 pub use request::{Request, Scope, Secret};
+pub use storage::{FileLimits, Limits, Picture, Storage};
 pub use wire::{
     FACTS_PROTOCOL, FileAnswer, FileRequest, Greeting, HostMessage, JoinerMessage, OLDEST_PROTOCOL,
     Outdated, PROTOCOL, PeerMessage, WireEntry, WireError, decode, encode, signing_bytes,

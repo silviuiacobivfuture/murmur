@@ -120,29 +120,33 @@ fn dial(hub: &Arc<Hub>, net: &Net, absent: &BTreeSet<MachineId>) {
         known.collect()
     };
     for (id, address) in known {
-        let Some(attempt) = Attempt::begin(hub, address) else {
-            continue;
-        };
-        let (hub, net) = (hub.clone(), net.clone());
-        hub.clone().spawn(async move {
-            let result = tokio::time::timeout(DIAL_TIMEOUT, net.connect(address, id)).await;
-            drop(attempt);
-            match result {
-                Ok(Ok(peer)) => start(&hub, peer, true),
-                // The address now belongs to another machine.
-                Ok(Err(NetError::WrongMachine)) => {
-                    for known in [&hub.addresses, &hub.hints] {
-                        let mut known = lock(known);
-                        if known.get(&id) == Some(&address) {
-                            known.remove(&id);
-                        }
-                    }
-                    hub.look.notify_one();
-                }
-                _ => {}
-            }
-        });
+        try_at(hub, net, id, address);
     }
+}
+
+fn try_at(hub: &Arc<Hub>, net: &Net, id: MachineId, address: SocketAddr) {
+    let Some(attempt) = Attempt::begin(hub, address) else {
+        return;
+    };
+    let (hub, net) = (hub.clone(), net.clone());
+    hub.clone().spawn(async move {
+        let result = tokio::time::timeout(DIAL_TIMEOUT, net.connect(address, id)).await;
+        drop(attempt);
+        match result {
+            Ok(Ok(peer)) => start(&hub, peer, true),
+            // The address now belongs to another machine.
+            Ok(Err(NetError::WrongMachine)) => {
+                for known in [&hub.addresses, &hub.hints] {
+                    let mut known = lock(known);
+                    if known.get(&id) == Some(&address) {
+                        known.remove(&id);
+                    }
+                }
+                hub.look.notify_one();
+            }
+            _ => {}
+        }
+    });
 }
 
 /// Finds out which machine is at each address that is not known yet.
@@ -163,9 +167,13 @@ async fn locate(hub: &Arc<Hub>, net: &Net) {
         hub.clone().spawn(async move {
             let found = identify(&net, address).await;
             drop(attempt);
-            if let Some(id) = found {
-                hub.found(id, address);
-                hub.look.notify_one();
+            let Some(id) = found else { return };
+            hub.found(id, address);
+            // Dials here instead of asking for another search. A machine with
+            // two addresses would otherwise cause one search after the other.
+            let is_absent = BTreeSet::from([id]);
+            if absent(&hub).contains(&id) && held(&hub, &is_absent).0.is_empty() {
+                try_at(&hub, &net, id, address);
             }
         });
     }

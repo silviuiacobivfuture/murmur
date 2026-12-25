@@ -138,6 +138,10 @@ The user decides with the reason in view, from any machine and interface.
 
 - Each machine writes its own append-only log with a gapless sequence number.
 - On connect, peers exchange version vectors and send only missing entries.
+- An entry comes from its author if the receiver is connected to it, and otherwise
+  from one of the machines that have it. The others wait 3 seconds, and send it
+  only if nothing arrives. Machines tell each other which ones they are connected
+  to, and once a second at most what is new in their store.
 - Delivery is at least once on the wire and once to the agent, by deduplicating
   on message ID. Readers confirm what they read. A message is handed out again if its
   reader ended before that, so one that dies in the middle can leave a message
@@ -223,6 +227,9 @@ and opens it in the browser. Phones use the same page.
 - It looks like the window: same font, icons, wording and layout. `crates/murmur-web`
   has one file for each view, as `crates/murmur-window` does. A change to one belongs
   in the other as well.
+- Answers are compressed. A browser keeps the page's own files and asks each time
+  whether they are still the same; what belongs to the session is never kept. After
+  a change the page loads the 20 newest entries, and more only if there is a gap.
 - Off until `murmur web enable` or `murmur ui`. It listens only on the tailnet
   address. A click on a notification never turns it on.
 - Being on the tailnet grants nothing. Each device is paired once with a single-use

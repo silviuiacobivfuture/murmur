@@ -11,11 +11,12 @@ use tokio::time::{sleep, timeout};
 
 use crate::{
     DaemonError,
-    exchange::{Known, receive_changes, send_changes},
+    exchange::{hello, receive_changes, send_changes},
     files,
     hold::{USEFUL, is_lasting},
     host::{hear, say},
     hub::{Hub, Link, lock},
+    relay::Known,
 };
 
 /// Two machines that dial each other at once must agree on which connection to
@@ -46,6 +47,7 @@ pub(crate) fn start(hub: &Arc<Hub>, peer: Peer, dialled: bool) {
             dialled,
             greeted: false,
             clock: None,
+            known: None,
         };
         links.insert(peer.id, link);
     }
@@ -126,9 +128,8 @@ fn hold_off(hub: &Hub, peer: &Peer, problem: Option<DaemonError>, lasted: Durati
 }
 
 async fn serve(hub: &Arc<Hub>, peer: &Peer) -> Result<(), DaemonError> {
-    let known = Known::default();
-    let greeted = timeout(GREETING_TIMEOUT, greet(peer)).await;
-    let (send, receive, protocol) = greeted.map_err(|_| NetError::Unreachable)??;
+    let greeted = timeout(GREETING_TIMEOUT, greet(hub, peer)).await;
+    let (send, receive, protocol, known) = greeted.map_err(|_| NetError::Unreachable)??;
     tokio::select! {
         result = send_changes(hub, peer, &known, send, protocol) => result,
         result = receive_changes(hub, peer, &known, receive) => result,
@@ -139,15 +140,26 @@ async fn serve(hub: &Arc<Hub>, peer: &Peer) -> Result<(), DaemonError> {
 }
 
 /// Opens the streams for messages, and agrees on a protocol.
-async fn greet(peer: &Peer) -> Result<(quinn::SendStream, quinn::RecvStream, u16), DaemonError> {
+async fn greet(
+    hub: &Hub,
+    peer: &Peer,
+) -> Result<(quinn::SendStream, quinn::RecvStream, u16, Arc<Known>), DaemonError> {
     let mut send = peer.connection.open_uni().await.map_err(NetError::from)?;
     // A higher priority keeps messages ahead of file contents.
     let _ = send.set_priority(1);
     say(&mut send, &Greeting::OWN).await?;
+    let (hello, versions) = hello(hub)?;
+    say(&mut send, &hello).await?;
+    let known = Known::new(versions);
+    if let Some(link) = lock(&hub.links).get_mut(&peer.id)
+        && link.peer.connection.stable_id() == peer.connection.stable_id()
+    {
+        link.known = Some(known.clone());
+    }
     let mut receive = peer.connection.accept_uni().await.map_err(NetError::from)?;
     let theirs: Greeting = hear(&mut receive).await?;
     match Greeting::OWN.agree(theirs) {
-        Ok(protocol) => Ok((send, receive, protocol)),
+        Ok(protocol) => Ok((send, receive, protocol, known)),
         Err(outdated) => {
             let here = outdated == Outdated::This;
             Err(NetError::Outdated { here }.into())
