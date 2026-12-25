@@ -69,7 +69,7 @@ impl Diagnostic for PairError {
             Self::PasswordTooShort { .. } => "use several unrelated words",
             Self::Rejected => {
                 "try again; if it is forgotten, run `murmur session password` \
-                 on a machine that is already enrolled"
+                 on a machine that is already in the session"
             }
             Self::PinTooShort { .. } => "choose a longer one",
             Self::WrongPin => "try again; if it is forgotten, run `murmur pin reset`",

@@ -1,9 +1,10 @@
 //! `murmur send`.
 
-use std::{fs, path::PathBuf};
+use std::{fs, path::PathBuf, time::Duration};
 
-use murmur_core::Recipient;
+use murmur_core::{Label, Recipient};
 use murmur_proto::{Delivery, EntryId, Reply, Request, Sender, Sent};
+use tokio::time::{Instant, sleep};
 
 use super::{Outcome, show_state};
 use crate::{
@@ -16,6 +17,9 @@ use crate::{
 
 /// How many recent entries a short ID is looked up in.
 const RECENT: usize = 1000;
+/// How many entries are read to see what became of a message.
+const LATEST: u16 = 50;
+const CONFIRMED_WITHIN: Duration = Duration::from_secs(2);
 
 pub async fn run(env: &mut Env, args: args::Send) -> Outcome {
     let to: Recipient = args.to.parse()?;
@@ -49,9 +53,10 @@ pub async fn run(env: &mut Env, args: args::Send) -> Outcome {
         next: String::new(),
         together: args.sender.is_none() && !args.ask_each,
     };
-    let Reply::Sent { messages } = daemon.request(env, &request).await? else {
+    let Reply::Sent { mut messages } = daemon.request(env, &request).await? else {
         return Err(CliError::UnexpectedReply);
     };
+    let away = settle(&mut daemon, &mut messages).await;
     let failed = |sent: &Sent| matches!(sent.state, Delivery::Rejected | Delivery::Expired);
     let code = if messages.iter().any(failed) {
         exit::FAILED
@@ -61,16 +66,65 @@ pub async fn run(env: &mut Env, args: args::Send) -> Outcome {
     if env.json {
         env.print_json(&Reply::Sent { messages })?;
     } else {
-        let lines: Vec<_> = messages.iter().map(|sent| line(env, sent)).collect();
-        env.print(&lines.join("\n"))?;
+        let lines: Vec<_> = messages
+            .iter()
+            .map(|sent| line(env, sent, away.contains(&sent.to.machine)))
+            .collect();
+        let mut text = lines.join("\n");
+        if code == exit::OK && args.sender.is_none() && env.width.is_some() {
+            let look = env.look();
+            text += &format!(
+                "\n{}",
+                look.hint("`murmur watch` shows the answer when it comes.")
+            );
+        }
+        env.print(&text)?;
     }
     Ok(code)
 }
 
-fn line(env: &Env, sent: &Sent) -> String {
+/// Waits a moment for machines that are online to confirm, so that what is shown
+/// is what happened. Returns the machines that are offline.
+async fn settle(daemon: &mut Daemon, messages: &mut [Sent]) -> Vec<Label> {
+    let is_queued = |sent: &Sent| sent.state == Delivery::Queued;
+    if !messages.iter().any(is_queued) {
+        return Vec::new();
+    }
+    let Ok(status) = daemon.status().await else {
+        return Vec::new();
+    };
+    let machines = status.machines.into_iter();
+    let away = machines.filter(|machine| !machine.online && !machine.is_this);
+    let away: Vec<_> = away.map(|machine| machine.name).collect();
+    let deadline = Instant::now() + CONFIRMED_WITHIN;
+    while Instant::now() < deadline
+        && messages
+            .iter()
+            .any(|sent| is_queued(sent) && !away.contains(&sent.to.machine))
+    {
+        sleep(Duration::from_millis(50)).await;
+        let Ok(items) = daemon.history(None, LATEST).await else {
+            break;
+        };
+        for sent in messages.iter_mut() {
+            let item = items.iter().find(|item| item.id == sent.id);
+            if let Some(state) = item.and_then(|item| item.state) {
+                sent.state = state;
+            }
+        }
+    }
+    away
+}
+
+fn line(env: &Env, sent: &Sent, away: bool) -> String {
     let machine = &sent.to.machine;
     let meaning = match sent.state {
-        Delivery::Queued => format!("it goes out when {machine} is reachable"),
+        Delivery::Queued if away => {
+            format!("{machine} is offline, and gets it when it is back")
+        }
+        Delivery::Queued => {
+            format!("{machine} has not confirmed it yet; `murmur history` shows when it has")
+        }
         Delivery::Received => "the agent reads it on its next turn".into(),
         Delivery::Ready => "the agent is being woken".into(),
         Delivery::AwaitingApproval => format!("someone must allow it on {machine}"),

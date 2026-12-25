@@ -8,7 +8,7 @@ use murmur_core::Label;
 use murmur_proto::Request;
 use tokio::time::{Instant, sleep};
 
-use super::{Outcome, pin, session};
+use super::{Outcome, pin, session, welcome};
 use crate::{
     CliError, Env, args,
     check::{self, Check, Level},
@@ -33,15 +33,16 @@ pub async fn run(env: &mut Env, args: args::Setup) -> Outcome {
     match &status.session {
         Some(name) => check_same(&args, name)?,
         None => {
-            enroll(env, &mut daemon, &args).await?;
+            let created = enroll(env, &mut daemon, &args).await?;
             status = daemon.status().await?;
-            if !status.pin_set && !args.no_pin && !args.yes.yes && env.can_ask() {
+            // One PIN covers the session, so only its first machine asks.
+            if created && !status.pin_set && !args.no_pin && !args.yes.yes && env.can_ask() {
                 offer_pin(env, &mut daemon).await?;
             }
         }
     }
     autostart(env, &args)?;
-    session::welcome(env, status)
+    welcome::show(env, status)
 }
 
 /// A machine that is already set up needs no checks to be told so.
@@ -93,15 +94,18 @@ fn check_same(args: &args::Setup, current: &Label) -> Result<(), CliError> {
     }
 }
 
-async fn enroll(env: &mut Env, daemon: &mut Daemon, args: &args::Setup) -> Result<(), CliError> {
+/// Returns whether the session is a new one.
+async fn enroll(env: &mut Env, daemon: &mut Daemon, args: &args::Setup) -> Result<bool, CliError> {
     if let Some(name) = &args.create {
         let name = name.parse()?;
-        return create(env, daemon, &name, args).await;
+        create(env, daemon, &name, args).await?;
+        return Ok(true);
     }
     if args.join.is_some() || args.through.is_some() {
         let (name, through) = (args.join.as_deref(), args.through.as_deref());
         let choice = session::find(env, daemon, name, through).await?;
-        return session::enter(env, daemon, &choice, &args.entry).await;
+        session::enter(env, daemon, &choice, &args.entry).await?;
+        return Ok(false);
     }
     if !env.can_ask() {
         return Err(CliError::NeedsInput {
@@ -125,8 +129,12 @@ async fn enroll(env: &mut Env, daemon: &mut Daemon, args: &args::Setup) -> Resul
         Err(error) => return Err(error),
     };
     if choices.is_empty() {
-        env.note("No existing session was found, so this machine will create one.");
-        env.note("If you expected one, press Ctrl+C and run `murmur doctor` on both machines.\n");
+        let why = session::seen(env).await;
+        env.note(&format!("No session was found: {why}."));
+        env.note(
+            "This machine will create one now. To join one instead, press Ctrl+C, fix that, and \
+             run `murmur setup` again.\n",
+        );
     } else {
         env.note("\nFound. Join one to connect this machine to it:");
         for (index, choice) in choices.iter().enumerate() {
@@ -140,7 +148,8 @@ async fn enroll(env: &mut Env, daemon: &mut Daemon, args: &args::Setup) -> Resul
         let count = choices.len() + 1;
         let index = session::ask_number(env, "What would you like?", count, "--create or --join")?;
         if let Some(choice) = choices.get(index) {
-            return session::enter(env, daemon, choice, &args.entry).await;
+            session::enter(env, daemon, choice, &args.entry).await?;
+            return Ok(false);
         }
     }
     let default = "home".parse().ok();
@@ -151,7 +160,8 @@ async fn enroll(env: &mut Env, daemon: &mut Daemon, args: &args::Setup) -> Resul
         "a session name",
         "--create <name>",
     )?;
-    create(env, daemon, &name, args).await
+    create(env, daemon, &name, args).await?;
+    Ok(true)
 }
 
 async fn create(
@@ -165,8 +175,8 @@ async fn create(
     if !from_stdin {
         env.note(
             "\nChoose the session's password. You type it once on each machine that joins, and \
-             murmur does not store it, so keep it somewhere safe. Several unrelated words work \
-             well.",
+             murmur does not store it, so keep it somewhere safe. It needs at least 10 \
+             characters; several unrelated words work well.",
         );
     }
     let mut tries = TRIES;

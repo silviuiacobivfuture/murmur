@@ -14,6 +14,7 @@ mod help;
 mod ids;
 mod json;
 mod look;
+mod meant;
 mod service;
 mod table;
 mod text;
@@ -30,6 +31,7 @@ pub use env::{Env, data_folder};
 pub use error::{CliError, exit};
 pub use explain::{Explanation, all as explanations, find as explanation};
 pub use look::{Look, Tone};
+pub use meant::distance;
 pub use service::{Manager, Ran, Service, System, Tools, launch_agent, logon_task, systemd_unit};
 
 type Run = Box<dyn FnOnce(ArgMatches) -> Pin<Box<dyn Future<Output = u8>>>>;
@@ -92,10 +94,14 @@ pub async fn run_with(
         Ok(cli) => commands::run(cli.command, env).await,
         Err(error) => return stopped(env, &error, secret),
     };
-    result.unwrap_or_else(|error| {
-        env.report(&error);
-        error.exit_code()
-    })
+    match result {
+        Ok(code) => code,
+        Err(error) => {
+            let error = meant::explain(env, error).await;
+            env.report(&error);
+            error.exit_code()
+        }
+    }
 }
 
 /// Whether a stray argument may be a password or PIN.
@@ -132,9 +138,11 @@ pub async fn ask(env: &mut Env, request: &Request) -> Result<Reply, Failure> {
     reply.await.map_err(|error: CliError| Failure::from(&error))
 }
 
-/// Whether this is the name of one of the commands here.
-pub fn is_command(name: &str) -> bool {
-    args::Cli::command().find_subcommand(name).is_some()
+/// The names of the commands here.
+pub fn commands() -> Vec<String> {
+    let command = args::Cli::command();
+    let names = command.get_subcommands().map(clap::Command::get_name);
+    names.map(String::from).collect()
 }
 
 /// Handles help and version requests, and arguments that make no sense.

@@ -4,16 +4,10 @@ use std::net::SocketAddr;
 
 use murmur_client::ClientError;
 use murmur_core::Label;
-use murmur_proto::{FoundSession, Reply, Request, Secret, Status};
+use murmur_proto::{FoundSession, Reply, Request, Secret};
 
-use super::{NO_SESSION, Outcome, finish, perform, success};
-use crate::look::Look;
-use crate::{
-    CliError, Env, args,
-    daemon::{Daemon, this_machine},
-    env::machine_name,
-    error::exit,
-};
+use super::{NO_SESSION, Outcome, finish, perform, welcome};
+use crate::{CliError, Env, args, daemon::Daemon, env::machine_name, text::clean};
 
 const TRIES: usize = 3;
 
@@ -41,7 +35,7 @@ pub async fn join(env: &mut Env, args: args::Join) -> Outcome {
     .await?;
     enter(env, &mut daemon, &choice, &args.entry).await?;
     let status = daemon.status().await?;
-    welcome(env, status)
+    welcome::show(env, status)
 }
 
 /// Reads an address, which may leave out the usual port.
@@ -76,8 +70,11 @@ pub async fn find(
         .collect();
     match (choices.as_slice(), name) {
         ([choice], _) => Ok(choice.clone()),
-        ([], Some(name)) => Err(CliError::UnknownSession(name.into())),
-        ([], None) => Err(CliError::NoSessions),
+        ([], Some(name)) => Err(CliError::UnknownSession {
+            name: name.into(),
+            why: seen(env).await,
+        }),
+        ([], None) => Err(CliError::NoSessions(seen(env).await)),
         (many, _) if env.can_ask() => {
             for (index, choice) in many.iter().enumerate() {
                 env.note(&format!("  {}  {}", index + 1, describe(choice)));
@@ -88,6 +85,33 @@ pub async fn find(
         (many, _) => {
             let names: Vec<_> = many.iter().map(describe).collect();
             Err(CliError::AmbiguousSession(names.join(", ")))
+        }
+    }
+}
+
+/// Which of the user's computers could have answered, but had no session.
+pub async fn seen(env: &Env) -> String {
+    let Ok(tailnet) = env.tailnet.status().await else {
+        return "Tailscale does not say which computers there are".into();
+    };
+    let names: Vec<_> = tailnet.candidates().map(|node| &node.hostname).collect();
+    match names.as_slice() {
+        [] => "no other computer of yours is online on this tailnet. Tailscale must be \
+               connected there too, with the same user"
+            .into(),
+        [first, rest @ ..] => {
+            let mut names = clean(first);
+            for name in rest.iter().take(4) {
+                names += &format!(", {}", clean(name));
+            }
+            let more = match rest.len().saturating_sub(4) {
+                0 => String::new(),
+                more => format!(" and {more} more"),
+            };
+            format!(
+                "murmur asked {names}{more}, but none offered it. It must be running there, in \
+                 a session, and reachable"
+            )
         }
     }
 }
@@ -215,15 +239,24 @@ pub async fn choose_machine(
             ));
         }
     }
-    match suggested.map(|(name, _)| name) {
-        Some(name) if !env.can_ask() => Ok(name),
-        default => ask_name(
+    let default = suggested.map(|(name, _)| name);
+    if let (Some(name), false) = (&default, env.can_ask()) {
+        return Ok(name.clone());
+    }
+    loop {
+        let name = ask_name(
             env,
             "Machine name",
-            default,
+            default.clone(),
             "a name for this machine",
             "--machine <name>",
-        ),
+        )?;
+        if !taken.contains(&name) {
+            return Ok(name);
+        }
+        env.note(&format!(
+            "Another machine in this session is called {name}. Please choose a different name."
+        ));
     }
 }
 
@@ -266,7 +299,7 @@ async fn join_any(
     machine: &Label,
     password: &Secret,
 ) -> Result<(), CliError> {
-    let mut result = Err(CliError::NoSessions);
+    let mut result = Err(CliError::NoSessions("no address is known for it".into()));
     for &through in &choice.addresses {
         let request = Request::Join {
             through,
@@ -281,57 +314,6 @@ async fn join_any(
         }
     }
     result
-}
-
-/// Says what was achieved and what to do next.
-pub fn welcome(env: &mut Env, status: Status) -> Outcome {
-    if env.json {
-        env.print_json(&Reply::Status(status))?;
-        return Ok(exit::OK);
-    }
-    let Some(session) = &status.session else {
-        return Err(CliError::UnexpectedReply);
-    };
-    let machine = this_machine(&status).map_or("unnamed", Label::as_str);
-    let done = format!("This machine is {machine} in session {session}.");
-    let mut text = success(env, &done);
-    if !env.more_follows {
-        text += &format!("\n\n{}", next_steps(&env.look()));
-    }
-    env.print(&text)?;
-    Ok(exit::OK)
-}
-
-/// The few things worth knowing after setup.
-pub fn next_steps(look: &Look) -> String {
-    let mut text = look.heading("What you can do now");
-    text += &look.choices(&[
-        (
-            "/murmur",
-            "in Claude Code: lets that session work with your other agents",
-        ),
-        (
-            "murmur status",
-            "see your machines, your agents and what waits for you",
-        ),
-        (
-            "murmur approvals",
-            "answer messages between agents, which wait for your OK",
-        ),
-        (
-            "murmur copy",
-            "share what you just copied with your other machines",
-        ),
-        ("murmur paste", "get the newest shared clip on this machine"),
-        ("murmur --help", "see everything else"),
-    ]);
-    text += "\n";
-    text += &look.hint(
-        "To add another machine, install murmur there and run `murmur setup`. It finds this \
-         session by itself and asks for the password. If something does not work, run \
-         `murmur doctor`.",
-    );
-    text
 }
 
 pub async fn leave(env: &mut Env, yes: bool) -> Outcome {
@@ -356,6 +338,9 @@ pub async fn leave(env: &mut Env, yes: bool) -> Outcome {
 pub async fn password(env: &mut Env, from_stdin: bool) -> Outcome {
     // Fail before asking for a password that could not be used.
     Daemon::connect(env).await?;
+    if !from_stdin {
+        env.note("The new password needs at least 10 characters.");
+    }
     let password = env.new_password(from_stdin)?;
     perform(
         env,

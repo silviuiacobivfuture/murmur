@@ -76,6 +76,14 @@ pub(super) const ENTRIES: &[Explanation] = &[
         &["Run /murmur without options."],
     ),
     entry(
+        "skill.misspelled",
+        "One unknown word after /murmur becomes the name of this Claude instance. This one looks like a misspelled command.",
+        &[
+            "Type the command again.",
+            "If it is the name you want, use `/murmur on <name>`.",
+        ],
+    ),
+    entry(
         "skill.not_typed",
         "murmur's Claude Code command ran, but you did not type it. Agents cannot use it for you.",
         &[

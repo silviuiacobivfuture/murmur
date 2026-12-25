@@ -35,7 +35,10 @@ async fn the_binary_can_add_commands() {
         0
     );
     let help = world.out.text();
-    assert!(help.contains("More\n  daemon     Run the daemon"), "{help}");
+    assert!(
+        help.contains("status bars and scripts\n  daemon     Run the daemon"),
+        "{help}"
+    );
     for text in [
         "Exit codes",
         "  setup ",

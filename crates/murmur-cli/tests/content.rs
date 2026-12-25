@@ -83,7 +83,7 @@ async fn history_pages_and_describes_changes_by_name() {
     for part in [
         "set the policy for reviewer@laptop to auto",
         "gave desk the name old-desk",
-        "took notes@desk out of the swarm",
+        "removed notes@desk",
     ] {
         assert!(text.contains(part), "{part}: {text}");
     }

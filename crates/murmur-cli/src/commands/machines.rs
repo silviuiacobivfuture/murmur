@@ -109,7 +109,7 @@ pub fn view(look: &Look, status: &Status) -> String {
     let columns = [
         column("MACHINE"),
         column("STATE"),
-        column("MURMUR").optional(4),
+        column("VERSION").optional(4),
         column("AGENTS").optional(2),
         column("DELAY").optional(3),
         column("MESSAGES").optional(1),

@@ -52,9 +52,13 @@ pub enum CliError {
     NoFiles(String),
     UnknownCode(String),
     AlreadyJoined(String),
-    UnknownSession(String),
+    UnknownSession {
+        name: String,
+        why: String,
+    },
     AmbiguousSession(String),
-    NoSessions,
+    /// With what was seen instead.
+    NoSessions(String),
     DaemonTimeout,
     UnexpectedReply,
     /// A required item is missing.
@@ -64,6 +68,11 @@ pub enum CliError {
     /// A Tailscale setting could not be changed.
     SettingFailed(String),
     Output(String),
+    /// The same error, with a better guess at what to do.
+    Meant {
+        error: Box<Self>,
+        fix: String,
+    },
     /// An error that was already shown.
     Reported(Box<Self>),
     /// The reader of our output stopped reading, as `head` does.
@@ -87,6 +96,10 @@ impl CliError {
     pub fn failure(&self) -> Failure {
         match self {
             Self::Client(error) => error.failure(),
+            Self::Meant { error, fix } => Failure {
+                fix: fix.clone(),
+                ..error.failure()
+            },
             other => Failure::from(other),
         }
     }
@@ -103,7 +116,7 @@ impl CliError {
             | Self::UnnamedAgent => exit::USAGE,
             Self::Declined => exit::DECLINED,
             Self::Interrupted => exit::INTERRUPTED,
-            Self::Reported(error) => error.exit_code(),
+            Self::Reported(error) | Self::Meant { error, .. } => error.exit_code(),
             Self::OutputClosed => exit::OK,
             _ => exit::FAILED,
         }
@@ -115,7 +128,7 @@ impl fmt::Display for CliError {
         match self {
             Self::Client(error) => error.fmt(f),
             Self::Core(error) => error.fmt(f),
-            Self::Reported(error) => error.fmt(f),
+            Self::Reported(error) | Self::Meant { error, .. } => error.fmt(f),
             Self::Usage { message, .. } => f.write_str(message),
             Self::NeedsInput { what, .. } => write!(f, "{what} is needed"),
             Self::Declined => f.write_str("nothing was changed"),
@@ -135,11 +148,11 @@ impl fmt::Display for CliError {
             Self::NoFiles(id) => write!(f, "{id} has no files to save"),
             Self::UnknownCode(code) => write!(f, "there is no error code {code:?}"),
             Self::AlreadyJoined(name) => write!(f, "this machine is already in session {name}"),
-            Self::UnknownSession(name) => write!(f, "no session {name:?} was found"),
+            Self::UnknownSession { name, .. } => write!(f, "no session {name:?} was found"),
             Self::AmbiguousSession(name) => {
                 write!(f, "there is more than one session to choose from: {name}")
             }
-            Self::NoSessions => f.write_str("no session was found"),
+            Self::NoSessions(_) => f.write_str("no session was found"),
             Self::DaemonTimeout => f.write_str("the murmur daemon took too long to answer"),
             Self::UnexpectedReply => f.write_str("the murmur daemon gave an unexpected answer"),
             Self::Requirements => f.write_str("this machine is not ready for murmur"),
@@ -158,7 +171,7 @@ impl Diagnostic for CliError {
         match self {
             Self::Client(error) => error.code(),
             Self::Core(error) => error.code(),
-            Self::Reported(error) => error.code(),
+            Self::Reported(error) | Self::Meant { error, .. } => error.code(),
             Self::Usage { .. } => "cli.usage",
             Self::NeedsInput { .. } => "cli.needs_input",
             Self::Declined => "cli.declined",
@@ -178,9 +191,9 @@ impl Diagnostic for CliError {
             Self::NoFiles(_) => "item.no_files",
             Self::UnknownCode(_) => "explain.unknown",
             Self::AlreadyJoined(_) => "session.already_joined",
-            Self::UnknownSession(_) => "session.not_found",
+            Self::UnknownSession { .. } => "session.not_found",
             Self::AmbiguousSession(_) => "session.ambiguous",
-            Self::NoSessions => "session.none_found",
+            Self::NoSessions(_) => "session.none_found",
             Self::DaemonTimeout => "daemon.timeout",
             Self::UnexpectedReply => "daemon.unexpected_reply",
             Self::Requirements => "setup.requirements",
@@ -195,13 +208,14 @@ impl Diagnostic for CliError {
         match self {
             Self::Client(error) => return error.why(),
             Self::Core(error) => return error.why(),
-            Self::Reported(error) => return error.why(),
+            Self::Reported(error) | Self::Meant { error, .. } => return error.why(),
             Self::File { detail, .. }
             | Self::Input(detail)
             | Self::ServiceUnsupported(detail)
             | Self::ServiceFailed(detail)
             | Self::SettingFailed(detail)
             | Self::Output(detail) => return detail.clone(),
+            Self::UnknownSession { why, .. } | Self::NoSessions(why) => return why.clone(),
             Self::Usage { .. } => "the command line was not understood",
             Self::NeedsInput { .. } => {
                 "murmur asks questions only on a terminal, and never with --json"
@@ -226,9 +240,6 @@ impl Diagnostic for CliError {
             Self::NoFiles(_) => "it contains only text",
             Self::UnknownCode(_) => "codes look like tailnet.shields_up",
             Self::AlreadyJoined(_) => "a machine belongs to one session at a time",
-            Self::UnknownSession(_) | Self::NoSessions => {
-                "none of your online machines on this tailnet reported it"
-            }
             Self::AmbiguousSession(_) => "the choice must be clear before a password is sent",
             Self::Requirements => "something it cannot work without is missing",
             Self::DaemonTimeout => "it is busy or stuck",
@@ -243,7 +254,7 @@ impl Diagnostic for CliError {
             Self::Client(error) => return error.fix(),
             Self::Core(error) => return error.fix(),
             Self::Reported(error) => return error.fix(),
-            Self::Usage { fix, .. } => return fix.clone(),
+            Self::Usage { fix, .. } | Self::Meant { fix, .. } => return fix.clone(),
             Self::NeedsInput { flag, .. } => return format!("use {flag}"),
             Self::UnknownItem { list, .. } => return format!("run `{list}` to see the IDs"),
             Self::NoFiles(id) => {
@@ -266,7 +277,7 @@ impl Diagnostic for CliError {
             Self::AmbiguousItem(_) => "use the full ID, which --json prints",
             Self::UnknownCode(_) => "run `murmur explain` to list all codes",
             Self::AlreadyJoined(_) => "run `murmur leave` first to join another session",
-            Self::UnknownSession(_) | Self::NoSessions => {
+            Self::UnknownSession { .. } | Self::NoSessions(_) => {
                 "run `murmur doctor` on both machines, or name one with \
                  --through <address>"
             }

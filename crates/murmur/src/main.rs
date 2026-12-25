@@ -176,6 +176,7 @@ fn plugin_command() -> Command {
     Command::new("plugin")
         .about("Add murmur to Claude Code, or take it out")
         .subcommand_required(true)
+        .arg_required_else_help(true)
         .subcommand(Command::new("install").about("Install or update the Claude Code plugin"))
         .subcommand(Command::new("remove").about("Remove the Claude Code plugin"))
 }

@@ -77,14 +77,19 @@ fn phone(status: &Status, node: &Node, look: &Look) -> Check {
         );
     }
     let port = status.web.as_deref().and_then(port).unwrap_or("47801");
-    warning(
+    let check = warning(
         "web.not_reached",
         format!("{name} is online, but has not reached the page since it was turned on"),
         format!(
-            "open the address above on it. If it does not load, allow TCP port {port} in this \
+            "open the page's address on it. If it does not load, allow TCP port {port} in this \
              machine's firewall and in your tailnet's access rules"
         ),
-    )
+    );
+    // Perhaps nobody has tried yet.
+    Check {
+        lost: None,
+        ..check
+    }
 }
 
 /// Phones often report "localhost" as their hostname.

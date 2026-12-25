@@ -31,6 +31,10 @@ pub async fn run(given: &[String]) -> Output {
     };
     let first = words.split_whitespace().next().unwrap_or_default();
     if is_about_instance(&words) || !is_command(first) {
+        // One word becomes this instance's name, which a typo should not.
+        if let Some(meant) = misspelled(&words) {
+            return shown(format!("{}\n", is_misspelled(words.trim(), &meant)));
+        }
         return run_skill(&words, &context).await;
     }
     let name = first.trim_start_matches('-');
@@ -53,11 +57,38 @@ fn shown(stdout: String) -> Output {
 }
 
 fn is_command(word: &str) -> bool {
-    let is_extra = |extra: &murmur_cli::Extra| extra.name() == word;
-    word == "help"
-        || word.starts_with('-')
-        || murmur_cli::is_command(word)
-        || crate::extras().iter().any(is_extra)
+    word.starts_with('-') || commands().iter().any(|name| name == word)
+}
+
+fn commands() -> Vec<String> {
+    let mut names = murmur_cli::commands();
+    names.extend(crate::extras().iter().map(|extra| extra.name().to_owned()));
+    names.push("help".into());
+    names
+}
+
+/// The command that differs from a single unknown word in one letter.
+fn misspelled(words: &str) -> Option<String> {
+    let word = words.trim();
+    let long_enough = word.len() > 3 && !word.contains(char::is_whitespace);
+    if !long_enough || is_about_instance(word) {
+        return None;
+    }
+    let is_near = |name: &String| murmur_cli::distance(word, name) == 1;
+    let is_typed_by_people = |name: &String| !["hold", "hook", "mcp", "skill"].contains(&&**name);
+    let mut known = commands().into_iter().filter(is_typed_by_people);
+    known.find(is_near)
+}
+
+fn is_misspelled(word: &str, meant: &str) -> Failure {
+    Failure {
+        code: "skill.misspelled".into(),
+        message: format!("murmur has no command {word:?}"),
+        why: format!("it looks like `/murmur {meant}`"),
+        fix: format!(
+            "use `/murmur {meant}`, or `/murmur on {word}` to give this instance that name"
+        ),
+    }
 }
 
 fn needs_terminal(name: &str) -> Failure {
@@ -124,6 +155,21 @@ fn split(text: &str) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_misspelled_command_does_not_become_a_name() {
+        for (words, meant) in [
+            ("stauts", Some("status")),
+            ("histroy", Some("history")),
+            ("agent", Some("agents")),
+            ("status", None),
+            ("on stauts", None),
+            ("build-box", None),
+            ("ui2", None),
+        ] {
+            assert_eq!(misspelled(words).as_deref(), meant, "{words}");
+        }
+    }
 
     #[test]
     fn words_are_split_without_surprises() {

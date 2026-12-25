@@ -122,7 +122,7 @@ pub enum Agents {
         #[command(flatten)]
         yes: Yes,
     },
-    /// Take an agent on any machine out of the swarm
+    /// Remove an agent on any machine from the session
     Remove {
         #[arg(value_name = "AGENT@MACHINE")]
         agent: String,

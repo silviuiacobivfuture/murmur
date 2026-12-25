@@ -73,7 +73,10 @@ pub fn summary(names: &Names, item: &Item) -> String {
             format!("{who} explained message {}", short(*message))
         }
         Event::Orchestrator { machine, agent } => {
-            format!("{agent}@{} coordinates the others", names.get(*machine))
+            format!(
+                "{who} made {agent}@{} the orchestrator",
+                names.get(*machine)
+            )
         }
         Event::ClipText(_) => format!("{who} shared text"),
         Event::ClipFiles(files) => {
@@ -132,10 +135,7 @@ pub fn summary(names: &Names, item: &Item) -> String {
             }
         }
         Event::AgentDismissed { machine, agent } => {
-            format!(
-                "{who} took {agent}@{} out of the swarm",
-                names.get(*machine)
-            )
+            format!("{who} removed {agent}@{}", names.get(*machine))
         }
     }
 }
