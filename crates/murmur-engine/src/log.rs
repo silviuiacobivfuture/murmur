@@ -3,7 +3,7 @@
 //! Every operation is one transaction: its entries, and everything this
 //! machine does because of them, are stored together or not at all.
 
-use std::collections::{BTreeMap, VecDeque};
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
 use murmur_core::{Entry, MachineId, Range, Timestamp, VersionVector};
 use murmur_net::{MAX_FRAME, verify_signature};
@@ -265,8 +265,20 @@ impl Engine {
         peer: &VersionVector,
         limit: usize,
     ) -> Result<Vec<Entry>, EngineError> {
+        self.missing_except(peer, &BTreeSet::new(), limit)
+    }
+
+    /// As `missing_from`, without entries by the authors in `except`. An author
+    /// for whom one of these vouches has to wait as well.
+    pub fn missing_except(
+        &self,
+        peer: &VersionVector,
+        except: &BTreeSet<MachineId>,
+        limit: usize,
+    ) -> Result<Vec<Entry>, EngineError> {
         let mut queues: BTreeMap<MachineId, Queue> = BTreeMap::new();
-        for left in self.versions.missing_from(peer) {
+        let missing = self.versions.missing_from(peer);
+        for left in missing.filter(|left| !except.contains(&left.author)) {
             let queue = Queue {
                 left,
                 next: VecDeque::new(),

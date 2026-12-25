@@ -15,6 +15,7 @@ mod join;
 mod link;
 mod network;
 mod profile;
+mod relay;
 mod requests;
 mod serve;
 mod shared;

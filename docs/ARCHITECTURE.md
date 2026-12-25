@@ -134,6 +134,10 @@ The user decides with the reason in view, from any machine and interface.
 
 - Each machine writes its own append-only log with a gapless sequence number.
 - On connect, peers exchange version vectors and send only missing entries.
+- An entry comes from its author if the receiver is connected to it, and otherwise
+  from one of the machines that have it. The others wait 3 seconds, and send it
+  only if nothing arrives. Machines tell each other which ones they are connected
+  to, and once a second at most what is new in their store.
 - Delivery is at least once on the wire and once to the agent, by deduplicating
   on message ID. Readers confirm what they read. A message is handed out again if its
   reader ended before that, so one that dies in the middle can leave a message

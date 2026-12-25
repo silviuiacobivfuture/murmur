@@ -28,6 +28,7 @@ use crate::{
     fleet::{self, Fleet},
     hold::Hold,
     profile::{DATABASE, Enrolment, FILES, Profile},
+    relay::Known,
     web::Web,
 };
 
@@ -48,6 +49,7 @@ pub(crate) struct Link {
     pub(crate) greeted: bool,
     /// What the other machine's clock showed, and when.
     pub(crate) clock: Option<(Instant, u64)>,
+    pub(crate) known: Option<Arc<Known>>,
 }
 
 impl Link {
@@ -160,7 +162,7 @@ impl Hub {
         let engine = Engine::open(store, self.key.clone(), session)?;
         let blobs = Blobs::open(&self.profile.path(FILES), &enrolment.storage_key)?;
         let known = engine.setting(ADDRESSES)?;
-        let known: Option<Known> = known.and_then(|bytes| decode(&bytes).ok());
+        let known: Option<Places> = known.and_then(|bytes| decode(&bytes).ok());
         lock(&self.addresses).extend(known.unwrap_or_default());
         *lock(&self.blobs) = Some(Arc::new(blobs));
         *lock(&self.active) = Some(Active { enrolment, engine });
@@ -289,7 +291,7 @@ impl Hub {
         let known = lock(&self.addresses).clone();
         self.with(|active| {
             let engine = &active.engine;
-            let known: Known = known
+            let known: Places = known
                 .into_iter()
                 .filter(|(id, _)| engine.is_member(*id))
                 .collect();
@@ -367,7 +369,7 @@ impl Hub {
     }
 }
 
-type Known = BTreeMap<MachineId, SocketAddr>;
+type Places = BTreeMap<MachineId, SocketAddr>;
 
 /// Whether to listen to a machine. For use under the engine's lock.
 pub(crate) fn trusted(active: &Active, machine: MachineId) -> bool {
