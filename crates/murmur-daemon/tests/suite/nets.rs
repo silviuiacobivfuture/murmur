@@ -20,7 +20,7 @@ case "$*" in
     for one in home work; do
       [ "$one" = "$now" ] && on=true || on=false
       echo "{\"id\":\"$one\",\"tailnet\":\"$one.example\",\"selected\":$on}"
-    done | paste -sd, | sed 's/^/[/;s/$/]/' ;;
+    done | paste -sd, - | sed 's/^/[/;s/$/]/' ;;
   "switch home"|"switch work") echo "$2" > "$at"; echo Success. ;;
   *) exit 1 ;;
 esac
