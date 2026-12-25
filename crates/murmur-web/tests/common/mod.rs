@@ -12,16 +12,28 @@ use std::{
 
 use murmur_client::{Lines, Listener, Stream};
 use murmur_core::{Address, PolicySource, Resolved};
-use murmur_proto::{Activity, Delivery, EntryId, Failure, Reply, Request, Scope, Sent, Status};
+use murmur_proto::{
+    Activity, Delivery, EntryId, Failure, Limits, Reply, Request, Scope, Secret, Sent, Status,
+    Storage,
+};
 use murmur_web::{Config, Phone, PhoneStore, Phones, Server};
 use tokio::{sync::broadcast, task::JoinHandle};
 
 pub struct World {
     pub status: Status,
     pub history: Vec<murmur_proto::Item>,
-    /// Every request except status, history and subscribe.
+    /// Every request except status, history, unlocking and subscribe.
     pub asked: Vec<Request>,
+    pub pin: Option<String>,
+    pub storage: Storage,
+    /// Names and contents of files that were sent, as the daemon saw them.
+    pub taken: Vec<(String, Vec<u8>)>,
+    /// Answers everything that takes files with this.
+    pub refuse: Option<Failure>,
 }
+
+/// What the real daemon gives its own page instead of the PIN.
+const PASS: &str = "pass-of-the-page";
 
 pub struct Daemon {
     pub world: Arc<Mutex<World>>,
@@ -71,6 +83,7 @@ impl Daemon {
 
 async fn client(stream: Stream, world: Arc<Mutex<World>>, activity: broadcast::Sender<Activity>) {
     let mut lines = Lines::new(stream);
+    let mut unlocked = false;
     while let Ok(Some(request)) = lines.read::<Request>().await {
         if request == Request::Subscribe {
             let mut updates = activity.subscribe();
@@ -81,10 +94,14 @@ async fn client(stream: Stream, world: Arc<Mutex<World>>, activity: broadcast::S
             }
             return;
         }
-        let reply = answer(&request, &mut world.lock().unwrap());
+        let reply = guard(&request, &mut world.lock().unwrap(), &mut unlocked);
         let changes = !matches!(
             request,
-            Request::Status | Request::History { .. } | Request::SaveFile { .. }
+            Request::Status
+                | Request::History { .. }
+                | Request::SaveFile { .. }
+                | Request::Storage
+                | Request::Unlock { .. }
         );
         if lines.write(&reply).await.is_err() {
             return;
@@ -96,6 +113,48 @@ async fn client(stream: Stream, world: Arc<Mutex<World>>, activity: broadcast::S
     }
 }
 
+fn refused(code: &str, message: &str) -> Reply {
+    Reply::Failed(Failure {
+        code: code.into(),
+        message: message.into(),
+        why: "the session has a control PIN".into(),
+        fix: "enter it".into(),
+    })
+}
+
+/// Asks for the PIN as the real daemon does.
+fn guard(request: &Request, world: &mut World, unlocked: &mut bool) -> Reply {
+    let is_pin = |given: &Option<Secret>| given.as_ref().map(|pin| &pin.0) == world.pin.as_ref();
+    match request {
+        Request::Unlock { pin } => {
+            *unlocked = pin.0 == PASS || is_pin(&Some(pin.clone()));
+            match *unlocked {
+                true => Reply::Done,
+                false => refused("control.wrong_pin", "that is not the control PIN"),
+            }
+        }
+        Request::SetPin { current, .. } if !is_pin(current) => {
+            refused("control.wrong_pin", "that is not the control PIN")
+        }
+        Request::Status | Request::History { .. } | Request::Storage | Request::SaveFile { .. } => {
+            answer(request, world)
+        }
+        _ if world.pin.is_some() && !*unlocked => refused("control.locked", "this needs the PIN"),
+        _ => answer(request, world),
+    }
+}
+
+fn take(world: &mut World, files: &[PathBuf]) -> Option<Reply> {
+    if let Some(failure) = &world.refuse {
+        return Some(Reply::Failed(failure.clone()));
+    }
+    for file in files {
+        let name = file.file_name().unwrap().to_str().unwrap().to_owned();
+        world.taken.push((name, std::fs::read(file).unwrap()));
+    }
+    None
+}
+
 fn answer(request: &Request, world: &mut World) -> Reply {
     match request {
         Request::Status => return Reply::Status(world.status.clone()),
@@ -105,6 +164,13 @@ fn answer(request: &Request, world: &mut World) -> Reply {
             return Reply::Items {
                 items: older.take((*limit).into()).cloned().collect(),
             };
+        }
+        Request::Storage => return Reply::Storage(world.storage),
+        Request::Send { files, .. } | Request::CopyFiles { files } => {
+            world.asked.push(request.clone());
+            if let Some(reply) = take(world, files) {
+                return reply;
+            }
         }
         _ => world.asked.push(request.clone()),
     }
@@ -203,9 +269,40 @@ fn answer(request: &Request, world: &mut World) -> Reply {
             std::fs::write(&path, content).unwrap();
             return Reply::Saved { path };
         }
+        Request::CopyFiles { .. } => {}
+        Request::RemoveMachine { machine } => status.machines.retain(|m| m.name != *machine),
+        Request::RevokePhone { phone } => status.phones.retain(|other| other != phone),
+        Request::SetWeb { enabled } => {
+            status.web = enabled.then(|| "http://station.example.ts.net:47801/".into());
+        }
+        Request::PairPhone => {
+            return Reply::PairCode {
+                url: format!("http://127.0.0.1:1/#pair={}", "7".repeat(32)),
+                expires: data::now() + 300_000,
+            };
+        }
+        Request::SetPin { new, .. } => {
+            status.pin_set = new.is_some();
+            world.pin = new.as_ref().map(|pin| pin.0.clone());
+        }
+        Request::SetLimits { limits } => world.storage.limits = *limits,
         other => panic!("the page must never ask for {other:?}"),
     }
     Reply::Done
+}
+
+pub fn storage() -> Storage {
+    Storage {
+        kept: 1_204,
+        bytes: 3_400_000,
+        disk_free: 212_000_000_000,
+        disk_total: 512_000_000_000,
+        limits: Limits {
+            messages: Some(1_000),
+            clips: Some(500),
+            bytes: Some(1_000_000_000),
+        },
+    }
 }
 
 #[derive(Default, Clone)]
@@ -242,7 +339,7 @@ pub async fn setup(port: u16) -> Setup {
         names: vec!["station.example.ts.net".into()],
         daemon: daemon.socket.clone(),
         downloads: folder.path().join("downloads"),
-        pass: None,
+        pass: Some(Secret(PASS.into())),
     };
     let server = Server::start(config, phones.clone()).await.unwrap();
     let host = server.url()[7..].trim_end_matches('/').to_owned();

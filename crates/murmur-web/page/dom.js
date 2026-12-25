@@ -2,40 +2,31 @@
 // Builds and updates the page. Views describe what should be shown; `morph`
 // changes only what differs, so focus, scrolling and typed text survive updates.
 
-const HANDLERS = ['onclick', 'onchange', 'onsubmit', 'oninput'];
-
-// Removes control characters, and those that reorder or hide text. Everything
-// shown passes through here, since most of it comes from other machines.
-function clean(text) {
-  return String(text).replace(
-    /[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u200b\u200e\u200f\u202a-\u202e\u2060-\u2069\ufeff]/g, '');
-}
+const HANDLERS = ['onclick', 'oninput', 'onkeydown', 'onscroll', 'onfocus'];
 
 function fill(element, props, kids) {
   for (const [name, value] of Object.entries(props || {})) {
     if (value === null || value === undefined || value === false) continue;
     if (HANDLERS.includes(name)) element[name] = value;
     else if (name === 'key') element.setAttribute('data-key', clean(value));
+    else if (name === 'value') element.value = value;
+    // The Content-Security-Policy forbids style attributes, but not this.
+    else if (name === 'css') for (const [rule, to] of Object.entries(value)) element.style.setProperty(rule, to);
     else element.setAttribute(name, value === true ? '' : clean(value));
   }
-  for (const kid of kids.flat(3)) {
-    if (kid === null || kid === undefined || kid === false) continue;
+  for (const kid of kids.flat(4)) {
+    if (kid === null || kid === undefined || kid === false || kid === '') continue;
     element.append(kid instanceof Node ? kid : document.createTextNode(clean(kid)));
   }
   return element;
 }
 
-function h(tag, props, ...kids) {
-  return fill(document.createElement(tag), props, kids);
-}
-
-function svg(tag, props, ...kids) {
-  return fill(document.createElementNS('http://www.w3.org/2000/svg', tag), props, kids);
-}
+const h = (tag, props, ...kids) => fill(document.createElement(tag), props, kids);
+const svg = (tag, props, ...kids) =>
+  fill(document.createElementNS('http://www.w3.org/2000/svg', tag), props, kids);
 
 function show(container, ...kids) {
-  const next = h('div', null, ...kids);
-  morphKids(container, next);
+  morphKids(container, h('div', null, ...kids));
 }
 
 function morph(live, next) {
@@ -44,42 +35,39 @@ function morph(live, next) {
     return;
   }
   for (const { name } of [...live.attributes]) {
-    // The user opens and closes these, not the page.
-    const own = name === 'open' && live.nodeName === 'DETAILS';
-    if (!next.hasAttribute(name) && !own) live.removeAttribute(name);
+    if (name !== 'style' && !next.hasAttribute(name)) live.removeAttribute(name);
   }
   for (const { name, value } of [...next.attributes]) {
-    if (live.getAttribute(name) !== value) live.setAttribute(name, value);
+    if (name !== 'style' && live.getAttribute(name) !== value) live.setAttribute(name, value);
   }
+  if (live.style.cssText !== next.style.cssText) live.style.cssText = next.style.cssText;
   for (const name of HANDLERS) live[name] = next[name];
-  if (live.nodeName === 'INPUT' && live.type !== 'text') live.checked = next.checked;
-  if (live.nodeName !== 'TEXTAREA') morphKids(live, next);
+  if (live.nodeName === 'INPUT' || live.nodeName === 'TEXTAREA') {
+    // The state follows every key, so this changes only what the page changed.
+    if (live.value !== next.value) live.value = next.value;
+  } else morphKids(live, next);
 }
 
 function morphKids(live, next) {
   const keyOf = (node) => (node.getAttribute ? node.getAttribute('data-key') : null);
   const keyed = new Map();
-  const plain = [];
-  for (const node of [...live.childNodes]) {
+  const plain = new Map();
+  for (const node of live.childNodes) {
     const key = keyOf(node);
-    if (key === null) plain.push(node);
-    else keyed.set(key, node);
+    if (key !== null) keyed.set(key, node);
+    else if (plain.has(node.nodeName)) plain.get(node.nodeName).push(node);
+    else plain.set(node.nodeName, [node]);
   }
+  const kept = new Set();
   let place = live.firstChild;
   for (const node of [...next.childNodes]) {
     const key = keyOf(node);
-    let match = null;
-    if (key !== null) {
-      match = keyed.get(key) || null;
-      if (match) keyed.delete(key);
-    } else {
-      const at = plain.findIndex((old) => old.nodeName === node.nodeName);
-      if (at >= 0) match = plain.splice(at, 1)[0];
-    }
-    if (match && match.nodeName === node.nodeName) morph(match, node);
+    let match = key === null ? (plain.get(node.nodeName) || []).shift() : keyed.get(key);
+    if (match && match.nodeName === node.nodeName && !kept.has(match)) morph(match, node);
     else match = node;
+    kept.add(match);
     if (match === place) place = place.nextSibling;
     else live.insertBefore(match, place);
   }
-  for (const old of [...plain, ...keyed.values()]) old.remove();
+  for (const old of [...live.childNodes]) if (!kept.has(old)) old.remove();
 }

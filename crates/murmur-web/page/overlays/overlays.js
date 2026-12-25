@@ -1,0 +1,115 @@
+// Dialogs above the current view. Only one is open at a time.
+//
+// An open dialog is an object with its kind, what was typed in it, and for a
+// question about the PIN the dialog that was open before.
+
+const OVERLAY_WIDTHS = { help: 880, confirm: 420, pair: 420, pin: 420, rename: 420, limits: 420 };
+
+function openOverlay(overlay) {
+  state.overlay = overlay;
+  state.menu = null;
+  focusNext = OVERLAY_FOCUS[overlay.kind](overlay);
+  draw();
+}
+
+const OVERLAY_FOCUS = {
+  help: () => null,
+  finder: () => 'finder',
+  team: (overlay) => (overlay.team ? 'team-filter' : 'team-name'),
+  rename: () => 'machine-name',
+  pair: () => null,
+  limits: () => 'limit-messages',
+  pin: (overlay) => (overlay.purpose === 'set' ? 'pin-new' : 'pin-current'),
+  // The safe choice has the focus, so Enter loses nothing.
+  confirm: () => 'confirm-cancel',
+};
+
+function closeOverlay() {
+  const { overlay } = state;
+  state.overlay = null;
+  if (overlay && overlay.kind === 'pin') cancelPin(overlay);
+  draw();
+}
+
+function overlayView(overlay) {
+  switch (overlay.kind) {
+    case 'help': return helpView();
+    case 'finder': return finderView(overlay);
+    case 'team': return teamView(overlay);
+    case 'rename': return renameView(overlay);
+    case 'pair': return pairView(overlay);
+    case 'pin': return pinView(overlay);
+    case 'limits': return limitsView(overlay);
+    default: return confirmView(overlay);
+  }
+}
+
+let shownOverlay = null;
+let focusBefore = null;
+function drawOverlay() {
+  const dialog = document.getElementById('overlay');
+  const body = document.getElementById('overlay-body');
+  let { overlay } = state;
+  const view = overlay && overlayView(overlay);
+  // What it was about is gone.
+  if (overlay && !view) {
+    state.overlay = null;
+    overlay = null;
+  }
+  if (!overlay) {
+    if (dialog.open) {
+      dialog.close();
+      body.replaceChildren();
+      if (!focusNext && focusBefore && focusBefore.isConnected) focusBefore.focus({ preventScroll: true });
+    }
+    shownOverlay = null;
+    return;
+  }
+  if (shownOverlay !== overlay) body.replaceChildren();
+  shownOverlay = overlay;
+  // The width is that of the contents, as in the window.
+  dialog.style.width = `calc(min(${OVERLAY_WIDTHS[overlay.kind] || 540}px, 100vw - 56px) + 34px)`;
+  show(body, view);
+  if (!dialog.open) {
+    focusBefore = document.activeElement;
+    dialog.showModal();
+  }
+}
+
+// The title of a dialog, with its close button.
+const overlayTitle = (title) => h('header', { class: 'line' },
+  grow(h('h2', { id: 'overlay-title', class: 'cut overlay-title' }, title)),
+  iconButton('X', 'Close', closeOverlay, { tip: 'Close (Escape)' }));
+
+// The buttons at the end of a dialog. The last one is the main one.
+const overlayButtons = (...buttons) => h('div', { class: 'line ends' },
+  button('Cancel', closeOverlay, { id: 'confirm-cancel' }), ...buttons);
+
+// Returns whether the key was used.
+function overlayKey(event) {
+  const { overlay } = state;
+  if (event.key === 'Escape') {
+    closeOverlay();
+    return true;
+  }
+  if (event.key === 'Enter' && overlay.submit && (pressedCommand(event) || isTyping())) {
+    overlay.submit(pressedCommand(event));
+    return true;
+  }
+  if (overlay.kind === 'finder' && isPlain(event) && /^Arrow(Up|Down)$/.test(event.key)) {
+    stepFinder(overlay, event.key === 'ArrowDown' ? 1 : -1);
+    return true;
+  }
+  // The browser would otherwise reload or leave the page behind the dialog.
+  return pressedCommand(event) && 'krdlo'.includes(event.key.toLowerCase());
+}
+
+const overlayDialog = document.getElementById('overlay');
+overlayDialog.addEventListener('cancel', (event) => {
+  event.preventDefault();
+  if (state.overlay) closeOverlay();
+});
+// A click outside the content lands on the dialog itself.
+overlayDialog.addEventListener('pointerdown', (event) => {
+  if (event.target === overlayDialog) closeOverlay();
+});

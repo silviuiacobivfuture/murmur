@@ -1,0 +1,107 @@
+// One message: who wrote it, its text and files, and how far it got.
+
+// Longer texts are cut until they are expanded.
+const EXCERPT = 2500;
+// More recipients than this are summed up by state.
+const LISTED = 4;
+
+function messageView(who, entry) {
+  const { item, message } = entry;
+  const author = authorOf(item, message);
+  // The user's own messages stand out by their background and their name.
+  return h('article', { key: entry.key, class: `message ${author ? '' : 'mine'}`, 'data-message': '' },
+    messageTitle(who, entry, author),
+    message.reply_to && quote(message.reply_to),
+    messageBody(entry),
+    message.attachments.map((file) => h('div', { key: `file ${hex(file.hash)} ${file.name}`, class: 'line file' },
+      icon('PAPERCLIP', 15),
+      button('Save', () => saveFile(file), {
+        icon: 'DOWNLOAD_SIMPLE', small: true, blocked: blocked(), 'aria-label': `Save ${oneLine(file.name, 80)}`,
+      }),
+      word(attachmentLine(file), '', attachmentLine(file)))),
+    messageStates(entry),
+    messageQuestion(entry));
+}
+
+function messageTitle(who, entry, author) {
+  const { item, message } = entry;
+  const time = item.timestamp.millis;
+  const route = messageRoute(who, item, message, author);
+  const reply = () => {
+    const draft = draftFor(who);
+    draft.reply = { id: item.id, start: oneLine(message.text, 80) };
+    talk.drafts.set(who, draft);
+    wantFocus('composer');
+  };
+  return h('div', { class: 'line message-title' },
+    icon(author ? 'ROBOT' : 'USER', 15),
+    grow(h('h2', { class: 'cut strong', 'data-tip': author }, author ? titleOf(author) : 'You'), route && faint(route)),
+    button('Reply', reply, { icon: 'ARROW_BEND_UP_LEFT', look: 'bare', small: true }),
+    h('span', { class: 'faint', 'data-tip': exact(time) }, when(time)));
+}
+
+function messageRoute(who, item, message, author) {
+  const to = receiverOf(message);
+  // An answer to the user is not addressed to the team.
+  if (author && message.team && author === to) return null;
+  if (message.team && !isTeam(who)) return `to @${message.team}`;
+  if (author && !message.team && !isTeam(who) && who !== to) return `to ${titleOf(to)}`;
+  return author ? null : `on ${item.machine}`;
+}
+
+function quote(answered) {
+  const item = log.items.get(idOf(answered));
+  const said = item && (item.event.message || item.event.answer);
+  return h('div', { class: 'line quote' }, icon('ARROW_BEND_UP_LEFT', 13),
+    faint(said ? oneLine(said.text, 120) : 'an earlier message'));
+}
+
+function messageBody({ key, item, message }) {
+  if (!message.text.trim()) return null;
+  const expanded = talk.expanded.has(key);
+  const [body, cut] = expanded ? [message.text, false] : excerpt(message.text, EXCERPT);
+  const toggle = () => {
+    if (expanded) talk.expanded.delete(key);
+    else talk.expanded.add(key);
+    if (item.cut) loadWhole(key);
+    draw();
+  };
+  return [
+    h('p', { key: 'text', class: 'text' }, body),
+    expanded && item.cut && note(item.broken ? 'The rest was not loaded.' : 'Loading the rest'),
+    (cut || expanded || item.cut) && h('div', { key: 'whole', class: 'line' },
+      button(expanded ? 'Show less' : 'Show the whole message', toggle, { small: true })),
+  ];
+}
+
+function messageStates({ key, copies }) {
+  const many = copies.length > LISTED;
+  const each = !many || talk.expanded.has(key);
+  const states = each
+    ? copies.filter((copy) => copy.state).map((copy) => {
+      const mark = look('delivery', copy.state);
+      return badge(mark.icon, copies.length === 1 ? mark.word : `${titleOf(copy.to)}: ${mark.word}`, mark.tone, `${copy.to}. ${mark.about}`);
+    })
+    : countBy(copies.map((copy) => copy.state).filter(Boolean)).map(([name, count]) => {
+      const mark = look('delivery', name);
+      return badge(mark.icon, `${count} ${mark.word.toLowerCase()}`, mark.tone, mark.about);
+    });
+  if (!states.length) return null;
+  const toggle = () => {
+    if (each) talk.expanded.delete(key);
+    else talk.expanded.add(key);
+    draw();
+  };
+  return h('div', { class: 'states' }, states,
+    many && button(each ? 'Show totals' : 'Show each agent', toggle, { small: true, look: 'bare' }));
+}
+
+// The answer can be given where the message is read.
+function messageQuestion({ copies }) {
+  const open = openApprovals().filter((item) =>
+    copies.some((copy) => copy.key === idOf(item.id)) && !isAnswering(item));
+  if (!open.length) return null;
+  return h('div', { key: 'question', class: 'line question' },
+    answerButtons((allow) => open.forEach((item) => decide(item, allow))),
+    faint('Not delivered until you answer'));
+}

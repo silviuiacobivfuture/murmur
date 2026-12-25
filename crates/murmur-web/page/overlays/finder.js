@@ -1,0 +1,77 @@
+// Finds a view, agent or team by typing part of its name.
+
+const FOUND_HEIGHT = 44;
+
+// The purpose is `go`, `write` or `files`, which are then sent.
+const finder = (purpose, files = []) => ({ kind: 'finder', purpose, files, query: '', selected: 0 });
+
+function finderView(overlay) {
+  const { purpose, files } = overlay;
+  const title = { go: 'Go to', write: 'New message', files: `Send ${plural(files.length, 'file', 'files')} to` }[purpose];
+  const hint = purpose === 'go' ? 'View, agent or @team' : 'Agent, agent@machine or @team';
+  const found = find(overlay);
+  overlay.count = found.length;
+  overlay.selected = Math.min(overlay.selected, Math.max(found.length - 1, 0));
+  overlay.submit = () => { if (found[overlay.selected]) choose(overlay, found[overlay.selected]); };
+  return [
+    overlayTitle(title),
+    field('finder', hint, overlay.query, (value) => {
+      overlay.query = value;
+      overlay.selected = 0;
+    }, { icon: 'MAGNIFYING_GLASS', enterkeyhint: 'go' }),
+    found.length
+      ? h('div', { key: 'found', id: 'found', class: 'scroll found' },
+        found.map((target, index) => foundRow(overlay, target, index === overlay.selected)))
+      : note('Nothing has this name. Run /murmur in a Claude Code session to add it as an agent.'),
+  ];
+}
+
+// Entries are { view }, { to } or { clipboard }.
+function find({ purpose, query }) {
+  const found = [];
+  if (purpose === 'go') {
+    found.push(...VIEWS.filter(([view]) => contains(query, view)).map(([view, glyph]) => ({ view, glyph })));
+  }
+  if (purpose === 'files' && contains(query, 'shared clipboard')) found.push({ clipboard: true });
+  const known = recipients().filter((to) => contains(query, to, titleOf(to)));
+  // Somebody who is not listed can still be written to by address.
+  const typed = query.trim().toLowerCase();
+  const isNew = typed.startsWith('@') ? isLabel(typed.slice(1)) : typed.includes('@') && isRecipient(typed);
+  if (isNew && !known.includes(typed)) known.push(typed);
+  return [...found, ...known.map((to) => ({ to }))];
+}
+
+function foundRow(overlay, target, selected) {
+  const [glyph, tone, name, about] = describeFound(target);
+  return row({
+    key: `${target.view || target.to || 'clipboard'}`, height: FOUND_HEIGHT - 2, selected, name: `${name}, ${about}`,
+  }, () => choose(overlay, target), icon(glyph, 17, tone), word(name, 'medium'), faint(about));
+}
+
+function describeFound({ view, glyph, to }) {
+  if (view) return [glyph, 'plain', view, 'View'];
+  if (!to) return ['CLIPBOARD_TEXT', 'plain', 'Shared clipboard', 'Every machine in the session can then save them'];
+  if (isTeam(to)) {
+    const team = teamOf(to);
+    return ['USERS_THREE', 'plain', to, team ? plural(team.members.length, 'agent', 'agents') : 'No team has this name yet'];
+  }
+  const found = agentAt(to);
+  if (!found) return ['ROBOT', 'plain', to, 'Not in the list of agents'];
+  const mark = agentLook(found.machine, found.agent);
+  return [mark.icon, mark.tone, titleOf(to), `${to} · ${mark.word}`];
+}
+
+function choose(overlay, { view, to }) {
+  const { files } = overlay;
+  state.overlay = null;
+  if (view) openView(view);
+  else if (!to) shareFiles(files);
+  else if (files.length) attach(to, files);
+  else openConversation(to);
+}
+
+function stepFinder(overlay, by) {
+  overlay.selected = Math.min(Math.max(overlay.selected + by, 0), overlay.count - 1);
+  reveal('found', FOUND_HEIGHT, overlay.selected);
+  draw();
+}

@@ -1,0 +1,124 @@
+// Everything that was put on the shared clipboard.
+
+const CLIP_HEIGHT = 54;
+// Longer texts are cut in the preview. Copying always takes all of it.
+const PREVIEW = 20000;
+
+const clips = { query: '', selected: null, found: [], foundFor: '' };
+
+function findClips() {
+  const wanted = `${log.version} ${clips.query}`;
+  if (clips.foundFor !== wanted) {
+    clips.foundFor = wanted;
+    clips.found = clips.query.trim() ? sorted.clips.filter((item) =>
+      contains(clips.query, item.machine, ...clipTexts(item))) : sorted.clips;
+  }
+  if (!clips.found.some((item) => item.key === clips.selected)) {
+    clips.selected = clips.found.length ? clips.found[0].key : null;
+  }
+  return clips.found;
+}
+
+const clipTexts = ({ event }) => (event.clip_files ? event.clip_files.map((file) => file.name) : [event.clip_text]);
+const selectedClip = () => clips.found.find((item) => item.key === clips.selected);
+
+function clipboardView() {
+  const found = findClips();
+  const searching = clips.query.trim();
+  const count = searching ? plural(found.length, 'match', 'matches') : plural(found.length, 'item', 'items');
+  // A search covers everything, and a short list is filled up.
+  if (searching || found.length < 30) loadOlder();
+  const split = isSplit();
+  return [
+    header('Clipboard', `${count}${hasOlder() ? '+' : ''}`),
+    line(field('clip-search', 'Search text, file names and machines', clips.query, (value) => { clips.query = value; }, {
+      icon: 'MAGNIFYING_GLASS',
+      onkeydown: (event) => { if (event.key === 'Enter' && !event.isComposing) copyClip(); },
+    }), button('Share files', () => pickFiles(shareFiles), {
+      icon: 'PAPERCLIP', blocked: blocked(), tip: 'Put files on the shared clipboard',
+    })),
+    found.length
+      ? h('div', { key: 'clips', class: `clips ${split ? 'beside' : 'below'}` },
+        longList('clips', CLIP_HEIGHT, found, clipRow), clipPreview(selectedClip()))
+      : noClips(searching),
+  ];
+}
+
+function noClips(searching) {
+  if (!log.loaded) return waitFor('Loading the clipboard history');
+  if (hasOlder() && !log.failure) return waitFor('Searching older items');
+  return searching
+    ? empty('MAGNIFYING_GLASS', 'Nothing matches', 'Try fewer or other words. The search covers text, file names and machine names.')
+    : empty('CLIPBOARD_TEXT', 'Nothing on the shared clipboard yet',
+      'Copy something on a computer with murmur and press Ctrl+Alt+Shift+C to send it to all your machines. It then stays here to copy again.');
+}
+
+function clipRow(item, css) {
+  const select = () => {
+    clips.selected = item.key;
+    draw();
+  };
+  const place = clips.found.indexOf(item);
+  if (place > clips.found.length - 20) loadOlder();
+  const name = clipSummary(item);
+  return row({ key: item.key, height: CLIP_HEIGHT - 2, selected: clips.selected === item.key, name, css, onfocus: select }, select,
+    icon(item.event.clip_files ? 'FILES' : 'TEXT_T', 17),
+    h('span', { class: 'lines grow' }, word(name),
+      faint(`${item.machine} · ${when(item.timestamp.millis)}`)));
+}
+
+function clipSummary({ event }) {
+  if (!event.clip_files) return oneLine(event.clip_text, 120) || '(only spaces)';
+  const [first, ...rest] = event.clip_files;
+  if (!first) return '(no files)';
+  return rest.length ? `${oneLine(first.name, 100)} and ${rest.length} more` : oneLine(first.name, 120);
+}
+
+// While searching, the arrow keys move the selection and Enter copies it.
+function stepClip(by) {
+  const place = clips.found.findIndex((item) => item.key === clips.selected);
+  const next = Math.max(place + by, 0);
+  if (!clips.found[next]) return;
+  clips.selected = clips.found[next].key;
+  reveal('clips', CLIP_HEIGHT, next);
+  draw();
+}
+
+// Returns whether there was a text to copy.
+function copyClip() {
+  let item = selectedClip();
+  if (!item || item.event.clip_text === undefined) return false;
+  const copy = () => copyText(log.items.get(item.key).event.clip_text, 'Copied to your clipboard');
+  if (!item.cut) copy();
+  else {
+    loadWhole(item.key).then(() => {
+      item = log.items.get(item.key);
+      if (item && !item.cut) copy();
+    });
+  }
+  return true;
+}
+
+function clipPreview(item) {
+  const origin = faint(`From ${item.machine}, ${exact(item.timestamp.millis)}`);
+  const files = item.event.clip_files;
+  if (files) {
+    return card({ key: item.key, class: 'preview' }, origin,
+      faint('Files are saved by your browser, usually to Downloads'),
+      h('div', { class: 'scroll' }, files.map((file, index) => [
+        h('div', { key: `line ${index}`, class: 'divider' }),
+        h('div', { key: `file ${index}`, class: 'line file' }, icon('FILE', 17),
+          grow(word(attachmentLine(file), '', attachmentLine(file))),
+          button('Save', () => saveFile(file), {
+            icon: 'DOWNLOAD_SIMPLE', small: true, blocked: blocked(), 'aria-label': `Save ${oneLine(file.name, 80)}`,
+          })),
+      ])));
+  }
+  // Loaded ahead, because browsers allow copying only right after a click.
+  if (item.cut && !item.broken) loadWhole(item.key);
+  const [body, cut] = excerpt(item.event.clip_text, PREVIEW);
+  return card({ key: item.key, class: 'preview' },
+    line(button('Copy', copyClip, { icon: 'COPY', look: 'primary', tip: `${COMMAND}+C, or Enter while searching` }), origin),
+    h('div', { class: 'scroll', tabindex: 0, 'aria-label': 'The copied text' }, h('pre', null, body),
+      (cut || item.cut) && note('Only the start is shown. Copy takes the whole text.')));
+}

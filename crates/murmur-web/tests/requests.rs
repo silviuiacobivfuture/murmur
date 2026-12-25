@@ -92,6 +92,10 @@ async fn everything_else_is_refused_even_when_paired() {
         "set_web",
         "save_file",
         "copy_text",
+        "copy",
+        "password",
+        "reset_pin",
+        "file",
         "enable_agent",
         "subscribe",
         "status",
@@ -111,7 +115,10 @@ async fn everything_else_is_refused_even_when_paired() {
         json!({"to": "docs@laptop", "text": "x", "reply_to": null, "from": {"agent": "docs"}}),
         json!({"agent": {"agent": "docs", "machine": "laptop"}, "request": "leave"}),
     ];
-    for path in ["decide", "policy", "team", "send", "machine", "dismiss"] {
+    for path in [
+        "decide", "policy", "team", "send", "machine", "dismiss", "share", "discard", "remove",
+        "revoke", "page", "limits", "pairing", "unlock", "lock", "pin",
+    ] {
         for body in &smuggled {
             let answer = setup
                 .post(&format!("/api/{path}"), &cookie, &body.to_string())
@@ -138,8 +145,13 @@ async fn long_bodies_are_refused_however_they_are_sent() {
     let setup = setup(0).await;
     let cookie = setup.pair().await;
     let long = "x".repeat(65 * 1024);
-    let declared = setup.post("/api/send", &cookie, &long).await;
+    let declared = setup.post("/api/policy", &cookie, &long).await;
     assert_eq!(declared.status, 413);
+    // A message may be longer.
+    let message = json!({"to": "docs@laptop", "text": "x".repeat(500 * 1024), "reply_to": null});
+    let message = message.to_string();
+    assert_eq!(setup.post("/api/send", &cookie, &message).await.status, 200);
+    let long = "x".repeat(1025 * 1024);
     let host = &setup.host;
     let chunked = format!(
         "POST /api/send HTTP/1.1\r\nHost: {host}\r\nOrigin: http://{host}\r\nCookie: {cookie}\r\nContent-Type: application/json\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n{:x}\r\n{long}\r\n0\r\n\r\n",
@@ -170,8 +182,25 @@ async fn status_and_history_are_passed_on() {
     let page = setup.get("/api/history?limit=2", &cookie).await;
     let items: Vec<murmur_proto::Item> = serde_json::from_slice(&page.body).unwrap();
     assert_eq!(items.len(), 2);
-    assert!(page.text().contains("cut short"));
     assert!(page.body.len() < 12_000);
+    let cut: Value = serde_json::from_slice(&page.body).unwrap();
+    assert_eq!(cut[0]["cut"], true);
+    assert_eq!(cut[1].get("cut"), None);
+    let whole = |sequence| {
+        let time = items[0].timestamp;
+        let author = "01".repeat(32);
+        format!(
+            "/api/item?id={author}.{sequence}&at={}.{}",
+            time.millis, time.counter
+        )
+    };
+    let one: murmur_proto::Item =
+        serde_json::from_slice(&setup.get(&whole(999), &cookie).await.body).unwrap();
+    let murmur_proto::Event::Message(message) = one.event else {
+        panic!("not a message");
+    };
+    assert_eq!(message.text, "é".repeat(9000));
+    assert_eq!(setup.get(&whole(998), &cookie).await.status, 404);
     assert_eq!(
         setup.get("/api/history?before=x", &cookie).await.status,
         400

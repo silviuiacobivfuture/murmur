@@ -16,6 +16,7 @@ hyper-util = { version = "0.1.22", features = ["tokio"] }
 murmur-client.workspace = true
 murmur-core.workspace = true
 murmur-proto.workspace = true
+qrcodegen = "1.8"
 serde.workspace = true
 serde_json.workspace = true
 tempfile = "3"

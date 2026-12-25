@@ -1,0 +1,66 @@
+// Creates a team or adds agents to one.
+
+// `team` is null while creating one.
+const teamEdit = (team) => ({ kind: 'team', team, name: '', filter: '', chosen: [] });
+
+function teamView(overlay) {
+  const typed = overlay.name.trim().replace(/^@+/, '');
+  const problem = overlay.team ? null : teamNameProblem(typed);
+  const { chosen } = overlay;
+  const reason = blocked() || problem || (chosen.length ? null : 'Choose at least one agent');
+  const count = plural(chosen.length, 'agent', 'agents');
+  const label = overlay.team
+    ? (chosen.length ? `Add ${count}` : 'Add')
+    : (chosen.length ? `Create with ${count}` : 'Create team');
+  const submit = () => {
+    if (reason) return;
+    state.overlay = null;
+    const team = overlay.team || typed;
+    // One after the other, so that they are listed in the order of choice.
+    chosen.reduce((before, agent) => before.then(() => act(teamChange(team, agent, true))), Promise.resolve());
+  };
+  // Enter alone must not end a choice that has only begun.
+  overlay.submit = (command) => { if (command) submit(); };
+  return [
+    overlayTitle(overlay.team ? `Add agents to @${overlay.team}` : 'New team'),
+    !overlay.team && field('team-name', 'Team name, such as frontend', overlay.name, (value) => { overlay.name = value; }),
+    problem && typed && h('p', { key: 'wrong', class: 'small warn', role: 'alert' }, problem),
+    field('team-filter', 'Find agents', overlay.filter, (value) => { overlay.filter = value; }, { icon: 'MAGNIFYING_GLASS' }),
+    candidates(overlay),
+    overlayButtons(button(label, submit, { look: 'primary', tip: `${COMMAND}+Enter`, blocked: reason })),
+  ];
+}
+
+const teamChange = (team, agent, member) => ({
+  kind: 'team', team, agent, member, path: 'team', body: { team, agent: address(agent), member },
+});
+
+function teamNameProblem(name) {
+  if (!name) return 'Give the team a name';
+  if (!isLabel(name)) return LABEL_RULE;
+  return teamOf(`@${name}`) ? `@${name} exists already. Add agents to it instead` : null;
+}
+
+function candidates(overlay) {
+  const team = overlay.team && teamOf(`@${overlay.team}`);
+  const members = team ? team.members.map(at) : [];
+  const agents = allAgents().filter((agent) =>
+    !members.includes(agent) && contains(overlay.filter, agent, titleOf(agent)));
+  if (!agents.length) {
+    return h('div', { key: 'none' }, note(overlay.filter.trim()
+      ? 'No other agent has this name.'
+      : 'Every agent is in this team already, or none has joined murmur yet.'));
+  }
+  return h('div', { key: 'candidates', class: 'scroll choices' }, agents.map((agent) => {
+    const chosen = overlay.chosen.includes(agent);
+    const toggle = () => {
+      overlay.chosen = chosen ? overlay.chosen.filter((other) => other !== agent) : [...overlay.chosen, agent];
+      draw();
+    };
+    return row({
+      key: agent, height: null, selected: chosen, name: `${titleOf(agent)}, ${agent}`, 'aria-pressed': String(chosen),
+    }, toggle,
+    icon(chosen ? 'CHECK_SQUARE' : 'SQUARE', 18, chosen ? 'accent' : 'plain'),
+    word(titleOf(agent), 'medium'), faint(agent));
+  }));
+}

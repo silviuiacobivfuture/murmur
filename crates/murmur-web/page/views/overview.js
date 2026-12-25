@@ -1,0 +1,76 @@
+// Machines and what their agents are doing.
+
+const COLUMN = 400;
+
+function overviewView() {
+  const agents = machines().flatMap((machine) => machine.agents.map((agent) => ({ machine, agent })));
+  const working = agents.filter(({ machine, agent }) => machine.online && agent.status === 'working').length;
+  const about = `${plural(agents.length, 'agent', 'agents')} on ${plural(machines().length, 'machine', 'machines')}, ${working} working`;
+  return [
+    header('Overview', about, button('New message', () => openOverlay(finder('write')), {
+      icon: 'PLUS', look: 'primary', tip: 'Alt+N',
+    })),
+    column('overview', null, machineColumns()),
+  ];
+}
+
+// Fills the columns evenly: each card goes to the shortest one.
+function machineColumns() {
+  const count = Math.min(Math.max(Math.floor((viewWidth() + 12) / (COLUMN + 12)), 1), 3);
+  const columns = Array.from({ length: count }, () => ({ height: 0, cards: [] }));
+  for (const machine of machines()) {
+    const shortest = columns.reduce((best, other) => (other.height < best.height ? other : best));
+    shortest.cards.push(machineCard(machine));
+    // Rows have a fixed height, so this is as good as measuring.
+    shortest.height += 103 + (machine.agents.length ? 81 * machine.agents.length : 52);
+  }
+  return h('div', { class: 'columns' }, columns.map(({ cards }) => h('div', null, cards)));
+}
+
+function machineCard(machine) {
+  const help = `No agents yet. Run /murmur in a Claude Code session on ${machine.is_this ? 'this' : 'that'} machine to add it.`;
+  return card({ key: hex(machine.id), class: 'machine', 'aria-label': machine.name },
+    line(icon(machine.is_this ? 'DESKTOP' : 'LAPTOP', 20),
+      grow(heading(machine.name, machine.name)),
+      iconButton('PENCIL_SIMPLE', `Rename ${machine.name}`, () => openOverlay(rename(machine)), { tip: 'Rename this machine' }),
+      machine.online
+        ? badge('CHECK_CIRCLE', 'Online', 'good')
+        : badge('WIFI_SLASH', 'Unreachable', 'bad')),
+    h('p', { class: 'faint cut facts' }, machineFacts(machine)),
+    machine.agents.length
+      ? machine.agents.map((agent) => [h('div', { key: `line ${agent.name}`, class: 'divider' }), agentRow(machine, agent)])
+      : [divider(), note(help)]);
+}
+
+function machineFacts(machine) {
+  const facts = [];
+  if (machine.is_this) facts.push('Serves this page');
+  else if (!machine.online) facts.push('Reconnects by itself');
+  else if (machine.round_trip_micros !== null) facts.push(`Latency ${latency(machine.round_trip_micros)}`);
+  if (machine.queued) facts.push(`${plural(machine.queued, 'message', 'messages')} queued for it`);
+  return facts.join(' · ') || 'Latency not measured yet';
+}
+
+function agentRow(machine, agent) {
+  const to = `${agent.name}@${machine.name}`;
+  const title = titleOfAgent(agent);
+  const mark = agentLook(machine, agent);
+  const policy = look('policy', agent.policy.policy);
+  const activity = oneLine(agent.activity, 200) || (agent.status === 'working' ? 'Working' : 'Nothing to report');
+  const inTeams = teams().filter((team) => team.members.some((member) => at(member) === to)).map((team) => `@${team.name}`);
+  const tip = [
+    activity,
+    `Folder: ${oneLine(agent.folder, 200)}`,
+    inTeams.length && `Teams: ${inTeams.join(', ')}`,
+    'Press Enter or click to write to it',
+  ].filter(Boolean).join('\n');
+  return row({ key: to, height: 72, bleed: true, name: `${title}, ${to}, ${mark.word}`, tip, drop: to },
+    () => openConversation(to),
+    icon(mark.icon, 18, mark.tone, mark.word),
+    h('span', { class: 'lines grow' },
+      word(title, 'medium'), faint(to),
+      h('span', { class: 'line doing' },
+        h('span', { class: `small medium ${mark.tone}` }, `${mark.word} for ${span(agent.since)}`),
+        word(`· ${activity}`, 'small soft'))),
+    badge(policy.icon, policy.word, policy.tone, `${policy.about} This is ${SOURCES[agent.policy.source]}.`));
+}

@@ -1,5 +1,6 @@
 //! Serves the page against a fake daemon, to work on its design. Prints a
-//! pairing link, then reads commands such as `approval` or `pause`.
+//! pairing link, then reads commands such as `approval` or `pause`. `load <file>`
+//! shows a status and history from a file.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 #[path = "../tests/common/mod.rs"]
@@ -62,6 +63,26 @@ async fn main() {
                     why: "it left the tailnet 5 hours ago".into(),
                     fix: "wake it, or run `murmur doctor` there".into(),
                 });
+            }
+            "pin" => {
+                let mut world = world.lock().unwrap();
+                world.pin = Some("1234".into());
+                world.status.pin_set = true;
+            }
+            "refuse" => {
+                world.lock().unwrap().refuse = Some(Failure {
+                    code: "engine.disk_full".into(),
+                    message: "the disk is full".into(),
+                    why: "0 bytes are free".into(),
+                    fix: "free some space".into(),
+                });
+            }
+            load if load.starts_with("load ") => {
+                // A status and a history, as the daemon writes them.
+                let text = std::fs::read_to_string(&load[5..]).unwrap();
+                let (status, history) = serde_json::from_str(&text).unwrap();
+                let mut world = world.lock().unwrap();
+                (world.status, world.history) = (status, history);
             }
             "empty" => {
                 let status = &mut world.lock().unwrap().status;

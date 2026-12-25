@@ -1,0 +1,42 @@
+// The question whether a message may be delivered. It is on every page, since
+// agents stand still until it is answered.
+
+function decide(item, allow) {
+  const message = messageOf(item);
+  act({
+    kind: 'decide', path: 'decide', body: { message: item.id, allow },
+    change: { change: 'decide', message: idOf(item.id), machine: hex(message.machine), allow, from: writerOf(item) },
+  });
+}
+
+function isAnswering(item) {
+  const key = idOf(item.id);
+  return Boolean(waitingAnswer(key))
+    || isPending((action) => action.kind === 'decide' && action.change.message === key);
+}
+
+function writerOf(item) {
+  const author = authorOf(item, messageOf(item));
+  return author ? titleOf(author) : `the user on ${item.machine}`;
+}
+
+// The oldest open question, above every page but the one that lists them all.
+function waitingBar() {
+  if (state.view === 'Approvals') return null;
+  const [item, ...more] = openApprovals().filter((other) => !isAnswering(other));
+  if (!item) return null;
+  const message = messageOf(item);
+  const to = receiverOf(message);
+  const question = `Allow ${writerOf(item)} on ${item.machine} to message ${titleOf(to)} on ${address(to).machine}?`;
+  return h('section', { key: `waiting ${idOf(item.id)}`, class: 'notice warn', 'aria-label': 'Approval' },
+    h('div', { class: 'line notice-line' }, icon('BELL_RINGING', 18, 'warn'), h('h2', { class: 'cut strong', 'data-tip': question }, question)),
+    note(oneLine(message.text, 300).trim() || '(no text)'),
+    h('div', { class: 'line' }, answerButtons((allow) => decide(item, allow)),
+      grow(faint('Not delivered until you answer')),
+      button(more.length ? `${more.length} more` : 'Details', () => openView('Approvals'), { look: 'bare' })));
+}
+
+const answerButtons = (answer, reason = blocked()) => [
+  button('Allow', () => answer(true), { icon: 'CHECK', look: 'primary', blocked: reason }),
+  button('Deny', () => answer(false), { icon: 'X', look: 'danger', blocked: reason }),
+];

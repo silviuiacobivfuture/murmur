@@ -354,5 +354,9 @@ pub fn world() -> World {
         },
         history,
         asked: Vec::new(),
+        pin: None,
+        storage: super::storage(),
+        taken: Vec::new(),
+        refuse: None,
     }
 }

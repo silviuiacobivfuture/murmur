@@ -1,0 +1,114 @@
+// Buttons, fields and rows. Each explains itself: by a word, a tooltip, and the
+// reason when it cannot be used.
+
+// Options: icon, look (primary, danger or bare), small, tip, blocked (why it
+// cannot be used now), bareIcon (no visible word), id, key and more attributes.
+function button(label, onclick, options = {}) {
+  const { icon: glyph, look: kind = '', small, tip, blocked: reason, bareIcon, ...more } = options;
+  const about = reason || (bareIcon ? tip || label : tip);
+  return h('button', {
+    type: 'button',
+    class: `button ${kind} ${small ? 'small' : ''} ${bareIcon ? 'only' : ''}`,
+    'aria-label': bareIcon ? label : null,
+    // It stays reachable, so that the reason can be read.
+    'aria-disabled': reason ? 'true' : null,
+    'aria-description': about && about !== label ? about : null,
+    'data-tip': about || null,
+    'data-why': reason ? '' : null,
+    onclick: reason ? null : onclick,
+    ...more,
+  }, glyph && icon(glyph, small ? 15 : 16, 'own'), !bareIcon && h('span', { class: 'cut' }, label));
+}
+
+const iconButton = (glyph, name, onclick, options) =>
+  button(name, onclick, { icon: glyph, look: 'bare', bareIcon: true, ...options });
+
+// A clickable line in a list, as wide as the list. Options: key, height,
+// selected, bleed, name (for screen readers), tip, drop and css.
+function row(options, onclick, ...kids) {
+  const { height, selected, bleed, name, tip, drop, css, ...more } = options;
+  return h('button', {
+    type: 'button',
+    class: `row ${selected ? 'selected' : ''} ${bleed ? 'bleed' : ''} ${drop && state.drag.target === drop ? 'target' : ''}`,
+    'aria-label': name,
+    'aria-current': selected ? 'true' : null,
+    'data-tip': tip,
+    'data-drop': drop,
+    css: { height: `${height}px`, ...css },
+    onclick,
+    ...more,
+  }, ...kids);
+}
+
+// A one-line text field. The hint also names it for screen readers.
+function field(id, hint, value, oninput, options = {}) {
+  const { icon: glyph, ...more } = options;
+  return h('label', { key: id, class: 'well field' }, glyph && icon(glyph, 15),
+    h('input', {
+      id, type: 'text', placeholder: hint, 'aria-label': hint, value,
+      autocomplete: 'off', autocapitalize: 'none', spellcheck: 'false', enterkeyhint: 'done',
+      oninput: (event) => {
+        oninput(event.target.value);
+        draw();
+      },
+      ...more,
+    }));
+}
+
+// One choice out of a few, all visible: a list of value, icon and name.
+function segmented(name, options, current, choose) {
+  const move = (event) => {
+    const by = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key];
+    if (!by) return;
+    event.preventDefault();
+    const place = options.findIndex(([value]) => value === current);
+    const [next] = options[(place + by + options.length) % options.length];
+    choose(next);
+    wantFocus(`${name}-${next}`);
+  };
+  return h('div', { class: 'segments', role: 'radiogroup', 'aria-label': name, onkeydown: move },
+    options.map(([value, glyph, label]) => h('button', {
+      type: 'button', id: `${name}-${value}`, class: `segment ${value === current ? 'selected' : ''}`,
+      role: 'radio', 'aria-checked': String(value === current), tabindex: value === current ? 0 : -1,
+      onclick: () => choose(value),
+      // The mark shows the choice without relying on its colour.
+    }, icon(value === current ? 'CHECK' : glyph, 15, 'own'), label)));
+}
+
+// A list of rows of one height that can be very long: only the visible ones
+// exist. `item` gets an entry and the place for its row.
+function longList(id, height, items, item) {
+  const live = document.getElementById(id);
+  const top = live ? live.scrollTop : 0;
+  const visible = live ? live.clientHeight : innerHeight;
+  const first = Math.max(0, Math.floor(top / height) - 6);
+  const last = Math.min(items.length, Math.ceil((top + visible) / height) + 6);
+  return h('div', { key: id, id, class: 'scroll long', onscroll: draw },
+    h('div', { class: 'tall', css: { height: `${items.length * height}px` } },
+      items.slice(first, last).map((entry, index) =>
+        item(entry, { top: `${(first + index) * height}px` }))));
+}
+
+// Scrolls a long list so that an entry can be seen. It exists only after that.
+function reveal(id, height, index) {
+  const live = document.getElementById(id);
+  if (!live || index < 0) return;
+  const top = index * height;
+  if (top < live.scrollTop) live.scrollTop = top;
+  else if (top + height > live.scrollTop + live.clientHeight) live.scrollTop = top + height - live.clientHeight;
+}
+
+let focusNext = null;
+// Gives the focus to an element once it has been drawn.
+function wantFocus(id) {
+  focusNext = id;
+  draw();
+}
+
+function giveFocus() {
+  if (!focusNext) return;
+  const element = document.getElementById(focusNext);
+  focusNext = null;
+  // Where the keyboard is must be seen, also after a click opened a dialog.
+  if (element) element.focus({ focusVisible: true });
+}

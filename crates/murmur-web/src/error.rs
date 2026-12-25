@@ -24,9 +24,15 @@ pub enum WebError {
     WrongOrigin,
     NotOffered,
     Invalid(String),
-    TooLarge,
+    /// Holds the limit in bytes.
+    TooLarge(u64),
     TooSlow,
     Busy,
+    /// There is no room for the file on this machine's disk.
+    NoRoom,
+    /// An uploaded file that is not here, or not this phone's.
+    UnknownUpload,
+    UnknownItem,
     Daemon(ClientError),
 }
 
@@ -63,9 +69,12 @@ impl fmt::Display for WebError {
             Self::WrongOrigin => "the request came from another page",
             Self::NotOffered => "the mobile page does not offer this",
             Self::Invalid(_) => "the request could not be understood",
-            Self::TooLarge => "the message is too long to send from the page",
+            Self::TooLarge(_) => "this is too large to send from the page",
             Self::TooSlow => "the request took too long",
             Self::Busy => "too much is open at once",
+            Self::NoRoom => "there is no room for this file",
+            Self::UnknownUpload => "the uploaded file is not here any more",
+            Self::UnknownItem => "this entry is not here any more",
             Self::Daemon(error) => return error.fmt(f),
         })
     }
@@ -90,9 +99,12 @@ impl Diagnostic for WebError {
             Self::WrongOrigin => "web.wrong_origin",
             Self::NotOffered => "web.not_offered",
             Self::Invalid(_) => "web.invalid",
-            Self::TooLarge => "web.too_large",
+            Self::TooLarge(_) => "web.too_large",
             Self::TooSlow => "web.too_slow",
             Self::Busy => "web.busy",
+            Self::NoRoom => "web.no_room",
+            Self::UnknownUpload => "web.unknown_upload",
+            Self::UnknownItem => "web.unknown_item",
             Self::Daemon(error) => error.code(),
         }
     }
@@ -112,10 +124,15 @@ impl Diagnostic for WebError {
             }
             Self::WrongHost => "only this machine's tailnet address and name are accepted",
             Self::WrongOrigin => "only murmur's own page may ask for changes",
-            Self::NotOffered => "setup, passwords and membership can only be changed on a computer",
-            Self::TooLarge => "the limit is 64 KB",
+            Self::NotOffered => {
+                "setup, the session password and leaving can only be done on a computer"
+            }
+            Self::TooLarge(limit) => return format!("the limit is {}", size(*limit)),
             Self::TooSlow => "the connection is slow, or the daemon is busy",
-            Self::Busy => "the page limits open connections and downloads",
+            Self::Busy => "the page limits open connections, uploads and downloads",
+            Self::NoRoom => "the computer's disk is almost full",
+            Self::UnknownUpload => "uploads are deleted after an hour, and when the page restarts",
+            Self::UnknownItem => "it was deleted to keep within the storage limits",
             Self::Daemon(error) => return error.why(),
         }
         .into()
@@ -138,11 +155,22 @@ impl Diagnostic for WebError {
             Self::WrongOrigin => "open the page itself and try there",
             Self::NotOffered => "use murmur on the computer",
             Self::Invalid(_) => "reload the page",
-            Self::TooLarge => "shorten it, or send it from a computer",
+            Self::TooLarge(_) => "make it smaller, or send it from a computer",
             Self::TooSlow => "try again",
-            Self::Busy => "close other murmur tabs, then try again",
+            Self::Busy => "wait for other files, or close other murmur tabs, then try again",
+            Self::NoRoom => "free some space on the computer, then try again",
+            Self::UnknownUpload => "send it again",
+            Self::UnknownItem => "look for it on another machine",
             Self::Daemon(error) => return error.fix(),
         }
         .into()
+    }
+}
+
+fn size(bytes: u64) -> String {
+    match bytes >> 20 {
+        0 => format!("{} KB", bytes >> 10),
+        megabytes @ 1..1024 => format!("{megabytes} MB"),
+        megabytes => format!("{} GB", megabytes >> 10),
     }
 }

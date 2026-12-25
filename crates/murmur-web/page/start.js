@@ -11,93 +11,104 @@ function draw() {
 }
 
 function render() {
-  const ready = state.phase === 'ready';
-  const waiting = ready ? unanswered(state.status).length : 0;
+  const inside = state.phase !== 'unpaired' && !welcome.code;
+  const waiting = inside ? waitingIn('Approvals') : 0;
   document.title = waiting ? `(${waiting}) murmur` : 'murmur';
-  show(document.getElementById('top'), topBar(ready));
-  show(document.getElementById('main'), mainView());
-  show(document.getElementById('tabs'), ready && [tab('now', 'Now', waiting), tab('log', 'Log', 0)]);
-  drawSheet();
+  document.body.className = inside ? '' : 'outside';
+  const before = noteScroll();
+  show(document.getElementById('side'), inside && navigation());
+  show(document.getElementById('main'), inside
+    ? [problems(), waitingBar(), h('div', { key: state.view, class: 'view' }, currentView())]
+    : welcomeView());
+  show(document.getElementById('status'), inside && statusLine());
+  fitComposer();
+  keepScroll(before);
+  drawOverlay();
+  drawMenu();
+  dropHint();
+  giveFocus();
+  if (tip.over && !tip.over.isConnected) hideTip();
+  guardBack();
 }
 
-function topBar(ready) {
-  // Connected to the server, but the server has nothing current to say.
-  const old = state.link === 'live' && state.failure;
-  const words = {
-    live: 'Live',
-    connecting: 'Connecting…',
-    lost: state.heard ? `Reconnecting. Last heard ${ago(state.heard + state.skew)}` : 'Reconnecting…',
-  };
-  return [
-    h('span', { class: 'brand' }, (ready && state.status.session) || 'murmur'),
-    state.phase !== 'unpaired' && !state.code && h('span', { class: `link ${old ? 'lost' : state.link}` }, old ? 'Out of date' : words[state.link]),
-  ];
+function currentView() {
+  if (!state.status) {
+    return state.connection === 'offline'
+      ? empty('PLUGS', 'The computer is not answering',
+        'Everything here comes from it. Follow the fix above; this page connects by itself as soon as murmur answers.')
+      : waitFor('Connecting to the murmur daemon');
+  }
+  if (!state.status.session) {
+    return empty('LAPTOP', 'This machine is not in a session yet',
+      'A session connects your machines and their agents. Run `murmur setup` in a terminal on it to create or join one. This page then fills in by itself.');
+  }
+  return {
+    Overview: overviewView,
+    Conversations: conversationsView,
+    Clipboard: clipboardView,
+    Transfers: transfersView,
+    Teams: teamsView,
+    Approvals: approvalsView,
+    Settings: settingsView,
+  }[state.view]();
 }
 
-function mainView() {
-  if (state.phase === 'unpaired' || state.code) return pairView();
-  const trouble = state.failure && h('div', { key: 'trouble', class: 'trouble', role: 'alert' },
-    failureBox(state.failure),
-    h('button', { class: 'plain wide', onclick: retryNow }, 'Try again now'));
-  if (state.phase === 'loading') return trouble || h('p', { class: 'opening' }, 'Checking on your machines…');
-  const view = state.tab === 'now' ? nowView() : logView();
-  // What was last heard stays readable, but is marked as old.
-  view.classList.toggle('stale', Boolean(state.failure));
-  return [trouble, view];
-}
+// The back button or gesture closes what was opened last. The browser's history
+// has one extra entry for it, as long as there is something to go back from.
+const trail = [];
+let guarded = Boolean(history.state && history.state.guard);
+const isAlone = () => state.view === 'Conversations' && !isSplit() && talk.selected;
+const canGoBack = () => state.phase === 'ready' && Boolean(state.overlay || state.menu || isAlone() || trail.length);
 
-function retryNow() {
-  delay = 1000;
-  tell('Trying again…');
-  reconnect();
-}
-
-function tab(name, label, count) {
-  return h('button', {
-    key: name,
-    'aria-current': state.tab === name ? 'page' : null,
-    onclick: () => {
-      if (state.tab === name) window.scrollTo({ top: 0 });
-      state.tab = name;
-      window.scrollTo(0, 0);
-      if (name === 'log' && (!state.history.loaded || state.history.stale)) loadHistory();
-      draw();
-    },
-  }, label, count > 0 && h('span', { class: 'count' }, count, h('span', { class: 'hidden' }, ' waiting')));
+function guardBack() {
+  if (guarded || !canGoBack()) return;
+  history.pushState({ guard: true }, '');
+  guarded = true;
 }
 
 window.addEventListener('popstate', (event) => {
-  state.sheet = (event.state && event.state.sheet) || null;
+  const was = guarded;
+  guarded = Boolean(event.state && event.state.guard);
+  // Opening a pairing link here is no way back.
+  if (guarded || !was) return;
+  if (!canGoBack()) {
+    history.back();
+    return;
+  }
+  if (state.overlay) closeOverlay();
+  else if (state.menu) closeMenu();
+  else if (isAlone()) talk.selected = null;
+  else state.view = trail.pop();
   draw();
 });
+
 window.addEventListener('hashchange', () => {
   takeCode();
   draw();
 });
 window.addEventListener('resize', draw);
-window.addEventListener('online', () => { if (state.link === 'lost') retryNow(); });
+window.addEventListener('online', () => { if (!isOnline()) retryNow(); });
+window.addEventListener('beforeunload', (event) => {
+  // The browser asks in its own words whether to leave.
+  if (state.phase === 'ready' && unsentDrafts()) event.preventDefault();
+});
+document.addEventListener('keydown', onKey);
 document.addEventListener('visibilitychange', () => {
   if (document.hidden || state.phase === 'unpaired') return;
   if (Date.now() - beat > 20000) reconnect();
   draw();
 });
-
-const sheet = document.getElementById('sheet');
-sheet.addEventListener('cancel', (event) => {
-  event.preventDefault();
-  history.back();
-});
-// A tap outside the content lands on the dialog itself.
-sheet.addEventListener('click', (event) => { if (event.target === sheet) history.back(); });
+isTouch.addEventListener('change', draw);
 
 setInterval(() => {
   checkLink();
   if (!document.hidden) draw();
-}, 5000);
+}, 10000);
 // A safety net, in case an update was missed.
-setInterval(() => { if (!document.hidden && state.phase === 'ready' && state.link === 'live') load(); }, 60000);
+setInterval(() => { if (!document.hidden && state.phase === 'ready' && isOnline()) load(); }, 60000);
 
-if (history.state) history.replaceState(null, '');
+loadPrefs();
+watchDrag();
 takeCode();
 draw();
-if (!state.code) reconnect();
+if (!welcome.code) reconnect();

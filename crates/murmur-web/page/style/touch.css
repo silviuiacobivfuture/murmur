@@ -1,0 +1,44 @@
+/* The same page for fingers: everything that can be pressed is at least 44
+   pixels high, and lines that would not fit continue below. */
+
+@media (max-width: 819px) {
+  body { grid-template-columns: 56px minmax(0, 1fr); }
+  .views .row { justify-content: center; overflow: visible; }
+  .views .count { position: absolute; top: 1px; right: 1px; min-width: 16px; height: 16px; padding: 0 3px; font-size: 10px; line-height: 16px; }
+}
+
+@media (max-width: 600px) {
+  .wraps { flex-wrap: wrap; }
+  /* The name gets the first line for itself. */
+  .wraps > .grow { flex: 1 0 70%; max-width: 100%; }
+  .member.wraps > .grow { flex-basis: 100%; }
+  .notice .strong, dialog .overlay-title { white-space: normal; }
+  .notice .note { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+  /* The question says it already, and there is no room for more words. */
+  .notice .line > .grow > .faint { display: none; }
+  .member.wraps { padding: 4px 0; }
+  .member.wraps .menu-button { flex: 1; }
+  /* Who asks, and for whom, must be readable before it is allowed. */
+  .party > .grow { flex-wrap: wrap; gap: 2px 8px; }
+  .party .cut { white-space: normal; overflow-wrap: anywhere; }
+  .party { align-items: flex-start; }
+  #main { padding: 10px 8px 8px 10px; }
+  .notice { padding: 8px 10px; }
+  .head > .grow { gap: 8px; }
+}
+
+@media (pointer: coarse), (max-width: 600px) {
+  body { grid-template-rows: minmax(0, 1fr) calc(44px + env(safe-area-inset-bottom)); }
+  #status { padding-bottom: env(safe-area-inset-bottom); }
+  #side { padding: 8px 6px; }
+  .views .row { height: 44px; }
+  .button, .button.small, .segment, .field { height: 44px; min-width: 44px; }
+  .button.small { padding: 0 11px; }
+  .choices .row { height: 44px; }
+  .found .row { height: 44px !important; }
+  .composer textarea { min-height: 44px; }
+  .choice { padding: 10px 8px; }
+  /* Smaller text makes phones zoom into a field. */
+  input, textarea { font-size: 16px; }
+  .approval .well, .messages, .preview .scroll { -webkit-overflow-scrolling: touch; }
+}

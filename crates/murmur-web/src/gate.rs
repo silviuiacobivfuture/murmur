@@ -100,14 +100,15 @@ impl Gate {
     }
 }
 
-pub(crate) fn require_json(headers: &HeaderMap) -> Result<(), WebError> {
-    let is_json = single(headers, &CONTENT_TYPE)
+/// Both kinds in use are ones that a form on another site cannot send.
+pub(crate) fn require(headers: &HeaderMap, kind: &str) -> Result<(), WebError> {
+    let is_right = single(headers, &CONTENT_TYPE)
         .and_then(|value| value.split(';').next())
-        .is_some_and(|kind| kind.trim().eq_ignore_ascii_case("application/json"));
-    if is_json {
+        .is_some_and(|given| given.trim().eq_ignore_ascii_case(kind));
+    if is_right {
         Ok(())
     } else {
-        Err(WebError::Invalid("the body must be JSON".into()))
+        Err(WebError::Invalid(format!("the body must be {kind}")))
     }
 }
 

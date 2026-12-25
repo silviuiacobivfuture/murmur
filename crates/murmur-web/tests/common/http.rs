@@ -75,6 +75,20 @@ impl Setup {
         exchange(&self.host, request.as_bytes()).await
     }
 
+    /// Sends a file as the page does.
+    pub async fn upload(&self, cookie: &str, name: &str, content: &[u8]) -> Answer {
+        let host = &self.host;
+        let mut request = format!(
+            "POST /api/upload?name={name} HTTP/1.1\r\nHost: {host}\r\nOrigin: http://{host}\r\n\
+             Cookie: {cookie}\r\nContent-Type: application/octet-stream\r\n\
+             Content-Length: {}\r\nConnection: close\r\n\r\n",
+            content.len()
+        )
+        .into_bytes();
+        request.extend(content);
+        exchange(host, &request).await
+    }
+
     pub fn code(&self) -> String {
         let url = self.server.pair_phone().unwrap().url;
         url.split_once("/#pair=").unwrap().1.to_owned()

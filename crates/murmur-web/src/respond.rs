@@ -21,7 +21,7 @@ pub(crate) type Response = hyper::Response<Body>;
 
 /// Only this server's own files, and no way to turn text into code or markup.
 const POLICY: &str = "default-src 'none'; script-src 'self'; style-src 'self'; \
-    img-src 'self'; connect-src 'self'; manifest-src 'self'; base-uri 'none'; \
+    img-src 'self'; font-src 'self'; connect-src 'self'; manifest-src 'self'; base-uri 'none'; \
     form-action 'none'; frame-ancestors 'none'; \
     require-trusted-types-for 'script'; trusted-types 'none'";
 
@@ -31,12 +31,22 @@ pub(crate) fn protect(headers: &mut HeaderMap) {
         (CONTENT_SECURITY_POLICY, POLICY),
         (X_CONTENT_TYPE_OPTIONS, "nosniff"),
         (REFERRER_POLICY, "no-referrer"),
-        (CACHE_CONTROL, "no-store"),
         (X_FRAME_OPTIONS, "DENY"),
         (RESOURCE_POLICY, "same-origin"),
     ] {
         headers.insert(name, HeaderValue::from_static(value));
     }
+    // Only the font may be kept, and it says so itself.
+    headers
+        .entry(CACHE_CONTROL)
+        .or_insert(HeaderValue::from_static("no-store"));
+}
+
+/// Lets the browser keep a file that is the same for everybody.
+pub(crate) fn cached(mut response: Response) -> Response {
+    let week = HeaderValue::from_static("private, max-age=604800");
+    response.headers_mut().insert(CACHE_CONTROL, week);
+    response
 }
 
 pub(crate) fn bytes(kind: &'static str, content: impl Into<Bytes>) -> Response {
@@ -81,11 +91,14 @@ fn status(error: &WebError) -> StatusCode {
     match error {
         WebError::NotPaired => StatusCode::UNAUTHORIZED,
         WebError::BadCode | WebError::WrongHost | WebError::WrongOrigin => StatusCode::FORBIDDEN,
-        WebError::NotOffered => StatusCode::NOT_FOUND,
+        WebError::NotOffered | WebError::UnknownItem => StatusCode::NOT_FOUND,
         WebError::Invalid(_) => StatusCode::BAD_REQUEST,
-        WebError::TooLarge => StatusCode::PAYLOAD_TOO_LARGE,
+        WebError::TooLarge(_) => StatusCode::PAYLOAD_TOO_LARGE,
         WebError::Throttled { .. } | WebError::Busy => StatusCode::TOO_MANY_REQUESTS,
-        WebError::TooManyPhones | WebError::Daemon(ClientError::Refused(_)) => StatusCode::CONFLICT,
+        WebError::TooManyPhones
+        | WebError::UnknownUpload
+        | WebError::Daemon(ClientError::Refused(_)) => StatusCode::CONFLICT,
+        WebError::NoRoom => StatusCode::INSUFFICIENT_STORAGE,
         WebError::Daemon(_) | WebError::TooSlow => StatusCode::SERVICE_UNAVAILABLE,
         _ => StatusCode::INTERNAL_SERVER_ERROR,
     }
