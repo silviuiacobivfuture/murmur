@@ -11,6 +11,7 @@ use crate::{
     action::{Action, Notices},
     control, icons, kit,
     link::{Link, Update},
+    loaded::Loaded,
     model::{Follow, Model},
     names::Renames,
     overlays::{Overlay, finder::Finder},
@@ -85,6 +86,7 @@ pub struct App {
     pub(crate) link: Link,
     pub(crate) model: Model,
     pub(crate) pending: HashMap<u64, Pending>,
+    pub(crate) loaded: Loaded,
     pub(crate) notices: Notices,
     pub(crate) view: View,
     pub(crate) overlay: Option<Overlay>,
@@ -109,6 +111,7 @@ impl App {
             link: Link::start(options.socket.clone(), ctx.clone())?,
             model: Model::new(),
             pending: HashMap::new(),
+            loaded: Loaded::default(),
             notices: Notices::default(),
             view: View::Overview,
             overlay: None,
@@ -129,10 +132,12 @@ impl App {
 
     /// Takes everything the background thread has delivered. Also runs while
     /// the window is hidden.
-    pub fn update(&mut self) {
+    pub fn update(&mut self, ctx: &egui::Context) {
         while let Some(update) = self.link.next() {
             if let Update::Answer { id, result } = update {
-                self.answered(id, *result);
+                if let Some(result) = self.loaded.answered(ctx, id, *result) {
+                    self.answered(id, result);
+                }
                 continue;
             }
             match self.model.apply(update) {
@@ -169,7 +174,7 @@ impl App {
     }
 
     pub fn ui(&mut self, ui: &mut Ui) {
-        self.update();
+        self.update(ui.ctx());
         self.note_input(ui.ctx());
         self.watch_drag(ui.ctx());
         let already_open = self.overlay.is_some();
@@ -183,6 +188,7 @@ impl App {
             ui.ctx().request_repaint();
         }
         self.finish_drop(ui.ctx());
+        self.loaded.ask(&mut self.link);
         self.typing = ui.ctx().text_edit_focused();
         // Durations on screen are in minutes, so this keeps them right.
         ui.ctx().request_repaint_after(Duration::from_secs(30));

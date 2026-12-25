@@ -94,10 +94,10 @@ pub struct FileLimits {
 
 impl Default for FileLimits {
     fn default() -> Self {
-        const GIB: u64 = 1024 * 1024 * 1024;
+        const GB: u64 = 1_000_000_000;
         Self {
-            space: 10 * GIB,
-            automatic: GIB,
+            space: 10 * GB,
+            automatic: GB,
         }
     }
 }
@@ -199,6 +199,9 @@ pub struct Transfer {
     pub done: u64,
     pub total: u64,
     pub failed: bool,
+    /// The file, if it is a picture that `Request::Preview` may show.
+    #[serde(default)]
+    pub picture: Option<[u8; 32]>,
 }
 
 /// A session on another machine that can be joined.

@@ -107,6 +107,7 @@ pub fn event(n: u64, author: (u8, &str), minutes: u64, event: Event) -> Item {
 
 pub fn transfer(done: u64) -> Transfer {
     Transfer {
+        picture: None,
         id: 71,
         direction: Direction::Receiving,
         what: Moving::File,

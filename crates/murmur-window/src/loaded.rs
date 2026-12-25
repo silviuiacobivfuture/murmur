@@ -1,0 +1,211 @@
+//! What views show but the status does not hold: small pictures and the use of
+//! storage. A view only says what it would like to show. It is asked for after
+//! the frame, a few at a time.
+
+use std::{
+    cell::{Cell, RefCell},
+    collections::HashMap,
+    time::{Duration, Instant},
+};
+
+use base64::{Engine as _, prelude::BASE64_STANDARD};
+use eframe::egui::{
+    self, ColorImage, CornerRadius, Image, Response, TextureHandle, TextureOptions, Ui, Vec2, load,
+};
+use image::imageops;
+use murmur_proto::{Attachment, Failure, Reply, Request, Storage};
+
+use crate::{link::Link, text};
+
+type Hash = [u8; 32];
+
+const AT_ONCE: usize = 4;
+/// Pixels of the longer side of the smallest copies, for lists.
+const TINY: u32 = 72;
+/// How many are kept, because each uses up to 4 MB or 20 kB of memory.
+const MAX_LARGE: usize = 12;
+const MAX_TINY: usize = 400;
+/// The machine that has the file may be back by then.
+const RETRY: Duration = Duration::from_secs(30);
+
+const OUTDATED: Duration = Duration::from_secs(60);
+
+enum Known {
+    Here {
+        tiny: TextureHandle,
+        large: Option<TextureHandle>,
+        used: Cell<Instant>,
+    },
+    /// Not a picture murmur can show.
+    Never,
+    Failed(Instant),
+}
+
+enum Asked {
+    Picture(Hash),
+    Storage,
+}
+
+#[derive(Default)]
+pub struct Loaded {
+    asked: HashMap<u64, Asked>,
+    known: HashMap<Hash, Known>,
+    wanted: RefCell<Vec<Hash>>,
+    storage: Option<Result<Storage, Failure>>,
+    wants_storage: Cell<bool>,
+    storage_at: Option<Instant>,
+}
+
+impl Loaded {
+    /// Shows a file within `room`, once it is here, if it is a picture.
+    pub fn file(&self, ui: &mut Ui, file: &Attachment, room: Vec2) -> Option<Response> {
+        let is_picture = file.media_type.starts_with("image/");
+        let shown = is_picture.then(|| self.picture(ui, &file.hash, &file.name, room))?;
+        shown
+    }
+
+    pub fn picture(&self, ui: &mut Ui, hash: &Hash, name: &str, room: Vec2) -> Option<Response> {
+        let texture = self.texture(hash, room)?;
+        let sized = load::SizedTexture::from_handle(texture);
+        let scale = (room / sized.size).min_elem().min(1.0);
+        let picture = Image::from_texture(sized)
+            .fit_to_exact_size(sized.size * scale)
+            .corner_radius(CornerRadius::same(4))
+            .alt_text(format!("Picture {}", text::one_line(name, 80)));
+        Some(ui.add(picture))
+    }
+
+    fn texture(&self, hash: &Hash, room: Vec2) -> Option<&TextureHandle> {
+        let small = room.max_elem() <= TINY as f32;
+        match self.known.get(hash) {
+            Some(Known::Here { tiny, large, used }) => {
+                used.set(Instant::now());
+                if small {
+                    return Some(tiny);
+                }
+                if large.is_none() {
+                    self.want(hash);
+                }
+                large.as_ref()
+            }
+            Some(Known::Never) => None,
+            Some(Known::Failed(at)) if at.elapsed() < RETRY => None,
+            _ => {
+                self.want(hash);
+                None
+            }
+        }
+    }
+
+    fn want(&self, hash: &Hash) {
+        let mut wanted = self.wanted.borrow_mut();
+        if !wanted.contains(hash) {
+            wanted.push(*hash);
+        }
+    }
+
+    pub fn want_storage(&self) {
+        self.wants_storage.set(true);
+    }
+
+    /// The use of storage, which is asked for again now and then.
+    pub fn storage(&self) -> Option<&Result<Storage, Failure>> {
+        if self.storage_at.is_none_or(|at| at.elapsed() > OUTDATED) {
+            self.want_storage();
+        }
+        self.storage.as_ref()
+    }
+
+    /// Called after each frame. What does not fit now is wanted again by the
+    /// next one, which every answer causes.
+    pub fn ask(&mut self, link: &mut Link) {
+        for hash in self.wanted.take() {
+            let is_asked = |asked: &Asked| matches!(asked, Asked::Picture(of) if *of == hash);
+            if self.asked.len() >= AT_ONCE || self.asked.values().any(is_asked) {
+                continue;
+            }
+            if let Some(id) = link.ask(Request::Preview { hash }) {
+                self.asked.insert(id, Asked::Picture(hash));
+            }
+        }
+        let is_storage = |asked: &Asked| matches!(asked, Asked::Storage);
+        if self.wants_storage.take()
+            && !self.asked.values().any(is_storage)
+            && let Some(id) = link.ask(Request::Storage)
+        {
+            self.asked.insert(id, Asked::Storage);
+        }
+    }
+
+    /// Returns the answer if it belongs to somebody else.
+    pub fn answered(
+        &mut self,
+        ctx: &egui::Context,
+        id: u64,
+        result: Result<Reply, Failure>,
+    ) -> Option<Result<Reply, Failure>> {
+        match self.asked.remove(&id) {
+            None => return Some(result),
+            Some(Asked::Picture(hash)) => {
+                let known = match result {
+                    Ok(Reply::Preview { picture }) => picture
+                        .and_then(|picture| open(ctx, &picture.data))
+                        .unwrap_or(Known::Never),
+                    _ => Known::Failed(Instant::now()),
+                };
+                self.known.insert(hash, known);
+                self.forget_old();
+            }
+            Some(Asked::Storage) => {
+                self.storage_at = Some(Instant::now());
+                match result {
+                    Ok(Reply::Storage(storage)) => self.storage = Some(Ok(storage)),
+                    Ok(_) => {}
+                    Err(failure) => self.storage = Some(Err(failure)),
+                }
+            }
+        }
+        None
+    }
+
+    fn forget_old(&mut self) {
+        let used = |known: &Known| match known {
+            Known::Here { used, large, .. } => Some((used.get(), large.is_some())),
+            _ => None,
+        };
+        let mut all: Vec<_> = self
+            .known
+            .iter()
+            .filter_map(|(hash, known)| used(known).map(|(at, large)| (at, large, *hash)))
+            .collect();
+        all.sort_unstable_by_key(|(at, ..)| std::cmp::Reverse(*at));
+        for (.., hash) in all.iter().filter(|(_, large, _)| *large).skip(MAX_LARGE) {
+            if let Some(Known::Here { large, .. }) = self.known.get_mut(hash) {
+                *large = None;
+            }
+        }
+        for (.., hash) in all.iter().skip(MAX_TINY) {
+            self.known.remove(hash);
+        }
+    }
+}
+
+/// The daemon made this copy itself, so it is small and harmless.
+fn open(ctx: &egui::Context, data: &str) -> Option<Known> {
+    let picture = image::load_from_memory(&BASE64_STANDARD.decode(data).ok()?).ok()?;
+    let texture = |picture: &image::RgbaImage| {
+        let size = [picture.width() as usize, picture.height() as usize];
+        let pixels = ColorImage::from_rgba_unmultiplied(size, picture);
+        ctx.load_texture("picture", pixels, TextureOptions::LINEAR)
+    };
+    let picture = picture.to_rgba8();
+    let (width, height) = picture.dimensions();
+    let longer = width.max(height).max(TINY);
+    let tiny = |side: u32| (side * TINY / longer).max(1);
+    let tiny = imageops::thumbnail(&picture, tiny(width), tiny(height));
+    Some(Known::Here {
+        tiny: texture(&tiny),
+        large: Some(texture(&picture)),
+        used: Cell::new(Instant::now()),
+    })
+}

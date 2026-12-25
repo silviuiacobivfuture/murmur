@@ -33,6 +33,7 @@ impl<'a> Progress<'a> {
             done,
             total: file.size,
             failed: false,
+            picture: file.media_type.starts_with("image/").then_some(file.hash),
         });
         Self {
             hub,

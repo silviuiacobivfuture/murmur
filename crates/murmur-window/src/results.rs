@@ -129,6 +129,7 @@ impl App {
                     self.model.outbox.add(change);
                 }
             }
+            Action::Limits => self.loaded.want_storage(),
             _ => {}
         }
         self.notices.done(done, path);

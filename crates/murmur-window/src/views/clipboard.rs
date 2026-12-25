@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use eframe::egui::{
-    self, Align, Id, Key, Label, Layout, Modifiers, Panel, RichText, ScrollArea, Ui,
+    self, Align, Id, Key, Label, Layout, Modifiers, Panel, RichText, ScrollArea, Ui, Vec2,
 };
 use murmur_proto::{EntryId, Event, Item};
 
@@ -170,7 +170,18 @@ fn list(app: &mut App, ui: &mut Ui) {
                         Event::ClipFiles(_) => icons::FILES,
                         _ => icons::TEXT_T,
                     };
-                    kit::icon(ui, glyph, 17.0, Tone::Plain);
+                    let shown = match &item.event {
+                        Event::ClipFiles(files) => {
+                            let room = Vec2::splat(LINE - 14.0);
+                            files
+                                .first()
+                                .and_then(|file| app.loaded.file(ui, file, room))
+                        }
+                        _ => None,
+                    };
+                    if shown.is_none() {
+                        kit::icon(ui, glyph, 17.0, Tone::Plain);
+                    }
                     ui.with_layout(Layout::top_down(Align::Min), |ui| {
                         ui.spacing_mut().item_spacing.y = 1.0;
                         ui.add_space(7.0);
@@ -311,6 +322,8 @@ fn preview(app: &mut App, ui: &mut Ui) {
                                     });
                                 });
                             });
+                            let room = Vec2::new(ui.available_width(), 480.0);
+                            app.loaded.file(ui, file, room);
                         });
                     }
                 });

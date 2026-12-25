@@ -101,6 +101,7 @@ async fn follow(world: &mut World, line: &[&str]) -> u8 {
                         // Let the first state be read before it changes.
                         tokio::time::sleep(std::time::Duration::from_millis(200)).await;
                         let transfer = Transfer {
+                            picture: None,
                             id: 1,
                             direction: Direction::Receiving,
                             what: Moving::File,

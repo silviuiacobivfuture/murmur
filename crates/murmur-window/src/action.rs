@@ -33,6 +33,8 @@ pub enum Action {
     ShareFiles(u64),
     Web(bool),
     Popups(Popups),
+    /// Of what this machine keeps.
+    Limits,
     Pair,
     Revoke(Label),
     RemoveMachine(Label),
@@ -69,6 +71,7 @@ impl Action {
             Self::Save(name) => format!("{name} was not saved"),
             Self::ShareFiles(_) => "The files were not put on the clipboard".into(),
             Self::Popups(_) => "The notifications are unchanged".into(),
+            Self::Limits => "The storage limits are unchanged".into(),
             Self::Web(true) => "The web page was not turned on".into(),
             Self::Web(false) => "The web page was not turned off".into(),
             Self::Pair => "No pairing code was created".into(),
@@ -114,6 +117,7 @@ impl Action {
                 text::plural(*count, "file", "files")
             ),
             Self::Popups(popups) => format!("Notifications: {popups}"),
+            Self::Limits => "Storage limits changed".into(),
             Self::Web(true) => "The web page is on".into(),
             Self::Web(false) => "The web page is off".into(),
             Self::Pair => "Pairing code created".into(),

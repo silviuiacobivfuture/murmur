@@ -18,6 +18,8 @@ enum Look {
 pub struct Button<'a> {
     glyph: Option<&'a str>,
     label: &'a str,
+    /// For screen readers, where the word alone does not say enough.
+    name: Option<&'a str>,
     look: Look,
     tip: Option<&'a str>,
     /// Why it cannot be used now.
@@ -31,6 +33,7 @@ impl<'a> Button<'a> {
         Self {
             glyph: None,
             label,
+            name: None,
             look: Look::Plain,
             tip: None,
             blocked: None,
@@ -63,6 +66,11 @@ impl<'a> Button<'a> {
 
     pub fn small(mut self) -> Self {
         self.height = 26.0;
+        self
+    }
+
+    pub fn named(mut self, name: &'a str) -> Self {
+        self.name = Some(name);
         self
     }
 
@@ -120,7 +128,8 @@ impl Widget for Button<'_> {
             Sense::hover()
         };
         let (rect, response) = ui.allocate_exact_size(Vec2::new(width, self.height), sense);
-        response.widget_info(|| WidgetInfo::labeled(Role::Button, enabled, self.label));
+        let name = self.name.unwrap_or(self.label);
+        response.widget_info(|| WidgetInfo::labeled(Role::Button, enabled, name));
 
         let hovered = enabled && response.hovered();
         let pressed = enabled && response.is_pointer_button_down_on();

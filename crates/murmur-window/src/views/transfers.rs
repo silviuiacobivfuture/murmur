@@ -1,6 +1,6 @@
 //! Files, clips and messages moving between machines.
 
-use eframe::egui::{Align, Layout, Ui};
+use eframe::egui::{Align, Layout, Ui, Vec2};
 use murmur_proto::{Direction, Moving, Transfer};
 
 use crate::{
@@ -28,6 +28,7 @@ pub fn show(app: &mut App, ui: &mut Ui) {
         );
         return;
     }
+    let app = &*app;
     kit::column(ui, "transfers", 900.0, |ui| {
         for (title, group) in [("In progress", active), ("Finished", over)] {
             if group.is_empty() {
@@ -39,7 +40,7 @@ pub fn show(app: &mut App, ui: &mut Ui) {
                     if index > 0 {
                         kit::divider(ui);
                     }
-                    line(ui, transfer);
+                    line(app, ui, transfer);
                 }
             });
             ui.add_space(8.0);
@@ -59,7 +60,7 @@ pub fn title(transfer: &Transfer) -> String {
     }
 }
 
-fn line(ui: &mut Ui, transfer: &Transfer) {
+fn line(app: &App, ui: &mut Ui, transfer: &Transfer) {
     let (arrow, preposition) = match transfer.direction {
         Direction::Sending => (icons::ARROW_UP, "to"),
         Direction::Receiving => (icons::ARROW_DOWN, "from"),
@@ -68,6 +69,10 @@ fn line(ui: &mut Ui, transfer: &Transfer) {
     let finished = is_over(transfer) && !transfer.failed;
     ui.horizontal(|ui| {
         kit::icon(ui, arrow, 18.0, Tone::Plain);
+        if let Some(hash) = transfer.picture.filter(|_| finished) {
+            app.loaded
+                .picture(ui, &hash, &transfer.name, Vec2::splat(36.0));
+        }
         kit::right(ui, |ui| {
             if transfer.failed {
                 kit::badge(ui, icons::X_CIRCLE, "Failed", Tone::Bad);

@@ -6,6 +6,7 @@ use super::data::{DESK, LAPTOP, Letter, MINUTE, file, item, letter};
 
 pub fn transfers() -> Vec<Transfer> {
     let transfer = |id, direction, machine: &str, name: &str, done, total, failed| Transfer {
+        picture: None,
         id,
         direction,
         what: Moving::File,

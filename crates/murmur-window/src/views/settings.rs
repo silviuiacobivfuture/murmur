@@ -58,6 +58,8 @@ pub fn show(app: &mut App, ui: &mut Ui) {
             "How this machine tells you that an agent needs you.",
         );
         kit::card(ui, |ui| super::popups::show(app, ui, status.popups));
+        section(ui, "Storage", "How much this machine keeps.");
+        kit::card(ui, |ui| super::storage::show(app, ui));
         section(ui, "This window", "");
         kit::card(ui, |ui| window(app, ui));
         ui.add_space(8.0);

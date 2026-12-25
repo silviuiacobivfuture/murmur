@@ -42,6 +42,7 @@ mod demo {
                     newline, because the loop ends before it is flushed. Shall I fix it?";
         state.approvals = vec![message(9, text)];
         state.transfers = vec![Transfer {
+            picture: None,
             id: 1,
             direction: Direction::Receiving,
             what: Moving::File,

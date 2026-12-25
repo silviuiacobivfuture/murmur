@@ -12,6 +12,7 @@ pub mod overview;
 pub mod popups;
 pub mod questions;
 pub mod settings;
+pub mod storage;
 pub mod teams;
 pub mod transfers;
 pub mod waiting;

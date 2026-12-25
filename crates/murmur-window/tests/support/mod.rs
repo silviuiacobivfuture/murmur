@@ -227,6 +227,12 @@ impl State {
                     path: folder.join("trace-2.json"),
                 };
             }
+            Request::Preview { .. } => {
+                return Reply::Preview {
+                    picture: Some(data::picture()),
+                };
+            }
+            Request::Storage => return Reply::Storage(data::storage()),
             Request::SetWeb { enabled } => {
                 self.status.web = enabled.then(|| "https://desk.tail1234.ts.net:8443".into());
             }

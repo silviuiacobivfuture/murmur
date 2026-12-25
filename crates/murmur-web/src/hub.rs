@@ -196,6 +196,7 @@ mod tests {
         let mut progress = HashMap::new();
         for done in 0..=100 {
             let transfer = Transfer {
+                picture: None,
                 id: 1,
                 direction: Direction::Sending,
                 what: Moving::File,

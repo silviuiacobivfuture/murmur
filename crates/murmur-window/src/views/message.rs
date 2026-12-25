@@ -142,6 +142,9 @@ fn body(app: &App, ui: &mut Ui, entry: &Entry, message: &Message, wish: &mut Opt
     }
 }
 
+/// The most a picture takes up in a conversation.
+const PICTURE: Vec2 = Vec2::new(420.0, 260.0);
+
 fn attachment(app: &App, ui: &mut Ui, file: &Attachment, wish: &mut Option<Wish>) {
     ui.push_id(file.hash, |ui| {
         kit::line(ui, 28.0, |ui| {
@@ -153,6 +156,8 @@ fn attachment(app: &App, ui: &mut Ui, file: &Attachment, wish: &mut Option<Wish>
             let line = look::attachment(file);
             kit::text(ui, &line, theme::regular(theme::BODY), None).on_hover_text(line);
         });
+        let room = Vec2::new(ui.available_width().min(PICTURE.x), PICTURE.y);
+        app.loaded.file(ui, file, room);
     });
 }
 

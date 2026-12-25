@@ -293,3 +293,40 @@ pub fn busy() -> State {
     state.history = history(vec![first, second]);
     state
 }
+
+/// Red at the top and blue at the bottom.
+pub fn picture() -> murmur_proto::Picture {
+    use base64::{Engine as _, prelude::BASE64_STANDARD};
+    let (width, height) = (480, 300);
+    let picture = image::RgbImage::from_fn(width, height, |x, y| {
+        let shade = |value: u32, of: u32| (value * 200 / of) as u8;
+        image::Rgb([
+            230 - shade(y, height),
+            90 + shade(x, width) / 3,
+            50 + shade(y, height),
+        ])
+    });
+    let mut png = std::io::Cursor::new(Vec::new());
+    picture.write_to(&mut png, image::ImageFormat::Png).unwrap();
+    murmur_proto::Picture {
+        width,
+        height,
+        data: BASE64_STANDARD.encode(png.into_inner()),
+    }
+}
+
+pub fn storage() -> murmur_proto::Storage {
+    murmur_proto::Storage {
+        kept: 1240,
+        bytes: 18_400_000,
+        disk_free: 249_100_000_000,
+        disk_total: 501_900_000_000,
+        limits: murmur_proto::Limits {
+            messages: Some(1000),
+            clips: Some(1000),
+            bytes: Some(1_000_000_000),
+        },
+        received: 2_300_000_000,
+        files: murmur_proto::FileLimits::default(),
+    }
+}

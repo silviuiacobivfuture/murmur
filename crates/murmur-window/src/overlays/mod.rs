@@ -4,6 +4,7 @@ pub mod confirm;
 pub mod files;
 pub mod finder;
 pub mod help;
+pub mod limits;
 pub mod pair;
 pub mod pin;
 pub mod rename;
@@ -27,6 +28,7 @@ pub enum Overlay {
     Files(files::FilePicker),
     Team(team::TeamEdit),
     Rename(rename::Rename),
+    Limits(limits::LimitsEdit),
     Pair(pair::Pair),
     Pin(pin::PinPrompt),
     Confirm(confirm::Confirm),
@@ -57,7 +59,9 @@ impl Overlay {
     fn width(&self) -> f32 {
         match self {
             Self::Help => 880.0,
-            Self::Confirm(_) | Self::Pair(_) | Self::Pin(_) | Self::Rename(_) => 420.0,
+            Self::Confirm(_) | Self::Pair(_) | Self::Pin(_) | Self::Rename(_) | Self::Limits(_) => {
+                420.0
+            }
             _ => 540.0,
         }
     }
@@ -113,6 +117,7 @@ fn contents(overlay: &mut Overlay, app: &mut App, ui: &mut Ui) -> Next {
         Overlay::Files(picker) => picker.show(app, ui),
         Overlay::Team(edit) => edit.show(app, ui),
         Overlay::Rename(rename) => rename.show(app, ui),
+        Overlay::Limits(edit) => edit.show(app, ui),
         Overlay::Pair(pair) => pair.show(app, ui),
         Overlay::Pin(pin) => pin.show(app, ui),
         Overlay::Confirm(confirm) => confirm.show(app, ui),

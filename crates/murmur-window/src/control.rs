@@ -150,6 +150,8 @@ fn is_controlled(request: &Request) -> bool {
         Request::Status
             | Request::History { .. }
             | Request::SaveFile { .. }
+            | Request::Preview { .. }
+            | Request::Storage
             | Request::CopyFiles { .. }
     )
 }
@@ -168,7 +170,9 @@ pub async fn connect(socket: &Path) -> Result<Client, ClientError> {
 async fn on(client: &mut Client, request: &Request) -> Result<Reply, ClientError> {
     let limit = match request {
         Request::Send { files, .. } if !files.is_empty() => FILE_ANSWER,
-        Request::CopyFiles { .. } | Request::SaveFile { .. } => FILE_ANSWER,
+        Request::CopyFiles { .. } | Request::SaveFile { .. } | Request::Preview { .. } => {
+            FILE_ANSWER
+        }
         _ => ANSWER,
     };
     timeout(limit, client.request(request))

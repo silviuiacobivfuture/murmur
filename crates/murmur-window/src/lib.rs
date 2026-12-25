@@ -11,6 +11,7 @@ mod i3;
 mod icons;
 mod kit;
 mod link;
+mod loaded;
 mod look;
 mod model;
 mod names;

@@ -117,6 +117,12 @@ pub fn latency(micros: u64) -> String {
     }
 }
 
+/// At most two digits after the point, and none that say nothing.
+pub fn short_number(number: f64) -> String {
+    let text = format!("{number:.2}");
+    text.trim_end_matches('0').trim_end_matches('.').to_owned()
+}
+
 pub fn plural(count: u64, one: &str, many: &str) -> String {
     format!("{count} {}", if count == 1 { one } else { many })
 }

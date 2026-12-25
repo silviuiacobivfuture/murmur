@@ -70,8 +70,8 @@ pub fn run(options: Options) -> Result<Outcome, WindowError> {
 }
 
 impl eframe::App for App {
-    fn logic(&mut self, _ctx: &eframe::egui::Context, _frame: &mut eframe::Frame) {
-        self.update();
+    fn logic(&mut self, ctx: &eframe::egui::Context, _frame: &mut eframe::Frame) {
+        self.update(ctx);
     }
 
     fn ui(&mut self, ui: &mut Ui, _frame: &mut eframe::Frame) {
