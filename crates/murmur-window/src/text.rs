@@ -3,6 +3,7 @@
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use jiff::{Timestamp, tz::TimeZone};
+use murmur_core::is_hidden;
 
 const MINUTE: u64 = 60_000;
 const HOUR: u64 = 60 * MINUTE;
@@ -11,16 +12,8 @@ const DAY: u64 = 24 * HOUR;
 /// Removes characters that could hide or reorder text. Line breaks and tabs stay.
 pub fn clean(text: &str) -> String {
     text.chars()
-        .filter(|&c| c == '\n' || c == '\t' || !(c.is_control() || is_invisible(c)))
+        .filter(|&c| c == '\n' || c == '\t' || !(c.is_control() || is_hidden(c)))
         .collect()
-}
-
-/// Overrides of the text direction and characters without any width can make a
-/// name look like a different one.
-fn is_invisible(c: char) -> bool {
-    matches!(c, '\u{200b}' | '\u{200e}' | '\u{200f}' | '\u{202a}'..='\u{202e}'
-        | '\u{2028}' | '\u{2029}' | '\u{2060}'..='\u{2069}' | '\u{feff}' | '\u{fff9}'..='\u{fffb}'
-        | '\u{e0000}'..='\u{e007f}')
 }
 
 /// The start of a text on one line, for lists and tooltips.
@@ -136,6 +129,7 @@ mod tests {
     fn hidden_and_control_characters_are_removed() {
         assert_eq!(clean("a\u{1b}[31mb\r\n\tc\0"), "a[31mb\n\tc");
         assert_eq!(clean("invoice\u{202e}fdp.exe"), "invoicefdp.exe");
+        assert_eq!(clean("a\u{61c}b\u{ad}c\u{180e}d\u{206f}e"), "abcde");
     }
 
     #[test]

@@ -12,6 +12,8 @@ pub enum ClientError {
     Malformed,
     /// The system allows about 100 bytes for the path of a socket.
     PathTooLong,
+    /// Another user of this computer has taken the place of the daemon.
+    NotYours(String),
     Io(String),
 }
 
@@ -32,6 +34,7 @@ impl fmt::Display for ClientError {
             Self::Refused(failure) => &failure.message,
             Self::Disconnected => "the murmur daemon closed the connection",
             Self::Malformed => "the murmur daemon sent something unreadable",
+            Self::NotYours(_) => "another user has taken the place of the murmur daemon",
             Self::PathTooLong | Self::Io(_) => "the murmur daemon cannot be reached",
         })
     }
@@ -47,6 +50,7 @@ impl Diagnostic for ClientError {
             Self::Disconnected => "daemon.disconnected",
             Self::Malformed => "daemon.malformed",
             Self::PathTooLong => "daemon.path_too_long",
+            Self::NotYours(_) => "daemon.not_yours",
             Self::Io(_) => "daemon.io",
         }
     }
@@ -58,7 +62,7 @@ impl Diagnostic for ClientError {
             Self::Disconnected => "it stopped or restarted".into(),
             Self::Malformed => "the daemon may be an older or newer version".into(),
             Self::PathTooLong => "the path of its local socket is too long for this system".into(),
-            Self::Io(detail) => detail.clone(),
+            Self::NotYours(detail) | Self::Io(detail) => detail.clone(),
         }
     }
 
@@ -69,6 +73,9 @@ impl Diagnostic for ClientError {
             Self::Disconnected => "try again; if it repeats, run `murmur doctor`",
             Self::Malformed => "run `murmur service restart`",
             Self::PathTooLong => "set MURMUR_SOCKET to a shorter path, for all murmur programs",
+            Self::NotYours(_) => {
+                "set MURMUR_SOCKET to a path in a folder of your own, for all murmur programs"
+            }
             Self::Io(_) => "run `murmur doctor`",
         }
         .into()

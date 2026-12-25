@@ -21,7 +21,8 @@ pub fn default_path() -> PathBuf {
     }
     #[cfg(unix)]
     {
-        // Private to the user on both systems, unlike /tmp.
+        // Private to the user on both systems, unlike /tmp. Where it is not,
+        // `connect` and `bind` notice another user.
         let folder = std::env::var_os("XDG_RUNTIME_DIR")
             .or_else(|| std::env::var_os("TMPDIR"))
             .or_else(|| std::env::var_os("HOME"))
@@ -35,7 +36,7 @@ mod unix {
     use std::{
         fs,
         io::ErrorKind,
-        os::unix::fs::{DirBuilderExt, PermissionsExt},
+        os::unix::fs::{DirBuilderExt, MetadataExt, PermissionsExt},
         path::{Path, PathBuf},
     };
 
@@ -44,15 +45,52 @@ mod unix {
     use super::Stream;
     use crate::ClientError;
 
+    const ROOT: u32 = 0;
+
     pub(crate) async fn connect(path: &Path) -> Result<Stream, ClientError> {
-        UnixStream::connect(path)
+        let stream = UnixStream::connect(path)
             .await
             .map_err(|error| match error.kind() {
                 ErrorKind::NotFound | ErrorKind::ConnectionRefused => ClientError::NotRunning,
                 // The only invalid thing a path can be here is too long.
                 ErrorKind::InvalidInput => ClientError::PathTooLong,
                 _ => ClientError::Io(error.to_string()),
-            })
+            })?;
+        check_server(&stream, own_user()?)?;
+        Ok(stream)
+    }
+
+    /// Clients send passwords and PINs. Where the folder is shared, another
+    /// user could listen in the daemon's place.
+    fn check_server(stream: &UnixStream, own: u32) -> Result<(), ClientError> {
+        let server = stream.peer_cred().map_err(|e| io(&e))?.uid();
+        check_user(server, own, "another user's program listens there")
+    }
+
+    /// Whoever owns the folder can replace the socket in it.
+    fn check_folder(folder: &Path, own: u32) -> Result<(), ClientError> {
+        let owner = fs::metadata(folder).map_err(|e| io(&e))?.uid();
+        let why = format!("the folder {} belongs to another user", folder.display());
+        check_user(owner, own, &why)
+    }
+
+    /// Root can do everything anyway, and may use any user's daemon.
+    fn check_user(other: u32, own: u32, why: &str) -> Result<(), ClientError> {
+        if other == own || other == ROOT || own == ROOT {
+            Ok(())
+        } else {
+            Err(ClientError::NotYours(why.into()))
+        }
+    }
+
+    /// A connection to oneself tells the user without a call into C.
+    fn own_user() -> Result<u32, ClientError> {
+        let user = || Ok(UnixStream::pair()?.0.peer_cred()?.uid());
+        user().map_err(|error: std::io::Error| io(&error))
+    }
+
+    fn io(error: &std::io::Error) -> ClientError {
+        ClientError::Io(error.to_string())
     }
 
     pub struct Listener {
@@ -71,13 +109,19 @@ mod unix {
                     .mode(0o700)
                     .create(folder)
                     .map_err(io)?;
+                // A path without a folder has an empty one.
+                if !folder.as_os_str().is_empty() {
+                    check_folder(folder, own_user()?)?;
+                }
             }
             match connect(path).await {
                 Ok(_) => return Err(ClientError::Io("another daemon is already running".into())),
                 Err(ClientError::NotRunning) if path.exists() => {
                     fs::remove_file(path).map_err(io)?;
                 }
-                Err(ClientError::PathTooLong) => return Err(ClientError::PathTooLong),
+                Err(error @ (ClientError::PathTooLong | ClientError::NotYours(_))) => {
+                    return Err(error);
+                }
                 Err(_) => {}
             }
             let inner = UnixListener::bind(path).map_err(io)?;
@@ -102,6 +146,33 @@ mod unix {
         fn drop(&mut self) {
             // A leftover file is harmless: the next daemon replaces it.
             let _ = fs::remove_file(&self.path);
+        }
+    }
+
+    #[cfg(test)]
+    mod tests {
+        #![allow(clippy::unwrap_used)]
+
+        use super::*;
+
+        #[tokio::test]
+        async fn only_the_same_user_and_root_are_trusted() {
+            let folder = tempfile::tempdir().unwrap();
+            let path = folder.path().join("daemon.sock");
+            let _listener = Listener::bind(&path).await.unwrap();
+            let stream = connect(&path).await.unwrap();
+            let own = own_user().unwrap();
+            assert_eq!(own, fs::metadata(&path).unwrap().uid());
+            assert_eq!(check_server(&stream, own), Ok(()));
+            assert_eq!(check_folder(folder.path(), own), Ok(()));
+            assert_eq!(check_user(ROOT, 1000, ""), Ok(()));
+            assert_eq!(check_user(1000, ROOT, ""), Ok(()));
+            // Seen by somebody else, all of this belongs to another user.
+            if own != ROOT {
+                let is_refused = |result| matches!(result, Err(ClientError::NotYours(_)));
+                assert!(is_refused(check_server(&stream, own + 1)));
+                assert!(is_refused(check_folder(folder.path(), own + 1)));
+            }
         }
     }
 }

@@ -2,7 +2,7 @@
 
 use std::{
     fs,
-    path::Path,
+    path::{Component, Path, PathBuf},
     time::{Duration, SystemTime},
 };
 
@@ -12,6 +12,21 @@ const KEEP: Duration = Duration::from_secs(8 * 24 * 60 * 60);
 /// The folder for one file, named after its contents.
 pub(crate) fn name(hash: &[u8; 32]) -> String {
     hash[..8].iter().map(|byte| format!("{byte:02x}")).collect()
+}
+
+/// The copy an earlier paste left in `folder`, if there is one. Another machine
+/// chose the name. As a path it could lead to any file on this machine, which
+/// would then be on the clipboard, so only a plain name is looked for.
+pub(crate) fn known(folder: &Path, name: &str) -> Option<PathBuf> {
+    let mut parts = Path::new(name).components();
+    let is_plain = matches!(
+        (parts.next(), parts.next()),
+        (Some(Component::Normal(part)), None) if part == name
+    );
+    let path = folder.join(name);
+    // Does not follow links.
+    let is_file = || fs::symlink_metadata(&path).is_ok_and(|about| about.is_file());
+    (is_plain && is_file()).then_some(path)
 }
 
 fn is_name(name: &str) -> bool {
@@ -46,6 +61,27 @@ pub(crate) fn clean(folder: &Path, in_use: &[String], now: SystemTime) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_name_from_another_machine_never_leads_out_of_the_folder() {
+        let temp = tempfile::tempdir().unwrap();
+        let folder = temp.path().join(name(&[1; 32]));
+        fs::create_dir(&folder).unwrap();
+        let secret = temp.path().join("secret");
+        fs::write(&secret, "x").unwrap();
+        fs::write(folder.join("a.txt"), "x").unwrap();
+        assert_eq!(known(&folder, "a.txt"), Some(folder.join("a.txt")));
+        assert_eq!(known(&folder, "b.txt"), None);
+        let absolute = secret.to_string_lossy();
+        for bad in [&*absolute, "../secret", "./../secret", "a.txt/", "..", ""] {
+            assert_eq!(known(&folder, bad), None, "{bad:?}");
+        }
+        #[cfg(unix)]
+        {
+            std::os::unix::fs::symlink(&secret, folder.join("link")).unwrap();
+            assert_eq!(known(&folder, "link"), None);
+        }
+    }
 
     #[test]
     fn only_old_copies_that_are_not_in_use_go() {
