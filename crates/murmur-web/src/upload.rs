@@ -3,7 +3,7 @@
 
 use std::{
     fs, io,
-    path::{Path, PathBuf},
+    path::PathBuf,
     sync::{
         Arc, Mutex, MutexGuard, PoisonError,
         atomic::{AtomicU64, Ordering},
@@ -159,8 +159,11 @@ impl Uploads {
             .tempdir_in(&self.folder)
             .map_err(io_error)?;
         let path = private.path().join(safe(&name));
+        // Created here and not while receiving: if that is cut off, the file
+        // could still appear while its folder is deleted, and both would stay.
+        let file = fs::File::create_new(&path).map_err(io_error)?;
         tokio::select! {
-            written = write(&path, body, size) => written?,
+            written = write(file.into(), body, size) => written?,
             _ = paired.revoked.changed() => return Err(WebError::NotPaired),
         }
         let id = UploadId(random_hex::<16>()?);
@@ -209,8 +212,7 @@ impl Uploads {
     }
 }
 
-async fn write(path: &Path, mut body: Incoming, size: u64) -> Result<(), WebError> {
-    let mut file = File::create_new(path).await.map_err(io_error)?;
+async fn write(mut file: File, mut body: Incoming, size: u64) -> Result<(), WebError> {
     let mut written = 0;
     loop {
         let next = tokio::time::timeout(STALLED, body.frame()).await;
