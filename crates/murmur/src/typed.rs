@@ -2,7 +2,7 @@
 
 use std::{process::Stdio, time::Duration};
 
-use murmur_agent::{Output, is_about_instance, run_skill, take_typed};
+use murmur_agent::{Output, disarm, is_about_instance, run_skill, take_typed};
 use murmur_proto::Failure;
 use tokio::{process::Command, time::timeout};
 
@@ -42,7 +42,9 @@ pub async fn run(given: &[String]) -> Output {
         words.remove(0);
         words.push("--help".into());
     }
-    shown(carry_out(&words).await)
+    // It goes to Claude, and lists hold text of other agents, even messages the
+    // user has not allowed yet.
+    shown(disarm(&carry_out(&words).await))
 }
 
 fn shown(stdout: String) -> Output {

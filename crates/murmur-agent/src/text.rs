@@ -109,7 +109,7 @@ pub(crate) fn units(text: &str) -> usize {
 }
 
 /// Escapes the start of reserved tags and leaves other code as written.
-fn disarm(text: &str) -> String {
+pub fn disarm(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     let mut rest = text;
     while let Some(at) = rest.find('<') {
