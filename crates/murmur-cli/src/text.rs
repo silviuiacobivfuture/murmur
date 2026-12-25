@@ -1,14 +1,11 @@
 //! Safe handling and fitting of text. Most of it comes from other machines.
 
+use murmur_core::is_hidden;
 use unicode_width::UnicodeWidthChar;
 
 /// Characters that could move the cursor, reorder a line or hide content.
 pub fn is_unsafe(c: char) -> bool {
-    c.is_control()
-        || matches!(c,
-            '\u{61c}' | '\u{200b}' | '\u{200e}' | '\u{200f}' | '\u{feff}'
-            | '\u{2028}'..='\u{202e}' | '\u{2060}'..='\u{206f}'
-            | '\u{e0000}'..='\u{e007f}')
+    c.is_control() || is_hidden(c)
 }
 
 /// One safe line.
@@ -161,6 +158,7 @@ mod tests {
     #[test]
     fn escape_sequences_and_direction_changes_are_removed() {
         assert_eq!(clean("a\x1b[2Jb\nc\u{202e}d\u{9b}e\r"), "a[2Jb cde");
+        assert_eq!(clean("a\u{ad}b\u{180e}c\u{fff9}d\u{e01ef}e"), "abcde");
         assert_eq!(clean_lines("a\r\n\tb\x07"), "a\n    b");
     }
 

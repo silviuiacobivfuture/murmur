@@ -6,6 +6,8 @@ use std::{
     path::{Path, PathBuf},
 };
 
+use murmur_core::is_hidden;
+
 use crate::StoreError;
 
 /// Leaves room for a number within the common 255-byte limit.
@@ -41,7 +43,7 @@ fn safe(name: &str) -> String {
     let mut clean = String::new();
     for c in last.chars() {
         // Direction overrides can disguise an extension.
-        let hidden = matches!(c, '\u{200b}'..='\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2060}'..='\u{2069}' | '\u{feff}');
+        let hidden = is_hidden(c) || matches!(c, '\u{200c}' | '\u{200d}');
         let special = c.is_control() || matches!(c, '<' | '>' | ':' | '"' | '|' | '?' | '*');
         let c = if special { '_' } else { c };
         if !hidden && clean.len() + c.len_utf8() <= MAX_BYTES {
@@ -92,6 +94,7 @@ mod tests {
             ("com1", "_com1"),
             ("company.txt", "company.txt"),
             ("photo\u{202e}gpj.exe", "photogpj.exe"),
+            ("a\u{61c}b\u{ad}\u{206f}\u{e0041}.txt", "ab.txt"),
             ("trailing. . ", "trailing"),
         ];
         for (name, expected) in cases {

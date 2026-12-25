@@ -16,6 +16,7 @@ use hyper::{
     body::Bytes,
     header::{CONTENT_DISPOSITION, CONTENT_LENGTH, HeaderValue},
 };
+use murmur_core::is_hidden;
 use murmur_proto::{Reply, Request};
 use tempfile::TempDir;
 use tokio::{fs::File, io::AsyncReadExt, sync::Semaphore};
@@ -141,8 +142,7 @@ fn disposition(path: &Path) -> HeaderValue {
 
 /// Control characters, and those that make "exe.jpg" out of "gpj.exe".
 fn is_deceptive(c: char) -> bool {
-    c.is_control()
-        || matches!(c, '\u{200b}'..='\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2060}'..='\u{2069}' | '\u{feff}')
+    c.is_control() || is_hidden(c) || matches!(c, '\u{200c}' | '\u{200d}')
 }
 
 fn io_error(error: io::Error) -> WebError {
@@ -155,7 +155,9 @@ mod tests {
 
     #[test]
     fn file_names_cannot_break_the_header_or_mislead() {
-        let value = disposition(Path::new("/x/a \"b\"\r\nSet-Cookie: é\u{202e}gpj.exe"));
+        let value = disposition(Path::new(
+            "/x/a \"b\"\r\nSet-Cookie: é\u{202e}\u{61c}\u{e0041}gpj.exe",
+        ));
         assert_eq!(
             value.to_str().unwrap(),
             "attachment; filename*=UTF-8''a%20%22b%22Set-Cookie%3A%20%C3%A9gpj.exe"

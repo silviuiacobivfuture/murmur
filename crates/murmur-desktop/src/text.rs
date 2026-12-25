@@ -1,8 +1,10 @@
 //! Making text from other machines and agents safe to show.
 
+use murmur_core::is_hidden;
+
 /// Characters that are invisible but can reorder or hide the text around them.
 fn is_deceptive(c: char) -> bool {
-    matches!(c, '\u{200b}'..='\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2060}'..='\u{206f}' | '\u{feff}')
+    is_hidden(c) || matches!(c, '\u{200c}' | '\u{200d}')
 }
 
 /// One line without control characters, cut to `max` characters.
@@ -40,6 +42,7 @@ mod tests {
     fn removes_what_could_mislead() {
         assert_eq!(one_line("a\x1b[31m\nb\t\u{202e}c", 20), "a [31m b c");
         assert_eq!(one_line(" \n\u{200b}\n ", 20), "");
+        assert_eq!(one_line("a\u{61c}b\u{ad}c\u{e0041}d", 20), "abcd");
     }
 
     #[test]
