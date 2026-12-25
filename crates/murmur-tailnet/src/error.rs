@@ -9,6 +9,10 @@ pub enum TailnetError {
     NotConnected(String),
     TimedOut,
     Unreadable(String),
+    /// Only root, or the operator it names, may do this.
+    Denied(String),
+    TooOld(String),
+    SwitchFailed(String),
 }
 
 impl fmt::Display for TailnetError {
@@ -19,6 +23,9 @@ impl fmt::Display for TailnetError {
             Self::NotConnected(_) => "this machine is not connected to a tailnet",
             Self::TimedOut => "Tailscale took too long to answer",
             Self::Unreadable(_) => "Tailscale returned a status murmur cannot read",
+            Self::Denied(_) => "Tailscale does not allow this account to do that",
+            Self::TooOld(_) => "this version of Tailscale is too old for that",
+            Self::SwitchFailed(_) => "Tailscale did not switch to the other network",
         })
     }
 }
@@ -33,13 +40,20 @@ impl Diagnostic for TailnetError {
             Self::NotConnected(_) => "tailnet.not_connected",
             Self::TimedOut => "tailnet.timed_out",
             Self::Unreadable(_) => "tailnet.unreadable",
+            Self::Denied(_) => "tailnet.denied",
+            Self::TooOld(_) => "tailnet.too_old",
+            Self::SwitchFailed(_) => "tailnet.switch_failed",
         }
     }
 
     fn why(&self) -> String {
         match self {
             Self::NotInstalled => "the `tailscale` command was not found".into(),
-            Self::ServiceDown(detail) | Self::Unreadable(detail) => detail.clone(),
+            Self::ServiceDown(detail)
+            | Self::Unreadable(detail)
+            | Self::Denied(detail)
+            | Self::TooOld(detail)
+            | Self::SwitchFailed(detail) => detail.clone(),
             Self::NotConnected(state) => format!("its Tailscale state is {state}"),
             Self::TimedOut => "the Tailscale service may be stuck".into(),
         }
@@ -53,6 +67,9 @@ impl Diagnostic for TailnetError {
                 "run `tailscale up`; for Headscale add --login-server=<your server URL>"
             }
             Self::Unreadable(_) => "update Tailscale and murmur",
+            Self::Denied(_) => "run `sudo tailscale set --operator=$USER` once, then try again",
+            Self::TooOld(_) => "update Tailscale, then try again",
+            Self::SwitchFailed(_) => "run `tailscale switch --list` to see the networks",
         }
         .into()
     }

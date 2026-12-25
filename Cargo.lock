@@ -2890,6 +2890,7 @@ dependencies = [
  "murmur-core",
  "serde",
  "serde_json",
+ "tempfile",
  "tokio",
 ]
 
