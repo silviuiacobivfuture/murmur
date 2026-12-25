@@ -20,6 +20,8 @@ pub enum Network {
     Tailnet { client: Client, port: u16 },
     /// A fixed set of addresses, for tests.
     Fixed(Arc<Mutex<Vec<SocketAddr>>>),
+    /// The same, with a client that tells which net this is.
+    FixedNet(Arc<Mutex<Vec<SocketAddr>>>, Client),
 }
 
 impl Network {
@@ -28,17 +30,24 @@ impl Network {
         Self::Tailnet { client, port }
     }
 
+    pub(crate) fn client(&self) -> Option<&Client> {
+        match self {
+            Self::Tailnet { client, .. } | Self::FixedNet(_, client) => Some(client),
+            Self::Fixed(_) => None,
+        }
+    }
+
     /// Where to listen. Uses all interfaces because the tailnet address can
     /// appear or change later; every connection is authenticated anyway.
     pub(crate) fn listen_address(&self) -> SocketAddr {
         match self {
             Self::Tailnet { port, .. } => (Ipv4Addr::UNSPECIFIED, *port).into(),
-            Self::Fixed(_) => (Ipv4Addr::LOCALHOST, 0).into(),
+            Self::Fixed(_) | Self::FixedNet(..) => (Ipv4Addr::LOCALHOST, 0).into(),
         }
     }
 
     pub(crate) fn bound(&self, address: SocketAddr) {
-        if let Self::Fixed(addresses) = self {
+        if let Self::Fixed(addresses) | Self::FixedNet(addresses, _) = self {
             addresses
                 .lock()
                 .unwrap_or_else(PoisonError::into_inner)
@@ -57,7 +66,7 @@ impl Network {
                     .map(|&ip| (ip, *port).into())
                     .collect())
             }
-            Self::Fixed(addresses) => Ok(addresses
+            Self::Fixed(addresses) | Self::FixedNet(addresses, _) => Ok(addresses
                 .lock()
                 .unwrap_or_else(PoisonError::into_inner)
                 .clone()),
@@ -69,7 +78,7 @@ impl Network {
         match self {
             Self::Tailnet { port, .. } => own.contains(&(address.ip(), *port).into()),
             // Here all machines share one IP address.
-            Self::Fixed(_) => own.contains(&address),
+            Self::Fixed(_) | Self::FixedNet(..) => own.contains(&address),
         }
     }
 
@@ -78,7 +87,7 @@ impl Network {
     pub(crate) fn guest_time(&self) -> Duration {
         match self {
             Self::Tailnet { .. } => Duration::from_secs(10),
-            Self::Fixed(_) => Duration::from_secs(4),
+            Self::Fixed(_) | Self::FixedNet(..) => Duration::from_secs(4),
         }
     }
 }

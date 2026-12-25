@@ -11,6 +11,7 @@ use crate::{
     log::id_of,
     members::Members,
     messages::Messages,
+    nets::Nets,
     teams::Teams,
 };
 
@@ -170,6 +171,9 @@ impl Engine {
             Event::Orchestrator { machine, agent } => {
                 self.note_orchestrator(moment, *machine, agent);
             }
+            Event::NetNamed { .. } | Event::NetAllowed { .. } | Event::SessionMoved { .. } => {
+                self.nets.learn(moment, event);
+            }
             Event::ClipText(_)
             | Event::ClipFiles(_)
             | Event::Answer(_)
@@ -222,6 +226,7 @@ impl Engine {
     fn scan(&mut self) -> Result<(), EngineError> {
         self.members.clear_names();
         self.teams = Teams::default();
+        self.nets = Nets::default();
         self.orchestrator = None;
         self.messages = Messages::reading();
         self.history = History::default();

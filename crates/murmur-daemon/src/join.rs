@@ -18,6 +18,7 @@ use crate::{
     hold::is_lasting,
     host::{UNSEEN, hear, say},
     hub::{Hub, Net, lock, now},
+    nets,
     profile::{Enrolment, random},
     shared::{self, PASSWORD},
 };
@@ -43,6 +44,8 @@ pub(crate) async fn create(
         return Err(DaemonError::AlreadyInSession);
     }
     let verifier = stretch(password).await?;
+    // Without one, as with an old client, the session belongs to no net.
+    let net = nets::refresh(hub).await;
     let enrolment = Enrolment {
         session: random()?,
         name,
@@ -52,6 +55,14 @@ pub(crate) async fn create(
     };
     enter(hub, &enrolment, || {
         hub.update(|engine| engine.found(machine, now()))?;
+        if let Some(net) = net
+            && let Some(name) = nets::suggested(&net)
+        {
+            hub.update(|engine| {
+                engine.name_net(net, name.clone(), now())?;
+                engine.move_session(&name, now())
+            })?;
+        }
         shared::change_here(hub, PASSWORD, verifier)
     })
 }

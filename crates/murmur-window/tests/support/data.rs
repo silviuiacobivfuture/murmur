@@ -154,6 +154,7 @@ pub fn empty() -> State {
             questions: vec![],
             popups: Default::default(),
             fast_sending: false,
+            net: None,
             visits: Vec::new(),
         },
         history: vec![],

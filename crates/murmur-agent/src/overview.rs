@@ -215,6 +215,7 @@ mod tests {
             problems: vec![],
             popups: Default::default(),
             fast_sending: false,
+            net: None,
             visits: Vec::new(),
         };
         (status, "me@desk".parse().unwrap())

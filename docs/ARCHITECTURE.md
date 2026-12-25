@@ -274,14 +274,21 @@ Being built. A *net* is one Tailscale or Headscale network that the Human has re
 
 - **Identity.** A net is the address of its control server plus the tailnet's name, both
   as the local Tailscale client reports them. Its label is only for people.
-- **Registered on each machine.** `murmur net` lists, adds, renames, removes and switches
-  nets. A net points to a profile of the Tailscale client, so logins and keys stay with
-  Tailscale. One net is active at a time, because the client has one active profile.
-- **A session has one net,** chosen when it is created. It never changes. Sessions from
-  before this have none, and work as before until the Human chooses one, once.
-- **A machine has a list of nets it may work on,** chosen when it is registered. It can
-  join a session only if the session's net is on that list and active on both sides.
-  Both the machine that lets another one in and the one that joins check this.
+- **One list for the session.** Every machine knows the trusted nets and which machines
+  may work on each. The list travels in the session's signed log and is encrypted on
+  disk like all of it. murmur finds the networks this machine's Tailscale client is
+  logged in to and suggests them, but trusts none by itself: adding one needs the
+  password.
+- **One net is active at a time** on a machine, since the client has one active profile.
+  Logins and keys stay with Tailscale; murmur only remembers which profile is which net.
+- **A session belongs to one net,** chosen when it is created. The Human can move the
+  whole session to another trusted net. The other machines then say that it moved and
+  how to follow; murmur never switches a machine's network without being told there. One
+  that was off during the move learns of it with `murmur net move` and the password.
+  Sessions from before this have no net and work as before until one is chosen.
+- **A machine works only on nets it is registered for.** Joining registers it for the
+  session's net. Machines neither dial nor accept a machine that is not registered for
+  it.
 - **On another net** the daemon does not dial or accept machines of the session. It says
   which net the session needs, which one is active, and how to switch.
 - **Password.** Registering, changing, removing and switching nets, and other settings of
@@ -291,8 +298,7 @@ Being built. A *net* is one Tailscale or Headscale network that the Human has re
   Inside Claude Code nobody can type it: what is typed there stays in the conversation.
   `/murmur net use` therefore names the net, and the Human confirms with the password in
   murmur's window, page or a terminal.
-- **At rest** the list is encrypted and authenticated with this machine's key, like
-  history. The password itself is never stored, logged, shown, put in an argument or in
+- **At rest** the list is encrypted and authenticated like history. The password itself is never stored, logged, shown, put in an argument or in
   the environment. A program that runs as the same system user can still read that key,
   and can use Tailscale directly; murmur cannot prevent this, and the guide says so.
 - **Switching** cuts everything that uses the tailnet, such as remote desktops, SSH and

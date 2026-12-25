@@ -103,28 +103,28 @@ something named in the notes.
 | 68 | A README for people, with real examples, pictures and drawings | Done | Pictures from the real window and page, with made-up data. Tests check that every command in it exists |
 | 69 | A `docs` command and a proper guide | Done | `murmur docs`, `murmur docs <topic or word>`, and the same pages in `docs/guide` |
 | 70 | Licence: free for all except Anthropic | Done | MIT + NO CLAUDE 1.0. 0.1.0 stays under Apache-2.0. Releases contain the licences of all libraries |
-| 71 | If Tailscale is missing, the installer offers to install its latest version | Not started | |
-| 72 | That works on Linux, macOS and Windows | Not started | |
-| 73 | Setup then asks which network to use: Tailscale's own servers or a private one | Not started | |
-| 74 | For a private one it asks for the Headscale address and whatever else is needed | Not started | |
-| 75 | Both ways are tested from start to end | Not started | |
+| 71 | If Tailscale is missing, the installer offers to install its latest version | In progress | |
+| 72 | That works on Linux, macOS and Windows | In progress | |
+| 73 | Setup then asks which network to use: Tailscale's own servers or a private one | In progress | |
+| 74 | For a private one it asks for the Headscale address and whatever else is needed | In progress | |
+| 75 | Both ways are tested from start to end | In progress | |
 | 76 | All of this can be changed later in the settings | Not started | |
-| 77 | These settings are encrypted | Not started | |
-| 78 | Every change to them asks for the password again, in every interface, also for the user | Not started | |
+| 77 | These settings are encrypted | In progress | |
+| 78 | Every change to them asks for the password again, in every interface, also for the user | In progress | |
 | 79 | The session password is never shown anywhere, and hard to find, above all for agents | Not started | |
 | 80 | The password uses a standard, proven method, and this is checked | Not started | |
-| 81 | Trusted nets: register several Tailscale or Headscale connections | Not started | |
-| 82 | A machine can have several nets, with one active at a time | Not started | |
-| 83 | Registering a machine includes choosing the trusted nets it may work on | Not started | |
-| 84 | Creating a session includes choosing its net | Not started | |
-| 85 | A session accepts only machines that are registered for its net | Not started | |
-| 86 | Clear messages and instructions when a machine or session is on another net, and it works after switching | Not started | |
+| 81 | Trusted nets: register several Tailscale or Headscale connections | In progress | |
+| 82 | A machine can have several nets, with one active at a time | In progress | |
+| 83 | Registering a machine includes choosing the trusted nets it may work on | In progress | |
+| 84 | Creating a session includes choosing its net | In progress | |
+| 85 | A session accepts only machines that are registered for its net | In progress | |
+| 86 | Clear messages and instructions when a machine or session is on another net, and it works after switching | In progress | |
 | 87 | Switch the net directly from the window, the page, the command line and Claude Code | Not started | |
 | 88 | Previews of pictures in the clipboard, messages and transfers, in the window, the page and on the phone | Done | Seen in the window and in Firefox, also at phone size. In 0.1.4 |
 | 89 | Own limits for each machine: the largest file that downloads by itself, and the space for files | Done | In the window, the page and `murmur storage keep`. In 0.1.4 |
 | 90 | `murmur uninstall`: removes everything in the right order, and asks separately before it deletes history and keys | Done | In 0.1.4 |
 | 91 | `murmur version`, besides `murmur --version` | Done | In 0.1.4 |
-| 92 | Windows: murmur's commands refuse a background service that belongs to another account of the same computer | In progress | Found by the security analysis. Agreed on 2026-12-25; tested on GitHub's Windows machines first, then by the user |
+| 92 | Windows: murmur's commands refuse a background service that belongs to another account of the same computer | Done | Found by the security analysis. Passes on GitHub's Windows machines, where it refuses what another account owns. In 0.1.4; the user will try it on Windows |
 | 93 | Faster sending on poor connections (the BBR method of congestion control) as an experimental setting, off by default | Done | In the settings and as `murmur config set fast-sending on`. 8 MB took 0.8 instead of 24.5 seconds in a test that loses 1.5 % of the packets. In 0.1.4 |
 | 94 | The person who owns the session is called Human everywhere: for agents, on screens, in commands and in the documentation | Done | Asked on 2026-12-25. `user` still works, for older machines and saved history. In 0.1.4 |
 

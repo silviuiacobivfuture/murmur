@@ -12,7 +12,7 @@ use crate::{
     guard::{self, Unlocked},
     handover::{self, Handed, next_request, wait, write},
     hub::{Hub, Net, lock, now},
-    join, preview,
+    join, nets, preview,
     shared::{self, FAST_SENDING, POPUPS},
     status::status,
     upkeep, web,
@@ -26,6 +26,8 @@ enum After {
     /// Find out whether the messages arrived.
     Handed(Handed),
     Restart,
+    /// Open everything again, on another net.
+    Reopen,
 }
 
 /// Serves one client until it disconnects.
@@ -95,6 +97,7 @@ async fn respond(
         // Even if the client is gone, or the machine would have left the
         // session without forgetting it.
         After::Restart => hub.restart.notify_one(),
+        After::Reopen => hub.reopen.notify_one(),
     }
     written.map(|()| None)
 }
@@ -112,6 +115,13 @@ async fn handle(
             password,
         } => {
             join::create(hub, session, machine, password).await?;
+            Reply::Done
+        }
+        Request::Nets => Reply::Nets(nets::nets(hub).await?),
+        Request::ChangeNets { change, password } => {
+            if nets::change(hub, change, password).await? {
+                return Ok((Reply::Done, After::Reopen));
+            }
             Reply::Done
         }
         Request::FindSessions => Reply::Sessions {

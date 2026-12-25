@@ -6,7 +6,7 @@ use std::{fmt, net::SocketAddr, path::PathBuf};
 use murmur_core::{Address, Label, Policy, Popups, Recipient, Timestamp};
 use serde::{Deserialize, Serialize};
 
-use crate::{EntryId, Failure, FileLimits, Limits, Sender};
+use crate::{EntryId, Failure, FileLimits, Limits, NetChange, Sender};
 
 /// Text that must never appear in logs or error messages.
 #[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -38,6 +38,13 @@ pub enum Request {
     CreateSession {
         session: Label,
         machine: Label,
+        password: Secret,
+    },
+    /// The trusted nets, and the networks this machine could use.
+    Nets,
+    /// Always needs the session password, whatever the connection has shown.
+    ChangeNets {
+        change: NetChange,
         password: Secret,
     },
     /// Looks for sessions on this user's other machines.

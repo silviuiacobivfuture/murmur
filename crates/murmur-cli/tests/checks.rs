@@ -22,6 +22,7 @@ fn good(host: Host) -> Facts {
     Facts {
         host,
         tailnet: Ok(Status {
+            tailnet: String::new(),
             this,
             peers: Vec::new(),
         }),

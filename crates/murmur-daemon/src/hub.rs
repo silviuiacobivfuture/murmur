@@ -15,7 +15,7 @@ use murmur_core::{Entry, Label, MachineId};
 use murmur_engine::{Engine, Session};
 use murmur_net::{Endpoint, MachineKey, Peer};
 use murmur_pair::PairError;
-use murmur_proto::{Activity, EntryId, Failure, Item, Transfer, decode, encode};
+use murmur_proto::{Activity, EntryId, Failure, Item, NetId, Transfer, decode, encode};
 use murmur_store::{Blobs, Hash, Store};
 use tokio::{
     sync::{Notify, broadcast, watch},
@@ -73,6 +73,10 @@ pub(crate) struct Hub {
     active: Mutex<Option<Active>>,
     blobs: Mutex<Option<Arc<Blobs>>>,
     pub(crate) links: Mutex<BTreeMap<MachineId, Link>>,
+    /// The network this machine was on when it last looked.
+    pub(crate) active_net: Mutex<Option<NetId>>,
+    /// The network changed, so everything on it must be opened again.
+    pub(crate) reopen: Notify,
     pub(crate) addresses: Mutex<BTreeMap<MachineId, SocketAddr>>,
     /// Addresses being dialled or identified right now.
     pub(crate) trying: Mutex<HashSet<SocketAddr>>,
@@ -127,6 +131,8 @@ impl Hub {
             active: Mutex::default(),
             blobs: Mutex::default(),
             links: Mutex::default(),
+            active_net: Mutex::default(),
+            reopen: Notify::new(),
             addresses: Mutex::default(),
             trying: Mutex::default(),
             transfers: Mutex::default(),

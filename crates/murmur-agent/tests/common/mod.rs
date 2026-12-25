@@ -306,6 +306,7 @@ fn status(state: &State) -> Status {
         questions: vec![],
         popups: Default::default(),
         fast_sending: false,
+        net: None,
         visits: Vec::new(),
     }
 }

@@ -47,12 +47,22 @@ struct Raw {
     this: Option<Node>,
     #[serde(rename = "Peer")]
     peers: Option<HashMap<String, Node>>,
+    #[serde(rename = "CurrentTailnet")]
+    tailnet: Option<Tailnet>,
+}
+
+#[derive(Deserialize)]
+struct Tailnet {
+    #[serde(rename = "Name", default)]
+    name: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Status {
     pub this: Node,
     pub peers: Vec<Node>,
+    /// The network's name, as in `Profile`. Empty if the client gives none.
+    pub tailnet: String,
 }
 
 impl Status {
@@ -69,7 +79,12 @@ impl Status {
             .ok_or_else(|| TailnetError::Unreadable("this machine is missing".into()))?;
         let mut peers: Vec<_> = raw.peers.unwrap_or_default().into_values().collect();
         peers.sort_by(|a, b| (&a.hostname, &a.addresses).cmp(&(&b.hostname, &b.addresses)));
-        Ok(Self { this, peers })
+        let tailnet = raw.tailnet.map(|it| it.name).unwrap_or_default();
+        Ok(Self {
+            this,
+            peers,
+            tailnet,
+        })
     }
 
     /// Online desktops and servers owned by the same user. Tagged nodes have no

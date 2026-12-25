@@ -10,7 +10,7 @@ use std::{
 use murmur_core::{Address, Diagnostic, Label, MachineId, Popups, Resolved, Timestamp};
 use serde::{Deserialize, Serialize};
 
-use crate::{Delivery, EntryId, Event, Picture, Reason, Storage};
+use crate::{Delivery, EntryId, Event, Nets, Picture, Reason, Storage};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "reply", rename_all = "snake_case")]
@@ -50,6 +50,7 @@ pub enum Reply {
     Items {
         items: Vec<Item>,
     },
+    Nets(Nets),
     Storage(Storage),
     /// Answers `Preview`. `None` if the file is not a picture murmur can show.
     Preview {
@@ -89,6 +90,9 @@ pub struct Status {
     /// Experimental: see `Request::SetFastSending`.
     #[serde(default)]
     pub fast_sending: bool,
+    /// The net the session belongs to.
+    #[serde(default)]
+    pub net: Option<Label>,
     /// Other devices that reached the web page since it was turned on, latest
     /// first. It tells a phone that cannot connect from one that is not paired.
     #[serde(default)]

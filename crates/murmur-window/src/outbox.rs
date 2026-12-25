@@ -160,6 +160,7 @@ mod tests {
             questions: vec![],
             popups: Default::default(),
             fast_sending: false,
+            net: None,
             visits: Vec::new(),
         }
     }

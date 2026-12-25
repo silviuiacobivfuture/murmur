@@ -8,6 +8,7 @@ mod files;
 mod history;
 mod machines;
 mod messages;
+mod nets;
 mod pin;
 mod policy;
 mod questions;
@@ -65,6 +66,7 @@ pub async fn run(command: args::Command, env: &mut Env) -> Outcome {
         Command::Policy { command } => policy::run(env, command).await,
         Command::Teams { command } => teams::run(env, command).await,
         Command::Machines { command } => machines::run(env, command).await,
+        Command::Net { command } => nets::run(env, command).await,
         Command::Pin(command) => pin::run(env, command).await,
         Command::Web { command } => web::run(env, command).await,
         Command::Watch => watch::run(env).await,

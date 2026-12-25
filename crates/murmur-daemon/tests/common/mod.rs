@@ -5,7 +5,7 @@
 
 use std::{
     net::SocketAddr,
-    path::PathBuf,
+    path::{Path, PathBuf},
     sync::{
         Arc, Mutex,
         atomic::{AtomicU32, Ordering},
@@ -16,6 +16,7 @@ use std::{
 use murmur_client::{Client, ClientError};
 use murmur_daemon::{Config, DaemonError, Network, Updater, run};
 use murmur_proto::{Item, Reply, Request, Secret, Status};
+use murmur_tailnet::Client as Tailscale;
 use tempfile::TempDir;
 use tokio::{sync::oneshot, task::JoinHandle, time::timeout};
 
@@ -35,13 +36,29 @@ pub struct Machine {
     pub addresses: Addresses,
     /// How often it was made to install an update.
     pub updates: Arc<AtomicU32>,
+    /// Tells which net this is, if the test is about nets.
+    tailscale: Option<Tailscale>,
     running: Option<Running>,
 }
 
 impl Machine {
     pub async fn start(addresses: &Addresses) -> Self {
+        Self::begin(addresses, |_| None).await
+    }
+
+    /// `install` puts a stand-in for the Tailscale client in the folder.
+    pub async fn start_on(addresses: &Addresses, install: fn(&Path) -> Tailscale) -> Self {
+        Self::begin(addresses, |folder| Some(install(folder))).await
+    }
+
+    async fn begin(
+        addresses: &Addresses,
+        install: impl FnOnce(&Path) -> Option<Tailscale>,
+    ) -> Self {
+        let folder = tempfile::tempdir().unwrap();
         let mut machine = Self {
-            folder: tempfile::tempdir().unwrap(),
+            tailscale: install(folder.path()),
+            folder,
             addresses: addresses.clone(),
             updates: Arc::default(),
             running: None,
@@ -64,7 +81,10 @@ impl Machine {
         let config = Config {
             folder: self.folder.path().join("data"),
             socket: self.socket(),
-            network: Network::Fixed(self.addresses.clone()),
+            network: match &self.tailscale {
+                Some(client) => Network::FixedNet(self.addresses.clone(), client.clone()),
+                None => Network::Fixed(self.addresses.clone()),
+            },
             updater: Some(updater),
         };
         let task = tokio::spawn(run(config, async {

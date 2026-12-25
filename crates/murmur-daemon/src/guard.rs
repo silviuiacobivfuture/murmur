@@ -156,12 +156,16 @@ pub(crate) async fn reset_pin(
     password: Secret,
     new: Option<Secret>,
 ) -> Result<(), DaemonError> {
+    check_password(hub, password).await?;
+    keep(hub, PIN_ATTEMPTS, &Attempts::default())?;
+    store_new(hub, new).await
+}
+
+/// Whether this is the session password. Attempts are limited.
+pub(crate) async fn check_password(hub: &Hub, password: Secret) -> Result<(), DaemonError> {
     let verifier = hub.with(|active| shared::load::<Vec<u8>>(&active.engine, PASSWORD))?;
     let (_, verifier) = verifier.ok_or(DaemonError::NoSession)?;
     attempt(hub, RESET_ATTEMPTS)?;
     blocking(move || Verifier::from_bytes(&verifier)?.check(&password.0)).await?;
-    for limiter in [RESET_ATTEMPTS, PIN_ATTEMPTS] {
-        keep(hub, limiter, &Attempts::default())?;
-    }
-    store_new(hub, new).await
+    keep(hub, RESET_ATTEMPTS, &Attempts::default())
 }

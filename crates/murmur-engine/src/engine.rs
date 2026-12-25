@@ -10,7 +10,7 @@ use serde::de::DeserializeOwned;
 
 use crate::{
     EngineError, Retention, agents::Agents, history::History, log::Pending, log::id_of,
-    members::Members, messages::Messages, steer::Chosen, teams::Teams, time::Time,
+    members::Members, messages::Messages, nets::Nets, steer::Chosen, teams::Teams, time::Time,
 };
 
 pub(crate) const AGENTS: &str = "agents";
@@ -37,6 +37,7 @@ pub struct Engine {
     pub(crate) members: Members,
     pub(crate) agents: Agents,
     pub(crate) teams: Teams,
+    pub(crate) nets: Nets,
     pub(crate) orchestrator: Option<Chosen>,
     pub(crate) remote_agents: BTreeMap<MachineId, Vec<AgentInfo>>,
     pub(crate) messages: Messages,
@@ -74,6 +75,7 @@ impl Engine {
             members: Members::new(session.founder),
             agents,
             teams: Teams::default(),
+            nets: Nets::default(),
             orchestrator: None,
             remote_agents: BTreeMap::new(),
             messages: Messages::default(),
@@ -123,6 +125,10 @@ impl Engine {
     pub fn admit(&mut self, machine: MachineId, name: Label, now: u64) -> Result<(), EngineError> {
         if !self.members.contains(machine) {
             self.record(Event::MachineJoined { machine, name }, now)?;
+            // Whoever knows the password registers it for the session's net.
+            if let Some(net) = self.session_net().cloned() {
+                self.register(net, machine, true, now)?;
+            }
         }
         Ok(())
     }

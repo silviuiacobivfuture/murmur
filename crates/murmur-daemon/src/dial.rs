@@ -15,6 +15,7 @@ use crate::{
     hub::{Hub, Net, lock, now},
     join::identify,
     link::start,
+    nets,
 };
 
 const DIAL_TIMEOUT: Duration = Duration::from_secs(4);
@@ -32,9 +33,15 @@ pub(crate) async fn connector(hub: Arc<Hub>, net: Net) {
     let mut round = 0_u32;
     loop {
         let absent = absent(&hub);
+        let mut waiting = false;
+        if !absent.is_empty() {
+            nets::refresh(&hub).await;
+            // It goes on looking, since the net may change at any time.
+            waiting = !nets::may_dial(&hub);
+        }
         let (held, due) = held(&hub, &absent);
         let free: BTreeSet<_> = absent.difference(&held).copied().collect();
-        if !free.is_empty() {
+        if !free.is_empty() && !waiting {
             dial(&hub, &net, &free);
             if round < SEARCHES || round.is_multiple_of(SEARCHES) {
                 locate(&hub, &net).await;

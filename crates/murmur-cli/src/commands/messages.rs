@@ -78,6 +78,26 @@ pub fn summary(names: &Names, item: &Item) -> String {
                 names.get(*machine)
             )
         }
+        Event::NetNamed { net, name } => {
+            let net = clean(&net.tailnet);
+            match name {
+                Some(name) => format!("{who} trusts the network {net} as {name}"),
+                None => format!("{who} no longer trusts the network {net}"),
+            }
+        }
+        Event::NetAllowed {
+            net,
+            machine,
+            allowed,
+        } => {
+            let (machine, net) = (names.get(*machine), clean(&net.tailnet));
+            let verb = if *allowed { "put" } else { "took" };
+            let way = if *allowed { "on" } else { "off" };
+            format!("{who} {verb} {machine} {way} the network {net}")
+        }
+        Event::SessionMoved { net } => {
+            format!("{who} moved the session to {}", clean(&net.tailnet))
+        }
         Event::ClipText(_) => format!("{who} shared text"),
         Event::ClipFiles(files) => {
             format!("{who} shared {}", count(files.len(), "file", "files"))

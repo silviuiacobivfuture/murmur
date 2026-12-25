@@ -39,6 +39,21 @@ pub enum DaemonError {
     /// An update was started and never heard of again.
     UpdateSilent,
     NotRestartable(Address),
+    /// This machine is on another net than the session.
+    OtherNet {
+        session: String,
+        here: Option<String>,
+    },
+    /// This machine is not registered for a net.
+    NotOnNet(Label),
+    /// The client does not tell which network this is.
+    NetUnidentified,
+    /// This machine's client has no login for a net.
+    NoLogin {
+        net: Label,
+        /// Unless it is Tailscale's own.
+        server: Option<String>,
+    },
 }
 
 macro_rules! wrap {
@@ -176,6 +191,44 @@ impl DaemonError {
                     "only a Claude that was started with `murmur claude` can be started again"
                         .into(),
                     "end it, and continue it in its terminal with `murmur claude --continue`",
+                );
+            }
+            Self::OtherNet { session, here } => {
+                let here = here.as_ref();
+                return (
+                    "net.other",
+                    format!("this session is on the net {session}, and this machine is not"),
+                    here.map_or("it is on no network murmur knows".into(), |here| {
+                        format!("it is on {here} now")
+                    }),
+                    "run `murmur net` to see the nets, and `murmur net use <name>` to switch",
+                );
+            }
+            Self::NotOnNet(net) => {
+                return (
+                    "net.not_registered",
+                    format!("this machine may not work on the net {net}"),
+                    "the Human has not registered it for that net, or took it off".into(),
+                    "run `murmur net allow <net> <machine>` on another machine, or `murmur net move <net>` \
+                     here if the session is there now",
+                );
+            }
+            Self::NetUnidentified => (
+                "net.unidentified",
+                "murmur cannot tell which network this machine is on",
+                "Tailscale is not connected, or too old to say",
+                "run `murmur doctor`",
+            ),
+            Self::NoLogin { net, server } => {
+                let why = match server {
+                    Some(server) => format!("its server is {server}"),
+                    None => "it is a network of Tailscale itself".into(),
+                };
+                return (
+                    "net.no_login",
+                    format!("this machine is not logged in to the net {net}"),
+                    why,
+                    "log in to it with `tailscale login`, then try again",
                 );
             }
             Self::PageOff => (

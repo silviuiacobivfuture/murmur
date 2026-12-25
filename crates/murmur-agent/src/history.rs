@@ -100,6 +100,11 @@ fn entry(item: &Item, max: usize, me: &Identity) -> String {
             let id = ids::short(item.id);
             return format!("{sent}: you asked the Human, id {id}\n{}\n", shown.text);
         }
+        // Which networks there are is not the agents' concern. If this machine
+        // is on the wrong one, the status says so.
+        Event::NetNamed { .. } | Event::NetAllowed { .. } | Event::SessionMoved { .. } => {
+            return String::new();
+        }
         Event::Orchestrator { machine: id, agent } => {
             format!("{agent}@{} became the orchestrator", machine(*id))
         }

@@ -4,6 +4,8 @@
 use murmur_core::{Address, Label, MachineId, Policy};
 use serde::{Deserialize, Serialize};
 
+use crate::NetId;
+
 /// After this many messages between agents without a Human, one must approve.
 pub const MAX_HOPS: u8 = 16;
 
@@ -192,5 +194,20 @@ pub enum Event {
     Order {
         machine: MachineId,
         order: Order,
+    },
+    /// Trusts a net under a name, or no longer. The latest change wins.
+    NetNamed {
+        net: NetId,
+        name: Option<Label>,
+    },
+    /// Whether a machine may work on a net.
+    NetAllowed {
+        net: NetId,
+        machine: MachineId,
+        allowed: bool,
+    },
+    /// The net that the session belongs to from now on.
+    SessionMoved {
+        net: NetId,
     },
 }

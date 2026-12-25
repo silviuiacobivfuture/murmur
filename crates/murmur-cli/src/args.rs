@@ -88,6 +88,11 @@ pub enum Command {
         #[command(subcommand)]
         command: Option<Machines>,
     },
+    /// Choose the networks this session may use, and switch between them
+    Net {
+        #[command(subcommand)]
+        command: Option<Net>,
+    },
     /// Protect your own actions with a PIN
     #[command(subcommand)]
     Pin(Pin),
