@@ -49,11 +49,28 @@ fn tailnet(facts: &Facts, checks: &mut Vec<Check>) {
                 TailnetError::ServiceDown(_) | TailnetError::TimedOut => {
                     host.start_tailscale().into()
                 }
+                TailnetError::NotConnected(state) if state == "NeedsMachineAuth" => {
+                    "ask the network's administrator to approve this machine".into()
+                }
+                TailnetError::NotConnected(state) if state == "Stopped" => {
+                    host.turn_on_tailscale().into()
+                }
                 TailnetError::NotConnected(_) => host.connect_tailscale().into(),
                 _ => error.fix(),
             };
             let found = format!("{error}: {}", error.why());
-            checks.push(Check::bad(NAME, error.code(), found, fix));
+            let check = Check::bad(NAME, error.code(), found, fix);
+            // An approval must come from the network's administrator.
+            let can_repair = match error {
+                TailnetError::NotInstalled => host.can_install_tailscale(),
+                TailnetError::NotConnected(state) => state != "NeedsMachineAuth",
+                _ => false,
+            };
+            checks.push(if can_repair {
+                check.repaired_by(Repair::Tailscale)
+            } else {
+                check
+            });
             return;
         }
     };

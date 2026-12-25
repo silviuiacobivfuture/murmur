@@ -51,6 +51,8 @@ pub struct Env {
     pub service: Service,
     pub tailnet: murmur_tailnet::Client,
     pub tailscale: String,
+    /// Starts the client with the rights to change networks, on Linux.
+    pub sudo: PathBuf,
     /// The daemon's UDP port and folder.
     pub port: u16,
     pub data: PathBuf,
@@ -98,6 +100,7 @@ impl Env {
             service: Service::current(),
             tailnet: murmur_tailnet::Client::default(),
             tailscale: tailscale_program(),
+            sudo: "sudo".into(),
             port: PORT,
             data: data_folder(),
             host: host(),
@@ -171,6 +174,13 @@ impl Env {
     pub fn weigh(&mut self, pros: &[&str], cons: &[&str], advice: &str) {
         let look = self.err_look();
         self.note(look.weigh(pros, cons, advice).trim_end());
+    }
+
+    /// One of several things to choose from, with what speaks for and against it.
+    pub fn option(&mut self, number: usize, title: &str, pros: &[&str], cons: &[&str]) {
+        let look = self.err_look();
+        let title = look.paint(Tone::Strong, title);
+        self.note(&format!("{number}  {title}\n{}", look.sides(pros, cons)));
     }
 
     /// Shows an error that does not stop the command.
@@ -275,14 +285,10 @@ fn ansi_works() -> bool {
     true
 }
 
-fn tailscale_program() -> String {
-    // The macOS app does not put its command on PATH.
-    const APP: &str = "/Applications/Tailscale.app/Contents/MacOS/Tailscale";
-    if cfg!(target_os = "macos") && std::path::Path::new(APP).exists() {
-        APP.into()
-    } else {
-        "tailscale".into()
-    }
+/// Where the client is now, which changes when setup installs it.
+pub fn tailscale_program() -> String {
+    let program = murmur_tailnet::Client::default().program();
+    program.to_string_lossy().into_owned()
 }
 
 #[cfg(test)]

@@ -4,6 +4,7 @@
 mod local;
 mod network;
 mod screens;
+mod tailnet;
 mod update;
 
 use crate::{
@@ -40,6 +41,7 @@ pub fn all() -> Vec<Explanation> {
         local::ENTRIES,
         network::ENTRIES,
         screens::ENTRIES,
+        tailnet::ENTRIES,
         update::ENTRIES,
     ]
     .concat();

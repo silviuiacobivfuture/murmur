@@ -115,9 +115,21 @@ impl Host {
 
     pub fn connect_tailscale(&self) -> &'static str {
         match self.os {
-            Os::Linux(_) => "sudo tailscale up (for Headscale, add --login-server=<server URL>)",
-            _ => "tailscale up (for Headscale, add --login-server=<server URL>)",
+            Os::Linux(_) => "sudo tailscale login (for Headscale, add --login-server=<server URL>)",
+            _ => "tailscale login (for Headscale, add --login-server=<server URL>)",
         }
+    }
+
+    pub fn turn_on_tailscale(&self) -> &'static str {
+        match self.os {
+            Os::Linux(_) => "sudo tailscale up",
+            _ => "tailscale up",
+        }
+    }
+
+    /// Whether murmur has a `Plan` for this system.
+    pub fn can_install_tailscale(&self) -> bool {
+        !matches!(self.os, Os::Linux(Packages::Nix) | Os::Other)
     }
 
     pub fn allow_incoming(&self) -> &'static str {

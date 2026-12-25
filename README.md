@@ -73,8 +73,9 @@ murmur send api@desk "Add expires_at to the session. Agree on the format with we
 
 ## Install
 
-You need [Tailscale](https://tailscale.com/download) (Headscale works too), signed in
-with the same user on each machine. On Linux and macOS:
+murmur works over [Tailscale](https://tailscale.com) or your own Headscale server. If a
+machine does not have Tailscale yet, setup offers to install it and asks which network to
+use. On Linux and macOS:
 
 ```
 curl -fsSL https://github.com/silviuiacobivfuture/murmur/releases/latest/download/install.sh | sh

@@ -3,6 +3,7 @@ use std::{fmt, path::PathBuf};
 use murmur_client::ClientError;
 use murmur_core::{CoreError, Diagnostic};
 use murmur_proto::Failure;
+use murmur_tailnet::TailnetError;
 
 /// Exit codes, as documented in `murmur --help`.
 pub mod exit {
@@ -18,6 +19,7 @@ pub mod exit {
 pub enum CliError {
     Client(ClientError),
     Core(CoreError),
+    Tailnet(TailnetError),
     /// The command line could not be understood.
     Usage {
         message: String,
@@ -68,6 +70,15 @@ pub enum CliError {
     ServiceFailed(String),
     /// A Tailscale setting could not be changed.
     SettingFailed(String),
+    /// Why Tailscale could not be installed.
+    InstallFailed(String),
+    /// Why the address of a private network cannot be used. Never repeats it,
+    /// since it may hold a password.
+    ServerAddress(&'static str),
+    ServerUnreachable {
+        server: String,
+        detail: String,
+    },
     Output(String),
     /// The same error, with a better guess at what to do.
     Meant {
@@ -83,6 +94,15 @@ pub enum CliError {
 impl From<ClientError> for CliError {
     fn from(error: ClientError) -> Self {
         Self::Client(error)
+    }
+}
+
+impl From<TailnetError> for CliError {
+    fn from(error: TailnetError) -> Self {
+        match error {
+            TailnetError::LoginCancelled => Self::Interrupted,
+            error => Self::Tailnet(error),
+        }
     }
 }
 
@@ -112,6 +132,7 @@ impl CliError {
             Self::Core(_)
             | Self::Usage { .. }
             | Self::NeedsInput { .. }
+            | Self::ServerAddress(_)
             | Self::PinNeedsTerminal
             | Self::NothingToSend
             | Self::UnnamedAgent => exit::USAGE,
@@ -129,6 +150,7 @@ impl fmt::Display for CliError {
         match self {
             Self::Client(error) => error.fmt(f),
             Self::Core(error) => error.fmt(f),
+            Self::Tailnet(error) => error.fmt(f),
             Self::Reported(error) | Self::Meant { error, .. } => error.fmt(f),
             Self::Usage { message, .. } => f.write_str(message),
             Self::NeedsInput { what, .. } => write!(f, "{what} is needed"),
@@ -161,6 +183,16 @@ impl fmt::Display for CliError {
             Self::ServiceUnsupported(_) => f.write_str("murmur cannot run as a service here"),
             Self::ServiceFailed(_) => f.write_str("the murmur service could not be changed"),
             Self::SettingFailed(_) => f.write_str("the Tailscale setting was not changed"),
+            Self::InstallFailed(_) => f.write_str("Tailscale could not be installed"),
+            Self::ServerAddress(_) => {
+                f.write_str("the address of the network's server cannot be used")
+            }
+            Self::ServerUnreachable { server, .. } => {
+                write!(
+                    f,
+                    "{server} does not answer as a Tailscale or Headscale server"
+                )
+            }
             Self::Output(_) | Self::OutputClosed => f.write_str("the result could not be written"),
         }
     }
@@ -173,6 +205,7 @@ impl Diagnostic for CliError {
         match self {
             Self::Client(error) => error.code(),
             Self::Core(error) => error.code(),
+            Self::Tailnet(error) => error.code(),
             Self::Reported(error) | Self::Meant { error, .. } => error.code(),
             Self::Usage { .. } => "cli.usage",
             Self::NeedsInput { .. } => "cli.needs_input",
@@ -203,6 +236,9 @@ impl Diagnostic for CliError {
             Self::ServiceUnsupported(_) => "service.unsupported",
             Self::ServiceFailed(_) => "service.failed",
             Self::SettingFailed(_) => "tailnet.setting_failed",
+            Self::InstallFailed(_) => "setup.install_failed",
+            Self::ServerAddress(_) => "setup.server_address",
+            Self::ServerUnreachable { .. } => "setup.server_unreachable",
             Self::Output(_) | Self::OutputClosed => "cli.output",
         }
     }
@@ -211,12 +247,16 @@ impl Diagnostic for CliError {
         match self {
             Self::Client(error) => return error.why(),
             Self::Core(error) => return error.why(),
+            Self::Tailnet(error) => return error.why(),
+            Self::ServerAddress(why) => return (*why).into(),
             Self::Reported(error) | Self::Meant { error, .. } => return error.why(),
             Self::File { detail, .. }
             | Self::Input(detail)
             | Self::ServiceUnsupported(detail)
             | Self::ServiceFailed(detail)
             | Self::SettingFailed(detail)
+            | Self::InstallFailed(detail)
+            | Self::ServerUnreachable { detail, .. }
             | Self::Output(detail) => return detail.clone(),
             Self::UnknownSession { why, .. } | Self::NoSessions(why) => return why.clone(),
             Self::Usage { .. } => "the command line was not understood",
@@ -257,6 +297,7 @@ impl Diagnostic for CliError {
         match self {
             Self::Client(error) => return error.fix(),
             Self::Core(error) => return error.fix(),
+            Self::Tailnet(error) => return error.fix(),
             Self::Reported(error) => return error.fix(),
             Self::Usage { fix, .. } | Self::Meant { fix, .. } => return fix.clone(),
             Self::NeedsInput { flag, .. } => return format!("use {flag}"),
@@ -292,6 +333,14 @@ impl Diagnostic for CliError {
             Self::UnexpectedReply => "run `murmur service restart`",
             Self::ServiceUnsupported(_) => "start `murmur daemon` from your own startup script",
             Self::SettingFailed(_) => "run `sudo tailscale set --shields-up=false`",
+            Self::InstallFailed(_) => {
+                "install it from https://tailscale.com/download, then run `murmur setup` again"
+            }
+            Self::ServerAddress(_) => "enter an address such as https://headscale.example.com",
+            Self::ServerUnreachable { .. } => {
+                "check the address with the person who runs the server, and this machine's \
+                 internet connection"
+            }
             Self::ServiceFailed(_) => "run `murmur doctor`",
             Self::Output(_) | Self::OutputClosed => {
                 "check that the disk is not full and the terminal is open"

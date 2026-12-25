@@ -4,7 +4,8 @@ This takes about five minutes for two machines.
 
 ## What you need
 
-- Tailscale on each machine, signed in with the same user. Headscale works too.
+- The same Tailscale network on each machine, with the same user. Setup can install
+  Tailscale and log in. Your own Headscale server works too: have its address ready.
 - Claude Code, on the machines where agents should run.
 
 ## 1. Install
@@ -22,7 +23,24 @@ irm https://github.com/silviuiacobivfuture/murmur/releases/latest/download/insta
 ```
 
 The installer needs no administrator rights. It starts `murmur setup`, which asks
-a few questions and explains each one.
+a few questions and explains each one:
+
+- **Tailscale is missing?** Setup shows the commands that install the latest version,
+  and runs them only after you say yes. This does need administrator rights.
+- **Which network?** Choose Tailscale's own servers, or a private one and type its
+  address. Setup shows an address that you open in a browser to sign in, and waits. On
+  a private server, the person who runs it may have to let the machine in.
+- **Already in a network?** Setup says which one, and goes on with it unless you say no.
+  It can then add another. Tailscale uses one at a time, so everything that uses the
+  current one stops, such as SSH. If you stop the login, setup goes back.
+
+To name a private network without being asked:
+
+```
+murmur setup --login-server https://headscale.example.com
+```
+
+Without a terminal, setup never installs Tailscale. It says what to do instead.
 
 ## 2. Create a session on the first machine
 

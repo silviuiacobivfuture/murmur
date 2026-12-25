@@ -46,6 +46,7 @@ async fn a_first_machine_creates_a_session() {
     let mut world = World::new();
     world.person(&[
         "",
+        "",
         "Bad Name",
         "tower",
         "correct horse",
@@ -77,7 +78,7 @@ async fn a_first_machine_creates_a_session() {
 #[tokio::test]
 async fn a_second_machine_joins_and_can_retype_the_password() {
     let mut world = World::new();
-    world.person(&["9", "1", "", "wrong", "right one", "n"]);
+    world.person(&["", "9", "1", "", "wrong", "right one", "n"]);
     let sessions = vec![found(1, "home", "laptop", 1), found(1, "home", "tower", 2)];
     let reply = enrolling(sessions, vec!["pair.rejected"]);
     assert_eq!(
@@ -142,7 +143,7 @@ async fn sessions_with_the_same_name_are_never_confused() {
 #[tokio::test]
 async fn interrupting_changes_nothing_and_rerunning_is_safe() {
     let mut world = World::new();
-    world.person(&["home", "", "^C"]);
+    world.person(&["", "home", "", "^C"]);
     assert_eq!(world.run(&["setup"], enrolling(vec![], vec![])).await, 130);
     assert_eq!(world.changes(), []);
 
@@ -204,7 +205,7 @@ async fn passwords_are_never_accepted_or_repeated_as_arguments() {
 #[tokio::test]
 async fn setup_starts_the_daemon_after_asking() {
     let mut world = World::new();
-    world.person(&["y", "", "", "long password", "long password", "n"]);
+    world.person(&["", "y", "", "", "long password", "long password", "n"]);
     let socket = world.env.socket.clone();
     let requests = Arc::clone(&world.requests);
     let started = Arc::new(Mutex::new(false));

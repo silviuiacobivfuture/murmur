@@ -29,6 +29,12 @@ pub struct Ran {
 /// Runs a program. No shell is involved.
 pub trait System: Send {
     fn run(&mut self, program: &str, args: &[&str]) -> io::Result<Ran>;
+
+    /// Runs a program that shows its own progress and may ask questions on the
+    /// terminal. Returns whether it succeeded.
+    fn attach(&mut self, program: &str, args: &[&str]) -> io::Result<bool> {
+        self.run(program, args).map(|ran| ran.success)
+    }
 }
 
 /// The real system.
@@ -45,6 +51,11 @@ impl System for Tools {
             stdout: String::from_utf8_lossy(&output.stdout).into_owned(),
             stderr: String::from_utf8_lossy(&output.stderr).into_owned(),
         })
+    }
+
+    fn attach(&mut self, program: &str, args: &[&str]) -> io::Result<bool> {
+        let status = Command::new(program).args(args).status()?;
+        Ok(status.success())
     }
 }
 

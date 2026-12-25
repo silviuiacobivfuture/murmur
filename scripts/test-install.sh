@@ -115,6 +115,27 @@ test_success() {
   [[ -x "$home/my programs/murmur" ]] || report "MURMUR_BIN was ignored"
 }
 
+# Setup starts on a terminal, whether or not Tailscale is there.
+test_setup() {
+  fresh
+  # shellcheck disable=SC2016
+  publish 0.3.0 '#!/bin/sh
+[ "$1" = setup ] && { [ -t 0 ] && echo "setup was started"; exit; }
+echo murmur 0.3.0'
+  install MURMUR_NO_SETUP=0 MURMUR_BIN="$home/bin" || report "setup: install"
+  ! says "Tailscale" || report "setup: the installer talks about Tailscale"
+  # Only this version of the command can run a program on a new terminal.
+  if ! script --version 2>/dev/null | grep -q util-linux; then
+    echo "note: starting setup on a terminal is not tested here"
+    return
+  fi
+  local run="env -i HOME='$home' PATH='$tools:/usr/bin:/bin' MURMUR_BASE_URL='file://$site'"
+  script -qec "$run sh < '$script'" "$work/output" >/dev/null </dev/null || report "setup"
+  says "setup was started" || report "setup was not started on a terminal"
+  script -qec "$run MURMUR_NO_SETUP=1 sh < '$script'" "$work/output" >/dev/null </dev/null
+  says "Next, in a terminal: murmur setup" || report "MURMUR_NO_SETUP was ignored"
+}
+
 test_bad_downloads() {
   with_old
   echo x >> "$site/latest/download/$archive"
@@ -232,7 +253,7 @@ unsigned=$work/install.sh
 sed "s|^PUBLIC_KEY=.*|PUBLIC_KEY=|" "$script" > "$unsigned"
 script=$unsigned
 
-for test in success bad_downloads places truncated signature; do
+for test in success setup bad_downloads places truncated signature; do
   "test_$test"
 done
 if ((failures > 0)); then

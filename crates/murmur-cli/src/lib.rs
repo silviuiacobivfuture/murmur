@@ -13,6 +13,7 @@ mod error;
 mod explain;
 mod help;
 mod ids;
+mod interrupt;
 mod json;
 mod look;
 mod meant;

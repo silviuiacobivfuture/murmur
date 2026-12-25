@@ -86,6 +86,11 @@ impl Look {
 
     /// What speaks for and against saying yes, then what most people should do.
     pub fn weigh(&self, pros: &[&str], cons: &[&str], advice: &str) -> String {
+        let rows = self.sides(pros, cons);
+        format!("{rows}{}", self.hint(&format!("Recommended: {advice}")))
+    }
+
+    pub fn sides(&self, pros: &[&str], cons: &[&str]) -> String {
         let row = |mark: &str, tone, text: &&str| {
             let lines = crate::text::wrap(text, self.width.map(|width| width.saturating_sub(4)));
             let start = |index| {
@@ -105,8 +110,7 @@ impl Look {
         };
         let pros = pros.iter().map(|text| row("+", Tone::Good, text));
         let cons = cons.iter().map(|text| row("-", Tone::Warn, text));
-        let rows: String = pros.chain(cons).collect();
-        format!("{rows}{}", self.hint(&format!("Recommended: {advice}")))
+        pros.chain(cons).collect()
     }
 
     /// A local time, as short as it can be without being ambiguous.

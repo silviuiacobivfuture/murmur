@@ -26,6 +26,22 @@ What to do:
 3. Setup finds only machines of the same Tailscale user. For another one, give its
    address: `murmur join --through <address>`.
 
+## Tailscale is missing or not logged in
+
+Run `murmur setup`, or `murmur doctor --fix` if the machine is in a session already.
+Both offer to install Tailscale and to log in.
+
+- The private server does not answer: open its address in a browser on this machine. A
+  warning there means that its certificate is wrong.
+- The login page shows a command: the person who runs the Headscale server must enter
+  it there.
+- "Tailscale does not allow this account to do that": on Linux, only root and one
+  account, its operator, may change networks. `sudo tailscale set --operator=$USER`
+  makes you the operator of the network in use. Programs that run as you, agents
+  included, can then change Tailscale too.
+- macOS shows no connection after the installation: open the Tailscale app, and allow
+  its system extension and VPN configuration.
+
 ## The page does not open on my phone
 
 ```

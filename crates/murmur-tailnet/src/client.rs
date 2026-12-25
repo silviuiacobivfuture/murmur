@@ -12,30 +12,55 @@ use tokio::{process::Command, time::timeout};
 use crate::{Status, TailnetError};
 
 const TIMEOUT: Duration = Duration::from_secs(5);
-const MACOS_APP: &str = "/Applications/Tailscale.app/Contents/MacOS/Tailscale";
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Default)]
 pub struct Client {
-    program: PathBuf,
-}
-
-impl Default for Client {
-    fn default() -> Self {
-        // The macOS app does not put its command on PATH.
-        let app = PathBuf::from(MACOS_APP);
-        let program = if cfg!(target_os = "macos") && app.exists() {
-            app
-        } else {
-            "tailscale".into()
-        };
-        Self { program }
-    }
+    /// `None` looks for it each time, so one installed meanwhile is found.
+    program: Option<PathBuf>,
+    /// Runs the client with more rights, as `sudo` does.
+    through: Option<PathBuf>,
 }
 
 impl Client {
     pub fn with_program(program: impl Into<PathBuf>) -> Self {
         Self {
-            program: program.into(),
+            program: Some(program.into()),
+            through: None,
+        }
+    }
+
+    /// The same client, started by `helper`, such as `sudo`.
+    pub fn through(&self, helper: impl Into<PathBuf>) -> Self {
+        Self {
+            program: self.program.clone(),
+            through: Some(helper.into()),
+        }
+    }
+
+    pub fn program(&self) -> PathBuf {
+        self.program.clone().unwrap_or_else(find)
+    }
+
+    pub(crate) fn command(&self, args: &[&str]) -> Command {
+        let mut command = match &self.through {
+            Some(helper) => {
+                let mut command = Command::new(helper);
+                command.arg(self.program());
+                command
+            }
+            None => Command::new(self.program()),
+        };
+        command.args(args).stdin(Stdio::null()).kill_on_drop(true);
+        command
+    }
+
+    pub(crate) fn not_started(&self, error: &io::Error) -> TailnetError {
+        match (error.kind(), &self.through) {
+            (io::ErrorKind::NotFound, None) => TailnetError::NotInstalled,
+            (io::ErrorKind::NotFound, Some(helper)) => {
+                TailnetError::Denied(format!("the `{}` command was not found", helper.display()))
+            }
+            _ => TailnetError::ServiceDown(error.to_string()),
         }
     }
 
@@ -48,13 +73,21 @@ impl Client {
         Status::parse(&output.stdout)
     }
 
+    /// The name of the active network, which every account may ask for.
+    pub async fn tailnet(&self) -> Result<String, TailnetError> {
+        let json = self.must(&["status", "--json"]).await?;
+        let status: serde_json::Value = serde_json::from_slice(&json)
+            .map_err(|error| TailnetError::Unreadable(error.to_string()))?;
+        let name = status["CurrentTailnet"]["Name"].as_str();
+        name.map(str::to_owned)
+            .ok_or_else(|| TailnetError::Unreadable("its status names no network".into()))
+    }
+
     pub(crate) async fn run(&self, args: &[&str], limit: Duration) -> Result<Output, TailnetError> {
-        let mut command = Command::new(&self.program);
-        command.args(args).stdin(Stdio::null()).kill_on_drop(true);
-        timeout(limit, command.output())
+        timeout(limit, self.command(args).output())
             .await
             .map_err(|_| TailnetError::TimedOut)?
-            .map_err(|error| not_started(&error))
+            .map_err(|error| self.not_started(&error))
     }
 
     /// As `run`, and fails if the command does.
@@ -68,11 +101,24 @@ impl Client {
     }
 }
 
-fn not_started(error: &io::Error) -> TailnetError {
-    match error.kind() {
-        io::ErrorKind::NotFound => TailnetError::NotInstalled,
-        _ => TailnetError::ServiceDown(error.to_string()),
-    }
+/// The apps for macOS and Windows do not always put their command on PATH, and
+/// a terminal that was open during the installation does not see it.
+fn find() -> PathBuf {
+    let places: Vec<PathBuf> = if cfg!(target_os = "macos") {
+        vec![
+            "/Applications/Tailscale.app/Contents/MacOS/Tailscale".into(),
+            "/usr/local/bin/tailscale".into(),
+            "/opt/homebrew/bin/tailscale".into(),
+        ]
+    } else if cfg!(windows) {
+        let folder = std::env::var_os("ProgramFiles").map(PathBuf::from);
+        let program = folder.map(|folder| folder.join("Tailscale").join("tailscale.exe"));
+        program.into_iter().collect()
+    } else {
+        Vec::new()
+    };
+    let found = places.into_iter().find(|path| path.exists());
+    found.unwrap_or_else(|| "tailscale".into())
 }
 
 /// Failures that every command of the client can have, by their wording: the
@@ -117,6 +163,15 @@ mod tests {
             client.status().await.unwrap_err(),
             TailnetError::NotInstalled
         );
+    }
+
+    #[tokio::test]
+    async fn a_missing_helper_is_not_a_missing_client() {
+        let client = Client::with_program("tailscale").through("murmur-no-such-program");
+        assert!(matches!(
+            client.status().await,
+            Err(TailnetError::Denied(why)) if why.contains("murmur-no-such-program")
+        ));
     }
 
     #[cfg(unix)]

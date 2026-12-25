@@ -142,7 +142,7 @@ async fn pins_are_set_changed_and_removed() {
 async fn setup_offers_a_pin_and_says_what_it_cannot_do() {
     for (answer, pins, set) in [("y", &[PIN, PIN][..], 1), ("", &[], 0)] {
         let mut world = World::new();
-        world.person(&["", "", "long password", "long password", answer]);
+        world.person(&["", "", "", "long password", "long password", answer]);
         world.pins(pins);
         let mut enrolled = false;
         let reply = move |request: &Request| match request {

@@ -66,6 +66,8 @@ try {
     Publish '0.2.0'
     Check 'first install' ((Install) -eq 0)
     Check 'first install: wrong version' ((Installed) -eq 'murmur 0.2.0')
+    Check 'the installer talks about Tailscale' (-not $output.Contains('Tailscale'))
+    Check 'the user was not told what is next' ($output.Contains('murmur setup'))
     Check 'the user was not told about PATH' ($output.Contains('is not on your PATH'))
     $now = "$($key.GetValue('Path', '', 'DoNotExpandEnvironmentNames'))"
     Check 'PATH was not changed' (($now -split ';') -contains $bin)

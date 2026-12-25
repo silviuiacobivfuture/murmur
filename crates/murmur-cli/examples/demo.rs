@@ -94,6 +94,7 @@ mod demo {
             system: world.env.system,
             service: world.env.service,
             tailnet: world.env.tailnet,
+            sudo: world.env.sudo,
             port: 0,
             data: world.env.data,
             inside_claude: false,

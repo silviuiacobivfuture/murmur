@@ -227,18 +227,12 @@ function Install-Murmur {
     }
     Add-ToPath
 
-    $tailscale = (Get-Command tailscale -ErrorAction SilentlyContinue) -or
-        (Test-Path "$env:ProgramFiles\Tailscale\tailscale.exe")
-    if (-not $tailscale) {
-        Write-Host ''
-        Write-Host 'Tailscale is not installed yet, and murmur needs it to reach your other machines.'
-        Write-Host '  Get it from https://tailscale.com/download and sign in, then run: murmur setup'
-    }
     Write-Host ''
-    if ($env:MURMUR_NO_SETUP -ne '1' -and $tailscale -and -not [Console]::IsInputRedirected) {
+    # Setup also offers to install Tailscale if it is missing.
+    if ($env:MURMUR_NO_SETUP -ne '1' -and -not [Console]::IsInputRedirected) {
         & $program setup
     } else {
-        Write-Host 'Next: murmur setup'
+        Write-Host 'Next, in a terminal: murmur setup'
     }
 }
 

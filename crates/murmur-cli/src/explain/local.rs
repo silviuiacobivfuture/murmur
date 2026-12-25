@@ -182,11 +182,36 @@ pub(super) const ENTRIES: &[Explanation] = &[
         &["Start `murmur daemon` from your own startup script."],
     ),
     entry(
+        "setup.install_failed",
+        "A step of installing Tailscale did not succeed, or you stopped it. What the step printed stands above the error.",
+        &[
+            "On Arch Linux the list of packages may be old: run `sudo pacman -Syu`, then `murmur setup` again.",
+            "Install it yourself from https://tailscale.com/download, then run `murmur setup` again.",
+        ],
+    ),
+    entry(
         "setup.requirements",
         "Setup checks the machine before it changes anything. A required item is missing, so it stopped.",
         &[
-            "Follow the instruction next to each problem. murmur shows these commands but never runs them.",
+            "Follow the instruction next to each problem. Only Tailscale can be installed by setup itself, after you say yes in a terminal.",
             "Run `murmur setup` again. It continues from there.",
+        ],
+    ),
+    entry(
+        "setup.server_address",
+        "The address of a private network's server has only a name or IP address, and a port if needed. It uses https, holds no user name or password, and has no path.",
+        &[
+            "Enter it like https://headscale.example.com or https://headscale.example.com:8443.",
+            "A server without a certificate has an address with http. Run `murmur setup` in a terminal to allow it, after a warning.",
+        ],
+    ),
+    entry(
+        "setup.server_unreachable",
+        "Before Tailscale leaves its network, murmur asks the server for its public key. There was no answer within 8 seconds, or not one of a Tailscale or Headscale server.",
+        &[
+            "Compare the address with the one your other machines use: `tailscale debug prefs` shows it there as ControlURL.",
+            "Open the address in a browser on this machine. A warning there means that its certificate is wrong.",
+            "Ask the person who runs the server whether it is up.",
         ],
     ),
     entry(

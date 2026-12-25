@@ -2,8 +2,10 @@
 #![allow(dead_code, unused_imports)]
 
 mod data;
+mod tailnet;
 
 pub use data::*;
+pub use tailnet::*;
 
 use std::{
     collections::VecDeque,
@@ -152,6 +154,7 @@ impl World {
             },
             tailnet: murmur_tailnet::Client::with_program(tailscale(path, CONNECTED)),
             tailscale: "tailscale".into(),
+            sudo: path.join("no-sudo"),
             port: 0,
             data: path.join("data"),
             host: Host::new(
@@ -264,12 +267,20 @@ pub async fn serve(
 pub const CONNECTED: &str = r#"{"BackendState":"Running","Self":{"HostName":"hazel","OS":"linux",
     "UserID":1,"TailscaleIPs":["100.64.0.1"],"Online":true},"Peer":null}"#;
 
-/// A stand-in for the `tailscale` command.
+/// A stand-in for the `tailscale` command, which always prints `status`.
 pub fn tailscale(folder: &Path, status: &str) -> PathBuf {
-    use std::os::unix::fs::PermissionsExt;
     let path = folder.join("fake-tailscale");
-    let script = format!("#!/bin/sh\ncat <<'END'\n{status}\nEND\n");
-    std::fs::write(&path, script).unwrap();
-    std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o700)).unwrap();
+    script(&path, &format!("cat <<'END'\n{status}\nEND"));
     path
+}
+
+/// Writes a program. Another process does it: while this one has a file open
+/// for writing, a program that another test starts would hold it open too.
+pub fn script(path: &Path, body: &str) {
+    let write = r#"printf '#!/bin/sh\n%s\n' "$2" > "$1" && chmod 700 "$1""#;
+    let wrote = std::process::Command::new("sh")
+        .args(["-c", write, "sh"])
+        .args([path.as_os_str(), body.as_ref()])
+        .status();
+    assert!(wrote.unwrap().success());
 }

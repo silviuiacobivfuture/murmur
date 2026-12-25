@@ -170,6 +170,34 @@ The user decides with the reason in view, from any machine and interface.
 - If the tailnet is down at startup, the daemon stays up, serves local history
   and connects when the tailnet returns.
 
+## Tailscale and the first network
+
+`murmur setup`, and `murmur doctor --fix`, bring a machine into a network. The install
+scripts only start setup, so all of this is in `commands/network`.
+
+- **Installing.** Setup shows each command, then asks. It never does this with `--yes`,
+  `--json` or without a terminal. Commands get their arguments directly, not through a
+  shell. The download goes to a new private folder.
+
+  | System | Way |
+  |---|---|
+  | Arch | its package, with pacman |
+  | NixOS | not by murmur; the setting is shown |
+  | Other Linux | Tailscale's `install.sh`, then `tailscaled` is started if needed |
+  | macOS | Homebrew's `tailscale-app`, or Tailscale's package if its signature is right |
+  | Windows | winget, or Tailscale's MSI |
+
+- **Address.** It must be https, without a user name, password or path. Plain http needs a
+  person who confirms it after a warning. Setup asks the server for its public key first
+  (`/key`), which every such server answers, and waits at most 8 seconds.
+- **Login.** `tailscale login` adds a network and leaves the current one first. If it
+  fails, ends after 10 minutes or is stopped, setup switches back.
+- **Rights on Linux.** The login always runs through sudo. Tailscale's operator is a
+  setting of each network, so even an operator loses it in the middle of a new login.
+  Setup asks whether you should be the operator of the new network. Without it, the
+  daemon can neither list nor switch networks; reading the status, the control server
+  and the network's name works for every account.
+
 ## Errors and guidance
 
 Every error has the same form in the CLI, MCP, UI and `--json`:

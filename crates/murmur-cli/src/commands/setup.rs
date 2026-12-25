@@ -8,10 +8,10 @@ use murmur_core::Label;
 use murmur_proto::Request;
 use tokio::time::{Instant, sleep};
 
-use super::{Outcome, pin, session, welcome};
+use super::{Outcome, network, pin, session, welcome};
 use crate::{
     CliError, Env, args,
-    check::{self, Check, Level},
+    check::{self, Check, Level, Repair},
     daemon::Daemon,
     service::Action,
 };
@@ -19,14 +19,19 @@ use crate::{
 const TRIES: usize = 3;
 
 pub async fn run(env: &mut Env, args: args::Setup) -> Outcome {
-    if !is_enrolled(env).await {
+    let wanted = args.login_server.as_deref();
+    if is_enrolled(env).await {
+        if wanted.is_some() {
+            network::ready(env, wanted, args.yes.yes).await?;
+        }
+    } else {
         env.part(
             "Welcome to murmur",
             "murmur connects your machines and the Claude agents on them: messages, files and a \
              shared clipboard, encrypted and without a server in between. This takes about a \
              minute. You can stop with Ctrl+C and run `murmur setup` again at any time.",
         );
-        requirements(env).await?;
+        requirements(env, wanted, args.yes.yes).await?;
     }
     let mut daemon = ensure_daemon(env, &args).await?;
     let mut status = daemon.status().await?;
@@ -53,24 +58,21 @@ async fn is_enrolled(env: &Env) -> bool {
     matches!(daemon.status().await, Ok(status) if status.session.is_some())
 }
 
-/// Checks the system before anything is changed.
-async fn requirements(env: &mut Env) -> Result<(), CliError> {
+/// Checks the system before anything is changed, and offers to install and
+/// connect Tailscale.
+async fn requirements(env: &mut Env, wanted: Option<&str>, yes: bool) -> Result<(), CliError> {
     env.part(
         "This machine",
         "Checking what murmur needs. Optional things can be missing; murmur then works without \
          the part that is named.",
     );
-    let checks = check::judge(&check::gather(env).await);
-    let attention: Vec<_> = checks
-        .iter()
-        .filter(|check| check.level != Level::Ok)
-        .cloned()
-        .collect();
-    let good = checks.len() - attention.len();
-    let look = env.err_look();
-    env.note(
-        &(check::view(&look, &attention) + &format!("{good} of {} are fine.\n", checks.len())),
-    );
+    let mut checks = examine(env).await;
+    let others = |check: &Check| check.blocks() && check.repair != Some(Repair::Tailscale);
+    // Nothing is worth installing if murmur cannot work here anyway.
+    if !checks.iter().any(others) && network::ready(env, wanted, yes).await? {
+        env.part("This machine", "Checking again.");
+        checks = examine(env).await;
+    }
     if !checks.iter().any(Check::blocks) {
         return Ok(());
     }
@@ -82,6 +84,22 @@ async fn requirements(env: &mut Env) -> Result<(), CliError> {
         return Err(CliError::Reported(Box::new(CliError::Requirements)));
     }
     Err(CliError::Requirements)
+}
+
+/// Shows what needs attention.
+async fn examine(env: &mut Env) -> Vec<Check> {
+    let checks = check::judge(&check::gather(env).await);
+    let attention: Vec<_> = checks
+        .iter()
+        .filter(|check| check.level != Level::Ok)
+        .cloned()
+        .collect();
+    let good = checks.len() - attention.len();
+    let look = env.err_look();
+    env.note(
+        &(check::view(&look, &attention) + &format!("{good} of {} are fine.\n", checks.len())),
+    );
+    checks
 }
 
 /// Rerunning setup is fine, but not to ask for a different session.

@@ -7,7 +7,8 @@
 #   MURMUR_BIN       the folder for the program [default: ~/.local/bin]
 #   MURMUR_NO_SETUP  set to 1 to only install, without starting setup
 #
-# It needs no root and changes nothing outside that folder.
+# It needs no root and changes nothing outside that folder. Setup, which it
+# starts at the end, asks before it changes anything else.
 #
 # The download comes over HTTPS and must match its published checksum. If
 # minisign is installed, the signature of the checksums is checked as well.
@@ -132,15 +133,6 @@ check_download() {
   fi
 }
 
-report_tailscale() {
-  if has tailscale || [ -x /Applications/Tailscale.app/Contents/MacOS/Tailscale ]; then
-    return
-  fi
-  echo
-  echo "Tailscale is not installed yet, and murmur needs it to reach your other machines."
-  echo "  Get it from https://tailscale.com/download and sign in, then run: murmur setup"
-}
-
 main() {
   MURMUR_VERSION=${MURMUR_VERSION:-}
   check_address
@@ -198,15 +190,15 @@ main() {
       echo "    export PATH=\"$bin:\$PATH\""
       ;;
   esac
-  report_tailscale
 
   # The script itself comes through standard input, so ask on the terminal.
-  if [ "${MURMUR_NO_SETUP:-}" != 1 ] && has tailscale && (: </dev/tty) 2>/dev/null; then
+  # Setup also offers to install Tailscale if it is missing.
+  if [ "${MURMUR_NO_SETUP:-}" != 1 ] && (: </dev/tty) 2>/dev/null; then
     echo
     "$bin/murmur" setup </dev/tty || true
   else
     echo
-    echo "Next: murmur setup"
+    echo "Next, in a terminal: murmur setup"
   fi
 }
 

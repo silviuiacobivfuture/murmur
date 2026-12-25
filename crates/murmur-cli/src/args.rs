@@ -160,6 +160,10 @@ pub struct Setup {
     pub through: Option<String>,
     #[command(flatten)]
     pub entry: Entry,
+    /// Log in to the network of this Headscale server, or to Tailscale's own
+    /// with https://controlplane.tailscale.com
+    #[arg(long, value_name = "URL")]
+    pub login_server: Option<String>,
     /// Do not start murmur at login
     #[arg(long)]
     pub no_autostart: bool,

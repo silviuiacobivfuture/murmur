@@ -8,6 +8,7 @@ mod files;
 mod history;
 mod machines;
 mod messages;
+mod network;
 mod pin;
 mod policy;
 mod questions;

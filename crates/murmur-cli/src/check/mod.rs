@@ -5,6 +5,7 @@ mod facts;
 mod install;
 mod judge;
 mod phones;
+mod plan;
 
 use serde::Serialize;
 
@@ -14,9 +15,10 @@ use crate::{
 };
 
 pub use facts::{Claude, Desktop, Facts, Port, gather, shields_up};
-pub use install::Host;
+pub use install::{Host, Os};
 pub use judge::judge;
 pub use phones::phones;
+pub use plan::{Fetcher, Means, Step};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
@@ -32,6 +34,8 @@ pub enum Repair {
     AllowIncoming,
     EnableService,
     RestartService,
+    /// Installs the client, or logs it in. Both explain themselves and ask.
+    Tailscale,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
