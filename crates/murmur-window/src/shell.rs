@@ -143,7 +143,11 @@ fn navigation(app: &mut App, ui: &mut Ui, narrow: bool) {
 
 fn waiting(app: &App, view: View) -> usize {
     match view {
-        View::Approvals => app.model.status.as_ref().map_or(0, |s| s.approvals.len()),
+        View::Approvals => app
+            .model
+            .status
+            .as_ref()
+            .map_or(0, |s| s.approvals.len() + s.questions.len()),
         View::Transfers => app.model.active_transfers(),
         _ => 0,
     }

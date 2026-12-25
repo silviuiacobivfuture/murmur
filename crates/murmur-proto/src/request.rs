@@ -107,6 +107,27 @@ pub enum Request {
         text: String,
         files: Vec<PathBuf>,
         reply_to: Option<EntryId>,
+        /// Why an agent sends it, and what happens then. Shown to the user
+        /// when they decide about it.
+        #[serde(default)]
+        why: String,
+        #[serde(default)]
+        next: String,
+        /// In a message from the user: agents may write to each other about it
+        /// without asking.
+        #[serde(default)]
+        together: bool,
+    },
+    /// Asks the user something for an agent. The answer comes as a message.
+    AskUser {
+        claude_session: String,
+        text: String,
+        why: String,
+        options: Vec<String>,
+    },
+    /// Makes an agent on any machine the one that coordinates the others.
+    SetOrchestrator {
+        agent: Address,
     },
     /// Reported by hooks when a turn starts or ends.
     Turn {
@@ -138,6 +159,9 @@ pub enum Request {
     Decide {
         message: EntryId,
         allow: bool,
+        /// Told to the sender if denied, else to the agent that gets it.
+        #[serde(default)]
+        note: String,
     },
     /// `None` returns to the inherited policy.
     SetPolicy {

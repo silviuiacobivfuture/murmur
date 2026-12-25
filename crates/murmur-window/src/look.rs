@@ -82,3 +82,7 @@ pub fn attachment(file: &Attachment) -> String {
         crate::text::size(file.size)
     )
 }
+
+/// What being the orchestrator means.
+pub const ORCHESTRATOR: &str = "It leads the work of this session: it splits larger tasks and \
+                                gathers the results. It cannot approve anything for you.";

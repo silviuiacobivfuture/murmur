@@ -133,23 +133,25 @@ fn threads(history: &History, names: &Names) -> Vec<Thread> {
     threads
 }
 
-/// An answer to the user is shown like any message of that agent.
+/// What an agent tells or asks the user is shown like any message of that agent.
 fn as_message(item: &Arc<Item>) -> Arc<Item> {
-    let Event::Answer(answer) = &item.event else {
-        return item.clone();
+    let (from, team, text, reply_to) = match &item.event {
+        Event::Answer(answer) => (&answer.from, &answer.team, &answer.text, Some(answer.to)),
+        Event::Question(question) => (&question.from, &None, &question.text, None),
+        _ => return item.clone(),
     };
     let message = Message {
-        from: Sender::Agent(answer.from.clone()),
+        from: Sender::Agent(from.clone()),
         // Its own address, so that it appears only in its own conversation.
         to: Address {
-            agent: answer.from.clone(),
+            agent: from.clone(),
             machine: item.machine.clone(),
         },
         machine: item.id.author,
-        team: answer.team.clone(),
-        text: answer.text.clone(),
+        team: team.clone(),
+        text: text.clone(),
         attachments: Vec::new(),
-        reply_to: Some(answer.to),
+        reply_to,
         hops: 0,
     };
     Arc::new(Item {
@@ -203,6 +205,7 @@ mod tests {
                 hops: 0,
             }),
             state: Some(Delivery::Delivered),
+            reason: None,
         }
     }
 

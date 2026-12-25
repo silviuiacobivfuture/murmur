@@ -40,6 +40,9 @@ pub(crate) fn overview(status: &Status, me: Option<&Address>, now: u64) -> Strin
     if status.teams.is_empty() {
         out += "  none; the user can make one with `murmur teams add`\n";
     }
+    if let Some(chosen) = &status.orchestrator {
+        out += &format!("\nOrchestrator: {chosen}\n");
+    }
     if !status.approvals.is_empty() {
         // Only the number: the user has not cleared these for any agent.
         out += &format!(
@@ -84,6 +87,16 @@ pub(crate) fn teammates(status: &Status, me: &Address) -> String {
             out += &format!(" {label}: {}.", names.join(", "));
         }
     }
+    out += &match &status.orchestrator {
+        Some(chosen) if chosen == me => " You are the orchestrator: when the user's task \
+            involves several agents, plan it, hand out the parts, keep track of them and report \
+            the result. That gives you no say over what the user decides."
+            .to_owned(),
+        Some(chosen) => format!(
+            " {chosen} is the orchestrator, which coordinates work that involves several agents."
+        ),
+        None => String::new(),
+    };
     out + " When a teammate knows more about something, or your work affects theirs, use \
            murmur's send tool to ask, share or hand over work. The messaging skill explains how."
 }
@@ -192,6 +205,8 @@ mod tests {
                 })
                 .collect(),
             approvals: vec![],
+            questions: vec![],
+            orchestrator: None,
             transfers: vec![],
             web: None,
             phones: vec![],

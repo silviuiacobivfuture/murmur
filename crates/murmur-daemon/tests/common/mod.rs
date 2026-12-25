@@ -83,9 +83,11 @@ impl Machine {
 
     pub async fn ask(&self, request: Request) -> Result<Reply, ClientError> {
         let mut client = self.client().await;
-        timeout(PATIENCE, client.request(&request))
-            .await
-            .expect("no reply")
+        let Ok(reply) = timeout(PATIENCE, client.request(&request)).await else {
+            show_stacks();
+            panic!("no reply to {request:?}");
+        };
+        reply
     }
 
     /// Fails with the daemon's error code.
@@ -205,4 +207,20 @@ pub async fn pair() -> (Machine, Machine) {
 
 pub fn all_online(count: usize) -> impl Fn(&Status) -> bool {
     move |status| status.machines.len() == count && status.machines.iter().all(|m| m.online)
+}
+
+/// Prints what every thread is doing, if the environment names a debugger.
+/// A daemon that stops answering can only be explained while it does so.
+fn show_stacks() {
+    let Ok(debugger) = std::env::var("MURMUR_TEST_DEBUGGER") else {
+        return;
+    };
+    let command = format!(
+        "{debugger} -p {} -batch -ex 'thread apply all backtrace 40'",
+        std::process::id()
+    );
+    let shown = std::process::Command::new("sh")
+        .args(["-c", &command])
+        .status();
+    eprintln!("stacks: {shown:?}");
 }

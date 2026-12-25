@@ -22,8 +22,12 @@ pub async fn run(env: &mut Env, command: Option<Approvals>) -> Outcome {
     let status = daemon.status().await?;
     match command.unwrap_or(Approvals::List) {
         Approvals::List => list(env, &status),
-        Approvals::Allow { ids } => decide(env, &mut daemon, &status, &ids, true).await,
-        Approvals::Deny { ids } => decide(env, &mut daemon, &status, &ids, false).await,
+        Approvals::Allow { ids, note } => {
+            decide(env, &mut daemon, &status, &ids, (true, note)).await
+        }
+        Approvals::Deny { ids, note } => {
+            decide(env, &mut daemon, &status, &ids, (false, note)).await
+        }
     }
 }
 
@@ -45,7 +49,8 @@ fn list(env: &mut Env, status: &Status) -> Outcome {
             .iter()
             .map(|item| messages::block(&look, &names, item, true))
             .collect();
-        let hint = "Answer with `murmur approvals allow <id>` or `murmur approvals deny <id>`.";
+        let hint = "Answer with `murmur approvals allow <id>` or `murmur approvals deny <id>`. \
+                    Add --note \"...\" to tell the agent more.";
         blocks.join("\n") + "\n" + &look.hint(hint)
     };
     env.print(&text)?;
@@ -57,8 +62,9 @@ async fn decide(
     daemon: &mut Daemon,
     status: &Status,
     ids: &[String],
-    allow: bool,
+    (allow, note): (bool, Option<String>),
 ) -> Outcome {
+    let note = note.unwrap_or_default();
     // Resolve all of them first, so a typing mistake changes nothing.
     let mut chosen: Vec<&Item> = Vec::new();
     for id in ids {
@@ -74,6 +80,7 @@ async fn decide(
         let request = Request::Decide {
             message: item.id,
             allow,
+            note: note.clone(),
         };
         match daemon.perform(env, &request).await {
             Ok(_) => {

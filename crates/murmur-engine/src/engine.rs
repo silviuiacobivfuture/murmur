@@ -4,13 +4,13 @@ use std::collections::BTreeMap;
 
 use murmur_core::{Label, MachineId, Timestamp, VersionVector};
 use murmur_net::MachineKey;
-use murmur_proto::{AgentInfo, Attachment, EntryId, Event, Item, decode};
+use murmur_proto::{AgentInfo, Attachment, EntryId, Event, Item, Reason, decode};
 use murmur_store::{Shown, Store};
 use serde::de::DeserializeOwned;
 
 use crate::{
     EngineError, Retention, agents::Agents, history::History, log::Pending, log::id_of,
-    members::Members, messages::Messages, teams::Teams, time::Time,
+    members::Members, messages::Messages, steer::Chosen, teams::Teams, time::Time,
 };
 
 pub(crate) const AGENTS: &str = "agents";
@@ -37,6 +37,7 @@ pub struct Engine {
     pub(crate) members: Members,
     pub(crate) agents: Agents,
     pub(crate) teams: Teams,
+    pub(crate) orchestrator: Option<Chosen>,
     pub(crate) remote_agents: BTreeMap<MachineId, Vec<AgentInfo>>,
     pub(crate) messages: Messages,
     pub(crate) history: History,
@@ -71,6 +72,7 @@ impl Engine {
             members: Members::new(session.founder),
             agents,
             teams: Teams::default(),
+            orchestrator: None,
             remote_agents: BTreeMap::new(),
             messages: Messages::default(),
             history: History::default(),
@@ -203,13 +205,29 @@ impl Engine {
         if !self.members.counts(id) {
             return None;
         }
+        let event = decode(&shown.entry.body).ok()?;
+        // It is shown with its message.
+        if matches!(event, Event::Reason { .. }) {
+            return None;
+        }
         Some(Item {
             id,
             machine: self.members.name(id.author)?,
             timestamp: shown.at,
-            event: self.with_current_names(decode(&shown.entry.body).ok()?),
+            event: self.with_current_names(event),
             state: self.messages.state(id),
+            reason: self.reason_for(id),
         })
+    }
+
+    /// Why a message was sent, if its sender said so.
+    fn reason_for(&self, message: EntryId) -> Option<Reason> {
+        let known = self.messages.reason(message)?;
+        let stored = self.store.shown(known.entry.author, known.entry.sequence);
+        match decode(&stored.ok()??.entry.body).ok()? {
+            Event::Reason { reason, .. } => Some(reason),
+            _ => None,
+        }
     }
 
     /// Shows the receiving machine under its present name.

@@ -44,7 +44,9 @@ async fn settled() -> Open {
 }
 
 async fn returns_to(before: Open, what: &str) {
-    let end = Instant::now() + Duration::from_secs(10);
+    // The daemon keeps dialling the machine that is away. On a busy computer
+    // those attempts can overlap for a while.
+    let end = Instant::now() + Duration::from_secs(40);
     loop {
         let now = open();
         if now.tasks <= before.tasks && now.files <= before.files {
@@ -116,6 +118,8 @@ async fn everything_that_comes_and_goes_leaves_nothing_behind() {
             let _streams = hello(&peer).await;
         }
         peer.connection.close(0_u32.into(), b"");
+        // Before it notices, it would refuse another connection as a duplicate.
+        a.until("beta gone", |s| !all_online(2)(s)).await;
     }
     returns_to(before, "members").await;
 

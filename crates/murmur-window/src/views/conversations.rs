@@ -32,6 +32,8 @@ pub struct Draft {
     /// The message it answers, and the start of its text.
     pub reply: Option<(EntryId, String)>,
     pub sending: bool,
+    /// Whether the user wants to approve each message this one leads to.
+    pub ask_each: bool,
 }
 
 impl Draft {
@@ -46,6 +48,8 @@ pub struct Talk {
     pub selected: Option<Recipient>,
     pub filter: String,
     pub drafts: HashMap<Recipient, Draft>,
+    /// What the user adds to a decision, or answers to a question.
+    pub notes: HashMap<EntryId, String>,
     pub expanded: HashSet<EntryId>,
     pub layout: messages::Heights,
     /// The composer takes the focus in the next frame.

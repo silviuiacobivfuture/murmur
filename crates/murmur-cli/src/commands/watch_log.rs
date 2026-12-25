@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 
-use murmur_proto::{Activity, Item, Status};
+use murmur_proto::{Activity, Event, Item, Status};
 
 use super::{
     agents::title,
@@ -91,7 +91,11 @@ pub fn activity(look: &Look, activity: &Activity) -> Option<String> {
     let text = match activity {
         Activity::StatusChanged | Activity::HistoryChanged => return None,
         Activity::ApprovalNeeded(item) => format!(
-            "approval needed for {}: {}",
+            "{} {}: {}",
+            match item.event {
+                Event::Question(_) => "an agent asks you",
+                _ => "approval needed for",
+            },
             short(item.id),
             preview(&item.event)
         ),

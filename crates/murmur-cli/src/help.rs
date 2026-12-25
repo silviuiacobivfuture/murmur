@@ -17,7 +17,10 @@ const GROUPS: [(&str, &[&str]); 5] = [
         "See what is happening",
         &["status", "watch", "agents", "inbox", "history", "transfers"],
     ),
-    ("Send and share", &["send", "clip", "files", "approvals"]),
+    (
+        "Send and share",
+        &["send", "clip", "files", "approvals", "questions"],
+    ),
     (
         "Manage",
         &[

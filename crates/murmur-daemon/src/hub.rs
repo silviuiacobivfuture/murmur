@@ -253,7 +253,9 @@ impl Hub {
                 return Ok(None);
             }
             let result = action(&mut active.engine)?;
-            Ok(Some((result, active.engine.approvals())))
+            let mut waiting = active.engine.approvals();
+            waiting.extend(active.engine.questions());
+            Ok(Some((result, waiting)))
         })?;
         let Some((result, approvals)) = done else {
             return Ok(None);

@@ -40,10 +40,46 @@ fn main() {
     std::fs::create_dir_all(&folder).unwrap();
     let shots = Shots(folder);
     views(&shots);
+    steering(&shots);
     dialogs(&shots);
     states(&shots);
     small(&shots);
     light(&shots);
+}
+
+/// Reasons, a question with offered answers, and the orchestrator.
+fn steering(shots: &Shots) {
+    let mut state = data::busy();
+    state.status.orchestrator = Some("api-refactor@desk".parse().unwrap());
+    state.status.approvals[0].reason = Some(murmur_proto::Reason {
+        why: "The login test fails since its change to the token format".into(),
+        next: "I merge the branch once it confirms".into(),
+        ..murmur_proto::Reason::default()
+    });
+    let question = murmur_proto::Question {
+        from: "design-tokens".parse().unwrap(),
+        text: "Which blue is the brand colour?".into(),
+        why: "The buttons and links depend on it, and the guide lists two".into(),
+        options: vec![
+            "#1D4ED8, the dark one".into(),
+            "#3B82F6, the light one".into(),
+        ],
+    };
+    let author = state.status.machines[1].id;
+    let question = data::item(author, "laptop", 950, 60_000, question_event(question));
+    state.status.questions.push(question);
+    let mut stage = open(Some(state), LARGE);
+    shots.save(&mut stage, "steering-overview");
+    stage.ctrl(Key::Num6);
+    shots.save(&mut stage, "steering-approvals");
+    stage.ctrl(Key::Num7);
+    shots.save(&mut stage, "steering-settings");
+    stage.ctrl(Key::Num2);
+    shots.save(&mut stage, "steering-conversations");
+}
+
+fn question_event(question: murmur_proto::Question) -> murmur_proto::Event {
+    murmur_proto::Event::Question(question)
 }
 
 fn views(shots: &Shots) {

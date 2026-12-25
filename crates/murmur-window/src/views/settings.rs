@@ -143,6 +143,21 @@ fn machine_card(app: &mut App, ui: &mut Ui, machine: &MachineInfo) {
                     if leaving {
                         kit::badge(ui, icons::CLOCK, "Removal waiting", Tone::Warn);
                     }
+                    if app.model.is_orchestrator(&address) {
+                        kit::badge(ui, icons::CROWN, "Orchestrator", Tone::Accent)
+                            .on_hover_text(look::ORCHESTRATOR);
+                    } else if !leaving {
+                        ui.add_enabled_ui(blocked.is_none(), |ui| {
+                            let name = format!("Make {address} the orchestrator");
+                            if icon_button(ui, icons::CROWN, &name).clicked() {
+                                let agent = address.clone();
+                                app.act(
+                                    Action::Orchestrator(address.clone()),
+                                    Request::SetOrchestrator { agent },
+                                );
+                            }
+                        });
+                    }
                     ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
                         kit::text(ui, model::title(agent), theme::medium(theme::BODY), None);
                         kit::faint(ui, address.to_string());

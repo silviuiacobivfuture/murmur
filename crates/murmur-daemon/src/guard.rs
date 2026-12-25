@@ -41,6 +41,10 @@ pub(crate) enum Unlocked {
 
 /// Whether only the user may ask for this.
 fn is_protected(request: &Request) -> bool {
+    // A note is a message in the user's name, also when it goes with a denial.
+    if matches!(request, Request::Decide { note, .. } if !note.trim().is_empty()) {
+        return true;
+    }
     matches!(
         request,
         Request::Send {
@@ -49,6 +53,7 @@ fn is_protected(request: &Request) -> bool {
         } | Request::Decide { allow: true, .. }
             | Request::SetPolicy { .. }
             | Request::SetTeam { .. }
+            | Request::SetOrchestrator { .. }
             | Request::DismissAgent { .. }
             | Request::RenameMachine { .. }
             | Request::RemoveMachine { .. }

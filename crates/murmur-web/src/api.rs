@@ -77,7 +77,11 @@ impl From<Dismiss> for Request {
 
 impl From<Decide> for Request {
     fn from(Decide { message, allow }: Decide) -> Self {
-        Self::Decide { message, allow }
+        Self::Decide {
+            message,
+            allow,
+            note: String::new(),
+        }
     }
 }
 
@@ -105,6 +109,9 @@ impl From<Send> for Request {
             text: request.text,
             files: Vec::new(),
             reply_to: request.reply_to,
+            why: String::new(),
+            next: String::new(),
+            together: true,
         }
     }
 }

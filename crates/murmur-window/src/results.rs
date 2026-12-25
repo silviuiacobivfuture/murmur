@@ -101,6 +101,9 @@ impl App {
         };
         match action {
             Action::Send(to) => self.talk.sent(&to, true),
+            Action::Answer(question, _) => {
+                self.talk.notes.remove(&question);
+            }
             Action::Pair => {
                 if let Some(Overlay::Pair(pair)) = &mut self.overlay {
                     pair.answered(Ok(reply));
@@ -115,6 +118,9 @@ impl App {
                 }
             }
             Action::Change(change) => {
+                if let Change::Decide { message, .. } = &change {
+                    self.talk.notes.remove(message);
+                }
                 let absent = self.model.machine(change.machine()).filter(|m| !m.online);
                 if let Some(machine) = absent {
                     done = format!("{done}. It takes effect when {} is back", machine.name);

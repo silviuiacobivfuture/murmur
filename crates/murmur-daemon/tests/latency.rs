@@ -40,6 +40,9 @@ async fn a_message_reaches_a_waiting_agent_quickly() {
             text: "ping".into(),
             files: vec![],
             reply_to: None,
+            next: String::new(),
+            together: false,
+            why: String::new(),
         };
         let started = Instant::now();
         let (sent, received) = tokio::join!(sender.request(&send), receiver.request(&wait));

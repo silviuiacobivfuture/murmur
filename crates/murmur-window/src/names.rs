@@ -188,6 +188,8 @@ mod tests {
             phones: vec![],
             pin_set: false,
             problems: vec![],
+            orchestrator: None,
+            questions: vec![],
         }
     }
 

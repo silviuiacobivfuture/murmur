@@ -16,6 +16,8 @@ pub(crate) fn status(hub: &Hub) -> Result<Status, DaemonError> {
         machines: Vec::new(),
         teams: Vec::new(),
         approvals: Vec::new(),
+        questions: Vec::new(),
+        orchestrator: None,
         transfers: lock(&hub.transfers).values().cloned().collect(),
         web: hub.web.address(),
         phones: hub.web.phones(),
@@ -61,6 +63,8 @@ pub(crate) fn status(hub: &Hub) -> Result<Status, DaemonError> {
         drop(links);
         status.teams = engine.teams();
         status.approvals = engine.approvals();
+        status.questions = engine.questions();
+        status.orchestrator = engine.orchestrator();
         status.problems = problems(hub, active).iter().map(Failure::from).collect();
         Ok::<_, DaemonError>(status)
     })

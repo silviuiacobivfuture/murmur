@@ -226,7 +226,8 @@ async fn approvals_are_answered_by_short_id() {
         world.changes(),
         [Request::Decide {
             message,
-            allow: true
+            allow: true,
+            note: String::new()
         }]
     );
     assert!(

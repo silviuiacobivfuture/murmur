@@ -123,6 +123,7 @@ mod tests {
             timestamp: at(n),
             event: Event::ClipText(n.to_string()),
             state,
+            reason: None,
         }
     }
 

@@ -45,6 +45,9 @@ pub async fn run(env: &mut Env, args: args::Send) -> Outcome {
         text,
         files,
         reply_to,
+        why: args.why.unwrap_or_default(),
+        next: String::new(),
+        together: args.sender.is_none() && !args.ask_each,
     };
     let Reply::Sent { messages } = daemon.request(env, &request).await? else {
         return Err(CliError::UnexpectedReply);

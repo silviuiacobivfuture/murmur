@@ -32,6 +32,13 @@ pub async fn run(env: &mut Env, command: Option<Agents>) -> Outcome {
             .await?;
         return finish(env, &reply, &done);
     }
+    if let Some(Agents::Orchestrator { agent }) = command {
+        let agent: Address = agent.parse()?;
+        let done = format!("{agent} now coordinates the other agents.");
+        let request = Request::SetOrchestrator { agent };
+        let reply = daemon.perform(env, &request).await?;
+        return finish(env, &reply, &done);
+    }
     if env.json {
         env.print_json(&list(&status))?;
         return Ok(exit::OK);
@@ -56,6 +63,7 @@ fn list(status: &Status) -> serde_json::Value {
                     "address": format!("{}@{}", agent.name, machine.name),
                     "machine_online": machine.online || machine.is_this,
                     "state": agent_state(machine, agent).1,
+                    "orchestrator": is_orchestrator(status, machine, agent),
                     "agent": agent,
                 })
             })
@@ -71,9 +79,14 @@ pub fn view(look: &Look, status: &Status) -> String {
         .flat_map(|machine| machine.agents.iter().map(move |agent| (machine, agent)))
         .map(|(machine, agent)| {
             let state = agent_state(machine, agent);
+            let role = if is_orchestrator(status, machine, agent) {
+                " (orchestrator)"
+            } else {
+                ""
+            };
             vec![
                 cell(Tone::Strong, title(agent)),
-                format!("{}@{}", agent.name, machine.name).into(),
+                format!("{}@{}{role}", agent.name, machine.name).into(),
                 state_cell(state),
                 cell(Tone::Quiet, look.since(agent.since)),
                 clean(&agent.activity).into(),
@@ -95,6 +108,11 @@ pub fn view(look: &Look, status: &Status) -> String {
         column("FOLDER").flexible().optional(5),
     ];
     table(look, &columns, &rows)
+}
+
+fn is_orchestrator(status: &Status, machine: &MachineInfo, agent: &AgentInfo) -> bool {
+    let chosen = status.orchestrator.as_ref();
+    chosen.is_some_and(|it| it.agent == agent.name && it.machine == machine.name)
 }
 
 /// The Claude session's own name, which can change while the agent runs.

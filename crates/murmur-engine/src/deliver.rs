@@ -7,7 +7,7 @@ use murmur_proto::{
     AgentInfo, AgentStatus, Answer, Delivery, EntryId, Event, Item, MAX_HOPS, Message, Sender,
 };
 
-use crate::{Engine, EngineError, agents::Answering, engine::MAX_TEXT};
+use crate::{Engine, EngineError, engine::MAX_TEXT};
 
 /// Agents remembered for each other machine.
 const MAX_REMOTE_AGENTS: usize = 1000;
@@ -30,7 +30,12 @@ impl Engine {
                 engine.disable_agent(&session, now)?;
             }
             engine.save_agents()?;
-            engine.follow_rename(claude_session, old, now)
+            let before = old.as_ref().map(|old| old.agent.clone());
+            let address = engine.follow_rename(claude_session, old, now)?;
+            if before.is_none() {
+                engine.follow_orchestrator(None, &address.agent, now)?;
+            }
+            Ok(address)
         })
     }
 
@@ -43,6 +48,7 @@ impl Engine {
         let new = self.address(claude_session)?;
         if let Some(old) = old.filter(|old| old.agent != new.agent) {
             self.rename_in_teams(&old.agent, Some(&new.agent), now)?;
+            self.follow_orchestrator(Some(&old.agent), &new.agent, now)?;
         }
         Ok(new)
     }
@@ -112,6 +118,7 @@ impl Engine {
                 agent.hops = 0;
                 // They are in the Claude session now, and see the answer there.
                 agent.answering = None;
+                agent.task = None;
             }
             Ok(())
         })
@@ -206,32 +213,21 @@ impl Engine {
         self.transact(now, |engine| {
             let own = engine.id();
             let since = engine.versions().seen(own);
-            let mut answering = engine.agents.session(claude_session)?.answering.clone();
+            let agent = engine.agents.session(claude_session)?;
+            let mut work = (agent.answering.clone(), agent.task);
             for id in messages {
                 let Some(hops) = engine.messages.unfinished_hops(*id, own) else {
                     continue;
                 };
                 if let Some(message) = engine.messages.open_message(*id) {
-                    let is_reply = |work: &Answering| {
-                        let asked = message.reply_to;
-                        asked.is_some_and(|id| id.author == own && id.sequence > work.since)
-                    };
-                    if message.from == Sender::User {
-                        answering = Some(Answering {
-                            to: *id,
-                            team: message.team.clone(),
-                            since,
-                        });
-                    } else if !answering.as_ref().is_some_and(is_reply) {
-                        // Another agent started something new.
-                        answering = None;
-                    }
+                    work = engine.work_after(work, *id, message, since);
                 }
                 let agent = engine.agents.session(claude_session)?;
                 agent.hops = agent.hops.max(hops.saturating_add(1));
                 engine.progress(*id, Delivery::Delivered, now)?;
             }
-            engine.agents.session(claude_session)?.answering = answering;
+            let agent = engine.agents.session(claude_session)?;
+            (agent.answering, agent.task) = work;
             Ok(())
         })
     }
@@ -262,13 +258,17 @@ impl Engine {
             self.settle(id, allow, now)?;
         }
         for (id, message) in arrived {
-            let state = self.route(&message, now);
+            let state = self.route(id, &message, now);
             self.progress(id, state, now)?;
+        }
+        for id in self.allowed_late() {
+            self.settle(id, true, now)?;
         }
         Ok(())
     }
 
-    fn route(&mut self, message: &Message, now: u64) -> Delivery {
+    fn route(&mut self, id: EntryId, message: &Message, now: u64) -> Delivery {
+        let is_allowed = self.is_part_of_task(id, message);
         let machine_policy = self.agents.machine_policy;
         let Some(agent) = self.agents.addressed(&message.to.agent) else {
             return Delivery::Rejected;
@@ -282,7 +282,9 @@ impl Engine {
         // Agents that answer each other must stop some time, also when they
         // only read their messages between turns.
         let is_free = message.from == Sender::User
-            || (policy != Policy::Ask && message.hops < MAX_HOPS && agent.within_rate(now));
+            || ((policy != Policy::Ask || is_allowed)
+                && message.hops < MAX_HOPS
+                && agent.within_rate(now));
         if is_free {
             accepted
         } else {

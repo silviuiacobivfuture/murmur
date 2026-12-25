@@ -60,7 +60,7 @@ pub enum Update {
 }
 
 enum Command {
-    Ask { id: u64, request: Request },
+    Ask { id: u64, request: Box<Request> },
     History { before: Timestamp },
     Lock,
 }
@@ -110,7 +110,10 @@ impl Link {
         self.next += 1;
         let id = self.next;
         self.commands
-            .try_send(Command::Ask { id, request })
+            .try_send(Command::Ask {
+                id,
+                request: Box::new(request),
+            })
             .ok()
             .map(|()| id)
     }

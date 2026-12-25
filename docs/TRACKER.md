@@ -21,7 +21,7 @@ something named in the notes.
 | 6 | Real time and highly optimised | Done | Between two real machines: message wakes an agent in 5 to 8 ms (median), files reach about 75 % of the speed of plain SSH. Files that are not being read no longer hold up messages (after 0.1.0). Disk writes are combined. A full history of 100,000 entries opens in under 1 s |
 | 7 | Files up to 400 lines, enforced | Done | `scripts/check.sh` |
 | 8 | Clear interfaces, concise errors, consistency | Done | One error form; `murmur explain` covers every code, enforced by a test |
-| 9 | Test thoroughly for silly mistakes | In progress | 477 tests, and trials between two real machines and with a real Claude. A nightly half-hour run on 2026-12-25 stopped on a request that was never answered; the cause is being looked for |
+| 9 | Test thoroughly for silly mistakes | In progress | Trials between two real machines and with a real Claude. After 0.1.0, a rare fault was fixed that could stop an agent from hearing new messages. A nightly half-hour run on 2026-12-25 stopped on a request that was never answered. It has not happened again in repeated runs here; the nightly run now records where the daemon stands if it does |
 
 ## Sessions, machines and agents
 
@@ -90,11 +90,11 @@ something named in the notes.
 | 55 | Restart any connected agent | Not started | Claude Code cannot be restarted from outside in its own terminal, so agents have to be started through murmur for this |
 | 56 | See the subagents of each agent | Not started | Claude Code reports when they start and stop, with their type |
 | 57 | Choose how each desktop notifies: simple, with buttons, or off | Not started | Simple is the default: it closes by itself, and a click opens the window |
-| 58 | See and answer every request with its context, in every interface | Not started | Who asks, why, what follows, the files and the conversation so far |
-| 59 | Agents give the user what is needed to decide | Not started | The reason for a message, and what should happen with it |
-| 60 | Steer agents: deny with a reason, add instructions, answer their questions | Not started | |
-| 61 | Allow agents to work together on one request without asking, on by default when I write to an agent | Not started | Applies to that task only; the limit on long exchanges stays |
-| 62 | One orchestrator for each session: the first agent, movable from any machine and interface | Not started | It cannot approve for the user unless that is switched on separately |
+| 58 | See and answer every request with its context, in every interface | In progress | Window, command line and notifications are done. The web page follows with 53 |
+| 59 | Agents give the user what is needed to decide | Done | `send` needs a reason. Shown wherever the message waits |
+| 60 | Steer agents: deny with a reason, add instructions, answer their questions | In progress | A note with Allow or Deny, and questions with suggested answers. The web page follows with 53 |
+| 61 | Allow agents to work together on one request without asking, on by default when I write to an agent | In progress | The switch next to Send, and `--ask-each`. The web page follows with 53 |
+| 62 | One orchestrator for each session: the first agent, movable from any machine and interface | In progress | Window and `murmur agents orchestrator`. The web page follows with 53 |
 | 63 | Every command also works inside Claude Code | Not started | Decisions only when the user types them |
 
 ## Waiting for a look on real machines

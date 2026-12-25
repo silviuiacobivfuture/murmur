@@ -13,6 +13,8 @@ mod log;
 mod members;
 mod messages;
 mod send;
+mod steer;
+mod tasks;
 mod teams;
 mod time;
 

@@ -1,7 +1,7 @@
 //! The question whether a message may be delivered. It is on every page, since
 //! agents stand still until it is answered.
 
-use eframe::egui::{Align, CornerRadius, Frame, Layout, Margin, Ui};
+use eframe::egui::{Align, CornerRadius, Frame, Layout, Margin, Ui, vec2};
 use murmur_proto::{Item, Message, Request};
 
 use crate::{
@@ -17,6 +17,7 @@ use crate::{
 
 pub fn decide(app: &mut App, item: &Item, message: &Message, allow: bool) {
     let from = writer(app, item, message);
+    let note = app.talk.notes.get(&item.id).cloned().unwrap_or_default();
     app.act(
         Action::Change(Change::Decide {
             message: item.id,
@@ -27,8 +28,31 @@ pub fn decide(app: &mut App, item: &Item, message: &Message, allow: bool) {
         Request::Decide {
             message: item.id,
             allow,
+            note,
         },
     );
+}
+
+/// What the sender told the user about a message.
+pub fn context(ui: &mut Ui, item: &Item) {
+    if let Some(given) = &item.reason {
+        reason(ui, "Why", &given.why);
+        reason(ui, "Then", &given.next);
+    }
+}
+
+pub fn reason(ui: &mut Ui, name: &str, said: &str) {
+    let said = text::clean(said);
+    if said.trim().is_empty() {
+        return;
+    }
+    ui.horizontal_top(|ui| {
+        ui.allocate_ui(vec2(36.0, 18.0), |ui| {
+            ui.set_width(36.0);
+            kit::faint(ui, name);
+        });
+        kit::note(ui, said.trim());
+    });
 }
 
 pub fn is_answering(app: &App, item: &Item) -> bool {
@@ -81,6 +105,7 @@ pub fn bar(app: &mut App, ui: &mut Ui) {
                 said => said,
             };
             kit::note(ui, said);
+            context(ui, item);
             kit::line(ui, theme::CONTROL, |ui| {
                 kit::right(ui, |ui| {
                     let all = match more {

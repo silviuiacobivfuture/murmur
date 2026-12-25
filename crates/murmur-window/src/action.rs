@@ -3,13 +3,17 @@
 use std::path::PathBuf;
 
 use murmur_core::{Address, Label, Recipient};
-use murmur_proto::{Delivery, Failure, Reply};
+use murmur_proto::{Delivery, EntryId, Failure, Reply};
 
 use crate::{look, outbox::Change, text};
 
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum Action {
     Send(Recipient),
+    /// To a question of this agent.
+    Answer(EntryId, Address),
+    /// Who leads the work of the session.
+    Orchestrator(Address),
     /// Something another machine may have to carry out.
     Change(Change),
     RenameMachine {
@@ -44,6 +48,8 @@ impl Action {
     pub fn failed(&self) -> String {
         match self {
             Self::Send(to) => format!("The message to {to} was not sent. Your text is kept"),
+            Self::Answer(_, agent) => format!("{agent} did not get your answer. Your text is kept"),
+            Self::Orchestrator(agent) => format!("{agent} did not become the orchestrator"),
             Self::Change(Change::Decide { from, .. }) => {
                 format!("The message from {from} was not answered")
             }
@@ -68,6 +74,8 @@ impl Action {
     pub fn succeeded(&self, reply: &Reply) -> String {
         match self {
             Self::Send(to) => sent(to, reply),
+            Self::Answer(_, agent) => format!("Answered {agent}"),
+            Self::Orchestrator(agent) => format!("{agent} is the orchestrator now"),
             Self::Change(Change::Decide { from, allow, .. }) => match allow {
                 true => format!("Allowed the message from {from}"),
                 false => format!("Denied the message from {from}"),

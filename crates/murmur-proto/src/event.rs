@@ -62,6 +62,34 @@ pub struct Answer {
     pub text: String,
 }
 
+/// What the user should know before deciding about a message. Written just
+/// before the message, so that it is there when the message arrives.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Reason {
+    /// Why it is needed. Empty if the sender did not say.
+    pub why: String,
+    /// What happens once it is delivered.
+    pub next: String,
+    /// The user's message that the sending agent works on.
+    pub task: Option<EntryId>,
+    /// In a message from the user: agents may write to each other about this
+    /// task without asking.
+    pub together: bool,
+}
+
+/// Something only the user can answer. A message from the user that replies to
+/// it is the answer.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Question {
+    /// An agent on the machine that wrote the entry.
+    pub from: Label,
+    pub text: String,
+    /// Why it asks, and what depends on the answer.
+    pub why: String,
+    /// Answers to choose from. The user may always write another one.
+    pub options: Vec<String>,
+}
+
 /// Where a message is on its way to the agent.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -137,5 +165,17 @@ pub enum Event {
         agent: Label,
     },
     /// Machines with murmur 0.1.0 keep and pass it on, but do not show it.
+    /// The same goes for everything below.
     Answer(Answer),
+    /// Only counts if the author also wrote the message.
+    Reason {
+        message: EntryId,
+        reason: Reason,
+    },
+    Question(Question),
+    /// The one agent that coordinates the others. The latest choice wins.
+    Orchestrator {
+        machine: MachineId,
+        agent: Label,
+    },
 }

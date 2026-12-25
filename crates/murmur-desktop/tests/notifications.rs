@@ -121,6 +121,7 @@ fn approval(sequence: u64) -> (EntryId, Activity) {
         timestamp: Timestamp::default(),
         event: Event::Message(message),
         state: None,
+        reason: None,
     };
     (id, Activity::ApprovalNeeded(item))
 }

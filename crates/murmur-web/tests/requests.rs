@@ -72,6 +72,9 @@ async fn allowed_requests_reach_the_daemon_as_the_user() {
             text: "hi".into(),
             files: Vec::new(),
             reply_to: None,
+            next: String::new(),
+            together: true,
+            why: String::new()
         }
     );
     assert!(matches!(asked[6], Request::DismissAgent { .. }));

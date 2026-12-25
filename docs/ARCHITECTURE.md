@@ -93,6 +93,28 @@ as an answer and shown to the user on every machine. This goes on through later
 turns, and through replies to questions the agent asked other agents about it,
 until the user types in the Claude session or another agent starts something new.
 
+## Steering
+
+The user decides with the reason in view, from any machine and interface.
+
+- **Reasons.** `Event::Reason` is written just before the message it explains: why
+  it is sent and what follows. Agents must give one. Older versions keep and pass
+  on the event without showing it.
+- **Decisions with a note.** The note goes to the sender as a message from the
+  user, so it needs the PIN if one is set.
+- **Questions.** `ask_user` records `Event::Question`, with up to 8 options. A
+  message from the user that replies to it answers it. An agent can have 20
+  questions open.
+- **Tasks.** The user's message may let agents work together (the default when a
+  person writes it, `--ask-each` or the switch next to Send to turn it off).
+  Messages an agent sends while it works on that message carry the task, and are
+  delivered without asking. The receiver checks that the task is really a message
+  of the user that allows it and that the sending machine was given it. Block and
+  Inbox still apply, and so does the limit on long exchanges. The user's next
+  message begins a new task.
+- **Orchestrator.** One agent leads the work: the first that joins, until the user
+  chooses another. The latest choice wins everywhere. It gives no extra rights.
+
 ## Reconciliation
 
 - Each machine writes its own append-only log with a gapless sequence number.

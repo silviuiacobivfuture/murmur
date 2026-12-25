@@ -62,6 +62,8 @@ pub fn empty() -> Status {
         phones: Vec::new(),
         pin_set: false,
         problems: Vec::new(),
+        orchestrator: None,
+        questions: vec![],
     }
 }
 
@@ -115,6 +117,7 @@ pub fn item(sequence: u64, event: Event, state: Option<Delivery>) -> Item {
         },
         event,
         state,
+        reason: None,
     }
 }
 

@@ -303,6 +303,7 @@ impl State {
                     },
                     event: Event::Message(message),
                     state: Some(state),
+                    reason: None,
                 },
             );
             messages.push(Sent { id, to, state });

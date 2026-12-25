@@ -121,6 +121,14 @@ fn list() -> Vec<Tool> {
         )
         .with_annotations(adds()),
         Tool::new(
+            "ask_user",
+            "Ask the user something, on whichever machine or phone they are. Use it when you \
+             work on something they or a teammate sent through murmur and need a decision \
+             only they can make.",
+            schema_for_type::<tools::AskUserArguments>(),
+        )
+        .with_annotations(adds()),
+        Tool::new(
             "inbox",
             "Read new messages for you now. Rarely needed, because they are shown to you when \
              they arrive.",

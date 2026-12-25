@@ -324,13 +324,16 @@ fn is_lasting(event: &Event) -> bool {
         | Event::MachineRenamed { .. }
         | Event::TeamChanged { .. }
         | Event::PolicySet { .. }
-        | Event::AgentDismissed { .. } => true,
+        | Event::AgentDismissed { .. }
+        | Event::Orchestrator { .. } => true,
         Event::Message(_)
         | Event::Progress { .. }
         | Event::Decision { .. }
         | Event::ClipText(_)
         | Event::ClipFiles(_)
-        | Event::Answer(_) => false,
+        | Event::Answer(_)
+        | Event::Reason { .. }
+        | Event::Question(_) => false,
     }
 }
 

@@ -1,0 +1,184 @@
+//! How the user steers agents: questions they ask, notes on decisions, and the
+//! agent that coordinates the others.
+
+use murmur_core::{Address, Label, MachineId, Recipient};
+use murmur_proto::{EntryId, Event, Item, Question, Sender};
+
+use crate::{Draft, Engine, EngineError, engine::MAX_TEXT, members::Moment};
+
+/// Longest reason, and longest answer to choose from.
+pub(crate) const MAX_REASON: usize = 4 * 1024;
+const MAX_OPTIONS: usize = 8;
+const MAX_OPTION: usize = 200;
+/// Unanswered questions of one agent. A stuck one must not flood the user.
+const MAX_QUESTIONS: usize = 20;
+
+/// The latest choice, so machines that hear of them in any order agree.
+#[derive(Debug, Clone)]
+pub(crate) struct Chosen {
+    at: Moment,
+    machine: MachineId,
+    agent: Label,
+}
+
+/// Cuts a text at a character boundary.
+pub(crate) fn cut(text: &str, limit: usize) -> String {
+    text[..text.floor_char_boundary(limit)].trim().to_owned()
+}
+
+impl Engine {
+    /// Asks the user something. Their answer comes as a message.
+    pub fn ask_user(
+        &mut self,
+        claude_session: &str,
+        text: &str,
+        why: &str,
+        options: Vec<String>,
+        now: u64,
+    ) -> Result<EntryId, EngineError> {
+        if text.len() > MAX_TEXT {
+            return Err(EngineError::TextTooLong(text.len()));
+        }
+        let from = self.address(claude_session)?.agent;
+        let open = self.questions();
+        let own = self.id();
+        let asked = open.iter().filter(|item| {
+            item.id.author == own
+                && matches!(&item.event, Event::Question(question) if question.from == from)
+        });
+        if asked.count() >= MAX_QUESTIONS {
+            return Err(EngineError::TooManyQuestions);
+        }
+        let mut options: Vec<_> = options.iter().map(|o| cut(o, MAX_OPTION)).collect();
+        options.retain(|option| !option.is_empty());
+        options.truncate(MAX_OPTIONS);
+        let question = Question {
+            from,
+            text: text.to_owned(),
+            why: cut(why, MAX_REASON),
+            options,
+        };
+        self.record(Event::Question(question), now)
+    }
+
+    /// Questions on any machine that the user has not answered, oldest first.
+    pub fn questions(&self) -> Vec<Item> {
+        let open = self.messages.questions().filter(|id| {
+            self.members.counts(*id)
+                && self.members.contains(id.author)
+                && !self
+                    .history
+                    .is_replied_by(*id, |reply| self.messages.is_from_user(reply))
+        });
+        // One that cannot be read now is shown again later.
+        self.items(open.collect()).unwrap_or_default()
+    }
+
+    pub(crate) fn is_question(&self, id: EntryId) -> bool {
+        self.messages.questions().any(|question| question == id)
+    }
+
+    /// As `decide`, and tells the agent concerned what the user thinks: the
+    /// sender if the message was denied, else the one who gets it.
+    pub fn decide_with(
+        &mut self,
+        message: EntryId,
+        allow: bool,
+        note: &str,
+        now: u64,
+    ) -> Result<(), EngineError> {
+        let note = note.trim();
+        let open = self.messages.open_message(message).cloned();
+        self.transact(now, |engine| {
+            engine.decide(message, allow, now)?;
+            let (Some(open), false) = (open, note.is_empty()) else {
+                return Ok(());
+            };
+            let Sender::Agent(sender) = open.from else {
+                return Ok(());
+            };
+            let Some(machine) = engine.members.name(message.author) else {
+                return Ok(());
+            };
+            let sender = Address {
+                agent: sender,
+                machine,
+            };
+            let mut to = open.to;
+            if let Some(name) = engine.members.name(open.machine) {
+                to.machine = name;
+            }
+            let (to, text) = if allow {
+                (to, format!("About the message from {sender}: {note}"))
+            } else {
+                let text = format!("I did not allow your message to {to}. {note}");
+                (sender, text)
+            };
+            let draft = Draft {
+                text,
+                reply_to: Some(message),
+                ..Draft::default()
+            };
+            match engine.send(Sender::User, &Recipient::Agent(to), draft, now) {
+                // It left in the meantime. The decision still counts.
+                Ok(_) | Err(EngineError::UnknownAgent(_)) => Ok(()),
+                Err(error) => Err(error),
+            }
+        })
+    }
+
+    pub(crate) fn note_orchestrator(&mut self, at: Moment, machine: MachineId, agent: &Label) {
+        if self.orchestrator.as_ref().is_none_or(|now| now.at < at) {
+            let agent = agent.clone();
+            self.orchestrator = Some(Chosen { at, machine, agent });
+        }
+    }
+
+    /// The agent that coordinates the others, while there is one.
+    pub fn orchestrator(&self) -> Option<Address> {
+        let chosen = self.orchestrator.as_ref()?;
+        let address = Address {
+            agent: chosen.agent.clone(),
+            machine: self.members.name(chosen.machine)?,
+        };
+        let is_there =
+            self.members.contains(chosen.machine) && self.require_agent(&address).is_ok();
+        is_there.then_some(address)
+    }
+
+    /// Makes an agent on any machine the orchestrator instead of the present one.
+    pub fn set_orchestrator(&mut self, agent: &Address, now: u64) -> Result<(), EngineError> {
+        self.require_agent(agent)?;
+        let machine = self.require_machine(&agent.machine)?;
+        if self.orchestrator().as_ref() != Some(agent) {
+            self.choose(machine, agent.agent.clone(), now)?;
+        }
+        Ok(())
+    }
+
+    fn choose(&mut self, machine: MachineId, agent: Label, now: u64) -> Result<(), EngineError> {
+        let replaced = self.orchestrator.as_ref().map(|chosen| chosen.at.0);
+        self.record_over(replaced, Event::Orchestrator { machine, agent }, now)?;
+        Ok(())
+    }
+
+    /// Follows an agent here that was enabled or has a new name. The first one
+    /// of a session becomes the orchestrator by itself.
+    pub(crate) fn follow_orchestrator(
+        &mut self,
+        old: Option<&Label>,
+        new: &Label,
+        now: u64,
+    ) -> Result<(), EngineError> {
+        let own = self.id();
+        let was_this = self
+            .orchestrator
+            .as_ref()
+            .is_some_and(|chosen| chosen.machine == own && Some(&chosen.agent) == old);
+        let renamed = was_this && old != Some(new);
+        if renamed || self.orchestrator().is_none() {
+            self.choose(own, new.clone(), now)?;
+        }
+        Ok(())
+    }
+}
