@@ -1,4 +1,4 @@
-use std::{fs, os::unix::fs::PermissionsExt, time::Duration};
+use std::{fs, time::Duration};
 
 use crate::common::{Addresses, Machine, PASSWORD, all_online, items, pair};
 use murmur_core::Policy;
@@ -54,7 +54,10 @@ async fn a_new_machine_finds_joins_and_needs_the_password_once() {
     b.resume().await;
     a.until("beta back", all_online(2)).await;
     assert_eq!(b.status().await.session.unwrap().as_str(), "home");
+    // Windows gives a file the rights of its folder, which is the user's own.
+    #[cfg(unix)]
     for name in ["data/machine.key", "data/session.json", "data/murmur.db"] {
+        use std::os::unix::fs::PermissionsExt;
         let mode = fs::metadata(b.folder.path().join(name)).unwrap();
         assert_eq!(mode.permissions().mode() & 0o777, 0o600, "{name}");
     }

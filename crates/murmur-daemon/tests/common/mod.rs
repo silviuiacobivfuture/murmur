@@ -68,7 +68,13 @@ impl Machine {
     }
 
     pub fn socket(&self) -> PathBuf {
-        self.folder.path().join("daemon.sock")
+        let folder = self.folder.path();
+        if cfg!(windows) {
+            // A pipe is in no folder, so its name has to differ instead.
+            let name = folder.file_name().unwrap().to_string_lossy();
+            return format!(r"\\.\pipe\murmur-test-{name}").into();
+        }
+        folder.join("daemon.sock")
     }
 
     pub async fn resume(&mut self) {
