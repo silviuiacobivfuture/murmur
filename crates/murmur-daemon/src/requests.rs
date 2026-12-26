@@ -145,6 +145,8 @@ pub(crate) async fn handle(
             let _ = hub.with(|active| active.engine.leave(now()));
             hub.changed();
             tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+            // Only what is on the disk by now can be promised.
+            tokio::task::block_in_place(|| hub.profile.begin_erasing())?;
             return Ok((Reply::Done, After::Forget));
         }
         Request::EnableAgent {

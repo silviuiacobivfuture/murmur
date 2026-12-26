@@ -108,11 +108,16 @@ impl Profile {
     /// The session ends with one rename. If this is interrupted later, the next
     /// start finds the renamed file and finishes the work.
     pub(crate) fn erase(&self) -> Result<(), DaemonError> {
-        match fs::rename(self.path(SESSION), self.path(LEAVING)) {
-            Err(error) if error.kind() != ErrorKind::NotFound => return Err(error.into()),
-            _ => self.sync()?,
-        }
+        self.begin_erasing()?;
         self.finish_erasing()
+    }
+
+    /// From here on the session is over, even if murmur ends right after.
+    pub(crate) fn begin_erasing(&self) -> Result<(), DaemonError> {
+        match fs::rename(self.path(SESSION), self.path(LEAVING)) {
+            Err(error) if error.kind() != ErrorKind::NotFound => Err(error.into()),
+            _ => self.sync(),
+        }
     }
 
     /// Deletes the folder. Only for one that holds nothing but one session,

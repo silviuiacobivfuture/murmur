@@ -1,5 +1,7 @@
 //! One machine in several sessions at once.
 
+use std::path::{Path, PathBuf};
+
 use murmur_client::Client;
 use murmur_proto::{Event, Reply, Request, Secret, Sender, Status};
 
@@ -251,6 +253,29 @@ async fn leaving_one_session_leaves_the_other_alone() {
         // There is room for another one.
         a.ask(create("third", true)).await.unwrap();
         assert_eq!(a.status().await.sessions.len(), 2);
+    }
+}
+
+/// How many sessions the next start would find.
+fn kept(folder: &Path) -> usize {
+    let further = std::fs::read_dir(folder.join("sessions")).unwrap();
+    let mut folders: Vec<_> = further.map(|entry| entry.unwrap().path()).collect();
+    folders.push(folder.to_owned());
+    let has_session = |folder: &&PathBuf| folder.join("session.json").exists();
+    folders.iter().filter(has_session).count()
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_session_that_was_left_stays_gone_if_murmur_stops_right_after() {
+    for (leave, stay) in [("office", "home"), ("home", "office")] {
+        let (mut a, _b, _c) = two().await;
+        let mut client = with(&a, leave).await;
+        client.request(&Request::Leave).await.unwrap();
+        // It could end at this very moment, and must not come back then.
+        assert_eq!(kept(&a.folder.path().join("data")), 1);
+        a.stop().await;
+        a.resume().await;
+        assert_eq!(names(&a.status().await), [stay]);
     }
 }
 

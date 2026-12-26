@@ -166,6 +166,7 @@ Asked on 2026-12-26.
 | 124 | The window opens again at the last page, on every system | Done | The same session, page and conversation, also after a crash. The page in the browser does the same |
 | 125 | Teams with agents of other Humans: the rules enforced, and every step explained | Done | Each screen says what to type, and names the session if a machine is in several. Lists show whose an agent is. A guest who may not add an agent is told what to ask for |
 | 126 | On Windows, murmur restarts while its window or a Claude session is connected, and clients that come together or leave at once stop nobody | Done | Found when the tests with whole daemons ran on Windows for the first time |
+| 127 | A session that was left never comes back, even if murmur stops right after | Done | Found by repeating the tests with whole daemons for 15 minutes on each system |
 
 ## Waiting for a look on real machines
 
