@@ -14,6 +14,7 @@ fs4 = "1.1"
 getrandom = "0.4"
 murmur-core.workspace = true
 redb = "5.0.1"
+tar = { version = "0.4.47", default-features = false }
 zeroize = "1"
 
 [dev-dependencies]

@@ -19,11 +19,17 @@ function finderView(overlay) {
       overlay.query = value;
       overlay.selected = 0;
     }, { icon: 'MAGNIFYING_GLASS', enterkeyhint: 'go' }),
-    found.length
-      ? h('div', { key: 'found', id: 'found', class: 'scroll found' },
-        found.map((target, index) => foundRow(overlay, target, index === overlay.selected)))
-      : note('Nothing has this name. Run /murmur in a Claude Code session to add it as an agent.'),
+    missingFrom(overlay, found),
+    found.length > 0 && h('div', { key: 'found', id: 'found', class: 'scroll found' },
+      found.map((target, index) => foundRow(overlay, target, index === overlay.selected))),
   ];
+}
+
+// Says why there is no agent to choose, where one was looked for.
+function missingFrom({ purpose, query }, found) {
+  const missing = whatIsMissing(query, found.filter(({ to }) => to).map(({ to }) => to));
+  const isNeeded = !found.length || (purpose !== 'go' && missing && !missing.name);
+  return isNeeded && missing && explainMissing(missing);
 }
 
 // Entries are { view }, { to } or { clipboard }.
@@ -34,9 +40,10 @@ function find({ purpose, query }) {
   }
   if (purpose === 'files' && contains(query, 'shared clipboard')) found.push({ clipboard: true });
   const known = recipients().filter((to) => contains(query, to, titleOf(to)));
-  // Somebody who is not listed can still be written to by address.
+  // An agent that is not listed can still be written to by address. A team that
+  // does not exist would reach nobody.
   const typed = query.trim().toLowerCase();
-  const isNew = typed.startsWith('@') ? isLabel(typed.slice(1)) : typed.includes('@') && isRecipient(typed);
+  const isNew = !isTeam(typed) && typed.includes('@') && isRecipient(typed);
   if (isNew && !known.includes(typed)) known.push(typed);
   return [...found, ...known.map((to) => ({ to }))];
 }
@@ -53,12 +60,12 @@ function describeFound({ view, glyph, to }) {
   if (!to) return ['CLIPBOARD_TEXT', 'plain', 'Shared clipboard', 'Every machine in the session can then save them'];
   if (isTeam(to)) {
     const team = teamOf(to);
-    return ['USERS_THREE', 'plain', to, team ? plural(team.members.length, 'agent', 'agents') : 'No team has this name yet'];
+    return ['USERS_THREE', 'plain', to, plural(team ? team.members.length : 0, 'agent', 'agents')];
   }
   const found = agentAt(to);
   if (!found) return ['ROBOT', 'plain', to, 'Not in the list of agents'];
   const mark = agentLook(found.machine, found.agent);
-  return [mark.icon, mark.tone, titleOf(to), `${to} · ${mark.word}`];
+  return [mark.icon, mark.tone, titleOf(to), `${to}${ofHuman(otherOf(found.machine))} · ${mark.word}`];
 }
 
 function choose(overlay, { view, to }) {

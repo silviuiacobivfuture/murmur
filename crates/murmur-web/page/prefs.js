@@ -7,15 +7,15 @@ const wantsDark = matchMedia('(prefers-color-scheme: dark)');
 
 const prefs = {
   theme: 'dark',
-  // Problems up to this time were dismissed.
-  seen: 0,
+  // By session: problems up to this time were dismissed.
+  seen: {},
 };
 
 function loadPrefs() {
   try {
     const saved = JSON.parse(localStorage.getItem('murmur')) || {};
     if (THEMES.includes(saved.theme)) prefs.theme = saved.theme;
-    if (Number.isFinite(saved.seen)) prefs.seen = saved.seen;
+    if (saved.seen && typeof saved.seen === 'object') prefs.seen = saved.seen;
   } catch {
     // Damaged, or storage is not allowed.
   }
@@ -29,6 +29,8 @@ function savePrefs() {
     // It still applies until the page is closed.
   }
 }
+
+const seenUntil = (session = here.id) => Number(prefs.seen[session || '']) || 0;
 
 function applyTheme() {
   const system = wantsDark.matches ? 'dark' : 'light';

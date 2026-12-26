@@ -96,6 +96,7 @@ async fn agents_can_be_steered_from_the_page() {
         ("update", json!({"machines": ["laptop"]})),
         ("update", json!({"machines": []})),
         ("popups", json!({"popups": "off"})),
+        ("paste", json!({"resume": true})),
         ("sending", json!({"fast": true})),
         // Without a word about it, agents keep asking.
         (
@@ -119,9 +120,10 @@ async fn agents_can_be_steered_from_the_page() {
     assert_eq!(asked[4], Request::Update { machines });
     let popups = Popups::Off;
     assert_eq!(asked[5], Request::SetPopups { popups });
-    assert_eq!(asked[6], Request::SetFastSending { enabled: true });
+    assert_eq!(asked[6], Request::ContinuePaste);
+    assert_eq!(asked[7], Request::SetFastSending { enabled: true });
     assert!(matches!(
-        asked[7],
+        asked[8],
         Request::Send {
             together: false,
             reply_to: Some(_),

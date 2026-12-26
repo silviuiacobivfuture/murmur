@@ -41,6 +41,9 @@ pub(crate) struct Fleet {
     launchers: Mutex<HashMap<String, watch::Sender<u64>>>,
     /// The launcher of each Claude session.
     launched: Mutex<HashMap<String, String>>,
+    /// Changes with every session of this machine, so that those who look at
+    /// one of them learn what waits in the others.
+    pub(crate) changes: watch::Sender<u64>,
 }
 
 impl Fleet {
@@ -98,8 +101,12 @@ impl Fleet {
 /// Installs the newest release on some machines, or on all.
 pub(crate) fn update(hub: &Hub, mut machines: Vec<Label>) -> Result<(), DaemonError> {
     if machines.is_empty() {
-        let all = hub.with(|active| Ok::<_, DaemonError>(active.engine.machines()))?;
-        machines = all.into_iter().map(|(_, name)| name).collect();
+        machines = hub.with(|active| {
+            // Others decide about their own.
+            let mut all = active.engine.machines();
+            all.retain(|(id, _)| active.engine.is_same_human(*id));
+            Ok::<_, DaemonError>(all.into_iter().map(|(_, name)| name).collect())
+        })?;
     }
     let here = hub.update(|engine| engine.order(&machines, &Order::Update, now()))?;
     if here {

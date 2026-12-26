@@ -3,7 +3,7 @@
 use std::{fs, net::SocketAddr, sync::Arc, time::Duration};
 
 use murmur_core::MachineId;
-use murmur_net::{Accepted, Endpoint, MachineKey, Members, NetError, Peer, read_frame};
+use murmur_net::{Accepted, Endpoint, MachineKey, Members, NetError, Peer, Port, read_frame};
 use murmur_proto::{Greeting, PeerMessage, decode, encode};
 use quinn::{RecvStream, SendStream};
 use tokio::time::timeout;
@@ -23,33 +23,52 @@ fn key(machine: &Machine) -> MachineKey {
     MachineKey::from_seed(&seed.try_into().unwrap()).unwrap()
 }
 
+/// The session a machine is in, or none it could be in.
+fn session(machine: &Machine) -> [u8; 16] {
+    #[derive(serde::Deserialize)]
+    struct Stored {
+        session: [u8; 16],
+    }
+    let json = fs::read(machine.folder.path().join("data/session.json"));
+    let stored = json.map(|json| serde_json::from_slice::<Stored>(&json).unwrap());
+    stored.map_or([0; 16], |stored| stored.session)
+}
+
 pub struct Raw {
     pub endpoint: Endpoint,
 }
 
 impl Raw {
     pub fn stranger(seed: u8) -> Self {
-        Self::with(MachineKey::from_seed(&[seed; 32]).unwrap())
+        Self::with(MachineKey::from_seed(&[seed; 32]).unwrap(), None)
     }
 
     /// Takes the place of a machine whose daemon has stopped.
     pub fn instead_of(machine: &Machine) -> Self {
-        Self::with(key(machine))
+        Self::with(key(machine), Some(session(machine)))
     }
 
-    fn with(key: MachineKey) -> Self {
+    fn with(key: MachineKey, session: Option<[u8; 16]>) -> Self {
         let any = "127.0.0.1:0".parse().unwrap();
-        let endpoint = Endpoint::bind(any, key, Arc::new(Everyone)).unwrap();
+        let port = Port::bind(any).unwrap();
+        let endpoint = port.open(key, Arc::new(Everyone));
+        endpoint.serve(session.as_ref());
         Self { endpoint }
+    }
+
+    pub fn id_of(machine: &Machine) -> MachineId {
+        key(machine).id()
     }
 
     pub async fn connect(&self, machine: &Machine, address: SocketAddr) -> Peer {
         let id = key(machine).id();
-        self.endpoint.connect(address, id).await.unwrap()
+        let session = session(machine);
+        self.endpoint.connect(address, &session, id).await.unwrap()
     }
 
     pub async fn accept(&self) -> Result<Peer, NetError> {
-        match self.endpoint.accept().await.unwrap().complete().await? {
+        let handshake = self.endpoint.port().accept().await.unwrap();
+        match handshake.complete().await?.accepted {
             Accepted::Member(peer) | Accepted::Joiner(peer) => Ok(peer),
         }
     }

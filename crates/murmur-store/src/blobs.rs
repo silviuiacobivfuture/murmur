@@ -83,28 +83,34 @@ impl Blobs {
 
     /// Stores everything from `source` and returns its hash and size.
     pub fn import(&self, mut source: impl Read) -> Result<(Hash, u64), StoreError> {
+        self.import_with(|writer| std::io::copy(&mut source, writer).map(|_| ()))
+    }
+
+    /// Stores what `fill` writes.
+    pub(crate) fn import_with(
+        &self,
+        fill: impl FnOnce(&mut Writer<'_>) -> std::io::Result<()>,
+    ) -> Result<(Hash, u64), StoreError> {
         let name = hex(&random::<16>()?);
-        let mut partial = Partial::open(self, self.folder.join(name).with_extension(IMPORTING))?;
-        let mut hasher = blake3::Hasher::new();
-        let mut size = 0;
-        let mut chunk = Vec::with_capacity(CHUNK);
-        let result = loop {
-            chunk.clear();
-            if let Err(error) = (&mut source).take(CHUNK as u64).read_to_end(&mut chunk) {
-                break Err(error.into());
-            }
-            if chunk.is_empty() {
-                break Ok(());
-            }
-            hasher.update(&chunk);
-            size += chunk.len() as u64;
-            if let Err(error) = partial.push(&chunk) {
-                break Err(error);
-            }
+        let path = self.folder.join(name).with_extension(IMPORTING);
+        let mut writer = Writer {
+            partial: Partial::open(self, path)?,
+            hasher: blake3::Hasher::new(),
+            size: 0,
+            chunk: Vec::with_capacity(CHUNK),
+            failure: None,
         };
-        if let Err(error) = result {
+        let filled = fill(&mut writer).and_then(|()| writer.pass_on());
+        let Writer {
+            partial,
+            hasher,
+            size,
+            failure,
+            ..
+        } = writer;
+        if let Err(error) = filled {
             partial.discard();
-            return Err(error);
+            return Err(failure.unwrap_or_else(|| StoreError::Unreadable(error.to_string())));
         }
         let hash = *hasher.finalize().as_bytes();
         partial.commit(&self.own_path(&hash))?;
@@ -119,6 +125,15 @@ impl Blobs {
             return Reader::open(self, &own);
         }
         Reader::open(self, &self.received_path(hash))
+    }
+
+    /// How much of a file of this size is here, for display.
+    pub fn arrived(&self, hash: &Hash, size: u64) -> u64 {
+        if self.contains(hash) {
+            return size;
+        }
+        let part = fs::metadata(self.received_path(hash).with_extension(DOWNLOADING));
+        part.map_or(0, |part| Partial::content(part.len()).min(size))
     }
 
     /// Starts or continues receiving a file.
@@ -161,23 +176,24 @@ impl Blobs {
     /// an existing file.
     pub fn export(&self, hash: &Hash, folder: &Path, name: &str) -> Result<PathBuf, StoreError> {
         let mut reader = self.read(hash)?;
-        let (path, mut file) = unused_path(folder, name)?;
-        let result = loop {
-            match reader.next_chunk() {
-                Ok(Some(chunk)) => {
-                    if let Err(error) = file.write_all(&chunk) {
-                        break Err(error.into());
-                    }
-                }
-                Ok(None) => break Ok(path.clone()),
-                Err(error) => break Err(error),
+        // It gets its name once it is complete, so that a power cut cannot leave
+        // half a file that looks like a whole one.
+        let unfinished = folder.join(format!(".murmur-{}.part", hex(&random::<8>()?)));
+        let mut file = File::create_new(&unfinished)?;
+        let mut write = || {
+            while let Some(chunk) = reader.next_chunk()? {
+                file.write_all(&chunk)?;
             }
+            file.sync_all()?;
+            let (path, _) = unused_path(folder, name)?;
+            fs::rename(&unfinished, &path)?;
+            Ok(path)
         };
-        if result.is_err() {
-            // Do not leave a half-written file that looks complete.
-            let _ = fs::remove_file(&path);
+        let written = write();
+        if written.is_err() {
+            let _ = fs::remove_file(&unfinished);
         }
-        result
+        written
     }
 
     pub fn remove(&self, hash: &Hash) -> Result<(), StoreError> {
@@ -196,6 +212,49 @@ impl Blobs {
 
     pub(crate) fn received_path(&self, hash: &Hash) -> PathBuf {
         self.received.join(hex(hash))
+    }
+}
+
+/// Turns whatever is written into chunks of a new file.
+pub(crate) struct Writer<'a> {
+    partial: Partial<'a>,
+    hasher: blake3::Hasher,
+    size: u64,
+    chunk: Vec<u8>,
+    /// What went wrong here, which an `io::Error` cannot carry.
+    failure: Option<StoreError>,
+}
+
+impl Writer<'_> {
+    fn pass_on(&mut self) -> std::io::Result<()> {
+        if self.chunk.is_empty() {
+            return Ok(());
+        }
+        self.hasher.update(&self.chunk);
+        self.size += self.chunk.len() as u64;
+        let pushed = self.partial.push(&self.chunk);
+        self.chunk.clear();
+        pushed.map_err(|error| {
+            let shown = std::io::Error::other(error.to_string());
+            self.failure = Some(error);
+            shown
+        })
+    }
+}
+
+impl Write for Writer<'_> {
+    fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+        let taken = bytes.len().min(CHUNK - self.chunk.len());
+        self.chunk.extend_from_slice(&bytes[..taken]);
+        if self.chunk.len() == CHUNK {
+            self.pass_on()?;
+        }
+        Ok(taken)
+    }
+
+    /// Only the last chunk may be shorter, so nothing is passed on early.
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
     }
 }
 

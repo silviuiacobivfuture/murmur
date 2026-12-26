@@ -9,6 +9,8 @@ use murmur_store::StoreError;
 use murmur_tailnet::TailnetError;
 use murmur_web::WebError;
 
+use crate::{ClipboardError, InvitationError};
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum DaemonError {
     NoSession,
@@ -28,6 +30,8 @@ pub enum DaemonError {
     Tailnet(TailnetError),
     Client(ClientError),
     Web(WebError),
+    Clipboard(ClipboardError),
+    Invitation(InvitationError),
     /// A problem with one machine, if its name is known.
     About(Option<Label>, Box<Self>),
     /// The clocks of this machine and another one are too far apart, or this
@@ -54,6 +58,14 @@ pub enum DaemonError {
         /// Unless it is Tailscale's own.
         server: Option<String>,
     },
+    UnknownSession(String),
+    /// More than one session fits.
+    AmbiguousSession(String),
+    SessionNameTaken(Label),
+    /// The Claude instance takes part in this other session.
+    AgentElsewhere(Label),
+    /// The PIN of this other session protects the web page.
+    PageElsewhere(Label),
 }
 
 macro_rules! wrap {
@@ -84,7 +96,9 @@ wrap!(
     Pair(PairError),
     Tailnet(TailnetError),
     Client(ClientError),
-    Web(WebError)
+    Web(WebError),
+    Clipboard(ClipboardError),
+    Invitation(InvitationError)
 );
 
 impl From<std::io::Error> for DaemonError {
@@ -110,9 +124,9 @@ impl DaemonError {
             ),
             Self::AlreadyInSession => (
                 "session.already_joined",
-                "this machine is already in a session",
-                "a machine belongs to one session at a time",
-                "run `murmur leave` first to switch",
+                "this machine is already in that session, or in another one",
+                "being in several at once has to be asked for",
+                "run `murmur status` to see its sessions, or `murmur session new` for another one",
             ),
             Self::Removed => (
                 "session.removed",
@@ -157,11 +171,48 @@ impl DaemonError {
                 "bring the machine that sent it online, then try again",
             ),
             Self::NotAFile(path) => {
+                let message = format!("{} cannot be sent", path.display());
+                let why = "it is no file or folder, or its path is not absolute";
+                return ("file.not_a_file", message, why.into(), "check the path");
+            }
+            Self::UnknownSession(typed) => {
                 return (
-                    "file.not_a_file",
-                    format!("{} is not a file that can be sent", path.display()),
-                    "it does not exist, is a folder, or its path is not absolute".into(),
-                    "check the path; send a folder as an archive",
+                    "session.unknown",
+                    format!("this machine is in no session called {typed}"),
+                    "it is the name of a session, or the beginning of its ID".into(),
+                    "run `murmur session list` to see them",
+                );
+            }
+            Self::AmbiguousSession(typed) => {
+                return (
+                    "session.ambiguous",
+                    format!("this machine is in several sessions called {typed}"),
+                    "different Humans can give their sessions the same name".into(),
+                    "use the beginning of the ID, as shown by `murmur session list`",
+                );
+            }
+            Self::SessionNameTaken(name) => {
+                return (
+                    "session.name_taken",
+                    format!("this machine is already in a session called {name}"),
+                    "two with the same name would be hard to tell apart".into(),
+                    "choose another name",
+                );
+            }
+            Self::AgentElsewhere(name) => {
+                return (
+                    "agent.elsewhere",
+                    format!("this agent is in the session {name}"),
+                    "an agent can be in only one session at a time".into(),
+                    "run `/murmur move <session>` to move it",
+                );
+            }
+            Self::PageElsewhere(name) => {
+                return (
+                    "web.elsewhere",
+                    format!("the PIN of the session {name} protects the web page"),
+                    "all sessions of a machine share one page".into(),
+                    "do this in that session",
                 );
             }
             Self::Busy => (

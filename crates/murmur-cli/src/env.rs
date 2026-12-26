@@ -39,6 +39,8 @@ pub struct Env {
     /// The terminal's width, or `None` when the output is not a terminal.
     pub width: Option<usize>,
     pub json: bool,
+    /// The session that was named, if this machine is in several.
+    pub session: Option<String>,
     /// Relative paths start here.
     pub folder: PathBuf,
     pub hostname: String,
@@ -51,6 +53,10 @@ pub struct Env {
     pub service: Service,
     pub tailnet: murmur_tailnet::Client,
     pub tailscale: String,
+    /// The `claude` command, and whether it has murmur's plugin. The program
+    /// finds out, since this crate knows nothing of plugins.
+    pub claude: String,
+    pub has_plugin: bool,
     /// Starts the client with the rights to change networks, on Linux.
     pub sudo: PathBuf,
     /// The daemon's UDP port and folder.
@@ -91,6 +97,7 @@ impl Env {
             err_color: color && err_terminal,
             width: out_terminal.then(terminal_width),
             json: false,
+            session: None,
             folder: env::current_dir().unwrap_or_default(),
             hostname,
             inside_claude: set("CLAUDECODE"),
@@ -100,6 +107,8 @@ impl Env {
             service: Service::current(),
             tailnet: murmur_tailnet::Client::default(),
             tailscale: tailscale_program(),
+            claude: "claude".into(),
+            has_plugin: true,
             sudo: "sudo".into(),
             port: PORT,
             data: data_folder(),

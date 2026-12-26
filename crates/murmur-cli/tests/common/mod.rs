@@ -136,6 +136,7 @@ impl World {
             err_color: false,
             width: None,
             json: false,
+            session: None,
             folder: path.to_owned(),
             hostname: "Desk.local".into(),
             inside_claude: false,
@@ -165,6 +166,8 @@ impl World {
             ),
             x11: true,
             wayland: false,
+            claude: "claude".into(),
+            has_plugin: true,
             more_follows: false,
             start_timeout: Duration::from_secs(3),
         };

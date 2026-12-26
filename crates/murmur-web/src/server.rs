@@ -23,7 +23,7 @@ use crate::{
     daemon::Daemon,
     download::Downloads,
     gate::Gate,
-    hub::Hub,
+    hubs::Hubs,
     limits::{Attempts, Connections},
     owner::Owners,
     routes::Context,
@@ -84,24 +84,25 @@ impl Server {
         let address = listener
             .local_addr()
             .map_err(|error| WebError::Io(error.to_string()))?;
-        let hub = Arc::new(Hub::new());
+        let daemon = Daemon {
+            socket: config.daemon,
+            pass: config.pass,
+            session: None,
+            open: None,
+        };
         let context = Arc::new(Context {
             gate: Gate::new(address, &config.names),
             phones,
             codes: Codes::default(),
             attempts: Attempts::default(),
             visits: Visits::default(),
-            hub: hub.clone(),
+            hubs: Hubs::start(daemon.clone()),
             downloads: Downloads::open(config.downloads.clone())?,
             uploads: Uploads::open(config.downloads)?,
-            owners: Owners::new(config.daemon.clone()),
-            daemon: Daemon {
-                socket: config.daemon.clone(),
-                pass: config.pass,
-            },
+            owners: Owners::default(),
+            daemon,
         });
         let tasks = vec![
-            tokio::spawn(async move { hub.run(config.daemon).await }),
             tokio::spawn(accept(listener, context.clone())),
             tokio::spawn(clean(context.clone())),
         ];
@@ -163,7 +164,7 @@ async fn clean(context: Arc<Context>) {
     loop {
         tokio::time::sleep(CLEAN_EVERY).await;
         context.uploads.clean();
-        context.owners.clean();
+        context.owners.unlocked.clean();
     }
 }
 

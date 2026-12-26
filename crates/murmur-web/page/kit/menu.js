@@ -1,22 +1,25 @@
 // A button that opens a few choices, each with an explanation.
 //
 // The open menu is { id, options, current, choose }, where an option is a value,
-// a name and what it means.
+// a name and what it means. `why` tells why nothing can be chosen now.
+
+const isMenuOpen = (id) => Boolean(state.menu && state.menu.id === id);
+
+function toggleMenu(menu) {
+  if (isMenuOpen(menu.id)) {
+    closeMenu();
+    return;
+  }
+  state.menu = menu;
+  wantFocus(`menu-${Math.max(menu.options.findIndex(([value]) => value === menu.current), 0)}`);
+}
 
 function menuButton(id, label, text, options, current, choose) {
-  const open = state.menu && state.menu.id === id;
-  const toggle = () => {
-    if (open) closeMenu();
-    else {
-      const place = Math.max(options.findIndex(([value]) => value === current), 0);
-      state.menu = { id, label, options, current, choose };
-      wantFocus(`menu-${place}`);
-    }
-  };
+  const toggle = () => toggleMenu({ id, label, options, current, choose });
   const reason = blocked();
   return h('button', {
     type: 'button', id, class: 'button menu-button', 'aria-label': label, 'aria-haspopup': 'menu',
-    'aria-expanded': String(Boolean(open)), 'aria-disabled': reason ? 'true' : null,
+    'aria-expanded': String(isMenuOpen(id)), 'aria-disabled': reason ? 'true' : null,
     'data-tip': reason, 'data-why': reason ? '' : null, onclick: reason ? null : toggle,
   }, h('span', { class: 'cut grow' }, text), svg('svg', { class: 'arrow', viewBox: '0 0 10 6', 'aria-hidden': 'true' },
     svg('path', { d: 'M0 0h10L5 6z' })));
@@ -35,16 +38,18 @@ function drawMenu() {
   if (!anchor) state.menu = null;
   box.hidden = !anchor;
   if (!anchor) return;
+  const why = menu.why && menu.why();
   show(box, h('div', { role: 'menu', 'aria-label': menu.label }, menu.options.map(([value, name, about], index) =>
     h('button', {
-      key: name, type: 'button', id: `menu-${index}`, role: 'menuitemradio', 'aria-checked': String(value === menu.current),
+      key: `${value} ${name}`, type: 'button', id: `menu-${index}`, role: 'menuitemradio', 'aria-checked': String(value === menu.current),
       class: `choice ${value === menu.current ? 'selected' : ''}`,
-      onclick: () => {
+      'aria-disabled': why ? 'true' : null,
+      onclick: why ? null : () => {
         closeMenu();
         menu.choose(value);
       },
     }, value === menu.current ? icon('CHECK', 15, 'own') : h('span', { class: 'no-icon' }),
-    h('span', null, h('span', { class: 'medium' }, name), h('span', { class: 'small soft' }, about))))));
+    h('span', null, h('span', { class: 'medium' }, name), h('span', { class: 'small soft' }, about)))), why && note(why)));
   const about = anchor.getBoundingClientRect();
   const { width, height } = box.getBoundingClientRect();
   const below = about.bottom + 4;

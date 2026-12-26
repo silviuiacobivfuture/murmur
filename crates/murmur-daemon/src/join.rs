@@ -1,19 +1,19 @@
-//! Creates, finds, joins and leaves sessions.
+//! Creates and joins sessions.
 
 use std::{net::SocketAddr, sync::Arc, time::Duration};
 
 use murmur_core::{Label, MachineId, VersionVector};
 use murmur_net::{NetError, Peer};
 use murmur_pair::{Context, Joiner, PairError, Verifier};
-use murmur_proto::{FoundSession, HostMessage, JoinerMessage, Reply, Secret};
+use murmur_proto::{FoundSession, HostMessage, HumanId, Invitation, JoinerMessage, Secret};
 use tokio::{
     sync::watch,
-    task::{JoinSet, block_in_place},
+    task::block_in_place,
     time::{Instant, timeout, timeout_at},
 };
 
 use crate::{
-    DaemonError,
+    DaemonError, InvitationError, find,
     guard::blocking,
     hold::is_lasting,
     host::{UNSEEN, hear, say},
@@ -23,10 +23,7 @@ use crate::{
     shared::{self, PASSWORD},
 };
 
-const PROBE_TIMEOUT: Duration = Duration::from_secs(3);
-/// For the search. The other computer first asks its Tailscale who this one
-/// is, and the first packets may take a detour.
-const SEARCH_TIMEOUT: Duration = Duration::from_secs(5);
+pub(crate) const PROBE_TIMEOUT: Duration = Duration::from_secs(3);
 const PAIR_TIMEOUT: Duration = Duration::from_secs(20);
 /// Joining fails if nothing arrives for this long.
 const STALLED: Duration = Duration::from_secs(20);
@@ -38,6 +35,7 @@ async fn stretch(password: Secret) -> Result<Vec<u8>, DaemonError> {
 
 pub(crate) async fn create(
     hub: &Hub,
+    net: &Net,
     name: Label,
     machine: Label,
     password: Secret,
@@ -48,7 +46,7 @@ pub(crate) async fn create(
     }
     let verifier = stretch(password).await?;
     // Without one, as with an old client, the session belongs to no net.
-    let net = nets::refresh(hub).await;
+    let on = nets::refresh(hub).await;
     let enrolment = Enrolment {
         session: random()?,
         name,
@@ -56,13 +54,13 @@ pub(crate) async fn create(
         introducer: None,
         storage_key: random()?,
     };
-    enter(hub, &enrolment, || {
+    enter(hub, net, &enrolment, || {
         hub.update(|engine| engine.found(machine, now()))?;
-        if let Some(net) = net
-            && let Some(name) = nets::suggested(&net)
+        if let Some(on) = on
+            && let Some(name) = nets::suggested(&on)
         {
             hub.update(|engine| {
-                engine.name_net(net, name.clone(), now())?;
+                engine.name_net(on, name.clone(), now())?;
                 engine.move_session(&name, now())
             })?;
         }
@@ -74,16 +72,19 @@ pub(crate) async fn create(
 /// setup starts again from nothing, and so does one that failed.
 fn enter(
     hub: &Hub,
+    net: &Net,
     enrolment: &Enrolment,
     prepare: impl FnOnce() -> Result<(), DaemonError>,
 ) -> Result<(), DaemonError> {
     let result = block_in_place(|| {
         hub.profile.clear()?;
         hub.activate(enrolment.clone())?;
+        net.serve(Some(&enrolment.session));
         prepare()?;
         hub.profile.enrol(enrolment)
     });
     if result.is_err() {
+        net.serve(None);
         hub.deactivate();
         hub.changed();
     }
@@ -95,93 +96,90 @@ pub(crate) async fn change_password(hub: &Hub, password: Secret) -> Result<(), D
     shared::change_here(hub, PASSWORD, verifier)
 }
 
-pub(crate) async fn find(hub: &Arc<Hub>, net: &Net) -> Result<Reply, DaemonError> {
-    let own = net.local_address()?;
-    let mut probes = JoinSet::new();
-    for address in hub.network.candidates().await? {
-        if address != own {
-            let net = net.clone();
-            probes.spawn(async move {
-                match timeout(SEARCH_TIMEOUT, describe(&net, address)).await {
-                    Ok(Ok((_, session))) => Ok(Some(session)),
-                    Ok(Err(DaemonError::NotOffered)) => Ok(None),
-                    _ => Err(address),
-                }
-            });
-        }
-    }
-    let (mut sessions, mut silent) = (Vec::new(), Vec::new());
-    for answer in probes.join_all().await {
-        match answer {
-            Ok(session) => sessions.extend(session),
-            Err(address) => silent.push(address),
-        }
-    }
-    sessions.sort_by(|a, b| (&a.name, &a.machine).cmp(&(&b.name, &b.machine)));
-    silent.sort();
-    Ok(Reply::Sessions { sessions, silent })
+/// Which session to join, and where. Without a session, the one offered there.
+pub(crate) struct Destination {
+    pub(crate) through: SocketAddr,
+    pub(crate) session: Option<[u8; 16]>,
 }
 
-async fn describe(
-    net: &Net,
-    address: SocketAddr,
-) -> Result<(MachineId, FoundSession), DaemonError> {
-    let peer = net.connect_to_pair(address).await?;
-    let (mut send, mut receive) = open(&peer).await?;
-    say(&mut send, &JoinerMessage::Describe).await?;
-    let answer = hear(&mut receive).await;
-    peer.connection.close(0_u32.into(), b"");
-    match answer? {
-        HostMessage::Offer {
-            session,
-            name,
-            machine,
-        } => Ok((
-            peer.id,
-            FoundSession {
-                id: session,
-                name,
-                machine,
-                address,
-            },
-        )),
-        _ => Err(DaemonError::NotOffered),
-    }
+/// How a joiner shows that it may.
+enum With {
+    /// The session is known, unless the other machine did not offer it.
+    Password(Option<Offer>, Secret),
+    Invitation(Invitation),
 }
 
-/// Finds out which machine is at an address, whether or not it has a session.
-pub(crate) async fn identify(net: &Net, address: SocketAddr) -> Option<MachineId> {
-    let peer = timeout(PROBE_TIMEOUT, net.connect_to_pair(address)).await;
-    let peer = peer.ok()?.ok()?;
-    peer.connection.close(0_u32.into(), b"");
-    Some(peer.id)
-}
-
+/// `known` are the sessions that this machine is in already.
 pub(crate) async fn join(
     hub: &Arc<Hub>,
     net: &Net,
-    through: SocketAddr,
+    to: Destination,
     machine: Label,
     password: Secret,
+    known: Vec<[u8; 16]>,
 ) -> Result<(), DaemonError> {
-    let entering = hub.entering.lock().await;
-    if hub.has_session() {
-        return Err(DaemonError::AlreadyInSession);
-    }
-    let described = timeout(PROBE_TIMEOUT, describe(net, through))
+    let through = to.through;
+    let described = timeout(PROBE_TIMEOUT, find::describe(net, through))
         .await
         .map_err(|_| NetError::Unreachable)?;
     let offered = match described {
-        Ok((_, offer)) => Some(Offer::from(offer)),
+        Ok(offers) => {
+            let mut offers = offers.into_iter();
+            // Without a choice, the first that is new here.
+            let wanted = offers.find(|offer| match &to.session {
+                Some(id) => offer.id == *id,
+                None => !known.contains(&offer.id),
+            });
+            let offer = wanted.ok_or(match to.session {
+                Some(_) => DaemonError::NotOffered,
+                None => DaemonError::AlreadyInSession,
+            })?;
+            Some(Offer::from(offer))
+        }
         // It does not count this machine as its user's own. The Human named it
         // directly, so the password alone decides.
         Err(DaemonError::NotOffered) => None,
         Err(error) => return Err(error),
     };
-    let peer = net.connect_to_pair(through).await?;
-    let proved = timeout(PAIR_TIMEOUT, prove(hub, &peer, offered, machine, password)).await;
+    let session = offered.as_ref().map(|offer| offer.session);
+    let with = With::Password(offered, password);
+    come_in(hub, net, (through, session), machine, with, known).await
+}
+
+/// Joins the session of another Human, or one that this one was invited to.
+pub(crate) async fn accept(
+    hub: &Arc<Hub>,
+    net: &Net,
+    invitation: Invitation,
+    machine: Label,
+    known: Vec<[u8; 16]>,
+) -> Result<(), DaemonError> {
+    let at = (invitation.through, Some(invitation.session));
+    let with = With::Invitation(invitation);
+    come_in(hub, net, at, machine, with, known).await
+}
+
+async fn come_in(
+    hub: &Arc<Hub>,
+    net: &Net,
+    (through, session): (SocketAddr, Option<[u8; 16]>),
+    machine: Label,
+    with: With,
+    known: Vec<[u8; 16]>,
+) -> Result<(), DaemonError> {
+    let entering = hub.entering.lock().await;
+    if hub.has_session() || session.is_some_and(|id| known.contains(&id)) {
+        return Err(DaemonError::AlreadyInSession);
+    }
+    let connected = timeout(PAIR_TIMEOUT, net.connect_to_pair(through, session.as_ref())).await;
+    let peer = connected.map_err(|_| NetError::Unreachable)??;
+    let proved = timeout(PAIR_TIMEOUT, prove(hub, &peer, with, machine)).await;
     peer.connection.close(0_u32.into(), b"");
-    let (offer, founder) = proved.map_err(|_| NetError::Unreachable)??;
+    let (offer, founder, human) = proved.map_err(|_| NetError::Unreachable)??;
+    // It may only now be known which one it is.
+    if known.contains(&offer.session) {
+        return Err(DaemonError::AlreadyInSession);
+    }
     let enrolment = Enrolment {
         session: offer.session,
         name: offer.name,
@@ -189,7 +187,11 @@ pub(crate) async fn join(
         introducer: Some(peer.id),
         storage_key: random()?,
     };
-    enter(hub, &enrolment, || Ok(()))?;
+    // Before it hears anything, so that it is this Human's or not in it at all.
+    enter(hub, net, &enrolment, || match human {
+        Some(human) => hub.update(|engine| engine.declare(human, now())),
+        None => Ok(()),
+    })?;
     drop(entering);
     hub.found(peer.id, through);
     hub.look.notify_one();
@@ -256,22 +258,30 @@ impl From<FoundSession> for Offer {
     }
 }
 
-/// Proves that the Human knows the password, and learns the session's founder.
+/// Proves that the Human knows the password or has an invitation. Learns the
+/// session's founder, and for an invitation whose machine this becomes.
 /// The exchange also proves that the other machine belongs to a session with
 /// this password, so what it says about the session afterwards can be believed.
 async fn prove(
     hub: &Hub,
     peer: &Peer,
-    offered: Option<Offer>,
+    with: With,
     name: Label,
-    password: Secret,
-) -> Result<(Offer, MachineId), DaemonError> {
+) -> Result<(Offer, MachineId, Option<HumanId>), DaemonError> {
     let (mut send, mut receive) = open(peer).await?;
+    let password = match &with {
+        With::Password(_, password) => password.clone(),
+        With::Invitation(invitation) => invitation.password(),
+    };
     let (joiner, request) = Joiner::start(&password.0)?;
-    let start = if offered.is_some() {
-        JoinerMessage::Join { request }
-    } else {
-        JoinerMessage::JoinUnseen { request }
+    let is_own = matches!(&with, With::Invitation(Invitation { is_own: true, .. }));
+    let is_new = matches!(&with, With::Invitation(_)) && !is_own;
+    let (start, offered) = match with {
+        With::Password(Some(offer), _) => (JoinerMessage::Join { request }, Some(offer)),
+        With::Password(None, _) => (JoinerMessage::JoinUnseen { request }, None),
+        With::Invitation(Invitation { id, .. }) => {
+            (JoinerMessage::UseInvitation { id, request }, None)
+        }
     };
     say(&mut send, &start).await?;
     let response = match hear(&mut receive).await? {
@@ -287,7 +297,7 @@ async fn prove(
     let (_, finalization) = blocking(move || joiner.finish(&response, &context)).await?;
     say(&mut send, &JoinerMessage::Prove { finalization, name }).await?;
     match (hear(&mut receive).await?, offered) {
-        (HostMessage::Welcome { founder }, Some(offer)) => Ok((offer, founder)),
+        (HostMessage::Welcome { founder }, Some(offer)) => Ok((offer, founder, None)),
         (
             HostMessage::Admitted {
                 session,
@@ -295,7 +305,19 @@ async fn prove(
                 founder,
             },
             None,
-        ) => Ok((Offer { session, name }, founder)),
+        ) if !is_own => {
+            let human = is_new.then(|| HumanId(hub.key.id()));
+            Ok((Offer { session, name }, founder, human))
+        }
+        (
+            HostMessage::AdmittedAs {
+                session,
+                name,
+                founder,
+                human,
+            },
+            None,
+        ) if is_own => Ok((Offer { session, name }, founder, Some(human))),
         (other, _) => Err(refusal(&other)),
     }
 }
@@ -307,11 +329,14 @@ fn refusal(answer: &HostMessage) -> DaemonError {
         }
         .into(),
         HostMessage::Nothing => DaemonError::NotOffered,
+        HostMessage::NoInvitation => InvitationError::Gone.into(),
         _ => PairError::Rejected.into(),
     }
 }
 
-async fn open(peer: &Peer) -> Result<(quinn::SendStream, quinn::RecvStream), DaemonError> {
+pub(crate) async fn open(
+    peer: &Peer,
+) -> Result<(quinn::SendStream, quinn::RecvStream), DaemonError> {
     Ok(peer.connection.open_bi().await.map_err(NetError::from)?)
 }
 

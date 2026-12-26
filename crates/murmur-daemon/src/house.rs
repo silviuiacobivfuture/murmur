@@ -1,0 +1,338 @@
+//! The sessions that this machine is in. Each has a hub of its own: with its own
+//! key, history, files, PIN and connections. They share the port, the local
+//! socket, the web page, and what is known about running Claude instances.
+
+use std::{
+    path::{Path, PathBuf},
+    sync::{Arc, Mutex},
+    time::Duration,
+};
+
+use murmur_core::{Label, MachineId};
+use murmur_net::{Members, Port};
+use murmur_proto::{Activity, Request, SessionInfo};
+use tokio::{
+    sync::{Mutex as AsyncMutex, MutexGuard, Notify},
+    task::{JoinSet, block_in_place},
+    time::timeout,
+};
+
+use crate::{
+    DaemonError,
+    clipboard::Pastes,
+    dial,
+    fleet::Fleet,
+    hub::{Hub, Net, lock, now},
+    nets,
+    profile::Profile,
+    serve::Config,
+    upkeep, web,
+};
+
+/// Where all sessions but the first are kept, one folder for each.
+const SESSIONS: &str = "sessions";
+const CLOSE_TIMEOUT: Duration = Duration::from_millis(250);
+
+/// One session, or the place for the first one.
+pub(crate) struct Room {
+    pub(crate) hub: Arc<Hub>,
+    pub(crate) net: Net,
+    /// The first one is in the data folder itself, as in versions that knew
+    /// only one. It also keeps the web page and its phones.
+    pub(crate) is_first: bool,
+}
+
+pub(crate) struct House {
+    folder: PathBuf,
+    socket: PathBuf,
+    pub(crate) network: crate::Network,
+    fleet: Arc<Fleet>,
+    pub(crate) port: Arc<Port>,
+    /// The first one is always there, even without a session.
+    rooms: Mutex<Vec<Arc<Room>>>,
+    /// Held while entering another session, so that two attempts cannot mix.
+    entering: AsyncMutex<()>,
+    pub(crate) pastes: Pastes,
+    /// The network changed, so everything on it must be opened again.
+    pub(crate) reopen: Notify,
+    tasks: Mutex<JoinSet<()>>,
+}
+
+/// Lets the endpoint ask about membership.
+struct Membership(std::sync::Weak<Hub>);
+
+impl Members for Membership {
+    fn contains(&self, machine: &MachineId) -> bool {
+        self.0.upgrade().is_some_and(|hub| hub.trusts(*machine))
+    }
+}
+
+impl House {
+    pub(crate) async fn open(config: &Config) -> Result<Arc<Self>, DaemonError> {
+        let port = Port::bind(config.network.listen_address())?;
+        config.network.bound(port.local_address()?);
+        let house = Arc::new(Self {
+            folder: config.folder.clone(),
+            socket: config.socket.clone(),
+            network: config.network.clone(),
+            fleet: Arc::new(Fleet::new(config.updater.clone())),
+            port,
+            rooms: Mutex::default(),
+            entering: AsyncMutex::default(),
+            pastes: Pastes::open(Profile::open(&config.folder)?),
+            reopen: Notify::new(),
+            tasks: Mutex::default(),
+        });
+        house.open_room(&config.folder, true).await?;
+        for folder in block_in_place(|| house.folders())? {
+            // One damaged session must not keep the others from working.
+            if let Err(error) = house.open_room(&folder, false).await {
+                house.first().hub.problem(&error);
+            }
+        }
+        upkeep::apply_sending(&house)?;
+        Ok(house)
+    }
+
+    /// The folders of further sessions in the order they were entered. Deletes
+    /// what is left of those that were never complete.
+    fn folders(&self) -> Result<Vec<PathBuf>, DaemonError> {
+        let all = self.folder.join(SESSIONS);
+        if !all.try_exists()? {
+            return Ok(Vec::new());
+        }
+        let mut folders = Vec::new();
+        for entry in std::fs::read_dir(all)? {
+            let folder = entry?.path();
+            let profile = Profile::open(&folder)?;
+            profile.finish_erasing()?;
+            if profile.enrolment().is_ok_and(|found| found.is_none()) {
+                std::fs::remove_dir_all(&folder)?;
+            } else {
+                folders.push(folder);
+            }
+        }
+        folders.sort();
+        Ok(folders)
+    }
+
+    async fn open_room(&self, folder: &Path, is_first: bool) -> Result<Arc<Room>, DaemonError> {
+        let profile = Profile::open(folder)?;
+        let hub = Hub::open(
+            profile,
+            self.network.clone(),
+            self.socket.clone(),
+            self.fleet.clone(),
+        )?;
+        let members = Arc::new(Membership(Arc::downgrade(&hub)));
+        let net = Arc::new(self.port.open(hub.key.clone(), members));
+        net.serve(hub.session_id().as_ref());
+        let room = Arc::new(Room {
+            hub: hub.clone(),
+            net: net.clone(),
+            is_first,
+        });
+        {
+            let mut rooms = lock(&self.rooms);
+            match rooms.first_mut() {
+                // In one step, since there must always be a first one.
+                Some(first) if is_first => *first = room.clone(),
+                _ => rooms.push(room.clone()),
+            }
+        }
+        nets::refresh(&hub).await;
+        hub.spawn(dial::connector(hub.clone(), net));
+        hub.spawn(dial::watch_sleep(hub.clone()));
+        hub.spawn(upkeep::run(hub.clone()));
+        if is_first {
+            hub.spawn(web::resume(hub.clone()));
+        }
+        Ok(room)
+    }
+
+    pub(crate) fn rooms(&self) -> Vec<Arc<Room>> {
+        lock(&self.rooms).clone()
+    }
+
+    /// Keeps the web page, whichever session is meant.
+    pub(crate) fn first(&self) -> Arc<Room> {
+        lock(&self.rooms)[0].clone()
+    }
+
+    /// For those who do not say which session they mean.
+    pub(crate) fn usual(&self) -> Arc<Room> {
+        let rooms = self.rooms();
+        let used = rooms.iter().find(|room| room.hub.has_session());
+        used.unwrap_or(&rooms[0]).clone()
+    }
+
+    /// For what concerns the machine, whichever session a screen shows.
+    pub(crate) fn tell_all(&self, activity: &Activity) {
+        for room in self.rooms() {
+            room.hub.tell(activity.clone());
+        }
+    }
+
+    pub(crate) fn room_of(&self, endpoint: u64) -> Option<Arc<Room>> {
+        let mut rooms = self.rooms().into_iter();
+        rooms.find(|room| room.net.number() == endpoint)
+    }
+
+    /// The session that a Claude instance takes part in. It can only be one.
+    pub(crate) fn room_with(&self, claude_session: &str) -> Option<Arc<Room>> {
+        let is_here = |room: &Arc<Room>| {
+            let found = room
+                .hub
+                .with(|active| active.engine.address(claude_session));
+            found.is_ok()
+        };
+        self.rooms().into_iter().find(is_here)
+    }
+
+    /// Finds a session by its name, or by the beginning of its ID.
+    pub(crate) fn find(&self, typed: &str) -> Result<Arc<Room>, DaemonError> {
+        let all: Vec<_> = self
+            .rooms()
+            .into_iter()
+            .filter_map(|room| Some((room.hub.session()?, room)))
+            .collect();
+        let named = all.iter().filter(|((_, name), _)| name.as_str() == typed);
+        let mut found: Vec<_> = named.collect();
+        if found.is_empty() && typed.len() >= 4 {
+            let typed = typed.to_lowercase();
+            let by_id = all
+                .iter()
+                .filter(|((id, _), _)| hex(id).starts_with(&typed));
+            found = by_id.collect();
+        }
+        match found.as_slice() {
+            [] => Err(DaemonError::UnknownSession(typed.into())),
+            [(_, room)] => Ok(room.clone()),
+            _ => Err(DaemonError::AmbiguousSession(typed.into())),
+        }
+    }
+
+    /// Every session, for display. `current` is the one that is being shown.
+    pub(crate) fn sessions(&self, current: &Hub) -> Vec<SessionInfo> {
+        let info = |room: Arc<Room>| {
+            let hub = &room.hub;
+            let links = lock(&hub.links).len();
+            let info = hub.with(|active| {
+                let engine = &active.engine;
+                let agents = engine.agents().into_iter().map(|agent| agent.name);
+                Ok::<_, DaemonError>(SessionInfo {
+                    id: hex(&active.enrolment.session),
+                    name: active.enrolment.name.clone(),
+                    owner: engine.human_name(None),
+                    is_own: !engine.is_foreign_session(),
+                    is_shown: std::ptr::eq(Arc::as_ptr(hub), current),
+                    machines: engine.machines().len(),
+                    online: links + 1,
+                    waiting: engine.approvals().len() + engine.questions().len(),
+                    agents: agents.collect(),
+                })
+            });
+            info.ok()
+        };
+        self.rooms().into_iter().filter_map(info).collect()
+    }
+
+    /// Runs `enter` in a room without a session, and removes the room again if
+    /// that fails. `another` says that the Human wants more than one session.
+    pub(crate) async fn enter<F: Future<Output = Result<(), DaemonError>>>(
+        &self,
+        another: bool,
+        enter: impl FnOnce(Arc<Room>, Vec<([u8; 16], Label)>) -> F,
+    ) -> Result<Arc<Room>, DaemonError> {
+        let _entering: MutexGuard<'_, ()> = self.entering.lock().await;
+        let rooms = self.rooms();
+        let known: Vec<_> = rooms.iter().filter_map(|room| room.hub.session()).collect();
+        if !known.is_empty() && !another {
+            return Err(DaemonError::AlreadyInSession);
+        }
+        let room = match rooms[0].hub.has_session() {
+            false => rooms[0].clone(),
+            // Its name keeps them in order.
+            true => {
+                let folder = self.folder.join(SESSIONS).join(format!("{:013}", now()));
+                self.open_room(&folder, false).await?
+            }
+        };
+        let entered = enter(room.clone(), known).await;
+        if let Err(error) = entered {
+            // The first one stays, and so does one that is only slow to begin.
+            if !room.is_first && !room.hub.has_session() {
+                self.close_room(&room).await?;
+            }
+            return Err(error);
+        }
+        // Every screen lists the sessions.
+        self.tell_all(&Activity::StatusChanged);
+        Ok(room)
+    }
+
+    /// Leaves a session for good, and deletes what is kept of it.
+    pub(crate) async fn close_room(&self, room: &Arc<Room>) -> Result<(), DaemonError> {
+        lock(&self.rooms).retain(|other| !Arc::ptr_eq(other, room) || other.is_first);
+        room.net.serve(None);
+        self.shut(room).await;
+        block_in_place(|| room.hub.profile.erase())?;
+        if room.is_first {
+            // If this fails, the old one stays, which does nothing any more.
+            self.open_room(&self.folder, true).await?;
+        } else {
+            block_in_place(|| room.hub.profile.remove())?;
+        }
+        self.tell_all(&Activity::StatusChanged);
+        Ok(())
+    }
+
+    /// Ends everything that a room does. Its peers are told at once.
+    async fn shut(&self, room: &Room) {
+        let mut tasks = room.hub.close();
+        tasks.shutdown().await;
+        web::stop(&room.hub).await;
+        for link in lock(&room.hub.links).values() {
+            link.peer.connection.close(0_u32.into(), b"");
+        }
+        room.hub.deactivate();
+    }
+
+    pub(crate) async fn close(&self) {
+        let mut tasks = std::mem::take(&mut *lock(&self.tasks));
+        tasks.shutdown().await;
+        for room in self.rooms() {
+            self.shut(&room).await;
+        }
+        // Half-open connections would hold this up for seconds, and nothing
+        // depends on them.
+        let _ = timeout(CLOSE_TIMEOUT, self.port.close()).await;
+    }
+
+    pub(crate) fn spawn(&self, task: impl Future<Output = ()> + Send + 'static) {
+        let mut tasks = lock(&self.tasks);
+        while tasks.try_join_next().is_some() {}
+        tasks.spawn(task);
+    }
+}
+
+/// The Claude instance that a request is about, if it is about one.
+pub(crate) fn instance(request: &Request) -> Option<&str> {
+    match request {
+        Request::EnableAgent { claude_session, .. }
+        | Request::DisableAgent { claude_session }
+        | Request::FindAgent { claude_session }
+        | Request::AgentOffline { claude_session }
+        | Request::AskUser { claude_session, .. }
+        | Request::Turn { claude_session, .. }
+        | Request::Subagent { claude_session, .. }
+        | Request::Launched { claude_session, .. }
+        | Request::Receive { claude_session }
+        | Request::Wait { claude_session } => Some(claude_session),
+        _ => None,
+    }
+}
+
+pub(crate) fn hex(id: &[u8; 16]) -> String {
+    id.iter().map(|byte| format!("{byte:02x}")).collect()
+}

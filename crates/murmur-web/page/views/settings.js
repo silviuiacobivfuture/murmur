@@ -10,6 +10,8 @@ function settingsView() {
     header('Settings', ''),
     column('settings', 820,
       settingsPart('Machines and agents', 'Changes work from any machine in the session.', updateAll(), machines().map(machineSettings)),
+      settingsPart('Humans', 'Everybody who takes part in this session.', humanSettings(status)),
+      settingsPart('Sessions', `${thisMachine()} can be in several. Each agent is in one of them.`, placeSettings()),
       settingsPart('Trusted nets', 'The networks this session may live on. It belongs to one at a time.', netSettings()),
       settingsPart('Web page', 'Check on your agents from a phone in the same tailnet.', mobileSettings(status)),
       settingsPart('PIN', 'Stops agents with shell access from acting as you.', pinSettings(status.pin_set)),
@@ -25,24 +27,35 @@ const thisMachine = () => (machines().find((machine) => machine.is_this) || { na
 
 function machineSettings(machine) {
   const id = hex(machine.id);
-  const place = machine.is_this ? 'Serves this page'
-    : (machine.online ? 'Online' : 'Offline. Changes apply when it is back');
+  const away = machine.is_foreign ? 'Offline' : 'Offline. Changes apply when it is back';
+  const place = machine.is_this ? 'Serves this page' : (machine.online ? 'Online' : away);
   const current = machinePolicy(machine);
   const label = current === undefined ? 'Choose' : (current ? look('policy', current).word : 'Default (Ask)');
   return card({ key: id, 'aria-label': machine.name },
-    h('div', { class: 'line wraps' }, icon(machine.is_this ? 'DESKTOP' : 'LAPTOP', 20),
-      grow(heading(machine.name), faint(place), versionOf(machine)),
-      updateButton(machine),
-      button('Rename', () => openOverlay(rename(machine)), { icon: 'PENCIL_SIMPLE', small: true, blocked: blocked() }),
-      button('Remove', () => openOverlay(removeMachine(machine)), {
+    h('div', { class: 'line wraps machine-line' }, icon(machine.is_this ? 'DESKTOP' : 'LAPTOP', 20),
+      grow(heading(machine.name), humanBadge(machine), faint(place), versionOf(machine)),
+      !machine.is_foreign && [updateButton(machine),
+        button('Rename', () => openOverlay(rename(machine)), { icon: 'PENCIL_SIMPLE', small: true, blocked: blocked() })],
+      // The owner of a session can send any machine away.
+      !(machine.is_foreign && guest()) && button('Remove', () => openOverlay(removeMachine(machine)), {
         icon: 'TRASH', small: true,
         blocked: machine.is_this ? 'Remove this machine from another one, or leave the session in a terminal' : blocked(),
       })),
     divider(),
-    h('div', { class: 'line wraps' }, grow(word('Receive policy', 'medium'), faint('for agents without their own')),
+    machine.is_foreign ? theirAgents(machine) : [h('div', { key: 'policy', class: 'line wraps' }, grow(word('Receive policy', 'medium'), faint('for agents without their own')),
       policyWaiting(machine, null), policyButton(machine, null, current, label)),
-    machine.agents.map((agent) => agentSettings(machine, agent)));
+    machine.agents.map((agent) => agentSettings(machine, agent))]);
 }
+
+// The agents of another Human, to look at only.
+const theirAgents = (machine) => [
+  note(`Only ${otherOf(machine)} decides about policies, restarts and updates here.`),
+  machine.agents.map((agent) => {
+    const to = `${agent.name}@${machine.name}`;
+    return h('div', { key: agent.name, class: 'line theirs' }, word(titleOfAgent(agent), 'medium'),
+      isOrchestrator(to) && orchestratorBadge(), faint(to));
+  }),
+];
 
 function agentSettings(machine, agent) {
   const to = `${agent.name}@${machine.name}`;
@@ -54,7 +67,7 @@ function agentSettings(machine, agent) {
     h('div', { key: `line ${agent.name}`, class: 'divider' }),
     h('div', { key: agent.name, class: 'line member wraps' },
       grow(word(titleOfAgent(agent), 'medium'), faint(to)),
-      isOrchestrator(to) ? orchestratorBadge() : !leaving && orchestratorButton(machine, agent.name),
+      isOrchestrator(to) ? orchestratorBadge() : !leaving && !guest() && orchestratorButton(machine, agent.name),
       leaving && badge('CLOCK', 'Removal waiting', 'warn'),
       policyWaiting(machine, agent.name),
       policyButton(machine, agent.name, own ? policy : null, own ? name : `Inherited (${name})`),
@@ -114,9 +127,9 @@ function pinSettings(set) {
     line(grow(mark), set
       ? [button('Change', edit('change'), { blocked: blocked() }),
         button('Remove', edit('remove'), { icon: 'TRASH', blocked: blocked() })]
-      : button('Set a PIN', edit('set'), { icon: 'LOCK', blocked: blocked() })),
+      : button('Set a PIN', edit('set'), { icon: 'LOCK', blocked: blocked() || (guest() && 'In a session of somebody else, run `murmur pin set` on the computer') })),
     !set && note('Recommended only if your agents run commands without asking you: they could then use murmur to allow their own messages or write as you.'),
-    note('With a PIN, this page asks for it once before you remove machines, pair or remove devices, turn the page off or change storage limits. It locks again 10 minutes after the last use. Paired devices write messages, answer approvals and change policies without it.'));
+    note(!isHome() ? 'With a PIN, this page asks for it once before you write messages or change anything in this session. It locks again 10 minutes after the last use.' : 'With a PIN, this page asks for it once before you remove machines, pair or remove devices, turn the page off or change storage limits. It locks again 10 minutes after the last use. Paired devices write messages, answer approvals and change policies without it.'));
 }
 
 // As in murmur-core.

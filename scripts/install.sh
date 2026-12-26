@@ -133,6 +133,31 @@ check_download() {
   fi
 }
 
+# Offers to put the folder on the PATH, so that `murmur` works in new terminals.
+add_to_path() {
+  line="export PATH=\"$bin:\$PATH\""
+  case ${SHELL:-} in
+    */zsh) startup=${ZDOTDIR:-$HOME}/.zshrc ;;
+    */bash) if [ "$(uname -s)" = Darwin ]; then startup=$HOME/.bash_profile; else startup=$HOME/.bashrc; fi ;;
+    *) startup= ;;
+  esac
+  echo "Your terminal does not know the folder $bin yet, so it would not find \`murmur\`."
+  if [ -n "$startup" ] && [ "${MURMUR_NO_SETUP:-}" != 1 ] && (: </dev/tty) 2>/dev/null; then
+    printf 'Add it to %s? [Y/n] ' "$startup"
+    read -r answer </dev/tty || answer=n
+    case $answer in
+      '' | y | Y | yes)
+        if printf '\n# Added by the murmur installer\n%s\n' "$line" >>"$startup"; then
+          echo "Done. It works in every terminal you open from now on."
+          return
+        fi
+        ;;
+    esac
+  fi
+  echo "  Add this line to your shell's startup file, then open a new terminal:"
+  echo "    $line"
+}
+
 main() {
   MURMUR_VERSION=${MURMUR_VERSION:-}
   check_address
@@ -185,9 +210,7 @@ main() {
     *":$bin:"*) ;;
     *)
       echo
-      echo "$bin is not on your PATH, and Claude Code needs to find murmur there."
-      echo "  Add this line to your shell's startup file, then open a new terminal:"
-      echo "    export PATH=\"$bin:\$PATH\""
+      add_to_path
       ;;
   esac
 

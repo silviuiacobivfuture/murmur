@@ -14,8 +14,10 @@ const TURNED_OFF = {
   fix: 'turn it on in murmur on the computer, or run `murmur web enable` there',
 };
 
-// Resolves to the reply, or throws a failure in the daemon's form.
+// Resolves to the reply, or throws a failure in the daemon's form. If the page
+// shows another session by then, it does neither: nobody waits for it any more.
 async function call(path, body, patience = 25000) {
+  const { id, turn } = here;
   const options = { credentials: 'same-origin', cache: 'no-store' };
   if (AbortSignal.timeout) options.signal = AbortSignal.timeout(patience);
   if (body !== undefined) {
@@ -26,41 +28,43 @@ async function call(path, body, patience = 25000) {
   let response;
   let reply = null;
   try {
-    response = await fetch(`/api/${path}`, options);
+    response = await fetch(apiPath(path), options);
     const text = await response.text();
     if (text) reply = JSON.parse(text);
   } catch {
+    if (turn !== here.turn) return never();
     throw OFFLINE;
   }
-  if (response.ok) return reply;
   if (response.status === 401) unpair();
+  if (id && turn === here.turn && reply && reply.code === GONE) sessionGone(reply);
+  if (turn !== here.turn) return never();
+  if (response.ok) return reply;
   throw reply && reply.message ? reply : OFFLINE;
 }
 
-// Nothing of the session stays on a device that has no access any more.
+const never = () => new Promise(() => {});
+
+// Nothing of the sessions stays on a device that has no access any more.
 function unpair() {
   disconnect();
   state.phase = 'unpaired';
-  state.status = null;
-  state.transfers = [];
-  state.overlay = null;
-  state.menu = null;
-  state.unlocked = false;
   Object.assign(notices, { done: null, problems: [] });
-  Object.assign(talk, { selected: null, filter: '' });
-  talk.drafts.clear();
-  clips.selected = null;
-  outbox = [];
-  names.machines.clear();
-  names.agents.clear();
-  forgetHistory();
-  sortThreads();
+  Object.assign(talk, newTalk());
+  Object.assign(here, { id: null, entered: null });
+  here.elsewhere.clear();
+  rememberSession();
+  forgetSession();
   draw();
 }
 
 // Loads run one at a time. A request made during one causes one more.
 let loading = false;
 let again = false;
+function forgetLoads() {
+  loading = false;
+  again = false;
+}
+
 async function load() {
   if (loading) {
     again = true;
@@ -96,7 +100,7 @@ function connect() {
   disconnect();
   beat = Date.now();
   let first = true;
-  const stream = new EventSource('/api/events');
+  const stream = new EventSource(apiPath('events'));
   source = stream;
   stream.onmessage = (event) => {
     if (stream !== source) return;
@@ -166,6 +170,10 @@ function heard(update) {
       draw();
       break;
     case 'daemon_lost':
+      if (update.code === GONE && here.id) {
+        sessionGone(update);
+        break;
+      }
       state.connection = 'offline';
       state.offline = update;
       draw();

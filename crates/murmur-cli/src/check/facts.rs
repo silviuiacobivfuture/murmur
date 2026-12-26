@@ -37,8 +37,6 @@ pub enum Claude {
 pub struct Desktop {
     pub x11: bool,
     pub wayland: bool,
-    pub i3_installed: bool,
-    pub i3_running: bool,
     /// `None` if it could not be checked.
     pub notifications: Option<bool>,
 }
@@ -68,6 +66,7 @@ pub struct Facts {
     /// Why there is no service manager.
     pub service: Result<(), String>,
     pub claude: Claude,
+    pub has_plugin: bool,
     /// Only on Linux.
     pub desktop: Option<Desktop>,
     /// Only on macOS, and only if its own firewall is on.
@@ -98,6 +97,7 @@ pub async fn gather(env: &mut Env) -> Facts {
         space: space(&env.data),
         service,
         claude: claude(env),
+        has_plugin: env.has_plugin,
         desktop: matches!(env.host.os, Os::Linux(_)).then(|| desktop(env)),
         firewall: matches!(env.host.os, Os::Mac { .. })
             .then(|| firewall(env))
@@ -163,20 +163,14 @@ fn space(folder: &Path) -> Result<u64, String> {
 }
 
 fn claude(env: &mut Env) -> Claude {
-    // npm installs a script on Windows, which must be named in full.
-    for program in ["claude", "claude.cmd"] {
-        match env.system.run(program, &["--version"]) {
-            Err(error) if error.kind() == ErrorKind::NotFound => {}
-            Ok(ran) if ran.success => {
-                return version(&ran.stdout).map_or(Claude::Unreadable, Claude::Installed);
-            }
-            _ => return Claude::Unreadable,
+    let program = env.claude.clone();
+    match env.system.run(&program, &["--version"]) {
+        Err(error) if error.kind() == ErrorKind::NotFound => Claude::Missing,
+        Ok(ran) if ran.success => {
+            version(&ran.stdout).map_or(Claude::Unreadable, Claude::Installed)
         }
-        if env.host.os != Os::Windows {
-            break;
-        }
+        _ => Claude::Unreadable,
     }
-    Claude::Missing
 }
 
 /// Reads "2.1.357 (Claude Code)".
@@ -199,8 +193,6 @@ fn desktop(env: &mut Env) -> Desktop {
             .any(|line| line.split_whitespace().next() == Some("org.freedesktop.Notifications"))
     });
     Desktop {
-        i3_installed: run("i3", &["--version"]).is_some(),
-        i3_running: run("i3-msg", &["-t", "get_version"]).is_some_and(|ran| ran.success),
         x11: env.x11,
         wayland: env.wayland,
         notifications,

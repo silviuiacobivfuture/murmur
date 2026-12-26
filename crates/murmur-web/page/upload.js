@@ -50,7 +50,7 @@ const upload = (file) => new Promise((resolve, reject) => {
   }
   const request = new XMLHttpRequest();
   file.request = request;
-  request.open('POST', `/api/upload?name=${encodeURIComponent(file.name.toWellFormed())}`);
+  request.open('POST', apiPath(`upload?name=${encodeURIComponent(file.name.toWellFormed())}`));
   request.setRequestHeader('Content-Type', 'application/octet-stream');
   request.upload.onprogress = (event) => {
     file.share = event.loaded / Math.max(event.total, 1);
@@ -106,8 +106,9 @@ async function shareFiles(files) {
   startUploads(files);
   draw();
   await Promise.all(settled);
-  pending.delete(id);
-  if (files.some((file) => !file.id)) {
+  // It is not pending any more if its session is gone.
+  const wanted = pending.delete(id);
+  if (!wanted || files.some((file) => !file.id)) {
     files.forEach(dropUpload);
     draw();
     return;

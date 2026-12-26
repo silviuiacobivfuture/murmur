@@ -74,6 +74,8 @@ impl Home {
         command
             .args(arguments)
             .env_clear()
+            // Else notices would appear on the desktop of whoever runs this.
+            .env("DBUS_SESSION_BUS_ADDRESS", "unix:path=/nonexistent")
             .env("HOME", home)
             .env("XDG_DATA_HOME", home.join("data"))
             .env("MURMUR_SOCKET", home.join("run/daemon.sock"))
@@ -277,7 +279,7 @@ fn the_added_commands_explain_themselves() {
     ] {
         assert!(help.contains(&format!("\n  {name} ")), "{name}: {help}");
     }
-    for hidden in ["hook", "skill", "hold"] {
+    for hidden in ["hook", "skill", "hold", "keys"] {
         assert!(!help.contains(&format!("\n  {hidden} ")), "{hidden}");
     }
     // Without a display or i3, each says what is missing and what to do.

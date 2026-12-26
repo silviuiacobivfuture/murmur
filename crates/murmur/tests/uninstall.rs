@@ -64,6 +64,8 @@ impl Home {
         command
             .args(arguments)
             .env_clear()
+            // Else notices would appear on the desktop of whoever runs this.
+            .env("DBUS_SESSION_BUS_ADDRESS", "unix:path=/nonexistent")
             .env("HOME", self.0.path())
             .env("XDG_DATA_HOME", self.path("data"))
             .env("XDG_CONFIG_HOME", self.path("config"))

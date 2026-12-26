@@ -4,7 +4,7 @@
 const SPLIT = 620;
 const CONVERSATION_HEIGHT = 58;
 
-const talk = {
+const newTalk = () => ({
   selected: null,
   filter: '',
   // By recipient: { text, files, reply, sending, askEach }.
@@ -15,7 +15,8 @@ const talk = {
   expanded: new Set(),
   // How many of the latest messages can be scrolled to.
   shown: 60,
-};
+});
+const talk = newTalk();
 
 const isTouch = matchMedia('(pointer: coarse)');
 const isSplit = () => viewWidth() >= SPLIT;
@@ -63,8 +64,9 @@ function conversationsView() {
   }
   return h('div', { key: 'split', class: 'split' },
     h('div', { class: 'fills conversations' }, conversationList()),
-    selected ? conversation(selected, false) : h('div', { class: 'fills' }, empty('CHAT_TEXT', 'No messages yet',
-      'Choose an agent or team to write the first one. Messages between agents appear here too.')));
+    selected ? conversation(selected, false) : h('div', { class: 'fills' }, empty('CHAT_TEXT', 'No messages yet', allAgents().length
+      ? 'Choose an agent or team to write the first one. Messages between agents appear here too.'
+      : 'You can write the first one as soon as an agent has joined.')));
 }
 
 // Conversations with messages first, then everybody else.
@@ -86,12 +88,12 @@ function stepConversation(by) {
 
 function conversationList() {
   const all = listedConversations();
+  const missing = whatIsMissing(talk.filter, all);
   return [
     header('Conversations', '', iconButton('PLUS', 'New message', () => openOverlay(finder('write')), { tip: 'New message (Alt+N)' })),
     field('conversation-filter', 'Find by name', talk.filter, (value) => { talk.filter = value; }, { icon: 'MAGNIFYING_GLASS' }),
-    all.length
-      ? longList('conversations', CONVERSATION_HEIGHT, all, conversationRow)
-      : note(talk.filter ? 'No agent or team has this name.' : 'Agents appear here once they join murmur.'),
+    missing && explainMissing(missing),
+    all.length > 0 && longList('conversations', CONVERSATION_HEIGHT, all, conversationRow),
   ];
 }
 
@@ -117,7 +119,7 @@ function conversationPreview(who, last) {
   const author = authorOf(last.item, last.message);
   const { text, attachments } = last.message;
   const body = oneLine(text, 80) || plural(attachments.length, 'file', 'files');
-  if (!author) return `You: ${body}`;
+  if (!author) return `${otherAuthor(last.item) || 'You'}: ${body}`;
   return author === who ? body : `${titleOf(author)}: ${body}`;
 }
 
@@ -154,5 +156,5 @@ function conversationAbout(who) {
   const found = agentAt(who);
   if (!found) return badge('WARNING', 'Not enabled now', 'warn');
   const mark = agentLook(found.machine, found.agent);
-  return badge(mark.icon, mark.word, mark.tone);
+  return [humanBadge(found.machine), badge(mark.icon, mark.word, mark.tone)];
 }

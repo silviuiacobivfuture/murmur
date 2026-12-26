@@ -43,7 +43,7 @@ function loadPictures() {
       draw();
     }, { once: true });
     loadedPictures.set(address, image);
-    image.src = `/api/picture/${address}`;
+    image.src = apiPath(`picture/${address}`);
     if (loadedPictures.size > MAX_PICTURES) loadedPictures.delete(loadedPictures.keys().next().value);
   }
 }

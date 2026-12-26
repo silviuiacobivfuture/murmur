@@ -18,6 +18,8 @@
   .notice .note { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
   /* The question says it already, and there is no room for more words. */
   .notice .line > .grow > .faint { display: none; }
+  .roomy { display: none; }
+  .machine-line > .grow { flex-wrap: wrap; gap: 2px 8px; }
   .member.wraps { padding: 4px 0; }
   .member.wraps .menu-button { flex: 1; }
   /* Who asks, and for whom, must be readable before it is allowed. */
@@ -31,6 +33,7 @@
 
 @media (pointer: coarse), (max-width: 600px) {
   .permission { min-height: 44px; }
+  .joining .line > .grow { padding-top: 13px; }
   body { grid-template-rows: minmax(0, 1fr) calc(44px + env(safe-area-inset-bottom)); }
   #status { padding-bottom: env(safe-area-inset-bottom); }
   #side { padding: 8px 6px; }

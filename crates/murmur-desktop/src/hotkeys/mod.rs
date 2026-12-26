@@ -1,31 +1,73 @@
-//! Hotkeys. On i3 they are bindings in its config, see [`crate::i3`]. Elsewhere
-//! [`native::NativeHotkeys`] registers them with the system.
+//! Hotkeys. Every desktop has its own way to set them, see [`Place`].
 
+pub mod cosmic;
+pub mod gnome;
 mod keys;
 pub mod native;
+mod place;
+#[cfg(target_os = "linux")]
+pub mod portal;
 
 use std::{fmt, str::FromStr};
 
 use serde::{Deserialize, Serialize};
 
 use crate::DesktopError;
+pub use place::{Desktop, Place};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Action {
     SendClipboard,
+    AddFiles,
     History,
     Window,
 }
 
 impl Action {
-    pub const ALL: [Self; 3] = [Self::SendClipboard, Self::History, Self::Window];
+    pub const ALL: [Self; 4] = [
+        Self::SendClipboard,
+        Self::AddFiles,
+        Self::History,
+        Self::Window,
+    ];
+
+    /// What to run, after the name of the program.
+    pub fn arguments(self) -> &'static str {
+        match self {
+            Self::SendClipboard => "copy --notify",
+            Self::AddFiles => "copy --add --notify",
+            Self::History => "paste --notify",
+            Self::Window => "ui --toggle --notify",
+        }
+    }
+
+    /// A name for places that need one without spaces.
+    pub(crate) fn id(self) -> &'static str {
+        match self {
+            Self::SendClipboard => "murmur-copy",
+            Self::AddFiles => "murmur-add",
+            Self::History => "murmur-paste",
+            Self::Window => "murmur-window",
+        }
+    }
+
+    /// For the desktop's own list of shortcuts.
+    pub(crate) fn title(self) -> &'static str {
+        match self {
+            Self::SendClipboard => "murmur: share what you copied",
+            Self::AddFiles => "murmur: add files to what you copied",
+            Self::History => "murmur: get what you copied last",
+            Self::Window => "murmur: open or hide",
+        }
+    }
 }
 
 impl fmt::Display for Action {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(match self {
             Self::SendClipboard => "send clipboard",
+            Self::AddFiles => "add files",
             Self::History => "clipboard history",
             Self::Window => "open window",
         })
@@ -84,6 +126,37 @@ impl Combo {
         let key = self.key.keysym();
         let names = self.modifiers.names("Mod1", "Mod4");
         names.chain([key.as_str()]).collect::<Vec<_>>().join("+")
+    }
+
+    /// As GNOME writes it.
+    pub(crate) fn for_gnome(&self) -> String {
+        let names = [
+            (self.modifiers.ctrl, "<Control>"),
+            (self.modifiers.alt, "<Alt>"),
+            (self.modifiers.shift, "<Shift>"),
+            (self.modifiers.logo, "<Super>"),
+        ];
+        let names = names
+            .iter()
+            .filter_map(|(held, name)| held.then_some(*name));
+        names.collect::<String>() + &self.key.keysym()
+    }
+
+    /// As COSMIC writes it.
+    pub(crate) fn for_cosmic(&self) -> String {
+        let names: Vec<_> = self.modifiers.names("Alt", "Super").collect();
+        let key = self.key.keysym();
+        format!("modifiers: [{}], key: \"{key}\"", names.join(", "))
+    }
+
+    /// As the XDG specification for shortcuts writes it.
+    #[cfg(any(target_os = "linux", test))]
+    pub(crate) fn for_portal(&self) -> String {
+        let names = self.modifiers.names("ALT", "LOGO").map(str::to_uppercase);
+        names
+            .chain([self.key.keysym()])
+            .collect::<Vec<_>>()
+            .join("+")
     }
 
     /// As global-hotkey parses it.
@@ -157,10 +230,38 @@ impl From<Combo> for String {
 
 /// The combination for each action.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(from = "Stored")]
 pub struct Hotkeys {
     pub send_clipboard: Combo,
+    pub add_files: Combo,
     pub history: Combo,
     pub window: Combo,
+}
+
+/// As kept in the settings, also by versions that knew only three.
+#[derive(Deserialize)]
+struct Stored {
+    send_clipboard: Combo,
+    #[serde(default)]
+    add_files: Option<Combo>,
+    history: Combo,
+    window: Combo,
+}
+
+impl From<Stored> for Hotkeys {
+    fn from(stored: Stored) -> Self {
+        // With the modifiers that the Human chose for the others.
+        let add = || Combo {
+            modifiers: stored.send_clipboard.modifiers,
+            key: Key("Equal".into()),
+        };
+        Self {
+            add_files: stored.add_files.unwrap_or_else(add),
+            send_clipboard: stored.send_clipboard,
+            history: stored.history,
+            window: stored.window,
+        }
+    }
 }
 
 impl Default for Hotkeys {
@@ -176,6 +277,7 @@ impl Default for Hotkeys {
         };
         Self {
             send_clipboard: combo("C"),
+            add_files: combo("Equal"),
             history: combo("V"),
             window: combo("M"),
         }
@@ -186,6 +288,7 @@ impl Hotkeys {
     pub fn get(&self, action: Action) -> &Combo {
         match action {
             Action::SendClipboard => &self.send_clipboard,
+            Action::AddFiles => &self.add_files,
             Action::History => &self.history,
             Action::Window => &self.window,
         }
@@ -194,6 +297,7 @@ impl Hotkeys {
     pub fn set(&mut self, action: Action, combo: Combo) {
         match action {
             Action::SendClipboard => self.send_clipboard = combo,
+            Action::AddFiles => self.add_files = combo,
             Action::History => self.history = combo,
             Action::Window => self.window = combo,
         }
@@ -231,6 +335,11 @@ mod tests {
         }
         assert_eq!(expected.to_string(), "Ctrl+Alt+Shift+C");
         assert_eq!(expected.for_i3(), "Ctrl+Mod1+Shift+c");
+        assert_eq!(expected.for_gnome(), "<Control><Alt><Shift>c");
+        assert_eq!(expected.for_portal(), "CTRL+ALT+SHIFT+c");
+        assert_eq!(parse("Super+plus").for_portal(), "LOGO+equal");
+        let cosmic = r#"modifiers: [Alt, Super], key: "Prior""#;
+        assert_eq!(parse("Super+Alt+PageUp").for_cosmic(), cosmic);
         assert_eq!(parse("win+Prior").to_string(), "Super+PageUp");
         assert_eq!(Hotkeys::default().send_clipboard, expected);
     }
@@ -275,5 +384,9 @@ mod tests {
             serde_json::from_str::<Hotkeys>(&json).unwrap(),
             Hotkeys::default()
         );
+        // Written before files could be added.
+        let old = r#"{"send_clipboard":"Super+Shift+C","history":"F8","window":"F9"}"#;
+        let old: Hotkeys = serde_json::from_str(old).unwrap();
+        assert_eq!(old.add_files, parse("Super+Shift+Equal"));
     }
 }

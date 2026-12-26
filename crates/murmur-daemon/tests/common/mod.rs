@@ -160,6 +160,7 @@ impl Machine {
             session: "home".parse().unwrap(),
             machine: name.parse().unwrap(),
             password: Secret(PASSWORD.into()),
+            another: false,
         };
         self.ask(request).await.unwrap();
     }
@@ -195,6 +196,8 @@ impl Machine {
             through,
             machine: name.parse().unwrap(),
             password: Secret(password.into()),
+            session: None,
+            another: false,
         })
         .await
     }
@@ -205,6 +208,7 @@ impl Machine {
             name: None,
             title: Some(title.into()),
             folder: "/work".into(),
+            switch: false,
         })
         .await
         .unwrap();

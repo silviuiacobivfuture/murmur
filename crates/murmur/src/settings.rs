@@ -16,9 +16,11 @@ use crate::Outcome;
 pub struct Settings {
     pub cursor: CursorMode,
     pub hotkeys: Hotkeys,
+    /// Whether murmur itself waits for the hotkeys, where the desktop does not.
+    pub listen: bool,
 }
 
-fn path() -> PathBuf {
+pub(crate) fn path() -> PathBuf {
     murmur_cli::data_folder().join("settings.json")
 }
 

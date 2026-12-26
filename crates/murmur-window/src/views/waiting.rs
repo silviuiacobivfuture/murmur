@@ -10,7 +10,7 @@ use crate::{
     icons,
     kit::{self, Button},
     outbox::Change,
-    text,
+    people, text,
     theme::{self, Palette, Tone},
     threads,
 };
@@ -61,9 +61,13 @@ pub fn is_answering(app: &App, item: &Item) -> bool {
 }
 
 pub fn writer(app: &App, item: &Item, message: &Message) -> String {
+    let human = people::author(item);
     match app.model.names.author(item, message) {
-        Some(address) => app.model.title(&address),
-        None => format!("the Human on {}", item.machine),
+        Some(address) => {
+            let title = app.model.title(&address);
+            format!("{title}{}", people::of(human.as_deref()))
+        }
+        None => human.unwrap_or_else(|| format!("the Human on {}", item.machine)),
     }
 }
 

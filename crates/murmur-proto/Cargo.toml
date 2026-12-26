@@ -11,6 +11,7 @@ rust-version.workspace = true
 murmur-core.workspace = true
 postcard = { version = "1", default-features = false, features = ["use-std"] }
 serde.workspace = true
+zeroize = "1"
 
 [dev-dependencies]
 serde_json.workspace = true

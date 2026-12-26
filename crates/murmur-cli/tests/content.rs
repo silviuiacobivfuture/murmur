@@ -28,6 +28,7 @@ async fn files_are_saved_by_hash_into_an_existing_folder() {
     let expected = Request::SaveFile {
         hash: [0xc1; 32],
         folder: path,
+        packed: false,
     };
     assert_eq!(world.changes(), [expected]);
     let line = ["files", "save", "c1", "--to", "missing"];

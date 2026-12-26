@@ -11,7 +11,7 @@ use crate::{
     kit::{self, Button, icon_button},
     look,
     overlays::{Overlay, confirm::Confirm, team::TeamEdit},
-    text,
+    people, text,
     theme::{self, Tone},
 };
 
@@ -94,10 +94,16 @@ fn card(app: &mut App, ui: &mut Ui, team: &TeamInfo, blocked: Option<&str>) {
                 None => (icons::WARNING, "Not enabled now", Tone::Warn),
             };
             kit::icon(ui, glyph, 16.0, tone);
+            let found = app.model.agent(member);
+            let machine = found.map(|(machine, _)| machine);
+            let theirs = machine.and_then(people::theirs);
+            let of = people::of(machine.and_then(people::other));
+            // The owner of the session decides about all of its teams.
+            let fixed = theirs.filter(|_| app.model.guest().is_some());
             kit::right(ui, |ui| {
                 ui.push_id(member, |ui| {
                     let name = format!("Remove {member} from this team");
-                    ui.add_enabled_ui(blocked.is_none(), |ui| {
+                    ui.add_enabled_ui(blocked.is_none() && fixed.is_none(), |ui| {
                         if icon_button(ui, icons::X, &name).clicked() {
                             remove(app, team, member);
                         }
@@ -111,7 +117,7 @@ fn card(app: &mut App, ui: &mut Ui, team: &TeamInfo, blocked: Option<&str>) {
                         theme::medium(theme::BODY),
                         None,
                     );
-                    kit::faint(ui, member.to_string());
+                    kit::faint(ui, format!("{member}{of}"));
                 });
             });
         });

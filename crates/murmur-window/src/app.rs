@@ -84,6 +84,12 @@ pub type Pointer = Box<dyn Fn(&egui::Context) -> Option<Pos2>>;
 /// The whole window. `run` shows it with eframe; tests draw it off-screen.
 pub struct App {
     pub(crate) link: Link,
+    /// The ID of the one that is shown, once it is known.
+    pub(crate) session: Option<String>,
+    /// A session that this machine has just joined, to be shown next.
+    pub(crate) entered: Option<String>,
+    /// What the Human has open and written in the other sessions.
+    pub(crate) elsewhere: HashMap<String, Talk>,
     pub(crate) model: Model,
     pub(crate) pending: HashMap<u64, Pending>,
     pub(crate) loaded: Loaded,
@@ -107,8 +113,13 @@ impl App {
         theme::install(ctx);
         let prefs = Prefs::load(options.preferences.as_deref());
         ctx.set_theme(prefs.theme);
+        let kept = options.preferences.as_deref();
+        let elsewhere = kept.map(crate::drafts::take).unwrap_or_default();
         Ok(Self {
-            link: Link::start(options.socket.clone(), ctx.clone())?,
+            link: Link::start(options.socket.clone(), None, ctx.clone())?,
+            session: None,
+            entered: None,
+            elsewhere,
             model: Model::new(),
             pending: HashMap::new(),
             loaded: Loaded::default(),
@@ -140,6 +151,10 @@ impl App {
                 }
                 continue;
             }
+            if let Update::Gone(failure) = update {
+                self.session_gone(ctx, &failure);
+                continue;
+            }
             match self.model.apply(update) {
                 Follow::Nothing => {}
                 Follow::LoadOlder(before) => self.model.history.loading = self.link.older(before),
@@ -148,7 +163,9 @@ impl App {
                     .problem("A background task failed".into(), failure),
                 Follow::Renamed(renames) => self.renamed(&renames),
             }
+            self.note_session();
         }
+        self.show_entered(ctx);
         if let Some(Overlay::Pair(pair)) = &mut self.overlay
             && let Some(status) = &self.model.status
             && let Some(phone) = pair.newly_paired(&status.phones)
@@ -245,7 +262,7 @@ impl App {
 
     /// Closes the window, unless that would lose a message.
     pub(crate) fn close(&mut self, ctx: &egui::Context) {
-        match self.talk.unsent() {
+        match self.unsent() {
             0 => ctx.send_viewport_cmd(egui::ViewportCommand::Close),
             count => self.overlay = Some(Overlay::discard(count)),
         }

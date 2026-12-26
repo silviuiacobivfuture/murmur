@@ -206,6 +206,7 @@ mod tests {
             }),
             state: Some(Delivery::Delivered),
             reason: None,
+            other_human: None,
         }
     }
 

@@ -14,8 +14,8 @@ use murmur_proto::encode;
 
 use crate::{
     DaemonError,
+    find::identify,
     hub::{ADDRESSES, Hub, Net, Places, lock, now},
-    join::identify,
     link::start,
     nets,
 };
@@ -137,9 +137,13 @@ fn try_at(hub: &Arc<Hub>, net: &Net, id: MachineId, address: SocketAddr) {
     let Some(attempt) = Attempt::begin(hub, address) else {
         return;
     };
+    let Some(session) = hub.session_id() else {
+        return;
+    };
     let (hub, net) = (hub.clone(), net.clone());
     hub.clone().spawn(async move {
-        let result = tokio::time::timeout(DIAL_TIMEOUT, net.connect(address, id)).await;
+        let connect = net.connect(address, &session, id);
+        let result = tokio::time::timeout(DIAL_TIMEOUT, connect).await;
         drop(attempt);
         match result {
             Ok(Ok(peer)) => start(&hub, peer, true),
@@ -163,7 +167,7 @@ async fn locate(hub: &Arc<Hub>, net: &Net) {
     let Ok(candidates) = hub.network.candidates().await else {
         return;
     };
-    let own = net.local_address().ok();
+    let own = net.port().local_address().ok();
     let known: Vec<_> = lock(&hub.addresses).values().copied().collect();
     for address in candidates {
         if Some(address) == own || known.contains(&address) {
@@ -174,7 +178,8 @@ async fn locate(hub: &Arc<Hub>, net: &Net) {
         };
         let (hub, net) = (hub.clone(), net.clone());
         hub.clone().spawn(async move {
-            let found = identify(&net, address).await;
+            let session = hub.session_id();
+            let found = identify(&net, address, session.as_ref()).await;
             drop(attempt);
             let Some(id) = found else { return };
             hub.found(id, address);

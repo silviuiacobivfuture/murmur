@@ -4,14 +4,15 @@ use std::sync::Arc;
 
 use murmur_net::{Peer, read_frame, write_frame};
 use murmur_pair::{Context, PairError, Verifier};
-use murmur_proto::{HostMessage, JoinerMessage, decode, encode};
+use murmur_proto::{HostMessage, HumanId, JoinerMessage, decode, encode};
 use quinn::{RecvStream, SendStream};
 
 use crate::{
     DaemonError,
     door::Guest,
+    house::House,
     hub::{Hub, now},
-    nets,
+    invite, nets,
     shared::{self, PASSWORD},
 };
 
@@ -20,21 +21,21 @@ use crate::{
 pub(crate) const UNSEEN: [u8; 16] = [0; 16];
 
 /// Serves one untrusted connection until it closes or misbehaves.
-pub(crate) async fn serve(hub: Arc<Hub>, peer: Peer) {
+pub(crate) async fn serve(house: &House, hub: &Arc<Hub>, peer: Peer) {
     let address = peer.connection.remote_address();
     let Some((guest, _slot)) = hub.door.enter(&hub.network, address).await else {
         return;
     };
     if let Ok((mut send, mut receive)) = peer.connection.accept_bi().await {
         // The joiner learns the outcome from the answer; nothing more to do.
-        let _ = answer(&hub, &peer, guest, &mut send, &mut receive).await;
+        let _ = answer((house, hub), &peer, guest, &mut send, &mut receive).await;
         let _ = send.finish();
         peer.connection.closed().await;
     }
 }
 
 async fn answer(
-    hub: &Arc<Hub>,
+    (house, hub): (&House, &Arc<Hub>),
     peer: &Peer,
     guest: Guest,
     send: &mut SendStream,
@@ -49,19 +50,45 @@ async fn answer(
             };
             say(send, &offer.unwrap_or(HostMessage::Nothing)).await
         }
+        JoinerMessage::DescribeAll => {
+            let rooms = house.rooms().into_iter().filter(|_| guest.own);
+            let offered = rooms.filter(|room| nets::may_offer(&room.hub));
+            let offers = offered.filter_map(|room| match offer(&room.hub)? {
+                HostMessage::Offer {
+                    session,
+                    name,
+                    machine,
+                } => Some((session, name, machine)),
+                _ => None,
+            });
+            say(send, &HostMessage::Offers(offers.collect())).await
+        }
         JoinerMessage::Join { request } => {
-            admit(hub, peer, guest, (&request, true), send, receive).await
+            admit(hub, peer, guest, (&request, By::Password), send, receive).await
         }
         // Anyone may try the password, and learns only whether there is a
         // session here. Its name and ID follow once the password is proved.
         JoinerMessage::JoinUnseen { request } => {
-            admit(hub, peer, guest, (&request, false), send, receive).await
+            admit(hub, peer, guest, (&request, By::Unseen), send, receive).await
+        }
+        JoinerMessage::UseInvitation { id, request } => {
+            admit(
+                hub,
+                peer,
+                guest,
+                (&request, By::Invitation(id)),
+                send,
+                receive,
+            )
+            .await
         }
         JoinerMessage::Prove { .. } => say(send, &HostMessage::Rejected).await,
     }
 }
 
 fn offer(hub: &Hub) -> Option<HostMessage> {
+    // Those who were invited have no password that others could join with.
+    verifier(hub, By::Password).ok()??;
     let machine = hub.machine_name(hub.key.id())?;
     hub.with(|active| {
         Ok::<_, DaemonError>(HostMessage::Offer {
@@ -73,12 +100,35 @@ fn offer(hub: &Hub) -> Option<HostMessage> {
     .ok()
 }
 
-/// `seen` tells whether the joiner knows the session it is about to join.
+/// What a joiner has to prove that it knows.
+#[derive(Clone, Copy, PartialEq)]
+enum By {
+    Password,
+    /// It was not told which session this is.
+    Unseen,
+    /// The secret of this invitation.
+    Invitation([u8; 8]),
+}
+
+/// `None` if there is nothing to prove, because this was not offered.
+fn verifier(hub: &Hub, by: By) -> Result<Option<Vec<u8>>, DaemonError> {
+    if let By::Invitation(id) = by {
+        return invite::verifier(hub, &id);
+    }
+    // An invited Human does not have the password, and only invites.
+    hub.with(|active| {
+        let stored = shared::load::<Vec<u8>>(&active.engine, PASSWORD)?;
+        let is_owners = active.engine.is_owners();
+        let verifier = stored.map(|(_, bytes)| bytes);
+        Ok::<_, DaemonError>(verifier.filter(|_| is_owners))
+    })
+}
+
 async fn admit(
     hub: &Arc<Hub>,
     peer: &Peer,
     guest: Guest,
-    (request, seen): (&[u8], bool),
+    (request, by): (&[u8], By),
     send: &mut SendStream,
     receive: &mut RecvStream,
 ) -> Result<(), DaemonError> {
@@ -89,14 +139,17 @@ async fn admit(
     if let Err(PairError::Throttled { retry_after_secs }) = attempt {
         return say(send, &HostMessage::Throttled { retry_after_secs }).await;
     }
-    let (session, verifier) = hub.with(|active| {
-        let stored = shared::load::<Vec<u8>>(&active.engine, PASSWORD)?;
-        let (_, bytes) = stored.ok_or(DaemonError::NoSession)?;
-        let session = active.enrolment.session;
-        Ok::<_, DaemonError>((session, Verifier::from_bytes(&bytes)?))
-    })?;
+    let Some(verifier) = verifier(hub, by)? else {
+        let answer = match by {
+            By::Invitation(_) => HostMessage::NoInvitation,
+            By::Password | By::Unseen => HostMessage::Nothing,
+        };
+        return say(send, &answer).await;
+    };
+    let verifier = Verifier::from_bytes(&verifier)?;
+    let session = hub.session_id().ok_or(DaemonError::NoSession)?;
     let context = Context {
-        session: if seen { session } else { UNSEEN },
+        session: if by == By::Password { session } else { UNSEEN },
         joiner: peer.id,
         responder: hub.key.id(),
         channel: peer.channel_binding()?,
@@ -110,14 +163,30 @@ async fn admit(
         return say(send, &HostMessage::Rejected).await;
     }
     hub.door.succeeded(guest);
-    hub.update(|engine| engine.admit(peer.id, name, now()))?;
+    match by {
+        By::Invitation(id) => {
+            // Somebody else may have used it in the meantime.
+            if !invite::redeem(hub, peer, &id, name)? {
+                return say(send, &HostMessage::NoInvitation).await;
+            }
+        }
+        By::Password | By::Unseen => hub.update(|engine| engine.admit(peer.id, name, now()))?,
+    }
     hub.look.notify_one();
-    let (name, founder) = hub.with(|active| {
+    let (name, founder, human) = hub.with(|active| {
         let enrolment = &active.enrolment;
-        Ok::<_, DaemonError>((enrolment.name.clone(), enrolment.founder))
+        let human = active.engine.human_of(peer.id);
+        Ok::<_, DaemonError>((enrolment.name.clone(), enrolment.founder, human))
     })?;
-    let welcome = if seen {
+    let welcome = if by == By::Password {
         HostMessage::Welcome { founder }
+    } else if let Some(human) = human.filter(|human| *human != HumanId(peer.id)) {
+        HostMessage::AdmittedAs {
+            session,
+            name,
+            founder,
+            human,
+        }
     } else {
         HostMessage::Admitted {
             session,

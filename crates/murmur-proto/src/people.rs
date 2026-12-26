@@ -1,0 +1,42 @@
+//! The sessions of a machine, and the Humans in one of them, for display.
+
+use murmur_core::Label;
+use serde::{Deserialize, Serialize};
+
+/// One of the sessions that a machine is in.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SessionInfo {
+    /// Tells apart two with the same name.
+    pub id: String,
+    pub name: Label,
+    /// The Human who owns it, once they have a name.
+    pub owner: Option<Label>,
+    /// Whether that is the Human of this machine.
+    pub is_own: bool,
+    /// Whether the rest of the status is about this one.
+    pub is_shown: bool,
+    pub machines: usize,
+    pub online: usize,
+    /// Approvals and questions that wait for this Human.
+    pub waiting: usize,
+    /// The agents here that take part in it.
+    pub agents: Vec<Label>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct HumanInfo {
+    /// `None` only for an owner who never invited anybody.
+    pub name: Option<Label>,
+    pub is_owner: bool,
+    /// Whether it is the Human of this machine.
+    pub is_you: bool,
+    pub machines: Vec<Label>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct InvitationInfo {
+    /// `None` is for another machine of the same Human.
+    pub human: Option<Label>,
+    /// In Unix milliseconds.
+    pub expires: u64,
+}

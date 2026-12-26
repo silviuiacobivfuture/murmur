@@ -15,6 +15,7 @@ use crate::{
     agents::Agents,
     engine::{AGENTS, RETENTION},
     history::MIN_SHORT_AGE,
+    privacy::is_withheld,
     time::after,
 };
 
@@ -170,6 +171,17 @@ impl Engine {
     /// a body is skipped if it should still have one. A peer that has the body
     /// can deliver it later.
     pub fn receive(&mut self, entries: Vec<Entry>, now: u64) -> Result<usize, EngineError> {
+        self.receive_from(None, entries, now)
+    }
+
+    /// As `receive`. Only the machine they come from can say that it withheld
+    /// some of them.
+    pub fn receive_from(
+        &mut self,
+        sender: Option<MachineId>,
+        entries: Vec<Entry>,
+        now: u64,
+    ) -> Result<usize, EngineError> {
         self.transact(now, |engine| {
             let mut requests = Vec::new();
             let mut added = 0;
@@ -179,7 +191,12 @@ impl Engine {
                     continue;
                 }
                 let event = decode(&entry.body).ok();
-                if !engine.is_acceptable(&entry, event.as_ref(), now) {
+                let own = engine.id();
+                let is_withheld = is_withheld(&entry)
+                    && sender.is_some_and(|sender| {
+                        engine.members.may_withhold(sender, entry.author, own)
+                    });
+                if !is_withheld && !engine.is_acceptable(&entry, event.as_ref(), now) {
                     continue;
                 }
                 engine.versions.advance(entry.author, entry.sequence);
@@ -217,7 +234,8 @@ impl Engine {
     fn carry_out(&mut self, requests: Vec<(EntryId, Event)>, now: u64) -> Result<(), EngineError> {
         self.refresh(now)?;
         for (id, event) in requests {
-            if id.author != self.id() && self.members.counts(id) {
+            let is_own = self.is_same_human(id.author);
+            if id.author != self.id() && is_own && self.members.counts(id) {
                 self.obey(id, &event, now)?;
             }
         }
@@ -265,13 +283,15 @@ impl Engine {
         peer: &VersionVector,
         limit: usize,
     ) -> Result<Vec<Entry>, EngineError> {
-        self.missing_except(peer, &BTreeSet::new(), limit)
+        self.missing_for(None, peer, &BTreeSet::new(), limit)
     }
 
     /// As `missing_from`, without entries by the authors in `except`. An author
-    /// for whom one of these vouches has to wait as well.
-    pub fn missing_except(
+    /// for whom one of these vouches has to wait as well. `reader` gets only what
+    /// its Human may see.
+    pub fn missing_for(
         &self,
+        reader: Option<MachineId>,
         peer: &VersionVector,
         except: &BTreeSet<MachineId>,
         limit: usize,
@@ -300,6 +320,16 @@ impl Engine {
                 .min_by_key(|queue| queue.next.front().map(|e| (e.timestamp, e.author)));
             let Some(entry) = oldest.and_then(|queue| queue.next.pop_front()) else {
                 break;
+            };
+            let author = entry.author;
+            let entry = match reader {
+                Some(reader) => self.for_reader(entry, reader),
+                None => Some(entry),
+            };
+            let Some(entry) = entry else {
+                // Nothing that follows may arrive before it.
+                queues.remove(&author);
+                continue;
             };
             let vouched = self.members.vouches_for(id_of(&entry));
             if let Some(queue) = vouched.and_then(|machine| queues.get_mut(&machine)) {
@@ -340,6 +370,8 @@ fn is_lasting(event: &Event) -> bool {
         | Event::NetNamed { .. }
         | Event::NetAllowed { .. }
         | Event::SessionMoved { .. }
+        | Event::MachineOf { .. }
+        | Event::HumanNamed { .. }
         | Event::Orchestrator { .. } => true,
         Event::Message(_)
         | Event::Progress { .. }

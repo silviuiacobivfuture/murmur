@@ -18,7 +18,7 @@ use x11rb::{
     rust_connection::RustConnection,
 };
 
-use super::{Clip, Content, MAX_BYTES, uri};
+use super::{Clip, MAX_BYTES, formats};
 use crate::{
     DesktopError,
     x11::{self, XError},
@@ -26,22 +26,6 @@ use crate::{
 
 /// How long the owner may stay silent, also between parts of large contents.
 const PATIENCE: Duration = Duration::from_secs(2);
-
-/// Set by KeePassXC, KWallet and others on contents they consider secret.
-pub(super) const SECRET_HINT: &str = "x-kde-passwordManagerHint";
-
-pub(super) const URI_LIST: &str = "text/uri-list";
-pub(super) const GNOME_FILES: &str = "x-special/gnome-copied-files";
-pub(super) const PNG: &str = "image/png";
-const FILES: [&str; 2] = [URI_LIST, GNOME_FILES];
-/// Best first. `STRING` is Latin-1, the others are read as UTF-8.
-const TEXTS: [&str; 5] = [
-    "UTF8_STRING",
-    "text/plain;charset=utf-8",
-    "text/plain;charset=UTF-8",
-    "text/plain",
-    "STRING",
-];
 
 impl From<XError> for DesktopError {
     fn from(error: XError) -> Self {
@@ -51,31 +35,7 @@ impl From<XError> for DesktopError {
 
 pub(super) fn read(display: Option<&str>) -> Result<Clip, DesktopError> {
     let reader = Reader::new(display)?;
-    let formats = reader.formats()?;
-    let sensitive = formats.iter().any(|name| name == SECRET_HINT);
-    let offered = |wanted: &[&'static str]| -> Vec<&'static str> {
-        let has = |name: &&'static str| formats.iter().any(|format| format == name);
-        wanted.iter().copied().filter(has).collect()
-    };
-    let content = if let Some(files) = reader.files(&offered(&FILES))? {
-        Content::Files(files)
-    } else if let Some(text) = reader.text(&offered(&TEXTS))? {
-        Content::Text(text)
-    } else if let Some(png) = reader.image(&offered(&[PNG]))? {
-        Content::Image(png)
-    } else if formats.is_empty() || !offered(&TEXTS).is_empty() {
-        return Err(DesktopError::ClipboardEmpty);
-    } else {
-        // Upper-case names are X11 internals that would only confuse.
-        let mut readable: Vec<_> = formats
-            .iter()
-            .filter(|name| name.contains('/'))
-            .map(|name| crate::text::one_line(name, 60))
-            .collect();
-        readable.truncate(5);
-        return Err(DesktopError::ClipboardUnsupported(readable));
-    };
-    Ok(Clip { content, sensitive })
+    formats::choose(&reader.formats()?, |format| reader.get(format))
 }
 
 struct Reader {
@@ -143,41 +103,6 @@ impl Reader {
                 .collect())
         };
         Ok(names()?)
-    }
-
-    fn files(&self, formats: &[&str]) -> Result<Option<Vec<std::path::PathBuf>>, DesktopError> {
-        for format in formats {
-            let files = self.get(format)?.map(|list| uri::decode(&list));
-            if let Some(files) = files.filter(|files| !files.is_empty()) {
-                return Ok(Some(files));
-            }
-        }
-        Ok(None)
-    }
-
-    fn text(&self, formats: &[&str]) -> Result<Option<String>, DesktopError> {
-        for format in formats {
-            let Some(bytes) = self.get(format)?.filter(|bytes| !bytes.is_empty()) else {
-                continue;
-            };
-            return Ok(Some(if *format == "STRING" {
-                bytes.into_iter().map(char::from).collect()
-            } else {
-                String::from_utf8(bytes)
-                    .unwrap_or_else(|error| String::from_utf8_lossy(error.as_bytes()).into_owned())
-            }));
-        }
-        Ok(None)
-    }
-
-    fn image(&self, formats: &[&str]) -> Result<Option<Vec<u8>>, DesktopError> {
-        for format in formats {
-            let png = self.get(format)?;
-            if let Some(png) = png.filter(|png| png.starts_with(b"\x89PNG\r\n\x1a\n")) {
-                return Ok(Some(png));
-            }
-        }
-        Ok(None)
     }
 
     fn get(&self, format: &str) -> Result<Option<Vec<u8>>, DesktopError> {

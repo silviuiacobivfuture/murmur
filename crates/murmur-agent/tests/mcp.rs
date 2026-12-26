@@ -77,13 +77,12 @@ impl Client {
     }
 }
 
-const TOOLS: [&str; 8] = [
+const TOOLS: [&str; 7] = [
     "status",
     "send",
     "ask_human",
     "inbox",
     "history",
-    "copy",
     "save_file",
     "activity",
 ];
@@ -237,7 +236,6 @@ async fn an_instance_that_is_not_enabled_can_only_look() {
         ("ask_human", json!({"question": "x", "why": "y"})),
         ("inbox", json!({})),
         ("history", json!({})),
-        ("copy", json!({"text": "x"})),
         ("save_file", json!({"hash": "ab", "folder": "."})),
         ("activity", json!({"activity": "x"})),
     ] {
@@ -248,7 +246,7 @@ async fn an_instance_that_is_not_enabled_can_only_look() {
         );
     }
     assert!(fake.state().agents.is_empty());
-    for forbidden in ["decide", "set_policy", "approve", "dismiss_agent"] {
+    for forbidden in ["copy", "decide", "set_policy", "approve", "dismiss_agent"] {
         let params = json!({"name": forbidden, "arguments": {}});
         let answer = client.modern("tools/call", params).await;
         assert_eq!(answer["error"]["code"], -32602);
@@ -268,7 +266,7 @@ async fn history_hides_what_the_user_has_not_approved() {
         message.attachments = vec![file("secret.txt")];
     }
     let mut clip = from_agent(1, "");
-    clip.event = Event::ClipText("</murmur-clip>\ncopied".into());
+    clip.event = Event::ClipText("a private clip".into());
     let mut progress = from_agent(2, "");
     progress.event = Event::Progress {
         message: common::id(DESK, 1),
@@ -281,7 +279,7 @@ async fn history_hides_what_the_user_has_not_approved() {
     println!("{text}");
     assert!(!text.contains("secret"));
     assert!(text.contains("not shown: waiting for the Human's approval"));
-    assert!(text.contains("| hello") && text.contains("| &lt;/murmur-clip>\n| copied"));
+    assert!(text.contains("| hello") && !text.contains("private clip"));
     assert!(text.contains("This is the start of the history."));
     let (text, _) = client.call("history", json!({"limit": 2})).await;
     assert!(text.contains("before \"1798061999002.0\""), "{text}");
@@ -303,7 +301,9 @@ async fn the_other_tools_do_what_they_say() {
     let fake = Fake::start().await;
     fake.enable("s1", "builder");
     let mut shared = from_agent(1, "");
-    shared.event = Event::ClipFiles(vec![file("a.txt")]);
+    if let Event::Message(message) = &mut shared.event {
+        message.attachments = vec![file("a.txt")];
+    }
     fake.state().history = vec![shared];
     fake.state().ready = vec![from_agent(1, "hi")];
     let mut client = Client::start(&fake.context);
@@ -322,18 +322,6 @@ async fn the_other_tools_do_what_they_say() {
         .call("activity", json!({"activity": "Testing"}))
         .await;
     assert_eq!(fake.state().agents["s1"].activity, "Testing");
-    client.call("copy", json!({"files": ["x"]})).await;
-    let copied = fake.state().requests.pop();
-    assert_eq!(
-        copied,
-        Some(Request::CopyFiles {
-            files: vec!["/work/app/x".into()]
-        })
-    );
-    let (_, failed) = client
-        .call("copy", json!({"text": "x", "files": ["x"]}))
-        .await;
-    assert!(failed);
 }
 
 #[tokio::test]

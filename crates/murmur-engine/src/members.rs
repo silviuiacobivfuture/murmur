@@ -10,6 +10,11 @@
 //!   first, since a removed machine could lie about it. Both count. The same
 //!   goes for one that was removed by a machine the other one admitted.
 //!
+//! - A machine belongs to the session's owner, or to a Human who was invited.
+//!   One that an invited Human's machine admits belongs to that Human too.
+//!   `humans` explains how that is found out.
+//! - A machine of an invited Human can only remove machines of the same Human.
+//!
 //! Entries without effect are still stored and passed on. Otherwise a machine
 //! that heard of the removal early would hold a different log from one that
 //! heard late, and the two could disagree for ever.
@@ -17,7 +22,9 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use murmur_core::{Label, MachineId, Timestamp};
-use murmur_proto::{EntryId, Event};
+use murmur_proto::{EntryId, Event, HumanId};
+
+use crate::humans::{self, Humans};
 
 const SUFFIX_LEN: usize = 5;
 const MAX_LABEL: usize = 63;
@@ -43,9 +50,12 @@ pub(crate) struct Members {
     /// Everything the log says, whether or not it counts.
     joins: BTreeMap<EntryId, MachineId>,
     removals: BTreeMap<EntryId, Removal>,
+    /// Whose machine it is, as said by the one that admits it.
+    claims: BTreeMap<EntryId, (MachineId, HumanId)>,
     /// Machines with a chain of entries from the founder, counted or not.
     vouched: BTreeSet<MachineId>,
-    joined: BTreeSet<MachineId>,
+    /// With the Human each belongs to. `None` is the owner.
+    joined: Humans,
     removed: Cutoffs,
     /// The latest name of each machine, and when it was given.
     names: BTreeMap<MachineId, (Moment, Label)>,
@@ -57,8 +67,9 @@ impl Members {
             founder,
             joins: BTreeMap::new(),
             removals: BTreeMap::new(),
+            claims: BTreeMap::new(),
             vouched: BTreeSet::new(),
-            joined: BTreeSet::new(),
+            joined: Humans::new(),
             removed: BTreeMap::new(),
             names: BTreeMap::new(),
         }
@@ -82,6 +93,9 @@ impl Members {
                 };
                 self.removals.insert(id, removal).is_none()
             }
+            Event::MachineOf { machine, human } => {
+                self.claims.insert(id, (*machine, *human)).is_none()
+            }
             _ => false,
         };
         if is_new {
@@ -94,48 +108,51 @@ impl Members {
     /// the cutoffs are too strict. Assuming those, too few seem valid. Repeating
     /// this closes in from both sides. What stays open is a removal whose
     /// author is removed by the very machine it removes, and it counts.
+    ///
+    /// Whose machine it is can depend on removals too, so in contrived cases
+    /// this could go round in circles. After as many rounds as there are
+    /// removals it ends with the strict side, which is the same everywhere.
     fn derive(&mut self) {
         let mut lenient = Cutoffs::new();
-        let strict = loop {
-            let strict = self.cutoffs(&lenient);
+        let mut strict = self.cutoffs(&lenient);
+        for _ in 0..=self.removals.len() {
             let next = self.cutoffs(&strict);
             if next == lenient {
-                break strict;
+                break;
             }
             lenient = next;
-        };
+            strict = self.cutoffs(&lenient);
+        }
         self.joined = self.reachable(&strict);
-        self.vouched = self.reachable(&Cutoffs::new());
+        self.vouched = self.reachable(&Cutoffs::new()).into_keys().collect();
         self.removed = strict;
     }
 
     /// Machines admitted by a chain of entries from the founder within `limits`.
-    fn reachable(&self, limits: &Cutoffs) -> BTreeSet<MachineId> {
-        let mut found = BTreeSet::new();
-        let mut visited = BTreeSet::from([self.founder]);
-        let mut next = vec![self.founder];
-        while let Some(author) = next.pop() {
-            let last = limits.get(&author).map_or(u64::MAX, |(last, _)| *last);
-            let id = |sequence| EntryId { author, sequence };
-            for machine in self.joins.range(id(0)..=id(last)).map(|(_, m)| *m) {
-                found.insert(machine);
-                if visited.insert(machine) {
-                    next.push(machine);
-                }
-            }
-        }
-        found
+    fn reachable(&self, limits: &Cutoffs) -> Humans {
+        let last = |author| limits.get(&author).map_or(u64::MAX, |(last, _)| *last);
+        humans::find(self.founder, &self.joins, &self.claims, last)
     }
 
     /// The cutoffs set by all removals that count if `limits` apply.
     fn cutoffs(&self, limits: &Cutoffs) -> Cutoffs {
         let admitted = self.reachable(limits);
+        let human = |machine| match admitted.get(&machine) {
+            Some(human) => Some(*human),
+            None => (machine == self.founder).then_some(None),
+        };
         let mut cutoffs = Cutoffs::new();
         for (id, removal) in &self.removals {
-            let counts = (id.author == self.founder || admitted.contains(&id.author))
-                && limits
-                    .get(&id.author)
-                    .is_none_or(|(last, _)| id.sequence <= *last);
+            let in_time = limits
+                .get(&id.author)
+                .is_none_or(|(last, _)| id.sequence <= *last);
+            let counts = match human(id.author) {
+                Some(None) => in_time,
+                Some(own) => {
+                    in_time && (id.author == removal.machine || human(removal.machine) == Some(own))
+                }
+                None => false,
+            };
             if counts {
                 let (last, at) = cutoffs
                     .entry(removal.machine)
@@ -163,7 +180,43 @@ impl Members {
     }
 
     pub(crate) fn contains(&self, machine: MachineId) -> bool {
-        self.joined.contains(&machine) && !self.is_removed(machine)
+        self.joined.contains_key(&machine) && !self.is_removed(machine)
+    }
+
+    /// Who a machine belongs to. `None` is the owner of the session. One that
+    /// is not known counts as nobody's.
+    pub(crate) fn human(&self, machine: MachineId) -> Option<Option<HumanId>> {
+        match self.joined.get(&machine) {
+            Some(human) => Some(*human),
+            None => (machine == self.founder).then_some(None),
+        }
+    }
+
+    /// Whether a machine has said itself whom it belongs to.
+    pub(crate) fn has_declared(&self, machine: MachineId) -> bool {
+        let mut claims = self.claims.iter();
+        claims.any(|(id, (about, _))| id.author == machine && *about == machine)
+    }
+
+    /// Whether both belong to the same Human, who decides about both.
+    pub(crate) fn same_human(&self, one: MachineId, other: MachineId) -> bool {
+        let human = self.human(one);
+        // A machine may not have read yet that it was admitted.
+        one == other || human.is_some() && human == self.human(other)
+    }
+
+    /// Whether the session has machines of invited Humans, now or before.
+    pub(crate) fn has_guests(&self) -> bool {
+        self.joined.values().any(Option::is_some)
+    }
+
+    /// To notice when it changes whose machine is whose.
+    pub(crate) fn humans(&self) -> Humans {
+        self.joined.clone()
+    }
+
+    pub(crate) fn is_owners(&self, machine: MachineId) -> bool {
+        self.human(machine) == Some(None)
     }
 
     pub(crate) fn is_removed(&self, machine: MachineId) -> bool {
@@ -185,7 +238,7 @@ impl Members {
 
     /// The last entry of `author` that counts.
     pub(crate) fn limit(&self, author: MachineId) -> u64 {
-        if author != self.founder && !self.joined.contains(&author) {
+        if author != self.founder && !self.joined.contains_key(&author) {
             return 0;
         }
         self.removed
@@ -214,152 +267,48 @@ impl Members {
 
     pub(crate) fn iter(&self) -> impl Iterator<Item = MachineId> + '_ {
         self.joined
-            .iter()
+            .keys()
             .copied()
             .filter(|id| !self.is_removed(*id))
     }
 
-    /// The name shown and used in addresses. If two machines chose the same
-    /// name, the first keeps it and the other gets part of its key appended.
+    /// The name shown and used in addresses. If two machines of a Human have the
+    /// same name, the first keeps it and the other gets part of its key
+    /// appended. Between Humans the time does not decide, since its author
+    /// chooses it: the owner's machines keep their names and the others do not,
+    /// so nobody can receive what is meant for a machine of somebody else.
     pub(crate) fn name(&self, machine: MachineId) -> Option<Label> {
         let ((at, ..), name) = self.names.get(&machine)?;
+        let human = self.human(machine).flatten();
         let taken = self.iter().any(|other| {
-            self.names
-                .get(&other)
-                .is_some_and(|((o_at, ..), held)| held == name && (o_at, other) < (at, machine))
+            let same = self.names.get(&other).filter(|(_, held)| held == name);
+            same.is_some_and(|((o_at, ..), _)| match self.human(other).flatten() {
+                theirs if theirs == human => (o_at, other) < (at, machine),
+                _ => human.is_some(),
+            })
         });
         if !taken {
             return Some(name.clone());
         }
-        let base = &name.as_str()[..name.as_str().len().min(MAX_LABEL - SUFFIX_LEN)];
         let [a, b, ..] = machine.0;
-        format!("{base}-{a:02x}{b:02x}").parse().ok()
+        with_suffix(name, a, b)
     }
 
     pub(crate) fn find(&self, name: &Label) -> Option<MachineId> {
-        self.iter().find(|&id| self.name(id).as_ref() == Some(name))
+        let named = |&id: &MachineId| self.name(id).as_ref() == Some(name);
+        let found: Vec<_> = self.iter().filter(named).collect();
+        // Somebody may have chosen the name that another one got a suffix for.
+        let owners = found.iter().find(|id| self.is_owners(**id));
+        owners.or(found.first()).copied().filter(|first| {
+            self.is_owners(*first) || found.iter().all(|id| self.same_human(*id, *first))
+        })
     }
+}
+
+pub(crate) fn with_suffix(name: &Label, a: u8, b: u8) -> Option<Label> {
+    let base = &name.as_str()[..name.as_str().len().min(MAX_LABEL - SUFFIX_LEN)];
+    format!("{base}-{a:02x}{b:02x}").parse().ok()
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    const A: MachineId = MachineId([1; 32]);
-    const B: MachineId = MachineId([2; 32]);
-    const C: MachineId = MachineId([3; 32]);
-    const D: MachineId = MachineId([4; 32]);
-
-    fn at(millis: u64) -> Timestamp {
-        Timestamp { millis, counter: 0 }
-    }
-
-    fn id(author: MachineId, sequence: u64) -> EntryId {
-        EntryId { author, sequence }
-    }
-
-    fn join(machine: MachineId) -> Event {
-        let name = "x".parse().unwrap();
-        Event::MachineJoined { machine, name }
-    }
-
-    fn remove(machine: MachineId, last: u64) -> Event {
-        Event::MachineRemoved { machine, last }
-    }
-
-    /// The outcome, checked to be the same for the reverse order.
-    fn members(entries: &[(EntryId, Event)]) -> Members {
-        let build = |entries: &mut dyn Iterator<Item = &(EntryId, Event)>| {
-            let mut members = Members::new(A);
-            for (id, event) in entries {
-                members.learn(*id, at(id.sequence), event);
-            }
-            members
-        };
-        let one = build(&mut entries.iter());
-        let two = build(&mut entries.iter().rev());
-        assert_eq!((&one.joined, &one.removed), (&two.joined, &two.removed));
-        one
-    }
-
-    fn list(members: &Members) -> Vec<MachineId> {
-        members.iter().collect()
-    }
-
-    #[test]
-    fn same_names_resolve_identically_in_any_order() {
-        let laptop: Label = "laptop".parse().unwrap();
-        let mut members = members(&[(id(A, 1), join(A)), (id(A, 2), join(B))]);
-        members.rename(A, (at(9), A, 1), laptop.clone());
-        members.rename(B, (at(5), A, 2), laptop.clone());
-        assert_eq!(members.name(B), Some(laptop.clone()));
-        assert_eq!(members.name(A).unwrap().as_str(), "laptop-0101");
-        assert_eq!(members.find(&laptop), Some(B));
-    }
-
-    #[test]
-    fn removal_beats_rejoining_and_keeps_earlier_entries() {
-        let members = members(&[
-            (id(A, 1), join(A)),
-            (id(A, 2), join(B)),
-            (id(A, 3), remove(B, 4)),
-            (id(A, 4), join(B)),
-        ]);
-        assert!(!members.contains(B));
-        assert!(members.counts(id(B, 4)) && !members.counts(id(B, 5)));
-    }
-
-    #[test]
-    fn a_removed_machine_can_neither_admit_nor_remove() {
-        let members = members(&[
-            (id(A, 1), join(A)),
-            (id(A, 2), join(B)),
-            (id(A, 3), join(C)),
-            (id(A, 4), remove(B, 1)),
-            (id(B, 2), join(D)),
-            (id(B, 3), remove(C, 0)),
-            (id(D, 1), remove(C, 0)),
-            // It cannot allow itself more either.
-            (id(B, 4), remove(B, 99)),
-        ]);
-        assert_eq!(list(&members), [A, C]);
-        assert_eq!(members.limit(B), 1);
-    }
-
-    #[test]
-    fn machines_that_remove_each_other_are_both_removed() {
-        let members = members(&[
-            (id(A, 1), join(A)),
-            (id(A, 2), join(B)),
-            (id(A, 3), join(C)),
-            (id(A, 4), remove(B, 0)),
-            (id(B, 1), remove(A, 3)),
-        ]);
-        assert_eq!(list(&members), [C]);
-    }
-
-    #[test]
-    fn an_accomplice_gains_nothing_by_removing_the_remover() {
-        let members = members(&[
-            (id(A, 1), join(A)),
-            (id(A, 2), join(B)),
-            (id(A, 3), join(C)),
-            (id(A, 4), remove(B, 0)),
-            (id(B, 1), join(D)),
-            (id(D, 1), remove(A, 3)),
-        ]);
-        assert_eq!(list(&members), [C]);
-    }
-
-    #[test]
-    fn the_founder_can_be_removed() {
-        let members = members(&[
-            (id(A, 1), join(A)),
-            (id(A, 2), join(B)),
-            (id(B, 1), join(C)),
-            (id(B, 2), remove(A, 2)),
-            (id(A, 3), join(D)),
-        ]);
-        assert_eq!(list(&members), [B, C]);
-    }
-}
+mod tests;

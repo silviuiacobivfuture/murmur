@@ -15,7 +15,7 @@ function addDone(text) {
 function addProblem(title, failure, time) {
   const text = (problem) => [problem.title, problem.code, problem.message, problem.why].join('\n');
   const { code, message, why, fix } = failure;
-  const problem = { title, code, message, why, fix, at: time || 0 };
+  const problem = { title, code, message, why, fix, at: time || 0, session: here.id };
   const known = notices.problems.find((other) => text(other) === text(problem));
   // Every status repeats the ones that the server remembers.
   if (known && time && known.at >= time) return;
@@ -26,8 +26,8 @@ function addProblem(title, failure, time) {
 
 function dismissProblem() {
   const [first] = notices.problems.splice(0, 1);
-  if (first && first.at > prefs.seen) {
-    prefs.seen = first.at;
+  if (first && first.at > seenUntil(first.session)) {
+    prefs.seen[first.session || ''] = first.at;
     savePrefs();
   }
   draw();
@@ -49,6 +49,8 @@ function failedText(action) {
     case 'rename': return `${action.from} was not renamed`;
     case 'team': return `Team @${action.team} was not changed`;
     case 'share': return 'The files were not put on the clipboard';
+    case 'resume': return 'The paste did not continue';
+    case 'forget': return 'The interrupted paste is still kept';
     case 'page': return `The web page was not turned ${action.on ? 'on' : 'off'}`;
     case 'pair': return 'No pairing code was created';
     case 'revoke': return `${action.phone} was not removed`;
@@ -56,6 +58,11 @@ function failedText(action) {
     case 'net': return action.net.change === 'use' ? `${thisMachine()} did not switch to ${action.net.net}` : 'The trusted nets are unchanged';
     case 'space':
     case 'limits': return 'The storage limits are unchanged';
+    case 'invite': return 'No invitation was created';
+    case 'uninvite': return `The invitation for ${invited(action.human)} still works`;
+    case 'accept': return `${thisMachine()} did not join the session`;
+    case 'name': return 'Your name is unchanged';
+    case 'exclude': return `${action.human} was not removed`;
     case 'unlock': return 'The page stays locked';
     default: return 'The PIN is unchanged';
   }
@@ -84,12 +91,19 @@ function doneText(action, reply) {
       ? `Added ${action.agent} to @${action.team}`
       : `Removed ${action.agent} from @${action.team}`;
     case 'share': return `Put ${plural(action.count, 'file', 'files')} on the shared clipboard`;
+    case 'resume': return 'The paste continues';
+    case 'forget': return 'Gave up the interrupted paste';
     case 'page': return `The web page is ${action.on ? 'on' : 'off'}`;
     case 'revoke': return `Removed the device ${action.phone}`;
     case 'remove': return `Removed ${action.machine} from the session`;
     case 'net': return netDone(action.net);
     case 'space':
     case 'limits': return 'Storage limits changed';
+    case 'invite': return `Invited ${invited(action.human)}`;
+    case 'uninvite': return `The invitation for ${invited(action.human)} does not work any more`;
+    case 'accept': return `${thisMachine()} is in the session ${reply.name} now`;
+    case 'name': return `The others in this session see you as ${action.name} now`;
+    case 'exclude': return `Removed ${action.human} from the session`;
     case 'unlock': return 'Unlocked';
     default: return PIN_DONE[action.pin];
   }

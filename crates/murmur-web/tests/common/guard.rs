@@ -1,0 +1,51 @@
+//! Asks for the PIN as the real daemon does.
+
+use murmur_proto::{Failure, Reply, Request, Secret};
+
+use super::{World, answer, nets};
+
+/// What the real daemon gives its own page instead of the PIN.
+pub const PASS: &str = "pass-of-the-page";
+
+fn refused(code: &str, message: &str) -> Reply {
+    Reply::Failed(Failure {
+        code: code.into(),
+        message: message.into(),
+        why: "the session has a PIN".into(),
+        fix: "enter it".into(),
+    })
+}
+
+/// Asks for the PIN as the real daemon does.
+pub fn guard(request: &Request, world: &mut World, is_first: bool, unlocked: &mut bool) -> Reply {
+    let is_pin = |given: &Option<Secret>| given.as_ref().map(|pin| &pin.0) == world.pin.as_ref();
+    match request {
+        // Pairing a phone needed the PIN of the first session only.
+        Request::Unlock { pin } if pin.0 == PASS => {
+            *unlocked = is_first;
+            Reply::Done
+        }
+        Request::Unlock { pin } => {
+            *unlocked = is_pin(&Some(pin.clone()));
+            match *unlocked {
+                true => Reply::Done,
+                false => refused("control.wrong_pin", "that is not the PIN"),
+            }
+        }
+        Request::SetPin { current, .. } if !is_pin(current) => {
+            refused("control.wrong_pin", "that is not the PIN")
+        }
+        Request::Status
+        | Request::History { .. }
+        | Request::Storage
+        | Request::Nets
+        | Request::SaveFile { .. } => answer(request, world),
+        // The daemon asks for the session password instead.
+        Request::ChangeNets { password, .. } if password.0 != nets::PASSWORD => {
+            refused("pair.rejected", "that is not the password")
+        }
+        Request::ChangeNets { .. } => answer(request, world),
+        _ if world.pin.is_some() && !*unlocked => refused("control.locked", "this needs the PIN"),
+        _ => answer(request, world),
+    }
+}

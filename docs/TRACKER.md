@@ -130,6 +130,38 @@ something named in the notes.
 | 95 | Setup on a Mac: the background service could not read the Tailscale app, and setup went on to create a second session | Done | Reported from a real Mac on 2026-12-25. The app is now told to act as a command, and after a failed search setup asks first, with no as the default. Tested with a stand-in, not yet on a real Mac. In 0.1.5 |
 | 96 | A phone removed at the very start of its upload could leave an empty file on the computer until the next start | Done | Found by a macOS test on 2026-12-25. The phone lost its access all the same. In 0.1.5 |
 | 97 | Two Macs on one network do not find each other, and typing addresses is no solution | In progress | Reported on 2026-12-25; the cause is not proven yet. In 0.1.6, setup and `murmur doctor` check the firewall of the Mac and offer to let murmur through. Setup names the computers that did not answer, can look again, and joins one that answers without an address. The search waits 5 instead of 3 seconds |
+| 98 | One guided command that repairs whatever is broken, and a guide with the exact commands, for people who are not technical | Done | `murmur fix` repairs one thing after the other, goes on with setup if needed, and lists what is left: which computer, and what to type. It notices two separate sessions made by mistake. Guide: `docs/guide/trouble.md` |
+
+## Several sessions, and other Humans in them
+
+Asked on 2026-12-26.
+
+| # | Request | State | Notes |
+|---|---|---|---|
+| 99 | A Human has machines and sessions, and a machine can be in several sessions at the same time | Done | Tested with whole daemons. On the `several-sessions` branch |
+| 100 | An agent belongs to one session at a time | Done | `/murmur in <session>` and `/murmur move <session>` |
+| 101 | Invite another Human into a session | Done | `murmur invite` and `murmur accept`. A code works once, for 24 hours. The window and the page are part of 108 |
+| 102 | An invited Human assigns agents to that session which are in no other, in the same way as in a session of their own | Done | `/murmur in <session>`, as in a session of their own |
+| 103 | A session of another Human is clearly marked as not yours | Done | Marked "of ann, not yours" in window, page, command line and for agents |
+| 104 | Sessions, machines and agents show which Human owns them, in every list and interface | Done | In window, page, command line, notifications and for agents |
+| 105 | Agents of an invited Human work under the orchestrator of the session they were invited to | Done | The orchestrator of the session leads them too, and approvals stay with their own Human |
+| 106 | PIN, password and approvals: each Human decides about their own machines and agents, with the same steps as today | Done | Tested: neither Human can decide for the other |
+| 107 | What a Human does not share stays private: clipboard, and conversations that the other one takes no part in | Done | The machines of the other Human never receive it. Tested |
+| 108 | README, guide, architecture, skills, window, page, command line and Claude Code all cover it | Done | `docs/guide/sessions.md`, or `murmur docs sessions` |
+| 115 | Inviting is for people you trust, such as colleagues in an office. The invitation says so, and lists what the other Human can see and do | Done | In window, page and command line |
+| 109 | Copy and paste is a tool for the Human: only between machines of the same Human, and never with a question | Done | Copies reach all your machines in any session, and the newest one is pasted. Agents can no longer read or fill the clipboard |
+| 110 | Files that agents send need the same approval as messages, also from an invited Human, who can choose to accept them without being asked | Done | The same approvals as for messages, also between Humans |
+| 111 | Copy and paste whole folders | Done | `murmur copy`, `murmur paste` and attachments of messages. An archive from another machine cannot write outside its folder; tested with hostile ones |
+| 112 | A second copy shortcut, with +, that adds files to what was already copied instead of replacing it | Done | `murmur copy --add` and Ctrl+Alt+Shift+Plus |
+| 113 | A paste that was cut off, by a lost connection, a restart or a power cut, goes on where it stopped | Done | What has arrived is kept and checked. Tested with a restart in the middle |
+| 114 | After such a cut the Human is told which paste was in progress and asked whether to resume it. murmur first checks whether the files are still there and unchanged, and says what it found | Done | A notification, a card in window and page, `murmur status`, and `murmur paste --continue` or `--forget`. You get what you copied, even if the original changed or is gone |
+| 116 | Shortcuts on macOS and Windows for copy, add, paste and opening the page, set up by murmur itself | In progress | Built. A run on both systems in CI is left |
+| 117 | The pane on macOS and Windows too: the same window as with i3, shown and hidden with the shortcut. The page stays for phones and as a fallback | In progress | Built. A run on both systems in CI is left |
+| 118 | Pane, shortcuts and clipboard on every common Linux desktop: Ubuntu and Pop!_OS (GNOME, COSMIC), KDE and others, on X11 and Wayland | In progress | Built. Window, shortcuts and clipboard tested on X11 and, without the shortcuts, on Wayland with sway. GNOME, COSMIC and the desktop portal only with stand-ins |
+| 119 | Agents on Linux, macOS and Windows work together in one session, also with several sessions and invited Humans | In progress | Every new test runs on all three in CI |
+| 120 | No agents yet must not be a dead end: say what to do, step by step, and never take the name of a machine for a team | Done | The steps, with copy buttons, in window and page. The name of a machine finds the machine |
+| 121 | The Claude Code plugin is offered however a machine joins, and `claude` is found wherever it is installed | Done | Was offered only by `murmur setup`. `murmur doctor` now also says when it is missing. The plugin starts murmur by its full path, and the installer offers to add murmur to the PATH |
+| 122 | A security analysis of sessions with other Humans, before they are released | Done | Two reviews found seven gaps, for example that somebody who was invited could have skipped your approval with a changed murmur. All are closed, and each attack is now a test |
 
 ## Waiting for a look on real machines
 
@@ -140,7 +172,7 @@ something named in the notes.
 | 27 | Notifications on macOS and Windows |
 | 31 | The page on a real iPhone. The first try could not connect |
 | 34 | Installing the published release on macOS and Windows |
-| 53 | `murmur ui` on macOS and Windows, which opens the page in the browser |
+| 53, 116, 117 | The window and the shortcuts on macOS and Windows |
 | 54 | One machine updating another, from 0.1.3 to the version after it |
 | 44 | A run of several days |
 

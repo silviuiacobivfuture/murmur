@@ -1,6 +1,6 @@
 [package]
 name = "murmur-window"
-description = "The murmur window, for desktops running i3."
+description = "The murmur window, for every desktop."
 version.workspace = true
 license-file.workspace = true
 publish = false
@@ -8,7 +8,7 @@ edition.workspace = true
 rust-version.workspace = true
 
 [dependencies]
-eframe = { version = "0.38.1", default-features = false, features = ["accesskit", "clipboard", "default_fonts", "glow", "system_fonts", "x11"] }
+eframe = { version = "0.38.1", default-features = false, features = ["accesskit", "clipboard", "default_fonts", "glow", "system_fonts", "wayland", "x11"] }
 base64 = "0.22"
 egui-phosphor = "0.15.0"
 image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }
@@ -19,6 +19,8 @@ murmur-proto.workspace = true
 qrcodegen = "1.8.0"
 serde.workspace = true
 serde_json.workspace = true
+# The version eframe uses, to place the window.
+winit = { version = "0.30.13", default-features = false }
 tokio = { workspace = true, features = ["macros", "rt", "sync", "time"] }
 
 [target.'cfg(target_os = "linux")'.dependencies]

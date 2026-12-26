@@ -95,6 +95,11 @@ pub fn view(look: &Look, status: &Status) -> String {
             let delay = machine.round_trip_micros.filter(|_| machine.online);
             vec![
                 cell(Tone::Strong, machine.name.as_str()),
+                match (&machine.human, machine.is_foreign) {
+                    (_, false) => cell(Tone::Quiet, "you"),
+                    (Some(human), true) => cell(Tone::Warn, human.as_str()),
+                    (None, true) => cell(Tone::Warn, "the owner"),
+                },
                 state_cell(machine_state(machine)),
                 version(machine),
                 count(machine.agents.len(), "agent", "agents").into(),
@@ -108,12 +113,24 @@ pub fn view(look: &Look, status: &Status) -> String {
         .collect();
     let columns = [
         column("MACHINE"),
+        column("HUMAN"),
         column("STATE"),
         column("VERSION").optional(4),
         column("AGENTS").optional(2),
         column("DELAY").optional(3),
         column("QUEUED").optional(1),
     ];
+    if status.humans.len() > 1 {
+        return table(look, &columns, &rows);
+    }
+    // One Human owns everything, so there is nothing to tell apart.
+    let without = |mut row: Vec<Cell>| {
+        row.remove(1);
+        row
+    };
+    let rows: Vec<_> = rows.into_iter().map(without).collect();
+    let [machine, _, rest @ ..] = columns;
+    let columns: Vec<_> = [machine].into_iter().chain(rest).collect();
     table(look, &columns, &rows)
 }
 

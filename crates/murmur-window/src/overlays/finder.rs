@@ -12,8 +12,9 @@ use crate::{
     app::{App, View},
     icons,
     kit::{self, Field, Row, row},
-    look, text,
+    look, people, text,
     theme::{self, Tone},
+    views::joining::{self, Missing},
 };
 
 const LINE: f32 = 44.0;
@@ -83,11 +84,10 @@ impl Finder {
         if field.changed() {
             self.selected = 0;
         }
+        if let Some(missing) = self.missing(app, &found) {
+            joining::explain(ui, &missing);
+        }
         if found.is_empty() {
-            kit::note(
-                ui,
-                "Nothing has this name. Run /murmur in a Claude Code session to add it as an agent.",
-            );
             return Next::Stay;
         }
         let mut chosen = enter.then(|| found.get(self.selected).cloned()).flatten();
@@ -139,14 +139,32 @@ impl Finder {
                     .to_lowercase()
                     .contains(&query)
         });
-        // Somebody who is not listed can still be written to by address.
-        if let Ok(typed) = query.parse::<Recipient>()
+        // An agent that is not listed can still be written to by address. A team
+        // that does not exist would reach nobody.
+        if let Ok(typed @ Recipient::Agent(_)) = query.parse::<Recipient>()
             && !recipients.contains(&typed)
         {
             recipients.push(typed);
         }
         found.extend(recipients.into_iter().map(Found::Recipient));
         found
+    }
+
+    /// Why there is no agent to choose, where one was looked for.
+    fn missing(&self, app: &App, found: &[Found]) -> Option<Missing> {
+        let recipients: Vec<_> = found
+            .iter()
+            .filter_map(|found| match found {
+                Found::Recipient(to) => Some(to.clone()),
+                _ => None,
+            })
+            .collect();
+        let missing = joining::missing(&app.model, &self.query, &recipients)?;
+        let is_needed = match self.purpose {
+            Purpose::GoTo => found.is_empty(),
+            _ => found.is_empty() || missing != Missing::Name,
+        };
+        is_needed.then_some(missing)
     }
 
     fn choose(&mut self, app: &mut App, target: Found) {
@@ -189,16 +207,15 @@ fn line(
         Found::Recipient(to @ Recipient::Team(name)) => {
             let teams = app.model.status.iter().flat_map(|status| &status.teams);
             let team = teams.into_iter().find(|team| team.name == *name);
-            let about = team.map_or_else(
-                || "No team has this name yet".into(),
-                |team| text::plural(team.members.len() as u64, "agent", "agents"),
-            );
+            let members = team.map_or(0, |team| team.members.len());
+            let about = text::plural(members as u64, "agent", "agents");
             (icons::USERS_THREE, Tone::Plain, to.to_string(), about)
         }
         Found::Recipient(to @ Recipient::Agent(address)) => match app.model.agent(address) {
             Some((machine, agent)) => {
                 let state = look::agent(agent.status, machine.online);
-                let about = format!("{to} · {}", state.word);
+                let of = people::of(people::other(machine));
+                let about = format!("{to}{of} · {}", state.word);
                 (state.icon, state.tone, app.model.title(address), about)
             }
             None => (

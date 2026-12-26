@@ -324,6 +324,13 @@ impl History {
         self.files.get(hash).map(|(file, _)| file)
     }
 
+    /// Messages and clips that have a file.
+    pub(crate) fn mentions(&self, hash: &Hash) -> impl Iterator<Item = EntryId> {
+        let kept = self.entries.iter();
+        kept.filter(|(_, kept)| kept.files.contains(hash))
+            .map(|(id, _)| *id)
+    }
+
     pub(crate) fn files(&self) -> impl Iterator<Item = Hash> + '_ {
         self.files.keys().copied()
     }

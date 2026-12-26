@@ -136,12 +136,25 @@ fn shown(hub: &Hub, peer: MachineId) -> Result<Option<Shown>, DaemonError> {
             return Ok(None);
         }
         let engine = &active.engine;
+        // Another Human has their own PIN, and must not be able to try passwords.
+        let is_own = engine.is_same_human(peer);
+        let secrets = match is_own {
+            true => (shared::load(engine, PASSWORD)?, stored_pin(engine)?),
+            false => (None, StoredPin::default()),
+        };
         Ok::<_, DaemonError>(Some(Shown {
             versions: engine.versions().clone(),
-            agents: engine.agents(),
-            password: shared::load(engine, PASSWORD)?,
-            pin: stored_pin(engine)?,
-            facts: hub.fleet.own(engine),
+            agents: engine.agents_for(peer),
+            password: secrets.0,
+            pin: secrets.1,
+            facts: match (is_own, hub.fleet.own(engine)) {
+                (true, facts) => facts,
+                // What runs here in detail is this Human's business.
+                (false, facts) => Facts {
+                    version: facts.version,
+                    ..Facts::default()
+                },
+            },
         }))
     })
 }
@@ -212,6 +225,9 @@ pub(crate) async fn receive_changes(
             }
             PeerMessage::Hello { .. } => return Err(NetError::Incompatible.into()),
         }
+        if hub.with(|active| Ok::<_, DaemonError>(active.engine.is_foreign(peer.id)))? {
+            early = Early::default();
+        }
         settle(hub, peer, PASSWORD, &mut early.password)?;
         settle(hub, peer, PIN, &mut early.pin)?;
     }
@@ -281,6 +297,8 @@ fn take_entries(
             return Err(DaemonError::Removed);
         }
         hub.told_removed.store(false, Ordering::Relaxed);
+        // As early as possible, so that nobody else can claim this machine.
+        hub.update(|engine| engine.declare_human(now()))?;
         // The greeting came before this machine knew who is a member.
         hub.remember_addresses()?;
         // There may be a new machine to connect to.

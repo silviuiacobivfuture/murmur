@@ -6,7 +6,10 @@ use eframe::egui::{Rect, ScrollArea, Ui, UiBuilder, Vec2, pos2};
 use murmur_core::Recipient;
 use murmur_proto::{Attachment, EntryId, Request};
 
-use super::message::{Wish, draw};
+use super::{
+    composer,
+    message::{Wish, draw},
+};
 
 use crate::{
     action::Action,
@@ -193,8 +196,12 @@ fn none(app: &mut App, ui: &mut Ui, with: &Recipient) {
         ui,
         icons::CHAT_TEXT,
         &title,
-        "Write below. Your own messages are delivered without approval, unless the agent's \
-         policy is Inbox or Block.",
+        if composer::nobody(app, with).is_some() {
+            "You can write to it once an agent is in this team. Add one in Teams."
+        } else {
+            "Write below. Your own messages are delivered without approval, unless the agent's \
+             policy is Inbox or Block."
+        },
     );
 }
 
@@ -223,6 +230,7 @@ fn save_to(app: &mut App, file: &Attachment, folder: &Path) {
         Request::SaveFile {
             hash: file.hash,
             folder: folder.to_owned(),
+            packed: false,
         },
     );
 }

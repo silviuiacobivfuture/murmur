@@ -22,6 +22,14 @@ pub struct Cli {
     /// Print the result as JSON and never ask questions
     #[arg(long, global = true)]
     pub json: bool,
+    /// Use this session, if this machine is in several
+    #[arg(
+        long = "session",
+        id = "in_session",
+        global = true,
+        value_name = "NAME"
+    )]
+    pub in_session: Option<String>,
     #[command(subcommand)]
     pub command: Command,
 }
@@ -34,9 +42,20 @@ pub enum Command {
     Join(Join),
     /// Leave the session and delete its data from this machine
     Leave(Yes),
-    /// Manage the session itself
-    #[command(subcommand)]
-    Session(Session),
+    /// List your sessions, create another one, or change a password
+    Session {
+        #[command(subcommand)]
+        command: Option<Session>,
+    },
+    /// Invite another Human into a session of yours
+    Invite(Invite),
+    /// Join the session of another Human, with their invitation
+    Accept(Accept),
+    /// List the Humans in the session, change your name, or remove somebody
+    Humans {
+        #[command(subcommand)]
+        command: Option<Humans>,
+    },
     /// Show the session, its machines and what needs your attention
     Status,
     /// List agents and what they are working on, or remove one
@@ -113,6 +132,8 @@ pub enum Command {
         #[command(subcommand)]
         command: Option<Service>,
     },
+    /// Repair murmur on this computer step by step, and say what is left to do
+    Fix(Yes),
     /// Find problems and how to fix them
     Doctor(Doctor),
     /// Read the guide, with examples
@@ -135,14 +156,14 @@ Policies:
   inbox  Deliver on the agent's next turn, without waking it
   block  Reject, and tell the sender";
 
-#[derive(Debug, Args)]
+#[derive(Debug, Default, Args)]
 pub struct Yes {
     /// Do not ask for confirmation
     #[arg(long, short)]
     pub yes: bool,
 }
 
-#[derive(Debug, Args)]
+#[derive(Debug, Default, Args)]
 pub struct Entry {
     /// This machine's name in the session [default: its tailnet name]
     #[arg(long, value_name = "NAME")]
@@ -152,7 +173,7 @@ pub struct Entry {
     pub password_stdin: bool,
 }
 
-#[derive(Debug, Args)]
+#[derive(Debug, Default, Args)]
 pub struct Setup {
     /// Create a session with this name
     #[arg(long, value_name = "SESSION", conflicts_with = "join")]
@@ -186,12 +207,66 @@ pub struct Join {
     /// Join through this machine, or this tailnet address
     #[arg(long, value_name = "MACHINE")]
     pub through: Option<String>,
+    /// Do not ask whether to join one more, if this machine is in a session
+    #[arg(long)]
+    pub another: bool,
     #[command(flatten)]
     pub entry: Entry,
 }
 
+#[derive(Debug, Args)]
+pub struct Invite {
+    /// What to call them; leave it out for another machine of your own in a
+    /// session that you were invited to
+    pub human: Option<String>,
+    /// What they should call you
+    #[arg(long = "as", value_name = "NAME", requires = "human")]
+    pub own: Option<String>,
+    /// Make an invitation useless that nobody has used yet
+    #[arg(long)]
+    pub cancel: bool,
+    /// Read the session password from the first line of standard input
+    #[arg(long)]
+    pub password_stdin: bool,
+    #[command(flatten)]
+    pub yes: Yes,
+}
+
+#[derive(Debug, Args)]
+pub struct Accept {
+    /// The invitation; leave it out to be asked for it
+    pub code: Option<String>,
+    /// This machine's name in the session [default: its tailnet name]
+    #[arg(long, value_name = "NAME")]
+    pub machine: Option<String>,
+    #[command(flatten)]
+    pub yes: Yes,
+}
+
+#[derive(Debug, Subcommand)]
+pub enum Humans {
+    /// Show who is in the session, and with which machines
+    List,
+    /// Choose what the others call you
+    Name { name: String },
+    /// Remove an invited Human and all of their machines
+    Remove {
+        human: String,
+        #[command(flatten)]
+        yes: Yes,
+    },
+}
+
 #[derive(Debug, Subcommand)]
 pub enum Session {
+    /// Show the sessions of this machine
+    List,
+    /// Create one more session on this machine
+    New {
+        name: String,
+        #[command(flatten)]
+        entry: Entry,
+    },
     /// Change the password that new machines need
     Password {
         /// Read the new password from the first line of standard input

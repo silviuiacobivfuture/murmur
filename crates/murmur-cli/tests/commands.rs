@@ -66,7 +66,6 @@ async fn send_stops_silly_mistakes_before_the_daemon() {
         (&["send", "a@b", "  "], "message.empty"),
         (&["send", "a@b"], "message.empty"),
         (&["send", "a@b", "hi", "--file", "missing"], "file.unusable"),
-        (&["send", "a@b", "hi", "--file", "."], "file.unusable"),
         (&["send"], "cli.usage"),
         (&["sned", "a@b"], "cli.usage"),
     ] {

@@ -9,7 +9,7 @@ use eframe::egui::{self, Align, Id, Key, Layout, Modifiers, Panel, Ui};
 use murmur_core::Recipient;
 use murmur_proto::EntryId;
 
-use super::{composer, messages};
+use super::{composer, joining, messages};
 use crate::{
     app::App,
     icons,
@@ -17,7 +17,7 @@ use crate::{
     look,
     names::Renames,
     overlays::{Overlay, finder::Finder},
-    text,
+    people, text,
     theme::{self, Tone},
 };
 
@@ -135,18 +135,18 @@ pub fn show(app: &mut App, ui: &mut Ui) {
     }
     match app.talk.selected.clone() {
         Some(with) => conversation(app, ui, &with, !split),
-        None if split => nothing(ui),
+        None if split => nothing(app, ui),
         None => list(app, ui),
     }
 }
 
-fn nothing(ui: &mut Ui) {
-    kit::empty(
-        ui,
-        icons::CHAT_TEXT,
-        "No messages yet",
-        "Choose an agent or team to write the first one. Messages between agents appear here too.",
-    );
+fn nothing(app: &App, ui: &mut Ui) {
+    let help = if app.model.agents().next().is_none() {
+        "You can write the first one as soon as an agent has joined."
+    } else {
+        "Choose an agent or team to write the first one. Messages between agents appear here too."
+    };
+    kit::empty(ui, icons::CHAT_TEXT, "No messages yet", help);
 }
 
 /// Alt with the arrow keys moves through the conversations.
@@ -207,13 +207,10 @@ fn list(app: &mut App, ui: &mut Ui) {
         field.request_focus();
     }
     let all = listed(app);
+    if let Some(missing) = joining::missing(&app.model, &app.talk.filter, &all) {
+        joining::explain(ui, &missing);
+    }
     if all.is_empty() {
-        let help = if app.talk.filter.is_empty() {
-            "Agents appear here once they join murmur."
-        } else {
-            "No agent or team has this name."
-        };
-        kit::note(ui, help);
         return;
     }
     let mut opened = None;
@@ -242,7 +239,10 @@ fn item(app: &App, ui: &mut Ui, with: &Recipient) -> bool {
         (Some(draft), _) => format!("Draft: {}", text::one_line(&draft.text, 80)),
         (None, Some(entry)) => entry.message().map_or_else(String::new, |message| {
             let who = match app.model.names.author(&entry.item, message) {
-                None => "You: ".into(),
+                None => format!(
+                    "{}: ",
+                    people::author(&entry.item).unwrap_or_else(|| "You".into())
+                ),
                 Some(author) if matches!(with, Recipient::Agent(here) if *here == author) => {
                     String::new()
                 }
@@ -340,6 +340,7 @@ fn about(app: &mut App, ui: &mut Ui, with: &Recipient) {
             if let Some((machine, agent)) = app.model.agent(address) {
                 let look = look::agent(agent.status, machine.online);
                 kit::badge(ui, look.icon, look.word, look.tone);
+                people::badge(ui, machine);
             } else {
                 kit::badge(ui, icons::WARNING, "Not enabled now", Tone::Warn);
             }

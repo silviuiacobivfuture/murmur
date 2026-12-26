@@ -56,7 +56,7 @@ pub fn next_steps(look: &Look) -> String {
     text += &look.hint(
         "To add another machine, install murmur there and run `murmur setup`. It finds this \
          session by itself and asks for the password. If something does not work, run \
-         `murmur doctor`.",
+         `murmur fix`.",
     );
     text
 }

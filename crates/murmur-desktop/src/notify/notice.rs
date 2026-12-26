@@ -3,8 +3,9 @@
 use std::collections::HashMap;
 
 use murmur_core::{Address, Label, MachineId, Popups};
-use murmur_proto::{Direction, EntryId, Event, Failure, Item, Moving, Sender, Status, Transfer};
+use murmur_proto::{Direction, Event, Failure, Item, Moving, PasteInfo, Sender, Status, Transfer};
 
+use super::Subject;
 use crate::text::one_line;
 
 const MAX_NAME: usize = 60;
@@ -21,8 +22,8 @@ fn how_to_answer(popups: Popups) -> &'static str {
 pub(crate) struct Notice {
     pub title: String,
     pub body: String,
-    /// Set if the Human can answer it with Allow or Deny.
-    pub approval: Option<EntryId>,
+    /// Set if the Human can answer it here with yes or no.
+    pub approval: Option<Subject>,
     /// An agent waits for the Human.
     pub asks: bool,
 }
@@ -42,6 +43,8 @@ impl Notice {
 pub(super) struct Titles {
     titles: HashMap<Address, String>,
     machines: HashMap<MachineId, Label>,
+    /// The session it is about, if this machine is in several.
+    session: Option<String>,
 }
 
 impl Titles {
@@ -59,7 +62,21 @@ impl Titles {
         Self {
             titles: agents.filter(|(_, title)| !title.is_empty()).collect(),
             machines: machines.map(|m| (m.id, m.name.clone())).collect(),
+            session: status
+                .session
+                .as_ref()
+                .filter(|_| status.sessions.len() > 1)
+                .map(ToString::to_string),
         }
+    }
+
+    /// Says which session a notice is about, if that is not clear.
+    pub fn place(&self, mut notice: Notice) -> Notice {
+        if let Some(session) = &self.session {
+            let before = if notice.body.is_empty() { "" } else { "\n" };
+            notice.body.push_str(&format!("{before}Session: {session}"));
+        }
+        notice
     }
 
     /// The title, or the name if there is none.
@@ -78,13 +95,18 @@ pub(super) fn approval(item: &Item, titles: &Titles, popups: Popups) -> Option<N
     };
     // The machine is always named, since a title can claim to be anyone.
     let sender = match &message.from {
-        Sender::User => format!("You on {}", item.machine),
+        Sender::User => {
+            let who = item.other_human.as_deref().unwrap_or("You");
+            format!("{who} on {}", item.machine)
+        }
         Sender::Agent(agent) => {
             let address = Address {
                 agent: agent.clone(),
                 machine: item.machine.clone(),
             };
-            format!("{} on {}", titles.of(&address), item.machine)
+            let of = item.other_human.as_ref();
+            let of = of.map_or(String::new(), |other| format!(", of {other}"));
+            format!("{} on {}{of}", titles.of(&address), item.machine)
         }
     };
     // It may have been renamed since the message was written.
@@ -117,7 +139,7 @@ pub(super) fn approval(item: &Item, titles: &Titles, popups: Popups) -> Option<N
             to.machine
         ),
         body: body.trim_start().to_owned(),
-        approval: Some(item.id),
+        approval: Some(Subject::Message(item.id)),
         asks: true,
     })
 }
@@ -186,6 +208,32 @@ pub(super) fn transfer(transfer: &Transfer) -> Option<Notice> {
         approval: None,
         asks: false,
     })
+}
+
+/// Asks whether an interrupted paste should continue.
+pub(super) fn paste(paste: &PasteInfo) -> Notice {
+    let name = paste.names.first().map_or("", String::as_str);
+    let name = one_line(name, MAX_NAME);
+    let what = match paste.names.len() {
+        0 | 1 => name,
+        count => format!("{name} and {} more", count - 1),
+    };
+    let from = &paste.from;
+    let mut body = format!(
+        "You were pasting {what} from {from} when it was interrupted. {}% is here, and \
+         the rest can be fetched now.",
+        paste.percent()
+    );
+    if paste.is_old {
+        body.push_str(" You have copied something else since.");
+    }
+    body.push_str("\nAnswer here or in murmur, or run `murmur paste --continue`.");
+    Notice {
+        title: format!("Continue pasting from {from}?"),
+        body,
+        approval: Some(Subject::Paste),
+        asks: true,
+    }
 }
 
 pub(super) fn problem(failure: &Failure) -> Notice {

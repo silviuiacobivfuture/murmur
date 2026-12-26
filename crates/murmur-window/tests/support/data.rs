@@ -84,6 +84,8 @@ fn machine(id: MachineId, name: &str, online: bool, agents: Vec<AgentInfo>) -> M
         queued: if online { 0 } else { 3 },
         agents,
         facts: None,
+        human: None,
+        is_foreign: false,
     }
 }
 
@@ -101,6 +103,7 @@ pub fn item(author: MachineId, machine: &str, n: u64, ago: u64, event: Event) ->
         event,
         state: None,
         reason: None,
+        other_human: None,
     }
 }
 
@@ -156,11 +159,16 @@ pub fn empty() -> State {
             fast_sending: false,
             net: None,
             visits: Vec::new(),
+            sessions: Vec::new(),
+            humans: vec![],
+            invitations: vec![],
+            paste: None,
         },
         history: vec![],
         pin: None,
         refuse: None,
         seen: vec![],
+        elsewhere: vec![],
     }
 }
 

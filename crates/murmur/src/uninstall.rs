@@ -130,10 +130,13 @@ impl Done {
             }
             Err(failure) => return Err(failure),
         };
-        if let Some(session) = status.session {
+        let chosen = self.env.session.take();
+        for session in status.sessions {
+            self.env.session = Some(session.id);
             murmur_cli::ask(&mut self.env, &Request::Leave).await?;
-            self.removed(&format!("this machine from the session {session}"));
+            self.removed(&format!("this machine from the session {}", session.name));
         }
+        self.env.session = chosen;
         Ok(())
     }
 
@@ -156,9 +159,9 @@ impl Done {
     }
 
     fn hotkeys(&mut self) -> Result<(), Failure> {
-        if hotkeys::are_installed() {
+        if hotkeys::any_installed() {
             hotkeys::take_out()?;
-            self.removed("the hotkeys from i3");
+            self.removed("the hotkeys");
         }
         Ok(())
     }

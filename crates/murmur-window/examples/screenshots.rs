@@ -10,7 +10,7 @@ use std::{path::PathBuf, time::Duration};
 
 use eframe::egui::{self, Key, Modifiers, pos2};
 use egui_kittest::kittest::Queryable;
-use support::{State, data, stage::Stage};
+use support::{State, data, people, stage::Stage};
 
 const LARGE: (f32, f32) = (1120.0, 740.0);
 const SMALL: (f32, f32) = (460.0, 620.0);
@@ -44,10 +44,81 @@ fn main() {
     pictures(&shots);
     steering(&shots);
     nets(&shots);
+    sessions(&shots);
+    joining(&shots);
     dialogs(&shots);
     states(&shots);
     small(&shots);
     light(&shots);
+}
+
+/// Before any agent has joined.
+fn joining(shots: &Shots) {
+    for (size, name) in [(LARGE, "joining"), (SMALL, "joining-small")] {
+        let mut state = data::empty();
+        state.status.teams.push(murmur_proto::TeamInfo {
+            name: "crew".parse().unwrap(),
+            members: Vec::new(),
+        });
+        let mut stage = open(Some(state), size);
+        shots.save(&mut stage, &format!("{name}-overview"));
+        stage.ctrl(Key::Num2);
+        shots.save(&mut stage, &format!("{name}-conversations"));
+        stage.ctrl(Key::N);
+        stage.write("@desk");
+        shots.save(&mut stage, &format!("{name}-machine"));
+        stage.key(Key::Escape);
+        stage.click("@crew, @crew");
+        shots.save(&mut stage, &format!("{name}-team"));
+    }
+}
+
+/// Two sessions, one of another Human, and the dialogs of an invitation.
+fn sessions(shots: &Shots) {
+    for (size, name) in [(LARGE, "sessions"), (SMALL, "sessions-small")] {
+        let mut stage = open(Some(people::shared()), size);
+        shots.save(&mut stage, &format!("{name}-own"));
+        stage.click("Choose a session, 1 waiting in others");
+        shots.save(&mut stage, &format!("{name}-menu"));
+        stage.window.get_by_label_contains("  office").click();
+        stage.wait_for("not yours");
+        shots.save(&mut stage, &format!("{name}-of-ann"));
+        stage.ctrl(Key::Num2);
+        shots.save(&mut stage, &format!("{name}-of-ann-conversations"));
+    }
+    let mut stage = open(Some(people::shared()), LARGE);
+    stage.ctrl(Key::Num2);
+    stage.click("Code reviewer, reviewer@desk");
+    shots.save(&mut stage, "sessions-message-of-bob");
+    for (size, name) in [((1120.0, 1900.0), "sessions"), (SMALL, "sessions-small")] {
+        let mut stage = open(Some(people::shared()), size);
+        stage.ctrl(Key::Num7);
+        shots.save(&mut stage, &format!("{name}-settings"));
+        for (button, dialog) in [
+            ("Invite somebody", "invite"),
+            ("Accept an invitation", "accept"),
+        ] {
+            stage.window.get_by_label(button).scroll_to_me();
+            stage.settle();
+            shots.save(&mut stage, &format!("{name}-before-{dialog}"));
+            stage.click(button);
+            shots.save(&mut stage, &format!("{name}-{dialog}"));
+            stage.key(Key::Escape);
+        }
+    }
+    let mut stage = open(Some(people::shared()), (1120.0, 1900.0));
+    stage.ctrl(Key::Num7);
+    stage.click("Invite somebody");
+    stage.write("erin");
+    stage.key(Key::Tab);
+    stage.write(data::PASSWORD);
+    stage.key(Key::Enter);
+    shots.save(&mut stage, "sessions-code");
+    stage.key(Key::Escape);
+    stage.click("Choose a session, 1 waiting in others");
+    stage.window.get_by_label_contains("  office").click();
+    stage.wait_for("not yours");
+    shots.save(&mut stage, "sessions-of-ann-settings");
 }
 
 /// The settings with two trusted nets, and the question before switching.

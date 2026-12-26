@@ -94,7 +94,7 @@ impl Model {
             Update::Unlocked(unlocked) => self.unlocked = unlocked,
             Update::Problem(failure) => return Follow::Report(failure),
             // Handled by the app, which knows what was asked.
-            Update::Answer { .. } => {}
+            Update::Answer { .. } | Update::Gone(_) => {}
         }
         Follow::Nothing
     }
@@ -131,6 +131,11 @@ impl Model {
             Connection::Connecting => Some("Still connecting to the murmur daemon"),
             Connection::Offline(_) => Some("Not connected to the murmur daemon"),
         }
+    }
+
+    /// Why the session cannot be changed from here, if it is another Human's.
+    pub fn guest(&self) -> Option<String> {
+        crate::people::guest(self.status.as_ref()?)
     }
 
     pub fn machine(&self, id: MachineId) -> Option<&MachineInfo> {

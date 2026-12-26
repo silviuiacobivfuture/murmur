@@ -96,7 +96,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install --yes --no-install-recommends \
-            dbus i3-wm libxkbcommon-x11-0 mesa-vulkan-drivers xclip xvfb
+            dbus i3-wm libxkbcommon-x11-0 mesa-vulkan-drivers sway xclip xdotool xvfb
       - name: Install Rust
         run: rustup toolchain install stable --profile minimal
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
@@ -104,6 +104,9 @@ jobs:
           workspaces: ". -> target/test"
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - run: scripts/check.sh test
+      - name: Clipboard on Wayland
+        if: runner.os == 'Linux'
+        run: scripts/test-wayland.sh
 
   installers:
     name: Installer (${{ matrix.name }})

@@ -5,26 +5,35 @@
 //! - `request`, `reply`: CLI, MCP server, hooks and window to the daemon, encoded as JSON.
 
 mod event;
+mod invitation;
 mod net;
+mod paste;
+mod people;
 mod reply;
 mod request;
 mod storage;
+mod transfer;
 mod wire;
 
 pub use event::{
-    Answer, Attachment, Delivery, EntryId, Event, MAX_HOPS, Message, Order, Question, Reason,
-    Sender,
+    Answer, Attachment, Delivery, EntryId, Event, HumanId, MAX_HOPS, Message, Order, Question,
+    Reason, Sender,
 };
+pub use invitation::{InvalidInvitation, Invitation};
 pub use net::{FoundNet, NetChange, NetId, NetInfo, Nets};
+pub use paste::{PasteInfo, PasteState, Pasted};
+pub use people::{HumanInfo, InvitationInfo, SessionInfo};
 pub use reply::{
-    Activity, AgentInfo, AgentStatus, Direction, Facts, Failure, FoundSession, Item, MachineInfo,
-    Moving, Reply, Sent, Status, Subagent, TeamInfo, Transfer, Update, Visit,
+    Activity, AgentInfo, AgentStatus, Facts, Failure, FoundSession, Item, MachineInfo, Reply, Sent,
+    Status, Subagent, TeamInfo, Update,
 };
 pub use request::{Request, Scope, Secret};
 pub use storage::{FileLimits, Limits, Picture, Storage};
+pub use transfer::{Direction, Moving, Transfer, Visit};
 pub use wire::{
-    FACTS_PROTOCOL, FileAnswer, FileRequest, Greeting, HostMessage, JoinerMessage, OLDEST_PROTOCOL,
-    Outdated, PROTOCOL, PeerMessage, WireEntry, WireError, decode, encode, signing_bytes,
+    FACTS_PROTOCOL, FileAnswer, FileRequest, GUESTS_PROTOCOL, Greeting, HostMessage, JoinerMessage,
+    OLDEST_PROTOCOL, Outdated, PROTOCOL, PeerMessage, WireEntry, WireError, decode, encode,
+    signing_bytes,
 };
 
 /// What `Request::SetFastSending` does, for every interface that offers it.

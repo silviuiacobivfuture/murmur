@@ -68,6 +68,7 @@ pub fn show(app: &mut App, ui: &mut Ui) {
         format!("{}{more}", text::plural(found, "match", "matches"))
     };
     super::header(ui, "Clipboard", &about, |_| {});
+    super::pasting::show(app, ui);
     let field = Field::new("clipboard search", "Search text, file names and machines")
         .icon(icons::MAGNIFYING_GLASS)
         .show(ui, &mut app.clips.query);

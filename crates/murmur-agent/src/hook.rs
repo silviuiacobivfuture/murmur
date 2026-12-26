@@ -186,8 +186,8 @@ async fn session_start(input: &Input, context: &Context) -> Result<Output, Agent
     let identity = found?;
     let me = &identity.address;
     let context = format!(
-        "murmur: you are the agent {me}, one of several Claude agents working for the same \
-         Human, your user. {} {} The Human may rename agents and change teams, so look addresses up with \
+        "murmur: you are the agent {me}, one of the Claude agents working together \
+         in a session. The Human is your user. {} {} The Human may rename agents and change teams, so look addresses up with \
          murmur's status tool when you need them.",
         overview::policy(&identity.status, me),
         overview::teammates(&identity.status, me),

@@ -282,6 +282,8 @@ fn status(state: &State) -> Status {
         queued: 0,
         agents,
         facts: None,
+        human: None,
+        is_foreign: false,
     };
     let mut own: Vec<_> = state.agents.values().cloned().collect();
     own.sort_by(|a, b| a.name.cmp(&b.name));
@@ -308,6 +310,10 @@ fn status(state: &State) -> Status {
         fast_sending: false,
         net: None,
         visits: Vec::new(),
+        sessions: Vec::new(),
+        humans: vec![],
+        invitations: vec![],
+        paste: None,
     }
 }
 
@@ -350,6 +356,7 @@ pub fn item(sequence: u64, from: Sender, text: &str) -> Item {
         }),
         state: Some(Delivery::Delivered),
         reason: None,
+        other_human: None,
     }
 }
 

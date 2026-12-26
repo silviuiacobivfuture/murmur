@@ -3,7 +3,7 @@
 
 use std::{fs, path::Path, process::Command};
 
-use crate::AgentError;
+use crate::{AgentError, locate};
 
 const FILES: [(&str, &str); 6] = [
     (
@@ -33,7 +33,7 @@ const FILES: [(&str, &str); 6] = [
 ];
 
 const MARKETPLACE: &str = "murmur";
-const PLUGIN: &str = "murmur@murmur";
+pub(crate) const PLUGIN: &str = "murmur@murmur";
 
 /// Runs the `claude` command.
 pub trait Claude {
@@ -41,12 +41,22 @@ pub trait Claude {
     fn run(&self, arguments: &[&str]) -> Result<String, AgentError>;
 }
 
-/// The `claude` found on the PATH.
+/// The `claude` of this machine, wherever it is.
 pub struct InstalledClaude;
 
 impl Claude for InstalledClaude {
     fn run(&self, arguments: &[&str]) -> Result<String, AgentError> {
-        let output = Command::new("claude")
+        let program = locate::find_thoroughly().unwrap_or_else(|| "claude".into());
+        let mut command = Command::new(&program);
+        // Next to it is the Node that runs it, if it needs one.
+        if let Some(folder) = program.parent().filter(|folder| folder.is_absolute()) {
+            let path = std::env::var_os("PATH").unwrap_or_default();
+            let folders = std::env::split_paths(&path).chain([folder.to_owned()]);
+            if let Ok(path) = std::env::join_paths(folders) {
+                command.env("PATH", path);
+            }
+        }
+        let output = command
             .args(arguments)
             .stdin(std::process::Stdio::null())
             .output()
@@ -67,9 +77,22 @@ impl Claude for InstalledClaude {
     }
 }
 
-/// Writes the marketplace with the plugin into `folder`.
-pub fn write_plugin(folder: &Path) -> Result<(), AgentError> {
+/// Writes the marketplace with the plugin into `folder`. It starts murmur by its
+/// full path `program`, since Claude Code may not have its folder on the PATH.
+pub fn write_plugin(folder: &Path, program: &Path) -> Result<(), AgentError> {
+    let program = program.to_string_lossy();
+    let quoted = serde_json::Value::from(&*program).to_string();
+    // A shell reads this one.
+    let is_plain = |c: char| c.is_ascii_alphanumeric() || "/._-".contains(c);
+    let is_plain = program.chars().all(is_plain);
     for (name, content) in FILES {
+        let mut content =
+            content.replace(r#""command": "murmur""#, &format!(r#""command": {quoted}"#));
+        if is_plain {
+            content = content
+                .replace("Bash(murmur skill)", &format!("Bash({program} skill)"))
+                .replace("!`murmur skill`", &format!("!`{program} skill`"));
+        }
         let path = folder.join(name);
         let failed =
             |error: std::io::Error| AgentError::PluginFiles(format!("{}: {error}", path.display()));
@@ -83,8 +106,12 @@ pub fn write_plugin(folder: &Path) -> Result<(), AgentError> {
 
 /// Installs or updates the plugin for this user. `folder` must stay in place,
 /// because Claude Code reads updates from it. Repeating it is safe.
-pub fn install_plugin(claude: &dyn Claude, folder: &Path) -> Result<(), AgentError> {
-    write_plugin(folder)?;
+pub fn install_plugin(
+    claude: &dyn Claude,
+    folder: &Path,
+    program: &Path,
+) -> Result<(), AgentError> {
+    write_plugin(folder, program)?;
     let source = folder.to_string_lossy();
     claude.run(&["plugin", "marketplace", "add", &source])?;
     // Needed when it was added before: `add` then keeps the old catalogue.

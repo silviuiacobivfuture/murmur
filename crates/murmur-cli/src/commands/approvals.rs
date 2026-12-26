@@ -119,7 +119,7 @@ pub fn view(look: &Look, waiting: &[Item]) -> String {
             };
             Some(vec![
                 cell(Tone::Strong, short(item.id)),
-                messages::sender(message, &item.machine).into(),
+                messages::sender(message, item).into(),
                 message.to.to_string().into(),
                 messages::preview(&item.event).into(),
             ])

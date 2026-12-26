@@ -37,6 +37,7 @@ async fn a_new_machine_finds_joins_and_needs_the_password_once() {
         session: "home".parse().unwrap(),
         machine: "alpha".parse().unwrap(),
         password: Secret("short".into()),
+        another: false,
     };
     assert_eq!(a.code(weak).await, "pair.password_too_short");
     assert_eq!(a.status().await.session, None);
@@ -181,7 +182,14 @@ async fn files_arrive_intact_and_can_be_saved() {
     };
     let hash = timeout(Duration::from_secs(10), hash).await.unwrap();
     let folder = b.folder.path().to_owned();
-    let saved = b.ask(Request::SaveFile { hash, folder }).await.unwrap();
+    let saved = b
+        .ask(Request::SaveFile {
+            hash,
+            folder,
+            packed: false,
+        })
+        .await
+        .unwrap();
     let Reply::Saved { path } = saved else {
         panic!("unexpected {saved:?}");
     };

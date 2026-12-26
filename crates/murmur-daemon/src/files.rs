@@ -13,7 +13,7 @@ use std::{
 use murmur_engine::{EngineError, MAX_FILES};
 use murmur_net::{NetError, PARALLEL_FILES, Peer};
 use murmur_proto::{Attachment, Direction, Event, FileAnswer, FileRequest, WireEntry, decode};
-use murmur_store::{Blobs, CHUNK, Hash, StoreError};
+use murmur_store::{Blobs, CHUNK, Hash, StoreError, folder_size};
 use quinn::{RecvStream, SendStream};
 use tokio::{sync::Semaphore, task::block_in_place, time::timeout};
 
@@ -21,7 +21,7 @@ use self::progress::Progress;
 use crate::{
     DaemonError,
     host::{hear, say},
-    hub::{Hub, lock, now},
+    hub::{Active, Hub, lock, now},
     upkeep,
 };
 
@@ -61,6 +61,9 @@ pub(crate) fn import(blobs: &Blobs, paths: &[PathBuf]) -> Result<Vec<Attachment>
     }
     let import_one = |path: &PathBuf| {
         let not_a_file = || DaemonError::NotAFile(path.clone());
+        if path.is_absolute() && path.is_dir() {
+            return import_folder(blobs, path);
+        }
         if !path.is_absolute() || !path.is_file() {
             return Err(not_a_file());
         }
@@ -79,6 +82,41 @@ pub(crate) fn import(blobs: &Blobs, paths: &[PathBuf]) -> Result<Vec<Attachment>
         })
     };
     block_in_place(|| paths.iter().map(import_one).collect())
+}
+
+fn import_folder(blobs: &Blobs, path: &Path) -> Result<Attachment, DaemonError> {
+    let unreadable = |error: std::io::Error| StoreError::Unreadable(error.to_string());
+    // Knows the name of a path that ends in `..`.
+    let path = path.canonicalize().map_err(unreadable)?;
+    let Some(name) = path.file_name() else {
+        return Err(DaemonError::NotAFile(path));
+    };
+    if !blobs.has_space(folder_size(&path).map_err(unreadable)?)? {
+        return Err(StoreError::LowSpace.into());
+    }
+    let packed = blobs.import_folder(&path)?;
+    Ok(Attachment {
+        hash: packed.hash,
+        size: packed.size,
+        media_type: Attachment::FOLDER.into(),
+        name: name.to_string_lossy().into_owned(),
+    })
+}
+
+/// Writes a file that is here into a folder. Returns where it is.
+pub(crate) fn save(
+    hub: &Hub,
+    file: &Attachment,
+    folder: &Path,
+    packed: bool,
+) -> Result<PathBuf, DaemonError> {
+    let blobs = hub.blobs()?;
+    let path = block_in_place(|| match (file.is_folder(), packed) {
+        (true, false) => blobs.export_folder(&file.hash, folder, &file.name),
+        (true, true) => blobs.export(&file.hash, folder, &format!("{}.tar", file.name)),
+        (false, _) => blobs.export(&file.hash, folder, &file.name),
+    });
+    Ok(path?)
 }
 
 fn media_type(path: &Path) -> &'static str {
@@ -320,7 +358,12 @@ async fn answer(
         return say(&mut send, &FileAnswer::Missing).await;
     }
     let blobs = hub.blobs()?;
-    let Some(file) = find(hub, &request.hash)?.filter(|file| blobs.contains(&file.hash)) else {
+    let may_fetch = |active: &mut Active| {
+        let may = active.engine.may_fetch(&request.hash, peer.id);
+        Ok::<_, DaemonError>(may)
+    };
+    let is_here = hub.with(may_fetch)? && blobs.contains(&request.hash);
+    let Some(file) = find(hub, &request.hash)?.filter(|_| is_here) else {
         return say(&mut send, &FileAnswer::Missing).await;
     };
     let mut reader = block_in_place(|| blobs.read(&request.hash))?;

@@ -56,6 +56,8 @@ pub enum CliError {
     UnknownCode(String),
     UnknownTopic(String),
     AlreadyJoined(String),
+    /// What was typed is not an invitation.
+    Invitation,
     UnknownSession {
         name: String,
         why: String,
@@ -73,6 +75,8 @@ pub enum CliError {
     SettingFailed(String),
     /// The firewall of macOS did not take murmur onto its list.
     FirewallFailed,
+    /// Why murmur could not be added to Claude Code.
+    PluginFailed(String),
     /// Why Tailscale could not be installed.
     InstallFailed(String),
     /// Why the address of a private network cannot be used. Never repeats it,
@@ -178,6 +182,7 @@ impl fmt::Display for CliError {
             Self::NoFiles(id) => write!(f, "{id} has no files to save"),
             Self::UnknownCode(code) => write!(f, "there is no error code {code:?}"),
             Self::UnknownTopic(topic) => write!(f, "the guide has nothing about {topic:?}"),
+            Self::Invitation => f.write_str("this is not a complete invitation"),
             Self::AlreadyJoined(name) => write!(f, "this machine is already in session {name}"),
             Self::UnknownSession { name, .. } => write!(f, "no session {name:?} was found"),
             Self::AmbiguousSession(name) => {
@@ -191,6 +196,7 @@ impl fmt::Display for CliError {
             Self::ServiceFailed(_) => f.write_str("the murmur service could not be changed"),
             Self::SettingFailed(_) => f.write_str("the Tailscale setting was not changed"),
             Self::FirewallFailed => f.write_str("the firewall was not changed"),
+            Self::PluginFailed(_) => f.write_str("murmur was not added to Claude Code"),
             Self::InstallFailed(_) => f.write_str("Tailscale could not be installed"),
             Self::ServerAddress(_) => {
                 f.write_str("the address of the network's server cannot be used")
@@ -235,6 +241,7 @@ impl Diagnostic for CliError {
             Self::NoFiles(_) => "item.no_files",
             Self::UnknownCode(_) => "explain.unknown",
             Self::UnknownTopic(_) => "docs.unknown",
+            Self::Invitation => "invite.invalid",
             Self::AlreadyJoined(_) => "session.already_joined",
             Self::UnknownSession { .. } => "session.not_found",
             Self::AmbiguousSession(_) => "session.ambiguous",
@@ -246,6 +253,7 @@ impl Diagnostic for CliError {
             Self::ServiceFailed(_) => "service.failed",
             Self::SettingFailed(_) => "tailnet.setting_failed",
             Self::FirewallFailed => "system.firewall_failed",
+            Self::PluginFailed(_) => "claude.plugin_failed",
             Self::InstallFailed(_) => "setup.install_failed",
             Self::ServerAddress(_) => "setup.server_address",
             Self::ServerUnreachable { .. } => "setup.server_unreachable",
@@ -265,6 +273,7 @@ impl Diagnostic for CliError {
             | Self::ServiceUnsupported(detail)
             | Self::ServiceFailed(detail)
             | Self::SettingFailed(detail)
+            | Self::PluginFailed(detail)
             | Self::InstallFailed(detail)
             | Self::ServerUnreachable { detail, .. }
             | Self::Output(detail) => return detail.clone(),
@@ -297,7 +306,8 @@ impl Diagnostic for CliError {
             Self::NoFiles(_) => "it contains only text",
             Self::UnknownCode(_) => "codes look like tailnet.shields_up",
             Self::UnknownTopic(_) => "no page has that name or mentions that word",
-            Self::AlreadyJoined(_) => "a machine belongs to one session at a time",
+            Self::Invitation => "it begins with murmur- and is easily cut off or mistyped",
+            Self::AlreadyJoined(_) => "setup prepares a machine for its first session only",
             Self::AmbiguousSession(_) => "the choice must be clear before a password is sent",
             Self::Requirements => "something it cannot work without is missing",
             Self::DaemonTimeout => "it is busy or stuck",
@@ -336,7 +346,10 @@ impl Diagnostic for CliError {
             Self::AmbiguousItem(_) => "use the full ID, which --json prints",
             Self::UnknownCode(_) => "run `murmur explain` to list all codes",
             Self::UnknownTopic(_) => "run `murmur docs` to list the pages",
-            Self::AlreadyJoined(_) => "run `murmur leave` first to join another session",
+            Self::Invitation => "copy all of it again, from `murmur-` to its end",
+            Self::AlreadyJoined(_) => {
+                "run `murmur session new <name>` or `murmur join <name>` to be in both"
+            }
             Self::UnknownSession { .. } | Self::NoSessions(_) => {
                 "run `murmur doctor` on both machines, or name one with \
                  --through <address>"
@@ -348,6 +361,7 @@ impl Diagnostic for CliError {
             Self::ServiceUnsupported(_) => "start `murmur daemon` from your own startup script",
             Self::SettingFailed(_) => "run `sudo tailscale set --shields-up=false`",
             Self::FirewallFailed => "allow murmur in System Settings, Network, Firewall, Options",
+            Self::PluginFailed(_) => "run `murmur plugin install`, which says more",
             Self::InstallFailed(_) => {
                 "install it from https://tailscale.com/download, then run `murmur setup` again"
             }

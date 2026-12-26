@@ -109,10 +109,18 @@ impl Setup {
 
     /// Opens the live stream and reads its headers.
     pub async fn stream(&self, cookie: &str) -> TcpStream {
+        self.stream_at("/api/events", cookie).await
+    }
+
+    pub async fn stream_of(&self, session: &str, cookie: &str) -> TcpStream {
+        self.stream_at(&format!("/api/{session}/events"), cookie)
+            .await
+    }
+
+    async fn stream_at(&self, path: &str, cookie: &str) -> TcpStream {
         let mut stream = TcpStream::connect(&self.host).await.unwrap();
         let host = &self.host;
-        let request =
-            format!("GET /api/events HTTP/1.1\r\nHost: {host}\r\nCookie: {cookie}\r\n\r\n");
+        let request = format!("GET {path} HTTP/1.1\r\nHost: {host}\r\nCookie: {cookie}\r\n\r\n");
         stream.write_all(request.as_bytes()).await.unwrap();
         let seen = read_until(&mut stream, "\"beat\"").await;
         assert!(seen.starts_with("HTTP/1.1 200"), "{seen}");

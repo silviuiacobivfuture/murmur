@@ -9,7 +9,7 @@ use crate::{
     app::App,
     icons,
     kit::{self, Button},
-    look, text,
+    look, people, text,
     theme::{self, Palette, Tone},
     threads::Entry,
 };
@@ -35,7 +35,8 @@ pub fn draw(app: &App, ui: &mut Ui, with: &Recipient, entry: &Entry, wish: &mut 
     let p = Palette::of(ui);
     let author = app.model.names.author(&entry.item, message);
     // The Human's own messages stand out by their background and their name.
-    let fill = if author.is_none() { p.card } else { p.page };
+    let is_own = author.is_none() && entry.item.other_human.is_none();
+    let fill = if is_own { p.card } else { p.page };
     Frame::new()
         .fill(fill)
         .corner_radius(CornerRadius::same(10))
@@ -65,10 +66,12 @@ fn title(
     wish: &mut Option<Wish>,
 ) {
     let author = app.model.names.author(&entry.item, message);
+    let human = people::author(&entry.item);
     let (glyph, name) = match &author {
         Some(address) => (icons::ROBOT, app.model.title(address)),
-        None => (icons::USER, "You".to_owned()),
+        None => (icons::USER, human.clone().unwrap_or_else(|| "You".into())),
     };
+    let is_agent = author.is_some();
     let to = app.model.names.receiver(message);
     let route = match (&author, &message.team, with) {
         // An answer to the Human is not addressed to the team.
@@ -96,6 +99,9 @@ fn title(
                 let shown = kit::text(ui, name, theme::bold(theme::BODY), None);
                 if let Some(address) = author {
                     shown.on_hover_text(address.to_string());
+                }
+                if let Some(human) = human.filter(|_| is_agent) {
+                    kit::badge(ui, icons::USER, &human, Tone::Accent);
                 }
                 if let Some(route) = route {
                     kit::faint(ui, route);

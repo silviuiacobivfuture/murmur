@@ -33,6 +33,12 @@ pub enum WebError {
     /// An uploaded file that is not here, or not this phone's.
     UnknownUpload,
     UnknownItem,
+    /// The session has a PIN, which this phone has not given.
+    Locked,
+    /// The PIN of this other session protects the page.
+    Elsewhere(Label),
+    /// In the session of another Human, only the computer can set one.
+    FirstPin,
     Daemon(ClientError),
 }
 
@@ -75,6 +81,11 @@ impl fmt::Display for WebError {
             Self::NoRoom => "there is no room for this file",
             Self::UnknownUpload => "the uploaded file is not here any more",
             Self::UnknownItem => "this entry is not here any more",
+            Self::Locked => "this needs your PIN",
+            Self::Elsewhere(name) => {
+                return write!(f, "the PIN of the session {name} protects the web page");
+            }
+            Self::FirstPin => "the first PIN of this session is set on the computer",
             Self::Daemon(error) => return error.fmt(f),
         })
     }
@@ -105,6 +116,10 @@ impl Diagnostic for WebError {
             Self::NoRoom => "web.no_room",
             Self::UnknownUpload => "web.unknown_upload",
             Self::UnknownItem => "web.unknown_item",
+            // As the daemon calls them.
+            Self::Locked => "control.locked",
+            Self::Elsewhere(_) => "web.elsewhere",
+            Self::FirstPin => "web.first_pin",
             Self::Daemon(error) => error.code(),
         }
     }
@@ -133,6 +148,11 @@ impl Diagnostic for WebError {
             Self::NoRoom => "the computer's disk is almost full",
             Self::UnknownUpload => "uploads are deleted after an hour, and when the page restarts",
             Self::UnknownItem => "it was deleted to keep within the storage limits",
+            Self::Locked => "the session asks for a PIN before you can act",
+            Self::Elsewhere(_) => "all sessions of a machine share one page",
+            Self::FirstPin => {
+                "with it, a lost phone could bring machines into this session in your name"
+            }
             Self::Daemon(error) => return error.why(),
         }
         .into()
@@ -161,6 +181,9 @@ impl Diagnostic for WebError {
             Self::NoRoom => "free some space on the computer, then try again",
             Self::UnknownUpload => "send it again",
             Self::UnknownItem => "look for it on another machine",
+            Self::Locked => "enter it and try again",
+            Self::Elsewhere(_) => "enter the PIN in that session, then try again",
+            Self::FirstPin => "run `murmur pin set` there, for this session",
             Self::Daemon(error) => return error.fix(),
         }
         .into()

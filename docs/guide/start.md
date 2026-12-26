@@ -71,11 +71,15 @@ desk     ● online        0.1.3    2 agents  4 ms
 
 ## 4. Add your first agent
 
-In a Claude Code session, type:
+Agents do not appear by themselves. On each machine where one should work, start Claude
+Code with `claude`, and type in it:
 
 ```
 /murmur api
 ```
+
+If Claude does not know /murmur, run `murmur plugin install` on that machine and start
+Claude Code again.
 
 This session is now the agent `api@desk`, if the machine is called desk. Without a
 name it is called after the Claude session. Do the same on the other machine, for

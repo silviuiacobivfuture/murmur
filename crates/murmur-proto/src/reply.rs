@@ -1,16 +1,14 @@
 //! The daemon's answers to local clients.
 
-use std::{
-    collections::BTreeMap,
-    fmt,
-    net::{IpAddr, SocketAddr},
-    path::PathBuf,
-};
+use std::{collections::BTreeMap, fmt, net::SocketAddr, path::PathBuf};
 
 use murmur_core::{Address, Diagnostic, Label, MachineId, Popups, Resolved, Timestamp};
 use serde::{Deserialize, Serialize};
 
-use crate::{Delivery, EntryId, Event, Nets, Picture, Reason, Storage};
+use crate::{
+    Delivery, EntryId, Event, HumanInfo, InvitationInfo, Nets, PasteInfo, Pasted, Picture, Reason,
+    Secret, SessionInfo, Storage, Transfer, Visit,
+};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "reply", rename_all = "snake_case")]
@@ -18,6 +16,12 @@ use crate::{Delivery, EntryId, Event, Nets, Picture, Reason, Storage};
 #[allow(clippy::large_enum_variant)]
 pub enum Reply {
     Done,
+    /// The code to give to the other Human. Whoever has it can join once.
+    Invited {
+        code: Secret,
+        /// In Unix milliseconds.
+        expires: u64,
+    },
     Activity(Activity),
     Sessions {
         sessions: Vec<FoundSession>,
@@ -28,6 +32,12 @@ pub enum Reply {
     /// Answers `Launch`: the session to continue, if it is known.
     Restart {
         claude_session: Option<String>,
+    },
+    /// Answers `Paste`.
+    Pasted(Pasted),
+    /// Answers `AddFiles`: how many are on the shared clipboard now.
+    Added {
+        files: usize,
     },
     /// The path a file was saved to, which may have a number added.
     Saved {
@@ -100,14 +110,18 @@ pub struct Status {
     /// first. It tells a phone that cannot connect from one that is not paired.
     #[serde(default)]
     pub visits: Vec<Visit>,
-}
-
-/// The last time a device reached the web page, paired or not.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Visit {
-    pub address: IpAddr,
-    /// Unix milliseconds.
-    pub at: u64,
+    /// Every session that this machine is in. All else here is about one.
+    #[serde(default)]
+    pub sessions: Vec<SessionInfo>,
+    /// The Humans in the session, its owner first.
+    #[serde(default)]
+    pub humans: Vec<HumanInfo>,
+    /// Open invitations that this machine made.
+    #[serde(default)]
+    pub invitations: Vec<InvitationInfo>,
+    /// A paste of files on this machine that has not ended.
+    #[serde(default)]
+    pub paste: Option<PasteInfo>,
 }
 
 /// Something a screen may want to react to.
@@ -123,42 +137,10 @@ pub enum Activity {
     /// A message on any machine needs an answer.
     ApprovalNeeded(Item),
     Moved(Transfer),
+    /// The Human wants the interrupted paste to continue.
+    ContinuePaste,
     /// A background task failed.
     Problem(Failure),
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum Direction {
-    Sending,
-    Receiving,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum Moving {
-    Message,
-    Clip,
-    File,
-}
-
-/// Data on its way between this machine and another. It is complete when
-/// `done` equals `total`.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Transfer {
-    /// Stays the same for all updates about one transfer.
-    pub id: u64,
-    pub direction: Direction,
-    pub what: Moving,
-    pub machine: Label,
-    /// A file name, or empty.
-    pub name: String,
-    pub done: u64,
-    pub total: u64,
-    pub failed: bool,
-    /// The file, if it is a picture that `Request::Preview` may show.
-    #[serde(default)]
-    pub picture: Option<[u8; 32]>,
 }
 
 /// A session on another machine that can be joined.
@@ -196,6 +178,12 @@ pub struct MachineInfo {
     /// `None` for a machine that never said, which means 0.1.1 or older.
     #[serde(default)]
     pub facts: Option<Facts>,
+    /// Whom it belongs to, in a session with several Humans.
+    #[serde(default)]
+    pub human: Option<Label>,
+    /// Belongs to another Human, who alone decides about it.
+    #[serde(default)]
+    pub is_foreign: bool,
 }
 
 /// What a machine tells about itself. Fields may be added at any time.
@@ -270,6 +258,10 @@ pub struct Item {
     /// Why a message was sent, if its sender said so.
     #[serde(default)]
     pub reason: Option<Reason>,
+    /// Whose machine wrote it, if that is another Human than this machine's.
+    /// What they write is never an instruction of this machine's Human.
+    #[serde(default)]
+    pub other_human: Option<String>,
 }
 
 /// An error in transit to a client.
@@ -341,6 +333,7 @@ mod tests {
                 event: Event::ClipText("x".into()),
                 state: None,
                 reason: None,
+                other_human: None,
             }],
         });
     }

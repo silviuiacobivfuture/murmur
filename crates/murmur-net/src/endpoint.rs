@@ -16,11 +16,15 @@ use rustls::{
     client::{AlwaysResolvesClientRawPublicKeys, Resumption},
     crypto::CryptoProvider,
     pki_types::CertificateDer,
-    server::AlwaysResolvesServerRawPublicKeys,
     version::TLS13,
 };
 
-use crate::{MachineKey, NetError, identity::machine_id, verify::KeyVerifier};
+use crate::{
+    MachineKey, NetError,
+    identity::machine_id,
+    seats::{self, FIRST, Seats},
+    verify::KeyVerifier,
+};
 
 const ALPN_MEMBER: &[u8] = b"murmur/1";
 const ALPN_PAIR: &[u8] = b"murmur-pair/1";
@@ -118,7 +122,14 @@ pub enum Accepted {
 /// on its own task so a slow peer cannot hold up the others.
 pub struct Handshake {
     incoming: quinn::Incoming,
-    members: Arc<dyn Members>,
+    seats: Arc<Seats>,
+}
+
+/// A connection that is ready, and the number of the endpoint it is for.
+#[derive(Debug)]
+pub struct Arrival {
+    pub endpoint: u64,
+    pub accepted: Accepted,
 }
 
 impl Handshake {
@@ -137,18 +148,26 @@ impl Handshake {
         None
     }
 
-    pub async fn complete(self) -> Result<Accepted, NetError> {
+    pub async fn complete(self) -> Result<Arrival, NetError> {
         let connection = self.incoming.await?;
-        let protocol = connection
+        let data = connection
             .handshake_data()
-            .and_then(|data| data.downcast::<HandshakeData>().ok())
-            .and_then(|data| data.protocol);
+            .and_then(|data| data.downcast::<HandshakeData>().ok());
+        let (protocol, name) = data
+            .map(|data| (data.protocol, data.server_name))
+            .unwrap_or_default();
         let peer = Peer::new(connection)?;
-        if protocol.as_deref() == Some(ALPN_PAIR) {
-            return Ok(Accepted::Joiner(peer));
-        }
-        if protocol.as_deref() == Some(ALPN_MEMBER) && self.members.contains(&peer.id) {
-            return Ok(Accepted::Member(peer.trusted()));
+        // It may have been closed since the handshake began.
+        if let Some(seat) = self.seats.find(name.as_deref()) {
+            let endpoint = seat.number;
+            if protocol.as_deref() == Some(ALPN_PAIR) {
+                let accepted = Accepted::Joiner(peer);
+                return Ok(Arrival { endpoint, accepted });
+            }
+            if protocol.as_deref() == Some(ALPN_MEMBER) && seat.members.contains(&peer.id) {
+                let accepted = Accepted::Member(peer.trusted());
+                return Ok(Arrival { endpoint, accepted });
+            }
         }
         peer.connection.close(CLOSE_NOT_MEMBER.into(), b"");
         Err(NetError::NotMember)
@@ -166,39 +185,46 @@ pub enum Sending {
     Fast,
 }
 
-pub struct Endpoint {
+/// The UDP port that all endpoints of a machine share.
+pub struct Port {
     inner: quinn::Endpoint,
-    key: MachineKey,
     provider: Arc<CryptoProvider>,
     /// For connections that this side opens.
     transport: Mutex<Arc<TransportConfig>>,
-    members: Arc<dyn Members>,
+    seats: Arc<Seats>,
 }
 
-impl Endpoint {
+impl Port {
     /// Must be called within a Tokio runtime.
-    pub fn bind(
-        address: SocketAddr,
-        key: MachineKey,
-        members: Arc<dyn Members>,
-    ) -> Result<Self, NetError> {
+    pub fn bind(address: SocketAddr) -> Result<Arc<Self>, NetError> {
         let provider = Arc::new(rustls::crypto::aws_lc_rs::default_provider());
+        let seats = Arc::new(Seats::default());
         let sending = Sending::default();
-        let server = server_config(&key, &provider, Arc::new(transport(sending)))?;
+        let server = server_config(&seats, &provider, Arc::new(transport(sending)))?;
         let inner = quinn::Endpoint::server(server, address)
             .map_err(|error| NetError::Bind(format!("{address}: {error}")))?;
-        Ok(Self {
+        Ok(Arc::new(Self {
             inner,
-            key,
             provider,
             transport: Mutex::new(Arc::new(dialling(sending))),
-            members,
-        })
+            seats,
+        }))
+    }
+
+    /// Lets one more session use this port. The first one also gets the
+    /// connections of machines that know only one.
+    pub fn open(self: &Arc<Self>, key: MachineKey, members: Arc<dyn Members>) -> Endpoint {
+        Endpoint {
+            number: self.seats.add(key.certified(), members),
+            port: self.clone(),
+            key,
+        }
     }
 
     /// Applies to connections made from now on.
     pub fn set_sending(&self, sending: Sending) -> Result<(), NetError> {
-        let server = server_config(&self.key, &self.provider, Arc::new(transport(sending)))?;
+        let transport = Arc::new(transport(sending));
+        let server = server_config(&self.seats, &self.provider, transport)?;
         self.inner.set_server_config(Some(server));
         *self.transport() = Arc::new(dialling(sending));
         Ok(())
@@ -216,36 +242,88 @@ impl Endpoint {
             .map_err(|error| NetError::Bind(error.to_string()))
     }
 
-    /// Returns `None` once the endpoint is closed.
+    /// Returns `None` once the port is closed.
     pub async fn accept(&self) -> Option<Handshake> {
         Some(Handshake {
             incoming: self.inner.accept().await?,
-            members: self.members.clone(),
+            seats: self.seats.clone(),
         })
     }
 
+    /// Closes every connection and waits for peers to be told.
+    pub async fn close(&self) {
+        self.inner.close(VarInt::from_u32(0), b"");
+        self.inner.wait_idle().await;
+    }
+}
+
+/// One session's use of the port, with its own key.
+pub struct Endpoint {
+    port: Arc<Port>,
+    number: u64,
+    key: MachineKey,
+}
+
+impl Drop for Endpoint {
+    fn drop(&mut self) {
+        self.port.seats.remove(self.number);
+    }
+}
+
+impl Endpoint {
+    /// Tells this endpoint apart from others on the same port.
+    pub fn number(&self) -> u64 {
+        self.number
+    }
+
+    pub fn port(&self) -> &Arc<Port> {
+        &self.port
+    }
+
+    /// Which session others reach here from now on.
+    pub fn serve(&self, session: Option<&[u8; 16]>) {
+        let name = session.map(seats::name);
+        self.port.seats.rename(self.number, name);
+    }
+
     /// Connects to an enrolled machine and checks that it is that machine.
-    pub async fn connect(&self, address: SocketAddr, id: MachineId) -> Result<Peer, NetError> {
-        let peer = self.dial(address, ALPN_MEMBER, Some(id)).await?;
+    pub async fn connect(
+        &self,
+        address: SocketAddr,
+        session: &[u8; 16],
+        id: MachineId,
+    ) -> Result<Peer, NetError> {
+        let name = seats::name(session);
+        let peer = self.dial(address, &name, ALPN_MEMBER, Some(id)).await?;
         Ok(peer.trusted())
     }
 
-    /// Connects to a machine not yet trusted, for password pairing only.
-    pub async fn connect_to_pair(&self, address: SocketAddr) -> Result<Peer, NetError> {
-        self.dial(address, ALPN_PAIR, None).await
+    /// Connects to a machine not yet trusted, for password pairing only. Without
+    /// a session it gets to the first one there.
+    pub async fn connect_to_pair(
+        &self,
+        address: SocketAddr,
+        session: Option<&[u8; 16]>,
+    ) -> Result<Peer, NetError> {
+        let name = session.map_or_else(|| FIRST.to_owned(), seats::name);
+        self.dial(address, &name, ALPN_PAIR, None).await
     }
 
     async fn dial(
         &self,
         address: SocketAddr,
+        name: &str,
         alpn: &[u8],
         expected: Option<MachineId>,
     ) -> Result<Peer, NetError> {
-        let mut tls = rustls::ClientConfig::builder_with_provider(self.provider.clone())
+        let mut tls = rustls::ClientConfig::builder_with_provider(self.port.provider.clone())
             .with_protocol_versions(&[&TLS13])
             .map_err(|_| NetError::InvalidKey)?
             .dangerous()
-            .with_custom_certificate_verifier(KeyVerifier::new(self.provider.clone(), expected))
+            .with_custom_certificate_verifier(KeyVerifier::new(
+                self.port.provider.clone(),
+                expected,
+            ))
             .with_client_cert_resolver(Arc::new(AlwaysResolvesClientRawPublicKeys::new(
                 self.key.certified(),
             )));
@@ -253,10 +331,11 @@ impl Endpoint {
         tls.resumption = Resumption::disabled();
         let crypto = QuicClientConfig::try_from(tls).map_err(|_| NetError::InvalidKey)?;
         let mut config = quinn::ClientConfig::new(Arc::new(crypto));
-        config.transport_config(self.transport().clone());
+        config.transport_config(self.port.transport().clone());
         let connection = self
+            .port
             .inner
-            .connect_with(config, address, "murmur")
+            .connect_with(config, address, name)
             .map_err(|error| NetError::Lost(error.to_string()))?
             .await
             .map_err(|error| match error {
@@ -268,16 +347,10 @@ impl Endpoint {
             })?;
         Peer::new(connection)
     }
-
-    /// Closes every connection and waits for peers to be told.
-    pub async fn close(&self) {
-        self.inner.close(VarInt::from_u32(0), b"");
-        self.inner.wait_idle().await;
-    }
 }
 
 fn server_config(
-    key: &MachineKey,
+    seats: &Arc<Seats>,
     provider: &Arc<CryptoProvider>,
     transport: Arc<TransportConfig>,
 ) -> Result<quinn::ServerConfig, NetError> {
@@ -285,9 +358,7 @@ fn server_config(
         .with_protocol_versions(&[&TLS13])
         .map_err(|_| NetError::InvalidKey)?
         .with_client_cert_verifier(KeyVerifier::new(provider.clone(), None))
-        .with_cert_resolver(Arc::new(AlwaysResolvesServerRawPublicKeys::new(
-            key.certified(),
-        )));
+        .with_cert_resolver(seats.clone());
     tls.alpn_protocols = vec![ALPN_MEMBER.to_vec(), ALPN_PAIR.to_vec()];
     tls.send_tls13_tickets = 0;
     let crypto = QuicServerConfig::try_from(tls).map_err(|_| NetError::InvalidKey)?;

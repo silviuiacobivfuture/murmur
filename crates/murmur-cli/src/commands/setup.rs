@@ -150,13 +150,13 @@ fn check_same(args: &args::Setup, current: &Label) -> Result<(), CliError> {
 async fn enroll(env: &mut Env, daemon: &mut Daemon, args: &args::Setup) -> Result<bool, CliError> {
     if let Some(name) = &args.create {
         let name = name.parse()?;
-        create(env, daemon, &name, args).await?;
+        create(env, daemon, &name, &args.entry, false).await?;
         return Ok(true);
     }
     if args.join.is_some() || args.through.is_some() {
         let (name, through) = (args.join.as_deref(), args.through.as_deref());
         let choice = session::find(env, daemon, name, through).await?;
-        session::enter(env, daemon, &choice, &args.entry).await?;
+        session::enter(env, daemon, &choice, &args.entry, false).await?;
         return Ok(false);
     }
     if !env.can_ask() {
@@ -171,7 +171,7 @@ async fn enroll(env: &mut Env, daemon: &mut Daemon, args: &args::Setup) -> Resul
          name and a password, and the others join it with that password.",
     );
     if let Some(choice) = look::choose(env, daemon).await? {
-        session::enter(env, daemon, &choice, &args.entry).await?;
+        session::enter(env, daemon, &choice, &args.entry, false).await?;
         return Ok(false);
     }
     let default = "home".parse().ok();
@@ -182,18 +182,19 @@ async fn enroll(env: &mut Env, daemon: &mut Daemon, args: &args::Setup) -> Resul
         "a session name",
         "--create <name>",
     )?;
-    create(env, daemon, &name, args).await?;
+    create(env, daemon, &name, &args.entry, false).await?;
     Ok(true)
 }
 
-async fn create(
+pub async fn create(
     env: &mut Env,
     daemon: &mut Daemon,
     name: &Label,
-    args: &args::Setup,
+    entry: &args::Entry,
+    another: bool,
 ) -> Result<(), CliError> {
-    let machine = session::choose_machine(env, args.entry.machine.as_deref(), &[]).await?;
-    let from_stdin = args.entry.password_stdin;
+    let machine = session::choose_machine(env, entry.machine.as_deref(), &[]).await?;
+    let from_stdin = entry.password_stdin;
     if !from_stdin {
         env.note(
             "\nChoose the session's password. You type it once on each machine that joins, and \
@@ -208,6 +209,7 @@ async fn create(
             session: name.clone(),
             machine: machine.clone(),
             password,
+            another,
         };
         match daemon.perform(env, &request).await {
             Err(CliError::Client(ClientError::Refused(failure)))

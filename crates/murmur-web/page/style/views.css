@@ -49,6 +49,13 @@ pre {
 .approval > .line:last-child { margin-top: 4px; }
 #conversations .tall { margin-right: 0; }
 .member { min-height: 40px; }
+.theirs { min-height: 32px; }
+.place { gap: 4px; }
+.joining { display: flex; flex: 0 1 auto; flex-direction: column; gap: 4px; min-height: 0; overflow-y: auto; }
+.joining > * { flex: none; }
+.joining + .long { min-height: 116px; }
+.joining > .line { align-items: flex-start; }
+.joining .line > .grow { padding-top: 6px; }
 .tall-line { min-height: 32px; }
 .fact { align-items: baseline; }
 .fact > .medium { flex: none; width: 60px; }

@@ -6,12 +6,15 @@
 #[path = "../common/mod.rs"]
 mod common;
 
+mod clipboard;
 mod daemons;
 mod files;
 mod fleet;
+mod humans;
 mod nets;
 mod removal;
 mod secrets;
+mod sessions;
 mod setup;
 mod steering;
 mod storage;

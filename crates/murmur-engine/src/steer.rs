@@ -66,9 +66,10 @@ impl Engine {
         let open = self.messages.questions().filter(|id| {
             self.members.counts(*id)
                 && self.members.contains(id.author)
-                && !self
-                    .history
-                    .is_replied_by(*id, |reply| self.messages.is_from_user(reply))
+                && self.is_same_human(id.author)
+                && !self.history.is_replied_by(*id, |reply| {
+                    self.is_same_human(reply.author) && self.messages.is_from_user(reply)
+                })
         });
         // One that cannot be read now is shown again later.
         self.items(open.collect()).unwrap_or_default()
@@ -149,7 +150,10 @@ impl Engine {
     /// Makes an agent on any machine the orchestrator instead of the present one.
     pub fn set_orchestrator(&mut self, agent: &Address, now: u64) -> Result<(), EngineError> {
         self.require_agent(agent)?;
+        self.require_owner()?;
         let machine = self.require_machine(&agent.machine)?;
+        // It speaks for the owner, so it is one of theirs.
+        self.require_same_human(machine)?;
         if self.orchestrator().as_ref() != Some(agent) {
             self.choose(machine, agent.agent.clone(), now)?;
         }
@@ -170,6 +174,9 @@ impl Engine {
         new: &Label,
         now: u64,
     ) -> Result<(), EngineError> {
+        if !self.is_owners() {
+            return Ok(());
+        }
         let own = self.id();
         let was_this = self
             .orchestrator

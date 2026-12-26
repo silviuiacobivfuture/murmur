@@ -11,7 +11,7 @@ use std::{
 };
 
 use murmur_core::{MachineId, Popups, Timestamp};
-use murmur_desktop::notify::{Channel, CursorMode, Decision, Notifier, Options};
+use murmur_desktop::notify::{Channel, CursorMode, Decision, Notifier, Options, Subject};
 use murmur_proto::{Activity, EntryId, Event, Item, Message, Sender, Status};
 use zbus::{Connection, OwnedVariant, block_on, connection};
 
@@ -122,6 +122,7 @@ fn approval(sequence: u64) -> (EntryId, Activity) {
         event: Event::Message(message),
         state: None,
         reason: None,
+        other_human: None,
     };
     (id, Activity::ApprovalNeeded(item))
 }
@@ -204,18 +205,24 @@ fn approvals_are_asked_answered_and_withdrawn() {
     click(&service, 99, "allow");
     click(&service, 1, "allow");
     let decision = answered.recv_timeout(wait).unwrap();
-    assert_eq!((decision.message, decision.allow), (first, true));
+    assert_eq!(
+        (decision.subject, decision.allow),
+        (Subject::Message(first), true)
+    );
 
     let (second, activity) = approval(2);
     notifier.notify(&activity).unwrap();
     click(&service, 2, "deny");
     let decision = answered.recv_timeout(wait).unwrap();
-    assert_eq!((decision.message, decision.allow), (second, false));
+    assert_eq!(
+        (decision.subject, decision.allow),
+        (Subject::Message(second), false)
+    );
 
     // Answered elsewhere: it is withdrawn, and a late click does nothing.
     let (third, activity) = approval(3);
     notifier.notify(&activity).unwrap();
-    notifier.answered(&third);
+    notifier.answered(Subject::Message(third));
     assert_eq!(log.lock().unwrap().closed, [3]);
     click(&service, 3, "allow");
     assert!(answered.recv_timeout(Duration::from_millis(300)).is_err());

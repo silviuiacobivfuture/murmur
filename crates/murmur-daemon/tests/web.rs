@@ -118,3 +118,70 @@ async fn a_paired_phone_controls_the_session_until_revoked() {
     assert!(machine.status().await.web.is_none());
     assert!(TcpStream::connect(&second).await.is_err());
 }
+
+/// Pairing a phone needed the PIN of the first session, and of no other.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_phone_sees_every_session_but_each_keeps_its_own_pin() {
+    let machine = Machine::start(&Addresses::default()).await;
+    machine.create("alpha").await;
+    let another = Request::CreateSession {
+        session: "office".parse().unwrap(),
+        machine: "alpha".parse().unwrap(),
+        password: Secret("staple battery horse".into()),
+        another: true,
+    };
+    let mut office = machine.client().await;
+    office.request(&another).await.unwrap();
+    let session = "office".into();
+    office.request(&Request::Select { session }).await.unwrap();
+    let new = Some(Secret("4071".into()));
+    let pin = Request::SetPin { current: None, new };
+    office.request(&pin).await.unwrap();
+    machine
+        .ask(Request::SetWeb { enabled: true })
+        .await
+        .unwrap();
+    let Reply::PairCode { url, .. } = machine.ask(Request::PairPhone).await.unwrap() else {
+        panic!("no code");
+    };
+    let host = page(&machine).await;
+    let code = url.split_once("#pair=").unwrap().1;
+    let body = format!(r#"{{"code":"{code}","name":"pixel"}}"#);
+    let (_, answer) = http(&host, "POST", "/api/pair", "", &body).await;
+    let cookie = answer
+        .lines()
+        .find_map(|line| line.strip_prefix("set-cookie: "))
+        .and_then(|cookie| cookie.split(';').next())
+        .unwrap()
+        .to_owned();
+    let sessions = machine.status().await.sessions;
+    let id = |name: &str| {
+        let found = sessions.iter().find(|s| s.name.as_str() == name);
+        found.unwrap().id.clone()
+    };
+    let post = async |session: &str, path: &str, body: &str| {
+        let path = format!("/api/{}/{path}", id(session));
+        http(&host, "POST", &path, &cookie, body).await
+    };
+    let auto = r#"{"scope":{"machine":"alpha"},"policy":"auto"}"#;
+    assert_eq!(post("home", "policy", auto).await.0, 204);
+    // More often than a wrong PIN would be allowed.
+    for _ in 0..8 {
+        let (status, answer) = post("office", "policy", auto).await;
+        assert_eq!(status, 409, "{answer}");
+        assert!(answer.contains("control.locked"), "{answer}");
+    }
+    let (status, answer) = post("office", "unlock", r#"{"pin":"4071"}"#).await;
+    assert_eq!(status, 204, "{answer}");
+    let (status, answer) = post("office", "policy", auto).await;
+    assert_eq!(status, 204, "{answer}");
+    let (_, answer) = http(
+        &host,
+        "GET",
+        &format!("/api/{}/status", id("office")),
+        &cookie,
+        "",
+    )
+    .await;
+    assert!(answer.contains(r#""unlocked":true"#), "{answer}");
+}

@@ -8,7 +8,7 @@ async function saveFile(file) {
   const name = oneLine(file.name, 80);
   const link = document.createElement('a');
   link.download = clean(file.name);
-  link.href = `/api/file/${hex(file.hash)}`;
+  link.href = apiPath(`file/${hex(file.hash)}`);
   if (file.size > SMALL) {
     link.click();
     addDone(`Saving ${name} with the browser`);
@@ -88,7 +88,7 @@ function watchDrag() {
     if (!hasFiles(event)) return;
     event.preventDefault();
     clearTimeout(leaving);
-    const able = state.phase === 'ready' && state.status.session && !state.overlay;
+    const able = state.phase === 'ready' && state.status && state.status.session && !state.overlay;
     event.dataTransfer.dropEffect = able ? 'copy' : 'none';
     const over = event.target.closest && event.target.closest('[data-drop]');
     const target = over ? over.getAttribute('data-drop') : null;

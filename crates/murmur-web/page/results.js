@@ -21,13 +21,14 @@ async function act(action, again) {
     succeeded(action, reply);
   } catch (failure) {
     pending.delete(id);
-    // A PIN is never kept to be sent again.
-    const repeat = !again && !['unlock', 'pin', 'net'].includes(action.kind);
+    // A secret is never kept to be sent again.
+    const repeat = !again && !['unlock', 'pin', 'net', 'invite', 'accept'].includes(action.kind);
     if (failure.code === LOCKED && repeat) {
       state.unlocked = false;
       holdForPin(action);
     } else refused(action, failure);
   }
+  showEntered();
   await load();
   draw();
 }
@@ -57,6 +58,14 @@ function refused(action, failure) {
     if (overlay && overlay.kind === 'pair') Object.assign(overlay, { failure, waiting: false });
     return;
   }
+  if (action.kind === 'invite' && overlay && overlay.kind === 'invite') {
+    refuseInvite(overlay, failure);
+    return;
+  }
+  if (action.kind === 'accept' && overlay && overlay.kind === 'accept') {
+    refuseAccept(overlay, failure);
+    return;
+  }
   if (['unlock', 'pin'].includes(action.kind) && overlay && overlay.kind === 'pin') {
     refusePin(overlay, failure);
     return;
@@ -79,6 +88,11 @@ function succeeded(action, reply) {
   if (action.kind === 'unlock' || action.kind === 'pin') {
     state.unlocked = action.pin !== 'remove';
     acceptPin();
+  }
+  if (action.kind === 'invite') showInvitation(action.human, reply);
+  if (action.kind === 'accept') {
+    if (state.overlay && state.overlay.kind === 'accept') state.overlay = null;
+    here.entered = reply.session;
   }
   if (action.kind === 'limits' || action.kind === 'space') loadStorage();
   if (action.kind === 'net') {

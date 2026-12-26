@@ -1,0 +1,171 @@
+//! There is one window. Whoever wants to open another asks the one that is open
+//! to come to the front, or to go away.
+
+use std::{
+    path::{Path, PathBuf},
+    sync::mpsc,
+    time::Duration,
+};
+
+use eframe::egui::{self, ViewportCommand};
+use murmur_client::{ClientError, Lines, Listener};
+use serde::{Deserialize, Serialize};
+use tokio::{sync::oneshot, time::timeout};
+
+/// How long the window may take to answer. It draws no frames while it is
+/// covered on some desktops.
+const PATIENCE: Duration = Duration::from_secs(1);
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Wish {
+    /// To the front.
+    Show,
+    /// Away if it is in front, else to the front.
+    Toggle,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Reply {
+    Shown,
+    Hidden,
+    /// It closes, since this desktop lets no program come to the front by
+    /// itself. A new window does.
+    OpenAnother,
+}
+
+/// Beside the daemon's own address.
+fn address(socket: &Path) -> PathBuf {
+    let name = socket.file_stem().unwrap_or_default().to_string_lossy();
+    socket.with_file_name(format!("{name}-window"))
+}
+
+fn runtime() -> std::io::Result<tokio::runtime::Runtime> {
+    let mut runtime = tokio::runtime::Builder::new_current_thread();
+    runtime.enable_all().build()
+}
+
+/// Asks the open window. `None` if none answers.
+pub fn ask(socket: &Path, wish: Wish) -> Option<Reply> {
+    let socket = socket.to_owned();
+    // The caller may be in a runtime already, which allows no second one.
+    let asking = std::thread::spawn(move || ask_here(&socket, wish));
+    asking.join().ok()?
+}
+
+fn ask_here(socket: &Path, wish: Wish) -> Option<Reply> {
+    let asked = async {
+        let stream = murmur_client::connect(&address(socket)).await?;
+        let mut lines = Lines::new(stream);
+        lines.write(&wish).await?;
+        lines.read().await
+    };
+    let answer = runtime()
+        .ok()?
+        .block_on(async { timeout(2 * PATIENCE, asked).await });
+    answer.ok()?.ok()?
+}
+
+/// The window's side: wishes and where to answer them.
+pub struct Wishes(mpsc::Receiver<(Wish, oneshot::Sender<Reply>)>);
+
+impl Wishes {
+    /// Without this, a second launch says that the window is already open.
+    pub fn listen(socket: &Path, ctx: egui::Context) -> Self {
+        let (send, receive) = mpsc::channel();
+        let address = address(socket);
+        std::thread::spawn(move || {
+            let Ok(runtime) = runtime() else { return };
+            let _ = runtime.block_on(serve(&address, &send, &ctx));
+        });
+        Self(receive)
+    }
+
+    /// Call it in each frame.
+    pub fn grant(&self, ctx: &egui::Context, can_raise: bool) {
+        while let Ok((wish, answer)) = self.0.try_recv() {
+            let in_front = ctx.input(|input| input.viewport().focused == Some(true));
+            let reply = decide(wish, in_front, can_raise);
+            if reply == Reply::Shown {
+                ctx.send_viewport_cmd(ViewportCommand::Minimized(false));
+                ctx.send_viewport_cmd(ViewportCommand::Focus);
+            } else {
+                ctx.send_viewport_cmd(ViewportCommand::Close);
+            }
+            let _ = answer.send(reply);
+        }
+    }
+}
+
+fn decide(wish: Wish, in_front: bool, can_raise: bool) -> Reply {
+    match (wish, in_front) {
+        (Wish::Toggle, true) => Reply::Hidden,
+        (Wish::Show, true) => Reply::Shown,
+        (_, false) if can_raise => Reply::Shown,
+        (_, false) => Reply::OpenAnother,
+    }
+}
+
+async fn serve(
+    address: &Path,
+    wishes: &mpsc::Sender<(Wish, oneshot::Sender<Reply>)>,
+    ctx: &egui::Context,
+) -> Result<(), ClientError> {
+    let mut listener = Listener::bind(address).await?;
+    loop {
+        let mut lines = Lines::new(listener.accept().await?);
+        let Ok(Ok(Some(wish))) = timeout(PATIENCE, lines.read::<Wish>()).await else {
+            continue;
+        };
+        let (answer, answered) = oneshot::channel();
+        if wishes.send((wish, answer)).is_err() {
+            return Ok(());
+        }
+        ctx.request_repaint();
+        if let Ok(Ok(reply)) = timeout(PATIENCE, answered).await {
+            let _ = lines.write(&reply).await;
+        } else {
+            // Covered, and not even told to draw. Everything is with the daemon.
+            let _ = lines.write(&Reply::OpenAnother).await;
+            std::process::exit(0);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_shortcut_shows_and_hides() {
+        assert_eq!(decide(Wish::Toggle, true, true), Reply::Hidden);
+        assert_eq!(decide(Wish::Toggle, false, true), Reply::Shown);
+        assert_eq!(decide(Wish::Toggle, false, false), Reply::OpenAnother);
+        // A click on a notification never hides it.
+        assert_eq!(decide(Wish::Show, true, false), Reply::Shown);
+    }
+
+    #[test]
+    fn a_second_launch_reaches_the_open_window() {
+        let folder = tempfile::tempdir().unwrap();
+        let socket = if cfg!(windows) {
+            PathBuf::from(format!(r"\\.\pipe\murmur-test-{}", std::process::id()))
+        } else {
+            folder.path().join("run/daemon.sock")
+        };
+        assert_eq!(ask(&socket, Wish::Show), None);
+        let ctx = egui::Context::default();
+        let wishes = Wishes::listen(&socket, ctx.clone());
+        let asking = std::thread::spawn(move || {
+            // The other thread may not listen yet.
+            (0..100).find_map(|_| {
+                std::thread::sleep(Duration::from_millis(20));
+                ask(&socket, Wish::Toggle)
+            })
+        });
+        while !asking.is_finished() {
+            wishes.grant(&ctx, true);
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        assert_eq!(asking.join().unwrap(), Some(Reply::Shown));
+    }
+}

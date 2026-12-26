@@ -4,7 +4,7 @@ use std::time::Duration;
 
 use murmur_client::Client;
 use murmur_core::Label;
-use murmur_proto::Request;
+use murmur_proto::{Request, Status};
 
 use crate::{
     AgentError, Context, Output,
@@ -20,6 +20,10 @@ const LIMIT: Duration = Duration::from_secs(10);
 #[derive(Debug, PartialEq, Eq)]
 enum Action {
     Enable(Option<Label>),
+    /// In this session. An agent that is in another one stays there.
+    In(String, Option<Label>),
+    /// To this session, out of the one it is in.
+    Move(String),
     Disable,
     Status,
 }
@@ -30,6 +34,11 @@ fn parse(arguments: &str) -> Result<Action, AgentError> {
         [] | ["on" | "enable"] => Action::Enable(None),
         ["off" | "disable"] => Action::Disable,
         ["status"] => Action::Status,
+        // Without a session these would make an agent of that name.
+        ["in" | "move"] => return Err(AgentError::UnknownSkillOption(arguments.trim().into())),
+        ["in", session] => Action::In((*session).into(), None),
+        ["in", session, name] => Action::In((*session).into(), Some(name.parse()?)),
+        ["move", session] => Action::Move((*session).into()),
         ["on" | "enable", name] | [name] => Action::Enable(Some(name.parse()?)),
         _ => return Err(AgentError::UnknownSkillOption(arguments.trim().into())),
     })
@@ -40,7 +49,7 @@ pub fn is_about_instance(words: &str) -> bool {
     let first = words.split_whitespace().next();
     matches!(
         first,
-        None | Some("on" | "off" | "enable" | "disable" | "status")
+        None | Some("on" | "off" | "enable" | "disable" | "status" | "in" | "move")
     )
 }
 
@@ -57,6 +66,26 @@ pub async fn run_skill(arguments: &str, context: &Context) -> Output {
     }
 }
 
+async fn enabled(
+    client: &mut Client,
+    session: &str,
+    name: Option<Label>,
+    title: Option<&str>,
+    context: &Context,
+    is_moved: bool,
+) -> Result<String, AgentError> {
+    let me = enable(client, session, name, title, &context.folder, is_moved).await?;
+    let note = Note {
+        claude_session: session.into(),
+        title: title.map(Into::into),
+    };
+    instances::write(context, &note);
+    let done = if is_moved { "Moved" } else { "Enabled" };
+    Ok(format!(
+        "{done}. This Claude instance is {me} until it is disabled or renamed."
+    ))
+}
+
 async fn act(arguments: &str, context: &Context) -> Result<String, AgentError> {
     let action = parse(arguments)?;
     let note = instances::read(context);
@@ -71,18 +100,16 @@ async fn act(arguments: &str, context: &Context) -> Result<String, AgentError> {
         .and_then(|note| note.title);
     let mut client = Client::connect(&context.socket).await?;
     let title = title.as_deref();
+    let is_moved = matches!(action, Action::Move(_));
+    if let Action::In(session, _) | Action::Move(session) = &action {
+        let session = session.clone();
+        client.request(&Request::Select { session }).await?;
+    }
     let headline = match action {
-        Action::Enable(name) => {
-            let me = enable(&mut client, &session, name, title, &context.folder).await?;
-            instances::write(
-                context,
-                &Note {
-                    claude_session: session.clone(),
-                    title: title.map(Into::into),
-                },
-            );
-            format!("Enabled. This Claude instance is {me} until it is disabled or renamed.")
+        Action::Enable(name) | Action::In(_, name) => {
+            enabled(&mut client, &session, name, title, context, is_moved).await?
         }
+        Action::Move(_) => enabled(&mut client, &session, None, title, context, is_moved).await?,
         Action::Disable => {
             let request = Request::DisableAgent {
                 claude_session: session.clone(),
@@ -111,10 +138,28 @@ async fn act(arguments: &str, context: &Context) -> Result<String, AgentError> {
         "{headline}\n\n{}",
         overview(&status, me.as_ref(), text::now())
     );
+    if status.sessions.len() > 1 {
+        text += &sessions(&status);
+    }
     if let Some(me) = &me {
         text += &format!("\n{}\n", teammates(&status, me));
     }
     Ok(text)
+}
+
+/// The others this machine is in, since an agent is in only one.
+fn sessions(status: &Status) -> String {
+    let mut out = String::from("\nSessions of this machine\n");
+    for session in &status.sessions {
+        let owner = match (session.is_own, &session.owner) {
+            (true, _) => "of your Human".into(),
+            (false, Some(owner)) => format!("of {owner}, who invited your Human"),
+            (false, None) => "of another Human".into(),
+        };
+        let here = if session.is_shown { ", this one" } else { "" };
+        out += &format!("  {}: {owner}{here}\n", session.name);
+    }
+    out + "The Human can type `/murmur move <session>` here to move this instance.\n"
 }
 
 #[cfg(test)]
@@ -131,10 +176,13 @@ mod tests {
             ("status", Action::Status),
             ("build-box", name("build-box")),
             ("on status", name("status")),
+            ("in work", Action::In("work".into(), None)),
+            ("in work me", Action::In("work".into(), "me".parse().ok())),
+            ("move work", Action::Move("work".into())),
         ] {
             assert_eq!(parse(typed), Ok(action), "{typed:?}");
         }
-        for typed in ["Build", "a b", "off now", "$(id)"] {
+        for typed in ["Build", "a b", "move", "move a b", "off now", "$(id)"] {
             assert!(parse(typed).is_err(), "{typed:?}");
         }
     }

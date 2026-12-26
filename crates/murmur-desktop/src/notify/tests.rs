@@ -2,8 +2,8 @@ use std::sync::Mutex;
 
 use murmur_core::{Label, MachineId, Policy, Timestamp};
 use murmur_proto::{
-    AgentInfo, AgentStatus, Direction, Event, Failure, Item, MachineInfo, Message, Moving, Sender,
-    Transfer,
+    AgentInfo, AgentStatus, Direction, EntryId, Event, Failure, Item, MachineInfo, Message, Moving,
+    Sender, Transfer,
 };
 
 use super::*;
@@ -14,7 +14,7 @@ use crate::bar::Bar;
 struct Log {
     badge: Vec<String>,
     system: Vec<Notice>,
-    closed: Vec<EntryId>,
+    closed: Vec<Subject>,
     badge_fails: bool,
     system_fails: bool,
     dunst_paused: bool,
@@ -65,8 +65,8 @@ impl SystemChannel for Fake {
         self.log().system.push(notice.clone());
         Ok(())
     }
-    fn close(&mut self, message: &EntryId) {
-        self.log().closed.push(*message);
+    fn close(&mut self, subject: Subject) {
+        self.log().closed.push(subject);
     }
     fn check(&mut self) -> Result<(), DesktopError> {
         self.check_system()
@@ -138,6 +138,7 @@ fn item() -> Item {
         }),
         state: None,
         reason: None,
+        other_human: None,
     }
 }
 
@@ -159,6 +160,8 @@ fn machine(id: u8, name: &str, agent: &str, title: &str) -> MachineInfo {
             since: 0,
         }],
         facts: None,
+        human: None,
+        is_foreign: false,
     }
 }
 
@@ -183,6 +186,10 @@ fn status() -> Status {
         fast_sending: false,
         net: None,
         visits: Vec::new(),
+        sessions: Vec::new(),
+        humans: vec![],
+        invitations: vec![],
+        paste: None,
     }
 }
 
@@ -239,7 +246,7 @@ fn approvals_always_use_a_system_notification() {
     let (text, how) = notice.body.split_once('\n').unwrap();
     assert_eq!(text, "please [2J look <b>here</b>");
     assert!(how.contains("Not delivered yet"));
-    assert_eq!(notice.approval, Some(ID));
+    assert_eq!(notice.approval, Some(Subject::Message(ID)));
     assert_eq!(s.fake.log().badge, ["approve laptop"]);
 
     s.notifier.set_paused(true);
@@ -253,8 +260,8 @@ fn approvals_always_use_a_system_notification() {
     let lines = take_pending(s.folder.path()).unwrap();
     assert!(!lines[0].contains("please"), "{lines:?}");
 
-    s.notifier.answered(&ID);
-    assert_eq!(s.fake.log().closed, [ID]);
+    s.notifier.answered(Subject::Message(ID));
+    assert_eq!(s.fake.log().closed, [Subject::Message(ID)]);
 }
 
 #[test]

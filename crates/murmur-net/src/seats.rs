@@ -1,0 +1,96 @@
+//! The sessions that one machine takes part in, behind the same port.
+//!
+//! The name in the TLS handshake says which session a connection is for. It is
+//! derived from the session's ID and does not reveal it. Each session has its own
+//! key, so its members cannot tell which others this machine is in.
+
+use std::sync::{Arc, PoisonError, RwLock};
+
+use aws_lc_rs::digest::{SHA256, digest};
+use rustls::{
+    server::{ClientHello, ResolvesServerCert},
+    sign::CertifiedKey,
+};
+
+use crate::Members;
+
+/// What versions that know of only one session ask for.
+pub(crate) const FIRST: &str = "murmur";
+
+/// The name under which a session is reached.
+pub(crate) fn name(session: &[u8; 16]) -> String {
+    let hash = digest(
+        &SHA256,
+        &[b"murmur session name".as_slice(), session].concat(),
+    );
+    let hash = hash.as_ref().iter().take(16);
+    std::iter::once("s".to_owned())
+        .chain(hash.map(|byte| format!("{byte:02x}")))
+        .collect()
+}
+
+#[derive(Clone)]
+pub(crate) struct Seat {
+    pub(crate) number: u64,
+    /// `None` while it has no session.
+    pub(crate) name: Option<String>,
+    pub(crate) key: Arc<CertifiedKey>,
+    pub(crate) members: Arc<dyn Members>,
+}
+
+/// The first one also answers those that name no session.
+#[derive(Default)]
+pub(crate) struct Seats(RwLock<Vec<Seat>>);
+
+impl std::fmt::Debug for Seats {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("Seats")
+    }
+}
+
+impl Seats {
+    pub(crate) fn add(&self, key: Arc<CertifiedKey>, members: Arc<dyn Members>) -> u64 {
+        let mut seats = self.0.write().unwrap_or_else(PoisonError::into_inner);
+        let number = seats.iter().map(|seat| seat.number + 1).max().unwrap_or(0);
+        seats.push(Seat {
+            number,
+            name: None,
+            key,
+            members,
+        });
+        number
+    }
+
+    pub(crate) fn rename(&self, number: u64, name: Option<String>) {
+        let mut seats = self.0.write().unwrap_or_else(PoisonError::into_inner);
+        if let Some(seat) = seats.iter_mut().find(|seat| seat.number == number) {
+            seat.name = name;
+        }
+    }
+
+    pub(crate) fn remove(&self, number: u64) {
+        let mut seats = self.0.write().unwrap_or_else(PoisonError::into_inner);
+        seats.retain(|seat| seat.number != number);
+    }
+
+    pub(crate) fn find(&self, name: Option<&str>) -> Option<Seat> {
+        let seats = self.0.read().unwrap_or_else(PoisonError::into_inner);
+        let found = match name {
+            None | Some(FIRST) => seats.iter().min_by_key(|seat| seat.number),
+            Some(name) => seats.iter().find(|seat| seat.name.as_deref() == Some(name)),
+        };
+        found.cloned()
+    }
+}
+
+impl ResolvesServerCert for Seats {
+    /// Without a key the handshake fails, so nobody learns more than that the
+    /// session is not here.
+    fn resolve(&self, hello: ClientHello<'_>) -> Option<Arc<CertifiedKey>> {
+        self.find(hello.server_name()).map(|seat| seat.key)
+    }
+
+    fn only_raw_public_keys(&self) -> bool {
+        true
+    }
+}

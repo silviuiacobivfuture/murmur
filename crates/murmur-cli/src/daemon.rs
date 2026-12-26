@@ -31,7 +31,12 @@ pub struct Found {
 
 impl Daemon {
     pub async fn connect(env: &Env) -> Result<Self, CliError> {
-        Self::open(&env.socket).await
+        let mut daemon = Self::open(&env.socket).await?;
+        if let Some(session) = &env.session {
+            let session = session.clone();
+            daemon.send(&Request::Select { session }).await?;
+        }
+        Ok(daemon)
     }
 
     pub async fn open(socket: &Path) -> Result<Self, CliError> {
@@ -62,7 +67,7 @@ impl Daemon {
     async fn send(&mut self, request: &Request) -> Result<Reply, CliError> {
         let limit = match request {
             Request::Status | Request::History { .. } => QUICK,
-            Request::Join { .. } => JOINING,
+            Request::Join { .. } | Request::AcceptInvitation { .. } => JOINING,
             _ => SLOW,
         };
         timeout(limit, self.client.request(request))

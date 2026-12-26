@@ -24,8 +24,8 @@ const badge = (glyph, text, tone, tip = null) =>
   h('span', { class: `badge ${tone}`, 'data-tip': tip }, icon(glyph, 14, tone), h('span', { class: 'cut' }, text));
 
 // What an empty list says: what belongs here and how to get it.
-const empty = (glyph, title, help) => h('div', { key: `empty ${title}`, class: 'empty' },
-  icon(glyph, 36), h('h2', { class: 'heading' }, title), note(help));
+const empty = (glyph, title, help, ...more) => h('div', { key: `empty ${title}`, class: 'empty' },
+  icon(glyph, 36), h('h2', { class: 'heading' }, title), note(help), ...more);
 
 const waitFor = (what) => empty('HOURGLASS', what, 'This usually takes a moment.');
 

@@ -75,6 +75,7 @@ async fn every_command_has_help() {
         "web",
         "watch",
         "service",
+        "fix",
         "doctor",
         "explain",
     ] {

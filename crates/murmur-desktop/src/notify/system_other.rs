@@ -3,10 +3,9 @@
 use std::thread;
 
 use murmur_core::Popups;
-use murmur_proto::EntryId;
 use notify_rust::{Notification, NotificationResponse};
 
-use super::{Decide, Decision, Notice, OpenWindow, SystemChannel};
+use super::{Decide, Decision, Notice, OpenWindow, Subject, SystemChannel};
 use crate::DesktopError;
 
 pub(super) struct System {
@@ -31,9 +30,10 @@ impl SystemChannel for System {
                 .map(|_| ())
                 .map_err(|error| DesktopError::Notifications(error.to_string()));
         }
-        let message = notice.approval.filter(|_| popups == Popups::Buttons);
-        if message.is_some() {
-            notification.action("allow", "Allow").action("deny", "Deny");
+        let subject = notice.approval.filter(|_| popups == Popups::Buttons);
+        if let Some(subject) = subject {
+            let (yes, no) = subject.labels();
+            notification.action("allow", yes).action("deny", no);
         }
         let (decide, window) = (self.decide.clone(), self.window.clone());
         // Both systems report the answer only to whoever waits for it.
@@ -55,8 +55,8 @@ impl SystemChannel for System {
                         }
                         _ => return,
                     };
-                    if let Some(message) = message {
-                        decide(Decision { message, allow });
+                    if let Some(subject) = subject {
+                        decide(Decision { subject, allow });
                     }
                 });
             })
@@ -66,7 +66,7 @@ impl SystemChannel for System {
 
     /// Neither system lets a waiting notification be withdrawn through
     /// notify-rust. A late answer is harmless: the first one wins.
-    fn close(&mut self, _message: &EntryId) {}
+    fn close(&mut self, _subject: Subject) {}
 
     fn check(&mut self) -> Result<(), DesktopError> {
         Ok(())

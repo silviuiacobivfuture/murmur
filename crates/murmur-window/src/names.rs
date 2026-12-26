@@ -181,6 +181,8 @@ mod tests {
                     })
                     .collect(),
                 facts: None,
+                human: None,
+                is_foreign: false,
             }],
             teams: vec![],
             approvals: vec![],
@@ -195,6 +197,10 @@ mod tests {
             fast_sending: false,
             net: None,
             visits: Vec::new(),
+            sessions: Vec::new(),
+            humans: vec![],
+            invitations: vec![],
+            paste: None,
         }
     }
 

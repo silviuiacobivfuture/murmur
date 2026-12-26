@@ -50,7 +50,7 @@ fn view(engine: &Engine) -> View {
     let machines = engine.machines().into_iter();
     View {
         members: machines
-            .map(|(id, name)| format!("{:?} {name}", id.0[0]))
+            .map(|(id, name)| format!("{:?} {name} {:?}", id.0[0], engine.human_of(id)))
             .collect(),
         teams: format!("{:?}", engine.teams()),
         versions: engine.versions().clone(),
@@ -108,10 +108,18 @@ impl World {
         let engine = &mut self.engines[index];
         // Whatever a machine refuses to do is of no interest here.
         match (kind, named) {
+            // One in three is invited. Only the owner's machines can do that.
+            (2, _) if engine.is_owners() => {
+                let human = format!("human{}", self.dice.roll(1_000)).parse().unwrap();
+                let machine = key(other).id();
+                drop(engine.admit_human(human, machine, label, now));
+                self.admitted[usize::from(other) - 1] = true;
+            }
             (0..=2, _) => {
                 engine.admit(key(other).id(), label, now).unwrap();
                 self.admitted[usize::from(other) - 1] = true;
             }
+            (14, _) => engine.declare_human(now).unwrap(),
             (12, _) => {
                 let name = Some(format!("agent{}", self.dice.roll(3)).parse().unwrap());
                 let folder = "/x".as_ref();

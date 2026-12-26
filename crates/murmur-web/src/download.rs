@@ -77,6 +77,7 @@ impl Downloads {
         let request = Request::SaveFile {
             hash,
             folder: private.path().to_owned(),
+            packed: true,
         };
         let path = match daemon.ask_within(&request, COPY_PATIENCE).await? {
             Reply::Saved { path } if path.parent() == Some(private.path()) => path,

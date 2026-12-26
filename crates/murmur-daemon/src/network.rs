@@ -55,6 +55,19 @@ impl Network {
         }
     }
 
+    /// Where other machines reach this one.
+    pub(crate) async fn own_address(&self, bound: SocketAddr) -> Result<SocketAddr, DaemonError> {
+        match self {
+            Self::Tailnet { client, port } => {
+                let this = client.status().await?.this;
+                let ip = this.addresses.iter().find(|ip| ip.is_ipv4());
+                let ip = ip.or(this.addresses.first());
+                Ok((*ip.ok_or(murmur_net::NetError::Unreachable)?, *port).into())
+            }
+            Self::Fixed(_) | Self::FixedNet(..) => Ok(bound),
+        }
+    }
+
     /// Addresses of this user's other machines that are online.
     pub(crate) async fn candidates(&self) -> Result<Vec<SocketAddr>, DaemonError> {
         match self {

@@ -124,6 +124,7 @@ mod tests {
             event: Event::ClipText(n.to_string()),
             state,
             reason: None,
+            other_human: None,
         }
     }
 

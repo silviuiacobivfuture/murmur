@@ -241,6 +241,7 @@ dependencies = [
  "parking_lot",
  "percent-encoding",
  "windows-sys 0.61.2",
+ "wl-clipboard-rs",
  "x11rb 0.13.2",
 ]
 
@@ -1681,6 +1682,12 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "4bdf85a5bc8b49a7a104626cda0d7687a65acf630529b5486b88f92a0d1160c1"
 
 [[package]]
+name = "fixedbitset"
+version = "0.5.9"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "5905ec755cc8386d7928353e4d356d2be3e89e81e5ca01fe630a1ca4d08dc175"
+
+[[package]]
 name = "flate2"
 version = "1.1.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1690,6 +1697,12 @@ dependencies = [
  "miniz_oxide 0.9.1",
  "zlib-rs",
 ]
+
+[[package]]
+name = "foldhash"
+version = "0.1.5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d9c4f5dac5e15c24eb999c26181a6ca40b39fe946cbe4c263c7209467bc83af2"
 
 [[package]]
 name = "foldhash"
@@ -1943,7 +1956,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9ae2e3b09ea1cc45c994a405e4d4154901d4caa867d3e1be3a02be641f62fefa"
 dependencies = [
  "bytemuck",
- "foldhash",
+ "foldhash 0.2.0",
  "hashbrown 0.17.2",
  "log",
  "peniko",
@@ -2010,6 +2023,7 @@ dependencies = [
  "objc2-foundation 0.3.2",
  "once_cell",
  "raw-window-handle",
+ "wayland-sys",
  "windows-sys 0.52.0",
  "x11-dl",
 ]
@@ -2116,13 +2130,22 @@ dependencies = [
 
 [[package]]
 name = "hashbrown"
+version = "0.15.5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "9229cfe53dfd69f0609a49f65461bd93001ea1ef889cd5529dd176593f5338a1"
+dependencies = [
+ "foldhash 0.1.5",
+]
+
+[[package]]
+name = "hashbrown"
 version = "0.16.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "841d1cc9bed7f9236f321df977030373f4a4163ae1a7dbfe1a51a2c1a51d9100"
 dependencies = [
  "allocator-api2",
  "equivalent",
- "foldhash",
+ "foldhash 0.2.0",
 ]
 
 [[package]]
@@ -2131,7 +2154,7 @@ version = "0.17.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "735eaa21a6a5ffb2e84362faaeb90c05ba8e19797ca30428478cb6ea3a4921bc"
 dependencies = [
- "foldhash",
+ "foldhash 0.2.0",
 ]
 
 [[package]]
@@ -2697,7 +2720,7 @@ dependencies = [
 
 [[package]]
 name = "murmur"
-version = "0.1.6"
+version = "0.2.0"
 dependencies = [
  "clap",
  "murmur-agent",
@@ -2717,7 +2740,7 @@ dependencies = [
 
 [[package]]
 name = "murmur-agent"
-version = "0.1.6"
+version = "0.2.0"
 dependencies = [
  "murmur-client",
  "murmur-core",
@@ -2731,7 +2754,7 @@ dependencies = [
 
 [[package]]
 name = "murmur-cli"
-version = "0.1.6"
+version = "0.2.0"
 dependencies = [
  "clap",
  "crossterm",
@@ -2753,7 +2776,7 @@ dependencies = [
 
 [[package]]
 name = "murmur-client"
-version = "0.1.6"
+version = "0.2.0"
 dependencies = [
  "murmur-core",
  "murmur-proto",
@@ -2766,7 +2789,7 @@ dependencies = [
 
 [[package]]
 name = "murmur-core"
-version = "0.1.6"
+version = "0.2.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -2774,7 +2797,7 @@ dependencies = [
 
 [[package]]
 name = "murmur-daemon"
-version = "0.1.6"
+version = "0.2.0"
 dependencies = [
  "base64 0.22.1",
  "getrandom 0.4.4",
@@ -2798,7 +2821,7 @@ dependencies = [
 
 [[package]]
 name = "murmur-desktop"
-version = "0.1.6"
+version = "0.2.0"
 dependencies = [
  "arboard",
  "clipboard-win",
@@ -2815,6 +2838,8 @@ dependencies = [
  "serde_json",
  "tempfile",
  "tiny-skia",
+ "winit",
+ "wl-clipboard-rs",
  "x11rb 0.14.0",
  "x11rb-protocol 0.14.0",
  "zbus 6.8.0",
@@ -2822,7 +2847,7 @@ dependencies = [
 
 [[package]]
 name = "murmur-engine"
-version = "0.1.6"
+version = "0.2.0"
 dependencies = [
  "blake3",
  "murmur-core",
@@ -2837,7 +2862,7 @@ dependencies = [
 
 [[package]]
 name = "murmur-net"
-version = "0.1.6"
+version = "0.2.0"
 dependencies = [
  "aws-lc-rs",
  "murmur-core",
@@ -2850,7 +2875,7 @@ dependencies = [
 
 [[package]]
 name = "murmur-pair"
-version = "0.1.6"
+version = "0.2.0"
 dependencies = [
  "murmur-core",
  "opaque-ke",
@@ -2861,17 +2886,18 @@ dependencies = [
 
 [[package]]
 name = "murmur-proto"
-version = "0.1.6"
+version = "0.2.0"
 dependencies = [
  "murmur-core",
  "postcard",
  "serde",
  "serde_json",
+ "zeroize",
 ]
 
 [[package]]
 name = "murmur-store"
-version = "0.1.6"
+version = "0.2.0"
 dependencies = [
  "blake3",
  "chacha20poly1305",
@@ -2879,13 +2905,14 @@ dependencies = [
  "getrandom 0.4.4",
  "murmur-core",
  "redb",
+ "tar",
  "tempfile",
  "zeroize",
 ]
 
 [[package]]
 name = "murmur-tailnet"
-version = "0.1.6"
+version = "0.2.0"
 dependencies = [
  "murmur-core",
  "serde",
@@ -2896,7 +2923,7 @@ dependencies = [
 
 [[package]]
 name = "murmur-update"
-version = "0.1.6"
+version = "0.2.0"
 dependencies = [
  "aws-lc-rs",
  "flate2",
@@ -2913,7 +2940,7 @@ dependencies = [
 
 [[package]]
 name = "murmur-web"
-version = "0.1.6"
+version = "0.2.0"
 dependencies = [
  "base64 0.22.1",
  "blake3",
@@ -2934,7 +2961,7 @@ dependencies = [
 
 [[package]]
 name = "murmur-window"
-version = "0.1.6"
+version = "0.2.0"
 dependencies = [
  "base64 0.22.1",
  "eframe",
@@ -2950,6 +2977,7 @@ dependencies = [
  "serde_json",
  "tempfile",
  "tokio",
+ "winit",
  "x11rb 0.14.0",
 ]
 
@@ -3038,6 +3066,15 @@ name = "nohash-hasher"
 version = "0.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "2bf50223579dc7cdcfb3bfcacf7069ff68243f8c363f62ffa99cf000a6b9c451"
+
+[[package]]
+name = "nom"
+version = "8.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "df9761775871bdef83bee530e60050f7e54b1105350d6884eb0fb4f46c2f9405"
+dependencies = [
+ "memchr",
+]
 
 [[package]]
 name = "notify-rust"
@@ -3485,6 +3522,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "os_pipe"
+version = "1.2.4"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "54a351c59c9045dfd196da7bc84279dbe6d891c2fc0bb19b988de169dd60f1c9"
+dependencies = [
+ "libc",
+ "windows-sys 0.52.0",
+]
+
+[[package]]
 name = "parking"
 version = "2.2.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3564,6 +3611,17 @@ name = "percent-encoding"
 version = "2.3.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9b4f627cb1b25917193a259e49bdad08f671f8d9708acfd5fe0a8c1455d87220"
+
+[[package]]
+name = "petgraph"
+version = "0.8.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "8701b58ea97060d5e5b155d383a69952a60943f0e6dfe30b04c287beb0b27455"
+dependencies = [
+ "fixedbitset",
+ "hashbrown 0.15.5",
+ "indexmap",
+]
 
 [[package]]
 name = "phf"
@@ -3972,7 +4030,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "bdaa4fffe9ff3ca2c353fa9729792805b9b3e324695ff5a081f860612e81b330"
 dependencies = [
  "bytemuck",
- "foldhash",
+ "foldhash 0.2.0",
  "font-types",
  "once_cell",
  "smallvec",
@@ -5030,6 +5088,17 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "35ce68ad442924d0ecb5b35745e9f6c4acff2825ebb76cfccafacef9eed5315f"
 
 [[package]]
+name = "tree_magic_mini"
+version = "3.2.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b8765b90061cba6c22b5831f675da109ae5561588290f9fa2317adab2714d5a6"
+dependencies = [
+ "memchr",
+ "nom",
+ "petgraph",
+]
+
+[[package]]
 name = "type-map"
 version = "0.5.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5965,6 +6034,24 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "8c3b93199df0ab874cdf0c6a94f0a0dc3423fe41f1cafb62b8bd7b1deb277aef"
 dependencies = [
  "memchr",
+]
+
+[[package]]
+name = "wl-clipboard-rs"
+version = "0.9.5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "959c7ac3b8afde864f7a7448ac16f29b2b83350b7eccbf77fb781c3999aa6848"
+dependencies = [
+ "libc",
+ "log",
+ "os_pipe",
+ "rustix 1.1.7",
+ "thiserror 2.0.24",
+ "tree_magic_mini",
+ "wayland-backend",
+ "wayland-client",
+ "wayland-protocols",
+ "wayland-protocols-wlr",
 ]
 
 [[package]]

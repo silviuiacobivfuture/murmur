@@ -124,6 +124,7 @@ impl Engine {
 
     /// Trusts a net, or gives it a new name. This machine may work on it.
     pub fn name_net(&mut self, id: NetId, name: Label, now: u64) -> Result<(), EngineError> {
+        self.require_owner()?;
         if !id.is_valid() {
             return Err(EngineError::Internal);
         }
@@ -144,6 +145,7 @@ impl Engine {
 
     /// No longer trusts a net. The session must not be on it.
     pub fn forget_net(&mut self, name: &Label, now: u64) -> Result<(), EngineError> {
+        self.require_owner()?;
         let id = self.find_net(name)?;
         if self.session_net() == Some(&id) {
             return Err(EngineError::NetInUse(name.clone()));
@@ -168,6 +170,7 @@ impl Engine {
         allowed: bool,
         now: u64,
     ) -> Result<(), EngineError> {
+        self.require_owner()?;
         let id = self.find_net(name)?;
         let machine = self.require_machine(machine)?;
         // It could not take this back, since the others would not hear it.
@@ -179,6 +182,7 @@ impl Engine {
 
     /// Moves the session to a trusted net, and all of its machines with it.
     pub fn move_session(&mut self, name: &Label, now: u64) -> Result<(), EngineError> {
+        self.require_owner()?;
         let net = self.find_net(name)?;
         for (machine, _) in self.machines() {
             // One that was taken off this net stays off, except the one the

@@ -7,7 +7,8 @@ use crate::{
     app::App,
     control,
     outbox::Change,
-    overlays::{Overlay, pin},
+    overlays::{Overlay, invite::Invite, pin},
+    people,
 };
 
 /// An action that was sent and not answered yet.
@@ -23,7 +24,11 @@ impl App {
     pub(crate) fn act(&mut self, action: Action, request: Request) -> bool {
         let secret = matches!(
             request,
-            Request::Unlock { .. } | Request::SetPin { .. } | Request::ChangeNets { .. }
+            Request::Unlock { .. }
+                | Request::SetPin { .. }
+                | Request::ChangeNets { .. }
+                | Request::Invite { .. }
+                | Request::AcceptInvitation { .. }
         );
         let repeat = (!secret).then(|| request.clone());
         self.start(Pending { action, repeat }, request)
@@ -98,6 +103,18 @@ impl App {
                     return;
                 }
             }
+            Action::Invite(whom) => {
+                if let Some(Overlay::Invite(invite)) = &mut self.overlay {
+                    invite.answered(whom.as_ref(), Err(failure));
+                    return;
+                }
+            }
+            Action::Accept => {
+                if let Some(Overlay::Accept(accept)) = &mut self.overlay {
+                    accept.refused(failure);
+                    return;
+                }
+            }
             _ => {}
         }
         self.notices.problem(action.failed(), failure);
@@ -137,6 +154,23 @@ impl App {
                 }
                 if absent.is_some() || matches!(change, Change::Decide { .. }) {
                     self.model.outbox.add(change);
+                }
+            }
+            Action::Invite(whom) => {
+                // Without the dialog nobody would see the code, so it is shown.
+                let is_open = matches!(self.overlay, Some(Overlay::Invite(_)));
+                if !is_open {
+                    self.overlay = Some(Overlay::Invite(Invite::machine()));
+                }
+                if let Some(Overlay::Invite(invite)) = &mut self.overlay {
+                    invite.answered(whom.as_ref(), Ok(reply));
+                }
+            }
+            Action::Accept => {
+                self.overlay
+                    .take_if(|open| matches!(open, Overlay::Accept(_)));
+                if let Reply::Status(status) = &reply {
+                    self.entered = people::shown(status).map(|shown| shown.id.clone());
                 }
             }
             Action::Limits => self.loaded.want_storage(),

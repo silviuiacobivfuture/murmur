@@ -112,6 +112,8 @@
 .choice .no-icon { flex: none; width: 15px; }
 .choice:hover { background: var(--raised); }
 .choice.selected { background: var(--chosen); }
+.choice[aria-disabled] { opacity: .55; }
+#menu .note { padding: 6px 8px; }
 
 #tip {
   position: fixed; z-index: 3; max-width: min(400px, calc(100vw - 16px)); padding: 7px 10px; pointer-events: none;

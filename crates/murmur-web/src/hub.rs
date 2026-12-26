@@ -1,19 +1,21 @@
-//! One subscription to the daemon, shared by all open pages. It also remembers
+//! One subscription to a session, shared by all open pages. It also remembers
 //! recent problems, because nobody may be looking when one happens.
 
 use std::{
     collections::{HashMap, VecDeque},
-    path::PathBuf,
     sync::{Mutex, MutexGuard, PoisonError},
     time::{Duration, SystemTime},
 };
 
-use murmur_client::{Client, ClientError};
-use murmur_proto::{Activity, Failure, Reply, Request, Transfer};
+use murmur_client::ClientError;
+use murmur_proto::{Activity, Failure, Reply, Request, Status, Transfer};
 use serde::Serialize;
 use tokio::{sync::broadcast, time::Instant};
 
-use crate::codes::unix_millis;
+use crate::{
+    codes::unix_millis,
+    daemon::{Daemon, is_gone},
+};
 
 const MAX_PROBLEMS: usize = 20;
 /// Updates a page may fall behind before it is told to load everything again.
@@ -48,6 +50,8 @@ pub(crate) struct Problem {
 pub(crate) struct Hub {
     updates: broadcast::Sender<Update>,
     problems: Mutex<VecDeque<Problem>>,
+    /// The session that the daemon chose, if none was asked for.
+    session: Mutex<Option<String>>,
 }
 
 impl Hub {
@@ -55,6 +59,7 @@ impl Hub {
         Self {
             updates: broadcast::Sender::new(BACKLOG),
             problems: Mutex::default(),
+            session: Mutex::default(),
         }
     }
 
@@ -64,16 +69,31 @@ impl Hub {
 
     /// Newest first.
     pub fn problems(&self) -> Vec<Problem> {
-        self.lock().iter().cloned().collect()
+        lock(&self.problems).iter().cloned().collect()
     }
 
-    /// Stays subscribed, reconnecting for as long as the server runs.
-    pub async fn run(&self, socket: PathBuf) {
+    pub fn session(&self) -> Option<String> {
+        lock(&self.session).clone()
+    }
+
+    pub fn note_session(&self, status: &Status) {
+        if let Some(shown) = status.sessions.iter().find(|one| one.is_shown) {
+            *lock(&self.session) = Some(shown.id.clone());
+        }
+    }
+
+    /// Stays subscribed, reconnecting for as long as the server runs, or until
+    /// this machine is not in the session any more.
+    pub async fn run(&self, daemon: Daemon) {
         let mut delay = Duration::from_millis(250);
         loop {
             let started = Instant::now();
-            let error = self.subscribe(&socket).await;
+            let error = self.subscribe(&daemon).await;
+            let ends = is_gone(&error);
             self.send(Update::Connection(Connection::DaemonLost(error.failure())));
+            if ends {
+                return;
+            }
             if started.elapsed() > Duration::from_secs(10) {
                 delay = Duration::from_millis(250);
             }
@@ -83,11 +103,16 @@ impl Hub {
     }
 
     /// Passes activity on until the connection fails, and returns why.
-    async fn subscribe(&self, socket: &std::path::Path) -> ClientError {
-        let mut client = match Client::connect(socket).await {
+    async fn subscribe(&self, daemon: &Daemon) -> ClientError {
+        let mut client = match daemon.connect().await {
             Ok(client) => client,
             Err(error) => return error,
         };
+        match client.request(&Request::Status).await {
+            Ok(Reply::Status(status)) => self.note_session(&status),
+            Ok(_) => return ClientError::Malformed,
+            Err(error) => return error,
+        }
         // Anything may have changed while there was no subscription.
         self.refresh();
         let mut progress = HashMap::new();
@@ -124,7 +149,7 @@ impl Hub {
 
     /// A repeated problem is counted, so it cannot push out the others.
     fn remember(&self, failure: Failure) {
-        let mut problems = self.lock();
+        let mut problems = lock(&self.problems);
         let same = problems.iter().position(|p| p.failure == failure);
         let times = same
             .and_then(|index| problems.remove(index))
@@ -136,10 +161,10 @@ impl Hub {
         });
         problems.truncate(MAX_PROBLEMS);
     }
+}
 
-    fn lock(&self) -> MutexGuard<'_, VecDeque<Problem>> {
-        self.problems.lock().unwrap_or_else(PoisonError::into_inner)
-    }
+pub(crate) fn lock<T>(value: &Mutex<T>) -> MutexGuard<'_, T> {
+    value.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 fn is_due(transfer: &Transfer, progress: &mut HashMap<u64, Instant>) -> bool {

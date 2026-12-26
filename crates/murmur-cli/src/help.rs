@@ -15,7 +15,9 @@ use crate::{
 const GROUPS: [(&str, &[&str]); 5] = [
     (
         "Start here",
-        &["setup", "join", "docs", "doctor", "explain"],
+        &[
+            "setup", "join", "accept", "docs", "fix", "doctor", "explain",
+        ],
     ),
     (
         "See what is happening",
@@ -44,8 +46,8 @@ const GROUPS: [(&str, &[&str]); 5] = [
     (
         "Manage",
         &[
-            "policy", "teams", "machines", "net", "session", "web", "pin", "config", "hotkeys",
-            "leave",
+            "policy", "teams", "machines", "net", "session", "invite", "humans", "web", "pin",
+            "config", "hotkeys", "leave",
         ],
     ),
     (

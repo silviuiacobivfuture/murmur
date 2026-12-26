@@ -1,0 +1,133 @@
+//! Goes from one session to another. The window shows one at a time, with a
+//! connection of its own. What the Human has written stays with its session.
+
+use eframe::egui::Context;
+use murmur_proto::{Failure, SessionInfo};
+
+use crate::{
+    app::{App, Drag, View},
+    drafts,
+    link::Link,
+    loaded::Loaded,
+    model::Model,
+    people,
+    views::{clipboard::Clips, conversations::Talk},
+};
+
+const BUSY: &str = "Wait until what you asked for is done";
+
+impl App {
+    /// Every session of this machine, with the one that is shown.
+    pub(crate) fn sessions(&self) -> &[SessionInfo] {
+        let status = self.model.status.as_ref();
+        status.map_or(&[], |status| &status.sessions)
+    }
+
+    /// What waits for the Human in the sessions that are not shown.
+    pub(crate) fn waiting_elsewhere(&self) -> usize {
+        let others = self.sessions().iter().filter(|session| !session.is_shown);
+        others.map(|session| session.waiting).sum()
+    }
+
+    /// Why the window has to stay with its session now. An answer would
+    /// otherwise arrive in the wrong one.
+    pub(crate) fn must_stay(&self) -> Option<&'static str> {
+        (!self.pending.is_empty()).then_some(BUSY)
+    }
+
+    /// Messages that are not sent yet, in any session.
+    pub(crate) fn unsent(&self) -> usize {
+        let elsewhere = self.elsewhere.values().map(Talk::unsent);
+        self.talk.unsent() + elsewhere.sum::<usize>()
+    }
+
+    /// Keeps unsent messages for the next time the window opens.
+    pub(crate) fn keep_drafts(&self) {
+        if let Some(preferences) = &self.options.preferences {
+            let shown = self.session.as_ref().map(|id| (id, &self.talk));
+            drafts::keep(preferences, self.elsewhere.iter().chain(shown));
+        }
+    }
+
+    /// The Human does not want them any more.
+    pub(crate) fn forget_drafts(&mut self) {
+        self.elsewhere.clear();
+        self.talk.drafts.clear();
+    }
+
+    pub(crate) fn switch(&mut self, ctx: &Context, to: &str) {
+        if self.must_stay().is_none() && self.session.as_deref() != Some(to) {
+            self.show_session(ctx, Some(to.to_owned()));
+        }
+    }
+
+    /// Shows a session that was just joined, and what became of joining it.
+    pub(crate) fn show_entered(&mut self, ctx: &Context) {
+        if self.must_stay().is_none()
+            && let Some(id) = self.entered.take()
+        {
+            let done = self.notices.done.take();
+            self.switch(ctx, &id);
+            self.notices.done = done;
+        }
+    }
+
+    /// Learns which session the daemon shows if none was chosen.
+    pub(crate) fn note_session(&mut self) {
+        let status = self.model.status.as_deref();
+        let Some(shown) = status.and_then(people::shown) else {
+            return;
+        };
+        if self.session.as_ref() == Some(&shown.id) {
+            return;
+        }
+        self.session = Some(shown.id.clone());
+        if let Some(talk) = self.elsewhere.remove(&shown.id) {
+            self.talk = talk;
+        }
+    }
+
+    /// The daemon does not know the shown session any more, so this goes to the
+    /// usual one.
+    pub(crate) fn session_gone(&mut self, ctx: &Context, failure: &Failure) {
+        for (_, pending) in std::mem::take(&mut self.pending) {
+            self.refused(&pending.action, failure.clone());
+        }
+        let name = self.model.status.as_ref().and_then(|s| s.session.clone());
+        let name = name.map_or_else(|| "The session".into(), |name| name.to_string());
+        self.show_session(ctx, None);
+        self.notices.problem(
+            format!("{name} is not on this machine any more"),
+            Failure {
+                code: failure.code.clone(),
+                message: "the window shows another session now".into(),
+                why: "this machine left that session or was removed from it".into(),
+                fix: "to come back, join it again or ask its owner for an invitation".into(),
+            },
+        );
+    }
+
+    fn show_session(&mut self, ctx: &Context, to: Option<String>) {
+        let link = Link::start(self.options.socket.clone(), to.clone(), ctx.clone());
+        match link {
+            Ok(link) => self.link = link,
+            Err(error) => {
+                let title = "The other session was not opened".into();
+                return self.notices.problem(title, Failure::from(&error));
+            }
+        }
+        let next = to.as_ref().and_then(|id| self.elsewhere.remove(id));
+        let talk = std::mem::replace(&mut self.talk, next.unwrap_or_default());
+        if let Some(left) = std::mem::replace(&mut self.session, to) {
+            self.elsewhere.insert(left, talk);
+        }
+        self.talk.focus = self.view == View::Conversations;
+        self.model = Model::new();
+        self.loaded = Loaded::default();
+        self.clips = Clips::default();
+        self.drag = Drag::default();
+        self.overlay = None;
+        self.notices.done = None;
+        ctx.request_repaint();
+    }
+}

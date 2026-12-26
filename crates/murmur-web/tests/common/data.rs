@@ -65,6 +65,8 @@ fn machine(n: u8, name: &str, online: bool, agents: Vec<AgentInfo>) -> MachineIn
         queued: if online { 0 } else { 2 },
         agents,
         facts: None,
+        human: None,
+        is_foreign: false,
     }
 }
 
@@ -96,6 +98,7 @@ pub fn message(n: u64, from: (u8, &str, &str), to: (u8, &str), minutes: u64, tex
         }),
         state: Some(Delivery::AwaitingApproval),
         reason: None,
+        other_human: None,
     }
 }
 
@@ -360,6 +363,10 @@ pub fn world() -> World {
             fast_sending: false,
             net: None,
             visits: Vec::new(),
+            sessions: Vec::new(),
+            humans: vec![],
+            invitations: vec![],
+            paste: None,
         },
         history,
         asked: Vec::new(),
@@ -367,6 +374,7 @@ pub fn world() -> World {
         storage: super::storage(),
         taken: Vec::new(),
         refuse: None,
+        elsewhere: Vec::new(),
     }
 }
 

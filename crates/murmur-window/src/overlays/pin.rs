@@ -23,6 +23,8 @@ pub struct PinPrompt {
     purpose: Purpose,
     /// The dialog that was open when the PIN was needed.
     under: Option<Box<Overlay>>,
+    /// The dialog to open once the PIN was given.
+    then: Option<Box<Overlay>>,
     current: String,
     new: String,
     repeated: String,
@@ -44,11 +46,23 @@ pub fn hold(overlay: &mut Option<Overlay>, action: Action, request: Request) {
     *overlay = Some(Overlay::Pin(prompt));
 }
 
+/// Opens a dialog for something that needs the PIN, after asking for it.
+pub fn before(app: &mut App, dialog: Overlay) {
+    app.overlay = Some(if app.model.is_locked() {
+        let mut prompt = PinPrompt::unlock();
+        prompt.then = Some(Box::new(dialog));
+        Overlay::Pin(prompt)
+    } else {
+        dialog
+    });
+}
+
 impl PinPrompt {
     fn new(purpose: Purpose) -> Self {
         Self {
             purpose,
             under: None,
+            then: None,
             current: String::new(),
             new: String::new(),
             repeated: String::new(),
@@ -88,7 +102,7 @@ impl PinPrompt {
 
     /// Carries out what was waiting, once.
     pub fn accepted(self, app: &mut App) {
-        app.overlay = self.under.map(|under| *under);
+        app.overlay = self.then.or(self.under).map(|next| *next);
         if let Purpose::Unlock(held) = self.purpose {
             for (action, request) in held {
                 app.act_again(action, request);
@@ -226,7 +240,7 @@ impl PinPrompt {
 /// Text fields remember earlier text for undo, which must not include a PIN
 /// or a password.
 pub fn forget(ctx: &eframe::egui::Context) {
-    for name in ["current", "new", "repeated", "session"] {
+    for name in ["current", "new", "repeated", "session", "code"] {
         let id = Id::unique(("field", ("pin", name)));
         if let Some(mut state) = TextEdit::load_state(ctx, id) {
             state.clear_undoer();

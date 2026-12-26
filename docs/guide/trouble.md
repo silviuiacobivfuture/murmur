@@ -1,11 +1,22 @@
 # When something does not work
 
-Start with this. It checks everything and names one fix for each problem:
+Open a terminal on the computer that has the problem, type this and press Enter:
 
 ```
-murmur doctor
-murmur doctor --fix
+murmur fix
 ```
+
+It checks everything and repairs what it can. It asks before each change; read the
+question and type `y`. At the end it lists what is left, on which computer, and what to
+type there. Run it again after that, until it says "Everything works."
+
+- To open a terminal on a Mac: press Cmd+Space, type `terminal`, press Enter.
+- On Windows: press the Windows key, type `powershell`, press Enter.
+- On Linux: open the program called Terminal or Console.
+- "command not found": close the terminal and open a new one. If that does not help,
+  install murmur again. This keeps your sessions and settings.
+
+`murmur doctor` only looks, and shows every check.
 
 Every error has a code, and `murmur explain` tells you more about it:
 
@@ -19,20 +30,38 @@ What to do:
   1. Run `tailscale set --shields-up=false`, or `murmur doctor --fix`.
 ```
 
+## There are no agents, or Claude does not know /murmur
+
+A machine shows no agent until you type /murmur in a Claude Code session on it.
+
+1. On that machine, run `murmur fix`. It adds murmur to Claude Code if needed.
+2. Close Claude Code and start it again with `claude`.
+3. Type /murmur in it. The agent now appears in `murmur status` and in the window.
+
 ## The machines do not see each other
 
 1. Run `tailscale status` on both. Both must be listed and online.
    `murmur net` says whether they are on the session's net.
-2. Run `murmur doctor` on both.
+2. Run `murmur fix` on both.
 3. Setup finds only machines of the same Tailscale user. For another one, give its
    address: `murmur join --through <address>`.
 4. On a Mac, its own firewall can block murmur although Tailscale works.
-   `murmur doctor --fix` lets murmur through, and nothing else. It may be needed again
+   `murmur fix` lets murmur through, and nothing else. It may be needed again
    after an update.
+
+## Each computer has its own session
+
+This happens when setup created a session on both. `murmur fix` notices it when a
+computer is alone in its session. Keep one session, here called `home`. On the computer
+that is not in it:
+
+1. Run `murmur join home` and type the password of `home`.
+2. If you do not need the other session, here `spare`, any more, run
+   `murmur --session spare leave`. This deletes its history on this computer.
 
 ## Tailscale is missing or not logged in
 
-Run `murmur setup`, or `murmur doctor --fix` if the machine is in a session already.
+Run `murmur setup`, or `murmur fix` if the machine is in a session already.
 Both offer to install Tailscale and to log in.
 
 - The private server does not answer: open its address in a browser on this machine. A

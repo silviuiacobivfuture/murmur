@@ -18,6 +18,22 @@ pub(super) const ENTRIES: &[Explanation] = &[
         &["Run `murmur doctor` for the install command for this system."],
     ),
     entry(
+        "claude.no_plugin",
+        "Claude Code is installed on this machine, but does not know /murmur, so no agent can join from here.",
+        &[
+            "Run `murmur plugin install`.",
+            "Close Claude Code, start it again with `claude`, and type /murmur in it.",
+        ],
+    ),
+    entry(
+        "claude.plugin_failed",
+        "murmur could not add itself to Claude Code.",
+        &[
+            "Run `murmur plugin install`, which says why.",
+            "Run `claude doctor`.",
+        ],
+    ),
+    entry(
         "claude.no_instance",
         "The command must run inside a Claude Code session, because it acts for that session.",
         &["Run it from Claude Code, or use the murmur command that is meant for people."],
@@ -42,7 +58,7 @@ pub(super) const ENTRIES: &[Explanation] = &[
     ),
     entry(
         "clipboard.nothing_shared",
-        "No clip has been shared in this session yet, so there is nothing to paste.",
+        "Nothing has been copied to your machines yet, so there is nothing to paste.",
         &["Copy something and run `murmur copy`, or press its hotkey, on any of your machines."],
     ),
     entry(
@@ -143,16 +159,20 @@ pub(super) const ENTRIES: &[Explanation] = &[
     ),
     entry(
         "desktop.no_display",
-        "The window and the badge beside the pointer need an X11 display. A server, a Wayland session or a remote shell has none.",
+        "The window, the clipboard and the hotkeys need a desktop on this machine. A server or a remote shell has none.",
         &[
-            "Choose an X11 session such as i3 on the login screen.",
+            "On a machine with a screen, run the command in a terminal of its desktop.",
+            "On a server, use the other murmur commands. `murmur web enable` offers the same as the window to your other devices.",
             "If the daemon started before the desktop, run `murmur service restart` there.",
         ],
     ),
     entry(
         "hotkey.failed",
-        "The system did not accept the hotkey.",
-        &["Choose another combination."],
+        "The system or your desktop did not accept the hotkey, or you did not allow it when it asked.",
+        &[
+            "Run `murmur hotkeys install` again, and allow the keys if your desktop asks.",
+            "If it fails again, choose other keys, such as `murmur hotkeys install --copy Super+Alt+C`.",
+        ],
     ),
     entry(
         "hotkey.invalid",
@@ -244,18 +264,13 @@ pub(super) const ENTRIES: &[Explanation] = &[
     ),
     entry(
         "ui.page_off",
-        "Outside i3, murmur is a page in your browser. A click on a notification opens it, but does not turn it on, because your other devices could then reach it.",
+        "Where murmur's window cannot open, it is a page in your browser. A click on a notification opens it, but does not turn it on, because your other devices could then reach it.",
         &["Run `murmur ui` in a terminal once."],
     ),
     entry(
         "ui.reply",
         "The daemon answered with something this program does not know, usually because only one of them was updated.",
         &["Run `murmur service restart`."],
-    ),
-    entry(
-        "window.no_i3",
-        "The murmur window works only with the i3 window manager.",
-        &["Run `murmur ui`, which opens the same as a page in your browser, or `murmur watch`."],
     ),
     entry(
         "window.open",

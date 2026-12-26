@@ -153,16 +153,19 @@ pub(super) const ENTRIES: &[Explanation] = &[
     ),
     entry(
         "session.already_joined",
-        "This machine is already in a session, and a machine belongs to one at a time.",
+        "This machine is in a session already, or in this very one. More than one has to be asked for.",
         &[
-            "Run `murmur status` to see the session.",
-            "To switch, run `murmur leave` first. It deletes the session's data from this machine.",
+            "Run `murmur status` to see the sessions of this machine.",
+            "To switch instead, run `murmur leave` first. It deletes the session's data from this machine.",
         ],
     ),
     entry(
         "session.ambiguous",
-        "Several sessions fit. Names can repeat, so murmur asks before it uses a password.",
-        &["Run `murmur join <session> --through <machine>`."],
+        "Several sessions fit, because names can repeat.",
+        &[
+            "To join one, run `murmur join <session> --through <machine>`.",
+            "For one that this machine is in, use the beginning of its ID. `murmur status` shows it.",
+        ],
     ),
     entry(
         "session.join_incomplete",
@@ -316,8 +319,53 @@ pub(super) const ENTRIES: &[Explanation] = &[
     ),
     entry(
         "file.not_a_file",
-        "Only regular files can be sent.",
-        &["Check the path. Pack a folder into one file first."],
+        "Only files and folders can be sent, not devices for example.",
+        &["Check the path."],
+    ),
+    entry(
+        "clipboard.interrupted",
+        "The files you wanted to paste did not all arrive, because the machine where you copied them went offline or the connection broke. What has arrived is kept.",
+        &[
+            "Bring that machine online. murmur then asks you whether to continue.",
+            "Or continue yourself with `murmur paste --continue`.",
+            "To give it up, run `murmur paste --forget`.",
+        ],
+    ),
+    entry(
+        "clipboard.gone",
+        "The machine where you copied this no longer has it. Copies are kept for a limited time.",
+        &["Copy it again there."],
+    ),
+    entry(
+        "clipboard.busy",
+        "You are pasting this already. Large files take a while.",
+        &["See how far it is with `murmur status`."],
+    ),
+    entry(
+        "clipboard.replaced",
+        "You pasted something newer before this had arrived. Only one paste goes on at a time.",
+        &["Nothing to do. What had arrived is kept for a while."],
+    ),
+    entry(
+        "clipboard.nothing_to_continue",
+        "No paste was interrupted, or it was given up.",
+        &["Run `murmur paste` for what you copied last."],
+    ),
+    entry(
+        "clipboard.only_files",
+        "Only files and folders can be added to what you copied before. The clipboard holds text.",
+        &[
+            "Copy files in your file manager first.",
+            "Share the text with `murmur copy`.",
+        ],
+    ),
+    entry(
+        "file.unreadable",
+        "The file, or something in the folder, could not be read, so nothing was sent. The error names it.",
+        &[
+            "Check that you may read it.",
+            "If a program was just changing it, try again.",
+        ],
     ),
     entry(
         "file.unavailable",

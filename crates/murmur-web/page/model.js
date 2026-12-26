@@ -40,6 +40,7 @@ function applyStatus(reply) {
   state.unlocked = reply.unlocked;
   const old = state.status;
   state.status = reply.status;
+  noteSession(reply.status);
   dropNotes(reply.status);
   for (const transfer of reply.status.transfers) moved(transfer);
   const rename = followNames(old, reply.status);
@@ -51,7 +52,7 @@ function applyStatus(reply) {
     loadHistory();
   }
   for (const problem of [...reply.problems].reverse()) {
-    if (problem.at > prefs.seen) addProblem('A background task failed', problem, problem.at);
+    if (problem.at > seenUntil()) addProblem('A background task failed', problem, problem.at);
   }
   const { overlay } = state;
   if (overlay && overlay.kind === 'pair') {

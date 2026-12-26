@@ -55,6 +55,25 @@ async fn main() {
                 world.lock().unwrap().status.approvals.push(item.clone());
                 activity = Activity::ApprovalNeeded(item);
             }
+            "nobody" => {
+                let status = &mut world.lock().unwrap().status;
+                for machine in &mut status.machines {
+                    machine.agents.clear();
+                }
+                status.teams.truncate(1);
+                status.teams[0].members.clear();
+            }
+            "shared" => common::people::share(&mut world.lock().unwrap()),
+            "office-pin" => {
+                let office = &mut world.lock().unwrap().elsewhere[0].1;
+                office.pin = Some("2222".into());
+                office.status.pin_set = true;
+            }
+            "leave-office" => {
+                world.lock().unwrap().elsewhere.clear();
+                setup.daemon.pause().await;
+                setup.daemon.resume().await;
+            }
             "steering" => common::steering::steering(&mut world.lock().unwrap().status),
             "progress" => activity = Activity::Moved(data::transfer(41_000_000)),
             "problem" => {

@@ -145,13 +145,8 @@ pub fn files(env: &Env, paths: &[PathBuf]) -> Result<Vec<PathBuf>, CliError> {
             detail,
         };
         let metadata = fs::metadata(&full).map_err(|error| problem(error.to_string()))?;
-        if metadata.is_dir() {
-            return Err(problem(
-                "it is a folder; pack it into one file first".into(),
-            ));
-        }
-        if !metadata.is_file() {
-            return Err(problem("it is not a regular file".into()));
+        if !metadata.is_file() && !metadata.is_dir() {
+            return Err(problem("it is no regular file or folder".into()));
         }
         if full.to_str().is_none() {
             return Err(problem("its name is not valid UTF-8 text".into()));

@@ -42,9 +42,16 @@ pub fn version(ui: &mut Ui, machine: &MachineInfo) {
 /// One button for the whole session.
 pub fn update_all(app: &mut App, ui: &mut Ui, status: &Status) {
     kit::line(ui, theme::CONTROL, |ui| {
-        let busy = status.machines.iter().all(updating);
-        let blocked = busy.then_some("All machines are updating now");
-        let update = Button::new("Update every machine")
+        let mut own = status.machines.iter().filter(|m| !m.is_foreign);
+        let blocked = own.all(updating);
+        let blocked = blocked.then_some("All machines are updating now");
+        let is_shared = status.machines.iter().any(|m| m.is_foreign);
+        let label = if is_shared {
+            "Update all of your machines"
+        } else {
+            "Update every machine"
+        };
+        let update = Button::new(label)
             .icon(icons::DOWNLOAD_SIMPLE)
             .blocked(app.model.blocked().or(blocked));
         if ui.add(update).clicked() {

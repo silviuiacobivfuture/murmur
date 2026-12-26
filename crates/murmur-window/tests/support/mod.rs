@@ -4,6 +4,7 @@
 
 pub mod data;
 pub mod past;
+pub mod people;
 pub mod stage;
 
 use std::{
@@ -29,6 +30,8 @@ pub struct State {
     pub refuse: Option<Failure>,
     /// Requests other than `Status` and `History`, in the order they came.
     pub seen: Vec<Request>,
+    /// Other sessions by their ID, each with a state of its own.
+    pub elsewhere: Vec<(String, State)>,
 }
 
 /// Runs until it is dropped.
@@ -113,6 +116,7 @@ struct Server {
 impl Server {
     async fn serve(self, mut lines: Lines<Stream>) {
         let mut unlocked = false;
+        let mut place = None;
         while let Ok(Some(request)) = lines.read::<Request>().await {
             self.requests.fetch_add(1, Ordering::Relaxed);
             if request == Request::Subscribe {
@@ -124,7 +128,14 @@ impl Server {
                 }
                 return;
             }
-            let reply = self.state.lock().unwrap().answer(&request, &mut unlocked);
+            let reply = {
+                let mut state = self.state.lock().unwrap();
+                match &request {
+                    Request::Select { session } => state.select(session, &mut place),
+                    Request::AcceptInvitation { .. } => state.join(&request, &mut place),
+                    _ => state.at(&place).answer(&request, &mut unlocked),
+                }
+            };
             tokio::time::sleep(Duration::from_millis(1)).await;
             if lines.write(&reply).await.is_err() {
                 return;
@@ -242,6 +253,7 @@ impl State {
                     fix: "try again".into(),
                 });
             }
+            Request::Invite { password, .. } => return people::invited(password.as_ref()),
             Request::SetWeb { enabled } => {
                 self.status.web = enabled.then(|| "https://desk.tail1234.ts.net:8443".into());
             }
@@ -319,6 +331,7 @@ impl State {
                     event: Event::Message(message),
                     state: Some(state),
                     reason: None,
+                    other_human: None,
                 },
             );
             messages.push(Sent { id, to, state });

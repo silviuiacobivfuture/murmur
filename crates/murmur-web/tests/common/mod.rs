@@ -3,8 +3,10 @@
 #![allow(dead_code)]
 
 pub mod data;
+mod guard;
 pub mod http;
 pub mod nets;
+pub mod people;
 pub mod steering;
 
 use std::{
@@ -32,14 +34,14 @@ pub struct World {
     pub taken: Vec<(String, Vec<u8>)>,
     /// Answers everything that takes files with this.
     pub refuse: Option<Failure>,
+    /// The other sessions of this machine, by their ID.
+    pub elsewhere: Vec<(String, World)>,
 }
-
-/// What the real daemon gives its own page instead of the PIN.
-const PASS: &str = "pass-of-the-page";
 
 pub struct Daemon {
     pub world: Arc<Mutex<World>>,
-    pub activity: broadcast::Sender<Activity>,
+    /// With the session it is about, where `None` is the first one.
+    pub activity: broadcast::Sender<(Option<String>, Activity)>,
     pub socket: PathBuf,
     task: Option<JoinHandle<()>>,
 }
@@ -75,7 +77,7 @@ impl Daemon {
     }
 
     pub fn tell(&self, activity: Activity) {
-        let _ = self.activity.send(activity);
+        let _ = self.activity.send((None, activity));
     }
 
     pub fn asked(&self) -> Vec<Request> {
@@ -83,20 +85,40 @@ impl Daemon {
     }
 }
 
-async fn client(stream: Stream, world: Arc<Mutex<World>>, activity: broadcast::Sender<Activity>) {
+async fn client(
+    stream: Stream,
+    world: Arc<Mutex<World>>,
+    activity: broadcast::Sender<(Option<String>, Activity)>,
+) {
     let mut lines = Lines::new(stream);
     let mut unlocked = false;
+    let mut place = None;
     while let Ok(Some(request)) = lines.read::<Request>().await {
         if request == Request::Subscribe {
             let mut updates = activity.subscribe();
-            while let Ok(update) = updates.recv().await {
+            while let Ok((session, update)) = updates.recv().await {
+                if session != place {
+                    continue;
+                }
                 if lines.write(&Reply::Activity(update)).await.is_err() {
                     return;
                 }
             }
             return;
         }
-        let reply = guard(&request, &mut world.lock().unwrap(), &mut unlocked);
+        let reply = {
+            let mut world = world.lock().unwrap();
+            match people::enter(&request, &mut world, &mut place) {
+                Some(reply) => {
+                    unlocked = false;
+                    reply
+                }
+                None => {
+                    let is_first = place.is_none();
+                    guard::guard(&request, world.at(&place), is_first, &mut unlocked)
+                }
+            }
+        };
         let changes = !matches!(
             request,
             Request::Status
@@ -105,52 +127,15 @@ async fn client(stream: Stream, world: Arc<Mutex<World>>, activity: broadcast::S
                 | Request::Storage
                 | Request::Nets
                 | Request::Unlock { .. }
+                | Request::Select { .. }
         );
         if lines.write(&reply).await.is_err() {
             return;
         }
         if changes {
-            let _ = activity.send(Activity::StatusChanged);
-            let _ = activity.send(Activity::HistoryChanged);
+            let _ = activity.send((place.clone(), Activity::StatusChanged));
+            let _ = activity.send((place.clone(), Activity::HistoryChanged));
         }
-    }
-}
-
-fn refused(code: &str, message: &str) -> Reply {
-    Reply::Failed(Failure {
-        code: code.into(),
-        message: message.into(),
-        why: "the session has a PIN".into(),
-        fix: "enter it".into(),
-    })
-}
-
-/// Asks for the PIN as the real daemon does.
-fn guard(request: &Request, world: &mut World, unlocked: &mut bool) -> Reply {
-    let is_pin = |given: &Option<Secret>| given.as_ref().map(|pin| &pin.0) == world.pin.as_ref();
-    match request {
-        Request::Unlock { pin } => {
-            *unlocked = pin.0 == PASS || is_pin(&Some(pin.clone()));
-            match *unlocked {
-                true => Reply::Done,
-                false => refused("control.wrong_pin", "that is not the PIN"),
-            }
-        }
-        Request::SetPin { current, .. } if !is_pin(current) => {
-            refused("control.wrong_pin", "that is not the PIN")
-        }
-        Request::Status
-        | Request::History { .. }
-        | Request::Storage
-        | Request::Nets
-        | Request::SaveFile { .. } => answer(request, world),
-        // The daemon asks for the session password instead.
-        Request::ChangeNets { password, .. } if password.0 != nets::PASSWORD => {
-            refused("pair.rejected", "that is not the password")
-        }
-        Request::ChangeNets { .. } => answer(request, world),
-        _ if world.pin.is_some() && !*unlocked => refused("control.locked", "this needs the PIN"),
-        _ => answer(request, world),
     }
 }
 
@@ -247,7 +232,8 @@ fn answer(request: &Request, world: &mut World) -> Reply {
         Request::SetPopups { popups } => status.popups = *popups,
         Request::SetFastSending { enabled } => status.fast_sending = *enabled,
         Request::SetOrchestrator { agent } => status.orchestrator = Some(agent.clone()),
-        Request::RestartAgent { .. } | Request::Update { .. } => {}
+        Request::RestartAgent { .. } | Request::Update { .. } | Request::ContinuePaste => {}
+        Request::ForgetPaste => status.paste = None,
         Request::DismissAgent { agent } => {
             if online(status, &agent.machine) {
                 let machine = status.machines.iter_mut().find(|m| m.name == agent.machine);
@@ -278,7 +264,7 @@ fn answer(request: &Request, world: &mut World) -> Reply {
                 messages: to.into_iter().map(sent).collect(),
             };
         }
-        Request::SaveFile { hash, folder } => {
+        Request::SaveFile { hash, folder, .. } => {
             let (name, content) = data::file(hash);
             let path = folder.join(name);
             std::fs::write(&path, content).unwrap();
@@ -308,6 +294,10 @@ fn answer(request: &Request, world: &mut World) -> Reply {
             let picture = (hash[0] == 7).then(data::picture);
             return Reply::Preview { picture };
         }
+        Request::Invite { .. }
+        | Request::CancelInvitation { .. }
+        | Request::NameHuman { .. }
+        | Request::RemoveHuman { .. } => return people::answer(request, status),
         other => panic!("the page must never ask for {other:?}"),
     }
     Reply::Done
@@ -363,7 +353,7 @@ pub async fn setup(port: u16) -> Setup {
         names: vec!["station.example.ts.net".into()],
         daemon: daemon.socket.clone(),
         downloads: folder.path().join("downloads"),
-        pass: Some(Secret(PASS.into())),
+        pass: Some(Secret(guard::PASS.into())),
     };
     let server = Server::start(config, phones.clone()).await.unwrap();
     let host = server.url()[7..].trim_end_matches('/').to_owned();

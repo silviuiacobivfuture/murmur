@@ -5,12 +5,15 @@ use std::{fmt, net::SocketAddr};
 use murmur_core::{Entry, Label, MachineId, Timestamp, VersionVector};
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 
-use crate::AgentInfo;
+use crate::{AgentInfo, HumanId};
 
 /// Raised only for changes that older versions cannot read.
-pub const PROTOCOL: u16 = 2;
+pub const PROTOCOL: u16 = 3;
 /// The first protocol with `PeerMessage::Facts`.
 pub const FACTS_PROTOCOL: u16 = 2;
+/// The first protocol that knows of invited Humans. A session that has any is
+/// closed to older versions, since they would show everyone everything.
+pub const GUESTS_PROTOCOL: u16 = 3;
 /// The oldest protocol this version still speaks.
 pub const OLDEST_PROTOCOL: u16 = 1;
 
@@ -154,6 +157,13 @@ pub enum JoinerMessage {
     JoinUnseen {
         request: Vec<u8>,
     },
+    /// As `Describe`, for all sessions of the other machine.
+    DescribeAll,
+    /// As `JoinUnseen`, with the secret of an invitation as the password.
+    UseInvitation {
+        id: [u8; 8],
+        request: Vec<u8>,
+    },
 }
 
 /// Answers to a `JoinerMessage`.
@@ -181,6 +191,17 @@ pub enum HostMessage {
         session: [u8; 16],
         name: Label,
         founder: MachineId,
+    },
+    /// Each session's ID and name, and what the machine is called in it.
+    Offers(Vec<([u8; 16], Label, Label)>),
+    /// The invitation was used, cancelled or never made here, or is too old.
+    NoInvitation,
+    /// As `Admitted`, as a further machine of this invited Human.
+    AdmittedAs {
+        session: [u8; 16],
+        name: Label,
+        founder: MachineId,
+        human: HumanId,
     },
 }
 

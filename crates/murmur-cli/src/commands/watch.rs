@@ -63,6 +63,9 @@ pub async fn run(env: &mut Env) -> Outcome {
 /// must not be cancelled in the middle of a line.
 async fn subscribe(env: &Env) -> Result<mpsc::Receiver<News>, CliError> {
     let mut client = Client::connect(&env.socket).await?;
+    if let Some(session) = env.session.clone() {
+        client.request(&Request::Select { session }).await?;
+    }
     let (sender, receiver) = mpsc::channel(BUFFER);
     tokio::spawn(async move {
         let mut reply = client.request(&Request::Subscribe).await;

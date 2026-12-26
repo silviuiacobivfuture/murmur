@@ -64,6 +64,10 @@ fn is_protected(request: &Request) -> bool {
             | Request::SetFileLimits { .. }
             | Request::SetPopups { .. }
             | Request::ChangePassword { .. }
+            | Request::Invite { .. }
+            | Request::CancelInvitation { .. }
+            | Request::NameHuman { .. }
+            | Request::RemoveHuman { .. }
             | Request::SetWeb { .. }
             | Request::PairPhone
             | Request::RevokePhone { .. }
@@ -82,10 +86,19 @@ pub(crate) fn check(hub: &Hub, unlocked: &Unlocked, request: &Request) -> Result
     }
 }
 
-/// Allows protected actions for the right PIN, and for the web page.
-pub(crate) async fn unlock_client(hub: &Hub, pin: Secret) -> Result<Unlocked, DaemonError> {
-    if hub.web.issued(&pin) {
-        return Ok(Unlocked::Page);
+/// Allows protected actions for the right PIN, and for the web page. `home` is
+/// the session that keeps the page. Pairing a phone needed the PIN of that one
+/// only, so in the others the page has shown nothing yet.
+pub(crate) async fn unlock_client(
+    hub: &Hub,
+    home: &Hub,
+    pin: Secret,
+) -> Result<Unlocked, DaemonError> {
+    if home.web.issued(&pin) {
+        return Ok(match std::ptr::eq(hub, home) {
+            true => Unlocked::Page,
+            false => Unlocked::No,
+        });
     }
     unlock(hub, Some(pin)).await.map(Unlocked::With)
 }

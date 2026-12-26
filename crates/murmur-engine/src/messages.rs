@@ -7,7 +7,7 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use murmur_core::{Clock, MachineId};
-use murmur_proto::{Delivery, EntryId, Message, Reason, Sender};
+use murmur_proto::{Delivery, EntryId, HumanId, Message, Reason, Sender};
 
 use crate::members::Moment;
 
@@ -61,8 +61,9 @@ pub(crate) struct Messages {
     tracked: HashMap<EntryId, Tracked>,
     /// Reports about messages that have not arrived here yet.
     early: BTreeMap<(EntryId, MachineId), Delivery>,
-    /// The earliest answer to each approval request.
-    decisions: BTreeMap<EntryId, (Moment, bool)>,
+    /// The earliest answer to each approval request by each Human. Only one of
+    /// them may decide, but the request can arrive after the answers.
+    decisions: BTreeMap<(EntryId, Option<HumanId>), (Moment, bool)>,
     /// By message, which often arrives just after its reason.
     reasons: BTreeMap<EntryId, Known>,
     questions: BTreeSet<EntryId>,
@@ -153,7 +154,7 @@ impl Messages {
     pub(crate) fn forget(&mut self, id: EntryId) {
         self.open.remove(&id);
         self.tracked.remove(&id);
-        self.decisions.remove(&id);
+        self.decisions.retain(|(about, _), _| *about != id);
         self.reasons.remove(&id);
         self.questions.remove(&id);
     }
@@ -165,7 +166,7 @@ impl Messages {
         let tracked = &self.tracked;
         self.early.retain(|(id, _), _| !is_gone(*id));
         self.decisions
-            .retain(|id, _| tracked.contains_key(id) || !is_gone(*id));
+            .retain(|(id, _), _| tracked.contains_key(id) || !is_gone(*id));
         self.reasons
             .retain(|id, _| tracked.contains_key(id) || !is_gone(*id));
     }
@@ -193,6 +194,10 @@ impl Messages {
         self.tracked.get(&id).map(Tracked::state)
     }
 
+    pub(crate) fn receiver(&self, id: EntryId) -> Option<MachineId> {
+        self.tracked.get(&id).map(|message| message.receiver)
+    }
+
     /// The hop count of a message to `receiver` that was not reported as
     /// finished. It may have expired since the agent was given it.
     pub(crate) fn unfinished_hops(&self, id: EntryId, receiver: MachineId) -> Option<u8> {
@@ -215,16 +220,24 @@ impl Messages {
     }
 
     /// Whether `task` is a message from the Human that lets the agents of
-    /// `machine` write to others about it.
-    pub(crate) fn may_work_together(&self, task: EntryId, machine: MachineId) -> bool {
+    /// `machine` write to others about it. `is_theirs` says whether a machine
+    /// belongs to the Human who wrote the task.
+    pub(crate) fn may_work_together(
+        &self,
+        task: EntryId,
+        machine: MachineId,
+        is_theirs: impl Fn(MachineId) -> bool,
+    ) -> bool {
         let Some(user) = self.tracked.get(&task).filter(|task| task.from_user) else {
             return false;
         };
         let is_allowed = self.reasons.get(&task).is_some_and(|r| r.together);
-        // It got the task from the Human, or from an agent that works on it.
+        // It got the task from the Human, or from an agent of theirs that works
+        // on it. Otherwise another Human could hand it to themselves.
         let has_it = user.receiver == machine
             || self.reasons.iter().any(|(id, reason)| {
                 reason.task == Some(task)
+                    && is_theirs(id.author)
                     && self.tracked.get(id).is_some_and(|m| m.receiver == machine)
             });
         is_allowed && has_it
@@ -246,18 +259,18 @@ impl Messages {
         self.tracked.get(&message).is_some_and(|m| m.from_user)
     }
 
-    pub(crate) fn decide(&mut self, id: EntryId, at: Moment, allow: bool) {
+    pub(crate) fn decide(&mut self, id: EntryId, human: Option<HumanId>, at: Moment, allow: bool) {
         let is_early = !self.tracked.contains_key(&id);
         if is_early && !self.reading && self.decisions.len() >= MAX_EARLY {
             return;
         }
-        let decision = self.decisions.entry(id).or_insert((at, allow));
+        let decision = self.decisions.entry((id, human)).or_insert((at, allow));
         if at < decision.0 {
             *decision = (at, allow);
         }
     }
 
-    pub(crate) fn decision(&self, id: EntryId) -> Option<bool> {
-        self.decisions.get(&id).map(|(_, allow)| *allow)
+    pub(crate) fn decision(&self, id: EntryId, human: Option<HumanId>) -> Option<bool> {
+        self.decisions.get(&(id, human)).map(|(_, allow)| *allow)
     }
 }

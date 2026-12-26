@@ -115,6 +115,12 @@ impl Profile {
         self.finish_erasing()
     }
 
+    /// Deletes the folder. Only for one that holds nothing but one session,
+    /// which must have been erased.
+    pub(crate) fn remove(&self) -> Result<(), DaemonError> {
+        Ok(fs::remove_dir_all(&self.folder)?)
+    }
+
     /// Completes an interrupted `erase`, if there was one.
     pub(crate) fn finish_erasing(&self) -> Result<(), DaemonError> {
         if !self.path(LEAVING).try_exists()? {
@@ -141,7 +147,7 @@ impl Profile {
     }
 
     /// Deletes a file or folder, and what an interrupted `write` left of it.
-    fn delete(&self, name: &str) -> Result<(), DaemonError> {
+    pub(crate) fn delete(&self, name: &str) -> Result<(), DaemonError> {
         let path = self.path(name);
         for path in [path.with_extension("new"), path] {
             let is_folder = fs::symlink_metadata(&path).is_ok_and(|found| found.is_dir());

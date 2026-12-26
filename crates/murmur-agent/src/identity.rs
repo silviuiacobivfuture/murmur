@@ -33,12 +33,14 @@ pub(crate) async fn enable(
     name: Option<murmur_core::Label>,
     title: Option<&str>,
     folder: &Path,
+    switch: bool,
 ) -> Result<Address, AgentError> {
     let request = Request::EnableAgent {
         claude_session: claude_session.into(),
         name,
         title: title.map(Into::into),
         folder: folder.into(),
+        switch,
     };
     address(client, &request).await
 }

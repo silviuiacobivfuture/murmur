@@ -12,7 +12,6 @@ use crate::{
     codes::unix_millis,
     daemon::{Daemon, unexpected},
     hub::{Hub, Problem},
-    owner::Owners,
     phones::Paired,
     respond::{Response, done, json},
     upload::{UploadId, Uploads},
@@ -107,6 +106,23 @@ pub(crate) struct SetPopups {
 impl From<SetPopups> for Request {
     fn from(SetPopups { popups }: SetPopups) -> Self {
         Self::SetPopups { popups }
+    }
+}
+
+/// The interrupted one of the machine that serves the page, on its clipboard.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct Paste {
+    resume: bool,
+}
+
+impl From<Paste> for Request {
+    fn from(Paste { resume }: Paste) -> Self {
+        if resume {
+            Self::ContinuePaste
+        } else {
+            Self::ForgetPaste
+        }
     }
 }
 
@@ -279,7 +295,6 @@ struct Overview {
 pub(crate) async fn status(
     daemon: &Daemon,
     hub: &Hub,
-    owners: &Owners,
     paired: &Paired,
 ) -> Result<Response, WebError> {
     let status = daemon.status().await?;
@@ -288,7 +303,7 @@ pub(crate) async fn status(
         status,
         problems: hub.problems(),
         phone: paired.name.clone(),
-        unlocked: owners.is_unlocked(paired),
+        unlocked: daemon.open.is_some(),
     })
 }
 

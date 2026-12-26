@@ -89,7 +89,9 @@ impl Seen {
 
 pub fn activity(look: &Look, activity: &Activity) -> Option<String> {
     let text = match activity {
-        Activity::StatusChanged | Activity::HistoryChanged => return None,
+        Activity::StatusChanged | Activity::HistoryChanged | Activity::ContinuePaste => {
+            return None;
+        }
         Activity::ApprovalNeeded(item) => format!(
             "{} {}: {}",
             match item.event {

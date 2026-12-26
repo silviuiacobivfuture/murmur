@@ -4,7 +4,9 @@ const TALLEST = 180;
 
 const draftFor = (to) => talk.drafts.get(to) || { text: '', files: [], reply: null, sending: false, askEach: false };
 const isEmptyDraft = (draft) => !draft.text.trim() && !draft.files.length;
-const unsentDrafts = () => [...talk.drafts.values()].filter((draft) => !isEmptyDraft(draft)).length;
+// In any session.
+const unsentDrafts = () => [talk, ...here.elsewhere.values()]
+  .flatMap(({ drafts }) => [...drafts.values()]).filter((draft) => !isEmptyDraft(draft)).length;
 
 function markSending(to, sending) {
   const draft = talk.drafts.get(to);
@@ -70,7 +72,7 @@ function composer(to) {
       button('Attach', () => attachTo(to), { icon: 'PAPERCLIP', small: true, tip: `${COMMAND}+O`, blocked: sending && 'It is being sent' }),
       grow(composerNote(to)),
       button(sending ? 'Sending' : 'Send', () => sendDraft(to), {
-        icon: 'PAPER_PLANE_RIGHT', look: 'primary', small: true, tip: isTouch.matches ? null : 'Enter', blocked: whyNotSend(draft),
+        icon: 'PAPER_PLANE_RIGHT', look: 'primary', small: true, tip: isTouch.matches ? null : 'Enter', blocked: whyNotSend(to, draft),
       })));
 }
 
@@ -98,8 +100,17 @@ function fileChip(file, key, remove, sending) {
   });
 }
 
-function whyNotSend(draft) {
+// Why a message to a team would reach nobody.
+function whyNobody(to) {
+  if (!isTeam(to) || !state.status) return null;
+  const team = teamOf(to);
+  if (!team) return 'This team does not exist any more';
+  return team.members.length ? null : 'No agent is in this team yet';
+}
+
+function whyNotSend(to, draft) {
   if (draft.sending) return 'It is being sent';
+  if (whyNobody(to)) return whyNobody(to);
   if (isEmptyDraft(draft)) return 'Write something or attach a file first';
   if (draft.files.some((file) => file.failure)) return 'A file was not uploaded. Remove it, then attach it again';
   if (draft.files.some(isUploading)) return 'The files are still being uploaded';
@@ -108,7 +119,7 @@ function whyNotSend(draft) {
 
 function sendDraft(to) {
   const draft = draftFor(to);
-  if (whyNotSend(draft)) return;
+  if (whyNotSend(to, draft)) return;
   draft.sending = true;
   act({
     kind: 'send', to, path: 'send', patience: draft.files.length ? 300000 : 25000,
@@ -122,6 +133,7 @@ function sendDraft(to) {
 
 // What will happen to the message, before it is sent.
 function composerNote(to) {
+  if (whyNobody(to)) return h('span', { class: 'small warn' }, whyNobody(to));
   if (isTeam(to)) return word('Sent as you to every agent in the team', 'small soft');
   const found = agentAt(to);
   const policy = found && found.agent.policy.policy;

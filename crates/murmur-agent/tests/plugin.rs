@@ -7,6 +7,8 @@ use murmur_agent::{
 };
 use serde_json::Value;
 
+const MURMUR: &str = "/Users/ann/.local/bin/murmur";
+
 /// Records commands instead of running them.
 #[derive(Default)]
 struct Recorder {
@@ -37,8 +39,8 @@ fn installing_writes_the_plugin_and_can_be_repeated() {
     let folder = tempfile::tempdir().unwrap();
     let target = folder.path().join("my data/plugin");
     let claude = Recorder::default();
-    install_plugin(&claude, &target).unwrap();
-    install_plugin(&claude, &target).unwrap();
+    install_plugin(&claude, &target, Path::new(MURMUR)).unwrap();
+    install_plugin(&claude, &target, Path::new(MURMUR)).unwrap();
     let expected = [
         format!("plugin marketplace add {}", target.display()),
         "plugin marketplace update murmur".into(),
@@ -57,21 +59,21 @@ fn a_failing_command_stops_the_installation() {
         fails_at: Some("marketplace update"),
         ..Recorder::default()
     };
-    let error = install_plugin(&claude, folder.path()).unwrap_err();
+    let error = install_plugin(&claude, folder.path(), Path::new(MURMUR)).unwrap_err();
     assert_eq!(claude.commands.borrow().len(), 2);
     let shown = error.failure().to_string();
     assert!(shown.contains("`claude plugin marketplace update murmur` failed"));
     assert!(shown.contains("why: no network"));
     let blocked = folder.path().join("file");
     fs::write(&blocked, "").unwrap();
-    let error = write_plugin(&blocked).unwrap_err();
+    let error = write_plugin(&blocked, Path::new(MURMUR)).unwrap_err();
     assert_eq!(error.failure().code, "plugin.files");
 }
 
 #[test]
 fn the_written_plugin_is_complete_and_matches_the_code() {
     let folder = tempfile::tempdir().unwrap();
-    write_plugin(folder.path()).unwrap();
+    write_plugin(folder.path(), Path::new(MURMUR)).unwrap();
     let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../plugin");
     let count = |root: &Path| {
         let mut folders = vec![root.to_owned()];
@@ -96,9 +98,14 @@ fn the_written_plugin_is_complete_and_matches_the_code() {
 
     let plugin = json(&folder.path().join("murmur/.claude-plugin/plugin.json"));
     assert_eq!(plugin["version"], env!("CARGO_PKG_VERSION"));
+    let server = json(&folder.path().join("murmur/.mcp.json"));
+    assert_eq!(server["mcpServers"]["murmur"]["command"], MURMUR);
+    let skill = fs::read_to_string(folder.path().join("murmur/skills/murmur/SKILL.md")).unwrap();
+    assert_eq!(skill.matches(&format!("{MURMUR} skill")).count(), 2);
     let hooks = json(&folder.path().join("murmur/hooks/hooks.json"));
     for (event, groups) in hooks["hooks"].as_object().unwrap() {
         for hook in groups[0]["hooks"].as_array().unwrap() {
+            assert_eq!(hook["command"], MURMUR);
             let name = hook["args"][1].as_str().unwrap();
             assert!(name.parse::<HookEvent>().is_ok(), "{event}: {name}");
             if hook["asyncRewake"] == true {
@@ -107,4 +114,15 @@ fn the_written_plugin_is_complete_and_matches_the_code() {
             }
         }
     }
+}
+
+#[test]
+fn unusual_paths_do_not_break_the_plugin() {
+    let folder = tempfile::tempdir().unwrap();
+    let odd = r#"C:\Users\Ann "A" B\murmur.exe"#;
+    write_plugin(folder.path(), Path::new(odd)).unwrap();
+    let server = json(&folder.path().join("murmur/.mcp.json"));
+    assert_eq!(server["mcpServers"]["murmur"]["command"], odd);
+    let skill = fs::read_to_string(folder.path().join("murmur/skills/murmur/SKILL.md")).unwrap();
+    assert!(skill.contains("!`murmur skill`"));
 }

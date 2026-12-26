@@ -11,7 +11,7 @@ function overviewView() {
     header('Overview', about, button('New message', () => openOverlay(finder('write')), {
       icon: 'PLUS', look: 'primary', tip: 'Alt+N',
     })),
-    column('overview', null, machineColumns(), machines().length === 1 && note(ALONE)),
+    column('overview', null, pasteCard(), machineColumns(), machines().length === 1 && note(ALONE)),
   ];
 }
 
@@ -29,18 +29,18 @@ function machineColumns() {
 }
 
 function machineCard(machine) {
-  const help = `No agents yet. Run /murmur in a Claude Code session on ${machine.is_this ? 'this' : 'that'} machine to add it.`;
   return card({ key: hex(machine.id), class: 'machine', 'aria-label': machine.name },
     line(icon(machine.is_this ? 'DESKTOP' : 'LAPTOP', 20),
       grow(heading(machine.name, machine.name)),
-      iconButton('PENCIL_SIMPLE', `Rename ${machine.name}`, () => openOverlay(rename(machine)), { tip: 'Rename this machine' }),
+      humanBadge(machine),
+      !machine.is_foreign && iconButton('PENCIL_SIMPLE', `Rename ${machine.name}`, () => openOverlay(rename(machine)), { tip: 'Rename this machine' }),
       machine.online
         ? badge('CHECK_CIRCLE', 'Online', 'good')
         : badge('WIFI_SLASH', 'Offline', 'bad')),
     h('p', { class: 'faint cut facts' }, machineFacts(machine)),
     machine.agents.length
       ? machine.agents.map((agent) => [h('div', { key: `line ${agent.name}`, class: 'divider' }), agentRow(machine, agent)])
-      : [divider(), note(help)]);
+      : [divider(), note(joiningHint(machine))]);
 }
 
 function machineFacts(machine) {
@@ -55,6 +55,7 @@ function machineFacts(machine) {
 function agentRow(machine, agent) {
   const to = `${agent.name}@${machine.name}`;
   const title = titleOfAgent(agent);
+  const whose = ofHuman(otherOf(machine));
   const mark = agentLook(machine, agent);
   const policy = look('policy', agent.policy.policy);
   const activity = oneLine(agent.activity, 200) || (agent.status === 'working' ? 'Working' : 'Nothing to report');
@@ -67,11 +68,11 @@ function agentRow(machine, agent) {
     inTeams.length && `Teams: ${inTeams.join(', ')}`,
     'Press Enter or click to write to it',
   ].filter(Boolean).join('\n');
-  return row({ key: to, height: running.length ? 90 : 72, bleed: true, name: `${title}, ${to}, ${mark.word}${isOrchestrator(to) ? ', orchestrator' : ''}`, tip, drop: to },
+  return row({ key: to, height: running.length ? 90 : 72, bleed: true, name: `${title}, ${to}${whose}, ${mark.word}${isOrchestrator(to) ? ', orchestrator' : ''}`, tip, drop: to },
     () => openConversation(to),
     icon(mark.icon, 18, mark.tone, mark.word),
     h('span', { class: 'lines grow' },
-      word(title, 'medium'), faint(to),
+      word(title, 'medium'), faint(`${to}${whose}`),
       h('span', { class: 'line doing' },
         h('span', { class: `small medium ${mark.tone}` }, `${mark.word} for ${span(agent.since)}`),
         word(`· ${activity}`, 'small soft')),

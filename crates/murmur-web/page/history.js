@@ -32,7 +32,11 @@ const timeOf = (time) => `${time.millis}.${time.counter}`;
 const hasOlder = () => log.loaded && !log.complete && log.items.size < MAX_ITEMS;
 
 function forgetHistory() {
-  Object.assign(log, { items: new Map(), sorted: [], loaded: false, complete: false, failure: null });
+  Object.assign(log, {
+    items: new Map(), sorted: [], loaded: false, complete: false, failure: null,
+    loading: false, stale: false, renamed: false, gap: null, unsettled: null, refreshes: 0,
+  });
+  fetching.clear();
   log.version += 1;
 }
 

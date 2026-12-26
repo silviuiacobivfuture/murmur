@@ -49,7 +49,7 @@ function commandKey(event) {
       dismissProblem();
       return true;
     case 'l':
-      if (!state.status.pin_set) return false;
+      if (!state.status || !state.status.pin_set) return false;
       toggleLock();
       return true;
     case 'f': {

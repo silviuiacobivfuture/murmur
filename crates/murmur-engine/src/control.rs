@@ -14,6 +14,7 @@ impl Engine {
         now: u64,
     ) -> Result<(), EngineError> {
         let id = self.require_machine(machine)?;
+        self.require_same_human(id)?;
         match self.members.find(&name) {
             Some(other) if other != id => Err(EngineError::MachineNameTaken(name)),
             Some(_) => Ok(()),
@@ -39,6 +40,7 @@ impl Engine {
             }
         };
         let machine = self.require_machine(machine)?;
+        self.require_same_human(machine)?;
         if machine == self.id() {
             return self.transact(now, |engine| engine.apply_policy(agent.as_ref(), policy));
         }
@@ -54,6 +56,7 @@ impl Engine {
     pub fn dismiss_agent(&mut self, address: &Address, now: u64) -> Result<(), EngineError> {
         self.require_agent(address)?;
         let machine = self.require_machine(&address.machine)?;
+        self.require_same_human(machine)?;
         let agent = address.agent.clone();
         if machine == self.id() {
             return self.apply_dismissal(&agent, now);
@@ -62,7 +65,14 @@ impl Engine {
         Ok(())
     }
 
-    /// Messages on any machine that wait for an answer and have none yet.
+    /// The answer of the Human whose agent gets the message.
+    pub(crate) fn decision(&self, message: EntryId) -> Option<bool> {
+        let receiver = self.messages.receiver(message)?;
+        self.messages.decision(message, self.human_of(receiver))
+    }
+
+    /// Messages on any machine of this Human that wait for an answer and have
+    /// none yet.
     pub fn approvals(&self) -> Vec<Item> {
         // One that cannot be read now is shown again later.
         self.items(self.unanswered().collect()).unwrap_or_default()
@@ -71,13 +81,18 @@ impl Engine {
     fn unanswered(&self) -> impl Iterator<Item = EntryId> + '_ {
         self.messages
             .open()
-            .filter(|(id, _, state)| {
-                *state == Delivery::AwaitingApproval && self.messages.decision(*id).is_none()
+            .filter(|(id, message, state)| {
+                *state == Delivery::AwaitingApproval
+                    && self.is_same_human(message.machine)
+                    && self.decision(*id).is_none()
             })
             .map(|(id, ..)| id)
     }
 
     pub fn decide(&mut self, message: EntryId, allow: bool, now: u64) -> Result<(), EngineError> {
+        if let Some(open) = self.messages.open_message(message) {
+            self.require_same_human(open.machine)?;
+        }
         if !self.unanswered().any(|id| id == message) {
             return Err(EngineError::AlreadyDecided);
         }
@@ -120,7 +135,9 @@ impl Engine {
         let own = self.id();
         let mut ids = Vec::new();
         for machine in machines {
-            ids.push(self.require_machine(machine)?);
+            let id = self.require_machine(machine)?;
+            self.require_same_human(id)?;
+            ids.push(id);
         }
         let here = ids.contains(&own);
         ids.retain(|id| *id != own);

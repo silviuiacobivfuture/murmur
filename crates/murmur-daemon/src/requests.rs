@@ -2,17 +2,16 @@
 
 use std::sync::Arc;
 
-use murmur_client::{ClientError, Lines, Stream};
+use murmur_core::Label;
 use murmur_engine::{Draft, Engine};
-use murmur_proto::{Activity, Failure, Reply, Request};
-use tokio::{sync::broadcast::error::RecvError, task::block_in_place};
+use murmur_proto::{Activity, Invitation, Reply, Request};
 
 use crate::{
-    DaemonError, files, fleet,
-    guard::{self, Unlocked},
-    handover::{self, Handed, next_request, wait, write},
-    hub::{Hub, Net, now},
-    join, nets, preview,
+    DaemonError, InvitationError, clipboard, files, find, fleet, guard,
+    handover::{self, Handed},
+    house::{House, Room},
+    hub::now,
+    invite, join, nets, preview,
     shared::{self, POPUPS},
     status::status,
     upkeep, web,
@@ -21,101 +20,40 @@ use crate::{
 const MAX_HISTORY: u16 = 500;
 
 /// What to do once the client has the reply.
-enum After {
+pub(crate) enum After {
     Nothing,
     /// Find out whether the messages arrived.
     Handed(Handed),
-    Restart,
+    /// It is with this session from now on.
+    Entered(Arc<Room>),
+    /// This machine has left the session.
+    Forget,
     /// Open everything again, on another net.
     Reopen,
 }
 
-/// Serves one client until it disconnects.
-pub(crate) async fn serve(hub: Arc<Hub>, net: Net, stream: Stream) {
-    let mut lines = Lines::new(stream);
-    let mut unlocked = Unlocked::No;
-    let mut handed = None;
-    loop {
-        let request = match next_request(&mut lines, handed.take()).await {
-            Ok(Some(request)) => request,
-            Ok(None) => return,
-            Err(error) => {
-                let _ = write(&mut lines, &Reply::Failed(error.failure())).await;
-                return;
-            }
-        };
-        let done = match request {
-            Request::Received => Ok(None),
-            Request::Subscribe => stream_activity(&hub, &mut lines).await.map(|()| None),
-            Request::Wait { claude_session } => wait(&hub, &mut lines, claude_session).await,
-            Request::Launch { launcher } => {
-                let waited = fleet::wait(&hub, &mut lines, launcher).await;
-                waited.map(|()| None)
-            }
-            Request::Unlock { pin } => {
-                let reply = match guard::unlock_client(&hub, pin).await {
-                    Ok(shown) => {
-                        unlocked = shown;
-                        Reply::Done
-                    }
-                    Err(error) => {
-                        unlocked = Unlocked::No;
-                        Reply::Failed(Failure::from(&error))
-                    }
-                };
-                write(&mut lines, &reply).await.map(|()| None)
-            }
-            request => {
-                let result = match guard::check(&hub, &unlocked, &request) {
-                    Ok(()) => handle(&hub, &net, request).await,
-                    Err(error) => Err(error),
-                };
-                let (reply, after) = match result {
-                    Ok(answer) => answer,
-                    Err(error) => (Reply::Failed(Failure::from(&error)), After::Nothing),
-                };
-                respond(&hub, &mut lines, &reply, after).await
-            }
-        };
-        match done {
-            Ok(next) => handed = next,
-            Err(_) => return,
-        }
-    }
-}
-
-async fn respond(
-    hub: &Hub,
-    lines: &mut Lines<Stream>,
-    reply: &Reply,
-    after: After,
-) -> Result<Option<Handed>, ClientError> {
-    let written = write(lines, reply).await;
-    match after {
-        After::Nothing => {}
-        After::Handed(handed) => return written.map(|()| Some(handed)),
-        // Even if the client is gone, or the machine would have left the
-        // session without forgetting it.
-        After::Restart => hub.restart.notify_one(),
-        After::Reopen => hub.reopen.notify_one(),
-    }
-    written.map(|()| None)
-}
-
-async fn handle(
-    hub: &Arc<Hub>,
-    net: &Net,
+pub(crate) async fn handle(
+    house: &House,
+    room: &Arc<Room>,
     request: Request,
 ) -> Result<(Reply, After), DaemonError> {
+    let Room { hub, net, .. } = &**room;
     let reply = match request {
-        Request::Status => Reply::Status(status(hub)?),
+        Request::Status => Reply::Status(status(house, hub)?),
         Request::CreateSession {
             session,
             machine,
             password,
+            another,
         } => {
-            join::create(hub, session, machine, password).await?;
-            Reply::Done
+            let create = async |room: Arc<Room>, known: Vec<(_, Label)>| {
+                if known.iter().any(|(_, name)| *name == session) {
+                    return Err(DaemonError::SessionNameTaken(session));
+                }
+                join::create(&room.hub, &room.net, session, machine, password).await
+            };
+            let entered = house.enter(another, create).await?;
+            return Ok((Reply::Done, After::Entered(entered)));
         }
         Request::Nets => Reply::Nets(nets::nets(hub).await?),
         Request::ChangeNets { change, password } => {
@@ -124,13 +62,55 @@ async fn handle(
             }
             Reply::Done
         }
-        Request::FindSessions => join::find(hub, net).await?,
+        Request::FindSessions => find::find(hub, net).await?,
         Request::Join {
             through,
             machine,
             password,
+            session,
+            another,
         } => {
-            join::join(hub, net, through, machine, password).await?;
+            let to = join::Destination { through, session };
+            let join = async |room: Arc<Room>, known: Vec<([u8; 16], _)>| {
+                let known = known.into_iter().map(|(id, _)| id).collect();
+                join::join(&room.hub, &room.net, to, machine, password, known).await
+            };
+            let entered = house.enter(another, join).await?;
+            return Ok((Reply::Done, After::Entered(entered)));
+        }
+        Request::Invite {
+            human,
+            owner,
+            password,
+        } => invite::create(room, human, owner, password).await?,
+        Request::CancelInvitation { human } => {
+            invite::cancel(hub, &human)?;
+            Reply::Done
+        }
+        Request::AcceptInvitation {
+            code,
+            machine,
+            another,
+            own,
+        } => {
+            let invitation = code.0.parse::<Invitation>();
+            let invitation = invitation.map_err(|_| InvitationError::Invalid)?;
+            if invitation.is_own && !own {
+                return Err(InvitationError::JoinsInviter.into());
+            }
+            let accept = async |room: Arc<Room>, known: Vec<([u8; 16], _)>| {
+                let known = known.into_iter().map(|(id, _)| id).collect();
+                join::accept(&room.hub, &room.net, invitation, machine, known).await
+            };
+            let entered = house.enter(another, accept).await?;
+            return Ok((Reply::Done, After::Entered(entered)));
+        }
+        Request::NameHuman { name } => {
+            hub.update(|engine| engine.name_human(engine.human_of(engine.id()), name, now()))?;
+            Reply::Done
+        }
+        Request::RemoveHuman { human } => {
+            hub.update(|engine| engine.remove_human(&human, now()))?;
             Reply::Done
         }
         Request::ChangePassword { password } => {
@@ -165,18 +145,26 @@ async fn handle(
             let _ = hub.with(|active| active.engine.leave(now()));
             hub.changed();
             tokio::time::sleep(std::time::Duration::from_millis(300)).await;
-            return Ok((Reply::Done, After::Restart));
+            return Ok((Reply::Done, After::Forget));
         }
         Request::EnableAgent {
             claude_session,
             name,
             title,
             folder,
-        } => Reply::Enabled {
-            address: hub.update(|engine| {
+            switch: _,
+        } => {
+            let before = house.room_with(&claude_session);
+            let address = hub.update(|engine| {
                 engine.enable_agent(&claude_session, name, title.as_deref(), &folder, now())
-            })?,
-        },
+            })?;
+            // The Human moved it here. It can be in one session only.
+            if let Some(before) = before.filter(|before| !Arc::ptr_eq(&before.hub, hub)) {
+                let gone = |engine: &mut Engine| engine.disable_agent(&claude_session, now());
+                before.hub.update(gone)?;
+            }
+            Reply::Enabled { address }
+        }
         Request::DisableAgent { claude_session } => {
             hub.update(|engine| engine.disable_agent(&claude_session, now()))?;
             Reply::Done
@@ -309,22 +297,35 @@ async fn handle(
             Reply::Done
         }
         Request::CopyText { text } => {
-            hub.update(|engine| engine.copy_text(text, now()))?;
-            hub.tell(Activity::HistoryChanged);
+            clipboard::copy_text(house, room, text).await?;
             Reply::Done
         }
         Request::CopyFiles { files } => {
-            let files = files::import(&*hub.blobs()?, &files)?;
-            hub.update(|engine| engine.copy_files(files, now()))?;
-            hub.tell(Activity::HistoryChanged);
+            clipboard::copy_files(house, room, files).await?;
             Reply::Done
         }
-        Request::SaveFile { hash, folder } => {
+        Request::AddFiles { files } => Reply::Added {
+            files: clipboard::add_files(house, room, files).await?,
+        },
+        Request::Paste { resume } => Reply::Pasted(clipboard::paste(house, resume).await?),
+        Request::ContinuePaste => {
+            clipboard::ask_to_continue(house)?;
+            Reply::Done
+        }
+        Request::ForgetPaste => {
+            clipboard::forget(house)?;
+            Reply::Done
+        }
+        Request::SaveFile {
+            hash,
+            folder,
+            packed,
+        } => {
             let file = files::find(hub, &hash)?.ok_or(DaemonError::FileUnavailable)?;
             files::fetch(hub, &file).await?;
-            let blobs = hub.blobs()?;
-            let path = block_in_place(|| blobs.export(&hash, &folder, &file.name))?;
-            Reply::Saved { path }
+            Reply::Saved {
+                path: files::save(hub, &file, &folder, packed)?,
+            }
         }
         Request::Preview { hash, side } => Reply::Preview {
             picture: preview::make(hub, &hash, side).await?,
@@ -350,46 +351,25 @@ async fn handle(
             Reply::Done
         }
         Request::SetFastSending { enabled } => {
-            upkeep::set_fast_sending(hub, net, enabled)?;
+            upkeep::set_fast_sending(house, enabled)?;
             Reply::Done
         }
         Request::SetWeb { enabled } => {
-            web::set(hub, enabled).await?;
+            web::set(&*web::home(house, hub)?, enabled).await?;
             Reply::Done
         }
-        Request::PairPhone => web::pair(hub).await?,
+        Request::PairPhone => web::pair(&*web::home(house, hub)?).await?,
         Request::RevokePhone { phone } => {
-            web::revoke(hub, &phone)?;
+            web::revoke(&*web::home(house, hub)?, &phone)?;
             Reply::Done
         }
-        // Handled by `serve`, since they use the connection themselves.
-        Request::Subscribe
+        // Handled by `clients`, since they use the connection themselves.
+        Request::Select { .. }
+        | Request::Subscribe
         | Request::Received
         | Request::Wait { .. }
         | Request::Launch { .. }
         | Request::Unlock { .. } => Reply::Done,
     };
     Ok((reply, After::Nothing))
-}
-
-async fn stream_activity(hub: &Hub, lines: &mut Lines<Stream>) -> Result<(), ClientError> {
-    let mut activity = hub.activity.subscribe();
-    write(lines, &Reply::Done).await?;
-    loop {
-        let next = tokio::select! {
-            next = activity.recv() => next,
-            // The client says nothing more, so this only ends when it leaves.
-            _ = lines.read::<Request>() => return Err(ClientError::Disconnected),
-        };
-        match next {
-            Ok(activity) => write(lines, &Reply::Activity(activity)).await?,
-            // A slow client missed something, so it should look at everything.
-            Err(RecvError::Lagged(_)) => {
-                for all in [Activity::StatusChanged, Activity::HistoryChanged] {
-                    write(lines, &Reply::Activity(all)).await?;
-                }
-            }
-            Err(RecvError::Closed) => return Err(ClientError::Disconnected),
-        }
-    }
 }

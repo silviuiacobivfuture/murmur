@@ -24,7 +24,8 @@ function isAnswering(item) {
 
 function writerOf(item) {
   const author = authorOf(item, messageOf(item));
-  return author ? titleOf(author) : `the Human on ${item.machine}`;
+  const human = otherAuthor(item);
+  return author ? `${titleOf(author)}${ofHuman(human)}` : human || `the Human on ${item.machine}`;
 }
 
 // The oldest open question, above every page but the one that lists them all.

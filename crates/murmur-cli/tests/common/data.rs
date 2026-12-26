@@ -40,6 +40,8 @@ pub fn agent(name: &str, title: &str, status: AgentStatus, activity: &str) -> Ag
 
 pub fn machine(name: &str, id: MachineId, online: bool, agents: Vec<AgentInfo>) -> MachineInfo {
     MachineInfo {
+        human: None,
+        is_foreign: false,
         id,
         name: label(name),
         is_this: id == DESK,
@@ -69,6 +71,10 @@ pub fn empty() -> Status {
         fast_sending: false,
         net: None,
         visits: Vec::new(),
+        sessions: Vec::new(),
+        humans: Vec::new(),
+        invitations: Vec::new(),
+        paste: None,
     }
 }
 
@@ -123,6 +129,7 @@ pub fn item(sequence: u64, event: Event, state: Option<Delivery>) -> Item {
         event,
         state,
         reason: None,
+        other_human: None,
     }
 }
 

@@ -23,10 +23,7 @@ use x11rb::{
     wrapper::ConnectionExt as _,
 };
 
-use super::{
-    Clip, Content, uri,
-    x11_read::{GNOME_FILES, PNG, SECRET_HINT, URI_LIST},
-};
+use super::{Clip, formats};
 use crate::{
     DesktopError,
     x11::{self, XError},
@@ -120,7 +117,7 @@ impl Owner {
     fn replace(&self, clip: Clip) -> Result<(), XError> {
         let connection = &self.shared.connection;
         let mut formats = Vec::new();
-        for (name, bytes) in formats_of(clip) {
+        for (name, bytes) in formats::of(clip) {
             formats.push((x11::atom(connection, name)?, bytes));
         }
         // Held throughout, so that losing an older claim cannot clear this one.
@@ -153,31 +150,6 @@ impl Drop for Owner {
         let _ = self.shared.connection.destroy_window(self.shared.window);
         let _ = self.shared.connection.flush();
     }
-}
-
-fn formats_of(clip: Clip) -> Vec<(&'static str, Arc<Vec<u8>>)> {
-    let mut formats = match clip.content {
-        Content::Text(text) => {
-            let text = Arc::new(text.into_bytes());
-            ["UTF8_STRING", "text/plain;charset=utf-8", "text/plain"]
-                .map(|name| (name, text.clone()))
-                .to_vec()
-        }
-        Content::Image(png) => vec![(PNG, Arc::new(png))],
-        Content::Files(files) => {
-            let uris: Vec<_> = files.iter().map(|file| uri::encode(file)).collect();
-            let list: String = uris.iter().map(|uri| format!("{uri}\r\n")).collect();
-            let gnome = format!("copy\n{}", uris.join("\n"));
-            vec![
-                (URI_LIST, Arc::new(list.into_bytes())),
-                (GNOME_FILES, Arc::new(gnome.into_bytes())),
-            ]
-        }
-    };
-    if clip.sensitive {
-        formats.push((SECRET_HINT, Arc::new(b"secret".to_vec())));
-    }
-    formats
 }
 
 /// Runs on its own thread and sleeps until the X server has something to say.

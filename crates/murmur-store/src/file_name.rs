@@ -36,6 +36,52 @@ pub(crate) fn unused_path(folder: &Path, name: &str) -> Result<(PathBuf, File), 
     Err(StoreError::Io(format!("too many files are named {name}")))
 }
 
+/// As `unused_path`, for a folder. It is empty.
+pub(crate) fn unused_folder(folder: &Path, name: &str) -> Result<PathBuf, StoreError> {
+    let name = safe(name);
+    for copy in 0..MAX_COPIES {
+        let path = folder.join(match copy {
+            0 => name.clone(),
+            copy => format!("{name} ({copy})"),
+        });
+        match std::fs::create_dir(&path) {
+            Ok(()) => return Ok(path),
+            Err(error) if error.kind() == ErrorKind::AlreadyExists => {}
+            Err(error) => return Err(error.into()),
+        }
+    }
+    Err(StoreError::Io(format!("too many folders are named {name}")))
+}
+
+/// The name of something inside a folder, on this system. Names such as `.git`
+/// mean something there, so they stay. `None` if it is not one name.
+pub(crate) fn portable(name: &str) -> Option<String> {
+    if matches!(name, "" | "." | "..") || name.contains(['/', '\0']) {
+        return None;
+    }
+    if !cfg!(windows) {
+        return Some(name.into());
+    }
+    Some(on_windows(name))
+}
+
+/// Windows has more characters and names that a file cannot have.
+fn on_windows(name: &str) -> String {
+    let allowed = |c: char| match c {
+        '<' | '>' | ':' | '"' | '|' | '?' | '*' | '\\' => '_',
+        c if c.is_control() => '_',
+        c => c,
+    };
+    let mut name: String = name.chars().map(allowed).collect();
+    if name.ends_with(['.', ' ']) {
+        name.push('_');
+    }
+    match is_device(name.split('.').next().unwrap_or_default().trim_end()) {
+        true => format!("_{name}"),
+        false => name,
+    }
+}
+
 /// Keeps the last path component, without characters or names that are special
 /// on any supported system.
 fn safe(name: &str) -> String {
@@ -101,5 +147,23 @@ mod tests {
             assert_eq!(safe(name), expected, "{name:?}");
         }
         assert!(safe(&"é".repeat(500)).len() <= MAX_BYTES);
+    }
+
+    #[test]
+    fn names_inside_a_folder_stay_as_they_are_where_possible() {
+        for bad in ["", ".", "..", "a/b", "a\0"] {
+            assert_eq!(portable(bad), None, "{bad:?}");
+        }
+        assert_eq!(portable(".git").as_deref(), Some(".git"));
+        let cases = [
+            (".env", ".env"),
+            ("a:b", "a_b"),
+            (r"..\x", ".._x"),
+            ("nul.txt", "_nul.txt"),
+            ("end.", "end._"),
+        ];
+        for (name, expected) in cases {
+            assert_eq!(on_windows(name), expected, "{name:?}");
+        }
     }
 }

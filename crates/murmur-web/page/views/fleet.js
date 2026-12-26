@@ -22,9 +22,9 @@ function updateButton(machine) {
 
 // One button for the whole session.
 const updateAll = () => h('div', { key: 'update all', class: 'line wraps' },
-  button('Update every machine', () => askUpdate([]), {
+  button(machines().some((machine) => machine.is_foreign) ? 'Update all of your machines' : 'Update every machine', () => askUpdate([]), {
     icon: 'DOWNLOAD_SIMPLE',
-    blocked: blocked() || (machines().every(isUpdating) ? 'All machines are updating now' : null),
+    blocked: blocked() || (machines().filter((machine) => !machine.is_foreign).every(isUpdating) ? 'All machines are updating now' : null),
   }), faint('Installs the newest signed release. Agents keep running.'));
 
 // The version of a machine, and how its update went.

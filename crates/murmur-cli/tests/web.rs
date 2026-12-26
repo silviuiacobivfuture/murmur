@@ -40,6 +40,7 @@ async fn the_reason_a_phone_cannot_connect_is_named() {
     };
     let reached = Status {
         visits: vec![visit],
+        sessions: Vec::new(),
         ..page_on()
     };
     for (peers, state, expected) in [

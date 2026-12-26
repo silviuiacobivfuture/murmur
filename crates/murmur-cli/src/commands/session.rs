@@ -6,7 +6,7 @@ use murmur_client::ClientError;
 use murmur_core::Label;
 use murmur_proto::{FoundSession, Reply, Request, Secret};
 
-use super::{NO_SESSION, Outcome, finish, perform, welcome};
+use super::{NO_SESSION, Outcome, finish, welcome};
 use crate::{CliError, Env, args, daemon::Daemon, env::machine_name, text::clean};
 
 const TRIES: usize = 3;
@@ -18,13 +18,21 @@ pub struct Choice {
     /// Empty when joining by address, where nothing is known yet.
     pub machines: Vec<Label>,
     pub addresses: Vec<SocketAddr>,
+    pub id: Option<[u8; 16]>,
 }
 
 pub async fn join(env: &mut Env, args: args::Join) -> Outcome {
     let mut daemon = Daemon::connect(env).await?;
     let status = daemon.status().await?;
+    let is_another = status.session.is_some();
     if let Some(name) = status.session {
-        return Err(CliError::AlreadyJoined(name.into()));
+        env.note(&format!(
+            "This machine is in session {name}. It can be in several, and each agent works in \
+             one of them."
+        ));
+        if !args.another && !env.agree("Join another one?", false, "--another")? {
+            return Err(CliError::Declined);
+        }
     }
     let choice = find(
         env,
@@ -33,7 +41,7 @@ pub async fn join(env: &mut Env, args: args::Join) -> Outcome {
         args.through.as_deref(),
     )
     .await?;
-    enter(env, &mut daemon, &choice, &args.entry).await?;
+    enter(env, &mut daemon, &choice, &args.entry, is_another).await?;
     let status = daemon.status().await?;
     welcome::show(env, status)
 }
@@ -56,13 +64,22 @@ pub async fn find(
             name: name.unwrap_or_default().to_owned(),
             machines: Vec::new(),
             addresses: vec![address],
+            id: None,
         });
     }
     let name = name.map(str::parse::<Label>).transpose()?;
     let through = through.map(str::parse::<Label>).transpose()?;
     env.note("Looking for sessions on your other machines...");
+    let own = daemon.status().await?.sessions;
+    // This machine is in some already, which other machines offer as well.
+    let is_new = |choice: &Choice| {
+        let id = choice.id.unwrap_or_default();
+        let id: String = id.iter().map(|byte| format!("{byte:02x}")).collect();
+        own.iter().all(|session| session.id != id)
+    };
     let choices: Vec<_> = group(search(env, daemon).await?.sessions, through.as_ref())
         .into_iter()
+        .filter(is_new)
         .filter(|choice| {
             name.as_ref()
                 .is_none_or(|name| name.as_str() == choice.name)
@@ -149,6 +166,7 @@ pub fn group(found: Vec<FoundSession>, through: Option<&Label>) -> Vec<Choice> {
                     name: item.name.into(),
                     machines: vec![item.machine],
                     addresses: vec![item.address],
+                    id: Some(item.id),
                 },
             )),
         }
@@ -273,13 +291,14 @@ pub async fn enter(
     daemon: &mut Daemon,
     choice: &Choice,
     entry: &args::Entry,
+    another: bool,
 ) -> Result<(), CliError> {
     let mut taken = choice.machines.clone();
     let mut machine = choose_machine(env, entry.machine.as_deref(), &taken).await?;
     let mut password = env.password(entry.password_stdin)?;
     for left in (0..TRIES).rev() {
         env.note("Joining...");
-        let failure = match join_any(env, daemon, choice, &machine, &password).await {
+        let failure = match join_any(env, daemon, choice, (&machine, &password), another).await {
             Err(CliError::Client(ClientError::Refused(failure))) if left > 0 => failure,
             result => return result,
         };
@@ -303,8 +322,8 @@ async fn join_any(
     env: &mut Env,
     daemon: &mut Daemon,
     choice: &Choice,
-    machine: &Label,
-    password: &Secret,
+    (machine, password): (&Label, &Secret),
+    another: bool,
 ) -> Result<(), CliError> {
     let mut result = Err(CliError::NoSessions("no address is known for it".into()));
     for &through in &choice.addresses {
@@ -312,6 +331,8 @@ async fn join_any(
             through,
             machine: machine.clone(),
             password: password.clone(),
+            session: choice.id,
+            another,
         };
         result = daemon.perform(env, &request).await.map(|_| ());
         let unreachable = matches!(&result, Err(CliError::Client(ClientError::Refused(failure)))
@@ -333,6 +354,9 @@ pub async fn leave(env: &mut Env, yes: bool) -> Outcome {
         env.note(&format!(
             "This deletes the history, files and keys of session {session} from this machine."
         ));
+        if status.sessions.len() > 1 {
+            env.note("Your other sessions stay as they are.");
+        }
         if !status.machines.iter().any(|machine| !machine.is_this) {
             env.note("No other machine is in it, so the session itself is lost too.");
         }
@@ -340,19 +364,4 @@ pub async fn leave(env: &mut Env, yes: bool) -> Outcome {
     env.confirm(&format!("Leave session {session}?"), yes)?;
     let reply = daemon.perform(env, &Request::Leave).await?;
     finish(env, &reply, &format!("Left session {session}."))
-}
-
-pub async fn password(env: &mut Env, from_stdin: bool) -> Outcome {
-    // Fail before asking for a password that could not be used.
-    Daemon::connect(env).await?;
-    if !from_stdin {
-        env.note("The new password needs at least 10 characters.");
-    }
-    let password = env.new_password(from_stdin)?;
-    perform(
-        env,
-        &Request::ChangePassword { password },
-        "The password is changed. Machines already in the session stay in it.",
-    )
-    .await
 }

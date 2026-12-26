@@ -54,6 +54,11 @@ impl<'a> Partial<'a> {
         })
     }
 
+    /// The bytes of content in an unfinished file of this length.
+    pub(crate) fn content(length: u64) -> u64 {
+        length.saturating_sub(ID_LEN as u64) / SEALED_CHUNK * CHUNK as u64
+    }
+
     /// Where to continue, in bytes of content.
     pub fn offset(&self) -> u64 {
         self.chunks * CHUNK as u64

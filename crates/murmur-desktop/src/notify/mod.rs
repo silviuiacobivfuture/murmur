@@ -18,13 +18,13 @@ use std::{
 };
 
 use murmur_core::Popups;
-use murmur_proto::{Activity, EntryId, Item, Status};
+use murmur_proto::{Activity, Item, PasteInfo, Status};
 
-use crate::DesktopError;
+use crate::{DesktopError, text::one_line};
 #[cfg(not(target_os = "linux"))]
 use channel::NoBadge;
 use channel::{BadgeChannel, Decide, Missed, SystemChannel};
-pub use channel::{Channel, ChannelReport, CursorMode, Decision, OpenWindow};
+pub use channel::{Channel, ChannelReport, CursorMode, Decision, OpenWindow, Subject};
 pub(crate) use notice::Notice;
 use notice::Titles;
 pub(crate) use pending::Pending;
@@ -121,7 +121,9 @@ impl Notifier {
     /// there is nothing to tell yet.
     pub fn notify(&mut self, activity: &Activity) -> Result<Vec<Channel>, DesktopError> {
         match activity {
-            Activity::StatusChanged | Activity::HistoryChanged => Ok(Vec::new()),
+            Activity::StatusChanged | Activity::HistoryChanged | Activity::ContinuePaste => {
+                Ok(Vec::new())
+            }
             Activity::Moved(transfer) => {
                 if self.cursor.covers(transfer.what)
                     && !self.is_paused()
@@ -146,7 +148,7 @@ impl Notifier {
             Activity::ApprovalNeeded(item) => {
                 let notice = notice::approval(item, &self.titles, self.popups)
                     .or_else(|| notice::question(item, &self.titles));
-                let Some(notice) = notice else {
+                let Some(notice) = notice.map(|notice| self.titles.place(notice)) else {
                     return Ok(Vec::new());
                 };
                 let mut used = Vec::new();
@@ -169,14 +171,29 @@ impl Notifier {
     /// Tells the Human that an agent answered them.
     pub fn answer(&mut self, item: &Item) -> Result<Option<Channel>, DesktopError> {
         match notice::answer(item, &self.titles) {
-            Some(notice) => self.fall_back(&notice).map(Some),
+            Some(notice) => self.fall_back(&self.titles.place(notice)).map(Some),
             None => Ok(None),
         }
     }
 
-    /// Withdraws an approval request that was answered, here or elsewhere.
-    pub fn answered(&mut self, message: &EntryId) {
-        self.system.close(message);
+    /// Asks whether an interrupted paste should continue.
+    pub fn paste(&mut self, paste: &PasteInfo) -> Result<Channel, DesktopError> {
+        self.fall_back(&notice::paste(paste))
+    }
+
+    /// Tells the Human something that needs no answer.
+    pub fn tell(&mut self, title: &str, body: &str) -> Result<Channel, DesktopError> {
+        self.fall_back(&Notice {
+            title: title.into(),
+            body: one_line(body, 200),
+            approval: None,
+            asks: false,
+        })
+    }
+
+    /// Withdraws a question that was answered, here or elsewhere.
+    pub fn answered(&mut self, subject: Subject) {
+        self.system.close(subject);
     }
 
     fn is_paused(&mut self) -> bool {

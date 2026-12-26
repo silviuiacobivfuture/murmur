@@ -3,23 +3,24 @@
 
 use std::{
     io::{BufRead, BufReader, Read, Write},
-    time::SystemTime,
+    time::{Duration, Instant},
 };
 
 use clap::ArgMatches;
 use murmur_cli::exit;
 use murmur_client::Client;
 use murmur_desktop::clipboard::{self, Clip, Content};
-use murmur_proto::{Event, Failure, Reply, Request};
-use serde::{Deserialize, Serialize};
+use murmur_proto::{Failure, Pasted, Reply, Request};
 use tokio::task::block_in_place;
 
-use crate::{Outcome, failure, pasted, start_again};
+use crate::{Outcome, companion, failure, start_again};
 
-const PAGE: u16 = 200;
+/// A paste that takes longer than this says when it is ready.
+const LONG: Duration = Duration::from_secs(3);
 const READY: &str = "ready";
 
 pub async fn copy(matches: ArgMatches) -> Outcome {
+    let add = matches.get_flag("add");
     let clip = block_in_place(|| clipboard::read(None)).map_err(|error| failure(&error))?;
     if clip.sensitive && !matches.get_flag("secret") {
         return Err(Failure {
@@ -31,91 +32,86 @@ pub async fn copy(matches: ArgMatches) -> Outcome {
     }
     // Kept until the daemon has read it.
     let mut image = None;
-    let request = match clip.content {
-        Content::Text(text) => Request::CopyText { text },
-        Content::Files(files) => Request::CopyFiles { files },
+    let files = match clip.content {
+        Content::Text(_) if add => {
+            return Err(Failure {
+                code: "clipboard.only_files".into(),
+                message: "only files and folders can be added to what was copied".into(),
+                why: "the clipboard holds text now".into(),
+                fix: "copy files first, or share the text with `murmur copy`".into(),
+            });
+        }
+        Content::Text(text) => {
+            ask(&mut connect().await?, &Request::CopyText { text }).await?;
+            println!("Shared with your other machines.");
+            return Ok(exit::OK);
+        }
+        Content::Files(files) => files,
         Content::Image(png) => {
             let folder = tempfile::tempdir().map_err(|error| io("save the image", &error))?;
             let path = folder.path().join("clipboard-image.png");
             std::fs::write(&path, png).map_err(|error| io("save the image", &error))?;
             image = Some(folder);
-            Request::CopyFiles { files: vec![path] }
+            vec![path]
         }
     };
-    ask(&mut connect().await?, &request).await?;
+    let mut client = connect().await?;
+    if !add {
+        ask(&mut client, &Request::CopyFiles { files }).await?;
+        println!("Shared with your other machines.");
+        return Ok(exit::OK);
+    }
+    let Reply::Added { files } = ask(&mut client, &Request::AddFiles { files }).await? else {
+        return Err(unexpected());
+    };
     drop(image);
-    println!("Shared with all machines in the session.");
+    // Here as well, so that pasting on this machine gives all of them.
+    let Reply::Pasted(all) = ask(&mut client, &Request::Paste { resume: false }).await? else {
+        return Err(unexpected());
+    };
+    keep(&all)?;
+    let count = match files {
+        1 => "1 file or folder is".into(),
+        files => format!("{files} files and folders are"),
+    };
+    println!("Added. {count} on the clipboard of your machines now.");
+    if matches.get_flag("notify") {
+        companion::tell("Added to the clipboard", &format!("{count} on it now."));
+    }
     Ok(exit::OK)
 }
 
-pub async fn paste(_: ArgMatches) -> Outcome {
+pub async fn paste(matches: ArgMatches) -> Outcome {
     let mut client = connect().await?;
-    let content = match newest(&mut client).await? {
-        Event::ClipFiles(files) => {
-            let folder = murmur_cli::data_folder().join("pasted");
-            let names: Vec<_> = files.iter().map(|file| pasted::name(&file.hash)).collect();
-            block_in_place(|| pasted::clean(&folder, &names, SystemTime::now()));
-            let mut paths = Vec::new();
-            for (file, name) in files.into_iter().zip(names) {
-                let folder = folder.join(name);
-                // Pasting twice must not leave numbered copies behind.
-                if let Some(known) = pasted::known(&folder, &file.name) {
-                    paths.push(known);
-                    continue;
-                }
-                std::fs::create_dir_all(&folder).map_err(|error| io("save the file", &error))?;
-                let hash = file.hash;
-                match ask(&mut client, &Request::SaveFile { hash, folder }).await? {
-                    Reply::Saved { path } => paths.push(path),
-                    _ => return Err(unexpected()),
-                }
-            }
-            Held::Files(paths)
-        }
-        Event::ClipText(text) => Held::Text(text),
-        _ => return Err(unexpected()),
+    if matches.get_flag("forget") {
+        ask(&mut client, &Request::ForgetPaste).await?;
+        println!("The interrupted paste was given up.");
+        return Ok(exit::OK);
+    }
+    let resume = matches.get_flag("continue");
+    let begun = Instant::now();
+    let Reply::Pasted(content) = ask(&mut client, &Request::Paste { resume }).await? else {
+        return Err(unexpected());
     };
     keep(&content)?;
-    println!("The newest shared clip is on this machine's clipboard.");
-    Ok(exit::OK)
-}
-
-async fn newest(client: &mut Client) -> Result<Event, Failure> {
-    let mut before = None;
-    loop {
-        let request = Request::History {
-            before,
-            limit: PAGE,
+    println!("What you copied last is on this machine's clipboard. Paste it as usual.");
+    // Otherwise nobody would know when a long one is ready.
+    if matches.get_flag("notify") && (resume || begun.elapsed() > LONG) {
+        let what = match &content {
+            Pasted::Text(_) => "The text".into(),
+            Pasted::Files(files) => match files.as_slice() {
+                [one] => one.file_name().unwrap_or_default().to_string_lossy().into(),
+                files => format!("{} files and folders", files.len()),
+            },
         };
-        let Reply::Items { items } = ask(client, &request).await? else {
-            return Err(unexpected());
-        };
-        let Some(last) = items.last() else {
-            return Err(Failure {
-                code: "clipboard.nothing_shared".into(),
-                message: "nothing has been shared yet".into(),
-                why: "the session's clipboard history is empty".into(),
-                fix: "copy something, then run `murmur copy` on any of your machines".into(),
-            });
-        };
-        before = Some(last.timestamp);
-        let is_clip = |event: &Event| matches!(event, Event::ClipText(_) | Event::ClipFiles(_));
-        if let Some(item) = items.into_iter().find(|item| is_clip(&item.event)) {
-            return Ok(item.event);
-        }
+        companion::tell("Ready to paste", &format!("{what} arrived completely."));
     }
-}
-
-/// What `murmur hold` is given.
-#[derive(Serialize, Deserialize)]
-enum Held {
-    Text(String),
-    Files(Vec<std::path::PathBuf>),
+    Ok(exit::OK)
 }
 
 /// On X11 the clipboard's contents disappear with the program that provided
 /// them, so a helper stays behind until something else is copied.
-fn keep(content: &Held) -> Result<(), Failure> {
+fn keep(content: &Pasted) -> Result<(), Failure> {
     let failed = |error: std::io::Error| io("use the clipboard", &error);
     let json = serde_json::to_vec(content).map_err(|error| failed(error.into()))?;
     let mut process = start_again("hold").map_err(failed)?;
@@ -147,8 +143,8 @@ pub async fn hold(_: ArgMatches) -> Outcome {
     let failed = |error: std::io::Error| io("use the clipboard", &error);
     std::io::stdin().read_to_end(&mut json).map_err(failed)?;
     let content = match serde_json::from_slice(&json).map_err(|error| failed(error.into()))? {
-        Held::Text(text) => Content::Text(text),
-        Held::Files(files) => Content::Files(files),
+        Pasted::Text(text) => Content::Text(text),
+        Pasted::Files(files) => Content::Files(files),
     };
     let clip = Clip {
         content,

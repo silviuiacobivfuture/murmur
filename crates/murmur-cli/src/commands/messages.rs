@@ -2,7 +2,7 @@
 
 use std::collections::HashMap;
 
-use murmur_core::{Label, MachineId};
+use murmur_core::MachineId;
 use murmur_proto::{Attachment, Event, Item, Message, Order, Sender, Status};
 
 use super::agents::policy_name;
@@ -21,10 +21,14 @@ pub fn is_visible(item: &Item) -> bool {
 }
 
 /// The Human is never shown in the form of an agent address.
-pub fn sender(message: &Message, machine: &Label) -> String {
-    match &message.from {
-        Sender::Agent(name) => format!("{name}@{machine}"),
-        Sender::User => format!("Human on {machine}"),
+pub fn sender(message: &Message, item: &Item) -> String {
+    let machine = &item.machine;
+    let other = item.other_human.as_deref().map(clean);
+    match (&message.from, other) {
+        (Sender::Agent(name), None) => format!("{name}@{machine}"),
+        (Sender::Agent(name), Some(other)) => format!("{name}@{machine} (of {other})"),
+        (Sender::User, None) => format!("Human on {machine}"),
+        (Sender::User, Some(other)) => format!("{other} on {machine}"),
     }
 }
 
@@ -58,7 +62,7 @@ pub fn summary(names: &Names, item: &Item) -> String {
                 .team
                 .as_ref()
                 .map_or(String::new(), |team| format!(" (@{team})"));
-            format!("{} → {}{team}", sender(message, who), message.to)
+            format!("{} → {}{team}", sender(message, item), message.to)
         }
         Event::Progress { state, .. } => {
             format!("{who} marked a message {}", delivery_state(*state).1)
@@ -103,6 +107,11 @@ pub fn summary(names: &Names, item: &Item) -> String {
             format!("{who} shared {}", count(files.len(), "file", "files"))
         }
         Event::MachineJoined { name, .. } => format!("{name} joined the session"),
+        Event::MachineOf { machine, .. } => {
+            format!("{} belongs to an invited Human", names.get(*machine))
+        }
+        Event::HumanNamed { human: None, name } => format!("this session belongs to {name}"),
+        Event::HumanNamed { name, .. } => format!("{name} was invited to this session"),
         Event::MachineRemoved { machine, .. } => format!("{who} removed {}", names.get(*machine)),
         Event::MachineRenamed { machine, name } if names.get(*machine) == name.as_str() => {
             format!("{who} gave a machine the name {name}")
@@ -266,6 +275,8 @@ pub fn file_name(file: &Attachment) -> String {
     let name = clean(&file.name);
     if name.trim().is_empty() {
         "unnamed file".into()
+    } else if file.is_folder() {
+        name + "/"
     } else {
         name
     }

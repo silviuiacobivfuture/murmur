@@ -32,6 +32,12 @@ pub enum Scope {
 #[serde(tag = "request", rename_all = "snake_case")]
 pub enum Request {
     Status,
+    /// Which session this connection is about from now on: its name, or the
+    /// beginning of its ID. Without this it is the first one, or the one that
+    /// the Claude instance in a request is in.
+    Select {
+        session: String,
+    },
     /// Keeps the connection open and sends `Reply::Activity` as things happen.
     Subscribe,
     /// Creates a session with this machine as its first member.
@@ -39,6 +45,10 @@ pub enum Request {
         session: Label,
         machine: Label,
         password: Secret,
+        /// Although this machine is in one already. The connection is about the
+        /// new one afterwards.
+        #[serde(default)]
+        another: bool,
     },
     /// The trusted nets, and the networks this machine could use.
     Nets,
@@ -54,6 +64,47 @@ pub enum Request {
         through: SocketAddr,
         machine: Label,
         password: Secret,
+        /// Which of the sessions there. `None` is the first.
+        #[serde(default)]
+        session: Option<[u8; 16]>,
+        /// As in `CreateSession`.
+        #[serde(default)]
+        another: bool,
+    },
+    /// Makes a code with which another Human joins, or another machine of one who
+    /// was invited. Answered by `Reply::Invited`.
+    Invite {
+        /// What to call the Human. `None` is for a machine of the same one.
+        human: Option<Label>,
+        /// What the owner of the session is called, if that is to change. Needed
+        /// the first time.
+        owner: Option<Label>,
+        /// The session password. Only the owner has it, and only they can
+        /// invite another Human.
+        password: Option<Secret>,
+    },
+    /// Makes the open invitation for a Human useless.
+    CancelInvitation {
+        human: Option<Label>,
+    },
+    /// Joins the session of another Human.
+    AcceptInvitation {
+        code: Secret,
+        machine: Label,
+        /// As in `CreateSession`.
+        another: bool,
+        /// The Human knows that the invitation makes this a machine of whoever
+        /// made it. One that does so is refused without this.
+        #[serde(default)]
+        own: bool,
+    },
+    /// What the others call the Human of this machine.
+    NameHuman {
+        name: Label,
+    },
+    /// Removes an invited Human with all of their machines.
+    RemoveHuman {
+        human: Label,
     },
     /// Changes the password for future joins.
     ChangePassword {
@@ -96,6 +147,9 @@ pub enum Request {
         /// The Claude session's own name, if it has one.
         title: Option<String>,
         folder: PathBuf,
+        /// Takes it out of the session it is in, for the one selected.
+        #[serde(default)]
+        switch: bool,
     },
     DisableAgent {
         claude_session: String,
@@ -217,10 +271,27 @@ pub enum Request {
     CopyFiles {
         files: Vec<PathBuf>,
     },
-    /// Writes a received file into a folder, without replacing existing files.
+    /// Adds files to those copied last, instead of replacing them.
+    AddFiles {
+        files: Vec<PathBuf>,
+    },
+    /// Fetches what was copied last on any of the Human's machines, or continues
+    /// the paste that was interrupted. The client puts it on the clipboard.
+    Paste {
+        resume: bool,
+    },
+    /// Has this machine's desktop continue the interrupted paste, for screens
+    /// that cannot reach its clipboard.
+    ContinuePaste,
+    /// Gives up the interrupted paste.
+    ForgetPaste,
+    /// Writes a received file or folder into a folder, without replacing anything.
     SaveFile {
         hash: [u8; 32],
         folder: PathBuf,
+        /// Leave a folder as one tar archive, for places that take only files.
+        #[serde(default)]
+        packed: bool,
     },
     /// A small copy of a picture, fetched first if it is not large. Screens
     /// show this instead of opening what another machine sent.

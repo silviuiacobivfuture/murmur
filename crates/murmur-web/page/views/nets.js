@@ -23,6 +23,7 @@ function netSettings() {
   }
   const { trusted, active, found } = nets;
   const others = found.filter((net) => !net.trusted && !net.is_active).map((net) => oneLine(net.tailnet, 60));
+  const reason = blocked() || guest();
   const isNew = active && !trusted.some((net) => sameNet(net.id, active));
   return card({ key: 'nets' },
     !trusted.length && note('No net is trusted yet, so this session works on any network.'),
@@ -30,24 +31,25 @@ function netSettings() {
     isNew && h('div', { key: 'new', class: 'line wraps' },
       grow(word(oneLine(active.tailnet, 60), 'medium'), faint(`${thisMachine()} is on it now`)),
       button('Trust this net', () => openOverlay(netEdit('add', { tailnet: oneLine(active.tailnet, 60) })), {
-        icon: 'PLUS', blocked: blocked(),
+        icon: 'PLUS', blocked: reason,
       })),
     others.length > 0 && note(`Also logged in there: ${others.join(', ')}. Switch to one in Tailscale to trust it.`),
-    note('Every change asks for the session password. Machines on different nets cannot reach each other.'));
+    note(guest() || 'Every change asks for the session password. Machines on different nets cannot reach each other.'));
 }
 
 function netLine(net, { session, active }) {
   const { name } = net;
   const isSession = session === name;
+  const reason = blocked() || guest();
   const isActive = sameNet(net.id, active);
   const edit = (what) => () => openOverlay(netEdit(what, { net: name, name: what === 'rename' ? name : '' }));
   return [
     h('div', { key: name, class: 'line wraps' },
       grow(word(name, 'medium')),
-      !isActive && button('Switch', edit('use'), { blocked: blocked(), 'aria-label': `Switch ${thisMachine()} to ${name}` }),
-      !isSession && button('Move session here', edit('move'), { blocked: blocked(), 'aria-label': `Move the session to ${name}` }),
-      iconButton('PENCIL_SIMPLE', `Rename the net ${name}`, edit('rename'), { blocked: blocked() }),
-      !isSession && iconButton('X', `Stop trusting ${name}`, edit('remove'), { blocked: blocked() })),
+      !isActive && button('Switch', edit('use'), { blocked: reason, 'aria-label': `Switch ${thisMachine()} to ${name}` }),
+      !isSession && button('Move session here', edit('move'), { blocked: reason, 'aria-label': `Move the session to ${name}` }),
+      iconButton('PENCIL_SIMPLE', `Rename the net ${name}`, edit('rename'), { blocked: reason }),
+      !isSession && iconButton('X', `Stop trusting ${name}`, edit('remove'), { blocked: reason })),
     // Their own line, so that a phone has room for the name.
     h('div', { key: `about ${name}`, class: 'line wraps' },
       isSession && badge('CHECK_CIRCLE', 'Session', 'good'),
@@ -61,7 +63,7 @@ const netMachines = (net) => h('div', { key: `machines ${net.name}`, class: 'lin
     const allowed = net.machines.includes(machine.name);
     const label = allowed ? `Take ${machine.name} off ${net.name}` : `Let ${machine.name} work on ${net.name}`;
     return button(machine.name, () => openOverlay(netEdit('allow', { net: net.name, machine: machine.name, allowed: !allowed })), {
-      icon: allowed ? 'CHECK_SQUARE' : 'SQUARE', look: 'bare', small: true, blocked: blocked(), 'aria-label': label,
+      icon: allowed ? 'CHECK_SQUARE' : 'SQUARE', look: 'bare', small: true, blocked: blocked() || guest(), 'aria-label': label,
     });
   }));
 

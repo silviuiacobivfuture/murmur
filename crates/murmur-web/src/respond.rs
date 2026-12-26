@@ -100,6 +100,9 @@ fn status(error: &WebError) -> StatusCode {
         WebError::Throttled { .. } | WebError::Busy => StatusCode::TOO_MANY_REQUESTS,
         WebError::TooManyPhones
         | WebError::UnknownUpload
+        | WebError::Locked
+        | WebError::Elsewhere(_)
+        | WebError::FirstPin
         | WebError::Daemon(ClientError::Refused(_)) => StatusCode::CONFLICT,
         WebError::NoRoom => StatusCode::INSUFFICIENT_STORAGE,
         WebError::Daemon(_) | WebError::TooSlow => StatusCode::SERVICE_UNAVAILABLE,

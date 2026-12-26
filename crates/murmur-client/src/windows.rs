@@ -59,7 +59,7 @@ impl AsyncWrite for Stream {
     }
 }
 
-pub(crate) async fn connect(path: &Path) -> Result<Stream, ClientError> {
+pub async fn connect(path: &Path) -> Result<Stream, ClientError> {
     match ClientOptions::new().open(path) {
         // Clients send passwords and PINs. The name is free while the daemon is
         // off, and another user of this computer could take it.

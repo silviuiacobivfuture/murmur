@@ -10,14 +10,13 @@ use std::{
 };
 
 use murmur_core::Popups;
-use murmur_proto::EntryId;
 use zbus::{
     Proxy, Variant, block_on, connection,
     export::futures_core::Stream,
     proxy::{MethodFlags, SignalStream},
 };
 
-use super::{Decide, Decision, Notice, OpenWindow, SystemChannel};
+use super::{Decide, Decision, Notice, OpenWindow, Subject, SystemChannel};
 use crate::DesktopError;
 
 /// How long a question is shown, in milliseconds.
@@ -33,10 +32,10 @@ impl From<zbus::Error> for DesktopError {
 }
 
 /// Our notifications on screen, by the service's number for them, with the
-/// approval that each asks for.
-type Open = Arc<Mutex<HashMap<u32, Option<EntryId>>>>;
+/// question that each asks.
+type Open = Arc<Mutex<HashMap<u32, Option<Subject>>>>;
 
-fn lock(open: &Open) -> MutexGuard<'_, HashMap<u32, Option<EntryId>>> {
+fn lock(open: &Open) -> MutexGuard<'_, HashMap<u32, Option<Subject>>> {
     open.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
@@ -137,8 +136,9 @@ impl System {
         if has_window && !(decides && link.is_dunst) {
             actions.extend(["default", "Open murmur"]);
         }
-        if decides {
-            actions.extend(["allow", "Allow", "deny", "Deny"]);
+        if let Some(subject) = notice.approval.filter(|_| decides) {
+            let (yes, no) = subject.labels();
+            actions.extend(["allow", yes, "deny", no]);
         }
         if !link.actions {
             actions.clear();
@@ -178,15 +178,15 @@ impl SystemChannel for System {
         Ok(())
     }
 
-    fn close(&mut self, message: &EntryId) {
+    fn close(&mut self, subject: Subject) {
         let numbers: Vec<u32> = {
             let mut open = lock(&self.open);
             let numbers = open
                 .iter()
-                .filter(|(_, shown)| shown.as_ref() == Some(message))
+                .filter(|(_, shown)| **shown == Some(subject))
                 .map(|(number, _)| *number)
                 .collect();
-            open.retain(|_, shown| shown.as_ref() != Some(message));
+            open.retain(|_, shown| *shown != Some(subject));
             numbers
         };
         if let Some(link) = &self.link {
@@ -258,9 +258,9 @@ fn listen(
                         _ => continue,
                     };
                     // Numbers of other programs' notifications arrive as well.
-                    let message = lock(open).remove(&number);
-                    if let Some(Some(message)) = message {
-                        decide(Decision { message, allow });
+                    let subject = lock(open).remove(&number);
+                    if let Some(Some(subject)) = subject {
+                        decide(Decision { subject, allow });
                     }
                 }
                 "NotificationClosed" => {

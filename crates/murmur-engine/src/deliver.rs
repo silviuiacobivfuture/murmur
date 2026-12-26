@@ -147,8 +147,14 @@ impl Engine {
             text: text[..text.floor_char_boundary(MAX_TEXT)].to_owned(),
         };
         self.transact(now, |engine| {
+            let is_own = engine.is_same_human(answer.to.author);
             engine.record(Event::Answer(answer), now)?;
-            engine.agents.session(claude_session)?.answered = true;
+            let agent = engine.agents.session(claude_session)?;
+            agent.answered = true;
+            if !is_own {
+                // Another Human gets an answer, but no view of what follows.
+                agent.answering = None;
+            }
             Ok(true)
         })
     }
@@ -249,7 +255,7 @@ impl Engine {
             match state {
                 Delivery::Queued => arrived.push((id, message.clone())),
                 Delivery::AwaitingApproval => {
-                    answered.extend(self.messages.decision(id).map(|allow| (id, allow)));
+                    answered.extend(self.decision(id).map(|allow| (id, allow)));
                 }
                 _ => {}
             }
@@ -269,6 +275,7 @@ impl Engine {
 
     fn route(&mut self, id: EntryId, message: &Message, now: u64) -> Delivery {
         let is_allowed = self.is_part_of_task(id, message);
+        let is_own = self.is_same_human(id.author);
         let machine_policy = self.agents.machine_policy;
         let Some(agent) = self.agents.addressed(&message.to.agent) else {
             return Delivery::Rejected;
@@ -281,7 +288,7 @@ impl Engine {
         };
         // Agents that answer each other must stop some time, also when they
         // only read their messages between turns.
-        let is_free = message.from == Sender::User
+        let is_free = (message.from == Sender::User && is_own)
             || ((policy != Policy::Ask || is_allowed)
                 && message.hops < MAX_HOPS
                 && agent.within_rate(now));

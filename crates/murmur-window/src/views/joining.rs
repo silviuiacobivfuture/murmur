@@ -1,0 +1,103 @@
+//! What to say when there is no agent to write to: how one joins.
+
+use eframe::egui::{Layout, Ui, Vec2};
+use murmur_core::Recipient;
+use murmur_proto::MachineInfo;
+
+use crate::{
+    icons,
+    kit::{self, icon_button},
+    model::Model,
+    people, theme,
+};
+
+/// Why a search did not lead to an agent.
+#[derive(Debug, PartialEq, Eq)]
+pub enum Missing {
+    /// The session has no agents at all.
+    Agents,
+    /// Only machines have this name, and no agent has joined on them.
+    On(String),
+    Name,
+}
+
+/// `matched` is what the search found.
+pub fn missing(model: &Model, query: &str, matched: &[Recipient]) -> Option<Missing> {
+    let is_agent = |found: &Recipient| matches!(found, Recipient::Agent(_));
+    let query = query.trim().to_lowercase();
+    // People write a machine's name like a team's.
+    let name = query.trim_start_matches('@');
+    if !name.is_empty() && !matched.iter().any(is_agent) {
+        let machines = model.status.iter().flat_map(|status| &status.machines);
+        let names: Vec<_> = machines
+            .filter(|machine| machine.agents.is_empty() && machine.name.as_str().contains(name))
+            .map(|machine| format!("{}{}", machine.name, people::of(people::other(machine))))
+            .collect();
+        if !names.is_empty() {
+            return Some(Missing::On(names.join(" or ")));
+        }
+    }
+    if model.agents().next().is_none() {
+        return Some(Missing::Agents);
+    }
+    matched.is_empty().then_some(Missing::Name)
+}
+
+pub fn explain(ui: &mut Ui, missing: &Missing) {
+    let (title, place) = match missing {
+        Missing::Name => {
+            kit::note(ui, "No agent or team has this name.");
+            return;
+        }
+        Missing::Agents => (
+            "No agent has joined yet".to_owned(),
+            "On the machine where it should work:".to_owned(),
+        ),
+        Missing::On(names) => (
+            format!("No agent has joined on {names}"),
+            format!("On {names}:"),
+        ),
+    };
+    ui.scope(|ui| {
+        ui.spacing_mut().item_spacing.y = 4.0;
+        kit::text(ui, &title, theme::medium(theme::BODY), None).on_hover_text(&title);
+        kit::note(ui, place);
+        step(ui, "1. Open a terminal and run `claude`.", "claude");
+        step(ui, "2. Type /murmur in it.", "/murmur");
+        kit::note(ui, "It then appears here.");
+        step(
+            ui,
+            "If Claude does not know /murmur, run `murmur plugin install` on that machine first, \
+             then start claude again.",
+            "murmur plugin install",
+        );
+    });
+}
+
+/// An instruction with a button that copies its command.
+fn step(ui: &mut Ui, text: &str, command: &str) {
+    ui.horizontal_top(|ui| {
+        let width = (ui.available_width() - theme::CONTROL - ui.spacing().item_spacing.x).max(0.0);
+        let down = Layout::top_down(eframe::egui::Align::Min);
+        ui.allocate_ui_with_layout(Vec2::new(width, 0.0), down, |ui| {
+            ui.set_width(width);
+            ui.add_space(6.0);
+            kit::note(ui, text);
+        });
+        if icon_button(ui, icons::COPY, &format!("Copy {command}")).clicked() {
+            ui.ctx().copy_text(command.to_owned());
+        }
+    });
+}
+
+/// The same in short, for a machine that is named already.
+pub fn hint(machine: &MachineInfo) -> String {
+    if let Some(human) = people::other(machine) {
+        return format!("No agent of {human} has joined here yet.");
+    }
+    let which = if machine.is_this { "this" } else { "that" };
+    format!(
+        "No agent has joined yet. Open a terminal on {which} machine, run `claude`, then type \
+         /murmur in it."
+    )
+}

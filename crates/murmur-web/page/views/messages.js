@@ -39,8 +39,9 @@ function noMessages(who) {
     loadOlder();
     return waitFor('Looking for earlier messages');
   }
-  return empty('CHAT_TEXT', `No messages with ${titleOf(who)} yet`,
-    "Write below. Your own messages are delivered without approval, unless the agent's policy is Inbox or Block.");
+  return empty('CHAT_TEXT', `No messages with ${titleOf(who)} yet`, whyNobody(who)
+    ? 'You can write to it once an agent is in this team. Add one in Teams.'
+    : "Write below. Your own messages are delivered without approval, unless the agent's policy is Inbox or Block.");
 }
 
 // What was visible before an update stays where it is, and the end stays at

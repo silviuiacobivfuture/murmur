@@ -184,6 +184,16 @@ fn service(facts: &Facts) -> Check {
 fn claude(facts: &Facts) -> Check {
     const NAME: &str = "Claude Code";
     let text = |version: Version| version.map(|part| part.to_string()).join(".");
+    if !facts.has_plugin && facts.claude != Claude::Missing {
+        return Check::warning(
+            NAME,
+            "claude.no_plugin",
+            "murmur is not added to Claude Code yet",
+            "this machine has no agents, since Claude does not know /murmur",
+            "murmur plugin install",
+        )
+        .repaired_by(Repair::Plugin);
+    }
     match facts.claude {
         Claude::Installed(version) if version >= CLAUDE_NEEDED => {
             Check::ok(NAME, false, format!("version {}", text(version)))
@@ -217,46 +227,17 @@ fn claude(facts: &Facts) -> Check {
 }
 
 fn desktop_checks(facts: &Facts, desktop: Desktop, checks: &mut Vec<Check>) {
-    if !desktop.x11 {
-        let (found, fix) = if desktop.wayland {
-            (
-                "this is a Wayland session",
-                "choose an i3 or other X11 session on the login screen",
-            )
-        } else {
-            (
-                "there is no graphical session",
-                "nothing to do on a server; otherwise run this from the desktop",
-            )
-        };
+    if !desktop.x11 && !desktop.wayland {
         checks.push(Check::warning(
-            "X11",
+            "Desktop",
             "desktop.no_display",
-            found,
-            "the murmur window and the badge beside the pointer",
-            fix,
+            "there is no graphical session",
+            "murmur's window, the clipboard, hotkeys and notifications",
+            "nothing to do on a server; otherwise run this from the desktop",
         ));
         return;
     }
-    checks.push(Check::ok("X11", false, "a display is available"));
-    checks.push(match (desktop.i3_running, desktop.i3_installed) {
-        (true, _) => Check::ok("i3", false, "running"),
-        (false, installed) => Check::warning(
-            "i3",
-            "window.no_i3",
-            if installed {
-                "installed, but not running"
-            } else {
-                "not installed"
-            },
-            "the murmur window; `murmur ui` opens the same as a page in your browser",
-            if installed {
-                "choose i3 on the login screen".into()
-            } else {
-                facts.host.install(Tool::I3)
-            },
-        ),
-    });
+    checks.push(Check::ok("Desktop", false, "a display is available"));
     let lost = "alerts for approvals; `murmur status` still lists them";
     let install = facts.host.install(Tool::Notifications);
     checks.push(match desktop.notifications {

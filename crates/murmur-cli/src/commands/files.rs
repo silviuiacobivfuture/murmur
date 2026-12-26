@@ -142,6 +142,7 @@ pub async fn save(
         let request = Request::SaveFile {
             hash: *hash,
             folder: folder.to_owned(),
+            packed: false,
         };
         let Reply::Saved { path } = daemon.request(env, &request).await? else {
             return Err(CliError::UnexpectedReply);

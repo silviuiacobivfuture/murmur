@@ -2,8 +2,14 @@
 // only while this is open.
 
 const pinPrompt = (purpose, held = []) => ({
-  kind: 'pin', purpose, held, under: null, current: '', fresh: '', repeated: '', failure: null, waiting: false,
+  kind: 'pin', purpose, held, under: null, then: null, current: '', fresh: '', repeated: '', failure: null, waiting: false,
 });
+
+// Opens a dialog for something that needs the PIN, after asking for it.
+function openWithPin(dialog) {
+  if (!isLocked()) openOverlay(dialog);
+  else openOverlay({ ...pinPrompt('unlock'), then: dialog });
+}
 
 // Keeps an action until the PIN is given, and asks for it.
 function holdForPin(action) {
@@ -28,6 +34,7 @@ function acceptPin() {
   const { overlay } = state;
   if (!overlay || overlay.kind !== 'pin') return;
   state.overlay = overlay.under;
+  if (overlay.then) openOverlay(overlay.then);
   for (const action of overlay.held) act(action, true);
 }
 
@@ -38,15 +45,15 @@ function cancelPin(overlay) {
     refused(action, {
       code: LOCKED,
       message: 'the PIN was not entered',
-      why: 'this session asks for a PIN before you can change who has access',
+      why: 'this session asks for a PIN before you can do this',
       fix: 'try again and enter the PIN',
     });
   }
 }
 
 const PIN_TEXTS = {
-  unlock: ['Unlock', 'Changing who has access then works until the page locks again.', 'Unlock'],
-  held: ['Enter your PIN', 'This session asks for it before you can change who has access. What you asked for then happens.', 'Continue'],
+  unlock: ['Unlock', 'What needs the PIN then works until the page locks again.', 'Unlock'],
+  held: ['Enter your PIN', 'This session asks for it before you can do this. What you asked for then happens.', 'Continue'],
   set: ['Set a PIN', 'It applies to the whole session. This page never stores it, so keep it somewhere safe.', 'Set PIN'],
   change: ['Change the PIN', 'It applies to the whole session.', 'Change PIN'],
   remove: ['Remove the PIN', 'Anything that can run commands on your machines can then act as you.', 'Remove PIN'],

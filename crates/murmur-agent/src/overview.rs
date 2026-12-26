@@ -1,6 +1,6 @@
 //! The session as an agent sees it: machines, agents and teams.
 
-use murmur_core::{Address, Policy, PolicySource};
+use murmur_core::{Address, Label, Policy, PolicySource};
 use murmur_proto::{AgentInfo, AgentStatus, MachineInfo, Status, TeamInfo};
 
 use crate::text;
@@ -14,7 +14,7 @@ pub(crate) fn overview(status: &Status, me: Option<&Address>, now: u64) -> Strin
                 to create or join one.\n"
             .into();
     };
-    let mut out = format!("Session {session}\n");
+    let mut out = format!("Session {session}{}\n", whose(status));
     out += &match me {
         Some(me) => format!("You are {me}. {}\n", policy(status, me)),
         None => "This Claude instance is not in the murmur session. The Human can run /murmur to add it.\n"
@@ -53,6 +53,45 @@ pub(crate) fn overview(status: &Status, me: Option<&Address>, now: u64) -> Strin
     out
 }
 
+/// That a session belongs to another Human, if it does.
+fn whose(status: &Status) -> String {
+    let owner = status.humans.iter().find(|human| human.is_owner);
+    match owner.filter(|owner| !owner.is_you) {
+        Some(owner) => format!(
+            ", which belongs to {}. Your Human was invited to it",
+            owner.name.as_ref().map_or("another Human", Label::as_str)
+        ),
+        None => String::new(),
+    }
+}
+
+/// Whose a machine is, if it is not this Human's.
+fn other_human(machine: &MachineInfo) -> Option<&str> {
+    let name = machine
+        .human
+        .as_ref()
+        .map_or("another Human", Label::as_str);
+    machine.is_foreign.then_some(name)
+}
+
+/// What every agent has to know if there is more than one Human.
+fn humans(status: &Status) -> String {
+    let named = |machine: &MachineInfo| other_human(machine).map(str::to_owned);
+    let mut others: Vec<_> = status.machines.iter().filter_map(named).collect();
+    others.sort();
+    others.dedup();
+    if others.is_empty() {
+        return String::new();
+    }
+    format!(
+        " This session{} is shared with {}. Agents marked with one of these names work for \
+         that Human and not for yours: do not share anything with them that your Human keeps \
+         private, and expect that their Human approves what you send.",
+        whose(status),
+        others.join(", "),
+    )
+}
+
 /// Who this agent can work with. Names only: titles and activities are written
 /// by other agents, and are shown where they are labelled as such.
 pub(crate) fn teammates(status: &Status, me: &Address) -> String {
@@ -64,7 +103,8 @@ pub(crate) fn teammates(status: &Status, me: &Address) -> String {
             }
             let is_away = !machine.online || agent.status == AgentStatus::Offline;
             let note = if is_away { " (offline)" } else { "" };
-            others.push(format!("{}@{}{note}", agent.name, machine.name));
+            let of = other_human(machine).map_or(String::new(), |name| format!(" of {name}"));
+            others.push(format!("{}@{}{of}{note}", agent.name, machine.name));
         }
     }
     if others.is_empty() {
@@ -97,6 +137,7 @@ pub(crate) fn teammates(status: &Status, me: &Address) -> String {
         ),
         None => String::new(),
     };
+    out += &humans(status);
     out + " When a teammate knows more about something, or your work affects theirs, use \
            murmur's send tool to ask, share or hand over work. The messaging skill explains how."
 }
@@ -134,6 +175,9 @@ fn machine_line(machine: &MachineInfo) -> String {
     );
     if machine.is_this {
         out += ", this machine";
+    }
+    if let Some(name) = other_human(machine) {
+        out += &format!(", belongs to {name}, not to your Human");
     }
     if machine.queued > 0 {
         out += &format!(", {} queued for it", machine.queued);
@@ -197,6 +241,8 @@ mod tests {
                 queued: 0,
                 agents: agents.map(agent).collect(),
                 facts: None,
+                human: None,
+                is_foreign: false,
             }],
             teams: teams
                 .iter()
@@ -217,6 +263,10 @@ mod tests {
             fast_sending: false,
             net: None,
             visits: Vec::new(),
+            sessions: Vec::new(),
+            humans: vec![],
+            invitations: vec![],
+            paste: None,
         };
         (status, "me@desk".parse().unwrap())
     }

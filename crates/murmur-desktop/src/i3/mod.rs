@@ -27,29 +27,10 @@ const BLOCK_END: &str = "# <<< added by murmur\n";
 #[derive(Debug, Clone)]
 pub struct Setup {
     pub hotkeys: Hotkeys,
-    /// Arguments after the program, by action.
-    pub commands: Commands,
     /// The full path of the murmur program.
     pub program: PathBuf,
     /// Arguments to run when i3 starts, if no service starts the daemon.
     pub autostart: Option<String>,
-}
-
-#[derive(Debug, Clone)]
-pub struct Commands {
-    pub send_clipboard: String,
-    pub history: String,
-    pub window: String,
-}
-
-impl Commands {
-    fn get(&self, action: Action) -> &str {
-        match action {
-            Action::SendClipboard => &self.send_clipboard,
-            Action::History => &self.history,
-            Action::Window => &self.window,
-        }
-    }
 }
 
 /// Something else that uses one of the combinations.
@@ -174,7 +155,7 @@ fn render(setup: &Setup) -> Result<String, DesktopError> {
     let mut text = format!("{MARK}\n# To remove it, run `murmur hotkeys remove`.\n\n");
     for action in Action::ALL {
         let combo = setup.hotkeys.get(action).for_i3();
-        let command = command(setup.commands.get(action))?;
+        let command = command(action.arguments())?;
         text.push_str(&format!("# {action}\n"));
         text.push_str(&format!("bindsym {combo} exec --no-startup-id {command}\n"));
     }

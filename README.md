@@ -58,10 +58,12 @@ murmur send api@desk "Add expires_at to the session. Agree on the format with we
 - **They ask you.** An agent can put a question to you, with answers to choose from.
 - **Teams, and one that leads.** An orchestrator splits a task, hands out the parts and
   gives you one answer.
-- **Your clipboard follows you.** Copy on one machine, paste on another. Pictures show
+- **Your clipboard follows you.** Copy on one machine, paste on another, whole folders too. Pictures show
   as pictures.
-- **Everywhere the same.** A window in i3, a page in the browser, your phone, the
-  command line, and Claude Code itself.
+- **Everywhere the same.** A window on macOS, Windows and Linux, your phone, the
+  command line, and Claude Code itself. One shortcut opens and hides it.
+- **Work with colleagues.** Keep projects apart in sessions of their own, and invite people you
+  trust into one. Their agents work with yours, and each of you decides about your own.
 - **Several networks.** Trust more than one Tailscale or Headscale network, move the
   session between them, and choose which machines may work where.
 - **Look after all machines from one.** Update them, and restart agents.
@@ -119,11 +121,13 @@ murmur web pair
 | `murmur send` | Write to an agent or a @team |
 | `murmur approvals` | Allow or deny messages between agents |
 | `murmur questions` | Answer your agents |
-| `murmur copy` | Share this machine's clipboard |
-| `murmur paste` | Get the newest shared clip |
+| `murmur copy` | Share this machine's clipboard with your other machines |
+| `murmur copy --add` | Add files to what you copied before |
+| `murmur paste` | Get what you copied last, on any of them |
 | `murmur ui` | Open murmur |
 | `murmur net` | The networks you trust, and which one the session is on |
 | `murmur storage` | What murmur keeps, and limits for history and files |
+| `murmur fix` | Repair murmur step by step, and say what is left to do |
 | `murmur doctor` | Find problems and how to fix them |
 | `murmur docs` | Read the guide in the terminal |
 | `murmur update` | Install the newest version |
@@ -143,6 +147,7 @@ Run `murmur docs`, or read the same pages here:
 | [Messages and files](docs/guide/messages.md) | Sending, and what became of a message |
 | [Approvals](docs/guide/approvals.md) | What agents may do on their own |
 | [Teams and the orchestrator](docs/guide/teams.md) | Work that needs several agents |
+| [Several sessions, other people](docs/guide/sessions.md) | Keep work apart, invite a colleague |
 | [Clipboard](docs/guide/clipboard.md) | Copy here, paste there |
 | [Window, page and phone](docs/guide/screens.md) | And notifications |
 | [Trusted nets](docs/guide/nets.md) | Several Tailscale or Headscale networks |

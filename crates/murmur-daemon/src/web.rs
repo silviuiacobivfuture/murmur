@@ -11,7 +11,9 @@ use tokio::{
 
 use crate::{
     DaemonError, Network,
-    hub::{Hub, lock},
+    guard::stored_pin,
+    house::House,
+    hub::{Active, Hub, lock},
     profile::{DOWNLOADS, PAGE, PHONES, Profile, random},
 };
 
@@ -127,7 +129,7 @@ pub(crate) async fn stop(hub: &Hub) {
 /// Starts the page if it was on before, as soon as that is possible.
 pub(crate) async fn resume(hub: Arc<Hub>) {
     let mut reported = false;
-    while hub.has_session() && matches!(hub.profile.load(PAGE), Ok(Some(true))) {
+    while matches!(hub.profile.load(PAGE), Ok(Some(true))) {
         match start(&hub).await {
             Ok(()) => return,
             Err(error) if !reported => {
@@ -140,10 +142,23 @@ pub(crate) async fn resume(hub: Arc<Hub>) {
     }
 }
 
-pub(crate) async fn set(hub: &Hub, enabled: bool) -> Result<(), DaemonError> {
+/// The page and its phones are kept with the first session, whose PIN protects
+/// them. Otherwise a session without one would be a way around it.
+pub(crate) fn home(house: &House, hub: &Hub) -> Result<Arc<Hub>, DaemonError> {
     if !hub.has_session() {
         return Err(DaemonError::NoSession);
     }
+    let home = house.first().hub.clone();
+    let is_locked =
+        |active: &mut Active| Ok::<_, DaemonError>(stored_pin(&active.engine)?.1.is_some());
+    if !std::ptr::eq(Arc::as_ptr(&home), hub) && home.has_session() && home.with(is_locked)? {
+        let (_, name) = home.session().ok_or(DaemonError::NoSession)?;
+        return Err(DaemonError::PageElsewhere(name));
+    }
+    Ok(home)
+}
+
+pub(crate) async fn set(hub: &Hub, enabled: bool) -> Result<(), DaemonError> {
     if enabled {
         start(hub).await?;
     } else {

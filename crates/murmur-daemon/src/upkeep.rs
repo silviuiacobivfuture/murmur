@@ -3,14 +3,15 @@
 use std::{sync::Arc, time::Duration};
 
 use murmur_engine::{Engine, Retention};
-use murmur_net::{Endpoint, Sending};
+use murmur_net::Sending;
 use tokio::task::block_in_place;
 
 use murmur_proto::{FileLimits, Limits, Storage};
 
 use crate::{
     DaemonError, files,
-    hub::{Hub, Net, lock, now},
+    house::House,
+    hub::{Active, Hub, lock, now},
     shared::{self, FAST_SENDING, FILE_LIMITS},
 };
 
@@ -77,32 +78,47 @@ pub(crate) fn stored_file_limits(engine: &Engine) -> Result<FileLimits, DaemonEr
     Ok(stored.map(|(_, limits)| limits).unwrap_or_default())
 }
 
-pub(crate) fn fast_sending(engine: &Engine) -> bool {
+fn fast_sending(engine: &Engine) -> bool {
     let stored = shared::load(engine, FAST_SENDING).ok().flatten();
     stored.is_some_and(|(_, fast)| fast)
 }
 
-pub(crate) fn set_fast_sending(hub: &Hub, net: &Net, enabled: bool) -> Result<(), DaemonError> {
-    hub.with(|active| shared::save_here(&active.engine, FAST_SENDING, &enabled))?;
-    apply_sending(hub, net)?;
-    // Connections keep the way they began with, so they begin again.
-    for link in lock(&hub.links).values() {
-        link.peer.connection.close(0_u32.into(), b"changed");
+/// All sessions share the port, so each remembers the same choice.
+pub(crate) fn is_fast(house: &House) -> bool {
+    let is_fast = |active: &mut Active| Ok::<_, DaemonError>(fast_sending(&active.engine));
+    let mut rooms = house.rooms().into_iter();
+    rooms.any(|room| room.hub.with(is_fast).unwrap_or(false))
+}
+
+pub(crate) fn set_fast_sending(house: &House, enabled: bool) -> Result<(), DaemonError> {
+    let mut rooms = house.rooms();
+    rooms.retain(|room| room.hub.has_session());
+    if rooms.is_empty() {
+        return Err(DaemonError::NoSession);
     }
-    hub.changed();
+    for room in &rooms {
+        let save = |active: &mut Active| shared::save_here(&active.engine, FAST_SENDING, &enabled);
+        room.hub.with(save)?;
+    }
+    apply_sending(house)?;
+    for room in rooms {
+        // Connections keep the way they began with, so they begin again.
+        for link in lock(&room.hub.links).values() {
+            link.peer.connection.close(0_u32.into(), b"changed");
+        }
+        room.hub.changed();
+    }
     Ok(())
 }
 
 /// Makes new connections send the way the Human chose.
-pub(crate) fn apply_sending(hub: &Hub, net: &Endpoint) -> Result<(), DaemonError> {
-    // Without a session there is no choice yet.
-    let fast = hub.with(|active| Ok::<_, DaemonError>(fast_sending(&active.engine)));
-    let sending = if fast.unwrap_or(false) {
+pub(crate) fn apply_sending(house: &House) -> Result<(), DaemonError> {
+    let sending = if is_fast(house) {
         Sending::Fast
     } else {
         Sending::Careful
     };
-    Ok(net.set_sending(sending)?)
+    Ok(house.port.set_sending(sending)?)
 }
 
 pub(crate) fn set_file_limits(hub: &Arc<Hub>, limits: FileLimits) -> Result<(), DaemonError> {

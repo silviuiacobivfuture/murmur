@@ -1,4 +1,4 @@
-//! Copies of shared files that `murmur paste` put on this machine's clipboard.
+//! Copies of shared files that a paste put on this machine's clipboard.
 
 use std::{
     fs,
@@ -17,7 +17,7 @@ pub(crate) fn name(hash: &[u8; 32]) -> String {
 /// The copy an earlier paste left in `folder`, if there is one. Another machine
 /// chose the name. As a path it could lead to any file on this machine, which
 /// would then be on the clipboard, so only a plain name is looked for.
-pub(crate) fn known(folder: &Path, name: &str) -> Option<PathBuf> {
+pub(crate) fn known(folder: &Path, name: &str, is_folder: bool) -> Option<PathBuf> {
     let mut parts = Path::new(name).components();
     let is_plain = matches!(
         (parts.next(), parts.next()),
@@ -25,8 +25,13 @@ pub(crate) fn known(folder: &Path, name: &str) -> Option<PathBuf> {
     );
     let path = folder.join(name);
     // Does not follow links.
-    let is_file = || fs::symlink_metadata(&path).is_ok_and(|about| about.is_file());
-    (is_plain && is_file()).then_some(path)
+    let is_there = || {
+        fs::symlink_metadata(&path).is_ok_and(|about| match is_folder {
+            true => about.is_dir(),
+            false => about.is_file(),
+        })
+    };
+    (is_plain && is_there()).then_some(path)
 }
 
 fn is_name(name: &str) -> bool {
@@ -52,8 +57,24 @@ pub(crate) fn clean(folder: &Path, in_use: &[String], now: SystemTime) {
             .ok()
             .and_then(|t| now.duration_since(t).ok());
         let is_old = age.is_some_and(|age| age > KEEP);
+        // Left by a power cut while something was being written.
+        if in_use.contains(&name) {
+            clean_unfinished(&entry.path());
+        }
         if about.is_dir() && is_old && is_name(&name) && !in_use.contains(&name) {
             let _ = fs::remove_dir_all(entry.path());
+        }
+    }
+}
+
+fn clean_unfinished(folder: &Path) {
+    for entry in fs::read_dir(folder).into_iter().flatten().flatten() {
+        let name = entry.file_name();
+        let name = name.to_string_lossy();
+        if name.starts_with(".murmur-") && name.ends_with(".part") {
+            let path = entry.path();
+            // Whichever of the two it is.
+            let _ = fs::remove_dir_all(&path).or_else(|_| fs::remove_file(&path));
         }
     }
 }
@@ -70,16 +91,22 @@ mod tests {
         let secret = temp.path().join("secret");
         fs::write(&secret, "x").unwrap();
         fs::write(folder.join("a.txt"), "x").unwrap();
-        assert_eq!(known(&folder, "a.txt"), Some(folder.join("a.txt")));
-        assert_eq!(known(&folder, "b.txt"), None);
+        assert_eq!(known(&folder, "a.txt", false), Some(folder.join("a.txt")));
+        assert_eq!(known(&folder, "a.txt", true), None);
+        assert_eq!(known(&folder, "b.txt", false), None);
+        fs::create_dir(folder.join("project")).unwrap();
+        assert_eq!(
+            known(&folder, "project", true),
+            Some(folder.join("project"))
+        );
         let absolute = secret.to_string_lossy();
         for bad in [&*absolute, "../secret", "./../secret", "a.txt/", "..", ""] {
-            assert_eq!(known(&folder, bad), None, "{bad:?}");
+            assert_eq!(known(&folder, bad, false), None, "{bad:?}");
         }
         #[cfg(unix)]
         {
             std::os::unix::fs::symlink(&secret, folder.join("link")).unwrap();
-            assert_eq!(known(&folder, "link"), None);
+            assert_eq!(known(&folder, "link", false), None);
         }
     }
 

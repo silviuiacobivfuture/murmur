@@ -25,7 +25,6 @@ pub enum Packages {
 pub enum Tool {
     Tailscale,
     Claude,
-    I3,
     Notifications,
 }
 
@@ -84,14 +83,6 @@ impl Host {
             (Os::Mac { brew: true }, Tool::Claude) => "brew install --cask claude-code",
             (Os::Windows, Tool::Claude) => "winget install --id Anthropic.ClaudeCode -e",
             (_, Tool::Claude) => "curl -fsSL https://claude.ai/install.sh | bash",
-            (Os::Linux(packages), Tool::I3) => match packages {
-                Packages::Apt => "sudo apt install i3",
-                Packages::Dnf => "sudo dnf install i3",
-                Packages::Pacman => "sudo pacman -S i3-wm",
-                Packages::Zypper => "sudo zypper install i3",
-                Packages::Nix => "set services.xserver.windowManager.i3.enable = true",
-                Packages::Unknown => "install i3 with your package manager",
-            },
             (Os::Linux(packages), Tool::Notifications) => match packages {
                 Packages::Apt => "sudo apt install dunst",
                 Packages::Dnf => "sudo dnf install dunst",
@@ -100,7 +91,7 @@ impl Host {
                 Packages::Nix => "set services.dunst.enable = true in Home Manager",
                 Packages::Unknown => "install dunst with your package manager",
             },
-            (_, Tool::I3 | Tool::Notifications) => "not available on this system",
+            (_, Tool::Notifications) => "not available on this system",
         }
         .into()
     }

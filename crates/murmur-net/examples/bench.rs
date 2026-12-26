@@ -4,7 +4,7 @@
 use std::{error::Error, sync::Arc, time::Instant};
 
 use murmur_core::MachineId;
-use murmur_net::{Accepted, Endpoint, MachineKey, Members, read_frame, write_frame};
+use murmur_net::{Accepted, Endpoint, MachineKey, Members, Port, read_frame, write_frame};
 
 const PINGS: usize = 20_000;
 const BULK: usize = 1024 * 1024 * 1024;
@@ -19,22 +19,20 @@ impl Members for Everyone {
 
 fn endpoint(seed: u8) -> Result<Endpoint, Box<dyn Error>> {
     let key = MachineKey::from_seed(&[seed; 32])?;
-    Ok(Endpoint::bind(
-        "127.0.0.1:0".parse()?,
-        key,
-        Arc::new(Everyone),
-    )?)
+    let port = Port::bind("127.0.0.1:0".parse()?)?;
+    Ok(port.open(key, Arc::new(Everyone)))
 }
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn Error>> {
     let (a, b) = (endpoint(1)?, endpoint(2)?);
-    let address = b.local_address()?;
+    let address = b.port().local_address()?;
     let id = MachineKey::from_seed(&[2; 32])?.id();
+    b.serve(Some(&[7; 16]));
 
     let server = tokio::spawn(async move {
-        let handshake = b.accept().await?;
-        let Ok(Accepted::Member(peer)) = handshake.complete().await else {
+        let handshake = b.port().accept().await?;
+        let Accepted::Member(peer) = handshake.complete().await.ok()?.accepted else {
             return None;
         };
         let (mut send, mut receive) = peer.connection.accept_bi().await.ok()?;
@@ -54,7 +52,7 @@ async fn main() -> Result<(), Box<dyn Error>> {
     });
 
     let started = Instant::now();
-    let peer = a.connect(address, id).await?;
+    let peer = a.connect(address, &[7; 16], id).await?;
     println!("connect: {:?}", started.elapsed());
 
     let (mut send, mut receive) = peer.connection.open_bi().await?;

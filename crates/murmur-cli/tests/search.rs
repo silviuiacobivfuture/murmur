@@ -47,7 +47,7 @@ fn offers(after: usize) -> impl FnMut(&Request) -> Reply + Send {
             let session = FoundSession {
                 id: [1; 16],
                 name: label("main"),
-                machine: label("mbpro"),
+                machine: label("studio"),
                 address,
             };
             Reply::Sessions {
@@ -72,7 +72,7 @@ async fn setup_says_who_did_not_answer_and_looks_again() {
     assert_eq!(code, 0, "{shown}");
     assert!(shown.contains("silver  did not answer"), "{shown}");
     assert!(shown.contains("tower  answered, but"), "{shown}");
-    assert!(shown.contains("Join main (on mbpro)"), "{shown}");
+    assert!(shown.contains("Join main (on studio)"), "{shown}");
     assert!(matches!(world.changes().as_slice(),
         [Request::Join { through, .. }] if through.to_string() == "100.64.0.8:47800"));
 }

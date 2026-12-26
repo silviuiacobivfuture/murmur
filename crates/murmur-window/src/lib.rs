@@ -5,6 +5,7 @@
 mod action;
 mod app;
 mod control;
+mod drafts;
 mod error;
 mod history;
 mod i3;
@@ -15,12 +16,17 @@ mod loaded;
 mod look;
 mod model;
 mod names;
+mod navigation;
 mod outbox;
 mod overlays;
+mod people;
 mod pointer;
 mod prefs;
 mod results;
+mod sessions;
 mod shell;
+mod single;
+mod target;
 mod text;
 mod theme;
 mod threads;
@@ -32,7 +38,8 @@ use std::path::PathBuf;
 pub use app::App;
 pub use error::WindowError;
 pub use i3::is_running as i3_is_running;
-pub use window::{CLASS, Outcome, run};
+pub use single::Wish;
+pub use window::{CLASS, Outcome, is_possible, run};
 
 /// Where the window finds and keeps things.
 #[derive(Debug, Clone)]

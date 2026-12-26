@@ -18,7 +18,7 @@ function render() {
   const before = noteScroll();
   show(document.getElementById('side'), inside && navigation());
   show(document.getElementById('main'), inside
-    ? [problems(), waitingBar(), h('div', { key: state.view, class: 'view' }, currentView())]
+    ? [isNarrow() && sessionLine(), problems(), waitingBar(), h('div', { key: state.view, class: 'view' }, currentView())]
     : welcomeView());
   show(document.getElementById('status'), inside && statusLine());
   fitComposer();
@@ -41,7 +41,8 @@ function currentView() {
   }
   if (!state.status.session) {
     return empty('LAPTOP', 'This machine is not in a session yet',
-      'A session connects your machines and their agents. Run `murmur setup` in a terminal on it to create or join one. This page then fills in by itself.');
+      'A session connects your machines and their agents. Run `murmur setup` in a terminal on it to create or join one. This page then fills in by itself.',
+      acceptButton());
   }
   return {
     Overview: overviewView,
@@ -109,6 +110,7 @@ setInterval(() => {
 setInterval(() => { if (!document.hidden && state.phase === 'ready' && isOnline()) load(); }, 60000);
 
 loadPrefs();
+recallSession();
 watchDrag();
 takeCode();
 draw();

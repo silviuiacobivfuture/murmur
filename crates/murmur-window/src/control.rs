@@ -3,7 +3,6 @@
 //! PIN itself is never kept: locking means closing that connection.
 
 use std::{
-    path::{Path, PathBuf},
     sync::{
         Arc,
         atomic::{AtomicU64, Ordering},
@@ -13,12 +12,12 @@ use std::{
 
 use murmur_client::{Client, ClientError};
 use murmur_proto::{Reply, Request, Secret};
-use tokio::{
-    sync::Mutex,
-    time::{sleep, timeout},
-};
+use tokio::{sync::Mutex, time::sleep};
 
-use crate::text;
+use crate::{
+    target::{Target, on},
+    text,
+};
 
 /// The code of the answer to an action that needs the PIN first.
 pub const LOCKED: &str = "control.locked";
@@ -26,12 +25,9 @@ pub const LOCKED: &str = "control.locked";
 pub const IDLE_MILLIS: u64 = 10 * 60 * 1000;
 
 const CHECK: Duration = Duration::from_secs(15);
-const ANSWER: Duration = Duration::from_secs(60);
-/// Requests that read or write whole files take longer.
-const FILE_ANSWER: Duration = Duration::from_secs(30 * 60);
 
 pub struct Control {
-    socket: PathBuf,
+    target: Arc<Target>,
     /// Set while unlocked. Requests on it are answered one after the other.
     client: Mutex<Option<Client>>,
     /// The last input, in Unix milliseconds, so that sleep counts as well.
@@ -39,9 +35,9 @@ pub struct Control {
 }
 
 impl Control {
-    pub fn new(socket: PathBuf, touched: Arc<AtomicU64>) -> Self {
+    pub fn new(target: Arc<Target>, touched: Arc<AtomicU64>) -> Self {
         Self {
-            socket,
+            target,
             client: Mutex::new(None),
             touched,
         }
@@ -58,12 +54,13 @@ impl Control {
             Request::SetPin { current, new } => {
                 self.set_pin(request, current.as_ref(), new.as_ref()).await
             }
-            _ if !is_controlled(request) => (send(&self.socket, request).await, None),
+            Request::AcceptInvitation { .. } => (self.target.enter(request).await, None),
+            _ if !is_controlled(request) => (self.target.send(request).await, None),
             _ => {
                 let mut kept = self.client.lock().await;
                 let Some(client) = kept.as_mut() else {
                     drop(kept);
-                    return (send(&self.socket, request).await, None);
+                    return (self.target.send(request).await, None);
                 };
                 let result = on(client, request).await;
                 if matches!(result, Ok(_) | Err(ClientError::Refused(_))) {
@@ -77,7 +74,7 @@ impl Control {
     }
 
     async fn unlock(&self, pin: &Secret) -> Result<(), ClientError> {
-        let mut client = connect(&self.socket).await?;
+        let mut client = self.target.connect().await?;
         on(&mut client, &Request::Unlock { pin: pin.clone() }).await?;
         self.touched.store(text::now(), Ordering::Relaxed);
         *self.client.lock().await = Some(client);
@@ -97,7 +94,7 @@ impl Control {
         }
         let result = match self.client.lock().await.as_mut() {
             Some(client) => on(client, request).await,
-            None => send(&self.socket, request).await,
+            None => self.target.send(request).await,
         };
         if result.is_err() {
             let unlocked = self.client.lock().await.is_some();
@@ -157,32 +154,4 @@ fn is_controlled(request: &Request) -> bool {
             | Request::ChangeNets { .. }
             | Request::CopyFiles { .. }
     )
-}
-
-/// Sends one request on a connection of its own.
-pub async fn send(socket: &Path, request: &Request) -> Result<Reply, ClientError> {
-    on(&mut connect(socket).await?, request).await
-}
-
-pub async fn connect(socket: &Path) -> Result<Client, ClientError> {
-    timeout(ANSWER, Client::connect(socket))
-        .await
-        .map_err(|_| silent(ANSWER))?
-}
-
-async fn on(client: &mut Client, request: &Request) -> Result<Reply, ClientError> {
-    let limit = match request {
-        Request::Send { files, .. } if !files.is_empty() => FILE_ANSWER,
-        Request::CopyFiles { .. } | Request::SaveFile { .. } | Request::Preview { .. } => {
-            FILE_ANSWER
-        }
-        _ => ANSWER,
-    };
-    timeout(limit, client.request(request))
-        .await
-        .map_err(|_| silent(limit))?
-}
-
-fn silent(limit: Duration) -> ClientError {
-    ClientError::Io(format!("it did not answer within {} s", limit.as_secs()))
 }

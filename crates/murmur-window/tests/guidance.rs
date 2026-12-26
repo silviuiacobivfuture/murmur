@@ -44,3 +44,24 @@ fn settings_say_whether_a_phone_reached_the_page() {
     stage.ctrl(Key::Num7);
     assert!(stage.shows("Last opened from 100.64.0.9"));
 }
+
+#[test]
+fn an_interrupted_paste_can_continue_or_be_given_up() {
+    let mut state = data::busy();
+    state.status.paste = Some(murmur_proto::PasteInfo {
+        from: "laptop".parse().unwrap(),
+        names: vec!["photos/".into()],
+        done: 25,
+        total: 100,
+        started: 0,
+        state: murmur_proto::PasteState::Ready,
+        is_old: false,
+    });
+    let mut stage = Stage::new(Some(state), SIZE);
+    assert!(stage.shows("The paste from laptop was interrupted"));
+    // Also where the clipboard is.
+    stage.ctrl(Key::Num3);
+    assert!(stage.shows("The paste from laptop was interrupted"));
+    stage.click("Give up");
+    assert!(stage.shows("Gave up the interrupted paste"));
+}

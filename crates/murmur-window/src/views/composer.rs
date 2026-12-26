@@ -15,6 +15,7 @@ use crate::{
     overlays::{Overlay, files::FilePicker},
     text,
     theme::{self, Palette, Tone},
+    views::conversations::Draft,
 };
 
 const ROWS: usize = 2;
@@ -76,10 +77,11 @@ pub fn show(app: &mut App, ui: &mut Ui, with: &Recipient) {
                 });
             files(ui, &mut draft.files);
             permission(ui, &mut draft.ask_each);
-            send |= actions(app, ui, with, draft.is_empty(), draft.sending);
+            send |= actions(app, ui, with, &draft);
         });
 
-    let ready = !draft.is_empty() && !draft.sending && app.model.is_online();
+    let ready =
+        !draft.is_empty() && !draft.sending && app.model.is_online() && nobody(app, with).is_none();
     if send && ready {
         let request = Request::Send {
             from: Sender::User,
@@ -139,7 +141,8 @@ fn files(ui: &mut Ui, files: &mut Vec<std::path::PathBuf>) {
 }
 
 /// The line under the text. Returns whether to send.
-fn actions(app: &mut App, ui: &mut Ui, with: &Recipient, empty: bool, sending: bool) -> bool {
+fn actions(app: &mut App, ui: &mut Ui, with: &Recipient, draft: &Draft) -> bool {
+    let sending = draft.sending;
     let mut send = false;
     kit::line(ui, 28.0, |ui| {
         let attach = Button::new("Attach")
@@ -152,7 +155,9 @@ fn actions(app: &mut App, ui: &mut Ui, with: &Recipient, empty: bool, sending: b
         kit::right(ui, |ui| {
             let blocked = if sending {
                 Some("It is being sent")
-            } else if empty {
+            } else if let Some(reason) = nobody(app, with) {
+                Some(reason)
+            } else if draft.is_empty() {
                 Some("Write something or attach a file first")
             } else {
                 app.model.blocked()
@@ -172,8 +177,24 @@ fn actions(app: &mut App, ui: &mut Ui, with: &Recipient, empty: bool, sending: b
     send
 }
 
+/// Why a message to a team would reach nobody.
+pub fn nobody(app: &App, with: &Recipient) -> Option<&'static str> {
+    let Recipient::Team(name) = with else {
+        return None;
+    };
+    let status = app.model.status.as_ref()?;
+    match status.teams.iter().find(|team| team.name == *name) {
+        None => Some("This team does not exist any more"),
+        Some(team) if team.members.is_empty() => Some("No agent is in this team yet"),
+        Some(_) => None,
+    }
+}
+
 /// What will happen to the message, before it is sent.
 fn explain(app: &App, with: &Recipient) -> (String, Tone) {
+    if let Some(reason) = nobody(app, with) {
+        return (reason.into(), Tone::Warn);
+    }
     let Recipient::Agent(address) = with else {
         return ("Sent as you to every agent in the team".into(), Tone::Plain);
     };

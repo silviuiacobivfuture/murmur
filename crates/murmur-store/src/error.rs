@@ -12,6 +12,8 @@ pub enum StoreError {
     DiskFull,
     /// Messages still work, but nothing larger is accepted.
     LowSpace,
+    /// Something that should be stored could not be read.
+    Unreadable(String),
     Io(String),
 }
 
@@ -62,6 +64,7 @@ impl fmt::Display for StoreError {
             Self::Damaged(_) => "murmur's data is damaged",
             Self::DiskFull => "the disk is full",
             Self::LowSpace => "the disk is almost full",
+            Self::Unreadable(_) => "the file or folder could not be read",
             Self::Io(_) => "murmur's data could not be read or written",
         })
     }
@@ -78,6 +81,7 @@ impl Diagnostic for StoreError {
             Self::Damaged(_) => "store.damaged",
             Self::DiskFull => "store.disk_full",
             Self::LowSpace => "store.low_space",
+            Self::Unreadable(_) => "file.unreadable",
             Self::Io(_) => "store.io",
         }
     }
@@ -87,7 +91,7 @@ impl Diagnostic for StoreError {
             Self::InUse => "another murmur daemon is running".into(),
             Self::WrongKey => "the key on this machine does not match the data".into(),
             Self::OtherFormat => "another version of murmur wrote it in a different form".into(),
-            Self::Damaged(detail) | Self::Io(detail) => detail.clone(),
+            Self::Damaged(detail) | Self::Unreadable(detail) | Self::Io(detail) => detail.clone(),
             Self::DiskFull => "there is no space left for new messages".into(),
             Self::LowSpace => "the last space is kept for messages, so clips and files wait".into(),
         }
@@ -101,6 +105,7 @@ impl Diagnostic for StoreError {
             Self::Damaged(_) => "run `murmur doctor`; other machines still hold shared history",
             Self::DiskFull => "free some space; murmur then continues by itself",
             Self::LowSpace => "free some space, then try again",
+            Self::Unreadable(_) => "check that you may read everything in it, then try again",
             Self::Io(_) => "check the permissions of murmur's data folder",
         }
         .into()

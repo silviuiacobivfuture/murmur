@@ -89,6 +89,7 @@ async fn an_evicted_file_returns_only_when_someone_asks() {
     let save = Request::SaveFile {
         hash: file.hash,
         folder,
+        packed: false,
     };
     let Reply::Saved { path } = b.ask(save).await.unwrap() else {
         panic!("not saved");

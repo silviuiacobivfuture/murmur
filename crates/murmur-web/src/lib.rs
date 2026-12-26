@@ -12,7 +12,9 @@
 //! - `download`, `upload`: files, through private folders that are cleaned up.
 //! - `squeeze`: compression, and what a browser may keep.
 //! - `visits`: which devices got here, for those that cannot connect.
-//! - `hub`: one subscription to the daemon, shared by all open pages.
+//! - `hub`, `hubs`: one subscription to each session, shared by all open pages.
+//! - `people`: other Humans in a session.
+//! - `unlocked`: for which phone and session the PIN was given.
 
 mod api;
 mod assets;
@@ -23,15 +25,18 @@ mod error;
 mod gate;
 mod history;
 mod hub;
+mod hubs;
 mod limits;
 mod live;
 mod owner;
+mod people;
 mod phones;
 mod pictures;
 mod respond;
 mod routes;
 mod server;
 mod squeeze;
+mod unlocked;
 mod upload;
 mod visits;
 

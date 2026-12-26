@@ -1,10 +1,13 @@
 //! Dialogs above the current view. Only one is open at a time.
 
+pub mod accept;
 pub mod confirm;
 pub mod files;
 pub mod finder;
 pub mod help;
+pub mod invite;
 pub mod limits;
+pub mod name;
 pub mod net;
 pub mod pair;
 pub mod pin;
@@ -37,6 +40,9 @@ pub enum Overlay {
     Pair(pair::Pair),
     Pin(pin::PinPrompt),
     Confirm(confirm::Confirm),
+    Invite(invite::Invite),
+    Accept(accept::Accept),
+    Name(name::Name),
 }
 
 /// Whether a dialog stays open.
@@ -61,6 +67,13 @@ impl Overlay {
         }
     }
 
+    fn holds_secret(&self) -> bool {
+        matches!(
+            self,
+            Self::Pin(_) | Self::Net(_) | Self::Invite(_) | Self::Accept(_)
+        )
+    }
+
     fn width(&self) -> f32 {
         match self {
             Self::Help => 880.0,
@@ -68,6 +81,7 @@ impl Overlay {
             | Self::Confirm(_)
             | Self::Pair(_)
             | Self::Pin(_)
+            | Self::Name(_)
             | Self::Rename(_)
             | Self::Limits(_) => 420.0,
             _ => 540.0,
@@ -107,7 +121,7 @@ pub fn show(app: &mut App, ctx: &egui::Context) {
         });
     let escaped = !popup && ctx.input(|input| input.key_pressed(Key::Escape));
     let close = modal.inner == Next::Close || escaped || modal.backdrop_response.clicked();
-    if matches!(overlay, Overlay::Pin(_) | Overlay::Net(_)) {
+    if overlay.holds_secret() {
         pin::forget(ctx);
     }
     match overlay {
@@ -130,6 +144,9 @@ fn contents(overlay: &mut Overlay, app: &mut App, ui: &mut Ui) -> Next {
         Overlay::Pair(pair) => pair.show(app, ui),
         Overlay::Pin(pin) => pin.show(app, ui),
         Overlay::Confirm(confirm) => confirm.show(app, ui),
+        Overlay::Invite(invite) => invite.show(app, ui),
+        Overlay::Accept(accept) => accept.show(app, ui),
+        Overlay::Name(name) => name.show(app, ui),
     }
 }
 
@@ -152,6 +169,22 @@ fn failure_lines(ui: &mut Ui, failure: &Failure) {
     kit::text(ui, line, theme::medium(theme::BODY), Some(Tone::Bad));
     kit::note(ui, format!("Why: {}", text::clean(&failure.why)));
     kit::note(ui, format!("Fix: {}", text::clean(&failure.fix)));
+}
+
+/// The end of a dialog: whether the button was pressed, or Cancel.
+fn buttons(ui: &mut Ui, label: &str, blocked: Option<&str>) -> (bool, Next) {
+    ui.add_space(4.0);
+    kit::line(ui, theme::CONTROL, |ui| {
+        kit::right(ui, |ui| {
+            let button = kit::Button::new(label).primary().blocked(blocked);
+            let pressed = ui.add(button).clicked();
+            let next = match ui.add(kit::Button::new("Cancel")).clicked() {
+                true => Next::Close,
+                false => Next::Stay,
+            };
+            (pressed, next)
+        })
+    })
 }
 
 /// Gives the focus to the first field of a dialog once.

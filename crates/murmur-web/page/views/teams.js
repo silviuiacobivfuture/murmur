@@ -24,14 +24,17 @@ function teamCard(team) {
 
 function memberLine(team, member) {
   const found = agentAt(member);
+  const whose = found ? ofHuman(otherOf(found.machine)) : '';
+  // The owner of the session decides about all of its teams.
+  const fixed = found && guest() ? theirs(found.machine) : null;
   const mark = found ? agentLook(found.machine, found.agent)
     : { icon: 'WARNING', word: 'Not enabled now', tone: 'warn' };
   return [
     h('div', { key: `line ${member}`, class: 'divider' }),
     h('div', { key: member, class: 'line member' }, icon(mark.icon, 16, mark.tone),
-      grow(word(titleOf(member), 'medium'), faint(member)),
+      grow(word(titleOf(member), 'medium'), faint(`${member}${whose}`)),
       h('span', { class: `small ${mark.tone}` }, mark.word),
-      iconButton('X', `Remove ${member} from this team`, () => removeMember(team, member), { blocked: blocked() })),
+      iconButton('X', `Remove ${member} from this team`, () => removeMember(team, member), { blocked: blocked() || fixed })),
   ];
 }
 

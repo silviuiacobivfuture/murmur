@@ -27,6 +27,13 @@ pub enum EngineError {
     AlreadyDecided,
     TooManyQuestions,
     LastMachine,
+    /// Another Human decides about this machine.
+    NotYours(Label),
+    /// Only the Human who owns the session may do this.
+    OwnerOnly,
+    HumanNameTaken(Label),
+    TooManyHumans,
+    UnknownHuman(Label),
     Internal,
 }
 
@@ -64,6 +71,13 @@ impl fmt::Display for EngineError {
             Self::AlreadyDecided => f.write_str("this message is not waiting for approval"),
             Self::TooManyQuestions => f.write_str("this agent has too many open questions"),
             Self::LastMachine => f.write_str("a machine cannot remove itself"),
+            Self::NotYours(name) => write!(f, "{name} belongs to another Human"),
+            Self::OwnerOnly => f.write_str("this session belongs to another Human"),
+            Self::HumanNameTaken(name) => {
+                write!(f, "another Human in this session is called {name}")
+            }
+            Self::UnknownHuman(name) => write!(f, "nobody called {name} was invited here"),
+            Self::TooManyHumans => f.write_str("there are too many Humans in this session"),
             Self::Internal => f.write_str("murmur could not encode an event"),
         }
     }
@@ -93,6 +107,11 @@ impl Diagnostic for EngineError {
             Self::AlreadyDecided => "approval.already_decided",
             Self::TooManyQuestions => "question.too_many",
             Self::LastMachine => "machine.is_this",
+            Self::NotYours(_) => "human.not_yours",
+            Self::OwnerOnly => "human.owner_only",
+            Self::HumanNameTaken(_) => "human.name_taken",
+            Self::TooManyHumans => "human.too_many",
+            Self::UnknownHuman(_) => "human.unknown",
             Self::Internal => "engine.internal",
         }
     }
@@ -118,6 +137,11 @@ impl Diagnostic for EngineError {
             Self::AlreadyDecided => "it was already answered, possibly on another screen",
             Self::TooManyQuestions => "the Human has not answered the earlier ones yet",
             Self::LastMachine => "removal must come from another machine",
+            Self::NotYours(_) => "each Human decides about their own machines and agents",
+            Self::OwnerOnly => "only the Human who owns it can change this",
+            Self::HumanNameTaken(_) => "names must differ, so that you can tell people apart",
+            Self::TooManyHumans => "the limit is 64",
+            Self::UnknownHuman(_) => "they never joined, or have another name by now",
             Self::Internal => "this is a bug in murmur",
         }
         .into()
@@ -143,6 +167,10 @@ impl Diagnostic for EngineError {
             Self::AlreadyDecided => "run `murmur history` to see the outcome",
             Self::TooManyQuestions => "wait for the answers, which arrive as messages",
             Self::LastMachine => "run `murmur leave` to leave the session",
+            Self::NotYours(_) | Self::OwnerOnly => "ask them to do it",
+            Self::HumanNameTaken(_) => "choose another name",
+            Self::UnknownHuman(_) => "run `murmur humans` to see who is in the session",
+            Self::TooManyHumans => "create another session for the others",
             Self::Internal => "please report it with the output of `murmur doctor`",
         }
         .into()

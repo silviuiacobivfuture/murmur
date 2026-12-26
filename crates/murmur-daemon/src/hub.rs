@@ -8,12 +8,12 @@ use std::{
         Arc, Mutex, MutexGuard, PoisonError,
         atomic::{AtomicBool, AtomicU64, Ordering},
     },
-    time::{Instant, SystemTime, UNIX_EPOCH},
+    time::{SystemTime, UNIX_EPOCH},
 };
 
 use murmur_core::{Entry, Label, MachineId};
 use murmur_engine::{Engine, Session};
-use murmur_net::{Endpoint, MachineKey, Peer};
+use murmur_net::{Endpoint, MachineKey};
 use murmur_proto::{Activity, EntryId, Failure, Item, NetId, Transfer, decode};
 use murmur_store::{Blobs, Hash, Store};
 use tokio::{
@@ -26,8 +26,8 @@ use crate::{
     door::Door,
     fleet::{self, Fleet},
     hold::Hold,
+    link::Link,
     profile::{DATABASE, Enrolment, FILES, Profile},
-    relay::Known,
     upkeep,
     web::Web,
 };
@@ -41,31 +41,12 @@ pub(crate) struct Active {
     pub(crate) engine: Engine,
 }
 
-pub(crate) struct Link {
-    pub(crate) peer: Peer,
-    pub(crate) since: Instant,
-    pub(crate) dialled: bool,
-    /// Whether the other machine has shown that it accepts this one.
-    pub(crate) greeted: bool,
-    /// What the other machine's clock showed, and when.
-    pub(crate) clock: Option<(Instant, u64)>,
-    pub(crate) known: Option<Arc<Known>>,
-}
-
-impl Link {
-    /// How far the two clocks are apart now, in milliseconds.
-    pub(crate) fn skew(&self) -> Option<u64> {
-        let (at, clock) = self.clock?;
-        let clock = clock.saturating_add(at.elapsed().as_millis() as u64);
-        Some(clock.abs_diff(now()))
-    }
-}
-
 pub(crate) struct Hub {
     pub(crate) profile: Profile,
     pub(crate) key: MachineKey,
     pub(crate) network: Network,
-    pub(crate) fleet: Fleet,
+    /// Shared by all sessions.
+    pub(crate) fleet: Arc<Fleet>,
     /// Where local clients connect.
     pub(crate) socket: PathBuf,
     pub(crate) web: Web,
@@ -74,8 +55,6 @@ pub(crate) struct Hub {
     pub(crate) links: Mutex<BTreeMap<MachineId, Link>>,
     /// The network this machine was on when it last looked.
     pub(crate) active_net: Mutex<Option<NetId>>,
-    /// The network changed, so everything on it must be opened again.
-    pub(crate) reopen: Notify,
     pub(crate) addresses: Mutex<BTreeMap<MachineId, SocketAddr>>,
     /// Addresses being dialled or identified right now.
     pub(crate) trying: Mutex<HashSet<SocketAddr>>,
@@ -96,14 +75,13 @@ pub(crate) struct Hub {
     /// Messages being handed to an agent, so that none is given out twice.
     pub(crate) handing: Mutex<HashSet<EntryId>>,
     announced: Mutex<HashSet<EntryId>>,
-    pub(crate) tasks: Mutex<JoinSet<()>>,
+    /// `None` once nothing more may begin.
+    tasks: Mutex<Option<JoinSet<()>>>,
     /// Changes whenever the engine may have something new to send or show.
     pub(crate) changes: watch::Sender<u64>,
     pub(crate) activity: broadcast::Sender<Activity>,
     /// Asks the connector to look for machines now.
     pub(crate) look: Notify,
-    /// Asks the daemon to start again, after leaving a session.
-    pub(crate) restart: Notify,
     /// Asks for a cleanup before the next one is due.
     pub(crate) tidy: Notify,
     ids: AtomicU64,
@@ -114,7 +92,7 @@ impl Hub {
         profile: Profile,
         network: Network,
         socket: PathBuf,
-        fleet: Fleet,
+        fleet: Arc<Fleet>,
     ) -> Result<Arc<Self>, DaemonError> {
         let activity = broadcast::Sender::new(ACTIVITY_BACKLOG);
         profile.finish_erasing()?;
@@ -131,7 +109,6 @@ impl Hub {
             blobs: Mutex::default(),
             links: Mutex::default(),
             active_net: Mutex::default(),
-            reopen: Notify::new(),
             addresses: Mutex::default(),
             trying: Mutex::default(),
             transfers: Mutex::default(),
@@ -144,11 +121,10 @@ impl Hub {
             fetching: Mutex::default(),
             handing: Mutex::default(),
             announced: Mutex::default(),
-            tasks: Mutex::default(),
+            tasks: Mutex::new(Some(JoinSet::new())),
             changes: watch::Sender::new(0),
             activity,
             look: Notify::new(),
-            restart: Notify::new(),
             tidy: Notify::new(),
             ids: AtomicU64::new(1),
         });
@@ -183,6 +159,21 @@ impl Hub {
     pub(crate) fn deactivate(&self) {
         *lock(&self.active) = None;
         *lock(&self.blobs) = None;
+    }
+
+    /// Begins no more tasks, and returns those that are running.
+    pub(crate) fn close(&self) -> JoinSet<()> {
+        lock(&self.tasks).take().unwrap_or_default()
+    }
+
+    pub(crate) fn session(&self) -> Option<([u8; 16], Label)> {
+        let active = lock(&self.active);
+        let enrolment = &active.as_ref()?.enrolment;
+        Some((enrolment.session, enrolment.name.clone()))
+    }
+
+    pub(crate) fn session_id(&self) -> Option<[u8; 16]> {
+        self.session().map(|(id, _)| id)
     }
 
     pub(crate) fn has_session(&self) -> bool {
@@ -250,7 +241,7 @@ impl Hub {
     ) -> Result<usize, DaemonError> {
         let added = self.update_if(
             |active| Ok(trusted(active, machine)),
-            |engine| engine.receive(entries, now()),
+            |engine| engine.receive_from(Some(machine), entries, now()),
         )?;
         fleet::carry_out(self);
         Ok(added.unwrap_or(0))
@@ -312,6 +303,7 @@ impl Hub {
     pub(crate) fn changed(&self) {
         self.changes.send_modify(|count| *count += 1);
         self.tell(Activity::StatusChanged);
+        self.fleet.changes.send_modify(|count| *count += 1);
     }
 
     pub(crate) fn tell(&self, activity: Activity) {
@@ -347,6 +339,7 @@ impl Hub {
 
     pub(crate) fn spawn(&self, task: impl Future<Output = ()> + Send + 'static) {
         let mut tasks = lock(&self.tasks);
+        let Some(tasks) = tasks.as_mut() else { return };
         // Drop results of finished tasks so the set does not grow.
         while tasks.try_join_next().is_some() {}
         tasks.spawn(task);

@@ -201,10 +201,11 @@ pub(crate) fn next_batch(
         if trusted(active, peer) {
             let own = hub.key.id();
             let left = state.left_to_others(own, engine.versions(), &others, Instant::now());
-            return engine.missing_except(&state.versions, &left, BATCH_ENTRIES);
+            return engine.missing_for(Some(peer), &state.versions, &left, BATCH_ENTRIES);
         }
         // It may still learn of its removal and what came before.
-        let mut entries = engine.missing_from(&state.versions, BATCH_ENTRIES)?;
+        let mut entries =
+            engine.missing_for(Some(peer), &state.versions, &BTreeSet::new(), BATCH_ENTRIES)?;
         let removal = entries.iter().position(|entry| removes(entry, peer));
         entries.truncate(removal.map_or(0, |last| last + 1));
         Ok(entries)

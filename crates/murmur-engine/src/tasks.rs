@@ -20,7 +20,13 @@ impl Engine {
                 .messages
                 .reason(id)
                 .and_then(|reason| reason.task)
-                .is_some_and(|task| self.messages.may_work_together(task, id.author))
+                .is_some_and(|task| {
+                    // Another Human cannot allow it for this one's agents.
+                    self.is_same_human(task.author)
+                        && self.messages.may_work_together(task, id.author, |machine| {
+                            self.is_same_human(machine)
+                        })
+                })
     }
 
     /// Messages that wait for approval although their task allows them. The

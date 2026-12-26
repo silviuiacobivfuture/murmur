@@ -12,6 +12,7 @@ use crate::{
     members::Members,
     messages::Messages,
     nets::Nets,
+    people::Names,
     teams::Teams,
 };
 
@@ -24,7 +25,12 @@ impl Engine {
         let id = id_of(entry);
         let latest = self.latest.entry(entry.author).or_default();
         *latest = entry.timestamp.max(*latest);
-        if let Some(event @ (Event::MachineJoined { .. } | Event::MachineRemoved { .. })) = event {
+        if let Some(
+            event @ (Event::MachineJoined { .. }
+            | Event::MachineRemoved { .. }
+            | Event::MachineOf { .. }),
+        ) = event
+        {
             self.learn(id, entry.timestamp, event);
         }
         if entry.is_short() {
@@ -105,11 +111,18 @@ impl Engine {
             .missing_from(&nothing)
             .map(|range| (range.author, range.last))
             .collect();
-        let before = self.what_counts(&held);
+        let before = (self.what_counts(&held), self.members.humans());
         if !self.members.learn(id, at, event) {
             return;
         }
+        let (before, humans) = before;
         let after = self.what_counts(&held);
+        // Who may do what depends on whose machine it is.
+        self.outdated |= self.members.humans().iter().any(|(machine, human)| {
+            humans
+                .get(machine)
+                .map_or_else(|| self.unsure.contains(machine), |old| old != human)
+        });
         self.outdated |= before.0 != after.0 || !before.1.is_subset(&after.1);
         for machine in after.1.difference(&before.1) {
             self.messages.give_up_on(*machine);
@@ -147,11 +160,26 @@ impl Engine {
             }
             Event::Decision { message, allow } => {
                 if !self.is_gone(*message) {
-                    self.messages.decide(*message, moment, *allow);
+                    let human = self.human_of(id.author);
+                    self.messages.decide(*message, human, moment, *allow);
                 }
             }
-            Event::MachineJoined { machine, name } | Event::MachineRenamed { machine, name } => {
-                self.members.rename(*machine, moment, name.clone());
+            Event::MachineJoined { machine, name } => {
+                if self.may_shape(id.author, *machine) {
+                    self.members.rename(*machine, moment, name.clone());
+                }
+            }
+            Event::MachineRenamed { machine, name } => {
+                self.note_unsure(*machine);
+                if self.members.same_human(id.author, *machine) {
+                    self.members.rename(*machine, moment, name.clone());
+                }
+            }
+            Event::HumanNamed { human, name } => {
+                let own = self.members.human(id.author) == Some(*human);
+                if own || self.members.is_owners(id.author) {
+                    self.names.learn(moment, *human, name);
+                }
             }
             Event::TeamChanged {
                 team,
@@ -159,8 +187,13 @@ impl Engine {
                 agent,
                 member,
             } => {
-                let key = (team.clone(), *machine, agent.clone());
-                self.teams.change(key, *member, moment);
+                if self.may_shape(id.author, *machine) {
+                    let key = (team.clone(), *machine, agent.clone());
+                    self.teams.change(key, *member, moment);
+                    if self.members.is_owners(id.author) {
+                        self.teams.let_in(team, *machine, *member, moment);
+                    }
+                }
             }
             Event::Reason { message, reason } => {
                 if message.author == id.author && !self.is_gone(*message) {
@@ -169,18 +202,38 @@ impl Engine {
             }
             Event::Question(_) => self.messages.ask(id),
             Event::Orchestrator { machine, agent } => {
-                self.note_orchestrator(moment, *machine, agent);
+                self.note_unsure(*machine);
+                if self.members.is_owners(id.author) && self.members.is_owners(*machine) {
+                    self.note_orchestrator(moment, *machine, agent);
+                }
             }
             Event::NetNamed { .. } | Event::NetAllowed { .. } | Event::SessionMoved { .. } => {
-                self.nets.learn(moment, event);
+                if self.members.is_owners(id.author) {
+                    self.nets.learn(moment, event);
+                }
             }
             Event::ClipText(_)
             | Event::ClipFiles(_)
             | Event::Answer(_)
             | Event::MachineRemoved { .. }
+            | Event::MachineOf { .. }
             | Event::PolicySet { .. }
             | Event::AgentDismissed { .. }
             | Event::Order { .. } => {}
+        }
+    }
+
+    /// Whether a machine may say where another one belongs. The owner's may for
+    /// every machine, others only for those of the same Human.
+    fn may_shape(&mut self, author: MachineId, machine: MachineId) -> bool {
+        self.note_unsure(machine);
+        self.members.is_owners(author) || self.members.same_human(author, machine)
+    }
+
+    /// Notes that an entry was judged without knowing whose machine it is about.
+    fn note_unsure(&mut self, machine: MachineId) {
+        if self.members.human(machine).is_none() {
+            self.unsure.insert(machine);
         }
     }
 
@@ -227,6 +280,8 @@ impl Engine {
         self.members.clear_names();
         self.teams = Teams::default();
         self.nets = Nets::default();
+        self.names = Names::default();
+        self.unsure.clear();
         self.orchestrator = None;
         self.messages = Messages::reading();
         self.history = History::default();

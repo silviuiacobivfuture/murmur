@@ -1,6 +1,6 @@
 //! Reading and writing the system clipboard.
 //!
-//! On X11 the clipboard has no storage: the program that copied something must
+//! On Linux the clipboard has no storage: the program that copied something must
 //! stay alive to hand it out. [`Clipboard`] does that from a background thread
 //! for as long as it exists, so the daemon should keep one. A short-lived
 //! process must instead leave a helper behind that calls [`hold`], which
@@ -12,14 +12,20 @@ use std::path::PathBuf;
 use crate::DesktopError;
 
 #[cfg(target_os = "linux")]
+mod formats;
+#[cfg(target_os = "linux")]
+mod linux;
+#[cfg(target_os = "linux")]
 mod uri;
+#[cfg(target_os = "linux")]
+mod wayland;
 #[cfg(target_os = "linux")]
 mod x11_read;
 #[cfg(target_os = "linux")]
 mod x11_write;
 
 #[cfg(target_os = "linux")]
-use x11_write as platform;
+use linux as platform;
 
 // Also built for tests on Linux, where it is checked but never touches a
 // clipboard.
@@ -61,10 +67,10 @@ pub struct Clip {
 
 /// Reads the clipboard: files if there are any, else text, else an image.
 /// `display` selects an X display and is ignored elsewhere; `None` uses the
-/// current one.
+/// desktop's own one.
 pub fn read(display: Option<&str>) -> Result<Clip, DesktopError> {
     #[cfg(target_os = "linux")]
-    return x11_read::read(display);
+    return linux::read(display);
     #[cfg(not(target_os = "linux"))]
     {
         let _ = display;

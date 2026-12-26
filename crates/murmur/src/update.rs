@@ -177,6 +177,8 @@ async fn finish(program: &Path, version: &Version) {
     if !plugin_folder().exists() {
         return;
     }
+    // There may be new ones. If not, nothing changes.
+    let _ = murmur(program, &["hotkeys", "refresh"]);
     if murmur(program, &["plugin", "install"]).is_none() {
         eprintln!("The Claude Code plugin is still the old one. Run `murmur plugin install`.");
     }

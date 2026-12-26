@@ -96,7 +96,7 @@ test_success() {
   fresh
   install || report "first install"
   installed 0.3.0 || report "first install: wrong version"
-  says "is not on your PATH" || report "PATH hint is missing"
+  says "does not know the folder" || report "PATH hint is missing"
   says "The signature was not checked." || report "the signature claim is wrong"
   tidy || report "first install: files were left behind"
   [[ -z $(find "$home" -mindepth 1 ! -path "$home/.local*") ]] || report "wrote elsewhere"
@@ -104,7 +104,7 @@ test_success() {
   with_old
   install PATH="$home/.local/bin:/usr/bin:/bin" || report "update"
   installed 0.3.0 || report "update: wrong version"
-  ! says "is not on your PATH" || report "needless PATH hint"
+  ! says "does not know the folder" || report "needless PATH hint"
 
   fresh
   publish 0.1.0

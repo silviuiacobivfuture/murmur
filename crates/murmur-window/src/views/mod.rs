@@ -5,11 +5,16 @@ pub mod clipboard;
 pub mod composer;
 pub mod conversations;
 pub mod fleet;
+pub mod humans;
+pub mod joining;
+pub mod machines;
 pub mod message;
 pub mod messages;
 pub mod mobile;
 pub mod nets;
 pub mod overview;
+pub mod pasting;
+pub mod places;
 pub mod popups;
 pub mod questions;
 pub mod sending;
@@ -40,13 +45,16 @@ pub fn show(app: &mut App, ui: &mut Ui) {
             "Everything here comes from it. Follow the fix above; this window connects \
              by itself as soon as the daemon runs.",
         ),
-        Some(status) if status.session.is_none() => kit::empty(
-            ui,
-            icons::LAPTOP,
-            "This machine is not in a session yet",
-            "A session connects your machines and their agents. Run `murmur setup` in a \
-             terminal to create or join one. This window then fills in by itself.",
-        ),
+        Some(status) if status.session.is_none() => {
+            kit::empty(
+                ui,
+                icons::LAPTOP,
+                "This machine is not in a session yet",
+                "A session connects your machines and their agents. Run `murmur setup` in a \
+                 terminal to create or join one. This window then fills in by itself.",
+            );
+            ui.vertical_centered(|ui| places::accept(app, ui));
+        }
         Some(_) => match app.view {
             View::Overview => overview::show(app, ui),
             View::Conversations => conversations::show(app, ui),

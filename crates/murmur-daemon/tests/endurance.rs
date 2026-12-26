@@ -124,7 +124,7 @@ async fn everything_that_comes_and_goes_leaves_nothing_behind() {
     returns_to(before, "members").await;
 
     for _ in 0..100 {
-        let peer = raw.endpoint.connect_to_pair(address).await.unwrap();
+        let peer = raw.endpoint.connect_to_pair(address, None).await.unwrap();
         peer.connection.close(0_u32.into(), b"");
     }
     returns_to(before, "strangers").await;

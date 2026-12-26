@@ -20,6 +20,7 @@ fn good(host: Host) -> Facts {
         tags: Vec::new(),
     };
     Facts {
+        has_plugin: true,
         host,
         tailnet: Ok(Status {
             tailnet: String::new(),
@@ -53,8 +54,6 @@ fn a_good_machine_has_nothing_to_report() {
     facts.desktop = Some(Desktop {
         x11: true,
         wayland: false,
-        i3_installed: true,
-        i3_running: true,
         notifications: Some(true),
     });
     let checks = judge(&facts);
@@ -115,7 +114,7 @@ fn install_commands_match_each_system() {
 #[test]
 fn required_items_block_and_optional_ones_do_not() {
     type Change = fn(&mut Facts);
-    let cases: [(&str, bool, Change); 16] = [
+    let cases: [(&str, bool, Change); 17] = [
         ("system.unsupported", true, |f| {
             f.host = Host::new("linux", "arm", "", false)
         }),
@@ -150,15 +149,14 @@ fn required_items_block_and_optional_ones_do_not() {
         ("claude.outdated", false, |f| {
             f.claude = Claude::Installed([2, 1, 347])
         }),
+        ("claude.no_plugin", false, |f| f.has_plugin = false),
         ("claude.unreadable", false, |f| {
             f.claude = Claude::Unreadable
         }),
         ("desktop.no_display", false, |f| {
             f.desktop = Some(Desktop {
                 x11: false,
-                wayland: true,
-                i3_installed: false,
-                i3_running: false,
+                wayland: false,
                 notifications: None,
             });
         }),

@@ -2,17 +2,20 @@
 
 use murmur_core::Popups;
 use murmur_net::NetError;
-use murmur_proto::{AgentStatus, Failure, MachineInfo, Status};
+use murmur_proto::{AgentStatus, Failure, HumanInfo, MachineInfo, Status};
 
 use crate::{
-    DaemonError, guard,
+    DaemonError, clipboard, guard,
+    house::House,
     hub::{Active, Hub, is_removed, lock},
-    nets,
+    invite, nets,
     shared::{self, MAX_AHEAD, POPUPS},
     upkeep,
 };
 
-pub(crate) fn status(hub: &Hub) -> Result<Status, DaemonError> {
+pub(crate) fn status(house: &House, hub: &Hub) -> Result<Status, DaemonError> {
+    // Shared by all sessions.
+    let web = &house.first().hub.web;
     let mut status = Status {
         version: env!("CARGO_PKG_VERSION").into(),
         session: None,
@@ -22,14 +25,18 @@ pub(crate) fn status(hub: &Hub) -> Result<Status, DaemonError> {
         questions: Vec::new(),
         orchestrator: None,
         transfers: lock(&hub.transfers).values().cloned().collect(),
-        web: hub.web.address(),
-        phones: hub.web.phones(),
+        web: web.address(),
+        phones: web.phones(),
         pin_set: false,
         problems: Vec::new(),
         popups: Popups::default(),
-        fast_sending: false,
+        fast_sending: upkeep::is_fast(house),
         net: None,
-        visits: hub.web.visits(),
+        visits: web.visits(),
+        sessions: house.sessions(hub),
+        humans: Vec::new(),
+        invitations: Vec::new(),
+        paste: clipboard::info(house),
     };
     if !hub.has_session() {
         return Ok(status);
@@ -37,6 +44,7 @@ pub(crate) fn status(hub: &Hub) -> Result<Status, DaemonError> {
     hub.with(|active| {
         let engine = &active.engine;
         let links = lock(&hub.links);
+        let has_guests = engine.has_guests();
         let machine = |(id, name): (_, murmur_core::Label)| {
             let is_this = id == engine.id();
             let link = links.get(&id).map(|link| &link.peer.connection);
@@ -57,6 +65,10 @@ pub(crate) fn status(hub: &Hub) -> Result<Status, DaemonError> {
                 online,
                 round_trip_micros: link.map(|link| link.rtt().as_micros() as u64),
                 queued: engine.queued_for(id),
+                human: has_guests
+                    .then(|| engine.human_name(engine.human_of(id)))
+                    .flatten(),
+                is_foreign: !engine.is_same_human(id),
                 name,
                 agents,
                 facts: if is_this {
@@ -76,11 +88,21 @@ pub(crate) fn status(hub: &Hub) -> Result<Status, DaemonError> {
         let popups = shared::load(engine, POPUPS).ok().flatten();
         status.popups = popups.map_or_else(Popups::default, |(_, popups)| popups);
         status.net = engine.session_net().and_then(|id| engine.net_name(id));
-        status.fast_sending = upkeep::fast_sending(engine);
         drop(links);
         status.teams = engine.teams();
         status.approvals = engine.approvals();
         status.questions = engine.questions();
+        let own = engine.human_of(engine.id());
+        let humans = engine.humans().into_iter();
+        status.humans = humans
+            .map(|(human, machines)| HumanInfo {
+                name: engine.human_name(human),
+                is_owner: human.is_none(),
+                is_you: human == own,
+                machines,
+            })
+            .collect();
+        status.invitations = invite::list(active);
         status.orchestrator = engine.orchestrator();
         status.problems = problems(hub, active).iter().map(Failure::from).collect();
         Ok::<_, DaemonError>(status)

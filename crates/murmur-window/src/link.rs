@@ -2,7 +2,7 @@
 //! waits for it, and it wakes the window only when there is something to show.
 
 use std::{
-    path::{Path, PathBuf},
+    path::PathBuf,
     sync::{
         Arc,
         atomic::{AtomicU64, Ordering},
@@ -21,11 +21,7 @@ use tokio::{
     time::sleep,
 };
 
-use crate::{
-    WindowError,
-    control::{Control, connect, send},
-    text,
-};
+use crate::{WindowError, control::Control, target::Target, text};
 
 /// Items asked for at a time.
 pub const PAGE: u16 = 200;
@@ -41,6 +37,8 @@ const WAITING_COMMANDS: usize = 64;
 
 pub enum Update {
     Offline(Failure),
+    /// This machine is not in the chosen session any more. Nothing follows.
+    Gone(Failure),
     /// Also means that the daemon is connected.
     Status(Arc<Status>),
     /// `before` is `None` for the newest page.
@@ -75,7 +73,12 @@ pub struct Link {
 }
 
 impl Link {
-    pub fn start(socket: PathBuf, wake: egui::Context) -> Result<Self, WindowError> {
+    /// Without a session it stays with the one that the daemon shows by itself.
+    pub fn start(
+        socket: PathBuf,
+        session: Option<String>,
+        wake: egui::Context,
+    ) -> Result<Self, WindowError> {
         let background = |error: std::io::Error| WindowError::Background(error.to_string());
         let runtime = tokio::runtime::Builder::new_current_thread()
             .enable_all()
@@ -85,9 +88,10 @@ impl Link {
         let (sender, updates) = sync_channel(WAITING_UPDATES);
         let retry = Arc::new(Notify::new());
         let touched = Arc::new(AtomicU64::new(text::now()));
+        let target = Arc::new(Target::new(socket, session));
         let worker = Worker {
-            control: Arc::new(Control::new(socket.clone(), touched.clone())),
-            socket,
+            control: Arc::new(Control::new(target.clone(), touched.clone())),
+            target,
             out: Out { sender, wake },
             retry: retry.clone(),
         };
@@ -190,7 +194,7 @@ impl From<ClientError> for End {
 }
 
 struct Worker {
-    socket: PathBuf,
+    target: Arc<Target>,
     out: Out,
     retry: Arc<Notify>,
     control: Arc<Control>,
@@ -207,7 +211,7 @@ impl Worker {
                 command = commands.recv() => match command {
                     Some(command) => {
                         let control = self.control.clone();
-                        running.spawn(answer(self.socket.clone(), self.out.clone(), control, command));
+                        running.spawn(answer(self.target.clone(), self.out.clone(), control, command));
                     }
                     None => return,
                 },
@@ -229,6 +233,11 @@ impl Worker {
             let mut connected = false;
             let error = match self.follow(&mut connected).await {
                 End::Closed => return,
+                End::Lost(error) if Target::is_gone(&error) => {
+                    // Fails only when the window has closed.
+                    let _ = self.out.send(Update::Gone(error.failure()));
+                    return;
+                }
                 End::Lost(error) => error,
             };
             if self.control.lost() && self.out.send(Update::Unlocked(false)).is_err() {
@@ -263,7 +272,7 @@ impl Worker {
         &self,
         connected: &mut bool,
     ) -> Result<std::convert::Infallible, End> {
-        let mut client = connect(&self.socket).await?;
+        let mut client = self.target.connect().await?;
         let (sender, mut activity) = mpsc::channel(WAITING_COMMANDS);
         // A separate task, because a read must not be interrupted halfway.
         let mut reader = JoinSet::new();
@@ -293,7 +302,7 @@ impl Worker {
                 *connected = true;
             }
             if std::mem::take(&mut stale.history) {
-                let items = history(&self.socket, None).await?;
+                let items = history(&self.target, None).await?;
                 self.out.send(Update::History {
                     before: None,
                     items,
@@ -311,8 +320,11 @@ impl Worker {
     }
 
     async fn status(&self) -> Result<Arc<Status>, ClientError> {
-        match send(&self.socket, &Request::Status).await? {
-            Reply::Status(status) => Ok(Arc::new(status)),
+        match self.target.send(&Request::Status).await? {
+            Reply::Status(status) => {
+                self.target.stay(&status);
+                Ok(Arc::new(status))
+            }
             _ => Err(ClientError::Malformed),
         }
     }
@@ -325,6 +337,8 @@ impl Worker {
             Activity::StatusChanged | Activity::ApprovalNeeded(_) => stale.status = true,
             Activity::HistoryChanged => stale.history = true,
             Activity::Moved(transfer) => self.out.send(Update::Moved(transfer))?,
+            // For the part that has the clipboard.
+            Activity::ContinuePaste => {}
             Activity::Problem(failure) => self.out.send(Update::Problem(failure))?,
         }
         Ok(())
@@ -337,7 +351,7 @@ struct Stale {
     history: bool,
 }
 
-async fn answer(socket: PathBuf, out: Out, control: Arc<Control>, command: Command) {
+async fn answer(target: Arc<Target>, out: Out, control: Arc<Control>, command: Command) {
     let update = match command {
         Command::Ask { id, request } => {
             let (result, unlocked) = control.ask(&request).await;
@@ -352,7 +366,7 @@ async fn answer(socket: PathBuf, out: Out, control: Arc<Control>, command: Comma
                 result: Box::new(result),
             }
         }
-        Command::History { before } => match history(&socket, Some(before)).await {
+        Command::History { before } => match history(&target, Some(before)).await {
             Ok(items) => Update::History {
                 before: Some(before),
                 items,
@@ -368,12 +382,12 @@ async fn answer(socket: PathBuf, out: Out, control: Arc<Control>, command: Comma
     let _ = out.send(update);
 }
 
-async fn history(socket: &Path, before: Option<Timestamp>) -> Result<Vec<Item>, ClientError> {
+async fn history(target: &Target, before: Option<Timestamp>) -> Result<Vec<Item>, ClientError> {
     let ask = Request::History {
         before,
         limit: PAGE,
     };
-    match send(socket, &ask).await? {
+    match target.send(&ask).await? {
         Reply::Items { items } => Ok(items),
         _ => Err(ClientError::Malformed),
     }

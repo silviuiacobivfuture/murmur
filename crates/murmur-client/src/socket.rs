@@ -47,7 +47,7 @@ mod unix {
 
     const ROOT: u32 = 0;
 
-    pub(crate) async fn connect(path: &Path) -> Result<Stream, ClientError> {
+    pub async fn connect(path: &Path) -> Result<Stream, ClientError> {
         let stream = UnixStream::connect(path)
             .await
             .map_err(|error| match error.kind() {
@@ -180,7 +180,7 @@ mod unix {
 #[cfg(unix)]
 pub use unix::Listener;
 #[cfg(unix)]
-pub(crate) use unix::connect;
+pub use unix::connect;
 
 #[cfg(windows)]
 #[path = "windows.rs"]
@@ -188,4 +188,4 @@ mod windows;
 #[cfg(windows)]
 pub use windows::Listener;
 #[cfg(windows)]
-pub(crate) use windows::connect;
+pub use windows::connect;

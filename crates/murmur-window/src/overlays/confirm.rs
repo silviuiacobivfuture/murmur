@@ -86,7 +86,10 @@ impl Confirm {
             Then::Act(both) => {
                 app.act(both.0.clone(), both.1.clone());
             }
-            Then::Quit => ui.ctx().send_viewport_cmd(ViewportCommand::Close),
+            Then::Quit => {
+                app.forget_drafts();
+                ui.ctx().send_viewport_cmd(ViewportCommand::Close);
+            }
         }
     }
 }

@@ -54,20 +54,82 @@ async fn stopped() {
 
 /// Runs the desktop part beside the daemon where there is a desktop.
 async fn keep_companion() {
-    let graphical = cfg!(any(target_os = "macos", windows))
-        || std::env::var_os("DISPLAY").is_some_and(|display| !display.is_empty());
-    if !graphical {
-        return;
-    }
     loop {
-        let Ok(process) = start_again("desktop") else {
+        let Some(desktop) = desktop().await else {
+            // Nobody may have logged in yet, or it is a server.
+            if !is_service() {
+                return;
+            }
+            tokio::time::sleep(RECHECK).await;
+            continue;
+        };
+        let Ok(mut process) = start_again("desktop") else {
             return;
         };
+        process.envs(desktop);
         let ended = tokio::process::Command::from(process)
             .kill_on_drop(true)
             .status()
             .await;
         let busy = ended.is_ok_and(|status| status.code() == Some(companion::ALREADY.into()));
         tokio::time::sleep(if busy { RECHECK } else { RESTART }).await;
+    }
+}
+
+/// Whether systemd started this. It then may have done so before the desktop.
+fn is_service() -> bool {
+    cfg!(target_os = "linux") && std::env::var_os("INVOCATION_ID").is_some()
+}
+
+/// What the desktop part needs to know about the desktop, beyond what this
+/// process knows. `None` if there is none.
+async fn desktop() -> Option<Vec<(String, String)>> {
+    let is_display = |name: &str| matches!(name, "DISPLAY" | "WAYLAND_DISPLAY");
+    let mut found = Vec::new();
+    if is_service() {
+        // Desktops tell systemd about themselves when somebody logs in.
+        let mut ask = tokio::process::Command::new("systemctl");
+        let ask = ask.args(["--user", "show-environment"]).output().await;
+        let told = ask.map(|output| output.stdout).unwrap_or_default();
+        found = shown(&String::from_utf8_lossy(&told));
+    }
+    let known = ["DISPLAY", "WAYLAND_DISPLAY"]
+        .iter()
+        .any(|name| std::env::var_os(name).is_some_and(|value| !value.is_empty()));
+    let is_there = cfg!(any(target_os = "macos", windows))
+        || known
+        || found.iter().any(|(name, _)| is_display(name));
+    is_there.then_some(found)
+}
+
+/// The part of systemd's environment that is about the desktop.
+fn shown(environment: &str) -> Vec<(String, String)> {
+    const WANTED: [&str; 6] = [
+        "DISPLAY",
+        "WAYLAND_DISPLAY",
+        "XAUTHORITY",
+        "XDG_CURRENT_DESKTOP",
+        "XDG_SESSION_TYPE",
+        "I3SOCK",
+    ];
+    let lines = environment.lines().filter_map(|line| line.split_once('='));
+    lines
+        // Those with unusual characters are quoted for a shell. None of these is.
+        .filter(|(name, value)| {
+            WANTED.contains(name) && !value.is_empty() && !value.starts_with('$')
+        })
+        .map(|(name, value)| (name.to_owned(), value.to_owned()))
+        .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn the_desktop_is_found_in_what_systemd_knows() {
+        let text = "HOME=/home/ann\nWAYLAND_DISPLAY=wayland-0\nDISPLAY=\n\
+                    XDG_CURRENT_DESKTOP=ubuntu:GNOME\nXAUTHORITY=$'a\\nb'\nnonsense\n";
+        let wayland = ("WAYLAND_DISPLAY".to_owned(), "wayland-0".to_owned());
+        let name = ("XDG_CURRENT_DESKTOP".to_owned(), "ubuntu:GNOME".to_owned());
+        assert_eq!(super::shown(text), [wayland, name]);
     }
 }

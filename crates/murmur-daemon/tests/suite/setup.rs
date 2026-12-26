@@ -16,6 +16,7 @@ fn create() -> Request {
         session: "home".parse().unwrap(),
         machine: "alpha".parse().unwrap(),
         password: Secret(PASSWORD.into()),
+        another: false,
     }
 }
 
@@ -85,7 +86,7 @@ async fn silent_strangers_are_sent_away_and_block_nobody() {
     let started = Instant::now();
     let mut silent = Vec::new();
     for _ in 0..20 {
-        silent.push(raw.endpoint.connect_to_pair(address).await.unwrap());
+        silent.push(raw.endpoint.connect_to_pair(address, None).await.unwrap());
     }
     // One of them opens a stream and then says nothing more.
     let (mut send, _receive) = silent[0].connection.open_bi().await.unwrap();
@@ -159,7 +160,7 @@ async fn a_stranger_is_told_nothing_about_the_session() {
     let (a, _b) = pair().await;
     let address = a.addresses.lock().unwrap()[0];
     let raw = Raw::stranger(6);
-    let peer = raw.endpoint.connect_to_pair(address).await.unwrap();
+    let peer = raw.endpoint.connect_to_pair(address, None).await.unwrap();
     let (mut send, mut receive) = peer.connection.open_bi().await.unwrap();
     say(&mut send, &JoinerMessage::Describe).await;
     let answer: HostMessage = hear(&mut receive).await.unwrap();

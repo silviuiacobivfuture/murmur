@@ -169,7 +169,7 @@ async fn a_machine_that_never_works_is_tried_less_and_less() {
     b.stop().await;
     a.stop().await;
     let raw = Raw::instead_of(&b);
-    let address = raw.endpoint.local_address().unwrap();
+    let address = raw.endpoint.port().local_address().unwrap();
     b.addresses.lock().unwrap().push(address);
     a.resume().await;
     let mut tries = 0;

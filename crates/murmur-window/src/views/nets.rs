@@ -37,6 +37,8 @@ pub fn show(app: &mut App, ui: &mut Ui, status: &Status) {
         app.loaded.want_nets();
     }
     let mut edit = None;
+    let guest = app.model.guest();
+    let blocked = app.model.blocked().or(guest.as_deref());
     if nets.trusted.is_empty() {
         kit::note(
             ui,
@@ -45,7 +47,7 @@ pub fn show(app: &mut App, ui: &mut Ui, status: &Status) {
     }
     for net in &nets.trusted {
         ui.push_id(net.name.as_str(), |ui| {
-            one(app, ui, &nets, net, status, &mut edit)
+            one(ui, &nets, net, status, blocked, &mut edit)
         });
         kit::divider(ui);
     }
@@ -56,7 +58,7 @@ pub fn show(app: &mut App, ui: &mut Ui, status: &Status) {
         kit::line(ui, theme::CONTROL, |ui| {
             kit::right(ui, |ui| {
                 let add = Button::new("Trust this net").icon(icons::PLUS);
-                if ui.add(add.blocked(app.model.blocked())).clicked() {
+                if ui.add(add.blocked(blocked)).clicked() {
                     edit = Some(Edit::Add(tailnet.clone()));
                 }
                 ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
@@ -80,8 +82,10 @@ pub fn show(app: &mut App, ui: &mut Ui, status: &Status) {
     }
     kit::note(
         ui,
-        "Every change asks for the session password. Machines on different nets cannot reach \
-         each other.",
+        guest.as_deref().unwrap_or(
+            "Every change asks for the session password. Machines on different nets cannot \
+             reach each other.",
+        ),
     );
     if let Some(edit) = edit {
         app.overlay = Some(Overlay::Net(NetEdit::new(edit)));
@@ -89,26 +93,28 @@ pub fn show(app: &mut App, ui: &mut Ui, status: &Status) {
 }
 
 fn one(
-    app: &App,
     ui: &mut Ui,
     nets: &Nets,
     net: &NetInfo,
     status: &Status,
+    blocked: Option<&str>,
     edit: &mut Option<Edit>,
 ) {
     let name = &net.name;
     let is_active = nets.active.as_ref() == Some(&net.id);
     let is_session = nets.session.as_ref() == Some(name);
-    let blocked = app.model.blocked();
     kit::line(ui, theme::CONTROL, |ui| {
         kit::right(ui, |ui| {
-            if !is_session && icon_button(ui, icons::X, &format!("Stop trusting {name}")).clicked()
-            {
-                *edit = Some(Edit::Remove(name.clone()));
-            }
-            if icon_button(ui, icons::PENCIL_SIMPLE, &format!("Rename the net {name}")).clicked() {
-                *edit = Some(Edit::Rename(name.clone()));
-            }
+            ui.add_enabled_ui(blocked.is_none(), |ui| {
+                let stop = format!("Stop trusting {name}");
+                if !is_session && icon_button(ui, icons::X, &stop).clicked() {
+                    *edit = Some(Edit::Remove(name.clone()));
+                }
+                let rename = format!("Rename the net {name}");
+                if icon_button(ui, icons::PENCIL_SIMPLE, &rename).clicked() {
+                    *edit = Some(Edit::Rename(name.clone()));
+                }
+            });
             if !is_session {
                 let label = format!("Move the session to {name}");
                 let button = Button::new("Move session here").named(&label);

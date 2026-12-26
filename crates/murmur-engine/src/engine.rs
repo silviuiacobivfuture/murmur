@@ -1,6 +1,6 @@
 //! Owns the log and everything derived from it.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use murmur_core::{Label, MachineId, Timestamp, VersionVector};
 use murmur_net::MachineKey;
@@ -10,7 +10,8 @@ use serde::de::DeserializeOwned;
 
 use crate::{
     EngineError, Retention, agents::Agents, history::History, log::Pending, log::id_of,
-    members::Members, messages::Messages, nets::Nets, steer::Chosen, teams::Teams, time::Time,
+    members::Members, messages::Messages, nets::Nets, people::Names, steer::Chosen, teams::Teams,
+    time::Time,
 };
 
 pub(crate) const AGENTS: &str = "agents";
@@ -38,6 +39,7 @@ pub struct Engine {
     pub(crate) agents: Agents,
     pub(crate) teams: Teams,
     pub(crate) nets: Nets,
+    pub(crate) names: Names,
     pub(crate) orchestrator: Option<Chosen>,
     pub(crate) remote_agents: BTreeMap<MachineId, Vec<AgentInfo>>,
     pub(crate) messages: Messages,
@@ -50,6 +52,8 @@ pub struct Engine {
     pub(crate) writing: bool,
     /// Membership changed what counts, so everything must be derived again.
     pub(crate) outdated: bool,
+    /// Machines that entries were about before it was known whose they are.
+    pub(crate) unsure: BTreeSet<MachineId>,
     /// While the log is being read from the start: how far that is.
     pub(crate) read: Option<VersionVector>,
     /// Storing failed, and what is in memory may differ from the disk.
@@ -76,6 +80,7 @@ impl Engine {
             agents,
             teams: Teams::default(),
             nets: Nets::default(),
+            names: Names::default(),
             orchestrator: None,
             remote_agents: BTreeMap::new(),
             messages: Messages::default(),
@@ -85,6 +90,7 @@ impl Engine {
             pending: Pending::default(),
             writing: false,
             outdated: false,
+            unsure: BTreeSet::new(),
             read: None,
             broken: false,
             unrecovered: false,
@@ -121,12 +127,15 @@ impl Engine {
             .collect()
     }
 
-    /// Enrols a machine that has proved it knows the password.
+    /// Enrols a machine that has proved it knows the password. It belongs to the
+    /// same Human as this one.
     pub fn admit(&mut self, machine: MachineId, name: Label, now: u64) -> Result<(), EngineError> {
         if !self.members.contains(machine) {
             self.record(Event::MachineJoined { machine, name }, now)?;
             // Whoever knows the password registers it for the session's net.
-            if let Some(net) = self.session_net().cloned() {
+            // Only the owner's machines decide about nets.
+            let is_guest = self.human_of(self.id()).is_some();
+            if let Some(net) = self.session_net().cloned().filter(|_| !is_guest) {
                 self.register(net, machine, true, now)?;
             }
         }
@@ -140,6 +149,9 @@ impl Engine {
             .ok_or_else(|| EngineError::UnknownMachine(name.clone()))?;
         if machine == self.id() {
             return Err(EngineError::LastMachine);
+        }
+        if !self.is_owners() {
+            self.require_same_human(machine)?;
         }
         let last = self.versions.seen(machine);
         self.record(Event::MachineRemoved { machine, last }, now)?;
@@ -199,6 +211,12 @@ impl Engine {
         Ok(items)
     }
 
+    /// One entry, if it is still kept.
+    pub fn entry(&self, id: EntryId) -> Result<Option<Item>, EngineError> {
+        let stored = self.store.shown(id.author, id.sequence)?;
+        Ok(stored.and_then(|shown| self.item(&shown)))
+    }
+
     pub(crate) fn load<T: DeserializeOwned + Default>(&self, name: &str) -> Result<T, EngineError> {
         load(&self.store, name)
     }
@@ -226,6 +244,10 @@ impl Engine {
             event: self.with_current_names(event),
             state: self.messages.state(id),
             reason: self.reason_for(id),
+            other_human: self.is_foreign(id.author).then(|| {
+                let name = self.human_name(self.human_of(id.author));
+                name.map_or("another Human".into(), Into::into)
+            }),
         })
     }
 

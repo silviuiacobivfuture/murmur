@@ -4,14 +4,17 @@
 use std::io::{BufRead, IsTerminal, Write};
 
 use murmur_cli::{Env, Tone, next_steps};
+use murmur_desktop::hotkeys::Place;
 use murmur_proto::Failure;
 
 use crate::{hotkeys, install_plugin};
 
-/// Only for people: scripts pass options, and get no questions.
+/// After every way to get into a session. Only for people: scripts pass options, and get no questions.
 pub fn wanted(arguments: &[String]) -> bool {
     let quiet = ["--yes", "-y", "--json", "--help", "-h", "--password-stdin"];
-    arguments.get(1).is_some_and(|name| name == "setup")
+    arguments
+        .get(1)
+        .is_some_and(|name| matches!(name.as_str(), "setup" | "join" | "accept"))
         && !arguments.iter().any(|a| quiet.contains(&a.as_str()))
         && std::io::stdin().is_terminal()
         && std::io::stderr().is_terminal()
@@ -19,6 +22,29 @@ pub fn wanted(arguments: &[String]) -> bool {
 
 pub fn offer() {
     let mut env = Env::real();
+    if !murmur_agent::is_plugin_installed() {
+        offer_plugin(&mut env);
+    }
+    if hotkeys::place() != Place::Nowhere && !hotkeys::are_installed() {
+        env.part(
+            "Hotkeys",
+            "They share and paste between your machines from any program, and open murmur's \
+             window. murmur sets them up in the way of your desktop, next to your own ones.",
+        );
+        env.weigh(
+            &["Copy on one machine and paste on another without a terminal."],
+            &["Four key combinations are taken. You see them, and can change them, first."],
+            "yes. `murmur hotkeys remove` takes them out again.",
+        );
+        if confirm("Set up hotkeys?") {
+            choose_hotkeys(&mut env);
+        }
+    }
+    let steps = next_steps(&env.err_look());
+    env.note(&format!("\n{steps}"));
+}
+
+fn offer_plugin(env: &mut Env) {
     env.part(
         "Claude Code",
         "The plugin adds the command /murmur. A Claude session takes part only after you type \
@@ -32,27 +58,10 @@ pub fn offer() {
     );
     if confirm("Add murmur to Claude Code?") {
         match install_plugin() {
-            Ok(done) => finished(&mut env, done),
-            Err(failure) => later(&mut env, &failure, "murmur plugin install"),
+            Ok(done) => finished(env, done),
+            Err(failure) => later(env, &failure, "murmur plugin install"),
         }
     }
-    if murmur_window::i3_is_running() {
-        env.part(
-            "Hotkeys",
-            "They share and paste between your machines from any program, and open murmur's \
-             window. murmur adds them in a file of its own and keeps a backup of your i3 config.",
-        );
-        env.weigh(
-            &["Copy on one machine and paste on another without a terminal."],
-            &["Three key combinations are taken. You see them, and can change them, first."],
-            "yes. `murmur hotkeys remove` takes them out again.",
-        );
-        if confirm("Set up hotkeys in i3?") {
-            choose_hotkeys(&mut env);
-        }
-    }
-    let steps = next_steps(&env.err_look());
-    env.note(&format!("\n{steps}"));
 }
 
 fn finished(env: &mut Env, what: &str) {

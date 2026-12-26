@@ -18,10 +18,11 @@ use crate::{
     download::Downloads,
     gate::{Gate, require},
     history,
-    hub::Hub,
+    hubs::Hubs,
     limits::Attempts,
     live,
     owner::{self, Owners},
+    people,
     phones::{Paired, Phones},
     pictures,
     respond::{self, Response},
@@ -43,7 +44,7 @@ pub(crate) struct Context {
     pub attempts: Attempts,
     pub visits: Visits,
     pub daemon: Daemon,
-    pub hub: Arc<Hub>,
+    pub hubs: Hubs,
     pub downloads: Downloads,
     pub uploads: Uploads,
     pub owners: Owners,
@@ -81,15 +82,27 @@ impl Context {
 
         let token = self.gate.token(&parts.headers);
         let paired = self.identify(from, token)?;
-        let daemon = &self.daemon;
+        let (session, path) = session_of(path);
+        let mut daemon = Daemon {
+            session,
+            ..self.daemon.clone()
+        };
+        daemon.open = self.owners.unlocked.find(&daemon, &paired);
+        let (daemon, path) = (&daemon, path.as_str());
         if reads {
             return match path {
-                "/api/status" => api::status(daemon, &self.hub, &self.owners, &paired).await,
+                "/api/status" => {
+                    let hub = self.hubs.of(daemon).await?;
+                    api::status(daemon, &hub, &paired).await
+                }
                 "/api/history" => history::page(daemon, parts.uri.query()).await,
                 "/api/item" => history::whole(daemon, parts.uri.query()).await,
                 "/api/storage" => owner::storage(daemon).await,
                 "/api/nets" => owner::nets(daemon).await,
-                "/api/events" => live::open(&self.hub, &self.phones, paired),
+                "/api/events" => {
+                    let hub = self.hubs.of(daemon).await?;
+                    live::open(&hub, &self.phones, paired)
+                }
                 _ => match (
                     path.strip_prefix("/api/file/"),
                     path.strip_prefix("/api/picture/"),
@@ -114,11 +127,18 @@ impl Context {
             "/api/send" => MAX_MESSAGE,
             _ => MAX_BODY,
         };
-        self.change(path, &read(body, limit).await?, &paired).await
+        let body = read(body, limit).await?;
+        self.change(daemon, path, &body, &paired).await
     }
 
-    async fn change(&self, path: &str, body: &[u8], paired: &Paired) -> Result<Response, WebError> {
-        let (daemon, uploads, owners) = (&self.daemon, &self.uploads, &self.owners);
+    async fn change(
+        &self,
+        daemon: &Daemon,
+        path: &str,
+        body: &[u8],
+        paired: &Paired,
+    ) -> Result<Response, WebError> {
+        let (uploads, owners) = (&self.uploads, &self.owners);
         match path {
             "/api/decide" => api::forward::<api::Decide>(daemon, body).await,
             "/api/policy" => api::forward::<api::SetPolicy>(daemon, body).await,
@@ -129,20 +149,30 @@ impl Context {
             "/api/restart" => api::forward::<api::Restart>(daemon, body).await,
             "/api/update" => api::forward::<api::Update>(daemon, body).await,
             "/api/sending" => api::forward::<api::SetSending>(daemon, body).await,
+            "/api/paste" => api::forward::<api::Paste>(daemon, body).await,
             "/api/popups" => api::forward::<api::SetPopups>(daemon, body).await,
             "/api/send" => api::send(daemon, uploads, body, paired).await,
             "/api/share" => api::share(daemon, uploads, body, paired).await,
             "/api/discard" => api::discard(uploads, body, paired),
-            "/api/unlock" => owners.unlock(body, paired).await,
-            "/api/lock" => owners.lock(body, paired),
-            "/api/pin" => owners.set_pin(body, paired).await,
-            "/api/remove" => owners.forward::<owner::Remove>(body, paired).await,
-            "/api/pairing" => owners.pair(body, paired).await,
-            "/api/revoke" => owners.forward::<owner::Revoke>(body, paired).await,
-            "/api/page" => owners.forward::<owner::SetPage>(body, paired).await,
-            "/api/nets" => owners.change_nets(body).await,
-            "/api/space" => owners.forward::<owner::SetSpace>(body, paired).await,
-            "/api/limits" => owners.forward::<owner::SetLimits>(body, paired).await,
+            "/api/unlock" => owners.unlock(daemon, body, paired).await,
+            "/api/lock" => owners.lock(daemon, body, paired),
+            "/api/pin" => owners.set_pin(daemon, body, paired).await,
+            "/api/remove" => owners.forward::<owner::Remove>(daemon, body).await,
+            "/api/pairing" => owners.pair(daemon, body).await,
+            "/api/revoke" => owners.forward::<owner::Revoke>(daemon, body).await,
+            "/api/page" => owners.forward::<owner::SetPage>(daemon, body).await,
+            "/api/nets" => owners.change_nets(daemon, body).await,
+            "/api/space" => owners.forward::<owner::SetSpace>(daemon, body).await,
+            "/api/limits" => owners.forward::<owner::SetLimits>(daemon, body).await,
+            "/api/invite" => people::invite(owners, daemon, body).await,
+            "/api/uninvite" => {
+                owners
+                    .forward::<people::CancelInvitation>(daemon, body)
+                    .await
+            }
+            "/api/name" => owners.forward::<people::NameHuman>(daemon, body).await,
+            "/api/exclude" => owners.forward::<people::RemoveHuman>(daemon, body).await,
+            "/api/accept" => people::accept(owners, daemon, body, paired).await,
             _ => Err(WebError::NotOffered),
         }
     }
@@ -190,9 +220,26 @@ impl Context {
     }
 }
 
+/// Splits `/api/<session>/status` into the session's ID and `/api/status`. The
+/// ID is in the path because live updates, pictures and downloads cannot send
+/// headers. The daemon checks whether this machine is in that session.
+fn session_of(path: &str) -> (Option<String>, String) {
+    let is_id = |text: &str| {
+        let digit = |byte: u8| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte);
+        text.len() == 32 && text.bytes().all(digit)
+    };
+    let split = path
+        .strip_prefix("/api/")
+        .and_then(|rest| rest.split_once('/'));
+    match split {
+        Some((id, rest)) if is_id(id) => (Some(id.into()), format!("/api/{rest}")),
+        _ => (None, path.into()),
+    }
+}
+
 /// Checked before the body is read.
 fn is_known(path: &str) -> bool {
-    const CHANGES: [&str; 24] = [
+    const CHANGES: [&str; 30] = [
         "decide",
         "policy",
         "team",
@@ -216,7 +263,13 @@ fn is_known(path: &str) -> bool {
         "restart",
         "update",
         "popups",
+        "paste",
         "sending",
+        "invite",
+        "uninvite",
+        "name",
+        "exclude",
+        "accept",
     ];
     let name = path.strip_prefix("/api/");
     name.is_some_and(|name| CHANGES.contains(&name))

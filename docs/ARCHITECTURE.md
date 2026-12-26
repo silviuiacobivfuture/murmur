@@ -211,6 +211,9 @@ Every error has the same form in the CLI, MCP, UI and `--json`:
       fix: tailscale set --shields-up=false
 
 - Codes are stable and documented. `murmur explain <code>` gives the full text.
+- `murmur fix` runs the repairs of `murmur doctor`, continues with setup if there is no
+  session, and lists what is left by computer. If this machine is alone, it looks for
+  other sessions, since two can be created by mistake.
 - `murmur doctor` checks every layer (tailnet, firewall, daemon, keys, peers,
   hooks, hotkeys) and prints one fix per problem. It changes nothing unless
   run with `--fix`, which asks before each change.
@@ -250,11 +253,28 @@ Every machine cleans up by itself, at start and every hour, oldest first.
   new clips and files are refused so that messages still fit.
 - Messages that nobody took expire after 7 days, and the sender is told.
 
+## Clipboard
+
+The clipboard belongs to the Human, not to a session. A copy is recorded as a clip in
+as few sessions as reach all of their machines, and a paste takes the newest clip of any
+session. Clips are never sent to machines of other Humans, and agents have no tool for
+them.
+
+- A folder travels as one tar archive, so it resumes and is checked like any file. While
+  unpacking, no entry can leave the folder: names are checked, links are made last, and
+  only links that stay inside are made. It gets its name once it is complete.
+- Adding (`murmur copy --add`) records a new clip with the old files and the new ones.
+- A paste of files is written to `paste.json` until it ends. If it was cut off, the status
+  says how much is here and whether the machine that has the rest is online. The desktop
+  part asks the Human as soon as it can continue.
+- What is pasted is the copy that was made when it was copied, so later changes to the
+  original do not matter.
+
 ## Web page
 
-The same views and actions as the window, embedded in the binary. It is murmur's
-window on macOS, on Windows and on Linux without i3, where `murmur ui` turns it on
-and opens it in the browser. Phones use the same page.
+The same views and actions as the window, embedded in the binary. It is for phones, and
+for computers where the window cannot open. `murmur ui --page` turns it on and opens it
+in the browser.
 
 - It looks like the window: same font, icons, wording and layout. `crates/murmur-web`
   has one file for each view, as `crates/murmur-window` does. A change to one belongs
@@ -333,6 +353,59 @@ A *net* is one Tailscale or Headscale network that the Human has registered.
 - **Switching** cuts everything that uses the tailnet, such as remote desktops, SSH and
   the page on the phone. murmur says so first.
 
+## Several sessions and other Humans
+
+    human 1--* session (owns)      human *--* session (invited)
+    machine *--* session           agent *--1 session
+
+- **Several sessions on one machine.** Each has its own machine key, database, files,
+  PIN and connections, so nothing can pass from one to the other by accident. They share
+  the daemon, its UDP port and its local socket. The first one stays in the data folder
+  itself; others are in `sessions/<id>`. The TLS server name says which session a
+  connection is for. A machine that names none gets the first, as older versions do.
+- **Local clients** choose a session for their connection. Without a choice it is the
+  default one. What a Claude instance asks goes to the session its agent is in.
+- **An agent is in one session.** Adding it to another one is refused until the Human
+  moves it, which ends its membership and open messages in the old one.
+- **Humans in a session.** The one who created it owns it. Machines that join with the
+  password belong to the owner. An invitation names another Human; machines that join
+  with it belong to them. Whoever admits a machine signs whose it is, before admitting it.
+  A machine that uses an invitation says so itself first, in its very first entry. If it
+  is then admitted as somebody else's, it is not in the session at all, so an owner cannot
+  take over a machine they invited.
+- **Invitations.** A code that works once and ends after a day. It takes the place of the
+  password in the same exchange, so it never crosses the network. An invited Human never
+  learns the session's password, and can add further machines of their own. Such a code
+  makes a machine theirs, so it says so, and is refused until the Human confirms it.
+- **Each Human decides about their own.** Approvals, policies, restarts, updates, renaming
+  and removal count only if a machine of the same Human signed them. The receiving
+  machine checks this; the screens only follow. The owner can also remove any machine from
+  the session, and alone changes its password, its nets and its orchestrator. A message
+  from a Human skips approval only for their own agents. For all others it is a message
+  like any other, and so is a task that lets agents work together. A task reaches the
+  agents of another Human only if one of its own Human's hands it to them.
+- **Names and teams.** A machine of the owner keeps its name; an invited Human's with the
+  same one gets a part of its key appended, whatever time it claims. The same goes for the
+  names of Humans. An invited Human's agent gets what others write to a team only if the
+  owner put one from that machine into it.
+- **Files** go to another Human only with a message to them. Naming a hash is not enough,
+  since that would tell whether this machine has a file.
+- **PIN.** Each Human has their own in each session. Its hash, and the password's verifier,
+  are sent only to machines of the same Human. The page cannot set the first PIN in
+  somebody else's session, nor accept an invitation without the PIN of the session that
+  keeps the page. A lost phone could otherwise bring machines in.
+- **What others see.** Members, teams, the orchestrator, and names and activity of agents.
+  A message, its reason and its progress go only to the Humans whose machines send or
+  receive it. Clips, questions and answers stay with their Human, as do folders and titles
+  of agents. In place of anything else a machine is told only that an entry exists,
+  without its hash, since a short text could be guessed from that. A machine that lacks an
+  entry for this reason passes that on only to machines of its own Human.
+- **Copy and paste** is a tool for the Human, not for agents. It works between all
+  machines of one Human, never asks, and never reaches another Human. What agents send,
+  files included, goes through the receive policy of the agent that gets it.
+- **Versions.** Older ones do not know whose machine is whose. An invitation needs every
+  machine of the session to be new enough, and afterwards older ones are turned away.
+
 ## Cursor badge
 
 On X11 with i3, a small badge appears beside the pointer when a clip, file or
@@ -374,31 +447,33 @@ Each machine has its own setting, under Settings or with
   rejected or expired. Nothing fails silently.
 - Everything works from the keyboard, and state is never shown by colour alone.
 
+- There is one window. A second launch asks it to come to the front, or with `--toggle`
+  to hide, through a local socket of its own. On Wayland no program can raise itself, so
+  the window closes there and the new launch opens another.
+- It opens as a pane at the right edge of the screen it is on. i3 floats it instead.
+
 ## Platforms
+
+On Wayland the clipboard is used through the data-control protocol. GNOME has none, and
+shares it with X11 programs instead, which murmur then is.
 
 | | Linux + i3 | Linux other | macOS | Windows |
 |---|---|---|---|---|
 | Daemon, CLI, MCP | yes | yes | yes | yes |
 | Notifications, clipboard | yes | yes | yes | yes |
-| Hotkeys | set up by murmur | bind them yourself | bind them yourself | bind them yourself |
-| Window | yes | in the browser | in the browser | in the browser |
+| Hotkeys | yes | yes, see below | yes | yes |
+| Window | yes | yes | yes | yes |
 | Cursor badge | yes | no | no | no |
 
-Default hotkeys: `Ctrl+Alt+Shift` with `C` (share the clipboard), `V` (paste the
-newest shared clip) and `M` (window, with the full history). Setup suggests the
-first set that nothing else uses, Moonlight included, and accepts others. Elsewhere, bind keys to `murmur copy` and `murmur paste` in the
-system's own settings.
+Default hotkeys: `Ctrl+Alt+Shift` with `C` (share the clipboard), `+` (add files to it),
+`V` (paste what was copied last) and `M` (open or hide the window). Setup suggests the
+first set that nothing else uses, Moonlight included, and accepts others. Cmd is not used
+on a Mac, since Cmd+Shift+Option+V already pastes without formatting there.
 
-## Engineering rules
+How they are set depends on the desktop (`murmur_desktop::hotkeys::Place`):
 
-1. No source file exceeds 400 lines. `scripts/check.sh` enforces this.
-2. Dependencies point inwards: clients -> protocol <- daemon. Domain types do no
-   I/O.
-3. Each crate has one public error enum. Errors carry a stable code, a message
-   saying what failed, and a hint saying what to do. No `unwrap` outside tests.
-4. Every feature is one daemon request type. CLI, MCP and UI expose that same
-   request, with the same names and fields.
-5. Every CLI view supports `--json`. Prompts appear only on a terminal, and each
-   prompt has an equivalent flag.
-6. All queues and buffers are bounded.
-7. Performance claims need a benchmark in the repository.
+- i3, GNOME and COSMIC have settings for them, which run murmur commands. No process waits.
+- Elsewhere the desktop part runs `murmur keys`, which waits for them: through the desktop
+  portal on Wayland, and through the system on macOS, Windows and X11. It starts again
+  when the settings change, and leaves in `hotkeys.json` what became of them, so that
+  `murmur hotkeys` never claims that keys work which another program holds.

@@ -103,7 +103,7 @@ fn none_offered(env: &mut Env, computers: &[Computer]) -> Result<Option<Option<C
     }
     if computers.iter().any(|computer| computer.silent) {
         env.note(
-            "\nIf your session is on one that did not answer, run `murmur doctor --fix` there. It \
+            "\nIf your session is on one that did not answer, run `murmur fix` there. It \
              finds out whether murmur runs, and whether that computer's firewall blocks it. Then \
              look again.",
         );
@@ -131,6 +131,7 @@ fn none_offered(env: &mut Env, computers: &[Computer]) -> Result<Option<Option<C
             name: String::new(),
             machines: Vec::new(),
             addresses: vec![computer.address],
+            id: None,
         })),
     })
 }

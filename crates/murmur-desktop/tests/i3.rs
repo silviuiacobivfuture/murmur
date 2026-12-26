@@ -5,7 +5,7 @@ use std::{fs, path::PathBuf};
 use murmur_desktop::{
     DesktopError,
     hotkeys::{Action, Hotkeys},
-    i3::{self, Commands, Folders, Setup},
+    i3::{self, Folders, Setup},
 };
 
 struct Home {
@@ -63,11 +63,6 @@ impl Home {
 fn setup() -> Setup {
     Setup {
         hotkeys: Hotkeys::default(),
-        commands: Commands {
-            send_clipboard: "copy".into(),
-            history: "window --view clipboard".into(),
-            window: "window".into(),
-        },
         program: "/usr/bin/murmur".into(),
         autostart: Some("service start".into()),
     }
@@ -120,11 +115,9 @@ fn installs_and_removes_exactly() {
         let changes = i3::apply(&plan).unwrap();
         assert_eq!(changes.changed.len(), if includes { 1 } else { 2 });
         let text = fs::read_to_string(home.file()).unwrap();
-        assert!(
-            text.contains(
-                "\nbindsym Ctrl+Mod1+Shift+c exec --no-startup-id /usr/bin/murmur copy\n"
-            )
-        );
+        assert!(text.contains(
+            "\nbindsym Ctrl+Mod1+Shift+c exec --no-startup-id /usr/bin/murmur copy --notify\n"
+        ));
         i3_accepts(&home);
 
         // Again: murmur's own bindings are no conflict and nothing changes.

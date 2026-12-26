@@ -7,7 +7,6 @@ mod companion;
 mod hotkeys;
 mod launch;
 mod page;
-mod pasted;
 mod settings;
 mod spread;
 mod typed;
@@ -39,6 +38,13 @@ async fn main() -> ExitCode {
         .collect();
     let mut env = Env::real();
     env.more_follows = welcome::wanted(&arguments);
+    let command = arguments.get(1).map(String::as_str);
+    if matches!(command, Some("doctor" | "setup")) {
+        if let Some(claude) = murmur_agent::find_claude() {
+            env.claude = claude.to_string_lossy().into_owned();
+        }
+        env.has_plugin = murmur_agent::is_plugin_installed();
+    }
     let code = murmur_cli::run_with(std::env::args_os(), extras(), &mut env).await;
     if code == exit::OK && env.more_follows {
         tokio::task::block_in_place(welcome::offer);
@@ -49,6 +55,7 @@ async fn main() -> ExitCode {
 fn extras() -> Vec<Extra> {
     let command = |name: &'static str, about: &'static str| Command::new(name).about(about);
     let hidden = |name: &'static str| Command::new(name).hide(true);
+    let flag = |name: &'static str| Arg::new(name).long(name).action(ArgAction::SetTrue);
     let on_error = Arg::new("notify")
         .long("notify")
         .action(ArgAction::SetTrue)
@@ -56,30 +63,41 @@ fn extras() -> Vec<Extra> {
     let words = Arg::new("arguments").num_args(0..);
     vec![
         extra(
-            command("copy", "Share what this machine's clipboard holds")
-                .arg(
-                    Arg::new("secret")
-                        .long("secret")
-                        .action(ArgAction::SetTrue)
-                        .help("Share it even if a password manager marked it as secret"),
-                )
-                .arg(on_error.clone()),
+            command(
+                "copy",
+                "Share what this machine's clipboard holds with your other machines",
+            )
+            .arg(
+                Arg::new("secret")
+                    .long("secret")
+                    .action(ArgAction::SetTrue)
+                    .help("Share it even if a password manager marked it as secret"),
+            )
+            .arg(
+                flag("add").help("Add the files to those copied before, instead of replacing them"),
+            )
+            .arg(on_error.clone()),
             clip::copy,
         ),
         extra(
             command(
                 "paste",
-                "Put the newest shared clip on this machine's clipboard",
+                "Put what you copied last, on any machine, on this one's clipboard",
+            )
+            .arg(flag("continue").help("Continue the paste that was interrupted"))
+            .arg(
+                flag("forget")
+                    .conflicts_with("continue")
+                    .help("Give up the paste that was interrupted"),
             )
             .arg(on_error.clone()),
             clip::paste,
         ),
         extra(
-            command(
-                "ui",
-                "Open murmur: a window in i3, else a page in your browser",
-            )
-            .arg(on_error),
+            command("ui", "Open murmur's window, or its page in your browser")
+                .arg(flag("page").help("Open the page in your browser instead of the window"))
+                .arg(flag("toggle").help("Hide the window if it is in front, as the hotkey does"))
+                .arg(on_error),
             window,
         ),
         extra(hotkeys::command(), hotkeys::run),
@@ -99,6 +117,7 @@ fn extras() -> Vec<Extra> {
             companion::run,
         ),
         extra(hidden("hold"), clip::hold),
+        extra(hidden("keys"), hotkeys::listener::run),
         extra(
             command("mcp", "Serve Claude Code over standard input and output"),
             mcp,
@@ -172,10 +191,15 @@ async fn version(matches: ArgMatches) -> Outcome {
 }
 
 async fn window(matches: ArgMatches) -> Outcome {
-    if !murmur_window::i3_is_running() {
-        let clicked = matches!(matches.try_get_one::<bool>("notify"), Ok(Some(true)));
+    let clicked = matches.get_flag("notify");
+    if matches.get_flag("page") || !murmur_window::is_possible() {
         return page::open(&mut Env::real(), !clicked).await;
     }
+    let wish = if matches.get_flag("toggle") {
+        murmur_window::Wish::Toggle
+    } else {
+        murmur_window::Wish::Show
+    };
     let home = std::env::home_dir().unwrap_or_default();
     let options = murmur_window::Options {
         socket: murmur_client::default_path(),
@@ -183,8 +207,18 @@ async fn window(matches: ArgMatches) -> Outcome {
         downloads: home.join("Downloads"),
         hotkeys: hotkeys::for_window(),
     };
-    let shown = murmur_window::run(options);
-    shown.map(|_| exit::OK).map_err(|error| failure(&error))
+    match murmur_window::run(options, wish) {
+        Ok(_) => Ok(exit::OK),
+        // Such as without a graphics driver. The page needs only a browser.
+        Err(murmur_window::WindowError::Open(why)) => {
+            let mut env = Env::real();
+            env.note(&format!(
+                "The window could not be opened ({why}). Opening murmur's page instead."
+            ));
+            page::open(&mut env, !clicked).await
+        }
+        Err(error) => Err(failure(&error)),
+    }
 }
 
 fn plugin_command() -> Command {
@@ -213,7 +247,9 @@ fn plugin_folder() -> PathBuf {
 
 fn install_plugin() -> Result<&'static str, Failure> {
     let folder = plugin_folder();
-    murmur_agent::install_plugin(&InstalledClaude, &folder).map_err(|error| error.failure())?;
+    let program = std::env::current_exe().unwrap_or_else(|_| "murmur".into());
+    murmur_agent::install_plugin(&InstalledClaude, &folder, &program)
+        .map_err(|error| error.failure())?;
     Ok("Installed. Start a new Claude Code session and run /murmur in it.")
 }
 

@@ -90,10 +90,21 @@ pub async fn run_with(
     if let Some((name, inner)) = matches.subcommand()
         && let Some(extra) = extras.into_iter().find(|e| e.command.get_name() == name)
     {
+        if inner.get_one::<String>("in_session").is_some() && name != "ui" {
+            let error = CliError::Usage {
+                message: format!("`murmur {name}` is not about a single session"),
+                fix: "leave out --session".into(),
+            };
+            env.report(&error);
+            return exit::USAGE;
+        }
         return (extra.run)(inner.clone()).await;
     }
     let result = match args::Cli::from_arg_matches(&matches) {
-        Ok(cli) => commands::run(cli.command, env).await,
+        Ok(cli) => {
+            env.session = cli.in_session;
+            commands::run(cli.command, env).await
+        }
         Err(error) => return stopped(env, &error, secret),
     };
     match result {
@@ -112,7 +123,10 @@ fn handles_secrets(args: &[OsString]) -> bool {
         let arg = arg.to_str()?;
         (!arg.starts_with('-')).then_some(arg)
     });
-    matches!(command, Some("setup" | "join" | "session" | "pin"))
+    matches!(
+        command,
+        Some("setup" | "join" | "session" | "pin" | "invite" | "accept")
+    )
 }
 
 /// Asks machines to update, all of them if none is named, and returns the exit

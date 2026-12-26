@@ -76,17 +76,6 @@ pub(crate) struct HistoryArguments {
 
 #[derive(Debug, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
-pub(crate) struct CopyArguments {
-    /// The text to copy. Leave it out to copy files
-    #[serde(default)]
-    text: Option<String>,
-    /// Paths of files to copy instead of text
-    #[serde(default)]
-    files: Vec<PathBuf>,
-}
-
-#[derive(Debug, Deserialize, JsonSchema)]
-#[serde(deny_unknown_fields)]
 pub(crate) struct SaveFileArguments {
     /// The hash shown with the attachment
     hash: String,
@@ -108,7 +97,7 @@ pub(crate) async fn call(
 ) -> Result<String, AgentError> {
     let session = instances::current_session(context).ok_or(AgentError::NoInstance);
     let limit = match name {
-        "send" | "copy" | "save_file" => FILE_LIMIT,
+        "send" | "save_file" => FILE_LIMIT,
         _ => LIMIT,
     };
     within(limit, async {
@@ -130,7 +119,6 @@ pub(crate) async fn call(
                 caller.inbox().await
             }
             "history" => caller.history(parse(arguments)?).await,
-            "copy" => caller.copy(parse(arguments)?).await,
             "save_file" => caller.save_file(parse(arguments)?).await,
             "activity" => caller.activity(parse(arguments)?).await,
             _ => Err(AgentError::UnknownTool(name.into())),
@@ -263,18 +251,6 @@ impl Caller<'_> {
         Ok(history::page(&items, limit, &me))
     }
 
-    async fn copy(&mut self, arguments: CopyArguments) -> Result<String, AgentError> {
-        let files = self.paths(arguments.files);
-        let request = match arguments.text {
-            Some(text) if files.is_empty() && !text.is_empty() => Request::CopyText { text },
-            None if !files.is_empty() => Request::CopyFiles { files },
-            _ => return Err(AgentError::Arguments("give either text or files".into())),
-        };
-        self.identify().await?;
-        self.client.request(&request).await?;
-        Ok("Copied to the clipboard history that all machines in the session share.\n".into())
-    }
-
     async fn save_file(&mut self, arguments: SaveFileArguments) -> Result<String, AgentError> {
         let me = self.identify().await?.address;
         let hash = match ids::full_hash(arguments.hash.trim()) {
@@ -284,7 +260,11 @@ impl Caller<'_> {
         let folder = self.context.folder.join(arguments.folder);
         match self
             .client
-            .request(&Request::SaveFile { hash, folder })
+            .request(&Request::SaveFile {
+                hash,
+                folder,
+                packed: false,
+            })
             .await?
         {
             Reply::Saved { path } => Ok(format!(
@@ -308,7 +288,6 @@ impl Caller<'_> {
                 Event::Message(message) if visible(item, message, me).is_none() => {
                     message.attachments.as_slice()
                 }
-                Event::ClipFiles(files) => files,
                 _ => &[],
             })
             .map(|file| file.hash)

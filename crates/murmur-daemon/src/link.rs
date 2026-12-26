@@ -6,7 +6,7 @@ use std::{
 };
 
 use murmur_net::{NetError, Peer};
-use murmur_proto::{Greeting, Outdated};
+use murmur_proto::{GUESTS_PROTOCOL, Greeting, Outdated};
 use tokio::time::{sleep, timeout};
 
 use crate::{
@@ -15,7 +15,7 @@ use crate::{
     files,
     hold::{USEFUL, is_lasting},
     host::{hear, say},
-    hub::{Hub, Link, lock},
+    hub::{Hub, lock, now},
     nets,
     relay::Known,
 };
@@ -26,6 +26,28 @@ const SIMULTANEOUS: Duration = Duration::from_secs(4);
 const GREETING_TIMEOUT: Duration = Duration::from_secs(10);
 /// A removed machine is told so, but keeps its connection no longer than this.
 pub(crate) const GOODBYE: Duration = Duration::from_secs(2);
+
+pub(crate) struct Link {
+    pub(crate) peer: Peer,
+    pub(crate) since: Instant,
+    pub(crate) dialled: bool,
+    /// Whether the other machine has shown that it accepts this one.
+    pub(crate) greeted: bool,
+    /// What the other machine's clock showed, and when.
+    pub(crate) clock: Option<(Instant, u64)>,
+    pub(crate) known: Option<Arc<Known>>,
+    /// Once they agreed on one.
+    pub(crate) protocol: Option<u16>,
+}
+
+impl Link {
+    /// How far the two clocks are apart now, in milliseconds.
+    pub(crate) fn skew(&self) -> Option<u64> {
+        let (at, clock) = self.clock?;
+        let clock = clock.saturating_add(at.elapsed().as_millis() as u64);
+        Some(clock.abs_diff(now()))
+    }
+}
 
 /// Adopts a connection to a member and serves it on its own task.
 pub(crate) fn start(hub: &Arc<Hub>, peer: Peer, dialled: bool) {
@@ -53,6 +75,7 @@ pub(crate) fn start(hub: &Arc<Hub>, peer: Peer, dialled: bool) {
             greeted: false,
             clock: None,
             known: None,
+            protocol: None,
         };
         links.insert(peer.id, link);
     }
@@ -141,6 +164,7 @@ async fn serve(hub: &Arc<Hub>, peer: &Peer) -> Result<(), DaemonError> {
         result = answer_files(hub, peer) => result,
         // Ends the connection even if the other machine stops reading.
         () = async { removed(hub, peer).await; sleep(GOODBYE).await } => Ok(()),
+        () = outgrown(hub, protocol) => Err(NetError::Outdated { here: false }.into()),
     }
 }
 
@@ -164,10 +188,34 @@ async fn greet(
     let mut receive = peer.connection.accept_uni().await.map_err(NetError::from)?;
     let theirs: Greeting = hear(&mut receive).await?;
     match Greeting::OWN.agree(theirs) {
-        Ok(protocol) => Ok((send, receive, protocol, known)),
+        Ok(protocol) if is_outgrown(hub, protocol) => {
+            Err(NetError::Outdated { here: false }.into())
+        }
+        Ok(protocol) => {
+            if let Some(link) = lock(&hub.links).get_mut(&peer.id) {
+                link.protocol = Some(protocol);
+            }
+            Ok((send, receive, protocol, known))
+        }
         Err(outdated) => {
             let here = outdated == Outdated::This;
             Err(NetError::Outdated { here }.into())
+        }
+    }
+}
+
+/// Whether the other machine is too old for a session with invited Humans. It
+/// would pass on everything to everyone.
+fn is_outgrown(hub: &Hub, protocol: u16) -> bool {
+    let has_guests = hub.with(|active| Ok::<_, DaemonError>(active.engine.has_guests()));
+    protocol < GUESTS_PROTOCOL && has_guests.unwrap_or(false)
+}
+
+async fn outgrown(hub: &Hub, protocol: u16) {
+    let mut changes = hub.changes.subscribe();
+    while !is_outgrown(hub, protocol) {
+        if protocol >= GUESTS_PROTOCOL || changes.changed().await.is_err() {
+            return std::future::pending().await;
         }
     }
 }

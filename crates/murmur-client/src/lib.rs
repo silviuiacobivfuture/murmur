@@ -11,7 +11,7 @@ use murmur_proto::{Reply, Request};
 
 pub use error::ClientError;
 pub use lines::Lines;
-pub use socket::{Listener, Stream, default_path};
+pub use socket::{Listener, Stream, connect, default_path};
 
 /// A client's connection to the daemon.
 pub struct Client {

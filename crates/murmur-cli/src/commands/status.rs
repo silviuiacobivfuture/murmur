@@ -1,15 +1,15 @@
 //! `murmur status`: what matters now, and the command for each next step.
 
 use murmur_core::Label;
-use murmur_proto::{Reply, Status};
+use murmur_proto::{PasteInfo, PasteState, Reply, Status};
 
-use super::{NO_SESSION, Outcome, agents, approvals, files, machines, questions};
+use super::{NO_SESSION, Outcome, agents, approvals, files, machines, questions, sessions};
 use crate::{
     Env,
     daemon::{Daemon, this_machine},
     error::exit,
     look::{Look, Tone},
-    text::{clean, count, indent},
+    text::{bytes, clean, count, indent},
 };
 
 pub async fn run(env: &mut Env) -> Outcome {
@@ -32,6 +32,11 @@ pub async fn run(env: &mut Env) -> Outcome {
 pub fn title(look: &Look, status: &Status) -> String {
     let session = status.session.as_ref().map_or("none", Label::as_str);
     let mut text = format!("Session {}", look.paint(Tone::Strong, session));
+    let owner = status.humans.iter().find(|human| human.is_owner);
+    if let Some(owner) = owner.filter(|owner| !owner.is_you) {
+        let owner = owner.name.as_ref().map_or("somebody else", Label::as_str);
+        text += &look.paint(Tone::Warn, &format!(" of {owner}, not yours"));
+    }
     if let Some(machine) = this_machine(status) {
         text += &format!(
             ", this machine is {}",
@@ -42,6 +47,43 @@ pub fn title(look: &Look, status: &Status) -> String {
         text += &format!(", on the net {}", look.paint(Tone::Strong, net.as_str()));
     }
     text + "\n"
+}
+
+/// The paste that is going on or was interrupted, and what to do about it.
+fn paste_view(look: &Look, paste: &PasteInfo) -> String {
+    let from = &paste.from;
+    let names: Vec<_> = paste.names.iter().take(3).map(|name| clean(name)).collect();
+    let more = match paste.names.len().saturating_sub(names.len()) {
+        0 => String::new(),
+        more => format!(" and {more} more"),
+    };
+    let what = format!("{}{more} from {from}", names.join(", "));
+    let (heading, hint) = match paste.state {
+        PasteState::Running => ("Pasting", String::new()),
+        PasteState::Ready => (
+            "? A paste was interrupted",
+            "Continue it with `murmur paste --continue`, or give it up with \
+             `murmur paste --forget`."
+                .into(),
+        ),
+        PasteState::Waiting => (
+            "A paste was interrupted",
+            format!(
+                "It can continue once {from} is online; murmur then asks you. Give it up with \
+                 `murmur paste --forget`."
+            ),
+        ),
+    };
+    let mut text = look.heading(heading);
+    let (percent, total) = (paste.percent(), bytes(paste.total));
+    text += &format!("  {what}: {percent}% of {total}\n");
+    if paste.is_old {
+        text += "  You have copied something else since.\n";
+    }
+    if !hint.is_empty() {
+        text += &look.hint(&hint);
+    }
+    text
 }
 
 pub fn view(look: &Look, status: &Status) -> String {
@@ -82,6 +124,13 @@ pub fn view(look: &Look, status: &Status) -> String {
     if !moving.is_empty() {
         text += "\n";
         text += &files::transfer_view(look, &moving);
+    }
+    if let Some(paste) = &status.paste {
+        text += &format!("\n{}", paste_view(look, paste));
+    }
+    if status.sessions.len() > 1 {
+        text += &format!("\n{}", look.heading("Your sessions"));
+        text += &sessions::view(look, status);
     }
     if let Some(address) = &status.web {
         text += &format!("\nWeb page: {}\n", clean(address));

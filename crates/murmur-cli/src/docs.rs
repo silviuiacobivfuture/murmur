@@ -49,6 +49,10 @@ pub const PAGES: &[Page] = &[
     page!("teams", "Teams, and one agent that leads the others"),
     page!("clipboard", "Copy on one machine and paste on another"),
     page!("nets", "Several networks, and which one the session is on"),
+    page!(
+        "sessions",
+        "Several sessions, and working with other people"
+    ),
     page!("screens", "The window, the page, your phone, notifications"),
     page!("security", "What is protected, the PIN, a lost machine"),
     page!("upkeep", "Updates, storage, and how to remove murmur"),

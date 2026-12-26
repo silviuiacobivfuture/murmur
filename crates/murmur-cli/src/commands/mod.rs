@@ -5,7 +5,9 @@ mod approvals;
 mod clip;
 mod doctor;
 mod files;
+mod fix;
 mod history;
+mod humans;
 mod look;
 mod machines;
 mod messages;
@@ -17,6 +19,7 @@ mod questions;
 mod send;
 mod service;
 mod session;
+mod sessions;
 mod setup;
 mod status;
 mod storage;
@@ -52,9 +55,10 @@ pub async fn run(command: args::Command, env: &mut Env) -> Outcome {
         Command::Setup(args) => setup::run(env, args).await,
         Command::Join(args) => session::join(env, args).await,
         Command::Leave(args) => session::leave(env, args.yes).await,
-        Command::Session(args::Session::Password { password_stdin }) => {
-            session::password(env, password_stdin).await
-        }
+        Command::Session { command } => sessions::run(env, command).await,
+        Command::Invite(args) => humans::invite(env, args).await,
+        Command::Accept(args) => humans::accept(env, args).await,
+        Command::Humans { command } => humans::run(env, command).await,
         Command::Status => status::run(env).await,
         Command::Agents { command } => agents::run(env, command).await,
         Command::Send(args) => send::run(env, args).await,
@@ -74,6 +78,7 @@ pub async fn run(command: args::Command, env: &mut Env) -> Outcome {
         Command::Watch => watch::run(env).await,
         Command::Storage { command } => storage::run(env, command).await,
         Command::Service { command } => service::run(env, command),
+        Command::Fix(args) => fix::run(env, args).await,
         Command::Doctor(args) => doctor::run(env, args).await,
         Command::Docs { topic } => docs::run(env, topic.as_deref()),
         Command::Explain { code } => explain::run(env, code.as_deref()),

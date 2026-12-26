@@ -62,6 +62,7 @@ async fn a_first_machine_creates_a_session() {
             session: label("home"),
             machine: label("tower"),
             password: Secret("correct horse".into()),
+            another: false
         }]
     );
     let shown = world.out.text() + &world.err.text();
@@ -110,6 +111,7 @@ async fn a_second_machine_joins_and_can_retype_the_password() {
         through,
         machine,
         password,
+        ..
     } = &joins[1]
     else {
         panic!("{joins:?}")
@@ -281,7 +283,7 @@ async fn optional_items_do_not_stop_setup() {
     let code = world.run(&line, enrolling(vec![], vec![])).await;
     let shown = world.err.text();
     assert_eq!(code, 0, "{shown}");
-    for text in ["no agents", "sudo pacman -S i3-wm", "sudo pacman -S dunst"] {
+    for text in ["no agents", "sudo pacman -S dunst"] {
         assert!(shown.contains(text), "{text}: {shown}");
     }
 }

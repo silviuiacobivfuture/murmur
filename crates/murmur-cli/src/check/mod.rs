@@ -36,6 +36,8 @@ pub enum Repair {
     Firewall,
     EnableService,
     RestartService,
+    /// Adds murmur to Claude Code.
+    Plugin,
     /// Installs the client, or logs it in. Both explain themselves and ask.
     Tailscale,
 }

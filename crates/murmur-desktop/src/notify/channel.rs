@@ -66,10 +66,29 @@ impl fmt::Display for Channel {
     }
 }
 
-/// The Human's answer to an approval request, for `Request::Decide`.
+/// What the Human is asked to decide about.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Subject {
+    /// Whether a message may be delivered.
+    Message(EntryId),
+    /// Whether the interrupted paste should continue.
+    Paste,
+}
+
+impl Subject {
+    /// The buttons for yes and no.
+    pub(super) fn labels(self) -> (&'static str, &'static str) {
+        match self {
+            Self::Message(_) => ("Allow", "Deny"),
+            Self::Paste => ("Continue", "Give up"),
+        }
+    }
+}
+
+/// The Human's answer.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Decision {
-    pub message: EntryId,
+    pub subject: Subject,
     pub allow: bool,
 }
 
@@ -98,8 +117,8 @@ pub(super) trait BadgeChannel: Send {
 
 pub(super) trait SystemChannel: Send {
     fn send(&mut self, notice: &Notice, popups: Popups) -> Result<(), DesktopError>;
-    /// Withdraws an approval request, where the platform allows it.
-    fn close(&mut self, message: &EntryId);
+    /// Withdraws a question, where the platform allows it.
+    fn close(&mut self, subject: Subject);
     fn check(&mut self) -> Result<(), DesktopError>;
     fn is_paused(&mut self) -> bool;
 }

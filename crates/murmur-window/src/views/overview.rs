@@ -6,14 +6,14 @@ use eframe::egui::{Align, Id, Layout, Rect, Ui, UiBuilder, Vec2};
 use murmur_core::Recipient;
 use murmur_proto::{AgentInfo, AgentStatus, MachineInfo, Status};
 
-use super::fleet;
+use super::{fleet, joining};
 use crate::{
     app::App,
     icons,
     kit::{self, Button, Row, icon_button, row},
     look, model, names,
     overlays::{Overlay, finder::Finder, rename::Rename},
-    text,
+    people, text,
     theme::{self, Palette, Tone},
 };
 
@@ -49,6 +49,7 @@ pub fn show(app: &mut App, ui: &mut Ui) {
         }
     });
     kit::column(ui, "overview", f32::INFINITY, |ui| {
+        super::pasting::show(app, ui);
         machines(app, ui, &status);
         if status.machines.len() == 1 {
             kit::note(ui, ALONE);
@@ -102,7 +103,10 @@ fn card(app: &mut App, ui: &mut Ui, machine: &MachineInfo) {
                 true => kit::badge(ui, icons::CHECK_CIRCLE, "Online", Tone::Good),
                 false => kit::badge(ui, icons::WIFI_SLASH, "Offline", Tone::Bad),
             };
-            if icon_button(ui, icons::PENCIL_SIMPLE, "Rename this machine").clicked() {
+            people::badge(ui, machine);
+            if !machine.is_foreign
+                && icon_button(ui, icons::PENCIL_SIMPLE, "Rename this machine").clicked()
+            {
                 app.overlay = Some(Overlay::Rename(Rename::new(machine)));
             }
             ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
@@ -115,14 +119,7 @@ fn card(app: &mut App, ui: &mut Ui, machine: &MachineInfo) {
     if machine.agents.is_empty() {
         kit::divider(ui);
         ui.add_space(4.0);
-        kit::note(
-            ui,
-            if machine.is_this {
-                "No agents yet. Run /murmur in a Claude Code session on this machine to add it."
-            } else {
-                "No agents yet. Run /murmur in a Claude Code session on that machine to add it."
-            },
-        );
+        kit::note(ui, joining::hint(machine));
     }
     for agent in &machine.agents {
         kit::divider(ui);
@@ -155,7 +152,8 @@ fn agent_row(app: &mut App, ui: &mut Ui, machine: &MachineInfo, agent: &AgentInf
     let state = look::agent(agent.status, machine.online);
     let policy = look::policy(agent.policy.policy);
     let running = fleet::subagents(machine, agent);
-    let name = format!("{title}, {address}, {}", state.word);
+    let of = people::of(people::other(machine));
+    let name = format!("{title}, {address}{of}, {}", state.word);
     let line = Row {
         id: Id::unique(("agent", &address)),
         height: if running.is_some() { 90.0 } else { 72.0 },
@@ -188,7 +186,7 @@ fn agent_row(app: &mut App, ui: &mut Ui, machine: &MachineInfo, agent: &AgentInf
                 ui.spacing_mut().item_spacing.y = 1.0;
                 ui.add_space(9.0);
                 kit::text(ui, title, theme::medium(theme::BODY), None);
-                kit::faint(ui, address.to_string());
+                kit::faint(ui, format!("{address}{of}"));
                 ui.horizontal(|ui| {
                     ui.spacing_mut().item_spacing.x = 5.0;
                     let small = theme::regular(theme::SMALL);

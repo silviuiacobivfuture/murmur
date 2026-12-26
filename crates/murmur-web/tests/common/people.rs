@@ -1,0 +1,198 @@
+//! Two sessions: one of this Human, whose name is dan and who has invited bob,
+//! and one of ann, to which dan was invited.
+
+use murmur_proto::{
+    Failure, HumanInfo, Invitation, InvitationInfo, Reply, Request, SessionInfo, Status,
+};
+
+use super::{
+    World,
+    data::{self, MINUTE, label},
+    nets::PASSWORD,
+};
+
+pub const HOME: &str = "00112233445566778899aabbccddeeff";
+pub const OFFICE: &str = "ffeeddccbbaa99887766554433221100";
+
+fn sessions(shown: &str) -> Vec<SessionInfo> {
+    let one = |id: &str, name: &str, owner: &str, agents: &[&str], waiting| SessionInfo {
+        id: id.into(),
+        name: label(name),
+        owner: Some(label(owner)),
+        is_own: owner == "dan",
+        is_shown: id == shown,
+        machines: 4,
+        online: 3,
+        waiting,
+        agents: agents.iter().map(|name| label(name)).collect(),
+    };
+    vec![
+        one(HOME, "home", "dan", &["api-review", "release-notes"], 2),
+        one(OFFICE, "office", "ann", &["reports"], 1),
+    ]
+}
+
+fn human(name: &str, is_owner: bool, machines: &[&str]) -> HumanInfo {
+    HumanInfo {
+        name: Some(label(name)),
+        is_owner,
+        is_you: name == "dan",
+        machines: machines.iter().map(|name| label(name)).collect(),
+    }
+}
+
+/// Gives a machine to somebody, and marks what they wrote.
+fn give(world: &mut World, machine: &str, human: &str) {
+    for known in &mut world.status.machines {
+        if known.name.as_str() == machine {
+            known.human = Some(label(human));
+            known.is_foreign = human != "dan";
+        }
+    }
+    if human == "dan" {
+        return;
+    }
+    let theirs = world.history.iter_mut().chain(&mut world.status.approvals);
+    for item in theirs.filter(|item| item.machine.as_str() == machine) {
+        item.other_human = Some(human.into());
+    }
+}
+
+/// Makes the world one of two sessions, where bob has the laptop.
+pub fn share(world: &mut World) {
+    world.status.sessions = sessions(HOME);
+    let hello = data::message(
+        980,
+        (3, "laptop", ""),
+        (1, "api-review@station"),
+        1,
+        "Hello, bob here. Can your reviewer look at the login page?",
+    );
+    world.history.insert(0, hello);
+    for name in ["station", "build-box", "studio"] {
+        give(world, name, "dan");
+    }
+    give(world, "laptop", "bob");
+    world.status.humans = vec![
+        human("dan", true, &["build-box", "station", "studio"]),
+        human("bob", false, &["laptop"]),
+    ];
+    world.status.invitations = vec![InvitationInfo {
+        human: Some(label("carol")),
+        expires: data::now() + 20 * 60 * MINUTE,
+    }];
+    world.elsewhere = vec![(OFFICE.into(), office())];
+}
+
+/// Everything but the station belongs to ann.
+fn office() -> World {
+    let mut world = data::world();
+    let status = &mut world.status;
+    status.session = Some(label("office"));
+    status.sessions = sessions(OFFICE);
+    status.orchestrator = Some("docs@laptop".parse().unwrap());
+    status.machines[0].agents.truncate(1);
+    status.machines[0].agents[0].name = label("reports");
+    status.machines[0].agents[0].title = "Monthly reports".into();
+    status.teams.truncate(1);
+    status.approvals.truncate(1);
+    status.humans = vec![
+        human("ann", true, &["build-box", "laptop", "studio"]),
+        human("dan", false, &["station"]),
+    ];
+    world.history.truncate(1);
+    give(&mut world, "station", "dan");
+    for name in ["build-box", "laptop", "studio"] {
+        give(&mut world, name, "ann");
+    }
+    world
+}
+
+pub fn invitation() -> Invitation {
+    Invitation {
+        through: "100.64.0.7:47800".parse().unwrap(),
+        session: [7; 16],
+        id: [3; 8],
+        secret: [9; 16],
+        is_own: false,
+    }
+}
+
+fn failure(code: &str, message: &str) -> Reply {
+    Reply::Failed(Failure {
+        code: code.into(),
+        message: message.into(),
+        why: "it differs".into(),
+        fix: "try again".into(),
+    })
+}
+
+impl World {
+    /// The session that a connection is with.
+    pub fn at(&mut self, place: &Option<String>) -> &mut Self {
+        let known = |(id, _): &(String, Self)| Some(id) == place.as_ref();
+        match self.elsewhere.iter().position(known) {
+            Some(index) => &mut self.elsewhere[index].1,
+            None => self,
+        }
+    }
+}
+
+/// Answers what moves a connection to another session.
+pub fn enter(request: &Request, world: &mut World, place: &mut Option<String>) -> Option<Reply> {
+    match request {
+        Request::Select { session } => {
+            let is_here = world.elsewhere.iter().any(|(id, _)| id == session);
+            let own = world.status.sessions.iter();
+            let is_own = own.filter(|one| one.is_shown).any(|one| one.id == *session);
+            if !is_here && !is_own {
+                return Some(failure(
+                    "session.unknown",
+                    "this machine is in no session called that",
+                ));
+            }
+            *place = is_here.then(|| session.clone());
+        }
+        // The connection is with the new session afterwards.
+        Request::AcceptInvitation { .. } => {
+            world.at(place).asked.push(request.clone());
+            *place = world.elsewhere.last().map(|(id, _)| id.clone());
+        }
+        _ => return None,
+    }
+    Some(Reply::Done)
+}
+
+pub fn answer(request: &Request, status: &mut Status) -> Reply {
+    match request {
+        Request::Invite {
+            human, password, ..
+        } => {
+            if password.as_ref().is_some_and(|given| given.0 != PASSWORD) {
+                return failure("pair.rejected", "that is not the password");
+            }
+            let expires = data::now() + 24 * 60 * MINUTE;
+            status.invitations.push(InvitationInfo {
+                human: human.clone(),
+                expires,
+            });
+            return Reply::Invited {
+                code: invitation().code(),
+                expires,
+            };
+        }
+        Request::CancelInvitation { human } => status.invitations.retain(|i| i.human != *human),
+        Request::NameHuman { name } => {
+            for you in status.humans.iter_mut().filter(|human| human.is_you) {
+                you.name = Some(name.clone());
+            }
+        }
+        Request::RemoveHuman { human } => {
+            status.humans.retain(|one| one.name.as_ref() != Some(human));
+            let theirs = |m: &murmur_proto::MachineInfo| m.human.as_ref() == Some(human);
+            status.machines.retain(|machine| !theirs(machine));
+        }
+        other => panic!("not about people: {other:?}"),
+    }
+    Reply::Done
+}

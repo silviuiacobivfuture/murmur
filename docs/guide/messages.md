@@ -49,7 +49,7 @@ murmur inbox
 murmur watch
 ```
 
-`history` shows messages, answers and clips of the whole session. `inbox` shows what
+`history` shows messages and answers of the whole session. `inbox` shows what
 was sent to the agents on this machine. `watch` follows everything live.
 
 ## Scripts

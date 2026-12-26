@@ -11,7 +11,7 @@ use crate::{
     icons,
     kit::{self, Button, Field, Row, row},
     names::Renames,
-    text,
+    people, text,
     theme::{self, Tone},
 };
 
@@ -129,10 +129,14 @@ impl TeamEdit {
             .find(|team| Some(&team.name) == self.team.as_ref())
             .map_or(&[][..], |team| &team.members);
         let filter = self.filter.trim().to_lowercase();
+        let is_guest = app.model.guest().is_some();
+        let owner = |address: &Address| people::other(app.model.agent(address)?.0);
         let agents: Vec<_> = app
             .model
             .agents()
             .filter(|address| !members.contains(address))
+            // Only the owner of a session adds agents of others to a team.
+            .filter(|address| !(is_guest && owner(address).is_some()))
             .filter(|address| {
                 address.to_string().contains(&filter)
                     || app.model.title(address).to_lowercase().contains(&filter)
@@ -153,7 +157,8 @@ impl TeamEdit {
             for address in agents {
                 let place = self.chosen.iter().position(|chosen| *chosen == address);
                 let title = app.model.title(&address);
-                let name = format!("{title}, {address}");
+                let about = format!("{address}{}", people::of(owner(&address)));
+                let name = format!("{title}, {about}");
                 let line = Row {
                     id: Id::unique(("candidate", &address)),
                     height: 34.0,
@@ -168,7 +173,7 @@ impl TeamEdit {
                     };
                     kit::icon(ui, glyph, 18.0, tone);
                     kit::text(ui, title, theme::medium(theme::BODY), None);
-                    kit::faint(ui, address.to_string());
+                    kit::faint(ui, about);
                 });
                 if response.clicked() {
                     match place {

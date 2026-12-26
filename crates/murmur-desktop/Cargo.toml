@@ -21,12 +21,15 @@ percent-encoding = "2.3"
 tiny-skia = "0.12"
 # The version global-hotkey and arboard use, so that only one is built.
 x11rb = { version = "0.14", features = ["randr", "shape"] }
+wl-clipboard-rs = "0.9.5"
 zbus = "6.8"
 
 [target.'cfg(not(target_os = "linux"))'.dependencies]
 arboard = "3.7"
 notify-rust = "4.19"
 png = "0.18"
+# The version the window uses, so that only one is built.
+winit = { version = "0.30.13", default-features = false, features = ["rwh_06"] }
 
 [target.'cfg(windows)'.dependencies]
 clipboard-win = "5"

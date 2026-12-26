@@ -19,6 +19,8 @@ const SCRIPT: &str = concat!(
     include_str!("../page/pictures.js"),
     include_str!("../page/look.js"),
     include_str!("../page/prefs.js"),
+    include_str!("../page/people.js"),
+    include_str!("../page/sessions.js"),
     include_str!("../page/net.js"),
     include_str!("../page/model.js"),
     include_str!("../page/history.js"),
@@ -41,6 +43,7 @@ const SCRIPT: &str = concat!(
     include_str!("../page/views/messages.js"),
     include_str!("../page/views/message.js"),
     include_str!("../page/views/composer.js"),
+    include_str!("../page/views/pasting.js"),
     include_str!("../page/views/clipboard.js"),
     include_str!("../page/views/transfers.js"),
     include_str!("../page/views/teams.js"),
@@ -49,13 +52,19 @@ const SCRIPT: &str = concat!(
     include_str!("../page/views/approvals.js"),
     include_str!("../page/views/fleet.js"),
     include_str!("../page/views/settings.js"),
+    include_str!("../page/views/humans.js"),
+    include_str!("../page/views/joining.js"),
+    include_str!("../page/views/places.js"),
     include_str!("../page/views/mobile.js"),
     include_str!("../page/views/storage.js"),
     include_str!("../page/views/nets.js"),
     include_str!("../page/overlays/overlays.js"),
+    include_str!("../page/overlays/accept.js"),
     include_str!("../page/overlays/confirm.js"),
     include_str!("../page/overlays/finder.js"),
     include_str!("../page/overlays/help.js"),
+    include_str!("../page/overlays/invite.js"),
+    include_str!("../page/overlays/name.js"),
     include_str!("../page/overlays/pair.js"),
     include_str!("../page/overlays/pin.js"),
     include_str!("../page/overlays/rename.js"),
@@ -72,11 +81,20 @@ const STYLE: &str = concat!(
 /// The window's font, made smaller by `tools/assets.py`.
 const FONT: &[u8] = include_bytes!("../page/sans.woff");
 
+/// The script without its comments, which are a tenth of what a phone would have
+/// to load. Only whole lines are left out, so no text of the page is touched.
+static SERVED: LazyLock<String> = LazyLock::new(|| without_comments(SCRIPT));
+
+fn without_comments(script: &str) -> String {
+    let is_kept = |line: &&str| !line.trim_start().starts_with("//") || line.contains("License");
+    script.split_inclusive('\n').filter(is_kept).collect()
+}
+
 /// Compressed once, when a page is opened for the first time.
 static LASTING: LazyLock<BTreeMap<&str, Lasting>> = LazyLock::new(|| {
     let page = [
         ("/", include_bytes!("../page/index.html").as_slice()),
-        ("/page.js", SCRIPT.as_bytes()),
+        ("/page.js", SERVED.as_bytes()),
         ("/page.css", STYLE.as_bytes()),
         ("/sans.woff", FONT),
         ("/icon.svg", include_bytes!("../page/icon.svg")),
@@ -104,7 +122,7 @@ fn whole(path: &str) -> Option<Response> {
             "text/html; charset=utf-8",
             include_str!("../page/index.html"),
         ),
-        "/page.js" => bytes("text/javascript; charset=utf-8", SCRIPT),
+        "/page.js" => bytes("text/javascript; charset=utf-8", SERVED.as_str()),
         "/page.css" => bytes("text/css; charset=utf-8", STYLE),
         "/sans.woff" => cached(bytes("font/woff", FONT)),
         "/icon.svg" => bytes("image/svg+xml", include_str!("../page/icon.svg")),
@@ -131,6 +149,21 @@ mod tests {
         assert!(page + icons < 300_000, "{} bytes", page + icons);
         // Browsers keep it, so it is loaded once.
         assert!(FONT.len() < 200_000, "{} bytes", FONT.len());
+    }
+
+    #[test]
+    fn only_comments_are_left_out() {
+        let script = "// Why.\nconst a = 'b'; // c\n  // More.\n// MIT License\n  go(a);\n";
+        let kept = "const a = 'b'; // c\n// MIT License\n  go(a);\n";
+        assert_eq!(without_comments(script), kept);
+        // A text over several lines could have one that only looks like a comment.
+        let mut is_text = false;
+        for line in SCRIPT.lines() {
+            assert!(!is_text || !line.trim_start().starts_with("//"), "{line}");
+            let is_comment = !is_text && line.trim_start().starts_with("//");
+            is_text ^= !is_comment && line.matches('`').count() % 2 == 1;
+        }
+        assert!(!is_text);
     }
 
     fn files(folder: &Path) -> Vec<PathBuf> {

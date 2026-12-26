@@ -5,7 +5,7 @@ use std::path::PathBuf;
 use murmur_core::{Address, Label, Popups, Recipient};
 use murmur_proto::{Delivery, EntryId, Failure, NetChange, Reply};
 
-use crate::{look, outbox::Change, text};
+use crate::{look, outbox::Change, text, views::humans::invited};
 
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum Action {
@@ -31,6 +31,8 @@ pub enum Action {
     /// Holds the name for display only.
     Save(String),
     ShareFiles(u64),
+    ContinuePaste,
+    ForgetPaste,
     Web(bool),
     Popups(Popups),
     FastSending(bool),
@@ -40,6 +42,13 @@ pub enum Action {
     Pair,
     Revoke(Label),
     RemoveMachine(Label),
+    /// Of another Human, or of a machine of this one.
+    Invite(Option<Label>),
+    CancelInvitation(Option<Label>),
+    /// Of somebody else, to their session.
+    Accept,
+    NameHuman(Label),
+    RemoveHuman(Label),
     Unlock,
     SetPin(PinChange),
 }
@@ -72,6 +81,8 @@ impl Action {
             Self::Team { team, .. } => format!("Team @{team} was not changed"),
             Self::Save(name) => format!("{name} was not saved"),
             Self::ShareFiles(_) => "The files were not put on the clipboard".into(),
+            Self::ContinuePaste => "The paste did not continue".into(),
+            Self::ForgetPaste => "The interrupted paste is still kept".into(),
             Self::Popups(_) => "The notifications are unchanged".into(),
             Self::FastSending(_) => "The way of sending is unchanged".into(),
             Self::Limits => "The storage limits are unchanged".into(),
@@ -82,6 +93,13 @@ impl Action {
             Self::Pair => "No pairing code was created".into(),
             Self::Revoke(phone) => format!("{phone} was not removed"),
             Self::RemoveMachine(machine) => format!("{machine} was not removed"),
+            Self::Invite(_) => "No invitation was created".into(),
+            Self::CancelInvitation(whom) => {
+                format!("The invitation for {} still works", invited(whom.as_ref()))
+            }
+            Self::Accept => "This machine did not join the session".into(),
+            Self::NameHuman(_) => "Your name is unchanged".into(),
+            Self::RemoveHuman(human) => format!("{human} was not removed"),
             Self::Unlock => "The window stays locked".into(),
             Self::SetPin(_) => "The PIN is unchanged".into(),
         }
@@ -121,6 +139,8 @@ impl Action {
                 "Put {} on the shared clipboard",
                 text::plural(*count, "file", "files")
             ),
+            Self::ContinuePaste => "The paste continues".into(),
+            Self::ForgetPaste => "Gave up the interrupted paste".into(),
             Self::Popups(popups) => format!("Notifications: {popups}"),
             Self::FastSending(true) => "Faster sending is on".into(),
             Self::FastSending(false) => "Faster sending is off".into(),
@@ -131,6 +151,22 @@ impl Action {
             Self::Pair => "Pairing code created".into(),
             Self::Revoke(phone) => format!("Removed the device {phone}"),
             Self::RemoveMachine(machine) => format!("Removed {machine} from the session"),
+            Self::Invite(whom) => format!("Invited {}", invited(whom.as_ref())),
+            Self::CancelInvitation(whom) => {
+                format!(
+                    "The invitation for {} does not work any more",
+                    invited(whom.as_ref())
+                )
+            }
+            Self::Accept => match reply {
+                Reply::Status(murmur_proto::Status {
+                    session: Some(name),
+                    ..
+                }) => format!("This machine is in the session {name} now"),
+                _ => "This machine joined the session".into(),
+            },
+            Self::NameHuman(name) => format!("The others in this session see you as {name} now"),
+            Self::RemoveHuman(human) => format!("Removed {human} from the session"),
             Self::Unlock => "Unlocked".into(),
             Self::SetPin(PinChange::Set) => "PIN set".into(),
             Self::SetPin(PinChange::Change) => "PIN changed".into(),

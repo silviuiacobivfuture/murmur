@@ -16,6 +16,12 @@ pub struct EntryId {
     pub sequence: u64,
 }
 
+/// A Human who was invited into a session, by the key of the first machine they
+/// joined with. So nobody can add a machine in someone else's name. The one who
+/// owns the session has none.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+pub struct HumanId(pub MachineId);
+
 /// Who wrote a message. The machine is always the log entry's author, so it is
 /// not repeated here where it could disagree.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -33,6 +39,15 @@ pub struct Attachment {
     /// A display name chosen by the sender. Never use it as a path.
     pub name: String,
     pub media_type: String,
+}
+
+impl Attachment {
+    /// The type of a folder, whose contents are a tar archive.
+    pub const FOLDER: &str = "application/x-murmur-folder";
+
+    pub fn is_folder(&self) -> bool {
+        self.media_type == Self::FOLDER
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -209,5 +224,19 @@ pub enum Event {
     /// The net that the session belongs to from now on.
     SessionMoved {
         net: NetId,
+    },
+    /// By one of the owner's machines: the one it admits next is the first of
+    /// an invited Human. Written before `MachineJoined`, so that nobody takes it
+    /// for one of the owner's. By the machine itself: whom it belongs to, if
+    /// that Human admitted it.
+    MachineOf {
+        machine: MachineId,
+        human: HumanId,
+    },
+    /// What a Human is called. `None` is the owner of the session. The latest
+    /// name wins.
+    HumanNamed {
+        human: Option<HumanId>,
+        name: Label,
     },
 }

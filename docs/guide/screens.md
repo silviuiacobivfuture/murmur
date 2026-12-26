@@ -9,9 +9,20 @@ files, teams, approvals and settings.
 murmur ui
 ```
 
-In i3 this opens a window. On macOS, on Windows and in other Linux desktops it opens
-murmur in your browser. The first time, the browser asks whether it may control
-murmur.
+This opens murmur's window at the right edge of the screen, on macOS, Windows and Linux.
+Ctrl+Alt+Shift+M does the same from any program, and hides it again. On a Mac, Alt is the
+Option key. If the key does nothing, run `murmur hotkeys install`.
+
+Some desktops on Wayland choose the place of windows themselves. In i3 it floats in the
+middle.
+
+If you prefer your browser, or the window cannot open:
+
+```
+murmur ui --page
+```
+
+The first time, the browser asks whether it may control murmur.
 
 Everything works with the keyboard. Press F1 for the list of keys.
 

@@ -15,6 +15,107 @@ pub struct NativeHotkeys {
     _manager: GlobalHotKeyManager,
 }
 
+/// Registers the hotkeys and calls `pressed` for each press, while `go_on` says
+/// so. It is asked every second or so. Must be called on the main thread.
+pub fn listen(
+    hotkeys: &Hotkeys,
+    ready: impl FnOnce(),
+    pressed: impl Fn(Action) + Send + 'static,
+    go_on: impl Fn() -> bool,
+) -> Result<(), DesktopError> {
+    #[cfg(any(target_os = "macos", windows))]
+    return events::run(|| NativeHotkeys::register(hotkeys, pressed), ready, go_on);
+    #[cfg(not(any(target_os = "macos", windows)))]
+    {
+        // On X11 the presses arrive on a thread of their own.
+        let _registered = NativeHotkeys::register(hotkeys, pressed)?;
+        ready();
+        while go_on() {
+            std::thread::sleep(LOOK);
+        }
+        Ok(())
+    }
+}
+
+/// How often to see whether to go on.
+const LOOK: std::time::Duration = std::time::Duration::from_secs(1);
+
+/// Both systems tell a program about its hotkeys only while it handles events.
+#[cfg(any(target_os = "macos", windows))]
+mod events {
+    use std::time::Instant;
+
+    use winit::{
+        application::ApplicationHandler,
+        event::{StartCause, WindowEvent},
+        event_loop::{ActiveEventLoop, ControlFlow, EventLoop},
+        window::WindowId,
+    };
+
+    use super::{LOOK, NativeHotkeys};
+    use crate::DesktopError;
+
+    struct Waiting<R, F, G> {
+        /// Taken once the loop runs.
+        begin: Option<(R, F)>,
+        go_on: G,
+        registered: Option<NativeHotkeys>,
+        result: Result<(), DesktopError>,
+    }
+
+    impl<R, F, G> ApplicationHandler for Waiting<R, F, G>
+    where
+        R: FnOnce() -> Result<NativeHotkeys, DesktopError>,
+        F: FnOnce(),
+        G: Fn() -> bool,
+    {
+        fn new_events(&mut self, active: &ActiveEventLoop, _: StartCause) {
+            if let Some((register, ready)) = self.begin.take() {
+                match register() {
+                    Ok(registered) => {
+                        self.registered = Some(registered);
+                        ready();
+                    }
+                    Err(error) => self.result = Err(error),
+                }
+            }
+            if self.registered.is_none() || !(self.go_on)() {
+                active.exit();
+            }
+            active.set_control_flow(ControlFlow::WaitUntil(Instant::now() + LOOK));
+        }
+
+        fn resumed(&mut self, _: &ActiveEventLoop) {}
+
+        fn window_event(&mut self, _: &ActiveEventLoop, _: WindowId, _: WindowEvent) {}
+    }
+
+    pub(super) fn run(
+        register: impl FnOnce() -> Result<NativeHotkeys, DesktopError>,
+        ready: impl FnOnce(),
+        go_on: impl Fn() -> bool,
+    ) -> Result<(), DesktopError> {
+        let failed = |error: winit::error::EventLoopError| DesktopError::Hotkeys(error.to_string());
+        let mut builder = EventLoop::builder();
+        // No icon in the Dock, and it never takes the focus.
+        #[cfg(target_os = "macos")]
+        {
+            use winit::platform::macos::{ActivationPolicy, EventLoopBuilderExtMacOS};
+            builder.with_activation_policy(ActivationPolicy::Accessory);
+            builder.with_activate_ignoring_other_apps(false);
+        }
+        let events = builder.build().map_err(failed)?;
+        let mut waiting = Waiting {
+            begin: Some((register, ready)),
+            go_on,
+            registered: None,
+            result: Ok(()),
+        };
+        events.run_app(&mut waiting).map_err(failed)?;
+        waiting.result
+    }
+}
+
 /// global-hotkey accepts one handler for the whole process, so it looks here.
 static ACTIVE: Mutex<Option<Active>> = Mutex::new(None);
 

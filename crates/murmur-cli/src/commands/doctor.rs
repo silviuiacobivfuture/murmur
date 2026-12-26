@@ -56,14 +56,14 @@ fn finish(env: &mut Env, checks: &[Check], show: bool) -> Outcome {
         };
         let fixable = checks.iter().any(|check| check.repair.is_some());
         if show && fixable {
-            text += " murmur can fix some of this: run `murmur doctor --fix`.";
+            text += " murmur can fix some of this: run `murmur fix`.";
         }
         env.print(&text)?;
     }
     Ok(if problems > 0 { exit::FAILED } else { exit::OK })
 }
 
-async fn examine(env: &mut Env) -> Vec<Check> {
+pub async fn examine(env: &mut Env) -> Vec<Check> {
     let mut checks = check::judge(&check::gather(env).await);
     let status = match Daemon::connect(env).await {
         Ok(mut daemon) => daemon.status().await,
@@ -217,7 +217,7 @@ fn peers(status: &Status) -> Check {
             "net.unreachable",
             format!("not reachable: {}", away.join(", ")),
             "messages for them wait here until they return",
-            "if they should be online, run `murmur doctor` there",
+            "if they should be online, run `murmur fix` there",
         )
     }
 }
@@ -243,7 +243,7 @@ fn web(status: &Status) -> Check {
 }
 
 /// Offers each change once. Returns whether anything was changed.
-async fn repair(env: &mut Env, checks: &[Check], yes: bool) -> Result<bool, CliError> {
+pub async fn repair(env: &mut Env, checks: &[Check], yes: bool) -> Result<bool, CliError> {
     let mut done: Vec<Repair> = Vec::new();
     let mut changed = false;
     for repair in checks.iter().filter_map(|check| check.repair) {
@@ -261,6 +261,10 @@ async fn repair(env: &mut Env, checks: &[Check], yes: bool) -> Result<bool, CliE
             Repair::Firewall => {
                 "Let murmur, and nothing else, through this Mac's firewall? macOS asks for your \
                  password, which murmur does not see."
+            }
+            Repair::Plugin => {
+                "Add murmur to Claude Code, so that a session can join with /murmur (murmur \
+                 plugin install)?"
             }
             Repair::EnableService => "Start murmur now and at every login (murmur service enable)?",
             Repair::RestartService => "Restart murmur (murmur service restart)?",
@@ -325,6 +329,17 @@ pub async fn apply(env: &mut Env, repair: Repair) -> Result<(), CliError> {
                 wait_for_daemon(env).await?;
             }
             Ok(())
+        }
+        Repair::Plugin => {
+            let program = env.service.program.to_string_lossy().into_owned();
+            match env.system.run(&program, &["plugin", "install"]) {
+                Ok(ran) if ran.success => {
+                    env.has_plugin = true;
+                    Ok(())
+                }
+                Ok(ran) => Err(CliError::PluginFailed(ran.stderr.trim().into())),
+                Err(error) => Err(CliError::PluginFailed(error.to_string())),
+            }
         }
         Repair::EnableService | Repair::RestartService => {
             let action = if repair == Repair::EnableService {

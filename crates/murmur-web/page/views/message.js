@@ -8,8 +8,9 @@ const LISTED = 4;
 function messageView(who, entry) {
   const { item, message } = entry;
   const author = authorOf(item, message);
+  const isOwn = !author && !otherAuthor(item);
   // The Human's own messages stand out by their background and their name.
-  return h('article', { key: entry.key, class: `message ${author ? '' : 'mine'}`, 'data-message': '' },
+  return h('article', { key: entry.key, class: `message ${isOwn ? 'mine' : ''}`, 'data-message': '' },
     messageTitle(who, entry, author),
     message.reply_to && quote(message.reply_to),
     messageBody(entry),
@@ -27,6 +28,7 @@ function messageTitle(who, entry, author) {
   const { item, message } = entry;
   const time = item.timestamp.millis;
   const route = messageRoute(who, item, message, author);
+  const human = otherAuthor(item);
   const reply = () => {
     const draft = draftFor(who);
     draft.reply = { id: item.id, start: oneLine(message.text, 80) };
@@ -35,7 +37,8 @@ function messageTitle(who, entry, author) {
   };
   return h('div', { class: 'line message-title' },
     icon(author ? 'ROBOT' : 'USER', 15),
-    grow(h('h2', { class: 'cut strong', 'data-tip': author }, author ? titleOf(author) : 'You'), route && faint(route)),
+    grow(h('h2', { class: 'cut strong', 'data-tip': author }, author ? titleOf(author) : human || 'You'),
+      author && human && badge('USER', human, 'accent'), route && faint(route)),
     button('Reply', reply, { icon: 'ARROW_BEND_UP_LEFT', look: 'bare', small: true }),
     h('span', { class: 'faint', 'data-tip': exact(time) }, when(time)));
 }

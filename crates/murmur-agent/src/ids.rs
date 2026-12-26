@@ -82,6 +82,8 @@ mod tests {
             queued: 0,
             agents: vec![],
             facts: None,
+            human: None,
+            is_foreign: false,
         }
     }
 

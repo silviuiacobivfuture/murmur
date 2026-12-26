@@ -37,7 +37,9 @@ const NAMED: [(&str, &str, &str, u8); 29] = [
 ];
 
 /// Other names for the same keys.
-const ALIASES: [(&str, &str); 23] = [
+const ALIASES: [(&str, &str); 24] = [
+    // On the same key as =. A + itself separates names.
+    ("plus", "Equal"),
     ("esc", "Escape"),
     ("del", "Delete"),
     ("ins", "Insert"),

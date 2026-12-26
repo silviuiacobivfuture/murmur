@@ -26,10 +26,8 @@ function waitingIn(view) {
 
 function navigation() {
   const narrow = isNarrow();
-  const session = state.status && state.status.session;
   return [
-    !narrow && h('div', { class: 'session' },
-      h('p', { class: 'cut name', 'data-tip': 'Your session' }, session || 'murmur'), connection()),
+    narrow ? smallSessions() : sessionTitle(),
     h('div', { class: 'views' }, VIEWS.map(([view, glyph], index) => navigationRow(view, glyph, index, narrow))),
     h('div', { class: 'grow' }),
     h('div', { class: 'tools' }, narrow
@@ -129,7 +127,7 @@ function lockButton() {
   return isLocked()
     ? button('Locked', toggleLock, {
       icon: 'LOCK', look: 'bare', small: true,
-      tip: `Changing who has access needs the PIN. Click to unlock (${COMMAND}+L)`,
+      tip: `${isHome() ? 'Changing who has access needs the PIN' : 'What you do in this session needs its PIN'}. Click to unlock (${COMMAND}+L)`,
     })
     : button('Unlocked', toggleLock, {
       icon: 'LOCK_OPEN', look: 'bare', small: true,

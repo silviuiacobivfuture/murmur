@@ -44,8 +44,11 @@ function teamNameProblem(name) {
 function candidates(overlay) {
   const team = overlay.team && teamOf(`@${overlay.team}`);
   const members = team ? team.members.map(at) : [];
+  const ownerIn = (agent) => otherOf(agentAt(agent).machine);
+  // Only the owner of a session adds agents of others to a team.
+  const isGuest = Boolean(guest());
   const agents = allAgents().filter((agent) =>
-    !members.includes(agent) && contains(overlay.filter, agent, titleOf(agent)));
+    !members.includes(agent) && !(isGuest && ownerIn(agent)) && contains(overlay.filter, agent, titleOf(agent)));
   if (!agents.length) {
     return h('div', { key: 'none' }, note(overlay.filter.trim()
       ? 'No other agent has this name.'
@@ -53,14 +56,15 @@ function candidates(overlay) {
   }
   return h('div', { key: 'candidates', class: 'scroll choices' }, agents.map((agent) => {
     const chosen = overlay.chosen.includes(agent);
+    const about = `${agent}${ofHuman(ownerIn(agent))}`;
     const toggle = () => {
       overlay.chosen = chosen ? overlay.chosen.filter((other) => other !== agent) : [...overlay.chosen, agent];
       draw();
     };
     return row({
-      key: agent, height: null, selected: chosen, name: `${titleOf(agent)}, ${agent}`, 'aria-pressed': String(chosen),
+      key: agent, height: null, selected: chosen, name: `${titleOf(agent)}, ${about}`, 'aria-pressed': String(chosen),
     }, toggle,
     icon(chosen ? 'CHECK_SQUARE' : 'SQUARE', 18, chosen ? 'accent' : 'plain'),
-    word(titleOf(agent), 'medium'), faint(agent));
+    word(titleOf(agent), 'medium'), faint(about));
   }));
 }
