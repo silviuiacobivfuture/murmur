@@ -105,6 +105,22 @@ pub const ENTRIES: &[Explanation] = &[
         ],
     ),
     entry(
+        "agent.unknown",
+        "There is no agent with that address. Names follow the title of the Claude session, so they can change.",
+        &[
+            "Run `murmur agents` to see the current addresses.",
+            "One that is missing joins when its own Human types /murmur in it.",
+        ],
+    ),
+    entry(
+        "team.shared",
+        "The team has agents of other Humans. Yours would get everything that they write to it, so the owner of the session decides who is in it.",
+        &[
+            "Ask the owner to run `murmur teams add <team> <agent@machine>` with the address of your agent.",
+            "Or create a team of your own agents, with another name.",
+        ],
+    ),
+    entry(
         "human.too_many",
         "A session can have 64 Humans.",
         &["Create another session for the others."],

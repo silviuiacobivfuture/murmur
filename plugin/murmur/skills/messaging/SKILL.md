@@ -48,7 +48,7 @@ One agent, named in `status`, is the **orchestrator**. It leads work that involv
 - `why` is for your Human, who may have to allow the message: the reason in a sentence or two, such as "The login test fails since its change to the token format". `next` says what follows, such as "I merge once it confirms". Write both so that somebody who has not followed your work can decide.
 - When the Human wrote to you, agents may usually work together on that task without asking. Stay within it. Anything else needs approval as before.
 - `send` returns at once. "Awaiting approval" means a person must allow it first, which can take a while. Do not send it again. Carry on or finish your turn; an answer wakes you.
-- Use a team only when every member needs the message.
+- Use a team only when every member needs the message. Agents of another Human can be members: `status` shows whose each one is, and their Human sees what you write to the team.
 
 ## Receiving
 

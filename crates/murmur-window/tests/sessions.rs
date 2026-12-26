@@ -250,3 +250,23 @@ fn a_session_that_ended_meanwhile_is_no_problem() {
     stage.wait_for("Code reviewer");
     assert!(!stage.shows("is not on this machine any more"));
 }
+
+#[test]
+fn a_new_team_says_how_agents_of_others_get_into_it() {
+    let mut state = shared();
+    for machine in &mut state.status.machines {
+        if machine.is_foreign {
+            machine.agents.clear();
+        }
+    }
+    let mut stage = Stage::new(Some(state), LARGE);
+    stage.ctrl(Key::Num5);
+    stage.click("New team");
+    assert!(stage.shows("is in this session yet"));
+    assert!(stage.shows("types /murmur in"));
+    let mut stage = Stage::new(Some(shared()), LARGE);
+    to_office(&mut stage);
+    stage.ctrl(Key::Num5);
+    stage.click("New team");
+    assert!(stage.shows("The owner of this session decides about agents of others"));
+}

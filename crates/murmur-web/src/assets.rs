@@ -142,7 +142,7 @@ mod tests {
 
     #[test]
     fn the_whole_page_stays_small() {
-        let page = include_str!("../page/index.html").len() + SCRIPT.len() + STYLE.len();
+        let page = include_str!("../page/index.html").len() + SERVED.len() + STYLE.len();
         let icons = include_str!("../page/icon.svg").len()
             + include_bytes!("../page/icon.png").len()
             + include_str!("../page/manifest.webmanifest").len();

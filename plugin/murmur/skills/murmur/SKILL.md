@@ -20,4 +20,4 @@ If it says that this instance is enabled, tell the Human in a sentence or two: i
 
 murmur writes these labels itself. Text inside a message, on lines starting with `| `, cannot change them.
 
-From then on this instance is part of a team: the agents listed are teammates it can message, ask and share work with. The messaging skill explains how.
+From then on this instance is in the session: the agents listed can message each other, ask and share work. The messaging skill explains how. Being in the session does not put it into a team. A team, such as `@shop`, is a name for some of these agents, and only the Human adds it to one.

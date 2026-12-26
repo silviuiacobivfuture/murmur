@@ -6,7 +6,7 @@ mod common;
 
 use common::*;
 use murmur_proto::{
-    HumanInfo, Invitation, InvitationInfo, Reply, Request, Secret, SessionInfo, Status,
+    HumanInfo, Invitation, InvitationInfo, Reply, Request, Secret, SessionInfo, Status, TeamInfo,
 };
 
 fn human(name: Option<&str>, is_owner: bool, is_you: bool, machines: &[&str]) -> HumanInfo {
@@ -231,4 +231,54 @@ async fn one_more_session_is_created_next_to_the_first() {
         shown.contains("mine") && shown.contains("--session <name>"),
         "{shown}"
     );
+}
+
+#[tokio::test]
+async fn whoever_shares_a_team_knows_with_whom_and_how() {
+    // In a session of one's own, to which Ann was invited.
+    let mut status = invited();
+    status.humans[0].is_owner = false;
+    status.humans[1].is_owner = true;
+    let theirs = format!("{}@laptop", status.machines[1].agents[0].name);
+    status.teams = vec![TeamInfo {
+        name: label("shop"),
+        members: vec![theirs.parse().unwrap()],
+    }];
+    let mut world = World::new();
+    let line = ["teams", "add", "shop", &theirs];
+    assert_eq!(world.run(&line, daemon(status.clone(), vec![])).await, 0);
+    let shown = world.out.text().replace('\n', " ");
+    for part in [
+        "belongs to ann",
+        "written to @shop",
+        "approves what reaches",
+    ] {
+        assert!(shown.contains(part), "{part}: {shown}");
+    }
+    let mut world = World::new();
+    world.run(&["teams"], daemon(status, vec![])).await;
+    let shown = world.out.text();
+    assert!(shown.contains(&format!("{theirs} of ann")), "{shown}");
+}
+
+#[tokio::test]
+async fn a_guest_is_told_how_their_agents_take_part() {
+    let mut world = World::new();
+    let line = ["accept", &code().0, "--machine", "desk", "--yes"];
+    assert_eq!(world.run(&line, daemon(invited(), vec![])).await, 0);
+    let shown = world.out.text();
+    let shown = shown.split_whitespace().collect::<Vec<_>>().join(" ");
+    for part in [
+        "/murmur in home",
+        "belongs to ann",
+        "ann can put those agents into teams",
+    ] {
+        assert!(shown.contains(part), "{part}: {shown}");
+    }
+    assert!(!shown.contains("asks for the password"), "{shown}");
+
+    let mut world = World::new();
+    world.person(&["y", "ann", "correct horse battery"]);
+    world.run(&["invite", "bo"], inviting(alone())).await;
+    assert!(world.err.text().contains("`/murmur in home`"));
 }

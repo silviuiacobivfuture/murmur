@@ -245,11 +245,6 @@ pub(super) const ENTRIES: &[Explanation] = &[
         &["Run /murmur in that Claude session."],
     ),
     entry(
-        "agent.unknown",
-        "There is no agent with that address. Names follow the title of the Claude session, so they can change.",
-        &["Run `murmur agents` to see the current addresses."],
-    ),
-    entry(
         "agent.unnamed",
         "Messages written by you skip approval. When a command runs inside Claude Code, murmur therefore needs to know which agent is sending.",
         &["Add --as <name>, with the agent's name from `murmur agents`."],

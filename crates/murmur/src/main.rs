@@ -47,7 +47,7 @@ async fn main() -> ExitCode {
     }
     let code = murmur_cli::run_with(std::env::args_os(), extras(), &mut env).await;
     if code == exit::OK && env.more_follows {
-        tokio::task::block_in_place(welcome::offer);
+        tokio::task::block_in_place(|| welcome::offer(env.entered.take()));
     }
     ExitCode::from(code)
 }

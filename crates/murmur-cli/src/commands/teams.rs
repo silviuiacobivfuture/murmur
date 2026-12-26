@@ -1,7 +1,7 @@
 //! `murmur teams`.
 
 use murmur_core::{Address, Label};
-use murmur_proto::{Reply, Request, TeamInfo};
+use murmur_proto::{Reply, Request, Status};
 
 use super::{NO_SESSION, Outcome, finish};
 use crate::{
@@ -32,20 +32,45 @@ async fn list(env: &mut Env) -> Outcome {
     } else if status.teams.is_empty() {
         "No teams yet. Create one with `murmur teams add <team> <agent@machine>...`.".into()
     } else {
-        view(&env.look(), &status.teams)
+        view(&env.look(), &status)
     };
     env.print(&text)?;
     Ok(exit::OK)
 }
 
-fn view(look: &Look, teams: &[TeamInfo]) -> String {
+/// Whom an agent belongs to, if that is another Human.
+fn owner(status: &Status, agent: &Address) -> Option<String> {
+    let mut machines = status.machines.iter();
+    let machine = machines.find(|machine| machine.name == agent.machine)?;
+    let name = machine.human.as_ref();
+    let name = name.map_or("another Human".into(), ToString::to_string);
+    machine.is_foreign.then_some(name)
+}
+
+/// What it means for them that their agents are in a team.
+fn shared(status: &Status, team: &Label, agents: &[Address]) -> String {
+    let theirs = |agent: &Address| {
+        let owner = owner(status, agent)?;
+        Some(format!(
+            "\n{agent} belongs to {owner}, who sees everything that is written to @{team} and \
+             approves what reaches this agent."
+        ))
+    };
+    agents.iter().filter_map(theirs).collect()
+}
+
+fn view(look: &Look, status: &Status) -> String {
+    let member = |agent: &Address| match owner(status, agent) {
+        Some(owner) => format!("{agent} of {owner}"),
+        None => agent.to_string(),
+    };
     let mut text = String::new();
-    for team in teams {
+    for team in &status.teams {
         let size = count(team.members.len(), "agent", "agents");
         let name = look.paint(Tone::Strong, &format!("@{}", team.name));
         text += &format!("{name}  {}\n", look.paint(Tone::Quiet, &size));
-        let members: Vec<_> = team.members.iter().map(ToString::to_string).collect();
-        text += &indent(&members.join("  "), 2, look.width);
+        let members: Vec<_> = team.members.iter().map(member).collect();
+        text += &indent(&members.join(", "), 2, look.width);
         text.push('\n');
     }
     text + &look.hint("Send to a whole team with `murmur send @<team> <text>`.")
@@ -71,7 +96,11 @@ async fn change(env: &mut Env, team: &str, agents: &[String], member: bool) -> O
     let names: Vec<_> = agents.iter().map(ToString::to_string).collect();
     let names = names.join(", ");
     let done = if member {
-        format!("Added {names} to @{team}.")
+        let status = daemon.status().await?;
+        format!(
+            "Added {names} to @{team}.{}",
+            shared(&status, &team, &agents)
+        )
     } else {
         format!("Took {names} out of @{team}.")
     };

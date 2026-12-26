@@ -5,7 +5,7 @@ use std::io::{BufRead, IsTerminal, Write};
 
 use murmur_cli::{Env, Tone, next_steps};
 use murmur_desktop::hotkeys::Place;
-use murmur_proto::Failure;
+use murmur_proto::{Failure, Status};
 
 use crate::{hotkeys, install_plugin};
 
@@ -20,7 +20,7 @@ pub fn wanted(arguments: &[String]) -> bool {
         && std::io::stderr().is_terminal()
 }
 
-pub fn offer() {
+pub fn offer(status: Option<Status>) {
     let mut env = Env::real();
     if !murmur_agent::is_plugin_installed() {
         offer_plugin(&mut env);
@@ -40,7 +40,7 @@ pub fn offer() {
             choose_hotkeys(&mut env);
         }
     }
-    let steps = next_steps(&env.err_look());
+    let steps = next_steps(&env.err_look(), status.as_ref());
     env.note(&format!("\n{steps}"));
 }
 

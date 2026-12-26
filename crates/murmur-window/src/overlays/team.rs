@@ -1,5 +1,7 @@
 //! Creates a team or adds agents to one.
 
+use std::collections::BTreeSet;
+
 use eframe::egui::{Id, Key, Modifiers, ScrollArea, Ui};
 use murmur_core::{Address, Diagnostic, Label};
 use murmur_proto::Request;
@@ -13,6 +15,7 @@ use crate::{
     names::Renames,
     people, text,
     theme::{self, Tone},
+    views::joining,
 };
 
 pub struct TeamEdit {
@@ -56,6 +59,7 @@ impl TeamEdit {
             .show(ui, &mut self.filter);
         focus_once(&mut self.focused, &filter);
         self.agents(app, ui);
+        self.others(app, ui);
 
         let none = self
             .chosen
@@ -120,6 +124,47 @@ impl TeamEdit {
             kit::text(ui, reason, theme::regular(theme::SMALL), Some(Tone::Warn));
         }
         result
+    }
+
+    /// What it means for other Humans, and why agents of theirs are missing.
+    fn others(&self, app: &App, ui: &mut Ui) {
+        let Some(status) = &app.model.status else {
+            return;
+        };
+        if app.model.guest().is_some() {
+            kit::note(
+                ui,
+                "The owner of this session decides about agents of others, and about teams that \
+                 have some.",
+            );
+            return;
+        }
+        let owner = |address| people::other(app.model.agent(address)?.0);
+        let chosen: BTreeSet<_> = self.chosen.iter().filter_map(owner).collect();
+        for human in chosen {
+            kit::note(
+                ui,
+                format!(
+                    "{human} sees everything that is written to this team, and approves what \
+                     reaches their agents."
+                ),
+            );
+        }
+        let theirs = |with: bool| {
+            let machines = status.machines.iter();
+            let machines = machines.filter(move |machine| machine.agents.is_empty() != with);
+            machines.filter_map(people::other).collect::<BTreeSet<_>>()
+        };
+        let join = joining::command(&app.model);
+        for human in theirs(false).difference(&theirs(true)) {
+            kit::note(
+                ui,
+                format!(
+                    "No agent of {human} is in this session yet. {human} types {join} in each \
+                     Claude session that should take part."
+                ),
+            );
+        }
     }
 
     fn agents(&mut self, app: &App, ui: &mut Ui) {

@@ -164,6 +164,7 @@ Asked on 2026-12-26.
 | 122 | A security analysis of sessions with other Humans, before they are released | Done | Two reviews found seven gaps, for example that somebody who was invited could have skipped your approval with a changed murmur. All are closed, and each attack is now a test |
 | 123 | A chosen receive policy of a machine must be shown. It said "Choose" whatever was picked | Done | It was applied, but a machine told others only the policies of its agents. It now tells its own too, and says when each agent has one that counts instead |
 | 124 | The window opens again at the last page, on every system | Done | The same session, page and conversation, also after a crash. The page in the browser does the same |
+| 125 | Teams with agents of other Humans: the rules enforced, and every step explained | Done | Each screen says what to type, and names the session if a machine is in several. Lists show whose an agent is. A guest who may not add an agent is told what to ask for |
 
 ## Waiting for a look on real machines
 

@@ -113,11 +113,11 @@ async fn left(env: &mut Env, checks: &[Check], status: Option<&Status>) -> Vec<S
     let here = status.machines.iter().find(|machine| machine.is_this);
     let no_plugin = checks.iter().any(|check| check.name == "Claude Code");
     if !no_plugin && here.is_some_and(|machine| machine.agents.is_empty()) {
-        steps.push(
+        steps.push(format!(
             "On this computer: no agent has joined yet.\n   Open a terminal, run `claude`, and \
-             type /murmur in it. If Claude was open already, close it first."
-                .into(),
-        );
+             type {} in it. If Claude was open already, close it first.",
+            super::join_command(status)
+        ));
     }
     steps
 }

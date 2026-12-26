@@ -10,6 +10,7 @@ use std::{
     os::unix::fs::PermissionsExt,
     path::PathBuf,
     process::{Child, Command, Output, Stdio},
+    sync::mpsc::{RecvTimeoutError, channel},
     time::{Duration, Instant},
 };
 
@@ -18,6 +19,7 @@ use tempfile::TempDir;
 
 const PROGRAM: &str = env!("CARGO_BIN_EXE_murmur");
 const PATIENCE: Duration = Duration::from_secs(20);
+const LIMIT: Duration = Duration::from_secs(90);
 
 struct Home {
     folder: TempDir,
@@ -114,7 +116,17 @@ impl Home {
         let mut child = command.stdin(Stdio::piped()).spawn().unwrap();
         // A command that fails early does not read its input.
         let _ = child.stdin.take().unwrap().write_all(input.as_bytes());
-        child.wait_with_output().unwrap()
+        // One that waits for a person would otherwise hold up everything.
+        let pid = child.id().to_string();
+        let (done, waiting) = channel::<()>();
+        std::thread::spawn(move || {
+            if waiting.recv_timeout(LIMIT) == Err(RecvTimeoutError::Timeout) {
+                let _ = Command::new("kill").args(["-KILL", &pid]).status();
+            }
+        });
+        let output = child.wait_with_output().unwrap();
+        drop(done);
+        output
     }
 
     fn ok(&self, arguments: &[&str], input: &str) -> String {
@@ -283,7 +295,9 @@ fn the_added_commands_explain_themselves() {
         assert!(!help.contains(&format!("\n  {hidden} ")), "{hidden}");
     }
     // Without a display or i3, each says what is missing and what to do.
-    for arguments in [&["copy"][..], &["ui"], &["hotkeys", "install"]] {
+    // Other systems always have a display.
+    let without = [&["copy"][..], &["ui"], &["hotkeys", "install"]];
+    for arguments in without.iter().filter(|_| cfg!(target_os = "linux")) {
         let output = home.run(arguments, "");
         let error = text(&output.stderr);
         assert_eq!(output.status.code(), Some(1), "{arguments:?}");
@@ -301,7 +315,7 @@ fn the_added_commands_explain_themselves() {
     assert_eq!(fs::read_to_string(&settings).unwrap(), "{");
 }
 
-/// Outside i3, murmur is a page in the browser.
+/// The page is there for those who prefer it, and where no window can open.
 #[test]
 fn murmur_opens_in_the_browser() {
     let mut home = Home::new();
@@ -311,21 +325,12 @@ fn murmur_opens_in_the_browser() {
         let said = text(&output.stderr);
         assert!(said.contains(code), "{arguments:?}: {said}");
     };
-    refused(&home, &["ui"], "ui.no_session");
-    let setup = [
-        "setup",
-        "--create",
-        "home",
-        "--machine",
-        "desk",
-        "--password-stdin",
-        "--no-autostart",
-        "--no-pin",
-        "--yes",
-    ];
+    refused(&home, &["ui", "--page"], "ui.no_session");
+    let setup = "setup --create home --machine desk --password-stdin --no-autostart --no-pin --yes";
+    let setup: Vec<_> = setup.split(' ').collect();
     home.ok(&setup, "correct horse battery\n");
     // A click must not make this machine reachable.
-    refused(&home, &["ui", "--notify"], "ui.page_off");
+    refused(&home, &["ui", "--page", "--notify"], "ui.page_off");
     assert!(home.json(&["web", "--json"])["web"].is_null());
 
     // The code must not be in the arguments, which other accounts can read.
@@ -336,7 +341,7 @@ fn murmur_opens_in_the_browser() {
     )
     .unwrap();
     fs::set_permissions(&browser, fs::Permissions::from_mode(0o755)).unwrap();
-    let mut command = home.command(&["ui"]);
+    let mut command = home.command(&["ui", "--page"]);
     let mut shown = command.env("MURMUR_BROWSER", &browser).spawn().unwrap();
     let read = |name: &str| fs::read_to_string(home.folder.path().join(name)).unwrap_or_default();
     let started = Instant::now();

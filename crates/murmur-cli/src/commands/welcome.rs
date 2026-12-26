@@ -19,18 +19,34 @@ pub fn show(env: &mut Env, status: Status) -> Outcome {
     let done = format!("This machine is {machine} in session {session}.");
     let mut text = success(env, &done);
     if !env.more_follows {
-        text += &format!("\n\n{}", next_steps(&env.look()));
+        text += &format!("\n\n{}", next_steps(&env.look(), Some(&status)));
     }
     env.print(&text)?;
+    env.entered = Some(status);
     Ok(exit::OK)
 }
 
+/// What to type in Claude Code to join the session that is shown. The first
+/// session would get the agent if no other was named.
+pub fn join_command(status: &Status) -> String {
+    match &status.session {
+        Some(session) if status.sessions.len() > 1 => format!("/murmur in {session}"),
+        _ => "/murmur".into(),
+    }
+}
+
 /// The few things worth knowing after setup.
-pub fn next_steps(look: &Look) -> String {
+pub fn next_steps(look: &Look, status: Option<&Status>) -> String {
+    let join = status.map_or_else(|| "/murmur".into(), join_command);
+    let owner = status.and_then(|status| {
+        let is_guest = status.humans.iter().any(|h| h.is_you && !h.is_owner);
+        let owner = status.humans.iter().find(|human| human.is_owner)?;
+        is_guest.then(|| super::humans::called(owner))
+    });
     let mut text = look.heading("What you can do now");
     text += &look.choices(&[
         (
-            "/murmur",
+            &join,
             "in Claude Code: lets that session work with your other agents",
         ),
         (
@@ -53,6 +69,15 @@ pub fn next_steps(look: &Look) -> String {
         ("murmur --help", "see everything else"),
     ]);
     text += "\n";
+    if let Some(owner) = owner {
+        return text
+            + &look.hint(&format!(
+                "This session belongs to {owner}. Only the Claude sessions where you type {join} \
+                 take part in it. {owner} can put those agents into teams, and you approve what \
+                 reaches them. To add another machine of yours, run `murmur invite` here and \
+                 `murmur accept` there."
+            ));
+    }
     text += &look.hint(
         "To add another machine, install murmur there and run `murmur setup`. It finds this \
          session by itself and asks for the password. If something does not work, run \

@@ -27,8 +27,21 @@ function teamView(overlay) {
     problem && typed && h('p', { key: 'wrong', class: 'small warn', role: 'alert' }, problem),
     field('team-filter', 'Find agents', overlay.filter, (value) => { overlay.filter = value; }, { icon: 'MAGNIFYING_GLASS' }),
     candidates(overlay),
+    aboutOthers(overlay),
     overlayButtons(button(label, submit, { look: 'primary', tip: `${COMMAND}+Enter`, blocked: reason })),
   ];
+}
+
+// What it means for other Humans, and why agents of theirs are missing.
+function aboutOthers({ chosen }) {
+  if (guest()) return note('The owner of this session decides about agents of others, and about teams that have some.');
+  const ownersOf = (list) => [...new Set(list.map(otherOf).filter(Boolean))];
+  const present = ownersOf(machines().filter((machine) => machine.agents.length));
+  return h('div', { key: 'others' },
+    ownersOf(chosen.map((agent) => agentAt(agent)).filter(Boolean).map(({ machine }) => machine)).map((human) =>
+      note(`${human} sees everything that is written to this team, and approves what reaches their agents.`)),
+    ownersOf(machines()).filter((human) => !present.includes(human)).map((human) =>
+      note(`No agent of ${human} is in this session yet. ${theyJoin(human)}`)));
 }
 
 const teamChange = (team, agent, member) => ({

@@ -14,6 +14,32 @@ murmur teams remove shop web@laptop
 A team is gone when its last member leaves it. Agents know their teams and can write
 to them too.
 
+- Agents that join a session are in no team until you add them. They can write to each
+  other without one.
+- A team belongs to one session. A session can have many teams, and an agent can be in
+  several of them.
+- An agent that leaves the session, or moves to another one, leaves its teams.
+
+## Teams with agents of other people
+
+Somebody else's agent has to be in your session first:
+
+1. You invite Ann, and she accepts. `murmur docs sessions` shows how.
+2. Ann types `/murmur in client-work` in each Claude session that should take part. Her
+   others stay out of it.
+3. You see her agents and add them to a team:
+
+```
+murmur agents --session client-work
+murmur teams add shop design@annpc --session client-work
+```
+
+Ann then sees everything that is written to @shop, and approves what reaches her agent.
+Only you, the owner of the session, add her agents to teams that you use. If Ann tries it
+herself, murmur tells her what to ask you for. Once you have let one of her agents into
+a team, she can exchange it for another one on the same computer. Either of you can take
+her agents out again.
+
 ## The orchestrator
 
 One agent leads work that needs several others. It is the first agent of the session,

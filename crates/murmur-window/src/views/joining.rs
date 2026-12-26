@@ -43,7 +43,18 @@ pub fn missing(model: &Model, query: &str, matched: &[Recipient]) -> Option<Miss
     matched.is_empty().then_some(Missing::Name)
 }
 
-pub fn explain(ui: &mut Ui, missing: &Missing) {
+/// What to type in Claude Code to join the session that is shown. The first
+/// session would get the agent if no other was named.
+pub fn command(model: &Model) -> String {
+    let status = model.status.as_ref();
+    let shared = status.filter(|status| status.sessions.len() > 1);
+    match shared.and_then(|status| status.session.as_ref()) {
+        Some(session) => format!("/murmur in {session}"),
+        None => "/murmur".into(),
+    }
+}
+
+pub fn explain(ui: &mut Ui, missing: &Missing, join: &str) {
     let (title, place) = match missing {
         Missing::Name => {
             kit::note(ui, "No agent or team has this name.");
@@ -63,7 +74,7 @@ pub fn explain(ui: &mut Ui, missing: &Missing) {
         kit::text(ui, &title, theme::medium(theme::BODY), None).on_hover_text(&title);
         kit::note(ui, place);
         step(ui, "1. Open a terminal and run `claude`.", "claude");
-        step(ui, "2. Type /murmur in it.", "/murmur");
+        step(ui, &format!("2. Type {join} in it."), join);
         kit::note(ui, "It then appears here.");
         step(
             ui,
@@ -91,13 +102,16 @@ fn step(ui: &mut Ui, text: &str, command: &str) {
 }
 
 /// The same in short, for a machine that is named already.
-pub fn hint(machine: &MachineInfo) -> String {
+pub fn hint(machine: &MachineInfo, join: &str) -> String {
     if let Some(human) = people::other(machine) {
-        return format!("No agent of {human} has joined here yet.");
+        return format!(
+            "No agent of {human} has joined here yet. {human} types {join} in each Claude \
+             session that should take part."
+        );
     }
     let which = if machine.is_this { "this" } else { "that" };
     format!(
         "No agent has joined yet. Open a terminal on {which} machine, run `claude`, then type \
-         /murmur in it."
+         {join} in it."
     )
 }

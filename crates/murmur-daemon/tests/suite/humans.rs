@@ -31,7 +31,7 @@ fn accept(code: &Secret, machine: &str) -> Request {
 }
 
 /// The owner has `alpha` and `beta`, Bo has `gamma`.
-async fn office() -> (Machine, Machine, Machine) {
+pub async fn office() -> (Machine, Machine, Machine) {
     let (a, b) = pair().await;
     let c = Machine::start(&a.addresses).await;
     let code = code(&a, invite(Some("bo"), Some("ann"), Some(PASSWORD))).await;
@@ -71,7 +71,7 @@ async fn until_text(machine: &Machine, text: &str) {
     tokio::time::timeout(limit, arrived).await.expect(text);
 }
 
-fn send(from: Sender, to: &str, text: &str) -> Request {
+pub fn send(from: Sender, to: &str, text: &str) -> Request {
     Request::Send {
         from,
         to: to.parse().unwrap(),

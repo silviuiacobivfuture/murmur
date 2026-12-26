@@ -133,3 +133,15 @@ assert.equal(context.localStorage.kept.size, 0);
 context.localStorage.setItem('murmur-place', '{"view":"constructor","session":"../x","talks":{"y":1}}');
 startAgain();
 assert.deepEqual([run('state.view'), run('here.id'), run('here.elsewhere.size')], ['Overview', null, 0]);
+
+// Agents of another Human: whose they are, and how they get here.
+const foreign = { ...machine('annpc', ['design']), is_foreign: true, human: 'ann' };
+show([machine('desk', ['docs']), foreign], []);
+run("state.status.session = 'office'; state.status.sessions = [{ id: home, is_shown: true, is_own: true }, { id: office }]");
+assert.ok(textOf("teamView({ ...teamEdit(null), chosen: ['design@annpc'] })").includes('ann sees everything that is written to this team'));
+foreign.agents = [];
+const empty = textOf('teamView(teamEdit(null))');
+assert.ok(empty.includes('ann types /murmur in office in each Claude session'), empty);
+assert.ok(run('joiningHint(machines()[1])').includes('ann types /murmur in office'));
+run('state.status.sessions[0].is_own = false');
+assert.ok(textOf('teamView(teamEdit(null))').includes('The owner of this session decides about agents of others'));

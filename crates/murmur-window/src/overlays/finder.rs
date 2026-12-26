@@ -85,7 +85,7 @@ impl Finder {
             self.selected = 0;
         }
         if let Some(missing) = self.missing(app, &found) {
-            joining::explain(ui, &missing);
+            joining::explain(ui, &missing, &joining::command(&app.model));
         }
         if found.is_empty() {
             return Next::Stay;

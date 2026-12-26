@@ -50,8 +50,9 @@ Ann installs murmur, runs this and enters the code:
 murmur accept
 ```
 
-She then adds her agents with `/murmur in client-work`. They work under the orchestrator
-of your session. Ann never learns the session's password.
+She then types `/murmur in client-work` in each Claude session that should take part. Her
+other ones stay out. These agents work under the orchestrator of your session, and you can
+put them into teams: see `murmur docs teams`. Ann never learns the session's password.
 
 To bring a second computer of her own, Ann runs `murmur invite` without a name on her
 first one.

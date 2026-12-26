@@ -119,7 +119,7 @@ fn card(app: &mut App, ui: &mut Ui, machine: &MachineInfo) {
     if machine.agents.is_empty() {
         kit::divider(ui);
         ui.add_space(4.0);
-        kit::note(ui, joining::hint(machine));
+        kit::note(ui, joining::hint(machine, &joining::command(&app.model)));
     }
     for agent in &machine.agents {
         kit::divider(ui);

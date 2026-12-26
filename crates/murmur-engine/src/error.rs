@@ -31,6 +31,8 @@ pub enum EngineError {
     NotYours(Label),
     /// Only the Human who owns the session may do this.
     OwnerOnly,
+    /// A guest cannot put their agent into a team of the others.
+    SharedTeam(Label, Address),
     HumanNameTaken(Label),
     TooManyHumans,
     UnknownHuman(Label),
@@ -73,6 +75,7 @@ impl fmt::Display for EngineError {
             Self::LastMachine => f.write_str("a machine cannot remove itself"),
             Self::NotYours(name) => write!(f, "{name} belongs to another Human"),
             Self::OwnerOnly => f.write_str("this session belongs to another Human"),
+            Self::SharedTeam(team, _) => write!(f, "@{team} has agents of other Humans"),
             Self::HumanNameTaken(name) => {
                 write!(f, "another Human in this session is called {name}")
             }
@@ -109,6 +112,7 @@ impl Diagnostic for EngineError {
             Self::LastMachine => "machine.is_this",
             Self::NotYours(_) => "human.not_yours",
             Self::OwnerOnly => "human.owner_only",
+            Self::SharedTeam(..) => "team.shared",
             Self::HumanNameTaken(_) => "human.name_taken",
             Self::TooManyHumans => "human.too_many",
             Self::UnknownHuman(_) => "human.unknown",
@@ -139,6 +143,9 @@ impl Diagnostic for EngineError {
             Self::LastMachine => "removal must come from another machine",
             Self::NotYours(_) => "each Human decides about their own machines and agents",
             Self::OwnerOnly => "only the Human who owns it can change this",
+            Self::SharedTeam(..) => {
+                "your agent would get what they write to it, so the owner of the session decides"
+            }
             Self::HumanNameTaken(_) => "names must differ, so that you can tell people apart",
             Self::TooManyHumans => "the limit is 64",
             Self::UnknownHuman(_) => "they never joined, or have another name by now",
@@ -168,6 +175,9 @@ impl Diagnostic for EngineError {
             Self::TooManyQuestions => "wait for the answers, which arrive as messages",
             Self::LastMachine => "run `murmur leave` to leave the session",
             Self::NotYours(_) | Self::OwnerOnly => "ask them to do it",
+            Self::SharedTeam(team, agent) => {
+                return format!("ask the owner to run `murmur teams add {team} {agent}`");
+            }
             Self::HumanNameTaken(_) => "choose another name",
             Self::UnknownHuman(_) => "run `murmur humans` to see who is in the session",
             Self::TooManyHumans => "create another session for the others",

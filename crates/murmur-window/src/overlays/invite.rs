@@ -89,7 +89,9 @@ impl Invite {
 
     pub fn show(&mut self, app: &mut App, ui: &mut Ui) -> Next {
         if let Some(made) = &self.made {
-            return show_code(ui, made);
+            let status = app.model.status.as_ref();
+            let session = status.and_then(|status| status.session.as_ref());
+            return show_code(ui, made, session);
         }
         let title = match self.is_human {
             true => "Invite somebody to this session",
@@ -164,7 +166,7 @@ impl Invite {
     }
 }
 
-fn show_code(ui: &mut Ui, made: &Made) -> Next {
+fn show_code(ui: &mut Ui, made: &Made, session: Option<&Label>) -> Next {
     if super::title(ui, &format!("Invitation for {}", made.whom)) {
         return Next::Close;
     }
@@ -191,5 +193,15 @@ fn show_code(ui: &mut Ui, made: &Made) -> Next {
         "On the other computer, connected to the same Tailscale or Headscale network, install \
          murmur and run `murmur accept`. It asks for this code. It is not shown again.",
     );
+    if let Some(session) = session {
+        kit::note(
+            ui,
+            format!(
+                "Then, in each Claude session there that should work here, type `/murmur in \
+                 {session}`. Those agents appear here, and the owner of the session can put them \
+                 into teams."
+            ),
+        );
+    }
     Next::Stay
 }

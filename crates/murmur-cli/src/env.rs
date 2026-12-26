@@ -68,6 +68,8 @@ pub struct Env {
     pub wayland: bool,
     /// Setup goes on after this command, which then says what to do next.
     pub more_follows: bool,
+    /// The session that this command led to, for what follows.
+    pub entered: Option<murmur_proto::Status>,
     /// How long to wait for the daemon after starting it.
     pub start_timeout: Duration,
 }
@@ -116,6 +118,7 @@ impl Env {
             x11: set("DISPLAY") && !set("WAYLAND_DISPLAY"),
             wayland: set("WAYLAND_DISPLAY"),
             more_follows: false,
+            entered: None,
             start_timeout: Duration::from_secs(10),
         }
     }

@@ -169,6 +169,7 @@ impl World {
             claude: "claude".into(),
             has_plugin: true,
             more_follows: false,
+            entered: None,
             start_timeout: Duration::from_secs(3),
         };
         Self {

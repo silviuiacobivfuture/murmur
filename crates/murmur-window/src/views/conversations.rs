@@ -208,7 +208,7 @@ fn list(app: &mut App, ui: &mut Ui) {
     }
     let all = listed(app);
     if let Some(missing) = joining::missing(&app.model, &app.talk.filter, &all) {
-        joining::explain(ui, &missing);
+        joining::explain(ui, &missing, &joining::command(&app.model));
     }
     if all.is_empty() {
         return;

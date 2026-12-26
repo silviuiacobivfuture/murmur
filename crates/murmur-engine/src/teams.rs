@@ -85,7 +85,7 @@ impl Engine {
                     machines.any(|member| !self.is_same_human(member))
                 });
             if member && is_shared && !self.teams.is_let_in(&team, machine) {
-                return Err(EngineError::OwnerOnly);
+                return Err(EngineError::SharedTeam(team, agent));
             }
         }
         self.change_team(team, machine, agent.agent, member, now)

@@ -44,7 +44,7 @@ use crate::{
 type Outcome = Result<u8, CliError>;
 
 pub use machines::update as update_machines;
-pub use welcome::next_steps;
+pub use welcome::{join_command, next_steps};
 
 const NO_SESSION: &str = "This machine is not in a session yet. Run `murmur setup` to create \
                           or join one.";

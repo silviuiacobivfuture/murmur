@@ -163,5 +163,5 @@ fn a_guest_gets_what_is_written_to_a_team_only_if_the_owner_lets_them_in() {
         .unwrap();
     talk(&mut a.engine, &mut b.engine);
     let again = b.engine.set_team(team("crew"), two(), true, 1_000);
-    assert_eq!(again, Err(EngineError::OwnerOnly));
+    assert_eq!(again, Err(EngineError::SharedTeam(team("crew"), two())));
 }
