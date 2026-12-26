@@ -30,6 +30,7 @@ function render() {
   giveFocus();
   if (tip.over && !tip.over.isConnected) hideTip();
   guardBack();
+  if (inside) rememberPlace();
 }
 
 function currentView() {
@@ -110,8 +111,14 @@ setInterval(() => {
 setInterval(() => { if (!document.hidden && state.phase === 'ready' && isOnline()) load(); }, 60000);
 
 loadPrefs();
-recallSession();
+recallPlace();
 watchDrag();
 takeCode();
 draw();
-if (!welcome.code) reconnect();
+if (!welcome.code) {
+  reconnect();
+  if (state.view === 'Settings') {
+    loadStorage();
+    loadNets();
+  }
+}

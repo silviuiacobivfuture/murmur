@@ -228,3 +228,25 @@ fn humans_and_invitations_can_be_taken_away() {
     ];
     assert_eq!(seen(&stage, HOME), expected);
 }
+
+#[test]
+fn the_window_opens_again_where_it_was_left() {
+    let mut stage = Stage::new(Some(shared()), LARGE);
+    to_office(&mut stage);
+    stage.ctrl(Key::Num7);
+    assert!(stage.shows("Receive policy"));
+    stage.reopen();
+    stage.wait_for("of ann, not yours");
+    assert!(stage.shows("Receive policy"));
+}
+
+#[test]
+fn a_session_that_ended_meanwhile_is_no_problem() {
+    let mut stage = Stage::new(Some(shared()), LARGE);
+    to_office(&mut stage);
+    let daemon = stage.daemon.as_ref().unwrap();
+    daemon.state.lock().unwrap().elsewhere.clear();
+    stage.reopen();
+    stage.wait_for("Code reviewer");
+    assert!(!stage.shows("is not on this machine any more"));
+}

@@ -121,12 +121,19 @@ function titleOf(recipient) {
   return found ? titleOfAgent(found.agent) : address(recipient).agent;
 }
 
-// The policy of a machine as far as its agents reveal it: the daemon reports
-// only what applies to each agent. Undefined if they do not.
+// The policy of a machine, or null for the default. One with 0.1.6 or older does
+// not say, but an agent without its own reveals it. Undefined if there is none.
 function machinePolicy(machine) {
+  const known = machine.facts && machine.facts.policy;
+  if (known) return known.source === 'default' ? null : known.policy;
   const agent = machine.agents.find((other) => other.policy.source !== 'agent');
   if (!agent) return undefined;
   return agent.policy.source === 'machine' ? agent.policy.policy : null;
 }
+
+// Which agents the policy of a machine is for.
+const policyReach = ({ agents }) => (agents.length && agents.every((agent) => agent.policy.source === 'agent')
+  ? 'for new agents. Each one below has its own, which counts instead'
+  : 'for agents without their own');
 
 const openApprovals = () => (state.status ? state.status.approvals : []).filter(messageOf);

@@ -57,7 +57,13 @@ pub async fn run(_: ArgMatches) -> Outcome {
 
 /// The system releases the lock if this process crashes.
 fn lock() -> Result<Option<File>, Failure> {
-    let path = murmur_client::default_path().with_file_name("desktop.lock");
+    // A socket on Windows is in no folder.
+    let beside = if cfg!(windows) {
+        crate::settings::path()
+    } else {
+        murmur_client::default_path()
+    };
+    let path = beside.with_file_name("desktop.lock");
     let failed = |error: std::io::Error| Failure {
         code: "desktop.lock".into(),
         message: format!("{} could not be used", path.display()),

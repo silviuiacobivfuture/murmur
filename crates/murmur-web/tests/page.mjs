@@ -101,3 +101,35 @@ assert.ok(paste('ready').includes('photos/, a.pdf'));
 assert.ok(paste('ready').includes('the clipboard of desk. You copied something else since.'));
 assert.ok(paste('waiting').includes('studio is not online'));
 assert.ok(!paste('running').includes('Continue'));
+
+// A machine says its policy, also when each of its agents has its own.
+context.own = { ...machine('desk', ['docs']), facts: { policy: { policy: 'auto', source: 'machine' } } };
+run("own.agents[0].policy = { policy: 'ask', source: 'agent' }");
+assert.equal(run('machinePolicy(own)'), 'auto');
+assert.ok(run('policyReach(own)').includes('for new agents'));
+run("own.facts.policy = { policy: 'ask', source: 'default' }");
+assert.equal(run('machinePolicy(own)'), null);
+
+// The page opens again where it was left, also in a new tab.
+const storage = () => {
+  const kept = new Map();
+  return {
+    kept, getItem: (key) => kept.get(key) ?? null, setItem: (key, value) => kept.set(key, value), removeItem: (key) => kept.delete(key),
+  };
+};
+Object.assign(context, { sessionStorage: storage(), localStorage: storage(), home: 'a'.repeat(32), office: 'b'.repeat(32) });
+run(`Object.assign(state, { view: 'Conversations', status: { machines: [], teams: [], sessions: [{ id: home, is_shown: true }, { id: office }] } });
+  here.id = home; talk.selected = 'docs@desk';
+  here.elsewhere = new Map([[office, { ...newTalk(), selected: 'mail@lap' }], ['c'.repeat(32), { ...newTalk(), selected: 'old@gone' }]]);
+  rememberPlace();`);
+const startAgain = () => run("here.id = null; here.elsewhere = new Map(); Object.assign(talk, newTalk()); state.view = 'Overview'; recallPlace();");
+context.sessionStorage = storage();
+startAgain();
+assert.deepEqual([run('state.view'), run('here.id'), run('talk.selected')], ['Conversations', context.home, 'docs@desk']);
+assert.equal(run('here.elsewhere.size'), 1);
+assert.equal(run('here.elsewhere.get(office).selected'), 'mail@lap');
+run('forgetPlace()');
+assert.equal(context.localStorage.kept.size, 0);
+context.localStorage.setItem('murmur-place', '{"view":"constructor","session":"../x","talks":{"y":1}}');
+startAgain();
+assert.deepEqual([run('state.view'), run('here.id'), run('here.elsewhere.size')], ['Overview', null, 0]);

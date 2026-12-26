@@ -162,6 +162,8 @@ Asked on 2026-12-26.
 | 120 | No agents yet must not be a dead end: say what to do, step by step, and never take the name of a machine for a team | Done | The steps, with copy buttons, in window and page. The name of a machine finds the machine |
 | 121 | The Claude Code plugin is offered however a machine joins, and `claude` is found wherever it is installed | Done | Was offered only by `murmur setup`. `murmur doctor` now also says when it is missing. The plugin starts murmur by its full path, and the installer offers to add murmur to the PATH |
 | 122 | A security analysis of sessions with other Humans, before they are released | Done | Two reviews found seven gaps, for example that somebody who was invited could have skipped your approval with a changed murmur. All are closed, and each attack is now a test |
+| 123 | A chosen receive policy of a machine must be shown. It said "Choose" whatever was picked | Done | It was applied, but a machine told others only the policies of its agents. It now tells its own too, and says when each agent has one that counts instead |
+| 124 | The window opens again at the last page, on every system | Done | The same session, page and conversation, also after a crash. The page in the browser does the same |
 
 ## Waiting for a look on real machines
 

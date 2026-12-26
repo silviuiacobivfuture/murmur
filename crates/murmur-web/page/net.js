@@ -52,7 +52,7 @@ function unpair() {
   Object.assign(talk, newTalk());
   Object.assign(here, { id: null, entered: null });
   here.elsewhere.clear();
-  rememberSession();
+  forgetPlace();
   forgetSession();
   draw();
 }

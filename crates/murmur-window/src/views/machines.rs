@@ -96,7 +96,7 @@ pub fn card(app: &mut App, ui: &mut Ui, machine: &MachineInfo) {
             policy_menu(app, ui, machine, None, current, word);
             ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
                 kit::text(ui, "Receive policy", theme::medium(theme::BODY), None);
-                kit::faint(ui, "for agents without their own");
+                kit::faint(ui, model::policy_reach(machine));
             });
         });
     });

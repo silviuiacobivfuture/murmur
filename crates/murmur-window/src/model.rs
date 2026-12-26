@@ -200,9 +200,15 @@ impl Model {
     }
 }
 
-/// The policy of a machine as far as its agents reveal it: the daemon reports
-/// only what applies to each agent.
+/// The policy of a machine. One with 0.1.6 or older does not say, but an agent
+/// without its own reveals it.
 pub fn machine_policy(machine: &MachineInfo) -> MachinePolicy {
+    if let Some(known) = machine.facts.as_ref().and_then(|facts| facts.policy) {
+        return match known.source {
+            PolicySource::Default => MachinePolicy::Inherited,
+            _ => MachinePolicy::Set(known.policy),
+        };
+    }
     for agent in &machine.agents {
         match agent.policy.source {
             PolicySource::Machine => return MachinePolicy::Set(agent.policy.policy),
@@ -217,8 +223,18 @@ pub fn machine_policy(machine: &MachineInfo) -> MachinePolicy {
 pub enum MachinePolicy {
     Set(Policy),
     Inherited,
-    /// Every agent has its own policy, or there are none.
+    /// An old version, and every agent has its own policy, or there are none.
     Unknown,
+}
+
+/// Which agents the policy of a machine is for.
+pub fn policy_reach(machine: &MachineInfo) -> &'static str {
+    let mut agents = machine.agents.iter();
+    let all_own = agents.all(|agent| agent.policy.source == PolicySource::Agent);
+    match all_own && !machine.agents.is_empty() {
+        true => "for new agents. Each one below has its own, which counts instead",
+        false => "for agents without their own",
+    }
 }
 
 pub fn is_over(transfer: &Transfer) -> bool {

@@ -2,7 +2,7 @@
 
 use std::path::Path;
 
-use murmur_core::{Address, Label, MachineId, Policy};
+use murmur_core::{Address, Label, MachineId, Policy, Resolved};
 use murmur_proto::{
     AgentInfo, AgentStatus, Answer, Delivery, EntryId, Event, Item, MAX_HOPS, Message, Sender,
 };
@@ -163,6 +163,11 @@ impl Engine {
         let agent = self.agents.session(claude_session)?;
         agent.set_status(AgentStatus::Offline, now);
         Ok(())
+    }
+
+    /// What applies to agents here without a policy of their own.
+    pub fn machine_policy(&self) -> Resolved {
+        Policy::resolve(None, self.agents.machine_policy)
     }
 
     pub fn agents(&self) -> Vec<AgentInfo> {

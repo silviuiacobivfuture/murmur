@@ -65,3 +65,23 @@ fn an_interrupted_paste_can_continue_or_be_given_up() {
     stage.click("Give up");
     assert!(stage.shows("Gave up the interrupted paste"));
 }
+
+#[test]
+fn a_chosen_policy_is_shown_although_every_agent_has_its_own() {
+    use murmur_core::{Policy, PolicySource};
+    let mut state = data::busy();
+    let machine = &mut state.status.machines[0];
+    for agent in &mut machine.agents {
+        agent.policy = Policy::resolve(Some(Policy::Auto), None);
+    }
+    let policy = Policy::resolve(None, Some(Policy::Block));
+    assert_eq!(policy.source, PolicySource::Machine);
+    machine.facts = Some(murmur_proto::Facts {
+        policy: Some(policy),
+        ..Default::default()
+    });
+    let mut stage = Stage::new(Some(state), SIZE);
+    stage.ctrl(Key::Num7);
+    assert!(stage.shows("Block"));
+    assert!(stage.shows("for new agents. Each one below has its own"));
+}

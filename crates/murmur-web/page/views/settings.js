@@ -42,7 +42,7 @@ function machineSettings(machine) {
         blocked: machine.is_this ? 'Remove this machine from another one, or leave the session in a terminal' : blocked(),
       })),
     divider(),
-    machine.is_foreign ? theirAgents(machine) : [h('div', { key: 'policy', class: 'line wraps' }, grow(word('Receive policy', 'medium'), faint('for agents without their own')),
+    machine.is_foreign ? theirAgents(machine) : [h('div', { key: 'policy', class: 'line wraps' }, grow(word('Receive policy', 'medium'), faint(policyReach(machine))),
       policyWaiting(machine, null), policyButton(machine, null, current, label)),
     machine.agents.map((agent) => agentSettings(machine, agent))]);
 }

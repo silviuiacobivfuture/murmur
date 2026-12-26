@@ -20,6 +20,7 @@ mod navigation;
 mod outbox;
 mod overlays;
 mod people;
+mod place;
 mod pointer;
 mod prefs;
 mod results;

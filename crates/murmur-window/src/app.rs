@@ -5,16 +5,18 @@ use std::{collections::HashMap, path::PathBuf, time::Duration};
 use eframe::egui::{self, Id, Pos2, Ui};
 use murmur_core::Recipient;
 use murmur_proto::Failure;
+use serde::{Deserialize, Serialize};
 
 use crate::{
     Options, WindowError,
     action::{Action, Notices},
-    control, icons, kit,
+    control, drafts, icons, kit,
     link::{Link, Update},
     loaded::Loaded,
     model::{Follow, Model},
     names::Renames,
     overlays::{Overlay, finder::Finder},
+    place::Place,
     prefs::Prefs,
     results::Pending,
     shell, text,
@@ -22,8 +24,9 @@ use crate::{
     views::{clipboard::Clips, conversations::Talk},
 };
 
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[derive(Clone, Copy, Default, PartialEq, Eq, Debug, Serialize, Deserialize)]
 pub enum View {
+    #[default]
     Overview,
     Conversations,
     Clipboard,
@@ -95,6 +98,8 @@ pub struct App {
     pub(crate) loaded: Loaded,
     pub(crate) notices: Notices,
     pub(crate) view: View,
+    /// What was noted last for the next time the window opens.
+    pub(crate) place: Place,
     pub(crate) overlay: Option<Overlay>,
     pub(crate) prefs: Prefs,
     pub(crate) options: Options,
@@ -114,21 +119,25 @@ impl App {
         let prefs = Prefs::load(options.preferences.as_deref());
         ctx.set_theme(prefs.theme);
         let kept = options.preferences.as_deref();
-        let elsewhere = kept.map(crate::drafts::take).unwrap_or_default();
+        let mut elsewhere = kept.map(drafts::take).unwrap_or_default();
+        let place = Place::load(kept);
+        let talk = place.open(&mut elsewhere);
+        let session = place.session.clone();
         Ok(Self {
-            link: Link::start(options.socket.clone(), None, ctx.clone())?,
-            session: None,
+            link: Link::start(options.socket.clone(), session.clone(), ctx.clone())?,
+            session,
             entered: None,
             elsewhere,
             model: Model::new(),
             pending: HashMap::new(),
             loaded: Loaded::default(),
             notices: Notices::default(),
-            view: View::Overview,
+            view: place.view,
+            place,
             overlay: None,
             prefs,
             options,
-            talk: Talk::default(),
+            talk,
             clips: Clips::default(),
             drag: Drag::default(),
             typing: false,
@@ -207,6 +216,7 @@ impl App {
         self.finish_drop(ui.ctx());
         self.loaded.ask(&mut self.link);
         self.typing = ui.ctx().text_edit_focused();
+        self.note_place();
         // Durations on screen are in minutes, so this keeps them right.
         ui.ctx().request_repaint_after(Duration::from_secs(30));
     }

@@ -198,6 +198,9 @@ pub struct Facts {
     /// Agents that were started with `murmur claude`, so murmur can restart
     /// them.
     pub restartable: Vec<Label>,
+    /// The receive policy for agents without their own. `None` for a machine
+    /// that never said, which means 0.1.6 or older.
+    pub policy: Option<Resolved>,
 }
 
 /// An update that was asked for from any machine.

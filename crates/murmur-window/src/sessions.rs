@@ -93,6 +93,10 @@ impl App {
         for (_, pending) in std::mem::take(&mut self.pending) {
             self.refused(&pending.action, failure.clone());
         }
+        // It ended while the window was closed, so nothing on screen changes.
+        if self.model.status.is_none() {
+            return self.show_session(ctx, None);
+        }
         let name = self.model.status.as_ref().and_then(|s| s.session.clone());
         let name = name.map_or_else(|| "The session".into(), |name| name.to_string());
         self.show_session(ctx, None);

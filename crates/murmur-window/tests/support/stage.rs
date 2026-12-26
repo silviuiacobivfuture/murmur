@@ -123,6 +123,13 @@ impl Stage {
             .unwrap_or_default()
     }
 
+    /// Closes the window and opens it again.
+    pub fn reopen(&mut self) {
+        *self.window.state_mut() = None;
+        self.settle();
+        self.settle();
+    }
+
     /// Stops the daemon and starts another one with the same state.
     pub fn restart(&mut self, while_down: impl FnOnce(&mut Self)) {
         let state = self.daemon.take().unwrap().state.clone();

@@ -2,7 +2,7 @@ use std::{fs, os::unix::fs::PermissionsExt, time::Duration};
 
 use crate::common::{Addresses, Machine, PASSWORD, all_online, items, pair};
 use murmur_core::Policy;
-use murmur_proto::{AgentStatus, Delivery, Event, Reply, Request, Scope, Secret, Sender};
+use murmur_proto::{AgentStatus, Delivery, Event, Reply, Request, Scope, Secret, Sender, Status};
 use tokio::time::timeout;
 
 pub fn message(from: Sender, to: &str, text: &str) -> Request {
@@ -84,6 +84,21 @@ async fn a_message_wakes_a_waiting_agent_on_another_machine() {
         agents.any(|agent| agent.policy.policy == Policy::Auto)
     })
     .await;
+
+    // The machine's own is known too, although its agent has another one.
+    a.ask(Request::SetPolicy {
+        scope: Scope::Machine("beta".parse().unwrap()),
+        policy: Some(Policy::Inbox),
+    })
+    .await
+    .unwrap();
+    for machine in [&a, &b] {
+        let is_known = |s: &Status| {
+            let mut facts = s.machines.iter().filter_map(|m| m.facts.as_ref());
+            facts.any(|facts| facts.policy.is_some_and(|p| p.policy == Policy::Inbox))
+        };
+        machine.until("policy of the machine", is_known).await;
+    }
 
     let mut waiting = b.client().await;
     let wait = tokio::spawn(async move {

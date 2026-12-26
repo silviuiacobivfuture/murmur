@@ -80,6 +80,7 @@ impl Fleet {
             update: self.update(),
             subagents: engine.subagents(),
             restartable: engine.agents_where(is_waiting),
+            policy: Some(engine.machine_policy()),
         }
     }
 

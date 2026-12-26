@@ -24,6 +24,10 @@ murmur ui --page
 
 The first time, the browser asks whether it may control murmur.
 
+Whenever you open murmur again, it shows what you left: the same session, page and
+conversation, with what you had not sent yet. The page in the browser remembers this too,
+except for unsent messages.
+
 Everything works with the keyboard. Press F1 for the list of keys.
 
 ## On a phone
