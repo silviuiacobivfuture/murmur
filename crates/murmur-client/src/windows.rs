@@ -10,7 +10,7 @@ use std::{
 };
 
 use tokio::{
-    io::{AsyncRead, AsyncWrite, ReadBuf},
+    io::{AsyncRead, AsyncReadExt, AsyncWrite, ReadBuf},
     net::windows::named_pipe::{ClientOptions, NamedPipeClient, NamedPipeServer, ServerOptions},
 };
 
@@ -27,6 +27,8 @@ const FREE_WITHIN: Duration = Duration::from_secs(2);
 /// How long a daemon waits for the name. It stays taken until the clients of
 /// the daemon before have noticed that it is gone.
 const NAME_WITHIN: Duration = Duration::from_secs(10);
+/// A daemon that keeps a client for this long is running.
+const STAYS_FOR: Duration = Duration::from_millis(500);
 const PAUSE: Duration = Duration::from_millis(20);
 
 pub enum Stream {
@@ -107,7 +109,9 @@ impl Listener {
         let next = loop {
             match create(path, true) {
                 Err(error) if error.raw_os_error() == Some(ACCESS_DENIED) => {
-                    if ClientOptions::new().open(path).is_ok() {
+                    if let Ok(client) = ClientOptions::new().open(path)
+                        && is_served(client).await
+                    {
                         let why = "another daemon is already running";
                         return Err(ClientError::Io(why.into()));
                     }
@@ -141,6 +145,14 @@ impl Listener {
     }
 }
 
+/// Whether a daemon keeps this client. For a moment, a pipe also lets clients in
+/// while the daemon before is closing it, but then they are sent away.
+async fn is_served(mut client: NamedPipeClient) -> bool {
+    let answer = tokio::time::timeout(STAYS_FOR, client.read(&mut [0])).await;
+    // A daemon says nothing until it is asked.
+    answer.is_err()
+}
+
 fn create(path: &Path, first: bool) -> io::Result<NamedPipeServer> {
     ServerOptions::new()
         .first_pipe_instance(first)
@@ -150,7 +162,7 @@ fn create(path: &Path, first: bool) -> io::Result<NamedPipeServer> {
 
 #[cfg(test)]
 mod tests {
-    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    use tokio::io::AsyncWriteExt;
 
     use super::*;
 
@@ -175,6 +187,20 @@ mod tests {
         leaves.await.unwrap();
         let _client = connect(&path).await.unwrap();
         second.accept().await.unwrap();
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_daemon_can_start_again_at_once() {
+        let path = name("again");
+        for round in 0..300 {
+            let bound = Listener::bind(&path).await;
+            let mut listener = bound.unwrap_or_else(|error| panic!("{round}: {error:?}"));
+            // It waits for clients when it ends, as a daemon does.
+            let served = tokio::spawn(async move { listener.accept().await.map(drop) });
+            tokio::time::sleep(Duration::from_millis(1)).await;
+            served.abort();
+            let _ = served.await;
+        }
     }
 
     #[tokio::test]
