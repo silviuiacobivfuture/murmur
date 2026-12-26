@@ -64,3 +64,21 @@ async fn garbage_and_cut_off_lines_are_errors() {
         assert_eq!(result, Err(ClientError::Malformed));
     }
 }
+
+#[tokio::test]
+async fn a_connection_that_ends_at_once_is_no_strange_error() {
+    let folder = tempfile::tempdir().unwrap();
+    let path = folder.path().join("daemon.sock");
+    let mut listener = Listener::bind(&path).await.unwrap();
+    let server = tokio::spawn(async move {
+        loop {
+            drop(listener.accept().await.unwrap());
+        }
+    });
+    for _ in 0..200 {
+        let result = murmur_client::connect(&path).await.map(drop);
+        let is_fine = matches!(result, Ok(()) | Err(ClientError::Disconnected));
+        assert!(is_fine, "{result:?}");
+    }
+    server.abort();
+}

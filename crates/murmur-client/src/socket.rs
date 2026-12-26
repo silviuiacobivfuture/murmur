@@ -38,6 +38,7 @@ mod unix {
         io::ErrorKind,
         os::unix::fs::{DirBuilderExt, MetadataExt, PermissionsExt},
         path::{Path, PathBuf},
+        time::Duration,
     };
 
     use tokio::net::{UnixListener, UnixStream};
@@ -46,8 +47,22 @@ mod unix {
     use crate::ClientError;
 
     const ROOT: u32 = 0;
+    const TRIES: usize = 5;
+    const PAUSE: Duration = Duration::from_millis(50);
 
+    /// Nothing was sent yet when the daemon ends a connection this early, for
+    /// example because its session is moving, so it is safe to try again.
     pub async fn connect(path: &Path) -> Result<Stream, ClientError> {
+        for _ in 0..TRIES {
+            match connect_once(path).await {
+                Err(ClientError::Disconnected) => tokio::time::sleep(PAUSE).await,
+                result => return result,
+            }
+        }
+        Err(ClientError::Disconnected)
+    }
+
+    async fn connect_once(path: &Path) -> Result<Stream, ClientError> {
         let stream = UnixStream::connect(path)
             .await
             .map_err(|error| match error.kind() {
@@ -63,7 +78,12 @@ mod unix {
     /// Clients send passwords and PINs. Where the folder is shared, another
     /// user could listen in the daemon's place.
     fn check_server(stream: &UnixStream, own: u32) -> Result<(), ClientError> {
-        let server = stream.peer_cred().map_err(|e| io(&e))?.uid();
+        let server = stream.peer_cred().map_err(|error| match error.kind() {
+            // macOS forgets who it was as soon as the other side closes.
+            ErrorKind::NotConnected => ClientError::Disconnected,
+            _ => io(&error),
+        })?;
+        let server = server.uid();
         check_user(server, own, "another user's program listens there")
     }
 

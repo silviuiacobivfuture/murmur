@@ -50,9 +50,9 @@ impl<S: AsyncRead + AsyncWrite + Unpin> Lines<S> {
 }
 
 fn io(error: std::io::Error) -> ClientError {
-    use std::io::ErrorKind::{BrokenPipe, ConnectionReset};
+    use std::io::ErrorKind::{BrokenPipe, ConnectionReset, NotConnected};
     match error.kind() {
-        BrokenPipe | ConnectionReset => ClientError::Disconnected,
+        BrokenPipe | ConnectionReset | NotConnected => ClientError::Disconnected,
         _ => ClientError::Io(error.to_string()),
     }
 }
