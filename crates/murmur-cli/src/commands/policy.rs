@@ -5,7 +5,7 @@ use murmur_proto::{AgentInfo, MachineInfo, Request, Scope, Status};
 
 use super::{
     NO_SESSION, Outcome,
-    agents::{NO_AGENTS, policy_name, title},
+    agents::{no_agents, policy_name, title},
     finish, when_back,
 };
 use crate::{
@@ -97,7 +97,7 @@ async fn list(env: &mut Env) -> Outcome {
     let text = if status.session.is_none() {
         NO_SESSION.into()
     } else if agents(&status).next().is_none() {
-        look.hint(NO_AGENTS)
+        look.hint(&no_agents(&status))
     } else {
         view(&look, &status)
     };

@@ -29,7 +29,12 @@ pub(crate) fn overview(status: &Status, me: Option<&Address>, now: u64) -> Strin
             out += &agent_line(machine, agent, is_me, now);
         }
         if machine.agents.is_empty() {
-            out += "    no agents; running /murmur in Claude Code there adds one\n";
+            let place = match (&status.session, status.sessions.len() > 1) {
+                (Some(session), true) => format!(" in {session}"),
+                _ => String::new(),
+            };
+            out +=
+                &format!("    no agents; running /murmur{place} in Claude Code there adds one\n");
         }
     }
     out += "\nTeams\n";

@@ -14,8 +14,10 @@ use crate::{
     text::clean,
 };
 
-pub const NO_AGENTS: &str =
-    "No agents yet. Run /murmur in a Claude Code session to add that session as an agent.";
+pub fn no_agents(status: &Status) -> String {
+    let join = super::join_command(status);
+    format!("No agents yet. Type {join} in a Claude Code session to add that session as an agent.")
+}
 
 pub async fn run(env: &mut Env, command: Option<Agents>) -> Outcome {
     let mut daemon = Daemon::connect(env).await?;
@@ -108,7 +110,7 @@ pub fn view(look: &Look, status: &Status) -> String {
         })
         .collect();
     if rows.is_empty() {
-        return look.hint(NO_AGENTS);
+        return look.hint(&no_agents(status));
     }
     let columns = [
         column("AGENT").flexible().optional(1),

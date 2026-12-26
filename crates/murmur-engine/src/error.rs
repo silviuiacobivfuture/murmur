@@ -159,7 +159,10 @@ impl Diagnostic for EngineError {
             Self::Store(error) => return error.fix(),
             Self::Net(error) => return error.fix(),
             Self::UnknownMachine(_) => "run `murmur status` to list machines",
-            Self::UnknownAgent(_) => "run `murmur agents` to list agents",
+            Self::UnknownAgent(_) => {
+                "run `murmur agents` to list agents; a missing one joins with /murmur in its \
+                 Claude session"
+            }
             Self::UnknownTeam(_) => "run `murmur teams` to list teams, or add an agent to it",
             Self::UnknownNet(_) => "run `murmur net` to list them",
             Self::NetNameTaken(_) => "choose another name",
