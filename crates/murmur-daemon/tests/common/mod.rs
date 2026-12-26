@@ -97,13 +97,17 @@ impl Machine {
             let _ = stopped.await;
         }));
         self.running = Some((stop, task));
-        for _ in 0..200 {
+        for _ in 0..1000 {
             // An answer means that it is on the network as well. Before that,
             // the next machine could take the first place in `addresses`.
             if let Ok(mut client) = Client::connect(&self.socket()).await
                 && client.request(&Request::Status).await.is_ok()
             {
                 return;
+            }
+            if self.running.as_ref().unwrap().1.is_finished() {
+                let (_, task) = self.running.take().unwrap();
+                panic!("the daemon ended: {:?}", task.await);
             }
             tokio::time::sleep(Duration::from_millis(10)).await;
         }

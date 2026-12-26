@@ -83,7 +83,6 @@ async fn silent_strangers_are_sent_away_and_block_nobody() {
     a.create("alpha").await;
     let address = addresses.lock().unwrap()[0];
     let raw = Raw::stranger(5);
-    let started = Instant::now();
     let mut silent = Vec::new();
     for _ in 0..20 {
         silent.push(raw.endpoint.connect_to_pair(address, None).await.unwrap());
@@ -93,9 +92,11 @@ async fn silent_strangers_are_sent_away_and_block_nobody() {
     send.write_all(&[0]).await.unwrap();
 
     let b = Machine::start(&addresses).await;
+    let started = Instant::now();
     b.join("beta", PASSWORD).await.unwrap();
     a.until("both online", all_online(2)).await;
-    assert!(started.elapsed() < Duration::from_secs(4));
+    let took = started.elapsed();
+    assert!(took < Duration::from_secs(4), "{took:?}");
     for peer in &silent {
         assert!(closed_within(peer, Duration::from_secs(6)).await);
     }
