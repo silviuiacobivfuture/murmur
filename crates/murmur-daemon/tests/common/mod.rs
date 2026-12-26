@@ -143,10 +143,18 @@ impl Machine {
     }
 
     pub async fn status(&self) -> Status {
-        match self.ask(Request::Status).await.unwrap() {
-            Reply::Status(status) => status,
-            other => panic!("unexpected {other:?}"),
+        // Moving to another net and leaving a session end the connections of
+        // that moment. Every screen connects again, and so does this. After a
+        // crash that does not help.
+        for _ in 0..3 {
+            match self.ask(Request::Status).await {
+                Ok(Reply::Status(status)) => return status,
+                Err(ClientError::Disconnected) => {}
+                other => panic!("unexpected {other:?}"),
+            }
+            tokio::time::sleep(Duration::from_millis(50)).await;
         }
+        panic!("the daemon ends every connection");
     }
 
     pub async fn until(&self, what: &str, done: impl Fn(&Status) -> bool) -> Status {
