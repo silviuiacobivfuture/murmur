@@ -1,7 +1,7 @@
 //! Serves local clients. Each is with one session at a time, and moves to
 //! another one if it asks for it, or if its Claude instance is there.
 
-use std::sync::Arc;
+use std::sync::{Arc, atomic::Ordering};
 
 use murmur_client::{ClientError, Lines, Stream};
 use murmur_proto::{Activity, Failure, Reply, Request, SessionInfo};
@@ -127,6 +127,10 @@ async fn serve(
                     Ok(answer) => answer,
                     Err(error) => (Reply::Failed(Failure::from(&error)), After::Nothing),
                 };
+                // Whoever comes after the answer must not end with this room.
+                if matches!(after, After::Forget) {
+                    hub.is_leaving.store(true, Ordering::Relaxed);
+                }
                 let written = write(lines, &reply).await;
                 match act(&house, &room, after) {
                     Then::Stay(next) => written.map(|()| next),

@@ -4,7 +4,7 @@
 
 use std::{
     path::{Path, PathBuf},
-    sync::{Arc, Mutex},
+    sync::{Arc, Mutex, atomic::Ordering},
     time::Duration,
 };
 
@@ -162,7 +162,10 @@ impl House {
     /// For those who do not say which session they mean.
     pub(crate) fn usual(&self) -> Arc<Room> {
         let rooms = self.rooms();
-        let used = rooms.iter().find(|room| room.hub.has_session());
+        let is_used = |room: &&Arc<Room>| {
+            room.hub.has_session() && !room.hub.is_leaving.load(Ordering::Relaxed)
+        };
+        let used = rooms.iter().find(is_used);
         used.unwrap_or(&rooms[0]).clone()
     }
 

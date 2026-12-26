@@ -85,6 +85,8 @@ pub(crate) struct Hub {
     /// Asks for a cleanup before the next one is due.
     pub(crate) tidy: Notify,
     ids: AtomicU64,
+    /// The session is being left, so nobody new should come here.
+    pub(crate) is_leaving: AtomicBool,
 }
 
 impl Hub {
@@ -127,6 +129,7 @@ impl Hub {
             look: Notify::new(),
             tidy: Notify::new(),
             ids: AtomicU64::new(1),
+            is_leaving: AtomicBool::new(false),
         });
         if let Some(enrolment) = enrolment {
             hub.activate(enrolment)?;
