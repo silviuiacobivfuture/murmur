@@ -19,7 +19,7 @@ fn create(name: &str, another: bool) -> Request {
 }
 
 /// A client that stays with one session.
-async fn with(machine: &Machine, session: &str) -> Client {
+pub async fn with(machine: &Machine, session: &str) -> Client {
     let mut client = machine.client().await;
     let session = session.into();
     client.request(&Request::Select { session }).await.unwrap();

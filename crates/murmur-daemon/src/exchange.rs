@@ -22,6 +22,7 @@ use crate::{
     guard::{StoredPin, stored_pin},
     host::{hear, say},
     hub::{Hub, lock, now, trusted},
+    inbox,
     link::GOODBYE,
     relay::{Known, next_batch},
     shared::{self, MAX_AHEAD, PASSWORD, PIN, Stamped, Verdict},
@@ -221,6 +222,7 @@ pub(crate) async fn receive_changes(
             }
             PeerMessage::Facts(facts) => {
                 hub.fleet.heard(peer.id, &facts);
+                inbox::heard(hub, peer.id);
                 hub.changed();
             }
             PeerMessage::Hello { .. } => return Err(NetError::Incompatible.into()),

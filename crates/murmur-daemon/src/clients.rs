@@ -13,6 +13,7 @@ use crate::{
     handover::{Handed, next_request, wait, write},
     house::{House, Room, instance},
     hub::Hub,
+    inbox::{self, Pile},
     requests::{After, handle},
 };
 
@@ -216,13 +217,13 @@ fn place_for(
 }
 
 /// The sessions that are not shown, for example to see what waits there.
-fn others(house: &House, hub: &Hub) -> Vec<SessionInfo> {
-    let mut all = match house.rooms().len() {
-        0 | 1 => Vec::new(),
-        _ => house.sessions(hub),
-    };
+fn others(house: &House, hub: &Hub) -> (Vec<SessionInfo>, Vec<Pile>) {
+    if house.rooms().len() < 2 {
+        return Default::default();
+    }
+    let mut all = house.sessions(hub);
     all.retain(|session| !session.is_shown);
-    all
+    (all, inbox::elsewhere(house, hub))
 }
 
 async fn stream_activity(
