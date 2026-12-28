@@ -2,13 +2,13 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use murmur_core::Label;
+use murmur_core::{Label, MachineId, Timestamp};
 use murmur_proto::{
     Ask, Choice, Closed, Dialog, DialogReply, EntryId, Event, Item, MAX_CHOICES, MAX_DETAIL,
     MAX_DIALOG, MAX_OFFERS, MAX_PICK, Pick, encode,
 };
 
-use crate::{DialogError, Engine, EngineError};
+use crate::{DialogError, Engine, EngineError, members::Moment};
 
 /// Open dialogs of one agent. A stuck one must not flood the Human.
 const MAX_OPEN: usize = 20;
@@ -22,37 +22,89 @@ pub(crate) struct Dialogs {
 #[derive(Debug, Default)]
 struct Known {
     /// Only while it is open. An answer can arrive before it.
-    dialog: Option<Dialog>,
+    open: Option<Open>,
     /// Those that fit, in the order in which they arrived here.
-    answers: Vec<(EntryId, DialogReply)>,
+    answers: Vec<Said>,
     end: Option<Closed>,
+}
+
+#[derive(Debug)]
+struct Open {
+    dialog: Dialog,
+    came: Came,
+}
+
+/// An answer.
+#[derive(Debug)]
+struct Said {
+    id: EntryId,
+    reply: DialogReply,
+    came: Came,
+}
+
+/// When an entry was signed, and when it arrived here.
+#[derive(Debug, Clone, Copy)]
+struct Came {
+    signed: Timestamp,
+    received: u64,
+}
+
+/// Who notes an entry, and when.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Here {
+    pub(crate) machine: MachineId,
+    pub(crate) received: u64,
+    /// The stored log is being read, by author and not as it arrived.
+    pub(crate) is_reading: bool,
 }
 
 impl Dialogs {
     /// Notes an entry that counts. `is_own` says whether its author belongs to
     /// the Human of this machine; anything else has no effect here.
     ///
-    /// - An answer may arrive before the dialog itself.
+    /// - **Nobody can answer what was not asked.** Otherwise a stolen machine
+    ///   could allow everything that is asked after it was removed. An answer is
+    ///   signed later than its dialog, see `Engine::answer_dialog`. The machine
+    ///   that asks decides, and nothing honest can arrive there earlier than its
+    ///   own dialog. Elsewhere an answer may overtake it, and waits for it.
     /// - `DialogClosed` counts only from the machine that wrote the dialog.
     /// - Several answers can arrive. The asking machine takes the first valid one
     ///   it gets, and `Closed::Murmur` tells the others which one that was.
-    pub(crate) fn learn(&mut self, id: EntryId, event: &Event, is_own: bool) {
+    pub(crate) fn learn(&mut self, at: Moment, event: &Event, is_own: bool, here: Here) {
         if !is_own {
             return;
         }
+        let (signed, author, sequence) = at;
+        let id = EntryId { author, sequence };
+        let came = Came {
+            signed,
+            received: here.received,
+        };
         match event {
             Event::Dialog(dialog) if check(&dialog.ask).is_ok() => {
                 let known = self.known.entry(id).or_default();
-                known.answers.retain(|(_, reply)| fits(&dialog.ask, reply));
+                let open = Open {
+                    dialog: dialog.clone(),
+                    came,
+                };
+                let is_first = id.author == here.machine && !here.is_reading;
+                known
+                    .answers
+                    .retain(|said| !is_first && open.takes(id, said, here));
                 if known.end.is_none() {
-                    known.dialog = Some(dialog.clone());
+                    known.open = Some(open);
                 }
             }
             Event::DialogAnswer { dialog, reply } => {
                 let known = self.known.entry(*dialog).or_default();
-                let asked = known.dialog.as_ref();
-                if known.end.is_none() && asked.is_none_or(|dialog| fits(&dialog.ask, reply)) {
-                    known.answers.push((id, reply.clone()));
+                let reply = reply.clone();
+                let said = Said { id, reply, came };
+                let open = known.open.as_ref();
+                if known.end.is_none() && open.is_none_or(|open| open.takes(*dialog, &said, here)) {
+                    known.answers.push(said);
+                    if here.is_reading {
+                        known.answers.sort_by_key(|said| said.came.received);
+                    }
                 }
             }
             Event::DialogClosed { dialog, how } if dialog.author == id.author => {
@@ -78,16 +130,26 @@ impl Dialogs {
         self.open_one(id).is_some()
     }
 
-    fn open_one(&self, id: EntryId) -> Option<(&Dialog, &[(EntryId, DialogReply)])> {
+    fn open_one(&self, id: EntryId) -> Option<(&Open, &[Said])> {
         let known = self.known.get(&id)?;
-        Some((known.dialog.as_ref()?, &known.answers))
+        Some((known.open.as_ref()?, &known.answers))
     }
 
-    fn open(&self) -> impl Iterator<Item = (EntryId, &Dialog, bool)> {
+    fn open(&self) -> impl Iterator<Item = (EntryId, &Dialog, &[Said])> {
         self.known.iter().filter_map(|(id, known)| {
-            let dialog = known.dialog.as_ref()?;
-            Some((*id, dialog, !known.answers.is_empty()))
+            let open = known.open.as_ref()?;
+            Some((*id, &open.dialog, known.answers.as_slice()))
         })
+    }
+}
+
+impl Open {
+    /// Whether this can be an answer to it.
+    fn takes(&self, id: EntryId, said: &Said, here: Here) -> bool {
+        let is_later = said.came.signed > self.came.signed;
+        // Its author can sign any time, but not choose when it arrives.
+        let is_early = id.author == here.machine && said.came.received < self.came.received;
+        is_later && !is_early && fits(&self.dialog.ask, &said.reply)
     }
 }
 
@@ -167,8 +229,8 @@ impl Engine {
     /// oldest first.
     pub fn dialogs(&self) -> Vec<Item> {
         let open = self.dialogs.open();
-        let waiting = open.filter(|(id, _, is_answered)| {
-            !is_answered && self.members.contains(id.author) && self.is_same_human(id.author)
+        let waiting = open.filter(|(id, _, answers)| {
+            self.is_own_member(id.author) && self.first_valid(answers).is_none()
         });
         // One that cannot be read now is shown again later.
         self.items(waiting.map(|(id, ..)| id).collect())
@@ -185,23 +247,33 @@ impl Engine {
         reply: DialogReply,
         now: u64,
     ) -> Result<(), EngineError> {
-        match self.dialogs.open_one(dialog) {
-            Some((open, [])) if self.members.contains(dialog.author) => {
-                if !fits(&open.ask, &reply) {
-                    return Err(DialogError::Invalid.into());
-                }
-            }
-            _ => return Err(DialogError::Closed.into()),
+        let open = self.dialogs.open_one(dialog);
+        let open = open.filter(|(_, answers)| {
+            self.members.contains(dialog.author) && self.first_valid(answers).is_none()
+        });
+        let (open, _) = open.ok_or(DialogError::Closed)?;
+        if !fits(&open.dialog.ask, &reply) {
+            return Err(DialogError::Invalid.into());
         }
-        self.record(Event::DialogAnswer { dialog, reply }, now)?;
+        // Also if the clock of the machine that asks is far ahead.
+        let asked = open.came.signed;
+        self.record_over(Some(asked), Event::DialogAnswer { dialog, reply }, now)?;
         Ok(())
+    }
+
+    /// The first answer of a machine that is still one of this Human's. One that
+    /// was removed has no say any more, whenever it answered.
+    fn first_valid<'a>(&self, answers: &'a [Said]) -> Option<&'a Said> {
+        let mut answers = answers.iter();
+        answers.find(|said| self.is_own_member(said.id.author))
     }
 
     /// For a dialog of this machine: the first valid answer that arrived, and
     /// its entry, for `Closed::Murmur`. Once it is closed, the one that counted.
     pub fn dialog_reply(&self, dialog: EntryId) -> Option<(EntryId, DialogReply)> {
         if let Some((_, answers)) = self.dialogs.open_one(dialog) {
-            return answers.first().cloned();
+            let first = self.first_valid(answers);
+            return first.map(|said| (said.id, said.reply.clone()));
         }
         let Some(Closed::Murmur(answer)) = self.dialog_end(dialog) else {
             return None;
@@ -216,7 +288,7 @@ impl Engine {
     /// more counts as cancelled.
     pub fn dialog_end(&self, dialog: EntryId) -> Option<Closed> {
         match self.dialogs.known.get(&dialog) {
-            Some(known) if known.dialog.is_some() => None,
+            Some(known) if known.open.is_some() => None,
             Some(known) => known.end.or(Some(Closed::Cancelled)),
             None => Some(Closed::Cancelled),
         }

@@ -30,6 +30,8 @@ mod start;
 #[cfg(unix)]
 mod start_asleep;
 mod steering;
+#[cfg(unix)]
+mod stolen;
 mod storage;
 mod takeover;
 mod takeover_attacks;

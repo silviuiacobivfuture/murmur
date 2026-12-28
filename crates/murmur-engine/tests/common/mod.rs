@@ -159,12 +159,23 @@ pub fn members(engine: &Engine, team: &str) -> Vec<String> {
 
 /// An entry as `seed`'s machine would write it, whatever it claims.
 pub fn forge(seed: u8, sequence: u64, millis: u64, event: &Event) -> Entry {
-    use Event::{ClipFiles, ClipText, Decision, Message, Progress, Reason};
+    use Event::{
+        ClipFiles, ClipText, Decision, Dialog, DialogAnswer, DialogClosed, Message, Progress,
+        Reason,
+    };
     let key = key(seed);
     let body = encode(event).unwrap();
     let passing = matches!(
         event,
-        Message(_) | Progress { .. } | Decision { .. } | Reason { .. } | ClipText(_) | ClipFiles(_)
+        Message(_)
+            | Progress { .. }
+            | Decision { .. }
+            | Reason { .. }
+            | ClipText(_)
+            | ClipFiles(_)
+            | Dialog(_)
+            | DialogAnswer { .. }
+            | DialogClosed { .. }
     );
     let mut entry = Entry {
         author: key.id(),

@@ -9,7 +9,7 @@ use crate::{
     Engine, EngineError,
     answers::Answers,
     conversation::Talks,
-    dialogs::Dialogs,
+    dialogs::{Dialogs, Here},
     history::{Bucket, History, Weight},
     log::id_of,
     members::Members,
@@ -164,7 +164,9 @@ impl Engine {
         match event {
             Event::Message(message) => {
                 let given_up = self.members.is_removed(message.machine);
-                self.messages.add(id, message.clone(), received, given_up);
+                let is_here = message.machine == self.id();
+                self.messages
+                    .add(id, at, message.clone(), received, given_up, is_here);
             }
             Event::Progress { message, state } => {
                 if !self.is_gone(*message) {
@@ -174,7 +176,8 @@ impl Engine {
             Event::Decision { message, allow } => {
                 if !self.is_gone(*message) {
                     let human = self.human_of(id.author);
-                    self.messages.decide(*message, human, moment, *allow);
+                    self.messages
+                        .decide(*message, human, moment, received, *allow);
                 }
             }
             Event::MachineJoined { machine, name } => {
@@ -241,7 +244,12 @@ impl Engine {
             }
             Event::Dialog(_) | Event::DialogAnswer { .. } | Event::DialogClosed { .. } => {
                 let is_own = self.is_own_word(id.author);
-                self.dialogs.learn(id, event, is_own);
+                let here = Here {
+                    machine: self.id(),
+                    received,
+                    is_reading: self.read.is_some(),
+                };
+                self.dialogs.learn(moment, event, is_own, here);
             }
             Event::ClipText(_)
             | Event::ClipFiles(_)

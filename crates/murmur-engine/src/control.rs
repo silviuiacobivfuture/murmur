@@ -101,7 +101,9 @@ impl Engine {
         if open.is_some_and(|open| open.machine == own) {
             return self.settle(message, allow, now);
         }
-        self.record(Event::Decision { message, allow }, now)?;
+        // Also if the clock of the machine that wrote it is far ahead.
+        let written = self.messages.written(message);
+        self.record_over(written, Event::Decision { message, allow }, now)?;
         Ok(())
     }
 

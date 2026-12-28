@@ -6,7 +6,7 @@
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
-use murmur_core::{Clock, MachineId};
+use murmur_core::{Clock, MachineId, Timestamp};
 use murmur_proto::{Delivery, EntryId, HumanId, Message, Reason, Sender};
 
 use crate::members::Moment;
@@ -30,6 +30,9 @@ struct Tracked {
     receiver: MachineId,
     from_user: bool,
     hops: u8,
+    /// When it arrived, if this machine receives it.
+    here_since: Option<u64>,
+    written: Timestamp,
     reported: Delivery,
     given_up: bool,
 }
@@ -53,6 +56,13 @@ pub(crate) struct Known {
     together: bool,
 }
 
+#[derive(Debug)]
+struct Decided {
+    at: Moment,
+    received: u64,
+    allow: bool,
+}
+
 /// Holds only messages that still have a body, so it is as large as the history.
 #[derive(Debug, Default)]
 pub(crate) struct Messages {
@@ -61,9 +71,10 @@ pub(crate) struct Messages {
     tracked: HashMap<EntryId, Tracked>,
     /// Reports about messages that have not arrived here yet.
     early: BTreeMap<(EntryId, MachineId), Delivery>,
-    /// The earliest answer to each approval request by each Human. Only one of
-    /// them may decide, but the request can arrive after the answers.
-    decisions: BTreeMap<(EntryId, Option<HumanId>), (Moment, bool)>,
+    /// The answers to each approval request by each Human, one of each machine.
+    /// Only one Human may decide, but the request can arrive after the answers.
+    /// The earliest one counts.
+    decisions: BTreeMap<(EntryId, Option<HumanId>), Vec<Decided>>,
     /// By message, which often arrives just after its reason.
     reasons: BTreeMap<EntryId, Known>,
     questions: BTreeSet<EntryId>,
@@ -82,12 +93,26 @@ impl Messages {
         }
     }
 
-    pub(crate) fn add(&mut self, id: EntryId, message: Message, since: u64, given_up: bool) {
+    /// `is_here`: this machine receives it, and so decides who may answer.
+    pub(crate) fn add(
+        &mut self,
+        id: EntryId,
+        written: Timestamp,
+        message: Message,
+        since: u64,
+        given_up: bool,
+        is_here: bool,
+    ) {
+        if is_here {
+            self.drop_early_decisions(id, since);
+        }
         let early = self.early.remove(&(id, message.machine));
         let tracked = Tracked {
             receiver: message.machine,
             from_user: message.from == Sender::User,
             hops: message.hops,
+            here_since: is_here.then_some(since),
+            written,
             reported: early.unwrap_or(Delivery::Queued),
             given_up,
         };
@@ -99,6 +124,26 @@ impl Messages {
             self.new_tasks.push(id);
         }
         self.tracked.insert(id, tracked);
+    }
+
+    /// This machine asks the Human, so nothing honest answers before it has the
+    /// message. A stolen machine could otherwise allow messages that are written
+    /// after it was removed. The stored log is not read in the order in which it
+    /// arrived, but says when that was.
+    fn drop_early_decisions(&mut self, message: EntryId, since: u64) {
+        let is_reading = self.reading;
+        let known = self.decisions.range((message, None)..);
+        let known = known.map(|(key, _)| *key);
+        let about: Vec<_> = known.take_while(|(about, _)| *about == message).collect();
+        for key in about {
+            let Some(decided) = self.decisions.get_mut(&key) else {
+                continue;
+            };
+            decided.retain(|one| is_reading && one.received >= since);
+            if decided.is_empty() {
+                self.decisions.remove(&key);
+            }
+        }
     }
 
     pub(crate) fn report(&mut self, author: MachineId, id: EntryId, state: Delivery) {
@@ -259,18 +304,48 @@ impl Messages {
         self.tracked.get(&message).is_some_and(|m| m.from_user)
     }
 
-    pub(crate) fn decide(&mut self, id: EntryId, human: Option<HumanId>, at: Moment, allow: bool) {
-        let is_early = !self.tracked.contains_key(&id);
-        if is_early && !self.reading && self.decisions.len() >= MAX_EARLY {
+    pub(crate) fn decide(
+        &mut self,
+        id: EntryId,
+        human: Option<HumanId>,
+        at: Moment,
+        received: u64,
+        allow: bool,
+    ) {
+        let tracked = self.tracked.get(&id);
+        if tracked.is_none() && !self.reading && self.decisions.len() >= MAX_EARLY {
             return;
         }
-        let decision = self.decisions.entry((id, human)).or_insert((at, allow));
-        if at < decision.0 {
-            *decision = (at, allow);
+        // See `drop_early_decisions`.
+        let since = tracked.and_then(|message| message.here_since);
+        if self.reading && since.is_some_and(|since| received < since) {
+            return;
+        }
+        let decided = Decided {
+            at,
+            received,
+            allow,
+        };
+        let all = self.decisions.entry((id, human)).or_default();
+        let (_, author, _) = at;
+        match all.iter_mut().find(|one| one.at.1 == author) {
+            Some(held) if held.at <= at => {}
+            Some(held) => *held = decided,
+            None => all.push(decided),
         }
     }
 
+    /// Elsewhere than where the message is, answers can overtake it. One that is
+    /// older than the message itself does not count there either, or the Human
+    /// could not answer there any more.
     pub(crate) fn decision(&self, id: EntryId, human: Option<HumanId>) -> Option<bool> {
-        self.decisions.get(&(id, human)).map(|(_, allow)| *allow)
+        let message = self.tracked.get(&id)?;
+        let is_later = |one: &&Decided| message.here_since.is_some() || one.at.0 > message.written;
+        let all = self.decisions.get(&(id, human))?.iter().filter(is_later);
+        all.min_by_key(|one| one.at).map(|one| one.allow)
+    }
+
+    pub(crate) fn written(&self, id: EntryId) -> Option<Timestamp> {
+        self.tracked.get(&id).map(|message| message.written)
     }
 }

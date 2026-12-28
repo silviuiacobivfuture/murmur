@@ -372,6 +372,12 @@ mechanism.
 - The question also shows in the terminal, and the first answer counts. If that
   was the terminal, others see only that it was answered there, not how.
 - The asking machine decides which answer was first, and `DialogClosed` names it.
+- Nobody can answer in advance: an answer that is there before its dialog is dropped by
+  the asking machine. Only on the way to others can it overtake the dialog. When it is
+  used, its author must still be one of the Human's machines. The same goes for messages
+  that wait for approval.
+- **Limit.** A machine of the Human with a changed murmur can allow a permission without
+  the PIN as long as it is in the session, since only its own murmur asks for that.
 - It is closed as cancelled when the hook goes away: the turn, the Claude or its
   terminal ended. After a restart of the daemon, a hook has a minute to come back
   with its key.
