@@ -25,6 +25,7 @@ fn session(name: &str, owner: Option<&str>, is_own: bool) -> SessionInfo {
         owner: owner.map(label),
         is_own,
         is_shown: is_own,
+        has_page: false,
         machines: 3,
         online: 2,
         waiting: usize::from(!is_own),

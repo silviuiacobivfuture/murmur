@@ -177,7 +177,11 @@ shows no session, only where the page is now, and lets paired phones through.
   choice (`RoleFacts::under`). A new choice therefore counts at once, and the page
   stays where it was until the new machine has it.
 - **The page's session** is the one where the choice was made. Its PIN protects the
-  page. If there are several, own ones come first, then the lowest ID.
+  page. If there are several, own ones come first, then the lowest ID. The machine
+  notes which one it is (`web/room.rs`). Once that one has a PIN, no other session
+  gets the page before it was turned off with this PIN and then turned on in the
+  other one. A session with a PIN that was never noted gets it only if none was. Two
+  machines can therefore have pages in different sessions, each with its own PIN.
 - **When the page is on.** The machine that creates a session becomes the main one
   and serves the page at once. Not if it is in another session, which the page
   would show as well without its PIN. An update turns no page on: without a choice,

@@ -20,6 +20,7 @@ fn sessions(shown: &str) -> Vec<SessionInfo> {
         owner: Some(owner.parse().unwrap()),
         is_own: owner == "dan",
         is_shown: id == shown,
+        has_page: false,
         machines: 3,
         online: 2,
         waiting,

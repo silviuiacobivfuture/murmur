@@ -198,7 +198,7 @@ impl Owners {
         Ok(done())
     }
 
-    /// All sessions share the page, which belongs to the first one. So what the
+    /// All sessions share the page, which belongs to one of them. So what the
     /// daemon itself does not protect needs the PIN of that one, whichever
     /// session is meant. The PIN of another one is no way around it.
     pub async fn check_page(
@@ -207,20 +207,20 @@ impl Owners {
         status: &Status,
         paired: &Paired,
     ) -> Result<(), WebError> {
-        let first = status.sessions.first().filter(|one| !one.is_shown);
-        let Some(first) = first else {
+        let home = status.sessions.iter().find(|one| one.has_page);
+        let Some(home) = home.filter(|one| !one.is_shown) else {
             return match status.pin_set && daemon.open.is_none() {
                 true => Err(WebError::Locked),
                 false => Ok(()),
             };
         };
-        let home = Daemon {
-            session: Some(first.id.clone()),
+        let there = Daemon {
+            session: Some(home.id.clone()),
             open: None,
             ..daemon.clone()
         };
-        if home.status().await?.pin_set && self.unlocked.find(&home, paired).is_none() {
-            return Err(WebError::Elsewhere(first.name.clone()));
+        if there.status().await?.pin_set && self.unlocked.find(&there, paired).is_none() {
+            return Err(WebError::Elsewhere(home.name.clone()));
         }
         Ok(())
     }

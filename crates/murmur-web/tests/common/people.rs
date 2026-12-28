@@ -21,6 +21,7 @@ fn sessions(shown: &str) -> Vec<SessionInfo> {
         owner: Some(label(owner)),
         is_own: owner == "dan",
         is_shown: id == shown,
+        has_page: id == HOME,
         machines: 4,
         online: 3,
         waiting,

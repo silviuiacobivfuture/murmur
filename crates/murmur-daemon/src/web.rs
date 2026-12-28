@@ -1,6 +1,8 @@
 //! The web page of this machine, or the signpost in its place, and its paired
 //! phones. `main_role` decides which of them is shown.
 
+mod room;
+
 use std::{
     net::{Ipv4Addr, SocketAddr},
     sync::{Arc, OnceLock, Weak},
@@ -16,11 +18,12 @@ use crate::{
     fleet::Fleet,
     guard::stored_pin,
     house::House,
-    house::Room,
     hub::{Active, Hub, lock},
     main_role, phones,
     profile::{DOWNLOADS, PHONES, Profile, random},
 };
+
+pub(crate) use self::room::{Kept, claim, home, note, room};
 
 pub(crate) const PORT: u16 = 47_801;
 
@@ -213,38 +216,6 @@ pub(crate) async fn try_out(hub: &Hub) -> Result<Option<String>, DaemonError> {
     // Others are told of it, so it stays the same if the port was open.
     *lock(&hub.web.port) = address.port();
     Ok(Some(format!("http://{address}/")))
-}
-
-/// The page and its phones are kept with the session in which the Human chose
-/// the main machine, whose PIN protects them. Otherwise a session without one
-/// would be a way around it. If there are several, all machines take the same
-/// one. Without any it is the first that there is.
-pub(crate) fn room(house: &House) -> Arc<Room> {
-    let chosen = house.rooms().into_iter().filter_map(|room| {
-        let order = room.hub.with(|active| {
-            let engine = &active.engine;
-            let is_here = engine.is_member(engine.id()) && engine.main_chosen().is_some();
-            let order = (engine.is_foreign_session(), active.enrolment.session);
-            Ok::<_, DaemonError>(is_here.then_some(order))
-        });
-        Some((order.ok()??, room))
-    });
-    let first = chosen.min_by_key(|(order, _)| *order);
-    first.map_or_else(|| house.usual(), |(_, room)| room)
-}
-
-/// The hub of that session, if whoever is in the session of `hub` may change
-/// the page.
-pub(crate) fn home(house: &House, hub: &Hub) -> Result<Arc<Hub>, DaemonError> {
-    if !hub.has_session() {
-        return Err(DaemonError::NoSession);
-    }
-    let home = room(house).hub.clone();
-    if !std::ptr::eq(Arc::as_ptr(&home), hub) && home.has_session() && has_pin(&home)? {
-        let (_, name) = home.session().ok_or(DaemonError::NoSession)?;
-        return Err(DaemonError::PageElsewhere(name));
-    }
-    Ok(home)
 }
 
 pub(crate) fn has_pin(hub: &Hub) -> Result<bool, DaemonError> {
