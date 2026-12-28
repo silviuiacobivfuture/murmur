@@ -9,7 +9,7 @@ use super::Subject;
 use crate::text::one_line;
 
 const MAX_NAME: usize = 60;
-const MAX_PREVIEW: usize = 200;
+pub(super) const MAX_PREVIEW: usize = 200;
 /// Without it, a question looks like a message that has already arrived.
 fn how_to_answer(popups: Popups) -> &'static str {
     match popups {
@@ -22,7 +22,7 @@ fn how_to_answer(popups: Popups) -> &'static str {
 pub(crate) struct Notice {
     pub title: String,
     pub body: String,
-    /// Set if the Human can answer it here with yes or no.
+    /// What it asks, so that it can be withdrawn. Some can be answered here.
     pub approval: Option<Subject>,
     /// An agent waits for the Human.
     pub asks: bool,
@@ -80,7 +80,7 @@ impl Titles {
     }
 
     /// The title, or the name if there is none.
-    fn of<'a>(&'a self, address: &'a Address) -> &'a str {
+    pub fn of<'a>(&'a self, address: &'a Address) -> &'a str {
         self.titles
             .get(address)
             .map_or(address.agent.as_str(), String::as_str)
