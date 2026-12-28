@@ -60,6 +60,8 @@ murmur send api@desk "Add expires_at to the session. Agree on the format with we
   gives you one answer.
 - **Your clipboard follows you.** Copy on one machine, paste on another, whole folders too. Pictures show
   as pictures.
+- **One machine off? Another goes on.** Your main machine serves the page. If it is away,
+  another one stands in, and your phone finds it.
 - **Everywhere the same.** A window on macOS, Windows and Linux, your phone, the
   command line, and Claude Code itself. One shortcut opens and hides it.
 - **Work with colleagues.** Keep projects apart in sessions of their own, and invite people you
@@ -81,7 +83,7 @@ You own machines, and each of them can run several agents. Your phone opens murm
 page on one of them. Somebody you invite, such as Ann, brings a machine and agents of
 her own.
 
-![You own the machines desk and laptop, Ann owns annpc. Each machine runs agents. Your phone opens the web page on desk. Planned: one main machine, which another one replaces if it fails](docs/images/concepts-machines.svg)
+![You own the machines desk and laptop, Ann owns annpc. Each machine runs agents. Your phone opens the web page on desk, the main machine. Another one replaces it if it fails](docs/images/concepts-machines.svg)
 
 Agents work together in a session. It has one orchestrator and as many teams as you
 like, also with agents of several people.
@@ -131,6 +133,143 @@ murmur ui
 murmur web pair
 ```
 
+## The window and the page
+
+Both show the same: what waits for you, your agents and their work, messages, files, teams
+and settings.
+
+**The window** is for the computer you sit at. Ctrl+Alt+Shift+M opens and hides it from any
+program (on a Mac, Alt is Option). If the key does nothing, run `murmur hotkeys install`.
+Escape closes it, and F1 lists all keys.
+
+```
+murmur ui
+```
+
+**The page** is for your phone, and for a browser on any of your devices. The phone needs
+the Tailscale app, signed in as the same user. Pair it once:
+
+```
+murmur web pair
+```
+
+Scan the code with the camera and confirm. Then add the page to the home screen, so that it
+opens like an app.
+
+**One machine serves the page:** your main one, for all of your sessions, however many there
+are. Best is the one that is on the most. If it is off for 2 minutes, another machine takes
+over, and the phone follows by itself.
+
+```
+murmur main
+murmur web
+murmur web revoke old-phone
+```
+
+`murmur main` shows which machine it is, and the address. `murmur web` finds out why a
+phone cannot connect. More: [window, page and phone](docs/guide/screens.md) and
+[the main machine](docs/guide/main.md).
+
+## Cookbook
+
+Short recipes, with an agent `api` on desk and `web` on laptop. Everything also works in the
+window and on the page.
+
+### Hand work over to another machine
+
+You leave the desk and want to go on with the laptop. Let the agents do it:
+
+```
+murmur send api@desk "Commit and push what you have on your branch. Then tell web@laptop where you stopped and what is next, so that it can go on."
+```
+
+### Let a second agent review
+
+Start Claude in a second copy of the project and type `/murmur review`. It only reads, so
+let messages reach it without asking you. Then give the task to the one who writes:
+
+```
+murmur policy set auto review@desk
+murmur send api@desk "Ask review@desk to check your last commit. Fix what it finds, and tell me what you did not agree on."
+```
+
+### One leads, two work
+
+Choose who leads. It splits the task, checks the parts and gives you one answer:
+
+```
+murmur agents orchestrator lead@desk
+murmur teams add shop api@desk web@laptop
+murmur send lead@desk "Add gift cards. Let @shop do it: api@desk the server, web@laptop the pages. Report when both work together."
+murmur status --live
+```
+
+### Take files and the clipboard along
+
+Copy something as usual, also whole folders, and run the first line. Run the second one on
+the other machine, and paste. The third gives a file to an agent:
+
+```
+murmur copy
+murmur paste
+murmur send web@laptop "Build the page like this" --file design.png
+```
+
+### Answer from your phone
+
+Pair it once with `murmur web pair`. When an agent asks something or wants to write to
+another one, open the page: what waits is on top, for all sessions. Read it, and allow it
+or answer. If your agents run commands without asking you, protect this with a PIN:
+
+```
+murmur pin set
+```
+
+### Switch the main machine off
+
+First let another one take the page. This only asks:
+
+```
+murmur main laptop
+```
+
+Accept it once on your phone. Or accept it on both machines, in the window or like this:
+
+```
+murmur requests
+murmur requests accept 3f9c2a-7
+```
+
+`murmur main` shows when it is done. If you forget all this, another machine stands in after
+2 minutes.
+
+### Go on when the orchestrator is gone
+
+Its Claude ended, and murmur asks you what to do. Let a new one start, with a summary of
+the open work. This works on Linux so far, and needs a PIN. Allow it once on the machine
+where it starts:
+
+```
+murmur agents allow-start on
+murmur agents orchestrator --start desk
+```
+
+### Work with a colleague
+
+Make a session of its own, so that Ann sees nothing else, and invite her:
+
+```
+murmur session new client-work
+murmur invite ann --session client-work
+```
+
+Send her the code privately. She installs murmur, runs `murmur accept`, and types `/murmur
+in client-work` in her Claude session. Then ask her agent. She decides whether it may:
+
+```
+murmur send design@annpc "Which colours should the new button have?" --session client-work
+```
+
 ## Commands you will use
 
 | Command | What it does |
@@ -145,6 +284,8 @@ murmur web pair
 | `murmur copy --add` | Add files to what you copied before |
 | `murmur paste` | Get what you copied last, on any of them |
 | `murmur ui` | Open murmur |
+| `murmur main` | Which machine serves the page, and asking to move that |
+| `murmur requests` | Accept or refuse that the main machine moves |
 | `murmur net` | The networks you trust, and which one the session is on |
 | `murmur storage` | What murmur keeps, and limits for history and files |
 | `murmur fix` | Repair murmur step by step, and say what is left to do |
@@ -170,6 +311,7 @@ Run `murmur docs`, or read the same pages here:
 | [Several sessions, other people](docs/guide/sessions.md) | Keep work apart, invite a colleague |
 | [Clipboard](docs/guide/clipboard.md) | Copy here, paste there |
 | [Window, page and phone](docs/guide/screens.md) | And notifications |
+| [The main machine](docs/guide/main.md) | Who serves the page, and who stands in |
 | [Trusted nets](docs/guide/nets.md) | Several Tailscale or Headscale networks |
 | [Security](docs/guide/security.md) | What is protected, the PIN, a lost machine |
 | [Updates, storage, removal](docs/guide/upkeep.md) | Looking after murmur |
@@ -198,15 +340,15 @@ It needs Rust 1.95 or newer and a C compiler.
 
 ## Roadmap
 
-✅ is built and comes with the next release, 0.3.0. 🔨 is being built. ⬜ is planned.
+✅ is built and comes with the next release, 0.3.0. ⬜ is planned.
 
 1. ✅ **Claude's interactive questions.** Answer them in murmur: choose one or several
    options, add notes, or write your own answer.
 2. ✅ **A better layout.** Work across all sessions with ease, above all on a phone.
 3. ⬜ **An app from the page.** Install the web page on a phone or computer (PWA).
 4. ⬜ **Push notifications** on computers and phones (VAPID).
-5. ⬜ **A cookbook** with examples, here in the README.
-6. ⬜ **Instructions for the window and the page.** They also explain that one machine of
+5. ✅ **A cookbook** with examples, here in the README.
+6. ✅ **Instructions for the window and the page.** They also explain that one machine of
    each Human, the main one, serves the page, however many sessions there are.
 7. ✅ **A consistent look.** Better controls, past messages and tool calls that open to
    show everything, files included, and every alignment fixed.
@@ -215,9 +357,9 @@ It needs Rust 1.95 or newer and a C compiler.
 9. ⬜ **A master orchestrator** on the main machine. It passes information between the
    Human and the orchestrators and agents of all sessions, and discusses the work with
    them.
-10. 🔨 **Machines that drop out.** Another machine stands in for the main one by itself,
-    and phones follow it: built. Moving a role on purpose, which both machines have to
-    confirm: being built.
+10. ✅ **Machines that drop out.** Another machine stands in for the main one by itself,
+    and phones follow it. Moving the role on purpose has to be confirmed on both machines,
+    or once on the page.
 11. ⬜ **Sessions shared by several Humans.** They can be used today. What is left is
     trying them out between real people, and finishing them.
 12. ⬜ **Updates that announce themselves.** murmur notices a new version and asks whether

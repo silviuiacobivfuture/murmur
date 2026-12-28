@@ -3,7 +3,7 @@
 use murmur_core::Label;
 use murmur_proto::{Request, SessionInfo, Status};
 
-use super::{NO_SESSION, Outcome, perform, setup, welcome};
+use super::{NO_SESSION, Outcome, perform, roles, setup, welcome};
 use crate::{
     Env, args,
     daemon::Daemon,
@@ -33,6 +33,7 @@ pub async fn run(env: &mut Env, command: Option<args::Session>) -> Outcome {
             let status = daemon.status().await?;
             welcome::show(env, status)
         }
+        args::Session::Home { machine } => roles::home(env, machine).await,
         args::Session::Password { password_stdin } => password(env, password_stdin).await,
     }
 }

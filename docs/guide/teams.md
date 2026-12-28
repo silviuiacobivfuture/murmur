@@ -78,6 +78,32 @@ What happens then:
         one answer to you
 ```
 
+## If the orchestrator is gone
+
+When it ended, or its machine is off for 2 minutes, murmur asks you what to do. No other
+agent takes its place by itself. You can choose another one, wait for the old one, or start
+a new one:
+
+```
+murmur agents orchestrator review@desk
+murmur agents orchestrator --wait
+murmur agents orchestrator --start laptop
+```
+
+`--start` opens a new Claude on that machine, in the background. It gets a summary of the
+open work and leads once it has reported in. It does not know the old conversation. Without
+a name, it starts at the session's home: see `murmur docs main`.
+
+This needs a few things first:
+
+- Linux with systemd on the machine where it starts, and Claude Code logged in there.
+- A PIN in the session: `murmur pin set`.
+- Your permission, once on that machine: `murmur agents allow-start on`.
+
+Such a Claude uses your Claude plan, as any other does. When it wants to use a tool that
+your settings in Claude Code do not allow, it asks you in murmur. `murmur agents allow-start`
+without `on` lists your machines, and the folders where it can start.
+
 ## Good to know
 
 - Say what done means. Agents pass that on to the others.

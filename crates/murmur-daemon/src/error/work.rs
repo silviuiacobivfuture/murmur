@@ -27,7 +27,7 @@ impl WorkError {
                 "work.outdated",
                 format!("murmur on {name} is too old for this"),
                 "it cannot show what its agents do",
-                "run `murmur update --all`",
+                "run `murmur update --everywhere`",
             ),
             Self::Missing => (
                 "work.missing",

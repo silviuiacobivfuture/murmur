@@ -62,9 +62,12 @@ No client reads the store or opens a peer connection itself.
   by the same tailnet user. Other machines, such as tagged ones, join with
   `murmur join --through <address>`, and learn the name only after proving the
   password.
-- An optional PIN protects actions only the Human may take: approving, changing
-  policies, writing as the Human, removing machines, changing the password and
-  pairing phones. It applies on every machine and unlocks one connection at a
+- An optional PIN protects actions only the Human may take: approving, allowing a
+  tool, changing policies, writing as the Human, removing machines, changing the
+  password, pairing phones, and looking at the work of an agent. It also stands
+  before asking to move a role, accepting or withdrawing that, the order of those
+  who stand in, and starting an orchestrator, waiting for one or allowing the start.
+  Denying and refusing need none. It applies on every machine and unlocks one connection at a
   time; a new PIN locks them all again. `murmur pin reset` replaces a forgotten
   one, with the session password. It stops agents that use murmur's commands from
   acting as the Human, but a program can still pose as an agent of its own machine,
@@ -127,9 +130,6 @@ The Human decides with the reason in view, from any machine and interface.
 
 ## Roles
 
-*In progress: these sections up to "The work of an agent" describe what is being
-built. Until a part is there, asking for it answers `murmur.unfinished`.*
-
 Some things can be done by only one machine or agent at a time.
 
 | Concept | What it is | Who changes it | Where it is kept |
@@ -171,6 +171,8 @@ shows no session, only where the page is now, and lets paired phones through.
   what the others say: whether they can serve, whether they do, and for which
   choice (`RoleFacts::under`). A new choice therefore counts at once, and the page
   stays where it was until the new machine has it.
+- **A machine that left** is still named by the last choice. So whoever reads
+  `main_choice` also checks that it is a member.
 - **The page's session** is the one where the choice was made. Its PIN protects the
   page. If there are several, own ones come first, then the lowest ID.
 - **When the page is on.** The machine that creates a session becomes the main one
@@ -231,8 +233,10 @@ Claude is the new one. With that key, its `SessionStart` hook fetches the handov
 and only then does it lead. If that fails or takes 90 seconds, the Claude is ended
 and nobody new leads.
 
-The handover comes from the log of that machine and marks what agents wrote. A hook
-can give Claude at most 10,000 characters, so it has at most 7,000 bytes. The old
+The handover comes from the log of that machine and marks what agents wrote. It is
+made before the new one is chosen, as it tells what the old one was doing. Claude Code
+moves text of a hook with more than 10,000 characters to a file, so it has at most
+7,000 bytes. The old
 conversation stays where it was. The old orchestrator is told in the Human's name
 that it does not lead any more, once it is there again.
 
@@ -280,7 +284,9 @@ counts as accepting**, also not when the holder gives a role away.
 1. `AskRole` writes `RoleAsked` with the role, its holder and the receiver. All
    machines must be connected. Both show the request, with a colour of its own.
 2. The Human accepts it **on both**, in the window or a terminal. One answer on
-   the page or a phone counts for both, so a phone is always enough.
+   the page or a phone counts for both, so a phone is always enough. `murmur
+   requests accept` therefore wants a terminal with a person at it: it refuses
+   inside Claude Code, with `--json` and without a terminal, and has no `--yes`.
 3. The holder judges. It writes the choice, and closes the request with
    `RoleClosed` once the receiver reports in. After 60 seconds of silence it
    failed, and nothing moved.
@@ -296,9 +302,12 @@ counts as accepting**, also not when the holder gives a role away.
   that the machine that signed it serves the page. To move the main machine, that
   is the holder itself. If the main machine is back while another one stands in
   and should stay, it is that one, so that a phone is enough here too.
+- **A no is final.** It also counts if the same side accepted before.
 - **When it is over.** Whatever ends a request wins over a late answer, and it
   stays over. This includes those that were open when the holder started or
-  slept, and those that arrive a day after they were signed.
+  slept, and those that arrive a day after they were signed. `Asked::moved` says who
+  got the role after a request. One that names a machine which was removed is gone
+  without a `RoleClosed`, since nobody is left to write it.
 - **What the page is.** The daemon knows it from the pass that it gave to its
   page. A request cannot claim it.
 - **PIN.** Needed to ask, accept and cancel, and not to refuse. Nothing inside
@@ -617,9 +626,13 @@ in the browser.
   here. The window and the page show the last visit and point to that command.
 - Not offered: creating, joining or leaving a session, its password, and resetting
   the PIN. They decide who belongs to the session.
-- If a PIN is set, the page asks for it before it removes machines, pairs or removes
-  devices, turns itself off or changes storage limits. Everything else is what a
-  paired device is for.
+- If a PIN is set, the page asks for it before it removes machines or people, invites
+  somebody, changes a name of the Human or the nets, pairs or removes devices, turns
+  itself off or changes storage limits. The same goes for allowing a tool
+  (`/api/dialog`), the work of an agent (`/api/work`, `/api/block`), starting an
+  orchestrator or allowing that, and roles: asking to move one, accepting,
+  withdrawing, and the order. Denying a tool and refusing a role need none.
+  Everything else is what a paired device is for.
 
 ## Files and pictures
 

@@ -4,7 +4,7 @@ use std::path::PathBuf;
 
 use clap::{ArgGroup, Args, Subcommand};
 
-use super::{Limit, POLICIES, Yes};
+use super::{ALLOW_START, Limit, Orchestrator, POLICIES, Switch, Yes};
 
 /// A PIN is always typed on a terminal, so none of these takes one.
 #[derive(Debug, Clone, Copy, Subcommand)]
@@ -107,10 +107,13 @@ pub struct Target {
 pub enum Agents {
     /// Show agents and what they are working on
     List,
-    /// Choose the one agent that coordinates the others
-    Orchestrator {
-        #[arg(value_name = "AGENT@MACHINE")]
-        agent: String,
+    /// Choose the one agent that coordinates the others, or start a new one
+    Orchestrator(Orchestrator),
+    /// Whether your other machines may start a Claude on this one
+    #[command(after_help = ALLOW_START)]
+    AllowStart {
+        /// Leave it out to see which machines allow it
+        allowed: Option<Switch>,
     },
     /// Start an agent's Claude again, in the same conversation
     ///

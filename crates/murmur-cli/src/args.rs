@@ -2,12 +2,14 @@
 //! in `commands`, its line in `commands::run` and its name in `help::GROUPS`.
 
 mod groups;
+mod roles;
 
 use std::path::PathBuf;
 
 use clap::{Args, Parser, Subcommand};
 
 pub use groups::*;
+pub use roles::*;
 
 #[derive(Debug, Parser)]
 #[command(
@@ -97,6 +99,12 @@ pub enum Command {
         #[command(subcommand)]
         command: Option<Questions>,
     },
+    /// Answer requests to move the main machine or a session's home
+    #[command(after_help = REQUESTS)]
+    Requests {
+        #[command(subcommand)]
+        command: Option<Requests>,
+    },
     /// Choose what happens when messages arrive for an agent
     #[command(after_help = POLICIES)]
     Policy {
@@ -113,6 +121,8 @@ pub enum Command {
         #[command(subcommand)]
         command: Option<Machines>,
     },
+    /// See which machine serves the page, move that, or choose who stands in
+    Main(Main),
     /// Choose the networks this session may use, and switch between them
     Net {
         #[command(subcommand)]
@@ -272,6 +282,12 @@ pub enum Session {
         name: String,
         #[command(flatten)]
         entry: Entry,
+    },
+    /// See where a new orchestrator of this session starts, or move that
+    #[command(after_help = HOME)]
+    Home {
+        /// Ask to make this machine the home; leave it out to see how things are
+        machine: Option<String>,
     },
     /// Change the password that new machines need
     Password {

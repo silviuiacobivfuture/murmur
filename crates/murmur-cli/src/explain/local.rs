@@ -9,6 +9,14 @@ const RESTART: &str = "Run `murmur service restart`.";
 
 pub(super) const ENTRIES: &[Explanation] = &[
     entry(
+        "cli.by_hand",
+        "Agents can ask murmur to move a role or to start a Claude. So only you can accept that, by hand.",
+        &[
+            "Type the command yourself in a terminal, outside Claude Code and without --json.",
+            "Or do it in the window of `murmur ui`, on the page, or on your phone.",
+        ],
+    ),
+    entry(
         "cli.declined",
         "You answered no to a confirmation, so murmur changed nothing.",
         &["Run the command again if you want the change. In scripts, add --yes."],

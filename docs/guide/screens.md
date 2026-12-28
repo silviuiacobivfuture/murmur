@@ -66,8 +66,8 @@ Scan the code with the camera and confirm. murmur waits and tells you when the p
 arrives, or what keeps it away. The code works once, for five minutes. Add
 the page to your home screen to open it like an app.
 
-The first machine of a session serves the page by itself. If it is off for two minutes,
-another one takes over. The phone finds that one and is let in without a new code. This
+One of your machines, the main one, serves the page for all of your sessions. If it is off
+for two minutes, another one takes over: see `murmur docs main`. The phone finds that one and is let in without a new code. This
 also works when you open the page while its machine is off, as long as the browser still
 has it. If the browser only shows its own error, open the address of another machine. The
 settings list them under "If this machine is off". Put one of them on your home screen
@@ -78,6 +78,8 @@ murmur web devices
 murmur web revoke my-phone
 murmur web disable
 ```
+
+`disable` turns the page off on all of your machines.
 
 A paired phone can write to your agents and approve messages. Remove a lost one at
 once with `revoke`. If the page does not open, see `murmur docs trouble`.

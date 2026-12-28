@@ -48,8 +48,6 @@ pub enum EngineError {
     /// The machine that should get a role has it.
     RoleHeld(Label),
     PhoneRemoved,
-    /// This version knows of it, but cannot do it yet.
-    Unfinished,
     Internal,
 }
 
@@ -106,7 +104,6 @@ impl fmt::Display for EngineError {
             Self::NotInRequest => f.write_str("this machine has no part in this request"),
             Self::RoleHeld(name) => write!(f, "{name} already has this role"),
             Self::PhoneRemoved => f.write_str("this phone was removed"),
-            Self::Unfinished => f.write_str("this version of murmur cannot do that yet"),
             Self::Internal => f.write_str("murmur could not encode an event"),
         }
     }
@@ -147,7 +144,6 @@ impl Diagnostic for EngineError {
             Self::NotInRequest => "role.not_here",
             Self::RoleHeld(_) => "role.held",
             Self::PhoneRemoved => "phone.removed",
-            Self::Unfinished => "murmur.unfinished",
             Self::Internal => "engine.internal",
         }
     }
@@ -188,7 +184,6 @@ impl Diagnostic for EngineError {
             }
             Self::RoleHeld(_) => "there is nothing to move",
             Self::PhoneRemoved => "removing a phone is final",
-            Self::Unfinished => "it is being built",
             Self::Internal => "this is a bug in murmur",
         }
         .into()
@@ -229,7 +224,6 @@ impl Diagnostic for EngineError {
             Self::NotInRequest => "answer it there, or on the page or phone",
             Self::RoleHeld(_) => "choose another machine",
             Self::PhoneRemoved => "pair it again with a new code",
-            Self::Unfinished => "run `murmur update`",
             Self::Internal => "please report it with the output of `murmur doctor`",
         }
         .into()

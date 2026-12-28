@@ -38,8 +38,22 @@ Subagents that an agent started are listed with it while they run.
 
 ## What others see
 
-Other machines see that an agent works, what it reports itself, and its answers to
-messages you sent through murmur. They never see what you type in a Claude session.
+Other machines in the session see that an agent works, and what it reports itself. Your
+own machines also get its messages, and its answers to messages that you sent through
+murmur.
+
+You can also look at the work itself: open an agent in the window or on the page. You then
+see what you typed in that Claude session, what Claude said, and which tools it used with
+which results.
+
+- **What is read:** the record that Claude Code keeps of each conversation. murmur reads it
+  only for agents that take part, and only while somebody looks.
+- **Where it stays:** on the machine where the agent runs. murmur makes no copy, and
+  nothing of it gets into the history.
+- **Who can see it:** you. On another machine of yours only if the session has a PIN, and
+  after you typed it. Other people in the session never can, nor can their agents.
+- **Passwords and keys:** a result that looks like it holds one is hidden until you open it.
+  murmur cannot recognise all of them, so take care when somebody looks over your shoulder.
 
 ## Restart an agent from another machine
 

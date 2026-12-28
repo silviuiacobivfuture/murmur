@@ -23,7 +23,7 @@
 <text x="862" y="146" font-size="15" fill="#a32a6d" font-weight="700" text-anchor="start">owns</text>
 <rect x="40" y="216" width="400" height="356" rx="12" fill="#fff" stroke="#2a5cc9" stroke-width="2.2"/>
 <text x="58" y="248" font-size="20" fill="#2a5cc9" font-weight="700" text-anchor="start">desk</text>
-<rect x="118" y="230" width="142" height="26" rx="13" fill="#f1ebfa" stroke="#6f3fb8" stroke-width="1.6" stroke-dasharray="7 5"/>
+<rect x="118" y="230" width="142" height="26" rx="13" fill="#f1ebfa" stroke="#6f3fb8" stroke-width="1.6"/>
 <text x="189" y="248" font-size="15" fill="#6f3fb8" font-weight="700" text-anchor="middle">main machine</text>
 <rect x="58" y="268" width="170" height="38" rx="8" fill="#e6f4f3" stroke="#0b6b68" stroke-width="1.6"/>
 <rect x="58" y="268" width="7" height="38" rx="3" fill="#2a5cc9"/>
@@ -36,12 +36,12 @@
 <text x="260" y="330" font-size="16" fill="#2a5cc9" font-weight="700" text-anchor="start">Web page</text>
 <text x="260" y="353" font-size="15" fill="#1c2430" font-weight="400" text-anchor="start">the same as the</text>
 <text x="260" y="374" font-size="15" fill="#1c2430" font-weight="400" text-anchor="start">window</text>
-<rect x="58" y="410" width="364" height="142" rx="8" fill="#f1ebfa" stroke="#6f3fb8" stroke-width="1.6" stroke-dasharray="7 5"/>
-<text x="74" y="438" font-size="16" fill="#6f3fb8" font-weight="700" text-anchor="start">Coming</text>
-<text x="74" y="462" font-size="15" fill="#1c2430" font-weight="400" text-anchor="start">One main machine for each person. It</text>
-<text x="74" y="484" font-size="15" fill="#1c2430" font-weight="400" text-anchor="start">alone serves the page and runs the</text>
-<text x="74" y="506" font-size="15" fill="#1c2430" font-weight="400" text-anchor="start">master orchestrator. If it fails,</text>
-<text x="74" y="528" font-size="15" fill="#1c2430" font-weight="400" text-anchor="start">another one takes over.</text>
+<rect x="58" y="410" width="364" height="142" rx="8" fill="#f1ebfa" stroke="#6f3fb8" stroke-width="1.6"/>
+<text x="74" y="438" font-size="16" fill="#6f3fb8" font-weight="700" text-anchor="start">Main machine</text>
+<text x="74" y="462" font-size="15" fill="#1c2430" font-weight="400" text-anchor="start">You have one. It alone serves the</text>
+<text x="74" y="484" font-size="15" fill="#1c2430" font-weight="400" text-anchor="start">page, for all of your sessions. If it</text>
+<text x="74" y="506" font-size="15" fill="#1c2430" font-weight="400" text-anchor="start">is off, another one takes over, and</text>
+<text x="74" y="528" font-size="15" fill="#1c2430" font-weight="400" text-anchor="start">your phone follows.</text>
 <rect x="460" y="216" width="240" height="356" rx="12" fill="#fff" stroke="#2a5cc9" stroke-width="2.2"/>
 <text x="478" y="248" font-size="20" fill="#2a5cc9" font-weight="700" text-anchor="start">laptop</text>
 <rect x="478" y="268" width="204" height="38" rx="8" fill="#e6f4f3" stroke="#0b6b68" stroke-width="1.6"/>
@@ -73,6 +73,4 @@
 <text x="128" y="662" font-size="15" fill="#1c2430" font-weight="400" text-anchor="start">Ann’s</text>
 <rect x="200" y="644" width="32" height="24" rx="5" fill="#e6f4f3" stroke="#0b6b68" stroke-width="1.6"/>
 <text x="242" y="662" font-size="15" fill="#1c2430" font-weight="400" text-anchor="start">agent: a Claude Code session with /murmur</text>
-<rect x="640" y="644" width="32" height="24" rx="5" fill="#f1ebfa" stroke="#6f3fb8" stroke-width="1.6" stroke-dasharray="7 5"/>
-<text x="682" y="662" font-size="15" fill="#1c2430" font-weight="400" text-anchor="start">not there yet</text>
 </svg>

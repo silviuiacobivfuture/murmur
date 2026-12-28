@@ -57,3 +57,19 @@ murmur questions answer 3f9c2a-9 "Neither. Take the green from the logo."
 ```
 
 An answer never gives the agent more rights than it had.
+
+Claude Code has questions of its own, with several options to choose from. They appear in
+murmur as well as in the terminal, and the first answer counts. Answer them in the window,
+on the page, or in `murmur status --live`.
+
+## Permission to use a tool
+
+An orchestrator that murmur started has no terminal, so it asks you in murmur when it wants
+to use a tool. You see the whole command. Allowing it counts for this one time, and needs
+the PIN. Without an answer it is denied after 10 minutes. All other Claude sessions ask in
+their own terminal, as always.
+
+## Requests to move a role
+
+A request to move the main machine is not a message, and no policy accepts it for you. See
+`murmur requests` and `murmur docs main`.

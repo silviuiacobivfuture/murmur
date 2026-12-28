@@ -10,9 +10,9 @@ use crate::{
     CliError, Env,
     commands::{
         overview::{Target, Waits},
-        questions, when_back,
+        questions, requests, when_back,
     },
-    daemon::Daemon,
+    daemon::{Daemon, this_machine},
     prompt::Offer,
     text::{clean, clean_lines},
 };
@@ -37,6 +37,9 @@ pub async fn ask(
         Err(error) => Err(error),
     };
     let done = match (waits, allow) {
+        (Waits::Role(_), true) => "Accepted",
+        (Waits::Role(request), false) if !request.is_side => "Withdrawn",
+        (Waits::Role(_), false) => "Refused",
         (Waits::Question(_) | Waits::Dialog(_), true) if !waits.is_yes_or_no() => "Answered",
         (_, true) => "Allowed",
         (_, false) => "Denied",
@@ -50,6 +53,11 @@ pub async fn ask(
                 },
                 Waits::Question(item) | Waits::Dialog(item) => {
                     when_back(&model.status, &item.machine)
+                }
+                Waits::Role(request) if allow => {
+                    // Told first, since only the beginning may fit.
+                    let own = this_machine(&model.status);
+                    return Some(format!("✓ {}", requests::accepted(request, own)));
                 }
                 Waits::Role(_) => String::new(),
             };
@@ -80,7 +88,16 @@ fn request(env: &mut Env, waits: Waits, allow: bool) -> Result<Request, CliError
         }
         Waits::Question(item) => question(env, item),
         Waits::Dialog(item) => dialog(env, item, allow),
-        Waits::Role(_) => Err(CliError::Declined),
+        Waits::Role(request) => {
+            let id = request.id;
+            if !allow && !request.is_side {
+                return Ok(Request::CancelRole { id });
+            }
+            if allow {
+                env.confirm_with("Accept it for this machine?", false)?;
+            }
+            Ok(Request::AnswerRole { id, allow })
+        }
     }
 }
 
