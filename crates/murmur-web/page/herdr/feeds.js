@@ -5,9 +5,6 @@
 
 const BUSY_EVERY = 4000;
 const QUIET_EVERY = 15000;
-// With a PIN, reading keeps the page unlocked. So it ends after this long
-// without the Human, and the page locks as it would by itself.
-const UNATTENDED = 10 * MINUTE;
 
 const feeds = new Map();
 const watch = { turn: 0, seen: [], poll: null, polled: null, rounds: null };
@@ -34,12 +31,10 @@ function forgetFeeds() {
   feeds.clear();
 }
 
-const isUnattended = () => Boolean(state.status && state.status.pin_set) && Date.now() - ui.used > UNATTENDED;
-
 // Called before every drawing: forgets, starts and stops.
 function tendFeeds() {
   if (watch.turn !== here.turn || isLocked()) forgetFeeds();
-  if (isUnattended() && !isLocked() && isOnline() && !isPending(() => true)) toggleLock();
+  lockUnattended();
   const panes = state.status && !isUnattended() ? visiblePanes().filter((pane) => pane.agent && mayRead(whoIn(pane))) : [];
   watch.seen = [...new Set(panes.map(feedOf))];
   for (const feed of watch.seen) {

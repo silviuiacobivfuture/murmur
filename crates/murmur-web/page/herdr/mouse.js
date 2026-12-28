@@ -7,7 +7,6 @@ const inHerdr = (event) => layout.isOpen && state.phase === 'ready' && Boolean(s
 
 function pressed(event) {
   if (!inHerdr(event)) return;
-  ui.used = Date.now();
   const { target } = event;
   if (ui.menu && !target.closest('#hd-context')) {
     ui.menu = null;
@@ -32,7 +31,6 @@ function focusPressed(event) {
 }
 
 function dragged(event) {
-  ui.used = Date.now();
   if (!drag || !layout.isOpen) return;
   const side = document.querySelector('.hd-side').getBoundingClientRect();
   if (drag === 'edge') ui.width = Math.min(Math.max(Math.round((event.clientX * ui.width) / side.width), SIDEBAR.least), SIDEBAR.most);

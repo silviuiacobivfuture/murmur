@@ -228,11 +228,11 @@ drawn();
 await soon(1500);
 drawn();
 assert.ok(works().length >= 6 && works().every(({ body: { wait_ms: wait } }) => !wait), JSON.stringify(works().map(({ body: one }) => one)));
-run('ui.used = Date.now() - UNATTENDED - 1');
+run('human.at = Date.now() - UNATTENDED - 1');
 drawn();
 assert.equal(asked.findLast(({ path }) => path !== 'work').path, 'lock');
 assert.equal(run('state.unlocked'), false);
-run('ui.used = Date.now(); state.status = given');
+run('human.at = Date.now(); state.status = given');
 
 // What waits is in the pane of its agent, once, and blocks it. A tap right
 // after something moved does not count.

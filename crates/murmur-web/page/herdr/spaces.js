@@ -31,7 +31,6 @@ const ui = {
   want: null,
   // Whether the tabs need arrows.
   isOver: false,
-  used: Date.now(),
 };
 
 let storedText = '';

@@ -116,6 +116,8 @@ async fn one_list_shows_what_waits_in_every_session() {
     answers(&a, "one", "went").await;
     let please = send(agent("three"), "four@alpha", "please");
     shop.request(&please).await.unwrap();
+    // Two sessions have no order within the same millisecond.
+    tokio::time::sleep(std::time::Duration::from_millis(5)).await;
     a.ask(ask("two", "which?")).await.unwrap();
     // What blocks an agent comes first, also if it is newer.
     let items = inbox(&a).await;

@@ -50,7 +50,6 @@ const nameOfKey = ({ key, shiftKey, ctrlKey }) => {
 
 // Returns whether the key was used.
 function herdrKey(event) {
-  ui.used = Date.now();
   if (isModifier(event)) return false;
   if (ui.menu) return menuKey(event);
   if (isPrefix(event)) {

@@ -117,6 +117,16 @@ function succeeded(action, reply) {
   addDone(done);
 }
 
+// Reading an agent's work keeps the page unlocked. So with a PIN it ends after
+// this long without the Human, and the page locks as it would by itself.
+const UNATTENDED = 10 * MINUTE;
+const human = { at: Date.now() };
+for (const kind of ['pointerdown', 'keydown', 'wheel']) window.addEventListener(kind, () => { human.at = Date.now(); }, { capture: true, passive: true });
+const isUnattended = () => Boolean(state.status && state.status.pin_set) && Date.now() - human.at > UNATTENDED;
+function lockUnattended() {
+  if (isUnattended() && !isLocked() && isOnline() && !isPending(() => true)) toggleLock();
+}
+
 // Asks for the PIN, or forgets that it was given.
 function toggleLock() {
   if (!state.status || !state.status.pin_set) return;

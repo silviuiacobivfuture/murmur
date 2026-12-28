@@ -217,6 +217,16 @@ run('state.unlocked = true; tendWork()');
 await soon(3100);
 assert.equal(asked.at(-1).body.wait_ms, 0);
 
+// Nobody has touched the page for long: it stops reading and locks.
+run('human.at = Date.now() - UNATTENDED - 1');
+const before = asked.length;
+run('lockUnattended(); tendWork()');
+await soon();
+assert.equal(run('state.unlocked'), false);
+assert.ok(!asked.slice(before).some(({ path }) => path === 'work'), JSON.stringify(asked.slice(before)));
+assert.ok(asked.slice(before).some(({ path }) => path === 'lock'));
+run('human.at = Date.now()');
+
 // Agents of others are never asked for their work, only what they exchanged.
 begin('api@annpc', []);
 run('tendWork()');

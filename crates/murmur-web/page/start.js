@@ -21,6 +21,7 @@ function render() {
 
 function drawPage() {
   state.view = viewCalled(state.view);
+  lockUnattended();
   tendWork();
   const inside = state.phase !== 'unpaired' && !welcome.code;
   const waiting = inside ? waitingIn('Home') : 0;

@@ -97,7 +97,7 @@ function tendWork() {
     return;
   }
   if (isLocked() && (work.tracks.size || work.poll)) forgetWork();
-  const isSeen = state.view === 'Work' && state.phase === 'ready' && state.status;
+  const isSeen = state.view === 'Work' && state.phase === 'ready' && state.status && !isUnattended();
   if (!isSeen || !mayRead(workedBy())) stopWork();
   else if (!work.poll && !isStuck(trackOf(null), workedBy())) followWork();
   if (isSeen) refreshTalks();
