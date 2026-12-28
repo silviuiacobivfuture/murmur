@@ -9,12 +9,27 @@ files, teams, approvals and settings.
 murmur ui
 ```
 
-This opens murmur's window at the right edge of the screen, on macOS, Windows and Linux.
-Ctrl+Alt+Shift+M does the same from any program, and hides it again. On a Mac, Alt is the
-Option key. If the key does nothing, run `murmur hotkeys install`.
+This opens murmur's window, on macOS, Windows and Linux. Ctrl+Alt+Shift+M does the same from
+any program, and hides it again. On a Mac, Alt is the Option key. If the key does nothing, run
+`murmur hotkeys install`.
 
-Some desktops on Wayland choose the place of windows themselves. In i3 it floats in the
-middle.
+Escape closes the window too, and you are back in the program you came from. In a text field,
+the first Escape leaves the field and the second one closes the window. It stays open while
+you work in another program, so that you can copy between them.
+
+On a Mac it floats in the middle of the screen with the pointer. It has no title bar: move it
+at its top, resize it at its edges, and close it with the cross. It is not in the Dock nor
+in Cmd+Tab, so if other windows cover it, press the shortcut. On Windows and Linux it opens at
+the right edge. You can choose, here or under Settings:
+
+```
+murmur ui --at middle
+murmur ui --at edge
+```
+
+In i3 it always floats, and i3 decides where. Some desktops on Wayland choose the place of
+windows themselves. Round corners and the shadow need a desktop that can show transparent
+windows, and on Windows the round corners need Windows 11.
 
 If you prefer your browser, or the window cannot open:
 

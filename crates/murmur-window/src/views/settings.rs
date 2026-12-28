@@ -8,7 +8,7 @@ use crate::{
     icons,
     kit::{self, Button, segmented},
     overlays::{Overlay, files::FilePicker, pin::PinPrompt},
-    prefs::Look,
+    prefs::{At, Look},
     text,
     theme::{self, Tone},
 };
@@ -152,6 +152,8 @@ fn window(app: &mut App, ui: &mut Ui) {
         }
     });
     kit::divider(ui);
+    where_it_opens(app, ui);
+    kit::divider(ui);
     kit::controls(ui, |ui| {
         kit::right(ui, |ui| {
             if ui.add(Button::new("Change").icon(icons::FOLDER)).clicked() {
@@ -171,4 +173,23 @@ fn window(app: &mut App, ui: &mut Ui) {
             });
         });
     });
+}
+
+fn where_it_opens(app: &mut App, ui: &mut Ui) {
+    if app.in_i3 {
+        kit::note(ui, "i3 decides where this window is.");
+        return;
+    }
+    kit::controls(ui, |ui| {
+        kit::text(ui, "Window", theme::medium(theme::BODY), None);
+        let options = [
+            (At::Middle, icons::FRAME_CORNERS, "In the middle"),
+            (At::Edge, icons::SQUARE_HALF, "At the right edge"),
+        ];
+        if let Some(at) = segmented(ui, &options, Some(app.prefs.at())) {
+            app.prefs.at = Some(at);
+            app.save_prefs();
+        }
+    });
+    kit::note(ui, "A change counts from the next time it opens.");
 }

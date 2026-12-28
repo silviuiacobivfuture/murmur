@@ -3,15 +3,19 @@
 use std::{
     fs::{File, OpenOptions, TryLockError},
     path::{Path, PathBuf},
-    sync::Arc,
     time::Duration,
 };
 
-use eframe::egui::{Context, IconData, Rect, Ui, ViewportBuilder, X11WindowType, pos2, vec2};
-use winit::dpi::{PhysicalPosition, PhysicalSize};
+use eframe::egui::{Context, FullOutput, RawInput, Rect, Ui, ViewportCommand, Visuals, pos2, vec2};
 
 use crate::{
-    App, Options, WindowError, i3, pointer,
+    App, Options, WindowError,
+    chrome::{self, Asked},
+    i3,
+    native::{self, Kind},
+    pointer,
+    prefs::{At, Prefs},
+    screen,
     single::{self, Reply, Wish, Wishes},
 };
 
@@ -44,6 +48,18 @@ fn is_wayland() -> bool {
         && std::env::var_os("WAYLAND_DISPLAY").is_some_and(|value| !value.is_empty())
 }
 
+/// Chooses where the window opens from now on. One that is open takes no note
+/// of it, so ask it for `Wish::Anew`.
+pub fn remember(at: At, options: &Options) -> Result<(), WindowError> {
+    let Some(path) = &options.preferences else {
+        return Ok(());
+    };
+    let mut prefs = Prefs::load(Some(path));
+    prefs.at = Some(at);
+    let failed = |error| WindowError::Preferences(format!("{}: {error}", path.display()));
+    prefs.save(path).map_err(failed)
+}
+
 /// Shows the window and returns when it is closed. If it is already open, that
 /// window does what is wished. Must be called on the main thread.
 pub fn run(options: Options, wish: Wish) -> Result<Outcome, WindowError> {
@@ -72,40 +88,42 @@ pub fn run(options: Options, wish: Wish) -> Result<Outcome, WindowError> {
         }
         std::thread::sleep(PAUSE);
     };
-    let in_i3 = i3::is_running();
-    let viewport = ViewportBuilder::default()
-        .with_title("murmur")
-        .with_app_id(CLASS)
-        .with_min_inner_size([360.0, 300.0])
-        .with_icon(Arc::new(icon()));
-    let native = eframe::NativeOptions {
-        viewport: if in_i3 {
-            // i3 floats dialogs without any rule in its configuration.
-            let dialog = viewport.with_window_type(X11WindowType::Dialog);
-            dialog.with_inner_size([1120.0, 740.0])
-        } else {
-            viewport.with_inner_size(PANE)
-        },
-        renderer: eframe::Renderer::Glow,
-        ..Default::default()
+    let kind = if i3::is_running() {
+        Kind::InI3
+    } else {
+        match Prefs::load(options.preferences.as_deref()).at() {
+            At::Middle => Kind::Floating(screen::system::chrome(is_wayland())),
+            At::Edge => Kind::Pane,
+        }
     };
     eframe::run_native(
         CLASS,
-        native,
+        native::options(kind),
         Box::new(move |context| {
             let ctx = &context.egui_ctx;
             let wishes = Wishes::listen(&options.socket, ctx.clone());
-            let app = App::new(ctx, options)?;
+            let mut app = App::new(ctx, options)?;
             // On Wayland the display for X11 programs knows nothing of it.
-            let pointer = (!is_wayland()).then(pointer::from_display).flatten();
+            if let Some(pointer) = (!is_wayland()).then(pointer::from_display).flatten() {
+                app = app.with_pointer(pointer);
+            }
+            app.in_i3 = kind == Kind::InI3;
+            if let (Kind::Floating(chrome), Some(window)) = (kind, context.winit_window()) {
+                app.chrome = chrome;
+                screen::system::prepare(window, chrome.shade);
+            }
             Ok(Box::new(Shown {
-                app: match pointer {
-                    Some(pointer) => app.with_pointer(pointer),
-                    None => app,
-                },
+                app,
                 wishes,
-                is_placed: in_i3,
+                kind,
+                is_placed: kind == Kind::InI3,
                 was_in_front: false,
+                asks: if let Kind::Floating(_) = kind {
+                    ASKS
+                } else {
+                    0
+                },
+                is_dragged: false,
             }))
         }),
     )
@@ -113,22 +131,48 @@ pub fn run(options: Options, wish: Wish) -> Result<Outcome, WindowError> {
     Ok(Outcome::Closed)
 }
 
-/// Its size until the screen is known.
-const PANE: [f32; 2] = [560.0, 760.0];
+/// How often a floating window asks for the focus when it opens, and how long
+/// it waits in between. A window that is not on screen yet is not heard.
+const ASKS: u8 = 20;
+const ASK_AGAIN: Duration = Duration::from_millis(30);
 
 /// The window with what only the real one needs.
 struct Shown {
     app: App,
     wishes: Wishes,
-    /// At the right edge of the screen. i3 decides about that itself.
+    kind: Kind,
+    /// In its place on the screen. i3 decides about that itself.
     is_placed: bool,
     was_in_front: bool,
+    /// How often it may still ask for the focus.
+    asks: u8,
+    /// The system began to move or resize it.
+    is_dragged: bool,
+}
+
+impl Shown {
+    /// Brings a window that opens to the front, where typing works at once.
+    fn ask_for_focus(&mut self, ctx: &Context, in_front: bool) {
+        if in_front {
+            self.asks = 0;
+        } else if self.asks > 0 {
+            self.asks -= 1;
+            ctx.send_viewport_cmd(ViewportCommand::Focus);
+            ctx.request_repaint_after(ASK_AGAIN);
+        }
+    }
 }
 
 impl eframe::App for Shown {
     fn logic(&mut self, ctx: &Context, frame: &mut eframe::Frame) {
         if !self.is_placed {
-            self.is_placed = place(frame);
+            self.is_placed = match (self.kind, frame.winit_window()) {
+                (Kind::Floating(chrome), Some(window)) => {
+                    screen::place(window, chrome.shade, false);
+                    true
+                }
+                _ => place(frame),
+            };
         }
         let in_front = ctx.input(|input| input.viewport().focused == Some(true));
         // Behind others it may draw no frame any more, and then ends at once.
@@ -136,16 +180,54 @@ impl eframe::App for Shown {
             self.app.keep_drafts();
         }
         self.was_in_front = in_front;
-        self.wishes.grant(ctx, !is_wayland());
+        let is_raised = self.wishes.grant(ctx, !is_wayland());
+        if let (Kind::Floating(chrome), Some(window)) = (self.kind, frame.winit_window()) {
+            if is_raised {
+                // To the screen where the Human is now.
+                screen::place(window, chrome.shade, true);
+            }
+            self.ask_for_focus(ctx, in_front);
+        }
         self.app.update(ctx);
     }
 
     fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {
         self.app.keep_drafts();
+        if self.was_in_front && self.app.chrome.is_floating() {
+            screen::system::leave();
+        }
+    }
+
+    fn raw_input_hook(&mut self, ctx: &Context, input: &mut RawInput) {
+        if let Kind::Floating(whole) = self.kind {
+            self.app.chrome.fit(input, whole);
+            if std::mem::take(&mut self.is_dragged) {
+                chrome::let_go(ctx, input);
+            }
+        }
     }
 
     fn ui(&mut self, ui: &mut Ui, _frame: &mut eframe::Frame) {
-        self.app.ui(ui);
+        let chrome = self.app.chrome;
+        match chrome.show(ui, |ui| self.app.ui(ui)) {
+            Some(Asked::Close) => self.app.close(ui.ctx()),
+            Some(Asked::Drag) => {
+                self.is_dragged = true;
+                ui.ctx().request_repaint();
+            }
+            None => {}
+        }
+    }
+
+    fn output_hook(&mut self, ctx: &Context, output: &mut FullOutput) {
+        self.app.chrome.trim(output, ctx.viewport_rect());
+    }
+
+    fn clear_color(&self, visuals: &Visuals) -> [f32; 4] {
+        match self.app.chrome.shade > 0.0 {
+            true => [0.0; 4],
+            false => visuals.panel_fill.to_normalized_gamma_f32(),
+        }
     }
 }
 
@@ -168,9 +250,7 @@ fn place(frame: &eframe::Frame) -> bool {
     );
     // In pixels, since egui may still be adapting its own scale.
     let pane = pane(screen) * scale;
-    let _ = window.request_inner_size(PhysicalSize::new(pane.width(), pane.height()));
-    // Wayland does not let programs choose this.
-    window.set_outer_position(PhysicalPosition::new(pane.left(), pane.top()));
+    screen::system::put(window, pane / screen::system::pixels_per_unit(window));
     true
 }
 
@@ -210,33 +290,6 @@ fn lock(path: &Path) -> Result<Option<File>, WindowError> {
         Ok(()) => Ok(Some(file)),
         Err(TryLockError::WouldBlock) => Ok(None),
         Err(TryLockError::Error(error)) => Err(failed(error)),
-    }
-}
-
-/// Two overlapping speech marks, drawn here so that no image file is needed.
-fn icon() -> IconData {
-    const SIDE: u32 = 64;
-    let mut rgba = Vec::with_capacity((SIDE * SIDE * 4) as usize);
-    for y in 0..SIDE {
-        for x in 0..SIDE {
-            let inside = |cx: f32, cy: f32, r: f32| {
-                let (dx, dy) = (x as f32 + 0.5 - cx, y as f32 + 0.5 - cy);
-                (r - dx.hypot(dy) + 0.5).clamp(0.0, 1.0)
-            };
-            let (back, front) = (inside(25.0, 27.0, 20.0), inside(41.0, 39.0, 18.0));
-            let color = if front > 0.0 {
-                [130, 170, 245]
-            } else {
-                [90, 110, 150]
-            };
-            rgba.extend(color);
-            rgba.push((back.max(front) * 255.0) as u8);
-        }
-    }
-    IconData {
-        rgba,
-        width: SIDE,
-        height: SIDE,
     }
 }
 

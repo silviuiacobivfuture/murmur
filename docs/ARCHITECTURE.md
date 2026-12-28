@@ -746,7 +746,11 @@ Each machine has its own setting, under Settings or with
 - There is one window. A second launch asks it to come to the front, or with `--toggle`
   to hide, through a local socket of its own. On Wayland no program can raise itself, so
   the window closes there and the new launch opens another.
-- It opens as a pane at the right edge of the screen it is on. i3 floats it instead.
+- It floats in the middle of the screen with the pointer, or is a pane at the right edge. The
+  first is the default on macOS, the second elsewhere. i3 floats it by itself.
+- Floating, it has no title bar. macOS and Windows still draw its corners, edge and shadow, and
+  murmur does on Linux (`chrome.rs`). On macOS it is an accessory: not in the Dock nor in
+  Cmd+Tab. It never closes because another program gets the focus.
 
 ## Platforms
 

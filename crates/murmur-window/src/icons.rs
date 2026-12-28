@@ -14,3 +14,6 @@ pub use egui_phosphor::regular::{
     SQUARES_FOUR, STACK, SUN, TEXT_T, TRASH, TRAY, TREE_STRUCTURE, USER, USER_PLUS, USERS_THREE,
     WARNING, WARNING_CIRCLE, WIFI_SLASH, WRENCH, X, X_CIRCLE,
 };
+
+/// Where the window opens.
+pub use egui_phosphor::regular::{FRAME_CORNERS, SQUARE_HALF};

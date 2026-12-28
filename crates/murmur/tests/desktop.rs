@@ -189,6 +189,12 @@ fn there_is_one_window_and_a_second_launch_reaches_it() {
     // It comes to the front, and the second one ends.
     ok(murmur(home, &desktop, &["ui"]));
     assert!(first.0.try_wait().unwrap().is_none());
+    // Another place needs another window, which takes over from the first.
+    let moved = murmur(home, &desktop, &["ui", "--at", "middle"]).spawn();
+    let mut moved = Running(moved.unwrap());
+    std::thread::sleep(Duration::from_secs(5));
+    assert!(first.0.try_wait().unwrap().is_some());
+    assert!(moved.0.try_wait().unwrap().is_none());
     ok(murmur(home, &desktop, &["ui", "--toggle"]));
 }
 

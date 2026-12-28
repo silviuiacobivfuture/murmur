@@ -14,6 +14,8 @@ pub enum WindowError {
     AlreadyOpen,
     /// The lock file could not be used.
     Lock(String),
+    /// A choice for the window could not be kept.
+    Preferences(String),
 }
 
 impl fmt::Display for WindowError {
@@ -26,6 +28,7 @@ impl fmt::Display for WindowError {
                 "the murmur window is already open but could not be brought to the front"
             }
             Self::Lock(_) => "the murmur window could not check whether it is already open",
+            Self::Preferences(_) => "the settings of the murmur window could not be saved",
         })
     }
 }
@@ -40,6 +43,7 @@ impl Diagnostic for WindowError {
             Self::Background(_) => "window.background",
             Self::AlreadyOpen => "window.already_open",
             Self::Lock(_) => "window.lock",
+            Self::Preferences(_) => "window.preferences",
         }
     }
 
@@ -47,7 +51,10 @@ impl Diagnostic for WindowError {
         match self {
             Self::NoDisplay => "neither DISPLAY nor WAYLAND_DISPLAY is set".into(),
             Self::AlreadyOpen => "it did not answer".into(),
-            Self::Open(detail) | Self::Background(detail) | Self::Lock(detail) => detail.clone(),
+            Self::Open(detail)
+            | Self::Background(detail)
+            | Self::Lock(detail)
+            | Self::Preferences(detail) => detail.clone(),
         }
     }
 
@@ -57,6 +64,7 @@ impl Diagnostic for WindowError {
             Self::Open(_) | Self::Background(_) => "run `murmur doctor`",
             Self::AlreadyOpen => "close the other murmur window, then open it again",
             Self::Lock(_) => "check that you own the folder of the murmur socket",
+            Self::Preferences(_) => "check that you can write to that file",
         }
         .into()
     }

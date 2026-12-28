@@ -9,6 +9,7 @@ use murmur_proto::Failure;
 use crate::{
     Options, WindowError,
     action::{Action, Notices},
+    chrome::Chrome,
     control, drafts, icons, kit,
     link::{Link, Update},
     loaded::Loaded,
@@ -62,6 +63,10 @@ pub struct App {
     /// A text field had the focus in the last frame. egui drops the focus on
     /// Escape before the frame starts, so this is remembered.
     pub(crate) typing: bool,
+    /// What is around the views.
+    pub(crate) chrome: Chrome,
+    /// i3 decides where the window is.
+    pub(crate) in_i3: bool,
     pointer: Pointer,
 }
 
@@ -94,6 +99,8 @@ impl App {
             clips: Clips::default(),
             drag: Drag::default(),
             typing: false,
+            chrome: Chrome::default(),
+            in_i3: false,
             pointer: Box::new(egui::Context::pointer_latest_pos),
         })
     }
@@ -227,6 +234,8 @@ impl App {
     /// Closes the window, unless that would lose a message.
     pub(crate) fn close(&mut self, ctx: &egui::Context) {
         match self.unsent() {
+            // A floating window comes and goes with one key. It keeps them.
+            _ if self.chrome.is_floating() => ctx.send_viewport_cmd(egui::ViewportCommand::Close),
             0 => ctx.send_viewport_cmd(egui::ViewportCommand::Close),
             count => self.overlay = Some(Overlay::discard(count)),
         }
@@ -350,5 +359,25 @@ mod tests {
         assert!(app.model.unlocked, "only input counts here");
         frame(&mut app, key());
         assert!(!app.model.unlocked);
+    }
+
+    #[test]
+    fn a_floating_window_closes_at_once_and_keeps_what_is_unsent() {
+        let ctx = egui::Context::default();
+        let folder = tempfile::tempdir().unwrap();
+        let options = Options {
+            socket: folder.path().join("none.sock"),
+            preferences: None,
+            downloads: folder.path().into(),
+            hotkeys: Vec::new(),
+        };
+        let mut app = App::new(&ctx, options).unwrap();
+        let draft = app.talk.drafts.entry("docs@desk".parse().unwrap());
+        draft.or_default().text = "half a thought".into();
+        app.close(&ctx);
+        assert!(app.overlay.take().is_some(), "asks first");
+        app.chrome = Chrome::by_system(false);
+        app.close(&ctx);
+        assert!(app.overlay.is_none());
     }
 }

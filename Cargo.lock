@@ -2986,6 +2986,8 @@ dependencies = [
  "murmur-client",
  "murmur-core",
  "murmur-proto",
+ "objc2-app-kit 0.3.2",
+ "objc2-foundation 0.3.2",
  "qrcodegen",
  "serde",
  "serde_json",

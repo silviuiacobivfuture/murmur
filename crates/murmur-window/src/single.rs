@@ -22,6 +22,8 @@ pub enum Wish {
     Show,
     /// Away if it is in front, else to the front.
     Toggle,
+    /// Away, for a new one that opens elsewhere.
+    Anew,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -80,12 +82,14 @@ impl Wishes {
         Self(receive)
     }
 
-    /// Call it in each frame.
-    pub fn grant(&self, ctx: &egui::Context, can_raise: bool) {
+    /// Call it in each frame. Returns whether the window comes from behind.
+    pub fn grant(&self, ctx: &egui::Context, can_raise: bool) -> bool {
+        let mut is_raised = false;
         while let Ok((wish, answer)) = self.0.try_recv() {
             let in_front = ctx.input(|input| input.viewport().focused == Some(true));
             let reply = decide(wish, in_front, can_raise);
             if reply == Reply::Shown {
+                is_raised |= !in_front;
                 ctx.send_viewport_cmd(ViewportCommand::Minimized(false));
                 ctx.send_viewport_cmd(ViewportCommand::Focus);
             } else {
@@ -93,11 +97,13 @@ impl Wishes {
             }
             let _ = answer.send(reply);
         }
+        is_raised
     }
 }
 
 fn decide(wish: Wish, in_front: bool, can_raise: bool) -> Reply {
     match (wish, in_front) {
+        (Wish::Anew, _) => Reply::OpenAnother,
         (Wish::Toggle, true) => Reply::Hidden,
         (Wish::Show, true) => Reply::Shown,
         (_, false) if can_raise => Reply::Shown,
@@ -142,6 +148,7 @@ mod tests {
         assert_eq!(decide(Wish::Toggle, false, false), Reply::OpenAnother);
         // A click on a notification never hides it.
         assert_eq!(decide(Wish::Show, true, false), Reply::Shown);
+        assert_eq!(decide(Wish::Anew, true, true), Reply::OpenAnother);
     }
 
     #[test]
