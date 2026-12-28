@@ -355,6 +355,7 @@ pub fn world() -> World {
             transfers: vec![transfer(30_100_000)],
             web: None,
             phones: Vec::new(),
+            devices: Vec::new(),
             pin_set: false,
             problems: Vec::new(),
             orchestrator: None,

@@ -122,6 +122,7 @@ async fn a_pin_protects_notes_and_the_choice_of_the_orchestrator() {
     let pin = Request::SetPin {
         current: None,
         new: Some(Secret("4071".into())),
+        password: crate::common::password(),
     };
     a.ask(pin).await.unwrap();
     let id = sent(&a, send(one(), "two@beta", false)).await;

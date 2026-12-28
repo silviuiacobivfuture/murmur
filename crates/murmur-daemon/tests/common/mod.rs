@@ -21,6 +21,11 @@ use tempfile::TempDir;
 use tokio::{sync::oneshot, task::JoinHandle, time::timeout};
 
 pub const PASSWORD: &str = "correct horse battery";
+
+/// Shows that it is the Human who sets the first PIN.
+pub fn password() -> Option<Secret> {
+    Some(Secret(PASSWORD.into()))
+}
 pub mod browser;
 #[cfg(unix)]
 pub mod claude;

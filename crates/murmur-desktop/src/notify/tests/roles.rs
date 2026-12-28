@@ -149,6 +149,7 @@ fn a_request_to_move_a_role_is_told_once() {
             owner: None,
             is_own: true,
             is_shown: name == "office",
+            has_page: false,
             machines: 1,
             online: 1,
             waiting: 0,

@@ -57,6 +57,8 @@ pub(crate) struct House {
     /// `None` where murmur cannot start a Claude.
     pub(crate) starter: Option<Starter>,
     pub(crate) main_role: main_role::State,
+    /// The session that has the page, see `web::room`.
+    pub(crate) page: web::Kept,
     pub(crate) takeover: takeover::State,
     pub(crate) dialogs: dialogs::State,
     /// The network changed, so everything on it must be opened again.
@@ -89,6 +91,7 @@ impl House {
             timing: config.timing,
             starter: config.starter.clone(),
             main_role: main_role::State::default(),
+            page: web::Kept::default(),
             takeover: takeover::State::default(),
             dialogs: dialogs::State::default(),
             reopen: Notify::new(),
@@ -101,6 +104,7 @@ impl House {
                 house.first().hub.problem(&error);
             }
         }
+        house.page.restore(&house);
         upkeep::apply_sending(&house)?;
         house.spawn(main_role::run(house.clone()));
         house.spawn(takeover::run(house.clone()));
@@ -230,6 +234,7 @@ impl House {
 
     /// Every session, for display. `current` is the one that is being shown.
     pub(crate) fn sessions(&self, current: &Hub) -> Vec<SessionInfo> {
+        let page = web::room(self);
         let info = |room: Arc<Room>| {
             let hub = &room.hub;
             let links = lock(&hub.links).len();
@@ -242,6 +247,7 @@ impl House {
                     owner: engine.human_name(None),
                     is_own: !engine.is_foreign_session(),
                     is_shown: std::ptr::eq(Arc::as_ptr(hub), current),
+                    has_page: Arc::ptr_eq(hub, &page.hub),
                     machines: engine.machines().len(),
                     online: links + 1,
                     waiting: inbox::waiting(self, hub, active),

@@ -3,6 +3,10 @@
 use std::time::Duration;
 
 use murmur_proto::{Holding, Pass, PhoneId, Reply, Request, Secret, Status};
+use tokio::{
+    io::{AsyncReadExt, AsyncWriteExt},
+    net::{TcpListener, TcpStream},
+};
 
 use crate::common::{pages::*, phone::*, *};
 
@@ -80,6 +84,40 @@ async fn a_phone_gets_into_the_stand_in_and_back_without_a_new_code() {
     assert!(Browser::enter_with(&back, &post).await.unwrap().is_none());
     assert_eq!(post.status().await, 200);
     assert_eq!(a.status().await.phones.len(), 1);
+}
+
+/// Somebody has the old address of `beta`, and asks the real one what to say.
+#[tokio::test(flavor = "multi_thread")]
+async fn the_code_goes_to_nobody_who_only_passes_the_question_on() {
+    let [mut a, b] = with_page().await;
+    let first = Browser::pair(&a, PIXEL).await;
+    let pass = first.until_pass_for("beta").await;
+    arrived().await;
+    a.stop().await;
+    let real = page_of(&b).await;
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let old = listener.local_addr().unwrap().to_string();
+    let (to, own) = (real.clone(), old.clone());
+    tokio::spawn(async move {
+        loop {
+            let (mut from, _) = listener.accept().await.unwrap();
+            let mut asked = vec![0; 8192];
+            let length = from.read(&mut asked).await.unwrap();
+            let asked = String::from_utf8_lossy(&asked[..length]).replace(&own, &to);
+            let mut there = TcpStream::connect(&to).await.unwrap();
+            there.write_all(asked.as_bytes()).await.unwrap();
+            tokio::io::copy(&mut there, &mut from).await.unwrap();
+        }
+    });
+    // The pass is from the time when `beta` was there.
+    let before = Pass {
+        seal: murmur_web::seal_of(murmur_web::hash_of(&pass.mark).unwrap(), &old),
+        url: format!("http://{old}/"),
+        ..pass.clone()
+    };
+    assert_eq!(is_serving(&before).await, None);
+    // At its own address it is believed.
+    assert_eq!(is_serving(&pass).await, Some(true));
 }
 
 /// A pass opens one page only, and nothing else that a phone shows does.
@@ -215,19 +253,25 @@ async fn phones_that_were_paired_twice_before_an_update_stay_paired() {
 #[tokio::test(flavor = "multi_thread")]
 async fn any_machine_can_make_a_code_for_the_one_with_the_page() {
     let [a, b] = with_page().await;
-    let Reply::PairCode { url, .. } = b.ask(Request::PairPhone).await.unwrap() else {
+    let secret = |text: &str| Some(Secret(text.into()));
+    let set = |current, new| Request::SetPin {
+        current,
+        new,
+        password: password(),
+    };
+    a.ask(set(None, secret("4711"))).await.unwrap();
+    b.until("the PIN", |s| s.pin_set).await;
+    let mut human = b.client().await;
+    let pin = Secret("4711".into());
+    human.request(&Request::Unlock { pin }).await.unwrap();
+    let Reply::PairCode { url, .. } = human.request(&Request::PairPhone).await.unwrap() else {
         panic!("no code");
     };
     let page = page_of(&a).await;
     assert_eq!(host(url.split('#').next().unwrap()), page);
     let code = url.split_once("#pair=").unwrap().1;
     // It is no pass, which would need no confirmation.
-    let pass = Pass {
-        machine: "alpha".parse().unwrap(),
-        url: format!("http://{page}/"),
-        code: Secret(code.into()),
-        mark: blake3::hash(code.as_bytes()).to_hex().to_string(),
-    };
+    let pass = pass_to(&page, code);
     until_known(&pass).await;
     assert_eq!(Browser::enter(&pass).await.unwrap_err(), "web.bad_pass");
     let phone = Browser::redeem(&page, code, PIXEL).await.unwrap();
@@ -236,12 +280,33 @@ async fn any_machine_can_make_a_code_for_the_one_with_the_page() {
     let again = Browser::redeem(&page, code, PIXEL).await;
     assert_eq!(again.unwrap_err(), "web.bad_code");
     // Its name is taken on every machine.
-    let Reply::PairCode { url, .. } = b.ask(Request::PairPhone).await.unwrap() else {
+    let Reply::PairCode { url, .. } = human.request(&Request::PairPhone).await.unwrap() else {
         panic!("no code");
     };
     let code = url.split_once("#pair=").unwrap().1;
     let other = Browser::until_redeemed(&page, code, PIXEL).await;
     assert_eq!(other.name, "pixel-2");
+    // One that was made with a PIN is worth nothing without it.
+    let Reply::PairCode { url, .. } = human.request(&Request::PairPhone).await.unwrap() else {
+        panic!("no code");
+    };
+    let code = url.split_once("#pair=").unwrap().1;
+    arrived().await;
+    a.ask(set(secret("4711"), None)).await.unwrap();
+    let late = Browser::redeem(&page, code, PIXEL).await;
+    assert_eq!(late.unwrap_err(), "web.bad_code");
+}
+
+/// A program there could otherwise pair itself as a phone, and with the page move
+/// whatever the Human would have to accept on two machines.
+#[tokio::test(flavor = "multi_thread")]
+async fn without_a_pin_only_the_machine_with_the_page_makes_codes() {
+    let [a, b] = with_page().await;
+    let refused = b.client().await.request(&Request::PairPhone).await;
+    let failure = refused.unwrap_err().failure();
+    assert_eq!(failure.code, "web.pair_there");
+    assert!(failure.message.contains("alpha"), "{}", failure.message);
+    assert_eq!(Browser::pair(&a, PIXEL).await.status().await, 200);
 }
 
 /// A page may ask only for the phone that shows its cookie, and no program on

@@ -6,9 +6,9 @@ use murmur_core::{Address, Diagnostic, Label, MachineId, Popups, Resolved, Times
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    BlockText, Delivery, DialogReply, EntryId, Event, Facts, HumanInfo, InboxItem, InvitationInfo,
-    Nets, Pass, PasteInfo, Pasted, Picture, Reason, RoleRequest, Roles, Secret, SessionInfo,
-    Storage, Transfer, Visit, WorkPage,
+    BlockText, Delivery, Device, DialogReply, EntryId, Event, Facts, HumanInfo, InboxItem,
+    InvitationInfo, Nets, Pass, PasteInfo, Pasted, Picture, Reason, RoleRequest, Roles, Secret,
+    SessionInfo, Storage, Transfer, Visit, WorkPage,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -112,6 +112,9 @@ pub struct Status {
     /// The web page's address, if it is on.
     pub web: Option<String>,
     pub phones: Vec<Label>,
+    /// What this machine knows about those that its own page lets in.
+    #[serde(default)]
+    pub devices: Vec<Device>,
     /// Whether the Human's own actions need a PIN.
     pub pin_set: bool,
     /// Lasting problems with the session or another machine that only the Human
@@ -347,6 +350,7 @@ mod tests {
     fn passwords_never_show_in_debug_output() {
         let request = Request::ChangePassword {
             password: Secret("hunter2hunter2".into()),
+            current: Some(Secret("hunter2".into())),
         };
         assert!(!format!("{request:?}").contains("hunter2"));
         round_trip(&request);

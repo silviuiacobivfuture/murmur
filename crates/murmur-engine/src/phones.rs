@@ -3,7 +3,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use murmur_core::{Label, MachineId};
+use murmur_core::{Label, MachineId, Timestamp};
 use murmur_proto::{Event, PhoneId};
 
 use crate::{Engine, EngineError, members::Moment};
@@ -34,6 +34,9 @@ pub struct KnownPass {
     pub pairs: bool,
     /// When it arrived here, for its own clock.
     pub since: u64,
+    /// The machine that gave it, and when.
+    pub by: MachineId,
+    pub at: Timestamp,
 }
 
 impl Phones {
@@ -69,6 +72,8 @@ impl Phones {
                         phone: *phone,
                         pairs: *pairs,
                         since: received,
+                        by: at.1,
+                        at: at.0,
                     },
                 };
                 // Codes are random. If somebody repeats a hash that they saw in
@@ -173,6 +178,7 @@ impl Engine {
             && pass.machine == machine
             && pass.known.phone == phone
             && !self.is_phone_removed(phone)
+            && !self.is_doubtful(phone, pass.known.at)
             && self.is_newest_pass(hash);
         is_good.then_some(pass.known.since)
     }
@@ -186,7 +192,28 @@ impl Engine {
         let counts = pass.machine == self.id()
             && self.is_own_member(self.id())
             && self.is_own_member(giver)
-            && !self.is_phone_removed(pass.known.phone);
+            && !self.is_phone_removed(pass.known.phone)
+            && !self.is_doubtful(pass.known.phone, pass.known.at);
         counts.then(|| pass.known.clone())
+    }
+
+    /// Whether what a phone was given at this time could go back to a machine that
+    /// was removed. A phone that got into one page with a pass of that machine gets
+    /// passes for the others there, from machines that suspect nothing.
+    pub fn is_doubtful(&self, phone: PhoneId, at: Timestamp) -> bool {
+        let mut passes = self.phones.passes.values().map(|pass| &pass.known);
+        passes.any(|pass| {
+            let removed = self.members.removed_at(pass.by);
+            pass.phone == phone && removed.is_some_and(|removed| at <= removed)
+        })
+    }
+
+    /// Whether this machine gave the phone a pass after a machine was removed that
+    /// had let it in, before it heard of that.
+    pub fn gave_unaware(&self, phone: PhoneId) -> bool {
+        let own = self.id();
+        let mut passes = self.phones.passes.values().map(|pass| &pass.known);
+        passes
+            .any(|pass| pass.phone == phone && pass.by == own && !self.is_doubtful(phone, pass.at))
     }
 }

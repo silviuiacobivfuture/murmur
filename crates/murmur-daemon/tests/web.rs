@@ -78,6 +78,7 @@ async fn a_paired_phone_controls_the_session_until_revoked() {
     let pin = Request::SetPin {
         current: None,
         new: Some(Secret("4071".into())),
+        password: common::password(),
     };
     machine.ask(pin).await.unwrap();
     let scope = Scope::Agent("one@alpha".parse().unwrap());
@@ -139,7 +140,11 @@ async fn a_phone_sees_every_session_but_each_keeps_its_own_pin() {
     let session = "office".into();
     office.request(&Request::Select { session }).await.unwrap();
     let new = Some(Secret("4071".into()));
-    let pin = Request::SetPin { current: None, new };
+    let pin = Request::SetPin {
+        current: None,
+        new,
+        password: Some(Secret("staple battery horse".into())),
+    };
     office.request(&pin).await.unwrap();
     machine
         .ask(Request::SetWeb { enabled: true })

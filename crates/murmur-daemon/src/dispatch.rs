@@ -24,7 +24,7 @@ pub(crate) async fn handle(
             start::start(house, hub, &machine, folder)?;
         }
         Request::WaitForOrchestrator => start::wait(hub)?,
-        Request::AllowStart { allowed } => start::allow(house, allowed)?,
+        Request::AllowStart { allowed } => start::allow(house, hub, allowed)?,
         Request::Handover {
             claude_session,
             key,

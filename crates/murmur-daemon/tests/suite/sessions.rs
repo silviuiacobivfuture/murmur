@@ -284,7 +284,11 @@ async fn a_session_that_was_left_stays_gone_if_murmur_stops_right_after() {
 async fn a_session_without_a_pin_is_no_way_around_the_page() {
     let (a, _b, _c) = two().await;
     let new = Some(Secret("4321".into()));
-    let pin = Request::SetPin { current: None, new };
+    let pin = Request::SetPin {
+        current: None,
+        new,
+        password: crate::common::password(),
+    };
     with(&a, "home").await.request(&pin).await.unwrap();
     let mut office = with(&a, "office").await;
     for request in [Request::SetWeb { enabled: true }, Request::PairPhone] {

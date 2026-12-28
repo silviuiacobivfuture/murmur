@@ -39,6 +39,7 @@ async fn only_the_human_may_do_what_matters() {
     let set = Request::SetPin {
         current: None,
         new: Some(Secret(PIN.into())),
+        password: crate::common::password(),
     };
     a.ask(set).await.unwrap();
     let id = EntryId {

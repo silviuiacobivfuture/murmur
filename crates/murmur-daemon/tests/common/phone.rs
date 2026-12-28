@@ -2,7 +2,7 @@
 
 use std::time::Duration;
 
-use murmur_proto::{Pass, Reply, Request};
+use murmur_proto::{Pass, Reply, Request, Secret};
 use tokio::{
     io::{AsyncReadExt, AsyncWriteExt},
     net::TcpStream,
@@ -39,8 +39,21 @@ fn body(answer: &str) -> serde_json::Value {
     serde_json::from_str(body).unwrap()
 }
 
-/// What the page of another machine learns: `None` if the page is not there, and
-/// otherwise whether the pass is still good.
+/// A pass with this code for the page at `host`, as the machine that gave it says.
+pub fn pass_to(host: &str, code: &str) -> Pass {
+    let hash = *blake3::hash(code.as_bytes()).as_bytes();
+    let url = format!("http://{host}/");
+    Pass {
+        machine: "alpha".parse().unwrap(),
+        seal: murmur_web::seal_of(hash, &url),
+        url,
+        code: Secret(code.into()),
+        mark: murmur_web::mark_of(hash),
+    }
+}
+
+/// What the page of another machine learns: `None` if the page is not there, or
+/// somebody else is, and otherwise whether the pass is still good.
 pub async fn is_serving(pass: &Pass) -> Option<bool> {
     let path = format!("/api/here?pass={}", &pass.mark[..32]);
     let origin = "Origin: http://100.64.0.9:47801\r\n";
@@ -53,8 +66,8 @@ pub async fn is_serving(pass: &Pass) -> Option<bool> {
         return None;
     }
     let said = body(&answer);
-    assert_eq!(said["seal"], pass.mark[32..]);
-    said["good"].as_bool()
+    let is_theirs = said["seal"] == *pass.seal;
+    is_theirs.then(|| said["good"].as_bool().unwrap())
 }
 
 pub async fn until_known(pass: &Pass) {

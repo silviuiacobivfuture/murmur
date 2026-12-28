@@ -25,7 +25,11 @@ async fn limits_are_kept_per_machine_and_only_the_user_changes_them() {
     assert_eq!(there.limits.messages, Some(1000));
 
     let new = Some(Secret("2468".into()));
-    let pin = Request::SetPin { current: None, new };
+    let pin = Request::SetPin {
+        current: None,
+        new,
+        password: crate::common::password(),
+    };
     a.ask(pin).await.unwrap();
     let code = a.code(Request::SetLimits { limits }).await;
     assert_eq!(code, "control.locked");
@@ -71,7 +75,13 @@ async fn the_limits_for_files_are_kept_and_need_the_pin() {
     a.resume().await;
     assert_eq!(used(a.ask(Request::Storage).await.unwrap()).files, limits);
     let new = Some(Secret("2468".into()));
-    a.ask(Request::SetPin { current: None, new }).await.unwrap();
+    a.ask(Request::SetPin {
+        current: None,
+        new,
+        password: crate::common::password(),
+    })
+    .await
+    .unwrap();
     let code = a.code(Request::SetFileLimits { limits }).await;
     assert_eq!(code, "control.locked");
 }

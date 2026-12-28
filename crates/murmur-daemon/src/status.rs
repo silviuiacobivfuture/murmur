@@ -28,6 +28,7 @@ pub(crate) fn status(house: &House, hub: &Hub) -> Result<Status, DaemonError> {
         transfers: lock(&hub.transfers).values().cloned().collect(),
         web: web.address(),
         phones: phones::names(&page.hub),
+        devices: phones::devices(house, &page.hub),
         pin_set: false,
         problems: Vec::new(),
         popups: Popups::default(),

@@ -71,15 +71,23 @@ impl Liar {
         self.claim_at(now(), event).await
     }
 
+    pub async fn claim_passing(&mut self, event: Event) -> EntryId {
+        self.claim_as(now(), event, false).await
+    }
+
     /// Writes an entry that shapes the session, as signed at some time.
     pub async fn claim_at(&mut self, millis: u64, event: Event) -> EntryId {
+        self.claim_as(millis, event, true).await
+    }
+
+    async fn claim_as(&mut self, millis: u64, event: Event, lasting: bool) -> EntryId {
         self.sequence += 1;
         let body = encode(&event).unwrap();
         let mut entry = Entry {
             author: self.key.id(),
             sequence: self.sequence,
             timestamp: Timestamp { millis, counter: 0 },
-            lasting: true,
+            lasting,
             hash: *blake3::hash(&body).as_bytes(),
             signature: [0; 64],
             body,

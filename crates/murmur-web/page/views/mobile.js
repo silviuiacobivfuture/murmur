@@ -5,7 +5,13 @@ const lastVisit = ([visit]) => (visit
   ? `Last opened from ${visit.address}, ${span(visit.at)} ago.`
   : 'No other device has opened it yet. If a phone cannot, run `murmur web` in a terminal: it says why.');
 
-function mobileSettings({ web, phones, visits }) {
+// Shows a device that somebody let in without the Human.
+function pairedSince(devices, phone) {
+  const device = (devices || []).find((one) => one.name === phone);
+  return device && `Paired ${when(device.since)}${device.through ? ` through ${device.through}` : ''}`;
+}
+
+function mobileSettings({ web, phones, devices, visits }) {
   const on = Boolean(web);
   const changing = isPending((action) => action.kind === 'page') ? 'Already changing' : null;
   return card({ key: 'mobile' },
@@ -20,7 +26,7 @@ function mobileSettings({ web, phones, visits }) {
       icon: 'QR_CODE', blocked: blocked() || (on ? null : 'Turn on the web page first'),
     })),
     phones.map((phone) => h('div', { key: phone, class: 'line' }, icon('DEVICE_MOBILE', 18),
-      grow(word(phone), phone === state.phone && faint('This device')),
+      grow(word(phone), faint([phone === state.phone && 'This device', pairedSince(devices, phone)].filter(Boolean).join(' · '))),
       button('Remove', () => openOverlay(revokePhone(phone)), {
         icon: 'TRASH', blocked: blocked(), 'aria-label': `Remove ${phone}`,
       }))),

@@ -15,6 +15,8 @@ use serde_json::{Value, json};
 use support::stage::Stage;
 use tokio::{runtime::Runtime, sync::oneshot};
 
+const PASSWORD: &str = "correct horse battery";
+
 const SIZE: (f32, f32) = (1120.0, 740.0);
 
 struct Real {
@@ -86,7 +88,7 @@ fn a_real_transcript_is_shown_and_followed() {
     real.ask(Request::CreateSession {
         session: "home".parse().unwrap(),
         machine: "desk".parse().unwrap(),
-        password: Secret("correct horse battery".into()),
+        password: Secret(PASSWORD.into()),
         another: false,
     });
     real.ask(Request::EnableAgent {
@@ -141,6 +143,7 @@ fn a_real_transcript_is_shown_and_followed() {
     real.ask(Request::SetPin {
         current: None,
         new: Some(Secret("4711".into())),
+        password: Some(Secret(PASSWORD.into())),
     });
     let stage = &mut real.stage;
     stage.wait_for("it needs your PIN");

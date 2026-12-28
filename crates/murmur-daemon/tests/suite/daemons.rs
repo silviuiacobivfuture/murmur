@@ -320,7 +320,11 @@ async fn a_pin_keeps_other_programs_from_acting_as_the_user() {
     })
     .await;
     let secret = |text: &str| Some(Secret(text.into()));
-    let set = |current, new| Request::SetPin { current, new };
+    let set = |current, new| Request::SetPin {
+        current,
+        new,
+        password: crate::common::password(),
+    };
     a.ask(set(None, secret("4071"))).await.unwrap();
     // It applies on every machine, not only where it was set.
     b.until("PIN known", |s| s.pin_set).await;

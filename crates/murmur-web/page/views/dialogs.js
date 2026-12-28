@@ -101,7 +101,7 @@ function permissionBody(item, { tool, detail, is_cut: isCut }, session) {
   const answer = (allow) => () => answerDialog(item, { allow }, session);
   const warning = (key, text) => h('div', { key, class: 'line top caution' }, icon('WARNING', 16, 'warn'), h('p', { class: 'wrapped' }, text));
   return [
-    h('p', { key: 'what', class: 'small soft' }, `${isCut ? 'Only the start of the' : 'The whole'} ${what}${lines > 12 ? `, ${lines} lines` : ''}:`),
+    h('p', { key: 'what', class: 'small soft' }, `${isCut ? 'Only a part of the' : 'The whole'} ${what}${lines > 12 ? `, ${lines} lines` : ''}:`),
     h('div', { key: 'detail', class: 'well command' }, h('pre', null, shown.trim() ? shown : '(nothing to show)')),
     shown !== detail.replace(/\r\n/g, '\n') && warning('hidden', `This ${what} has invisible characters, which are left out here. That can be a trick. If you do not know why, deny it.`),
     isCut && warning('cut', `You do not see everything: the ${what} is too long to show here. Allow it only if you know the rest. To be safe, deny it and ask the agent for smaller steps.`),

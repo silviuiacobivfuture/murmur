@@ -12,6 +12,8 @@ mod daemons;
 mod dialogs;
 mod files;
 mod first_main;
+#[cfg(unix)]
+mod first_pin;
 mod fleet;
 mod humans;
 mod inbox;
@@ -20,6 +22,8 @@ mod main_role;
 #[cfg(unix)]
 mod nets;
 mod old_clients;
+#[cfg(unix)]
+mod page_session;
 mod phones;
 mod removal;
 mod secrets;
@@ -29,8 +33,12 @@ mod setup;
 #[cfg(unix)]
 mod start;
 #[cfg(unix)]
+mod start_allowed;
+#[cfg(unix)]
 mod start_asleep;
 mod steering;
+#[cfg(unix)]
+mod stolen;
 mod storage;
 mod takeover;
 mod takeover_attacks;

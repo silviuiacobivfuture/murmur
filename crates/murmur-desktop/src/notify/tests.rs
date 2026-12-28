@@ -181,6 +181,7 @@ fn status() -> Status {
         transfers: Vec::new(),
         web: None,
         phones: Vec::new(),
+        devices: Vec::new(),
         pin_set: false,
         problems: Vec::new(),
         orchestrator: None,

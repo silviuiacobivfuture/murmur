@@ -8,8 +8,10 @@
 //! - **The code** travels behind `#`, which browsers never send, and then in the
 //!   body of a request that only the page itself can make.
 //! - **An address can belong to somebody else by now.** So before the phone goes
-//!   there, it names its pass by the first half of the hash. Only the Human's
-//!   machines know the other half. No code is sent for this.
+//!   there, it names its pass by the first half of the hash, and the answer must be
+//!   the seal of that pass for this address (`seal_of`). Only the Human's machines
+//!   can make it, from the whole hash. They make one only for an address of their
+//!   own, so asking them on somebody's behalf is of no use. No code is sent for this.
 //! - **Which phone it is** comes from its cookie, never from the page.
 
 use std::sync::Arc;
@@ -27,7 +29,7 @@ use crate::{
     api::parse,
     codes::{hash, random_hex, unhex},
     daemon::{Daemon, unexpected},
-    phones::{Paired, Phones},
+    phones::{Given, Paired, Phones},
     respond::{Response, json},
 };
 
@@ -56,6 +58,7 @@ pub struct Ticket {
     pub phone: PhoneId,
     /// `None` if it was not paired yet.
     pub name: Option<Label>,
+    pub given: Given,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -79,6 +82,21 @@ pub fn new_code(pairs: bool) -> Result<(Secret, [u8; 32]), WebError> {
 /// How a pass is named, see `murmur_proto::Pass::mark`.
 pub fn mark_of(hash: [u8; 32]) -> String {
     blake3::Hash::from_bytes(hash).to_hex().as_str().to_owned()
+}
+
+/// Shows at one address that the machine there knows the whole hash of a pass.
+/// `url` is that of the page, or its host.
+pub fn seal_of(hash: [u8; 32], url: &str) -> String {
+    let host = url.strip_prefix("http://").unwrap_or(url);
+    let host = host.split('/').next().unwrap_or_default();
+    // Browsers leave this port out.
+    let host = host
+        .strip_suffix(":80")
+        .unwrap_or(host)
+        .to_ascii_lowercase();
+    blake3::keyed_hash(&hash, host.as_bytes())
+        .to_hex()
+        .to_string()
 }
 
 /// The hash that a mark stands for.
@@ -112,10 +130,14 @@ pub(crate) async fn give(
     }
 }
 
-/// Whether the page is served here, for a phone that is still on the page of
+/// Whether the page is served here, at the address `host`, for a phone that is still on the page of
 /// another machine. Any page may ask, but only who has a pass gets an answer.
 /// So a stranger's page learns nothing from it.
-pub(crate) async fn here(book: Option<Arc<dyn Book>>, parts: &Parts) -> Result<Response, WebError> {
+pub(crate) async fn here(
+    book: Option<Arc<dyn Book>>,
+    parts: &Parts,
+    host: &str,
+) -> Result<Response, WebError> {
     #[derive(Serialize)]
     struct Here {
         seal: String,
@@ -126,9 +148,8 @@ pub(crate) async fn here(book: Option<Arc<dyn Book>>, parts: &Parts) -> Result<R
     let (book, beginning) = book.zip(beginning).ok_or(WebError::NotOffered)?;
     let find = move || book.find(beginning).ok_or(WebError::NotOffered);
     let Found { hash, is_good } = blocking(find).await?;
-    let whole = mark_of(hash);
     let mut response = json(&Here {
-        seal: whole[32..].into(),
+        seal: seal_of(hash, host),
         good: is_good,
     })?;
     let headers = response.headers_mut();
@@ -164,7 +185,7 @@ pub(crate) async fn enter(
             }
             return Ok((name, None));
         }
-        let token = phones.let_in(ticket.phone, name.clone())?;
+        let token = phones.let_in(ticket.phone, name.clone(), ticket.given)?;
         Ok((name, Some(token)))
     };
     blocking(enter).await
@@ -180,18 +201,18 @@ pub(crate) async fn pair(
 ) -> Result<(Label, String), WebError> {
     let pair = move || {
         let names = book.as_ref().map(|book| book.names()).unwrap_or_default();
-        let id = match (code, &book) {
+        let pass = match (code, &book) {
             (None, _) => None,
             (Some(code), Some(book)) => {
                 let ticket = redeem(&**book, &code, true).map_err(|error| match error {
                     WebError::BadPass => WebError::BadCode,
                     error => error,
                 })?;
-                Some(ticket.phone)
+                Some((ticket.phone, ticket.given))
             }
             (Some(_), None) => return Err(WebError::BadCode),
         };
-        phones.add(&wanted, id, &names)
+        phones.add(&wanted, pass, &names)
     };
     blocking(pair).await
 }

@@ -36,7 +36,7 @@ pub(crate) use self::{
     around::{Reach, reach},
     claim::{Debt, report},
     picture::home,
-    place::{met_others, nobody, place, serves_page},
+    place::{is_chosen_there, met_others, nobody, place, serves_page},
 };
 use crate::{
     DaemonError, RoleError,
@@ -91,6 +91,9 @@ pub(crate) async fn run(house: Arc<House>) {
 async fn look(house: &House, mind: &mut Mind) -> Result<(), DaemonError> {
     let room = web::room(house);
     let hub = &*room.hub;
+    if hub.has_session() {
+        web::note(house, &room)?;
+    }
     for other in house.rooms() {
         if !Arc::ptr_eq(&other.hub, &room.hub) {
             web::stop(&other.hub).await;
@@ -262,7 +265,11 @@ pub(crate) fn page_elsewhere(house: &House) -> DaemonError {
 
 /// Turns the page on or off for all of the Human's machines. If there was none
 /// and no machine was chosen, the one where it is turned on becomes the main one.
+/// It can move to another session once it was turned off with the PIN of its own.
 pub(crate) async fn set_page(house: &House, hub: &Hub, enabled: bool) -> Result<(), DaemonError> {
+    if enabled && web::home(house, hub).is_err() && is_off(&web::room(house).hub)? {
+        web::claim(house, hub)?;
+    }
     let home = web::home(house, hub)?;
     let mut mind = house.main_role.mind.lock().await;
     let main = {
@@ -286,6 +293,11 @@ pub(crate) async fn set_page(house: &House, hub: &Hub, enabled: bool) -> Result<
         engine.choose_main(choice, now())
     })?;
     look(house, &mut mind).await
+}
+
+fn is_off(hub: &Hub) -> Result<bool, DaemonError> {
+    let choice = hub.with(|active| Ok::<_, DaemonError>(active.engine.main_choice()))?;
+    Ok(choice.is_some_and(|choice| !choice.page))
 }
 
 /// The first machine of a new session is the main one and serves the page at once.

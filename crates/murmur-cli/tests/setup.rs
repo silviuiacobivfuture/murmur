@@ -212,13 +212,17 @@ async fn interrupting_changes_nothing_and_rerunning_is_safe() {
 #[tokio::test]
 async fn different_passwords_are_asked_again() {
     let mut world = World::new();
+    world.pins(&["old"]);
     world.person(&["one", "two", "three", "three"]);
     let code = world
         .run(&["session", "password"], daemon(status(), vec![]))
         .await;
     assert_eq!(code, 0);
-    let password = Secret("three".into());
-    assert_eq!(world.changes(), [Request::ChangePassword { password }]);
+    let change = Request::ChangePassword {
+        password: Secret("three".into()),
+        current: Some(Secret("old".into())),
+    };
+    assert_eq!(world.changes(), [change]);
 }
 
 #[tokio::test]

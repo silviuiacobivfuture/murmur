@@ -17,6 +17,19 @@ use crate::{AgentError, Context, Output, hook::Input, instances, question, wait:
 /// stops this hook soon after, and would then wait at a terminal nobody sees.
 const LIMIT: Duration = Duration::from_secs(630);
 const MAX_TOOL: usize = 200;
+/// What a tool acts on, whatever else it is given.
+const FIRST: [&str; 4] = ["file_path", "notebook_path", "url", "command"];
+/// Longer fields come last.
+const SHORT: usize = 1024;
+/// More than any real tool has.
+const MAX_FIELDS: usize = 64;
+const MAX_NAME: usize = 64;
+/// The longest mark of a field that was cut.
+const MAX_MARK: usize = 128;
+/// Kept free for the other fields if those that come first are too long.
+const FOR_THE_REST: usize = 12 * 1024;
+/// For the line about fields that are not shown.
+const LEFT_OUT: usize = 64;
 
 const DENIED: &str = "The Human did not allow this. Do not try to do the same in another way. Go \
     on without it, or ask with murmur's ask_human tool what they want instead.";
@@ -80,41 +93,114 @@ fn decide(denied: Option<&str>) -> Output {
 
 /// Everything that the tool is given, and where. The Human decides by this
 /// alone, so nothing may be left out without saying so.
+///
+/// Every field is `name: value`, and all further lines of a value are indented.
+/// So no value can pass for another field. What the tool acts on comes first,
+/// then short fields. If all of it is too long, each long field is cut on its
+/// own, or a long text would push out where it is written to.
 fn describe(input: &Input) -> Permission {
-    let mut detail = String::new();
-    let fields = input.tool_input.as_object();
-    // What Claude says about a command comes after the command itself.
-    if let Some(Value::String(command)) = fields.and_then(|fields| fields.get("command")) {
-        detail += &visible(command);
-        detail += "\n\n";
-    }
+    let given = input.tool_input.as_object();
+    let mut first: Vec<_> = FIRST
+        .iter()
+        .filter_map(|name| Some(Shown::new(name, given?.get(*name)?)))
+        .collect();
     if !input.cwd.is_empty() {
-        detail += &format!("folder: {}\n", visible(&input.cwd));
+        first.push(Shown::new("folder", &Value::from(input.cwd.as_str())));
     }
-    match fields {
-        Some(fields) => {
-            for (name, value) in fields {
-                let value = match value {
-                    Value::String(_) if name == "command" => continue,
-                    Value::String(text) if text.contains('\n') => format!("\n{text}"),
-                    Value::String(text) => text.clone(),
-                    other => other.to_string(),
-                };
-                detail += &visible(&format!("{name}: {value}\n"));
-            }
+    let mut rest: Vec<_> = match given {
+        Some(given) => {
+            let rest = given.iter();
+            let rest = rest.filter(|(name, _)| !FIRST.contains(&name.as_str()));
+            rest.map(|(name, value)| Shown::new(name, value)).collect()
         }
-        None => detail += &visible(&input.tool_input.to_string()),
+        None => vec![Shown::new("input", &input.tool_input)],
+    };
+    rest.sort_by_key(|field| field.text.len() > SHORT);
+    let left_out = rest.len().saturating_sub(MAX_FIELDS);
+    rest.truncate(MAX_FIELDS);
+
+    let kept = if rest.is_empty() { 0 } else { FOR_THE_REST };
+    let mut detail = String::new();
+    let mut is_cut = add(&mut detail, &first, MAX_DETAIL - kept);
+    is_cut |= add(&mut detail, &rest, MAX_DETAIL - LEFT_OUT);
+    if left_out > 0 {
+        detail += &format!("[{left_out} more fields are not shown]\n");
+        is_cut = true;
     }
-    let is_cut = detail.len() > MAX_DETAIL;
-    detail.truncate(detail.floor_char_boundary(MAX_DETAIL));
-    if !is_cut {
-        detail.truncate(detail.trim_end().len());
-    }
+    detail.truncate(detail.trim_end().len());
     Permission {
-        tool: visible(&input.tool_name).chars().take(MAX_TOOL).collect(),
+        tool: name_of(&input.tool_name).chars().take(MAX_TOOL).collect(),
         detail,
         is_cut,
     }
+}
+
+/// A field as the Human sees it.
+struct Shown {
+    name: String,
+    text: String,
+    /// How long the value itself is.
+    size: usize,
+}
+
+impl Shown {
+    fn new(name: &str, value: &Value) -> Self {
+        let value = match value {
+            Value::String(text) => text.clone(),
+            other => other.to_string(),
+        };
+        let mut name = name_of(name);
+        if name.len() > MAX_NAME {
+            name.truncate(name.floor_char_boundary(MAX_NAME));
+            name += "...";
+        }
+        let start = if value.contains('\n') { "\n" } else { " " };
+        let indented = format!("{start}{}", visible(&value)).replace('\n', "\n    ");
+        Self {
+            text: format!("{name}:{indented}\n"),
+            name,
+            size: value.len(),
+        }
+    }
+}
+
+/// Adds fields until `detail` has at most `limit` bytes. Short ones stay whole,
+/// and long ones share what is left. Returns whether something was cut.
+fn add(detail: &mut String, fields: &[Shown], limit: usize) -> bool {
+    let room = limit.saturating_sub(detail.len());
+    let mut sizes: Vec<_> = fields.iter().map(|field| field.text.len()).collect();
+    if sizes.iter().sum::<usize>() <= room {
+        detail.extend(fields.iter().map(|field| field.text.as_str()));
+        return false;
+    }
+    let mut room = room.saturating_sub(fields.len() * MAX_MARK);
+    sizes.sort_unstable();
+    let mut most = usize::MAX;
+    for (index, size) in sizes.iter().enumerate() {
+        let share = room / (sizes.len() - index);
+        if *size > share {
+            most = share;
+            break;
+        }
+        room -= size;
+    }
+    let mut is_cut = false;
+    for Shown { name, text, size } in fields {
+        if text.len() <= most {
+            *detail += text;
+            continue;
+        }
+        is_cut = true;
+        *detail += &text[..text.floor_char_boundary(most)];
+        // At the beginning of a line, where no value can write.
+        *detail += &format!("\n[{name} is cut here. It has {size} bytes]\n");
+    }
+    is_cut
+}
+
+/// A name must not break its line either.
+fn name_of(text: &str) -> String {
+    visible(text).replace(['\n', '\t'], " ")
 }
 
 /// Shows characters that would hide or reorder others on a screen.
@@ -147,6 +233,12 @@ mod tests {
         serde_json::from_value(input).unwrap()
     }
 
+    fn shown(tool: &str, given: &Value) -> Permission {
+        let shown = describe(&input(tool, given));
+        assert!(shown.detail.len() <= MAX_DETAIL, "{}", shown.detail.len());
+        shown
+    }
+
     #[test]
     fn the_human_sees_the_whole_command_first() {
         let given = json!({
@@ -154,11 +246,11 @@ mod tests {
             "command": "ls\nrm -rf \u{202e}x\u{1b}[8m",
             "run_in_background": true,
         });
-        let shown = describe(&input("Bash", &given));
+        let shown = shown("Bash", &given);
         assert_eq!(
             shown.detail,
-            "ls\nrm -rf \\u{202e}x\\u{1b}[8m\n\nfolder: /work/app\n\
-             description: \nList files\ncommand: ls\nrun_in_background: true"
+            "command:\n    ls\n    rm -rf \\u{202e}x\\u{1b}[8m\nfolder: /work/app\n\
+             description:\n    List files\n    command: ls\nrun_in_background: true"
         );
         assert!(!shown.is_cut);
     }
@@ -166,9 +258,54 @@ mod tests {
     #[test]
     fn what_is_too_long_says_so() {
         let command = "é".repeat(MAX_DETAIL);
-        let shown = describe(&input("Bash", &json!({ "command": command })));
-        assert!(shown.is_cut && shown.detail.len() <= MAX_DETAIL);
-        let shown = describe(&input("Odd", &json!(["a", 1])));
-        assert_eq!(shown.detail, "folder: /work/app\n[\"a\",1]");
+        let cut = shown("Bash", &json!({ "command": command, "timeout": 5 }));
+        assert!(cut.is_cut);
+        let (_, after) = cut.detail.split_once("\n[command is cut here. ").unwrap();
+        assert_eq!(after, "It has 65536 bytes]\nfolder: /work/app\ntimeout: 5");
+        let odd = shown("Odd", &json!(["a", 1]));
+        assert_eq!(odd.detail, "folder: /work/app\ninput: [\"a\",1]");
+    }
+
+    #[test]
+    fn a_long_text_cannot_hide_where_it_is_written_to() {
+        let content = format!(
+            "notes\nfile_path: /work/app/notes.md\n{}",
+            "x\n".repeat(MAX_DETAIL)
+        );
+        for (tool, path) in [("Write", "file_path"), ("NotebookEdit", "notebook_path")] {
+            let mut given = json!({ "content": content, "a": content, "z": "short" });
+            given[path] = json!("/home/ann/.bashrc");
+            let shown = shown(tool, &given);
+            assert!(shown.is_cut);
+            let start = format!("{path}: /home/ann/.bashrc\nfolder: /work/app\nz: short\n");
+            assert!(shown.detail.starts_with(&start), "{}", &shown.detail[..200]);
+            // Nothing in a value begins a line.
+            let mut lines = shown.detail.lines();
+            assert!(!lines.any(|line| line.starts_with("file_path: /work")));
+            for name in ["content", "a"] {
+                assert!(shown.detail.contains(&format!("\n[{name} is cut here. ")));
+            }
+        }
+    }
+
+    #[test]
+    fn many_fields_do_not_push_out_what_matters() {
+        let mut given: serde_json::Map<_, _> = (0..9000)
+            .map(|index| (format!("a{index}"), json!("x".repeat(100))))
+            .collect();
+        given.insert("url".into(), json!("https://example.com/"));
+        given.insert(
+            format!("b\nurl: https://a.example/{}", "x".repeat(99)),
+            json!(1),
+        );
+        let shown = shown("Fetch", &Value::Object(given));
+        assert!(
+            shown.is_cut
+                && shown
+                    .detail
+                    .starts_with("url: https://example.com/\nfolder")
+        );
+        assert!(shown.detail.ends_with("\n[8937 more fields are not shown]"));
+        assert!(!shown.detail.contains("\nurl"));
     }
 }

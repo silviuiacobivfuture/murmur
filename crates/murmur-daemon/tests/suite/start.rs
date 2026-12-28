@@ -132,6 +132,7 @@ async fn nothing_starts_that_the_human_did_not_allow() {
     let unset = Request::SetPin {
         current: Some(murmur_proto::Secret(PIN.into())),
         new: None,
+        password: crate::common::password(),
     };
     b.ask(unset).await.unwrap();
     assert_eq!(b.code(start_on("beta", None)).await, "start.pin_needed");
@@ -323,6 +324,7 @@ async fn nothing_is_allowed_once_the_pin_is_gone() {
     let unset = Request::SetPin {
         current: Some(murmur_proto::Secret(PIN.into())),
         new: None,
+        password: crate::common::password(),
     };
     a.ask(unset).await.unwrap();
     let allow = Request::AnswerDialog {

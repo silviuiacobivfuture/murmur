@@ -1,7 +1,7 @@
 //! The web page and its phones, as part of the settings.
 
 use eframe::egui::{Align, Layout, Ui};
-use murmur_proto::{Request, Status};
+use murmur_proto::{Device, Request, Status};
 
 use crate::{
     action::Action,
@@ -80,6 +80,9 @@ pub fn show(app: &mut App, ui: &mut Ui, status: &Status) {
                 });
                 ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
                     kit::text(ui, phone.as_str(), theme::regular(theme::BODY), None);
+                    if let Some(device) = status.devices.iter().find(|one| one.name == *phone) {
+                        kit::faint(ui, paired(device));
+                    }
                 });
             });
         });
@@ -135,6 +138,15 @@ fn addresses(ui: &mut Ui, status: &Status) {
                 });
             });
         });
+    }
+}
+
+/// Shows a device that somebody let in without the Human.
+fn paired(device: &Device) -> String {
+    let since = text::when(device.since, text::now());
+    match &device.through {
+        Some(machine) => format!("Paired {since} through {machine}"),
+        None => format!("Paired {since}"),
     }
 }
 

@@ -6,7 +6,7 @@ use std::{
     time::SystemTime,
 };
 
-use murmur_core::Label;
+use murmur_core::{Label, MachineId, Timestamp};
 use murmur_proto::PhoneId;
 use serde::{Deserialize, Serialize};
 use tokio::sync::{oneshot, watch};
@@ -32,6 +32,16 @@ pub struct Phone {
     /// version paired it, until `Phones::identify`.
     #[serde(default)]
     pub id: Option<PhoneId>,
+    /// `None` if it was paired with this machine itself, or by an older version.
+    #[serde(default)]
+    pub given: Option<Given>,
+}
+
+/// The pass that let a phone in. The access ends with the machine that gave it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Given {
+    pub by: MachineId,
+    pub at: Timestamp,
 }
 
 /// Keeps the list of phones across restarts. The daemon implements it. Calls
@@ -120,29 +130,41 @@ impl Phones {
     pub(crate) fn add(
         &self,
         wanted: &Label,
-        id: Option<PhoneId>,
+        pass: Option<(PhoneId, Given)>,
         others: &[Label],
     ) -> Result<(Label, String), WebError> {
         let _saving = lock(&self.saving);
         let phones = self.list();
         let names = phones.iter().map(|phone| &phone.name).chain(others);
         let name = free_name(wanted, &names.collect::<Vec<_>>())?;
-        let id = id.map_or_else(random_id, Ok)?;
-        let token = self.enter(phones, name.clone(), id)?;
+        let given = pass.map(|(_, given)| given);
+        let id = pass.map_or_else(random_id, |(id, _)| Ok(id))?;
+        let token = self.enter(phones, name.clone(), id, given)?;
         Ok((name, token))
     }
 
     /// Lets in a phone that another machine knows by this name, and returns its
     /// token here. An earlier one ends, since the phone does not have it any more.
-    pub(crate) fn let_in(&self, id: PhoneId, name: Label) -> Result<String, WebError> {
+    pub(crate) fn let_in(
+        &self,
+        id: PhoneId,
+        name: Label,
+        given: Given,
+    ) -> Result<String, WebError> {
         let _saving = lock(&self.saving);
         let mut phones = self.list();
         phones.retain(|phone| phone.id != Some(id));
-        self.enter(phones, name, id)
+        self.enter(phones, name, id, Some(given))
     }
 
     /// For use while saving. `phones` are those that stay.
-    fn enter(&self, mut phones: Vec<Phone>, name: Label, id: PhoneId) -> Result<String, WebError> {
+    fn enter(
+        &self,
+        mut phones: Vec<Phone>,
+        name: Label,
+        id: PhoneId,
+        given: Option<Given>,
+    ) -> Result<String, WebError> {
         if phones.len() >= MAX_PHONES {
             return Err(WebError::TooManyPhones);
         }
@@ -152,6 +174,7 @@ impl Phones {
             token_hash: *hash(&token).as_bytes(),
             paired: unix_millis(SystemTime::now()),
             id: Some(id),
+            given,
         };
         phones.push(phone.clone());
         self.store.save(&phones).map_err(WebError::Store)?;

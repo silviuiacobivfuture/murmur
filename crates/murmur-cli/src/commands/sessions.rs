@@ -81,14 +81,25 @@ pub fn view(look: &Look, status: &Status) -> String {
 
 async fn password(env: &mut Env, from_stdin: bool) -> Outcome {
     // Fail before asking for a password that could not be used.
-    Daemon::connect(env).await?;
+    let status = Daemon::connect(env).await?.status().await?;
+    // The PIN shows it as well, and is asked for later.
+    let mut current = None;
+    if !from_stdin && status.session.is_some() && !status.pin_set {
+        env.note(
+            "Enter the current password first. If you forgot it, press Enter: machines can then \
+             join with the new one, but this machine cannot set or reset a PIN with it.",
+        );
+        current = env
+            .pin("Current session password: ")?
+            .filter(|password| !password.0.is_empty());
+    }
     if !from_stdin {
         env.note("The new password needs at least 10 characters.");
     }
     let password = env.new_password(from_stdin)?;
     perform(
         env,
-        &Request::ChangePassword { password },
+        &Request::ChangePassword { password, current },
         "The password is changed. Machines already in the session stay in it.",
     )
     .await

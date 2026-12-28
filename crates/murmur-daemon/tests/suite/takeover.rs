@@ -279,6 +279,7 @@ async fn the_pin_is_needed_to_ask_accept_and_cancel_but_not_to_refuse() {
     let set = Request::SetPin {
         current: None,
         new: Some(pin()),
+        password: password(),
     };
     a.ask(set).await.unwrap();
     b.until("the PIN is known", |s| s.pin_set).await;

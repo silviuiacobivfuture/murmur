@@ -94,6 +94,7 @@ async fn one_machine_updates_all_of_them() {
     let pin = Request::SetPin {
         current: None,
         new: Some(Secret("4071".into())),
+        password: crate::common::password(),
     };
     a.ask(pin).await.unwrap();
     assert_eq!(a.code(update(&[])).await, "control.locked");

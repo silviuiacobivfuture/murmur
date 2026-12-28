@@ -9,7 +9,7 @@ use std::{
 use murmur_core::MachineId;
 use murmur_engine::Engine;
 use murmur_proto::{EntryId, Failure, RoleFacts, Start};
-use tokio::sync::Notify;
+use tokio::{sync::Notify, time::Instant};
 
 use super::{asleep, claude, watch};
 use crate::{
@@ -27,6 +27,9 @@ pub(crate) struct State {
     /// Something above changed, or a Claude may sleep.
     pub(super) look: Notify,
     pub(super) allowed: Mutex<bool>,
+    /// The sessions whose PIN was shown for allowing it, and when, while others are
+    /// missing.
+    pub(super) agreed: Mutex<BTreeMap<MachineId, Instant>>,
     pub(super) folders: Mutex<BTreeMap<MachineId, Vec<String>>>,
     pub(super) seen: Mutex<BTreeMap<MachineId, watch::Seen>>,
     pub(super) care: Mutex<HashMap<String, asleep::Care>>,

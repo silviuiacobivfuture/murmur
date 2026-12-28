@@ -30,6 +30,8 @@ pub struct PinPrompt {
     current: String,
     new: String,
     repeated: String,
+    /// The session password, for the first PIN.
+    password: String,
     failure: Option<Failure>,
     waiting: bool,
     focused: bool,
@@ -108,6 +110,7 @@ impl PinPrompt {
             current: String::new(),
             new: String::new(),
             repeated: String::new(),
+            password: String::new(),
             failure: None,
             waiting: false,
             focused: false,
@@ -140,6 +143,7 @@ impl PinPrompt {
         self.waiting = false;
         self.focused = false;
         self.current.clear();
+        self.password.clear();
     }
 
     /// Carries out what was waiting, once.
@@ -188,7 +192,7 @@ impl PinPrompt {
             Purpose::Edit(PinChange::Set) => (
                 "Set a PIN",
                 "It applies to the whole session. The window never stores it, so keep it \
-                 somewhere safe.",
+                 somewhere safe. The session password shows that you set it and not a program.",
                 "Set PIN",
             ),
             Purpose::Edit(PinChange::Change) => (
@@ -220,12 +224,22 @@ impl PinPrompt {
             Purpose::Edit(PinChange::Change) => (true, true),
             Purpose::Edit(PinChange::Set) => (false, true),
         };
+        // Who was invited to this session has none.
+        let mut sessions = app.model.status.iter().flat_map(|status| &status.sessions);
+        let asks_password =
+            asks_new && !asks_current && !sessions.any(|one| one.is_shown && !one.is_own);
         for (shown, name, hint, value) in [
             (
                 asks_current,
                 "current",
                 if asks_new { "Current PIN" } else { "PIN" },
                 &mut self.current,
+            ),
+            (
+                asks_password,
+                "password",
+                "Session password",
+                &mut self.password,
             ),
             (asks_new, "new", "New PIN", &mut self.new),
             (asks_new, "repeated", "New PIN again", &mut self.repeated),
@@ -240,6 +254,8 @@ impl PinPrompt {
         }
         let missing = if self.waiting {
             Some("Checking the PIN")
+        } else if asks_password && self.password.is_empty() {
+            Some("Enter the session password first")
         } else if (asks_current && self.current.is_empty()) || (asks_new && self.new.is_empty()) {
             Some("Enter the PIN first")
         } else if asks_new && self.new != self.repeated {
@@ -272,6 +288,7 @@ impl PinPrompt {
     fn submit(&mut self, app: &mut App) {
         let current = Secret(std::mem::take(&mut self.current));
         let new = Secret(std::mem::take(&mut self.new));
+        let password = Some(Secret(std::mem::take(&mut self.password)));
         self.repeated.clear();
         self.failure = None;
         let (action, request) = match self.purpose {
@@ -280,6 +297,7 @@ impl PinPrompt {
                 let request = Request::SetPin {
                     current: (change != PinChange::Set).then_some(current),
                     new: (change != PinChange::Remove).then_some(new),
+                    password: password.filter(|password| !password.0.is_empty()),
                 };
                 (Action::SetPin(change), request)
             }
@@ -291,7 +309,7 @@ impl PinPrompt {
 /// Text fields remember earlier text for undo, which must not include a PIN
 /// or a password.
 pub fn forget(ctx: &eframe::egui::Context) {
-    for name in ["current", "new", "repeated", "session", "code"] {
+    for name in ["current", "new", "repeated", "password", "session", "code"] {
         let id = Id::unique(("field", ("pin", name)));
         if let Some(mut state) = TextEdit::load_state(ctx, id) {
             state.clear_undoer();

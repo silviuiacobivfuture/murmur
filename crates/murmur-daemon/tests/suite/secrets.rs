@@ -19,6 +19,7 @@ fn set(current: Option<&str>, new: Option<&str>) -> Request {
     Request::SetPin {
         current: current.map(secret),
         new: new.map(secret),
+        password: crate::common::password(),
     }
 }
 
@@ -91,7 +92,12 @@ async fn a_change_works_whatever_stamps_other_machines_sent() {
         a.ask(set(Some("4071"), None)).await.unwrap();
         assert!(!a.status().await.pin_set);
         let password = secret("completely new words");
-        a.ask(Request::ChangePassword { password }).await.unwrap();
+        a.ask(Request::ChangePassword {
+            password,
+            current: None,
+        })
+        .await
+        .unwrap();
 
         // Said again, the old values change nothing.
         for message in &messages {

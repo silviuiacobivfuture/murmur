@@ -21,7 +21,7 @@ const SILENT_AFTER = 4000;
 const places = {
   // The name of the machine that this page is from.
   here: null,
-  // { machine, url, code, mark, used, at }, the one to try first at the start.
+  // { machine, url, code, mark, seal, used, at }, the one to try first at the start.
   // A used one is replaced as soon as possible.
   list: [],
   // For which machines passes were asked for since the page was opened.
@@ -37,6 +37,7 @@ const places = {
 };
 
 const isPlace = (place) => Boolean(place) && isPageUrl(place.url) && /^[0-9a-f]{64}$/.test(place.mark)
+  && /^[0-9a-f]{64}$/.test(place.seal)
   && /^[0-9a-f]{64}$/.test(place.code) && isLabel(place.machine) && place.at > Date.now() - FORGET_AFTER;
 // Whatever is kept or received becomes an address that the browser opens.
 const isPageUrl = (url) => /^http:\/\/[0-9a-zA-Z.:[\]-]+\/$/.test(url);
@@ -97,9 +98,9 @@ async function askForPasses() {
   const passes = await call('passes', { held }, 15000, '');
   if (state.phase === 'unpaired' || !Array.isArray(passes)) return;
   const at = Date.now();
-  const fresh = passes.map(({ machine, url, code, mark }) => {
+  const fresh = passes.map(({ machine, url, code, mark, seal }) => {
     const old = places.list.find((place) => place.mark === mark);
-    return code ? { machine, url, code, mark, used: false, at } : { ...old, machine, url };
+    return code ? { machine, url, code, mark, seal, used: false, at } : { ...old, machine, url, seal };
   }).filter(isPlace);
   // Machines of which nothing is known at the moment stay.
   const isGiven = (place) => fresh.some(({ machine, url }) => machine === place.machine || url === place.url);
@@ -108,15 +109,15 @@ async function askForPasses() {
 }
 
 // Whether the page is served there now. Only half of the pass's mark is told,
-// which opens nothing. Only a machine of the Human knows the other half, so the
-// code never goes to somebody who has this address by now.
+// which opens nothing. Only a machine of the Human that has this very address can
+// answer with the seal, so the code never goes to somebody who has it by now.
 async function probe(place) {
   const options = { credentials: 'omit', cache: 'no-store' };
   if (AbortSignal.timeout) options.signal = AbortSignal.timeout(PROBE_PATIENCE);
   try {
     const response = await fetch(`${place.url}api/here?pass=${place.mark.slice(0, 32)}`, options);
     const { seal, good } = JSON.parse(await response.text());
-    return response.ok && seal === place.mark.slice(32) ? { place, isGood: good === true } : null;
+    return response.ok && seal === place.seal ? { place, isGood: good === true } : null;
   } catch {
     return null;
   }

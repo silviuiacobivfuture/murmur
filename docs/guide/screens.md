@@ -93,7 +93,8 @@ remember how you arranged it. To go back, press Ctrl+B and then `q`, or choose
 ## On a phone
 
 The phone must be on your tailnet: install the Tailscale app, sign in with the same
-user and switch it on. Then, on any machine:
+user and switch it on. Then, on the machine that serves the page, or on any machine if
+you have a PIN:
 
 ```
 murmur web pair
@@ -120,6 +121,8 @@ murmur web disable
 
 A paired phone can write to your agents and approve messages. Remove a lost one at
 once with `revoke`. If the page does not open, see `murmur docs trouble`.
+The settings show through which machine a phone was let in. It has to be paired again if
+you remove that machine.
 
 ## Notifications
 

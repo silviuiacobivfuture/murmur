@@ -74,8 +74,8 @@ impl Context {
         let path = parts.uri.path();
         let reads = parts.method == Method::GET;
         if reads && path == "/api/here" {
-            self.gate.check_host(&parts)?;
-            return passes::here(self.book.clone(), &parts).await;
+            let host = self.gate.check_host(&parts)?;
+            return passes::here(self.book.clone(), &parts, &host).await;
         }
         self.gate.check(&parts)?;
         if reads && let Some(asset) = assets::answer(&parts) {

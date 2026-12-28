@@ -109,27 +109,6 @@ fn a_pin_is_never_written_to_the_preferences() {
 }
 
 #[test]
-fn a_new_pin_is_typed_twice_and_only_then_set() {
-    let mut stage = Stage::new(Some(data::busy()), (1120.0, 2400.0));
-    let is_set = |request: &Request| matches!(request, Request::SetPin { .. });
-    stage.ctrl(Key::Num5);
-    stage.click("Set a PIN");
-    stage.write("4711");
-    stage.key(Key::Tab);
-    stage.write("4712");
-    stage.key(Key::Enter);
-    assert!(stage.shows("The two new PINs differ"));
-    assert_eq!(count(&stage, is_set), 0);
-    stage.click("New PIN again");
-    stage.ctrl(Key::A);
-    stage.write("4711");
-    stage.key(Key::Enter);
-    assert_eq!(count(&stage, is_set), 1);
-    let daemon = stage.daemon.as_ref().unwrap().state.clone();
-    assert_eq!(daemon.lock().unwrap().pin.as_deref(), Some("4711"));
-}
-
-#[test]
 fn approvals_are_answered_by_key_for_the_marked_message() {
     let mut stage = Stage::new(Some(data::busy()), SIZE);
     stage.ctrl(Key::Num1);

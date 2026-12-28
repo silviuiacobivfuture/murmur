@@ -52,6 +52,7 @@ fn elsewhere() -> (Status, Vec<InboxItem>) {
             online: 2,
             waiting: 0,
             agents: Vec::new(),
+            has_page: false,
         });
     }
     let item = InboxItem {

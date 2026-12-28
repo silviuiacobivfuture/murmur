@@ -193,8 +193,12 @@ pub struct Pass {
     /// Empty if the phone has it already.
     pub code: Secret,
     /// The hash of the code, which is no secret among the Human's machines and
-    /// unknown to all others. Whoever is shown the first half and answers with
-    /// the second is one of them.
+    /// unknown to all others.
     #[serde(default)]
     pub mark: String,
+    /// What a machine of the Human answers at this address to whoever shows the
+    /// first half of `mark`. It is another one for any other address, so nobody can
+    /// pass the question on.
+    #[serde(default)]
+    pub seal: String,
 }

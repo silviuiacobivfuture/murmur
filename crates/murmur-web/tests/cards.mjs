@@ -161,7 +161,7 @@ assert.deepEqual(last().body.reply, { allow: false });
 show({ pin_set: true, dialogs: [permission('rm \u202ea', true, 'constructor')] });
 const { text } = cards();
 assert.ok(text.indexOf('You do not see everything') < text.indexOf('Allow anyway'), text);
-has(cards(), 'wants to use constructor', 'Only the start of', 'invisible characters', 'Needs your PIN');
+has(cards(), 'wants to use constructor', 'Only a part of', 'invisible characters', 'Needs your PIN');
 
 // A takeover is never among approvals, but above every page.
 const request = (more) => ({

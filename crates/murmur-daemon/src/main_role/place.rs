@@ -51,6 +51,14 @@ pub(crate) fn serves_page(house: &House, hub: &Hub, machine: MachineId) -> bool 
     known.is_some() && known == address(hub, machine)
 }
 
+/// Whether the page is on the main machine that the Human chose, and not on one that
+/// stands in.
+pub(crate) fn is_chosen_there(house: &House) -> bool {
+    let picture = lock(&house.main_role.picture);
+    let is_chosen = picture.shown.as_ref().is_some_and(|main| main.is_chosen);
+    is_chosen && picture.main.is_some() && picture.main == picture.holder
+}
+
 /// Since when this machine runs without a longer break and knows how others are.
 pub(crate) fn met_others(house: &House) -> Option<Instant> {
     lock(&house.main_role.picture).met

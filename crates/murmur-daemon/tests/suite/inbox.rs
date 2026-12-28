@@ -159,6 +159,7 @@ async fn a_pin_of_another_session_still_protects_what_it_did() {
     let set = Request::SetPin {
         current: None,
         new: Some(Secret(PIN.into())),
+        password: crate::common::password(),
     };
     shop.request(&set).await.unwrap();
 

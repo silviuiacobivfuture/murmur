@@ -330,6 +330,7 @@ async fn answering_needs_the_pin_and_asking_does_not() {
     let set = Request::SetPin {
         current: None,
         new: Some(pin()),
+        password: crate::common::password(),
     };
     a.ask(set).await.unwrap();
     let waiting = hook(&a, "sa", "k").await;

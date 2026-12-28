@@ -5,29 +5,30 @@
 //! on the machine that gave it, whose list (`murmur_web::Phones`) has the same
 //! IDs.
 
+mod book;
+
 use std::{
     collections::{BTreeSet, HashMap},
-    sync::{Arc, Mutex, OnceLock, Weak},
+    sync::{Arc, Mutex},
     time::{Duration, Instant},
 };
 
 use murmur_core::{Label, MachineId};
 use murmur_engine::Engine;
-use murmur_proto::{Pass, PhoneId, Reply, Secret};
-use murmur_web::{Book, Found, Ticket, WebError, hash_of, mark_of, new_code};
+use murmur_proto::{Device, Pass, PhoneId, Reply, Secret};
+use murmur_web::{Given as GivenBy, WebError, hash_of, mark_of, new_code, seal_of};
 use tokio::task::block_in_place;
 
+pub(crate) use self::book::Known;
 use crate::{
-    DaemonError,
+    DaemonError, RoleError,
     house::House,
     hub::{Hub, lock, now},
     main_role::{holder, may_serve},
     profile::random,
-    shared, web,
+    web,
 };
 
-/// Passes that were used on this machine, by their hash.
-const USED: &str = "passes_used";
 /// A pass is as good as a paired phone, so a forgotten one must end.
 const PASS_MILLIS: u64 = 90 * DAY_MILLIS;
 /// A phone gets a new one in time, whenever its page is open.
@@ -134,6 +135,7 @@ pub(crate) fn passes(
             };
             passes.push(Pass {
                 machine,
+                seal: seal_of(hash, &url),
                 url,
                 code,
                 mark: mark_of(hash),
@@ -151,7 +153,8 @@ pub(crate) fn passes(
 }
 
 /// Makes a code that pairs a new phone with the machine that serves the page,
-/// from any other one. `None` if none can be reached.
+/// from any other one. `None` if none can be reached. Needs a PIN, or a program on
+/// any machine could let in a phone, and `good` would not take the code either.
 pub(crate) fn pair_there(house: &House, hub: &Hub) -> Result<Option<Reply>, DaemonError> {
     let Some(there) = holder(house) else {
         return Ok(None);
@@ -160,6 +163,10 @@ pub(crate) fn pair_there(house: &House, hub: &Hub) -> Result<Option<Reply>, Daem
     let Some(url) = facts.and_then(|facts| facts.page_url) else {
         return Ok(None);
     };
+    if !web::has_pin(hub)? {
+        let name = hub.machine_name(there).ok_or(DaemonError::PageOff)?;
+        return Err(RoleError::PairElsewhere(name).into());
+    }
     let (code, hash) = new_code(true)?;
     let phone = PhoneId(random()?);
     hub.update(|engine| engine.give_pass(phone, there, hash, true, now()))?;
@@ -176,6 +183,43 @@ pub(crate) fn names(hub: &Hub) -> Vec<Label> {
     let mut seen = BTreeSet::new();
     let all = hub.web.phones().into_iter().chain(known);
     all.filter(|name| seen.insert(name.clone())).collect()
+}
+
+/// Since when each phone gets into the page here, and through which machine.
+pub(crate) fn devices(house: &House, hub: &Hub) -> Vec<Device> {
+    let name_of = |given: GivenBy| {
+        let mut rooms = house.rooms().into_iter();
+        rooms.find_map(|room| room.hub.machine_name(given.by))
+    };
+    let phones = hub.web.phones.list().into_iter();
+    let device = |phone: murmur_web::Phone| Device {
+        through: phone.given.and_then(name_of),
+        name: phone.name,
+        since: phone.paired,
+    };
+    phones.map(device).collect()
+}
+
+/// Whether a phone was let in by a machine that is not one of the Human's any
+/// more, or could have been. The page may have been that of another session at
+/// that time, where the machines have other keys.
+fn is_over(house: &House, phone: PhoneId, given: GivenBy) -> Result<bool, DaemonError> {
+    let mut is_known = false;
+    for room in house.rooms() {
+        if !room.hub.has_session() {
+            continue;
+        }
+        let (is_member, is_doubtful) = room.hub.with(|active| {
+            let engine = &active.engine;
+            let is_doubtful = engine.is_doubtful(phone, given.at);
+            Ok::<_, DaemonError>((engine.is_own_member(given.by), is_doubtful))
+        })?;
+        if is_doubtful {
+            return Ok(true);
+        }
+        is_known |= is_member;
+    }
+    Ok(!is_known)
 }
 
 /// Removes a phone everywhere. What has the same name is the same device: it was
@@ -203,7 +247,7 @@ pub(crate) fn remove(hub: &Hub, name: &Label) -> Result<(), DaemonError> {
 
 /// Compares the phones that have a cookie here with the log, whenever something
 /// changes: names those that it does not know, and shuts out those that were
-/// removed on another machine.
+/// removed on another machine or came with one that was removed.
 pub(crate) async fn run(house: Arc<House>) {
     let mut changes = house.first().hub.fleet.changes.subscribe();
     loop {
@@ -211,7 +255,7 @@ pub(crate) async fn run(house: Arc<House>) {
         let hub = web::room(&house).hub.clone();
         if hub.has_session() && !hub.is_removed() {
             // The next change tries again.
-            let _ = tend(&hub);
+            let _ = tend(&house, &hub);
         }
         if changes.changed().await.is_err() {
             return;
@@ -220,9 +264,34 @@ pub(crate) async fn run(house: Arc<House>) {
     }
 }
 
-fn tend(hub: &Hub) -> Result<(), DaemonError> {
+fn tend(house: &House, hub: &Hub) -> Result<(), DaemonError> {
     let phones = &hub.web.phones;
     block_in_place(|| phones.identify())?;
+    let mut over = Vec::new();
+    for phone in phones.list() {
+        if let (Some(id), Some(given)) = (phone.id, phone.given)
+            && is_over(house, id, given)?
+        {
+            over.push(id);
+        }
+    }
+    if !over.is_empty() {
+        // If it was sent on from here in the meantime, the others cannot tell.
+        hub.update(|engine| {
+            let mut unaware = over
+                .iter()
+                .filter(|id| engine.gave_unaware(**id))
+                .copied()
+                .collect::<Vec<_>>()
+                .into_iter();
+            unaware.try_for_each(|id| engine.set_phone(id, None, now()))
+        })?;
+        let is_out = |phone: &murmur_web::Phone| {
+            phone.given.is_some() && phone.id.is_some_and(|id| over.contains(&id))
+        };
+        block_in_place(|| phones.shut_out(is_out))?;
+        hub.changed();
+    }
     let here = phones.list();
     let (removed, unnamed) = hub.with(|active| {
         let engine = &active.engine;
@@ -247,91 +316,4 @@ fn tend(hub: &Hub) -> Result<(), DaemonError> {
         })?;
     }
     Ok(())
-}
-
-/// What the page asks about phones, answered from the log of its session.
-pub(crate) struct Known(pub(crate) Arc<OnceLock<Weak<Hub>>>);
-
-impl Known {
-    fn with<T>(
-        &self,
-        action: impl FnOnce(&Hub) -> Result<T, DaemonError>,
-    ) -> Result<T, DaemonError> {
-        let hub = self.0.get().and_then(Weak::upgrade);
-        action(&*hub.ok_or(DaemonError::NoSession)?)
-    }
-}
-
-fn used(engine: &Engine) -> Result<Vec<[u8; 32]>, DaemonError> {
-    let stored = shared::load::<Vec<[u8; 32]>>(engine, USED)?;
-    Ok(stored.map_or_else(Vec::new, |(_, used)| used))
-}
-
-/// The phone that this pass still lets in, and whether it pairs a new one.
-fn good(engine: &Engine, hash: &[u8; 32]) -> Result<Option<(PhoneId, bool)>, DaemonError> {
-    let Some(pass) = engine.find_pass(hash) else {
-        return Ok(None);
-    };
-    let limit = match pass.pairs {
-        true => PAIR_MILLIS,
-        false => PASS_MILLIS,
-    };
-    let is_good = age(pass.since).is_some_and(|age| age < limit)
-        && engine.is_newest_pass(hash)
-        && !used(engine)?.contains(hash);
-    Ok(is_good.then_some((pass.phone, pass.pairs)))
-}
-
-impl Book for Known {
-    fn redeem(&self, hash: [u8; 32], pairs: bool) -> Result<Option<Ticket>, String> {
-        let redeemed = self.with(|hub| {
-            // One at a time, since this holds the engine.
-            hub.with(|active| {
-                let engine = &active.engine;
-                let found = good(engine, &hash)?;
-                let Some((phone, _)) = found.filter(|(_, new)| *new == pairs) else {
-                    return Ok(None);
-                };
-                let mut used = used(engine)?;
-                // Those that are too old by now need not be remembered.
-                used.retain(|hash| {
-                    let pass = engine.find_pass(hash);
-                    pass.is_none_or(|pass| age(pass.since).is_none_or(|age| age < PASS_MILLIS))
-                });
-                used.push(hash);
-                // Before the phone gets anything for it.
-                shared::save_here(engine, USED, &used)?;
-                let mut known = engine.phones().into_iter();
-                let name = known.find(|(id, _)| *id == phone).map(|(_, name)| name);
-                Ok::<_, DaemonError>(Some(Ticket { phone, name }))
-            })
-        });
-        redeemed.map_err(|error| error.to_string())
-    }
-
-    fn find(&self, beginning: [u8; 16]) -> Option<Found> {
-        let found = self.with(|hub| {
-            hub.with(|active| {
-                let engine = &active.engine;
-                let hash = engine.pass_like(beginning);
-                let hash = hash.filter(|hash| engine.find_pass(hash).is_some());
-                let found = hash.map(|hash| {
-                    let is_good = good(engine, &hash)?.is_some();
-                    Ok::<_, DaemonError>(Found { hash, is_good })
-                });
-                found.transpose()
-            })
-        });
-        found.ok()?
-    }
-
-    fn names(&self) -> Vec<Label> {
-        self.with(|hub| Ok(names(hub))).unwrap_or_default()
-    }
-
-    fn join(&self, phone: PhoneId, name: &Label) -> Result<(), String> {
-        let joined = self
-            .with(|hub| hub.update(|engine| engine.set_phone(phone, Some(name.clone()), now())));
-        joined.map_err(|error| error.to_string())
-    }
 }

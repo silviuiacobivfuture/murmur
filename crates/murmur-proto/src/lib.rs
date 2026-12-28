@@ -48,7 +48,7 @@ pub use roles::{
 };
 pub use scope::{Scope, Secret};
 pub use storage::{FileLimits, Limits, Picture, Storage};
-pub use transfer::{Direction, Moving, Transfer, Visit};
+pub use transfer::{Device, Direction, Moving, Transfer, Visit};
 pub use wire::{
     FACTS_PROTOCOL, FileAnswer, FileRequest, GUESTS_PROTOCOL, Greeting, HostMessage, JoinerMessage,
     OLDEST_PROTOCOL, Outdated, PROTOCOL, PeerAsk, PeerMessage, WORK_PROTOCOL, WireEntry, WireError,

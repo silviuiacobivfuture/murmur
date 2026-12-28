@@ -42,7 +42,7 @@ async fn only_an_answer_of_the_human_allows_something() {
         panic!("not asked");
     };
     assert_eq!((asked.tool.as_str(), asked.is_cut), ("Bash", false));
-    assert!(asked.detail.starts_with("touch x\n"), "{asked:?}");
+    assert!(asked.detail.starts_with("command: touch x\n"), "{asked:?}");
 
     for (end, reason) in [
         (Some(DialogReply::Allow(false)), "did not allow"),

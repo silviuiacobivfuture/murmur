@@ -10,7 +10,7 @@ mod known;
 mod state;
 mod watch;
 
-use std::{path::Path, sync::Arc};
+use std::{path::Path, sync::Arc, time::Duration};
 
 use murmur_core::Label;
 use murmur_engine::{Engine, EngineError};
@@ -32,7 +32,7 @@ use crate::{
     DaemonError, RoleError,
     house::House,
     hub::{Active, Hub, lock, now},
-    shared,
+    shared, web,
 };
 
 /// Whether this machine may start a Claude because another one asks. Not shared.
@@ -75,6 +75,9 @@ pub(crate) async fn run(house: Arc<House>) {
         }
     }
 }
+
+/// How long the first session waits for the next one to agree.
+const AGREED_FOR: Duration = Duration::from_secs(10 * 60);
 
 /// Asks `machine`, which can be this one, to start a Claude that leads.
 pub(crate) fn start(
@@ -170,14 +173,41 @@ fn is_allowed(house: &House) -> bool {
 }
 
 /// Whether other machines may start a Claude here. Applies to this machine, so
-/// all its sessions remember the same.
-pub(crate) fn allow(house: &House, allowed: bool) -> Result<(), DaemonError> {
+/// all its sessions remember the same. The PIN of `hub` was given.
+///
+/// A program can make a session of its own, so the PIN of one is not enough: each
+/// session that has one has to agree. Taking it back needs only one of them.
+pub(crate) fn allow(house: &House, hub: &Hub, allowed: bool) -> Result<(), DaemonError> {
     if allowed && house.starter.is_none() {
         return Err(RoleError::StartUnsupported.into());
     }
     let mut rooms = house.rooms();
     rooms.retain(|room| room.hub.has_session());
     let first = rooms.first().ok_or(DaemonError::NoSession)?;
+    let mut with_pin = Vec::new();
+    for room in &rooms {
+        if web::has_pin(&room.hub)? {
+            with_pin.push(&room.hub);
+        }
+    }
+    let is_one = with_pin.iter().any(|room| room.key.id() == hub.key.id());
+    let missing = {
+        let mut agreed = lock(&first.hub.fleet.starts.agreed);
+        agreed.retain(|_, at| at.elapsed() < AGREED_FOR);
+        if allowed && is_one {
+            agreed.insert(hub.key.id(), Instant::now());
+        }
+        let is_missing = |room: &&&Arc<Hub>| !agreed.contains_key(&room.key.id());
+        match allowed {
+            true => with_pin.iter().find(is_missing),
+            false => with_pin.first().filter(|_| !is_one),
+        }
+    };
+    if let Some(missing) = missing {
+        let (_, name) = missing.session().ok_or(DaemonError::NoSession)?;
+        return Err(RoleError::StartOtherPin(name).into());
+    }
+    lock(&first.hub.fleet.starts.agreed).clear();
     for room in &rooms {
         let save = |active: &mut Active| shared::save_here(&active.engine, ALLOWED, &allowed);
         room.hub.with(save)?;

@@ -73,6 +73,11 @@ No client reads the store or opens a peer connection itself.
   acting as the Human, but a program can still pose as an agent of its own machine,
   because hooks cannot know the PIN. Nor can it stop a program running as the same
   user from reading murmur's files or controlling the screen.
+- The first PIN needs the session password, since whoever chooses it can act as the
+  Human from then on. The daemon checks it against the verifier that it has anyway.
+  Without a PIN, somebody who forgot the password can still replace it, for machines
+  that join. The machine where that happened does not accept the new one for a PIN;
+  the others do.
 - Prompts stay with their Human. Other machines see that an agent works, what it
   reports itself with the `activity` tool, and its answers to messages the Human
   sent through murmur. Only when the Human looks at the work of an agent, with the
@@ -174,7 +179,11 @@ shows no session, only where the page is now, and lets paired phones through.
 - **A machine that left** is still named by the last choice. So whoever reads
   `main_choice` also checks that it is a member.
 - **The page's session** is the one where the choice was made. Its PIN protects the
-  page. If there are several, own ones come first, then the lowest ID.
+  page. If there are several, own ones come first, then the lowest ID. The machine
+  notes which one it is (`web/room.rs`). Once that one has a PIN, no other session
+  gets the page before it was turned off with this PIN and then turned on in the
+  other one. A session with a PIN that was never noted gets it only if none was. Two
+  machines can therefore have pages in different sessions, each with its own PIN.
 - **When the page is on.** The machine that creates a session becomes the main one
   and serves the page at once. Not if it is in another session, which the page
   would show as well without its PIN. An update turns no page on: without a choice,
@@ -219,7 +228,9 @@ is to run elsewhere, `Order::Start` travels in the log. It names a folder and th
 choice it replaces, and never a command or text. The machine that gets it checks
 everything itself, and shows why it refuses:
 
-- It was allowed to start a Claude, which the Human does there, once.
+- It was allowed to start a Claude, which the Human does there, once. That is for the
+  whole machine, so each of its sessions that has a PIN has to agree within 10 minutes.
+  One of them is enough to take it back.
 - The session has a PIN. Without one, any program could allow what the new one
   asks for. If the PIN is removed later, nothing can be allowed any more.
 - Nobody else was chosen meanwhile, and the order is less than 10 minutes old.
@@ -301,7 +312,10 @@ counts as accepting**, also not when the holder gives a role away.
   machine and for its own side. For an answer from the page, the holder checks
   that the machine that signed it serves the page. To move the main machine, that
   is the holder itself. If the main machine is back while another one stands in
-  and should stay, it is that one, so that a phone is enough here too.
+  and should stay, it is that one, so that a phone is enough here too. To move the
+  home, it is the holder or the main machine that the Human chose. While another one
+  stands in for that, the holder of the home has to accept as well, since any machine
+  could say that it stands in.
 - **A no is final.** It also counts if the same side accepted before.
 - **When it is over.** Whatever ends a request wins over a late answer, and it
   stays over. This includes those that were open when the holder started or
@@ -344,13 +358,26 @@ may stand in. The code of a pass is only on the phone and its hash in the log
 Removing a phone is final and wins over everything. It also ends the passes that
 were given to it, and removing a machine ends those that it gave.
 
+A cookie got with a pass or a code of another machine remembers which one that was, and
+ends when that machine is removed. The phone could have carried on from there to a third
+machine, so what it was given before the removal ends there too. A phone that was paired
+on the page's own machine stays. The settings show for each phone since when it is paired
+and through which machine.
+
+**Limits.** A machine that did not know of the first pass learns of it only from one that
+does, so the phone stays there until both are connected. While there is no PIN, a phone
+that got in this way can pair another one on the page, which then counts as paired there.
+
 **When the page's machine does not answer,** the page asks the others in turn
 whether they serve it, goes to the one that does, and says so. Whoever is writing
 goes only when they want to.
 
 1. `GET /api/here` names the pass by the first half of its hash. The machine
-   answers with the other half. An address may belong to somebody else by now, and
-   they cannot do that, so they never get the code.
+   answers with a seal: a hash of the address that the phone asked for, with the whole
+   hash of the pass as the key. The phone got that seal together with the pass. An
+   address may belong to somebody else by now. They cannot make the seal, and the
+   machine makes it only for an address of its own, so passing the question on to it
+   does not help. They never get the code.
 2. The page opens the address with the code behind `#`, which browsers send to
    nobody. The page there removes it at once and sends it in a `POST` that other
    sites cannot make. It gets a cookie for it.
@@ -358,8 +385,9 @@ goes only when they want to.
 
 The signpost knows paired phones, so it gives passes too. A phone that has a cookie
 on the other machine from before keeps it; both are one device from then on, and
-are removed together. `murmur web pair` works on every machine: it makes a pass
-that pairs a new phone, for 5 minutes.
+are removed together. `murmur web pair` makes a code on the machine with the page. With
+a PIN it works on every other one too: it makes a pass that pairs a new phone, for 5
+minutes. Without a PIN a program there could do that, so it only says where to go.
 
 **Opening the saved address of a machine that is off.** The browser keeps the page
 for a year and opens it without asking, so it can look for the others. That is not
@@ -381,6 +409,12 @@ mechanism.
 - The question also shows in the terminal, and the first answer counts. If that
   was the terminal, others see only that it was answered there, not how.
 - The asking machine decides which answer was first, and `DialogClosed` names it.
+- Nobody can answer in advance: an answer that is there before its dialog is dropped by
+  the asking machine. Only on the way to others can it overtake the dialog. When it is
+  used, its author must still be one of the Human's machines. The same goes for messages
+  that wait for approval.
+- **Limit.** A machine of the Human with a changed murmur can allow a permission without
+  the PIN as long as it is in the session, since only its own murmur asks for that.
 - It is closed as cancelled when the hook goes away: the turn, the Claude or its
   terminal ended. After a restart of the daemon, a hook has a minute to come back
   with its key.
@@ -388,8 +422,11 @@ mechanism.
   terminal, since it is never cut.
 - A permission is for one use, and denied after 10 minutes, or if murmur does not
   answer. It shows the whole command, the folder and everything else the tool gets,
-  with hidden characters made visible. If that is cut, it is said. Allowing needs
-  the PIN, denying does not. Only Claudes that murmur started ask this way.
+  with hidden characters made visible. The file, address or command comes first. A
+  long field is cut on its own and says so there, so a long text cannot push out where
+  it is written to. Further lines of a value are indented, so they cannot pass for
+  another field. Allowing needs the PIN, denying does not. Only Claudes that murmur
+  started ask this way.
 - Screens show a dialog at once, and notify after 10 seconds. `Status::dialogs` is
   apart from the questions of `ask_human`, since older programs cannot read these.
 - Nothing is kept waiting for Claudes that are not enabled: their hook ends at
@@ -727,7 +764,9 @@ A *net* is one Tailscale or Headscale network that the Human has registered.
 - **PIN.** Each Human has their own in each session. Its hash, and the password's verifier,
   are sent only to machines of the same Human. The page cannot set the first PIN in
   somebody else's session, nor accept an invitation without the PIN of the session that
-  keeps the page. A lost phone could otherwise bring machines in.
+  keeps the page. A lost phone could otherwise bring machines in. An invited Human has
+  no password for their first PIN. It needs none while they have one machine there, and
+  is refused while they have several.
 - **What others see.** Members, teams, the orchestrator, and names and activity of agents.
   A message, its reason and its progress go only to the Humans whose machines send or
   receive it. Clips, questions and answers stay with their Human, as do folders and titles

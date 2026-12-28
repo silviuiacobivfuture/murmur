@@ -15,6 +15,9 @@ pub struct SessionInfo {
     pub is_own: bool,
     /// Whether the rest of the status is about this one.
     pub is_shown: bool,
+    /// Whether the page belongs to it, whose PIN then protects the page.
+    #[serde(default)]
+    pub has_page: bool,
     pub machines: usize,
     pub online: usize,
     /// Approvals and questions that wait for this Human.

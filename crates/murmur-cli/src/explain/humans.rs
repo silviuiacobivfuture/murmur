@@ -76,8 +76,16 @@ pub const ENTRIES: &[Explanation] = &[
     ),
     entry(
         "web.elsewhere",
-        "All sessions of a machine share one web page. It is protected by the PIN of the first session.",
+        "All sessions of a machine share one web page. It is protected by the PIN of the session that it belongs to.",
         &["Choose that session, enter its PIN, then do it again."],
+    ),
+    entry(
+        "web.pair_there",
+        "Without a PIN, only the machine that serves the page makes codes for phones. Otherwise a program on any of your machines could let a phone in.",
+        &[
+            "Run `murmur web pair` on the machine that is named.",
+            "Or set a PIN with `murmur pin set`. Then every machine can make a code.",
+        ],
     ),
     entry(
         "web.first_pin",
