@@ -4,7 +4,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use murmur_core::{Label, MachineId, Timestamp, VersionVector};
 use murmur_net::MachineKey;
-use murmur_proto::{AgentInfo, Attachment, EntryId, Event, Item, Order, Reason, decode};
+use murmur_proto::{AgentInfo, Attachment, EntryId, Event, Item, Order, READS, Reason, decode};
 use murmur_store::{Shown, Store};
 use serde::de::DeserializeOwned;
 
@@ -215,7 +215,7 @@ impl Engine {
         before: Option<Timestamp>,
         limit: usize,
     ) -> Result<Vec<Item>, EngineError> {
-        self.history_of(before, limit, |_| true)
+        self.history_for(READS, None, before, limit)
     }
 
     /// One entry, if it is still kept.

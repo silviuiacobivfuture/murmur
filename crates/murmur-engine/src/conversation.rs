@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 
 use murmur_core::{Address, Label, MachineId, Timestamp};
-use murmur_proto::{EntryId, Event, Item, Sender};
+use murmur_proto::{EntryId, Event, Item, READS, Sender};
 
 use crate::{Engine, EngineError};
 
@@ -73,6 +73,22 @@ impl Engine {
         before: Option<Timestamp>,
         limit: usize,
     ) -> Result<Vec<Item>, EngineError> {
+        self.history_for(READS, Some(agent), before, limit)
+    }
+
+    /// As `history`, or `history_with` an agent, without what a client cannot
+    /// read, see `Event::is_known_to`.
+    pub fn history_for(
+        &self,
+        reads: u16,
+        with: Option<&Address>,
+        before: Option<Timestamp>,
+        limit: usize,
+    ) -> Result<Vec<Item>, EngineError> {
+        let is_readable = |item: &Item| item.event.is_known_to(reads);
+        let Some(agent) = with else {
+            return self.history_of(before, limit, |_| true, is_readable);
+        };
         let machine = self.require_machine(&agent.machine)?;
         let session = (machine == self.id())
             .then(|| self.agents.session_of(&agent.agent))
@@ -82,15 +98,17 @@ impl Engine {
             // Nobody has to be there any more to be read about.
             None => vec![agent.agent.clone()],
         };
-        self.history_of(before, limit, |id| self.talks.is_with(id, machine, &names))
+        let is_with = |id| self.talks.is_with(id, machine, &names);
+        self.history_of(before, limit, is_with, is_readable)
     }
 
-    /// A page of the entries that `accept` wants.
-    pub(crate) fn history_of(
+    /// A page of the entries that `accept` wants, if they can be shown.
+    fn history_of(
         &self,
         mut before: Option<Timestamp>,
         limit: usize,
         accept: impl Fn(EntryId) -> bool,
+        is_readable: impl Fn(&Item) -> bool,
     ) -> Result<Vec<Item>, EngineError> {
         let accept = |author, sequence| accept(EntryId { author, sequence });
         let mut items = Vec::new();
@@ -102,7 +120,8 @@ impl Engine {
                 break;
             };
             before = Some(last.at);
-            items.extend(page.iter().filter_map(|shown| self.item(shown)));
+            let shown = page.iter().filter_map(|shown| self.item(shown));
+            items.extend(shown.filter(&is_readable));
         }
         Ok(items)
     }

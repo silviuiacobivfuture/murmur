@@ -4,7 +4,7 @@
 use std::sync::{Arc, atomic::Ordering};
 
 use murmur_client::{ClientError, Lines, Stream};
-use murmur_proto::{Activity, Failure, Reply, Request, SessionInfo};
+use murmur_proto::{Activity, Asked, Failure, Reply, Request, SessionInfo};
 use tokio::sync::{OwnedSemaphorePermit, broadcast::error::RecvError};
 
 use crate::{
@@ -17,12 +17,22 @@ use crate::{
     requests::{After, handle},
 };
 
+/// What is known about the client.
+pub(crate) struct By {
+    /// It showed the pass of this machine's page.
+    pub(crate) is_page: bool,
+    /// See `Asked`.
+    pub(crate) reads: u16,
+}
+
 pub(crate) struct Visitor {
     lines: Lines<Stream>,
     unlocked: Unlocked,
     /// It showed the pass of this machine's page, whichever session it is with
     /// now. What the Human accepts there counts for both sides of a role.
     is_page: bool,
+    /// See `Asked`.
+    reads: u16,
     /// It said which session it means.
     chose: bool,
     /// Its place among those served at once.
@@ -35,6 +45,7 @@ impl Visitor {
             lines: Lines::new(stream),
             unlocked: Unlocked::No,
             is_page: false,
+            reads: 0,
             chose: false,
             _place: place,
         }
@@ -64,7 +75,14 @@ async fn serve(
     loop {
         let read = match first.take() {
             Some(request) => Ok(Some(request)),
-            None => next_request(&mut visitor.lines, handed.take()).await,
+            None => {
+                let asked = next_request(&mut visitor.lines, handed.take()).await;
+                asked.map(|asked| {
+                    let Asked { reads, request } = asked?;
+                    visitor.reads = reads;
+                    Some(request)
+                })
+            }
         };
         let request = match read {
             Ok(Some(request)) => request,
@@ -132,8 +150,12 @@ async fn serve(
                 write(lines, &reply).await.map(|()| None)
             }
             request => {
+                let by = By {
+                    is_page: visitor.is_page,
+                    reads: visitor.reads,
+                };
                 let result = match guard::check(hub, &visitor.unlocked, &request) {
-                    Ok(()) => handle(&house, &room, request, visitor.is_page).await,
+                    Ok(()) => handle(&house, &room, request, by).await,
                     Err(error) => Err(error),
                 };
                 let (reply, after) = match result {

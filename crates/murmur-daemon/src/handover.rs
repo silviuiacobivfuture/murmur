@@ -7,7 +7,7 @@ use std::{
 };
 
 use murmur_client::{ClientError, Lines, Stream};
-use murmur_proto::{EntryId, Failure, Item, Reply, Request};
+use murmur_proto::{Asked, EntryId, Failure, Item, Reply, Request};
 use tokio::time::timeout;
 
 use crate::{
@@ -81,7 +81,7 @@ pub(crate) fn take(
 pub(crate) async fn next_request(
     lines: &mut Lines<Stream>,
     handed: Option<Handed>,
-) -> Result<Option<Request>, ClientError> {
+) -> Result<Option<Asked>, ClientError> {
     let read = lines.read();
     tokio::pin!(read);
     if let Some(handed) = handed {

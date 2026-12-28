@@ -422,6 +422,10 @@ Every error has the same form in the CLI, MCP, UI and `--json`:
   and says so. A version that raises it must convert older data.
 - Peers use the newest protocol both know, so machines can be updated one at a
   time. If they share none, the error names the machine that must be updated.
+- A window, `murmur desktop` or the tools of a running Claude can be older than the
+  daemon for a while. Each request says which events its program knows (`READS`), and
+  the history leaves out the others, but its pages stay full. 0.2.1 says nothing and
+  gets only what it knew. Every new kind of event or order raises `READS`.
 
 ## Transfers
 

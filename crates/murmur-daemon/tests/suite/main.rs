@@ -17,6 +17,7 @@ mod main_role;
 // Its stand-in for Tailscale is a shell script.
 #[cfg(unix)]
 mod nets;
+mod old_clients;
 mod phones;
 mod removal;
 mod secrets;

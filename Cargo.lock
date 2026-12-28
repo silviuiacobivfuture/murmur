@@ -2800,6 +2800,7 @@ name = "murmur-daemon"
 version = "0.2.1"
 dependencies = [
  "base64 0.22.1",
+ "blake3",
  "getrandom 0.4.4",
  "image",
  "murmur-client",
