@@ -321,5 +321,46 @@ fn there_is_one_orchestrator_and_any_machine_can_choose_it() {
     a.engine
         .enable_agent("new", None, None, Path::new("/next"), 1_000)
         .unwrap();
-    assert_eq!(who(&a.engine).as_deref(), Some("next@alpha"));
+    assert_eq!(who(&a.engine), None);
+}
+
+/// Who leads is up to the Human, so nobody follows by being enabled next.
+#[test]
+fn when_the_orchestrator_is_gone_nobody_takes_its_place() {
+    let enable = |engine: &mut Engine, session: &str, name: Option<&str>| {
+        let name = name.map(|name| name.parse().unwrap());
+        let folder = Path::new("/src/one");
+        engine.enable_agent(session, name, None, folder, 1_000)
+    };
+    let (mut a, mut b) = pair();
+    sync(&mut a.engine, &mut b.engine);
+    assert_eq!(a.engine.orchestrator().unwrap().to_string(), "one@alpha");
+    a.engine.disable_agent("sa", 1_000).unwrap();
+    enable(&mut a.engine, "sc", Some("three")).unwrap();
+    enable(&mut b.engine, "sd", None).unwrap();
+    // This one works in the same folder, which gave the first one its name.
+    let same_folder = enable(&mut a.engine, "se", None).unwrap();
+    assert_eq!(same_folder.to_string(), "one-2@alpha");
+    let mut a = a.restart();
+    let taken = enable(&mut a.engine, "sf", Some("one"));
+    assert!(matches!(taken, Err(EngineError::NameTaken(_))));
+    a.engine
+        .turn("se", true, false, None, Some("One"), 1_000)
+        .unwrap();
+    sync(&mut a.engine, &mut b.engine);
+    let here = a.engine.agents();
+    b.engine.set_remote_agents(a.engine.id(), here);
+    for engine in [&a.engine, &b.engine] {
+        assert_eq!(engine.orchestrator(), None);
+        assert_eq!(engine.lead().unwrap().agent.as_str(), "one");
+    }
+
+    // The same Claude is still the one that the Human chose.
+    enable(&mut a.engine, "sa", Some("one")).unwrap();
+    assert_eq!(a.engine.orchestrator().unwrap().to_string(), "one@alpha");
+    a.engine.disable_agent("sa", 1_000).unwrap();
+    let three = "three@alpha".parse().unwrap();
+    a.engine.set_orchestrator(&three, 1_000).unwrap();
+    enable(&mut a.engine, "sf", Some("one")).unwrap();
+    assert_eq!(a.engine.orchestrator(), Some(three));
 }
