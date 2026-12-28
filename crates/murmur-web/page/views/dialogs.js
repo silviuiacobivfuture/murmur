@@ -106,7 +106,7 @@ function permissionBody(item, { tool, detail, is_cut: isCut }, session) {
     shown !== detail.replace(/\r\n/g, '\n') && warning('hidden', `This ${what} has invisible characters, which are left out here. That can be a trick. If you do not know why, deny it.`),
     isCut && warning('cut', `You do not see everything: the ${what} is too long to show here. Allow it only if you know the rest. To be safe, deny it and ask the agent for smaller steps.`),
     h('div', { key: 'answers', class: 'outcomes' },
-      outcome(button(isCut ? 'Allow anyway' : 'Allow once', answer(true), { icon: 'CHECK', look: 'primary', blocked: reason }),
+      outcome(button(isCut ? 'Allow anyway' : 'Allow once', answer(true), { icon: 'CHECK', look: isCut ? '' : 'primary', blocked: reason }),
         `It happens now on ${item.machine}, this one time. For the next one you are asked again.${isLocked() ? ' Needs your PIN.' : ''}`),
       outcome(button('Deny', answer(false), { icon: 'X', look: 'danger', blocked: reason }),
         'It does not happen. The agent is told so and carries on without it.')),
