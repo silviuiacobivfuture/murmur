@@ -198,28 +198,30 @@ It needs Rust 1.95 or newer and a C compiler.
 
 ## Roadmap
 
-Planned, and not built yet:
+✅ is built and comes with the next release, 0.3.0. 🔨 is being built. ⬜ is planned.
 
-1. **Claude's interactive questions.** Answer them in murmur: choose one or several
+1. ✅ **Claude's interactive questions.** Answer them in murmur: choose one or several
    options, add notes, or write your own answer.
-2. **A better layout.** Work across all sessions with ease, above all on a phone.
-3. **An app from the page.** Install the web page on a phone or computer (PWA).
-4. **Push notifications** on computers and phones (VAPID).
-5. **A cookbook** with examples, here in the README.
-6. **Instructions for the window and the page.** They also explain that one machine of
+2. ✅ **A better layout.** Work across all sessions with ease, above all on a phone.
+3. ⬜ **An app from the page.** Install the web page on a phone or computer (PWA).
+4. ⬜ **Push notifications** on computers and phones (VAPID).
+5. ⬜ **A cookbook** with examples, here in the README.
+6. ⬜ **Instructions for the window and the page.** They also explain that one machine of
    each Human, the main one, serves the page, however many sessions there are.
-7. **A consistent look.** Better controls, past messages and tool calls that open to show
-   everything, files included, and every alignment fixed.
-8. **An orchestrator in each session.** Every session has exactly one of its own.
-9. **A master orchestrator** on the main machine. It passes information between the Human
-   and the orchestrators and agents of all sessions, and discusses the work with them.
-10. **Machines that drop out.** Clear rules for when a machine disappears, comes back, or
-    the main one cannot be reached, with a list of the properties of each concept:
-    machine, main machine, session, session orchestrator, master orchestrator and others.
-11. **Sessions shared by several Humans.** They can be used today. What is left is trying
-    them out between real people, and finishing them.
-12. **Updates that announce themselves.** murmur notices a new version and asks whether to
-    install it. Until then, use `murmur update`.
+7. ✅ **A consistent look.** Better controls, past messages and tool calls that open to
+   show everything, files included, and every alignment fixed.
+8. ✅ **An orchestrator in each session.** Every session has at most one of its own.
+   murmur can also start it for you, so far only on Linux.
+9. ⬜ **A master orchestrator** on the main machine. It passes information between the
+   Human and the orchestrators and agents of all sessions, and discusses the work with
+   them.
+10. 🔨 **Machines that drop out.** Another machine stands in for the main one by itself,
+    and phones follow it: built. Moving a role on purpose, which both machines have to
+    confirm: being built.
+11. ⬜ **Sessions shared by several Humans.** They can be used today. What is left is
+    trying them out between real people, and finishing them.
+12. ⬜ **Updates that announce themselves.** murmur notices a new version and asks whether
+    to install it. Until then, use `murmur update`.
 
 ## Licence
 
