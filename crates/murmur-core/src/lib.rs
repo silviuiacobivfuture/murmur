@@ -14,4 +14,4 @@ pub use error::{CoreError, Diagnostic, render};
 pub use policy::{Policy, PolicySource, Resolved};
 pub use popups::Popups;
 pub use sync::{Entry, MachineId, Range, VersionVector};
-pub use text::is_hidden;
+pub use text::{answer_text, is_hidden};

@@ -131,6 +131,7 @@ async fn serve(
                 write(lines, &reply).await.map(|()| None)
             }
             request => {
+                dialogs::end_with(hub, &request);
                 let result = match guard::check(hub, &visitor.unlocked, &request) {
                     Ok(()) => handle(&house, &room, request, visitor.is_page).await,
                     Err(error) => Err(error),
