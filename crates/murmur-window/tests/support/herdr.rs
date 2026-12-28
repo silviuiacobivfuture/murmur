@@ -72,6 +72,10 @@ impl Stage {
 
     pub fn after_with(&mut self, modifiers: Modifiers, key: Key) {
         self.press(Modifiers::CTRL, Key::B);
+        // A keyboard tells of Shift itself too.
+        if modifiers.shift {
+            self.window.key_press_modifiers(modifiers, Key::ShiftLeft);
+        }
         self.press(modifiers, key);
     }
 

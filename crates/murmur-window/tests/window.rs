@@ -59,8 +59,8 @@ fn help_opens_and_escape_closes_it_before_the_window() {
     stage.key(Key::F1);
     assert!(stage.shows("Keyboard shortcuts"));
     // The hotkeys for other programs are apart from the window's own keys.
-    assert!(stage.shows("Anywhere on this machine") && stage.shows("Super+Alt+Shift+C"));
-    assert!(stage.shows("In this window"));
+    assert!(stage.shows("Anywhere on this machine") && stage.shows("Super"));
+    assert!(stage.shows("Here, in Home"));
     stage.window.key_press(Key::Escape);
     stage.window.step();
     assert!(!asked_to_close(&stage));

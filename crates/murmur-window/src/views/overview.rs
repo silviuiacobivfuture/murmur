@@ -17,7 +17,7 @@ use crate::{
     theme::{self, Actor, Palette, Tone},
 };
 
-const COLUMN: f32 = 400.0;
+const COLUMN: f32 = 420.0;
 const ALONE: &str = "Only this machine is in the session. To add another, install murmur there and \
     run `murmur setup`. It finds this session and asks for its password.";
 
@@ -40,7 +40,9 @@ pub fn show(app: &mut App, ui: &mut Ui) {
         text::plural(status.machines.len() as u64, "machine", "machines"),
     );
     let small = theme::is_small(ui);
-    super::header(ui, "Agents", &about, |ui| new_message(app, ui, small));
+    super::header(app, ui, "Agents", &about, |app, ui| {
+        new_message(app, ui, small);
+    });
     kit::column(ui, "overview", f32::INFINITY, |ui| {
         super::pasting::show(app, ui);
         machines(app, ui, &status);
@@ -54,8 +56,8 @@ pub fn show(app: &mut App, ui: &mut Ui) {
 pub fn new_message(app: &mut App, ui: &mut Ui, icon_only: bool) {
     let write = Button::new("New message").icon(icons::PLUS).primary();
     let write = match icon_only {
-        true => write.icon_only().tip("New message (Ctrl+N)"),
-        false => write.tip("Ctrl+N"),
+        true => write.icon_only().tip("New message (N)"),
+        false => write.tip("N"),
     };
     if ui.add(write).clicked() {
         app.overlay = Some(Overlay::Finder(Finder::write()));
@@ -64,7 +66,7 @@ pub fn new_message(app: &mut App, ui: &mut Ui, icon_only: bool) {
 
 /// Fills the columns evenly: each card goes to the shortest one.
 fn machines(app: &mut App, ui: &mut Ui, status: &Arc<Status>) {
-    let gap = 12.0;
+    let gap = 16.0;
     let width = ui.available_width();
     let count = ((width + gap) / (COLUMN + gap)).floor().clamp(1.0, 3.0);
     let column = (width - gap * (count - 1.0)) / count;
@@ -83,7 +85,7 @@ fn machines(app: &mut App, ui: &mut Ui, status: &Arc<Status>) {
         );
         let used = ui.scope_builder(
             UiBuilder::new().id_salt(machine.id.0).max_rect(place),
-            |ui| kit::card(ui, |ui| card(app, ui, machine)),
+            |ui| kit::card_of_rows(ui, |ui| card(app, ui, machine)),
         );
         bottoms[shortest] = used.response.rect.bottom() + gap;
     }
@@ -95,7 +97,7 @@ fn machines(app: &mut App, ui: &mut Ui, status: &Arc<Status>) {
 }
 
 fn card(app: &mut App, ui: &mut Ui, machine: &MachineInfo) {
-    ui.spacing_mut().item_spacing.y = 4.0;
+    ui.spacing_mut().item_spacing.y = 0.0;
     kit::controls(ui, |ui| {
         let glyph = if machine.is_this {
             icons::DESKTOP
@@ -119,16 +121,19 @@ fn card(app: &mut App, ui: &mut Ui, machine: &MachineInfo) {
             });
         });
     });
+    ui.add_space(2.0);
     kit::faint(ui, facts(machine));
-    ui.add_space(4.0);
+    ui.add_space(12.0);
     if machine.agents.is_empty() {
         kit::divider(ui);
-        ui.add_space(4.0);
+        ui.add_space(12.0);
         kit::note(ui, joining::hint(machine, &joining::command(&app.model)));
     }
     for agent in &machine.agents {
         kit::divider(ui);
+        ui.add_space(4.0);
         agent_row(app, ui, machine, agent);
+        ui.add_space(4.0);
     }
 }
 
@@ -175,9 +180,9 @@ fn agent_row(app: &mut App, ui: &mut Ui, machine: &MachineInfo, agent: &AgentInf
     let name = format!("{title}, {address}{of}, {}", state.word);
     let line = Row {
         id: Id::unique(("agent", &address)),
-        height: if running.is_some() { 90.0 } else { 72.0 },
+        height: if running.is_some() { 94.0 } else { 76.0 },
         selected: false,
-        bleed: 10.0,
+        bleed: kit::PADDING,
         name: &name,
     };
     let doing = text::lasting(state.word, agent.since, text::now());
@@ -208,8 +213,14 @@ fn agent_row(app: &mut App, ui: &mut Ui, machine: &MachineInfo, agent: &AgentInf
                 ui.horizontal(|ui| {
                     ui.spacing_mut().item_spacing.x = 5.0;
                     let small = theme::regular(theme::SMALL);
-                    kit::text(ui, doing, theme::medium(theme::SMALL), Some(state.tone));
-                    kit::text(ui, format!("· {activity}"), small, Some(Tone::Plain));
+                    kit::text(
+                        ui,
+                        doing,
+                        theme::medium(theme::SMALL),
+                        Some(quiet(state.tone)),
+                    );
+                    let faint = Palette::of(ui).faint;
+                    kit::text_in(ui, format!("· {activity}"), small, faint);
                 });
                 if let Some(running) = &running {
                     let running = format!("Subagents: {running}");
@@ -240,6 +251,14 @@ fn agent_row(app: &mut App, ui: &mut Ui, machine: &MachineInfo, agent: &AgentInf
     };
     if response.clicked() {
         app.open_agent(address);
+    }
+}
+
+/// Only work stands out, since being idle needs nobody.
+fn quiet(tone: Tone) -> Tone {
+    match tone {
+        Tone::Accent => Tone::Accent,
+        _ => Tone::Plain,
     }
 }
 

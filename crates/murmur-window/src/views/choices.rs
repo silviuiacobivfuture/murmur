@@ -7,6 +7,7 @@ use serde::{Deserialize, Serialize};
 use super::cards;
 use crate::{
     app::App,
+    herdr::look,
     icons,
     kit::{self, Area, Button, Offer},
     text,
@@ -85,15 +86,18 @@ pub fn show(
         .drafts
         .remove(&dialog)
         .unwrap_or_default();
+    let mut wanted = app.asked.takes_field(&(session.to_owned(), Some(dialog)));
     drafts.resize(questions.len(), Draft::default());
     let count = questions.len();
     for (index, (choice, draft)) in questions.iter().zip(&mut drafts).enumerate() {
         if index > 0 {
+            ui.add_space(4.0);
             kit::divider(ui);
+            ui.add_space(4.0);
         }
         let place = (count > 1).then(|| format!("Question {} of {count}", index + 1));
         ui.push_id(index, |ui| {
-            ui.spacing_mut().item_spacing.y = 6.0;
+            ui.spacing_mut().item_spacing.y = 8.0;
             question(
                 ui,
                 (session, dialog, index),
@@ -101,6 +105,7 @@ pub fn show(
                 draft,
                 place,
                 busy.is_none(),
+                std::mem::take(&mut wanted),
             );
         });
     }
@@ -145,7 +150,9 @@ pub fn show(
     reply
 }
 
-/// `place` counts the question, if there are several.
+/// `place` counts the question, if there are several. `wanted` gives its first
+/// part the focus.
+#[allow(clippy::too_many_arguments)]
 fn question(
     ui: &mut Ui,
     id: (&str, EntryId, usize),
@@ -153,6 +160,7 @@ fn question(
     draft: &mut Draft,
     place: Option<String>,
     enabled: bool,
+    mut wanted: bool,
 ) {
     let p = Palette::of(ui);
     let has_options = !choice.options.is_empty();
@@ -167,17 +175,25 @@ fn question(
         facts.into_iter().flatten().collect::<Vec<_>>().join(" · "),
     );
     let asked = RichText::new(text::clean(&choice.text)).font(theme::medium(theme::BODY));
-    ui.add(Label::new(asked.color(p.text)).wrap().selectable(true));
-    let offer = |ui: &mut Ui, chosen, label: &str, about: &str| {
+    ui.add(
+        Label::new(look::lined(asked.color(p.text)))
+            .wrap()
+            .selectable(true),
+    );
+    let mut offer = |ui: &mut Ui, chosen, label: &str, about: &str| {
         let several = choice.several;
-        Offer {
+        let offer = Offer {
             several,
             chosen,
             enabled,
             label,
             about,
+        };
+        let response = offer.show(ui);
+        if std::mem::take(&mut wanted) {
+            response.request_focus();
         }
-        .show(ui)
+        response.clicked()
     };
     for (option, index) in choice.options.iter().zip(0u8..) {
         let [label, about] = [&option.label, &option.description].map(|text| flat(text));
@@ -205,6 +221,9 @@ fn question(
         }
         .show(ui, written);
     };
+    if !has_options && wanted {
+        Area::focus(ui, own);
+    }
     if draft.own || !has_options {
         area(ui, own, "Your answer", &mut draft.other);
         draft.own = has_options || !draft.other.is_empty();

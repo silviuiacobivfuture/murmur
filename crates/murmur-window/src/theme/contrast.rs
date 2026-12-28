@@ -28,28 +28,42 @@ const WASHES: [Tone; 4] = [Tone::Accent, Tone::Good, Tone::Warn, Tone::Bad];
 fn notices_are_readable() {
     for p in [DARK, LIGHT] {
         for wash in WASHES {
-            for text in [p.text, p.soft, p.faint] {
-                let ratio = contrast(text, p.wash(wash));
-                assert!(ratio >= 4.5, "{text:?} on the wash of {wash:?}: {ratio}");
+            let (notice, edge) = p.notice(p.tone(wash));
+            for fill in [p.wash(wash), notice] {
+                for text in [p.text, p.soft, p.faint] {
+                    let ratio = contrast(text, fill);
+                    assert!(ratio >= 4.5, "{text:?} on the wash of {wash:?}: {ratio}");
+                }
             }
+            assert!(contrast(p.tone(wash), notice) >= 4.5);
+            // What it is about is told by its mark and words.
+            assert!(contrast(edge, p.page) >= 2.0, "the edge of {wash:?}");
         }
     }
 }
 
 #[test]
 fn buttons_stay_readable_under_the_pointer() {
-    use crate::kit::{HOVERED, PRESSED};
+    use crate::kit::{HOVERED, INK_HOVERED, INK_PRESSED, PRESSED};
     for p in [DARK, LIGHT] {
         let mixed = [0.0, HOVERED, PRESSED];
         for (fill, word) in [
-            (p.accent, p.on_accent),
-            (p.takeover, p.on_accent),
+            (p.page, p.text),
+            (p.card, p.text),
             (p.raised, p.text),
             (p.bad, p.on_accent),
         ] {
             for share in mixed {
                 let ratio = contrast(word, fill.lerp_to_gamma(p.text, share));
                 assert!(ratio >= 4.5, "{word:?} on {fill:?} with {share}: {ratio}");
+            }
+        }
+        for (ink, word) in [(p.ink, p.on_ink), (p.takeover, p.card)] {
+            for left in [1.0, INK_HOVERED, INK_PRESSED] {
+                let ratio = contrast(word, p.card.lerp_to_gamma(ink, left));
+                // It fades for as long as the pointer is there.
+                let least = if left == 1.0 { 4.5 } else { 3.0 };
+                assert!(ratio >= least, "{word:?} on {left} of {ink:?}: {ratio}");
             }
         }
         assert!(contrast(p.side, p.warn) >= 4.5, "the number on a view");

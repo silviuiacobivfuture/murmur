@@ -1,6 +1,6 @@
 //! One machine in the settings: its name, its agents and their policies.
 
-use eframe::egui::{Align, ComboBox, Layout, Role, Ui, WidgetInfo};
+use eframe::egui::{Align, Layout, Ui};
 use murmur_core::{Label as Name, Policy, PolicySource};
 use murmur_proto::{AgentInfo, MachineInfo, Request, Scope};
 
@@ -8,7 +8,7 @@ use crate::{
     action::Action,
     app::App,
     icons,
-    kit::{self, Button, icon_button_if},
+    kit::{self, Button, Select, icon_button_if},
     look,
     model::{self, MachinePolicy, machine_policy},
     names,
@@ -18,7 +18,8 @@ use crate::{
     theme::{self, Tone},
 };
 
-const NARROW: f32 = 560.0;
+pub const NARROW: f32 = 560.0;
+const MIDDLE: f32 = 640.0;
 /// How wide the menu for a policy is.
 const POLICY: f32 = 150.0;
 
@@ -60,7 +61,10 @@ fn rename_button(app: &mut App, ui: &mut Ui, machine: &MachineInfo) {
 pub fn card(app: &mut App, ui: &mut Ui, machine: &MachineInfo) {
     // On a small window the buttons would leave no room for the name.
     let narrow = ui.available_width() < NARROW;
-    kit::controls(ui, |ui| {
+    // On a middle one there is none for the version beside it.
+    let below = !narrow && ui.available_width() < MIDDLE;
+    let height = if below { 48.0 } else { theme::control(ui) };
+    kit::line(ui, height, |ui| {
         let glyph = if machine.is_this {
             icons::DESKTOP
         } else {
@@ -71,7 +75,7 @@ pub fn card(app: &mut App, ui: &mut Ui, machine: &MachineInfo) {
             if !narrow {
                 machine_buttons(app, ui, machine, false);
             }
-            ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
+            let name = |ui: &mut Ui| {
                 kit::heading(ui, machine.name.as_str());
                 people::badge(ui, machine);
                 let place = match (machine.is_this, machine.online) {
@@ -81,6 +85,17 @@ pub fn card(app: &mut App, ui: &mut Ui, machine: &MachineInfo) {
                     (_, false) => "Offline. Changes apply when it is back",
                 };
                 kit::faint(ui, place);
+            };
+            if below {
+                ui.with_layout(Layout::top_down(Align::Min), |ui| {
+                    ui.spacing_mut().item_spacing.y = 4.0;
+                    kit::line(ui, 24.0, name);
+                    super::fleet::version(ui, machine);
+                });
+                return;
+            }
+            ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
+                name(ui);
                 super::fleet::version(ui, machine);
             });
         });
@@ -113,9 +128,14 @@ pub fn card(app: &mut App, ui: &mut Ui, machine: &MachineInfo) {
     });
     for agent in &machine.agents {
         kit::divider(ui);
-        ui.push_id(&agent.name, |ui| {
-            agent_line(app, ui, machine, agent, narrow)
+        // The lines are taller than what is in them.
+        let less = if narrow { 0.0 } else { -5.0 };
+        ui.add_space(less);
+        let guess = if narrow { 100.0 } else { 40.0 };
+        kit::lazily(ui, &agent.name, guess, |ui| {
+            agent_line(app, ui, machine, agent, narrow);
         });
+        ui.add_space(less);
     }
 }
 
@@ -250,41 +270,34 @@ fn policy_menu(
     word: &str,
     width: f32,
 ) {
-    let mut chosen = None;
-    let inherit = inherited(agent);
     let blocked = app.model.blocked();
-    ui.add_enabled_ui(blocked.is_none(), |ui| {
-        ui.spacing_mut().interact_size.y = theme::control(ui);
-        let menu = ComboBox::from_id_salt("policy")
-            .width(width)
-            .height(f32::INFINITY)
-            .truncate()
-            .selected_text(word);
-        let shown = menu.show_ui(ui, |ui| {
-            kit::menu(ui);
-            let policies = [Policy::Ask, Policy::Auto, Policy::Inbox, Policy::Block];
-            let options = std::iter::once((None, inherit.0, inherit.1))
-                .chain(policies.map(|p| (Some(p), look::policy(p).word, look::explain_policy(p))));
-            for (policy, name, about) in options {
-                if kit::choice(ui, current == Some(policy), true, name, about) {
-                    chosen = Some(policy);
-                }
+    let inherit = inherited(agent);
+    let policies = [Policy::Ask, Policy::Auto, Policy::Inbox, Policy::Block];
+    let policies: Vec<_> = std::iter::once(None).chain(policies.map(Some)).collect();
+    let options: Vec<_> = policies
+        .iter()
+        .map(|policy| match policy {
+            None => (inherit.0.to_owned(), inherit.1.to_owned()),
+            Some(policy) => {
+                let about = look::explain_policy(*policy);
+                (look::policy(*policy).word.to_owned(), about.to_owned())
             }
-        });
-        // All menus look alike, so a screen reader needs to hear whose it is.
-        let whose = agent.map_or(machine.name.to_string(), |agent| {
-            format!("{agent}@{}", machine.name)
-        });
-        let name = format!("Receive policy for {whose}: {word}");
-        shown
-            .response
-            .widget_info(|| WidgetInfo::labeled(Role::ComboBox, blocked.is_none(), &name));
-        kit::focus_ring(ui, &shown.response, theme::RADIUS);
-        if let Some(reason) = blocked {
-            shown.response.on_disabled_hover_text(reason);
-        }
+        })
+        .collect();
+    // All menus look alike, so a screen reader needs to hear whose it is.
+    let whose = agent.map_or(machine.name.to_string(), |agent| {
+        format!("{agent}@{}", machine.name)
     });
-    let Some(policy) = chosen.filter(|policy| current != Some(*policy)) else {
+    let select = Select {
+        id: "policy",
+        name: &format!("Receive policy for {whose}: {word}"),
+        word,
+        width,
+        blocked,
+    };
+    let current = current.and_then(|now| policies.iter().position(|policy| *policy == now));
+    let chosen = select.show(ui, &options, current);
+    let Some(policy) = chosen.map(|chosen| policies[chosen]) else {
         return;
     };
     let (scope, whose) = match agent {

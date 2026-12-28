@@ -1,9 +1,12 @@
 //! Messages that wait for the Human's answer, as Home shows them.
 
-use eframe::egui::{Align, Color32, Key, Label, Layout, RichText, Ui, text::LayoutJob};
+use eframe::egui::{Align, Color32, Label, Layout, Margin, RichText, Ui, text::LayoutJob};
 use murmur_proto::{InboxItem, Item, MAX_HOPS, Message, Waiting};
 
-use super::waiting::{self, is_answering, writer};
+use super::{
+    home,
+    waiting::{self, is_answering, writer},
+};
 use crate::{
     app::App,
     icons, inbox,
@@ -28,25 +31,6 @@ pub fn next(app: &App) -> Option<InboxItem> {
         _ => false,
     });
     open.next().cloned()
-}
-
-/// A allows the first message and D denies it.
-pub fn keys(app: &mut App, ui: &Ui) {
-    if app.typing || app.overlay.is_some() || !app.model.is_online() {
-        return;
-    }
-    let pressed = |key| ui.input(|i| i.modifiers.is_none() && i.key_pressed(key));
-    let allow = match (pressed(Key::A), pressed(Key::D)) {
-        (true, _) => true,
-        (_, true) => false,
-        _ => return,
-    };
-    if let Some(entry) = next(app)
-        && let Waiting::Approval { item } = &entry.what
-        && let Some(message) = threads::message(item)
-    {
-        waiting::decide(app, &entry.session, item, message, allow);
-    }
 }
 
 pub fn card(app: &mut App, ui: &mut Ui, session: &str, item: &Item, first: bool) {
@@ -96,7 +80,8 @@ fn is_long(text: &str) -> bool {
 fn said(app: &mut App, ui: &mut Ui, key: &inbox::Key, message: &Message) {
     let long = is_long(&message.text);
     let cut = long && !app.home.whole.contains(key);
-    kit::well(ui).inner_margin(12).show(ui, |ui| {
+    let margin = Margin::symmetric(14, 12);
+    kit::well(ui).inner_margin(margin).show(ui, |ui| {
         ui.set_width(ui.available_width());
         let body = match text::clean(&message.text) {
             body if body.trim().is_empty() => "(no text)".into(),
@@ -104,6 +89,9 @@ fn said(app: &mut App, ui: &mut Ui, key: &inbox::Key, message: &Message) {
         };
         let color = Palette::of(ui).text;
         let mut body = LayoutJob::simple(body, theme::regular(theme::BODY), color, f32::INFINITY);
+        for section in &mut body.sections {
+            section.format.line_height = Some(theme::LINE);
+        }
         if cut {
             body.wrap.max_rows = CUT;
         }
@@ -160,8 +148,8 @@ fn request(
                 let galley = ui.painter().layout_no_wrap(text, font, Color32::WHITE);
                 galley.size().x
             };
-            let about = width(address, theme::regular(theme::BODY))
-                + width(when, theme::regular(theme::BODY));
+            let about = width(address, theme::regular(theme::SMALL))
+                + width(when, theme::regular(theme::SMALL));
             theme::LABEL + width(title, theme::bold(theme::BODY)) + about + GAPS
                 <= ui.available_width()
         };
@@ -172,7 +160,7 @@ fn request(
                 continue;
             }
             ui.horizontal(|ui| {
-                ui.set_height(20.0);
+                ui.set_height(22.0);
                 kit::label(ui, name);
                 kit::right(ui, |ui| {
                     if !when.is_empty() {
@@ -198,7 +186,6 @@ fn request(
                 );
             });
         }
-        ui.add_space(4.0);
         said(app, ui, &(session.to_owned(), Some(item.id)), message);
         for file in &message.attachments {
             ui.horizontal(|ui| {
@@ -217,7 +204,6 @@ fn request(
             // Above, the names take the whole width.
             kit::faint(ui, format!("Asked {when}")).on_hover_text(text::exact(time));
         }
-        ui.add_space(4.0);
         if let Some(allowed) = waiting::given(app, session, item) {
             let word = if allowed { "Allowed" } else { "Denied" };
             let machine = app.model.machine(message.machine);
@@ -234,13 +220,31 @@ fn request(
         let waiting = is_answering(app, session, item).then_some("Your answer is on its way");
         let blocked = app.model.blocked().or(waiting);
         let hint = "Add a note (optional): why not, or what to do instead";
-        Field::new(("note", session, item.id), hint).show(ui, note);
+        let field = Field::new(("note", session, item.id), hint).show(ui, note);
+        if app.asked.takes_field(&(session.to_owned(), Some(item.id))) {
+            field.request_focus();
+        }
+        let small = theme::is_small(ui);
+        let who = home::who_asks(app, session, item);
         kit::controls(ui, |ui| {
             answer = waiting::buttons(ui, blocked);
-            if first && !theme::is_small(ui) {
-                kit::faint(ui, "Press A to allow or D to deny");
+            if first && !small && app.prefs.has_letters() {
+                key_hint(ui);
             }
+            kit::right(ui, |ui| home::its_work(app, ui, session, who));
         });
     });
     answer
+}
+
+fn key_hint(ui: &mut Ui) {
+    ui.spacing_mut().item_spacing.x = 5.0;
+    for (key, does) in [
+        ("J", "marks it, then"),
+        ("A", "allows and"),
+        ("D", "denies"),
+    ] {
+        kit::keys(ui, key);
+        kit::faint(ui, does);
+    }
 }

@@ -11,7 +11,7 @@ use super::{
     work_entry::{Wish, draw, rail, room},
     work_lines::{Line, Lines, What},
 };
-use crate::{app::App, herdr::look, theme};
+use crate::{app::App, herdr::look, kit, theme};
 
 const BETWEEN: f32 = 4.0;
 /// Between what is inside something else.
@@ -201,16 +201,20 @@ fn scroll(
     }
 
     let output = area.show_viewport(ui, |ui, viewport| {
+        kit::marks::follow(ui);
         ui.set_height(total);
         ui.set_width(width);
         let origin = ui.max_rect().min;
         list.visible.clear();
         // The first one that ends below the start of what can be seen.
+        let mut is_after = false;
         let first = tops.partition_point(|top| *top <= viewport.min.y);
-        for (index, &top) in tops.iter().enumerate().skip(first.saturating_sub(1)) {
-            if top > viewport.max.y {
+        for (index, &top) in tops.iter().enumerate().skip(first.saturating_sub(2)) {
+            // One more, where the keys can go.
+            if top > viewport.max.y && is_after {
                 break;
             }
+            is_after = top > viewport.max.y;
             let line = &list.lines.all[index];
             let tall = list.height(line);
             let gap = list.gap(index);
@@ -232,7 +236,7 @@ fn scroll(
             // What was before all others stays there when more comes, so it does
             // not tell how far the rest has moved.
             let is_start = matches!(line.what, What::Earlier { .. } | What::EarlierTalks { .. });
-            if !is_start {
+            if !is_start && top + tall > viewport.min.y {
                 list.visible.push((line.key.clone(), top));
             }
         }

@@ -137,11 +137,14 @@ fn what_an_agent_asks_is_in_its_pane_and_no_key_allows_it() {
     assert_eq!(stage.count("rm -r build"), 1);
     wait_until_steady(&mut stage);
     stage.click("Allow once");
-    // Meanwhile the pane goes on following the work.
-    let seen = stage.seen();
-    let answers: Vec<_> = seen.iter().filter(|request| is_answer(request)).collect();
     let allowed = DialogReply::Allow(true);
-    assert!(matches!(answers[..], [Request::AnswerDialog { reply, .. }] if *reply == allowed));
+    // Other requests may follow, such as for more of the work.
+    let seen = stage.seen().into_iter();
+    let answers: Vec<_> = seen.filter(is_answer).collect();
+    assert!(
+        matches!(&answers[..], [Request::AnswerDialog { reply, .. }] if *reply == allowed),
+        "{answers:?}"
+    );
     stage.settle();
     assert!(!stage.shows("Frontend: settings page waits for you") || stage.shows("Allowed"));
 }

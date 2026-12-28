@@ -15,8 +15,8 @@ pub mod rename;
 pub mod team;
 
 use eframe::egui::{
-    self, Color32, CornerRadius, Frame, Id, Key, Label, Margin, Modal, Response, RichText, Stroke,
-    Ui,
+    self, Align2, Color32, CornerRadius, Frame, Id, Key, Label, Margin, Modal, Response, RichText,
+    Stroke, Ui, Vec2,
 };
 
 use murmur_proto::{EntryId, Failure};
@@ -81,7 +81,7 @@ impl Overlay {
 
     fn width(&self) -> f32 {
         match self {
-            Self::Help => 880.0,
+            Self::Help => 820.0,
             Self::Herdr(dialog) => dialog.width(),
             Self::Net(_)
             | Self::Confirm(_)
@@ -95,32 +95,48 @@ impl Overlay {
     }
 }
 
+/// Around the contents of a dialog.
+const PAD: f32 = 20.0;
+
 pub fn show(app: &mut App, ctx: &egui::Context) {
     let Some(mut overlay) = app.overlay.take() else {
         return;
     };
-    let p = if ctx.global_style().visuals.dark_mode {
-        170
-    } else {
-        90
+    let screen = ctx.content_rect();
+    let is_small = screen.width() < 600.0;
+    let sides = if is_small { 24.0 } else { 56.0 };
+    let width = overlay.width().min(screen.width() - sides - 2.0 * PAD);
+    let tallest = screen.height() - 72.0;
+    let shade = match ctx.global_style().visuals.dark_mode {
+        true => Color32::from_black_alpha(153),
+        false => Color32::from_rgba_unmultiplied(0x14, 0x17, 0x1e, 82),
     };
-    let width = overlay.width().min(ctx.content_rect().width() - 56.0);
-    let tallest = ctx.content_rect().height() - 72.0;
-    let popup = ctx.any_popup_open();
-    let modal = Modal::new(Id::unique("overlay"))
-        .backdrop_color(Color32::from_black_alpha(p))
+    let popup = egui::Popup::is_any_open(ctx);
+    let id = Id::unique("overlay");
+    // What is typed there changes how much is found, so its upper edge stays.
+    let area = match overlay {
+        Overlay::Finder(_) => {
+            let top = (screen.height() * 0.14).min(140.0);
+            Modal::default_area(id).anchor(Align2::CENTER_TOP, Vec2::new(0.0, top))
+        }
+        _ => Modal::default_area(id),
+    };
+    let modal = Modal::new(id)
+        .area(area)
+        .backdrop_color(shade)
         .frame(Frame::NONE)
         .show(ctx, |ui| {
             let p = Palette::of(ui);
             Frame::new()
                 .fill(p.card)
                 .stroke(Stroke::new(1.0, crate::herdr::look::edge(ui)))
-                .corner_radius(CornerRadius::same(12))
-                .inner_margin(Margin::same(theme::PAD))
+                .corner_radius(CornerRadius::same(14))
+                .inner_margin(Margin::same(PAD as i8))
                 .show(ui, |ui| {
                     ui.set_width(width);
                     // A centred area offers only the space below its corner.
                     ui.set_max_height(tallest);
+                    ui.spacing_mut().item_spacing.y = 12.0;
                     contents(&mut overlay, app, ui)
                 })
                 .inner
@@ -140,7 +156,7 @@ pub fn show(app: &mut App, ctx: &egui::Context) {
 
 fn contents(overlay: &mut Overlay, app: &mut App, ui: &mut Ui) -> Next {
     match overlay {
-        Overlay::Help => help::show(ui, &app.options.hotkeys),
+        Overlay::Help => help::show(app, ui),
         Overlay::Finder(finder) => finder.show(app, ui),
         Overlay::Files(picker) => picker.show(app, ui),
         Overlay::Team(edit) => edit.show(app, ui),
@@ -158,13 +174,29 @@ fn contents(overlay: &mut Overlay, app: &mut App, ui: &mut Ui) -> Next {
     }
 }
 
+/// Holding the key that opened a dialog chooses nothing in it.
+pub fn is_entered(input: &egui::InputState) -> bool {
+    input.events.iter().any(|event| {
+        let egui::Event::Key {
+            key,
+            pressed,
+            repeat,
+            ..
+        } = event
+        else {
+            return false;
+        };
+        *key == Key::Enter && *pressed && !*repeat
+    })
+}
+
 /// The title of a dialog. Returns true if its close button was pressed.
 pub fn title(ui: &mut Ui, title: &str) -> bool {
     kit::controls(ui, |ui| {
         kit::right(ui, |ui| {
             let close = icon_button(ui, icons::X, "Close (Escape)").clicked();
             ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
-                kit::text(ui, title, theme::bold(16.0), None);
+                kit::text(ui, title, theme::bold(theme::NAME), None);
             });
             close
         })

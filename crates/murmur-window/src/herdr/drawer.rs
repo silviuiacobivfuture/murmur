@@ -14,6 +14,7 @@ use super::{
 };
 use crate::{
     app::App,
+    icons,
     theme::{self, Palette},
 };
 
@@ -134,7 +135,7 @@ fn tab_row(app: &mut App, ui: &mut Ui, area: Rect, index: usize) {
     let panes: Vec<_> = tab.root.panes().into_iter().cloned().collect();
     let below = [bit(pane_names(app, &panes), p.faint)];
     write(ui, top.translate(vec2(0.0, LINE)), &below);
-    let menu = menus::button(ui, more, "⋮", &name).clicked();
+    let menu = menus::button(ui, more, icons::DOTS_THREE_VERTICAL, &name).clicked();
     if menu || right_clicked(ui, area) {
         app.open_menu(menus::of_tab(&label, index), more.left_bottom());
     } else if response.clicked() {

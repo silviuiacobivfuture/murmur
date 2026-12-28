@@ -15,7 +15,7 @@ use support::{
 };
 
 const LARGE: (f32, f32) = (1120.0, 740.0);
-const TALL: (f32, f32) = (1120.0, 3600.0);
+const TALL: (f32, f32) = (1120.0, 5000.0);
 
 fn choose(stage: &mut Stage, menu: &str, name: &str) {
     // A small window puts the name of the session before it.
@@ -266,7 +266,7 @@ fn a_new_team_says_how_agents_of_others_get_into_it() {
 /// The daemon checks the session password.
 #[test]
 fn a_new_pin_is_typed_twice_and_only_then_set() {
-    let mut stage = Stage::new(Some(data::busy()), (1120.0, 2400.0));
+    let mut stage = Stage::new(Some(data::busy()), TALL);
     let is_set = |request: &Request| matches!(request, Request::SetPin { .. });
     stage.ctrl(Key::Num5);
     stage.click("Set a PIN");

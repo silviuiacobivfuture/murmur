@@ -3,8 +3,8 @@
 use eframe::egui::{
     Align, CornerRadius, Frame, Id, Label, Layout, Margin, RichText, Stroke, Ui, text::LayoutJob,
 };
-use murmur_core::Recipient;
-use murmur_proto::{Event, InboxItem, SessionInfo, Waiting};
+use murmur_core::{Address, Recipient};
+use murmur_proto::{AgentInfo, AgentStatus, Event, InboxItem, SessionInfo, Waiting};
 
 use super::{
     conversations, home,
@@ -14,30 +14,38 @@ use crate::{
     app::{App, View},
     icons,
     inbox::{answerer, key_of},
-    kit::{self, Row},
-    people,
+    kit::{self, Button, Row},
+    model, names, people,
     place::{MAX_RECENT, Spot},
     text::{self, one_line, plural},
     theme::{self, Actor, Palette, Tone},
 };
 
-const LEAST: f32 = 44.0;
+const LEAST: f32 = 48.0;
+/// The same for a finger.
+const LEAST_SMALL: f32 = 52.0;
 /// Above and below the contents of a row.
-const PADDING: f32 = 7.0;
+const PADDING: f32 = 6.0;
+/// How many of those at work are shown.
+const MAX_WORKING: usize = 5;
 const SMALL_LINE: f32 = 16.0;
 const LINE: f32 = 18.0;
 
 /// A card that holds rows.
 pub fn list(ui: &mut Ui, contents: impl FnOnce(&mut Ui)) {
     let p = Palette::of(ui);
+    let margin = match theme::is_small(ui) {
+        true => Margin::symmetric(14, 4),
+        false => Margin::symmetric(16, 6),
+    };
     Frame::new()
         .fill(p.card)
         .stroke(Stroke::new(1.0, p.line))
-        .corner_radius(CornerRadius::same(10))
-        .inner_margin(Margin::symmetric(14, 4))
+        .corner_radius(CornerRadius::same(theme::ROUND))
+        .inner_margin(margin)
         .show(ui, |ui| {
             ui.set_width(ui.available_width());
-            ui.spacing_mut().item_spacing.y = 2.0;
+            ui.spacing_mut().item_spacing.y = 0.0;
             contents(ui);
         });
 }
@@ -53,13 +61,16 @@ fn row(
 ) -> bool {
     let reason = app.cannot_go(session);
     let line = Row {
-        height: line.height.max(LEAST),
-        bleed: 10.0,
+        height: line.height.max(match theme::is_small(ui) {
+            true => LEAST_SMALL,
+            false => LEAST,
+        }),
+        bleed: kit::PADDING,
         ..*line
     };
     let response = kit::row(ui, &line, |ui| {
         if reason.is_some() {
-            ui.set_opacity(0.55);
+            ui.set_opacity(0.6);
         }
         contents(ui);
     });
@@ -109,7 +120,7 @@ pub fn places(app: &mut App, ui: &mut Ui, waiting: usize) {
             }
         }
     });
-    ui.add_space(10.0);
+    ui.add_space(home::AFTER);
     if let Some(spot) = chosen {
         app.go_to(ui.ctx(), spot);
     }
@@ -149,7 +160,7 @@ fn place(app: &App, ui: &mut Ui, spot: &Spot) -> bool {
         id: Id::unique(("continue", &spot.session, &spot.who)),
         height: LEAST,
         selected: false,
-        bleed: 10.0,
+        bleed: kit::PADDING,
         name: &format!("Continue with {title}, {about}"),
     };
     row(app, ui, &spot.session, &line, |ui| {
@@ -173,14 +184,14 @@ pub fn answer(app: &App, ui: &mut Ui, entry: &InboxItem) -> bool {
     let (said, name) = (one_line(&answer.text, 240), &entry.session_name);
     let several = app.sessions().len() > 1;
     let p = Palette::of(ui);
-    let width = ui.available_width() - theme::ICON_LIST - 8.0;
+    let width = ui.available_width() - theme::ICON_LIST - 10.0;
     let (said, tall) = few_lines(ui, said, p.soft, width);
     let below = if several { SMALL_LINE + 2.0 } else { 0.0 };
     let line = Row {
         id: Id::unique(("answer", key_of(entry))),
         height: LINE + 2.0 + tall + below + 2.0 * PADDING,
         selected: false,
-        bleed: 10.0,
+        bleed: kit::PADDING,
         name: &format!("{title}, {name}: {}", one_line(&answer.text, 200)),
     };
     row(app, ui, &entry.session, &line, |ui| {
@@ -203,6 +214,81 @@ pub fn answer(app: &App, ui: &mut Ui, entry: &InboxItem) -> bool {
             }
         });
     })
+}
+
+/// Beside what waits: who is at work now in the session that is shown.
+pub fn working(app: &mut App, ui: &mut Ui) {
+    let Some(status) = app.model.status.clone() else {
+        return;
+    };
+    let online = status.machines.iter().filter(|machine| machine.online);
+    let agents = online.flat_map(|machine| {
+        let working = |agent: &&AgentInfo| agent.status == AgentStatus::Working;
+        let agents = machine.agents.iter().filter(working);
+        agents.map(move |agent| (machine, agent))
+    });
+    let all: Vec<_> = agents.collect();
+    if all.is_empty() {
+        return;
+    }
+    let mut wants_all = false;
+    home::part(ui, "Working now", |ui| {
+        if all.len() > MAX_WORKING {
+            let name = format!("All {}", all.len());
+            wants_all = ui.add(Button::new(&name).bare().small()).clicked();
+        }
+    });
+    let mut chosen = None;
+    list(ui, |ui| {
+        for (machine, agent) in all.iter().take(MAX_WORKING) {
+            let address = names::address(machine, agent);
+            if works(ui, &address, agent) {
+                chosen = Some(address);
+            }
+        }
+    });
+    ui.add_space(home::AFTER);
+    if wants_all {
+        app.go(View::Agents);
+    } else if let Some(agent) = chosen {
+        app.open_agent(agent);
+    }
+}
+
+fn works(ui: &mut Ui, address: &Address, agent: &AgentInfo) -> bool {
+    let title = model::title(agent);
+    let about = match one_line(&agent.activity, 160) {
+        activity if activity.is_empty() => "Working".into(),
+        activity => activity,
+    };
+    let least = if theme::is_small(ui) {
+        LEAST_SMALL
+    } else {
+        LEAST
+    };
+    let line = Row {
+        id: Id::unique(("working", address)),
+        height: (LINE + 2.0 + SMALL_LINE + 2.0 * PADDING).max(least),
+        selected: false,
+        bleed: kit::PADDING,
+        name: &format!("{title}, {address}, {about}"),
+    };
+    let response = kit::row(ui, &line, |ui| {
+        kit::icon(ui, icons::LIGHTNING, theme::ICON_LIST, Tone::Accent);
+        ui.with_layout(Layout::top_down(Align::Min), |ui| {
+            ui.spacing_mut().item_spacing.y = 2.0;
+            ui.add_space((ui.available_height() - LINE - SMALL_LINE - 2.0) / 2.0);
+            kit::line(ui, LINE, |ui| {
+                kit::text(ui, title, theme::medium(theme::BODY), None);
+            });
+            let small = theme::regular(theme::SMALL);
+            kit::text(ui, about, small, Some(Tone::Plain));
+        });
+    });
+    let since = text::lasting("Working", agent.since, text::now());
+    response
+        .on_hover_text(format!("{address}\n{since}"))
+        .clicked()
 }
 
 pub fn sessions(app: &mut App, ui: &mut Ui) {
@@ -255,7 +341,7 @@ fn session(app: &App, ui: &mut Ui, session: &SessionInfo, several: bool) -> bool
         let word = ui.painter().layout_no_wrap(word.clone(), font, p.warn);
         word.size().x + theme::ICON_SMALL + 27.0
     });
-    let width = ui.available_width() - theme::ICON_LIST - 8.0 - badge;
+    let width = ui.available_width() - theme::ICON_LIST - 10.0 - badge;
     let color = p.faint;
     let (facts, tall) = few_lines(ui, about.clone(), color, width);
     let name = [
@@ -270,7 +356,7 @@ fn session(app: &App, ui: &mut Ui, session: &SessionInfo, several: bool) -> bool
         id: Id::unique(("session", &session.id)),
         height: height + 2.0 * PADDING,
         selected: session.is_shown && several,
-        bleed: 10.0,
+        bleed: kit::PADDING,
         name: &name,
     };
     row(app, ui, &session.id, &line, |ui| {

@@ -4,15 +4,16 @@
 
 use std::collections::HashSet;
 
-use eframe::egui::{Align, Layout, Ui, Vec2};
+use eframe::egui::{Align, Layout, Role, Sense, Ui, UiBuilder, Vec2, WidgetInfo};
 use murmur_core::{Address, Recipient};
-use murmur_proto::{Event, InboxItem, Leading, Waiting};
+use murmur_proto::{Event, InboxItem, Item, Leading, Waiting};
 
-use super::{approvals, dialogs, home_rows, orchestrator, overview, questions};
+use super::{approvals, dialogs, home_rows, orchestrator, overview, questions, waiting_line};
 use crate::{
     app::{App, View},
     icons,
     inbox::{Key, answerer, key_of},
+    keys,
     kit::{self, Button},
     people,
     place::Spot,
@@ -24,8 +25,8 @@ use crate::{
 /// From this width on there are two columns.
 const BESIDE: f32 = 900.0;
 /// The width of the second one, and the space between them.
-const ASIDE: f32 = 320.0;
-const BETWEEN: f32 = 18.0;
+const ASIDE: std::ops::RangeInclusive<f32> = 300.0..=400.0;
+const BETWEEN: f32 = 32.0;
 /// Cards and answers that are shown at first. On a small window the sessions
 /// would otherwise be far below.
 const FIRST_CARDS: usize = 5;
@@ -54,7 +55,7 @@ pub fn show(app: &mut App, ui: &mut Ui) {
         about.push(new);
     }
     let small = theme::is_small(ui);
-    super::header(ui, "Home", &about.join(", "), |ui| {
+    super::header(app, ui, "Home", &about.join(", "), |app, ui| {
         overview::new_message(app, ui, small);
     });
     let wide = app.room >= BESIDE;
@@ -70,19 +71,19 @@ pub fn show(app: &mut App, ui: &mut Ui) {
         }
         ui.horizontal_top(|ui| {
             ui.spacing_mut().item_spacing.x = BETWEEN;
-            let room = ui.available_width() - ASIDE - BETWEEN;
-            column(ui, room.min(theme::WIDEST), |ui| {
+            let all = ui.available_width();
+            let aside = (all * 0.3).clamp(*ASIDE.start(), *ASIDE.end());
+            column(ui, all - aside - BETWEEN, |ui| {
                 waiting(app, ui, &open);
                 new_answers(app, ui, &answers);
             });
-            ui.add_space((room - theme::WIDEST).max(0.0));
-            column(ui, ASIDE, |ui| {
+            column(ui, aside, |ui| {
                 home_rows::places(app, ui, open.len());
+                home_rows::working(app, ui);
                 home_rows::sessions(app, ui);
             });
         });
     });
-    approvals::keys(app, ui);
 }
 
 fn column(ui: &mut Ui, width: f32, contents: impl FnOnce(&mut Ui)) {
@@ -94,10 +95,12 @@ fn column(ui: &mut Ui, width: f32, contents: impl FnOnce(&mut Ui)) {
     });
 }
 
+/// Below a part.
+pub const AFTER: f32 = 16.0;
+
 /// A part of the screen with its title, and an action at the right.
 pub fn part(ui: &mut Ui, title: &str, action: impl FnOnce(&mut Ui)) {
-    ui.add_space(6.0);
-    kit::line(ui, 18.0, |ui| {
+    kit::line(ui, 32.0, |ui| {
         kit::right(ui, |ui| {
             action(ui);
             ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
@@ -129,13 +132,12 @@ fn waiting(app: &mut App, ui: &mut Ui, open: &[InboxItem]) {
     };
     let shown = open.len().min(first + app.home.cards);
     let next = approvals::next(app).map(|entry| key_of(&entry));
-    for entry in &open[..shown] {
-        let key = key_of(entry);
-        ui.push_id(&key, |ui| {
-            above(app, ui, entry);
-            card(app, ui, entry, next.as_ref() == Some(&key));
-        });
-        ui.add_space(4.0);
+    for (index, entry) in open[..shown].iter().enumerate() {
+        if index > 0 {
+            ui.add_space(8.0);
+        }
+        let first = next.as_ref() == Some(&key_of(entry));
+        waits(app, ui, entry, first);
     }
     dialogs::ended(app, ui);
     if more(ui, open.len() - shown) {
@@ -150,7 +152,7 @@ fn waiting(app: &mut App, ui: &mut Ui, open: &[InboxItem]) {
              before you have read them.",
         );
     }
-    ui.add_space(10.0);
+    ui.add_space(AFTER);
 }
 
 /// Without the list, only what the shown session says is there.
@@ -192,46 +194,78 @@ fn nothing(app: &App, ui: &mut Ui) {
 
 /// The agent that waits, unless it is the Human's own message.
 pub fn who_waits(app: &App, entry: &InboxItem) -> Option<Address> {
-    let names = app.names_in(&entry.session);
     match &entry.what {
-        Waiting::Approval { item } => names.author(item, threads::message(item)?),
-        Waiting::Question { item } | Waiting::Dialog { item } => match &item.event {
-            Event::Question(question) => Some(names.asker(item, &question.from)),
-            Event::Dialog(dialog) => Some(names.asker(item, &dialog.from)),
-            _ => None,
-        },
+        Waiting::Approval { item } | Waiting::Question { item } | Waiting::Dialog { item } => {
+            who_asks(app, &entry.session, item)
+        }
         _ => None,
     }
 }
 
-/// Whose card it is, and the way to what the agent did before it asked.
-fn above(app: &mut App, ui: &mut Ui, entry: &InboxItem) {
-    let who = who_waits(app, entry);
-    if who.is_none() && app.sessions().len() < 2 {
-        return;
+pub fn who_asks(app: &App, session: &str, item: &Item) -> Option<Address> {
+    let names = app.names_in(session);
+    match &item.event {
+        Event::Question(question) => Some(names.asker(item, &question.from)),
+        Event::Dialog(dialog) => Some(names.asker(item, &dialog.from)),
+        _ => names.author(item, threads::message(item)?),
     }
-    kit::line(ui, 24.0, |ui| {
-        ui.add_space(2.0);
-        kit::right(ui, |ui| {
-            if let Some(who) = who {
-                let title = app.title_in(&entry.session, &who);
-                let name = format!("See the work of {title}");
-                let see = Button::new("See its work").named(&name).icon(icons::WRENCH);
-                let see = see.small().bare().blocked(app.cannot_go(&entry.session));
-                if ui.add(see).clicked() && !app.inbox.is_settling() {
-                    let spot = Spot {
-                        session: entry.session.clone(),
-                        view: View::Work,
-                        who: Some(Recipient::Agent(who)),
-                    };
-                    app.go_to(ui.ctx(), spot);
-                }
-            }
-            ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
-                whose(app, ui, entry);
-            });
-        });
+}
+
+/// A card and whose it is. The keys act on it as a whole once it is marked.
+fn waits(app: &mut App, ui: &mut Ui, entry: &InboxItem, first: bool) {
+    let id = keys::card_id(&key_of(entry));
+    let several = app.sessions().len() > 1;
+    let drawn = ui.push_id(id, |ui| {
+        if several {
+            ui.spacing_mut().item_spacing.y = 6.0;
+            kit::line(ui, 18.0, |ui| whose(app, ui, entry));
+        }
+        ui.spacing_mut().item_spacing.y = 12.0;
+        card(app, ui, entry, first);
     });
+    let rect = drawn.response.rect;
+    // Not for the pointer, which has the buttons in it.
+    let response = ui.interact(rect, id, Sense::focusable_noninteractive());
+    let name = waiting_line::title(app, entry);
+    response.widget_info(|| WidgetInfo::labeled(Role::Group, true, &name));
+    kit::marks::note(ui, id, rect, false);
+    kit::focus_ring(ui, &response, theme::ROUND);
+}
+
+/// The way to what an agent did before it asked, at the right end of a line of
+/// its card.
+pub fn its_work(app: &mut App, ui: &mut Ui, session: &str, who: Option<Address>) {
+    // There the work is beside the card.
+    let Some(who) = who.filter(|_| !app.herdr.is_open) else {
+        return;
+    };
+    let name = format!("See the work of {}", app.title_in(session, &who));
+    let see = Button::new("See its work").named(&name).icon(icons::WRENCH);
+    let see = see.small().bare().tip("V").blocked(app.cannot_go(session));
+    // Its word ends where the card does.
+    let mut place = ui.available_rect_before_wrap();
+    place.max.x += 8.0;
+    let across = Layout::right_to_left(Align::Center);
+    let mut beyond = ui.new_child(UiBuilder::new().max_rect(place).layout(across));
+    let see = beyond.add(see);
+    ui.add_space(see.rect.width() - 8.0);
+    if see.clicked() && !app.inbox.is_settling() {
+        let spot = Spot {
+            session: session.to_owned(),
+            view: View::Work,
+            who: Some(Recipient::Agent(who)),
+        };
+        app.go_to(ui.ctx(), spot);
+    }
+}
+
+/// The same below everything else.
+pub fn its_work_below(app: &mut App, ui: &mut Ui, session: &str, who: Option<Address>) {
+    if who.is_some() && !app.herdr.is_open {
+        kit::small_controls(ui, |ui| {
+            kit::right(ui, |ui| its_work(app, ui, session, who));
+        });
+    }
 }
 
 /// Names the session of something, if there are several.
@@ -310,5 +344,5 @@ fn new_answers(app: &mut App, ui: &mut Ui, all: &[InboxItem]) {
     if more(ui, all.len() - shown) {
         app.home.answers += MORE;
     }
-    ui.add_space(10.0);
+    ui.add_space(AFTER);
 }

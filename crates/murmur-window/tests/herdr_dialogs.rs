@@ -100,7 +100,7 @@ fn goto_finds_an_agent_and_opens_it_where_it_is_or_in_a_tab() {
 #[test]
 fn the_list_of_keys_is_a_menu_too() {
     let mut stage = opened(state());
-    stage.after(Key::Questionmark);
+    stage.after_with(Modifiers::SHIFT, Key::Questionmark);
     for text in [
         "global",
         "navigation",

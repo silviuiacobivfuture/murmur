@@ -2,7 +2,7 @@
 
 use std::{collections::HashMap, path::PathBuf, time::Duration};
 
-use eframe::egui::{self, Id, Ui};
+use eframe::egui::{self, Ui};
 use murmur_core::{Address, Recipient};
 use murmur_proto::Failure;
 
@@ -14,6 +14,8 @@ use crate::{
     dropping::{self, Drag, Pointer},
     herdr::Herdr,
     inbox::Inbox,
+    keys,
+    kit::marks,
     link::{Link, Update},
     loaded::Loaded,
     model::{Follow, Model},
@@ -66,6 +68,7 @@ pub struct App {
     /// A text field had the focus in the last frame. egui drops the focus on
     /// Escape before the frame starts, so this is remembered.
     pub(crate) typing: bool,
+    pub(crate) asked: keys::Asked,
     /// What is around the views.
     pub(crate) chrome: Chrome,
     /// i3 decides where the window is.
@@ -114,6 +117,7 @@ impl App {
             herdr: Herdr::default(),
             drag: Drag::default(),
             typing: false,
+            asked: keys::Asked::default(),
             chrome: Chrome::default(),
             in_i3: false,
             pointer: Box::new(egui::Context::pointer_latest_pos),
@@ -222,11 +226,16 @@ impl App {
         self.note_input(ui.ctx());
         self.watch_drag(ui.ctx());
         let already_open = self.overlay.is_some();
+        let before = self.view;
+        marks::turn(ui.ctx());
         if !self.begin_herdr(ui) {
-            shell::shortcuts(self, ui.ctx());
+            keys::act(self, ui.ctx());
         }
         self.tend_work(ui.ctx());
         shell::show(self, ui);
+        if self.view != before {
+            marks::forget(ui.ctx());
+        }
         dropping::hint(self, ui.ctx());
         // The key that opened a dialog must not also act in it.
         if already_open {
@@ -311,15 +320,6 @@ impl App {
             count => self.overlay = Some(Overlay::discard(count)),
         }
     }
-}
-
-/// Gives a list the focus when nothing else has it, so arrow keys work at once.
-pub fn focus_if_free(ctx: &egui::Context, id: Id) {
-    ctx.memory_mut(|memory| {
-        if memory.focused().is_none() {
-            memory.request_focus(id);
-        }
-    });
 }
 
 #[cfg(test)]

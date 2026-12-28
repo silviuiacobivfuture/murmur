@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use eframe::egui::{
-    Align, Color32, FontId, Label, Layout, Margin, Rect, RichText, ScrollArea, Ui, Vec2,
+    Align, Color32, FontFamily, FontId, Label, Layout, Margin, Rect, RichText, ScrollArea, Ui, Vec2,
 };
 use murmur_proto::WorkKind;
 
@@ -122,7 +122,12 @@ fn long(ui: &mut Ui, text: &str, font: FontId, color: Color32) {
                 .rect
                 .height();
         }
+        let line = match font.family {
+            FontFamily::Monospace => theme::MONO_LINE,
+            _ => theme::LINE,
+        };
         let text = RichText::new(text).font(font.clone()).color(color);
+        let text = text.line_height(Some(line));
         ui.add(Label::new(text).wrap().selectable(true))
             .rect
             .height()

@@ -1,4 +1,4 @@
-//! The menus of a right-click. The buttons ⋮ and "menu" open the same ones.
+//! The menus of a right-click. The buttons with three dots and "menu" open the same ones.
 
 use eframe::egui::{
     self, Area, Frame, Id, Margin, Order, Pos2, Rect, Response, Role, Sense, Stroke, Ui,

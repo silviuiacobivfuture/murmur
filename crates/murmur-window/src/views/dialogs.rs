@@ -4,12 +4,12 @@
 
 use std::time::Duration;
 
-use eframe::egui::{Label, Margin, RichText, Ui};
+use eframe::egui::{Align, Label, Layout, Margin, RichText, Ui};
 use murmur_proto::{Ask, Closed, Dialog, DialogReply, EntryId, Event, Item, Permission, Request};
 
 use super::{
     cards::{self, Ended},
-    choices,
+    choices, home,
 };
 use crate::{
     action::Action,
@@ -34,7 +34,6 @@ pub fn ended(app: &mut App, ui: &mut Ui) {
         .filter(|ended| {
             let id = ended.item.id;
             let stays = ui.push_id(id, |ui| kit::card(ui, |ui| farewell(app, ui, ended)));
-            ui.add_space(4.0);
             stays.inner
         })
         .collect();
@@ -110,7 +109,12 @@ fn contents(app: &mut App, ui: &mut Ui, session: &str, item: &Item, dialog: &Dia
     let busy = busy(app, session, item.id);
     let reply = match &dialog.ask {
         Ask::Permission(permission) => allow(app, ui, session, item, permission, busy),
-        Ask::Questions(questions) => choices::show(app, ui, session, item.id, questions, busy),
+        Ask::Questions(questions) => {
+            let reply = choices::show(app, ui, session, item.id, questions, busy);
+            let who = home::who_asks(app, session, item);
+            home::its_work_below(app, ui, session, who);
+            reply
+        }
     };
     let Some(reply) = reply.filter(|_| cards::is_steady(app)) else {
         return;
@@ -135,7 +139,7 @@ fn contents(app: &mut App, ui: &mut Ui, session: &str, item: &Item, dialog: &Dia
 /// All that is known of what would happen, never in a part that scrolls, so
 /// that nothing of it can be missed.
 fn allow(
-    app: &App,
+    app: &mut App,
     ui: &mut Ui,
     session: &str,
     item: &Item,
@@ -159,14 +163,17 @@ fn allow(
     ui.add(Label::new(intro).wrap());
     let is_hidden = shown != detail.replace("\r\n", "\n");
     kit::well(ui)
-        .inner_margin(Margin::symmetric(12, 10))
+        .inner_margin(Margin::symmetric(14, 12))
         .show(ui, |ui| {
             ui.set_width(ui.available_width());
             let body = match shown.trim().is_empty() {
                 true => "(nothing to show)".into(),
                 false => shown.strip_suffix('\n').unwrap_or(&shown).to_owned(),
             };
-            let body = RichText::new(body).monospace().color(p.text);
+            let body = RichText::new(body)
+                .monospace()
+                .line_height(Some(theme::MONO_LINE))
+                .color(p.text);
             ui.add(Label::new(body).wrap().selectable(true));
         });
     if is_hidden {
@@ -184,8 +191,9 @@ fn allow(
         cards::caution(ui, &warning);
     }
     let mut answer = None;
+    let wanted = app.asked.takes_button(&(session.to_owned(), Some(item.id)));
     ui.scope(|ui| {
-        ui.spacing_mut().item_spacing.y = 10.0;
+        ui.spacing_mut().item_spacing.y = cards::between(ui);
         // What is cut must not look like the obvious choice.
         let allow = match is_cut {
             true => Button::new("Allow anyway"),
@@ -196,19 +204,36 @@ fn allow(
             item.machine,
             cards::needs_pin(app, session)
         );
-        if cards::press(ui, allow.icon(icons::CHECK).blocked(busy), &about) {
+        let allow = cards::pressing(ui, allow.icon(icons::CHECK).blocked(busy), &about);
+        if allow.clicked() {
             answer = Some(DialogReply::Allow(true));
         }
         let deny = Button::new("Deny").icon(icons::X).danger().blocked(busy);
         let about = "It does not happen. The agent is told so and carries on without it.";
-        if cards::press(ui, deny, about) {
+        let deny = cards::pressing(ui, deny, about);
+        if deny.clicked() {
             answer = Some(DialogReply::Allow(false));
         }
+        // A key goes to the button and no further. Enter then presses it.
+        if let Some(wanted) = wanted.filter(|_| busy.is_none()) {
+            if wanted { allow } else { deny }.request_focus();
+        }
     });
-    kit::details(
-        ui,
-        "Without an answer it is denied 10 minutes after it was asked.",
-    );
+    let end = "Without an answer it is denied 10 minutes after it was asked.";
+    let who = home::who_asks(app, session, item);
+    if theme::is_small(ui) || app.herdr.is_open {
+        kit::details(ui, end);
+        home::its_work_below(app, ui, session, who);
+    } else {
+        kit::small_controls(ui, |ui| {
+            kit::right(ui, |ui| {
+                home::its_work(app, ui, session, who);
+                ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
+                    kit::faint(ui, end)
+                });
+            });
+        });
+    }
     answer
 }
 

@@ -39,7 +39,7 @@ fn indent(ui: &Ui) -> (f32, f32) {
     match theme::is_small(ui) {
         _ if look_of_herdr::is_on(ui) => (4.0, 12.0),
         true => (8.0, 9.0),
-        false => (18.0, 11.0),
+        false => (20.0, 13.0),
     }
 }
 
@@ -56,7 +56,7 @@ pub fn rail(ui: &Ui, line: Rect, depth: usize, more: f32, is_subagent: bool) {
     let p = Palette::of(ui);
     let (width, color) = match is_subagent {
         true => (2.0, p.actor(Actor::Subagent)),
-        false => (1.0, p.border),
+        false => (1.0, p.line),
     };
     let left = line.left() + room(ui, depth) + indent(ui).0;
     let end = pos2(left + width, line.bottom() + more);
@@ -99,11 +99,11 @@ pub fn draw(app: &App, ui: &mut Ui, who: &Address, line: &Line, wish: &mut Optio
             let Some(piece) = piece(app, at) else { return };
             let margin = match look_of_herdr::is_on(ui) {
                 true => Margin::symmetric(16, 2),
-                false => Margin::symmetric(12, 8),
+                false => Margin::symmetric(14, 10),
             };
             Frame::new()
                 .fill(p.wash(Tone::Bad))
-                .corner_radius(CornerRadius::same(10))
+                .corner_radius(CornerRadius::same(theme::ROUND))
                 .inner_margin(margin)
                 .show(ui, |ui| {
                     ui.set_width(ui.available_width());
@@ -197,12 +197,12 @@ pub fn said(ui: &mut Ui, actor: Actor, is_inside: bool, contents: impl FnOnce(&m
         _ => Color32::TRANSPARENT,
     };
     let margin = match is_inside {
-        true => Margin::symmetric(10, 6),
-        false => Margin::symmetric(12, 9),
+        true => Margin::symmetric(12, 6),
+        false => message::margin(ui),
     };
     let shown = Frame::new()
         .fill(fill)
-        .corner_radius(CornerRadius::same(10))
+        .corner_radius(CornerRadius::same(theme::ROUND))
         .inner_margin(margin)
         .show(ui, |ui| {
             ui.set_width(ui.available_width());
@@ -253,12 +253,12 @@ fn fold(ui: &mut Ui, fold: &Fold, depth: usize) -> Response {
     };
     // Its background is painted once its height is known.
     let behind = ui.painter().add(Shape::Noop);
-    let margin = if is_small { 6 } else { 12 };
+    let margin = if is_small { 6 } else { 16 };
     let shown = Frame::new()
         .inner_margin(Margin::symmetric(margin, 3))
         .show(ui, |ui| {
             ui.set_width(ui.available_width());
-            kit::line(ui, theme::pressable(ui, 30.0) - 6.0, |ui| {
+            kit::line(ui, theme::pressable(ui, 32.0) - 6.0, |ui| {
                 caret(ui, fold.is_open, title_color);
                 kit::icon_in(ui, fold.glyph, theme::ICON, color);
                 kit::right(ui, |ui| {
@@ -300,6 +300,9 @@ fn fold(ui: &mut Ui, fold: &Fold, depth: usize) -> Response {
         name += ", running";
     }
     response.widget_info(|| WidgetInfo::selected(Role::Button, true, fold.is_open, &name));
+    if ui.is_visible() {
+        kit::marks::note(ui, response.id, rect, false);
+    }
     if response.hovered() {
         let radius = CornerRadius::same(theme::RADIUS);
         ui.painter()

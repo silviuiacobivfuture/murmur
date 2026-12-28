@@ -2,7 +2,10 @@
 
 use std::{
     path::PathBuf,
-    sync::{Arc, Mutex},
+    sync::{
+        Arc, Mutex,
+        atomic::{AtomicBool, Ordering},
+    },
     time::{Duration, Instant},
 };
 
@@ -27,6 +30,10 @@ pub struct Stage {
 
 /// What the window asked of the desktop. The harness carries it out at once,
 /// so it is noted in the frame where it happens.
+/// Only pictures use the fonts of this machine, so that a sign that is missing
+/// elsewhere fails here too.
+pub static SYSTEM_FONTS: AtomicBool = AtomicBool::new(false);
+
 #[derive(Default)]
 pub struct Wishes {
     pub close: bool,
@@ -57,7 +64,12 @@ impl Stage {
         let builder = Harness::builder().with_size(vec2(size.0, size.1));
         let window = adjust(builder).build_ui_state(
             move |ui, app: &mut Option<App>| {
-                let app = app.get_or_insert_with(|| App::new(ui.ctx(), options.clone()).unwrap());
+                let app = app.get_or_insert_with(|| {
+                    if !SYSTEM_FONTS.load(Ordering::Relaxed) {
+                        murmur_window::use_own_fonts_only(ui.ctx());
+                    }
+                    App::new(ui.ctx(), options.clone()).unwrap()
+                });
                 // The real window has no margin around the root.
                 let all = ui.ctx().content_rect();
                 let mut root = ui.new_child(UiBuilder::new().max_rect(all));

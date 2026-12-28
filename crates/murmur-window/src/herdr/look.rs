@@ -4,8 +4,8 @@
 use std::sync::Arc;
 
 use eframe::egui::{
-    self, Color32, Context, FontData, FontDefinitions, FontFamily, FontId, Shape, Style, Theme, Ui,
-    Visuals,
+    self, Color32, Context, FontData, FontDefinitions, FontFamily, FontId, Id, Shape, Style, Theme,
+    Ui, Visuals,
 };
 
 use crate::theme::{self, Palette};
@@ -32,6 +32,8 @@ const DARK: Palette = Palette {
     faint: rgb(0x989dac),
     accent: rgb(0x7aa8e6),
     on_accent: rgb(0x14161c),
+    ink: rgb(0x7aa8e6),
+    on_ink: rgb(0x14161c),
     good: rgb(0x98c379),
     warn: rgb(0xe5c07b),
     bad: rgb(0xef7f88),
@@ -56,6 +58,8 @@ const LIGHT: Palette = Palette {
     faint: rgb(0x595e6e),
     accent: rgb(0x2459c4),
     on_accent: rgb(0xffffff),
+    ink: rgb(0x2459c4),
+    on_ink: rgb(0xffffff),
     good: rgb(0x2c6b22),
     warn: rgb(0x7d5200),
     bad: rgb(0xb0223c),
@@ -116,13 +120,13 @@ pub fn edge(ui: &Ui) -> Color32 {
 
 /// The height of a line that can be opened.
 pub fn fold_height(ui: &Ui) -> f32 {
-    theme::pressable(ui, if is_on(ui) { LINE } else { 30.0 })
+    theme::pressable(ui, if is_on(ui) { LINE } else { 32.0 })
 }
 
-/// Text of several lines, as far apart as in a terminal.
-pub fn lined(ui: &Ui, text: egui::RichText) -> egui::RichText {
-    let height = is_on(ui).then_some(LINE);
-    text.line_height(height)
+/// Text of several lines, as far apart as in a terminal. The other layout has
+/// the same height for its own letters.
+pub fn lined(text: egui::RichText) -> egui::RichText {
+    text.line_height(Some(LINE))
 }
 
 /// How far apart the parts of an agent's work are.
@@ -130,8 +134,23 @@ pub fn between(ui: &Ui, usual: f32) -> f32 {
     if is_on(ui) { 10.0 } else { usual }
 }
 
+/// Leaves out what this machine has, so that a test sees what is on one without
+/// any fonts.
+#[doc(hidden)]
+pub fn use_own_fonts_only(ctx: &Context) {
+    ctx.data_mut(|data| data.insert_temp(own_only(), true));
+}
+
+fn own_only() -> Id {
+    Id::unique("own fonts only")
+}
+
 pub fn install(ctx: &Context) {
-    ctx.set_fonts(fonts());
+    let own_only: Option<bool> = ctx.data(|data| data.get_temp(own_only()));
+    ctx.set_fonts(match own_only {
+        Some(true) => fonts(|_| None),
+        _ => fonts(|path| std::fs::read(path).ok()),
+    });
     for theme in [Theme::Dark, Theme::Light] {
         ctx.style_mut_of(theme, |style| apply(style, pick(theme == Theme::Dark)));
     }
@@ -182,22 +201,25 @@ const SYSTEM: [(&str, &str, [u32; 2]); 6] = [
     ),
 ];
 
+/// Letters of one width look larger than others of the same size.
+const SCALE: f32 = 13.5 / theme::BODY;
+
 /// egui stops the program on a file that is no font.
-fn font(path: &str, index: u32) -> Option<FontData> {
-    let bytes = std::fs::read(path).ok()?;
+fn font(bytes: Vec<u8>, index: u32) -> Option<FontData> {
     let is_font = [&[0, 1, 0, 0][..], b"true", b"OTTO", b"ttcf"]
         .iter()
         .any(|start| bytes.starts_with(start));
     let mut font = FontData::from_owned(bytes);
     font.index = index;
+    font.tweak.scale = SCALE;
     is_font.then_some(font)
 }
 
 /// All text in letters of one width. Without any on this machine, egui's own.
-fn fonts() -> FontDefinitions {
+fn fonts(read: impl Fn(&str) -> Option<Vec<u8>>) -> FontDefinitions {
     let mut fonts = theme::fonts();
     let found = SYSTEM.iter().find_map(|(usual, bold, [first, second])| {
-        Some((font(usual, *first)?, font(bold, *second)?))
+        Some((font(read(usual)?, *first)?, font(read(bold)?, *second)?))
     });
     let names = match found {
         Some((usual, bold)) => {
@@ -206,7 +228,7 @@ fn fonts() -> FontDefinitions {
             }
             ["mono", "mono-bold"]
         }
-        None => ["Hack", "Hack"],
+        None => [theme::ALWAYS; 2],
     };
     let families = [
         (FontFamily::Proportional, names[0]),
@@ -218,6 +240,12 @@ fn fonts() -> FontDefinitions {
         let family = fonts.families.entry(family).or_default();
         family.retain(|known| known != name && !known.starts_with("sans"));
         family.insert(0, name.into());
+        // A font of the system may lack signs that are drawn here.
+        for last in [theme::ALWAYS, "sans"] {
+            if !family.iter().any(|known| known == last) {
+                family.push(last.into());
+            }
+        }
     }
     fonts
 }

@@ -1,6 +1,9 @@
 //! Appearance, machines and agents, the web page and phones.
 
-use eframe::egui::{Align, Layout, Ui};
+use std::sync::Arc;
+
+use eframe::egui::{Align, Id, Layout, Rect, Role, Sense, Ui, UiBuilder, Vec2, WidgetInfo, pos2};
+use murmur_proto::Status;
 
 use crate::{
     action::{PinChange, show_path},
@@ -17,63 +20,12 @@ pub fn show(app: &mut App, ui: &mut Ui) {
     let Some(status) = app.model.status.clone() else {
         return;
     };
-    super::header(ui, "Settings", "", |_| {});
-    kit::column(ui, "settings", theme::WIDEST, |ui| {
-        section(
-            ui,
-            "Machines and agents",
-            "Changes work from any machine in the session.",
-        );
-        super::fleet::update_all(app, ui, &status);
-        for machine in &status.machines {
-            ui.push_id(machine.id.0, |ui| {
-                kit::card(ui, |ui| super::machines::card(app, ui, machine));
-            });
+    super::header(app, ui, "Settings", "", |_, _| {});
+    kit::column(ui, "settings", f32::INFINITY, |ui| {
+        ui.spacing_mut().item_spacing.y = 0.0;
+        for (index, (title, about, contents)) in PARTS.iter().enumerate() {
+            part(ui, index, title, about, |ui| contents(app, ui, &status));
         }
-        section(ui, "Humans", "Everybody who takes part in this session.");
-        kit::card(ui, |ui| super::humans::show(app, ui, &status));
-        section(
-            ui,
-            "Sessions",
-            "This machine can be in several. Each agent is in one of them.",
-        );
-        kit::card(ui, |ui| super::places::show(app, ui, &status));
-        section(
-            ui,
-            "Trusted nets",
-            "The networks this session may live on. It belongs to one at a time.",
-        );
-        kit::card(ui, |ui| super::nets::show(app, ui, &status));
-        section(
-            ui,
-            "Web page",
-            "Check on your agents from a phone in the same tailnet.",
-        );
-        kit::card(ui, |ui| super::mobile::show(app, ui, &status));
-        section(
-            ui,
-            "Main machine and home",
-            "What only one machine can do at a time.",
-        );
-        super::roles::settings(app, ui, &status);
-        section(
-            ui,
-            "PIN",
-            "Stops agents with shell access from acting as you.",
-        );
-        kit::card(ui, |ui| control_pin(app, ui, status.pin_set));
-        section(
-            ui,
-            "Notifications",
-            "How this machine tells you that an agent needs you.",
-        );
-        kit::card(ui, |ui| super::popups::show(app, ui, status.popups));
-        section(ui, "Storage", "How much this machine keeps.");
-        kit::card(ui, |ui| super::storage::show(app, ui));
-        section(ui, "Experimental", "May change or go away.");
-        kit::card(ui, |ui| super::sending::show(app, ui, status.fast_sending));
-        section(ui, "This window", "");
-        kit::card(ui, |ui| window(app, ui));
         ui.add_space(8.0);
         kit::faint(
             ui,
@@ -82,13 +34,119 @@ pub fn show(app: &mut App, ui: &mut Ui) {
     });
 }
 
-fn section(ui: &mut Ui, title: &str, about: &str) {
-    ui.add_space(6.0);
-    ui.horizontal(|ui| {
+type Contents = fn(&mut App, &mut Ui, &Arc<Status>);
+
+/// What it is about, and beside or below it what can be set.
+const PARTS: [(&str, &str, Contents); 11] = [
+    (
+        "Machines and agents",
+        "Changes work from any machine in the session.",
+        |app, ui, status| {
+            super::fleet::update_all(app, ui, status);
+            for machine in &status.machines {
+                let guess = 90.0 + 57.0 * (1 + machine.agents.len()) as f32;
+                kit::lazily(ui, ("machine", machine.id), guess, |ui| {
+                    kit::card_of_rows(ui, |ui| super::machines::card(app, ui, machine));
+                });
+            }
+        },
+    ),
+    (
+        "Humans",
+        "Everybody who takes part in this session.",
+        |app, ui, status| kit::card(ui, |ui| super::humans::show(app, ui, status)),
+    ),
+    (
+        "Sessions",
+        "This machine can be in several. Each agent is in one of them.",
+        |app, ui, status| kit::card(ui, |ui| super::places::show(app, ui, status)),
+    ),
+    (
+        "Trusted nets",
+        "The networks this session may live on. It belongs to one at a time.",
+        |app, ui, status| kit::card(ui, |ui| super::nets::show(app, ui, status)),
+    ),
+    (
+        "Web page",
+        "Check on your agents from a phone in the same tailnet.",
+        |app, ui, status| kit::card(ui, |ui| super::mobile::show(app, ui, status)),
+    ),
+    (
+        "Main machine and home",
+        "What only one machine can do at a time.",
+        |app, ui, status| super::roles::settings(app, ui, status),
+    ),
+    (
+        "PIN",
+        "Stops agents with shell access from acting as you.",
+        |app, ui, status| kit::card(ui, |ui| control_pin(app, ui, status.pin_set)),
+    ),
+    (
+        "Notifications",
+        "How this machine tells you that an agent needs you.",
+        |app, ui, status| kit::card(ui, |ui| super::popups::show(app, ui, status.popups)),
+    ),
+    ("Storage", "How much this machine keeps.", |app, ui, _| {
+        kit::card(ui, |ui| super::storage::show(app, ui));
+    }),
+    (
+        "Experimental",
+        "May change or go away.",
+        |app, ui, status| {
+            kit::card(ui, |ui| super::sending::show(app, ui, status.fast_sending));
+        },
+    ),
+    ("This window", "Kept on this machine.", |app, ui, _| {
+        kit::card(ui, |ui| window(app, ui))
+    }),
+];
+
+/// From this width on the title has a column of its own.
+const BESIDE: f32 = 960.0;
+const LABELS: f32 = 260.0;
+const GAP: f32 = 40.0;
+
+fn part(ui: &mut Ui, index: usize, title: &str, about: &str, contents: impl FnOnce(&mut Ui)) {
+    let id = Id::unique(("settings", index));
+    let is_wide = ui.available_width() >= BESIDE;
+    if is_wide && index > 0 {
+        kit::divider(ui);
+    }
+    ui.add_space(if is_wide { 20.0 } else { 8.0 });
+    let place = ui.available_rect_before_wrap();
+    let label = |ui: &mut Ui| {
+        ui.spacing_mut().item_spacing.y = 4.0;
         kit::heading(ui, title);
-        kit::faint(ui, about);
+        kit::note(ui, about);
+    };
+    let drawn = ui.scope(|ui| {
+        ui.spacing_mut().item_spacing.y = 12.0;
+        if !is_wide {
+            ui.scope(label);
+            contents(ui);
+            return;
+        }
+        let mut beside = place;
+        beside.min.x += LABELS + GAP;
+        let cards = ui.scope_builder(UiBuilder::new().max_rect(beside), contents);
+        // It stays in sight as long as what it is about.
+        let last = (cards.response.rect.bottom() - LOWEST).max(place.top());
+        let top = (ui.clip_rect().top() + 6.0).clamp(place.top(), last) + 14.0;
+        let size = Vec2::new(LABELS, LOWEST - 14.0);
+        let place = Rect::from_min_size(pos2(place.left(), top), size);
+        label(&mut ui.new_child(UiBuilder::new().max_rect(place)));
     });
+    let rect = drawn.response.rect;
+    let response = ui.interact(rect, id, Sense::focusable_noninteractive());
+    response.widget_info(|| WidgetInfo::labeled(Role::Group, true, title));
+    kit::marks::note(ui, id, rect, false);
+    let around = rect.expand2(Vec2::new(8.0, 6.0));
+    kit::focus_ring(ui, &response.with_new_rect(around), theme::ROUND);
+    ui.add_space(20.0);
 }
+
+/// Room for a title and what it is about.
+const LOWEST: f32 = 90.0;
 
 fn control_pin(app: &mut App, ui: &mut Ui, set: bool) {
     let blocked = app.model.blocked();
@@ -166,6 +224,8 @@ pub fn window(app: &mut App, ui: &mut Ui) {
     });
     kit::faint(ui, "herdr shows several agents side by side");
     kit::divider(ui);
+    letters(app, ui);
+    kit::divider(ui);
     kit::controls(ui, |ui| {
         kit::right(ui, |ui| {
             if ui.add(Button::new("Change").icon(icons::FOLDER)).clicked() {
@@ -204,4 +264,20 @@ fn where_it_opens(app: &mut App, ui: &mut Ui) {
         }
     });
     kit::note(ui, "A change counts from the next time it opens.");
+}
+
+fn letters(app: &mut App, ui: &mut Ui) {
+    const NAME: &str = "Keys of one letter";
+    kit::controls(ui, |ui| {
+        kit::text(ui, NAME, theme::medium(theme::BODY), None);
+        let options = [
+            (true, icons::KEYBOARD, "On"),
+            (false, icons::PROHIBIT, "Off"),
+        ];
+        if let Some(letters) = segmented(ui, &options, Some(app.prefs.has_letters())) {
+            app.prefs.letters = Some(letters);
+            app.save_prefs();
+        }
+    });
+    kit::faint(ui, "Off if you speak to this machine instead of typing");
 }

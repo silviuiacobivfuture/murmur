@@ -109,28 +109,6 @@ fn a_pin_is_never_written_to_the_preferences() {
 }
 
 #[test]
-fn approvals_are_answered_by_key_for_the_marked_message() {
-    let mut stage = Stage::new(Some(data::busy()), SIZE);
-    stage.ctrl(Key::Num1);
-    assert!(stage.shows("api-refactor@desk"));
-    assert!(stage.shows("design-tokens@laptop"), "of another machine");
-    stage.key(Key::A);
-    // A key right after a card vanished could be meant for that one.
-    look::wait_until_steady(&mut stage);
-    stage.key(Key::D);
-    let answers: Vec<_> = stage
-        .seen()
-        .into_iter()
-        .filter_map(|request| match request {
-            Request::Decide { message, allow, .. } => Some((message.sequence, allow)),
-            _ => None,
-        })
-        .collect();
-    assert_eq!(answers, [(902, true), (901, false)], "the oldest first");
-    assert!(stage.shows("Nothing waits for you"));
-}
-
-#[test]
 fn a_waiting_message_can_be_answered_on_every_page() {
     let mut stage = Stage::new(Some(data::busy()), SIZE);
     let answers = |stage: &Stage| -> Vec<_> {
@@ -211,7 +189,7 @@ fn removing_an_agent_asks_first() {
 
 #[test]
 fn a_change_for_an_offline_machine_is_waiting_until_it_is_back() {
-    let mut stage = Stage::new(Some(data::busy()), (1120.0, 2400.0));
+    let mut stage = Stage::new(Some(data::busy()), (1120.0, 5000.0));
     stage.ctrl(Key::Num5);
     stage.click("Receive policy for release@build-box: Block");
     let role = Role::MenuItemRadio;
@@ -358,7 +336,7 @@ fn versions_subagents_updates_and_restarts_are_within_reach() {
 
 #[test]
 fn faster_sending_is_an_experiment_that_is_off_at_first() {
-    let mut stage = Stage::new(Some(with_facts()), (1120.0, 3400.0));
+    let mut stage = Stage::new(Some(with_facts()), (1120.0, 5000.0));
     stage.ctrl(Key::Num5);
     assert!(stage.shows(murmur_proto::FAST_SENDING));
     let is_set = |request: &Request| matches!(request, Request::SetFastSending { enabled: true });
@@ -370,7 +348,7 @@ fn faster_sending_is_an_experiment_that_is_off_at_first() {
 
 #[test]
 fn notifications_are_chosen_in_the_settings() {
-    let mut stage = Stage::new(Some(with_facts()), (1120.0, 3000.0));
+    let mut stage = Stage::new(Some(with_facts()), (1120.0, 5000.0));
     stage.ctrl(Key::Num5);
     assert!(stage.shows(Popups::Simple.about()));
     stage.click("With buttons");

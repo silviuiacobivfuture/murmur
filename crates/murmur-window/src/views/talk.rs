@@ -43,6 +43,8 @@ pub struct Talk {
     pub direct: bool,
     /// The composer takes the focus in the next frame.
     pub focus: bool,
+    /// The list scrolls to the conversation that is open.
+    pub reveal: bool,
 }
 
 impl Talk {

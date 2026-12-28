@@ -36,11 +36,17 @@ pub fn show(app: &mut App, ui: &mut Ui) {
     };
     let with = Recipient::Agent(who.clone());
     let title = app.model.title(&who);
+    let filter = app.work.talks.filter;
+    // The choice is beside the title where there is room.
+    let beside = !theme::is_narrow(ui.ctx());
     kit::controls(ui, |ui| {
         if icon_button(ui, icons::ARROW_LEFT, "Back").clicked() {
             app.go_back();
         }
         kit::right(ui, |ui| {
+            if beside {
+                tabs(app, ui, filter);
+            }
             conversations::about(app, ui, &with);
             ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
                 kit::text(ui, &title, theme::bold(theme::TITLE), None).on_hover_text(&title);
@@ -48,16 +54,15 @@ pub fn show(app: &mut App, ui: &mut Ui) {
         });
     });
     conversations::whereabouts(app, ui, &with, true);
-    let filter = app.work.talks.filter;
-    if let Some(tab) = choice(ui, "tab", &TABS, app.work.tab) {
-        app.work.choose(tab, filter);
+    if !beside {
+        tabs(app, ui, filter);
     }
     Panel::bottom("composer")
         .resizable(false)
         .show_separator_line(false)
         .frame(Frame::new().inner_margin(Margin {
-            top: 8,
-            right: 6,
+            top: 12,
+            bottom: if theme::is_small(ui) { 8 } else { 16 },
             ..Margin::ZERO
         }))
         .show(ui, |ui| composer::show(app, ui, &with));
@@ -85,6 +90,12 @@ pub fn show(app: &mut App, ui: &mut Ui) {
 pub fn pane(app: &mut App, ui: &mut Ui, who: &Address, title: &str) {
     if !(cannot_read(app, ui, who) || nothing_read(app, ui, who, title)) {
         list(app, ui, who, herdr::entry::lines);
+    }
+}
+
+fn tabs(app: &mut App, ui: &mut Ui, filter: Filter) {
+    if let Some(tab) = choice(ui, "tab", &TABS, app.work.tab) {
+        app.work.choose(tab, filter);
     }
 }
 

@@ -24,6 +24,7 @@ use super::{
 };
 use crate::{
     app::App,
+    icons,
     inbox::key_of,
     kit::Button,
     look::policy,
@@ -320,8 +321,16 @@ impl View<'_> {
     fn foot(&self, app: &mut App, ui: &mut Ui, area: Rect, title: &str) {
         let p = Palette::of(ui);
         let ch = look::ch(ui);
-        let key = area.with_min_x(area.right() - super::parts::word_width(ui, "⋮"));
-        if menus::button(ui, key, "⋮", &format!("the pane {title}")).clicked() {
+        let key = area
+            .with_min_x(area.right() - super::parts::word_width(ui, icons::DOTS_THREE_VERTICAL));
+        if menus::button(
+            ui,
+            key,
+            icons::DOTS_THREE_VERTICAL,
+            &format!("the pane {title}"),
+        )
+        .clicked()
+        {
             let menu = menus::of_pane(app, self.pane);
             app.open_menu(menu, key.left_bottom());
         }

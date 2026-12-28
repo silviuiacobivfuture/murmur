@@ -74,14 +74,14 @@ impl Model {
                 self.outbox.update(&status);
                 if !renamed.is_empty() {
                     self.sorted.invalidate();
-                    self.sorted.update(&self.history, &self.names);
+                    self.sorted.update(&mut self.history, &self.names);
                     return Follow::Renamed(renamed);
                 }
             }
             Update::History { before, items } => {
                 self.connection = Connection::Online;
                 let next = self.history.absorb(before, items);
-                self.sorted.update(&self.history, &self.names);
+                self.sorted.update(&mut self.history, &self.names);
                 if let Some(before) = next {
                     return Follow::LoadOlder(before);
                 }

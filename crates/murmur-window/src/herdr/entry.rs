@@ -13,7 +13,7 @@ use super::{
 };
 use crate::{
     app::App,
-    kit,
+    icons, kit,
     text::{self, one_line},
     theme::{Actor, Palette, Tone},
     views::{
@@ -35,7 +35,12 @@ pub fn lines(app: &App, who: &Address) -> Lines {
             text => text,
         };
         let stamp = stamp(&what);
-        lines.push("runs".into(), &[], stamp, What::Runs(format!("✻ {what}…")));
+        lines.push(
+            "runs".into(),
+            &[],
+            stamp,
+            What::Runs(format!("{} {what}…", icons::ASTERISK)),
+        );
     }
     lines
 }

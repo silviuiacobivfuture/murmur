@@ -1,8 +1,10 @@
 //! Draws every view and state off-screen and writes them as images:
 //!
-//!     cargo run -p murmur-window --example screenshots -- <folder> [cards | herdr | home | work]
+//!     cargo run -p murmur-window --example screenshots -- <folder> [cards | dialogs | herdr | home | widths | work]
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
+#[path = "shots/dialogs.rs"]
+mod boxes;
 #[path = "shots/cards.rs"]
 mod cards;
 #[path = "shots/herdr.rs"]
@@ -60,11 +62,14 @@ fn main() {
             .expect("give a folder for the images"),
     );
     std::fs::create_dir_all(&folder).unwrap();
+    support::stage::SYSTEM_FONTS.store(true, std::sync::atomic::Ordering::Relaxed);
     let shots = Shots(folder);
     match std::env::args().nth(2).as_deref() {
         Some("cards") => return cards::all(&shots),
+        Some("dialogs") => return boxes::all(&shots),
         Some("herdr") => return herdr::all(&shots),
         Some("home") => return home::all(&shots),
+        Some("widths") => return widths::all(&shots),
         Some("work") => return work::all(&shots),
         _ => {}
     }

@@ -1,7 +1,8 @@
-use eframe::egui::{self, CornerRadius, Role, Sense, Ui, Vec2, WidgetInfo};
+use eframe::egui::{self, CornerRadius, Popup, Role, ScrollArea, Sense, Ui, Vec2, WidgetInfo};
 
 use crate::{
     icons,
+    kit::Button,
     theme::{self, CONTROL, Palette, RADIUS},
 };
 
@@ -20,14 +21,14 @@ pub fn menu(ui: &mut Ui) {
 pub fn choice(ui: &mut Ui, selected: bool, enabled: bool, name: &str, about: &str) -> bool {
     let p = Palette::of(ui);
     let width = ui.available_width();
-    let left = 8.0 + theme::ICON + 8.0;
+    let left = 10.0 + theme::ICON + 8.0;
     let color = if enabled { p.text } else { p.faint };
     let painter = ui.painter();
     let title = painter.layout_no_wrap(name.into(), theme::medium(theme::BODY), color);
     let small = theme::regular(theme::SMALL);
     let color = if enabled { p.soft } else { p.faint };
-    let about = painter.layout(about.into(), small, color, width - left - 8.0);
-    let padding = if theme::is_small(ui) { 10.0 } else { 6.0 };
+    let about = painter.layout(about.into(), small, color, width - left - 10.0);
+    let padding = if theme::is_small(ui) { 10.0 } else { 7.0 };
     let height = title.size().y + about.size().y + 2.0 * padding;
     let sense = if enabled {
         Sense::click()
@@ -46,7 +47,7 @@ pub fn choice(ui: &mut Ui, selected: bool, enabled: bool, name: &str, about: &st
     let top = rect.top() + padding;
     if selected {
         painter.text(
-            egui::pos2(rect.left() + 8.0, top + title.size().y / 2.0),
+            egui::pos2(rect.left() + 10.0, top + title.size().y / 2.0),
             egui::Align2::LEFT_CENTER,
             icons::CHECK,
             theme::icon(theme::ICON),
@@ -58,4 +59,49 @@ pub fn choice(ui: &mut Ui, selected: bool, enabled: bool, name: &str, about: &st
     painter.galley(egui::pos2(rect.left() + left, below), about, p.soft);
     super::focus_ring(ui, &response, RADIUS);
     response.clicked()
+}
+
+/// A button that opens a list to choose from.
+pub struct Select<'a> {
+    pub id: &'a str,
+    /// For screen readers, since all menus look alike.
+    pub name: &'a str,
+    pub word: &'a str,
+    pub width: f32,
+    pub blocked: Option<&'a str>,
+}
+
+impl Select<'_> {
+    /// Each option is a name and what it means. Returns the place of the one
+    /// that was chosen.
+    pub fn show(
+        self,
+        ui: &mut Ui,
+        options: &[(String, String)],
+        current: Option<usize>,
+    ) -> Option<usize> {
+        let size = Vec2::new(self.width, theme::control(ui));
+        let button = Button::new(self.word).opens().wide().named(self.name);
+        let place = |ui: &mut Ui| {
+            ui.set_width(self.width);
+            ui.add(button.blocked(self.blocked))
+        };
+        let across = egui::Layout::left_to_right(egui::Align::Center);
+        let open = ui.push_id(self.id, |ui| {
+            ui.allocate_ui_with_layout(size, across, place).inner
+        });
+        let mut chosen = None;
+        let tallest = ui.ctx().content_rect().height() * 0.6;
+        Popup::menu(&open.inner).show(|ui| {
+            menu(ui);
+            ScrollArea::vertical().max_height(tallest).show(ui, |ui| {
+                for (index, (name, about)) in options.iter().enumerate() {
+                    if choice(ui, current == Some(index), true, name, about) {
+                        chosen = Some(index);
+                    }
+                }
+            });
+        });
+        chosen.filter(|chosen| current != Some(*chosen))
+    }
 }

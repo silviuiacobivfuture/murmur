@@ -4,10 +4,11 @@ use eframe::egui::{Key, Label, RichText, Ui};
 use murmur_core::Recipient;
 use murmur_proto::{Event, Item, Question, Request, Sender};
 
-use super::{cards, waiting};
+use super::{cards, home, waiting};
 use crate::{
     action::Action,
     app::App,
+    herdr::look,
     icons,
     kit::{self, Button, Field},
     text,
@@ -36,7 +37,7 @@ pub fn card(app: &mut App, ui: &mut Ui, session: &str, item: &Item) {
 }
 
 fn contents(
-    app: &App,
+    app: &mut App,
     ui: &mut Ui,
     session: &str,
     item: &Item,
@@ -62,14 +63,15 @@ fn contents(
     });
     let color = Palette::of(ui).text;
     let body = RichText::new(text::clean(&question.text)).color(color);
-    ui.add(Label::new(body).wrap().selectable(true));
+    ui.add(Label::new(look::lined(body)).wrap().selectable(true));
     waiting::reason(ui, "Why", &question.why);
     let is_sent = |action: &Action| matches!(action, Action::Answer(id, _) if *id == item.id);
     let sending = app
         .is_pending_in(session, is_sent)
         .then_some("It is being sent");
     let given = waiting::given(app, session, item).map(|_| "You answered it");
-    let blocked = app.model.blocked().or(sending).or(given);
+    // Not borrowed from the window, which the lines below change.
+    let blocked: Option<&'static str> = app.model.blocked().or(sending).or(given);
     if !question.options.is_empty() {
         ui.horizontal_wrapped(|ui| {
             // Not inside a scope of its own, which would not wrap.
@@ -93,12 +95,16 @@ fn contents(
             let mut pressed = ui.add(button).clicked();
             let field =
                 Field::new(("answer", session, item.id), "Write another answer").show(ui, written);
+            if app.asked.takes_field(&(session.to_owned(), Some(item.id))) {
+                field.request_focus();
+            }
             pressed |= field.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter));
             if pressed && !empty && blocked.is_none() {
                 answer = Some(written.trim().to_owned());
             }
         });
     });
+    home::its_work_below(app, ui, session, Some(from));
     answer
 }
 

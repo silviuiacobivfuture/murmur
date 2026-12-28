@@ -43,7 +43,7 @@ pub fn all(shots: &Shots) {
             up_to(&mut stage, "Read 4 files");
             shots.save(&mut stage, &name("middle"));
             stage.press_line("Read 4 files, ran 2 commands");
-            shots.save(&mut stage, &name("group"));
+            shots.save(&mut stage, &name("work-open"));
             stage.scroll(200.0);
             stage.press_line("Ran cargo test --workspace");
             stage.scroll(200.0);

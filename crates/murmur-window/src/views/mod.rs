@@ -46,11 +46,14 @@ use eframe::egui::{Align, Layout, Ui};
 
 use crate::{
     app::{App, View},
-    icons, kit,
+    icons,
+    kit::{self, icon_button},
+    overlays::{Overlay, finder::Finder},
     theme::{self, Tone},
 };
 
 pub fn show(app: &mut App, ui: &mut Ui) {
+    ui.spacing_mut().item_spacing.y = if theme::is_small(ui) { 8.0 } else { 12.0 };
     ui.push_id(app.view.name(), |ui| match &app.model.status {
         None if app.model.is_online() || app.model.blocked().is_none() => {}
         None if matches!(app.model.connection, crate::model::Connection::Connecting) => {
@@ -86,31 +89,59 @@ pub fn show(app: &mut App, ui: &mut Ui) {
     });
 }
 
-/// Chooses between the views that share a place in the navigation.
-pub fn parts(app: &mut App, ui: &mut Ui) {
+/// Chooses between the views that share a place in the navigation. `fills` makes
+/// it as wide as what is below.
+pub fn parts(app: &mut App, ui: &mut Ui, fills: bool) {
     let tab = app.view.tab();
     let parts: Vec<_> = View::ALL
         .into_iter()
         .filter(|view| view.tab() == tab)
         .map(|view| (view, view.icon(), view.name()))
         .collect();
-    if let Some(view) = kit::segmented(ui, &parts, Some(app.view)) {
+    let chosen = match fills {
+        true => kit::segmented_wide(ui, &parts, Some(app.view)),
+        false => kit::segmented(ui, &parts, Some(app.view)),
+    };
+    if let Some(view) = chosen {
         app.go(view);
     }
 }
 
-/// The title line of a view, with its actions at the right.
-pub fn header(ui: &mut Ui, title: &str, about: &str, actions: impl FnOnce(&mut Ui)) {
-    ui.horizontal(|ui| {
-        ui.set_height(theme::control(ui));
+/// The title line of a view, with its actions at the right. On a small window it
+/// also holds what the navigation has elsewhere.
+pub fn header(
+    app: &mut App,
+    ui: &mut Ui,
+    title: &str,
+    about: &str,
+    actions: impl FnOnce(&mut App, &mut Ui),
+) {
+    let left = Layout::left_to_right(Align::Center);
+    let small = theme::is_small(ui);
+    let height = if small { 44.0 } else { 36.0 };
+    kit::line(ui, height, |ui| {
         kit::right(ui, |ui| {
-            actions(ui);
-            ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
-                ui.spacing_mut().item_spacing.x = 10.0;
-                kit::text(ui, title, theme::bold(theme::TITLE), None);
-                kit::text(ui, about, theme::regular(theme::BODY), Some(Tone::Plain));
+            actions(app, ui);
+            if !small {
+                ui.with_layout(left, |ui| {
+                    ui.spacing_mut().item_spacing.x = 12.0;
+                    kit::text(ui, title, theme::bold(theme::TITLE), None);
+                    kit::text(ui, about, theme::regular(theme::BODY), Some(Tone::Plain));
+                });
+                return;
+            }
+            ui.spacing_mut().item_spacing.x = 4.0;
+            if icon_button(ui, icons::MAGNIFYING_GLASS, "Go to").clicked() {
+                app.overlay = Some(Overlay::Finder(Finder::go_to()));
+            }
+            crate::shell::lock(app, ui, true);
+            ui.with_layout(Layout::top_down(Align::Min), |ui| {
+                ui.spacing_mut().item_spacing.y = 0.0;
+                kit::line(ui, 24.0, |ui| {
+                    kit::text(ui, title, theme::bold(theme::TITLE), None);
+                });
+                kit::line(ui, 20.0, |ui| places::below(app, ui, about));
             });
         });
     });
-    ui.add_space(4.0);
 }

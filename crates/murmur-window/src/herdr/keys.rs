@@ -1,7 +1,7 @@
 //! The keys of herdr: Ctrl+B first, then one of these. Each can be done with
 //! the mouse as well, by a button or a menu.
 
-use eframe::egui::{Context, Event, Key, Modifiers, Plugin, RawInput};
+use eframe::egui::{Context, Event, Key, Modifiers, Plugin, Popup, RawInput};
 
 use super::{Mode, actions::Act, commands::COMMANDS, dialogs::Dialog, look, tree::Way};
 use crate::{
@@ -68,6 +68,12 @@ fn is_prefix(event: &Event) -> bool {
         return false;
     };
     modifiers.ctrl && !modifiers.shift && !modifiers.alt && !modifiers.mac_cmd
+}
+
+fn is_modifier(key: Key) -> bool {
+    let name = key.name();
+    let begins = ["Shift", "Control", "Alt", "Super", "CapsLock"];
+    begins.iter().any(|begin| name.starts_with(begin))
 }
 
 /// Such as `shift+x`. A sign like ? is only itself.
@@ -153,6 +159,8 @@ impl App {
                 return;
             }
             match event {
+                // They come before the key they belong to.
+                Event::Key { key, .. } if is_modifier(key) => {}
                 Event::Key {
                     key,
                     pressed: true,
@@ -303,7 +311,7 @@ impl App {
         if pressed(Modifiers::COMMAND, Key::R) {
             self.link.retry();
         }
-        if ctx.input(|input| input.key_pressed(Key::Escape)) && !ctx.any_popup_open() {
+        if ctx.input(|input| input.key_pressed(Key::Escape)) && !Popup::is_any_open(ctx) {
             if self.herdr.is_drawer {
                 self.herdr.is_drawer = false;
                 self.shifted();
