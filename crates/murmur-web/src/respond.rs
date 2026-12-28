@@ -14,14 +14,17 @@ use hyper::{
 use murmur_client::ClientError;
 use serde::Serialize;
 
-use crate::{WebError, squeeze::Whole};
+use crate::{WebError, assets, squeeze::Whole};
 
 pub(crate) type Body = UnsyncBoxBody<Bytes, io::Error>;
 pub(crate) type Response = hyper::Response<Body>;
 
-/// Only this server's own files, and no way to turn text into code or markup.
+/// Only this server's own files, and no way to turn text into code or markup. The
+/// page may also ask other machines whether they serve it now (`passes::here`),
+/// on murmur's port. Which ones those are is not known here for long: a browser
+/// keeps the page.
 const POLICY: &str = "default-src 'none'; script-src 'self'; style-src 'self'; \
-    img-src 'self'; font-src 'self'; connect-src 'self'; manifest-src 'self'; base-uri 'none'; \
+    img-src 'self'; font-src 'self'; connect-src 'self' http://*:47801; manifest-src 'self'; base-uri 'none'; \
     form-action 'none'; frame-ancestors 'none'; \
     require-trusted-types-for 'script'; trusted-types 'none'";
 
@@ -40,6 +43,15 @@ pub(crate) fn protect(headers: &mut HeaderMap) {
     headers
         .entry(CACHE_CONTROL)
         .or_insert(HeaderValue::from_static("no-store"));
+}
+
+/// Names the version of the page. One that a browser kept knows from it that it
+/// is old.
+pub(crate) fn name_version(headers: &mut HeaderMap) {
+    const VERSION: HeaderName = HeaderName::from_static("x-murmur-page");
+    if let Ok(version) = HeaderValue::from_str(assets::version()) {
+        headers.insert(VERSION, version);
+    }
 }
 
 /// Lets the browser keep a file that is the same for everybody.
@@ -93,7 +105,9 @@ pub(crate) fn error(error: &WebError) -> Response {
 pub(crate) fn status(error: &WebError) -> StatusCode {
     match error {
         WebError::NotPaired => StatusCode::UNAUTHORIZED,
-        WebError::BadCode | WebError::WrongHost | WebError::WrongOrigin => StatusCode::FORBIDDEN,
+        WebError::BadCode | WebError::BadPass | WebError::WrongHost | WebError::WrongOrigin => {
+            StatusCode::FORBIDDEN
+        }
         WebError::NotOffered | WebError::UnknownItem => StatusCode::NOT_FOUND,
         WebError::Invalid(_) => StatusCode::BAD_REQUEST,
         WebError::TooLarge(_) => StatusCode::PAYLOAD_TOO_LARGE,

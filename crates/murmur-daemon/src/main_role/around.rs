@@ -70,8 +70,12 @@ pub(super) fn reach(hub: &Hub, machine: MachineId, patience: Duration) -> Reach 
         // It has nothing to say, since it is too old.
         Some(_) => Reach::Direct(None),
         None => {
-            let mut known = links.values().filter_map(|link| link.known.as_ref());
-            match known.any(|known| known.reaches_machine(machine)) {
+            let known = links.values().filter_map(|link| link.known.clone());
+            let known: Vec<_> = known.collect();
+            // `relay::next_batch` holds what is known while it waits for the
+            // engine, and `status` holds the engine while it waits for the links.
+            drop(links);
+            match known.iter().any(|known| known.reaches_machine(machine)) {
                 true => Reach::Through(facts()),
                 false => Reach::Gone,
             }

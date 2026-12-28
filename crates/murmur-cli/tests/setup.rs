@@ -79,6 +79,7 @@ async fn a_first_machine_creates_a_session() {
     assert!(prompts.contains("Machine name [hazel]"), "{prompts}");
 }
 
+/// The first machine serves the page by itself, which the Human should know.
 #[tokio::test]
 async fn a_failed_search_does_not_lead_into_a_second_session() {
     let mut world = World::new();

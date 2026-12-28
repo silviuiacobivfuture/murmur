@@ -173,9 +173,13 @@ shows no session, only where the page is now, and lets paired phones through.
   stays where it was until the new machine has it.
 - **The page's session** is the one where the choice was made. Its PIN protects the
   page. If there are several, own ones come first, then the lowest ID.
-- **No page unasked.** Without a choice, only a machine where the page was on
-  before serves it. `murmur web enable` makes a choice: the main machine if there
-  is one, else the machine where it was run.
+- **When the page is on.** The machine that creates a session becomes the main one
+  and serves the page at once. Not if it is in another session, which the page
+  would show as well without its PIN. An update turns no page on: without a choice,
+  only a machine where it was on before serves it. `murmur web enable` makes a
+  choice: the main machine if there is one, else the machine where it was run.
+- **Off stays off.** `murmur web disable` is noted on each of the Human's machines
+  (`page_off.json`), also for sessions that they create later.
 - **After an update**, a machine that has the page on goes on at once. After 2
   minutes it notes itself as the main one. If several have it on, that is the one
   with phones, then the one with more sessions. The others become signposts. One
@@ -300,14 +304,35 @@ counts as accepting**, also not when the holder gives a role away.
 ## Phones on several machines
 
 A cookie works only on the machine that gave it, or a stolen machine could use it
-elsewhere. While a phone has the page open, it gets one pass for each machine that
+elsewhere. Whenever a phone opens the page, it gets one pass for each machine that
 may stand in. The code of a pass is only on the phone and its hash in the log
-(`PhonePass`). It works once, on one machine. Removing a phone is final and wins
-over everything.
+(`PhonePass`). It works once, on one machine, for 90 days. A new one replaces it.
+Removing a phone is final and wins over everything. It also ends the passes that
+were given to it, and removing a machine ends those that it gave.
 
-If the main machine dies while the page is open, the page offers the way to the
-stand-in. If a phone opens the saved address of a dead machine, the browser shows
-its own error, which murmur cannot change.
+**When the page's machine does not answer,** the page asks the others in turn
+whether they serve it, goes to the one that does, and says so. Whoever is writing
+goes only when they want to.
+
+1. `GET /api/here` names the pass by the first half of its hash. The machine
+   answers with the other half. An address may belong to somebody else by now, and
+   they cannot do that, so they never get the code.
+2. The page opens the address with the code behind `#`, which browsers send to
+   nobody. The page there removes it at once and sends it in a `POST` that other
+   sites cannot make. It gets a cookie for it.
+3. The machine writes down that the pass was used before it gives the cookie.
+
+The signpost knows paired phones, so it gives passes too. A phone that has a cookie
+on the other machine from before keeps it; both are one device from then on, and
+are removed together. `murmur web pair` works on every machine: it makes a pass
+that pairs a new phone, for 5 minutes.
+
+**Opening the saved address of a machine that is off.** The browser keeps the page
+for a year and opens it without asking, so it can look for the others. That is not
+certain: over plain http there is no service worker, and a browser may drop what it
+kept, ask again when the page is reloaded, or keep nothing in a private window. It
+then shows its own error, which murmur cannot change. So the settings show the
+address of every machine that may stand in, to put on the home screen as well.
 
 ## Dialogs
 
@@ -548,12 +573,13 @@ in the browser.
 - It looks like the window: same font, icons, wording and layout. `crates/murmur-web`
   has one file for each view, as `crates/murmur-window` does. A change to one belongs
   in the other as well.
-- Answers are compressed. A browser keeps the page's own files and asks each time
-  whether they are still the same; what belongs to the session is never kept. After
-  a change the page loads the 20 newest entries, and more only if there is a gap.
-- Off until `murmur web enable` or `murmur ui`, once for all machines. From then on
-  the main machine starts it by itself. It listens only on the tailnet address. A
-  click on a notification never turns it on.
+- Answers are compressed. A browser keeps the page's own files, so that they open while
+  the machine is off. Each answer names the version of the page (`x-murmur-page`), and
+  an old page loads itself again. What belongs to the session is never kept. After a
+  change the page loads the 20 newest entries, and more only if there is a gap.
+- On from the start in a new session, else `murmur web enable` or `murmur ui` turns
+  it on, once for all machines. The main machine starts it by itself. It listens only on
+  the tailnet address. A click on a notification never turns it on.
 - Being on the tailnet grants nothing. Each device is paired once with a single-use
   code that expires, and can be revoked. `murmur ui` pairs this machine's browser
   under the name `<machine>-browser`, and still asks there first. The code reaches

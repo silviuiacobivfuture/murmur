@@ -61,7 +61,7 @@ pub async fn open(env: &mut Env, asked: bool) -> Outcome {
     if let Some((url, machine)) = elsewhere(&status) {
         env.note(&format!(
             "Your main machine serves the page, and that is {machine} now. If this browser is \
-             not paired there yet, run `murmur web pair` on {machine}."
+             not paired there yet, run `murmur web pair`."
         ));
         show(OsStr::new(&url)).map_err(|error| not_opened(&error))?;
         return Ok(exit::OK);

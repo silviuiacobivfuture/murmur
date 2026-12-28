@@ -31,3 +31,8 @@ fn the_page_never_offers_somebody_who_cannot_be_reached() {
 fn what_waits_in_another_session_is_answered_from_home() {
     run("tests/home.mjs");
 }
+
+#[test]
+fn a_phone_finds_the_machine_that_took_over() {
+    run("tests/passes.mjs");
+}

@@ -50,14 +50,20 @@ function setLayout(name) {
   followLayout();
 }
 
+// Browsers keep both as long as the page, so they have to fit it.
+function pageVersion() {
+  const script = document.querySelector('script[src^="/page.js"]');
+  return script ? new URL(script.src, location.href).search : '';
+}
+
 async function loadLayout() {
   layout.loading = true;
   try {
     if (!document.getElementById('herdr-style')) {
-      document.head.append(h('link', { id: 'herdr-style', rel: 'stylesheet', href: '/herdr.css' }));
+      document.head.append(h('link', { id: 'herdr-style', rel: 'stylesheet', href: `/herdr.css${pageVersion()}` }));
     }
     // It calls `layoutReady`.
-    await import('/herdr.js');
+    await import(`/herdr.js${pageVersion()}`);
   } catch {
     layout.failure = OFFLINE;
   }

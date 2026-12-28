@@ -24,6 +24,9 @@ pub(crate) const PHONES: &str = "phones.json";
 /// Whether the web page is on here. Since there are main machines, the log says
 /// where it is (`main_role`), and this is for older versions.
 pub(crate) const PAGE: &str = "page.json";
+/// The Human wants no page. It belongs to the machine and stays when a session is
+/// left, so that a new one does not turn the page on again.
+pub(crate) const PAGE_OFF: &str = "page_off.json";
 /// Files on their way to a paired phone.
 pub(crate) const DOWNLOADS: &str = "downloads";
 /// What belongs to one session, apart from its own file and the key.
@@ -234,6 +237,16 @@ mod tests {
             fs::write(profile.path(name).join("a"), "x").unwrap();
         }
         (folder, profile)
+    }
+
+    #[test]
+    fn that_no_page_is_wanted_outlives_the_session() {
+        let (_folder, profile) = used();
+        profile.save(PAGE_OFF, &true).unwrap();
+        profile.erase().unwrap();
+        assert_eq!(names(&profile), [PAGE_OFF]);
+        profile.clear().unwrap();
+        assert_eq!(profile.load::<bool>(PAGE_OFF).unwrap(), Some(true));
     }
 
     #[test]

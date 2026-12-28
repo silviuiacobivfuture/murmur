@@ -187,3 +187,32 @@ fn any_order_of_delivery_leads_to_the_same_phones() {
     }
     assert!(known >= 10 && valid >= 10, "{known} {valid}");
 }
+
+#[test]
+fn a_new_pass_replaces_the_one_that_the_same_machine_gave() {
+    let (mut a, mut b, mut c) = trio();
+    let (own, first, second, other) = (key(3).id(), [1; 32], [2; 32], [3; 32]);
+    let give = |engine: &mut Engine, hash, now| {
+        engine.give_pass(phone(1), own, hash, false, now).unwrap();
+    };
+    give(&mut a.engine, first, 1_000);
+    assert_eq!(a.engine.given_pass(&first, phone(1), own), Some(1_000));
+    give(&mut a.engine, second, 2_000);
+    give(&mut b.engine, other, 3_000);
+    sync(&mut a.engine, &mut b.engine);
+    sync(&mut a.engine, &mut c.engine);
+    // The phone may have come from either of the two.
+    let newest = [first, second, other].map(|hash| c.engine.is_newest_pass(&hash));
+    assert_eq!(newest, [false, true, true]);
+    assert!(!c.engine.is_newest_pass(&[4; 32]));
+    let engine = &a.engine;
+    assert_eq!(engine.given_pass(&first, phone(1), own), None);
+    assert!(engine.given_pass(&second, phone(1), own).is_some());
+    assert_eq!(engine.given_pass(&second, phone(2), own), None);
+    assert_eq!(engine.given_pass(&second, phone(1), key(2).id()), None);
+    assert_eq!(engine.given_pass(&other, phone(1), own), None);
+
+    assert_eq!(c.engine.pass_like([2; 16]), Some(second));
+    assert_eq!(c.engine.pass_like([9; 16]), None);
+    assert_eq!(c.engine.pass_like([0; 16]), None);
+}

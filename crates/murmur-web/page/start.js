@@ -46,7 +46,7 @@ function currentView() {
   if (!state.status) {
     return state.connection === 'offline'
       ? empty('PLUGS', 'The computer is not answering',
-        'Everything here comes from it. Follow the fix above; this page connects by itself as soon as murmur answers.')
+        'Everything here comes from it. See above what to do; this page connects by itself as soon as murmur answers.')
       : waitFor('Connecting to the murmur daemon');
   }
   if (!state.status.session) {
@@ -96,6 +96,7 @@ window.addEventListener('popstate', (event) => {
 
 window.addEventListener('hashchange', () => {
   takeCode();
+  if (takePass()) reconnect();
   draw();
 });
 window.addEventListener('resize', draw);
@@ -107,7 +108,7 @@ window.addEventListener('beforeunload', (event) => {
 document.addEventListener('keydown', onKey);
 document.addEventListener('visibilitychange', () => {
   if (document.hidden || state.phase === 'unpaired') return;
-  if (Date.now() - beat > 20000) reconnect();
+  if (Date.now() - beat > 20000 || !isOnline()) reconnect();
   draw();
 });
 isTouch.addEventListener('change', draw);
@@ -121,8 +122,10 @@ setInterval(() => { if (!document.hidden && state.phase === 'ready' && isOnline(
 
 loadPrefs();
 recallPlace();
+recallPlaces();
 watchDrag();
 takeCode();
+takePass();
 startLayout();
 draw();
 if (!welcome.code) {

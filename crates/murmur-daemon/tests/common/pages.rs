@@ -24,12 +24,31 @@ pub fn quick() -> Timing {
 
 /// Machines of one Human, named `alpha`, `beta` and `gamma`.
 pub async fn machines<const N: usize>() -> [Machine; N] {
+    machines_with(true).await
+}
+
+/// As a version left them that turned on no page by itself.
+pub async fn old_machines<const N: usize>() -> [Machine; N] {
+    machines_with(false).await
+}
+
+/// Creates a session as an older version did, which turned on no page: as if the
+/// Human wanted none, which is forgotten again.
+pub async fn as_before(machine: &Machine, create: impl Future<Output = ()>) {
+    let file = machine.folder.path().join("data").join("page_off.json");
+    std::fs::write(&file, "true").unwrap();
+    create.await;
+    std::fs::remove_file(file).unwrap();
+}
+
+async fn machines_with<const N: usize>(page: bool) -> [Machine; N] {
     let addresses = Addresses::default();
     let mut all = Vec::new();
     for name in ["alpha", "beta", "gamma"].into_iter().take(N) {
         let machine = Machine::start_timed(&addresses, quick()).await;
         match all.is_empty() {
-            true => machine.create(name).await,
+            true if page => machine.create(name).await,
+            true => as_before(&machine, machine.create(name)).await,
             false => _ = machine.join(name, PASSWORD).await.unwrap(),
         }
         all.push(machine);

@@ -124,7 +124,7 @@ async fn an_older_program_is_not_sent_what_it_cannot_read() {
 
     // Those of today get everything, also on a connection that began before.
     let all = items(a.ask(history(None, 100, None)).await.unwrap());
-    assert_eq!(all.len(), seen.len() + 4);
+    assert_eq!(all.len(), seen.len() + 5);
     let request = Asked::new(history(None, 9, Some("two@beta")));
     old.write(&request).await.unwrap();
     let two = items(old.read().await.unwrap().unwrap());

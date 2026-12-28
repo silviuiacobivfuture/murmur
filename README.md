@@ -128,7 +128,6 @@ murmur history
 
 ```
 murmur ui
-murmur web enable
 murmur web pair
 ```
 

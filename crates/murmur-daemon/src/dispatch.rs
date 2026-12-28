@@ -34,8 +34,8 @@ pub(crate) async fn handle(
         }
         // With the codes, whoever asks could get into every page.
         Request::PhonePasses { .. } if !is_page => return Err(DaemonError::Locked),
-        Request::PhonePasses { phone } => {
-            let passes = phones::passes(house, hub, phone)?;
+        Request::PhonePasses { phone, held } => {
+            let passes = phones::passes(house, phone, &held)?;
             return Ok(Reply::Passes { passes });
         }
         Request::DialogDone {

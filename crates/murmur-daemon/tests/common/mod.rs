@@ -25,6 +25,7 @@ pub const PASSWORD: &str = "correct horse battery";
 pub mod claude;
 pub mod inbox;
 pub mod pages;
+pub mod phone;
 pub mod raw;
 pub mod wire;
 

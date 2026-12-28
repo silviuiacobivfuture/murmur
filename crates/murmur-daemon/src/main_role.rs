@@ -32,7 +32,7 @@ use crate::{
     DaemonError, RoleError,
     house::House,
     hub::{Active, Hub, lock, now},
-    profile::PAGE,
+    profile::{PAGE, PAGE_OFF},
     shared, takeover, web,
 };
 
@@ -119,8 +119,9 @@ async fn look(house: &House, mind: &mut Mind) -> Result<(), DaemonError> {
         around = Around::look(hub, timing.look)?;
     }
     mind.learn(&around);
-    if around.choice.is_some() {
+    if let Some((_, choice)) = &around.choice {
         facts.wanted = false;
+        note_off(house, !choice.page)?;
     }
 
     let order = around.order(&facts);
@@ -248,6 +249,40 @@ pub(crate) async fn set_page(house: &House, hub: &Hub, enabled: bool) -> Result<
         engine.choose_main(choice, now())
     })?;
     look(house, &mut mind).await
+}
+
+/// The first machine of a new session is the main one and serves the page at once.
+/// Not if the Human ever decided about a page on this machine, nor if it is in
+/// another session: that one would be seen on the page as well, and its PIN would
+/// not protect it.
+pub(crate) async fn begin(house: &House, hub: &Hub) -> Result<(), DaemonError> {
+    let rooms = house.rooms();
+    let sessions = rooms.iter().filter(|room| room.hub.has_session()).count();
+    let first = &house.first().hub.profile;
+    let is_decided = first.load::<bool>(PAGE)?.is_some() || first.load(PAGE_OFF)? == Some(true);
+    if sessions != 1 || is_decided {
+        return Ok(());
+    }
+    let mut mind = house.main_role.mind.lock().await;
+    hub.update(|engine| {
+        let choice = MainChoice {
+            page: true,
+            main: engine.id(),
+            order: Vec::new(),
+        };
+        engine.choose_main(choice, now())
+    })?;
+    look(house, &mut mind).await
+}
+
+/// Keeps on this machine whether the Human turned the page off, wherever that
+/// was. So it stays off for good, until they turn it on.
+fn note_off(house: &House, is_off: bool) -> Result<(), DaemonError> {
+    let first = &house.first().hub.profile;
+    if first.load(PAGE_OFF)?.unwrap_or(false) != is_off {
+        tokio::task::block_in_place(|| first.save(PAGE_OFF, &is_off))?;
+    }
+    Ok(())
 }
 
 /// Chooses who stands in, by name, for `Request::SetMainOrder`.

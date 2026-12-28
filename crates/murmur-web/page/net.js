@@ -41,6 +41,8 @@ async function call(path, body, patience = 25000, session = null, stop = null) {
     if (isLate()) return never();
     throw OFFLINE;
   }
+  // Not yet for these two: the page may have to say what became of them.
+  if (path !== 'pair' && path !== 'enter') checkVersion(response);
   if (response.status === 401) unpair();
   if (isLate()) return never();
   if (id && id === here.id && reply && reply.code === GONE) {
@@ -62,6 +64,7 @@ function unpair() {
   Object.assign(here, { id: null, entered: null });
   here.elsewhere.clear();
   forgetPlace();
+  forgetPlaces();
   forgetInbox();
   forgetSession();
   draw();
@@ -82,17 +85,23 @@ async function load() {
   }
   loading = true;
   try {
-    applyStatus(await call('status'));
+    const silent = setTimeout(seek, SILENT_AFTER);
+    const status = await call('status').finally(() => clearTimeout(silent));
+    applyStatus(status);
     openWaited();
     loadInbox();
     state.phase = 'ready';
     state.connection = 'online';
     state.offline = null;
+    tendPlaces();
+    tellArrival();
   } catch (failure) {
     if (state.phase !== 'unpaired') {
       state.connection = 'offline';
       state.offline = failure;
-      if (failure === OFFLINE) lost();
+      if (failure === OFFLINE || failure.code === MOVED) lost();
+      if (failure.code === MOVED) follow(failure);
+      else if (failure !== OFFLINE) places.moved = null;
     }
   }
   loading = false;
@@ -143,6 +152,7 @@ function lost() {
   state.connection = 'offline';
   state.offline = state.offline || OFFLINE;
   draw();
+  seek();
   if (retry) return;
   retry = setTimeout(reconnect, delay);
   delay = Math.min(delay * 2, 15000);
@@ -153,8 +163,9 @@ function lost() {
 async function reconnect() {
   clearTimeout(retry);
   retry = null;
+  await arrive();
   await load();
-  if (state.phase !== 'unpaired' && state.offline !== OFFLINE) connect();
+  if (state.phase !== 'unpaired' && state.offline !== OFFLINE && !places.moved) connect();
 }
 
 function retryNow() {

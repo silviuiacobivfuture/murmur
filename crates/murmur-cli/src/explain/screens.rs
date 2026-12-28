@@ -298,6 +298,11 @@ pub(super) const ENTRIES: &[Explanation] = &[
         &[NEW_CODE],
     ),
     entry(
+        "web.bad_pass",
+        "A phone gets into the page of another machine with a pass, which works once and for 90 days. This one was used, is too old, or its phone was removed.",
+        &[NEW_CODE],
+    ),
+    entry(
         "web.busy",
         "Too many connections to the web page are open.",
         &["Close other murmur tabs, then try again."],

@@ -101,7 +101,7 @@ impl Hub {
         let key = profile.machine_key()?;
         let enrolment = profile.enrolment()?;
         let hub = Arc::new(Self {
-            web: Web::open(&profile, activity.clone())?,
+            web: Web::open(&profile, activity.clone(), fleet.clone())?,
             socket,
             profile,
             key,
@@ -131,6 +131,7 @@ impl Hub {
             ids: AtomicU64::new(1),
             is_leaving: AtomicBool::new(false),
         });
+        let _ = hub.web.hub.set(Arc::downgrade(&hub));
         if let Some(enrolment) = enrolment {
             hub.activate(enrolment)?;
         }

@@ -156,7 +156,7 @@ function problems() {
     const title = state.status
       ? 'Disconnected. This is the last known state; unsent text is kept'
       : 'Not connected';
-    boxes.push(problemBox(title, state.turnedOff ? TURNED_OFF : state.offline, 'Reconnects by itself',
+    boxes.push(awayNotice() || problemBox(title, state.turnedOff ? TURNED_OFF : state.offline, 'Reconnects by itself',
       button('Try now', retryNow, { small: true })));
   }
   const [first] = notices.problems;

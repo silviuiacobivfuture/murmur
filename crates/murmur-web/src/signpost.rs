@@ -1,16 +1,24 @@
 //! What a machine shows at its old address after the page moved to another one:
-//! where it is now, and nothing of any session.
+//! where it is now, and nothing of any session. A phone that is paired here gets
+//! a pass and is taken along.
 
-use std::sync::{Arc, Mutex, PoisonError};
+use std::{
+    net::IpAddr,
+    sync::{Arc, Mutex, PoisonError},
+};
 
-use hyper::{Request, http::request::Parts};
+use hyper::{Method, Request, body::Incoming, http::request::Parts};
 use murmur_core::{Diagnostic, Label};
 use serde::Serialize;
 
 use crate::{
     Config, Phones, Server, WebError, assets,
-    gate::Gate,
+    daemon::Daemon,
+    gate::{Gate, require},
+    limits::Attempts,
+    passes,
     respond::{self, Response},
+    routes::{JSON, MAX_BODY, read},
     server::{Site, accept, bind},
     squeeze::squeeze,
     visits::Visits,
@@ -31,6 +39,8 @@ pub(crate) struct Post {
     gate: Gate,
     pub(crate) phones: Arc<Phones>,
     pub(crate) visits: Visits,
+    attempts: Attempts,
+    daemon: Daemon,
     to: Mutex<Signpost>,
 }
 
@@ -57,6 +67,13 @@ impl Server {
             gate: Gate::new(address, &config.names),
             phones,
             visits: Visits::default(),
+            attempts: Attempts::default(),
+            daemon: Daemon {
+                socket: config.daemon,
+                pass: config.pass,
+                session: None,
+                open: None,
+            },
             to: Mutex::new(to.checked()),
         });
         let site = Site::Post(post);
@@ -98,31 +115,46 @@ impl Post {
         self.to.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    /// The body plays no part here.
-    pub(crate) fn answer<B>(&self, request: Request<B>) -> Response {
-        let (parts, _) = request.into_parts();
-        let mut response = self.route(&parts).unwrap_or_else(|error| match error {
+    pub(crate) async fn answer(&self, from: IpAddr, request: Request<Incoming>) -> Response {
+        let (parts, body) = request.into_parts();
+        let routed = self.route(from, &parts, body).await;
+        let mut response = routed.unwrap_or_else(|error| match error {
             WebError::Moved(_) => self.moved(&error),
             error => respond::error(&error),
         });
         squeeze(&parts.headers, &mut response);
+        respond::name_version(response.headers_mut());
         respond::protect(response.headers_mut());
         response
     }
 
-    fn route(&self, parts: &Parts) -> Result<Response, WebError> {
+    async fn route(
+        &self,
+        from: IpAddr,
+        parts: &Parts,
+        body: Incoming,
+    ) -> Result<Response, WebError> {
         self.gate.check(parts)?;
+        let token = self.gate.token(&parts.headers);
+        let paired = token.and_then(|token| self.phones.authenticate(token));
         match parts.uri.path() {
+            // The phone's own page knows how to use a pass.
+            "/" | "/herdr" if paired.is_some() => assets::answer(parts).ok_or(WebError::NotOffered),
             "/" | "/herdr" => Ok(respond::bytes(
                 "text/html; charset=utf-8",
                 self.to().page().into_bytes(),
             )),
-            // Its script would only ask for what is not here.
-            path @ ("/page.css" | "/sans.woff" | "/icon.svg" | "/icon.png") => {
-                assets::find(path, &parts.headers).ok_or(WebError::NotOffered)
+            "/api/passes" if parts.method == Method::POST && token.is_some() => {
+                self.attempts.check(from)?;
+                let Some(paired) = paired else {
+                    self.attempts.failed(from);
+                    return Err(WebError::Moved(self.to().machine));
+                };
+                require(&parts.headers, JSON)?;
+                passes::give(&self.daemon, &read(body, MAX_BODY).await?, &paired).await
             }
             path if path.starts_with("/api/") => Err(WebError::Moved(self.to().machine)),
-            _ => Err(WebError::NotOffered),
+            _ => assets::answer(parts).ok_or(WebError::NotOffered),
         }
     }
 

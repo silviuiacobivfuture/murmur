@@ -13,7 +13,7 @@ use crate::{
     handover::{self, Handed},
     house::{House, Room},
     hub::{Active, now},
-    invite, join, main_role, nets, preview,
+    invite, join, main_role, nets, phones, preview,
     shared::{self, POPUPS},
     start,
     status::status,
@@ -57,6 +57,8 @@ pub(crate) async fn handle(
                 join::create(&room.hub, &room.net, session, machine, password).await
             };
             let entered = house.enter(another, create).await?;
+            // The session is there. If the page cannot start, the Human is told.
+            let _ = main_role::begin(house, &entered.hub).await;
             return Ok((Reply::Done, After::Entered(entered)));
         }
         Request::Nets => Reply::Nets(nets::nets(hub).await?),
@@ -366,7 +368,7 @@ pub(crate) async fn handle(
         }
         Request::PairPhone => web::pair(house, hub).await?,
         Request::RevokePhone { phone } => {
-            web::revoke(&*web::home(house, hub)?, &phone)?;
+            phones::remove(&*web::home(house, hub)?, &phone)?;
             Reply::Done
         }
         request @ (Request::AskRole { .. }

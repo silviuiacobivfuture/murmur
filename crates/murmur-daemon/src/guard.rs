@@ -82,7 +82,6 @@ fn is_protected(request: &Request) -> bool {
             | Request::StartOrchestrator { .. }
             | Request::WaitForOrchestrator
             | Request::AllowStart { .. }
-            | Request::PhonePasses { .. }
             // They can hold secrets.
             | Request::Work(_)
             | Request::Block(_)

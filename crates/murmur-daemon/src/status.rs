@@ -8,7 +8,7 @@ use crate::{
     DaemonError, clipboard, guard,
     house::House,
     hub::{Active, Hub, is_removed, lock},
-    invite, main_role, nets,
+    invite, main_role, nets, phones,
     shared::{self, MAX_AHEAD, POPUPS},
     start, takeover, upkeep, web,
 };
@@ -27,7 +27,7 @@ pub(crate) fn status(house: &House, hub: &Hub) -> Result<Status, DaemonError> {
         orchestrator: None,
         transfers: lock(&hub.transfers).values().cloned().collect(),
         web: web.address(),
-        phones: web.phones(),
+        phones: phones::names(&page.hub),
         pin_set: false,
         problems: Vec::new(),
         popups: Popups::default(),

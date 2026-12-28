@@ -12,10 +12,76 @@ use crate::common::{
     *,
 };
 
+/// The first machine of a new session has the page at once, and still lets nobody
+/// in who was not paired.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_new_session_has_a_page_from_the_start() {
+    let addresses = Addresses::default();
+    let a = Machine::start_timed(&addresses, quick()).await;
+    assert_eq!(a.status().await.web, None, "not before there is a session");
+    a.create("alpha").await;
+    // Setup tells it right after this.
+    let status = a.status().await;
+    let page = host(&status.web.unwrap());
+    let main = status.roles.main.unwrap();
+    assert_eq!((main.machine.as_str(), main.is_chosen), ("alpha", true));
+    let refused = open(&page, "/api/status").await.unwrap();
+    assert!(refused.starts_with("HTTP/1.1 401"), "{refused}");
+    // The next one that joins adds nothing.
+    let b = Machine::start_timed(&addresses, quick()).await;
+    b.join("beta", PASSWORD).await.unwrap();
+    b.until("alpha is main", is("alpha", Holding::Here, None))
+        .await;
+    assert_eq!(b.status().await.web, None);
+}
+
+/// Whoever turned it off keeps it off, on every machine and in every session.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_page_that_was_turned_off_never_comes_back_by_itself() {
+    let [mut a, b] = with_page().await;
+    turn(&b, false).await;
+    a.until("it is off", |s| s.web.is_none()).await;
+    a.stop().await;
+    a.resume().await;
+    for machine in [&a, &b] {
+        machine.ask(Request::Leave).await.unwrap();
+        machine.until_left().await;
+    }
+    for (machine, name) in [(&a, "alpha"), (&b, "beta")] {
+        machine.create(name).await;
+        tokio::time::sleep(Duration::from_secs(1)).await;
+        let status = machine.status().await;
+        assert_eq!((status.web, status.roles.page_url), (None, None));
+    }
+    // Only the Human can change that, and then it is so in the next one too.
+    turn(&a, true).await;
+    page_of(&a).await;
+    a.ask(Request::Leave).await.unwrap();
+    a.until_left().await;
+    a.create("alpha").await;
+    page_of(&a).await;
+}
+
+/// The page would show the other session as well, whose PIN protects it.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_second_session_turns_no_page_on() {
+    let [a, _b] = old_machines().await;
+    let another = Request::CreateSession {
+        session: "office".parse().unwrap(),
+        machine: "alpha".parse().unwrap(),
+        password: Secret("staple battery horse".into()),
+        another: true,
+    };
+    a.ask(another).await.unwrap();
+    tokio::time::sleep(Duration::from_secs(1)).await;
+    let status = a.status().await;
+    assert_eq!((status.sessions.len(), status.web), (2, None));
+}
+
 /// Nobody asked for a page, so there is none, whatever happens.
 #[tokio::test(flavor = "multi_thread")]
 async fn no_page_appears_where_nobody_wanted_one() {
-    let [mut a, b] = machines().await;
+    let [mut a, b] = old_machines().await;
     let known = is("alpha", Holding::Here, None);
     let status = b.until("the founder is main", known).await;
     assert!(!status.roles.main.unwrap().is_chosen);
@@ -47,7 +113,7 @@ async fn update_from_old(machine: &mut Machine, phones: &[&str]) {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn an_update_keeps_the_page_where_it_is_on() {
-    let [a, mut b] = machines().await;
+    let [a, mut b] = old_machines().await;
     update_from_old(&mut b, &["pixel"]).await;
     // At once, and not only when it is clear who is the main machine.
     page_of(&b).await;
@@ -62,7 +128,7 @@ async fn an_update_keeps_the_page_where_it_is_on() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn of_several_pages_the_one_with_phones_stays_after_an_update() {
-    let [mut a, mut b] = machines().await;
+    let [mut a, mut b] = old_machines().await;
     a.stop().await;
     update_from_old(&mut b, &["pixel"]).await;
     let second = page_of(&b).await;
@@ -84,7 +150,7 @@ async fn of_several_pages_the_one_with_phones_stays_after_an_update() {
 /// It may have a page with phones of which it cannot tell.
 #[tokio::test(flavor = "multi_thread")]
 async fn with_an_old_version_around_every_page_stays() {
-    let [mut a, mut b] = machines().await;
+    let [mut a, mut b] = old_machines().await;
     a.stop().await;
     let raw = Raw::instead_of(&a);
     update_from_old(&mut b, &["pixel"]).await;
@@ -110,7 +176,7 @@ async fn the_page_of_a_guest_is_their_own() {
     turn(&a, true).await;
     b.until("the page is known", |s| s.roles.page_url.is_some())
         .await;
-    let status = c.status().await;
+    let status = c.until("it has looked", |s| s.roles.main.is_some()).await;
     let main = status.roles.main.unwrap();
     assert_eq!((main.machine.as_str(), main.is_chosen), ("gamma", false));
     assert_eq!((status.roles.page_url, status.roles.home), (None, None));
@@ -152,6 +218,8 @@ async fn two_sessions_have_one_page() {
     assert_eq!(b.status().await.web, None);
     a.stop().await;
     page_of(&b).await;
+    // Screens learn it a moment after the page is there.
+    b.until("it stands in", |s| main(s).2.is_some()).await;
     let status = seen(&mut office).await;
     let main = status.roles.main.unwrap();
     assert_eq!(main.standing_in.unwrap().as_str(), "beta");
@@ -170,7 +238,10 @@ async fn phones_follow_the_page_into_another_session() {
         password: Secret("staple battery horse".into()),
         another: false,
     };
-    b.ask(first).await.unwrap();
+    as_before(&b, async {
+        b.ask(first).await.unwrap();
+    })
+    .await;
     let a = Machine::start_timed(&addresses, quick()).await;
     let through = addresses.lock().unwrap().last().copied().unwrap();
     a.create("alpha").await;
