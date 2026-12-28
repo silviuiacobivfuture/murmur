@@ -1,0 +1,136 @@
+//! Sleep, and what this machine does not forget.
+
+use murmur_core::Label;
+use murmur_proto::RoleFacts;
+
+use super::*;
+
+const MINUTE: Duration = Duration::from_secs(60);
+
+fn id(n: u8) -> MachineId {
+    MachineId([n; 32])
+}
+
+fn choice(sequence: u64) -> EntryId {
+    EntryId {
+        author: id(1),
+        sequence,
+    }
+}
+
+/// A main machine that serves, and looked for the last time so long ago.
+fn serving(steady: Duration, wall: Duration) -> (Mind, Instant) {
+    // Later than the real time, since it cannot go back far after a boot.
+    let start = Instant::now();
+    let mind = Mind {
+        up: Some(start),
+        net: Some(start),
+        last: Some((start, now() - wall.as_millis() as u64)),
+        serves: Some(Some(choice(1))),
+        asked: true,
+        tracks: BTreeMap::from([(id(2), Track::new(start))]),
+        ..Mind::default()
+    };
+    (mind, start + steady)
+}
+
+#[test]
+fn whoever_slept_begins_again() {
+    let timing = Timing::default();
+    // The steady clock stands still during sleep on some systems.
+    for (steady, wall) in [(MINUTE / 2, 60 * MINUTE), (60 * MINUTE, 60 * MINUTE)] {
+        let (mut mind, now) = serving(steady, wall);
+        mind.wake(&timing, now);
+        assert_eq!(mind.serves, None, "another one may have the page");
+        assert_eq!(mind.up(now), Duration::ZERO);
+        assert_eq!(mind.own_net(now), Some(Duration::ZERO));
+        assert!(mind.tracks.is_empty() && !mind.asked);
+
+        let (mut mind, now) = serving(steady, wall);
+        mind.stands_in = Some(choice(1));
+        mind.wake(&timing, now);
+        assert!(mind.serves.is_some(), "the main machine will say so");
+    }
+}
+
+#[test]
+fn a_nap_or_a_clock_that_was_set_back_changes_nothing() {
+    for wall in [MINUTE, Duration::ZERO] {
+        let (mut mind, now) = serving(MINUTE, wall);
+        mind.last = mind.last.map(|(at, then)| match wall.is_zero() {
+            true => (at, then + 90 * 60_000),
+            false => (at, then),
+        });
+        mind.wake(&Timing::default(), now);
+        assert!(mind.serves.is_some());
+        assert_eq!(mind.up(now), MINUTE);
+        assert!(mind.asked && !mind.tracks.is_empty());
+    }
+}
+
+/// `alpha` with one other machine, and the latest choice.
+fn around(sequence: u64, main: u8, order: &[u8], other: Reach) -> Around {
+    let name = |n: u8| -> Label { format!("m{n}").parse().unwrap() };
+    let order = order.iter().map(|n| id(*n)).collect();
+    let main = MainChoice {
+        page: true,
+        main: id(main),
+        order,
+    };
+    let names = [1, 2].map(|n| (id(n), name(n)));
+    Around::of(
+        id(1),
+        names.into(),
+        (choice(sequence), main),
+        (id(2), other),
+    )
+}
+
+#[test]
+fn another_order_is_the_same_choice_but_the_same_choice_again_is_not() {
+    let mut mind = Mind {
+        asked: true,
+        ..Mind::default()
+    };
+    let gone = || Reach::Gone;
+    mind.learn(&around(1, 1, &[], gone()));
+    mind.learn(&around(2, 1, &[2], gone()));
+    mind.learn(&around(3, 1, &[], gone()));
+    assert_eq!(mind.same, BTreeSet::from([choice(1), choice(2)]));
+    mind.learn(&around(4, 1, &[], gone()));
+    assert!(mind.same.is_empty(), "the role was given back");
+    mind.learn(&around(5, 1, &[2], gone()));
+    mind.learn(&around(6, 2, &[2], gone()));
+    assert!(mind.same.is_empty(), "it is another machine");
+}
+
+#[test]
+fn a_machine_that_was_just_lost_still_counts_as_serving() {
+    let timing = Timing::default();
+    let start = Instant::now();
+    let facts = |serving| {
+        Reach::Direct(Some(RoleFacts {
+            able: true,
+            serving,
+            under: serving.then_some(choice(1)),
+            ..RoleFacts::default()
+        }))
+    };
+    let mut mind = Mind::default();
+    let mut hear = |reach: Reach, at: Duration| {
+        mind.hear(&around(1, 1, &[], reach), &timing, start + at);
+        mind.seen(start + at)[&id(2)]
+    };
+    let seen = hear(facts(true), Duration::ZERO);
+    assert!(seen.is_good && seen.serves.is_some());
+    // A new connection that said nothing yet changes nothing.
+    let seen = hear(Reach::Silent, MINUTE);
+    assert!(seen.is_good && seen.lasts == MINUTE);
+    let seen = hear(Reach::Gone, MINUTE);
+    assert!(!seen.is_good && seen.serves.is_some());
+    assert!(hear(Reach::Gone, 3 * MINUTE).serves.is_none());
+    hear(facts(true), 4 * MINUTE);
+    let seen = hear(facts(false), 4 * MINUTE);
+    assert!(seen.is_good && seen.serves.is_none(), "it says so itself");
+    assert!(!hear(Reach::Direct(None), 5 * MINUTE).is_good, "too old");
+}

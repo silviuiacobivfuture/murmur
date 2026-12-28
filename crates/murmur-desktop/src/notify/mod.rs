@@ -5,6 +5,7 @@ mod channel;
 mod dialogs;
 mod notice;
 mod pending;
+mod roles;
 #[cfg(target_os = "linux")]
 mod system_linux;
 #[cfg(any(not(target_os = "linux"), test))]
@@ -62,6 +63,7 @@ pub struct Notifier {
     pause_checked: Option<(Instant, bool)>,
     titles: Titles,
     dialogs: Dialogs,
+    roles: roles::Told,
     /// When each problem was last shown.
     problems: HashMap<String, Instant>,
 }
@@ -94,6 +96,7 @@ impl Notifier {
             pause_checked: None,
             titles: Titles::default(),
             dialogs: Dialogs::default(),
+            roles: roles::Told::default(),
             problems: HashMap::new(),
         }
     }

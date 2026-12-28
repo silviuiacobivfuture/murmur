@@ -1,48 +1,297 @@
 //! Who serves the page. The Human chose a main machine, or a rule names one.
 //! When it is away, the first machine in the order that can stands in, and
 //! gives the page back only when the Human accepts that (`takeover`).
+//!
+//! - `rule`: who serves, as a function of what is known.
+//! - `around`: what is known about the other machines.
+//! - `mind`: what this machine keeps in mind between two looks.
+//! - `picture`: how all that is told to screens.
 
-use std::sync::Arc;
+mod around;
+mod mind;
+mod picture;
+mod rule;
 
-use murmur_core::Label;
-use murmur_engine::EngineError;
-use murmur_proto::Roles;
-
-use crate::{
-    DaemonError,
-    house::House,
-    hub::{Active, Hub},
+use std::{
+    collections::BTreeMap,
+    sync::{Arc, Mutex},
+    time::{Duration, Instant},
 };
+
+use murmur_core::{Label, MachineId};
+use murmur_engine::{EngineError, MainChoice};
+use murmur_proto::{Role, RoleFacts, Roles};
+
+use self::{
+    around::Around,
+    mind::Mind,
+    picture::Picture,
+    rule::{Part, Seen, View},
+};
+use crate::{
+    DaemonError, RoleError,
+    house::House,
+    hub::{Active, Hub, lock, now},
+    profile::PAGE,
+    shared, takeover, web,
+};
+
+/// Several things often change at once.
+const TOGETHER: Duration = Duration::from_millis(100);
+/// The page is tried again after this long, since the tailnet can come up after
+/// the daemon does.
+const RETRY: Duration = Duration::from_secs(10);
+/// Kept in the session with the page: the choice for which this machine stands
+/// in, so that a restart does not end that.
+const STANDS_IN: &str = "page_stands_in";
+/// Kept there as well: the page was here once, so a signpost belongs here.
+const WAS_HERE: &str = "page_was_here";
 
 /// Since when each machine is seen or missing. It belongs to this machine only.
 #[derive(Default)]
-pub(crate) struct State {}
+pub(crate) struct State {
+    mind: tokio::sync::Mutex<Mind>,
+    /// What the last look found.
+    picture: Mutex<Picture>,
+}
 
 /// Looks every `Timing::look`, and at once when a machine comes or goes:
 /// compares who should serve the page with who does, turns the page here on or
-/// into a signpost, and keeps `Fleet::roles` up to date (`page_url`, `serving`
-/// and `able`).
+/// into a signpost, and keeps `Fleet::roles` up to date.
 ///
-/// A machine without any connection judges nobody, unless it is the main one.
+/// A machine that is not on the network judges nobody.
 pub(crate) async fn run(house: Arc<House>) {
-    let _ = (&house.main_role, &house.timing);
+    let look_every = house.timing.look;
+    let mut changes = house.first().hub.fleet.changes.subscribe();
+    loop {
+        changes.borrow_and_update();
+        let looked = look(&house, &mut *house.main_role.mind.lock().await).await;
+        let pause = match looked {
+            Ok(()) => look_every,
+            Err(_) => look_every.min(RETRY),
+        };
+        tokio::select! {
+            () = tokio::time::sleep(pause) => {}
+            _ = changes.changed() => tokio::time::sleep(TOGETHER.min(look_every)).await,
+        }
+    }
+}
+
+/// An error if the page should be here and could not start.
+async fn look(house: &House, mind: &mut Mind) -> Result<(), DaemonError> {
+    let room = web::room(house);
+    let hub = &*room.hub;
+    for other in house.rooms() {
+        if !Arc::ptr_eq(&other.hub, &room.hub) {
+            web::stop(&other.hub).await;
+        }
+    }
+    if !hub.has_session() {
+        *mind = Mind::default();
+        tell(house, RoleFacts::default(), Picture::default());
+        return Ok(());
+    }
+    let instant = Instant::now();
+    mind.enter(house, &room, instant)?;
+    mind.wake(&house.timing, instant);
+    if !room.is_first && !web::has_pin(hub)? {
+        hub.web.adopt(&house.first().hub.web)?;
+    }
+
+    let timing = &house.timing;
+    let mut facts = RoleFacts {
+        wanted: mind.wanted,
+        phones: hub.web.phones().len(),
+        sessions: house.rooms().iter().filter(|r| r.hub.has_session()).count(),
+        ..RoleFacts::default()
+    };
+    let mut around = Around::look(hub, timing.look)?;
+    mind.connect(house, &around, instant).await;
+    mind.hear(&around, timing, instant);
+    // Long enough after the start to have heard of the others.
+    if around.is_first_main(&facts) && mind.up(instant) >= timing.missing {
+        let choice = MainChoice {
+            page: true,
+            main: around.own,
+            order: Vec::new(),
+        };
+        hub.update(|engine| engine.choose_main(choice, now()))?;
+        around = Around::look(hub, timing.look)?;
+    }
+    mind.learn(&around);
+    if around.choice.is_some() {
+        facts.wanted = false;
+    }
+
+    let order = around.order(&facts);
+    let others: BTreeMap<MachineId, Seen> = mind.seen(instant);
+    let view = View {
+        timing,
+        own: around.own,
+        order: &order,
+        choice: around.choice_id(),
+        same: &mind.same,
+        page: around.choice.as_ref().is_none_or(|(_, choice)| choice.page),
+        wanted: facts.wanted,
+        others: &others,
+        own_net: mind.own_net(instant),
+        is_settled: mind.is_settled(&around, timing, instant),
+        serves: mind.serves,
+    };
+    let part = view.part();
+    let asks = view.may_ask(mind.up(instant)) && around.chosen() == Some(around.own);
+    let mut picture = Picture::new(&around, &view, part);
+    let shown = mind.show(hub, part, picture.signpost()).await;
+    mind.remember(house, hub, part, order.first() == Some(&around.own))?;
+
+    if let Part::Serve { under, is_sure } = part {
+        facts.serving = is_sure && shown.is_ok();
+        facts.under = under.filter(|_| facts.serving);
+    }
+    facts.able = mind.is_able;
+    facts.page_url = mind.url.clone();
+    picture.settle(&around, &facts, shown.is_ok());
+    picture.homes = mind.homes(house, &picture, instant);
+    tell(house, facts, picture);
+
+    if asks && !mind.asked {
+        let own = around.names.get(&around.own).cloned();
+        let own = own.ok_or(EngineError::Internal)?;
+        // Refused for example while another request is open. Then later.
+        mind.asked = takeover::ask(house, hub, Role::Main, &own).is_ok();
+    }
+    shown
+}
+
+/// Tells other machines and screens, if something is new.
+fn tell(house: &House, new: RoleFacts, picture: Picture) {
+    let fleet = &house.first().hub.fleet;
+    let is_new = {
+        let mut roles = lock(&fleet.roles);
+        let new = RoleFacts {
+            // Those belong to `start`.
+            start_allowed: roles.start_allowed,
+            start: roles.start.clone(),
+            asks_permission: roles.asks_permission,
+            ..new
+        };
+        let is_new = *roles != new;
+        *roles = new;
+        is_new
+    };
+    let mut before = lock(&house.main_role.picture);
+    let is_new = is_new || *before != picture;
+    *before = picture;
+    drop(before);
+    if is_new {
+        for room in house.rooms() {
+            room.hub.changed();
+        }
+    }
+}
+
+/// Whether a machine could serve the page, by what it says about itself.
+pub(crate) fn may_serve(facts: &RoleFacts) -> bool {
+    facts.able
+}
+
+/// Who serves the page now, as seen from here: the main machine or the one that
+/// stands in, by its key in the session of `web::room`.
+pub(crate) fn holder(house: &House) -> Option<MachineId> {
+    lock(&house.main_role.picture).holder
 }
 
 /// Whether this machine serves the page with the sessions now. An answer given
 /// on the page counts for both sides only then.
-pub(crate) fn is_serving(house: &House, hub: &Hub) -> bool {
-    let _ = (house, hub);
-    false
+pub(crate) fn is_serving(house: &House, _: &Hub) -> bool {
+    lock(&house.first().hub.fleet.roles).serving
 }
 
 /// For screens: the main machine, the order, and the home, with how they are.
-pub(crate) fn roles(house: &House, hub: &Hub, active: &Active) -> Roles {
-    let _ = (house, hub, active);
-    Roles::default()
+/// The main machine is the same in all sessions, and may not be in this one.
+pub(crate) fn roles(house: &House, _: &Hub, active: &Active) -> Roles {
+    lock(&house.main_role.picture).roles(&active.enrolment.session)
+}
+
+/// Why something that needs the page cannot be done here.
+pub(crate) fn page_elsewhere(house: &House) -> DaemonError {
+    let picture = lock(&house.main_role.picture);
+    match &picture.elsewhere {
+        Some(machine) => RoleError::MainElsewhere(machine.clone()).into(),
+        None => DaemonError::PageOff,
+    }
+}
+
+/// Turns the page on or off for all of the Human's machines. If there was none
+/// and no machine was chosen, the one where it is turned on becomes the main one.
+pub(crate) async fn set_page(house: &House, hub: &Hub, enabled: bool) -> Result<(), DaemonError> {
+    let home = web::home(house, hub)?;
+    let mut mind = house.main_role.mind.lock().await;
+    let main = {
+        let picture = lock(&house.main_role.picture);
+        picture
+            .main
+            .filter(|_| !enabled || picture.holder.is_some())
+    };
+    home.update(|engine| {
+        let before = engine.main_choice();
+        let before = before.filter(|choice| engine.is_member(choice.main));
+        let choice = before.unwrap_or_else(|| MainChoice {
+            page: enabled,
+            main: main.unwrap_or_else(|| engine.id()),
+            order: engine.main_choice().map_or_else(Vec::new, |c| c.order),
+        });
+        let choice = MainChoice {
+            page: enabled,
+            ..choice
+        };
+        engine.choose_main(choice, now())
+    })?;
+    look(house, &mut mind).await
 }
 
 /// Chooses who stands in, by name, for `Request::SetMainOrder`.
 pub(crate) fn set_order(house: &House, hub: &Hub, order: &[Label]) -> Result<(), DaemonError> {
-    let _ = (house, hub, order);
-    Err(EngineError::Unfinished.into())
+    let home = web::home(house, hub)?;
+    let main = lock(&house.main_role.picture).main;
+    let page = holder(house).is_some();
+    home.update(|engine| {
+        let machines = engine.machines();
+        let find = |name: &Label| {
+            let found = machines.iter().find(|(_, known)| known == name);
+            let (id, _) = found.ok_or_else(|| EngineError::UnknownMachine(name.clone()))?;
+            match engine.is_same_human(*id) {
+                true => Ok(*id),
+                false => Err(DaemonError::from(RoleError::NotYours)),
+            }
+        };
+        let order = order.iter().map(find).collect::<Result<_, _>>()?;
+        let choice = match engine.main_choice() {
+            Some(before) => MainChoice { order, ..before },
+            None => MainChoice {
+                page,
+                main: main.unwrap_or_else(|| engine.id()),
+                order,
+            },
+        };
+        Ok::<_, DaemonError>(engine.choose_main(choice, now())?)
+    })
+}
+
+/// A setting of this machine in a session.
+fn setting<T: serde::de::DeserializeOwned>(
+    hub: &Hub,
+    name: &str,
+) -> Result<Option<T>, DaemonError> {
+    let stored = hub.with(|active| shared::load(&active.engine, name))?;
+    Ok(stored.map(|(_, value)| value))
+}
+
+fn keep<T: serde::Serialize>(hub: &Hub, name: &str, value: &T) -> Result<(), DaemonError> {
+    hub.with(|active| shared::save_here(&active.engine, name, value))
+}
+
+/// Whether the page was on here when an older version ran, or is on.
+fn is_page_on(first: &Hub) -> bool {
+    matches!(first.profile.load(PAGE), Ok(Some(true)))
 }

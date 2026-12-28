@@ -132,7 +132,7 @@ pub fn view(look: &Look, status: &Status) -> String {
         text += &format!("\n{}", look.heading("Your sessions"));
         text += &sessions::view(look, status);
     }
-    if let Some(address) = &status.web {
+    if let Some(address) = status.web.as_ref().or(status.roles.page_url.as_ref()) {
         text += &format!("\nWeb page: {}\n", clean(address));
     }
     text

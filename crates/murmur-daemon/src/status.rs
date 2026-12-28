@@ -10,12 +10,13 @@ use crate::{
     hub::{Active, Hub, is_removed, lock},
     invite, main_role, nets,
     shared::{self, MAX_AHEAD, POPUPS},
-    start, takeover, upkeep,
+    start, takeover, upkeep, web,
 };
 
 pub(crate) fn status(house: &House, hub: &Hub) -> Result<Status, DaemonError> {
     // Shared by all sessions.
-    let web = &house.first().hub.web;
+    let page = web::room(house);
+    let web = &page.hub.web;
     let mut status = Status {
         version: env!("CARGO_PKG_VERSION").into(),
         session: None,

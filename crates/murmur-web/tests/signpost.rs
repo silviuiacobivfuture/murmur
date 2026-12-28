@@ -1,0 +1,85 @@
+//! What is left at the address of a machine that does not serve the page any more.
+#![cfg(unix)]
+#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+
+mod common;
+
+use common::setup;
+use murmur_core::Diagnostic;
+use murmur_web::{Config, Server, Signpost};
+
+fn to(machine: &str, url: Option<&str>) -> Signpost {
+    Signpost {
+        machine: machine.parse().unwrap(),
+        url: url.map(Into::into),
+    }
+}
+
+#[tokio::test]
+async fn it_tells_where_the_page_is_and_nothing_else() {
+    let mut setup = setup(0).await;
+    let cookie = setup.pair().await;
+    assert_eq!(setup.get("/api/status", &cookie).await.status, 200);
+    let port = setup.host.split_once(':').unwrap().1.parse().unwrap();
+    let config = Config {
+        listen: ([127, 0, 0, 1], port).into(),
+        names: Vec::new(),
+        daemon: setup.daemon.socket.clone(),
+        downloads: setup.folder.path().join("downloads"),
+        pass: None,
+    };
+    let page = Server::can_start(config.listen).await.unwrap_err();
+    assert_eq!(page.code(), "web.address_in_use");
+    let (phones, url) = (setup.phones.clone(), "http://100.64.0.2:47801/");
+    let old = &mut setup.server;
+    // In the same place, as soon as the page has stopped.
+    let free = Config {
+        listen: ([127, 0, 0, 1], 0).into(),
+        ..clone(&config)
+    };
+    let parked = Server::start(free, phones.clone()).await.unwrap();
+    std::mem::replace(old, parked).stop().await;
+    let start = Server::start_signpost(config, phones, to("laptop", Some(url)));
+    let post = start.await.unwrap();
+
+    let page = setup.get("/", "").await;
+    assert_eq!(page.status, 200);
+    assert!(page.text().contains("The page is on laptop now"));
+    assert!(page.text().contains(&format!("href=\"{url}\"")));
+    let policy = page.header("content-security-policy").unwrap();
+    assert!(policy.contains("default-src 'none'"));
+    assert_eq!(page.header("cache-control"), Some("no-store"));
+    assert_eq!(setup.get("/page.css", "").await.status, 200);
+    assert_eq!(setup.get("/page.js", "").await.status, 404);
+
+    // A page that is still open learns it from any request, paired or not.
+    for cookie in [cookie.as_str(), ""] {
+        let status = setup.get("/api/status", cookie).await;
+        assert_eq!(status.status, 409);
+        assert!(status.header("set-cookie").is_none(), "it stays paired");
+        let failure: serde_json::Value = serde_json::from_str(&status.text()).unwrap();
+        assert_eq!(failure["code"], "main.elsewhere");
+        assert_eq!(failure["machine"], "laptop");
+        assert_eq!(failure["url"], url);
+        assert_eq!(setup.post("/api/policy", cookie, "{}").await.status, 409);
+    }
+    let elsewhere = setup.post_from("evil.example", None, "/api/pair", "", "{}");
+    assert_eq!(elsewhere.await.status, 403);
+    let refused = post.pair_phone().unwrap_err();
+    assert_eq!(refused.code(), "main.elsewhere");
+
+    post.point(to("server", None));
+    let page = setup.get("/", "").await.text();
+    assert!(page.contains("server cannot be reached"), "{page}");
+    assert!(!page.contains("refresh"));
+}
+
+fn clone(config: &Config) -> Config {
+    Config {
+        listen: config.listen,
+        names: config.names.clone(),
+        daemon: config.daemon.clone(),
+        downloads: config.downloads.clone(),
+        pass: config.pass.clone(),
+    }
+}

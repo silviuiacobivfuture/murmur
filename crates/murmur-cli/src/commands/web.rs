@@ -34,7 +34,8 @@ pub async fn run(env: &mut Env, command: Option<Web>) -> Outcome {
         }
         Web::Enable => {
             let reply = turn(env, &mut daemon, true).await?;
-            let address = daemon.status().await?.web.unwrap_or_default();
+            let status = daemon.status().await?;
+            let address = page(&status).cloned().unwrap_or_default();
             let done = format!(
                 "The web page is on: {}\n  Pair a phone with `murmur web pair`.",
                 clean(&address)
@@ -81,6 +82,11 @@ async fn turn(env: &mut Env, daemon: &mut Daemon, enabled: bool) -> Result<Reply
     daemon.perform(env, &Request::SetWeb { enabled }).await
 }
 
+/// Where the page is. Only the main machine serves it.
+fn page(status: &Status) -> Option<&String> {
+    status.web.as_ref().or(status.roles.page_url.as_ref())
+}
+
 /// What stands between a phone and the page.
 async fn diagnose(env: &mut Env, status: &Status) -> Vec<Check> {
     let tailnet = env.tailnet.status().await;
@@ -112,6 +118,10 @@ async fn show(env: &mut Env, status: &Status) -> Outcome {
                 check::view(&env.look(), &checks)
             )
         }
+        None if page(status).is_some() => format!(
+            "The web page is on another machine: {}\nOnly your main machine serves it.",
+            clean(page(status).map_or("", String::as_str))
+        ),
         None => "The web page is off. Turn it on with `murmur web enable`.".into(),
     };
     env.print(&text)?;
@@ -120,7 +130,7 @@ async fn show(env: &mut Env, status: &Status) -> Outcome {
 
 /// Pairing needs the page, so a person is asked instead of sent away.
 async fn offer_page(env: &mut Env, daemon: &mut Daemon) -> Result<(), CliError> {
-    if !env.can_ask() || daemon.status().await?.web.is_some() {
+    if !env.can_ask() || page(&daemon.status().await?).is_some() {
         return Ok(());
     }
     env.note("The web page is off, and a phone can only be paired while it is on.");

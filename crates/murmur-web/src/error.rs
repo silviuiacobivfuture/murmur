@@ -37,6 +37,8 @@ pub enum WebError {
     Locked,
     /// The PIN of this other session protects the page.
     Elsewhere(Label),
+    /// This other machine serves the page now, and this one only leads there.
+    Moved(Label),
     /// In the session of another Human, only the computer can set one.
     FirstPin,
     Daemon(ClientError),
@@ -85,6 +87,7 @@ impl fmt::Display for WebError {
             Self::Elsewhere(name) => {
                 return write!(f, "the PIN of the session {name} protects the web page");
             }
+            Self::Moved(name) => return write!(f, "{name} serves the page"),
             Self::FirstPin => "the first PIN of this session is set on the computer",
             Self::Daemon(error) => return error.fmt(f),
         })
@@ -119,6 +122,7 @@ impl Diagnostic for WebError {
             // As the daemon calls them.
             Self::Locked => "control.locked",
             Self::Elsewhere(_) => "web.elsewhere",
+            Self::Moved(_) => "main.elsewhere",
             Self::FirstPin => "web.first_pin",
             Self::Daemon(error) => error.code(),
         }
@@ -150,6 +154,7 @@ impl Diagnostic for WebError {
             Self::UnknownItem => "it was deleted to keep within the storage limits",
             Self::Locked => "the session asks for a PIN before you can act",
             Self::Elsewhere(_) => "all sessions of a machine share one page",
+            Self::Moved(_) => "only the main machine does",
             Self::FirstPin => {
                 "with it, a lost phone could bring machines into this session in your name"
             }
@@ -183,6 +188,7 @@ impl Diagnostic for WebError {
             Self::UnknownItem => "look for it on another machine",
             Self::Locked => "enter it and try again",
             Self::Elsewhere(_) => "enter the PIN in that session, then try again",
+            Self::Moved(_) => "open the page there; reload this one to get a link",
             Self::FirstPin => "run `murmur pin set` there, for this session",
             Self::Daemon(error) => return error.fix(),
         }

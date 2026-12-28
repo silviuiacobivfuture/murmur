@@ -36,6 +36,8 @@ pub(crate) struct Fleet {
     updater: Option<Updater>,
     /// From other machines.
     facts: Mutex<BTreeMap<MachineId, Facts>>,
+    /// When each last said something about itself.
+    heard: Mutex<HashMap<MachineId, Instant>>,
     update: Mutex<Option<(Update, Instant)>>,
     /// `murmur claude` processes by the ID they gave their Claude. Each waits
     /// for its number to grow.
@@ -66,7 +68,15 @@ impl Fleet {
             && let Ok(facts) = serde_json::from_str(facts)
         {
             lock(&self.facts).insert(machine, facts);
+            lock(&self.heard).insert(machine, Instant::now());
         }
+    }
+
+    /// Whether what is known about a machine is not from before `since`.
+    pub(crate) fn heard_since(&self, machine: MachineId, since: Instant) -> bool {
+        lock(&self.heard)
+            .get(&machine)
+            .is_some_and(|at| *at >= since)
     }
 
     pub(crate) fn of(&self, machine: MachineId) -> Option<Facts> {

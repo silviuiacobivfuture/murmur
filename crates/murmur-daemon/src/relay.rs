@@ -88,6 +88,11 @@ impl Known {
         self.news.notify_one();
     }
 
+    /// Whether the other machine says that it is connected to this one.
+    pub(crate) fn reaches_machine(&self, machine: MachineId) -> bool {
+        lock(&self.state).reaches.contains(&machine)
+    }
+
     /// The other machine sent these, so both know that both have them.
     pub(crate) fn received(&self, entries: &[WireEntry]) {
         let mut state = lock(&self.state);

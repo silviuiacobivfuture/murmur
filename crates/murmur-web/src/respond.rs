@@ -90,7 +90,7 @@ pub(crate) fn error(error: &WebError) -> Response {
     response
 }
 
-fn status(error: &WebError) -> StatusCode {
+pub(crate) fn status(error: &WebError) -> StatusCode {
     match error {
         WebError::NotPaired => StatusCode::UNAUTHORIZED,
         WebError::BadCode | WebError::WrongHost | WebError::WrongOrigin => StatusCode::FORBIDDEN,
@@ -102,6 +102,7 @@ fn status(error: &WebError) -> StatusCode {
         | WebError::UnknownUpload
         | WebError::Locked
         | WebError::Elsewhere(_)
+        | WebError::Moved(_)
         | WebError::FirstPin
         | WebError::Daemon(ClientError::Refused(_)) => StatusCode::CONFLICT,
         WebError::NoRoom => StatusCode::INSUFFICIENT_STORAGE,

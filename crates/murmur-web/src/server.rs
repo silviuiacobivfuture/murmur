@@ -9,7 +9,7 @@ use std::{
     time::Duration,
 };
 
-use hyper::{server::conn::http1, service::service_fn};
+use hyper::{Request, body::Incoming, server::conn::http1, service::service_fn};
 use hyper_util::rt::{TokioIo, TokioTimer};
 use murmur_proto::{Secret, Visit};
 use tokio::{
@@ -26,7 +26,9 @@ use crate::{
     hubs::Hubs,
     limits::{Attempts, Connections},
     owner::Owners,
+    respond::Response,
     routes::Context,
+    signpost::Post,
     upload::Uploads,
     visits::Visits,
 };
@@ -62,28 +64,40 @@ pub struct PairCode {
 
 /// The running web page. Dropping it closes every connection.
 pub struct Server {
-    address: SocketAddr,
-    context: Arc<Context>,
-    tasks: Vec<JoinHandle<()>>,
+    pub(crate) address: SocketAddr,
+    pub(crate) site: Site,
+    pub(crate) tasks: Vec<JoinHandle<()>>,
+}
+
+/// What is behind the address.
+#[derive(Clone)]
+pub(crate) enum Site {
+    /// The page with the sessions.
+    Page(Arc<Context>),
+    /// Only where the page is now.
+    Post(Arc<Post>),
+}
+
+impl Site {
+    fn seen(&self) -> (&Visits, &Phones) {
+        match self {
+            Self::Page(context) => (&context.visits, &context.phones),
+            Self::Post(post) => (&post.visits, &post.phones),
+        }
+    }
+
+    async fn answer(&self, from: IpAddr, request: Request<Incoming>) -> Response {
+        match self {
+            Self::Page(context) => context.answer(from, request).await,
+            Self::Post(post) => post.answer(request),
+        }
+    }
 }
 
 impl Server {
     /// Starts serving. Must be called in a tokio runtime.
     pub async fn start(config: Config, phones: Arc<Phones>) -> Result<Self, WebError> {
-        if is_open(config.listen.ip()) {
-            return Err(WebError::OpenAddress);
-        }
-        let listener =
-            TcpListener::bind(config.listen)
-                .await
-                .map_err(|error| match error.kind() {
-                    ErrorKind::AddrInUse => WebError::AddressInUse,
-                    ErrorKind::AddrNotAvailable => WebError::AddressMissing,
-                    _ => WebError::Io(error.to_string()),
-                })?;
-        let address = listener
-            .local_addr()
-            .map_err(|error| WebError::Io(error.to_string()))?;
+        let (listener, address) = bind(config.listen).await?;
         let daemon = Daemon {
             socket: config.daemon,
             pass: config.pass,
@@ -103,14 +117,23 @@ impl Server {
             daemon,
         });
         let tasks = vec![
-            tokio::spawn(accept(listener, context.clone())),
+            tokio::spawn(accept(listener, Site::Page(context.clone()))),
             tokio::spawn(clean(context.clone())),
         ];
         Ok(Self {
             address,
-            context,
+            site: Site::Page(context),
             tasks,
         })
+    }
+
+    /// Whether the page could be served here now.
+    pub async fn can_start(listen: SocketAddr) -> Result<(), WebError> {
+        bind(listen).await.map(|_| ())
+    }
+
+    pub fn port(&self) -> u16 {
+        self.address.port()
     }
 
     /// The page's address, without a pairing code.
@@ -121,7 +144,11 @@ impl Server {
     /// Makes a code that pairs one phone within 5 minutes. It replaces any
     /// earlier code.
     pub fn pair_phone(&self) -> Result<PairCode, WebError> {
-        let (code, expires) = self.context.codes.issue()?;
+        let context = match &self.site {
+            Site::Page(context) => context,
+            Site::Post(post) => return Err(WebError::Moved(post.to().machine)),
+        };
+        let (code, expires) = context.codes.issue()?;
         // Browsers never send the part after '#', so it cannot be logged.
         Ok(PairCode {
             url: format!("{}#pair={code}", self.url()),
@@ -132,7 +159,7 @@ impl Server {
     /// Other devices that got here, paired or not.
     pub fn visits(&self) -> Vec<Visit> {
         let own = self.address.ip().to_canonical();
-        let mut visits = self.context.visits.list();
+        let mut visits = self.site.seen().0.list();
         visits.retain(|visit| visit.address != own);
         visits
     }
@@ -155,6 +182,23 @@ impl Drop for Server {
     }
 }
 
+pub(crate) async fn bind(listen: SocketAddr) -> Result<(TcpListener, SocketAddr), WebError> {
+    if is_open(listen.ip()) {
+        return Err(WebError::OpenAddress);
+    }
+    let listener = TcpListener::bind(listen)
+        .await
+        .map_err(|error| match error.kind() {
+            ErrorKind::AddrInUse => WebError::AddressInUse,
+            ErrorKind::AddrNotAvailable => WebError::AddressMissing,
+            _ => WebError::Io(error.to_string()),
+        })?;
+    let address = listener
+        .local_addr()
+        .map_err(|error| WebError::Io(error.to_string()))?;
+    Ok((listener, address))
+}
+
 fn is_open(ip: IpAddr) -> bool {
     let ip = ip.to_canonical();
     ip.is_unspecified() || ip.is_multicast()
@@ -168,7 +212,7 @@ async fn clean(context: Arc<Context>) {
     }
 }
 
-async fn accept(listener: TcpListener, context: Arc<Context>) {
+pub(crate) async fn accept(listener: TcpListener, site: Site) {
     let connections = Connections::default();
     let mut open = JoinSet::new();
     loop {
@@ -182,25 +226,26 @@ async fn accept(listener: TcpListener, context: Arc<Context>) {
             continue;
         };
         let from = from.ip().to_canonical();
-        if context.visits.note(from) {
-            context.phones.visited();
+        let (visits, phones) = site.seen();
+        if visits.note(from) {
+            phones.visited();
         }
         if let Some(slot) = connections.open(from) {
-            let context = context.clone();
+            let site = site.clone();
             open.spawn(async move {
-                serve(stream, from, context).await;
+                serve(stream, from, site).await;
                 drop(slot);
             });
         }
     }
 }
 
-async fn serve(stream: TcpStream, from: IpAddr, context: Arc<Context>) {
+async fn serve(stream: TcpStream, from: IpAddr, site: Site) {
     // Small live updates must not wait to be combined.
     let _ = stream.set_nodelay(true);
     let service = service_fn(|request| {
-        let context = context.clone();
-        async move { Ok::<_, Infallible>(context.answer(from, request).await) }
+        let site = site.clone();
+        async move { Ok::<_, Infallible>(site.answer(from, request).await) }
     });
     // Errors here are phones that went away, or senders of invalid HTTP.
     let _ = http1::Builder::new()

@@ -120,6 +120,28 @@ impl Phones {
         Ok((name, token))
     }
 
+    /// Takes over phones that were paired with this machine in another session.
+    /// Their cookies keep working. Blocks while saving.
+    pub fn adopt(&self, others: Vec<Phone>) -> Result<(), WebError> {
+        let _saving = lock(&self.saving);
+        let mut phones = self.list();
+        let mut new = Vec::new();
+        for mut phone in others {
+            if phones.iter().any(|p| p.token_hash == phone.token_hash) {
+                continue;
+            }
+            if phones.len() >= MAX_PHONES {
+                return Err(WebError::TooManyPhones);
+            }
+            phone.name = free_name(&phone.name, &phones)?;
+            phones.push(phone.clone());
+            new.push(Entry::new(phone));
+        }
+        self.store.save(&phones).map_err(WebError::Store)?;
+        self.entries().extend(new);
+        Ok(())
+    }
+
     /// Compares against every phone in constant time.
     pub(crate) fn authenticate(&self, token: &str) -> Option<Paired> {
         let given = hash(token);
@@ -231,6 +253,20 @@ mod tests {
         assert!(phones.authenticate(&token).is_none());
         assert!(lock(&saved).is_empty());
         assert!(phones.revoke(&label("pixel")).is_err());
+    }
+
+    #[test]
+    fn phones_of_another_session_keep_their_cookies() {
+        let [old, new] = [(); 2].map(|()| Phones::open(Box::<Memory>::default()).unwrap());
+        let (_, first) = old.add(&label("pixel")).unwrap();
+        let (_, second) = new.add(&label("pixel")).unwrap();
+        for _ in 0..2 {
+            new.adopt(old.list()).unwrap();
+            let named = |token: &str| new.authenticate(token).unwrap().name;
+            assert_eq!(named(&first), label("pixel-2"));
+            assert_eq!(named(&second), label("pixel"));
+            assert_eq!(new.list().len(), 2);
+        }
     }
 
     #[test]
