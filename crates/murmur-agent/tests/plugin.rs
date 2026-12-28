@@ -104,10 +104,28 @@ fn the_written_plugin_is_complete_and_matches_the_code() {
     assert_eq!(skill.matches(&format!("{MURMUR} skill")).count(), 2);
     let hooks = json(&folder.path().join("murmur/hooks/hooks.json"));
     for (event, groups) in hooks["hooks"].as_object().unwrap() {
+        assert_eq!(groups.as_array().unwrap().len(), 1, "{event}");
         for hook in groups[0]["hooks"].as_array().unwrap() {
             assert_eq!(hook["command"], MURMUR);
             let name = hook["args"][1].as_str().unwrap();
             assert!(name.parse::<HookEvent>().is_ok(), "{event}: {name}");
+            // Only this tool, or a process would start for every other one.
+            if matches!(name, "question" | "answered") {
+                assert_eq!(groups[0]["matcher"], "AskUserQuestion");
+            }
+            if name == "question" {
+                assert_eq!(event, "PermissionRequest");
+                assert!(hook["timeout"].as_u64().unwrap() > WAIT_LIMIT.as_secs());
+            }
+            if name == "answered" {
+                // Claude does not wait for it.
+                assert_eq!(
+                    (event.as_str(), &hook["async"]),
+                    ("PostToolUse", &true.into())
+                );
+            }
+            // Allowing the use of tools from murmur is not built yet.
+            assert_ne!(name, "permission");
             if hook["asyncRewake"] == true {
                 assert_eq!(name, "wait");
                 assert!(hook["timeout"].as_u64().unwrap() > WAIT_LIMIT.as_secs());
