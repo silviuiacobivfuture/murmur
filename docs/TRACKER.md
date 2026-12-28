@@ -184,6 +184,7 @@ Asked on 2026-12-26.
 | 137 | A master orchestrator on the main machine, between the Human and the orchestrators and agents of all sessions | Not started | |
 | 138 | What happens when a machine drops out, comes back, or the main machine is gone, with a list of the properties of each concept | Not started | |
 | 139 | Try out and finish sessions that Humans share | Not started | Built as 99 to 108, not yet tried by two real people |
+| 140 | murmur notices a new version by itself and asks whether to install it | Not started | Today only `murmur update --check` looks for one. Nothing is installed without a yes |
 
 ## Waiting for a look on real machines
 

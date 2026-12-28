@@ -176,6 +176,31 @@ scripts/check.sh
 
 It needs Rust 1.95 or newer and a C compiler.
 
+## Roadmap
+
+Planned, and not built yet:
+
+1. **Claude's interactive questions.** Answer them in murmur: choose one or several
+   options, add notes, or write your own answer.
+2. **A better layout.** Work across all sessions with ease, above all on a phone.
+3. **An app from the page.** Install the web page on a phone or computer (PWA).
+4. **Push notifications** on computers and phones (VAPID).
+5. **A cookbook** with examples, here in the README.
+6. **Instructions for the window and the page.** They also explain that one machine of
+   each Human, the main one, serves the page, however many sessions there are.
+7. **A consistent look.** Better controls, past messages and tool calls that open to show
+   everything, files included, and every alignment fixed.
+8. **An orchestrator in each session.** Every session has exactly one of its own.
+9. **A master orchestrator** on the main machine. It passes information between the Human
+   and the orchestrators and agents of all sessions, and discusses the work with them.
+10. **Machines that drop out.** Clear rules for when a machine disappears, comes back, or
+    the main one cannot be reached, with a list of the properties of each concept:
+    machine, main machine, session, session orchestrator, master orchestrator and others.
+11. **Sessions shared by several Humans.** They can be used today. What is left is trying
+    them out between real people, and finishing them.
+12. **Updates that announce themselves.** murmur notices a new version and asks whether to
+    install it. Until then, use `murmur update`.
+
 ## Licence
 
 [MIT + NO CLAUDE (MITNC-1.0)](LICENSE): free for everyone to use, change, share and
@@ -186,18 +211,3 @@ source-available licence, not open source as the OSI defines it.
 Version 0.1.0 was published under Apache-2.0 and stays available under it. The
 libraries and fonts inside the program have their own licences, which come with every
 release.
-
-
-Todo
-
-1. add support for claude interactive questions mode (proper ui and support for multi selection anf adding extra notes or custom answer)
-2. add better layout on the ui such that its easy to work across sessions from it especially on mobile
-3. add pwa support for the ui
-4. add support for vapid notifications (desktop and mobile)
-5. add cookbook with usage examples here in the readme 
-6. add instructions on how to use the ui (and inform users that the ui can only be served by one machine per human (the primary machine) irregardless of how many sessions the human has
-7. ensure the ui looks proper snd is consistent. enhance the existing controls and allow proper view for past messages tool calls with expand files etc. fix all alignment issues.
-8. ensure the session orchestrator exists in the form of one per session. each session has its own orchestrator
-9. add the concept of master orchestrator. this one is meant to live on the main machine. itnis meant to route and discuss and exchange informstion between human and all orchestrators within all sessions and their agents (agents within said session)
-10.add proper reconciliation for cases where machines suddenly drop, drop and come back, or for when main machines are no longer reachable. make list of all properties of each concept (ie: machine, main mschine, session, session orchestrator, master orchestrator, etc)
-11. test out and finish human to human shared sessions
