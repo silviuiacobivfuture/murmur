@@ -69,25 +69,45 @@ const isSettling = () => Date.now() - inbox.moved < REST;
 // What this session's status says, as long as the list was not loaded.
 function ownItems() {
   if (!state.status) return [];
-  const { approvals, questions, dialogs = [], role_requests: requests = [], session } = state.status;
+  const { approvals, questions, session } = state.status;
+  const { leading } = rolesNow();
   const entry = (what) => ({ session: here.id, session_name: session, what });
   return [
     ...approvals.map((item) => entry({ kind: 'approval', item })),
     ...questions.map((item) => entry({ kind: 'question', item })),
-    ...dialogs.map((item) => entry({ kind: 'dialog', item })),
-    ...requests.map((request) => entry({ kind: 'role', request })),
+    ...openDialogs().map((item) => entry({ kind: 'dialog', item })),
+    ...roleRequests().map((request) => entry({ kind: 'role', request })),
+    ...(leading.state === 'away' ? [entry({ kind: 'leaderless', agent: leading.agent, since: leading.since })] : []),
   ];
 }
 
 // Whether this page knows what an entry is.
 const isKnown = ({ what: { kind, item } }) => ({
   approval: () => messageOf(item), question: () => item.event.question, answer: () => item.event.answer,
-  dialog: () => true, role: () => true, leaderless: () => true,
+  dialog: () => item.event.dialog, role: () => true, leaderless: () => true,
 }[kind] || (() => false))();
 
-const waitingItems = () => (inbox.items || ownItems()).filter(isKnown);
-// What stands still until the Human answers, oldest first.
-const blocking = () => waitingItems().filter(({ what }) => what.kind !== 'answer');
+// With a single session the status names none, so the page does not know its ID.
+const isOnlyOne = () => Boolean(state.status) && !sessions().length;
+const waitingItems = () => (inbox.items || ownItems()).filter(isKnown)
+  .map((entry) => (isOnlyOne() ? { ...entry, session: here.id } : entry));
+
+// The status of the shown session can be newer than the list.
+function isPast({ session, what: { kind, item } }) {
+  if (session !== here.id || !state.status) return false;
+  if (kind === 'leaderless') return !isLeaderless();
+  return kind === 'dialog' && !openDialogs().some((other) => idOf(other.id) === idOf(item.id));
+}
+
+const isPermission = ({ what }) => what.kind === 'dialog' && Boolean(askOf(what.item).permission);
+
+// What stands still until the Human answers, oldest first. Permissions are before
+// all others, because they are denied if nobody answers for 10 minutes. Takeovers
+// are not among them, see `takeoverBar`.
+function blocking() {
+  const open = waitingItems().filter((entry) => !['answer', 'role'].includes(entry.what.kind) && !isPast(entry));
+  return [...open.filter(isPermission), ...open.filter((entry) => !isPermission(entry))];
+}
 const newAnswers = () => waitingItems().filter((entry) => entry.what.kind === 'answer' && !inbox.read.has(keyOf(entry)));
 
 // The Human's answer to a message, while it is on its way to the other machine.

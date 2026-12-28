@@ -74,6 +74,9 @@ async fn main() {
                 setup.daemon.pause().await;
                 setup.daemon.resume().await;
             }
+            cards if common::cards::play(cards, &mut world.lock().unwrap()) => {
+                setup.daemon.tell(Activity::HistoryChanged);
+            }
             "steering" => common::steering::steering(&mut world.lock().unwrap().status),
             "progress" => activity = Activity::Moved(data::transfer(41_000_000)),
             "problem" => {

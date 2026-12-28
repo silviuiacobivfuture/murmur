@@ -1,1 +1,45 @@
 /* Cards for dialogs, takeovers and the orchestrator. */
+
+.ask-card { gap: 12px; margin-bottom: 4px; }
+.wrapped { white-space: normal; overflow-wrap: anywhere; }
+.ask-card .badge { max-width: 45%; }
+
+.ask { display: flex; flex-direction: column; gap: 6px; }
+.ask + .ask { padding-top: 12px; border-top: 1px solid var(--edge); }
+/* The whole of it can be pressed. */
+.offer { display: flex; align-items: flex-start; gap: 10px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; cursor: pointer; }
+.offer.chosen { background: var(--chosen); border-color: var(--accent); }
+.offer input { flex: none; width: 17px; height: 17px; margin: 0; accent-color: var(--accent); }
+.offer:focus-within { outline: 2px solid var(--accent); outline-offset: -2px; }
+.written { display: block; width: 100%; min-height: 56px; padding: 8px 10px; border-color: var(--border); resize: vertical; field-sizing: content; }
+
+/* Never scrolls by itself, so nothing of it can be missed. */
+.command { padding: 10px 12px; }
+.caution { padding: 8px 10px; border-radius: 8px; background: color-mix(in srgb, var(--warn) 14%, var(--card)); }
+
+/* A button, and beside it what follows. */
+.outcomes, .begin { display: flex; flex-direction: column; gap: 10px; }
+.outcome { display: grid; grid-template-columns: 236px minmax(0, 1fr); align-items: center; gap: 4px 12px; }
+.outcome > .button { width: 100%; }
+.begin { padding-top: 12px; border-top: 1px solid var(--edge); }
+.pick .menu-button { flex: 1; max-width: 320px; }
+.pick-name { flex: none; width: 60px; }
+
+.button.takes { --fill: var(--takeover); }
+.takeover-notice { background: color-mix(in srgb, var(--takeover) 16%, var(--card)); border: 2px solid var(--takeover); }
+.takeover-card { border: 2px solid var(--takeover); }
+.sides { display: flex; align-items: center; justify-content: center; gap: 12px; }
+.side { flex: 1 1 0; display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0; padding: 10px 6px; border-radius: 8px; background: var(--raised); text-align: center; }
+.moves { display: flex; flex-direction: column; gap: 6px; }
+.moves > div { display: flex; align-items: baseline; gap: 8px; }
+.moves dt { flex: none; width: 58px; color: var(--faint); font-size: 12px; }
+.moves dd { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+
+@media (max-width: 600px) {
+  .outcome { grid-template-columns: minmax(0, 1fr); }
+  .outcomes { gap: 14px; }
+  .pick .menu-button { max-width: none; }
+}
+@media (pointer: coarse), (max-width: 600px) {
+  .offer { min-height: 44px; padding: 12px 10px; }
+}

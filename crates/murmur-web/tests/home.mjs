@@ -223,6 +223,77 @@ assert.ok(alone.includes('Other sessions may have more: not built yet') && alone
 assert.ok(alone.includes('Show the whole message'));
 answers.inbox = inbox;
 
+// The cards of both sessions: a permission comes first, since it ends by itself,
+// and a takeover is a bar on every view instead of one more approval.
+run('forgetInbox()');
+const dialog = (author, sequence, ask) => entry(author, sequence, { dialog: { from: 'docs', ask } });
+const colour = { questions: [{ text: 'Which red?', header: 'Red', several: false, options: [{ label: 'Dark', description: '' }] }], permission: null };
+const command = { permission: { tool: 'Bash', detail: 'echo hello', is_cut: false } };
+world[OFFICE].waiting = [['dialog', dialog(2, 30, colour)], ['dialog', dialog(2, 31, command)]];
+const request = {
+  id: { author: [2], sequence: 32 }, role: 'home', from: 'lap', holder: 'lap', to: 'desk', at: Date.now(),
+  holder_accepted: false, receiver_accepted: false, is_side: true, is_page: true,
+};
+const away = { agent: { agent: 'lead', machine: 'lap' }, since: Date.now() };
+const extra = [['role', { request }], ['leaderless', away]].map(([kind, more]) => ({ session: OFFICE, session_name: 'office', what: { kind, ...more } }));
+answers.inbox = async () => {
+  const [status, reply] = await inbox();
+  return [status, { ...reply, items: [...reply.items, ...extra] }];
+};
+await run('load()');
+await settled();
+assert.equal(run('here.id'), HOME);
+assert.deepEqual(JSON.parse(run('JSON.stringify(blocking().map(({ what }) => what.kind))')), ['dialog', 'approval', 'dialog', 'leaderless']);
+context.innerWidth = 1280;
+const cards = viewOf('homeView()').text;
+assert.ok(cards.indexOf('wants to run a command') < cards.indexOf('Which red?') && cards.includes('belongs to ann, who alone'), cards);
+assert.ok(!cards.includes('Make desk the home'), cards);
+for (const [view, width] of [['Home', 390], ['Agents', 390], ['Agents', 1280]]) {
+  context.innerWidth = width;
+  run(`state.view = '${view}'`);
+  assert.ok(viewOf('waitingBar()').text.includes('Make desk the home of the session office?'), view);
+}
+context.innerWidth = 390;
+const lines = viewOf('waitingBar()').text;
+assert.ok(lines.includes('docs wants to run a command · office, 4 waiting'), lines);
+context.innerWidth = 1280;
+// Each answer goes to its own session, though another one is shown.
+answers.answer = () => [204];
+answers.dialog = (id, body) => {
+  settle(id, body.dialog);
+  return [204];
+};
+asked.length = 0;
+press(viewOf('waitingBar()'), 'Look at it');
+press(viewOf('takeoverView(state.overlay)'), 'Accept for both machines');
+run('cardsMoved = 0; closeOverlay()');
+press(viewOf('homeView()'), 'Allow once');
+await settled();
+const sent = asked.filter(([, name]) => ['answer', 'dialog'].includes(name));
+assert.deepEqual(JSON.parse(JSON.stringify(sent)), [
+  [OFFICE, 'answer', { id: request.id, allow: true }], [OFFICE, 'dialog', { dialog: { author: [2], sequence: 31 }, reply: { allow: true } }],
+]);
+assert.ok(!viewOf('homeView()').text.includes('wants to run a command'));
+answers.inbox = inbox;
+world[OFFICE].waiting = [];
+
+// A computer with one session does not list it. What waits there is still its own.
+const known = answers.status;
+answers.status = (id) => {
+  const [code, reply] = known(id);
+  Object.assign(reply.status, { sessions: [], roles: { order: [], leading: { state: 'away', ...away } } });
+  return [code, reply];
+};
+answers.inbox = () => [200, { items: [{ session: HOME, session_name: 'home', what: { kind: 'leaderless', ...away } }], more: false }];
+run('here.id = null');
+await run('load()');
+await settled();
+const single = viewOf('homeView()').text;
+assert.ok(single.includes('Wait for it') && !single.includes('another session'), single);
+Object.assign(answers, { status: known, inbox });
+await run('load()');
+await settled();
+
 // The names of older versions still lead to their views.
 for (const [old, now] of [['Overview', 'Agents'], ['Conversations', 'Messages'], ['Approvals', 'Home'], ['Teams', 'Teams'], ['Transfers', 'Transfers']]) {
   run(`openView('${old}')`);

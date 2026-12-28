@@ -3,7 +3,7 @@
 // An open dialog is an object with its kind, what was typed in it, and for a
 // question about the PIN the dialog that was open before.
 
-const OVERLAY_WIDTHS = { help: 880, confirm: 420, pair: 420, pin: 420, rename: 420, limits: 420, net: 420, space: 420, name: 420 };
+const OVERLAY_WIDTHS = { help: 880, confirm: 420, pair: 420, pin: 420, rename: 420, limits: 420, net: 420, space: 420, name: 420, takeover: 600 };
 
 function openOverlay(overlay) {
   state.overlay = overlay;
@@ -25,6 +25,7 @@ const OVERLAY_FOCUS = {
   invite: ({ isHuman, made }) => (isHuman && !made ? 'human-name' : null),
   accept: () => 'invitation',
   name: () => 'your-name',
+  takeover: () => null,
   // The safe choice has the focus, so Enter loses nothing.
   confirm: () => 'confirm-cancel',
 };
@@ -50,6 +51,7 @@ function overlayView(overlay) {
     case 'invite': return inviteView(overlay);
     case 'accept': return acceptView(overlay);
     case 'name': return nameView(overlay);
+    case 'takeover': return takeoverView(overlay);
     default: return confirmView(overlay);
   }
 }

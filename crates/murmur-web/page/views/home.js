@@ -51,9 +51,11 @@ function waitingPart(open) {
   return homePart('waiting', 'Waiting for you', null,
     inbox.failure && isOnline() && h('div', { key: 'failure', class: 'line wraps' }, icon('WARNING', 16, 'warn'),
       grow(h('p', { class: 'note' }, `Other sessions may have more: ${clean(inbox.failure.message)}`)), button('Try again', loadInbox)),
+    rolesNow().leading.state === 'starting' && orchestratorCard(rolesNow()),
     !open.length && nothingWaits(),
     h('div', { key: 'cards', class: `home-cards ${isSettling() ? 'settling' : ''}` }, shown.map((entry) =>
       h('div', { key: keyOf(entry), class: 'waits' }, whoseSession(entry.session, entry.session_name), waitingCard(entry, first)))),
+    endedCards(),
     moreButton(open.length - shown.length, () => {
       unfolded.cards += MORE;
       draw();
@@ -68,39 +70,21 @@ function nothingWaits() {
     note('Questions from your agents appear here, and messages between agents that need your approval, from every session.'));
 }
 
-function waitingCard({ session, session_name: name, what }, first) {
-  const { kind, item, request, agent, since } = what;
-  switch (kind) {
-    case 'approval': return approvalCard(item, item === first, session);
-    case 'question': return questionCard(item, session);
-    case 'dialog':
-      if (typeof dialogCard === 'function') return dialogCard(item, session);
-      return plainCard(titleOfWaiting({ session, what }), item.timestamp.millis, 'Answer it in its terminal.');
-    case 'role':
-      if (typeof takeoverCard === 'function') return takeoverCard(request, session);
-      return plainCard(titleOfWaiting({ session, what }), request.at, `Answer it in murmur on ${request.holder} and ${request.to}.`);
-    default:
-      if (typeof orchestratorCard === 'function') {
-        // Of another session only this much is known.
-        const known = session === here.id && state.status.roles;
-        return orchestratorCard(known && known.leading.state === 'away' ? known : { leading: { state: 'away', agent, since } }, session);
-      }
-      return plainCard(titleOfWaiting({ session, what }), since, `It led the work in ${name}. You can wait for it or choose another one.`,
-        session !== here.id && button(`Open ${name}`, () => goTo({ session, view: 'Home' }), { look: 'primary', blocked: whyNotGo(session) }));
-  }
+function waitingCard({ session, what }, first) {
+  const { kind, item, agent, since } = what;
+  if (kind === 'approval') return approvalCard(item, item === first, session);
+  if (kind === 'question') return questionCard(item, session);
+  if (kind === 'dialog') return dialogCard(item, session);
+  // Of another session only this much is known.
+  return orchestratorCard(session === here.id ? rolesNow() : { leading: { state: 'away', agent, since } }, session);
 }
 
-const plainCard = (title, time, text, action) => card({ class: 'approval', 'aria-label': title },
-  h('div', { class: 'line top' }, icon('BELL_RINGING', 20, 'warn'), h('p', { class: 'grow strong' }, title),
-    h('span', { class: 'faint', 'data-tip': exact(time) }, when(time))), note(text), action && line(action));
-
 // What waits, in a few words.
-function titleOfWaiting({ session, what: { kind, item, request, agent } }) {
+function titleOfWaiting({ session, what: { kind, item, agent } }) {
   switch (kind) {
     case 'approval': return `Allow ${writerOf(item, session)} to message ${titleOf(receiverOf(messageOf(item)), session)}?`;
     case 'question': return `${titleOf(askerOf(item), session)} asks you`;
-    case 'dialog': return `${item.event.dialog ? item.event.dialog.from : 'An agent'}@${item.machine} asks you`;
-    case 'role': return `Make ${request.to} the ${request.role === 'main' ? 'main machine' : "session's home"}?`;
+    case 'dialog': return `${dialogTitle(item, session)} ${dialogAsks(askOf(item))}`;
     default: return `The orchestrator ${titleOf(at(agent), session)} is away`;
   }
 }

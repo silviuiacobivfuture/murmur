@@ -91,13 +91,18 @@ const STYLE: &str = concat!(
 /// The window's font, made smaller by `tools/assets.py`.
 const FONT: &[u8] = include_bytes!("../page/sans.woff");
 
-/// The script without its comments, which are a tenth of what a phone would have
-/// to load. Only whole lines are left out, so no text of the page is touched.
+/// The script without its comments and indentation, which are more than a tenth
+/// of what a phone would have to load. Only the start of a line and whole lines
+/// are left out, so no text of the page is touched.
 static SERVED: LazyLock<String> = LazyLock::new(|| without_comments(SCRIPT));
 
 fn without_comments(script: &str) -> String {
-    let is_kept = |line: &&str| !line.trim_start().starts_with("//") || line.contains("License");
-    script.split_inclusive('\n').filter(is_kept).collect()
+    let is_kept = |line: &&str| !line.starts_with("//") || line.contains("License");
+    let lines = script.split_inclusive('\n');
+    lines
+        .map(|line| line.trim_start_matches(' '))
+        .filter(is_kept)
+        .collect()
 }
 
 /// Compressed once, when a page is opened for the first time.
@@ -156,7 +161,7 @@ mod tests {
         let icons = include_str!("../page/icon.svg").len()
             + include_bytes!("../page/icon.png").len()
             + include_str!("../page/manifest.webmanifest").len();
-        assert!(page + icons < 300_000, "{} bytes", page + icons);
+        assert!(page + icons < 340_000, "{} bytes", page + icons);
         // Browsers keep it, so it is loaded once.
         assert!(FONT.len() < 200_000, "{} bytes", FONT.len());
     }
@@ -164,7 +169,7 @@ mod tests {
     #[test]
     fn only_comments_are_left_out() {
         let script = "// Why.\nconst a = 'b'; // c\n  // More.\n// MIT License\n  go(a);\n";
-        let kept = "const a = 'b'; // c\n// MIT License\n  go(a);\n";
+        let kept = "const a = 'b'; // c\n// MIT License\ngo(a);\n";
         assert_eq!(without_comments(script), kept);
         // A text over several lines could have one that only looks like a comment.
         let mut is_text = false;

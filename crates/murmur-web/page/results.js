@@ -7,9 +7,9 @@ let nextAction = 1;
 const LOCKED = 'control.locked';
 const isPending = (matches) => [...pending.values()].some(matches);
 // Whether an action is about a session that is not shown.
-const isAway = ({ session }) => Boolean(session) && session !== here.id;
-// Says so where the result is told.
-const whereDone = (action) => (isAway(action) ? ` in ${sessionCalled(action.session)}` : '');
+const isAway = ({ session }) => isElsewhere(session);
+// Says so where the result is told. A takeover names its session itself.
+const whereDone = (action) => (isAway(action) && !action.kind.startsWith('role-') ? ` in ${sessionCalled(action.session)}` : '');
 
 // Carries out an action. Its result is shown when it arrives. `again` is for
 // one that was refused before unlocking and is not repeated a second time.
@@ -89,6 +89,7 @@ function succeeded(action, reply) {
   let done = `${doneText(action, reply)}${whereDone(action)}`;
   if (action.kind === 'send') talk.drafts.delete(action.to);
   if (action.kind === 'answer') talk.notes.delete(action.key);
+  if (action.kind === 'dialog') dialogAnswered(action);
   if (action.kind === 'decide') talk.notes.delete(change.message);
   if (action.kind === 'unlock' || action.kind === 'pin') {
     if (!isAway(action)) state.unlocked = action.pin !== 'remove';

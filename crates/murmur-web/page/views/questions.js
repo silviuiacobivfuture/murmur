@@ -50,6 +50,7 @@ const noteField = (key, hint, submit) => field(`note ${key}`, hint, talk.notes.g
 
 // Forgets what was written about something that is settled, in any session.
 function dropNotes(status) {
+  settleDialogs(status);
   if (!inbox.items) return;
   const open = new Set([...[...status.approvals, ...status.questions].map((item) => idOf(item.id)), ...inbox.items.map(keyOf)]);
   for (const key of notes.keys()) if (!open.has(key)) notes.delete(key);

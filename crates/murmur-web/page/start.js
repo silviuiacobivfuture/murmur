@@ -22,7 +22,7 @@ function render() {
   const before = noteScroll();
   show(document.getElementById('side'), inside && navigation());
   show(document.getElementById('main'), inside
-    ? [phone ? !alone && topLine() : isNarrow() && sessionLine(), problems(), phone ? waitingLine() : waitingBar(), h('div', { key: state.view, class: 'view' }, currentView())]
+    ? [phone ? !alone && topLine() : isNarrow() && sessionLine(), problems(), waitingBar(), h('div', { key: state.view, class: 'view' }, currentView())]
     : welcomeView());
   show(document.getElementById('status'), inside && statusLine());
   fitComposer();

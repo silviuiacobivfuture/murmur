@@ -20,6 +20,7 @@ const newTalk = () => ({
   expanded: new Set(),
   // How many of the latest messages can be scrolled to.
   shown: 60,
+  ...newCards(),
 });
 const talk = newTalk();
 

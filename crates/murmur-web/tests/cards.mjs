@@ -1,0 +1,251 @@
+// Presses the buttons of the cards for dialogs, takeovers and the orchestrator,
+// and checks what the page then asks the computer for. Only what these views
+// need of a browser is imitated.
+
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+
+class Node {
+  constructor(data) {
+    Object.assign(this, { data, kids: [], attributes: {}, style: { setProperty() {} } });
+  }
+  append(...kids) { this.kids.push(...kids); }
+  setAttribute(name, value) { this.attributes[name] = value; }
+  addEventListener() {}
+  get text() { return this.data ?? this.kids.map((kid) => kid.text).join(' ').replace(/\s+/g, ' ').trim(); }
+  all(test) { return [...(test(this) ? [this] : []), ...this.kids.flatMap((kid) => kid.all(test))]; }
+}
+
+const context = vm.createContext({
+  Node, URL, console, setInterval() {}, setTimeout, clearTimeout, draw() {},
+  document: {
+    createElement: (tag) => Object.assign(new Node(), { tag }), createElementNS: () => new Node(), createTextNode: (data) => new Node(data),
+    getElementById: () => new Node(), addEventListener() {},
+  },
+  matchMedia: () => ({ matches: false, addEventListener() {} }),
+  addEventListener() {},
+  navigator: { platform: 'Linux', userAgent: '' },
+  location: { hash: '', href: 'https://desk.example/' },
+  innerWidth: 390,
+});
+context.window = context;
+const listed = [...fs.readFileSync('src/assets.rs', 'utf8').matchAll(/"\.\.\/(page\/[^"]+\.js)"/g)].map(([, path]) => path);
+assert.equal(listed.pop(), 'page/start.js');
+vm.runInContext(listed.map((path) => fs.readFileSync(path, 'utf8')).join('\n'), context);
+const run = (code) => vm.runInContext(code, context);
+const plain = (value) => JSON.parse(JSON.stringify(value));
+
+// Every action that was started, instead of sending it.
+context.acted = [];
+run('act = (action) => { acted.push(action); }');
+const last = () => plain(context.acted.at(-1));
+const draw = (code) => run(`h('div', null, ${code})`);
+const buttonOf = (view, label) => {
+  const [found] = view.all((node) => node.tag === 'button' && node.text.startsWith(label));
+  assert.ok(found, `${label} in ${view.text}`);
+  return found;
+};
+const press = (view, label) => buttonOf(view, label).onclick();
+const has = (view, ...texts) => texts.forEach((text) => assert.ok(view.text.includes(text), `${text} in ${view.text}`));
+const hasNot = (view, ...texts) => texts.forEach((text) => assert.ok(!view.text.includes(text), `${text} in ${view.text}`));
+
+const facts = (roles) => ({ version: '0.3.0', update: null, subagents: {}, restartable: [], roles });
+const machine = (name, roles, more = {}) => ({
+  id: [...name].map((letter) => letter.charCodeAt(0)), name, online: true, is_this: name === 'desk', is_foreign: false,
+  facts: facts(roles && { able: true, start_allowed: false, asks_permission: true, ...roles }),
+  agents: [{ name: 'api', title: '', status: 'idle', folder: `/home/ann/${name}`, policy: { policy: 'ask', source: 'default' } }], ...more,
+});
+const holder = (name, more = {}) => ({ machine: name, is_chosen: true, state: 'here', standing_in: null, ...more });
+const leading = (state, more) => ({ state, agent: { agent: 'lead', machine: 'desk' }, since: 1, restartable: false, failure: null, ...more });
+let status;
+const show = (changes = {}) => {
+  status = {
+    session: 'office', pin_set: false, approvals: [], questions: [], teams: [], phones: [], transfers: [], dialogs: [], role_requests: [],
+    machines: [machine('desk', {}), machine('laptop', { start_allowed: true }), machine('nas', null)],
+    sessions: [{ id: 'a'.repeat(32), name: 'office', is_shown: true, is_own: true }, { id: 'b'.repeat(32), name: 'home', is_own: true }],
+    roles: { main: holder('desk'), page_url: null, order: ['laptop', 'nas'], home: holder('desk'), leading: { state: 'here' } }, ...changes,
+  };
+  context.given = status;
+  run("Object.assign(state, { connection: 'online', phase: 'ready', status: given, view: 'Home', unlocked: false }); here.id = 'a'.repeat(32); settleDialogs(given); cardsMoved = 0");
+};
+
+const entry = (sequence, event) => ({ id: { author: [9], sequence }, machine: 'laptop', timestamp: { millis: 1, counter: 0 }, event });
+const ask = (sequence, what) => entry(sequence, { dialog: { from: 'api', ask: what } });
+const option = (label) => ({ label, description: `About ${label}` });
+const questions = ask(1, {
+  questions: [
+    { text: 'Which one?', header: 'One', several: false, options: [option('Red'), option('Blue')] },
+    { text: 'Which ones?', header: 'Many', several: true, options: [option('North'), option('South'), option('East')] },
+    { text: 'What name?', header: 'Name', several: false, options: [] },
+  ],
+});
+context.item = questions;
+
+// Every question needs an answer, and what was picked stays when it is drawn again.
+show({ dialogs: [questions] });
+const cards = () => draw("[blocking().map((entry) => waitingCard(entry)), endedCards()]");
+const inputs = () => cards().all((node) => node.tag === 'input');
+const areas = () => cards().all((node) => node.tag === 'textarea');
+const pick = (place, checked = true) => inputs()[place].onchange({ target: { checked } });
+const write = (place, value) => areas()[place].oninput({ target: { value } });
+const isOpen = () => !buttonOf(cards(), 'Send answers').attributes['aria-disabled'];
+has(cards(), 'api asks you 3 questions', 'Question 1 of 3 · One · choose one', 'choose one or more', 'About Blue', 'Still without an answer: questions 1, 2, 3.');
+assert.ok(!isOpen());
+pick(0);
+pick(1);
+pick(5);
+pick(3);
+write(0, ' Finch ');
+has(cards(), 'goes on with it at once');
+assert.ok(isOpen());
+show({ dialogs: [structuredClone(questions)] });
+assert.ok(isOpen());
+// An answer in one's own words replaces a single choice, and adds to several.
+pick(2);
+assert.ok(!isOpen());
+has(cards(), 'Still without an answer: question 1.');
+write(0, 'Green, "dark"');
+pick(6);
+write(1, 'West');
+press(cards(), 'Add a note');
+write(1, 'Not too bright');
+press(cards(), 'Send answers');
+assert.deepEqual(last().body, {
+  dialog: questions.id,
+  reply: { picks: [
+    { options: [], other: 'Green, "dark"', notes: 'Not too bright' }, { options: [0, 2], other: 'West', notes: '' }, { options: [], other: 'Finch', notes: '' },
+  ] },
+});
+assert.equal(last().path, 'dialog');
+// Nothing is sent right after the cards moved under the finger.
+const count = context.acted.length;
+run('cardsMoved = Date.now()');
+press(cards(), 'Send answers');
+assert.equal(context.acted.length, count);
+
+// An answer from the terminal ends it here, and says what became of the draft.
+show({ dialogs: [] });
+context.end = entry(5, { dialog_closed: { dialog: questions.id, how: 'terminal' } });
+run('log.sorted = [end]');
+has(cards(), 'Settled: api asks you 3 questions', 'It was answered in the terminal. What you chose here was not sent.');
+press(cards(), 'OK');
+assert.equal(cards().text, '');
+// The Human's own answer does not come back as news.
+show({ dialogs: [questions] });
+run("dialogAnswered({ key: idOf(item.id) })");
+show({ dialogs: [] });
+assert.equal(cards().text, '');
+
+// Answered from another session, the draft stays with that one.
+run("dialogCard(item, 'b'.repeat(32))").all((node) => node.tag === 'input')[1].onchange({ target: { checked: true } });
+assert.equal(run('talk.picks.size'), 0);
+assert.equal(run("here.elsewhere.get('b'.repeat(32)).picks.size"), 1);
+has(draw("waitingCard({ session: 'b'.repeat(32), what: { kind: 'dialog', item } })"), 'api asks you 3 questions');
+
+// A permission shows everything, and says so if it cannot.
+const permission = (detail, isCut, tool = 'Bash') => ask(2, { permission: { tool, detail, is_cut: isCut } });
+const command = 'echo start\n'.repeat(900);
+show({ dialogs: [permission(command, false)] });
+has(cards(), 'wants to run a command', 'The whole command, 901 lines', 'It happens now on laptop, this one time', 'It does not happen', 'denied 10 minutes after');
+assert.equal(cards().all((node) => node.tag === 'pre')[0].kids[0].data, command);
+hasNot(cards(), 'You do not see everything', 'invisible characters', 'PIN');
+press(cards(), 'Allow once');
+assert.deepEqual(last().body.reply, { allow: true });
+press(cards(), 'Deny');
+assert.deepEqual(last().body.reply, { allow: false });
+show({ pin_set: true, dialogs: [permission('rm \u202ea', true, 'constructor')] });
+const { text } = cards();
+assert.ok(text.indexOf('You do not see everything') < text.indexOf('Allow anyway'), text);
+has(cards(), 'wants to use constructor', 'Only the start of', 'invisible characters', 'Needs your PIN');
+
+// A takeover is never among approvals, but above every page.
+const request = (more) => ({
+  id: { author: [7], sequence: 3 }, role: 'main', from: 'laptop', holder: 'desk', to: 'laptop', at: Date.now() - 60000,
+  holder_accepted: false, receiver_accepted: false, is_side: true, is_page: true, ...more,
+});
+const takeover = (more) => {
+  show({ role_requests: [request(more)] });
+  return draw('takeoverCard(state.status.role_requests[0])');
+};
+let moving = takeover();
+has(moving, 'Make laptop the main machine?', 'laptop serves it, and desk does not', 'open for about 9 more min', 'Accept for both machines', 'Nothing changes', 'An agent could have asked');
+press(moving, 'Accept for both machines');
+assert.deepEqual([last().path, last().body], ['answer', { id: request().id, allow: true }]);
+press(moving, 'Refuse');
+assert.equal(last().body.allow, false);
+hasNot(draw('homeView()'), 'laptop the main machine');
+assert.equal(run("waitingIn('Home')"), 0);
+for (const view of ['Home', 'Settings']) {
+  run(`state.view = '${view}'`);
+  has(draw('waitingBar()'), 'Make laptop the main machine?', 'Nothing moves until you accept it');
+}
+has(draw("takeoverView({ key: idOf(state.status.role_requests[0].id) })"), 'Accept for both machines');
+assert.ok(!run("takeoverView({ key: 'gone' })"));
+moving = takeover({ role: 'home', is_page: false });
+has(moving, 'Make laptop the home of the session office?', 'Accept for desk', 'until you accept it in murmur on laptop too');
+hasNot(moving, 'Accept for both');
+has(takeover({ is_page: false, receiver_accepted: true }), 'laptop accepted already');
+moving = takeover({ is_page: false, is_side: false, holder_accepted: true });
+has(moving, 'Accept it in murmur on laptop.', 'cannot be accepted here');
+hasNot(moving, 'Accept for', 'Refuse');
+press(moving, 'Withdraw');
+assert.equal(last().path, 'cancel');
+moving = takeover({ holder_accepted: true, receiver_accepted: true });
+has(moving, 'It is moving now');
+hasNot(moving, 'Accept for', 'Refuse');
+
+// The orchestrator is away: each way out, and only where it is possible.
+const away = (more, changes) => {
+  show({ roles: { ...status.roles, leading: leading('away', more) }, ...changes });
+  return draw('orchestratorCard(rolesNow())');
+};
+let gone = away();
+assert.equal(run("waitingIn('Home')"), 1);
+has(gone, 'The orchestrator is away', 'lead@desk', 'Wait for it', 'Choose another', 'Start on laptop', 'It gets a summary', 'desk does not allow it yet', 'nas needs a newer murmur');
+hasNot(gone, 'Start it again', 'Start on desk');
+press(gone, 'Wait for it');
+assert.deepEqual([last().path, last().body], ['wait', {}]);
+press(gone, 'Start on laptop');
+assert.deepEqual([last().path, last().body], ['start', { machine: 'laptop', folder: null }]);
+run("talk.begin = { machine: 'laptop', folder: '/home/ann/laptop' }");
+press(draw('orchestratorCard(rolesNow())'), 'Start on laptop');
+assert.equal(last().body.folder, '/home/ann/laptop');
+press(away({ restartable: true }), 'Start it again');
+assert.deepEqual([last().path, last().body], ['restart', { agent: { agent: 'lead', machine: 'desk' } }]);
+has(away({ failure: { code: 'start.folder', message: 'this folder cannot be used', why: 'it is gone', fix: 'choose another' } }), 'The last start did not work', 'choose another');
+gone = away({}, { machines: [machine('desk', {}), machine('nas', null)] });
+has(gone, 'You have to allow that once');
+press(gone, 'Allow it on desk');
+assert.deepEqual([last().path, last().body], ['allow', { allowed: true }]);
+gone = draw("orchestratorCard(rolesNow(), 'b'.repeat(32))");
+has(gone, 'Wait for it', 'Goes to home');
+hasNot(gone, 'Start on');
+gone = away({}, { sessions: [{ id: 'a'.repeat(32), name: 'office', is_shown: true, is_own: false, owner: 'ann' }] });
+has(gone, 'belongs to ann');
+hasNot(gone, 'Wait for it', 'Start on');
+show({ roles: { ...status.roles, leading: { state: 'starting', machine: 'laptop' } } });
+has(draw('homeView()'), 'A new orchestrator is starting on laptop');
+
+// Settings: who can have a role, the order, and what happens during a request.
+show({ roles: { ...status.roles, leading: leading('waiting') } });
+assert.equal(run("waitingIn('Home')"), 0);
+let settings = draw('mainSettings()');
+has(settings, 'Main machine desk', 'Home of this session', 'May start Claude on desk', 'You are waiting for the orchestrator', 'laptop allows it.');
+press(settings, 'Move to');
+assert.deepEqual(plain(run('state.menu.options')).map(([name]) => name), ['laptop']);
+run("state.menu.choose('laptop')");
+assert.deepEqual([last().path, last().body], ['role', { role: 'main', to: 'laptop' }]);
+settings.all((node) => node.attributes['aria-label'] === 'Move laptop down')[0].onclick();
+assert.deepEqual(last().body, { order: ['nas', 'laptop'] });
+show({ role_requests: [request()] });
+has(draw('mainSettings()'), 'Answer the request');
+show({ roles: { ...status.roles, main: holder('laptop', { state: 'replaced', standing_in: 'desk' }) } });
+has(draw('waitingBar()'), 'desk stands in for laptop');
+
+// Every kind of action says what became of it.
+context.request = request();
+for (const kind of Object.keys(plain(run('CARD_TEXTS')))) {
+  context.action = { kind, agent: 'api', reply: { allow: true }, role: 'home', to: 'laptop', machine: 'laptop', request: context.request, allow: true, allowed: true };
+  for (const said of [run('failedText(action)'), run('doneText(action, null)')]) assert.ok(said && !/undefined|null|PIN/.test(said), `${kind}: ${said}`);
+}

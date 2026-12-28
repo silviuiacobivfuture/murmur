@@ -38,6 +38,7 @@ function dismissProblem() {
 
 // What failed, as the start of the error.
 function failedText(action) {
+  if (Object.hasOwn(CARD_TEXTS, action.kind)) return CARD_TEXTS[action.kind][0](action);
   switch (action.kind) {
     case 'send': return `The message to ${action.to} was not sent. Your text is kept`;
     case 'decide': return `The message from ${action.change.from} was not answered`;
@@ -75,6 +76,7 @@ const PIN_DONE = { set: 'PIN set', change: 'PIN changed', remove: 'PIN removed' 
 
 function doneText(action, reply) {
   const { change } = action;
+  if (Object.hasOwn(CARD_TEXTS, action.kind)) return CARD_TEXTS[action.kind][1](action);
   switch (action.kind) {
     case 'send': return sentText(action.to, reply);
     case 'decide': return `${change.allow ? 'Allowed' : 'Denied'} the message from ${change.from}`;

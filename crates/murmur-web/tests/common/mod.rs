@@ -2,6 +2,7 @@
 //! pieces needed to run the page against it.
 #![allow(dead_code)]
 
+pub mod cards;
 pub mod data;
 mod guard;
 pub mod http;
@@ -313,8 +314,8 @@ fn answer(request: &Request, world: &mut World) -> Reply {
         | Request::StartOrchestrator { .. }
         | Request::WaitForOrchestrator
         | Request::AllowStart { .. }
-        | Request::AnswerDialog { .. }
-        | Request::MarkRead { .. } => {}
+        | Request::AnswerDialog { .. } => cards::answer(request, status),
+        Request::MarkRead { .. } => {}
         other => panic!("the page must never ask for {other:?}"),
     }
     Reply::Done
