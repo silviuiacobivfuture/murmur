@@ -15,7 +15,7 @@ use support::{
 };
 
 const LARGE: (f32, f32) = (1120.0, 740.0);
-const TALL: (f32, f32) = (1120.0, 3600.0);
+const TALL: (f32, f32) = (1120.0, 5000.0);
 
 fn choose(stage: &mut Stage, menu: &str, name: &str) {
     // A small window puts the name of the session before it.

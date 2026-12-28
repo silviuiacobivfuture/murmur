@@ -110,7 +110,7 @@ fn a_pin_is_never_written_to_the_preferences() {
 
 #[test]
 fn a_new_pin_is_typed_twice_and_only_then_set() {
-    let mut stage = Stage::new(Some(data::busy()), (1120.0, 2400.0));
+    let mut stage = Stage::new(Some(data::busy()), (1120.0, 5000.0));
     let is_set = |request: &Request| matches!(request, Request::SetPin { .. });
     stage.ctrl(Key::Num5);
     stage.click("Set a PIN");
@@ -210,7 +210,7 @@ fn removing_an_agent_asks_first() {
 
 #[test]
 fn a_change_for_an_offline_machine_is_waiting_until_it_is_back() {
-    let mut stage = Stage::new(Some(data::busy()), (1120.0, 2400.0));
+    let mut stage = Stage::new(Some(data::busy()), (1120.0, 5000.0));
     stage.ctrl(Key::Num5);
     stage.click("Receive policy for release@build-box: Block");
     let role = Role::MenuItemRadio;
@@ -357,7 +357,7 @@ fn versions_subagents_updates_and_restarts_are_within_reach() {
 
 #[test]
 fn faster_sending_is_an_experiment_that_is_off_at_first() {
-    let mut stage = Stage::new(Some(with_facts()), (1120.0, 3400.0));
+    let mut stage = Stage::new(Some(with_facts()), (1120.0, 5000.0));
     stage.ctrl(Key::Num5);
     assert!(stage.shows(murmur_proto::FAST_SENDING));
     let is_set = |request: &Request| matches!(request, Request::SetFastSending { enabled: true });
@@ -369,7 +369,7 @@ fn faster_sending_is_an_experiment_that_is_off_at_first() {
 
 #[test]
 fn notifications_are_chosen_in_the_settings() {
-    let mut stage = Stage::new(Some(with_facts()), (1120.0, 3000.0));
+    let mut stage = Stage::new(Some(with_facts()), (1120.0, 5000.0));
     stage.ctrl(Key::Num5);
     assert!(stage.shows(Popups::Simple.about()));
     stage.click("With buttons");
