@@ -2812,6 +2812,7 @@ dependencies = [
  "murmur-tailnet",
  "murmur-web",
  "quinn",
+ "rustix 1.1.7",
  "serde",
  "serde_json",
  "tempfile",

@@ -14,7 +14,7 @@ use crate::{
     frame,
     identity::identify,
     instances::{self, Note},
-    overview, permission, question, typed, wait,
+    overview, permission, question, transcript, typed, wait,
 };
 
 const LIMIT: Duration = Duration::from_secs(2);
@@ -144,14 +144,14 @@ pub async fn handle_hook(event: HookEvent, input: &[u8], context: &Context) -> O
     let done = match event {
         HookEvent::SessionStart => session_start(&input, context).await,
         HookEvent::UserPromptSubmit => prompt(&input, context).await,
-        HookEvent::Stop => report(input.ended(), context).await,
+        HookEvent::Stop => report(input.ended(), &input, context).await,
         HookEvent::StopFailure => {
             let turn = input.turn(false, false, Some("Stopped by an error".into()));
-            report(turn, context).await
+            report(turn, &input, context).await
         }
         HookEvent::Interrupt => {
             let turn = input.turn(false, false, Some("Interrupted by the Human".into()));
-            report(turn, context).await
+            report(turn, &input, context).await
         }
         HookEvent::SubagentStart | HookEvent::SubagentStop => {
             let request = Request::Subagent {
@@ -160,7 +160,7 @@ pub async fn handle_hook(event: HookEvent, input: &[u8], context: &Context) -> O
                 kind: input.agent_type.clone(),
                 running: event == HookEvent::SubagentStart,
             };
-            report(request, context).await
+            report(request, &input, context).await
         }
         HookEvent::Question => question::ask(&input, context).await,
         HookEvent::Answered => question::answered(&input, context).await,
@@ -195,11 +195,13 @@ async fn session_start(input: &Input, context: &Context) -> Result<Output, Agent
         let working = input.source == "compact";
         launched(&mut client, input, context).await?;
         client.request(&input.turn(working, false, None)).await?;
-        identify(&mut client, &input.session_id).await
+        let identity = identify(&mut client, &input.session_id).await?;
+        Ok((identity, client))
     })
     .await;
     note(input, context, found.is_ok());
-    let identity = found?;
+    let (identity, mut client) = found?;
+    transcript::tell(&mut client, input).await;
     let me = &identity.address;
     let context = format!(
         "murmur: you are the agent {me}, one of the Claude agents working together \
@@ -231,13 +233,15 @@ async fn prompt(input: &Input, context: &Context) -> Result<Output, AgentError> 
             })
             .await?
         {
-            Reply::Items { items } => Ok(items),
+            Reply::Items { items } => Ok((items, client)),
             _ => Err(AgentError::UnexpectedReply),
         }
     })
     .await;
     note(input, context, received.is_ok());
-    let messages = frame::messages(&received?, frame::HOOK_BUDGET);
+    let (items, mut client) = received?;
+    transcript::tell(&mut client, input).await;
+    let messages = frame::messages(&items, frame::HOOK_BUDGET);
     if messages.is_empty() {
         return Ok(Output::default());
     }
@@ -261,12 +265,14 @@ pub(crate) async fn launched(
     Ok(())
 }
 
-async fn report(turn: Request, context: &Context) -> Result<Output, AgentError> {
-    within(LIMIT, async {
+async fn report(turn: Request, input: &Input, context: &Context) -> Result<Output, AgentError> {
+    let mut client = within(LIMIT, async {
         let mut client = Client::connect(&context.socket).await?;
-        Ok(client.request(&turn).await?)
+        client.request(&turn).await?;
+        Ok(client)
     })
     .await?;
+    transcript::tell(&mut client, input).await;
     Ok(Output::default())
 }
 

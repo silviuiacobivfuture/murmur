@@ -342,3 +342,39 @@ async fn the_skill_enables_with_the_title_and_disables() {
     let output = run_skill("", &stopped.context).await;
     assert!(output.stdout.contains("murmur service start"));
 }
+
+/// The daemon learns where the transcript is, once it knows the instance.
+#[tokio::test]
+async fn hooks_tell_where_the_transcript_is() {
+    let fake = Fake::start().await;
+    let input = json!({"prompt": "hi", "transcript_path": "/claude/projects/app/s1.jsonl"});
+    let told = |fake: &Fake| {
+        let state = fake.state();
+        let paths = state.requests.iter().filter_map(|request| match request {
+            Request::Transcript {
+                claude_session,
+                path,
+            } => Some((claude_session.clone(), path.clone())),
+            _ => None,
+        });
+        paths.collect::<Vec<_>>()
+    };
+    hook(HookEvent::UserPromptSubmit, &fake.context, input.clone()).await;
+    assert_eq!(told(&fake), [], "it takes no part in murmur");
+    fake.enable("s1", "builder");
+    let events = [
+        HookEvent::SessionStart,
+        HookEvent::UserPromptSubmit,
+        HookEvent::Stop,
+    ];
+    for (count, event) in events.into_iter().enumerate() {
+        hook(event, &fake.context, input.clone()).await;
+        let expected = ("s1".into(), "/claude/projects/app/s1.jsonl".into());
+        assert_eq!(told(&fake), vec![expected; count + 1], "{event:?}");
+    }
+    // Messages must arrive even from a Claude Code that does not say it.
+    fake.arrive(from_agent(1, "Hello"));
+    let output = hook(HookEvent::UserPromptSubmit, &fake.context, json!({})).await;
+    assert!(context_of(&output).contains("Hello"));
+    assert_eq!(told(&fake).len(), events.len());
+}
