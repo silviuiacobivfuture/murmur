@@ -1,7 +1,7 @@
 //! `murmur pin`: makes the Human's own actions need something only they know.
 
 use murmur_client::ClientError;
-use murmur_proto::{Reply, Request, Secret};
+use murmur_proto::{Reply, Request, Secret, Status};
 
 use super::{NO_SESSION, Outcome, finish};
 use crate::{CliError, Env, args::Pin, daemon::Daemon, prompt::Rule};
@@ -11,10 +11,36 @@ pub const PURPOSE: &str = "A PIN stops agents that can run commands from simply 
     for example by approving their own messages.\nIt is not complete protection: a program \
     running as your user can still read murmur's files.";
 
-/// Sets the first PIN of a session.
-pub async fn choose_first(env: &mut Env, daemon: &mut Daemon) -> Result<(), CliError> {
-    choose(env, daemon, Rule::New(LEAST), |new| set(None, new)).await
+/// Sets the first PIN of a session. `password` is that of the session, if it is not
+/// one that the Human was invited to.
+pub async fn choose_first(
+    env: &mut Env,
+    daemon: &mut Daemon,
+    password: Option<Secret>,
+) -> Result<(), CliError> {
+    let first = |new| Request::SetPin {
+        current: None,
+        new: Some(new),
+        password: password.clone(),
+    };
+    choose(env, daemon, Rule::New(LEAST), first).await
 }
+
+/// Asks for the session password, for the first PIN.
+pub fn password_for_first(env: &mut Env, status: &Status) -> Result<Option<Secret>, CliError> {
+    if status
+        .sessions
+        .iter()
+        .any(|one| one.is_shown && !one.is_own)
+    {
+        return Ok(None);
+    }
+    env.note(WHY_PASSWORD);
+    ask(env, "Session password: ").map(Some)
+}
+
+const WHY_PASSWORD: &str =
+    "The first PIN needs the session password, which shows that you set it and not a program.";
 
 /// The daemon decides. This only tells while somebody types.
 const LEAST: usize = 4;
@@ -30,7 +56,8 @@ pub async fn run(env: &mut Env, command: Pin) -> Outcome {
         (Pin::Set, true) => Err(CliError::PinAlreadySet),
         (Pin::Change | Pin::Remove | Pin::Reset, false) => Err(CliError::PinNotSet),
         (Pin::Set, false) => {
-            choose(env, &mut daemon, Rule::New(LEAST), |new| set(None, new)).await?;
+            let password = password_for_first(env, &status)?;
+            choose_first(env, &mut daemon, password).await?;
             let done = "The PIN is set for the whole session. murmur asks for it before you \
                         send, approve or change who may do what.";
             finish(env, &Reply::Done, done)
@@ -49,7 +76,11 @@ pub async fn run(env: &mut Env, command: Pin) -> Outcome {
         }
         (Pin::Remove, true) => {
             let current = Some(ask(env, "Current PIN: ")?);
-            let request = Request::SetPin { current, new: None };
+            let request = Request::SetPin {
+                current,
+                new: None,
+                password: None,
+            };
             let reply = daemon.perform(env, &request).await?;
             finish(
                 env,
@@ -87,8 +118,11 @@ async fn reset(env: &mut Env, daemon: &mut Daemon) -> Outcome {
 }
 
 fn set(current: Option<Secret>, new: Secret) -> Request {
-    let new = Some(new);
-    Request::SetPin { current, new }
+    Request::SetPin {
+        current,
+        new: Some(new),
+        password: None,
+    }
 }
 
 fn ask(env: &mut Env, prompt: &str) -> Result<Secret, CliError> {

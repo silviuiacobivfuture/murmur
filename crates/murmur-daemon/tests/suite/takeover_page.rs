@@ -62,7 +62,11 @@ async fn the_page_asks_for_the_pin_and_a_removed_phone_has_no_say() {
     let phone = Browser::pair(&a, "pixel").await;
     let stolen = Browser::pair(&a, "old").await;
     let new = Some(Secret("4711".into()));
-    let set = Request::SetPin { current: None, new };
+    let set = Request::SetPin {
+        current: None,
+        new,
+        password: password(),
+    };
     a.ask(set).await.unwrap();
     b.until("the PIN is known", |s| s.pin_set).await;
     let ask = r#"{"role":"main","to":"beta"}"#;

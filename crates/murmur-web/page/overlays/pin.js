@@ -3,7 +3,7 @@
 
 // `session` is set if it is for one that is not shown.
 const pinPrompt = (purpose, held = [], session = undefined) => ({
-  kind: 'pin', purpose, held, session, under: null, then: null, current: '', fresh: '', repeated: '', failure: null, waiting: false,
+  kind: 'pin', purpose, held, session, under: null, then: null, current: '', fresh: '', repeated: '', password: '', failure: null, waiting: false,
 });
 
 // Opens a dialog for something that needs the PIN, after asking for it.
@@ -33,8 +33,8 @@ function pinFor(session = here.id) {
 }
 
 function refusePin(overlay, failure) {
-  Object.assign(overlay, { failure, waiting: false, current: '' });
-  wantFocus(overlay.purpose === 'set' ? 'pin-new' : 'pin-current');
+  Object.assign(overlay, { failure, waiting: false, current: '', password: '' });
+  wantFocus(overlay.purpose === 'set' ? 'pin-password' : 'pin-current');
 }
 
 // Carries out what was waiting, once.
@@ -67,7 +67,7 @@ function cancelPin(overlay) {
 const PIN_TEXTS = {
   unlock: ['Unlock', 'What needs the PIN then works until the page locks again.', 'Unlock'],
   held: ['Enter your PIN', 'This session asks for it before you can do this. What you asked for then happens.', 'Continue'],
-  set: ['Set a PIN', 'It applies to the whole session. This page never stores it, so keep it somewhere safe.', 'Set PIN'],
+  set: ['Set a PIN', 'It applies to the whole session. This page never stores it, so keep it somewhere safe. The session password shows that you set it and not a program.', 'Set PIN'],
   change: ['Change the PIN', 'It applies to the whole session.', 'Change PIN'],
   remove: ['Remove the PIN', 'Anything that can run commands on your machines can then act as you.', 'Remove PIN'],
 };
@@ -82,6 +82,7 @@ function pinView(overlay) {
   const differ = asksNew && overlay.fresh !== overlay.repeated;
   let missing = null;
   if (overlay.waiting) missing = 'Checking the PIN';
+  else if (purpose === 'set' && !overlay.password) missing = 'Enter the session password first';
   else if ((asksCurrent && !overlay.current) || (asksNew && !overlay.fresh)) missing = 'Enter the PIN first';
   else if (differ) missing = 'The two new PINs differ';
   const reason = blocked() || missing;
@@ -93,6 +94,7 @@ function pinView(overlay) {
     overlayTitle(title),
     note(about),
     asksCurrent && secret('pin-current', asksNew ? 'Current PIN' : 'PIN', 'current'),
+    purpose === 'set' && secret('pin-password', 'Session password', 'password'),
     asksNew && secret('pin-new', 'New PIN', 'fresh'),
     asksNew && secret('pin-repeated', 'New PIN again', 'repeated'),
     failure && h('div', { key: 'failure', role: 'alert' }, failureLines(failure)),
@@ -102,12 +104,12 @@ function pinView(overlay) {
 }
 
 function submitPin(overlay) {
-  const { purpose, current, fresh } = overlay;
-  Object.assign(overlay, { current: '', fresh: '', repeated: '', failure: null, waiting: true });
+  const { purpose, current, fresh, password } = overlay;
+  Object.assign(overlay, { current: '', fresh: '', repeated: '', password: '', failure: null, waiting: true });
   act(purpose === 'unlock'
     ? { kind: 'unlock', path: 'unlock', body: { pin: current }, session: overlay.session }
     : {
       kind: 'pin', pin: purpose, path: 'pin',
-      body: { current: purpose === 'set' ? null : current, new: purpose === 'remove' ? null : fresh },
+      body: { current: purpose === 'set' ? null : current, new: purpose === 'remove' ? null : fresh, password: purpose === 'set' ? password : null },
     });
 }

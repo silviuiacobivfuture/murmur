@@ -350,6 +350,7 @@ mod tests {
     fn passwords_never_show_in_debug_output() {
         let request = Request::ChangePassword {
             password: Secret("hunter2hunter2".into()),
+            current: Some(Secret("hunter2".into())),
         };
         assert!(!format!("{request:?}").contains("hunter2"));
         round_trip(&request);

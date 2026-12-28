@@ -226,6 +226,7 @@ pub async fn leaderless() -> (Machine, Machine, Claude) {
     let set = Request::SetPin {
         current: None,
         new: Some(Secret(PIN.into())),
+        password: super::password(),
     };
     a.ask(set).await.unwrap();
     b.until("the PIN", |s| s.pin_set && s.orchestrator.is_some())

@@ -70,6 +70,11 @@ No client reads the store or opens a peer connection itself.
   acting as the Human, but a program can still pose as an agent of its own machine,
   because hooks cannot know the PIN. Nor can it stop a program running as the same
   user from reading murmur's files or controlling the screen.
+- The first PIN needs the session password, since whoever chooses it can act as the
+  Human from then on. The daemon checks it against the verifier that it has anyway.
+  Without a PIN, somebody who forgot the password can still replace it, for machines
+  that join. The machine where that happened does not accept the new one for a PIN;
+  the others do.
 - Prompts stay with their Human. Other machines see that an agent works, what it
   reports itself with the `activity` tool, and its answers to messages the Human
   sent through murmur. Only when the Human looks at the work of an agent, with the
@@ -733,7 +738,9 @@ A *net* is one Tailscale or Headscale network that the Human has registered.
 - **PIN.** Each Human has their own in each session. Its hash, and the password's verifier,
   are sent only to machines of the same Human. The page cannot set the first PIN in
   somebody else's session, nor accept an invitation without the PIN of the session that
-  keeps the page. A lost phone could otherwise bring machines in.
+  keeps the page. A lost phone could otherwise bring machines in. An invited Human has
+  no password for their first PIN. It needs none while they have one machine there, and
+  is refused while they have several.
 - **What others see.** Members, teams, the orchestrator, and names and activity of agents.
   A message, its reason and its progress go only to the Humans whose machines send or
   receive it. Clips, questions and answers stay with their Human, as do folders and titles

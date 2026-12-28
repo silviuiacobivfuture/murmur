@@ -22,8 +22,7 @@ pub const LAPTOP: MachineId = MachineId([0x1a; 32]);
 
 #[derive(Default)]
 pub struct State {
-    /// Claude session to agent.
-    pub agents: HashMap<String, AgentInfo>,
+    pub agents: HashMap<String, AgentInfo>, // By their Claude session.
     pub ready: Vec<Item>,
     pub history: Vec<Item>,
     pub requests: Vec<Request>,

@@ -262,3 +262,32 @@ fn a_new_team_says_how_agents_of_others_get_into_it() {
     stage.click("New team");
     assert!(stage.shows("The owner of this session decides about agents of others"));
 }
+
+/// The daemon checks the session password.
+#[test]
+fn a_new_pin_is_typed_twice_and_only_then_set() {
+    let mut stage = Stage::new(Some(data::busy()), (1120.0, 2400.0));
+    let is_set = |request: &Request| matches!(request, Request::SetPin { .. });
+    stage.ctrl(Key::Num5);
+    stage.click("Set a PIN");
+    assert!(stage.shows("shows that you set it and not a program"));
+    stage.write(data::PASSWORD);
+    stage.key(Key::Tab);
+    stage.write("4711");
+    stage.key(Key::Tab);
+    stage.write("4712");
+    stage.key(Key::Enter);
+    assert!(stage.shows("The two new PINs differ"));
+    assert!(!stage.seen().iter().any(is_set));
+    stage.click("New PIN again");
+    stage.ctrl(Key::A);
+    stage.write("4711");
+    stage.key(Key::Enter);
+    let sent = stage.seen().into_iter().find(is_set);
+    let Some(Request::SetPin { password, .. }) = sent else {
+        panic!("not set");
+    };
+    assert_eq!(password.unwrap().0, data::PASSWORD);
+    let daemon = stage.daemon.as_ref().unwrap().state.clone();
+    assert_eq!(daemon.lock().unwrap().pin.as_deref(), Some("4711"));
+}

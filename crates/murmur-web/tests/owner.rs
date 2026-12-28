@@ -5,7 +5,7 @@
 mod common;
 
 use common::{Setup, setup};
-use murmur_proto::{Limits, Request};
+use murmur_proto::{Limits, Request, Secret};
 use serde_json::{Value, json};
 
 async fn post(setup: &Setup, cookie: &str, path: &str, body: Value) -> (u16, String) {
@@ -71,8 +71,16 @@ async fn without_a_pin_everything_offered_works() {
 async fn a_pin_protects_access_but_not_everyday_answers() {
     let setup = setup(0).await;
     let cookie = setup.pair().await;
-    let set = json!({"current": null, "new": "1234"});
+    let set = json!({"current": null, "new": "1234", "password": "some words"});
     assert_eq!(post(&setup, &cookie, "pin", set).await.0, 204);
+    // The daemon checks the password.
+    let secret = |text: &str| Some(Secret(text.into()));
+    let set = Request::SetPin {
+        current: None,
+        new: secret("1234"),
+        password: secret("some words"),
+    };
+    assert!(setup.daemon.asked().contains(&set));
     assert!(unlocked(&setup, &cookie).await, "it was just chosen");
     assert_eq!(post(&setup, &cookie, "lock", json!({})).await.0, 204);
     assert!(!unlocked(&setup, &cookie).await);

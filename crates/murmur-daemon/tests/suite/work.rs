@@ -102,6 +102,7 @@ pub async fn set_pin(machine: &Machine) {
     let set = Request::SetPin {
         current: None,
         new: Some(pin()),
+        password: crate::common::password(),
     };
     machine.ask(set).await.unwrap();
 }

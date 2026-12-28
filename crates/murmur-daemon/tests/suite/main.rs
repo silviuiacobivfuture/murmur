@@ -11,6 +11,8 @@ mod daemons;
 mod dialogs;
 mod files;
 mod first_main;
+#[cfg(unix)]
+mod first_pin;
 mod fleet;
 mod humans;
 mod inbox;

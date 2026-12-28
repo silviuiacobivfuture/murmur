@@ -89,10 +89,11 @@ async fn pins_are_set_changed_and_removed() {
         (
             "set",
             false,
-            &["1", "2", PIN, PIN],
+            &["words", "1", "2", PIN, PIN],
             Request::SetPin {
                 current: None,
                 new: secret(PIN),
+                password: secret("words"),
             },
         ),
         (
@@ -102,6 +103,7 @@ async fn pins_are_set_changed_and_removed() {
             Request::SetPin {
                 current: secret("old"),
                 new: secret(PIN),
+                password: None,
             },
         ),
         (
@@ -111,6 +113,7 @@ async fn pins_are_set_changed_and_removed() {
             Request::SetPin {
                 current: secret("old"),
                 new: None,
+                password: None,
             },
         ),
     ];

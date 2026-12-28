@@ -36,7 +36,8 @@ murmur pin remove
 murmur pin reset
 ```
 
-`reset` is for a forgotten PIN and asks for the session's password.
+`reset` is for a forgotten PIN and asks for the session's password. So does the first PIN,
+to show that you set it and not a program.
 
 ## A machine is lost
 

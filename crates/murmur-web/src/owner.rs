@@ -34,6 +34,9 @@ struct Unlock {
 struct SetPin {
     current: Option<Secret>,
     new: Option<Secret>,
+    /// Missing from a page that an older version served.
+    #[serde(default)]
+    password: Option<Secret>,
 }
 
 #[derive(Deserialize)]
@@ -164,7 +167,11 @@ impl Owners {
         body: &[u8],
         paired: &Paired,
     ) -> Result<Response, WebError> {
-        let SetPin { current, new } = parse(body)?;
+        let SetPin {
+            current,
+            new,
+            password,
+        } = parse(body)?;
         let status = daemon.status().await?;
         if !status.pin_set {
             // Whoever chooses the first PIN can then act as the Human. In a
@@ -179,6 +186,7 @@ impl Owners {
         let request = Request::SetPin {
             current,
             new: new.clone(),
+            password,
         };
         ask(&mut connect(daemon).await?, &request, PATIENCE).await?;
         self.unlocked.forget(daemon, paired);

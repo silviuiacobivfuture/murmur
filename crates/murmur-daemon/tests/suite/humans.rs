@@ -204,6 +204,7 @@ async fn pins_and_the_password_are_not_shared() {
     let pin = |new: &str| Request::SetPin {
         current: None,
         new: Some(Secret(new.into())),
+        password: crate::common::password(),
     };
     a.ask(pin("1111")).await.unwrap();
     b.until("the owner's machines share it", |status| status.pin_set)
@@ -239,6 +240,7 @@ async fn an_invited_human_adds_their_own_machines_with_a_pin() {
     let set = Request::SetPin {
         current: None,
         new: Some(pin.clone()),
+        password: crate::common::password(),
     };
     client.request(&set).await.unwrap();
     assert_eq!(c.code(invite(None, None, None)).await, "control.locked");
@@ -263,6 +265,21 @@ async fn an_invited_human_adds_their_own_machines_with_a_pin() {
     copy(&c, "between mine").await;
     until_text(&d, "between mine").await;
     assert!(!texts(&a).await.contains(&"between mine".into()));
+
+    // They have no password that would show who sets a first PIN, so it must not
+    // open another machine.
+    let set = |current: Option<&str>, new: Option<&str>| Request::SetPin {
+        current: current.map(|text| Secret(text.into())),
+        new: new.map(|text| Secret(text.into())),
+        password: None,
+    };
+    c.ask(set(Some("2222"), None)).await.unwrap();
+    d.until("no PIN", |status| !status.pin_set).await;
+    let first = set(None, Some("3333"));
+    assert_eq!(d.code(first.clone()).await, "pin.several_machines");
+    let machine = "delta".parse().unwrap();
+    c.ask(Request::RemoveMachine { machine }).await.unwrap();
+    c.ask(first).await.unwrap();
 }
 
 #[tokio::test(flavor = "multi_thread")]

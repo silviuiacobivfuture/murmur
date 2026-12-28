@@ -28,8 +28,7 @@ pub enum Request {
         session: Label,
         machine: Label,
         password: Secret,
-        /// Although this machine is in one already. The connection is about the
-        /// new one afterwards.
+        /// Also if it is in one already. The connection is then about the new one.
         #[serde(default)]
         another: bool,
     },
@@ -54,8 +53,7 @@ pub enum Request {
         #[serde(default)]
         another: bool,
     },
-    /// Makes a code with which another Human joins, or another machine of one who
-    /// was invited. Answered by `Reply::Invited`.
+    /// Makes a code for another Human, or for one more machine of an invited one.
     Invite {
         /// What to call the Human. `None` is for a machine of the same one.
         human: Option<Label>,
@@ -76,8 +74,7 @@ pub enum Request {
         machine: Label,
         /// As in `CreateSession`.
         another: bool,
-        /// The Human knows that the invitation makes this a machine of whoever
-        /// made it. One that does so is refused without this.
+        /// The Human knows that this makes it a machine of whoever invited it.
         #[serde(default)]
         own: bool,
     },
@@ -92,15 +89,19 @@ pub enum Request {
     /// Changes the password for future joins.
     ChangePassword {
         password: Secret,
+        /// Without it, or a PIN, the new one does not show that the Human asks.
+        #[serde(default)]
+        current: Option<Secret>,
     },
-    /// Sets, changes or removes the PIN that protects the Human's own actions,
-    /// for the whole session. Needs the current one, if there is one.
+    /// Sets, changes or removes the session's PIN, with the current one if any.
     SetPin {
         current: Option<Secret>,
         new: Option<Secret>,
+        /// Needed for the first PIN. An invited Human has none.
+        #[serde(default)]
+        password: Option<Secret>,
     },
-    /// Replaces or removes a forgotten PIN. The session password shows that
-    /// the Human asks.
+    /// Replaces or removes a forgotten PIN.
     ResetPin {
         password: Secret,
         new: Option<Secret>,

@@ -7,19 +7,22 @@
 //! agent that runs commands can therefore pose as another local agent, but not
 //! as the Human.
 
-use murmur_engine::Engine;
+use murmur_engine::{Engine, EngineError};
 use murmur_pair::{Attempts, PairError, Verifier, check_pin, hash_pin};
 use murmur_proto::{DialogReply, Request, Secret, Sender, decode, encode};
 
 use crate::{
     DaemonError,
     hub::{Hub, now},
+    join,
     shared::{self, PASSWORD, PIN, Stamped},
 };
 
 /// Limiters are stored, so that restarting the daemon does not reset them.
 const PIN_ATTEMPTS: &str = "pin_attempts";
 const RESET_ATTEMPTS: &str = "reset_attempts";
+/// When the password was changed here by somebody who did not show the old one.
+const UNPROVEN: &str = "password_unproven";
 
 /// When the PIN last changed, and its hash if there is one.
 pub(crate) type StoredPin = Stamped<Option<Vec<u8>>>;
@@ -167,23 +170,106 @@ async fn store_new(hub: &Hub, new: Option<Secret>) -> Result<(), DaemonError> {
     shared::change_here(hub, PIN, hash)
 }
 
-pub(crate) async fn set_pin(
+/// Changes the PIN or the password.
+pub(crate) async fn change(hub: &Hub, request: Request) -> Result<(), DaemonError> {
+    match request {
+        Request::ChangePassword { password, current } => {
+            change_password(hub, current, password).await
+        }
+        Request::SetPin {
+            current,
+            new,
+            password,
+        } => set_pin(hub, current, new, password).await,
+        Request::ResetPin { password, new } => reset_pin(hub, password, new).await,
+        // `requests` names those that come here.
+        _ => Err(EngineError::Internal.into()),
+    }
+}
+
+async fn set_pin(
     hub: &Hub,
     current: Option<Secret>,
     new: Option<Secret>,
+    password: Option<Secret>,
 ) -> Result<(), DaemonError> {
-    unlock(hub, current).await?;
+    let before = unlock(hub, current).await?;
+    if before.1.is_none() && new.is_some() {
+        prove_human(hub, password).await?;
+    }
     store_new(hub, new).await
+}
+
+/// Before the first PIN. Any program can ask for one, and could then do all that
+/// needs a PIN, on every machine of the session.
+async fn prove_human(hub: &Hub, password: Option<Secret>) -> Result<(), DaemonError> {
+    let (is_owner, is_alone) = hub.with(|active| {
+        let engine = &active.engine;
+        let machines = engine.machines().into_iter();
+        let own = machines.filter(|(id, _)| engine.is_same_human(*id));
+        let is_owner = shared::load::<Vec<u8>>(engine, PASSWORD)?.is_some();
+        Ok::<_, DaemonError>((is_owner, own.count() <= 1))
+    })?;
+    // An invited Human knows no password of the session. With one machine there is
+    // no other one that the PIN would open.
+    if !is_owner {
+        return is_alone.then_some(()).ok_or(DaemonError::NothingToProve);
+    }
+    prove(hub, password.ok_or(DaemonError::PasswordNeeded)?).await
+}
+
+/// Shows with the password that the Human asks.
+async fn prove(hub: &Hub, password: Secret) -> Result<(), DaemonError> {
+    if is_unproven(hub)? {
+        return Err(DaemonError::PasswordReplaced);
+    }
+    check_password(hub, password).await
+}
+
+/// Whether the password of now is one that anybody could have chosen here.
+fn is_unproven(hub: &Hub) -> Result<bool, DaemonError> {
+    hub.with(|active| {
+        let changed = shared::load::<Vec<u8>>(&active.engine, PASSWORD)?;
+        let unproven = shared::load::<u64>(&active.engine, UNPROVEN)?;
+        Ok::<_, DaemonError>(
+            unproven.is_some_and(|(_, at)| changed.is_some_and(|(changed, _)| changed == at)),
+        )
+    })
+}
+
+/// Changes the password. Without a PIN, somebody who forgot the old one can do it
+/// too, and so can a program. Its new one is then good for joining, and not for the
+/// first PIN.
+async fn change_password(
+    hub: &Hub,
+    current: Option<Secret>,
+    new: Secret,
+) -> Result<(), DaemonError> {
+    // `check` asked for the PIN, if there is one.
+    let has_pin = hub.with(|active| stored_pin(&active.engine))?.1.is_some();
+    let is_proven = match current {
+        _ if has_pin => true,
+        Some(current) => {
+            check_password(hub, current).await?;
+            !is_unproven(hub)?
+        }
+        None => false,
+    };
+    join::change_password(hub, new).await?;
+    if is_proven {
+        return Ok(());
+    }
+    hub.with(|active| {
+        let changed = shared::load::<Vec<u8>>(&active.engine, PASSWORD)?;
+        let changed = changed.map_or(0, |(changed, _)| changed);
+        shared::save_here(&active.engine, UNPROVEN, &changed)
+    })
 }
 
 /// For a forgotten PIN. The session password is a stronger secret, which only
 /// the Human knows.
-pub(crate) async fn reset_pin(
-    hub: &Hub,
-    password: Secret,
-    new: Option<Secret>,
-) -> Result<(), DaemonError> {
-    check_password(hub, password).await?;
+async fn reset_pin(hub: &Hub, password: Secret, new: Option<Secret>) -> Result<(), DaemonError> {
+    prove(hub, password).await?;
     keep(hub, PIN_ATTEMPTS, &Attempts::default())?;
     store_new(hub, new).await
 }

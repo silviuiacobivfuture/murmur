@@ -56,7 +56,7 @@ impl Control {
                 Ok(()) => (Ok(Reply::Done), Some(true)),
                 Err(error) => (Err(error), None),
             },
-            Request::SetPin { current, new } => {
+            Request::SetPin { current, new, .. } => {
                 self.set_pin(request, current.as_ref(), new.as_ref()).await
             }
             Request::AcceptInvitation { .. } => (self.target.enter(request).await, None),

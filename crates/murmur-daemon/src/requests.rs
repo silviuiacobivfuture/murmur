@@ -119,16 +119,10 @@ pub(crate) async fn handle(
             hub.update(|engine| engine.remove_human(&human, now()))?;
             Reply::Done
         }
-        Request::ChangePassword { password } => {
-            join::change_password(hub, password).await?;
-            Reply::Done
-        }
-        Request::SetPin { current, new } => {
-            guard::set_pin(hub, current, new).await?;
-            Reply::Done
-        }
-        Request::ResetPin { password, new } => {
-            guard::reset_pin(hub, password, new).await?;
+        secret @ (Request::ChangePassword { .. }
+        | Request::SetPin { .. }
+        | Request::ResetPin { .. }) => {
+            guard::change(hub, secret).await?;
             Reply::Done
         }
         Request::RemoveMachine { machine } => {
