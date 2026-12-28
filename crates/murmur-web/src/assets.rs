@@ -5,6 +5,7 @@ use std::{collections::BTreeMap, sync::LazyLock};
 use hyper::HeaderMap;
 
 use crate::{
+    herdr,
     respond::{Response, bytes, cached},
     squeeze::Lasting,
 };
@@ -37,6 +38,7 @@ const SCRIPT: &str = concat!(
     include_str!("../page/kit/menu.js"),
     include_str!("../page/kit/tip.js"),
     include_str!("../page/keys.js"),
+    include_str!("../page/layout.js"),
     include_str!("../page/shell.js"),
     include_str!("../page/unpaired.js"),
     include_str!("../page/views/overview.js"),
@@ -97,7 +99,7 @@ const FONT: &[u8] = include_bytes!("../page/sans.woff");
 /// are left out, so no text of the page is touched.
 static SERVED: LazyLock<String> = LazyLock::new(|| without_comments(SCRIPT));
 
-fn without_comments(script: &str) -> String {
+pub(crate) fn without_comments(script: &str) -> String {
     let is_kept = |line: &&str| !line.starts_with("//") || line.contains("License");
     let lines = script.split_inclusive('\n');
     lines
@@ -107,9 +109,11 @@ fn without_comments(script: &str) -> String {
 }
 
 /// The styles, made smaller in the same way.
-static SERVED_STYLE: LazyLock<String> = LazyLock::new(|| {
+static SERVED_STYLE: LazyLock<String> = LazyLock::new(|| without_style_comments(STYLE));
+
+pub(crate) fn without_style_comments(style: &str) -> String {
     let mut kept = String::new();
-    let mut rest = STYLE;
+    let mut rest = style;
     while let Some((before, after)) = rest.split_once("/*") {
         kept.push_str(before);
         rest = after.split_once("*/").map_or("", |(_, after)| after);
@@ -120,12 +124,16 @@ static SERVED_STYLE: LazyLock<String> = LazyLock::new(|| {
         .filter(|line| !line.is_empty())
         .collect::<Vec<_>>()
         .join("\n")
-});
+}
 
 /// Compressed once, when a page is opened for the first time.
 static LASTING: LazyLock<BTreeMap<&str, Lasting>> = LazyLock::new(|| {
     let page = [
         ("/", include_bytes!("../page/index.html").as_slice()),
+        // The same page. Its script sees the address and shows the other layout.
+        ("/herdr", include_bytes!("../page/index.html").as_slice()),
+        ("/herdr.js", herdr::SERVED.as_bytes()),
+        ("/herdr.css", herdr::SERVED_STYLE.as_bytes()),
         ("/page.js", SERVED.as_bytes()),
         ("/page.css", SERVED_STYLE.as_bytes()),
         ("/sans.woff", FONT),
@@ -150,10 +158,12 @@ pub(crate) fn find(path: &str, asked: &HeaderMap) -> Option<Response> {
 
 fn whole(path: &str) -> Option<Response> {
     Some(match path {
-        "/" => bytes(
+        "/" | "/herdr" => bytes(
             "text/html; charset=utf-8",
             include_str!("../page/index.html"),
         ),
+        "/herdr.js" => bytes("text/javascript; charset=utf-8", herdr::SERVED.as_str()),
+        "/herdr.css" => bytes("text/css; charset=utf-8", herdr::SERVED_STYLE.as_str()),
         "/page.js" => bytes("text/javascript; charset=utf-8", SERVED.as_str()),
         "/page.css" => bytes("text/css; charset=utf-8", SERVED_STYLE.as_str()),
         "/sans.woff" => cached(bytes("font/woff", FONT)),
@@ -226,7 +236,9 @@ mod tests {
     #[test]
     fn every_page_file_is_served() {
         let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("page");
-        for path in files(&folder) {
+        // The other layout has a list of its own.
+        let is_page = |path: &PathBuf| !path.starts_with(folder.join("herdr"));
+        for path in files(&folder).into_iter().filter(is_page) {
             let kind = path.extension().and_then(|kind| kind.to_str());
             let text = std::fs::read_to_string(&path).unwrap_or_default();
             match kind {

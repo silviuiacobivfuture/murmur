@@ -1,0 +1,95 @@
+/* The panes, and the work of an agent as a terminal would show it. */
+
+.hd-area { position: relative; flex: 1; min-height: 0; overflow: hidden; }
+.hd-pane { position: absolute; padding: 1px; container-type: inline-size; }
+.hd-inside { position: relative; display: flex; flex-direction: column; height: 100%; min-width: 0; padding: 4px 0 0; }
+.framed .hd-inside { padding-top: 10px; outline: 1px solid var(--border); outline-offset: -3px; padding-left: 4px; padding-right: 4px; padding-bottom: 4px; }
+.framed.focused .hd-inside { outline: 2px solid var(--accent); }
+.hd-pane-title { position: absolute; top: -7px; left: 1.5ch; max-width: calc(100% - 4ch); padding: 0 1ch; background: var(--page); color: var(--faint); }
+.focused .hd-pane-title { color: var(--accent); }
+.framed .hd-inside { margin-top: 5px; height: calc(100% - 5px); }
+.hd-border { position: absolute; z-index: 1; touch-action: none; }
+.hd-border.right { width: 9px; margin-left: -4.5px; cursor: col-resize; }
+.hd-border.down { height: 9px; margin-top: -2px; cursor: row-resize; }
+@media (hover: hover) { .hd-border:hover { background: color-mix(in srgb, var(--accent) 35%, transparent); } }
+@media (pointer: coarse) {
+  .hd-border.right { width: 24px; margin-left: -12px; }
+  .hd-border.down { height: 24px; margin-top: -12px; }
+}
+.hd-pane.target .hd-inside { background: var(--chosen); }
+
+.hd-feed-box { position: relative; flex: 1 1 0; display: flex; min-height: 0; }
+.hd-feed { flex: 1; display: flex; flex-direction: column; gap: 10px; padding: 2px 1ch 8px; overflow-anchor: none; }
+.hd-feed > * { flex: none; }
+.hd-feed > .empty { flex: 1 0 auto; padding-top: 12px; }
+.hd-feed > .empty > .icon { display: none; }
+.hd-gone { justify-content: center; flex-wrap: wrap; }
+.hd-fresh { position: absolute; right: 2ch; bottom: 4px; min-height: 24px; padding: 0 1ch; background: var(--accent); color: var(--on-accent); }
+.hd-runs { color: var(--warn); }
+
+/* Said by the agent itself: no name, since the whole pane is its own. */
+.hd-feed .message { gap: 0; padding: 0 0 0 2ch; border-radius: 0; background: none; }
+.hd-feed .bar { display: none; }
+.hd-feed .said-by { min-height: 20px; }
+.hd-feed .said-by .icon { display: none; }
+.hd-feed .message:has(> .bar:is(.agent, .human)) > .said-by { position: absolute; width: 1px; height: 1px; min-height: 0; overflow: hidden; clip-path: inset(50%); }
+/* Written by the Human: a band over the whole width. Nothing an agent writes looks so. */
+.hd-feed .message.mine { background: var(--band); color: var(--text); }
+.hd-feed .message.mine::before { content: "❯"; position: absolute; left: 0; color: var(--faint); }
+.hd-feed .message:has(> .bar:is(.peer, .guest)) { border-left: 2px solid var(--peer); padding-left: calc(2ch - 2px); }
+
+.hd-feed .fold-line { min-height: 20px; padding: 0; gap: 1ch; border-radius: 0; color: var(--soft); }
+.hd-feed .fold-line > .icon { display: none; }
+.hd-feed .caret { width: 1ch; height: auto; margin: 0; border: 0; transform: none; }
+.hd-feed .caret::before { content: "▸"; color: var(--faint); }
+.hd-feed .open > .fold-line > .caret::before { content: "▾"; }
+.hd-feed .fold-body { margin: 0 0 4px .5ch; padding: 0 0 0 1.5ch; }
+.hd-feed .subagent > .fold-line .medium { color: var(--teal); }
+.hd-feed .subagent > .fold-body { border-left-color: var(--teal); }
+.hd-feed .track { gap: 6px; }
+.hd-feed .entry-text pre { max-height: 300px; padding: 2px 1ch; }
+.hd-feed .failed-notice { padding: 0 0 0 2ch; border-radius: 0; }
+
+/* It scrolls as a whole, so what is asked is passed before the buttons come. */
+.hd-asked { flex: 0 1 auto; max-height: 78%; margin: 0 1ch; border-top: 1px solid var(--warn); }
+.hd-asked.settling { pointer-events: none; }
+.hd-asked .card { margin: 0; padding: 8px 0; gap: 8px; border: 0; }
+.hd-asked > div + div { border-top: 1px solid var(--edge); }
+.hd-asked .said { max-height: none; margin: 0; padding: 4px 1ch; }
+.hd-asked .outcome { grid-template-columns: minmax(0, 1fr); }
+.hd-asked .party > .grow { flex-wrap: wrap; gap: 0 1ch; }
+.hd-asked .party .cut { white-space: normal; overflow-wrap: anywhere; }
+.hd-asked .line:has(> .field) { flex-wrap: wrap; }
+.hd-asked .line > .field { flex: 1 1 20ch; }
+
+.hd-pane .composer { display: grid; grid-template-columns: 1ch minmax(0, 1fr) auto auto; align-items: start; gap: 0 1ch; margin: 0; padding: 4px 1ch; border-width: 1px 0; box-shadow: none; }
+.hd-pane .composer::before { content: "❯"; color: var(--faint); }
+.hd-pane .composer:focus-within { border-color: var(--soft); }
+.hd-pane .composer:focus-within::before { color: var(--accent); }
+.hd-pane .composer > * { grid-column: 1 / -1; }
+.hd-pane .composer textarea { grid-area: 1 / 2; min-height: 20px; line-height: 20px; }
+/* Only its icon is seen. */
+.hd-pane .composer .actions > .button:first-child .cut { position: absolute; clip-path: inset(50%); }
+/* The buttons are on the line of the text, and what they mean is below it. */
+.hd-pane .composer > .actions { display: contents; }
+.hd-pane .composer .actions > .button { grid-area: 1 / 4; height: 20px; border: 0; background: none; color: var(--accent); }
+.hd-pane .composer .actions > .button:first-child { grid-column: 3; color: var(--faint); }
+.hd-pane .composer .actions > .grow { grid-column: 2 / -1; }
+.hd-pane .composer:has(textarea:placeholder-shown):not(:has(.states)) :is(.permission, .actions > .grow, .actions > .button:last-child) { display: none; }
+.hd-foot { flex: none; display: flex; align-items: center; padding: 0 0 0 1ch; color: var(--faint); }
+.folder { color: var(--purple); }
+.who { color: var(--accent); }
+.hd-choose .hd-row { min-height: 24px; align-items: center; }
+.hd-choose .hd-row:focus { background: var(--chosen); outline: 1px solid var(--accent); }
+.hd-choose { gap: 2px; }
+
+@container (max-width: 420px) {
+  .hd-feed .fold-line > .faint, .folder, .folder + .dim { display: none; }
+  .hd-pane textarea::placeholder { white-space: nowrap; }
+}
+@media (pointer: coarse), (max-width: 599.98px) {
+  .hd-feed .fold-line { min-height: 44px; }
+  .hd-choose .hd-row { min-height: 44px; }
+  .hd-pane .composer { align-items: center; }
+  .hd-pane .composer .actions > .button { height: 44px; }
+}

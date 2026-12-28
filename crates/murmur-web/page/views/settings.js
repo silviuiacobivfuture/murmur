@@ -168,6 +168,7 @@ function pageSettings() {
       applyTheme();
       draw();
     })),
+    layoutChoice(),
     divider(),
     h('div', { class: 'line tall-line' }, word('Save files to', 'medium'), word("Your browser's download folder", 'soft')));
 }

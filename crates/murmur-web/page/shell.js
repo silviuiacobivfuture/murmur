@@ -10,6 +10,7 @@ const isPhone = () => innerWidth < PHONE;
 const viewWidth = () => innerWidth - (isPhone() ? 18 : (isNarrow() ? 56 : 196) + 26);
 
 function openView(name) {
+  if (layout.isOpen) setLayout('murmur');
   const view = viewCalled(name);
   if (state.view !== view) trail.push(state.view);
   trail.splice(0, trail.length - 20);
@@ -33,6 +34,7 @@ function openTab(view) {
 
 // Opens an agent: its work, or the messages with it if it has left.
 function openAgent(who) {
+  if (openInLayout(who)) return;
   if (!state.status) {
     openView('Agents');
     here.opening = who;

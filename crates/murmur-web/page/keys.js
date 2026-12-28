@@ -16,7 +16,7 @@ function onKey(event) {
     return;
   }
   // Dialogs have their own keys, but the browser's must not act behind them.
-  const used = state.overlay ? overlayKey(event) : pageKey(event);
+  const used = state.overlay ? overlayKey(event) : (layout.isOpen ? layoutKey(event) : pageKey(event));
   if (used) event.preventDefault();
 }
 
