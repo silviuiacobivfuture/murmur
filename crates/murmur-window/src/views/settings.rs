@@ -46,7 +46,7 @@ const PARTS: [(&str, &str, Contents); 11] = [
             for machine in &status.machines {
                 let guess = 90.0 + 57.0 * (1 + machine.agents.len()) as f32;
                 kit::lazily(ui, ("machine", machine.id), guess, |ui| {
-                    kit::card(ui, |ui| super::machines::card(app, ui, machine));
+                    kit::card_of_rows(ui, |ui| super::machines::card(app, ui, machine));
                 });
             }
         },
@@ -122,7 +122,7 @@ fn part(ui: &mut Ui, index: usize, title: &str, about: &str, contents: impl FnOn
     let drawn = ui.scope(|ui| {
         ui.spacing_mut().item_spacing.y = 12.0;
         if !is_wide {
-            label(ui);
+            ui.scope(label);
             contents(ui);
             return;
         }

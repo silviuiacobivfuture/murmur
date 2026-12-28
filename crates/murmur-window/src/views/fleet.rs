@@ -55,7 +55,7 @@ pub fn version(ui: &mut Ui, machine: &MachineInfo) {
 /// One button for the whole session.
 pub fn update_all(app: &mut App, ui: &mut Ui, status: &Status) {
     const ABOUT: &str = "Installs the newest signed release. Agents keep running.";
-    let narrow = theme::is_narrow(ui.ctx());
+    let narrow = ui.available_width() < super::machines::NARROW;
     kit::controls(ui, |ui| {
         let mut own = status.machines.iter().filter(|m| !m.is_foreign);
         let blocked = own.all(updating);

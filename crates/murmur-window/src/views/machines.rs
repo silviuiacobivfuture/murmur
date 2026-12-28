@@ -18,7 +18,8 @@ use crate::{
     theme::{self, Tone},
 };
 
-const NARROW: f32 = 560.0;
+pub const NARROW: f32 = 560.0;
+const MIDDLE: f32 = 640.0;
 /// How wide the menu for a policy is.
 const POLICY: f32 = 150.0;
 
@@ -60,7 +61,10 @@ fn rename_button(app: &mut App, ui: &mut Ui, machine: &MachineInfo) {
 pub fn card(app: &mut App, ui: &mut Ui, machine: &MachineInfo) {
     // On a small window the buttons would leave no room for the name.
     let narrow = ui.available_width() < NARROW;
-    kit::controls(ui, |ui| {
+    // On a middle one there is none for the version beside it.
+    let below = !narrow && ui.available_width() < MIDDLE;
+    let height = if below { 48.0 } else { theme::control(ui) };
+    kit::line(ui, height, |ui| {
         let glyph = if machine.is_this {
             icons::DESKTOP
         } else {
@@ -71,7 +75,7 @@ pub fn card(app: &mut App, ui: &mut Ui, machine: &MachineInfo) {
             if !narrow {
                 machine_buttons(app, ui, machine, false);
             }
-            ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
+            let name = |ui: &mut Ui| {
                 kit::heading(ui, machine.name.as_str());
                 people::badge(ui, machine);
                 let place = match (machine.is_this, machine.online) {
@@ -81,6 +85,17 @@ pub fn card(app: &mut App, ui: &mut Ui, machine: &MachineInfo) {
                     (_, false) => "Offline. Changes apply when it is back",
                 };
                 kit::faint(ui, place);
+            };
+            if below {
+                ui.with_layout(Layout::top_down(Align::Min), |ui| {
+                    ui.spacing_mut().item_spacing.y = 4.0;
+                    kit::line(ui, 24.0, name);
+                    super::fleet::version(ui, machine);
+                });
+                return;
+            }
+            ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
+                name(ui);
                 super::fleet::version(ui, machine);
             });
         });
@@ -114,7 +129,7 @@ pub fn card(app: &mut App, ui: &mut Ui, machine: &MachineInfo) {
     for agent in &machine.agents {
         kit::divider(ui);
         // The lines are taller than what is in them.
-        let less = if narrow { 0.0 } else { -4.0 };
+        let less = if narrow { 0.0 } else { -5.0 };
         ui.add_space(less);
         let guess = if narrow { 100.0 } else { 40.0 };
         kit::lazily(ui, &agent.name, guess, |ui| {
