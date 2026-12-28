@@ -1,6 +1,6 @@
 //! The page, compiled into the binary.
 
-use std::{collections::BTreeMap, sync::LazyLock};
+use std::sync::LazyLock;
 
 use hyper::{
     HeaderMap,
@@ -164,27 +164,41 @@ static INDEX: LazyLock<String> = LazyLock::new(|| {
 /// an old version replaces itself (`checkVersion` in `net.js`).
 const KEPT: HeaderValue = HeaderValue::from_static("private, max-age=31536000");
 
-/// Compressed once, when a page is opened for the first time.
-static LASTING: LazyLock<BTreeMap<&str, Lasting>> = LazyLock::new(|| {
-    let page = [
-        ("/", INDEX.as_bytes()),
-        // The same page. Its script sees the address and shows the other layout.
-        ("/herdr", INDEX.as_bytes()),
-        ("/herdr.js", herdr::SERVED.as_bytes()),
-        ("/herdr.css", herdr::SERVED_STYLE.as_bytes()),
-        ("/page.js", SERVED.as_bytes()),
-        ("/page.css", SERVED_STYLE.as_bytes()),
-        ("/sans.woff", FONT),
-        ("/icon.svg", include_bytes!("../page/icon.svg").as_slice()),
-        ("/icon.png", include_bytes!("../page/icon.png")),
-        (
-            "/manifest.webmanifest",
-            include_bytes!("../page/manifest.webmanifest"),
-        ),
-    ];
-    page.map(|(path, content)| (path, Lasting::new(content)))
-        .into()
-});
+type Part = LazyLock<Lasting>;
+
+/// Each is compressed once, when it is first asked for. Together they take so
+/// long that the first page after a start would open noticeably later.
+static LASTING: [(&str, Part); 10] = [
+    ("/", Part::new(|| Lasting::new(INDEX.as_bytes()))),
+    // The same page. Its script sees the address and shows the other layout.
+    ("/herdr", Part::new(|| Lasting::new(INDEX.as_bytes()))),
+    (
+        "/herdr.js",
+        Part::new(|| Lasting::new(herdr::SERVED.as_bytes())),
+    ),
+    (
+        "/herdr.css",
+        Part::new(|| Lasting::new(herdr::SERVED_STYLE.as_bytes())),
+    ),
+    ("/page.js", Part::new(|| Lasting::new(SERVED.as_bytes()))),
+    (
+        "/page.css",
+        Part::new(|| Lasting::new(SERVED_STYLE.as_bytes())),
+    ),
+    ("/sans.woff", Part::new(|| Lasting::packed(FONT))),
+    (
+        "/icon.svg",
+        Part::new(|| Lasting::new(include_bytes!("../page/icon.svg"))),
+    ),
+    (
+        "/icon.png",
+        Part::new(|| Lasting::packed(include_bytes!("../page/icon.png"))),
+    ),
+    (
+        "/manifest.webmanifest",
+        Part::new(|| Lasting::new(include_bytes!("../page/manifest.webmanifest"))),
+    ),
+];
 
 /// The answer to a request for a file of the page.
 pub(crate) fn answer(parts: &Parts) -> Option<Response> {
@@ -199,8 +213,8 @@ pub(crate) fn answer(parts: &Parts) -> Option<Response> {
 
 pub(crate) fn find(path: &str, asked: &HeaderMap) -> Option<Response> {
     let response = whole(path)?;
-    Some(match LASTING.get(path) {
-        Some(lasting) => lasting.prepare(asked, response),
+    Some(match LASTING.iter().find(|(name, _)| *name == path) {
+        Some((_, lasting)) => lasting.prepare(asked, response),
         None => response,
     })
 }
@@ -277,6 +291,18 @@ mod tests {
                 assert!(!text.contains(banned), "{}: {banned}", path.display());
             }
         }
+    }
+
+    #[test]
+    fn a_file_is_only_prepared_when_it_is_asked_for() {
+        // Other tests of this process ask for no file of the page.
+        let ready = |path: &str| {
+            let part = LASTING.iter().find(|(name, _)| *name == path).unwrap();
+            LazyLock::get(&part.1).is_some()
+        };
+        find("/", &HeaderMap::new()).unwrap();
+        assert!(ready("/"));
+        assert!(!ready("/page.js") && !ready("/herdr.js") && !ready("/sans.woff"));
     }
 
     #[test]

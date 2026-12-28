@@ -64,10 +64,18 @@ pub(crate) struct Lasting {
 
 impl Lasting {
     pub(crate) fn new(content: &[u8]) -> Self {
-        let tag = format!("\"{}\"", &blake3::hash(content).to_hex()[..16]);
         let small = gzip(content, Compression::best());
         Self {
             small: small.filter(|small| small.len() < content.len()),
+            ..Self::packed(content)
+        }
+    }
+
+    /// For content that is compressed already.
+    pub(crate) fn packed(content: &[u8]) -> Self {
+        let tag = format!("\"{}\"", &blake3::hash(content).to_hex()[..16]);
+        Self {
+            small: None,
             tag: HeaderValue::from_str(&tag).ok(),
         }
     }
