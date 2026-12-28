@@ -74,7 +74,7 @@ function agentRow(machine, agent) {
     h('span', { class: 'lines grow' },
       word(title, 'medium'), faint(`${to}${whose}`),
       h('span', { class: 'line doing' },
-        h('span', { class: `small medium ${mark.tone}` }, `${mark.word} for ${span(agent.since)}`),
+        h('span', { class: `small medium ${mark.tone}` }, lasting(mark.word, agent.since)),
         word(`· ${activity}`, 'small soft')),
       running.length > 0 && word(`Subagents: ${subagentSummary(running)}`, 'small accent')),
     isOrchestrator(to) && orchestratorBadge(),

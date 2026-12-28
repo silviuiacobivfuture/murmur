@@ -44,6 +44,9 @@ function span(since) {
   return `${Math.floor(elapsed / HOUR)} h${minutes ? ` ${minutes} min` : ''}`;
 }
 
+// 0 means that murmur was not there when it began.
+const lasting = (word, since) => (since ? `${word} for ${span(since)}` : word);
+
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const two = (number) => String(number).padStart(2, '0');

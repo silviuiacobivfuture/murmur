@@ -132,7 +132,11 @@ impl Look {
         time.strftime(format).to_string()
     }
 
+    /// Empty for 0, which means that murmur was not there when it began.
     pub fn since(&self, millis: u64) -> String {
+        if millis == 0 {
+            return String::new();
+        }
         duration(self.now.saturating_sub(millis) / 1000)
     }
 }
@@ -194,6 +198,13 @@ mod tests {
             now: 1_798_034_400_000,
             zone: TimeZone::UTC,
         }
+    }
+
+    #[test]
+    fn an_unknown_beginning_is_not_1970() {
+        let look = look(false);
+        assert_eq!(look.since(0), "");
+        assert_eq!(look.since(look.now - 90_000), "1m");
     }
 
     #[test]

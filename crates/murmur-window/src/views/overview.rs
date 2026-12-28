@@ -161,7 +161,7 @@ fn agent_row(app: &mut App, ui: &mut Ui, machine: &MachineInfo, agent: &AgentInf
         bleed: 10.0,
         name: &name,
     };
-    let lasting = text::span(agent.since, text::now());
+    let doing = text::lasting(state.word, agent.since, text::now());
     let activity = match text::one_line(&agent.activity, 200) {
         activity if activity.is_empty() => match agent.status {
             AgentStatus::Working => "Working".to_owned(),
@@ -190,7 +190,6 @@ fn agent_row(app: &mut App, ui: &mut Ui, machine: &MachineInfo, agent: &AgentInf
                 ui.horizontal(|ui| {
                     ui.spacing_mut().item_spacing.x = 5.0;
                     let small = theme::regular(theme::SMALL);
-                    let doing = format!("{} for {lasting}", state.word);
                     kit::text(ui, doing, theme::medium(theme::SMALL), Some(state.tone));
                     kit::text(ui, format!("· {activity}"), small, Some(Tone::Plain));
                 });

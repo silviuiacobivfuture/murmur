@@ -129,7 +129,7 @@ something named in the notes.
 | 94 | The person who owns the session is called Human everywhere: for agents, on screens, in commands and in the documentation | Done | Asked on 2026-12-25. `user` still works, for older machines and saved history. In 0.1.4 |
 | 95 | Setup on a Mac: the background service could not read the Tailscale app, and setup went on to create a second session | Done | Reported from a real Mac on 2026-12-25. The app is now told to act as a command, and after a failed search setup asks first, with no as the default. Tested with a stand-in, not yet on a real Mac. In 0.1.5 |
 | 96 | A phone removed at the very start of its upload could leave an empty file on the computer until the next start | Done | Found by a macOS test on 2026-12-25. The phone lost its access all the same. In 0.1.5 |
-| 97 | Two Macs on one network do not find each other, and typing addresses is no solution | In progress | Reported on 2026-12-25; the cause is not proven yet. In 0.1.6, setup and `murmur doctor` check the firewall of the Mac and offer to let murmur through. Setup names the computers that did not answer, can look again, and joins one that answers without an address. The search waits 5 instead of 3 seconds |
+| 97 | Two Macs on one network do not find each other, and typing addresses is no solution | Done | Confirmed on two real Macs on 2026-12-28, with 0.2.1. Reported on 2026-12-25; the cause was never proven. In 0.1.6, setup and `murmur doctor` check the firewall of the Mac and offer to let murmur through. Setup names the computers that did not answer, can look again, and joins one that answers without an address. The search waits 5 instead of 3 seconds |
 | 98 | One guided command that repairs whatever is broken, and a guide with the exact commands, for people who are not technical | Done | `murmur fix` repairs one thing after the other, goes on with setup if needed, and lists what is left: which computer, and what to type. It notices two separate sessions made by mistake. Guide: `docs/guide/trouble.md` |
 
 ## Several sessions, and other Humans in them
@@ -167,6 +167,23 @@ Asked on 2026-12-26.
 | 125 | Teams with agents of other Humans: the rules enforced, and every step explained | Done | Each screen says what to type, and names the session if a machine is in several. Lists show whose an agent is. A guest who may not add an agent is told what to ask for |
 | 126 | On Windows, murmur restarts while its window or a Claude session is connected, and clients that come together or leave at once stop nobody | Done | Found when the tests with whole daemons ran on Windows for the first time |
 | 127 | A session that was left never comes back, even if murmur stops right after | Done | Found by repeating the tests with whole daemons for 15 minutes on each system |
+| 128 | An agent that was offline before murmur started was shown as offline for 20,815 days | Done | murmur does not know since when, and now says only that it is offline |
+
+## Asked on 2026-12-28
+
+| # | Request | State | Notes |
+|---|---|---|---|
+| 129 | Claude's interactive questions, answered in murmur: several choices, notes, and an answer of one's own | Not started | |
+| 130 | A better layout for working across sessions, above all on phones | Not started | |
+| 131 | The page can be installed as an app (PWA) | Not started | |
+| 132 | Push notifications on desktops and phones (VAPID) | Not started | |
+| 133 | A cookbook with examples in the README | Not started | |
+| 134 | Instructions for the window and the page. Only one machine of each Human, the main one, serves the page, however many sessions there are | Not started | |
+| 135 | A consistent look: better controls, past messages and tool calls that open, files, and every alignment fixed | Not started | |
+| 136 | Each session has its own orchestrator | Not started | 62 is the start of it |
+| 137 | A master orchestrator on the main machine, between the Human and the orchestrators and agents of all sessions | Not started | |
+| 138 | What happens when a machine drops out, comes back, or the main machine is gone, with a list of the properties of each concept | Not started | |
+| 139 | Try out and finish sessions that Humans share | Not started | Built as 99 to 108, not yet tried by two real people |
 
 ## Waiting for a look on real machines
 

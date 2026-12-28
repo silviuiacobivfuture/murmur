@@ -63,6 +63,15 @@ pub fn span(since: u64, now: u64) -> String {
     }
 }
 
+/// A state and how long it has lasted. 0 means that murmur was not there when
+/// it began.
+pub fn lasting(state: &str, since: u64, now: u64) -> String {
+    match since {
+        0 => state.to_owned(),
+        _ => format!("{state} for {}", span(since, now)),
+    }
+}
+
 /// When something happened, relative for today and as a date before that.
 pub fn when(millis: u64, now: u64) -> String {
     match now.saturating_sub(millis) {
@@ -153,6 +162,8 @@ mod tests {
         assert_eq!(span(now - 200 * MINUTE, now), "3 h 20 min");
         assert_eq!(span(now - DAY, now), "1 day");
         assert_eq!(span(now + DAY, now), "under a minute");
+        assert_eq!(lasting("offline", now - DAY, now), "offline for 1 day");
+        assert_eq!(lasting("offline", 0, now), "offline");
         assert_eq!(when(now - 5 * MINUTE, now), "5 min ago");
         assert_eq!(when(u64::MAX, now), "just now");
         assert_eq!(size(999), "999 B");
