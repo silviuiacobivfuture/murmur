@@ -293,6 +293,18 @@ impl Store {
         before: Option<Timestamp>,
         limit: usize,
     ) -> Result<Vec<Shown>, StoreError> {
+        self.timeline_of(before, limit, |_, _| true)
+    }
+
+    /// As `timeline`, with only those that `accept` wants, by author and
+    /// sequence. The others are not even read, so there may be many of them.
+    pub fn timeline_of(
+        &self,
+        before: Option<Timestamp>,
+        limit: usize,
+        accept: impl Fn(MachineId, u64) -> bool,
+    ) -> Result<Vec<Shown>, StoreError> {
+        let is_wanted = |(author, sequence): LogKey| accept(MachineId(author), sequence);
         self.held.with(|database| {
             let transaction = database.begin_read()?;
             let log = transaction.open_table(LOG)?;
@@ -302,6 +314,8 @@ impl Store {
                 None => timeline.iter()?,
             };
             rows.rev()
+                // A failure is wanted as well, or it would be missed.
+                .filter(|row| row.as_ref().map_or(true, |(_, key)| is_wanted(key.value())))
                 .take(limit)
                 .map(|row| {
                     let (time, key) = row?;

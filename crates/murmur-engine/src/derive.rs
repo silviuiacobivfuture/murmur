@@ -7,6 +7,8 @@ use murmur_proto::{EntryId, Event, decode};
 
 use crate::{
     Engine, EngineError,
+    answers::Answers,
+    conversation::Talks,
     dialogs::Dialogs,
     history::{Bucket, History, Weight},
     log::id_of,
@@ -158,6 +160,7 @@ impl Engine {
 
     fn apply(&mut self, id: EntryId, at: Timestamp, event: &Event, received: u64) {
         let moment = (at, id.author, id.sequence);
+        self.talks.learn(id, event);
         match event {
             Event::Message(message) => {
                 let given_up = self.members.is_removed(message.machine);
@@ -211,6 +214,7 @@ impl Engine {
                 }
             }
             Event::Question(_) => self.messages.ask(id),
+            Event::Answer(answer) => self.answers.learn(id, at, answer),
             Event::Orchestrator { machine, agent } => {
                 self.note_unsure(*machine);
                 if self.members.is_owners(id.author) && self.members.is_owners(*machine) {
@@ -241,7 +245,6 @@ impl Engine {
             }
             Event::ClipText(_)
             | Event::ClipFiles(_)
-            | Event::Answer(_)
             | Event::MachineRemoved { .. }
             | Event::MachineOf { .. }
             | Event::PolicySet { .. }
@@ -322,6 +325,8 @@ impl Engine {
         self.dialogs = Dialogs::default();
         self.messages = Messages::reading();
         self.history = History::default();
+        self.talks = Talks::default();
+        self.answers = Answers::default();
         self.read = Some(VersionVector::default());
         let nothing = VersionVector::default();
         let mut left: Vec<_> = self.versions.missing_from(&nothing).collect();
