@@ -36,7 +36,7 @@ pub(crate) use self::{
     around::{Reach, reach},
     claim::{Debt, report},
     picture::home,
-    place::{met_others, nobody, place, serves_page},
+    place::{is_chosen_there, met_others, nobody, place, serves_page},
 };
 use crate::{
     DaemonError, RoleError,

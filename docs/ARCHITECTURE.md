@@ -304,7 +304,10 @@ counts as accepting**, also not when the holder gives a role away.
   machine and for its own side. For an answer from the page, the holder checks
   that the machine that signed it serves the page. To move the main machine, that
   is the holder itself. If the main machine is back while another one stands in
-  and should stay, it is that one, so that a phone is enough here too.
+  and should stay, it is that one, so that a phone is enough here too. To move the
+  home, it is the holder or the main machine that the Human chose. While another one
+  stands in for that, the holder of the home has to accept as well, since any machine
+  could say that it stands in.
 - **When it is over.** Whatever ends a request wins over a late answer, and it
   stays over. This includes those that were open when the holder started or
   slept, and those that arrive a day after they were signed.

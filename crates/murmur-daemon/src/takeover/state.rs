@@ -170,8 +170,16 @@ impl Track {
 /// roles. For the main machine, that is whoever decides, or the one that stands
 /// in for it and would keep the page: the Human may have no other page then, only
 /// a phone. No third machine has a say.
+///
+/// For the home, that is whoever decides, or the main machine that the Human chose.
+/// One that only stands in could have said so itself, while the main machine is off.
+/// If the holder of the home is away as well, it is enough that it has the page.
 pub(super) fn counts(house: &House, hub: &Hub, asked: &Asked, judge: Judge, by: MachineId) -> bool {
-    let is_part = asked.role == Role::Home || by == judge.machine || by == asked.to;
+    let is_part = by == judge.machine
+        || match asked.role {
+            Role::Main => by == asked.to,
+            Role::Home => judge.alone || main_role::is_chosen_there(house),
+        };
     is_part && main_role::serves_page(house, hub, by)
 }
 

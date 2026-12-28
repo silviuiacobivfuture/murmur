@@ -343,3 +343,34 @@ async fn after_a_split_a_main_machine_that_was_off_follows_the_choice() {
     assert_eq!(a.status().await.web, None);
     nothing_asked(&[&a, &b]).await;
 }
+
+/// Whoever stands in for the main machine has the page, and says so itself.
+#[tokio::test(flavor = "multi_thread")]
+async fn while_the_main_machine_is_off_the_home_moves_only_if_it_agrees() {
+    let (mut a, b, c, mut liar) = with_liar().await;
+    a.ask(ask(Role::Home, "beta")).await.unwrap();
+    let id = shown(&b, Role::Home).await.id;
+    a.ask(answer(id, true)).await.unwrap();
+    b.ask(answer(id, true)).await.unwrap();
+    b.until("beta is home", home("beta")).await;
+    let mut there = Liar::instead_of(&c, &b).await;
+    std::mem::swap(&mut liar, &mut there);
+    pretend(&mut liar, None).await;
+    b.until("all are there", all_online(3)).await;
+    a.stop().await;
+    b.until("alpha is off", |s| !all_online(3)(s)).await;
+    // It is believed that it has the page.
+    let acts = |s: &Status| main(s).2.as_deref() == Some("gamma");
+    b.until("gamma stands in", acts).await;
+    let (role, holder, to) = (Role::Home, Raw::id_of(&b), Raw::id_of(&c));
+    let request = liar.claim(Event::RoleAsked { role, holder, to }).await;
+    liar.claim(says(request, false)).await;
+    liar.claim(says(request, true)).await;
+    a_while().await;
+    let open = shown(&b, Role::Home).await;
+    assert!(open.receiver_accepted && !open.holder_accepted);
+    assert!(home("beta")(&b.status().await));
+    // The Human can still agree there.
+    b.ask(answer(request, true)).await.unwrap();
+    b.until("gamma is home", home("gamma")).await;
+}
