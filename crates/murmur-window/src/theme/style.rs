@@ -52,6 +52,13 @@ pub fn fonts() -> FontDefinitions {
         names.extend(fallback.iter().cloned());
         fonts.families.insert(family, names);
     }
+    // Commands and files have the same signs as other text.
+    let mono = fonts.families.entry(FontFamily::Monospace).or_default();
+    for name in std::iter::once("sans".to_owned()).chain(fallback) {
+        if !mono.contains(&name) {
+            mono.push(name);
+        }
+    }
     fonts
 }
 
