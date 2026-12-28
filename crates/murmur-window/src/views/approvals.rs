@@ -1,101 +1,67 @@
-//! Messages that wait for the Human's answer.
+//! Messages that wait for the Human's answer, as Home shows them.
 
-use eframe::egui::{Align, Key, Label, Layout, RichText, ScrollArea, Ui};
-use murmur_proto::{Item, MAX_HOPS, Message};
+use eframe::egui::{Align, Key, Label, Layout, RichText, Ui, text::LayoutJob};
+use murmur_proto::{InboxItem, Item, MAX_HOPS, Message, Waiting};
 
-use super::{
-    questions,
-    waiting::{self, is_answering, writer},
-};
+use super::waiting::{self, is_answering, writer};
 use crate::{
     app::App,
-    icons,
+    icons, inbox,
     kit::{self, Button, Field},
     look, text,
     theme::{self, Palette, Tone},
     threads,
 };
 
-pub fn show(app: &mut App, ui: &mut Ui) {
-    let Some(status) = app.model.status.clone() else {
-        return;
-    };
-    let items = &status.approvals;
-    let about = match items.len() {
-        0 => String::new(),
-        1 => "1 message is waiting for you".into(),
-        count => format!("{count} messages are waiting for you"),
-    };
-    let about = match (status.questions.len(), about.is_empty()) {
-        (0, _) => about,
-        (count, true) => text::plural(count as u64, "question", "questions"),
-        (count, false) => {
-            let asked = text::plural(count as u64, "question", "questions");
-            format!("{about}, and {asked}")
-        }
-    };
-    super::header(ui, "Approvals", &about, |_| {});
-    if items.is_empty() && status.questions.is_empty() {
-        kit::empty(
-            ui,
-            icons::SHIELD_CHECK,
-            "Nothing needs your approval",
-            "Messages between agents wait here if the receiving agent's policy is Ask, whichever \
-             machine it is on, and so do questions from your agents. You can change policies \
-             under Settings.",
-        );
-        return;
-    }
-    let mut answer = None;
-    kit::column(ui, "approvals", theme::WIDEST, |ui| {
-        questions::cards(app, ui, &status.questions);
-        if items.is_empty() {
-            return;
-        }
-        let next = items
-            .iter()
-            .find(|item| !is_answering(app, item))
-            .map(|item| item.id);
-        for item in items {
-            if let Some(message) = threads::message(item) {
-                let mut note = app.talk.notes.remove(&item.id).unwrap_or_default();
-                kit::card(ui, |ui| {
-                    let first = next == Some(item.id);
-                    if let Some(allow) = request(app, ui, item, message, first, &mut note) {
-                        answer = Some((item, message, allow));
-                    }
-                });
-                if !note.is_empty() {
-                    app.talk.notes.insert(item.id, note);
-                }
-                ui.add_space(4.0);
-            }
-        }
-        kit::note(
-            ui,
-            "To stop being asked, set the receiving agent's policy to Auto under Settings. \
-             Messages from your other agents then reach it at once, and can start work \
-             before you have read them.",
-        );
+/// Longer messages are cut until the Human wants to see all of them.
+const LONG: usize = 7;
+const CUT: usize = 6;
+const LINE: usize = 45;
+
+/// The first message that waits for an answer, in any session.
+pub fn next(app: &App) -> Option<InboxItem> {
+    let open = app.inbox.open();
+    let mut open = open.iter().filter(|entry| match &entry.what {
+        Waiting::Approval { item } => !is_answering(app, &entry.session, item),
+        _ => false,
     });
-    let key = |key| {
-        !app.typing
-            && app.overlay.is_none()
-            && ui.input(|i| i.modifiers.is_none() && i.key_pressed(key))
-    };
-    if answer.is_none()
-        && let Some(item) = items.iter().find(|item| !is_answering(app, item))
-        && let Some(message) = threads::message(item)
-        && app.model.is_online()
-    {
-        if key(Key::A) {
-            answer = Some((item, message, true));
-        } else if key(Key::D) {
-            answer = Some((item, message, false));
-        }
+    open.next().cloned()
+}
+
+/// A allows the first message and D denies it.
+pub fn keys(app: &mut App, ui: &Ui) {
+    if app.typing || app.overlay.is_some() || !app.model.is_online() {
+        return;
     }
-    if let Some((item, message, allow)) = answer {
-        waiting::decide(app, item, message, allow);
+    let pressed = |key| ui.input(|i| i.modifiers.is_none() && i.key_pressed(key));
+    let allow = match (pressed(Key::A), pressed(Key::D)) {
+        (true, _) => true,
+        (_, true) => false,
+        _ => return,
+    };
+    if let Some(entry) = next(app)
+        && let Waiting::Approval { item } = &entry.what
+        && let Some(message) = threads::message(item)
+    {
+        waiting::decide(app, &entry.session, item, message, allow);
+    }
+}
+
+pub fn card(app: &mut App, ui: &mut Ui, session: &str, item: &Item, first: bool) {
+    let Some(message) = threads::message(item) else {
+        return;
+    };
+    let key = (session.to_owned(), Some(item.id));
+    let mut note = app.inbox.notes.remove(&key).unwrap_or_default();
+    let answer = kit::card(ui, |ui| {
+        request(app, ui, session, item, message, first, &mut note)
+    });
+    if !note.is_empty() {
+        app.inbox.notes.insert(key, note);
+    }
+    // The card that was here before may have been meant.
+    if let Some(allow) = answer.filter(|_| !app.inbox.is_settling()) {
+        waiting::decide(app, session, item, message, allow);
     }
 }
 
@@ -113,9 +79,53 @@ fn party(ui: &mut Ui, name: &str, title: String, about: &str) {
     });
 }
 
+fn is_long(text: &str) -> bool {
+    let lines = text.split('\n').take(LONG + 1);
+    let lines = lines.map(|line| {
+        line.chars()
+            .take(LINE * LONG + 1)
+            .count()
+            .div_ceil(LINE)
+            .max(1)
+    });
+    lines.sum::<usize>() > LONG
+}
+
+fn said(app: &mut App, ui: &mut Ui, key: &inbox::Key, message: &Message) {
+    let long = is_long(&message.text);
+    let cut = long && !app.home.whole.contains(key);
+    kit::well(ui).inner_margin(12).show(ui, |ui| {
+        ui.set_width(ui.available_width());
+        let body = match text::clean(&message.text) {
+            body if body.trim().is_empty() => "(no text)".into(),
+            body => body,
+        };
+        let color = Palette::of(ui).text;
+        let mut body = LayoutJob::simple(body, theme::regular(theme::BODY), color, f32::INFINITY);
+        if cut {
+            body.wrap.max_rows = CUT;
+        }
+        ui.add(Label::new(body).wrap().selectable(true));
+    });
+    if long {
+        let label = match cut {
+            true => "Show the whole message",
+            false => "Show less",
+        };
+        if ui.add(Button::new(label).small()).clicked() {
+            match cut {
+                true => app.home.whole.insert(key.clone()),
+                false => app.home.whole.remove(key),
+            };
+        }
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
 fn request(
-    app: &App,
+    app: &mut App,
     ui: &mut Ui,
+    session: &str,
     item: &Item,
     message: &Message,
     first: bool,
@@ -123,15 +133,17 @@ fn request(
 ) -> Option<bool> {
     let mut answer = None;
     let now = text::now();
-    let to = app.model.names.receiver(message);
+    let to = app.names_in(session).receiver(message);
     ui.push_id(item.id, |ui| {
         for (name, title, address) in [
             (
                 "From",
-                writer(app, item, message),
-                app.model.names.author(item, message).map(|a| a.to_string()),
+                writer(app, session, item, message),
+                app.names_in(session)
+                    .author(item, message)
+                    .map(|author| author.to_string()),
             ),
-            ("To", app.model.title(&to), Some(to.to_string())),
+            ("To", app.title_in(session, &to), Some(to.to_string())),
         ] {
             if theme::is_small(ui) {
                 let mut about = address.unwrap_or_default();
@@ -173,24 +185,7 @@ fn request(
             });
         }
         ui.add_space(4.0);
-        kit::well(ui).inner_margin(12).show(ui, |ui| {
-            ui.set_width(ui.available_width());
-            // Inside another scrolling area, egui would offer it almost no height.
-            let area = ScrollArea::vertical().max_height(300.0);
-            area.min_scrolled_height(300.0).show(ui, |ui| {
-                ui.set_width(ui.available_width());
-                let color = Palette::of(ui).text;
-                let body = match text::clean(&message.text) {
-                    body if body.trim().is_empty() => "(no text)".into(),
-                    body => body,
-                };
-                ui.add(
-                    Label::new(RichText::new(body).color(color))
-                        .wrap()
-                        .selectable(true),
-                );
-            });
-        });
+        said(app, ui, &(session.to_owned(), Some(item.id)), message);
         for file in &message.attachments {
             ui.horizontal(|ui| {
                 kit::icon(ui, icons::PAPERCLIP, theme::ICON, Tone::Plain);
@@ -211,7 +206,7 @@ fn request(
                 .on_hover_text(text::exact(time));
         }
         ui.add_space(4.0);
-        if let Some(allowed) = app.model.outbox.answer(item.id) {
+        if let Some(allowed) = waiting::given(app, session, item) {
             let word = if allowed { "Allowed" } else { "Denied" };
             let machine = app.model.machine(message.machine);
             let line = match machine.filter(|machine| !machine.online) {
@@ -224,23 +219,13 @@ fn request(
             });
             return;
         }
-        let waiting = is_answering(app, item).then_some("Your answer is on its way");
+        let waiting = is_answering(app, session, item).then_some("Your answer is on its way");
         let blocked = app.model.blocked().or(waiting);
         let hint = "Add a note (optional): why not, or what to do instead";
         Field::new(("note", item.id), hint).show(ui, note);
         kit::controls(ui, |ui| {
-            let allow = Button::new("Allow")
-                .icon(icons::CHECK)
-                .primary()
-                .blocked(blocked);
-            if ui.add(allow).clicked() {
-                answer = Some(true);
-            }
-            let deny = Button::new("Deny").icon(icons::X).danger().blocked(blocked);
-            if ui.add(deny).clicked() {
-                answer = Some(false);
-            }
-            if first {
+            answer = waiting::buttons(ui, blocked);
+            if first && !theme::is_small(ui) {
                 kit::faint(ui, "Press A to allow or D to deny");
             }
         });

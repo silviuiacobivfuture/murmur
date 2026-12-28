@@ -1,52 +1,94 @@
-//! The views of the window and their order in the navigation.
+//! The views of the window and their order in the navigation, as on the page.
 
 use serde::{Deserialize, Serialize};
 
 use crate::icons;
 
+/// The other names are those of earlier versions, which a remembered place can
+/// still have.
 #[derive(Clone, Copy, Default, PartialEq, Eq, Debug, Serialize, Deserialize)]
 pub enum View {
     #[default]
-    Overview,
-    Conversations,
+    #[serde(alias = "Approvals")]
+    Home,
+    #[serde(alias = "Overview")]
+    Agents,
+    #[serde(alias = "Conversations")]
+    Messages,
+    Teams,
     Clipboard,
     Transfers,
-    Teams,
-    Approvals,
     Settings,
+    /// What one agent did. Reached through the agent, not in the navigation.
+    Work,
 }
 
 impl View {
+    /// All that can be opened by themselves.
     pub const ALL: [Self; 7] = [
-        Self::Overview,
-        Self::Conversations,
+        Self::Home,
+        Self::Agents,
+        Self::Messages,
+        Self::Teams,
         Self::Clipboard,
         Self::Transfers,
-        Self::Teams,
-        Self::Approvals,
+        Self::Settings,
+    ];
+    /// Those with a place in the navigation.
+    pub const TABS: [Self; 5] = [
+        Self::Home,
+        Self::Agents,
+        Self::Messages,
+        Self::Clipboard,
         Self::Settings,
     ];
 
     pub fn name(self) -> &'static str {
         match self {
-            Self::Overview => "Overview",
-            Self::Conversations => "Conversations",
+            Self::Home => "Home",
+            Self::Agents => "Agents",
+            Self::Messages => "Messages",
+            Self::Teams => "Teams",
             Self::Clipboard => "Clipboard",
             Self::Transfers => "Transfers",
-            Self::Teams => "Teams",
-            Self::Approvals => "Approvals",
             Self::Settings => "Settings",
+            Self::Work => "Work",
+        }
+    }
+
+    /// What it was called before. Whoever types that still finds it.
+    fn former(self) -> &'static str {
+        match self {
+            Self::Home => "approvals",
+            Self::Agents => "overview",
+            Self::Messages => "conversations",
+            _ => "",
+        }
+    }
+
+    pub fn is_called(self, query: &str) -> bool {
+        self.name().to_lowercase().contains(query)
+            || (!query.is_empty() && self.former().contains(query))
+    }
+
+    /// The place in the navigation that leads to it.
+    pub fn tab(self) -> Self {
+        match self {
+            Self::Work => Self::Agents,
+            Self::Teams => Self::Messages,
+            Self::Transfers => Self::Clipboard,
+            other => other,
         }
     }
 
     pub fn icon(self) -> &'static str {
         match self {
-            Self::Overview => icons::SQUARES_FOUR,
-            Self::Conversations => icons::CHAT_TEXT,
+            Self::Home => icons::HOUSE,
+            Self::Agents | Self::Work => icons::ROBOT,
+            Self::Messages => icons::CHAT_TEXT,
+            Self::Teams => icons::USERS_THREE,
             Self::Clipboard => icons::CLIPBOARD_TEXT,
             Self::Transfers => icons::ARROWS_DOWN_UP,
-            Self::Teams => icons::USERS_THREE,
-            Self::Approvals => icons::SHIELD_CHECK,
             Self::Settings => icons::GEAR,
         }
     }

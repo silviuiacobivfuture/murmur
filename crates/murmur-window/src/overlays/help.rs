@@ -19,7 +19,7 @@ const GROUPS: [Group; 4] = [
     (
         "In this window",
         &[
-            ("Ctrl+1 to Ctrl+7", "Open a view"),
+            ("Ctrl+1 to Ctrl+5", "Open a view"),
             ("Ctrl+Tab", "Next view, with Shift the previous one"),
             ("Ctrl+K", "Go to a view, agent or team"),
             ("Ctrl+N", "New message"),
@@ -35,7 +35,7 @@ const GROUPS: [Group; 4] = [
         ],
     ),
     (
-        "Conversations",
+        "Messages",
         &[
             ("Alt+Up, Alt+Down", "Previous or next conversation"),
             ("Enter", "Send"),
@@ -48,8 +48,11 @@ const GROUPS: [Group; 4] = [
         &[("Up, Down", "Choose an item"), ("Ctrl+C", "Copy it")],
     ),
     (
-        "Approvals",
-        &[("A", "Allow the marked message"), ("D", "Deny it")],
+        "Home",
+        &[
+            ("A", "Allow the first message that waits"),
+            ("D", "Deny it"),
+        ],
     ),
 ];
 

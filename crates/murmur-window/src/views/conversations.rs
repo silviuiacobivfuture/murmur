@@ -6,12 +6,12 @@ use std::{
 };
 
 use eframe::egui::{self, Align, Id, Key, Layout, Modifiers, Panel, Ui};
-use murmur_core::Recipient;
+use murmur_core::{Address, Recipient};
 use murmur_proto::EntryId;
 
 use super::{composer, joining, messages};
 use crate::{
-    app::App,
+    app::{App, View},
     icons,
     kit::{self, Button, Field, Row, icon_button, row},
     look,
@@ -21,7 +21,10 @@ use crate::{
 };
 
 /// Below this width the list and the messages are shown one at a time.
-const SPLIT: f32 = 620.0;
+pub const SPLIT: f32 = 620.0;
+
+/// A list with more entries than this has a field to search in it.
+const SHORT: usize = 12;
 
 /// A message being written.
 #[derive(Default, Clone)]
@@ -47,10 +50,12 @@ pub struct Talk {
     pub selected: Option<Recipient>,
     pub filter: String,
     pub drafts: HashMap<Recipient, Draft>,
-    /// What the Human adds to a decision, or answers to a question.
-    pub notes: HashMap<EntryId, String>,
     pub expanded: HashSet<EntryId>,
     pub layout: messages::Heights,
+    /// Whether it was opened from another view, where going back leads.
+    pub direct: bool,
+    /// The agent whose work is open.
+    pub worker: Option<Address>,
     /// The composer takes the focus in the next frame.
     pub focus: bool,
 }
@@ -101,6 +106,9 @@ impl Talk {
         if let Some(selected) = &mut self.selected {
             *selected = renames.recipient(selected);
         }
+        if let Some(worker) = &mut self.worker {
+            *worker = renames.address(worker);
+        }
         for (with, old) in std::mem::take(&mut self.drafts) {
             let draft = self.drafts.entry(renames.recipient(&with)).or_default();
             if draft.is_empty() {
@@ -114,7 +122,7 @@ impl Talk {
 }
 
 pub fn show(app: &mut App, ui: &mut Ui) {
-    let split = ui.available_width() >= SPLIT;
+    let split = app.is_split();
     if split && app.talk.selected.is_none() {
         // The most recent conversation is the likely one.
         app.talk.selected = app.model.sorted.threads.first().map(|t| t.with.clone());
@@ -193,17 +201,21 @@ fn list(app: &mut App, ui: &mut Ui, split: bool) {
             // Beside the messages there is no room for the word.
             super::overview::new_message(app, ui, split);
             ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
-                kit::text(ui, "Conversations", theme::bold(theme::TITLE), None);
+                kit::text(ui, "Messages", theme::bold(theme::TITLE), None);
             });
         });
     });
-    let field = Field::new("conversation filter", "Find by name")
-        .icon(icons::MAGNIFYING_GLASS)
-        .show(ui, &mut app.talk.filter);
-    if app.overlay.is_none() && ui.input_mut(|i| i.consume_key(Modifiers::COMMAND, Key::F)) {
-        field.request_focus();
-    }
+    super::parts(app, ui);
     let all = listed(app);
+    // A small window needs the room for the list, as long as that is short.
+    if !theme::is_small(ui) || !app.talk.filter.is_empty() || all.len() > SHORT {
+        let field = Field::new("conversation filter", "Find by name")
+            .icon(icons::MAGNIFYING_GLASS)
+            .show(ui, &mut app.talk.filter);
+        if app.overlay.is_none() && ui.input_mut(|i| i.consume_key(Modifiers::COMMAND, Key::F)) {
+            field.request_focus();
+        }
+    }
     if let Some(missing) = joining::missing(&app.model, &app.talk.filter, &all) {
         joining::explain(ui, &missing, &joining::command(&app.model));
     }
@@ -287,7 +299,7 @@ fn item(app: &App, ui: &mut Ui, with: &Recipient) -> bool {
     .clicked()
 }
 
-fn glyph(app: &App, with: &Recipient) -> (&'static str, Tone) {
+pub fn glyph(app: &App, with: &Recipient) -> (&'static str, Tone) {
     match with {
         Recipient::Team(_) => (icons::USERS_THREE, Tone::Plain),
         Recipient::Agent(address) => match app.model.agent(address) {
@@ -302,11 +314,21 @@ fn glyph(app: &App, with: &Recipient) -> (&'static str, Tone) {
 
 fn conversation(app: &mut App, ui: &mut Ui, with: &Recipient, alone: bool) {
     kit::controls(ui, |ui| {
-        if alone && icon_button(ui, icons::ARROW_LEFT, "All conversations").clicked() {
-            app.talk.selected = None;
+        if alone && icon_button(ui, icons::ARROW_LEFT, "Back").clicked() {
+            app.go_back();
         }
         kit::right(ui, |ui| {
             about(app, ui, with);
+            if let Recipient::Agent(agent) = with
+                && app.model.agent(agent).is_some()
+            {
+                let name = format!("See the work of {}", app.model.title(agent));
+                let work = Button::new("What it did").named(&name).icon(icons::WRENCH);
+                let work = work.bare().icon_only().tip("What it did");
+                if ui.add(work).clicked() {
+                    app.open_agent(agent.clone());
+                }
+            }
             ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
                 let title = app.model.title_of(with);
                 let address = with.to_string();
@@ -370,7 +392,7 @@ fn about(app: &mut App, ui: &mut Ui, with: &Recipient) {
                 .add(Button::new(&label).icon(icons::USERS_THREE))
                 .clicked()
             {
-                app.view = crate::app::View::Teams;
+                app.go(View::Teams);
             }
         }
     }

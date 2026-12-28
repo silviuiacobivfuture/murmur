@@ -5,8 +5,9 @@ use eframe::egui::Context;
 use murmur_proto::{Failure, SessionInfo};
 
 use crate::{
-    app::{App, Drag, View},
+    app::{App, View},
     drafts,
+    dropping::Drag,
     link::Link,
     loaded::Loaded,
     model::Model,
@@ -21,6 +22,11 @@ impl App {
     pub(crate) fn sessions(&self) -> &[SessionInfo] {
         let status = self.model.status.as_ref();
         status.map_or(&[], |status| &status.sessions)
+    }
+
+    pub(crate) fn session_called(&self, id: &str) -> String {
+        let session = self.sessions().iter().find(|session| session.id == id);
+        session.map_or_else(|| "another session".into(), |s| s.name.to_string())
     }
 
     /// What waits for the Human in the sessions that are not shown.
@@ -91,7 +97,7 @@ impl App {
     /// usual one.
     pub(crate) fn session_gone(&mut self, ctx: &Context, failure: &Failure) {
         for (_, pending) in std::mem::take(&mut self.pending) {
-            self.refused(&pending.action, failure.clone());
+            self.refused(pending.session.as_deref(), &pending.action, failure.clone());
         }
         // It ended while the window was closed, so nothing on screen changes.
         if self.model.status.is_none() {
@@ -125,12 +131,14 @@ impl App {
         if let Some(left) = std::mem::replace(&mut self.session, to) {
             self.elsewhere.insert(left, talk);
         }
-        self.talk.focus = self.view == View::Conversations;
+        self.talk.focus = self.view == View::Messages;
         self.model = Model::new();
         self.loaded = Loaded::default();
         self.clips = Clips::default();
         self.drag = Drag::default();
         self.overlay = None;
+        self.opening = None;
+        self.inbox.reconnected();
         self.notices.done = None;
         ctx.request_repaint();
     }

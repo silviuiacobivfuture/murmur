@@ -12,12 +12,12 @@ use crate::{
 };
 
 pub fn show(app: &mut App, ui: &mut Ui) {
-    let (over, active): (Vec<_>, Vec<_>) = app.model.transfers.iter().partition(|t| is_over(t));
-    let about = match active.len() {
+    let about = match app.model.active_transfers() {
         0 => "Nothing is moving now".to_owned(),
         count => format!("{count} in progress"),
     };
     super::header(ui, "Transfers", &about, |_| {});
+    super::parts(app, ui);
     if app.model.transfers.is_empty() {
         kit::empty(
             ui,
@@ -29,6 +29,7 @@ pub fn show(app: &mut App, ui: &mut Ui) {
         return;
     }
     let app = &*app;
+    let (over, active): (Vec<_>, Vec<_>) = app.model.transfers.iter().partition(|t| is_over(t));
     kit::column(ui, "transfers", theme::WIDEST, |ui| {
         for (title, group) in [("In progress", active), ("Finished", over)] {
             if group.is_empty() {

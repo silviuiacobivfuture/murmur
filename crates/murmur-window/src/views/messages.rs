@@ -141,10 +141,11 @@ pub fn show(app: &mut App, ui: &mut Ui, with: &Recipient) {
         Some(Wish::Save(file)) => save(app, &file),
         Some(Wish::Answer(ids, allow)) => {
             let status = app.model.status.clone();
+            let here = app.here();
             let open = status.iter().flat_map(|status| &status.approvals);
             for item in open.filter(|item| ids.contains(&item.id)) {
                 if let Some(message) = threads::message(item) {
-                    super::waiting::decide(app, item, message, allow);
+                    super::waiting::decide(app, &here, item, message, allow);
                 }
             }
         }

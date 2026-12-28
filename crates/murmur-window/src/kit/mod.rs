@@ -21,7 +21,10 @@ pub use row::{Row, row};
 
 pub fn text(ui: &mut Ui, text: impl Into<String>, font: FontId, tone: Option<Tone>) -> Response {
     let p = Palette::of(ui);
-    let color = tone.map_or(p.text, |tone| p.tone(tone));
+    text_in(ui, text, font, tone.map_or(p.text, |tone| p.tone(tone)))
+}
+
+pub fn text_in(ui: &mut Ui, text: impl Into<String>, font: FontId, color: Color32) -> Response {
     ui.add(Label::new(RichText::new(text).font(font).color(color)).truncate())
 }
 

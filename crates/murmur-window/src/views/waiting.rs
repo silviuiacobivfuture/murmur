@@ -10,15 +10,18 @@ use crate::{
     icons,
     kit::{self, Button},
     outbox::Change,
-    people, text,
+    people, shell, text,
     theme::{self, Palette, Tone},
     threads,
 };
 
-pub fn decide(app: &mut App, item: &Item, message: &Message, allow: bool) {
-    let from = writer(app, item, message);
-    let note = app.talk.notes.get(&item.id).cloned().unwrap_or_default();
-    app.act(
+/// Answers in the session that the message belongs to.
+pub fn decide(app: &mut App, session: &str, item: &Item, message: &Message, allow: bool) {
+    let from = writer(app, session, item, message);
+    let key = (session.to_owned(), Some(item.id));
+    let note = app.inbox.notes.get(&key).map(|note| note.trim().to_owned());
+    app.act_in(
+        session,
         Action::Change(Change::Decide {
             message: item.id,
             machine: message.machine,
@@ -28,7 +31,7 @@ pub fn decide(app: &mut App, item: &Item, message: &Message, allow: bool) {
         Request::Decide {
             message: item.id,
             allow,
-            note,
+            note: note.unwrap_or_default(),
         },
     );
 }
@@ -51,16 +54,22 @@ pub fn reason(ui: &mut Ui, name: &str, said: &str) {
     });
 }
 
-pub fn is_answering(app: &App, item: &Item) -> bool {
-    let pending = |action: &Action| matches!(action, Action::Change(Change::Decide { message, .. }) if *message == item.id);
-    app.model.outbox.answer(item.id).is_some() || app.is_pending(pending)
+/// The Human's answer, while it is on its way to the other machine.
+pub fn given(app: &App, session: &str, item: &Item) -> Option<bool> {
+    let elsewhere = app.inbox.given(&(session.to_owned(), Some(item.id)));
+    app.model.outbox.answer(item.id).or(elsewhere)
 }
 
-pub fn writer(app: &App, item: &Item, message: &Message) -> String {
+pub fn is_answering(app: &App, session: &str, item: &Item) -> bool {
+    let pending = |action: &Action| matches!(action, Action::Change(Change::Decide { message, .. }) if *message == item.id);
+    given(app, session, item).is_some() || app.is_pending(pending)
+}
+
+pub fn writer(app: &App, session: &str, item: &Item, message: &Message) -> String {
     let human = people::author(item);
-    match app.model.names.author(item, message) {
+    match app.names_in(session).author(item, message) {
         Some(address) => {
-            let title = app.model.title(&address);
+            let title = app.title_in(session, &address);
             format!("{title}{}", people::of(human.as_deref()))
         }
         None => human.unwrap_or_else(|| format!("the Human on {}", item.machine)),
@@ -69,13 +78,18 @@ pub fn writer(app: &App, item: &Item, message: &Message) -> String {
 
 /// The oldest open question, above every page but the one that lists them all.
 pub fn bar(app: &mut App, ui: &mut Ui) {
-    if app.view == View::Approvals {
+    if app.view == View::Home {
         return;
+    }
+    if shell::is_narrow(ui.ctx()) {
+        return super::waiting_line::show(app, ui);
     }
     let Some(status) = app.model.status.clone() else {
         return;
     };
-    let mut open = status.approvals.iter().filter(|i| !is_answering(app, i));
+    let here = app.here();
+    let approvals = status.approvals.iter();
+    let mut open = approvals.filter(|i| !is_answering(app, &here, i));
     let Some((item, message)) = open.find_map(|item| Some((item, threads::message(item)?))) else {
         return asked(app, ui, &status);
     };
@@ -83,7 +97,7 @@ pub fn bar(app: &mut App, ui: &mut Ui) {
     let to = app.model.names.receiver(message);
     let question = format!(
         "Allow {} on {} to message {} on {}?",
-        writer(app, item, message),
+        writer(app, &here, item, message),
         item.machine,
         app.model.title(&to),
         to.machine
@@ -110,10 +124,10 @@ pub fn bar(app: &mut App, ui: &mut Ui) {
                         _ => format!("{more} more"),
                     };
                     if ui.add(Button::new(&all).bare()).clicked() {
-                        app.view = View::Approvals;
+                        app.go(View::Home);
                     }
                     ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
-                        answer = buttons(app, ui);
+                        answer = buttons(ui, app.model.blocked());
                         // The question says it already.
                         if !theme::is_small(ui) {
                             kit::faint(ui, "Not delivered until you answer");
@@ -124,7 +138,7 @@ pub fn bar(app: &mut App, ui: &mut Ui) {
         });
     ui.add_space(theme::GAP);
     if let Some(allow) = answer {
-        decide(app, item, message, allow);
+        decide(app, &here, item, message, allow);
     }
 }
 
@@ -163,15 +177,14 @@ fn asked(app: &mut App, ui: &mut Ui, status: &Status) {
                 _ => format!("Answer, {more} more"),
             };
             if ui.add(Button::new(&label).primary()).clicked() {
-                app.view = View::Approvals;
+                app.go(View::Home);
             }
         });
     ui.add_space(theme::GAP);
 }
 
 /// Returns the answer if one of the buttons was pressed.
-pub fn buttons(app: &App, ui: &mut Ui) -> Option<bool> {
-    let blocked = app.model.blocked();
+pub fn buttons(ui: &mut Ui, blocked: Option<&str>) -> Option<bool> {
     let allow = Button::new("Allow").icon(icons::CHECK).primary();
     let allow = ui.add(allow.blocked(blocked)).clicked();
     let deny = Button::new("Deny").icon(icons::X).danger();

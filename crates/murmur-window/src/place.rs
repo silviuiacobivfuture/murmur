@@ -5,7 +5,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use murmur_core::Recipient;
+use murmur_core::{Address, Recipient};
 use serde::{Deserialize, Serialize};
 
 use crate::{
@@ -20,7 +20,23 @@ pub struct Place {
     pub session: Option<String>,
     /// The open conversation of each session.
     pub talks: BTreeMap<String, Recipient>,
+    /// Whom the Human had open last, in any session. Earlier versions did not
+    /// note it.
+    #[serde(default)]
+    pub recent: Vec<Spot>,
 }
+
+/// A place in one of the sessions, where the Human can go.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Spot {
+    /// The ID of the session.
+    pub session: String,
+    pub view: View,
+    /// The agent or team that is open there. The view alone if there is none.
+    pub who: Option<Recipient>,
+}
+
+pub const MAX_RECENT: usize = 3;
 
 fn beside(preferences: &Path) -> PathBuf {
     preferences.with_file_name("place.json")
@@ -35,6 +51,33 @@ impl Place {
             .unwrap_or_default()
     }
 
+    /// The last places, newest first. From an earlier version there is only one
+    /// conversation of each session, and not their order.
+    pub fn recent(&self) -> Vec<Spot> {
+        if !self.recent.is_empty() {
+            return self.recent.clone();
+        }
+        let is_shown = |id: &String| Some(id) == self.session.as_ref();
+        let spot = |(session, who): (&String, &Recipient)| Spot {
+            session: session.clone(),
+            view: View::Messages,
+            who: Some(who.clone()),
+        };
+        let mut recent: Vec<_> = self.talks.iter().map(spot).collect();
+        recent.sort_by_key(|spot| !is_shown(&spot.session));
+        recent.truncate(MAX_RECENT);
+        recent
+    }
+
+    /// The agent whose work was open. It opens once the agents are known.
+    pub fn opening(&self) -> Option<Address> {
+        let last = (self.view == View::Work).then(|| self.recent.first())??;
+        match &last.who {
+            Some(Recipient::Agent(agent)) => Some(agent.clone()),
+            _ => None,
+        }
+    }
+
     /// Opens the conversations again and takes the one of the shown session.
     pub fn open(&self, sessions: &mut HashMap<String, Talk>) -> Talk {
         for (session, with) in &self.talks {
@@ -43,7 +86,7 @@ impl Place {
         }
         let shown = self.session.as_ref();
         let mut talk = shown.and_then(|id| sessions.remove(id)).unwrap_or_default();
-        talk.focus = self.view == View::Conversations;
+        talk.focus = self.view == View::Messages;
         talk
     }
 
@@ -72,17 +115,49 @@ impl App {
         let others = self.elsewhere.iter();
         let others = others.filter(|(id, _)| known.iter().any(|session| session.id == **id));
         let talks = others.chain([(session, &self.talk)]);
+        let mut recent = self.recent.clone();
+        recent.retain(|spot| known.iter().any(|session| session.id == spot.session));
         let place = Place {
             view: self.view,
             session: Some(session.clone()),
             talks: talks
                 .filter_map(|(id, talk)| Some((id.clone(), talk.selected.clone()?)))
                 .collect(),
+            recent,
         };
         if place != self.place {
             // It is a convenience, so a full disk is no reason to complain.
             let _ = place.save(preferences);
             self.place = place;
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn what_an_earlier_version_noted_still_leads_to_the_same_place() {
+        let shared = "2b".repeat(16);
+        let old = format!(
+            r#"{{"view":"Conversations","session":"{shared}","talks":{{"1a":"docs@desk","{shared}":"@web"}}}}"#
+        );
+        let folder = tempfile::tempdir().unwrap();
+        let path = folder.path().join("window.json");
+        std::fs::write(beside(&path), &old).unwrap();
+        let place = Place::load(Some(&path));
+        assert_eq!(place.view, View::Messages);
+        let names: Vec<_> = place.recent().into_iter().map(|spot| spot.who).collect();
+        let who = |name: &str| Some(name.parse().unwrap());
+        assert_eq!(
+            names,
+            [who("@web"), who("docs@desk")],
+            "the shown one first"
+        );
+        for (before, now) in [("Overview", View::Agents), ("Approvals", View::Home)] {
+            let old = old.replace("Conversations", before);
+            assert_eq!(serde_json::from_str::<Place>(&old).unwrap().view, now);
         }
     }
 }

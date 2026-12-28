@@ -1,9 +1,10 @@
 //! What agents ask the Human, with the answers they offer.
 
 use eframe::egui::{Key, Label, RichText, Ui};
-use murmur_core::{Address, Recipient};
+use murmur_core::Recipient;
 use murmur_proto::{Event, Item, Question, Request, Sender};
 
+use super::waiting;
 use crate::{
     action::Action,
     app::App,
@@ -13,43 +14,36 @@ use crate::{
     theme::{self, Palette, Tone},
 };
 
-pub fn cards(app: &mut App, ui: &mut Ui, open: &[Item]) {
-    for item in open {
-        let Event::Question(question) = &item.event else {
-            continue;
-        };
-        let mut written = app.talk.notes.remove(&item.id).unwrap_or_default();
-        let mut answer = None;
-        kit::card(ui, |ui| {
-            ui.push_id(item.id, |ui| {
-                answer = card(app, ui, item, question, &mut written);
-            });
+pub fn card(app: &mut App, ui: &mut Ui, session: &str, item: &Item) {
+    let Event::Question(question) = &item.event else {
+        return;
+    };
+    let key = (session.to_owned(), Some(item.id));
+    let mut written = app.inbox.notes.remove(&key).unwrap_or_default();
+    let mut answer = None;
+    kit::card(ui, |ui| {
+        ui.push_id(item.id, |ui| {
+            answer = contents(app, ui, session, item, question, &mut written);
         });
-        ui.add_space(4.0);
-        if let Some(answer) = answer {
-            send(app, item, question, answer);
-        }
-        if !written.is_empty() {
-            app.talk.notes.insert(item.id, written);
-        }
+    });
+    if !written.is_empty() {
+        app.inbox.notes.insert(key, written);
+    }
+    // The card that was here before may have been meant.
+    if let Some(answer) = answer.filter(|_| !app.inbox.is_settling()) {
+        send(app, session, item, question, answer);
     }
 }
 
-fn from(item: &Item, question: &Question) -> Address {
-    Address {
-        agent: question.from.clone(),
-        machine: item.machine.clone(),
-    }
-}
-
-fn card(
+fn contents(
     app: &App,
     ui: &mut Ui,
+    session: &str,
     item: &Item,
     question: &Question,
     written: &mut String,
 ) -> Option<String> {
-    let from = from(item, question);
+    let from = app.names_in(session).asker(item, &question.from);
     let mut answer = None;
     kit::line(ui, 24.0, |ui| {
         kit::icon(ui, icons::BELL_RINGING, theme::ICON_CARD, Tone::Warn);
@@ -59,7 +53,7 @@ fn card(
             ui.with_layout(
                 eframe::egui::Layout::left_to_right(eframe::egui::Align::Center),
                 |ui| {
-                    let title = format!("{} asks you", app.model.title(&from));
+                    let title = format!("{} asks you", app.title_in(session, &from));
                     kit::text(ui, title, theme::bold(theme::BODY), None);
                     kit::faint(ui, from.to_string());
                 },
@@ -69,10 +63,11 @@ fn card(
     let color = Palette::of(ui).text;
     let body = RichText::new(text::clean(&question.text)).color(color);
     ui.add(Label::new(body).wrap().selectable(true));
-    super::waiting::reason(ui, "Why", &question.why);
+    waiting::reason(ui, "Why", &question.why);
     let is_sent = |action: &Action| matches!(action, Action::Answer(id, _) if *id == item.id);
     let sending = app.is_pending(is_sent).then_some("It is being sent");
-    let blocked = app.model.blocked().or(sending);
+    let given = waiting::given(app, session, item).map(|_| "You answered it");
+    let blocked = app.model.blocked().or(sending).or(given);
     if !question.options.is_empty() {
         ui.horizontal_wrapped(|ui| {
             // Not inside a scope of its own, which would not wrap.
@@ -100,8 +95,8 @@ fn card(
     answer
 }
 
-fn send(app: &mut App, item: &Item, question: &Question, text: String) {
-    let to = from(item, question);
+fn send(app: &mut App, session: &str, item: &Item, question: &Question, text: String) {
+    let to = app.names_in(session).asker(item, &question.from);
     let request = Request::Send {
         from: Sender::User,
         to: Recipient::Agent(to.clone()),
@@ -112,5 +107,5 @@ fn send(app: &mut App, item: &Item, question: &Question, text: String) {
         next: String::new(),
         together: false,
     };
-    app.act(Action::Answer(item.id, to), request);
+    app.act_in(session, Action::Answer(item.id, to), request);
 }

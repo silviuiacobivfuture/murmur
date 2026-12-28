@@ -21,6 +21,8 @@ enum Purpose {
 
 pub struct PinPrompt {
     purpose: Purpose,
+    /// The ID of the session whose PIN it is, if that one is not shown.
+    session: Option<String>,
     /// The dialog that was open when the PIN was needed.
     under: Option<Box<Overlay>>,
     /// The dialog to open once the PIN was given.
@@ -34,16 +36,55 @@ pub struct PinPrompt {
 }
 
 /// Keeps an action until the PIN is given, and asks for it.
-pub fn hold(overlay: &mut Option<Overlay>, action: Action, request: Request) {
-    if let Some(Overlay::Pin(prompt)) = overlay
+pub fn hold(
+    overlay: &mut Option<Overlay>,
+    session: Option<String>,
+    action: Action,
+    request: Request,
+) {
+    if let Some(prompt) = of(overlay, session.as_deref())
         && let Purpose::Unlock(held) = &mut prompt.purpose
     {
         held.push((action, request));
         return;
     }
     let mut prompt = PinPrompt::new(Purpose::Unlock(vec![(action, request)]));
+    prompt.session = session;
     prompt.under = overlay.take().map(Box::new);
     *overlay = Some(Overlay::Pin(prompt));
+}
+
+/// The open question for the PIN of a session. That of another one can be above
+/// it.
+pub fn of<'a>(
+    overlay: &'a mut Option<Overlay>,
+    session: Option<&str>,
+) -> Option<&'a mut PinPrompt> {
+    let mut next = overlay.as_mut();
+    while let Some(Overlay::Pin(prompt)) = next {
+        if prompt.session.as_deref() == session {
+            return Some(prompt);
+        }
+        next = prompt.under.as_deref_mut();
+    }
+    None
+}
+
+/// Takes that question away. What is above and below it stays.
+pub fn take(overlay: &mut Option<Overlay>, session: Option<&str>) -> Option<PinPrompt> {
+    let Some(Overlay::Pin(mut prompt)) = overlay.take_if(|open| matches!(open, Overlay::Pin(_)))
+    else {
+        return None;
+    };
+    let mut under = prompt.under.take().map(|under| *under);
+    if prompt.session.as_deref() == session {
+        *overlay = under;
+        return Some(prompt);
+    }
+    let found = take(&mut under, session);
+    prompt.under = under.map(Box::new);
+    *overlay = Some(Overlay::Pin(prompt));
+    found
 }
 
 /// Opens a dialog for something that needs the PIN, after asking for it.
@@ -61,6 +102,7 @@ impl PinPrompt {
     fn new(purpose: Purpose) -> Self {
         Self {
             purpose,
+            session: None,
             under: None,
             then: None,
             current: String::new(),
@@ -102,10 +144,12 @@ impl PinPrompt {
 
     /// Carries out what was waiting, once.
     pub fn accepted(self, app: &mut App) {
-        app.overlay = self.then.or(self.under).map(|next| *next);
+        if let Some(then) = self.then {
+            app.overlay = Some(*then);
+        }
         if let Purpose::Unlock(held) = self.purpose {
             for (action, request) in held {
-                app.act_again(action, request);
+                app.act_again(self.session.clone(), action, request);
             }
         }
     }
@@ -116,6 +160,7 @@ impl PinPrompt {
         if let Purpose::Unlock(held) = self.purpose {
             for (action, _) in held {
                 app.refused(
+                    self.session.as_deref(),
                     &action,
                     Failure {
                         code: crate::control::LOCKED.into(),
@@ -157,7 +202,13 @@ impl PinPrompt {
                 "Remove PIN",
             ),
         };
-        if super::title(ui, title) {
+        // Each session has its own PIN, so it has to be clear which one is meant.
+        let other = self.session.as_deref();
+        let title = other.map_or_else(
+            || title.to_owned(),
+            |id| format!("Enter the PIN of {}", app.session_called(id)),
+        );
+        if super::title(ui, &title) {
             return Next::Close;
         }
         kit::note(ui, about);
@@ -233,7 +284,7 @@ impl PinPrompt {
                 (Action::SetPin(change), request)
             }
         };
-        self.waiting = app.act(action, request);
+        self.waiting = app.act_for(self.session.clone(), action, request);
     }
 }
 

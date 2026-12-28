@@ -37,6 +37,7 @@ pub fn show(app: &mut App, ui: &mut Ui) {
             }
         });
     });
+    super::parts(app, ui);
     if status.teams.is_empty() {
         kit::empty(
             ui,

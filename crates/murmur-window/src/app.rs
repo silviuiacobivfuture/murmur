@@ -2,40 +2,29 @@
 
 use std::{collections::HashMap, path::PathBuf, time::Duration};
 
-use eframe::egui::{self, Id, Pos2, Ui};
-use murmur_core::Recipient;
+use eframe::egui::{self, Id, Ui};
+use murmur_core::{Address, Recipient};
 use murmur_proto::Failure;
 
 use crate::{
     Options, WindowError,
     action::{Action, Notices},
-    control, drafts, icons, kit,
+    control, drafts,
+    dropping::{self, Drag, Pointer},
+    inbox::Inbox,
     link::{Link, Update},
     loaded::Loaded,
     model::{Follow, Model},
     names::Renames,
-    overlays::{Overlay, finder::Finder},
-    place::Place,
+    overlays::Overlay,
+    place::{Place, Spot},
     prefs::Prefs,
     results::Pending,
-    shell, text,
-    theme::{self, Palette, Tone},
-    views::{clipboard::Clips, conversations::Talk},
+    shell, text, theme,
+    views::{clipboard::Clips, conversations::Talk, home::Home},
 };
 
 pub use crate::view::View;
-
-/// Files being dragged over the window.
-#[derive(Default)]
-pub struct Drag {
-    pub active: bool,
-    pub position: Option<Pos2>,
-    /// The agent or team under the pointer, set by the view that shows it.
-    pub target: Option<Recipient>,
-}
-
-/// Finds the pointer during a drag, when the window gets no pointer events.
-pub type Pointer = Box<dyn Fn(&egui::Context) -> Option<Pos2>>;
 
 /// The whole window. `run` shows it with eframe; tests draw it off-screen.
 pub struct App {
@@ -51,6 +40,16 @@ pub struct App {
     pub(crate) loaded: Loaded,
     pub(crate) notices: Notices,
     pub(crate) view: View,
+    /// The views before this one, to go back to.
+    pub(crate) trail: Vec<View>,
+    /// An agent to open as soon as the agents of the session are known.
+    pub(crate) opening: Option<Address>,
+    /// Whom the Human had open last, in any session.
+    pub(crate) recent: Vec<Spot>,
+    pub(crate) inbox: Inbox,
+    pub(crate) home: Home,
+    /// The width that a view has.
+    pub(crate) room: f32,
     /// What was noted last for the next time the window opens.
     pub(crate) place: Place,
     pub(crate) overlay: Option<Overlay>,
@@ -62,7 +61,7 @@ pub struct App {
     /// A text field had the focus in the last frame. egui drops the focus on
     /// Escape before the frame starts, so this is remembered.
     pub(crate) typing: bool,
-    pointer: Pointer,
+    pub(crate) pointer: Pointer,
 }
 
 impl App {
@@ -85,7 +84,17 @@ impl App {
             pending: HashMap::new(),
             loaded: Loaded::default(),
             notices: Notices::default(),
-            view: place.view,
+            view: match place.view {
+                // It opens with the agent, once that is known.
+                View::Work => View::Agents,
+                view => view,
+            },
+            trail: Vec::new(),
+            opening: place.opening(),
+            recent: place.recent(),
+            inbox: Inbox::default(),
+            home: Home::default(),
+            room: 0.0,
             place,
             overlay: None,
             prefs,
@@ -117,6 +126,10 @@ impl App {
                 self.session_gone(ctx, &failure);
                 continue;
             }
+            let update = match self.apply(ctx, update) {
+                Some(update) => update,
+                None => continue,
+            };
             match self.model.apply(update) {
                 Follow::Nothing => {}
                 Follow::LoadOlder(before) => self.model.history.loading = self.link.older(before),
@@ -127,6 +140,8 @@ impl App {
             }
             self.note_session();
         }
+        self.open_waited();
+        self.sort_inbox(ctx);
         self.show_entered(ctx);
         if let Some(Overlay::Pair(pair)) = &mut self.overlay
             && let Some(status) = &self.model.status
@@ -138,10 +153,38 @@ impl App {
         }
     }
 
+    /// Takes what is about all sessions, and leaves what is about this one.
+    fn apply(&mut self, ctx: &egui::Context, update: Update) -> Option<Update> {
+        match update {
+            Update::Inbox { mut items, more } => {
+                // The status names no session if there is only one.
+                if self.sessions().is_empty() {
+                    items.iter_mut().for_each(|entry| entry.session.clear());
+                }
+                self.inbox.fill(items, more);
+            }
+            Update::InboxFailed(failure) => self.inbox.failure = Some(failure),
+            Update::NotRead(mark, failure) => {
+                self.inbox.not_read(&mark);
+                if mark.asked {
+                    let title = "The answers still count as new".into();
+                    self.notices.problem(title, failure);
+                }
+            }
+            other => return Some(other),
+        }
+        ctx.request_repaint();
+        None
+    }
+
     /// Keeps whatever the Human has open or written with an agent that has a
     /// new name.
     fn renamed(&mut self, renames: &Renames) {
         self.talk.renamed(renames);
+        let here = self.here();
+        for spot in self.recent.iter_mut().filter(|spot| spot.session == here) {
+            spot.who = spot.who.as_ref().map(|who| renames.recipient(who));
+        }
         if let Some(overlay) = &mut self.overlay {
             overlay.renamed(renames);
         }
@@ -159,7 +202,7 @@ impl App {
         let already_open = self.overlay.is_some();
         shell::shortcuts(self, ui.ctx());
         shell::show(self, ui);
-        drop_hint(self, ui.ctx());
+        dropping::hint(self, ui.ctx());
         // The key that opened a dialog must not also act in it.
         if already_open {
             crate::overlays::show(self, ui.ctx());
@@ -169,7 +212,10 @@ impl App {
         self.finish_drop(ui.ctx());
         self.loaded.ask(&mut self.link);
         self.typing = ui.ctx().text_edit_focused();
+        self.note_recent();
         self.note_place();
+        self.note_read(ui.ctx());
+        self.send_marks();
         // Durations on screen are in minutes, so this keeps them right.
         ui.ctx().request_repaint_after(Duration::from_secs(30));
     }
@@ -184,10 +230,13 @@ impl App {
         }
     }
 
-    pub(crate) fn open(&mut self, with: Recipient) {
-        self.view = View::Conversations;
-        self.overlay = None;
-        self.talk.open(with);
+    /// Tells the daemon which answers were read.
+    fn send_marks(&mut self) {
+        for mark in self.inbox.take_marks() {
+            if let Err(mark) = self.link.read(mark) {
+                self.inbox.keep_marks(vec![mark]);
+            }
+        }
     }
 
     /// Attaches files to the message being written to somebody.
@@ -230,83 +279,6 @@ impl App {
             count => self.overlay = Some(Overlay::discard(count)),
         }
     }
-
-    fn watch_drag(&mut self, ctx: &egui::Context) {
-        let (hovering, dropped) = ctx.input(|input| {
-            (
-                !input.raw.hovered_files.is_empty(),
-                !input.raw.dropped_files.is_empty(),
-            )
-        });
-        self.drag.active = (hovering || dropped) && self.overlay.is_none();
-        self.drag.target = None;
-        self.drag.position = if self.drag.active {
-            (self.pointer)(ctx)
-        } else {
-            None
-        };
-        if hovering {
-            // The pointer moves without telling the window.
-            ctx.request_repaint_after(Duration::from_millis(50));
-        }
-    }
-
-    /// Whoever is under the pointer, or else the open conversation.
-    pub(crate) fn drop_goes_to(&self) -> Option<Recipient> {
-        let shown = (self.view == View::Conversations).then_some(&self.talk.selected);
-        let shown = shown.and_then(Option::as_ref);
-        self.drag.target.as_ref().or(shown).cloned()
-    }
-
-    fn finish_drop(&mut self, ctx: &egui::Context) {
-        let files: Vec<PathBuf> = ctx.input(|input| {
-            let dropped = input.raw.dropped_files.iter();
-            dropped.map(|file| file.path().to_owned()).collect()
-        });
-        if files.is_empty() {
-            return;
-        }
-        match self.drop_goes_to() {
-            _ if self.overlay.is_some() => {
-                self.overlay = Some(Overlay::Finder(Finder::for_files(files)));
-            }
-            Some(to) => self.attach(to, files),
-            None => self.overlay = Some(Overlay::Finder(Finder::for_files(files))),
-        }
-    }
-}
-
-/// Says what letting go of the dragged files will do.
-fn drop_hint(app: &App, ctx: &egui::Context) {
-    if !app.drag.active {
-        return;
-    }
-    let hint = match app.drop_goes_to() {
-        Some(to) => format!(
-            "Drop to attach to a message for {}",
-            app.model.title_of(&to)
-        ),
-        None => "Drop to choose who gets the files, or drop on an agent".into(),
-    };
-    let above = -14.0 - theme::status(ctx);
-    egui::Area::new(Id::unique("drop hint"))
-        .order(egui::Order::Foreground)
-        .anchor(egui::Align2::CENTER_BOTTOM, [0.0, above])
-        .interactable(false)
-        .show(ctx, |ui| {
-            let p = Palette::of(ui);
-            egui::Frame::new()
-                .fill(p.card)
-                .stroke(egui::Stroke::new(1.0, p.accent))
-                .corner_radius(10)
-                .inner_margin(egui::Margin::symmetric(16, 10))
-                .show(ui, |ui| {
-                    kit::line(ui, 20.0, |ui| {
-                        kit::icon(ui, icons::PAPERCLIP, theme::ICON_LIST, Tone::Accent);
-                        kit::text(ui, hint, theme::medium(theme::BODY), None);
-                    });
-                });
-        });
 }
 
 /// Gives a list the focus when nothing else has it, so arrow keys work at once.

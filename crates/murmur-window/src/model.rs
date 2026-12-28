@@ -94,7 +94,11 @@ impl Model {
             Update::Unlocked(unlocked) => self.unlocked = unlocked,
             Update::Problem(failure) => return Follow::Report(failure),
             // Handled by the app, which knows what was asked.
-            Update::Answer { .. } | Update::Gone(_) => {}
+            Update::Answer { .. }
+            | Update::Gone(_)
+            | Update::Inbox { .. }
+            | Update::InboxFailed(_)
+            | Update::NotRead(..) => {}
         }
         Follow::Nothing
     }

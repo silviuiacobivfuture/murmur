@@ -122,7 +122,7 @@ impl Finder {
             Purpose::GoTo => found.extend(
                 View::ALL
                     .into_iter()
-                    .filter(|view| view.name().to_lowercase().contains(&query))
+                    .filter(|view| view.is_called(&query))
                     .map(Found::View),
             ),
             Purpose::Files(_) if "shared clipboard".contains(&query) => {
@@ -173,8 +173,11 @@ impl Finder {
             _ => Vec::new(),
         };
         match target {
-            Found::View(view) => app.view = view,
-            Found::Recipient(to) if files.is_empty() => app.open(to),
+            Found::View(view) => app.go(view),
+            Found::Recipient(to) if files.is_empty() => match (&self.purpose, to) {
+                (Purpose::GoTo, Recipient::Agent(agent)) => app.open_agent(agent),
+                (_, to) => app.open(to),
+            },
             Found::Recipient(to) => app.attach(to, files),
             Found::Clipboard => {
                 let action = Action::ShareFiles(files.len() as u64);

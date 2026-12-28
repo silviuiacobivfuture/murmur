@@ -1,7 +1,7 @@
 //! While files are dragged over a window, X11 sends it no pointer events. This
 //! asks the display directly, so files can be dropped on a certain agent.
 
-use crate::app::Pointer;
+use crate::dropping::Pointer;
 
 /// Without a display connection the drop still works, and the window then asks
 /// who the files are for.

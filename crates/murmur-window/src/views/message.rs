@@ -255,7 +255,8 @@ fn question(app: &App, ui: &mut Ui, entry: &Entry, wish: &mut Option<Wish>) {
     };
     let is_copy = |id| entry.copies.iter().any(|copy| copy.id == id);
     let open = status.approvals.iter();
-    let open = open.filter(|item| is_copy(item.id) && !is_answering(app, item));
+    let here = app.here();
+    let open = open.filter(|item| is_copy(item.id) && !is_answering(app, &here, item));
     let open: Vec<_> = open.collect();
     let Some(first) = open.first() else {
         return;
@@ -263,7 +264,7 @@ fn question(app: &App, ui: &mut Ui, entry: &Entry, wish: &mut Option<Wish>) {
     waiting::context(ui, first);
     let ids: Vec<_> = open.iter().map(|item| item.id).collect();
     kit::controls(ui, |ui| {
-        if let Some(allow) = buttons(app, ui) {
+        if let Some(allow) = buttons(ui, app.model.blocked()) {
             *wish = Some(Wish::Answer(ids, allow));
         }
         kit::faint(ui, "Not delivered until you answer");

@@ -1,6 +1,8 @@
 //! The connection to the daemon. It runs on its own thread, so the window never
 //! waits for it, and it wakes the window only when there is something to show.
 
+mod asked;
+
 use std::{
     path::PathBuf,
     sync::{
@@ -14,14 +16,16 @@ use std::{
 use eframe::egui;
 use murmur_client::ClientError;
 use murmur_core::Timestamp;
-use murmur_proto::{Activity, Failure, Item, Reply, Request, Status, Transfer};
+use murmur_proto::{Activity, Failure, InboxItem, Item, Reply, Request, Status, Transfer};
 use tokio::{
     sync::{Notify, mpsc},
     task::JoinSet,
     time::sleep,
 };
 
-use crate::{WindowError, control::Control, target::Target, text};
+use crate::{WindowError, control::Controls, inbox::Mark, target::Target, text};
+
+use asked::{Command, history, inbox};
 
 /// Items asked for at a time.
 pub const PAGE: u16 = 200;
@@ -47,6 +51,14 @@ pub enum Update {
         items: Vec<Item>,
     },
     HistoryFailed(Failure),
+    /// What waits in all sessions, and whether there is more.
+    Inbox {
+        items: Vec<InboxItem>,
+        more: bool,
+    },
+    InboxFailed(Failure),
+    /// These answers still count as new.
+    NotRead(Mark, Failure),
     Moved(Transfer),
     Problem(Failure),
     /// Whether the Human's own actions work without asking for the PIN.
@@ -55,12 +67,6 @@ pub enum Update {
         id: u64,
         result: Box<Result<Reply, Failure>>,
     },
-}
-
-enum Command {
-    Ask { id: u64, request: Box<Request> },
-    History { before: Timestamp },
-    Lock,
 }
 
 /// The window's end of the connection. Dropping it stops the thread.
@@ -88,9 +94,9 @@ impl Link {
         let (sender, updates) = sync_channel(WAITING_UPDATES);
         let retry = Arc::new(Notify::new());
         let touched = Arc::new(AtomicU64::new(text::now()));
-        let target = Arc::new(Target::new(socket, session));
+        let target = Arc::new(Target::new(socket.clone(), session));
         let worker = Worker {
-            control: Arc::new(Control::new(target.clone(), touched.clone())),
+            control: Arc::new(Controls::new(socket, target.clone(), touched.clone())),
             target,
             out: Out { sender, wake },
             retry: retry.clone(),
@@ -111,15 +117,37 @@ impl Link {
     /// Sends a request. The answer arrives as `Update::Answer` with the
     /// returned number, or `None` if too many requests are waiting.
     pub fn ask(&mut self, request: Request) -> Option<u64> {
+        self.ask_in(None, request)
+    }
+
+    /// The same in a session that is not shown, by its ID.
+    pub fn ask_in(&mut self, session: Option<String>, request: Request) -> Option<u64> {
         self.next += 1;
         let id = self.next;
         self.commands
             .try_send(Command::Ask {
                 id,
+                session,
                 request: Box::new(request),
             })
             .ok()
             .map(|()| id)
+    }
+
+    /// Looks again at what waits in all sessions.
+    pub fn look(&self) -> bool {
+        self.commands.try_send(Command::Look).is_ok()
+    }
+
+    /// Notes that answers were read. Gives them back if too many requests are
+    /// waiting.
+    pub fn read(&self, mark: Mark) -> Result<(), Mark> {
+        self.commands
+            .try_send(Command::Read(mark))
+            .map_err(|error| match error.into_inner() {
+                Command::Read(mark) => mark,
+                _ => Mark::default(),
+            })
     }
 
     /// Asks for the page of history before a time.
@@ -197,7 +225,7 @@ struct Worker {
     target: Arc<Target>,
     out: Out,
     retry: Arc<Notify>,
-    control: Arc<Control>,
+    control: Arc<Controls>,
 }
 
 impl Worker {
@@ -211,7 +239,7 @@ impl Worker {
                 command = commands.recv() => match command {
                     Some(command) => {
                         let control = self.control.clone();
-                        running.spawn(answer(self.target.clone(), self.out.clone(), control, command));
+                        running.spawn(asked::answer(self.target.clone(), self.out.clone(), control, command));
                     }
                     None => return,
                 },
@@ -288,11 +316,14 @@ impl Worker {
         });
 
         let mut last = None;
+        let mut waiting = None;
         let mut stale = Stale {
             status: true,
             history: true,
         };
         loop {
+            // Both can change what waits, also in another session.
+            let look = stale.status || stale.history;
             if std::mem::take(&mut stale.status) {
                 let status = self.status().await?;
                 if last.as_ref() != Some(&status) {
@@ -307,6 +338,13 @@ impl Worker {
                     before: None,
                     items,
                 })?;
+            }
+            if look {
+                let found = inbox(&self.target).await;
+                if waiting.as_ref() != Some(&found) {
+                    waiting = Some(found.clone());
+                    self.out.send(found.into())?;
+                }
             }
             let reply = activity.recv().await.ok_or(ClientError::Disconnected)?;
             self.note(reply?, &mut stale)?;
@@ -349,47 +387,4 @@ impl Worker {
 struct Stale {
     status: bool,
     history: bool,
-}
-
-async fn answer(target: Arc<Target>, out: Out, control: Arc<Control>, command: Command) {
-    let update = match command {
-        Command::Ask { id, request } => {
-            let (result, unlocked) = control.ask(&request).await;
-            if let Some(unlocked) = unlocked
-                && out.send(Update::Unlocked(unlocked)).is_err()
-            {
-                return;
-            }
-            let result = result.map_err(|error| error.failure());
-            Update::Answer {
-                id,
-                result: Box::new(result),
-            }
-        }
-        Command::History { before } => match history(&target, Some(before)).await {
-            Ok(items) => Update::History {
-                before: Some(before),
-                items,
-            },
-            Err(error) => Update::HistoryFailed(error.failure()),
-        },
-        Command::Lock => {
-            control.lock().await;
-            Update::Unlocked(false)
-        }
-    };
-    // Fails only when the window has closed, and then nobody needs the answer.
-    let _ = out.send(update);
-}
-
-async fn history(target: &Target, before: Option<Timestamp>) -> Result<Vec<Item>, ClientError> {
-    let ask = Request::History {
-        before,
-        limit: PAGE,
-        with: None,
-    };
-    match target.send(&ask).await? {
-        Reply::Items { items } => Ok(items),
-        _ => Err(ClientError::Malformed),
-    }
 }

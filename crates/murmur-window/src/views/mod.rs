@@ -7,6 +7,7 @@ pub mod conversations;
 pub mod dialogs;
 pub mod fleet;
 pub mod home;
+pub mod home_rows;
 pub mod humans;
 pub mod joining;
 pub mod machines;
@@ -27,6 +28,7 @@ pub mod takeovers;
 pub mod teams;
 pub mod transfers;
 pub mod waiting;
+pub mod waiting_line;
 pub mod work;
 pub mod work_entry;
 
@@ -62,15 +64,29 @@ pub fn show(app: &mut App, ui: &mut Ui) {
             ui.vertical_centered(|ui| places::accept(app, ui));
         }
         Some(_) => match app.view {
-            View::Overview => overview::show(app, ui),
-            View::Conversations => conversations::show(app, ui),
+            View::Home => home::show(app, ui),
+            View::Agents => overview::show(app, ui),
+            View::Messages => conversations::show(app, ui),
+            View::Teams => teams::show(app, ui),
             View::Clipboard => clipboard::show(app, ui),
             View::Transfers => transfers::show(app, ui),
-            View::Teams => teams::show(app, ui),
-            View::Approvals => approvals::show(app, ui),
             View::Settings => settings::show(app, ui),
+            View::Work => work::show(app, ui),
         },
     });
+}
+
+/// Chooses between the views that share a place in the navigation.
+pub fn parts(app: &mut App, ui: &mut Ui) {
+    let tab = app.view.tab();
+    let parts: Vec<_> = View::ALL
+        .into_iter()
+        .filter(|view| view.tab() == tab)
+        .map(|view| (view, view.icon(), view.name()))
+        .collect();
+    if let Some(view) = kit::segmented(ui, &parts, Some(app.view)) {
+        app.go(view);
+    }
 }
 
 /// The title line of a view, with its actions at the right.

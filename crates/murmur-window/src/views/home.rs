@@ -1,2 +1,298 @@
 //! The first screen: what waits for the Human in all sessions, the sessions, and
-//! where to go on.
+//! where to go on. Nothing here changes the session that is shown, except going
+//! to a place in another one.
+
+use std::collections::HashSet;
+
+use eframe::egui::{Align, Layout, Ui, Vec2};
+use murmur_core::{Address, Recipient};
+use murmur_proto::{Event, InboxItem, Waiting};
+
+use super::{approvals, home_rows, overview, questions};
+use crate::{
+    app::{App, View},
+    icons,
+    inbox::{Key, answerer, key_of},
+    kit::{self, Button},
+    people,
+    place::Spot,
+    text,
+    theme::{self, Actor, Palette, Tone},
+    threads,
+};
+
+/// From this width on there are two columns.
+const BESIDE: f32 = 900.0;
+/// The width of the second one, and the space between them.
+const ASIDE: f32 = 320.0;
+const BETWEEN: f32 = 18.0;
+/// Cards and answers that are shown at first. On a small window the sessions
+/// would otherwise be far below.
+const FIRST_CARDS: usize = 5;
+const FIRST_CARDS_SMALL: usize = 3;
+const FIRST_ANSWERS: usize = 3;
+const MORE: usize = 10;
+
+/// What the Human wants to see more of.
+#[derive(Default)]
+pub struct Home {
+    cards: usize,
+    answers: usize,
+    /// Messages that are shown in full.
+    pub whole: HashSet<Key>,
+}
+
+pub fn show(app: &mut App, ui: &mut Ui) {
+    let open = app.inbox.open();
+    let answers = app.inbox.new_answers();
+    let mut about = Vec::new();
+    if !open.is_empty() {
+        about.push(format!("{} waiting", app.inbox.at_least(open.len())));
+    }
+    if !answers.is_empty() {
+        let new = text::plural(answers.len() as u64, "new answer", "new answers");
+        about.push(new);
+    }
+    let small = theme::is_small(ui);
+    super::header(ui, "Home", &about.join(", "), |ui| {
+        overview::new_message(app, ui, small);
+    });
+    let wide = app.room >= BESIDE;
+    let widest = if wide { f32::INFINITY } else { theme::WIDEST };
+    kit::column(ui, "home", widest, |ui| {
+        ui.spacing_mut().item_spacing.y = 8.0;
+        if !wide {
+            home_rows::places(app, ui, open.len());
+            waiting(app, ui, &open);
+            new_answers(app, ui, &answers);
+            home_rows::sessions(app, ui);
+            return;
+        }
+        ui.horizontal_top(|ui| {
+            ui.spacing_mut().item_spacing.x = BETWEEN;
+            let room = ui.available_width() - ASIDE - BETWEEN;
+            column(ui, room.min(theme::WIDEST), |ui| {
+                waiting(app, ui, &open);
+                new_answers(app, ui, &answers);
+            });
+            ui.add_space((room - theme::WIDEST).max(0.0));
+            column(ui, ASIDE, |ui| {
+                home_rows::places(app, ui, open.len());
+                home_rows::sessions(app, ui);
+            });
+        });
+    });
+    approvals::keys(app, ui);
+}
+
+fn column(ui: &mut Ui, width: f32, contents: impl FnOnce(&mut Ui)) {
+    let down = Layout::top_down(Align::Min);
+    ui.allocate_ui_with_layout(Vec2::new(width, 0.0), down, |ui| {
+        ui.set_width(width);
+        ui.spacing_mut().item_spacing.x = 8.0;
+        contents(ui);
+    });
+}
+
+/// A part of the screen with its title, and an action at the right.
+pub fn part(ui: &mut Ui, title: &str, action: impl FnOnce(&mut Ui)) {
+    ui.add_space(6.0);
+    kit::line(ui, 18.0, |ui| {
+        kit::right(ui, |ui| {
+            action(ui);
+            ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
+                kit::heading(ui, title);
+            });
+        });
+    });
+}
+
+/// Returns whether more is wanted.
+fn more(ui: &mut Ui, left: usize) -> bool {
+    left > 0 && ui.add(Button::new(&format!("Show {left} more"))).clicked()
+}
+
+fn waiting(app: &mut App, ui: &mut Ui, open: &[InboxItem]) {
+    part(ui, "Waiting for you", |_| {});
+    failure(app, ui);
+    if open.is_empty() {
+        nothing(app, ui);
+    }
+    let first = match theme::is_small(ui) {
+        true => FIRST_CARDS_SMALL,
+        false => FIRST_CARDS,
+    };
+    let shown = open.len().min(first + app.home.cards);
+    let next = approvals::next(app).map(|entry| key_of(&entry));
+    for entry in &open[..shown] {
+        let key = key_of(entry);
+        ui.push_id(&key, |ui| {
+            above(app, ui, entry);
+            card(app, ui, entry, next.as_ref() == Some(&key));
+        });
+        ui.add_space(4.0);
+    }
+    if more(ui, open.len() - shown) {
+        app.home.cards += MORE;
+    }
+    let is_message = |entry: &InboxItem| matches!(entry.what, Waiting::Approval { .. });
+    if open.iter().any(is_message) {
+        kit::note(
+            ui,
+            "To stop being asked about messages, set the receiving agent's policy to Auto under \
+             Settings. Messages from your other agents then reach it at once, and can start work \
+             before you have read them.",
+        );
+    }
+    ui.add_space(10.0);
+}
+
+/// Without the list, only what the shown session says is there.
+fn failure(app: &App, ui: &mut Ui) {
+    let Some(failure) = app.inbox.failure.as_ref() else {
+        return;
+    };
+    if !app.model.is_online() {
+        return;
+    }
+    let message = text::clean(&failure.message);
+    ui.horizontal_top(|ui| {
+        kit::icon(ui, icons::WARNING, theme::ICON, Tone::Warn);
+        kit::note(ui, format!("Other sessions may have more: {message}"));
+    });
+    if ui.add(Button::new("Try again")).clicked() {
+        app.link.look();
+    }
+}
+
+fn nothing(app: &App, ui: &mut Ui) {
+    kit::card(ui, |ui| {
+        if !app.inbox.is_loaded() {
+            kit::faint(ui, "Looking in all sessions");
+            return;
+        }
+        ui.horizontal(|ui| {
+            kit::icon(ui, icons::CHECK_CIRCLE, theme::ICON_CARD, Tone::Good);
+            let font = theme::medium(theme::BODY);
+            kit::text(ui, "Nothing waits for you", font, None);
+        });
+        kit::note(
+            ui,
+            "Questions from your agents appear here, and messages between agents that need your \
+             approval, from every session.",
+        );
+    });
+}
+
+/// The agent that waits, unless it is the Human's own message.
+fn who_waits(app: &App, entry: &InboxItem) -> Option<Address> {
+    let names = app.names_in(&entry.session);
+    match &entry.what {
+        Waiting::Approval { item } => names.author(item, threads::message(item)?),
+        Waiting::Question { item } | Waiting::Dialog { item } => match &item.event {
+            Event::Question(question) => Some(names.asker(item, &question.from)),
+            Event::Dialog(dialog) => Some(names.asker(item, &dialog.from)),
+            _ => None,
+        },
+        _ => None,
+    }
+}
+
+/// Whose card it is, and the way to what the agent did before it asked.
+fn above(app: &mut App, ui: &mut Ui, entry: &InboxItem) {
+    let who = who_waits(app, entry);
+    if who.is_none() && app.sessions().len() < 2 {
+        return;
+    }
+    kit::line(ui, 24.0, |ui| {
+        ui.add_space(2.0);
+        kit::right(ui, |ui| {
+            if let Some(who) = who {
+                let title = app.title_in(&entry.session, &who);
+                let name = format!("See the work of {title}");
+                let see = Button::new("See its work").named(&name).icon(icons::WRENCH);
+                let see = see.small().bare().blocked(app.cannot_go(&entry.session));
+                if ui.add(see).clicked() && !app.inbox.is_settling() {
+                    let spot = Spot {
+                        session: entry.session.clone(),
+                        view: View::Work,
+                        who: Some(Recipient::Agent(who)),
+                    };
+                    app.go_to(ui.ctx(), spot);
+                }
+            }
+            ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
+                whose(app, ui, entry);
+            });
+        });
+    });
+}
+
+/// Names the session of something, if there are several.
+pub fn whose(app: &App, ui: &mut Ui, entry: &InboxItem) {
+    if app.sessions().len() < 2 {
+        return;
+    }
+    let session = app.sessions().iter().find(|s| s.id == entry.session);
+    let mark = session.and_then(people::mark);
+    let p = Palette::of(ui);
+    ui.spacing_mut().item_spacing.x = 5.0;
+    let color = if mark.is_some() { p.guest } else { p.soft };
+    kit::icon_in(ui, icons::STACK, theme::ICON_SMALL, color);
+    let font = theme::medium(theme::SMALL);
+    kit::text(ui, entry.session_name.as_str(), font.clone(), None);
+    if let Some(mark) = mark {
+        kit::text_in(
+            ui,
+            mark,
+            theme::regular(theme::SMALL),
+            p.actor(Actor::Guest),
+        );
+    }
+}
+
+fn card(app: &mut App, ui: &mut Ui, entry: &InboxItem, first: bool) {
+    let session = &entry.session;
+    match &entry.what {
+        Waiting::Approval { item } => approvals::card(app, ui, session, item, first),
+        Waiting::Question { item } => questions::card(app, ui, session, item),
+        _ => {}
+    }
+}
+
+fn new_answers(app: &mut App, ui: &mut Ui, all: &[InboxItem]) {
+    if all.is_empty() {
+        return;
+    }
+    part(ui, "New answers", |ui| {
+        let read = Button::new("Mark all as read").icon(icons::CHECKS).bare();
+        if ui.add(read.blocked(app.model.blocked())).clicked() {
+            app.mark_read(ui.ctx(), all, true);
+        }
+    });
+    let shown = all.len().min(FIRST_ANSWERS + app.home.answers);
+    home_rows::list(ui, |ui| {
+        for entry in &all[..shown] {
+            if !home_rows::answer(app, ui, entry) {
+                continue;
+            }
+            app.mark_read(ui.ctx(), std::slice::from_ref(entry), true);
+            if let Some((agent, team)) = answerer(app, entry) {
+                let view = match team {
+                    Some(_) => View::Messages,
+                    None => View::Work,
+                };
+                let spot = Spot {
+                    session: entry.session.clone(),
+                    view,
+                    who: Some(team.unwrap_or(agent)),
+                };
+                app.go_to(ui.ctx(), spot);
+            }
+        }
+    });
+    if more(ui, all.len() - shown) {
+        app.home.answers += MORE;
+    }
+    ui.add_space(10.0);
+}

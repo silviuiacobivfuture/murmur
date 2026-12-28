@@ -15,7 +15,7 @@ pub const PAD: i8 = 16;
 pub const CONTROL: f32 = 32.0;
 /// Height of everything that can be pressed on a small window, as on a phone.
 const TOUCH: f32 = 44.0;
-/// Up to this width a window is small.
+/// Below this width a window is small.
 const SMALL_WINDOW: f32 = 600.0;
 /// Room for a short word before what it is about, such as "Why".
 pub const LABEL: f32 = 40.0;
@@ -199,7 +199,7 @@ pub fn is_small(ui: &egui::Ui) -> bool {
 }
 
 fn small(ctx: &egui::Context) -> bool {
-    ctx.content_rect().width() <= SMALL_WINDOW
+    ctx.content_rect().width() < SMALL_WINDOW
 }
 
 /// Height of the status line, which holds a small button.

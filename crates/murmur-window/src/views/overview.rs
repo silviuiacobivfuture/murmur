@@ -39,7 +39,8 @@ pub fn show(app: &mut App, ui: &mut Ui) {
         text::plural(agents.len() as u64, "agent", "agents"),
         text::plural(status.machines.len() as u64, "machine", "machines"),
     );
-    super::header(ui, "Overview", &about, |ui| new_message(app, ui, false));
+    let small = theme::is_small(ui);
+    super::header(ui, "Agents", &about, |ui| new_message(app, ui, small));
     kit::column(ui, "overview", f32::INFINITY, |ui| {
         super::pasting::show(app, ui);
         machines(app, ui, &status);
@@ -231,14 +232,14 @@ fn agent_row(app: &mut App, ui: &mut Ui, machine: &MachineInfo, agent: &AgentInf
         for line in place {
             kit::faint(ui, line);
         }
-        kit::faint(ui, "Press Enter or click to write to it");
+        kit::faint(ui, "Press Enter or click to open it");
     };
     let response = match app.drag.active {
         true => response,
         false => response.on_hover_ui(hint),
     };
     if response.clicked() {
-        app.open(Recipient::Agent(address));
+        app.open_agent(address);
     }
 }
 

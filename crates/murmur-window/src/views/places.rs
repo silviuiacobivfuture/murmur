@@ -1,17 +1,18 @@
 //! The sessions of this machine: the menu in the navigation, and the list in
 //! the settings.
 
-use eframe::egui::{Align, Layout, Popup, Response, Ui};
+use eframe::egui::{Align, Layout, Popup, Response, Ui, Vec2};
 use murmur_proto::{SessionInfo, Status};
 
 use crate::{
     app::App,
     icons,
     kit::{self, Button, icon_button},
-    overlays::{Overlay, accept::Accept},
-    people,
+    navigation,
+    overlays::{Overlay, accept::Accept, finder::Finder},
+    people, shell,
     text::one_line,
-    theme::{self, Tone},
+    theme::{self, Palette, Tone},
 };
 
 /// Names the session at the top of the navigation. With several of them it is
@@ -57,8 +58,43 @@ pub fn small(app: &mut App, ui: &mut Ui) {
     }
     let elsewhere = app.waiting_elsewhere();
     let open = icon_button(ui, icons::STACK, &open_name(elsewhere));
-    crate::navigation::bubble(ui, &open, elsewhere);
+    let center = open.rect.right_top() + Vec2::new(-5.0, 8.0);
+    navigation::bubble(ui, center, elsewhere, Tone::Warn);
     menu(app, ui, &open);
+}
+
+/// What the navigation holds elsewhere, at the top of a small window.
+pub fn top(app: &mut App, ui: &mut Ui) {
+    let status = app.model.status.clone();
+    let name = status.as_ref().and_then(|s| s.session.as_ref());
+    let name = name.map_or("murmur", |name| name.as_str());
+    let several = app.sessions().len() > 1;
+    let elsewhere = app.waiting_elsewhere();
+    kit::controls(ui, |ui| {
+        kit::right(ui, |ui| {
+            if icon_button(ui, icons::MAGNIFYING_GLASS, "Go to").clicked() {
+                app.overlay = Some(Overlay::Finder(Finder::go_to()));
+            }
+            shell::lock(app, ui, true);
+            if let Some(mark) = status.as_deref().and_then(mark) {
+                let guest = Palette::of(ui).guest;
+                kit::text_in(ui, mark, theme::medium(theme::SMALL), guest);
+            }
+            ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
+                if !several {
+                    kit::text(ui, name, theme::medium(theme::BODY), None);
+                    return;
+                }
+                // The name lines up with what is below it.
+                ui.add_space(-8.0);
+                let label = format!("{name}. {}", open_name(elsewhere));
+                let open = Button::new(name).icon(icons::CARET_UP_DOWN).bare();
+                let open = ui.add(open.named(&label));
+                menu(app, ui, &open);
+            });
+        });
+    });
+    ui.add_space(4.0);
 }
 
 /// Says above a view whose session it is, where the navigation has no room.

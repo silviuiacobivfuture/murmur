@@ -3,8 +3,10 @@
 //! PIN itself is never kept: locking means closing that connection.
 
 use std::{
+    collections::HashMap,
+    path::PathBuf,
     sync::{
-        Arc,
+        Arc, Mutex as Shared, PoisonError,
         atomic::{AtomicU64, Ordering},
     },
     time::Duration,
@@ -122,6 +124,58 @@ impl Control {
             .try_lock()
             .is_ok_and(|mut client| client.take().is_some())
     }
+}
+
+/// One for each session in which the Human answered something, since each has a
+/// PIN of its own.
+pub struct Controls {
+    socket: PathBuf,
+    shown: Arc<Control>,
+    /// Of the sessions that are not shown, by ID.
+    others: Shared<HashMap<String, Arc<Control>>>,
+    touched: Arc<AtomicU64>,
+}
+
+impl Controls {
+    pub fn new(socket: PathBuf, shown: Arc<Target>, touched: Arc<AtomicU64>) -> Self {
+        Self {
+            socket,
+            shown: Arc::new(Control::new(shown, touched.clone())),
+            others: Shared::default(),
+            touched,
+        }
+    }
+
+    /// Without a session it is the one that is shown.
+    pub fn of(&self, session: Option<String>) -> Arc<Control> {
+        let Some(session) = session else {
+            return self.shown.clone();
+        };
+        let mut others = self.others.lock().unwrap_or_else(PoisonError::into_inner);
+        let new = || {
+            let target = Target::new(self.socket.clone(), Some(session.clone()));
+            Arc::new(Control::new(Arc::new(target), self.touched.clone()))
+        };
+        others.entry(session.clone()).or_insert_with(new).clone()
+    }
+
+    /// Those that are not shown, which are forgotten here.
+    fn take_others(&self) -> HashMap<String, Arc<Control>> {
+        let mut others = self.others.lock().unwrap_or_else(PoisonError::into_inner);
+        std::mem::take(&mut *others)
+    }
+
+    pub async fn lock(&self) {
+        self.take_others();
+        self.shown.lock().await;
+    }
+
+    /// Forgets every connection after the daemon has gone. True if the shown
+    /// session was unlocked.
+    pub fn lost(&self) -> bool {
+        self.take_others();
+        self.shown.lost()
+    }
 
     /// Returns once the window was unlocked and left alone for too long.
     pub async fn idle(&self) {
@@ -153,5 +207,7 @@ fn is_controlled(request: &Request) -> bool {
             // Needs the session password instead, and can take a while.
             | Request::ChangeNets { .. }
             | Request::CopyFiles { .. }
+            | Request::Inbox
+            | Request::MarkRead { .. }
     )
 }

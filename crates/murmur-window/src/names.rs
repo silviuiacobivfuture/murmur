@@ -106,6 +106,17 @@ impl Names {
         self.current(message.machine, &message.to)
     }
 
+    /// The agent on whose behalf Claude Code asks something.
+    pub fn asker(&self, item: &Item, from: &Label) -> Address {
+        self.current(
+            item.id.author,
+            &Address {
+                agent: from.clone(),
+                machine: item.machine.clone(),
+            },
+        )
+    }
+
     /// The agent that wrote a message, or `None` for the Human.
     pub fn author(&self, item: &Item, message: &Message) -> Option<Address> {
         match &message.from {
