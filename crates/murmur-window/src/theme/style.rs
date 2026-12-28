@@ -9,6 +9,9 @@ use eframe::egui::{
 
 use super::{BODY, DIALOG, GAP, Palette, RADIUS, ROUND, SMALL, TITLE, bold, medium, regular};
 
+/// A font with many signs, which egui brings along.
+pub const ALWAYS: &str = "Hack";
+
 const SANS: &[u8] = include_bytes!("../../assets/AdwaitaSans-Regular.ttf");
 
 /// Applies the fonts and both themes to a context.
@@ -28,11 +31,14 @@ pub fn install(ctx: &egui::Context) {
 pub fn fonts() -> FontDefinitions {
     let mut fonts = FontDefinitions::default();
     egui_phosphor::add_to_fonts(&mut fonts, egui_phosphor::Variant::Regular);
-    let fallback = fonts
+    let mut fallback = fonts
         .families
         .get(&FontFamily::Proportional)
         .cloned()
         .unwrap_or_default();
+    // It has lines, arrows and other signs of terminals, which agents write.
+    // What the system has beyond that is asked for only when it is needed.
+    fallback.push(ALWAYS.into());
     let weights = [
         ("sans", 410.0, FontFamily::Proportional),
         ("sans-medium", 520.0, FontFamily::Name("medium".into())),

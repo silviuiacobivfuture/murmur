@@ -273,7 +273,7 @@ pub fn icon(size: f32) -> FontId {
 }
 
 mod style;
-pub use style::{apply, fonts, install};
+pub use style::{ALWAYS, apply, fonts, install};
 
 #[cfg(test)]
 mod contrast;

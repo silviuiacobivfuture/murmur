@@ -49,6 +49,8 @@ use std::path::PathBuf;
 
 pub use app::App;
 pub use error::WindowError;
+#[doc(hidden)]
+pub use herdr::use_own_fonts_only;
 pub use i3::is_running as i3_is_running;
 pub use prefs::At;
 pub use single::Wish;

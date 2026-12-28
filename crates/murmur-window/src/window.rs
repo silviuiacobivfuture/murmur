@@ -6,7 +6,9 @@ use std::{
     time::Duration,
 };
 
-use eframe::egui::{Context, FullOutput, RawInput, Rect, Ui, ViewportCommand, Visuals, pos2, vec2};
+use eframe::egui::{
+    self, Context, FullOutput, RawInput, Rect, Ui, ViewportCommand, Visuals, pos2, vec2,
+};
 
 use crate::{
     App, Options, WindowError,
@@ -101,6 +103,8 @@ pub fn run(options: Options, wish: Wish) -> Result<Outcome, WindowError> {
         native::options(kind),
         Box::new(move |context| {
             let ctx = &context.egui_ctx;
+            // Agents write any sign. One that no font has is a box, never the end.
+            ctx.set_missing_glyph_policy(egui::MissingGlyphPolicy::Tofu);
             let wishes = Wishes::listen(&options.socket, ctx.clone());
             let mut app = App::new(ctx, options)?;
             // On Wayland the display for X11 programs knows nothing of it.

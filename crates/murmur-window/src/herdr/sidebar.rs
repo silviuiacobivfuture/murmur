@@ -16,6 +16,7 @@ use super::{
 };
 use crate::{
     app::App,
+    icons,
     text::one_line,
     theme::{self, Palette},
 };
@@ -165,7 +166,7 @@ pub fn space_row(
         let about = [bit(&space.about, color)];
         write(ui, top.translate(vec2(0.0, LINE)), &about);
         let button = more.with_max_y(more.top() + theme::pressable(ui, LINE).min(area.height()));
-        if menus::button(ui, button, "⋮", &space.name).clicked() {
+        if menus::button(ui, button, icons::DOTS_THREE_VERTICAL, &space.name).clicked() {
             app.open_menu(menus::of_space(space), button.left_bottom());
         }
     }

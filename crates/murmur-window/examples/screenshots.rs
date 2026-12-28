@@ -62,6 +62,7 @@ fn main() {
             .expect("give a folder for the images"),
     );
     std::fs::create_dir_all(&folder).unwrap();
+    support::stage::SYSTEM_FONTS.store(true, std::sync::atomic::Ordering::Relaxed);
     let shots = Shots(folder);
     match std::env::args().nth(2).as_deref() {
         Some("cards") => return cards::all(&shots),

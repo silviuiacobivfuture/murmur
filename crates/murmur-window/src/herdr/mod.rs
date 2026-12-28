@@ -17,6 +17,7 @@ mod goto;
 mod kept;
 mod keys;
 pub mod look;
+pub use look::use_own_fonts_only;
 mod menus;
 mod moves;
 mod panes;
