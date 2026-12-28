@@ -255,7 +255,8 @@ fn a_takeover_is_refused_or_withdrawn_and_only_a_side_can_accept() {
 
     // The main machine is gone, and this window is on its stand-in.
     request.holder_away = true;
-    let stage = listed(cards::moving(vec![request]));
+    let mut stage = listed(cards::moving(vec![request]));
+    stage.click("Look at it");
     let about = "build-box cannot be reached and stays out of it. If it comes back, it finds \
                  laptop in its place. Only you can accept this, on the page of laptop.";
     shows(&stage, &[about, "Withdraw"]);
