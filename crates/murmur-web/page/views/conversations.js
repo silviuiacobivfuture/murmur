@@ -148,8 +148,8 @@ function conversation(who, alone) {
     h('header', { class: 'line head' },
       alone && iconButton('ARROW_LEFT', 'Back', goBack),
       grow(h('h1', { class: 'cut title', 'data-tip': title }, title), title !== who && !alone && word(who, 'small soft')),
-      !isTeam(who) && agentAt(who) && iconButton('WRENCH', `See the work of ${title}`, () => openAgent(who), { tip: 'What it did' }),
-      conversationAbout(who)),
+      conversationAbout(who),
+      !isTeam(who) && agentAt(who) && button('Its work', () => openAgent(who), { icon: 'WRENCH', bareIcon: alone, 'aria-label': `See the work of ${title}`, tip: 'What it did (V)' })),
     whereIs(who, alone),
     messageList(who),
     composer(who));

@@ -9,80 +9,93 @@
 .grow { flex: 1 1 0; min-width: 0; }
 /* Names keep their room longer than what is said about them. */
 .line > .cut.faint, .line > .cut.soft { flex-shrink: 9999; }
-.lines { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.head { min-height: 32px; flex: none; gap: 8px; }
-.head > .grow { gap: 10px; }
-.view > .head { margin-bottom: 4px; }
-.card > .line.wraps:not(.member) { min-height: 32px; }
+.lines { display: flex; flex-direction: column; min-width: 0; }
+.head { min-height: 36px; flex: none; }
+.head > .grow { align-items: baseline; gap: 12px; }
 
+/* Colour is kept for what means something, so what a button does first is told
+   by its strength: ink, a fill, or nothing. */
 .button {
   --fill: var(--raised);
-  flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+  flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
   max-width: 100%; height: 32px; min-width: 32px; padding: 0 12px;
-  border: 1px solid var(--border); border-radius: 8px;
+  border: 1px solid transparent; border-radius: 8px;
   background: var(--fill); color: var(--text); font-weight: 520; white-space: nowrap;
 }
-.button:active { background: color-mix(in srgb, var(--text) 16%, var(--fill)); }
-.button.primary { --fill: var(--accent); color: var(--on-accent); border-color: transparent; }
+.card .button:not(.primary, .bare, .danger), .notice .button:not(.primary, .bare, .danger), dialog .button:not(.primary, .bare, .danger) { border-color: var(--edge); }
+.button:active { background: color-mix(in srgb, var(--text) 18%, var(--fill)); }
+.button.primary { --fill: var(--ink); color: var(--on-ink); }
+.button.primary:active { background: color-mix(in srgb, var(--ink) 72%, var(--card)); }
 /* Its edge shows it on a notice, where the fill alone would vanish. */
-.button.danger { --fill: color-mix(in srgb, var(--bad) 14%, var(--card)); color: var(--bad); border-color: var(--bad); }
+.button.danger { --fill: transparent; color: var(--bad); border-color: var(--bad); }
 .button.danger:active { --fill: var(--bad); color: var(--on-accent); }
-.button.bare { --fill: transparent; color: var(--soft); border-color: transparent; }
-.button.small { height: 26px; min-width: 26px; padding: 0 8px; font-size: 12px; }
+.button.bare { --fill: transparent; color: var(--soft); }
+.button.small { height: 28px; min-width: 28px; padding: 0 10px; font-size: 12.5px; }
 .button.only { padding: 0 7px; }
+.button.small.only { padding: 0 5px; }
 .button[aria-disabled="true"], .button[aria-disabled="true"]:active {
-  background: var(--raised); color: var(--faint); border-color: var(--edge);
+  background: transparent; color: var(--faint); border: 1px dashed var(--edge);
 }
-.button.bare[aria-disabled="true"], .button.bare[aria-disabled="true"]:active { background: transparent; border-color: transparent; }
+.button.bare[aria-disabled="true"], .button.bare[aria-disabled="true"]:active { border-color: transparent; opacity: .6; }
 
 :focus { outline: none; }
-.button:focus-visible, .row:focus-visible, .segment:focus-visible, .choice:focus-visible, .scroll:focus-visible, .said:focus-visible {
-  outline: 2px solid var(--accent); outline-offset: -2px;
-}
-/* The ring must stay visible on a button in the same colour. */
-.button.primary:focus-visible { box-shadow: inset 0 0 0 4px var(--on-accent); }
+:is(.button, .row, .segment, .choice, .scroll, .said, .fold-line):focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+/* The ring must stay visible on a button that is filled. */
+.button.primary:focus-visible { outline-offset: 2px; }
+/* What the keys act on. A click marks it as well, so it always shows. */
+[data-item]:focus-visible, .waits:focus { outline: 2px solid var(--accent); outline-offset: -2px; }
+.waits:focus { outline-offset: 2px; }
 
 .row {
-  position: relative; flex: none; display: flex; align-items: center; gap: 8px;
-  width: 100%; min-width: 0; padding: 0 10px; border-radius: 8px; overflow: hidden;
+  position: relative; flex: none; display: flex; align-items: center; gap: 10px;
+  width: 100%; min-width: 0; padding: 0 12px; border-radius: 8px; overflow: hidden;
 }
-.row.bleed { width: calc(100% + 20px); margin: 0 -10px; }
+.row.bleed { width: calc(100% + 24px); margin: 0 -12px; }
 .row.selected { background: var(--chosen); }
-/* A bar as well as a colour marks the selection. */
+.row:active { background: color-mix(in srgb, var(--text) 14%, var(--raised)); }
+/* A bar as well as a fill marks the selection. */
 .row.selected::before {
   content: ""; position: absolute; left: 0; top: 8px; bottom: 8px; width: 3px;
   border-radius: 2px; background: var(--accent);
 }
 .target { outline: 2px solid var(--accent); outline-offset: -2px; }
 
+/* Quiet, unless it needs the Human or belongs to another one. */
 .badge {
   flex: none; display: inline-flex; align-items: center; gap: 5px; max-width: 100%; height: 22px;
-  padding: 0 7px; border-radius: 6px; font-size: 12px; font-weight: 520;
-  background: color-mix(in srgb, currentColor 14%, var(--card));
+  font-size: 12.5px; font-weight: 520; color: var(--soft);
 }
-.badge.plain { background: var(--raised); }
+.badge:is(.warn, .bad, .guest, .takeover) { padding: 0 8px; border-radius: 6px; background: color-mix(in srgb, currentColor 12%, var(--card)); }
+.badge.warn { color: var(--warn); }
+.badge.bad { color: var(--bad); }
+.badge.guest { color: var(--guest); }
+.badge.takeover { color: var(--takeover); }
 
 .card {
-  display: flex; flex-direction: column; gap: 8px; min-width: 0; padding: 14px;
-  background: var(--card); border: 1px solid var(--edge); border-radius: 10px;
+  display: flex; flex-direction: column; gap: 12px; min-width: 0; padding: 16px;
+  background: var(--card); border: 1px solid var(--edge); border-radius: 12px;
 }
 .divider { flex: none; height: 1px; background: var(--edge); }
 
 .empty {
   flex: 1; display: flex; flex-direction: column; align-items: center; gap: 8px; min-height: 0;
-  padding-top: min(16vh, 140px); text-align: center; overflow-y: auto;
+  padding: min(18vh, 160px) var(--pad) 24px 0; text-align: center; overflow-y: auto;
 }
-.empty .note { max-width: 420px; }
+.empty > .icon { margin-bottom: 4px; color: var(--faint); }
+.empty .note { max-width: 440px; text-wrap: pretty; }
+.empty > .button, .empty > .line { margin-top: 8px; }
 
 .scroll { min-height: 0; min-width: 0; overflow: auto; overscroll-behavior: contain; }
+/* The scroll bar is in the room beside the frame, and takes none from it. */
+.edge { padding-right: calc(var(--pad) - var(--bar)); scrollbar-gutter: stable; }
 .view > .scroll { flex: 1; }
-.column { display: flex; flex-direction: column; gap: 8px; padding: 0 6px 8px 0; }
+.column { display: flex; flex-direction: column; gap: 12px; padding-bottom: 24px; }
 .long { position: relative; flex: 1; overflow-anchor: none; }
-.long .tall { position: relative; margin-right: 6px; }
+.long .tall { position: relative; }
 .long .row { position: absolute; left: 0; }
 
-.progress { height: 6px; border-radius: 3px; background: var(--raised); overflow: hidden; }
-.progress > div { height: 100%; border-radius: 3px; background: var(--accent); }
+.progress { height: 4px; border-radius: 2px; background: var(--raised); overflow: hidden; }
+.progress > div { height: 100%; border-radius: 2px; background: var(--accent); }
 
 .well { background: var(--page); border: 1px solid var(--edge); border-radius: 8px; }
 /* Where one can write. A well without this is only to read. */
@@ -92,42 +105,46 @@
 .line > .field { flex: 1 1 0; }
 .field input { flex: 1; min-width: 0; height: 100%; }
 
-.segments { display: flex; flex-wrap: wrap; gap: 4px; }
+/* One track with all choices. The chosen one lies on top of it. */
+.segments { flex: none; display: inline-flex; flex-wrap: wrap; align-self: flex-start; gap: 2px; max-width: 100%; padding: 3px; border-radius: 9px; background: var(--raised); }
 .segment {
-  display: inline-flex; align-items: center; gap: 7px; height: 32px; padding: 0 10px;
-  border: 1px solid var(--border); border-radius: 8px; background: var(--card); color: var(--soft); font-weight: 520;
+  display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 12px;
+  border: 1px solid transparent; border-radius: 6px; color: var(--soft); font-weight: 520; white-space: nowrap;
 }
-.segment.selected { background: var(--chosen); border-color: var(--accent); color: var(--text); }
+.segment.selected { background: var(--card); border-color: var(--border); color: var(--text); }
 
-.menu-button { width: 150px; justify-content: space-between; padding: 0 10px; font-weight: 410; }
+.menu-button { width: 160px; justify-content: space-between; padding: 0 10px; font-weight: 410; }
 .menu-button .arrow { flex: none; width: 10px; height: 6px; fill: var(--soft); }
+#menu, #tip, #hint { background: var(--card); border: 1px solid var(--edge); box-shadow: var(--shadow); }
 #menu {
   position: fixed; z-index: 2; width: 356px; max-width: calc(100vw - 16px); max-height: calc(100dvh - 16px);
-  overflow: auto; padding: 6px; background: var(--card); border: 1px solid var(--edge); border-radius: 10px;
-  box-shadow: 0 8px 24px rgb(0 0 0 / 35%);
+  overflow: auto; padding: 6px; border-radius: 12px;
 }
-.choice { display: flex; gap: 8px; width: 100%; padding: 6px 8px; border-radius: 8px; }
+.choice { display: flex; gap: 8px; width: 100%; padding: 7px 10px; border-radius: 8px; }
+.choice > .icon, .choice .no-icon { margin-top: 2px; }
 .choice > span:last-child { display: flex; flex-direction: column; }
 .choice .no-icon { flex: none; width: 16px; }
 .choice.selected { background: var(--chosen); }
-.choice[aria-disabled] { opacity: .55; }
-#menu .note { padding: 6px 8px; }
+.choice[aria-disabled] { opacity: .6; }
+#menu .note { padding: 6px 10px; }
 
-#tip {
-  position: fixed; z-index: 3; max-width: min(400px, calc(100vw - 16px)); padding: 7px 10px; pointer-events: none;
-  background: var(--raised); border: 1px solid var(--edge); border-radius: 8px;
-  box-shadow: 0 4px 14px rgb(0 0 0 / 30%); overflow-wrap: anywhere;
+#tip { position: fixed; z-index: 3; max-width: min(400px, calc(100vw - 16px)); padding: 7px 11px; pointer-events: none; border-radius: 8px; font-size: 13px; overflow-wrap: anywhere; }
+#hint {
+  position: fixed; z-index: 3; bottom: 48px; left: 50%; transform: translateX(-50%); pointer-events: none;
+  display: flex; align-items: center; gap: 8px; padding: 10px 16px; font-weight: 520; border-color: var(--accent); border-radius: 12px;
 }
+kbd {
+  display: inline-block; min-width: 22px; padding: 0 6px; border: 1px solid var(--edge); border-bottom-width: 2px; border-radius: 6px; background: var(--raised);
+  font: 520 12px/19px Sans, system-ui, sans-serif; text-align: center; white-space: nowrap;
+}
+.keys { display: inline-flex; align-items: center; gap: 4px; }
+
 /* A finger leaves the last thing it pressed hovered, so only a mouse does this. */
 @media (hover: hover) {
-  .button:not([aria-disabled]):hover { background: color-mix(in srgb, var(--text) 8%, var(--fill)); }
-  .button.bare:not([aria-disabled]):hover { background: var(--raised); }
-  .button.danger:not([aria-disabled]):hover { --fill: var(--bad); color: var(--on-accent); }
-  .button:not([aria-disabled]):active { background: color-mix(in srgb, var(--text) 16%, var(--fill)); }
-  .row:not(.selected):hover, .segment:not(.selected):hover, .choice:not(.selected, [aria-disabled]):hover { background: var(--raised); }
-}
-#hint {
-  position: fixed; z-index: 3; bottom: 44px; left: 50%; transform: translateX(-50%); pointer-events: none;
-  display: flex; align-items: center; gap: 8px; padding: 10px 16px; font-weight: 520;
-  background: var(--card); border: 1px solid var(--accent); border-radius: 10px;
+  .button:not([aria-disabled], :active):hover { background: color-mix(in srgb, var(--text) 9%, var(--fill)); }
+  .button.primary:not([aria-disabled], :active):hover { background: color-mix(in srgb, var(--ink) 86%, var(--card)); }
+  .button.bare:not([aria-disabled], :active):hover { background: color-mix(in srgb, var(--text) 9%, transparent); color: var(--text); }
+  .button.danger:not([aria-disabled], :active):hover { --fill: var(--bad); color: var(--on-accent); }
+  .row:not(.selected, [aria-disabled], :active):hover, .choice:not(.selected, [aria-disabled]):hover { background: var(--raised); }
+  .segment:not(.selected):hover { color: var(--text); background: color-mix(in srgb, var(--text) 7%, transparent); }
 }

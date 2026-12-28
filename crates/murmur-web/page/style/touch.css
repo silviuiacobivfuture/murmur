@@ -1,38 +1,43 @@
 /* The same page for fingers: everything that can be pressed is at least 44
    pixels high, and lines that would not fit continue below. */
 
-@media (max-width: 819px) {
-  body { grid-template-columns: 56px minmax(0, 1fr); }
-  .views .row { justify-content: center; overflow: visible; }
-  .views .count { position: absolute; top: 1px; right: 1px; min-width: 16px; height: 16px; padding: 0 3px; font-size: 10px; line-height: 16px; }
+@media (max-width: 819.98px) {
+  :root { --nav: 60px; --pad: 16px; }
+  .views .row { justify-content: center; padding: 0; overflow: visible; }
+  .views .count { position: absolute; top: 1px; right: 0; min-width: 16px; height: 16px; padding: 0 3px; font-size: 10px; line-height: 16px; }
+  .split, .clips { gap: 16px; }
+  .asking { flex-wrap: wrap; }
 }
 
 /* The content needs the room more than an empty field, see `isResting`. */
-.composer.resting { flex-direction: row; align-items: center; gap: 4px; margin-right: 0; padding: 0 0 0 12px; }
+.composer.resting { flex-direction: row; align-items: center; gap: 4px; padding: 0 2px 0 14px; }
 .resting textarea { flex: 1; min-width: 0; min-height: 0; overflow: hidden; }
 .resting textarea::placeholder { white-space: nowrap; }
 .resting .permission { display: none; }
-.resting .button:not(:first-child), .resting .actions > .grow { display: none; }
+.resting .actions > :not(:first-child) { display: none; }
 
 /* The navigation is at the bottom, where a thumb reaches it. */
 @media (max-width: 599.98px) {
+  :root { --pad: 12px; }
   body { grid-template: minmax(0, 1fr) auto / minmax(0, 1fr); grid-template-areas: "main" "side"; }
-  #side { padding: 0 4px env(safe-area-inset-bottom); border-top: 1px solid var(--edge); overflow: visible; }
+  #side { padding: 0 4px env(safe-area-inset-bottom); border: 0; border-top: 1px solid var(--edge); overflow: visible; }
   .alone #side { display: none; }
-  .alone #main { padding-bottom: calc(8px + env(safe-area-inset-bottom)); }
+  .alone #main { padding-bottom: env(safe-area-inset-bottom); }
   .views { flex-direction: row; gap: 0; }
-  .views .row { flex: 1 1 0; flex-direction: column; justify-content: center; gap: 3px; height: 54px; padding: 0 2px; font-size: 11.5px; }
+  .views .row { flex: 1 1 0; flex-direction: column; justify-content: center; gap: 2px; height: 56px; padding: 0 2px; font-size: 11.5px; }
   .views .row.selected { background: transparent; }
   .views .row.selected::before { top: 0; bottom: auto; left: 28%; right: 28%; width: auto; height: 3px; }
   .views .count { top: 4px; right: auto; left: calc(50% + 5px); }
   .notice-row { min-height: 44px; }
-  .top-line { flex: none; }
-  .top-line .button { padding: 0 8px; margin-left: -8px; }
-  .top-line > .button { margin: 0; }
+  /* Below the title is what it is about, with the session as a button. */
+  .head { gap: 4px; }
+  .head > .lines { gap: 0; }
+  .session-name { display: inline-flex; align-items: center; gap: 4px; min-width: 0; min-height: 44px; margin: -13px 0; font-size: 12.5px; font-weight: 520; color: var(--soft); }
+  .head > .lines > .line { gap: 6px; }
   /* It says what happened, over whatever is below, and goes away by itself. */
   #status {
-    position: fixed; z-index: 3; top: calc(8px + env(safe-area-inset-top)); left: 8px; right: 8px; min-height: 40px; padding: 8px 12px;
-    pointer-events: none; background: var(--card); border: 1px solid var(--good); border-radius: 10px;
+    position: fixed; z-index: 3; top: calc(8px + env(safe-area-inset-top)); left: 8px; right: 8px; min-height: 44px; padding: 8px 14px;
+    pointer-events: none; background: var(--card); border: 1px solid var(--good); border-radius: 12px; box-shadow: var(--shadow); animation: appear 120ms;
   }
   #status:empty { display: none; }
 
@@ -47,32 +52,41 @@
   /* The question says it already, and there is no room for more words. */
   .notice .line > .grow > .faint { display: none; }
   .roomy { display: none; }
-  .machine-line > .grow { flex-wrap: wrap; gap: 2px 8px; }
+  .machine-line > .grow { flex-wrap: wrap; gap: 0 8px; }
   .member.wraps { padding: 4px 0; }
   .member.wraps .menu-button { flex: 1; }
   /* Who asks, and for whom, must be readable before it is allowed. */
-  .party > .grow { flex-wrap: wrap; gap: 2px 8px; }
+  .party > .grow { flex-wrap: wrap; gap: 0 8px; }
   .party .cut { white-space: normal; overflow-wrap: anywhere; }
-  .party { align-items: baseline; }
-  #main { padding: 10px 8px 8px 10px; }
+  #main { padding-top: 8px; }
+  .view { gap: 8px; }
   .notice { padding: 8px 10px; }
-  .head > .grow { gap: 8px; }
+  .details { padding-left: 0; }
+  .card { padding: 14px; }
+  .machine { padding-bottom: 6px; }
+  .home-rows { padding-top: 4px; padding-bottom: 4px; }
+  .head > .grow { gap: 0 8px; }
+  .message { padding: 8px 12px 10px; }
+  .composer { margin-bottom: 8px; }
+  .shortcuts dt { flex-wrap: wrap; width: 120px; padding: 4px 0; }
 }
 
 @media (pointer: coarse), (max-width: 599.98px) {
   .permission { min-height: 44px; }
   .joining .line > .grow { padding-top: 13px; }
-  #hint { bottom: calc(58px + env(safe-area-inset-bottom)); }
-  .button, .button.small, .segment, .field { height: 44px; min-width: 44px; }
-  .button.small { padding: 0 11px; }
+  #hint { bottom: calc(60px + env(safe-area-inset-bottom)); }
+  .button, .button.small, .field { height: 44px; min-width: 44px; }
+  .button.small { padding: 0 12px; }
+  .button.only, .button.small.only { padding: 0; }
+  .segments { padding: 0; }
+  .segment { height: 44px; border-radius: 9px; }
   .choices .row { height: 44px; }
-  .found .row { height: 44px !important; }
-  .composer textarea { min-height: 44px; }
-  .resting textarea { line-height: 44px; }
-  .choice { padding: 10px 8px; }
+  .its-work.up { margin-top: -56px; }
+  .composer textarea { min-height: 44px; padding: 12px 0; }
+  .choice { padding: 10px; }
+  .home-rows .row { min-height: 52px; }
   /* Smaller text makes phones zoom into a field. */
   input, textarea { font-size: 16px; }
-  .approval .well, .messages, .preview .scroll { -webkit-overflow-scrolling: touch; }
 }
 
 /* Larger than a phone, but for fingers. */

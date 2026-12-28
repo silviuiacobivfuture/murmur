@@ -2,11 +2,17 @@
 
 // Icons are 14 pixels in badges and small lines, 16 in controls and texts, 18 in
 // lists and 20 at the title of a card.
-const icon = (name, pixels = 16, tone = 'plain', tip = null) =>
-  svg('svg', {
-    class: `icon ${tone}`, viewBox: '0 0 256 256', 'aria-hidden': 'true', 'data-tip': tip,
-    css: { width: `${pixels}px`, height: `${pixels}px` },
-  }, svg('path', { d: ICONS[name] }));
+const icons = new Map();
+function icon(name, pixels = 16, tone = 'plain', tip = null) {
+  const key = `${name} ${pixels} ${tone} ${tip}`;
+  // A copy is made much faster than a new one.
+  if (!icons.has(key)) {
+    icons.set(key, svg('svg', {
+      class: `icon ${tone}`, viewBox: '0 0 256 256', width: pixels, height: pixels, 'aria-hidden': 'true', 'data-tip': tip,
+    }, svg('path', { d: ICONS[name] })));
+  }
+  return icons.get(key).cloneNode(true);
+}
 
 // Texts on one line, cut where the space ends.
 const word = (text, kind = '', tip = null) => h('span', { class: `cut ${kind}`, 'data-tip': tip }, text);
@@ -29,13 +35,17 @@ const badge = (glyph, text, tone, tip = null) =>
 const empty = (glyph, title, help, ...more) => h('div', { key: `empty ${title}`, class: 'empty' },
   icon(glyph, 36), h('h2', { class: 'heading' }, title), note(help), ...more);
 
-const waitFor = (what) => empty('HOURGLASS', what, 'This usually takes a moment.');
+// Seen only if it takes longer than a moment, so that nothing flashes.
+const waitFor = (what) => h('div', { key: `awaited ${what}`, class: 'fills awaited' }, empty('HOURGLASS', what, 'This usually takes a moment.'));
 
 // A scrolling column that fills the rest of the view. `WIDEST` keeps its lines
-// readable; the 6 pixels are for the scroll bar.
-const WIDEST = 826;
-const column = (name, widest, ...kids) => h('div', { key: name, id: `scroll-${name}`, class: 'scroll' },
+// readable.
+const WIDEST = 860;
+const column = (name, widest, ...kids) => h('div', { key: name, id: `scroll-${name}`, class: 'scroll edge' },
   h('div', { class: 'column', css: { 'max-width': widest ? `${widest}px` : 'none' } }, ...kids));
+
+// One or more keys, as they are named on them.
+const keys = (...names) => h('span', { class: 'keys' }, names.map((name) => h('kbd', null, name)));
 
 // How far something is, with the amount as text beside it by the caller.
 const progress = (share, name) => {
@@ -46,9 +56,10 @@ const progress = (share, name) => {
   }, h('div', { css: { width: `${percent}%` } }));
 };
 
-// The title line of a view, with its actions at the right.
-const header = (title, about, ...actions) => h('header', { class: 'line head' },
-  grow(h('h1', { class: 'cut title' }, title), about && word(about, 'soft')), ...actions);
+// The title line of a view, with its actions at the right. On a phone it also
+// holds what the navigation has elsewhere.
+const header = (title, about, ...actions) => (isPhone() ? phoneHeader(title, about, actions) : h('header', { class: 'line head' },
+  grow(h('h1', { class: 'cut title' }, title), about && word(about, 'soft')), ...actions));
 
 // What, why and how to fix it.
 const failureLines = (failure) => [

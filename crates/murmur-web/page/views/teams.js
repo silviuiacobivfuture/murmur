@@ -3,12 +3,11 @@
 function teamsView() {
   const all = teams();
   return [
-    // Its button ends where the cards do.
-    h('div', { class: 'measured' }, header('Teams', all.length ? plural(all.length, 'team', 'teams') : '',
-      button('New team', () => openOverlay(teamEdit(null)), { icon: 'PLUS', look: 'primary', blocked: blocked() }))),
+    header('Teams', all.length ? plural(all.length, 'team', 'teams') : '',
+      button('New team', () => openOverlay(teamEdit(null)), { icon: 'PLUS', look: 'primary', blocked: blocked(), bareIcon: isPhone() })),
     parts('Messages'),
     all.length
-      ? column('teams', WIDEST, all.map(teamCard))
+      ? column('teams', null, h('div', { class: 'teams' }, all.map(teamCard)))
       : empty('USERS_THREE', 'No teams yet',
         'A team is a name for several agents on any machines. A message to @team reaches all of them. Create one by choosing its first members.'),
   ];
@@ -35,7 +34,7 @@ function memberLine(team, member) {
     h('div', { key: `line ${member}`, class: 'divider' }),
     h('div', { key: member, class: 'line member' }, icon(mark.icon, 18, mark.tone),
       grow(word(titleOf(member), 'medium'), faint(`${member}${whose}`)),
-      h('span', { class: `small ${mark.tone}` }, mark.word),
+      h('span', { class: `small ${mark.tone === 'warn' ? 'warn' : 'soft'}` }, mark.word),
       iconButton('TRASH', `Remove ${member} from this team`, () => removeMember(team, member), { blocked: blocked() || fixed })),
   ];
 }

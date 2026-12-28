@@ -13,7 +13,7 @@ const sessionMenu = (glyph, count) => iconButton(glyph, elsewhereName(count), to
 
 // On a phone the name of the session itself opens the menu.
 const sessionButton = (name) => button(name, toggleSessions, {
-  icon: 'CARET_UP_DOWN', look: 'bare', ...opensSessions(), 'aria-label': `${name}. ${elsewhereName(waitingElsewhere())}`,
+  icon: 'CARET_UP_DOWN', class: 'session-name', ...opensSessions(), 'aria-label': `${name}. ${elsewhereName(waitingElsewhere())}`,
 });
 
 // Names the session at the top of the navigation. With several of them it is a
@@ -26,7 +26,7 @@ function sessionTitle() {
     sessions().length < 2
       ? h('p', { class: 'cut name', 'data-tip': 'Your session' }, name)
       : line(h('p', { class: 'cut name grow', 'data-tip': name }, name), sessionMenu('CARET_UP_DOWN', count)),
-    mark && h('p', { key: 'mark', class: 'cut small medium accent', 'data-tip': mark }, mark),
+    mark && h('p', { key: 'mark', class: 'small medium guest', 'data-tip': mark }, mark),
     count > 0 && h('div', { key: 'elsewhere', class: 'line' }, badge('BELL_RINGING', `${count} in other sessions`, 'warn')),
     connection());
 }
@@ -42,7 +42,7 @@ function smallSessions() {
 // Says above a view whose session it is, where the navigation has no room.
 function sessionLine() {
   const mark = markOf(shownIn(state.status));
-  return mark && h('div', { key: 'whose', class: 'line whose' }, badge('USER', `${state.status.session} ${mark}`, 'accent'));
+  return mark && h('div', { key: 'whose', class: 'line whose' }, badge('USER', `${state.status.session} ${mark}`, 'guest'));
 }
 
 const placeSettings = () => card({ key: 'sessions' },
@@ -55,7 +55,7 @@ function placeLine(session) {
   const agents = session.agents.length ? `Agents here: ${oneLine(session.agents.join(', '), 200)}` : 'No agents of this machine take part';
   return h('div', { key: session.id, class: 'lines place' },
     h('div', { class: 'line' }, icon('STACK', 18),
-      grow(word(session.name, 'medium'), mark ? badge('USER', mark, 'accent') : faint('yours')),
+      grow(word(session.name, 'medium'), mark ? badge('USER', mark, 'guest') : faint('yours')),
       session.waiting > 0 && !session.is_shown && h('span', { class: 'roomy' }, badge('BELL_RINGING', `${session.waiting} waiting`, 'warn')),
       session.is_shown
         ? badge('CHECK', 'Shown', 'good')

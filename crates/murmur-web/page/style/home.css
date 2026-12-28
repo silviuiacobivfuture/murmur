@@ -1,24 +1,24 @@
 /* The first screen. */
 
-.home-part { display: flex; flex-direction: column; gap: 8px; min-width: 0; margin-bottom: 10px; }
-.home-cards { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.home-part { display: flex; flex-direction: column; gap: 8px; min-width: 0; margin-bottom: 12px; }
+.home-cards { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 /* Whose session it is must be readable, however long its name is. */
 .whose-mark { flex: 0 0 auto; max-width: 70%; }
 /* See `isSettling`. */
 .home-cards.settling { pointer-events: none; }
-.waits { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
-.waits .approval { margin-bottom: 0; }
+.waits { min-width: 0; border-radius: 12px; scroll-margin: 12px; }
 .in-session { gap: 5px; }
-.above-card { min-height: 24px; padding-left: 2px; }
-.above-card .button { margin: -4px 0; }
-.beside { gap: 18px; }
+.waits > .in-session { margin-bottom: 6px; }
+.its-work { align-self: flex-end; margin: -4px -8px -8px 0; }
+.its-work.up { margin-top: -42px; margin-bottom: 0; }
+.its-work.dialog { margin-top: -35px; margin-bottom: -5px; }
+.beside { gap: 32px; }
 .beside > .column { min-width: 0; padding: 0; }
-.beside > .grow { max-width: 820px; }
-.aside { flex: 0 0 320px; }
+.aside { flex: 0 0 clamp(300px, 30%, 400px); }
 
-.home-rows { gap: 2px; padding: 4px 14px; }
-.home-rows .row { min-height: 44px; padding-top: 7px; padding-bottom: 7px; }
-.home-rows .row[aria-disabled] { opacity: .55; }
+.home-rows { gap: 0; padding: 6px 16px; }
+.home-rows .row { min-height: 48px; padding-top: 6px; padding-bottom: 6px; }
+.home-rows .row[aria-disabled] { opacity: .6; }
 .home-rows .row > .faint { flex-shrink: 9999; }
 .home-rows .lines > .faint { white-space: normal; }
 .two-lines, .cut-text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
@@ -26,5 +26,6 @@
 .home-part .said { max-height: none; }
 .home-part .joining { flex: none; }
 /* Who asks, and for whom, must be readable before it is allowed. */
-.approval .party > .grow { flex-wrap: wrap; gap: 2px 8px; }
+.approval .party > .grow { flex-wrap: wrap; align-items: baseline; gap: 0 8px; }
 .approval .party .cut { white-space: normal; overflow-wrap: anywhere; }
+.key-hint { gap: 5px; }
