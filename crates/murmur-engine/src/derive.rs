@@ -22,6 +22,8 @@ use crate::{
 };
 
 const READ_ENTRIES: usize = 256;
+/// This part of the log may be read once more than needed.
+const SPARE_PART: u64 = 8;
 
 impl Engine {
     /// Updates everything derived from the log. Entries written by a newer
@@ -291,29 +293,45 @@ impl Engine {
         Ok(())
     }
 
-    /// Derives everything from the stored log.
-    pub(crate) fn rebuild(&mut self) -> Result<(), EngineError> {
+    /// Derives everything from the stored log. Returns how many entries were
+    /// read for it.
+    pub(crate) fn rebuild(&mut self) -> Result<u64, EngineError> {
         self.members = Members::new(self.session.founder);
         self.latest.clear();
-        self.outdated = false;
-        let mut result = self.scan();
-        // Something about membership came after an entry it applies to. It is
-        // known now, so a second reading is always enough.
-        if self.outdated && result.is_ok() {
-            result = self.scan();
-        }
+        let nothing = VersionVector::default();
+        let all = self.versions.missing_from(&nothing).map(|range| range.last);
+        let mut spare = all.sum::<u64>() / SPARE_PART;
+        let mut total = 0;
+        // Something about membership can come after an entry it applies to. The
+        // next reading knows it from the start, and only one that learned
+        // something new needs another.
+        let result = loop {
+            self.outdated = false;
+            match self.scan(spare) {
+                Ok(read) => {
+                    total += read;
+                    spare = spare.saturating_sub(read);
+                    if !self.outdated {
+                        break Ok(total);
+                    }
+                }
+                Err(error) => break Err(error),
+            }
+        };
         self.read = None;
         result?;
-        self.outdated = false;
         let versions = &self.versions;
         self.messages
             .forget_leftovers(|id| versions.seen(id.author) >= id.sequence);
         let members = &self.members;
         self.remote_agents.retain(|id, _| !members.is_removed(*id));
-        Ok(())
+        Ok(total)
     }
 
-    fn scan(&mut self) -> Result<(), EngineError> {
+    /// Reads the log from the start, and returns how many entries. If it turns
+    /// out that it has to be read again, this ends at once within the first
+    /// `spare` entries. Later the rest is read too, to learn all in one go.
+    fn scan(&mut self, spare: u64) -> Result<u64, EngineError> {
         self.members.clear_names();
         self.teams = Teams::default();
         self.nets = Nets::default();
@@ -328,6 +346,7 @@ impl Engine {
         self.talks = Talks::default();
         self.answers = Answers::default();
         self.read = Some(VersionVector::default());
+        let mut count = 0;
         let nothing = VersionVector::default();
         let mut left: Vec<_> = self.versions.missing_from(&nothing).collect();
         // Those who vouch for others come first.
@@ -348,9 +367,16 @@ impl Engine {
                         read.advance(stored.entry.author, stored.entry.sequence);
                     }
                     self.take(&stored.entry, event.as_ref(), stored.received);
+                    count += 1;
+                    if self.outdated && count <= spare {
+                        return Ok(count);
+                    }
                 }
             }
         }
-        Ok(())
+        Ok(count)
     }
 }
+
+#[cfg(test)]
+mod tests;
