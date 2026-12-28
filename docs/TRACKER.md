@@ -186,6 +186,7 @@ Asked on 2026-12-26.
 | 139 | Try out and finish sessions that Humans share | Not started | Built as 99 to 108, not yet tried by two real people |
 | 140 | murmur notices a new version by itself and asks whether to install it | Not started | Today only `murmur update --check` looks for one. Nothing is installed without a yes |
 | 141 | On a Mac, setup breaks at the password when the installer starts it | In progress | Reported on 2026-12-28. Since 0.2.0 the installer starts setup also when `tailscale` is not on the PATH, as usual on a Mac. Its input is then `/dev/tty`, which the library that reads the keys could not wait for on macOS. `murmur setup` typed by hand always worked |
+| 142 | A herdr mode: a page that looks and works like herdr | In progress | Wanted on 2026-12-28: its layout and flow, with a sidebar, tabs, split panes and its keys. A pane shows an agent's live work and a message box. It is not a terminal and runs no commands |
 
 ## Waiting for a look on real machines
 
