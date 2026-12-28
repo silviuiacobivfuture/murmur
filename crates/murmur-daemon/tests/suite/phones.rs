@@ -73,6 +73,7 @@ async fn a_phone_gets_into_the_stand_in_and_back_without_a_new_code() {
     let there = post.passes(&[]).await;
     assert_eq!(there[0].machine.as_str(), "beta");
     assert!(!there[0].code.0.is_empty());
+    arrived().await;
     b.stop().await;
     page_of(&a).await;
     // It was paired there and keeps that cookie, whatever becomes of the pass.
