@@ -1,6 +1,8 @@
 //! The phones of this Human, which every machine of theirs that serves the page
 //! has to know.
 
+use std::collections::{BTreeMap, BTreeSet};
+
 use murmur_core::{Label, MachineId};
 use murmur_proto::{Event, PhoneId};
 
@@ -8,7 +10,20 @@ use crate::{Engine, EngineError, members::Moment};
 
 /// Derived from the log. `Engine::scan` begins with an empty one.
 #[derive(Debug, Default)]
-pub(crate) struct Phones {}
+pub(crate) struct Phones {
+    /// The latest name of each phone, also of those that were removed.
+    names: BTreeMap<PhoneId, (Moment, Label)>,
+    removed: BTreeSet<PhoneId>,
+    /// By the hash of the code.
+    passes: BTreeMap<[u8; 32], Pass>,
+}
+
+#[derive(Debug)]
+struct Pass {
+    at: Moment,
+    machine: MachineId,
+    known: KnownPass,
+}
 
 /// A pass that this machine may redeem. Whether it did already is known only
 /// here, and kept by the daemon.
@@ -26,30 +41,82 @@ impl Phones {
     /// no effect any more, whichever of the two came first, and its passes are
     /// worth nothing.
     pub(crate) fn learn(&mut self, at: Moment, event: &Event, is_own: bool, received: u64) {
-        let _ = (at, event, is_own, received);
+        if !is_own {
+            return;
+        }
+        match event {
+            Event::Phone { phone, name: None } => {
+                self.removed.insert(*phone);
+            }
+            Event::Phone {
+                phone,
+                name: Some(name),
+            } => {
+                if self.names.get(phone).is_none_or(|(held, _)| *held < at) {
+                    self.names.insert(*phone, (at, name.clone()));
+                }
+            }
+            Event::PhonePass {
+                phone,
+                machine,
+                hash,
+                pairs,
+            } => {
+                let pass = Pass {
+                    at,
+                    machine: *machine,
+                    known: KnownPass {
+                        phone: *phone,
+                        pairs: *pairs,
+                        since: received,
+                    },
+                };
+                // Codes are random. If somebody repeats a hash that they saw in
+                // the log, all machines take the same one of the two.
+                if self.passes.get(hash).is_none_or(|held| at < held.at) {
+                    self.passes.insert(*hash, pass);
+                }
+            }
+            _ => {}
+        }
     }
 }
 
 impl Engine {
     /// Phones that are paired, by name.
     pub fn phones(&self) -> Vec<(PhoneId, Label)> {
-        Vec::new()
+        let named = self.phones.names.iter();
+        let mut phones: Vec<_> = named
+            .filter(|(phone, _)| !self.is_phone_removed(**phone))
+            .map(|(phone, (_, name))| (*phone, name.clone()))
+            .collect();
+        phones.sort_by(|(a, a_name), (b, b_name)| (a_name, a).cmp(&(b_name, b)));
+        phones
     }
 
     pub fn is_phone_removed(&self, phone: PhoneId) -> bool {
-        let _ = phone;
-        false
+        self.phones.removed.contains(&phone)
     }
 
-    /// Names a phone, or removes it with `None`.
+    /// Names a phone, or removes it with `None`. Fails if a removed one should
+    /// get a name.
     pub fn set_phone(
         &mut self,
         phone: PhoneId,
         name: Option<Label>,
         now: u64,
     ) -> Result<(), EngineError> {
-        let _ = (phone, name, now);
-        Err(EngineError::Unfinished)
+        let is_removed = self.is_phone_removed(phone);
+        let known = self.phones.names.get(&phone);
+        match &name {
+            Some(_) if is_removed => return Err(EngineError::PhoneRemoved),
+            None if is_removed => return Ok(()),
+            Some(name) if known.is_some_and(|(_, known)| known == name) => return Ok(()),
+            _ => {}
+        }
+        let replaced = known.map(|((at, ..), _)| *at);
+        self.record_over(replaced, Event::Phone { phone, name }, now)?;
+        Ok(())
     }
 
     /// Records the hash of a code that lets a phone in on `machine`.
@@ -61,13 +128,30 @@ impl Engine {
         pairs: bool,
         now: u64,
     ) -> Result<(), EngineError> {
-        let _ = (phone, machine, hash, pairs, now);
-        Err(EngineError::Unfinished)
+        if self.is_phone_removed(phone) {
+            return Err(EngineError::PhoneRemoved);
+        }
+        self.require_own_member(machine)?;
+        let event = Event::PhonePass {
+            phone,
+            machine,
+            hash,
+            pairs,
+        };
+        self.record(event, now)?;
+        Ok(())
     }
 
     /// The pass for this machine with this hash, unless its phone was removed.
+    /// Nor does it count once the machine that gave it was removed: whoever stole
+    /// that one could have made some for later.
     pub fn find_pass(&self, hash: &[u8; 32]) -> Option<KnownPass> {
-        let _ = hash;
-        None
+        let pass = self.phones.passes.get(hash)?;
+        let (_, giver, _) = pass.at;
+        let counts = pass.machine == self.id()
+            && self.is_own_member(self.id())
+            && self.is_own_member(giver)
+            && !self.is_phone_removed(pass.known.phone);
+        counts.then(|| pass.known.clone())
     }
 }
