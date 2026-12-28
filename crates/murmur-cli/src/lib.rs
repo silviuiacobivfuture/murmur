@@ -18,6 +18,7 @@ mod json;
 mod look;
 mod meant;
 mod prompt;
+mod refused;
 mod service;
 mod table;
 mod talk;

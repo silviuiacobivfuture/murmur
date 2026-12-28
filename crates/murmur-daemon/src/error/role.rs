@@ -82,7 +82,7 @@ impl RoleError {
                 "role.outdated",
                 format!("murmur on {name} is too old for this"),
                 "it does not know of roles yet",
-                "run `murmur update --all`",
+                "run `murmur update --everywhere`",
             ),
             Self::Failed => (
                 "role.failed",

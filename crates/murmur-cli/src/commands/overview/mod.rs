@@ -234,7 +234,7 @@ fn head(rows: &mut Rows, status: &Status) {
 }
 
 /// How the main machine is doing, after its name.
-fn holding(state: Holding, standing_in: Option<&Label>) -> (Tone, String) {
+pub fn holding(state: Holding, standing_in: Option<&Label>) -> (Tone, String) {
     match (state, standing_in) {
         (Holding::Replaced, Some(other)) => {
             (Tone::Warn, format!("  is gone. {other} stands in for it"))

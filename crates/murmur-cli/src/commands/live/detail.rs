@@ -9,7 +9,9 @@ use crate::{
         agents,
         messages::{self, Names, block},
         overview::{Line, Target, Waits},
+        requests,
     },
+    daemon::this_machine,
     look::{Look, Tone, agent_state, machine_state},
     text::{clean, clean_lines, count, indent, reflow},
 };
@@ -58,12 +60,10 @@ pub fn waiting(look: &Look, status: &Status, waits: Waits) -> String {
         }
         Waits::Dialog(item) => dialog(look, item),
         Waits::Role(request) => format!(
-            "{}.\nIt was asked for on {}.\n\nIt moves only if you accept it by hand, on {} and \
-             on {}, in murmur's window. Once on your phone, or on the page, counts for both.\n",
-            waits.title(),
-            request.from,
-            request.holder,
-            request.to
+            "{}\n{}\n\n{}\n",
+            requests::card(look, request, None),
+            requests::what_next(request, this_machine(status)),
+            requests::CARE
         ),
     }
 }

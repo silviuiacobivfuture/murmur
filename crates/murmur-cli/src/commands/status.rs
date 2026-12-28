@@ -5,7 +5,8 @@ use murmur_core::Label;
 use murmur_proto::{PasteInfo, PasteState, Reply, Status};
 
 use super::{
-    NO_SESSION, Outcome, agents, approvals, files, machines, overview, questions, sessions, setup,
+    NO_SESSION, Outcome, agents, approvals, files, machines, overview, questions, requests,
+    sessions, setup,
 };
 use crate::{
     CliError, Env, args,
@@ -135,6 +136,14 @@ fn view(look: &Look, status: &Status) -> String {
         let open = count(status.questions.len(), "question", "questions");
         text += &format!("\n{}", look.heading(&format!("? {open} for you")));
         text += &questions::view(look, &status.questions);
+    }
+    if !status.role_requests.is_empty() {
+        text += "\n";
+        for request in &status.role_requests {
+            let title = format!("? {}", requests::title(request));
+            text += &format!("{}\n", look.paint(Tone::Move, &title));
+        }
+        text += &look.hint("Look at it with `murmur requests`, then accept or refuse it.");
     }
     text += "\n";
     text += &machines::view(look, status);

@@ -3,7 +3,7 @@
 use murmur_core::{Address, Policy, PolicySource, Resolved};
 use murmur_proto::{AgentInfo, MachineInfo, Request, Status, Subagent};
 
-use super::{NO_SESSION, Outcome, finish, when_back};
+use super::{NO_SESSION, Outcome, finish, leading, when_back};
 use crate::{
     Env,
     args::Agents,
@@ -22,6 +22,15 @@ pub fn no_agents(status: &Status) -> String {
 pub async fn run(env: &mut Env, command: Option<Agents>) -> Outcome {
     let mut daemon = Daemon::connect(env).await?;
     let status = daemon.status().await?;
+    let command = match command {
+        Some(Agents::Orchestrator(args)) => {
+            return leading::choose(env, &mut daemon, &status, args).await;
+        }
+        Some(Agents::AllowStart { allowed }) => {
+            return leading::allow_start(env, &mut daemon, &status, allowed).await;
+        }
+        command => command,
+    };
     if let Some(Agents::Remove { agent, yes }) = command {
         let agent: Address = agent.parse()?;
         if !yes.yes {
@@ -32,13 +41,6 @@ pub async fn run(env: &mut Env, command: Option<Agents>) -> Outcome {
         let reply = daemon
             .perform(env, &Request::DismissAgent { agent })
             .await?;
-        return finish(env, &reply, &done);
-    }
-    if let Some(Agents::Orchestrator { agent }) = command {
-        let agent: Address = agent.parse()?;
-        let done = format!("{agent} is the orchestrator now. It coordinates the other agents.");
-        let request = Request::SetOrchestrator { agent };
-        let reply = daemon.perform(env, &request).await?;
         return finish(env, &reply, &done);
     }
     if let Some(Agents::Restart { agent, yes }) = command {

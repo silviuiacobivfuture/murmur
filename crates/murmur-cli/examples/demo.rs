@@ -23,7 +23,8 @@ mod demo {
     use murmur_client::{Lines, Listener};
     use murmur_core::Timestamp;
     use murmur_proto::{
-        Activity, Delivery, Direction, Event, Item, Moving, Reply, Request, Status, Transfer,
+        Activity, Delivery, Direction, EntryId, Event, Holder, Holding, Item, Moving, Reply,
+        Request, Role, RoleRequest, Status, Transfer,
     };
 
     use super::common::{self, World, daemon, file, item, message, status};
@@ -37,6 +38,32 @@ mod demo {
         let mut state = status();
         state.web = Some("https://desk.example.ts.net:47801".into());
         state.phones = vec![common::label("pixel")];
+        state.machines[1].online = true;
+        let holder = Holder {
+            machine: common::label("desk"),
+            is_chosen: true,
+            state: Holding::Here,
+            standing_in: None,
+        };
+        state.roles.main = Some(holder.clone());
+        state.roles.home = Some(holder);
+        state.roles.order = vec![common::label("laptop")];
+        state.role_requests = vec![RoleRequest {
+            id: EntryId {
+                author: common::LAPTOP,
+                sequence: 5,
+            },
+            role: Role::Main,
+            from: common::label("laptop"),
+            holder: common::label("desk"),
+            to: common::label("laptop"),
+            at: now() - 90_000,
+            holder_accepted: false,
+            receiver_accepted: true,
+            is_side: true,
+            is_page: true,
+            holder_away: false,
+        }];
         let text = "Two tests fail on the laptop:\n\n    parser::empty\n    parser::nested\n\n\
                     I think the lexer drops the last token when the input has no final \
                     newline, because the loop ends before it is flushed. Shall I fix it?";

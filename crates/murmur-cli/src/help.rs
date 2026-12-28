@@ -42,13 +42,14 @@ const GROUPS: [(&str, &[&str]); 5] = [
             "files",
             "approvals",
             "questions",
+            "requests",
         ],
     ),
     (
         "Manage",
         &[
-            "policy", "teams", "machines", "net", "session", "invite", "humans", "web", "pin",
-            "config", "hotkeys", "leave",
+            "policy", "teams", "machines", "main", "net", "session", "invite", "humans", "web",
+            "pin", "config", "hotkeys", "leave",
         ],
     ),
     (

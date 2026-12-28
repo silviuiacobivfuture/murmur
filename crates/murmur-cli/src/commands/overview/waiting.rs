@@ -1,10 +1,11 @@
 //! What waits for the Human.
 
-use murmur_proto::{Ask, Event, Item, Leading, Role, RoleRequest, Status};
+use murmur_proto::{Ask, Event, Item, Leading, RoleRequest, Status};
 
 use super::{Rows, SHOWN, Target};
 use crate::{
-    commands::messages,
+    commands::{messages, requests},
+    daemon::this_machine,
     ids::short,
     look::Tone,
     text::{clean, count},
@@ -47,7 +48,9 @@ impl<'a> Waits<'a> {
     pub fn is_yes_or_no(self) -> bool {
         match self {
             Self::Approval(_) => true,
-            Self::Question(_) | Self::Role(_) => false,
+            Self::Question(_) => false,
+            // Not everywhere, see `requests::Can`.
+            Self::Role(_) => true,
             Self::Dialog(item) => matches!(&item.event,
                 Event::Dialog(dialog) if matches!(dialog.ask, Ask::Permission(_))),
         }
@@ -80,16 +83,7 @@ impl<'a> Waits<'a> {
                 }
                 _ => String::new(),
             },
-            Self::Role(request) => {
-                let role = match request.role {
-                    Role::Main => "The role of the main machine",
-                    Role::Home => "The home of this session",
-                };
-                format!(
-                    "{role} is to move from {} to {}",
-                    request.holder, request.to
-                )
-            }
+            Self::Role(request) => requests::title(request),
         }
     }
 
@@ -111,7 +105,7 @@ impl<'a> Waits<'a> {
     }
 
     /// How to answer without the live view.
-    fn answer(self) -> String {
+    fn answer(self, status: &Status) -> String {
         match self {
             Self::Approval(item) => {
                 let id = short(item.id);
@@ -123,10 +117,7 @@ impl<'a> Waits<'a> {
             Self::Dialog(_) => {
                 "`murmur status --live`, `murmur ui`, or the terminal of that Claude".into()
             }
-            Self::Role(request) => format!(
-                "`murmur ui` on {} and on {}, or once on your phone",
-                request.holder, request.to
-            ),
+            Self::Role(request) => requests::what_next(request, this_machine(status)),
         }
     }
 }
@@ -159,7 +150,7 @@ pub fn show(rows: &mut Rows, status: &Status) {
             .put(Tone::Plain, &format!("  {}", waits.preview()));
         rows.push(line, None);
         if !rows.live {
-            rows.text(Tone::Quiet, 2, &waits.answer());
+            rows.text(Tone::Quiet, 2, &waits.answer(status));
         }
     }
     if all.len() > shown {
@@ -169,15 +160,35 @@ pub fn show(rows: &mut Rows, status: &Status) {
         );
         rows.text(Tone::Quiet, 2, &more);
     }
-    if let Leading::Away { agent, since, .. } = &status.roles.leading {
+    if let Leading::Away {
+        agent,
+        since,
+        restartable,
+        failure,
+    } = &status.roles.leading
+    {
         let gone = format!(
             "The orchestrator {agent} is gone for {}",
             rows.look.since(*since)
         );
         let line = rows.line().put(Tone::Warn, "? ").put(Tone::Strong, &gone);
         rows.push(line, None);
-        let answer = "`murmur agents orchestrator <agent@machine>` chooses another one. In \
-                      `murmur ui` you can also wait, or start a new one.";
+        if let Some(failure) = failure {
+            let text = format!(
+                "The last start did not work: {}. {}. Fix: {}",
+                clean(&failure.message),
+                clean(&failure.why),
+                clean(&failure.fix)
+            );
+            rows.text(Tone::Bad, 2, &text);
+        }
+        if *restartable {
+            let restart = format!("`murmur agents restart {agent}` starts the same one again.");
+            rows.text(Tone::Quiet, 2, &restart);
+        }
+        let answer = "`murmur agents orchestrator <agent@machine>` chooses another one. With \
+                      `--start <machine>` instead, a new one starts, and with `--wait` murmur \
+                      stops asking.";
         rows.text(Tone::Quiet, 2, answer);
     }
     for session in elsewhere {

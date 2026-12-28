@@ -36,7 +36,7 @@ pub const ENTRIES: &[Explanation] = &[
         "The page belongs to the main machine, and this is another one.",
         &[
             "Open the page at the address that `murmur status` shows.",
-            "Make this machine the main one if you want the page here.",
+            "If you want the page here, run `murmur main <this machine>` and accept it.",
         ],
     ),
     entry(
@@ -50,16 +50,12 @@ pub const ENTRIES: &[Explanation] = &[
         &["Nothing has to be done. When the main machine is back, it asks for the role."],
     ),
     entry(
-        "murmur.unfinished",
-        "This version of murmur knows of this action but cannot do it yet. Another machine, or a newer program, asked for it.",
-        &["Run `murmur update --all`."],
-    ),
-    entry(
         "orchestrator.away",
         "Nobody leads this session at the moment. murmur never chooses a new orchestrator without you.",
         &[
-            "Choose another agent with `murmur orchestrator <agent>`.",
-            "Let murmur start a new one, or wait until the old one is back.",
+            "Choose another agent with `murmur agents orchestrator <agent@machine>`.",
+            "Start a new one with `murmur agents orchestrator --start <machine>`.",
+            "Run `murmur agents orchestrator --wait` if you know that it comes back.",
         ],
     ),
     entry(
@@ -95,13 +91,13 @@ pub const ENTRIES: &[Explanation] = &[
         "The machine that has the role cannot be reached, so it cannot give the role up.",
         &[
             "Switch it on and check with `murmur status` that it is connected.",
-            "If it is gone for good, wait until another machine stands in. Then open the page there, and move the role to that machine.",
+            "If it is gone for good, wait until another machine stands in. Then move the role to that machine, and accept it on its page.",
         ],
     ),
     entry(
         "role.not_here",
         "A request to move a role is accepted on the two machines it is about.",
-        &["Accept it on both of them, or once on the page or phone."],
+        &["Run `murmur requests` on each of them, or accept it once on the page or phone."],
     ),
     entry(
         "role.not_yours",
@@ -111,7 +107,15 @@ pub const ENTRIES: &[Explanation] = &[
     entry(
         "role.outdated",
         "The other machine has a version of murmur without roles.",
-        &["Run `murmur update --all`, then try again."],
+        &["Run `murmur update --everywhere`, then try again."],
+    ),
+    entry(
+        "role.page_only",
+        "The machine that has the role is away, so nobody can confirm that you want to move it. A program could answer in a terminal or window, so only an answer on the page counts.",
+        &[
+            "Open the page of the machine that stands in, on your phone or with `murmur ui --page` there, and accept it.",
+            "Or wait until the other machine is back, and ask again.",
+        ],
     ),
     entry(
         "role.receiver_away",
@@ -149,7 +153,7 @@ pub const ENTRIES: &[Explanation] = &[
         "role.waiting",
         "A request to move this role is still open, and there can be only one.",
         &[
-            "Accept or refuse it in any window, or on the page or phone.",
+            "Look at it with `murmur requests`, then accept or refuse it.",
             "It ends by itself after 10 minutes.",
         ],
     ),
@@ -172,12 +176,14 @@ pub const ENTRIES: &[Explanation] = &[
     entry(
         "start.folder",
         "A new orchestrator can start only in a folder where an agent of this session worked before, or in murmur's own.",
-        &["Choose another folder, or none."],
+        &["Choose another folder, or none. `murmur agents allow-start` lists those that work."],
     ),
     entry(
         "start.not_allowed",
         "A machine starts a Claude for another one only after you allowed it there.",
-        &["Open the settings of murmur on that machine and allow it."],
+        &[
+            "Run `murmur agents allow-start on` on that machine, or allow it in the settings of murmur's window there.",
+        ],
     ),
     entry(
         "start.not_logged_in",
@@ -192,7 +198,7 @@ pub const ENTRIES: &[Explanation] = &[
     entry(
         "start.pin_needed",
         "The new orchestrator asks you in murmur before it uses a tool. Without a PIN, any program on your machines could answer for you.",
-        &["Set a PIN for the session, in the settings of any window or on the page."],
+        &["Run `murmur pin set` in a terminal, then start it again."],
     ),
     entry(
         "start.plugin_missing",
@@ -249,7 +255,7 @@ pub const ENTRIES: &[Explanation] = &[
     entry(
         "work.outdated",
         "The machine of the agent has a version of murmur that cannot show this.",
-        &["Run `murmur update --all`, then try again."],
+        &["Run `murmur update --everywhere`, then try again."],
     ),
     entry(
         "work.pin_needed",

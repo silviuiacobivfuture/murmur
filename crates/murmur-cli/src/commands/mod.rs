@@ -10,6 +10,7 @@ mod files;
 mod fix;
 mod history;
 mod humans;
+mod leading;
 mod live;
 mod look;
 mod machines;
@@ -20,6 +21,8 @@ mod overview;
 mod pin;
 mod policy;
 mod questions;
+mod requests;
+mod roles;
 mod send;
 mod service;
 mod session;
@@ -76,6 +79,8 @@ pub async fn run(command: args::Command, env: &mut Env) -> Outcome {
         Command::Transfers => files::transfers(env).await,
         Command::Approvals { command } => approvals::run(env, command).await,
         Command::Questions { command } => questions::run(env, command).await,
+        Command::Requests { command } => requests::run(env, command).await,
+        Command::Main(args) => roles::main(env, args).await,
         Command::Policy { command } => policy::run(env, command).await,
         Command::Teams { command } => teams::run(env, command).await,
         Command::Machines { command } => machines::run(env, command).await,

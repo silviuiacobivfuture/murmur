@@ -2,8 +2,8 @@
 
 use murmur_core::{Label, MachineId, Policy, PolicySource, Resolved, Timestamp};
 use murmur_proto::{
-    AgentInfo, AgentStatus, Attachment, Delivery, EntryId, Event, Failure, Item, MachineInfo,
-    Message, Reply, Request, Sender, Status, TeamInfo,
+    AgentInfo, AgentStatus, Attachment, Delivery, EntryId, Event, Failure, Holder, Holding, Item,
+    MachineInfo, Message, Reply, Request, Roles, Sender, Status, TeamInfo,
 };
 
 pub const NOW: u64 = 1_798_034_400_000;
@@ -116,6 +116,29 @@ pub fn status() -> Status {
         approvals: vec![message(7, "Please run the \x1b[31mdeploy\x1b[0m script")],
         ..empty()
     }
+}
+
+pub fn holder(name: &str) -> Holder {
+    Holder {
+        machine: label(name),
+        is_chosen: true,
+        state: Holding::Here,
+        standing_in: None,
+    }
+}
+
+/// Both machines are there, and desk is the main one and the home.
+pub fn with_roles() -> Status {
+    let mut state = status();
+    state.machines[1].online = true;
+    state.web = Some("https://desk.example.ts.net:47801".into());
+    state.roles = Roles {
+        main: Some(holder("desk")),
+        home: Some(holder("desk")),
+        order: vec![label("desk"), label("laptop")],
+        ..Roles::default()
+    };
+    state
 }
 
 pub fn item(sequence: u64, event: Event, state: Option<Delivery>) -> Item {

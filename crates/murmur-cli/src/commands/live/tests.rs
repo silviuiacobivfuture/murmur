@@ -68,6 +68,7 @@ fn model(text: &str) -> Model {
         receiver_accepted: false,
         is_side: true,
         is_page: false,
+        holder_away: false,
     };
     let status = Status {
         session: Some("home".parse().unwrap()),
@@ -137,14 +138,44 @@ fn nothing_is_allowed_before_its_end_was_on_the_screen() {
 }
 
 #[test]
-fn a_role_and_a_machine_cannot_be_answered() {
-    for place in [0, 3] {
+fn a_machine_cannot_be_answered() {
+    let mut model = model("short");
+    let mut view = opened(&mut model, 3);
+    for key in [Press::Char('a'), Press::Char('d'), Press::Enter] {
+        assert!(matches!(view.press(key, &mut model), Next::Stay));
+    }
+}
+
+#[test]
+fn a_role_is_answered_only_where_that_counts() {
+    // Whether it is a side, whether both accepted, and what each key does.
+    for (is_side, has_both, accepts, refuses) in [
+        (true, false, true, true),
+        (false, false, false, true),
+        (false, true, false, false),
+    ] {
         let mut model = model("short");
-        let mut view = opened(&mut model, place);
-        for key in [Press::Char('a'), Press::Char('d'), Press::Enter] {
-            assert!(matches!(view.press(key, &mut model), Next::Stay));
+        let request = &mut model.status.role_requests[0];
+        request.is_side = is_side;
+        (request.holder_accepted, request.receiver_accepted) = (has_both, has_both);
+        let mut view = opened(&mut model, 0);
+        draw(&mut view, &model, (100, 40));
+        for (key, works) in [('a', accepts), ('d', refuses)] {
+            let next = view.press(Press::Char(key), &mut model);
+            assert_eq!(
+                matches!(next, Next::Answer { .. }),
+                works,
+                "{is_side} {key}"
+            );
+            assert_eq!(model.done.is_none(), works);
         }
     }
+    let mut model = model("short");
+    let mut view = opened(&mut model, 0);
+    // Too small to show all of it.
+    draw(&mut view, &model, (60, 6));
+    let next = view.press(Press::Char('a'), &mut model);
+    assert!(matches!(next, Next::Stay));
 }
 
 #[test]

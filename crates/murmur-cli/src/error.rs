@@ -5,6 +5,8 @@ use murmur_core::{CoreError, Diagnostic};
 use murmur_proto::Failure;
 use murmur_tailnet::TailnetError;
 
+use crate::refused::Refused;
+
 /// Exit codes, as documented in `murmur --help`.
 pub mod exit {
     pub const OK: u8 = 0;
@@ -42,6 +44,8 @@ pub enum CliError {
     NothingToSend,
     /// Inside Claude Code, where the Human is not the one typing.
     UnnamedAgent,
+    /// Only the Human may do this, and not here.
+    Refused(Refused),
     File {
         path: PathBuf,
         detail: String,
@@ -145,7 +149,8 @@ impl CliError {
             | Self::PinNeedsTerminal
             | Self::PasswordNeedsTerminal
             | Self::NothingToSend
-            | Self::UnnamedAgent => exit::USAGE,
+            | Self::UnnamedAgent
+            | Self::Refused(_) => exit::USAGE,
             Self::Declined => exit::DECLINED,
             Self::Interrupted => exit::INTERRUPTED,
             Self::Reported(error) | Self::Meant { error, .. } => error.exit_code(),
@@ -161,6 +166,7 @@ impl fmt::Display for CliError {
             Self::Client(error) => error.fmt(f),
             Self::Core(error) => error.fmt(f),
             Self::Tailnet(error) => error.fmt(f),
+            Self::Refused(error) => error.fmt(f),
             Self::Reported(error) | Self::Meant { error, .. } => error.fmt(f),
             Self::Usage { message, .. } => f.write_str(message),
             Self::NeedsInput { what, .. } => write!(f, "{what} is needed"),
@@ -223,6 +229,7 @@ impl Diagnostic for CliError {
             Self::Client(error) => error.code(),
             Self::Core(error) => error.code(),
             Self::Tailnet(error) => error.code(),
+            Self::Refused(error) => error.code(),
             Self::Reported(error) | Self::Meant { error, .. } => error.code(),
             Self::Usage { .. } => "cli.usage",
             Self::NeedsInput { .. } => "cli.needs_input",
@@ -270,6 +277,7 @@ impl Diagnostic for CliError {
             Self::Client(error) => return error.why(),
             Self::Core(error) => return error.why(),
             Self::Tailnet(error) => return error.why(),
+            Self::Refused(error) => return error.why(),
             Self::ServerAddress(why) => return (*why).into(),
             Self::Reported(error) | Self::Meant { error, .. } => return error.why(),
             Self::File { detail, .. }
@@ -327,6 +335,7 @@ impl Diagnostic for CliError {
             Self::Client(error) => return error.fix(),
             Self::Core(error) => return error.fix(),
             Self::Tailnet(error) => return error.fix(),
+            Self::Refused(error) => return error.fix(),
             Self::Reported(error) => return error.fix(),
             Self::Usage { fix, .. } | Self::Meant { fix, .. } => return fix.clone(),
             Self::NeedsInput { flag, .. } => return format!("use {flag}"),
