@@ -1,40 +1,219 @@
 //! What waits for the Human, in all sessions of this machine.
+//!
+//! It shows of each session what `status` and `history` show of it to anybody on
+//! this machine, so no PIN is needed. To answer, a client goes to that session
+//! and gives the PIN of that one, as `guard` demands.
 
-use murmur_engine::{Engine, EngineError};
-use murmur_proto::{EntryId, Reply};
+use murmur_core::MachineId;
+use murmur_proto::{
+    EntryId, Event, INBOX_ITEMS, InboxItem, Item, Leading, Reply, RoleRequest, Waiting,
+};
 
 use crate::{
     DaemonError,
-    house::House,
-    hub::{Active, Hub},
-    takeover,
+    house::{House, hex},
+    hub::{Active, Hub, is_removed, now},
+    start, takeover,
 };
+
+/// The rest of an answer is in the history. What the Human decides about is
+/// never cut.
+const MAX_ANSWER: usize = 4 * 1024;
+/// A list ends early at this size. Nobody could look at more, and a client reads
+/// no more than 64 MiB.
+const MAX_BYTES: usize = 8 * 1024 * 1024;
+
+/// Something that waits, and since when.
+type Since = (u64, Waiting);
+/// What waits in one session, and the answers there that were not read.
+pub(crate) type Pile = (Vec<Since>, Vec<EntryId>);
+
+/// Everything in the inbox but answers.
+fn open(house: &House, hub: &Hub, active: &Active) -> Vec<Since> {
+    let engine = &active.engine;
+    // Nobody can answer there any more.
+    if is_removed(engine) {
+        return Vec::new();
+    }
+    let items = |items: Vec<Item>, what: fn(Item) -> Waiting| {
+        let since = move |item: Item| (item.timestamp.millis, what(item));
+        items.into_iter().map(since)
+    };
+    let role = |request: RoleRequest| (request.at, Waiting::Role { request });
+    let mut open: Vec<_> = items(engine.approvals(), |item| Waiting::Approval { item })
+        .chain(items(engine.questions(), |item| Waiting::Question { item }))
+        .chain(items(engine.dialogs(), |item| Waiting::Dialog { item }))
+        .chain(takeover::requests(house, hub, active).into_iter().map(role))
+        .chain(leaderless(start::leading(house, hub, active)))
+        .collect();
+    open.sort_by_key(|(since, _)| *since);
+    open
+}
+
+fn leaderless(leading: Leading) -> Option<Since> {
+    match leading {
+        Leading::Away { agent, since, .. } => Some((since, Waiting::Leaderless { agent, since })),
+        // Somebody leads, or the Human has decided already.
+        Leading::None | Leading::Here | Leading::Waiting { .. } | Leading::Starting { .. } => None,
+    }
+}
 
 /// How much waits in one session: everything in the inbox but answers that were
 /// not read.
 pub(crate) fn waiting(house: &House, hub: &Hub, active: &Active) -> usize {
-    let engine = &active.engine;
-    engine.approvals().len()
-        + engine.questions().len()
-        + engine.dialogs().len()
-        + takeover::requests(house, hub, active).len()
+    open(house, hub, active).len()
+}
+
+/// What waits in the other sessions, to notice when that changes.
+pub(crate) fn elsewhere(house: &House, hub: &Hub) -> Vec<Pile> {
+    let mut rooms = house.rooms();
+    rooms.retain(|room| !std::ptr::eq(&*room.hub, hub));
+    let pile = |hub: &Hub| {
+        let pile = |active: &mut Active| {
+            let unread = active.engine.unread(now());
+            Ok::<_, DaemonError>((open(house, hub, active), unread))
+        };
+        hub.with(pile).unwrap_or_default()
+    };
+    rooms.iter().map(|room| pile(&room.hub)).collect()
 }
 
 /// Answers `Request::Inbox`: what blocks an agent first, then answers that were
 /// not read, each oldest first, and at most `INBOX_ITEMS`.
 pub(crate) fn list(house: &House) -> Result<Reply, DaemonError> {
-    let _ = house;
-    Err(EngineError::Unfinished.into())
+    let (mut blocking, mut answers) = (Vec::new(), Vec::new());
+    for room in house.rooms() {
+        let hub = &room.hub;
+        // Fails for the empty place of the first session, where nothing waits.
+        let _ = hub.with(|active| {
+            let session = hex(&active.enrolment.session);
+            let name = active.enrolment.name.clone();
+            let place = |(since, what)| {
+                let item = InboxItem {
+                    session: session.clone(),
+                    session_name: name.clone(),
+                    what,
+                };
+                (since, item)
+            };
+            blocking.extend(open(house, hub, active).into_iter().map(place));
+            let unread = active.engine.unread_answers(now()).into_iter();
+            let unread = unread.map(|item| {
+                let item = shorten(item);
+                (item.timestamp.millis, Waiting::Answer { item })
+            });
+            answers.extend(unread.map(place));
+            Ok::<_, DaemonError>(())
+        });
+    }
+    blocking.sort_by_key(|(since, _)| *since);
+    answers.sort_by_key(|(since, _)| *since);
+    let all = blocking.into_iter().chain(answers);
+    let (items, more) = fit(all.map(|(_, item)| item), MAX_BYTES);
+    Ok(Reply::Inbox { items, more })
 }
 
-/// The answers that the Human read on this machine, for its facts.
-pub(crate) fn read(engine: &Engine) -> Vec<EntryId> {
-    let _ = engine;
-    Vec::new()
+fn shorten(mut item: Item) -> Item {
+    if let Event::Answer(answer) = &mut item.event
+        && answer.text.len() > MAX_ANSWER
+    {
+        let end = answer.text.floor_char_boundary(MAX_ANSWER);
+        answer.text.truncate(end);
+        answer.text.push('…');
+    }
+    item
 }
 
-/// Remembers that the Human read these, and tells the other machines.
+/// As many as may be sent at once, and whether there are more.
+fn fit(all: impl Iterator<Item = InboxItem>, max_bytes: usize) -> (Vec<InboxItem>, bool) {
+    let (mut items, mut bytes) = (Vec::new(), 0);
+    for item in all {
+        bytes += serde_json::to_vec(&item).map_or(0, |json| json.len());
+        // One alone always fits.
+        if items.len() >= INBOX_ITEMS || (bytes > max_bytes && !items.is_empty()) {
+            return (items, true);
+        }
+        items.push(item);
+    }
+    (items, false)
+}
+
+/// Remembers that the Human read these, and tells the other machines. No PIN is
+/// needed, since none is needed to read them.
 pub(crate) fn mark(hub: &Hub, answers: &[EntryId]) -> Result<(), DaemonError> {
-    let _ = (hub, answers);
-    Err(EngineError::Unfinished.into())
+    if hub.with(|active| active.engine.mark_read(answers, now()))? {
+        // In `Facts::read`.
+        hub.changed();
+    }
+    Ok(())
+}
+
+/// Takes over what the Human read on another machine, which can be off when it
+/// matters. Whoever calls this tells the screens.
+pub(crate) fn heard(hub: &Hub, machine: MachineId) {
+    let read = hub.fleet.of(machine).map(|facts| facts.read);
+    let Some(read) = read.filter(|read| !read.is_empty()) else {
+        return;
+    };
+    // If this fails, nothing is lost: the answers are shown once more.
+    let _ = hub.with(|active| {
+        let engine = &mut active.engine;
+        // Another Human has no say in it.
+        match engine.is_member(machine) && engine.is_same_human(machine) {
+            true => engine.learn_read(&read, now()),
+            false => Ok(false),
+        }
+    });
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used)]
+mod tests {
+    use super::*;
+
+    fn waits(since: u64) -> InboxItem {
+        let agent = "one@alpha".parse().unwrap();
+        InboxItem {
+            session: "00".into(),
+            session_name: "home".parse().unwrap(),
+            what: Waiting::Leaderless { agent, since },
+        }
+    }
+
+    #[test]
+    fn the_human_is_asked_only_while_nobody_leads_and_nothing_was_decided() {
+        let agent: murmur_core::Address = "one@alpha".parse().unwrap();
+        let away = Leading::Away {
+            agent: agent.clone(),
+            since: 7,
+            restartable: false,
+            failure: None,
+        };
+        assert_eq!(leaderless(away), Some((7, waits(7).what)));
+        for leading in [
+            Leading::None,
+            Leading::Here,
+            Leading::Waiting { agent },
+            Leading::Starting {
+                machine: "alpha".parse().unwrap(),
+            },
+        ] {
+            assert_eq!(leaderless(leading), None);
+        }
+    }
+
+    #[test]
+    fn a_list_says_when_it_does_not_hold_everything() {
+        let all = |count| (0..count).map(waits);
+        let limit = INBOX_ITEMS as u64;
+        let (items, more) = fit(all(limit), MAX_BYTES);
+        assert_eq!((items.len(), more), (INBOX_ITEMS, false));
+        let (items, more) = fit(all(limit + 1), MAX_BYTES);
+        assert_eq!((items.len(), more), (INBOX_ITEMS, true));
+        assert_eq!(items[0], waits(0));
+        for (bytes, expected) in [(1, 1), (300, 2)] {
+            let (items, more) = fit(all(9), bytes);
+            assert!(items.len() <= expected && !items.is_empty() && more);
+        }
+    }
 }

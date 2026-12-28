@@ -4,18 +4,20 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use murmur_core::{Label, MachineId, Timestamp, VersionVector};
 use murmur_net::MachineKey;
-use murmur_proto::{AgentInfo, Attachment, EntryId, Event, Item, Order, Reason, decode};
+use murmur_proto::{AgentInfo, Attachment, EntryId, Event, Item, Order, READS, Reason, decode};
 use murmur_store::{Shown, Store};
 use serde::de::DeserializeOwned;
 
 use crate::{
-    EngineError, Retention, agents::Agents, dialogs::Dialogs, history::History, log::Pending,
-    log::id_of, members::Members, messages::Messages, nets::Nets, people::Names, phones::Phones,
-    roles::Roles, steer::Chosen, teams::Teams, time::Time,
+    EngineError, Retention, agents::Agents, answers::Answers, conversation::Talks,
+    dialogs::Dialogs, history::History, log::Pending, log::id_of, members::Members,
+    messages::Messages, nets::Nets, people::Names, phones::Phones, roles::Roles, steer::Chosen,
+    teams::Teams, time::Time,
 };
 
 pub(crate) const AGENTS: &str = "agents";
 pub(crate) const RETENTION: &str = "retention";
+pub(crate) const MARKS: &str = "read_answers";
 pub(crate) const MAX_TEXT: usize = 512 * 1024;
 /// Files in one message or clip.
 pub const MAX_FILES: usize = 256;
@@ -47,6 +49,11 @@ pub struct Engine {
     pub(crate) remote_agents: BTreeMap<MachineId, Vec<AgentInfo>>,
     pub(crate) messages: Messages,
     pub(crate) history: History,
+    pub(crate) talks: Talks,
+    pub(crate) answers: Answers,
+    /// See `answers`. Those of other machines can name answers that did not
+    /// arrive here yet.
+    pub(crate) marks: Vec<EntryId>,
     /// What other machines want this one to do, for the daemon.
     pub(crate) orders: Vec<(EntryId, Order)>,
     pub(crate) retention: Retention,
@@ -71,6 +78,8 @@ impl Engine {
         let versions = store.versions()?;
         let agents = load(&store, AGENTS)?;
         let retention = load(&store, RETENTION)?;
+        // Damage here only shows answers again.
+        let marks = load(&store, MARKS).unwrap_or_default();
         let time = Time::resume(store.newest()?.unwrap_or_default());
         let mut engine = Self {
             store,
@@ -91,6 +100,9 @@ impl Engine {
             remote_agents: BTreeMap::new(),
             messages: Messages::default(),
             history: History::default(),
+            talks: Talks::default(),
+            answers: Answers::default(),
+            marks,
             orders: Vec::new(),
             retention,
             pending: Pending::default(),
@@ -203,18 +215,7 @@ impl Engine {
         before: Option<Timestamp>,
         limit: usize,
     ) -> Result<Vec<Item>, EngineError> {
-        let mut items = Vec::new();
-        let mut before = before;
-        // Entries that cannot be shown must not make a page look like the last.
-        while items.len() < limit {
-            let page = self.store.timeline(before, limit - items.len())?;
-            let Some(last) = page.last() else {
-                break;
-            };
-            before = Some(last.at);
-            items.extend(page.iter().filter_map(|shown| self.item(shown)));
-        }
-        Ok(items)
+        self.history_for(READS, None, before, limit)
     }
 
     /// One entry, if it is still kept.

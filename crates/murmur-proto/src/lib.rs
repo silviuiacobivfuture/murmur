@@ -4,6 +4,7 @@
 //! - `wire`: machine to machine, encoded with postcard.
 //! - `request`, `reply`: CLI, MCP server, hooks and window to the daemon, encoded as JSON.
 
+mod asked;
 mod dialog;
 mod event;
 mod facts;
@@ -21,6 +22,7 @@ mod transfer;
 mod wire;
 mod work;
 
+pub use asked::{Asked, READS};
 pub use dialog::{
     Ask, Choice, Closed, Dialog, DialogReply, MAX_CHOICES, MAX_DETAIL, MAX_DIALOG, MAX_OFFERS,
     MAX_PICK, Offer, Permission, Pick,

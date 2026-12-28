@@ -42,6 +42,10 @@ impl Engine {
                 });
             for id in &excess {
                 let gone = engine.history.forget(*id);
+                for id in &gone {
+                    engine.talks.forget(*id);
+                    engine.answers.forget(*id);
+                }
                 let gone = gone.into_iter().map(|id| (id.author, id.sequence));
                 engine.pending.shorten.extend(gone);
                 engine.messages.forget(*id);

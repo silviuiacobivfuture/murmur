@@ -4,7 +4,7 @@
 use std::sync::{Arc, atomic::Ordering};
 
 use murmur_client::{ClientError, Lines, Stream};
-use murmur_proto::{Activity, Failure, Reply, Request, SessionInfo};
+use murmur_proto::{Activity, Asked, Failure, Reply, Request, SessionInfo};
 use tokio::sync::{OwnedSemaphorePermit, broadcast::error::RecvError};
 
 use crate::{
@@ -13,8 +13,17 @@ use crate::{
     handover::{Handed, next_request, wait, write},
     house::{House, Room, instance},
     hub::Hub,
+    inbox::{self, Pile},
     requests::{After, handle},
 };
+
+/// What is known about the client.
+pub(crate) struct By {
+    /// It showed the pass of this machine's page.
+    pub(crate) is_page: bool,
+    /// See `Asked`.
+    pub(crate) reads: u16,
+}
 
 pub(crate) struct Visitor {
     lines: Lines<Stream>,
@@ -22,6 +31,8 @@ pub(crate) struct Visitor {
     /// It showed the pass of this machine's page, whichever session it is with
     /// now. What the Human accepts there counts for both sides of a role.
     is_page: bool,
+    /// See `Asked`.
+    reads: u16,
     /// It said which session it means.
     chose: bool,
     /// Its place among those served at once.
@@ -34,6 +45,7 @@ impl Visitor {
             lines: Lines::new(stream),
             unlocked: Unlocked::No,
             is_page: false,
+            reads: 0,
             chose: false,
             _place: place,
         }
@@ -63,7 +75,14 @@ async fn serve(
     loop {
         let read = match first.take() {
             Some(request) => Ok(Some(request)),
-            None => next_request(&mut visitor.lines, handed.take()).await,
+            None => {
+                let asked = next_request(&mut visitor.lines, handed.take()).await;
+                asked.map(|asked| {
+                    let Asked { reads, request } = asked?;
+                    visitor.reads = reads;
+                    Some(request)
+                })
+            }
         };
         let request = match read {
             Ok(Some(request)) => request,
@@ -132,8 +151,12 @@ async fn serve(
             }
             request => {
                 dialogs::end_with(hub, &request);
+                let by = By {
+                    is_page: visitor.is_page,
+                    reads: visitor.reads,
+                };
                 let result = match guard::check(hub, &visitor.unlocked, &request) {
-                    Ok(()) => handle(&house, &room, request, visitor.is_page).await,
+                    Ok(()) => handle(&house, &room, request, by).await,
                     Err(error) => Err(error),
                 };
                 let (reply, after) = match result {
@@ -217,13 +240,13 @@ fn place_for(
 }
 
 /// The sessions that are not shown, for example to see what waits there.
-fn others(house: &House, hub: &Hub) -> Vec<SessionInfo> {
-    let mut all = match house.rooms().len() {
-        0 | 1 => Vec::new(),
-        _ => house.sessions(hub),
-    };
+fn others(house: &House, hub: &Hub) -> (Vec<SessionInfo>, Vec<Pile>) {
+    if house.rooms().len() < 2 {
+        return Default::default();
+    }
+    let mut all = house.sessions(hub);
     all.retain(|session| !session.is_shown);
-    all
+    (all, inbox::elsewhere(house, hub))
 }
 
 async fn stream_activity(

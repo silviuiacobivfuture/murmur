@@ -2,7 +2,7 @@
 
 use murmur_core::Popups;
 use murmur_net::NetError;
-use murmur_proto::{AgentStatus, Failure, HumanInfo, MachineInfo, Roles, Status};
+use murmur_proto::{AgentStatus, Facts, Failure, HumanInfo, MachineInfo, Roles, Status};
 
 use crate::{
     DaemonError, clipboard, guard,
@@ -62,6 +62,10 @@ pub(crate) fn status(house: &House, hub: &Hub) -> Result<Status, DaemonError> {
                     agent.status = AgentStatus::Offline;
                 }
             }
+            let facts = match is_this {
+                true => Some(hub.fleet.own(engine)),
+                false => hub.fleet.of(id),
+            };
             MachineInfo {
                 id,
                 is_this,
@@ -74,11 +78,11 @@ pub(crate) fn status(house: &House, hub: &Hub) -> Result<Status, DaemonError> {
                 is_foreign: !engine.is_same_human(id),
                 name,
                 agents,
-                facts: if is_this {
-                    Some(hub.fleet.own(engine))
-                } else {
-                    hub.fleet.of(id)
-                },
+                // Which answers were read is long, and only for machines.
+                facts: facts.map(|facts| Facts {
+                    read: Vec::new(),
+                    ..facts
+                }),
             }
         };
         status.session = Some(active.enrolment.name.clone());

@@ -7,10 +7,12 @@ use murmur_engine::{Draft, Engine};
 use murmur_proto::{Activity, Invitation, Reply, Request};
 
 use crate::{
-    DaemonError, InvitationError, agents, clipboard, dispatch, files, find, fleet, guard,
+    DaemonError, InvitationError, agents,
+    clients::By,
+    clipboard, dispatch, files, find, fleet, guard,
     handover::{self, Handed},
     house::{House, Room},
-    hub::now,
+    hub::{Active, now},
     invite, join, nets, preview,
     shared::{self, POPUPS},
     status::status,
@@ -36,7 +38,7 @@ pub(crate) async fn handle(
     house: &House,
     room: &Arc<Room>,
     request: Request,
-    is_page: bool,
+    by: By,
 ) -> Result<(Reply, After), DaemonError> {
     let Room { hub, net, .. } = &**room;
     let reply = match request {
@@ -331,10 +333,11 @@ pub(crate) async fn handle(
             with,
         } => {
             let limit = usize::from(limit.min(MAX_HISTORY));
-            let items = hub.with(|active| match &with {
-                Some(agent) => active.engine.history_with(agent, before, limit),
-                None => active.engine.history(before, limit),
-            });
+            let page = |active: &mut Active| {
+                let engine = &active.engine;
+                engine.history_for(by.reads, with.as_ref(), before, limit)
+            };
+            let items = hub.with(page);
             Reply::Items { items: items? }
         }
         Request::Storage => Reply::Storage(upkeep::storage(hub)?),
@@ -379,7 +382,7 @@ pub(crate) async fn handle(
         | Request::MarkRead { .. }
         | Request::Transcript { .. }
         | Request::Work(_)
-        | Request::Block(_)) => dispatch::handle(house, hub, request, is_page).await?,
+        | Request::Block(_)) => dispatch::handle(house, hub, request, by.is_page).await?,
         // Handled by `clients`, since they use the connection themselves.
         Request::Select { .. }
         | Request::Subscribe

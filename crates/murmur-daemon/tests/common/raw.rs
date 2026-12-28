@@ -2,9 +2,9 @@
 
 use std::{fs, net::SocketAddr, sync::Arc, time::Duration};
 
-use murmur_core::MachineId;
+use murmur_core::{Entry, MachineId, Timestamp};
 use murmur_net::{Accepted, Endpoint, MachineKey, Members, NetError, Peer, Port, read_frame};
-use murmur_proto::{Greeting, PeerMessage, decode, encode};
+use murmur_proto::{Event, Greeting, PeerMessage, WireEntry, decode, encode, signing_bytes};
 use quinn::{RecvStream, SendStream};
 use tokio::time::timeout;
 
@@ -72,6 +72,30 @@ impl Raw {
             Accepted::Member(peer) | Accepted::Joiner(peer) => Ok(peer),
         }
     }
+}
+
+/// Entries of a machine whose daemon has stopped, `after` the last one that it
+/// wrote. For those that are deleted one day.
+pub fn entries(machine: &Machine, after: u64, events: &[Event]) -> Vec<WireEntry> {
+    let (key, session) = (key(machine), session(machine));
+    let entry = |(sequence, event)| {
+        let body = encode(event).unwrap();
+        let mut entry = Entry {
+            author: key.id(),
+            sequence,
+            timestamp: Timestamp {
+                millis: now(),
+                counter: sequence as u32,
+            },
+            lasting: false,
+            hash: *blake3::hash(&body).as_bytes(),
+            signature: [0; 64],
+            body,
+        };
+        entry.signature = key.sign(&signing_bytes(&session, &entry)).unwrap();
+        entry.into()
+    };
+    (after + 1..).zip(events).map(entry).collect()
 }
 
 pub async fn say<T: serde::Serialize>(send: &mut SendStream, message: &T) {

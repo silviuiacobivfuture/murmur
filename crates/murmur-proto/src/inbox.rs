@@ -41,7 +41,9 @@ pub enum Waiting {
         agent: Address,
         since: u64,
     },
-    /// An agent's answer that the Human has not read yet.
+    /// The newest answer of an agent, if the Human has not read it yet. Reading
+    /// it covers the earlier ones. Of a long text only the beginning is here,
+    /// which then ends with "…".
     Answer {
         item: Item,
     },

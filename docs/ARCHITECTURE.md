@@ -281,9 +281,22 @@ mechanism.
 ## Inbox
 
 `Request::Inbox` lists what waits in **all** sessions of a machine, and every item
-names its session, so it can be answered without changing to that one. Answers
-count until they were read. What was read is told to the Human's other machines in
-`Facts::read`.
+names its session, so it can be answered without changing to that one.
+
+- What blocks an agent comes first, then answers that were not read. The list has
+  at most 200 items or 8 MiB, and says if there are more.
+- **PIN.** It shows no more of a session than its status and history, which need no
+  PIN. An answer goes to that session, and needs the PIN of that one.
+- **Answers.** Only the newest one of each agent waits, and reading it covers the
+  earlier ones, so an agent that answers hundreds of times is one item. After 30
+  days it does not wait any more. Answers to another Human are not listed.
+- **Read marks.** Each machine keeps one mark for each agent, at most 200, and tells
+  the Human's other machines in `Facts::read`. They keep what they hear, also for
+  answers that arrive later. If there are too many, the oldest is given up, and
+  nothing that old counts as unread. Marks of another Human are ignored.
+
+`Request::History` with an agent reads only the entries about that one. Agents on
+this machine are found under their former names too.
 
 ## The work of an agent
 
@@ -426,6 +439,10 @@ Every error has the same form in the CLI, MCP, UI and `--json`:
   and says so. A version that raises it must convert older data.
 - Peers use the newest protocol both know, so machines can be updated one at a
   time. If they share none, the error names the machine that must be updated.
+- A window, `murmur desktop` or the tools of a running Claude can be older than the
+  daemon for a while. Each request says which events its program knows (`READS`), and
+  the history leaves out the others, but its pages stay full. 0.2.1 says nothing and
+  gets only what it knew. Every new kind of event or order raises `READS`.
 
 ## Transfers
 

@@ -30,6 +30,7 @@ zeroize = "1"
 rustix = { version = "1", default-features = false, features = ["fs", "std"] }
 
 [dev-dependencies]
+blake3 = "1.8"
 tempfile = "3"
 tokio = { workspace = true, features = ["io-std", "io-util", "net", "test-util"] }
 

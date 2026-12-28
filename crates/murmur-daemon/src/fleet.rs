@@ -16,7 +16,7 @@ use crate::{
     DaemonError,
     handover::write,
     hub::{Hub, lock, now},
-    inbox, start, work,
+    start, work,
 };
 
 /// Starts `murmur update` on this machine, outside the daemon, which it will
@@ -88,7 +88,7 @@ impl Fleet {
             restartable: engine.agents_where(is_waiting),
             policy: Some(engine.machine_policy()),
             roles: Some(lock(&self.roles).clone()),
-            read: inbox::read(engine),
+            read: engine.read_answers(),
         }
     }
 

@@ -274,6 +274,17 @@ impl Agents {
             .map(|(session, _)| session.clone())
     }
 
+    /// The present and the former names of an agent, without those that belong
+    /// to another one now.
+    pub(crate) fn names(&self, session: &str) -> Vec<Label> {
+        let agent = self.by_session.get(session);
+        let names = agent.map(|agent| agent.former.iter().chain([&agent.name]));
+        let names = names.into_iter().flatten().cloned();
+        names
+            .filter(|name| self.session_of(name).as_deref() == Some(session))
+            .collect()
+    }
+
     pub(crate) fn iter(&self) -> impl Iterator<Item = (&String, &Agent)> {
         self.by_session.iter()
     }

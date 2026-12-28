@@ -7,7 +7,7 @@ mod lines;
 mod owner;
 mod socket;
 
-use murmur_proto::{Reply, Request};
+use murmur_proto::{Asked, Reply, Request};
 
 pub use error::ClientError;
 pub use lines::Lines;
@@ -30,12 +30,12 @@ impl Client {
     /// daemon is returned as an error. Messages for an agent are confirmed, or
     /// the daemon would hand them out again.
     pub async fn request(&mut self, request: &Request) -> Result<Reply, ClientError> {
-        self.lines.write(request).await?;
+        self.lines.write(&Asked::new(request)).await?;
         let reply = self.next().await?;
         let is_for_agent = matches!(request, Request::Receive { .. } | Request::Wait { .. });
         if is_for_agent && matches!(&reply, Reply::Items { items } if !items.is_empty()) {
             // They are here in any case. At worst they come once more.
-            let _ = self.lines.write(&Request::Received).await;
+            let _ = self.lines.write(&Asked::new(Request::Received)).await;
         }
         Ok(reply)
     }
