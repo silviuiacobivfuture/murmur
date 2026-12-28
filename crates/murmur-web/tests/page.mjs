@@ -40,9 +40,7 @@ vm.runInContext(listed.map((path) => fs.readFileSync(path, 'utf8')).join('\n'), 
 const run = (code) => vm.runInContext(code, context);
 const textOf = (code) => run(`h('div', null, ${code})`).text;
 
-// The colours are the same as the window's. As long as the window has not followed
-// the new design, it still has these two, and is not compared. Remove this then.
-const FORMER = { DARK: '0x263247', LIGHT: '0xdfe8fb' };
+// The colours are the same as the window's.
 const css = fs.readFileSync('page/style/theme.css', 'utf8');
 const rust = fs.readFileSync('../murmur-window/src/theme.rs', 'utf8');
 const renamed = { selected: 'chosen', line: 'edge' };
@@ -50,7 +48,6 @@ for (const [theme, from] of [['DARK', ':root {'], ['LIGHT', ':root[data-theme="l
   const block = css.slice(css.indexOf(from)).split('}')[0];
   const own = Object.fromEntries([...block.matchAll(/--([a-z-]+): (#[0-9a-f]{6});/g)].map(([, name, colour]) => [name, colour]));
   const palette = rust.slice(rust.indexOf(`const ${theme}: Palette`)).split('};')[0];
-  if (palette.includes(FORMER[theme])) continue;
   const theirs = [...palette.matchAll(/([a-z_]+): rgb\(0x([0-9a-f]{6})\)/g)]
     .map(([, name, colour]) => [renamed[name] || name.replace('_', '-'), `#${colour}`]);
   assert.deepEqual(own, Object.fromEntries(theirs), theme);
