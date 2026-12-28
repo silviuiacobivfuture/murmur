@@ -54,14 +54,22 @@ fn agent(name: &str) -> Sender {
 
 /// The agent takes what the Human wrote, and says something at the end.
 async fn answers(machine: &Machine, claude: &str, text: &str) {
+    let mut client = machine.client().await;
+    takes(&mut client, claude).await;
+    ends_turn(&mut client, claude, text).await;
+}
+
+/// The daemon learns just after the agent did that it has the message, and takes
+/// nothing for an answer to it before. A Claude needs seconds to answer. A test
+/// is faster, so what follows has to come through the same client, in order.
+async fn takes(client: &mut Client, claude: &str) {
     let wait = Request::Wait {
         claude_session: claude.into(),
     };
-    items(machine.ask(wait).await.unwrap());
-    ends_turn(machine, claude, text).await;
+    assert_eq!(items(client.request(&wait).await.unwrap()).len(), 1);
 }
 
-async fn ends_turn(machine: &Machine, claude: &str, text: &str) {
+async fn ends_turn(client: &mut Client, claude: &str, text: &str) {
     for working in [true, false] {
         let turn = Request::Turn {
             claude_session: claude.into(),
@@ -71,7 +79,7 @@ async fn ends_turn(machine: &Machine, claude: &str, text: &str) {
             title: None,
             answer: Some(text.into()),
         };
-        machine.ask(turn).await.unwrap();
+        client.request(&turn).await.unwrap();
     }
 }
 
@@ -213,8 +221,9 @@ async fn what_was_read_on_one_machine_is_gone_on_the_other() {
     let go = send(Sender::User, "one@alpha", "go");
     a.ask(go).await.unwrap();
     answers(&a, "sa", "0").await;
+    let mut client = a.client().await;
     for n in 1..40 {
-        ends_turn(&a, "sa", &n.to_string()).await;
+        ends_turn(&mut client, "sa", &n.to_string()).await;
     }
     let newest = |items: &[InboxItem]| told(items) == [("answer", "home", "39")];
     for machine in [&a, &b] {
@@ -262,14 +271,12 @@ async fn answers_elsewhere_are_told() {
     shop.request(&go).await.unwrap();
     let mut updates = with(&a, "home").await;
     let limit = Duration::from_secs(5);
-    let wait = Request::Wait {
-        claude_session: "three".into(),
-    };
-    items(a.ask(wait).await.unwrap());
+    let mut three = a.client().await;
+    takes(&mut three, "three").await;
     // Lets everything before this settle.
     tokio::time::sleep(Duration::from_millis(200)).await;
     updates.request(&Request::Subscribe).await.unwrap();
-    ends_turn(&a, "three", "went").await;
+    ends_turn(&mut three, "three", "went").await;
     timeout(limit, updates.next()).await.unwrap().unwrap();
     while timeout(Duration::from_millis(300), updates.next())
         .await
