@@ -16,8 +16,8 @@ use crate::{
     Space, StoreError,
     file_name::unused_path,
     partial::Partial,
-    room::{Limits, Room},
     seal::Sealer,
+    space::{Budget, Limits},
 };
 
 pub type Hash = [u8; 32];
@@ -38,7 +38,7 @@ pub struct Blobs {
     pub(crate) folder: PathBuf,
     pub(crate) received: PathBuf,
     pub(crate) sealer: Sealer,
-    pub(crate) room: Room,
+    pub(crate) budget: Budget,
     pub(crate) space: Measure,
 }
 
@@ -63,7 +63,7 @@ impl Blobs {
             folder: folder.to_owned(),
             received,
             sealer: Sealer::new(key),
-            room: Room::new(limits),
+            budget: Budget::new(limits),
             space: Box::new(move || Space::of(&place)),
         })
     }

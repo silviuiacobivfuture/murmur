@@ -73,7 +73,7 @@ struct Upload {
     until: Instant,
     /// Deletes the file, then gives its room back.
     _folder: TempDir,
-    _room: Room,
+    _taken: Taken,
 }
 
 pub(crate) struct Uploads {
@@ -84,9 +84,9 @@ pub(crate) struct Uploads {
 }
 
 /// Bytes set aside until dropped.
-struct Room(Arc<AtomicU64>, u64);
+struct Taken(Arc<AtomicU64>, u64);
 
-impl Room {
+impl Taken {
     fn take(used: &Arc<AtomicU64>, size: u64) -> Option<Self> {
         let fits = |used: u64| used.checked_add(size).filter(|sum| *sum <= MAX_KEPT);
         used.try_update(Ordering::Relaxed, Ordering::Relaxed, fits)
@@ -95,7 +95,7 @@ impl Room {
     }
 }
 
-impl Drop for Room {
+impl Drop for Taken {
     fn drop(&mut self) {
         self.0.fetch_sub(self.1, Ordering::Relaxed);
     }
@@ -146,10 +146,10 @@ impl Uploads {
             return Err(WebError::Busy);
         }
         let _slot = self.slots.try_acquire().map_err(|_| WebError::Busy)?;
-        let room = Room::take(&self.used, size).ok_or(WebError::Busy)?;
+        let taken = Taken::take(&self.used, size).ok_or(WebError::Busy)?;
         match daemon.ask(&Request::Storage).await? {
             Reply::Storage(storage) if storage.disk_free < 2 * size + SPARE => {
-                return Err(WebError::NoRoom);
+                return Err(WebError::NoSpace);
             }
             Reply::Storage(_) => {}
             _ => return Err(unexpected()),
@@ -174,7 +174,7 @@ impl Uploads {
             path,
             until: Instant::now() + LIFETIME,
             _folder: private,
-            _room: room,
+            _taken: taken,
         });
         json(&id)
     }
@@ -321,11 +321,11 @@ mod tests {
     #[test]
     fn room_is_limited_and_given_back() {
         let used = Arc::new(AtomicU64::new(0));
-        let first = Room::take(&used, MAX_KEPT - 1).unwrap();
-        assert!(Room::take(&used, 2).is_none());
-        assert!(Room::take(&used, u64::MAX).is_none());
+        let first = Taken::take(&used, MAX_KEPT - 1).unwrap();
+        assert!(Taken::take(&used, 2).is_none());
+        assert!(Taken::take(&used, u64::MAX).is_none());
         drop(first);
-        assert!(Room::take(&used, MAX_KEPT).is_some());
+        assert!(Taken::take(&used, MAX_KEPT).is_some());
         assert_eq!(used.load(Ordering::Relaxed), 0);
     }
 

@@ -90,7 +90,7 @@ impl App {
 
     /// Whether the list of conversations and the messages fit side by side.
     pub(crate) fn is_split(&self) -> bool {
-        self.room >= SPLIT
+        self.width >= SPLIT
     }
 
     /// Whether one conversation or agent fills the view, so that it needs a way

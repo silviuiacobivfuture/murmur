@@ -2,7 +2,7 @@
 
 use std::io;
 
-use super::{Frame, Key, STOPPED, Screen, help, next, room, settled, title};
+use super::{Frame, Key, STOPPED, Screen, help, next, settled, space, title};
 use crate::{
     look::{Look, Tone},
     text::{fit, wrap},
@@ -80,7 +80,7 @@ pub fn choose(screen: &mut dyn Screen, look: &Look, menu: &Menu) -> io::Result<O
             }
             Key::Enter => enter = true,
             Key::Stop => {
-                let line = settled(look, room(screen), menu.question, STOPPED);
+                let line = settled(look, space(screen), menu.question, STOPPED);
                 frame.finish(screen, &line)?;
                 return Ok(None);
             }
@@ -101,23 +101,23 @@ pub fn choose(screen: &mut dyn Screen, look: &Look, menu: &Menu) -> io::Result<O
             .iter()
             .map(|place| menu.offers[*place].label.as_str())
             .collect();
-        let line = settled(look, room(screen), menu.question, &labels.join(", "));
+        let line = settled(look, space(screen), menu.question, &labels.join(", "));
         frame.finish(screen, &line)?;
         return Ok(Some(places));
     }
 }
 
 fn draw(screen: &dyn Screen, look: &Look, menu: &Menu, state: &State) -> Vec<String> {
-    let room = room(screen);
+    let space = space(screen);
     let (_, height) = screen.size();
-    let mut lines = title(look, room, menu.question);
+    let mut lines = title(look, space, menu.question);
     let keys = match (menu.several, state.missing) {
         (true, true) => "Choose at least one with the space bar",
         (true, false) => "↑ ↓ move   Space takes   Enter goes on   Esc stops",
         (false, _) => "↑ ↓ or a number   Enter chooses   Esc stops",
     };
     let blocks: Vec<Vec<String>> = (0..menu.offers.len())
-        .map(|place| offer(look, room, menu, state, place))
+        .map(|place| offer(look, space, menu, state, place))
         .collect();
     // On a low terminal, only what is chosen now is explained, and only what is
     // near it is shown.
@@ -145,12 +145,12 @@ fn draw(screen: &dyn Screen, look: &Look, menu: &Menu, state: &State) -> Vec<Str
     } else {
         Tone::Quiet
     };
-    lines.push(look.paint(tone, &fit(&format!("  {keys}"), room)));
+    lines.push(look.paint(tone, &fit(&format!("  {keys}"), space)));
     lines
 }
 
 /// One line for its name, and more for what it means.
-fn offer(look: &Look, room: usize, menu: &Menu, state: &State, place: usize) -> Vec<String> {
+fn offer(look: &Look, space: usize, menu: &Menu, state: &State, place: usize) -> Vec<String> {
     let Offer { label, about } = &menu.offers[place];
     let is_here = place == state.at;
     let (sign, tone) = match is_here {
@@ -164,13 +164,13 @@ fn offer(look: &Look, room: usize, menu: &Menu, state: &State, place: usize) -> 
         (true, false) => "[ ] ".into(),
     };
     let taken = if menu.several { 4 } else { 0 };
-    let name = fit(label, room.saturating_sub(6 + taken));
+    let name = fit(label, space.saturating_sub(6 + taken));
     let mut lines = vec![format!(
         "{sign} {number}  {mark}{}",
         look.paint(tone, &name)
     )];
     if !about.is_empty() {
-        let text = wrap(about, Some(room.saturating_sub(6)));
+        let text = wrap(about, Some(space.saturating_sub(6)));
         lines.extend(
             text.iter()
                 .map(|line| format!("      {}", look.commands(Tone::Quiet, line))),
@@ -189,8 +189,8 @@ pub fn yes_no(
     let mut frame = Frame::default();
     let mut answer = default;
     let result = loop {
-        let room = room(screen);
-        let mut lines = title(look, room, question);
+        let space = space(screen);
+        let mut lines = title(look, space, question);
         let word = |word: &str, is_chosen: bool| match is_chosen {
             true => look.paint(Tone::Title, &format!("› {word}")),
             false => format!("  {word}"),
@@ -202,7 +202,7 @@ pub fn yes_no(
         ));
         let usual = if answer { "yes" } else { "no" };
         let keys = format!("y or n   Enter means {usual}   Esc stops");
-        lines.push(help(look, room, &keys));
+        lines.push(help(look, space, &keys));
         frame.draw(screen, &lines, None)?;
         match next(screen)? {
             Key::Char('y' | 'Y') => break Some(true),
@@ -219,7 +219,7 @@ pub fn yes_no(
         Some(false) => "No",
         None => STOPPED,
     };
-    let line = settled(look, room(screen), question, word);
+    let line = settled(look, space(screen), question, word);
     frame.finish(screen, &line)?;
     Ok(result)
 }

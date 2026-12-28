@@ -256,8 +256,8 @@ fn attachment(app: &App, ui: &mut Ui, file: &Attachment, wish: &mut Option<Wish>
             let line = look::attachment(file);
             kit::text(ui, &line, theme::regular(theme::BODY), None).on_hover_text(line);
         });
-        let room = Vec2::new(ui.available_width().min(PICTURE.x), PICTURE.y);
-        app.loaded.file(ui, file, room);
+        let space = Vec2::new(ui.available_width().min(PICTURE.x), PICTURE.y);
+        app.loaded.file(ui, file, space);
     });
 }
 

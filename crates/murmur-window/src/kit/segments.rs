@@ -53,13 +53,13 @@ fn parts<T: Copy + PartialEq>(
 }
 
 /// Where each one lies. What does not fit continues below.
-fn places(widths: &[f32], height: f32, room: f32) -> (Vec<Rect>, Vec2) {
+fn places(widths: &[f32], height: f32, space: f32) -> (Vec<Rect>, Vec2) {
     let mut at = Vec2::ZERO;
     let mut widest: f32 = 0.0;
     let mut all = Vec::new();
     for width in widths {
-        let width = width.min(room);
-        if at.x > 0.0 && at.x + width > room + 0.5 {
+        let width = width.min(space);
+        if at.x > 0.0 && at.x + width > space + 0.5 {
             at = Vec2::new(0.0, at.y + height + BETWEEN);
         }
         all.push(Rect::from_min_size(at.to_pos2(), Vec2::new(width, height)));
@@ -83,15 +83,15 @@ fn segments<T: Copy + PartialEq>(
         false => (3.0, 28.0, 6),
     };
     let parts = parts(ui, options, current);
-    let room = ui.available_width() - 2.0 * inset;
+    let space = ui.available_width() - 2.0 * inset;
     let count = options.len().max(1) as f32;
-    let equal = (room - BETWEEN * (count - 1.0)) / count;
+    let equal = (space - BETWEEN * (count - 1.0)) / count;
     let fits = is_wide && parts.iter().all(|part| part.2 <= equal);
     let widths: Vec<_> = parts
         .iter()
         .map(|part| if fits { equal } else { part.2 })
         .collect();
-    let (places, size) = places(&widths, height, room);
+    let (places, size) = places(&widths, height, space);
     let (space, track) = ui.allocate_space(size + Vec2::splat(2.0 * inset));
     ui.painter()
         .rect_filled(track, CornerRadius::same(RADIUS + 1), p.raised);

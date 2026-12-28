@@ -19,11 +19,11 @@ fn filled(whole: Chrome, maximized: bool) -> (Rect, egui::epaint::RectShape) {
     let mut input = input(maximized);
     let mut chrome = Chrome::default();
     chrome.fit(&mut input, whole);
-    let mut room = Rect::NOTHING;
+    let mut space = Rect::NOTHING;
     let mut output = ctx.run_ui(input, |ui| {
         chrome.show(ui, |ui| {
-            room = ui.max_rect();
-            ui.painter().rect_filled(room, 0.0, Color32::RED);
+            space = ui.max_rect();
+            ui.painter().rect_filled(space, 0.0, Color32::RED);
         });
     });
     chrome.trim(&mut output, VIEWPORT);
@@ -33,13 +33,13 @@ fn filled(whole: Chrome, maximized: bool) -> (Rect, egui::epaint::RectShape) {
         Shape::Rect(shape) if shape.fill == Color32::RED => Some(shape),
         _ => None,
     });
-    (room, shape.unwrap())
+    (space, shape.unwrap())
 }
 
 #[test]
 fn views_fill_the_round_window_up_to_its_edge() {
-    let (room, shape) = filled(Chrome::drawn(true), false);
-    assert_eq!(room.top(), SHADE + STRIP);
+    let (space, shape) = filled(Chrome::drawn(true), false);
+    assert_eq!(space.top(), SHADE + STRIP);
     assert_eq!(shape.rect, VIEWPORT.shrink(SHADE));
     assert_eq!(shape.corner_radius, CornerRadius::same(12));
 }
@@ -53,8 +53,8 @@ fn a_window_that_fills_the_screen_has_no_shadow() {
 
 #[test]
 fn a_window_with_a_title_bar_is_left_alone() {
-    let (room, shape) = filled(Chrome::default(), false);
-    assert_eq!((room, shape.rect), (VIEWPORT, VIEWPORT));
+    let (space, shape) = filled(Chrome::default(), false);
+    assert_eq!((space, shape.rect), (VIEWPORT, VIEWPORT));
 }
 
 #[test]

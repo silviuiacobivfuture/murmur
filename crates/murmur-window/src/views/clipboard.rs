@@ -197,9 +197,9 @@ fn one(app: &App, ui: &mut Ui, item: &Item, name: &str, now: u64) {
     };
     let shown = match &item.event {
         Event::ClipFiles(files) => {
-            let room = Vec2::splat(LINE - 14.0);
+            let space = Vec2::splat(LINE - 14.0);
             let first = files.first();
-            first.and_then(|file| app.loaded.file(ui, file, room))
+            first.and_then(|file| app.loaded.file(ui, file, space))
         }
         _ => None,
     };
@@ -338,8 +338,8 @@ fn preview(app: &mut App, ui: &mut Ui) {
                                     });
                                 });
                             });
-                            let room = Vec2::new(ui.available_width(), 480.0);
-                            app.loaded.file(ui, file, room);
+                            let space = Vec2::new(ui.available_width(), 480.0);
+                            app.loaded.file(ui, file, space);
                         });
                     }
                 });

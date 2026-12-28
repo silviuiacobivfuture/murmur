@@ -105,9 +105,9 @@ impl Invite {
         self.focused &= !enter;
         if self.is_human {
             // The fields and buttons stay in view on a small window.
-            let room = (ui.available_height() - 270.0).max(110.0);
+            let space = (ui.available_height() - 270.0).max(110.0);
             ScrollArea::vertical()
-                .max_height(room)
+                .max_height(space)
                 .show(ui, people::trust);
             ui.add_space(4.0);
             let field = Field::new("human name", "Their name, such as ann");

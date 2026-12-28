@@ -214,7 +214,8 @@ async fn fetch_unasked(
         return Ok(false);
     };
     keep.extend(needed(hub)?);
-    let Ok(_room) = block_in_place(|| blobs.reserve_automatic(&file.hash, file.size, keep))? else {
+    let Ok(_space) = block_in_place(|| blobs.reserve_automatic(&file.hash, file.size, keep))?
+    else {
         return Ok(false);
     };
     download(hub, &blobs, file).await?;
@@ -259,7 +260,7 @@ pub(crate) async fn fetch(hub: &Arc<Hub>, file: &Attachment) -> Result<(), Daemo
         }
     };
     let keep = needed(hub)?;
-    let _room = block_in_place(|| blobs.reserve(&file.hash, file.size, &keep))?;
+    let _space = block_in_place(|| blobs.reserve(&file.hash, file.size, &keep))?;
     download(hub, &blobs, file).await
 }
 

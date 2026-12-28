@@ -44,7 +44,7 @@ fn indent(ui: &Ui) -> (f32, f32) {
 }
 
 /// The width of all bars before a line that is this deep.
-pub fn room(ui: &Ui, depth: usize) -> f32 {
+pub fn space(ui: &Ui, depth: usize) -> f32 {
     let (before, after) = indent(ui);
     // Something always fits beside them, however deep it goes.
     let most = (ui.available_width() - 160.0).max(0.0);
@@ -58,7 +58,7 @@ pub fn rail(ui: &Ui, line: Rect, depth: usize, more: f32, is_subagent: bool) {
         true => (2.0, p.actor(Actor::Subagent)),
         false => (1.0, p.line),
     };
-    let left = line.left() + room(ui, depth) + indent(ui).0;
+    let left = line.left() + space(ui, depth) + indent(ui).0;
     let end = pos2(left + width, line.bottom() + more);
     let bar = Rect::from_min_max(pos2(left, line.top()), end);
     ui.painter().rect_filled(bar, 0.0, color);

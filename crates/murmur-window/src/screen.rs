@@ -21,8 +21,8 @@ pub struct Screen {
 impl Screen {
     /// The place in the middle for a window with a transparent `shade` around.
     pub fn middle(&self, shade: f32) -> Rect {
-        let room = self.free.size() - Vec2::splat(2.0 * AROUND * self.scale);
-        let size = (SIZE * self.scale).min(room).max(Vec2::splat(1.0));
+        let space = self.free.size() - Vec2::splat(2.0 * AROUND * self.scale);
+        let size = (SIZE * self.scale).min(space).max(Vec2::splat(1.0));
         let place = Rect::from_center_size(self.free.center(), size);
         place.expand(shade * self.scale).round()
     }

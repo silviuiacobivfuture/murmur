@@ -71,9 +71,9 @@ impl Accept {
         // Enter takes the focus away, also when something is still missing.
         self.focused &= !enter;
         let own = self.is_own();
-        let room = (ui.available_height() - 250.0).max(110.0);
+        let space = (ui.available_height() - 250.0).max(110.0);
         ScrollArea::vertical()
-            .max_height(room)
+            .max_height(space)
             .show(ui, |ui| match own {
                 true => {
                     kit::text(

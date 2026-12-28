@@ -366,10 +366,10 @@ pub fn overlay(app: &mut App, ui: &mut Ui, id: EntryId) -> Next {
     if overlays::title(ui, "A machine takes over") {
         return Next::Close;
     }
-    let room = ui.available_height();
+    let space = ui.available_height();
     ScrollArea::vertical()
-        .max_height(room)
-        .min_scrolled_height(room)
+        .max_height(space)
+        .min_scrolled_height(space)
         .show(ui, |ui| card(app, ui, &takeover));
     Next::Stay
 }

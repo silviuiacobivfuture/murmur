@@ -58,7 +58,7 @@ pub fn show(app: &mut App, ui: &mut Ui) {
     super::header(app, ui, "Home", &about.join(", "), |app, ui| {
         overview::new_message(app, ui, small);
     });
-    let wide = app.room >= BESIDE;
+    let wide = app.width >= BESIDE;
     let widest = if wide { f32::INFINITY } else { theme::WIDEST };
     kit::column(ui, "home", widest, |ui| {
         ui.spacing_mut().item_spacing.y = 8.0;

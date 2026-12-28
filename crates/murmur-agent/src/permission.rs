@@ -167,22 +167,22 @@ impl Shown {
 /// Adds fields until `detail` has at most `limit` bytes. Short ones stay whole,
 /// and long ones share what is left. Returns whether something was cut.
 fn add(detail: &mut String, fields: &[Shown], limit: usize) -> bool {
-    let room = limit.saturating_sub(detail.len());
+    let space = limit.saturating_sub(detail.len());
     let mut sizes: Vec<_> = fields.iter().map(|field| field.text.len()).collect();
-    if sizes.iter().sum::<usize>() <= room {
+    if sizes.iter().sum::<usize>() <= space {
         detail.extend(fields.iter().map(|field| field.text.as_str()));
         return false;
     }
-    let mut room = room.saturating_sub(fields.len() * MAX_MARK);
+    let mut space = space.saturating_sub(fields.len() * MAX_MARK);
     sizes.sort_unstable();
     let mut most = usize::MAX;
     for (index, size) in sizes.iter().enumerate() {
-        let share = room / (sizes.len() - index);
+        let share = space / (sizes.len() - index);
         if *size > share {
             most = share;
             break;
         }
-        room -= size;
+        space -= size;
     }
     let mut is_cut = false;
     for Shown { name, text, size } in fields {

@@ -54,7 +54,7 @@ pub struct App {
     pub(crate) inbox: Inbox,
     pub(crate) home: Home,
     /// The width that a view has.
-    pub(crate) room: f32,
+    pub(crate) width: f32,
     /// What was noted last for the next time the window opens.
     pub(crate) place: Place,
     pub(crate) overlay: Option<Overlay>,
@@ -106,7 +106,7 @@ impl App {
             recent: place.recent(),
             inbox: Inbox::default(),
             home: Home::default(),
-            room: 0.0,
+            width: 0.0,
             place,
             overlay: None,
             prefs,

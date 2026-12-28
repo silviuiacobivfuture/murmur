@@ -7,7 +7,7 @@ use crate::{
 
 /// The room at each side of a view, whose parts stay in one frame in the middle
 /// of what is right of the navigation.
-pub fn room_beside(ui: &Ui, width: f32) -> f32 {
+pub fn space_beside(ui: &Ui, width: f32) -> f32 {
     let least = match theme::is_small(ui) {
         true => 12.0,
         false if theme::is_narrow(ui.ctx()) => 16.0,

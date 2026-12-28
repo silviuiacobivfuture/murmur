@@ -20,7 +20,7 @@ use crate::{
     theme::{self, Palette, RADIUS, Tone},
 };
 
-pub use area::{column, lazily, room_beside, rows, to_edge};
+pub use area::{column, lazily, rows, space_beside, to_edge};
 pub use badge::{badge, count, guest_badge, key_size, key_word, keys, takeover_badge};
 pub use button::{Button, icon_button, icon_button_if};
 #[cfg(test)]

@@ -137,5 +137,5 @@ fn messages_between_machines_keep_their_bytes() {
         serde_json::from_str(include_str!("../frozen/invitation.txt")).unwrap();
     lines += &format!("code {}\n", invitation.code().0);
     assert_eq!(lines, include_str!("../frozen/wire.txt"));
-    assert!(PROTOCOL >= Greeting::OWN.oldest && Greeting::OWN.oldest == 1);
+    const { assert!(PROTOCOL >= Greeting::OWN.oldest && Greeting::OWN.oldest == 1) };
 }

@@ -155,22 +155,22 @@ fn concepts(status: &Status) -> Vec<Concept> {
 }
 
 fn view(look: &Look, status: &Status, concepts: &[Concept]) -> String {
-    let room = look.width.unwrap_or(WIDEST).clamp(20, WIDEST);
+    let space = look.width.unwrap_or(WIDEST).clamp(20, WIDEST);
     let mut text = look.heading("How it belongs together");
     text += &match status.session {
-        Some(_) => tree(look, status, room),
-        None => example(look, room),
+        Some(_) => tree(look, status, space),
+        None => example(look, space),
     };
     text += &format!("\n{}", look.heading("What is what"));
     for concept in concepts {
         // Beside the name where there is room, else below it.
-        let by = if room >= 56 { NAMES } else { 2 };
+        let by = if space >= 56 { NAMES } else { 2 };
         let name = look.paint(concept.tone, concept.name);
-        let mut lines = wrap(concept.about, Some(room - by));
+        let mut lines = wrap(concept.about, Some(space - by));
         let own = concept.yours.join(", ");
         let count = lines.len();
         if !own.is_empty() {
-            lines.extend(wrap(&format!("Yours: {own}"), Some(room - by)));
+            lines.extend(wrap(&format!("Yours: {own}"), Some(space - by)));
         }
         let mut head = name;
         if by == NAMES {
@@ -202,13 +202,13 @@ fn view(look: &Look, status: &Status, concepts: &[Concept]) -> String {
 /// Lines of a tree, with what each thing is.
 struct Tree<'a> {
     look: &'a Look,
-    room: usize,
+    space: usize,
     text: String,
 }
 
 impl Tree<'_> {
     fn add(&mut self, branch: &str, kind: &str, (tone, name): (Tone, &str), more: &str) {
-        let line = Line::new(self.look, self.room)
+        let line = Line::new(self.look, self.space)
             .put(Tone::Quiet, branch)
             .put(Tone::Quiet, kind)
             .put(tone, &format!(" {name}"))
@@ -217,10 +217,10 @@ impl Tree<'_> {
     }
 }
 
-fn tree(look: &Look, status: &Status, room: usize) -> String {
+fn tree(look: &Look, status: &Status, space: usize) -> String {
     let mut tree = Tree {
         look,
-        room,
+        space,
         text: String::new(),
     };
     let session = status.session.as_ref().map_or("", Label::as_str);
@@ -306,10 +306,10 @@ fn about(status: &Status, machine: &MachineInfo) -> String {
     }
 }
 
-fn example(look: &Look, room: usize) -> String {
+fn example(look: &Look, space: usize) -> String {
     let mut tree = Tree {
         look,
-        room,
+        space,
         text: String::new(),
     };
     tree.add("", "Human", (Tone::Title, "you"), "  own the session");

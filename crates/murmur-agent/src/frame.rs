@@ -34,8 +34,8 @@ pub(crate) fn messages(items: &[Item], budget: usize) -> String {
         let waiting = items.len() - index;
         let left = budget.saturating_sub(text::units(&out) + TAIL);
         let head = head(item, message);
-        let room = (left / waiting).max(MIN_TEXT + text::units(&head)) - text::units(&head);
-        if text::units(&head) + room > left {
+        let space = (left / waiting).max(MIN_TEXT + text::units(&head)) - text::units(&head);
+        if text::units(&head) + space > left {
             out += &format!(
                 "{waiting} more messages arrived and are not shown here. \
                  Read them with murmur's history tool.\n"
@@ -43,7 +43,7 @@ pub(crate) fn messages(items: &[Item], budget: usize) -> String {
             break;
         }
         out += &head;
-        out += &body(item, message, room);
+        out += &body(item, message, space);
         out += "</murmur-message>\n";
     }
     out

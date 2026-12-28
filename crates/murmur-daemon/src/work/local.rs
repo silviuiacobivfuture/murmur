@@ -21,7 +21,7 @@ use super::{
 
 /// Bytes of entries on a page. The rest of `WORK_BYTES` is for what is around
 /// them, and for the subagents, which are added last.
-const ROOM: usize = WORK_BYTES - 16 * 1024;
+const MOST: usize = WORK_BYTES - 16 * 1024;
 /// How much of a file shows whether it is still the same one.
 const HEAD: usize = 4 * 1024;
 
@@ -114,7 +114,7 @@ impl Collected {
     /// Returns false, and takes nothing, if there is no room for it.
     fn add(&mut self, entries: Vec<WorkEntry>, skipped: u32) -> bool {
         let bytes: usize = entries.iter().map(size).sum();
-        let is_full = self.count + entries.len() > WORK_ENTRIES || self.bytes + bytes > ROOM;
+        let is_full = self.count + entries.len() > WORK_ENTRIES || self.bytes + bytes > MOST;
         if is_full && self.count > 0 && !entries.is_empty() {
             return false;
         }
@@ -130,7 +130,7 @@ impl Collected {
 
 /// Bytes as JSON.
 fn size(entry: &WorkEntry) -> usize {
-    serde_json::to_vec(entry).map_or(ROOM, |json| json.len() + 1)
+    serde_json::to_vec(entry).map_or(MOST, |json| json.len() + 1)
 }
 
 pub(super) fn page(found: Found, at: &At) -> Reading {
@@ -272,7 +272,7 @@ fn entries(cursor: &Cursor, record: &Record) -> Vec<WorkEntry> {
         let entries: Vec<_> = pieces
             .map(|(block, piece)| entry(cursor, block as u16, record.at, piece, limit))
             .collect();
-        if limit == 0 || entries.iter().map(size).sum::<usize>() <= ROOM {
+        if limit == 0 || entries.iter().map(size).sum::<usize>() <= MOST {
             return entries;
         }
         limit /= 2;
@@ -334,16 +334,16 @@ fn part(text: &str, offset: u64) -> BlockText {
     let start = text.floor_char_boundary(start.min(text.len()));
     let rest = &text[start..];
     // The numbers around the text need some room as well.
-    let mut room = BLOCK_BYTES - 256;
+    let mut space = BLOCK_BYTES - 256;
     let end = rest.char_indices().find_map(|(at, c)| {
         let bytes = match c {
             '"' | '\\' | '\n' | '\r' | '\t' | '\u{8}' | '\u{c}' => 2,
             '\0'..='\u{1f}' => 6,
             c => c.len_utf8(),
         };
-        match room.checked_sub(bytes) {
+        match space.checked_sub(bytes) {
             Some(left) => {
-                room = left;
+                space = left;
                 None
             }
             None => Some(at),

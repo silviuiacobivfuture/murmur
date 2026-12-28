@@ -2,7 +2,7 @@
 
 use std::io;
 
-use super::{Frame, Key, STOPPED, Screen, help, next, room, settled, title};
+use super::{Frame, Key, STOPPED, Screen, help, next, settled, space, title};
 use crate::{
     look::{Look, Tone},
     text::{is_unsafe, width, wrap},
@@ -54,14 +54,14 @@ impl Line {
     }
 
     /// The part around the cursor that fits, and the cursor's column in it.
-    fn window(&self, room: usize) -> (String, usize) {
+    fn window(&self, space: usize) -> (String, usize) {
         let size = |part: &[char]| width(&part.iter().collect::<String>());
         let mut start = 0;
-        while size(&self.text[start..self.at]) + 1 > room && start < self.at {
+        while size(&self.text[start..self.at]) + 1 > space && start < self.at {
             start += 1;
         }
         let mut end = self.at;
-        while end < self.text.len() && size(&self.text[start..=end]) < room {
+        while end < self.text.len() && size(&self.text[start..=end]) < space {
             end += 1;
         }
         let column = size(&self.text[start..self.at]);
@@ -79,15 +79,15 @@ pub fn edit(screen: &mut dyn Screen, look: &Look, field: &Field) -> io::Result<O
     let mut frame = Frame::default();
     let mut problem: Option<String> = None;
     loop {
-        let room = room(screen);
-        let mut lines = title(look, room, field.question);
-        let (shown, column) = line.window(room.saturating_sub(4));
+        let space = space(screen);
+        let mut lines = title(look, space, field.question);
+        let (shown, column) = line.window(space.saturating_sub(4));
         let row = lines.len();
         lines.push(format!("  {} {shown}", look.paint(Tone::Title, "›")));
         match &problem {
-            None => lines.push(help(look, room, "Enter goes on   Esc stops")),
+            None => lines.push(help(look, space, "Enter goes on   Esc stops")),
             Some(problem) => {
-                let text = wrap(problem, Some(room.saturating_sub(4)));
+                let text = wrap(problem, Some(space.saturating_sub(4)));
                 lines.extend(text.iter().enumerate().map(|(index, line)| {
                     let sign = if index == 0 { "!" } else { " " };
                     look.paint(Tone::Warn, &format!("  {sign} {line}"))
@@ -97,7 +97,7 @@ pub fn edit(screen: &mut dyn Screen, look: &Look, field: &Field) -> io::Result<O
         frame.draw(screen, &lines, Some((row, column + 4)))?;
         match next(screen)? {
             Key::Stop => {
-                let line = settled(look, room, field.question, STOPPED);
+                let line = settled(look, space, field.question, STOPPED);
                 frame.finish(screen, &line)?;
                 return Ok(None);
             }
@@ -107,7 +107,7 @@ pub fn edit(screen: &mut dyn Screen, look: &Look, field: &Field) -> io::Result<O
                 match (field.check)(&text) {
                     Err(why) => problem = Some(why),
                     Ok(()) => {
-                        let line = settled(look, room, field.question, &text);
+                        let line = settled(look, space, field.question, &text);
                         frame.finish(screen, &line)?;
                         return Ok(Some(text));
                     }

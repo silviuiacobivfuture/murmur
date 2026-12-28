@@ -155,9 +155,9 @@ pub fn asking<R>(
     let known: Option<f32> = ui.data(|data| data.get_temp(id));
     let (result, width) = kit::notice(ui, color, |ui| {
         let whole = ui.available_rect_before_wrap();
-        let room = known.unwrap_or(240.0);
+        let space = known.unwrap_or(240.0);
         let mut place = whole;
-        place.max.x -= room + 16.0;
+        place.max.x -= space + 16.0;
         let across = Layout::left_to_right(Align::Min);
         let text = ui.scope_builder(UiBuilder::new().max_rect(place).layout(across), |ui| {
             ui.spacing_mut().item_spacing.x = 10.0;

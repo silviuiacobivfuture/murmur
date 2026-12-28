@@ -202,15 +202,15 @@ fn pick(
             let font = theme::regular(theme::BODY);
             kit::text(ui, name, font, Some(Tone::Plain));
         });
-        let room = ui.available_width();
+        let space = ui.available_width();
         let menu = Select {
             id: name,
             name: &format!("{name}: {word}"),
             word,
             width: if theme::is_small(ui) {
-                room
+                space
             } else {
-                room.min(320.0)
+                space.min(320.0)
             },
             blocked,
         };

@@ -139,8 +139,8 @@ pub fn title(ui: &mut Ui, title: &str) -> bool {
     let is_closed = kit::line(ui, theme::pressable(ui, LINE), |ui| {
         kit::right(ui, |ui| {
             let close = word(ui, "× esc", "Close", p.faint).clicked();
-            let room = ui.available_rect_before_wrap();
-            say(ui, room, &[bit(title, p.accent).bold()]);
+            let space = ui.available_rect_before_wrap();
+            say(ui, space, &[bit(title, p.accent).bold()]);
             close
         })
     });

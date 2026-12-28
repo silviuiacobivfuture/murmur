@@ -160,13 +160,13 @@ const WIDEST: usize = 100;
 
 /// How wide lines may be. The last column stays free, since some terminals
 /// break the line when it is filled.
-fn room(screen: &dyn Screen) -> usize {
+fn space(screen: &dyn Screen) -> usize {
     screen.size().0.saturating_sub(1).clamp(12, WIDEST)
 }
 
 /// The question itself.
-fn title(look: &Look, room: usize, text: &str) -> Vec<String> {
-    let lines = wrap(text, Some(room.saturating_sub(2)));
+fn title(look: &Look, space: usize, text: &str) -> Vec<String> {
+    let lines = wrap(text, Some(space.saturating_sub(2)));
     let line = |(index, line): (usize, &String)| {
         let sign = match index {
             0 => look.paint(Tone::Title, "?"),
@@ -177,17 +177,17 @@ fn title(look: &Look, room: usize, text: &str) -> Vec<String> {
     lines.iter().enumerate().map(line).collect()
 }
 
-fn help(look: &Look, room: usize, text: &str) -> String {
-    look.paint(Tone::Quiet, &fit(&format!("  {text}"), room))
+fn help(look: &Look, space: usize, text: &str) -> String {
+    look.paint(Tone::Quiet, &fit(&format!("  {text}"), space))
 }
 
 /// What stays on the screen of a question that was answered.
-fn settled(look: &Look, room: usize, question: &str, answer: &str) -> String {
+fn settled(look: &Look, space: usize, question: &str, answer: &str) -> String {
     let question = question.trim().trim_end_matches(':');
     // Both stay readable: the answer gets what it needs, up to half of the line.
-    let room = room.saturating_sub(4);
-    let question = fit(question, room - width(answer).min(room / 2));
-    let left = room - width(&question);
+    let space = space.saturating_sub(4);
+    let question = fit(question, space - width(answer).min(space / 2));
+    let left = space - width(&question);
     format!(
         "{} {}  {}",
         look.paint(Tone::Title, "›"),

@@ -47,17 +47,17 @@ fn the_oldest_received_file_makes_room_and_can_come_back() {
 
     // The oldest is still needed, so the next one goes.
     let keep = HashSet::from([a]);
-    let room = blobs.reserve_automatic(&d, SIZE, &keep).unwrap();
-    assert!(room.is_ok());
+    let space = blobs.reserve_automatic(&d, SIZE, &keep).unwrap();
+    assert!(space.is_ok());
     assert!(blobs.contains(&a) && blobs.contains(&c) && blobs.contains(&own));
     assert!(!blobs.contains(&b) && blobs.was_evicted(&b));
-    drop(room);
+    drop(space);
     download(&blobs, 4);
 
     // Asked for again, it returns, and is no longer marked.
-    let room = blobs.reserve(&b, SIZE, &keep).unwrap();
+    let space = blobs.reserve(&b, SIZE, &keep).unwrap();
     download(&blobs, 2);
-    drop(room);
+    drop(space);
     assert!(blobs.contains(&b) && !blobs.was_evicted(&b));
     assert!(blobs.contains(&a) && !blobs.contains(&c));
 }
@@ -68,10 +68,10 @@ fn an_automatic_download_never_exceeds_the_limit() {
     let all: HashSet<_> = [1, 2, 3].map(|n| download(&blobs, n)).into();
     let (d, _) = contents(4);
     let refused = blobs.reserve_automatic(&d, SIZE, &all).unwrap();
-    assert_eq!(refused.err(), Some(Refusal::NoRoom));
+    assert_eq!(refused.err(), Some(Refusal::NoSpace));
     let nothing = HashSet::new();
     let huge = blobs.reserve_automatic(&d, 4000, &nothing).unwrap();
-    assert_eq!(huge.err(), Some(Refusal::NoRoom));
+    assert_eq!(huge.err(), Some(Refusal::NoSpace));
     assert!(all.iter().all(|hash| blobs.contains(hash)));
     // Someone who asks for a file gets it all the same.
     assert!(blobs.reserve(&d, SIZE, &all).is_ok());
@@ -85,7 +85,7 @@ fn downloads_that_have_not_finished_count_too() {
     let first = blobs.reserve_automatic(&a, 2000, &nothing).unwrap();
     assert!(first.is_ok());
     let second = blobs.reserve_automatic(&b, 2000, &nothing).unwrap();
-    assert_eq!(second.err(), Some(Refusal::NoRoom));
+    assert_eq!(second.err(), Some(Refusal::NoSpace));
     drop(first);
     assert!(blobs.reserve_automatic(&b, 2000, &nothing).unwrap().is_ok());
 
@@ -114,7 +114,7 @@ fn enough_of_the_disk_stays_free() {
             .unwrap()
             .err()
     };
-    assert_eq!(reserve(5_001), Some(Refusal::NoRoom));
+    assert_eq!(reserve(5_001), Some(Refusal::NoSpace));
     assert_eq!(reserve(5_000), None);
     assert!(blobs.reserve(&hash, 10_000, &nothing).is_ok());
     let full = blobs.reserve(&hash, 10_001, &nothing);

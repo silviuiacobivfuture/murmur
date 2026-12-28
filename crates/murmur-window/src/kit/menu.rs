@@ -11,8 +11,8 @@ const WIDTH: f32 = 342.0;
 
 /// Goes first in a menu.
 pub fn menu(ui: &mut Ui) {
-    let room = ui.ctx().content_rect().width() - 32.0;
-    ui.set_width(WIDTH.min(room));
+    let space = ui.ctx().content_rect().width() - 32.0;
+    ui.set_width(WIDTH.min(space));
     ui.spacing_mut().item_spacing.y = 0.0;
 }
 

@@ -197,7 +197,7 @@ fn agent_buttons(
     }
     super::fleet::restart(app, ui, machine, &address);
     let can_lead = !leaving && !app.model.is_orchestrator(&address) && app.model.guest().is_none();
-    let room = match (narrow, can_lead) {
+    let space = match (narrow, can_lead) {
         (false, _) => POLICY,
         (true, false) => ui.available_width(),
         (true, true) => ui.available_width() - theme::control(ui) - theme::GAP,
@@ -210,7 +210,7 @@ fn agent_buttons(
     } else {
         format!("Inherited ({policy})")
     };
-    policy_menu(app, ui, machine, Some(&agent.name), current, &word, room);
+    policy_menu(app, ui, machine, Some(&agent.name), current, &word, space);
     if !narrow {
         agent_badges(app, ui, machine, agent);
     }

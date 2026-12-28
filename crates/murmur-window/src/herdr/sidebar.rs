@@ -155,8 +155,8 @@ pub fn space_row(
         if space.waiting > 0 {
             after.push(bit(format!(" {}", space.waiting), p.bad));
         }
-        let room = (1.0 + space.waiting.to_string().len() as f32 + 1.0) * ch;
-        let wide = write(ui, top.with_max_x(top.right() - room), &[title]);
+        let taken = (1.0 + space.waiting.to_string().len() as f32 + 1.0) * ch;
+        let wide = write(ui, top.with_max_x(top.right() - taken), &[title]);
         write(ui, top.with_min_x(top.left() + wide + ch), &after);
         let color = match (space.is_guest, is_now) {
             (true, _) => p.guest,

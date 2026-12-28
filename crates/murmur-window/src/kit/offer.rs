@@ -28,11 +28,11 @@ impl Offer<'_> {
         let (left, padding) = (12.0 + MARK + 10.0, 10.0);
         let color = if self.enabled { p.text } else { p.faint };
         let painter = ui.painter();
-        let room = width - left - 12.0;
-        let label = painter.layout(self.label.into(), theme::medium(theme::BODY), color, room);
+        let space = width - left - 12.0;
+        let label = painter.layout(self.label.into(), theme::medium(theme::BODY), color, space);
         let soft = if self.enabled { p.soft } else { p.faint };
         let about = (!self.about.is_empty())
-            .then(|| painter.layout(self.about.into(), theme::regular(theme::BODY), soft, room));
+            .then(|| painter.layout(self.about.into(), theme::regular(theme::BODY), soft, space));
         let text = label.size().y + about.as_ref().map_or(0.0, |about| about.size().y);
         let height = theme::pressable(ui, text.max(MARK) + 2.0 * padding);
         let sense = if self.enabled {
@@ -176,9 +176,9 @@ pub fn check(ui: &mut Ui, on: &mut bool, label: &str) -> Response {
     let painter = ui.painter();
     let small = theme::regular(theme::SMALL);
     let word = painter.layout_no_wrap(label.into(), small, color);
-    let room = ui.available_width();
+    let space = ui.available_width();
     let size = Vec2::new(
-        (BOX + 8.0 + word.size().x).min(room),
+        (BOX + 8.0 + word.size().x).min(space),
         theme::pressable(ui, 28.0),
     );
     let (rect, mut response) = ui.allocate_exact_size(size, Sense::click());

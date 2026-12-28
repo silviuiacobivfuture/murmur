@@ -52,22 +52,22 @@ impl Quote {
         }
     }
 
-    fn room(&self, cap: usize) -> usize {
+    fn space(&self, cap: usize) -> usize {
         let longest = cap.saturating_mul(self.weight).max(MIN_TEXT);
         longest.saturating_add(self.note.len())
     }
 
     /// Bytes it needs if texts can have `cap`. Grows with `cap`.
     fn cost(&self, cap: usize) -> usize {
-        self.shown.len().min(self.room(cap))
+        self.shown.len().min(self.space(cap))
     }
 
     fn show(&self, cap: usize) -> String {
-        let room = self.room(cap);
-        if self.shown.len() <= room {
+        let space = self.space(cap);
+        if self.shown.len() <= space {
             return self.shown.clone();
         }
-        let end = room - self.note.len() - 1;
+        let end = space - self.note.len() - 1;
         let kept = &self.shown[..self.shown.floor_char_boundary(end)];
         // Not a mark without anything after it.
         let kept = kept.trim_end_matches(['\n', '|', ' ']);
@@ -105,13 +105,13 @@ impl Filling<'_> {
 /// one first.
 pub(super) fn lay_out(intro: &str, sections: &[Section], limit: usize) -> String {
     let mut out = intro[..intro.floor_char_boundary(limit)].to_owned();
-    let mut room = limit - out.len();
+    let mut space = limit - out.len();
     let mut fillings = Vec::new();
     for section in sections.iter().filter(|section| !section.pieces.is_empty()) {
-        let Some(left) = room.checked_sub(section.title.len() + MORE) else {
+        let Some(left) = space.checked_sub(section.title.len() + MORE) else {
             break;
         };
-        room = left;
+        space = left;
         let mut queue: Vec<_> = (0..section.pieces.len()).collect();
         queue.sort_by_key(|index| section.pieces.get(*index).map(|piece| piece.rank));
         fillings.push(Filling {
@@ -120,14 +120,14 @@ pub(super) fn lay_out(intro: &str, sections: &[Section], limit: usize) -> String
             count: 0,
         });
     }
-    let first = room / 100 * FIRST;
+    let first = space / 100 * FIRST;
     fill(&mut fillings, |used, piece| {
         used.shortest + piece.cost(0) <= first
     });
     fill(&mut fillings, |used, piece| {
-        used.longest + piece.cost(0) <= room
+        used.longest + piece.cost(0) <= space
     });
-    let cap = cap(&fillings, room);
+    let cap = cap(&fillings, space);
     for filling in &fillings {
         out += &filling.section.title;
         let mut shown = filling.queue.iter().take(filling.count).collect::<Vec<_>>();
@@ -184,12 +184,12 @@ fn fill(fillings: &mut [Filling<'_>], fits: impl Fn(&Used, &Piece) -> bool) {
 }
 
 /// The length up to which every text fits.
-fn cap(fillings: &[Filling<'_>], room: usize) -> usize {
+fn cap(fillings: &[Filling<'_>], space: usize) -> usize {
     let fits = |cap| {
         let pieces = fillings.iter().flat_map(Filling::admitted);
-        pieces.map(|piece| piece.cost(cap)).sum::<usize>() <= room
+        pieces.map(|piece| piece.cost(cap)).sum::<usize>() <= space
     };
-    let (mut low, mut high) = (0, room + 1);
+    let (mut low, mut high) = (0, space + 1);
     while high - low > 1 {
         let middle = low.midpoint(high);
         if fits(middle) {

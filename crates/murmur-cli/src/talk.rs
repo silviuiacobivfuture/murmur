@@ -134,12 +134,12 @@ impl Env {
     /// One sentence about a word, where the Human first needs it.
     pub fn concept(&mut self, word: &str, sentence: &str) {
         let look = self.err_look();
-        let room = look.width.map(|width| width.min(WIDTH));
+        let space = look.width.map(|width| width.min(WIDTH));
         let bar = look.paint(Tone::Lead, "│");
         // The word is painted afterwards, since colours take no room.
         let lines = wrap(
             &format!("{word}: {sentence}"),
-            room.map(|room| room.saturating_sub(2)),
+            space.map(|space| space.saturating_sub(2)),
         );
         let lines: Vec<_> = lines
             .iter()

@@ -81,7 +81,7 @@ impl View {
     /// At most `height` lines.
     pub fn draw(&mut self, look: &Look, model: &Model, height: usize) -> Vec<String> {
         let columns = look.width.unwrap_or(80);
-        let room = height.saturating_sub(3).max(1);
+        let space = height.saturating_sub(3).max(1);
         let title = match &self.open {
             None => "murmur, live".to_owned(),
             Some(open) => format!("murmur, live › {}", detail::name(&open.at, model)),
@@ -90,21 +90,21 @@ impl View {
         let keys = match &mut self.open {
             Some(open) => {
                 let body = detail::view(look, model, &open.at);
-                let last = body.len().saturating_sub(room);
+                let last = body.len().saturating_sub(space);
                 open.top = open.top.min(last);
-                open.shown = room;
+                open.shown = space;
                 open.is_read |= open.top == last;
                 let more = open.top < last;
-                lines.extend(body.into_iter().skip(open.top).take(room));
+                lines.extend(body.into_iter().skip(open.top).take(space));
                 keys_for(model, &open.at, more)
             }
             None => {
-                self.list(look, model, room, &mut lines);
+                self.list(look, model, space, &mut lines);
                 "↑ ↓ move   Enter opens and answers   q leaves".into()
             }
         };
-        lines.truncate(room + 1);
-        lines.resize(room + 2, String::new());
+        lines.truncate(space + 1);
+        lines.resize(space + 2, String::new());
         lines.push(match (&model.problem, &model.done) {
             (Some(problem), _) => look.paint(Tone::Bad, &fit(&format!("✗ {problem}"), columns)),
             (None, Some(done)) => look.paint(Tone::Strong, &fit(done, columns)),
@@ -114,7 +114,7 @@ impl View {
         lines.split_off(lines.len().saturating_sub(height.max(1)))
     }
 
-    fn list(&mut self, look: &Look, model: &Model, room: usize, lines: &mut Vec<String>) {
+    fn list(&mut self, look: &Look, model: &Model, space: usize, lines: &mut Vec<String>) {
         if model.status.session.is_none() {
             lines.extend(look.hint(super::super::NO_SESSION).lines().map(Into::into));
             return;
@@ -127,17 +127,17 @@ impl View {
         // The line below belongs to it as well. The first place shows the head.
         let is_first = !rows[..chosen].iter().any(|row| row.at.is_some());
         let first = if is_first { 0 } else { chosen };
-        self.top = self.top.min(first).max((chosen + 3).saturating_sub(room));
-        self.top = self.top.min(rows.len().saturating_sub(room)).min(chosen);
+        self.top = self.top.min(first).max((chosen + 3).saturating_sub(space));
+        self.top = self.top.min(rows.len().saturating_sub(space)).min(chosen);
         let total = rows.len();
-        for (index, row) in rows.into_iter().enumerate().skip(self.top).take(room) {
+        for (index, row) in rows.into_iter().enumerate().skip(self.top).take(space) {
             lines.push(match index == chosen && row.at.is_some() {
                 true => format!("{} {}", look.paint(Tone::Title, "›"), row.text),
                 false => format!("  {}", row.text),
             });
         }
-        if total + 3 <= room {
-            recent(look, model, room - total - 2, lines);
+        if total + 3 <= space {
+            recent(look, model, space - total - 2, lines);
         }
     }
 }

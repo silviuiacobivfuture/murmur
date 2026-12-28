@@ -8,7 +8,7 @@ use murmur_core::Address;
 use murmur_proto::Status;
 
 use super::{
-    work_entry::{Wish, draw, rail, room},
+    work_entry::{Wish, draw, rail, space},
     work_lines::{Line, Lines, What},
 };
 use crate::{app::App, herdr::look, kit, theme};
@@ -225,7 +225,7 @@ fn scroll(
                 let more = if goes_on { gap } else { 0.0 };
                 rail(ui, area, depth, more, *is_subagent);
             }
-            let place = area.with_min_x(area.left() + room(ui, line.rails.len()));
+            let place = area.with_min_x(area.left() + space(ui, line.rails.len()));
             let builder = UiBuilder::new().id_salt(&line.key).max_rect(place);
             let drawn = ui.scope_builder(builder, |ui| draw(app, ui, who, line, wish));
             let actual = drawn.response.rect.height();
@@ -259,7 +259,7 @@ fn measure(list: &mut List, app: &App, ui: &mut Ui, who: &Address) {
             (Some((stamp, height)), _) if *stamp == line.stamp => *height,
             (_, What::Fold(_)) if !is_small => one_line,
             _ => {
-                let width = list.width - room(ui, line.rails.len());
+                let width = list.width - space(ui, line.rails.len());
                 let place = Rect::from_min_size(ui.cursor().min, Vec2::new(width, 0.0));
                 let builder = UiBuilder::new()
                     .id_salt(("measure", &line.key))

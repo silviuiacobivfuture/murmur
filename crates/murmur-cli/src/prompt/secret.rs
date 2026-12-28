@@ -3,7 +3,7 @@
 
 use std::io;
 
-use super::{Frame, Key, STOPPED, Screen, help, next, room, settled, title};
+use super::{Frame, Key, STOPPED, Screen, help, next, settled, space, title};
 use crate::{
     look::{Look, Tone},
     text::{count, fit},
@@ -71,32 +71,32 @@ pub fn secret(
     let mut typed = String::new();
     let mut frame = Frame::default();
     loop {
-        let room = room(screen);
-        let mut lines = title(look, room, question);
+        let space = space(screen);
+        let mut lines = title(look, space, question);
         let row = lines.len();
-        let dots = typed.chars().count().min(room.saturating_sub(5));
+        let dots = typed.chars().count().min(space.saturating_sub(5));
         lines.push(format!(
             "  {} {}",
             look.paint(Tone::Title, "›"),
             "•".repeat(dots)
         ));
         let (tone, state, is_ready) = judge(rule, &typed);
-        lines.push(look.paint(tone, &fit(&format!("  {state}"), room)));
+        lines.push(look.paint(tone, &fit(&format!("  {state}"), space)));
         lines.push(help(
             look,
-            room,
+            space,
             "Enter goes on   Ctrl+U clears   Esc stops",
         ));
         frame.draw(screen, &lines, Some((row, dots + 4)))?;
         match next(screen)? {
             Key::Stop => {
-                frame.finish(screen, &settled(look, room, question, STOPPED))?;
+                frame.finish(screen, &settled(look, space, question, STOPPED))?;
                 return Ok(None);
             }
             Key::Enter if is_ready => {
                 // Its length was for the Human while typing, not for the scrollback.
                 let word = if typed.is_empty() { "none" } else { "typed" };
-                frame.finish(screen, &settled(look, room, question, word))?;
+                frame.finish(screen, &settled(look, space, question, word))?;
                 return Ok(Some(typed));
             }
             Key::Clear => typed.clear(),

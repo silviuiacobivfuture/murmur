@@ -7,23 +7,23 @@ use crate::{
 
 pub struct Line<'a> {
     look: &'a Look,
-    room: usize,
+    space: usize,
     used: usize,
     text: String,
 }
 
 impl<'a> Line<'a> {
-    pub fn new(look: &'a Look, room: usize) -> Self {
+    pub fn new(look: &'a Look, space: usize) -> Self {
         Self {
             look,
-            room,
+            space,
             used: 0,
             text: String::new(),
         }
     }
 
     pub fn left(&self) -> usize {
-        self.room - self.used
+        self.space - self.used
     }
 
     /// Adds as much of a text as fits.

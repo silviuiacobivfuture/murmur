@@ -119,7 +119,7 @@ pub(crate) fn status(error: &WebError) -> StatusCode {
         | WebError::Moved(_)
         | WebError::FirstPin
         | WebError::Daemon(ClientError::Refused(_)) => StatusCode::CONFLICT,
-        WebError::NoRoom => StatusCode::INSUFFICIENT_STORAGE,
+        WebError::NoSpace => StatusCode::INSUFFICIENT_STORAGE,
         WebError::Daemon(_) | WebError::TooSlow => StatusCode::SERVICE_UNAVAILABLE,
         _ => StatusCode::INTERNAL_SERVER_ERROR,
     }

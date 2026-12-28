@@ -93,15 +93,15 @@ impl<T> Slot<T> {
 
 impl Loaded {
     /// Shows a file within `room`, once it is here, if it is a picture.
-    pub fn file(&self, ui: &mut Ui, file: &Attachment, room: Vec2) -> Option<Response> {
+    pub fn file(&self, ui: &mut Ui, file: &Attachment, space: Vec2) -> Option<Response> {
         let is_picture = file.media_type.starts_with("image/");
-        is_picture.then(|| self.picture(ui, &file.hash, &file.name, room))?
+        is_picture.then(|| self.picture(ui, &file.hash, &file.name, space))?
     }
 
-    pub fn picture(&self, ui: &mut Ui, hash: &Hash, name: &str, room: Vec2) -> Option<Response> {
-        let texture = self.texture(hash, room)?;
+    pub fn picture(&self, ui: &mut Ui, hash: &Hash, name: &str, space: Vec2) -> Option<Response> {
+        let texture = self.texture(hash, space)?;
         let sized = load::SizedTexture::from_handle(texture);
-        let scale = (room / sized.size).min_elem().min(1.0);
+        let scale = (space / sized.size).min_elem().min(1.0);
         let picture = Image::from_texture(sized)
             .fit_to_exact_size(sized.size * scale)
             .corner_radius(CornerRadius::same(4))
@@ -109,8 +109,8 @@ impl Loaded {
         Some(ui.add(picture))
     }
 
-    fn texture(&self, hash: &Hash, room: Vec2) -> Option<&TextureHandle> {
-        let small = room.max_elem() <= TINY as f32;
+    fn texture(&self, hash: &Hash, space: Vec2) -> Option<&TextureHandle> {
+        let small = space.max_elem() <= TINY as f32;
         match self.known.get(hash) {
             Some(Known::Here { tiny, large, used }) => {
                 used.set(Instant::now());

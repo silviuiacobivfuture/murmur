@@ -15,8 +15,8 @@ function markSending(to, sending) {
 
 function attach(to, files) {
   const draft = draftFor(to);
-  const room = MAX_ATTACHED - draft.files.length;
-  if (files.length > room) {
+  const space = MAX_ATTACHED - draft.files.length;
+  if (files.length > space) {
     addProblem('Some files were not attached', {
       code: 'page.too_many_files',
       message: `a message can have ${MAX_ATTACHED} files`,
@@ -24,7 +24,7 @@ function attach(to, files) {
       fix: 'send the rest in another message, or pack them into one file',
     });
   }
-  const added = files.slice(0, Math.max(room, 0));
+  const added = files.slice(0, Math.max(space, 0));
   draft.files.push(...added);
   talk.drafts.set(to, draft);
   startUploads(added);

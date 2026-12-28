@@ -215,9 +215,9 @@ pub fn outcome<R>(ui: &mut Ui, about: &str, action: impl FnOnce(&mut Ui) -> R) -
             .inner;
     }
     let (p, control) = (Palette::of(ui), theme::control(ui));
-    let room = ui.available_width() - ACTION - BESIDE;
+    let space = ui.available_width() - ACTION - BESIDE;
     let font = theme::regular(FOLLOWING);
-    let text = ui.painter().layout(about.into(), font, p.soft, room);
+    let text = ui.painter().layout(about.into(), font, p.soft, space);
     let text = text.size().y;
     let size = Vec2::new(ui.available_width(), text.max(control));
     let (rect, _) = ui.allocate_exact_size(size, Sense::hover());
@@ -233,7 +233,7 @@ pub fn outcome<R>(ui: &mut Ui, about: &str, action: impl FnOnce(&mut Ui) -> R) -
         )
     };
     let result = action(&mut part(rect.left(), ACTION, control));
-    following(&mut part(rect.left() + ACTION + BESIDE, room, text), about);
+    following(&mut part(rect.left() + ACTION + BESIDE, space, text), about);
     result
 }
 

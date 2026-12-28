@@ -44,11 +44,11 @@ impl Default for Limits {
 pub enum Refusal {
     /// Enough others are being downloaded. They look for more when they end.
     Busy,
-    NoRoom,
+    NoSpace,
 }
 
 /// Space promised to downloads that have not finished.
-pub(crate) struct Room {
+pub(crate) struct Budget {
     /// See `Limits::received`.
     received: AtomicU64,
     promised: Mutex<Promised>,
@@ -60,7 +60,7 @@ struct Promised {
     automatic: usize,
 }
 
-impl Room {
+impl Budget {
     pub(crate) fn new(limits: Limits) -> Self {
         Self {
             received: AtomicU64::new(limits.received),
@@ -75,14 +75,14 @@ impl Room {
 
 /// Space for one download, given back when dropped.
 pub struct Reservation<'a> {
-    room: &'a Room,
+    budget: &'a Budget,
     hash: Hash,
     automatic: bool,
 }
 
 impl Drop for Reservation<'_> {
     fn drop(&mut self) {
-        let mut promised = lock(&self.room.promised);
+        let mut promised = lock(&self.budget.promised);
         promised.sizes.remove(&self.hash);
         promised.automatic -= usize::from(self.automatic);
     }
@@ -99,7 +99,9 @@ pub(crate) struct Received {
 impl Blobs {
     /// Applies to the next download or cleanup.
     pub fn set_limits(&self, limits: Limits) {
-        self.room.received.store(limits.received, Ordering::Relaxed);
+        self.budget
+            .received
+            .store(limits.received, Ordering::Relaxed);
     }
 
     /// Bytes that files from other machines use now.
@@ -115,17 +117,17 @@ impl Blobs {
         size: u64,
         keep: &HashSet<Hash>,
     ) -> Result<Result<Reservation<'_>, Refusal>, StoreError> {
-        let mut promised = lock(&self.room.promised);
+        let mut promised = lock(&self.budget.promised);
         if promised.automatic >= AUTOMATIC_DOWNLOADS || promised.sizes.contains_key(hash) {
             return Ok(Err(Refusal::Busy));
         }
         if !self.evict_for(hash, size, keep, &promised, true)? {
-            return Ok(Err(Refusal::NoRoom));
+            return Ok(Err(Refusal::NoSpace));
         }
         promised.sizes.insert(*hash, size);
         promised.automatic += 1;
         Ok(Ok(Reservation {
-            room: &self.room,
+            budget: &self.budget,
             hash: *hash,
             automatic: true,
         }))
@@ -139,13 +141,13 @@ impl Blobs {
         size: u64,
         keep: &HashSet<Hash>,
     ) -> Result<Reservation<'_>, StoreError> {
-        let mut promised = lock(&self.room.promised);
+        let mut promised = lock(&self.budget.promised);
         if !self.evict_for(hash, size, keep, &promised, false)? {
             return Err(StoreError::DiskFull);
         }
         promised.sizes.insert(*hash, size);
         Ok(Reservation {
-            room: &self.room,
+            budget: &self.budget,
             hash: *hash,
             automatic: false,
         })
@@ -198,7 +200,7 @@ impl Blobs {
             .map(|file| file.size)
             .sum();
         let wanted = settled.saturating_add(promises).saturating_add(size);
-        let over_limit = wanted.saturating_sub(self.room.limit());
+        let over_limit = wanted.saturating_sub(self.budget.limit());
 
         let space = (self.space)()?;
         let reserve = if automatic { spare(space) } else { 0 };
@@ -221,14 +223,14 @@ impl Blobs {
 
     /// Evicts received files that exceed the limit or leave the disk low.
     pub(crate) fn evict_excess(&self, needed: &HashSet<Hash>) -> Result<Tidied, StoreError> {
-        let promised = lock(&self.room.promised);
+        let promised = lock(&self.budget.promised);
         let kept: HashSet<_> = needed.iter().chain(promised.sizes.keys()).collect();
         let kept: HashSet<_> = kept.into_iter().map(|hash| hex(hash)).collect();
         let mut files = self.received_files()?;
         let used: u64 = files.iter().map(|file| file.size).sum();
         let space = (self.space)()?;
         let to_free = used
-            .saturating_sub(self.room.limit())
+            .saturating_sub(self.budget.limit())
             .max(spare(space).saturating_sub(space.free));
         files.retain(|file| !kept.contains(&file.name));
         Ok(self.evict(files, to_free))
@@ -255,7 +257,7 @@ impl Blobs {
 
     /// Whether a download of the file is going on.
     pub(crate) fn is_arriving(&self, name: &str) -> bool {
-        let promised = lock(&self.room.promised);
+        let promised = lock(&self.budget.promised);
         promised.sizes.keys().any(|hash| hex(hash) == name)
     }
 

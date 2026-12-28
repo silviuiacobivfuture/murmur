@@ -167,9 +167,9 @@ pub fn show(app: &mut App, ui: &Ui) {
     let longest = menu.items.iter().map(|(name, _)| name.chars().count());
     let width = (longest.max().unwrap_or(0) as f32 + 4.0).max(20.0) * ch;
     let size = vec2(width, height * menu.items.len() as f32) + vec2(2.0, 10.0);
-    let room = ctx.content_rect().shrink(4.0);
-    let most = (room.max - size).max(room.min);
-    let corner = menu.at.clamp(room.min, most);
+    let space = ctx.content_rect().shrink(4.0);
+    let most = (space.max - size).max(space.min);
+    let corner = menu.at.clamp(space.min, most);
     let mut chosen = None;
     let shown = Area::new(Id::unique("herdr menu"))
         .order(Order::Foreground)

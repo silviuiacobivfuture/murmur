@@ -55,8 +55,8 @@ pub(crate) async fn take(input: &Input, context: &Context) -> Result<Output, Age
     instances::write(context, &note);
     let mut intro = overview::leader(&identity.status, &identity.address);
     // With many agents, their names must not push out the summary.
-    let room = HOOK_BUDGET.saturating_sub(HEADLINE.len() + text.len());
-    intro.truncate(intro.floor_char_boundary(room));
+    let space = HOOK_BUDGET.saturating_sub(HEADLINE.len() + text.len());
+    intro.truncate(intro.floor_char_boundary(space));
     let context = intro + HEADLINE + &text;
     Ok(add_context("SessionStart", &context))
 }

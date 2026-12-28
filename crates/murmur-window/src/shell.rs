@@ -34,8 +34,8 @@ pub fn show(app: &mut App, ui: &mut Ui) {
         false => 208.0,
     };
     let width = ui.available_width() - side;
-    let beside = kit::room_beside(ui, width);
-    app.room = width - 2.0 * beside;
+    let beside = kit::space_beside(ui, width);
+    app.width = width - 2.0 * beside;
     let alone = small && app.is_alone();
     if small {
         if !alone {
