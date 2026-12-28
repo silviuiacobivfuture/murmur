@@ -82,6 +82,7 @@ fn setup_reads_a_password_when_its_input_is_the_controlling_terminal() {
     let program = env!("CARGO_BIN_EXE_murmur");
     let free = UdpSocket::bind("0.0.0.0:0").unwrap();
     let port = free.local_addr().unwrap().port().to_string();
+    drop(free);
     let mut daemon = prepare(home, program);
     daemon.args(["daemon", "--port", &port]);
     daemon.stdout(Stdio::null()).stderr(Stdio::null());
