@@ -28,7 +28,42 @@ Whenever you open murmur again, it shows what you left: the same session, page a
 conversation, with what you had not sent yet. The page in the browser remembers this too,
 except for unsent messages.
 
-Everything works with the keyboard. Press F1 for the list of keys.
+## Without the mouse
+
+Everything works with the keyboard. Press F1, or `?` in the page, for the keys that do
+something at the place where you are.
+
+In the page, single letters work while you are not typing. Escape leaves a field:
+
+| Key | What it does |
+|---|---|
+| `j` `k`, or the arrows | next and previous in a list, card or message |
+| Enter | open what is marked. On a card that waits: go to its field |
+| `a` `d` | allow or deny the marked message |
+| `1` to `5`, or Ctrl+1 to 5 | open a view |
+| `o` | go to what waits for you |
+| `w` | write to the open agent |
+| `r` | reply to the marked message, or to the last one |
+| `v` | change between an agent's work and its messages |
+| `/` | search here. Ctrl+K finds a view, agent or team from anywhere |
+| `n`, or Alt+N | new message |
+| `s` | choose a session |
+| Escape | back |
+
+`a` and `d` only answer the message that has the frame around it and that you can see. If
+none has, `a` marks the first one and answers nothing. Just after a list has changed, or
+while the key is held down, they do nothing. A command is never answered by a letter: the
+key goes to the button, and Enter presses it.
+
+If you do not want single letters, for example because you use speech input, turn them off
+under Settings, "This page". The keys with Ctrl and Alt stay.
+
+## How the page is arranged
+
+The views are at the left, or at the bottom on a phone. What waits for you is on Home, with
+the agents that work now beside it. In all other views a bar above the content says what
+waits. On a wide screen everything stays inside one frame in the middle, so that lines do
+not get too long. Messages show their Reply button when the pointer is over them.
 
 ## Several agents side by side
 
