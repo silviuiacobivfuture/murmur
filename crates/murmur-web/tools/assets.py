@@ -202,29 +202,78 @@ def outline(font, index):
         axes.append(values)
     ascent, descent = struct.unpack_from(">hh", font.tables["hhea"], 4)
     middle, scale = (ascent + descent) / 2, 256 / font.em
-    show = lambda x, y: f"{round(x * scale, 1):g} {round(128 - (y - middle) * scale, 1):g}"
-    path, start = "", 0
+    # In tenths, so that nothing is lost by writing only the distances.
+    grid = lambda x, y: (round(x * scale * 10), round((128 - (y - middle) * scale) * 10))
+    path, start = Path2D(), 0
     for end in ends:
         points = [(axes[0][i], axes[1][i], flags[i] & 1) for i in range(start, end + 1)]
         start = end + 1
         while not points[0][2]:
             points = points[1:] + points[:1]
-        path += "M" + show(*points[0][:2])
+        path.move(grid(*points[0][:2]))
         points.append(points[0])
         curve = None
         for x, y, on in points[1:]:
             if curve and on:
-                path += f"Q{show(*curve)} {show(x, y)}"
+                path.curve(grid(*curve), grid(x, y))
                 curve = None
             elif curve:
-                path += f"Q{show(*curve)} {show((curve[0] + x) / 2, (curve[1] + y) / 2)}"
+                path.curve(grid(*curve), grid((curve[0] + x) / 2, (curve[1] + y) / 2))
                 curve = (x, y)
             elif on:
-                path += "L" + show(x, y)
+                path.line(grid(x, y))
             else:
                 curve = (x, y)
-        path += "Z"
-    return path.replace(" -", "-")
+        path.close()
+    return path.text
+
+
+class Path2D:
+    """An SVG path in few letters. All places are in tenths."""
+
+    def __init__(self):
+        self.text, self.at, self.first, self.control, self.last = "", (0, 0), (0, 0), None, ""
+
+    def add(self, letter, *values):
+        """Leaves out a repeated letter, and spaces that change nothing."""
+        numbers = ""
+        for value in values:
+            number = f"{value / 10:g}".replace("0.", ".", 1) if abs(value) < 10 else f"{value / 10:g}"
+            before = (numbers or ("" if letter != self.last else self.text))
+            part = re.search(r"[\d.]*$", before).group()
+            glued = not part or number[0] == "-" or number[0] == "." and "." in part
+            numbers += number if glued else " " + number
+        self.text += numbers if letter == self.last else letter + numbers
+        self.last = letter
+
+    def move(self, to):
+        self.add("m", to[0] - self.at[0], to[1] - self.at[1])
+        self.at = self.first = to
+        self.control = None
+
+    def line(self, to):
+        x, y = to[0] - self.at[0], to[1] - self.at[1]
+        if x and y:
+            self.add("l", x, y)
+        elif x:
+            self.add("h", x)
+        elif y:
+            self.add("v", y)
+        if x or y:
+            self.at, self.control = to, None
+
+    def curve(self, control, to):
+        x, y = self.at
+        ahead = self.control and (2 * x - self.control[0], 2 * y - self.control[1])
+        if ahead == control:
+            self.add("t", to[0] - x, to[1] - y)
+        else:
+            self.add("q", control[0] - x, control[1] - y, to[0] - x, to[1] - y)
+        self.at, self.control = to, control
+
+    def close(self):
+        self.text += "z"
+        self.last, self.at, self.control = "z", self.first, None
 
 
 def icons(source):
