@@ -20,6 +20,9 @@ const RECENT: usize = 1000;
 /// How many entries are read to see what became of a message.
 const LATEST: u16 = 50;
 const CONFIRMED_WITHIN: Duration = Duration::from_secs(2);
+/// Nearby machines confirm within a few milliseconds, others take longer.
+const FIRST_PAUSE: Duration = Duration::from_millis(4);
+const LONGEST_PAUSE: Duration = Duration::from_millis(50);
 
 pub async fn run(env: &mut Env, args: args::Send) -> Outcome {
     let to: Recipient = args.to.parse()?;
@@ -97,12 +100,14 @@ async fn settle(daemon: &mut Daemon, messages: &mut [Sent]) -> Vec<Label> {
     let away = machines.filter(|machine| !machine.online && !machine.is_this);
     let away: Vec<_> = away.map(|machine| machine.name).collect();
     let deadline = Instant::now() + CONFIRMED_WITHIN;
+    let mut pause = FIRST_PAUSE;
     while Instant::now() < deadline
         && messages
             .iter()
             .any(|sent| is_queued(sent) && !away.contains(&sent.to.machine))
     {
-        sleep(Duration::from_millis(50)).await;
+        sleep(pause).await;
+        pause = (pause * 3 / 2).min(LONGEST_PAUSE);
         let Ok(items) = daemon.history(None, LATEST).await else {
             break;
         };
