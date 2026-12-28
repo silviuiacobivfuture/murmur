@@ -142,9 +142,13 @@ fn giving_a_role_back_to_the_chosen_machine_can_be_seen() {
     a.engine.ask_role(Role::Main, id(2), id(1), FAR).unwrap();
     sync(&mut a.engine, &mut b.engine);
     assert_eq!(only(&b.engine).moved, None);
+    // Only the Human's answer does that, and not the same choice again.
     b.engine.choose_main(main_on(1, &[2]), 1_000).unwrap();
+    assert_eq!(only(&b.engine).moved, None);
+    b.engine.give_main(id(1), 1_000).unwrap();
     sync(&mut a.engine, &mut b.engine);
     for engine in [&a.engine, &b.engine] {
+        assert_eq!(engine.main_choice(), Some(main_on(1, &[2])));
         assert_eq!(only(engine).moved, Some(id(1)));
     }
     // Another order moves nothing.
@@ -314,4 +318,39 @@ fn what_an_older_version_could_not_read_counts_after_the_update() {
     assert_eq!(only(&b.engine).by_holder, Some(true));
     assert_eq!(view(&b.engine), view(&a.engine));
     assert!(b.engine.waits_since().is_some());
+}
+
+/// The clock of the machine that asks can be slow. Otherwise its request would
+/// look like one that was answered by the choice before it.
+#[test]
+fn a_request_is_later_than_the_choice_it_is_about() {
+    let (mut a, mut b) = pair();
+    a.engine.choose_main(main_on(1, &[]), FAR).unwrap();
+    a.engine.choose_home(id(1), FAR).unwrap();
+    sync(&mut a.engine, &mut b.engine);
+    for role in [Role::Main, Role::Home] {
+        b.engine.ask_role(role, id(1), id(2), 1_000).unwrap();
+    }
+    let asked = b.engine.roles_asked();
+    assert!(asked.iter().all(|asked| asked.moved.is_none()), "{asked:?}");
+}
+
+#[test]
+fn a_choice_from_the_end_of_time_does_not_count() {
+    let (mut a, _) = pair();
+    a.engine.choose_main(main_on(1, &[]), 1_000).unwrap();
+    claim(&mut a.engine, 2, u64::MAX, &event(main_on(2, &[])));
+    claim(
+        &mut a.engine,
+        2,
+        u64::MAX,
+        &Event::SessionHome { machine: id(2) },
+    );
+    assert_eq!(a.engine.main_choice(), Some(main_on(1, &[])));
+    assert_eq!(a.engine.home_choice(), None);
+    // As late as it can be and still count, so it can be replaced for ever.
+    claim(&mut a.engine, 2, u64::MAX - 1, &event(main_on(2, &[])));
+    assert_eq!(a.engine.main_choice(), Some(main_on(2, &[])));
+    a.engine.choose_main(main_on(1, &[]), 1_000).unwrap();
+    assert_eq!(a.engine.main_choice(), Some(main_on(1, &[])));
 }
