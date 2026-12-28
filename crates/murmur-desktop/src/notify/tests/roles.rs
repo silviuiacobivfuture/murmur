@@ -1,6 +1,7 @@
 //! Where the page is, in notifications.
 
-use murmur_proto::{Holder, Holding, Roles};
+use murmur_core::MachineId;
+use murmur_proto::{EntryId, Holder, Holding, Leading, Role, RoleRequest, Roles, SessionInfo};
 
 use super::*;
 
@@ -68,4 +69,113 @@ fn a_page_that_moved_before_is_told_as_well() {
     off.roles.page_url = None;
     s.notifier.set_roles("home", Some(&off));
     assert!(s.fake.log().system.is_empty());
+}
+
+fn led(leading: Leading) -> Status {
+    let roles = Roles {
+        leading,
+        ..Roles::default()
+    };
+    Status { roles, ..status() }
+}
+
+fn away(since: u64, restartable: bool) -> Status {
+    led(Leading::Away {
+        agent: "lead@desk".parse().unwrap(),
+        since,
+        restartable,
+        failure: None,
+    })
+}
+
+#[test]
+fn the_human_is_told_once_that_nobody_leads() {
+    let mut s = setup();
+    let mut told = |session: &str, status: Status| {
+        s.notifier.set_roles(session, Some(&status));
+        std::mem::take(&mut s.fake.log().system)
+    };
+    assert!(told("home", led(Leading::None)).is_empty());
+    assert!(told("home", led(Leading::Here)).is_empty());
+    let shown = told("home", away(5, true));
+    assert_eq!(shown.len(), 1);
+    assert_eq!(shown[0].title, "The orchestrator lead@desk is away");
+    assert!(
+        shown[0].body.contains("start it again"),
+        "{}",
+        shown[0].body
+    );
+    assert!(told("home", away(5, true)).is_empty(), "known already");
+    // The Human decided. If that fails, the card says so.
+    let agent = "lead@desk".parse().unwrap();
+    assert!(told("home", led(Leading::Waiting { agent })).is_empty());
+    let machine = "desk".parse().unwrap();
+    assert!(told("home", led(Leading::Starting { machine })).is_empty());
+    assert!(told("home", away(5, true)).is_empty());
+    // Another session, and another time.
+    assert_eq!(told("work", away(5, false)).len(), 1);
+    assert!(told("home", led(Leading::Here)).is_empty());
+    assert_eq!(told("home", away(9, true)).len(), 1);
+}
+
+fn asked(sequence: u64, role: Role, accepted: bool) -> RoleRequest {
+    RoleRequest {
+        id: EntryId {
+            author: MachineId([1; 32]),
+            sequence,
+        },
+        role,
+        from: "laptop".parse().unwrap(),
+        holder: "desk".parse().unwrap(),
+        to: "laptop".parse().unwrap(),
+        at: 0,
+        holder_accepted: accepted,
+        receiver_accepted: accepted,
+        is_side: true,
+        is_page: false,
+        holder_away: false,
+    }
+}
+
+/// Also when the policy lets all messages through, and without buttons, since
+/// it takes more than a click to see what it means.
+#[test]
+fn a_request_to_move_a_role_is_told_once() {
+    let mut s = setup();
+    let mut told = |requests: Vec<RoleRequest>| {
+        let session = |name: &str| SessionInfo {
+            id: name.into(),
+            name: name.parse().unwrap(),
+            owner: None,
+            is_own: true,
+            is_shown: name == "office",
+            machines: 1,
+            online: 1,
+            waiting: 0,
+            agents: Vec::new(),
+        };
+        let status = Status {
+            session: Some("office".parse().unwrap()),
+            sessions: vec![session("home"), session("office")],
+            role_requests: requests,
+            ..status()
+        };
+        s.notifier.set_roles("office", Some(&status));
+        std::mem::take(&mut s.fake.log().system)
+    };
+    let shown = told(vec![asked(1, Role::Main, false)]);
+    assert_eq!(shown.len(), 1);
+    assert_eq!(shown[0].title, "Make laptop the main machine?");
+    assert!(shown[0].body.contains("Session: office"));
+    assert!(shown[0].approval.is_none());
+    let both = vec![asked(1, Role::Main, false), asked(2, Role::Home, false)];
+    let shown = told(both);
+    assert_eq!(shown.len(), 1);
+    assert_eq!(shown[0].title, "Make laptop the home of this session?");
+    assert!(told(vec![asked(1, Role::Main, true)]).is_empty());
+    assert!(told(Vec::new()).is_empty());
+    assert!(
+        told(vec![asked(3, Role::Main, true)]).is_empty(),
+        "it moves"
+    );
 }
