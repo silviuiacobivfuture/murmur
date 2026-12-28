@@ -35,6 +35,8 @@ pub struct History {
     /// The oldest message whose state may still change.
     unsettled: Option<Timestamp>,
     refreshes: u8,
+    /// Added or replaced, and not yet taken over by the lists.
+    changed: Vec<Position>,
 }
 
 impl History {
@@ -82,8 +84,16 @@ impl History {
             return;
         }
         self.positions.insert(item.id, item.timestamp);
+        self.changed.push(position);
         self.items.insert(position, Arc::new(item));
         self.version += 1;
+    }
+
+    /// What was added or replaced since this was asked last.
+    pub fn take_changed(&mut self) -> Vec<Arc<Item>> {
+        let changed = std::mem::take(&mut self.changed);
+        let items = changed.iter().filter_map(|place| self.items.get(place));
+        items.cloned().collect()
     }
 
     pub fn get(&self, id: EntryId) -> Option<&Arc<Item>> {

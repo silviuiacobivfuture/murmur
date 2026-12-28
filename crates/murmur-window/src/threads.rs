@@ -10,6 +10,8 @@ use crate::{history::History, names::Names};
 /// A message to a team is stored once for each member. Copies written this
 /// close together are shown as one message.
 const SAME_SEND_MILLIS: u64 = 2_000;
+/// Up to so many changes are taken over one by one.
+const FEW: usize = 50;
 
 /// All messages to and from one agent, or to one team.
 pub struct Thread {
@@ -34,6 +36,7 @@ pub struct Copy {
 #[derive(Default)]
 pub struct Sorted {
     version: Option<u64>,
+    newest: Option<(Timestamp, EntryId)>,
     /// Most recent first.
     pub threads: Vec<Thread>,
     /// Newest first.
@@ -71,18 +74,85 @@ impl Sorted {
         self.version = None;
     }
 
-    pub fn update(&mut self, history: &History, names: &Names) {
+    pub fn update(&mut self, history: &mut History, names: &Names) {
+        let changed = history.take_changed();
         if self.version == Some(history.version) {
             return;
         }
+        let is_known = self.version.is_some();
         self.version = Some(history.version);
+        // Going through thousands of messages for each new one takes longer
+        // than a frame.
+        if is_known && self.follow(&changed, names) {
+            return;
+        }
+        self.newest = history.oldest_first().next_back().map(|item| place(item));
         self.clips = history
             .oldest_first()
             .rev()
-            .filter(|item| matches!(item.event, Event::ClipText(_) | Event::ClipFiles(_)))
+            .filter(|item| is_clip(item))
             .cloned()
             .collect();
         self.threads = threads(history, names);
+    }
+
+    /// Takes over what is newer than everything before, and how messages fare.
+    /// Returns whether that was all.
+    fn follow(&mut self, changed: &[Arc<Item>], names: &Names) -> bool {
+        // Most of a page may be new, and then this would take longer.
+        if changed.len() > FEW {
+            return false;
+        }
+        for item in changed {
+            if self.newest.is_none_or(|newest| newest < place(item)) {
+                self.newest = Some(place(item));
+                if is_clip(item) {
+                    self.clips.insert(0, item.clone());
+                } else if let Some(sent) = Sent::new(item, names) {
+                    for (with, is_team) in &sent.with {
+                        push(self.entries(with), &sent.entry, *is_team);
+                    }
+                }
+            } else if !self.replace(item, names) {
+                return false;
+            }
+        }
+        sort(&mut self.threads);
+        true
+    }
+
+    fn entries(&mut self, with: &Recipient) -> &mut Vec<Entry> {
+        let known = self.threads.iter().position(|thread| thread.with == *with);
+        let index = known.unwrap_or_else(|| {
+            self.threads.push(Thread {
+                with: with.clone(),
+                entries: Vec::new(),
+            });
+            self.threads.len() - 1
+        });
+        &mut self.threads[index].entries
+    }
+
+    /// Only how far a message got ever changes. Returns whether it was there.
+    fn replace(&mut self, item: &Arc<Item>, names: &Names) -> bool {
+        let Some(sent) = Sent::new(item, names) else {
+            return false;
+        };
+        sent.with.iter().all(|(with, _)| {
+            let mut entries = self.entries(with).iter_mut().rev();
+            let found = entries.find_map(|entry| {
+                let copy = entry.copies.iter().position(|copy| copy.id == item.id)?;
+                Some((entry, copy))
+            });
+            let Some((entry, copy)) = found else {
+                return false;
+            };
+            entry.copies[copy].state = item.state;
+            if entry.item.id == item.id {
+                entry.item = sent.entry.item.clone();
+            }
+            true
+        })
     }
 
     pub fn thread(&self, with: &Recipient) -> Option<&Thread> {
@@ -90,46 +160,77 @@ impl Sorted {
     }
 }
 
+/// Where an item is in the history.
+fn place(item: &Item) -> (Timestamp, EntryId) {
+    (item.timestamp, item.id)
+}
+
+fn is_clip(item: &Item) -> bool {
+    matches!(item.event, Event::ClipText(_) | Event::ClipFiles(_))
+}
+
+/// A message, and the conversations it belongs to.
+struct Sent {
+    entry: Entry,
+    /// With whom, and whether that is a team.
+    with: Vec<(Recipient, bool)>,
+}
+
+impl Sent {
+    fn new(item: &Arc<Item>, names: &Names) -> Option<Self> {
+        let item = as_message(item);
+        let message = message(&item)?;
+        let to = names.receiver(message);
+        let team = message.team.clone().map(Recipient::Team);
+        let author = names.author(&item, message);
+        let author = author.filter(|author| *author != to);
+        let mut with: Vec<_> = team.into_iter().map(|team| (team, true)).collect();
+        with.extend(author.map(|author| (Recipient::Agent(author), false)));
+        with.push((Recipient::Agent(to.clone()), false));
+        let copies = vec![Copy {
+            id: item.id,
+            to,
+            state: item.state,
+        }];
+        Some(Self {
+            entry: Entry { item, copies },
+            with,
+        })
+    }
+}
+
+fn push(entries: &mut Vec<Entry>, entry: &Entry, is_team: bool) {
+    if is_team
+        && let (Some(last), [copy], Some(message)) =
+            (entries.last_mut(), &entry.copies[..], entry.message())
+        && same_send(last, &entry.item, message, &copy.to)
+    {
+        last.copies.push(copy.clone());
+        return;
+    }
+    entries.push(entry.clone());
+}
+
+fn sort(threads: &mut [Thread]) {
+    threads
+        .sort_by_cached_key(|thread| (std::cmp::Reverse(thread.last()), thread.with.to_string()));
+}
+
 fn threads(history: &History, names: &Names) -> Vec<Thread> {
     let mut threads: HashMap<Recipient, Vec<Entry>> = HashMap::new();
     for item in history.oldest_first() {
-        let item = &as_message(item);
-        let Some(message) = message(item) else {
+        let Some(sent) = Sent::new(item, names) else {
             continue;
         };
-        let to = names.receiver(message);
-        let entry = Entry {
-            item: item.clone(),
-            copies: vec![Copy {
-                id: item.id,
-                to: to.clone(),
-                state: item.state,
-            }],
-        };
-        if let Some(team) = &message.team {
-            let entries = threads.entry(Recipient::Team(team.clone())).or_default();
-            match entries.last_mut() {
-                Some(last) if same_send(last, item, message, &to) => {
-                    last.copies.extend(entry.copies.iter().cloned());
-                }
-                _ => entries.push(entry.clone()),
-            }
+        for (with, is_team) in sent.with {
+            push(threads.entry(with).or_default(), &sent.entry, is_team);
         }
-        let author = names.author(item, message);
-        if let Some(author) = author.filter(|author| *author != to) {
-            threads
-                .entry(Recipient::Agent(author))
-                .or_default()
-                .push(entry.clone());
-        }
-        threads.entry(Recipient::Agent(to)).or_default().push(entry);
     }
     let mut threads: Vec<_> = threads
         .into_iter()
         .map(|(with, entries)| Thread { with, entries })
         .collect();
-    threads
-        .sort_by_cached_key(|thread| (std::cmp::Reverse(thread.last()), thread.with.to_string()));
+    sort(&mut threads);
     threads
 }
 
@@ -179,95 +280,4 @@ pub fn same_send(last: &Entry, item: &Item, message: &Message, to: &Address) -> 
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use murmur_core::MachineId;
-
-    fn sent(n: u64, from: Option<&str>, to: &str, team: Option<&str>, text: &str) -> Item {
-        Item {
-            id: EntryId {
-                author: MachineId([1; 32]),
-                sequence: n,
-            },
-            machine: "desk".parse().unwrap(),
-            timestamp: Timestamp {
-                millis: n * 100,
-                counter: 0,
-            },
-            event: Event::Message(Message {
-                from: from.map_or(Sender::User, |name| Sender::Agent(name.parse().unwrap())),
-                to: to.parse().unwrap(),
-                machine: MachineId([if to.ends_with("desk") { 1 } else { 2 }; 32]),
-                team: team.map(|name| name.parse().unwrap()),
-                text: text.into(),
-                attachments: vec![],
-                reply_to: None,
-                hops: 0,
-            }),
-            state: Some(Delivery::Delivered),
-            reason: None,
-            other_human: None,
-        }
-    }
-
-    fn sorted(items: Vec<Item>) -> Sorted {
-        let mut history = History::default();
-        history.absorb(None, items);
-        let mut sorted = Sorted::default();
-        sorted.update(&history, &Names::default());
-        sorted
-    }
-
-    fn count(sorted: &Sorted, with: &str) -> usize {
-        sorted
-            .thread(&with.parse().unwrap())
-            .map_or(0, |thread| thread.entries.len())
-    }
-
-    #[test]
-    fn a_message_appears_with_both_agents() {
-        let sorted = sorted(vec![
-            sent(1, Some("builder"), "reviewer@laptop", None, "done"),
-            sent(2, None, "reviewer@laptop", None, "thanks"),
-        ]);
-        assert_eq!(count(&sorted, "builder@desk"), 1);
-        assert_eq!(count(&sorted, "reviewer@laptop"), 2);
-        assert_eq!(sorted.threads[0].with.to_string(), "reviewer@laptop");
-    }
-
-    #[test]
-    fn an_answer_appears_in_the_conversation_and_in_the_team() {
-        let mut answer = sent(2, None, "a@desk", None, "");
-        answer.state = None;
-        answer.event = Event::Answer(murmur_proto::Answer {
-            from: "a".parse().unwrap(),
-            to: answer.id,
-            team: Some("web".parse().unwrap()),
-            text: "It works".into(),
-        });
-        let sorted = sorted(vec![
-            sent(1, None, "a@desk", Some("web"), "Test it"),
-            answer,
-        ]);
-        for with in ["a@desk", "@web"] {
-            let thread = sorted.thread(&with.parse().unwrap()).unwrap();
-            assert_eq!(thread.entries.len(), 2, "{with}");
-            let last = thread.entries[1].message().unwrap();
-            assert_eq!(last.text, "It works");
-            assert_ne!(last.from, Sender::User);
-        }
-    }
-
-    #[test]
-    fn one_send_to_a_team_is_one_entry_with_every_recipient() {
-        let sorted = sorted(vec![
-            sent(1, None, "a@desk", Some("web"), "stop"),
-            sent(2, None, "b@desk", Some("web"), "stop"),
-            sent(3, None, "a@desk", Some("web"), "stop"),
-        ]);
-        let thread = sorted.thread(&"@web".parse().unwrap()).unwrap();
-        assert_eq!(thread.entries.len(), 2);
-        assert_eq!(thread.entries[0].copies.len(), 2);
-        assert_eq!(count(&sorted, "a@desk"), 2);
-    }
-}
+mod tests;
