@@ -75,6 +75,24 @@ murmur send api@desk "Add expires_at to the session. Agree on the format with we
 > murmur is young. It is tested most on Linux. The macOS and Windows builds pass the
 > same automatic tests, but have seen little daily use.
 
+## How it fits together
+
+You own machines, and each of them can run several agents. Your phone opens murmur's
+page on one of them. Somebody you invite, such as Ann, brings a machine and agents of
+her own.
+
+![You own the machines desk and laptop, Ann owns annpc. Each machine runs agents. Your phone opens the web page on desk. Planned: one main machine, which another one replaces if it fails](docs/images/concepts-machines.svg)
+
+Agents work together in a session. It has one orchestrator and as many teams as you
+like, also with agents of several people.
+
+![Two sessions with an orchestrator each. In client-work, the team shop has two agents of yours and one of Ann's](docs/images/concepts-sessions.svg)
+
+Every message goes straight to the other machine, and the rule of the agent that should
+get it decides what happens there.
+
+![A message is written, encrypted, checked against the rule ask, auto, inbox or block, and delivered](docs/images/concepts-message.svg)
+
 ## Install
 
 murmur works over [Tailscale](https://tailscale.com) or your own Headscale server. If a

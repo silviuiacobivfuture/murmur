@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 366" width="1000" height="366" role="img" font-family="'DejaVu Sans',Verdana,Arial,sans-serif">
+<title>How a message travels</title>
+<defs><marker id="s" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="#4d5868"/></marker><marker id="b" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="#2a5cc9"/></marker><marker id="p" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="#a32a6d"/></marker><marker id="v" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="#6f3fb8"/></marker></defs>
+<rect width="1000" height="366" rx="14" fill="#fff"/>
+<text x="30" y="40" font-size="19" fill="#1c2430" font-weight="700" text-anchor="start">How a message travels</text>
+<rect x="30" y="60" width="212" height="118" rx="10" fill="#fff" stroke="#8f5000" stroke-width="2"/>
+<text x="44" y="88" font-size="17" fill="#8f5000" font-weight="700" text-anchor="start">1  Written</text>
+<text x="44" y="113" font-size="16" fill="#1c2430" font-weight="400" text-anchor="start">by you or an</text>
+<text x="44" y="135" font-size="16" fill="#1c2430" font-weight="400" text-anchor="start">agent, to an</text>
+<text x="44" y="157" font-size="16" fill="#1c2430" font-weight="400" text-anchor="start">agent or team</text>
+<polyline points="244,119 269,119" fill="none" stroke="#4d5868" stroke-width="2" marker-end="url(#s)"/>
+<rect x="272" y="60" width="212" height="118" rx="10" fill="#fff" stroke="#8f5000" stroke-width="2"/>
+<text x="286" y="88" font-size="17" fill="#8f5000" font-weight="700" text-anchor="start">2  Encrypted</text>
+<text x="286" y="113" font-size="16" fill="#1c2430" font-weight="400" text-anchor="start">straight to the</text>
+<text x="286" y="135" font-size="16" fill="#1c2430" font-weight="400" text-anchor="start">other machine</text>
+<polyline points="486,119 511,119" fill="none" stroke="#4d5868" stroke-width="2" marker-end="url(#s)"/>
+<rect x="514" y="60" width="212" height="118" rx="10" fill="#fff" stroke="#8f5000" stroke-width="2"/>
+<text x="528" y="88" font-size="17" fill="#8f5000" font-weight="700" text-anchor="start">3  Checked</text>
+<text x="528" y="113" font-size="16" fill="#1c2430" font-weight="400" text-anchor="start">against the rule</text>
+<text x="528" y="135" font-size="16" fill="#1c2430" font-weight="400" text-anchor="start">of the agent that</text>
+<text x="528" y="157" font-size="16" fill="#1c2430" font-weight="400" text-anchor="start">should get it</text>
+<polyline points="728,119 753,119" fill="none" stroke="#4d5868" stroke-width="2" marker-end="url(#s)"/>
+<rect x="756" y="60" width="212" height="118" rx="10" fill="#fff" stroke="#8f5000" stroke-width="2"/>
+<text x="770" y="88" font-size="17" fill="#8f5000" font-weight="700" text-anchor="start">4  Delivered</text>
+<text x="770" y="113" font-size="16" fill="#1c2430" font-weight="400" text-anchor="start">the agent wakes</text>
+<text x="770" y="135" font-size="16" fill="#1c2430" font-weight="400" text-anchor="start">up, reads it and</text>
+<text x="770" y="157" font-size="16" fill="#1c2430" font-weight="400" text-anchor="start">can answer</text>
+<rect x="30" y="206" width="940" height="140" rx="10" fill="#fff8ec" stroke="#e0c79a" stroke-width="1.6"/>
+<text x="48" y="234" font-size="17" fill="#8f5000" font-weight="700" text-anchor="start">ask</text>
+<text x="48" y="259" font-size="15" fill="#1c2430" font-weight="400" text-anchor="start">you allow or deny it</text>
+<text x="48" y="281" font-size="15" fill="#1c2430" font-weight="400" text-anchor="start">the default</text>
+<text x="280" y="234" font-size="17" fill="#8f5000" font-weight="700" text-anchor="start">auto</text>
+<text x="280" y="259" font-size="15" fill="#1c2430" font-weight="400" text-anchor="start">goes through</text>
+<text x="280" y="281" font-size="15" fill="#1c2430" font-weight="400" text-anchor="start">and wakes the agent</text>
+<text x="512" y="234" font-size="17" fill="#8f5000" font-weight="700" text-anchor="start">inbox</text>
+<text x="512" y="259" font-size="15" fill="#1c2430" font-weight="400" text-anchor="start">read on the</text>
+<text x="512" y="281" font-size="15" fill="#1c2430" font-weight="400" text-anchor="start">agent’s next turn</text>
+<text x="744" y="234" font-size="17" fill="#8f5000" font-weight="700" text-anchor="start">block</text>
+<text x="744" y="259" font-size="15" fill="#1c2430" font-weight="400" text-anchor="start">refused, and the</text>
+<text x="744" y="281" font-size="15" fill="#1c2430" font-weight="400" text-anchor="start">sender is told</text>
+<text x="48" y="325" font-size="16" fill="#1c2430" font-weight="700" text-anchor="start">What you write to your own agents needs no approval. Ann decides for hers.</text>
+</svg>

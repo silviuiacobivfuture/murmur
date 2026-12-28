@@ -1,0 +1,78 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 690" width="1000" height="690" role="img" font-family="'DejaVu Sans',Verdana,Arial,sans-serif">
+<title>People, machines and agents</title>
+<defs><marker id="s" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="#4d5868"/></marker><marker id="b" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="#2a5cc9"/></marker><marker id="p" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="#a32a6d"/></marker><marker id="v" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="#6f3fb8"/></marker></defs>
+<rect width="1000" height="690" rx="14" fill="#fff"/>
+<rect x="30" y="24" width="320" height="92" rx="10" fill="#e9effb" stroke="#2a5cc9" stroke-width="1.6"/>
+<text x="48" y="54" font-size="21" fill="#2a5cc9" font-weight="700" text-anchor="start">You</text>
+<text x="48" y="79" font-size="16" fill="#1c2430" font-weight="400" text-anchor="start">own machines and sessions,</text>
+<text x="48" y="101" font-size="16" fill="#1c2430" font-weight="400" text-anchor="start">approve for your agents</text>
+<rect x="380" y="24" width="250" height="92" rx="10" fill="#fff" stroke="#2a5cc9" stroke-width="1.6"/>
+<text x="398" y="54" font-size="19" fill="#2a5cc9" font-weight="700" text-anchor="start">Your phone</text>
+<text x="398" y="79" font-size="16" fill="#1c2430" font-weight="400" text-anchor="start">approve and answer,</text>
+<text x="398" y="101" font-size="16" fill="#1c2430" font-weight="400" text-anchor="start">with Tailscale on</text>
+<rect x="700" y="24" width="270" height="92" rx="10" fill="#f9eaf2" stroke="#a32a6d" stroke-width="1.6"/>
+<text x="718" y="54" font-size="21" fill="#a32a6d" font-weight="700" text-anchor="start">Ann</text>
+<text x="718" y="79" font-size="16" fill="#1c2430" font-weight="400" text-anchor="start">somebody you invited,</text>
+<text x="718" y="101" font-size="16" fill="#1c2430" font-weight="400" text-anchor="start">approves for her agent</text>
+<rect x="20" y="168" width="960" height="450" rx="14" fill="#f4f6f9" stroke="#9aa5b4" stroke-width="1.6"/>
+<text x="500" y="602" font-size="16" fill="#4d5868" font-weight="700" text-anchor="middle">Your private Tailscale or Headscale network</text>
+<polyline points="180,116 180,212" fill="none" stroke="#2a5cc9" stroke-width="2" marker-end="url(#b)"/>
+<text x="192" y="146" font-size="15" fill="#2a5cc9" font-weight="700" text-anchor="start">own</text>
+<text x="517" y="146" font-size="15" fill="#2a5cc9" font-weight="700" text-anchor="start">opens the page</text>
+<polyline points="850,116 850,212" fill="none" stroke="#a32a6d" stroke-width="2" marker-end="url(#p)"/>
+<text x="862" y="146" font-size="15" fill="#a32a6d" font-weight="700" text-anchor="start">owns</text>
+<rect x="40" y="216" width="400" height="356" rx="12" fill="#fff" stroke="#2a5cc9" stroke-width="2.2"/>
+<text x="58" y="248" font-size="20" fill="#2a5cc9" font-weight="700" text-anchor="start">desk</text>
+<rect x="118" y="230" width="142" height="26" rx="13" fill="#f1ebfa" stroke="#6f3fb8" stroke-width="1.6" stroke-dasharray="7 5"/>
+<text x="189" y="248" font-size="15" fill="#6f3fb8" font-weight="700" text-anchor="middle">main machine</text>
+<rect x="58" y="268" width="170" height="38" rx="8" fill="#e6f4f3" stroke="#0b6b68" stroke-width="1.6"/>
+<rect x="58" y="268" width="7" height="38" rx="3" fill="#2a5cc9"/>
+<text x="76" y="293" font-size="16" fill="#1c2430" font-weight="700" text-anchor="start">docs@desk</text>
+<rect x="58" y="314" width="170" height="38" rx="8" fill="#e6f4f3" stroke="#0b6b68" stroke-width="1.6"/>
+<rect x="58" y="314" width="7" height="38" rx="3" fill="#2a5cc9"/>
+<text x="76" y="339" font-size="16" fill="#1c2430" font-weight="700" text-anchor="start">api@desk</text>
+<polyline points="505,116 505,150 345,150 345,300" fill="none" stroke="#2a5cc9" stroke-width="2" marker-end="url(#b)"/>
+<rect x="246" y="304" width="176" height="88" rx="8" fill="#fff" stroke="#2a5cc9" stroke-width="1.6"/>
+<text x="260" y="330" font-size="16" fill="#2a5cc9" font-weight="700" text-anchor="start">Web page</text>
+<text x="260" y="353" font-size="15" fill="#1c2430" font-weight="400" text-anchor="start">the same as the</text>
+<text x="260" y="374" font-size="15" fill="#1c2430" font-weight="400" text-anchor="start">window</text>
+<rect x="58" y="410" width="364" height="142" rx="8" fill="#f1ebfa" stroke="#6f3fb8" stroke-width="1.6" stroke-dasharray="7 5"/>
+<text x="74" y="438" font-size="16" fill="#6f3fb8" font-weight="700" text-anchor="start">Coming</text>
+<text x="74" y="462" font-size="15" fill="#1c2430" font-weight="400" text-anchor="start">One main machine for each person. It</text>
+<text x="74" y="484" font-size="15" fill="#1c2430" font-weight="400" text-anchor="start">alone serves the page and runs the</text>
+<text x="74" y="506" font-size="15" fill="#1c2430" font-weight="400" text-anchor="start">master orchestrator. If it fails,</text>
+<text x="74" y="528" font-size="15" fill="#1c2430" font-weight="400" text-anchor="start">another one takes over.</text>
+<rect x="460" y="216" width="240" height="356" rx="12" fill="#fff" stroke="#2a5cc9" stroke-width="2.2"/>
+<text x="478" y="248" font-size="20" fill="#2a5cc9" font-weight="700" text-anchor="start">laptop</text>
+<rect x="478" y="268" width="204" height="38" rx="8" fill="#e6f4f3" stroke="#0b6b68" stroke-width="1.6"/>
+<rect x="478" y="268" width="7" height="38" rx="3" fill="#2a5cc9"/>
+<text x="496" y="293" font-size="16" fill="#1c2430" font-weight="700" text-anchor="start">web@laptop</text>
+<rect x="478" y="322" width="204" height="92" rx="10" fill="#fff" stroke="#b9c1cc" stroke-width="1.6"/>
+<text x="492" y="347" font-size="16" fill="#1c2430" font-weight="700" text-anchor="start">Subagents</text>
+<text x="492" y="370" font-size="15" fill="#1c2430" font-weight="400" text-anchor="start">helpers that an</text>
+<text x="492" y="392" font-size="15" fill="#1c2430" font-weight="400" text-anchor="start">agent starts itself</text>
+<rect x="478" y="428" width="204" height="124" rx="10" fill="#fff" stroke="#b9c1cc" stroke-width="1.6"/>
+<text x="492" y="453" font-size="16" fill="#1c2430" font-weight="700" text-anchor="start">On every machine</text>
+<text x="492" y="476" font-size="15" fill="#1c2430" font-weight="400" text-anchor="start">murmur’s window,</text>
+<text x="492" y="498" font-size="15" fill="#1c2430" font-weight="400" text-anchor="start">notifications and</text>
+<text x="492" y="520" font-size="15" fill="#1c2430" font-weight="400" text-anchor="start">the clipboard</text>
+<rect x="720" y="216" width="240" height="356" rx="12" fill="#fff" stroke="#a32a6d" stroke-width="2.2"/>
+<text x="738" y="248" font-size="20" fill="#a32a6d" font-weight="700" text-anchor="start">annpc</text>
+<rect x="738" y="268" width="204" height="38" rx="8" fill="#e6f4f3" stroke="#0b6b68" stroke-width="1.6"/>
+<rect x="738" y="268" width="7" height="38" rx="3" fill="#a32a6d"/>
+<text x="756" y="293" font-size="16" fill="#1c2430" font-weight="700" text-anchor="start">design@annpc</text>
+<text x="738" y="338" font-size="15" fill="#1c2430" font-weight="400" text-anchor="start">Ann’s other Claude</text>
+<text x="738" y="361" font-size="15" fill="#1c2430" font-weight="400" text-anchor="start">sessions stay out.</text>
+<text x="738" y="384" font-size="15" fill="#1c2430" font-weight="400" text-anchor="start"></text>
+<text x="738" y="407" font-size="15" fill="#1c2430" font-weight="400" text-anchor="start">Your clipboard and</text>
+<text x="738" y="430" font-size="15" fill="#1c2430" font-weight="400" text-anchor="start">your other sessions</text>
+<text x="738" y="453" font-size="15" fill="#1c2430" font-weight="400" text-anchor="start">stay hidden from her.</text>
+<rect x="30" y="644" width="7" height="24" rx="3" fill="#2a5cc9"/>
+<text x="46" y="662" font-size="15" fill="#1c2430" font-weight="400" text-anchor="start">yours</text>
+<rect x="112" y="644" width="7" height="24" rx="3" fill="#a32a6d"/>
+<text x="128" y="662" font-size="15" fill="#1c2430" font-weight="400" text-anchor="start">Ann’s</text>
+<rect x="200" y="644" width="32" height="24" rx="5" fill="#e6f4f3" stroke="#0b6b68" stroke-width="1.6"/>
+<text x="242" y="662" font-size="15" fill="#1c2430" font-weight="400" text-anchor="start">agent: a Claude Code session with /murmur</text>
+<rect x="640" y="644" width="32" height="24" rx="5" fill="#f1ebfa" stroke="#6f3fb8" stroke-width="1.6" stroke-dasharray="7 5"/>
+<text x="682" y="662" font-size="15" fill="#1c2430" font-weight="400" text-anchor="start">not there yet</text>
+</svg>
