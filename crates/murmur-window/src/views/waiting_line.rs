@@ -1,13 +1,18 @@
 //! What waits, on one line above the views of a window that has no room for more.
 
-use eframe::egui::{Align, CornerRadius, Id, Layout, Role, Sense, Ui, UiBuilder, Vec2, WidgetInfo};
-use murmur_proto::{Ask, Event, InboxItem, Waiting};
+use eframe::egui::{
+    Align, Color32, CornerRadius, Id, Layout, Role, Sense, Ui, UiBuilder, Vec2, WidgetInfo,
+};
+use murmur_proto::{Event, InboxItem, Waiting};
 
-use super::waiting::{is_answering, writer};
+use super::{
+    dialogs,
+    waiting::{is_answering, writer},
+};
 use crate::{
     app::{App, View},
     icons, kit, navigation, text,
-    theme::{self, Palette, RADIUS, Tone},
+    theme::{self, Palette, RADIUS},
     threads,
 };
 
@@ -27,7 +32,8 @@ pub fn show(app: &mut App, ui: &mut Ui) {
         line = format!("{line} · {}", first.session_name);
     }
     let count = app.inbox.at_least(open.len());
-    if row(ui, &line, &count) {
+    let warn = Palette::of(ui).warn;
+    if row(ui, icons::BELL_RINGING, warn, &line, Some(&count)) {
         app.go(View::Home);
     }
     ui.add_space(theme::GAP);
@@ -46,42 +52,46 @@ pub fn title(app: &App, entry: &InboxItem) -> String {
             let agent = app.title_in(session, agent);
             format!("The orchestrator {agent} is away")
         }
-        Waiting::Question { item } | Waiting::Dialog { item } | Waiting::Answer { item } => {
-            let (from, what) = match &item.event {
-                Event::Question(question) => (&question.from, "asks you"),
-                Event::Dialog(dialog) => match &dialog.ask {
-                    Ask::Permission(_) => (&dialog.from, "asks for a permission"),
-                    Ask::Questions(_) => (&dialog.from, "asks you a question"),
-                },
-                _ => return String::new(),
-            };
-            let from = app.names_in(session).asker(item, from);
-            format!("{} {what}", app.title_in(session, &from))
-        }
-        Waiting::Role { .. } => String::new(),
+        Waiting::Question { item } => match &item.event {
+            Event::Question(question) => {
+                let from = app.names_in(session).asker(item, &question.from);
+                format!("{} asks you", app.title_in(session, &from))
+            }
+            _ => String::new(),
+        },
+        Waiting::Dialog { item } => match &item.event {
+            Event::Dialog(dialog) => dialogs::title(app, session, item, dialog),
+            _ => String::new(),
+        },
+        Waiting::Answer { .. } | Waiting::Role { .. } => String::new(),
     }
 }
 
 /// A notice that is pressed as a whole.
-fn row(ui: &mut Ui, line: &str, count: &str) -> bool {
+pub fn row(ui: &mut Ui, glyph: &str, color: Color32, line: &str, count: Option<&str>) -> bool {
     let p = Palette::of(ui);
     let size = Vec2::new(ui.available_width(), theme::pressable(ui, 40.0));
     let (_, rect) = ui.allocate_space(size);
-    let response = ui.interact(rect, Id::unique("waiting line"), Sense::click());
-    let name = format!("{line}, {count} waiting");
+    let response = ui.interact(rect, Id::unique(("notice line", glyph)), Sense::click());
+    let name = match count {
+        Some(count) => format!("{line}, {count} waiting"),
+        None => line.to_owned(),
+    };
     response.widget_info(|| WidgetInfo::labeled(Role::Button, true, &name));
     let fill = match response.hovered() {
-        true => p.card.lerp_to_gamma(p.warn, 0.22),
-        false => p.wash(Tone::Warn),
+        true => p.card.lerp_to_gamma(color, 0.22),
+        false => p.tint(color),
     };
     ui.painter().rect_filled(rect, CornerRadius::same(10), fill);
     let padding = if theme::is_small(ui) { 10.0 } else { 14.0 };
     let place = rect.shrink2(Vec2::new(padding, 0.0));
     let across = Layout::left_to_right(Align::Center);
     let ui = &mut ui.new_child(UiBuilder::new().max_rect(place).layout(across));
-    kit::icon(ui, icons::BELL_RINGING, theme::ICON_LIST, Tone::Warn);
+    kit::icon_in(ui, glyph, theme::ICON_LIST, color);
     kit::right(ui, |ui| {
-        navigation::counter(ui, count, Tone::Warn);
+        if let Some(count) = count {
+            navigation::counter(ui, count, p.side, color);
+        }
         ui.with_layout(across, |ui| {
             let line = text::one_line(line, 300);
             kit::text(ui, line, theme::medium(theme::BODY), None);

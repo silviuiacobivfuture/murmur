@@ -4,18 +4,31 @@
 use std::{collections::HashMap, path::Path, path::PathBuf};
 
 use murmur_core::Recipient;
+use murmur_proto::EntryId;
 use serde::{Deserialize, Serialize};
 
-use crate::views::conversations::{Draft, Talk};
+use crate::views::{
+    choices,
+    talk::{Draft, Talk},
+};
 
+/// The session is its ID.
 #[derive(Serialize, Deserialize)]
-struct Kept {
-    /// The ID of the session.
-    session: String,
-    to: Recipient,
-    text: String,
-    files: Vec<PathBuf>,
-    ask_each: bool,
+#[serde(untagged)]
+enum Kept {
+    Message {
+        session: String,
+        to: Recipient,
+        text: String,
+        files: Vec<PathBuf>,
+        ask_each: bool,
+    },
+    /// What was picked and written for the questions of a dialog.
+    Answers {
+        session: String,
+        dialog: EntryId,
+        answers: Vec<choices::Draft>,
+    },
 }
 
 fn beside(preferences: &Path) -> PathBuf {
@@ -29,13 +42,20 @@ pub fn keep<'a>(preferences: &Path, talks: impl Iterator<Item = (&'a String, &'a
         .flat_map(|(session, talk)| {
             let unsent = talk.drafts.iter();
             let unsent = unsent.filter(|(_, draft)| !draft.sending && !draft.is_empty());
-            unsent.map(|(to, draft)| Kept {
+            let messages = unsent.map(|(to, draft)| Kept::Message {
                 session: session.clone(),
                 to: to.clone(),
                 text: draft.text.clone(),
                 files: draft.files.clone(),
                 ask_each: draft.ask_each,
-            })
+            });
+            let begun = talk.cards.drafts.iter();
+            let begun = begun.filter(|(_, answers)| answers.iter().any(choices::Draft::is_touched));
+            messages.chain(begun.map(|(dialog, answers)| Kept::Answers {
+                session: session.clone(),
+                dialog: *dialog,
+                answers: answers.clone(),
+            }))
         })
         .collect();
     let _ = std::fs::remove_file(&path);
@@ -62,14 +82,31 @@ pub fn take(preferences: &Path) -> HashMap<String, Talk> {
     let kept: Vec<Kept> = serde_json::from_slice(&kept).unwrap_or_default();
     let mut talks: HashMap<String, Talk> = HashMap::new();
     for kept in kept {
-        let draft = Draft {
-            text: kept.text,
-            files: kept.files,
-            ask_each: kept.ask_each,
-            ..Draft::default()
-        };
-        let talk = talks.entry(kept.session).or_default();
-        talk.drafts.insert(kept.to, draft);
+        match kept {
+            Kept::Message {
+                session,
+                to,
+                text,
+                files,
+                ask_each,
+            } => {
+                let draft = Draft {
+                    text,
+                    files,
+                    ask_each,
+                    ..Draft::default()
+                };
+                talks.entry(session).or_default().drafts.insert(to, draft);
+            }
+            Kept::Answers {
+                session,
+                dialog,
+                answers,
+            } => {
+                let cards = &mut talks.entry(session).or_default().cards;
+                cards.drafts.insert(dialog, answers);
+            }
+        }
     }
     talks
 }

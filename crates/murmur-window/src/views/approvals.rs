@@ -1,6 +1,6 @@
 //! Messages that wait for the Human's answer, as Home shows them.
 
-use eframe::egui::{Align, Key, Label, Layout, RichText, Ui, text::LayoutJob};
+use eframe::egui::{Align, Color32, Key, Label, Layout, RichText, Ui, text::LayoutJob};
 use murmur_proto::{InboxItem, Item, MAX_HOPS, Message, Waiting};
 
 use super::waiting::{self, is_answering, writer};
@@ -17,6 +17,8 @@ use crate::{
 const LONG: usize = 7;
 const CUT: usize = 6;
 const LINE: usize = 45;
+/// Between the parts of a line that names a sender or receiver.
+const GAPS: f32 = 26.0;
 
 /// The first message that waits for an answer, in any session.
 pub fn next(app: &App) -> Option<InboxItem> {
@@ -135,38 +137,50 @@ fn request(
     let now = text::now();
     let to = app.names_in(session).receiver(message);
     ui.push_id(item.id, |ui| {
-        for (name, title, address) in [
+        let from = app.names_in(session).author(item, message);
+        let from = from.map_or_else(String::new, |author| author.to_string());
+        let mut receiver = to.to_string();
+        if let Some(team) = &message.team {
+            receiver += &format!("  through @{team}");
+        }
+        let time = item.timestamp.millis;
+        let when = text::when(time, now);
+        let parties = [
             (
                 "From",
                 writer(app, session, item, message),
-                app.names_in(session)
-                    .author(item, message)
-                    .map(|author| author.to_string()),
+                from,
+                when.as_str(),
             ),
-            ("To", app.title_in(session, &to), Some(to.to_string())),
-        ] {
-            if theme::is_small(ui) {
-                let mut about = address.unwrap_or_default();
-                if let (Some(team), "To") = (&message.team, name) {
-                    about += &format!(" through @{team}");
-                }
-                party(ui, name, title, about.trim());
+            ("To", app.title_in(session, &to), receiver, ""),
+        ];
+        let fits = |(_, title, address, when): &(&str, String, String, &str)| {
+            let width = |text: &str, font| {
+                let text = text.to_owned();
+                let galley = ui.painter().layout_no_wrap(text, font, Color32::WHITE);
+                galley.size().x
+            };
+            let about = width(address, theme::regular(theme::BODY))
+                + width(when, theme::regular(theme::BODY));
+            theme::LABEL + width(title, theme::bold(theme::BODY)) + about + GAPS
+                <= ui.available_width()
+        };
+        let stacked = theme::is_small(ui) && !parties.iter().all(fits);
+        for (name, title, address, when) in parties {
+            if stacked {
+                party(ui, name, title, &address.replace("  ", " "));
                 continue;
             }
             ui.horizontal(|ui| {
                 ui.set_height(20.0);
                 kit::label(ui, name);
                 kit::right(ui, |ui| {
-                    if name == "From" {
-                        kit::faint(ui, text::when(item.timestamp.millis, now))
-                            .on_hover_text(text::exact(item.timestamp.millis));
+                    if !when.is_empty() {
+                        kit::faint(ui, when).on_hover_text(text::exact(time));
                     }
                     ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
                         kit::text(ui, title, theme::bold(theme::BODY), None);
-                        kit::faint(ui, address.unwrap_or_default());
-                        if let (Some(team), "To") = (&message.team, name) {
-                            kit::faint(ui, format!("through @{team}"));
-                        }
+                        kit::faint(ui, address);
                     });
                 });
             });
@@ -199,11 +213,9 @@ fn request(
             });
         }
         waiting::context(ui, item);
-        if theme::is_small(ui) {
+        if stacked {
             // Above, the names take the whole width.
-            let time = item.timestamp.millis;
-            kit::faint(ui, format!("Asked {}", text::when(time, now)))
-                .on_hover_text(text::exact(time));
+            kit::faint(ui, format!("Asked {when}")).on_hover_text(text::exact(time));
         }
         ui.add_space(4.0);
         if let Some(allowed) = waiting::given(app, session, item) {
@@ -222,7 +234,7 @@ fn request(
         let waiting = is_answering(app, session, item).then_some("Your answer is on its way");
         let blocked = app.model.blocked().or(waiting);
         let hint = "Add a note (optional): why not, or what to do instead";
-        Field::new(("note", item.id), hint).show(ui, note);
+        Field::new(("note", session, item.id), hint).show(ui, note);
         kit::controls(ui, |ui| {
             answer = waiting::buttons(ui, blocked);
             if first && !theme::is_small(ui) {

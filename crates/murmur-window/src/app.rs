@@ -21,7 +21,7 @@ use crate::{
     prefs::Prefs,
     results::Pending,
     shell, text, theme,
-    views::{clipboard::Clips, conversations::Talk, home::Home},
+    views::{cards, clipboard::Clips, home::Home, talk::Talk},
 };
 
 pub use crate::view::View;
@@ -139,6 +139,7 @@ impl App {
                 Follow::Renamed(renames) => self.renamed(&renames),
             }
             self.note_session();
+            cards::settle(self);
         }
         self.open_waited();
         self.sort_inbox(ctx);
@@ -162,6 +163,9 @@ impl App {
                     items.iter_mut().for_each(|entry| entry.session.clear());
                 }
                 self.inbox.fill(items, more);
+                if let Some(open) = self.inbox.keys() {
+                    cards::settle_elsewhere(self, &open);
+                }
             }
             Update::InboxFailed(failure) => self.inbox.failure = Some(failure),
             Update::NotRead(mark, failure) => {

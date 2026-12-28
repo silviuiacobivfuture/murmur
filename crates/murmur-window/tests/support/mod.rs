@@ -2,7 +2,10 @@
 //! never touches anything outside its socket.
 #![allow(dead_code)]
 
+pub mod cards;
 pub mod data;
+pub mod inbox;
+pub mod look;
 pub mod past;
 pub mod people;
 pub mod stage;
@@ -32,6 +35,8 @@ pub struct State {
     pub seen: Vec<Request>,
     /// Other sessions by their ID, each with a state of its own.
     pub elsewhere: Vec<(String, State)>,
+    /// Answers of agents that the Human has read.
+    pub read: Vec<EntryId>,
 }
 
 /// Runs until it is dropped.
@@ -133,6 +138,8 @@ impl Server {
                 match &request {
                     Request::Select { session } => state.select(session, &mut place),
                     Request::AcceptInvitation { .. } => state.join(&request, &mut place),
+                    // About all sessions, and asked again after each change.
+                    Request::Inbox => inbox::list(&state),
                     _ => state.at(&place).answer(&request, &mut unlocked),
                 }
             };
@@ -140,7 +147,10 @@ impl Server {
             if lines.write(&reply).await.is_err() {
                 return;
             }
-            if !matches!(request, Request::Status | Request::History { .. }) {
+            if !matches!(
+                request,
+                Request::Status | Request::History { .. } | Request::Inbox
+            ) {
                 let _ = self.activity.send(Activity::StatusChanged);
                 let _ = self.activity.send(Activity::HistoryChanged);
             }
@@ -203,8 +213,17 @@ impl State {
                 self.status.pin_set = self.pin.is_some();
             }
             Request::Send {
-                to, text, files, ..
-            } => return self.send(to, text, files.len()),
+                to,
+                text,
+                files,
+                reply_to,
+                ..
+            } => {
+                let questions = &mut self.status.questions;
+                questions.retain(|item| Some(item.id) != *reply_to);
+                return self.send(to, text, files.len());
+            }
+            Request::MarkRead { answers } => self.read.extend(answers),
             Request::Decide { message, .. } => {
                 self.status.approvals.retain(|item| item.id != *message);
             }
@@ -267,7 +286,7 @@ impl State {
                     expires: data::now() + 119_500,
                 };
             }
-            _ => {}
+            _ => cards::answer(request, &mut self.status),
         }
         Reply::Done
     }
@@ -358,7 +377,7 @@ fn protected(request: &Request) -> bool {
             | Request::PairPhone
             | Request::RevokePhone { .. }
             | Request::SetPin { .. }
-    )
+    ) || cards::protected(request)
 }
 
 pub fn attachment(name: &str) -> Attachment {

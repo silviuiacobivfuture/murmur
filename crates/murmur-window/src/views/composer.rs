@@ -15,7 +15,7 @@ use crate::{
     overlays::{Overlay, files::FilePicker},
     text,
     theme::{self, Palette, Tone},
-    views::conversations::Draft,
+    views::talk::Draft,
 };
 
 const ROWS: usize = 2;

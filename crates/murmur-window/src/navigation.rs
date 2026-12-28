@@ -58,9 +58,9 @@ pub fn show(app: &mut App, ui: &mut Ui, narrow: bool) {
             let color = if selected { None } else { Some(Tone::Plain) };
             kit::text(ui, view.name(), theme::medium(theme::BODY), color);
             if count.number > 0 {
-                kit::right(ui, |ui| {
-                    counter(ui, &count.number.to_string(), count.tone())
-                });
+                let p = Palette::of(ui);
+                let (number, tone) = (count.number.to_string(), count.tone());
+                kit::right(ui, |ui| counter(ui, &number, on(&p, tone), p.tone(tone)));
             }
         });
         if narrow {
@@ -228,16 +228,13 @@ pub fn bubble(ui: &Ui, center: Pos2, count: usize, tone: Tone) {
 }
 
 /// The same in a line, also for a count that may be higher.
-pub fn counter(ui: &mut Ui, count: &str, tone: Tone) {
-    let p = Palette::of(ui);
-    let color = on(&p, tone);
+pub fn counter(ui: &mut Ui, count: &str, color: Color32, fill: Color32) {
     let galley = ui
         .painter()
         .layout_no_wrap(count.to_owned(), theme::bold(11.5), color);
     let size = Vec2::new((galley.size().x + 12.0).max(20.0), 20.0);
     let (rect, _) = ui.allocate_exact_size(size, Sense::hover());
-    ui.painter()
-        .rect_filled(rect, CornerRadius::same(10), p.tone(tone));
+    ui.painter().rect_filled(rect, CornerRadius::same(10), fill);
     ui.painter()
         .galley(rect.center() - galley.size() / 2.0, galley, color);
 }

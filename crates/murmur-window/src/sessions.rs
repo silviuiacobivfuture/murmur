@@ -12,7 +12,7 @@ use crate::{
     loaded::Loaded,
     model::Model,
     people,
-    views::{clipboard::Clips, conversations::Talk},
+    views::{clipboard::Clips, talk::Talk},
 };
 
 const BUSY: &str = "Wait until what you asked for is done";
@@ -48,7 +48,7 @@ impl App {
     }
 
     /// Keeps unsent messages for the next time the window opens.
-    pub(crate) fn keep_drafts(&self) {
+    pub fn keep_drafts(&self) {
         if let Some(preferences) = &self.options.preferences {
             let shown = self.session.as_ref().map(|id| (id, &self.talk));
             drafts::keep(preferences, self.elsewhere.iter().chain(shown));
@@ -57,8 +57,10 @@ impl App {
 
     /// The Human does not want them any more.
     pub(crate) fn forget_drafts(&mut self) {
-        self.elsewhere.clear();
         self.talk.drafts.clear();
+        for talk in self.elsewhere.values_mut() {
+            talk.drafts.clear();
+        }
     }
 
     pub(crate) fn switch(&mut self, ctx: &Context, to: &str) {

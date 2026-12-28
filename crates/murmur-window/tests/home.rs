@@ -1,0 +1,306 @@
+//! The first screen: what waits in every session is answered in place, and the
+//! last places are there again.
+#![cfg(unix)]
+#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+
+mod support;
+
+use eframe::egui::Key;
+use egui_kittest::kittest::Queryable;
+use murmur_proto::{Closed, DialogReply, Leading, Request, Role};
+use support::{
+    State, cards, data, inbox,
+    look::{SIZE, enabled, hides, listed, seen_in, shows, wait_until_steady},
+    people::{HOME, OFFICE, shared},
+    stage::Stage,
+};
+
+const PHONE: (f32, f32) = (390.0, 844.0);
+
+/// Nothing waits in the session that is shown, and `change` fills the other.
+fn office(change: impl FnOnce(&mut State)) -> State {
+    let mut state = shared();
+    state.status.approvals.clear();
+    let other = &mut state.elsewhere[0].1;
+    other.status.approvals.clear();
+    change(other);
+    state
+}
+
+/// The first widget whose name has this in it.
+fn click_on(stage: &mut Stage, part: &str) {
+    let mut all = stage.window.get_all_by_label_contains(part);
+    all.next().unwrap().click();
+    drop(all);
+    stage.settle();
+}
+
+fn write_to_reviewer(stage: &mut Stage) {
+    stage.ctrl(Key::N);
+    stage.write("reviewer@desk");
+    stage.key(Key::Enter);
+    shows(stage, &["Write to Code reviewer"]);
+}
+
+#[test]
+fn a_message_of_another_session_is_allowed_in_place_with_the_pin_of_that_one() {
+    let mut state = shared();
+    state.status.approvals.clear();
+    let other = &mut state.elsewhere[0].1;
+    other.pin = Some("4711".into());
+    other.status.pin_set = true;
+    let mut stage = listed(state);
+    shows(&stage, &["Waiting for you", "of ann, not yours"]);
+    let decided = |stage: &Stage, id| {
+        let seen = seen_in(stage, id).into_iter();
+        let decide = |request: &Request| matches!(request, Request::Decide { allow: true, .. });
+        seen.filter(decide).count()
+    };
+    stage.click("Allow");
+    shows(&stage, &["Enter the PIN of office"]);
+    stage.write("1234");
+    stage.key(Key::Enter);
+    shows(&stage, &["the PIN is wrong"]);
+    stage.write("4711");
+    stage.key(Key::Enter);
+    stage.wait_for("Nothing waits for you");
+    // Once in vain without the PIN, and once with it.
+    assert_eq!(decided(&stage, OFFICE), 2);
+    assert_eq!(seen_in(&stage, HOME), []);
+    shows(&stage, &["in office"]);
+    // The window still shows its own session, which has no PIN.
+    hides(&stage, &["Unlocked"]);
+    shows(&stage, &["Choose a session, 1 waiting in others"]);
+}
+
+#[test]
+fn questions_of_another_session_are_answered_there() {
+    let text = "Should the report round the numbers?";
+    let mut stage = listed(office(|other| {
+        other.status.dialogs = vec![cards::question()];
+        other.status.questions = vec![inbox::question(303, "reports", text)];
+    }));
+    shows(&stage, &[text, "Which colour?"]);
+    stage.click("Green");
+    stage.click("Send answer");
+    wait_until_steady(&mut stage);
+    stage.click("Round them");
+    stage.wait_for("Nothing waits for you");
+    let seen = seen_in(&stage, OFFICE);
+    assert!(
+        matches!(&seen[0], Request::AnswerDialog { dialog, reply: DialogReply::Picks(_) }
+            if *dialog == cards::question().id)
+    );
+    assert!(
+        matches!(&seen[1], Request::Send { text, reply_to: Some(id), .. }
+            if text == "Round them" && id.sequence == 303)
+    );
+    assert_eq!(seen_in(&stage, HOME), []);
+}
+
+fn leaderless(is_own: bool) -> State {
+    let mut state = office(|other| {
+        other.status.roles.leading = Leading::Away {
+            agent: "docs@desk".parse().unwrap(),
+            since: data::now() - 5 * data::MINUTE,
+            restartable: false,
+            failure: None,
+        };
+    });
+    state.status.sessions[1].is_own = is_own;
+    state
+}
+
+#[test]
+fn another_session_without_an_orchestrator_can_wait_or_be_opened() {
+    let stage = listed(leaderless(false));
+    shows(
+        &stage,
+        &["The orchestrator is away", "who alone decides about it"],
+    );
+    hides(&stage, &["Wait for it", "Choose another"]);
+
+    let mut stage = listed(leaderless(true));
+    stage.click("Wait for it");
+    stage.wait_for("Nothing waits for you");
+    assert_eq!(seen_in(&stage, OFFICE), [Request::WaitForOrchestrator]);
+
+    let mut stage = listed(leaderless(true));
+    stage.click("Choose another");
+    stage.wait_for("Choose a session, 2 waiting in others");
+    shows(&stage, &["Waiting for you", "The orchestrator is away"]);
+}
+
+#[test]
+fn a_takeover_of_another_session_is_only_in_the_bar() {
+    let request = cards::takeover(Role::Home);
+    let id = request.id;
+    let mut stage = listed(office(|other| other.status.role_requests = vec![request]));
+    shows(
+        &stage,
+        &[
+            "Make laptop the home of the session office?",
+            "Nothing waits for you",
+        ],
+    );
+    hides(&stage, &["Accept for desk"]);
+    stage.click("Look at it");
+    stage.click("Accept for desk");
+    let allow = true;
+    assert_eq!(seen_in(&stage, OFFICE), [Request::AnswerRole { id, allow }]);
+    assert_eq!(seen_in(&stage, HOME), []);
+}
+
+#[test]
+fn half_an_answer_is_there_again_until_its_question_has_ended() {
+    let mut state = office(|other| other.status.dialogs = vec![cards::question()]);
+    state.status.dialogs = vec![cards::questions()];
+    let mut stage = listed(state);
+    stage.click("PostgreSQL");
+    stage.click("Green");
+    assert!(enabled(&stage, "Send answer"));
+    let kept = stage.folder.path().join("drafts.json");
+    stage.reopen();
+    assert!(enabled(&stage, "Send answer"), "of the other session");
+    shows(&stage, &["Still without an answer: questions 2, 3, 4"]);
+    // They end while the window is closed.
+    stage.close();
+    assert!(kept.exists());
+    stage.daemon.as_ref().unwrap().change(|state| {
+        cards::close(state, Closed::Terminal);
+        state.elsewhere[0].1.status.dialogs.clear();
+    });
+    stage.reopen();
+    shows(&stage, &["Nothing waits for you"]);
+    stage.close();
+    assert!(!kept.exists());
+}
+
+#[test]
+fn a_question_says_beforehand_that_it_needs_the_pin() {
+    let mut state = cards::with(vec![cards::question()]);
+    state.pin = Some("4711".into());
+    state.status.pin_set = true;
+    let mut stage = listed(state);
+    shows(
+        &stage,
+        &["Choose or write an answer first. Needs your PIN."],
+    );
+    stage.click("Green");
+    shows(&stage, &["in its terminal closes. Needs your PIN."]);
+    stage.click("Send answer");
+    stage.write("4711");
+    stage.key(Key::Enter);
+    stage.wait_for("Nothing waits for you");
+}
+
+#[test]
+fn the_last_places_are_one_click_away_and_open_again_after_closing() {
+    let mut stage = Stage::new(Some(shared()), SIZE);
+    hides(&stage, &["Continue"]);
+    write_to_reviewer(&mut stage);
+    stage.write("Half a thought");
+    stage.reopen();
+    shows(&stage, &["Write to Code reviewer"]);
+    assert!(stage.holds("Half a thought"));
+    stage.ctrl(Key::Num1);
+    shows(&stage, &["Continue with Code reviewer, Draft"]);
+    click_on(&mut stage, "Continue with Code reviewer");
+    shows(&stage, &["Write to Code reviewer"]);
+    // The work of an agent as well.
+    stage.ctrl(Key::K);
+    stage.write("docs@desk");
+    stage.key(Key::Enter);
+    let place = stage.folder.path().join("place.json");
+    let place = std::fs::read_to_string(place).unwrap();
+    assert!(place.contains(r#""view":"Work""#), "{place}");
+    stage.reopen();
+    hides(&stage, &["Waiting for you", "Write to"]);
+    shows(&stage, &["docs@desk"]);
+}
+
+#[test]
+fn a_place_of_the_version_before_opens_too() {
+    let mut stage = Stage::new(Some(shared()), SIZE);
+    let old = format!(
+        r#"{{"view":"Conversations","session":"{HOME}","talks":{{"{HOME}":"reviewer@desk"}}}}"#
+    );
+    stage.close();
+    std::fs::write(stage.folder.path().join("place.json"), old).unwrap();
+    stage.reopen();
+    shows(&stage, &["Write to Code reviewer"]);
+    stage.ctrl(Key::Num1);
+    shows(&stage, &["Continue with Code reviewer"]);
+}
+
+#[test]
+fn a_phone_wide_window_has_the_tabs_below_and_one_line_for_what_waits() {
+    let mut stage = Stage::new(Some(shared()), PHONE);
+    for tab in [
+        "Home, 3 waiting",
+        "Agents",
+        "Messages",
+        "Clipboard",
+        "Settings",
+    ] {
+        let mut all = stage.window.get_all_by_label_contains(tab);
+        assert!(all.any(|node| node.rect().top() > 760.0), "{tab}");
+    }
+    hides(&stage, &["· home, 3 waiting"]);
+    stage.ctrl(Key::Num2);
+    click_on(&mut stage, " · home, 3 waiting");
+    shows(&stage, &["Waiting for you"]);
+}
+
+#[test]
+fn an_answer_of_an_agent_is_new_until_it_was_opened() {
+    let mut state = office(|other| {
+        let answer = inbox::answer(302, "reports", 4, "November is done.");
+        other.history.insert(0, answer);
+    });
+    let answer = inbox::answer(301, "reviewer", 9, "The login page is fine.");
+    state.history.insert(0, answer);
+    let read = |stage: &Stage, id| {
+        let is_read = |request: &Request| matches!(request, Request::MarkRead { .. });
+        seen_in(stage, id).iter().filter(|r| is_read(r)).count()
+    };
+    let mut stage = listed(state);
+    shows(&stage, &["New answers", "2 new answers"]);
+    click_on(&mut stage, "Code reviewer answered you");
+    assert_eq!((read(&stage, HOME), read(&stage, OFFICE)), (1, 0));
+    stage.ctrl(Key::Num1);
+    shows(&stage, &["1 new answer", "November is done."]);
+    stage.click("Mark all as read");
+    stage.settle();
+    hides(&stage, &["New answers"]);
+    assert_eq!((read(&stage, HOME), read(&stage, OFFICE)), (1, 1));
+}
+
+#[test]
+fn without_the_list_the_shown_session_can_still_be_answered() {
+    let mut state = shared();
+    let failure = data::failure(inbox::FAILS, "the list cannot be read", "", "");
+    state.refuse = Some(failure);
+    let mut stage = listed(state);
+    shows(&stage, &["Other sessions may have more", "Try again"]);
+    stage.daemon.as_ref().unwrap().state.lock().unwrap().refuse = None;
+    wait_until_steady(&mut stage);
+    stage.click("Allow");
+    let decided = |request: &Request| matches!(request, Request::Decide { allow: true, .. });
+    assert!(seen_in(&stage, HOME).iter().any(decided));
+}
+
+#[test]
+fn views_are_found_by_their_former_names() {
+    let mut stage = Stage::new(Some(data::busy()), SIZE);
+    for (name, shown) in [
+        ("overview", "Rename this machine"),
+        ("approvals", "Waiting for you"),
+        ("conversations", "Find by name"),
+    ] {
+        stage.ctrl(Key::K);
+        stage.write(name);
+        stage.key(Key::Enter);
+        shows(&stage, &[shown]);
+    }
+}

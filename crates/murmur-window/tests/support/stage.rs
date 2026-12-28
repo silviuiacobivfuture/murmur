@@ -123,9 +123,16 @@ impl Stage {
             .unwrap_or_default()
     }
 
+    /// Closes the window, as when it is hidden. The next frame opens it.
+    pub fn close(&mut self) {
+        if let Some(app) = self.window.state_mut().take() {
+            app.keep_drafts();
+        }
+    }
+
     /// Closes the window and opens it again.
     pub fn reopen(&mut self) {
-        *self.window.state_mut() = None;
+        self.close();
         self.settle();
         self.settle();
     }
@@ -164,6 +171,25 @@ impl Stage {
 
     pub fn ctrl(&mut self, key: Key) {
         self.press(Modifiers::COMMAND, key);
+    }
+
+    /// Opens a view by its name, as the navigation leads there.
+    pub fn view(&mut self, name: &str) {
+        let (key, is_part) = match name {
+            "Home" => (Key::Num1, false),
+            "Agents" => (Key::Num2, false),
+            "Teams" => (Key::Num3, true),
+            "Messages" => (Key::Num3, true),
+            "Clipboard" => (Key::Num4, true),
+            "Transfers" => (Key::Num4, true),
+            _ => (Key::Num5, false),
+        };
+        self.ctrl(key);
+        if is_part {
+            let part = Role::RadioButton;
+            self.window.get_by_role_and_label(part, name).click();
+            self.settle();
+        }
     }
 
     pub fn write(&mut self, text: &str) {

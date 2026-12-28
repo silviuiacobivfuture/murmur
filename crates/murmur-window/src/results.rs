@@ -9,6 +9,7 @@ use crate::{
     outbox::Change,
     overlays::{Overlay, invite::Invite, pin},
     people,
+    views::cards,
 };
 
 /// An action that was sent and not answered yet.
@@ -83,6 +84,17 @@ impl App {
         };
         self.pending.insert(id, pending);
         true
+    }
+
+    /// The same for one session, since entries of two can have the same ID.
+    pub(crate) fn is_pending_in(&self, session: &str, matches: impl Fn(&Action) -> bool) -> bool {
+        self.pending.values().any(|pending| {
+            let is_there = match &pending.session {
+                Some(other) => other == session,
+                None => self.is_here(session),
+            };
+            is_there && matches(&pending.action)
+        })
     }
 
     pub(crate) fn is_pending(&self, matches: impl Fn(&Action) -> bool) -> bool {
@@ -222,6 +234,10 @@ impl App {
                 if let Reply::Status(status) = &reply {
                     self.entered = people::shown(status).map(|shown| shown.id.clone());
                 }
+            }
+            Action::Dialog { dialog, .. } => {
+                let session = session.unwrap_or_else(|| self.here());
+                cards::of(self, &session).answered(dialog);
             }
             Action::Limits => self.loaded.want_storage(),
             Action::Net(_) => {

@@ -24,16 +24,17 @@ fn a_question_is_shown_on_every_view_once_no_message_waits() {
     let question = data::item(author, "laptop", 950, 60_000, question);
     state.status.questions.push(question);
     let mut stage = Stage::new(Some(state), SIZE);
+    stage.ctrl(Key::Num2);
     assert!(stage.shows("design-tokens@laptop asks you"));
     stage.click("Answer");
-    assert!(stage.shows("Approvals"));
+    assert!(stage.shows("Waiting for you"));
     assert!(!stage.shows("design-tokens@laptop asks you"));
 }
 
 #[test]
 fn settings_say_whether_a_phone_reached_the_page() {
     let mut stage = Stage::new(Some(data::busy()), SIZE);
-    stage.ctrl(Key::Num7);
+    stage.ctrl(Key::Num5);
     assert!(stage.shows("No other device has opened it yet"));
     let mut state = data::busy();
     state.status.visits.push(murmur_proto::Visit {
@@ -41,7 +42,7 @@ fn settings_say_whether_a_phone_reached_the_page() {
         at: 0,
     });
     let mut stage = Stage::new(Some(state), SIZE);
-    stage.ctrl(Key::Num7);
+    stage.ctrl(Key::Num5);
     assert!(stage.shows("Last opened from 100.64.0.9"));
 }
 
@@ -58,9 +59,10 @@ fn an_interrupted_paste_can_continue_or_be_given_up() {
         is_old: false,
     });
     let mut stage = Stage::new(Some(state), SIZE);
+    stage.ctrl(Key::Num2);
     assert!(stage.shows("The paste from laptop was interrupted"));
     // Also where the clipboard is.
-    stage.ctrl(Key::Num3);
+    stage.ctrl(Key::Num4);
     assert!(stage.shows("The paste from laptop was interrupted"));
     stage.click("Give up");
     assert!(stage.shows("Gave up the interrupted paste"));
@@ -81,7 +83,7 @@ fn a_chosen_policy_is_shown_although_every_agent_has_its_own() {
         ..Default::default()
     });
     let mut stage = Stage::new(Some(state), SIZE);
-    stage.ctrl(Key::Num7);
+    stage.ctrl(Key::Num5);
     assert!(stage.shows("Block"));
     assert!(stage.shows("for new agents. Each one below has its own"));
 }

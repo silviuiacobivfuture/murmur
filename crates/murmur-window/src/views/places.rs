@@ -1,7 +1,7 @@
 //! The sessions of this machine: the menu in the navigation, and the list in
 //! the settings.
 
-use eframe::egui::{Align, Layout, Popup, Response, Ui, Vec2};
+use eframe::egui::{Align, Layout, Popup, Response, Ui, UiBuilder, Vec2};
 use murmur_proto::{SessionInfo, Status};
 
 use crate::{
@@ -70,28 +70,33 @@ pub fn top(app: &mut App, ui: &mut Ui) {
     let name = name.map_or("murmur", |name| name.as_str());
     let several = app.sessions().len() > 1;
     let elsewhere = app.waiting_elsewhere();
-    kit::controls(ui, |ui| {
-        kit::right(ui, |ui| {
-            if icon_button(ui, icons::MAGNIFYING_GLASS, "Go to").clicked() {
-                app.overlay = Some(Overlay::Finder(Finder::go_to()));
+    let size = Vec2::new(ui.available_width(), theme::control(ui));
+    let (_, mut place) = ui.allocate_space(size);
+    if several {
+        // The name lines up with what is below it.
+        place.min.x -= 8.0;
+    }
+    // Apart, since a wider part would move everything below it as well.
+    let across = Layout::left_to_right(Align::Center);
+    let top = &mut ui.new_child(UiBuilder::new().max_rect(place).layout(across));
+    kit::right(top, |ui| {
+        if icon_button(ui, icons::MAGNIFYING_GLASS, "Go to").clicked() {
+            app.overlay = Some(Overlay::Finder(Finder::go_to()));
+        }
+        shell::lock(app, ui, true);
+        if let Some(mark) = status.as_deref().and_then(mark) {
+            let guest = Palette::of(ui).guest;
+            kit::text_in(ui, mark, theme::medium(theme::SMALL), guest);
+        }
+        ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
+            if !several {
+                kit::text(ui, name, theme::medium(theme::BODY), None);
+                return;
             }
-            shell::lock(app, ui, true);
-            if let Some(mark) = status.as_deref().and_then(mark) {
-                let guest = Palette::of(ui).guest;
-                kit::text_in(ui, mark, theme::medium(theme::SMALL), guest);
-            }
-            ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
-                if !several {
-                    kit::text(ui, name, theme::medium(theme::BODY), None);
-                    return;
-                }
-                // The name lines up with what is below it.
-                ui.add_space(-8.0);
-                let label = format!("{name}. {}", open_name(elsewhere));
-                let open = Button::new(name).icon(icons::CARET_UP_DOWN).bare();
-                let open = ui.add(open.named(&label));
-                menu(app, ui, &open);
-            });
+            let label = format!("{name}. {}", open_name(elsewhere));
+            let open = Button::new(name).icon(icons::CARET_UP_DOWN).bare();
+            let open = ui.add(open.named(&label));
+            menu(app, ui, &open);
         });
     });
     ui.add_space(4.0);

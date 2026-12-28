@@ -9,6 +9,7 @@ use egui_kittest::kittest::Queryable;
 use murmur_proto::{Request, Sender};
 use support::{
     data,
+    look::seen_in as seen,
     people::{HOME, OFFICE, invitation, shared},
     stage::Stage,
 };
@@ -17,7 +18,9 @@ const LARGE: (f32, f32) = (1120.0, 740.0);
 const TALL: (f32, f32) = (1120.0, 3600.0);
 
 fn choose(stage: &mut Stage, menu: &str, name: &str) {
-    stage.click(menu);
+    // A small window puts the name of the session before it.
+    stage.window.get_by_label_contains(menu).click();
+    stage.settle();
     // The list in the settings has the names as well.
     let role = Role::MenuItemRadio;
     stage.window.get_by_role_and_label(role, name).click();
@@ -26,31 +29,18 @@ fn choose(stage: &mut Stage, menu: &str, name: &str) {
 
 fn to_office(stage: &mut Stage) {
     choose(stage, "Choose a session, 1 waiting in others", "office");
-    stage.wait_for("of ann, not yours");
-}
-
-/// What was asked in one of the sessions, without opening pictures and such.
-fn seen(stage: &Stage, id: &str) -> Vec<Request> {
-    let daemon = stage.daemon.as_ref().unwrap();
-    let mut state = daemon.state.lock().unwrap();
-    let mut seen = state.at(&Some(id.into())).seen.clone();
-    seen.retain(|request| {
-        !matches!(
-            request,
-            Request::Storage | Request::Nets | Request::Preview { .. }
-        )
-    });
-    seen
+    // Home names the owner of the others as well.
+    stage.wait_for("Choose a session, 2 waiting in others");
+    assert!(stage.shows("of ann, not yours"));
 }
 
 #[test]
 fn what_is_done_after_switching_happens_in_the_other_session() {
     let mut stage = Stage::new(Some(shared()), LARGE);
-    assert!(!stage.shows("not yours"));
     to_office(&mut stage);
+    stage.ctrl(Key::Num2);
     assert!(stage.shows("Monthly reports") && !stage.shows("Code reviewer"));
-    stage.ctrl(Key::Num6);
-    stage.key(Key::A);
+    stage.click("Allow");
     stage.settle();
     let decided = |request: &Request| matches!(request, Request::Decide { allow: true, .. });
     assert!(seen(&stage, OFFICE).iter().any(decided));
@@ -60,7 +50,7 @@ fn what_is_done_after_switching_happens_in_the_other_session() {
 #[test]
 fn drafts_stay_with_their_session_and_are_not_lost_when_closing() {
     let mut stage = Stage::new(Some(shared()), LARGE);
-    stage.ctrl(Key::Num2);
+    stage.ctrl(Key::Num3);
     stage.write("Half a thought for home");
     to_office(&mut stage);
     assert!(!stage.holds("Half a thought"));
@@ -100,21 +90,24 @@ fn a_session_that_is_gone_gives_way_to_the_usual_one() {
 fn a_small_window_says_whose_session_it_is() {
     let mut stage = Stage::new(Some(shared()), (460.0, 620.0));
     to_office(&mut stage);
-    assert!(stage.shows("office of ann, not yours"));
-    for key in [Key::Num2, Key::Num6, Key::Num7] {
+    let named =
+        |stage: &Stage| stage.shows("office. Choose a session") && stage.shows("of ann, not yours");
+    assert!(named(&stage));
+    for key in [Key::Num3, Key::Num1, Key::Num5] {
         stage.ctrl(key);
-        assert!(stage.shows("office of ann, not yours"));
+        assert!(named(&stage));
     }
 }
 
 #[test]
 fn others_are_named_and_only_their_own_human_controls_their_machines() {
     let mut stage = Stage::new(Some(shared()), TALL);
-    assert!(stage.shows("frontend@laptop of bob"));
     stage.ctrl(Key::Num2);
+    assert!(stage.shows("frontend@laptop of bob"));
+    stage.ctrl(Key::Num3);
     stage.click("Code reviewer, reviewer@desk");
     assert!(stage.shows("Hello, bob here") && stage.shows("bob"));
-    stage.ctrl(Key::Num7);
+    stage.ctrl(Key::Num5);
     stage.settle();
     assert!(stage.shows("Only bob decides about policies"));
     assert!(stage.shows("Receive policy for desk"));
@@ -138,7 +131,7 @@ fn inviting_asks_for_names_and_password_and_shows_the_code_once() {
     let mut state = shared();
     state.status.humans[0].name = None;
     let mut stage = Stage::new(Some(state), TALL);
-    stage.ctrl(Key::Num7);
+    stage.ctrl(Key::Num5);
     stage.click("Invite somebody");
     assert!(stage.shows("Share a session only with people you trust"));
     stage.write("carol");
@@ -175,7 +168,7 @@ fn an_invitation_leads_into_the_session_it_is_for() {
     let mut state = shared();
     state.status.sessions.truncate(1);
     let mut stage = Stage::new(Some(state), TALL);
-    stage.ctrl(Key::Num7);
+    stage.ctrl(Key::Num5);
     stage.click("Accept an invitation");
     stage.write("not a code");
     stage.key(Key::Enter);
@@ -198,7 +191,7 @@ fn a_guest_needs_a_pin_to_invite_a_machine() {
     state.elsewhere[0].1.status.pin_set = true;
     let mut stage = Stage::new(Some(state), TALL);
     to_office(&mut stage);
-    stage.ctrl(Key::Num7);
+    stage.ctrl(Key::Num5);
     stage.click("Invite another machine of yours");
     assert!(stage.shows("Unlock") && !stage.shows("Create invitation"));
     stage.write("4711");
@@ -213,7 +206,7 @@ fn a_guest_needs_a_pin_to_invite_a_machine() {
 #[test]
 fn humans_and_invitations_can_be_taken_away() {
     let mut stage = Stage::new(Some(shared()), TALL);
-    stage.ctrl(Key::Num7);
+    stage.ctrl(Key::Num5);
     stage.click("Cancel the invitation for carol");
     stage.click("Remove bob from the session");
     stage.click("Remove from session");
@@ -232,7 +225,7 @@ fn humans_and_invitations_can_be_taken_away() {
 fn the_window_opens_again_where_it_was_left() {
     let mut stage = Stage::new(Some(shared()), LARGE);
     to_office(&mut stage);
-    stage.ctrl(Key::Num7);
+    stage.ctrl(Key::Num5);
     assert!(stage.shows("Receive policy"));
     stage.reopen();
     stage.wait_for("of ann, not yours");
@@ -259,13 +252,13 @@ fn a_new_team_says_how_agents_of_others_get_into_it() {
         }
     }
     let mut stage = Stage::new(Some(state), LARGE);
-    stage.ctrl(Key::Num5);
+    stage.view("Teams");
     stage.click("New team");
     assert!(stage.shows("is in this session yet"));
     assert!(stage.shows("types /murmur in"));
     let mut stage = Stage::new(Some(shared()), LARGE);
     to_office(&mut stage);
-    stage.ctrl(Key::Num5);
+    stage.view("Teams");
     stage.click("New team");
     assert!(stage.shows("The owner of this session decides about agents of others"));
 }

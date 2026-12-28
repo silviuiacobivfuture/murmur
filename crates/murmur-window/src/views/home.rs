@@ -6,9 +6,9 @@ use std::collections::HashSet;
 
 use eframe::egui::{Align, Layout, Ui, Vec2};
 use murmur_core::{Address, Recipient};
-use murmur_proto::{Event, InboxItem, Waiting};
+use murmur_proto::{Event, InboxItem, Leading, Waiting};
 
-use super::{approvals, home_rows, overview, questions};
+use super::{approvals, dialogs, home_rows, orchestrator, overview, questions};
 use crate::{
     app::{App, View},
     icons,
@@ -115,6 +115,11 @@ fn more(ui: &mut Ui, left: usize) -> bool {
 fn waiting(app: &mut App, ui: &mut Ui, open: &[InboxItem]) {
     part(ui, "Waiting for you", |_| {});
     failure(app, ui);
+    if let Some(status) = app.model.status.clone()
+        && matches!(status.roles.leading, Leading::Starting { .. })
+    {
+        orchestrator::card(app, ui, &status);
+    }
     if open.is_empty() {
         nothing(app, ui);
     }
@@ -132,6 +137,7 @@ fn waiting(app: &mut App, ui: &mut Ui, open: &[InboxItem]) {
         });
         ui.add_space(4.0);
     }
+    dialogs::ended(app, ui);
     if more(ui, open.len() - shown) {
         app.home.cards += MORE;
     }
@@ -256,7 +262,17 @@ fn card(app: &mut App, ui: &mut Ui, entry: &InboxItem, first: bool) {
     match &entry.what {
         Waiting::Approval { item } => approvals::card(app, ui, session, item, first),
         Waiting::Question { item } => questions::card(app, ui, session, item),
-        _ => {}
+        Waiting::Dialog { item } => dialogs::card(app, ui, session, item),
+        // Of another session only this much is known.
+        Waiting::Leaderless { agent, since } if !app.is_here(session) => {
+            orchestrator::elsewhere(app, ui, session, agent, *since);
+        }
+        Waiting::Leaderless { .. } => {
+            if let Some(status) = app.model.status.clone() {
+                orchestrator::card(app, ui, &status);
+            }
+        }
+        Waiting::Role { .. } | Waiting::Answer { .. } => {}
     }
 }
 

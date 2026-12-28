@@ -36,36 +36,36 @@ fn state() -> State {
 pub fn steering(shots: &Shots) {
     let mut stage = open(Some(state()), LARGE);
     shots.save(&mut stage, "steering-overview");
-    stage.ctrl(Key::Num6);
+    stage.ctrl(Key::Num1);
     shots.save(&mut stage, "steering-approvals");
-    stage.ctrl(Key::Num7);
+    stage.ctrl(Key::Num5);
     shots.save(&mut stage, "steering-settings");
-    stage.ctrl(Key::Num2);
+    stage.ctrl(Key::Num3);
     shots.save(&mut stage, "steering-conversations");
 }
 
 pub fn all(shots: &Shots) {
     let views = [
-        (Key::Num1, "overview"),
-        (Key::Num2, "conversations"),
-        (Key::Num3, "clipboard"),
-        (Key::Num4, "transfers"),
-        (Key::Num5, "teams"),
-        (Key::Num6, "approvals"),
-        (Key::Num7, "settings"),
+        ("Agents", "overview"),
+        ("Messages", "conversations"),
+        ("Clipboard", "clipboard"),
+        ("Transfers", "transfers"),
+        ("Teams", "teams"),
+        ("Home", "approvals"),
+        ("Settings", "settings"),
     ];
     for (width, height) in [(390.0, 844.0), (700.0, 900.0), (1280.0, 800.0)] {
         for (theme, look) in [(egui::Theme::Dark, "dark"), (egui::Theme::Light, "light")] {
             let mut stage = open(Some(state()), (width, height));
             stage.window.ctx.set_theme(theme);
             for (key, view) in views {
-                stage.ctrl(key);
+                stage.view(key);
                 shots.save(&mut stage, &format!("{view}-{width}-{look}"));
             }
             // Tall enough for all of it.
             let mut stage = open(Some(state()), (width, 3_600.0));
             stage.window.ctx.set_theme(theme);
-            stage.ctrl(Key::Num7);
+            stage.ctrl(Key::Num5);
             shots.save(&mut stage, &format!("settings-long-{width}-{look}"));
         }
     }

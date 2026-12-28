@@ -172,6 +172,7 @@ pub fn empty() -> State {
         refuse: None,
         seen: vec![],
         elsewhere: vec![],
+        read: vec![],
     }
 }
 

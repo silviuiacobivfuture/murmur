@@ -1,8 +1,12 @@
 //! Draws every view and state off-screen and writes them as images:
 //!
-//!     cargo run -p murmur-window --example screenshots -- <folder>
+//!     cargo run -p murmur-window --example screenshots -- <folder> [cards | home]
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
+#[path = "shots/cards.rs"]
+mod cards;
+#[path = "shots/home.rs"]
+mod home;
 #[path = "../tests/support/mod.rs"]
 mod support;
 #[path = "shots/widths.rs"]
@@ -16,6 +20,17 @@ use support::{State, data, people, stage::Stage};
 
 const LARGE: (f32, f32) = (1120.0, 740.0);
 const SMALL: (f32, f32) = (460.0, 620.0);
+
+/// In the order of the names of the pictures.
+const VIEWS: [&str; 7] = [
+    "Agents",
+    "Messages",
+    "Clipboard",
+    "Transfers",
+    "Teams",
+    "Home",
+    "Settings",
+];
 
 struct Shots(PathBuf);
 
@@ -42,6 +57,13 @@ fn main() {
     );
     std::fs::create_dir_all(&folder).unwrap();
     let shots = Shots(folder);
+    match std::env::args().nth(2).as_deref() {
+        Some("cards") => return cards::all(&shots),
+        Some("home") => return home::all(&shots),
+        _ => {}
+    }
+    cards::all(&shots);
+    home::all(&shots);
     widths::all(&shots);
     views(&shots);
     pictures(&shots);
@@ -70,7 +92,7 @@ fn joining(shots: &Shots) {
         });
         let mut stage = open(Some(state), size);
         shots.save(&mut stage, &format!("{name}-overview"));
-        stage.ctrl(Key::Num2);
+        stage.ctrl(Key::Num3);
         shots.save(&mut stage, &format!("{name}-conversations"));
         stage.ctrl(Key::N);
         stage.write("@desk");
@@ -91,16 +113,16 @@ fn sessions(shots: &Shots) {
         choose(&mut stage, "office");
         stage.wait_for("not yours");
         shots.save(&mut stage, &format!("{name}-of-ann"));
-        stage.ctrl(Key::Num2);
+        stage.ctrl(Key::Num3);
         shots.save(&mut stage, &format!("{name}-of-ann-conversations"));
     }
     let mut stage = open(Some(people::shared()), LARGE);
-    stage.ctrl(Key::Num2);
+    stage.ctrl(Key::Num3);
     stage.click("Code reviewer, reviewer@desk");
     shots.save(&mut stage, "sessions-message-of-bob");
     for (size, name) in [((1120.0, 1900.0), "sessions"), (SMALL, "sessions-small")] {
         let mut stage = open(Some(people::shared()), size);
-        stage.ctrl(Key::Num7);
+        stage.ctrl(Key::Num5);
         shots.save(&mut stage, &format!("{name}-settings"));
         for (button, dialog) in [
             ("Invite somebody", "invite"),
@@ -115,7 +137,7 @@ fn sessions(shots: &Shots) {
         }
     }
     let mut stage = open(Some(people::shared()), (1120.0, 1900.0));
-    stage.ctrl(Key::Num7);
+    stage.ctrl(Key::Num5);
     stage.click("Invite somebody");
     stage.write("erin");
     stage.key(Key::Tab);
@@ -134,7 +156,7 @@ fn nets(shots: &Shots) {
     let mut state = data::busy();
     state.status.net = Some("home".parse().unwrap());
     let mut stage = open(Some(state), (1120.0, 1500.0));
-    stage.ctrl(Key::Num7);
+    stage.ctrl(Key::Num5);
     shots.save(&mut stage, "nets-settings");
     stage.click("Switch this machine to home");
     shots.save(&mut stage, "nets-switch");
@@ -151,23 +173,14 @@ fn views(shots: &Shots) {
         "approvals",
         "settings",
     ];
-    let keys = [
-        Key::Num1,
-        Key::Num2,
-        Key::Num3,
-        Key::Num4,
-        Key::Num5,
-        Key::Num6,
-        Key::Num7,
-    ];
-    for (index, (name, key)) in names.into_iter().zip(keys).enumerate() {
-        stage.ctrl(key);
+    for (index, (name, key)) in names.into_iter().zip(VIEWS).enumerate() {
+        stage.view(key);
         shots.save(&mut stage, &format!("{:02}-{name}", index + 1));
     }
     scroll(&mut stage, 700.0, -2_000.0);
     shots.save(&mut stage, "08-settings-end");
 
-    stage.ctrl(Key::Num2);
+    stage.ctrl(Key::Num3);
     stage.ctrl(Key::K);
     stage.write("@front");
     stage.key(Key::Enter);
@@ -175,7 +188,7 @@ fn views(shots: &Shots) {
     shots.save(&mut stage, "09-conversation-team-draft");
     stage.key(Key::Enter);
     shots.save(&mut stage, "10-conversation-team-sent");
-    stage.ctrl(Key::Num3);
+    stage.ctrl(Key::Num4);
     stage.ctrl(Key::F);
     stage.write("service-7 ");
     std::thread::sleep(Duration::from_millis(300));
@@ -203,12 +216,12 @@ fn dialogs(shots: &Shots) {
     stage.write("re");
     shots.save(&mut stage, "21-go-to");
     stage.key(Key::Escape);
-    stage.ctrl(Key::Num5);
+    stage.view("Teams");
     stage.click("New team");
     stage.click("API refactor, api-refactor@desk");
     shots.save(&mut stage, "22-new-team");
     stage.key(Key::Escape);
-    stage.ctrl(Key::Num7);
+    stage.ctrl(Key::Num5);
     // Only what can be seen can be clicked.
     let pair = stage.window.get_by_label("Pair a phone");
     pair.scroll_to_me();
@@ -223,7 +236,7 @@ fn dialogs(shots: &Shots) {
     stage.click("Remove api-refactor@desk from the session");
     shots.save(&mut stage, "25-remove-agent");
     stage.key(Key::Escape);
-    stage.ctrl(Key::Num2);
+    stage.ctrl(Key::Num3);
     stage.ctrl(Key::O);
     stage.write(concat!(env!("CARGO_MANIFEST_DIR"), "/"));
     shots.save(&mut stage, "26-attach-files");
@@ -237,14 +250,14 @@ fn states(shots: &Shots) {
     shots.save(&mut open(Some(none), LARGE), "31-no-session");
     let mut stage = open(Some(data::empty()), LARGE);
     for (key, name) in [
-        (Key::Num1, "32-empty-overview"),
-        (Key::Num2, "33-empty-conversations"),
-        (Key::Num3, "34-empty-clipboard"),
-        (Key::Num4, "35-empty-transfers"),
-        (Key::Num5, "36-empty-teams"),
-        (Key::Num6, "37-empty-approvals"),
+        ("Agents", "32-empty-overview"),
+        ("Messages", "33-empty-conversations"),
+        ("Clipboard", "34-empty-clipboard"),
+        ("Transfers", "35-empty-transfers"),
+        ("Teams", "36-empty-teams"),
+        ("Home", "37-empty-approvals"),
     ] {
-        stage.ctrl(key);
+        stage.view(key);
         shots.save(&mut stage, name);
     }
     let mut stage = open(Some(data::busy()), LARGE);
@@ -260,7 +273,7 @@ fn states(shots: &Shots) {
         "check that it is running and connected to the tailnet, then try again",
     ));
     let mut stage = open(Some(state), LARGE);
-    stage.ctrl(Key::Num2);
+    stage.ctrl(Key::Num3);
     stage.write("Is the build done?");
     stage.key(Key::Enter);
     shots.save(&mut stage, "39-send-failed");
@@ -269,7 +282,7 @@ fn states(shots: &Shots) {
     state.pin = Some("4711".into());
     state.status.pin_set = true;
     let mut stage = open(Some(state), LARGE);
-    stage.ctrl(Key::Num2);
+    stage.ctrl(Key::Num3);
     stage.write("Is the build done?");
     stage.key(Key::Enter);
     stage.write("1234");
@@ -302,7 +315,7 @@ fn long_names(shots: &Shots) {
     state.status.machines[1].agents[0].name = long.parse().unwrap();
     let mut stage = open(Some(state), LARGE);
     shots.save(&mut stage, "42-long-names");
-    stage.ctrl(Key::Num7);
+    stage.ctrl(Key::Num5);
     shots.save(&mut stage, "43-long-names-settings");
 }
 
@@ -317,17 +330,8 @@ fn small(shots: &Shots) {
         "approvals",
         "settings",
     ];
-    let keys = [
-        Key::Num1,
-        Key::Num2,
-        Key::Num3,
-        Key::Num4,
-        Key::Num5,
-        Key::Num6,
-        Key::Num7,
-    ];
-    for (index, (name, key)) in names.into_iter().zip(keys).enumerate() {
-        stage.ctrl(key);
+    for (index, (name, key)) in names.into_iter().zip(VIEWS).enumerate() {
+        stage.view(key);
         shots.save(&mut stage, &format!("{}-small-{name}", 50 + index));
     }
     stage.ctrl(Key::K);
@@ -340,12 +344,12 @@ fn light(shots: &Shots) {
     let mut stage = open(Some(data::busy()), LARGE);
     stage.window.ctx.set_theme(egui::Theme::Light);
     for (key, name) in [
-        (Key::Num1, "60-light-overview"),
-        (Key::Num2, "61-light-conversations"),
-        (Key::Num6, "62-light-approvals"),
-        (Key::Num7, "63-light-settings"),
+        ("Agents", "60-light-overview"),
+        ("Messages", "61-light-conversations"),
+        ("Home", "62-light-approvals"),
+        ("Settings", "63-light-settings"),
     ] {
-        stage.ctrl(key);
+        stage.view(key);
         shots.save(&mut stage, name);
     }
 }
@@ -360,10 +364,10 @@ fn pictures(shots: &Shots) {
     let clip = data::item(data::LAPTOP, "laptop", 990, 60_000, clip);
     state.history.insert(0, clip);
     let mut stage = open(Some(state), LARGE);
-    stage.ctrl(Key::Num3);
+    stage.ctrl(Key::Num4);
     shots.save(&mut stage, "pictures-clipboard");
     let mut stage = open(Some(data::busy()), (1120.0, 2600.0));
-    stage.ctrl(Key::Num7);
+    stage.ctrl(Key::Num5);
     shots.save(&mut stage, "pictures-settings");
     stage.click("Change the limits for Files");
     shots.save(&mut stage, "pictures-limits");

@@ -43,6 +43,8 @@ pub struct Inbox {
     pub failure: Option<Failure>,
     /// What stands still until the Human answers, in the order to show it.
     open: Arc<[InboxItem]>,
+    /// Requests to move a role to another machine.
+    takeovers: Arc<[InboxItem]>,
     /// Answers of agents that the Human has not read.
     new: Arc<[InboxItem]>,
     /// What was answered in sessions that are not shown, until it is gone there.
@@ -140,6 +142,10 @@ impl Inbox {
         self.open.clone()
     }
 
+    pub fn takeovers(&self) -> Arc<[InboxItem]> {
+        self.takeovers.clone()
+    }
+
     pub fn new_answers(&self) -> Arc<[InboxItem]> {
         self.new.clone()
     }
@@ -164,6 +170,12 @@ impl Inbox {
     /// How many wait, with a sign if there may be more.
     pub fn at_least(&self, count: usize) -> String {
         format!("{count}{}", if self.more { "+" } else { "" })
+    }
+
+    /// What is on the list, if that is all there is.
+    pub fn keys(&self) -> Option<HashSet<Key>> {
+        let items = self.items.as_ref().filter(|_| !self.more)?;
+        Some(items.iter().map(key_of).collect())
     }
 
     /// The answers were not noted, so they still count as new.
@@ -248,6 +260,8 @@ impl App {
             ctx.request_repaint_after(REST);
         }
         self.inbox.new = new;
+        let is_takeover = |entry: &&InboxItem| matches!(entry.what, Waiting::Role { .. });
+        self.inbox.takeovers = items.iter().filter(is_takeover).cloned().collect();
     }
 
     pub(crate) fn mark_read(&mut self, ctx: &Context, entries: &[InboxItem], asked: bool) {

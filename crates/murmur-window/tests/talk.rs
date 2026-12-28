@@ -17,7 +17,7 @@ fn busy() -> Stage {
 
 /// Opens a conversation by the keyboard alone.
 fn open(stage: &mut Stage, who: &str) {
-    stage.ctrl(Key::K);
+    stage.ctrl(Key::N);
     stage.write(who);
     stage.key(Key::Enter);
 }

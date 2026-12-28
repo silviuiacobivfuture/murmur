@@ -1,6 +1,9 @@
 //! One module for each view.
 
 pub mod approvals;
+pub mod begin;
+pub mod cards;
+pub mod choices;
 pub mod clipboard;
 pub mod composer;
 pub mod conversations;
@@ -21,10 +24,12 @@ pub mod pasting;
 pub mod places;
 pub mod popups;
 pub mod questions;
+pub mod roles;
 pub mod sending;
 pub mod settings;
 pub mod storage;
 pub mod takeovers;
+pub mod talk;
 pub mod teams;
 pub mod transfers;
 pub mod waiting;

@@ -4,7 +4,7 @@ use eframe::egui::{Key, Label, RichText, Ui};
 use murmur_core::Recipient;
 use murmur_proto::{Event, Item, Question, Request, Sender};
 
-use super::waiting;
+use super::{cards, waiting};
 use crate::{
     action::Action,
     app::App,
@@ -65,7 +65,9 @@ fn contents(
     ui.add(Label::new(body).wrap().selectable(true));
     waiting::reason(ui, "Why", &question.why);
     let is_sent = |action: &Action| matches!(action, Action::Answer(id, _) if *id == item.id);
-    let sending = app.is_pending(is_sent).then_some("It is being sent");
+    let sending = app
+        .is_pending_in(session, is_sent)
+        .then_some("It is being sent");
     let given = waiting::given(app, session, item).map(|_| "You answered it");
     let blocked = app.model.blocked().or(sending).or(given);
     if !question.options.is_empty() {
@@ -79,13 +81,18 @@ fn contents(
             }
         });
     }
+    let pin = cards::needs_pin(app, session).trim();
+    if !pin.is_empty() {
+        kit::faint(ui, pin);
+    }
     kit::controls(ui, |ui| {
         kit::right(ui, |ui| {
             let empty = written.trim().is_empty();
             let missing = empty.then_some("Write an answer first");
             let button = Button::new("Answer").primary().blocked(blocked.or(missing));
             let mut pressed = ui.add(button).clicked();
-            let field = Field::new(("answer", item.id), "Write another answer").show(ui, written);
+            let field =
+                Field::new(("answer", session, item.id), "Write another answer").show(ui, written);
             pressed |= field.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter));
             if pressed && !empty && blocked.is_none() {
                 answer = Some(written.trim().to_owned());

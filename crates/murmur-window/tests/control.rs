@@ -9,7 +9,7 @@ use eframe::egui::{Key, accesskit::Role};
 use egui_kittest::kittest::Queryable;
 use murmur_core::Popups;
 use murmur_proto::Request;
-use support::{State, data, stage::Stage};
+use support::{State, data, look, stage::Stage};
 
 const SIZE: (f32, f32) = (1120.0, 740.0);
 
@@ -33,7 +33,7 @@ fn is_send(request: &Request) -> bool {
 }
 
 fn write_to_reviewer(stage: &mut Stage, text: &str) {
-    stage.ctrl(Key::K);
+    stage.ctrl(Key::N);
     stage.write("reviewer@desk");
     stage.key(Key::Enter);
     stage.write(text);
@@ -112,7 +112,7 @@ fn a_pin_is_never_written_to_the_preferences() {
 fn a_new_pin_is_typed_twice_and_only_then_set() {
     let mut stage = Stage::new(Some(data::busy()), (1120.0, 2400.0));
     let is_set = |request: &Request| matches!(request, Request::SetPin { .. });
-    stage.ctrl(Key::Num7);
+    stage.ctrl(Key::Num5);
     stage.click("Set a PIN");
     stage.write("4711");
     stage.key(Key::Tab);
@@ -132,10 +132,12 @@ fn a_new_pin_is_typed_twice_and_only_then_set() {
 #[test]
 fn approvals_are_answered_by_key_for_the_marked_message() {
     let mut stage = Stage::new(Some(data::busy()), SIZE);
-    stage.ctrl(Key::Num6);
+    stage.ctrl(Key::Num1);
     assert!(stage.shows("api-refactor@desk"));
     assert!(stage.shows("design-tokens@laptop"), "of another machine");
     stage.key(Key::A);
+    // A key right after a card vanished could be meant for that one.
+    look::wait_until_steady(&mut stage);
     stage.key(Key::D);
     let answers: Vec<_> = stage
         .seen()
@@ -145,8 +147,8 @@ fn approvals_are_answered_by_key_for_the_marked_message() {
             _ => None,
         })
         .collect();
-    assert_eq!(answers, [(901, true), (902, false)]);
-    assert!(stage.shows("Nothing needs your approval"));
+    assert_eq!(answers, [(902, true), (901, false)], "the oldest first");
+    assert!(stage.shows("Nothing waits for you"));
 }
 
 #[test]
@@ -160,17 +162,17 @@ fn a_waiting_message_can_be_answered_on_every_page() {
         stage.seen().into_iter().filter_map(answer).collect()
     };
     for page in [
-        Key::Num1,
-        Key::Num2,
-        Key::Num3,
-        Key::Num4,
-        Key::Num5,
-        Key::Num7,
+        "Agents",
+        "Messages",
+        "Clipboard",
+        "Transfers",
+        "Teams",
+        "Settings",
     ] {
-        stage.ctrl(page);
+        stage.view(page);
         assert!(stage.shows("Not delivered until you answer"), "{page:?}");
     }
-    stage.ctrl(Key::Num1);
+    stage.ctrl(Key::Num2);
     stage.click("Allow");
     assert_eq!(answers(&stage), [(901, true)]);
     // The next one takes its place.
@@ -182,7 +184,7 @@ fn a_waiting_message_can_be_answered_on_every_page() {
 #[test]
 fn a_team_is_made_by_choosing_members_of_any_machine() {
     let mut stage = Stage::new(Some(data::busy()), SIZE);
-    stage.ctrl(Key::Num5);
+    stage.view("Teams");
     stage.click("New team");
     stage.write("night");
     stage.click("API refactor, api-refactor@desk");
@@ -200,6 +202,7 @@ fn a_team_is_made_by_choosing_members_of_any_machine() {
 #[test]
 fn a_machine_is_renamed_and_a_taken_name_is_refused() {
     let mut stage = Stage::new(Some(data::busy()), SIZE);
+    stage.ctrl(Key::Num2);
     stage.click("Rename this machine");
     stage.ctrl(Key::A);
     stage.write("laptop");
@@ -217,7 +220,7 @@ fn a_machine_is_renamed_and_a_taken_name_is_refused() {
 #[test]
 fn removing_an_agent_asks_first() {
     let mut stage = Stage::new(Some(data::busy()), SIZE);
-    stage.ctrl(Key::Num7);
+    stage.ctrl(Key::Num5);
     let is_dismiss = |request: &Request| matches!(request, Request::DismissAgent { .. });
     stage.click("Remove api-refactor@desk from the session");
     stage.key(Key::Enter);
@@ -230,7 +233,7 @@ fn removing_an_agent_asks_first() {
 #[test]
 fn a_change_for_an_offline_machine_is_waiting_until_it_is_back() {
     let mut stage = Stage::new(Some(data::busy()), (1120.0, 2400.0));
-    stage.ctrl(Key::Num7);
+    stage.ctrl(Key::Num5);
     stage.click("Receive policy for release@build-box: Block");
     let role = Role::MenuItemRadio;
     stage.window.get_by_role_and_label(role, "Auto").click();
@@ -267,8 +270,8 @@ fn with_question() -> support::State {
 #[test]
 fn a_question_shows_its_reason_and_takes_an_offered_or_a_written_answer() {
     for written in [false, true] {
-        let mut stage = Stage::new(Some(with_question()), SIZE);
-        stage.ctrl(Key::Num6);
+        let mut stage = Stage::new(Some(with_question()), look::SIZE);
+        stage.ctrl(Key::Num1);
         assert!(stage.shows("Which blue is the brand colour?"));
         assert!(stage.shows("the buttons depend on it"));
         if written {
@@ -304,10 +307,10 @@ fn a_decision_can_carry_a_note() {
         next: "Two more messages follow".into(),
         ..murmur_proto::Reason::default()
     });
-    let mut stage = Stage::new(Some(state), SIZE);
+    let mut stage = look::stage(state, Key::Num2);
     // The reason is there wherever the question is.
     assert!(stage.shows("The tests are red") && stage.shows("Two more messages follow"));
-    stage.ctrl(Key::Num6);
+    stage.ctrl(Key::Num1);
     stage.click("Add a note (optional): why not, or what to do instead");
     stage.write("Wait for me");
     stage.click("Deny");
@@ -327,8 +330,9 @@ fn the_orchestrator_is_shown_and_can_be_changed() {
     let mut state = data::busy();
     state.status.orchestrator = Some("api-refactor@desk".parse().unwrap());
     let mut stage = Stage::new(Some(state), SIZE);
+    stage.ctrl(Key::Num2);
     assert!(stage.shows("Orchestrator"));
-    stage.ctrl(Key::Num7);
+    stage.ctrl(Key::Num5);
     stage.click("Make reviewer@desk the orchestrator");
     let is_change = |request: &Request| matches!(request, Request::SetOrchestrator { agent } if agent.to_string() == "reviewer@desk");
     assert_eq!(count(&stage, is_change), 1);
@@ -357,8 +361,9 @@ fn with_facts() -> State {
 #[test]
 fn versions_subagents_updates_and_restarts_are_within_reach() {
     let mut stage = Stage::new(Some(with_facts()), SIZE);
+    stage.ctrl(Key::Num2);
     assert!(stage.shows("Subagents: 2 Explore"));
-    stage.ctrl(Key::Num7);
+    stage.ctrl(Key::Num5);
     assert!(stage.shows("murmur 0.1.2") && stage.shows("murmur 0.1.1 or older"));
     stage.click("Update every machine");
     stage.click("Restart api-refactor@desk");
@@ -374,8 +379,8 @@ fn versions_subagents_updates_and_restarts_are_within_reach() {
 
 #[test]
 fn faster_sending_is_an_experiment_that_is_off_at_first() {
-    let mut stage = Stage::new(Some(with_facts()), (1120.0, 2800.0));
-    stage.ctrl(Key::Num7);
+    let mut stage = Stage::new(Some(with_facts()), (1120.0, 3400.0));
+    stage.ctrl(Key::Num5);
     assert!(stage.shows(murmur_proto::FAST_SENDING));
     let is_set = |request: &Request| matches!(request, Request::SetFastSending { enabled: true });
     stage.click("Standard");
@@ -386,8 +391,8 @@ fn faster_sending_is_an_experiment_that_is_off_at_first() {
 
 #[test]
 fn notifications_are_chosen_in_the_settings() {
-    let mut stage = Stage::new(Some(with_facts()), (1120.0, 2400.0));
-    stage.ctrl(Key::Num7);
+    let mut stage = Stage::new(Some(with_facts()), (1120.0, 3000.0));
+    stage.ctrl(Key::Num5);
     assert!(stage.shows(Popups::Simple.about()));
     stage.click("With buttons");
     let is_set = |request: &Request| matches!(request, Request::SetPopups { popups } if *popups == Popups::Buttons);

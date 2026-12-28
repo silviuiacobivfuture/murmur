@@ -12,14 +12,14 @@ use egui_kittest::kittest::Queryable;
 use support::{data, stage::Stage};
 
 const SIZE: (f32, f32) = (1120.0, 740.0);
-const VIEWS: [(Key, &str); 7] = [
-    (Key::Num1, "Overview"),
-    (Key::Num2, "Conversations"),
-    (Key::Num3, "Clipboard"),
-    (Key::Num4, "Transfers"),
-    (Key::Num5, "Teams"),
-    (Key::Num6, "Approvals"),
-    (Key::Num7, "Settings"),
+const VIEWS: [&str; 7] = [
+    "Home",
+    "Agents",
+    "Teams",
+    "Messages",
+    "Clipboard",
+    "Transfers",
+    "Settings",
 ];
 
 fn busy() -> Stage {
@@ -35,8 +35,15 @@ fn every_view_opens_by_key_at_every_size_with_and_without_data() {
     for size in [SIZE, (460.0, 620.0), (320.0, 240.0), (2560.0, 1440.0)] {
         for state in [data::busy(), data::empty()] {
             let mut stage = Stage::new(Some(state), size);
-            for (key, name) in VIEWS {
-                stage.ctrl(key);
+            for name in VIEWS {
+                if size.1 < 300.0 {
+                    // Too low for the switch between two views below the title.
+                    stage.ctrl(Key::K);
+                    stage.write(name);
+                    stage.key(Key::Enter);
+                } else {
+                    stage.view(name);
+                }
                 assert!(stage.shows(name), "{name} at {size:?}");
             }
         }
@@ -64,7 +71,7 @@ fn help_opens_and_escape_closes_it_before_the_window() {
 #[test]
 fn closing_with_unsent_text_asks_first() {
     let mut stage = busy();
-    stage.ctrl(Key::Num2);
+    stage.ctrl(Key::Num3);
     stage.write("Half a thought");
     stage.key(Key::Escape);
     stage.window.key_press(Key::Escape);
@@ -81,7 +88,7 @@ fn the_key_that_opens_a_dialog_does_nothing_in_it() {
     button.focus();
     stage.settle();
     stage.key(Key::Enter);
-    assert!(stage.shows("Overview"));
+    assert!(stage.shows("Waiting for you"));
     stage.write("frontend@laptop");
     stage.key(Key::Enter);
     assert!(stage.shows("Write to Frontend: settings page"));
@@ -93,13 +100,14 @@ fn the_window_connects_by_itself_once_the_daemon_runs() {
     assert!(stage.shows("daemon.not_running"));
     assert!(stage.shows("murmur service start"));
     stage.daemon = Some(support::Fake::start(stage.socket(), data::busy()));
-    stage.wait_for("api-refactor@desk");
+    stage.wait_for("Waiting for you");
     assert!(!stage.shows("daemon.not_running"));
 }
 
 #[test]
 fn a_change_in_the_session_appears_by_itself() {
     let mut stage = busy();
+    stage.ctrl(Key::Num2);
     stage.daemon.as_ref().unwrap().change(|state| {
         state.status.machines[0].agents[0].activity = "Writing the migration".into();
     });
@@ -135,6 +143,7 @@ fn drop_files(stage: &mut Stage, at: eframe::egui::Pos2) {
 #[test]
 fn files_dropped_on_an_agent_are_attached_for_it() {
     let mut stage = busy();
+    stage.ctrl(Key::Num2);
     let agent = stage
         .window
         .get_all_by_label_contains("Code reviewer, reviewer@desk")
@@ -166,7 +175,7 @@ fn files_dropped_elsewhere_ask_who_gets_them() {
 #[test]
 fn the_clipboard_search_finds_old_items_and_copies() {
     let mut stage = busy();
-    stage.ctrl(Key::Num3);
+    stage.ctrl(Key::Num4);
     stage.ctrl(Key::F);
     stage.write("journalctl");
     stage.settle();
@@ -195,7 +204,7 @@ fn thousands_of_items_stay_quick() {
     }
     assert!(state.history.len() > 18_000);
     let mut stage = Stage::new(Some(state), SIZE);
-    for key in [Key::Num2, Key::Num3] {
+    for key in [Key::Num3, Key::Num4] {
         stage.ctrl(key);
         let start = std::time::Instant::now();
         for _ in 0..20 {

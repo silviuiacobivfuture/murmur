@@ -1,8 +1,7 @@
 //! The rows of the first screen, each of which leads to a place in a session.
 
 use eframe::egui::{
-    Align, CornerRadius, Frame, Id, Label, Layout, Margin, RichText, Stroke, Ui, Vec2,
-    text::LayoutJob,
+    Align, CornerRadius, Frame, Id, Label, Layout, Margin, RichText, Stroke, Ui, text::LayoutJob,
 };
 use murmur_core::Recipient;
 use murmur_proto::{Event, InboxItem, SessionInfo, Waiting};
@@ -294,10 +293,7 @@ fn session(app: &App, ui: &mut Ui, session: &SessionInfo, several: bool) -> bool
                         ui.add(Label::new(mark).truncate());
                     }
                 });
-                ui.add_sized(
-                    Vec2::new(ui.available_width(), tall),
-                    Label::new(facts).wrap().halign(Align::Min),
-                );
+                ui.add(Label::new(facts).wrap());
             });
         });
     })

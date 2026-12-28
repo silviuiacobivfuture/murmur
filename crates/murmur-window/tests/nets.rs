@@ -21,7 +21,7 @@ fn a_change_needs_the_session_password() {
     let mut state = data::busy();
     state.status.net = Some("home".parse().unwrap());
     let mut stage = Stage::new(Some(state), (1120.0, 3000.0));
-    stage.ctrl(Key::Num7);
+    stage.ctrl(Key::Num5);
     stage.settle();
     assert!(stage.shows("Active here") && stage.shows("Session"));
     let net = "home".parse().unwrap();

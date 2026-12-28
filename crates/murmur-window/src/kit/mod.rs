@@ -3,6 +3,7 @@
 mod button;
 mod field;
 mod menu;
+mod offer;
 mod row;
 
 use eframe::egui::{
@@ -17,6 +18,7 @@ pub use button::{Button, icon_button, icon_button_if};
 pub(crate) use button::{HOVERED, PRESSED};
 pub use field::{Field, segmented};
 pub use menu::{choice, menu};
+pub use offer::{Area, Offer, Select};
 pub use row::{Row, row};
 
 pub fn text(ui: &mut Ui, text: impl Into<String>, font: FontId, tone: Option<Tone>) -> Response {
@@ -116,7 +118,8 @@ pub fn guest_badge(ui: &mut Ui, name: &str) -> Response {
     badge_in(ui, crate::icons::USER, name, color, p.tint(color))
 }
 
-fn badge_in(ui: &mut Ui, glyph: &str, word: &str, color: Color32, fill: Color32) -> Response {
+/// The same in any colour.
+pub fn badge_in(ui: &mut Ui, glyph: &str, word: &str, color: Color32, fill: Color32) -> Response {
     let painter = ui.painter();
     let icon = painter.layout_no_wrap(glyph.into(), theme::icon(theme::ICON_SMALL), color);
     let word = painter.layout_no_wrap(word.into(), theme::medium(theme::SMALL), color);
@@ -136,10 +139,16 @@ fn badge_in(ui: &mut Ui, glyph: &str, word: &str, color: Color32, fill: Color32)
 }
 
 pub fn card<R>(ui: &mut Ui, contents: impl FnOnce(&mut Ui) -> R) -> R {
+    let line = Palette::of(ui).line;
+    card_in(ui, Stroke::new(1.0, line), contents)
+}
+
+/// A card with an edge of its own.
+pub fn card_in<R>(ui: &mut Ui, edge: Stroke, contents: impl FnOnce(&mut Ui) -> R) -> R {
     let p = Palette::of(ui);
     Frame::new()
         .fill(p.card)
-        .stroke(Stroke::new(1.0, p.line))
+        .stroke(edge)
         .corner_radius(CornerRadius::same(10))
         .inner_margin(Margin::same(14))
         .show(ui, |ui| {
