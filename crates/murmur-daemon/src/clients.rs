@@ -8,7 +8,7 @@ use murmur_proto::{Activity, Failure, Reply, Request, SessionInfo};
 use tokio::sync::{OwnedSemaphorePermit, broadcast::error::RecvError};
 
 use crate::{
-    DaemonError, fleet,
+    DaemonError, dialogs, fleet,
     guard::{self, Unlocked},
     handover::{Handed, next_request, wait, write},
     house::{House, Room, instance},
@@ -19,6 +19,9 @@ use crate::{
 pub(crate) struct Visitor {
     lines: Lines<Stream>,
     unlocked: Unlocked,
+    /// It showed the pass of this machine's page, whichever session it is with
+    /// now. What the Human accepts there counts for both sides of a role.
+    is_page: bool,
     /// It said which session it means.
     chose: bool,
     /// Its place among those served at once.
@@ -30,6 +33,7 @@ impl Visitor {
         Self {
             lines: Lines::new(stream),
             unlocked: Unlocked::No,
+            is_page: false,
             chose: false,
             _place: place,
         }
@@ -105,7 +109,15 @@ async fn serve(
                 let waited = fleet::wait(hub, lines, launcher).await;
                 waited.map(|()| None)
             }
+            Request::OpenDialog {
+                claude_session,
+                key,
+                ask,
+            } => dialogs::open(&house, hub, lines, &claude_session, key, ask)
+                .await
+                .map(|()| None),
             Request::Unlock { pin } => {
+                visitor.is_page |= house.first().hub.web.issued(&pin);
                 let reply = match guard::unlock_client(hub, &house.first().hub, pin).await {
                     Ok(shown) => {
                         visitor.unlocked = shown;
@@ -120,7 +132,7 @@ async fn serve(
             }
             request => {
                 let result = match guard::check(hub, &visitor.unlocked, &request) {
-                    Ok(()) => handle(&house, &room, request).await,
+                    Ok(()) => handle(&house, &room, request, visitor.is_page).await,
                     Err(error) => Err(error),
                 };
                 let (reply, after) = match result {

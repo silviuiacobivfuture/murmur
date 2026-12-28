@@ -75,6 +75,18 @@ fn entry(item: &Item, max: usize, me: &Identity) -> String {
             return format!("{sent}: you answered the Human\n{}\n", shown.text);
         }
         Event::Order { .. } => return String::new(),
+        // Between the Human, their machines, and Claude Code itself.
+        Event::Main { .. }
+        | Event::SessionHome { .. }
+        | Event::RoleAsked { .. }
+        | Event::RoleAnswered { .. }
+        | Event::RoleClosed { .. }
+        | Event::OrchestratorWait { .. }
+        | Event::Phone { .. }
+        | Event::PhonePass { .. }
+        | Event::Dialog(_)
+        | Event::DialogAnswer { .. }
+        | Event::DialogClosed { .. } => return String::new(),
         // Each message already shows whether it was delivered.
         Event::Progress { .. } | Event::Decision { .. } | Event::Reason { .. } => {
             return String::new();

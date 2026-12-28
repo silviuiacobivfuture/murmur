@@ -1,3 +1,7 @@
+mod dialog;
+mod role;
+mod work;
+
 use std::{fmt, path::PathBuf};
 
 use murmur_client::ClientError;
@@ -9,6 +13,7 @@ use murmur_store::StoreError;
 use murmur_tailnet::TailnetError;
 use murmur_web::WebError;
 
+pub use self::{dialog::DialogError, role::RoleError, work::WorkError};
 use crate::{ClipboardError, InvitationError};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -32,6 +37,9 @@ pub enum DaemonError {
     Web(WebError),
     Clipboard(ClipboardError),
     Invitation(InvitationError),
+    Role(RoleError),
+    Dialog(DialogError),
+    Work(WorkError),
     /// A problem with one machine, if its name is known.
     About(Option<Label>, Box<Self>),
     /// The clocks of this machine and another one are too far apart, or this
@@ -98,7 +106,10 @@ wrap!(
     Client(ClientError),
     Web(WebError),
     Clipboard(ClipboardError),
-    Invitation(InvitationError)
+    Invitation(InvitationError),
+    Role(RoleError),
+    Dialog(DialogError),
+    Work(WorkError)
 );
 
 impl From<std::io::Error> for DaemonError {

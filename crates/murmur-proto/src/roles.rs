@@ -1,0 +1,168 @@
+//! Which machine and which agent has a part that only one can have: the main
+//! machine, a session's home, and the orchestrator.
+
+use murmur_core::{Address, Label};
+use serde::{Deserialize, Serialize};
+
+use crate::{EntryId, Failure, Secret};
+
+/// A request to move a role ends by itself after this long.
+pub const ROLE_REQUEST_MILLIS: u64 = 10 * 60 * 1000;
+/// The longest handover to a new orchestrator.
+pub const MAX_HANDOVER: usize = 16 * 1024;
+
+/// A phone that is paired with a Human's main machine, whatever it is called.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+pub struct PhoneId(pub [u8; 16]);
+
+/// What moves from one machine to another only if the Human accepts it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Role {
+    /// Serves the page for all of the Human's sessions.
+    Main,
+    /// The usual place for the orchestrator of one session.
+    Home,
+}
+
+/// How a request to move a role ended.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum RoleEnd {
+    /// The new holder has it and says so.
+    Done,
+    /// Both sides accepted, but the new holder did not report in.
+    Failed,
+    Expired,
+    /// Cancelled, or one of the two machines went away.
+    Withdrawn,
+    /// The role moved in another way.
+    Overtaken,
+}
+
+/// A request to move a role that waits for the Human.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RoleRequest {
+    pub id: EntryId,
+    pub role: Role,
+    /// The machine where it was asked for.
+    pub from: Label,
+    pub holder: Label,
+    pub to: Label,
+    /// In Unix milliseconds.
+    pub at: u64,
+    pub holder_accepted: bool,
+    pub receiver_accepted: bool,
+    /// This machine is one of the two and has not accepted yet. What the Human
+    /// accepts in its window or terminal counts for this side only.
+    pub is_side: bool,
+    /// This machine serves the page, so accepting there counts for both sides.
+    pub is_page: bool,
+}
+
+/// How the main machine or a session's home is doing.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Holding {
+    /// This machine cannot tell, for example because its own network is down.
+    #[default]
+    Unknown,
+    Here,
+    /// Not reachable, but not for long enough to be replaced.
+    Missing,
+    /// `Holder::standing_in` does its work.
+    Replaced,
+    /// It is back and waits before it asks for the role.
+    Returning,
+    /// The Human accepted that the role moves, and it is on its way.
+    Moving,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Holder {
+    pub machine: Label,
+    /// Whether the Human chose it, rather than murmur by its rule.
+    pub is_chosen: bool,
+    #[serde(default)]
+    pub state: Holding,
+    #[serde(default)]
+    pub standing_in: Option<Label>,
+}
+
+/// How the orchestrator is doing. `Status::orchestrator` names the agent.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "state", rename_all = "snake_case")]
+pub enum Leading {
+    /// Nobody led this session yet, or this version does not say.
+    #[default]
+    None,
+    Here,
+    /// The Human has to decide.
+    Away {
+        /// Who led, under the last known name.
+        agent: Address,
+        /// In Unix milliseconds.
+        since: u64,
+        /// Whether murmur can start it again.
+        restartable: bool,
+        /// Why the last attempt to start a new one failed.
+        #[serde(default)]
+        failure: Option<Failure>,
+    },
+    /// As `Away`, but the Human wants to wait.
+    Waiting {
+        agent: Address,
+    },
+    Starting {
+        machine: Label,
+    },
+}
+
+/// Who has which role, as this machine sees it.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Roles {
+    pub main: Option<Holder>,
+    /// Where the page is now, also if another machine serves it.
+    pub page_url: Option<String>,
+    /// The machines that stand in for the main one, first choice first.
+    pub order: Vec<Label>,
+    pub home: Option<Holder>,
+    pub leading: Leading,
+}
+
+/// What a machine tells the Human's other ones about its part in the roles.
+/// Fields may be added at any time.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct RoleFacts {
+    /// Where its page is, or would be if it served one.
+    pub page_url: Option<String>,
+    /// Its page is on, with the sessions and not only a signpost.
+    pub serving: bool,
+    /// Its page can start. A main machine without this is replaced.
+    pub able: bool,
+    /// The Human allowed on this machine that others make it start a Claude.
+    pub start_allowed: bool,
+    pub start: Option<Start>,
+    /// An orchestrator started here asks for permissions in murmur.
+    pub asks_permission: bool,
+}
+
+/// The last attempt to start an orchestrator on a machine.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Start {
+    /// Since when, in Unix milliseconds.
+    Running(u64),
+    Failed(Failure),
+}
+
+/// Lets a phone in once, on another machine than the one it is paired with.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Pass {
+    pub machine: Label,
+    /// The address of the page there.
+    pub url: String,
+    pub code: Secret,
+}

@@ -31,6 +31,7 @@ async fn a_new_machine_finds_joins_and_needs_the_password_once() {
     let nothing = Request::History {
         before: None,
         limit: 1,
+        with: None,
     };
     assert_eq!(b.code(nothing).await, "session.none");
     let weak = Request::CreateSession {
@@ -133,6 +134,7 @@ async fn a_message_wakes_a_waiting_agent_on_another_machine() {
             let history = Request::History {
                 before: None,
                 limit: 50,
+                with: None,
             };
             let history = items(a.ask(history).await.unwrap());
             let item = history.iter().find(|item| item.id == messages[0].id);
@@ -189,6 +191,7 @@ async fn files_arrive_intact_and_can_be_saved() {
             let history = Request::History {
                 before: None,
                 limit: 10,
+                with: None,
             };
             for item in items(b.ask(history).await.unwrap()) {
                 if let Event::ClipFiles(files) = item.event {
@@ -238,6 +241,7 @@ async fn a_third_machine_learns_everything_from_whoever_is_online() {
     let history = Request::History {
         before: None,
         limit: 50,
+        with: None,
     };
     let history = items(c.ask(history).await.unwrap());
     assert!(

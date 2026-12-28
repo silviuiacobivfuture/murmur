@@ -6,19 +6,27 @@
 mod common;
 
 mod clipboard;
+mod contract;
 mod daemons;
+mod dialogs;
 mod files;
 mod fleet;
 mod humans;
+mod inbox;
+mod main_role;
 // Its stand-in for Tailscale is a shell script.
 #[cfg(unix)]
 mod nets;
+mod phones;
 mod removal;
 mod secrets;
 mod sessions;
 mod setup;
+mod start;
 mod steering;
 mod storage;
+mod takeover;
 mod teams;
 #[cfg(unix)]
 mod unread;
+mod work;

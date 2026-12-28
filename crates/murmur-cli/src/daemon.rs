@@ -97,7 +97,14 @@ impl Daemon {
         before: Option<Timestamp>,
         limit: u16,
     ) -> Result<Vec<Item>, CliError> {
-        match self.send(&Request::History { before, limit }).await? {
+        match self
+            .send(&Request::History {
+                before,
+                limit,
+                with: None,
+            })
+            .await?
+        {
             Reply::Items { items } => Ok(items),
             _ => Err(CliError::UnexpectedReply),
         }

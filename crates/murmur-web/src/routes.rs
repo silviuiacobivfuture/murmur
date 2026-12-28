@@ -26,6 +26,7 @@ use crate::{
     phones::{Paired, Phones},
     pictures,
     respond::{self, Response},
+    roles,
     squeeze::squeeze,
     upload::Uploads,
     visits::Visits,
@@ -99,6 +100,7 @@ impl Context {
                 "/api/item" => history::whole(daemon, parts.uri.query()).await,
                 "/api/storage" => owner::storage(daemon).await,
                 "/api/nets" => owner::nets(daemon).await,
+                "/api/inbox" => roles::inbox(daemon).await,
                 "/api/events" => {
                     let hub = self.hubs.of(daemon).await?;
                     live::open(&hub, &self.phones, paired)
@@ -124,7 +126,7 @@ impl Context {
         }
         require(&parts.headers, JSON)?;
         let limit = match path {
-            "/api/send" => MAX_MESSAGE,
+            "/api/send" | "/api/dialog" => MAX_MESSAGE,
             _ => MAX_BODY,
         };
         let body = read(body, limit).await?;
@@ -173,6 +175,17 @@ impl Context {
             "/api/name" => owners.forward::<people::NameHuman>(daemon, body).await,
             "/api/exclude" => owners.forward::<people::RemoveHuman>(daemon, body).await,
             "/api/accept" => people::accept(owners, daemon, body, paired).await,
+            "/api/dialog" => api::forward::<roles::AnswerDialog>(daemon, body).await,
+            "/api/read" => api::forward::<roles::MarkRead>(daemon, body).await,
+            "/api/work" => roles::work(daemon, body).await,
+            "/api/block" => roles::block(daemon, body).await,
+            "/api/wait" => api::forward::<roles::Wait>(daemon, body).await,
+            "/api/start" => owners.forward::<roles::Start>(daemon, body).await,
+            "/api/allow" => owners.forward::<roles::AllowStart>(daemon, body).await,
+            "/api/role" => owners.forward::<roles::AskRole>(daemon, body).await,
+            "/api/answer" => roles::answer_role(owners, daemon, body).await,
+            "/api/cancel" => owners.forward::<roles::CancelRole>(daemon, body).await,
+            "/api/order" => owners.forward::<roles::SetOrder>(daemon, body).await,
             _ => Err(WebError::NotOffered),
         }
     }
@@ -239,7 +252,7 @@ fn session_of(path: &str) -> (Option<String>, String) {
 
 /// Checked before the body is read.
 fn is_known(path: &str) -> bool {
-    const CHANGES: [&str; 30] = [
+    const CHANGES: [&str; 41] = [
         "decide",
         "policy",
         "team",
@@ -270,6 +283,17 @@ fn is_known(path: &str) -> bool {
         "name",
         "exclude",
         "accept",
+        "dialog",
+        "read",
+        "work",
+        "block",
+        "wait",
+        "start",
+        "allow",
+        "role",
+        "answer",
+        "cancel",
+        "order",
     ];
     let name = path.strip_prefix("/api/");
     name.is_some_and(|name| CHANGES.contains(&name))

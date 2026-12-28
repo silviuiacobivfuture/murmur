@@ -102,7 +102,20 @@ impl Engine {
             | Event::NetAllowed { machine, .. } => shown_if(same(machine)),
             // The other nets are nobody else's business.
             Event::NetNamed { net, .. } => shown_if(self.session_net() == Some(&net)),
-            Event::ClipText(_) | Event::ClipFiles(_) | Event::Question(_) => Sight::Hidden,
+            Event::ClipText(_)
+            | Event::ClipFiles(_)
+            | Event::Question(_)
+            | Event::Main { .. }
+            | Event::SessionHome { .. }
+            | Event::RoleAsked { .. }
+            | Event::RoleAnswered { .. }
+            | Event::RoleClosed { .. }
+            | Event::OrchestratorWait { .. }
+            | Event::Phone { .. }
+            | Event::PhonePass { .. }
+            | Event::Dialog(_)
+            | Event::DialogAnswer { .. }
+            | Event::DialogClosed { .. } => Sight::Hidden,
             Event::MachineJoined { .. }
             | Event::MachineRemoved { .. }
             | Event::MachineRenamed { .. }

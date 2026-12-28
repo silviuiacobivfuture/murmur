@@ -14,7 +14,7 @@ use std::{
 };
 
 use murmur_client::{Client, ClientError};
-use murmur_daemon::{Config, DaemonError, Network, Updater, run};
+use murmur_daemon::{Config, DaemonError, Network, Timing, Updater, run};
 use murmur_proto::{Item, Reply, Request, Secret, Status};
 use murmur_tailnet::Client as Tailscale;
 use tempfile::TempDir;
@@ -38,12 +38,23 @@ pub struct Machine {
     pub updates: Arc<AtomicU32>,
     /// Tells which net this is, if the test is about nets.
     tailscale: Option<Tailscale>,
+    /// Tests that wait for the daemon to act by itself make this shorter.
+    pub timing: Timing,
     running: Option<Running>,
 }
 
 impl Machine {
     pub async fn start(addresses: &Addresses) -> Self {
         Self::begin(addresses, |_| None).await
+    }
+
+    /// As `start`, but with other waiting times.
+    pub async fn start_timed(addresses: &Addresses, timing: Timing) -> Self {
+        let mut machine = Self::start(addresses).await;
+        machine.stop().await;
+        machine.timing = timing;
+        machine.resume().await;
+        machine
     }
 
     /// `install` puts a stand-in for the Tailscale client in the folder.
@@ -61,6 +72,7 @@ impl Machine {
             folder,
             addresses: addresses.clone(),
             updates: Arc::default(),
+            timing: Timing::default(),
             running: None,
         };
         machine.resume().await;
@@ -92,6 +104,7 @@ impl Machine {
                 None => Network::Fixed(self.addresses.clone()),
             },
             updater: Some(updater),
+            timing: self.timing,
         };
         let task = tokio::spawn(run(config, async {
             let _ = stopped.await;

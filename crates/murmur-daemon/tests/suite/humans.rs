@@ -46,6 +46,7 @@ async fn texts(machine: &Machine) -> Vec<String> {
     let history = Request::History {
         before: None,
         limit: 100,
+        with: None,
     };
     let text = |event| match event {
         Event::ClipText(text) => Some(text),
@@ -165,6 +166,7 @@ async fn each_human_approves_what_reaches_their_agents() {
     let history = Request::History {
         before: None,
         limit: 10,
+        with: None,
     };
     let all = items(c.ask(history).await.unwrap());
     let sent = all.iter().find(|item| item.id == messages[0].id).unwrap();

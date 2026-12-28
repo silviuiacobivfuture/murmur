@@ -2,15 +2,15 @@
 
 use murmur_core::Popups;
 use murmur_net::NetError;
-use murmur_proto::{AgentStatus, Failure, HumanInfo, MachineInfo, Status};
+use murmur_proto::{AgentStatus, Failure, HumanInfo, MachineInfo, Roles, Status};
 
 use crate::{
     DaemonError, clipboard, guard,
     house::House,
     hub::{Active, Hub, is_removed, lock},
-    invite, nets,
+    invite, main_role, nets,
     shared::{self, MAX_AHEAD, POPUPS},
-    upkeep,
+    start, takeover, upkeep,
 };
 
 pub(crate) fn status(house: &House, hub: &Hub) -> Result<Status, DaemonError> {
@@ -37,6 +37,9 @@ pub(crate) fn status(house: &House, hub: &Hub) -> Result<Status, DaemonError> {
         humans: Vec::new(),
         invitations: Vec::new(),
         paste: clipboard::info(house),
+        roles: Roles::default(),
+        role_requests: Vec::new(),
+        dialogs: Vec::new(),
     };
     if !hub.has_session() {
         return Ok(status);
@@ -92,6 +95,10 @@ pub(crate) fn status(house: &House, hub: &Hub) -> Result<Status, DaemonError> {
         status.teams = engine.teams();
         status.approvals = engine.approvals();
         status.questions = engine.questions();
+        status.dialogs = engine.dialogs();
+        status.role_requests = takeover::requests(house, hub, active);
+        status.roles = main_role::roles(house, hub, active);
+        status.roles.leading = start::leading(house, hub, active);
         let own = engine.human_of(engine.id());
         let humans = engine.humans().into_iter();
         status.humans = humans

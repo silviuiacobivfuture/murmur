@@ -9,13 +9,14 @@ use std::{
 
 use murmur_client::{ClientError, Lines, Stream};
 use murmur_core::{Address, Label, MachineId};
-use murmur_proto::{Facts, Failure, Order, Reply, Request, Update};
+use murmur_proto::{Facts, Failure, Order, Reply, Request, RoleFacts, Update};
 use tokio::sync::watch;
 
 use crate::{
     DaemonError,
     handover::write,
     hub::{Hub, lock, now},
+    inbox, start, work,
 };
 
 /// Starts `murmur update` on this machine, outside the daemon, which it will
@@ -44,6 +45,11 @@ pub(crate) struct Fleet {
     /// Changes with every session of this machine, so that those who look at
     /// one of them learn what waits in the others.
     pub(crate) changes: watch::Sender<u64>,
+    /// This machine's part in the roles. `main_role` and `start` keep it up to
+    /// date, each its own fields.
+    pub(crate) roles: Mutex<RoleFacts>,
+    pub(crate) starts: start::State,
+    pub(crate) work: work::State,
 }
 
 impl Fleet {
@@ -81,6 +87,8 @@ impl Fleet {
             subagents: engine.subagents(),
             restartable: engine.agents_where(is_waiting),
             policy: Some(engine.machine_policy()),
+            roles: Some(lock(&self.roles).clone()),
+            read: inbox::read(engine),
         }
     }
 
@@ -182,6 +190,7 @@ pub(crate) fn carry_out(hub: &Hub) {
             Order::Update => update_this(hub),
             Order::Restart(agent) if age < RESTART_WITHIN_MILLIS => restart_here(hub, &agent),
             Order::Restart(_) => {}
+            Order::Start { folder, replaces } => start::ordered(hub, folder, replaces, age),
         }
     }
 }

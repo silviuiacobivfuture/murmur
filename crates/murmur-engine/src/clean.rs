@@ -32,15 +32,18 @@ impl Engine {
         self.transact(now, |engine| {
             engine.expire_overdue(now)?;
             let short_of = engine.disk_short_of();
-            let messages = &engine.messages;
+            let (messages, dialogs) = (&engine.messages, &engine.dialogs);
             let excess = engine
                 .history
-                .excess(engine.retention, short_of, now, |id| messages.is_open(id));
+                .excess(engine.retention, short_of, now, |id| {
+                    messages.is_open(id) || dialogs.is_open(id)
+                });
             for id in &excess {
                 let gone = engine.history.forget(*id);
                 let gone = gone.into_iter().map(|id| (id.author, id.sequence));
                 engine.pending.shorten.extend(gone);
                 engine.messages.forget(*id);
+                engine.dialogs.forget(*id);
             }
             Ok(!excess.is_empty())
         })

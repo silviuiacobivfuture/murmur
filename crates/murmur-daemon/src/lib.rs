@@ -1,8 +1,11 @@
 //! The background service: links to other machines and the local API.
 
+mod agents;
 mod clients;
 mod clipboard;
 mod dial;
+mod dialogs;
+mod dispatch;
 mod door;
 mod error;
 mod exchange;
@@ -15,11 +18,15 @@ mod hold;
 mod host;
 mod house;
 mod hub;
+mod inbox;
 mod invite;
 mod join;
 mod link;
+mod main_role;
 mod nets;
 mod network;
+mod permission;
+mod phones;
 mod preview;
 mod profile;
 mod relay;
@@ -27,13 +34,18 @@ mod requests;
 mod serve;
 mod shared;
 mod slots;
+mod start;
 mod status;
+mod takeover;
+mod timing;
 mod upkeep;
 mod web;
+mod work;
 
 pub use clipboard::ClipboardError;
-pub use error::DaemonError;
+pub use error::{DaemonError, DialogError, RoleError, WorkError};
 pub use fleet::Updater;
 pub use invite::InvitationError;
 pub use network::{Network, PORT};
 pub use serve::{Config, run};
+pub use timing::Timing;

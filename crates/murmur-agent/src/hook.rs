@@ -14,7 +14,7 @@ use crate::{
     frame,
     identity::identify,
     instances::{self, Note},
-    overview, typed, wait,
+    overview, permission, question, typed, wait,
 };
 
 const LIMIT: Duration = Duration::from_secs(2);
@@ -35,6 +35,12 @@ pub enum HookEvent {
     SessionEnd,
     SubagentStart,
     SubagentStop,
+    /// Claude Code shows a question with choices.
+    Question,
+    /// Such a question was answered, wherever that was.
+    Answered,
+    /// Claude Code asks whether it may use a tool.
+    Permission,
 }
 
 impl FromStr for HookEvent {
@@ -51,6 +57,9 @@ impl FromStr for HookEvent {
             "session-end" => Self::SessionEnd,
             "subagent-start" => Self::SubagentStart,
             "subagent-stop" => Self::SubagentStop,
+            "question" => Self::Question,
+            "answered" => Self::Answered,
+            "permission" => Self::Permission,
             _ => return Err(()),
         })
     }
@@ -69,6 +78,10 @@ pub(crate) struct Input {
     last_assistant_message: Option<String>,
     agent_id: String,
     agent_type: String,
+    pub(crate) tool_name: String,
+    pub(crate) tool_input: serde_json::Value,
+    pub(crate) tool_response: serde_json::Value,
+    pub(crate) transcript_path: Option<String>,
 }
 
 impl Input {
@@ -149,6 +162,9 @@ pub async fn handle_hook(event: HookEvent, input: &[u8], context: &Context) -> O
             };
             report(request, context).await
         }
+        HookEvent::Question => question::ask(&input, context).await,
+        HookEvent::Answered => question::answered(&input, context).await,
+        HookEvent::Permission => permission::ask(&input, context).await,
         HookEvent::Wait => Ok(wait::wait(&input, context).await),
         HookEvent::SessionEnd => {
             if !matches!(input.reason.as_str(), "clear" | "resume") {

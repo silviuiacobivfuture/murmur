@@ -173,16 +173,16 @@ Asked on 2026-12-26.
 
 | # | Request | State | Notes |
 |---|---|---|---|
-| 129 | Claude's interactive questions, answered in murmur: several choices, notes, and an answer of one's own | Not started | |
-| 130 | A better layout for working across sessions, above all on phones | Not started | |
+| 129 | Claude's interactive questions, answered in murmur: several choices, notes, and an answer of one's own | In progress | The types and the way of an answer are there, see Dialogs in ARCHITECTURE.md |
+| 130 | A better layout for working across sessions, above all on phones | In progress | The first screen will be an inbox of all sessions |
 | 131 | The page can be installed as an app (PWA) | Not started | |
 | 132 | Push notifications on desktops and phones (VAPID) | Not started | |
 | 133 | A cookbook with examples in the README | Not started | |
-| 134 | Instructions for the window and the page. Only one machine of each Human, the main one, serves the page, however many sessions there are | Not started | |
-| 135 | A consistent look: better controls, past messages and tool calls that open, files, and every alignment fixed | Not started | |
-| 136 | Each session has its own orchestrator | Not started | 62 is the start of it |
+| 134 | Instructions for the window and the page. Only one machine of each Human, the main one, serves the page, however many sessions there are | In progress | The rules are in ARCHITECTURE.md under Roles |
+| 135 | A consistent look: better controls, past messages and tool calls that open, files, and every alignment fixed | In progress | |
+| 136 | Each session has its own orchestrator | In progress | 62 is the start of it. Another agent no longer takes the role by itself |
 | 137 | A master orchestrator on the main machine, between the Human and the orchestrators and agents of all sessions | Not started | |
-| 138 | What happens when a machine drops out, comes back, or the main machine is gone, with a list of the properties of each concept | Not started | |
+| 138 | What happens when a machine drops out, comes back, or the main machine is gone, with a list of the properties of each concept | In progress | The properties and cases are listed in ARCHITECTURE.md under Roles |
 | 139 | Try out and finish sessions that Humans share | Not started | Built as 99 to 108, not yet tried by two real people |
 | 140 | murmur notices a new version by itself and asks whether to install it | Not started | Today only `murmur update --check` looks for one. Nothing is installed without a yes |
 

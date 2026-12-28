@@ -140,6 +140,10 @@ fn slug(text: &str) -> Option<String> {
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub(crate) struct Agents {
     pub(crate) machine_policy: Option<Policy>,
+    /// The name of an orchestrator that was removed here, and its Claude
+    /// session, which alone may have it again.
+    #[serde(default)]
+    pub(crate) reserved: Option<(Label, String)>,
     by_session: BTreeMap<String, Agent>,
 }
 
@@ -293,9 +297,12 @@ impl Agents {
     }
 
     fn taken(&self, name: &Label, session: &str) -> bool {
-        self.by_session
-            .iter()
-            .any(|(other, agent)| other != session && agent.name == *name)
+        let is_reserved = |(held, by): &(Label, String)| held == name && by != session;
+        self.reserved.as_ref().is_some_and(is_reserved)
+            || self
+                .by_session
+                .iter()
+                .any(|(other, agent)| other != session && agent.name == *name)
     }
 
     /// Adds a number if another agent has the name.

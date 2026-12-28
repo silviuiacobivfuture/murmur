@@ -8,12 +8,15 @@ use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use crate::{AgentInfo, HumanId};
 
 /// Raised only for changes that older versions cannot read.
-pub const PROTOCOL: u16 = 3;
+pub const PROTOCOL: u16 = 4;
 /// The first protocol with `PeerMessage::Facts`.
 pub const FACTS_PROTOCOL: u16 = 2;
 /// The first protocol that knows of invited Humans. A session that has any is
 /// closed to older versions, since they would show everyone everything.
 pub const GUESTS_PROTOCOL: u16 = 3;
+/// The first protocol where a stream begins with a `PeerAsk`. Before that it
+/// begins with a `FileRequest`.
+pub const WORK_PROTOCOL: u16 = 4;
 /// The oldest protocol this version still speaks.
 pub const OLDEST_PROTOCOL: u16 = 1;
 
@@ -126,7 +129,33 @@ pub enum PeerMessage {
     Facts(String),
 }
 
-/// First message on a stream that asks for a file. The answer is a `FileAnswer`
+/// First message on a stream that asks for something, from `WORK_PROTOCOL` on.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub enum PeerAsk {
+    File(FileRequest),
+    /// `PeerWork` as JSON. Answered by one `WorkAnswer`.
+    Work(String),
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub enum WorkAnswer {
+    /// `PeerWorkReply` as JSON.
+    Given(String),
+    Refused(WorkRefusal),
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum WorkRefusal {
+    /// There is no such agent, it is not enabled, or it is none of the asker's
+    /// business. These look the same from outside.
+    Unknown,
+    /// The session has no PIN, which reading from another machine requires.
+    PinNeeded,
+    /// Too many are asking at once.
+    Busy,
+}
+
+/// Asks for a file. Before `WORK_PROTOCOL` it is the first message on its stream. The answer is a `FileAnswer`
 /// followed by the contents from `offset`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct FileRequest {

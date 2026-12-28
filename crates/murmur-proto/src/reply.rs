@@ -1,13 +1,14 @@
 //! The daemon's answers to local clients.
 
-use std::{collections::BTreeMap, fmt, net::SocketAddr, path::PathBuf};
+use std::{fmt, net::SocketAddr, path::PathBuf};
 
 use murmur_core::{Address, Diagnostic, Label, MachineId, Popups, Resolved, Timestamp};
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    Delivery, EntryId, Event, HumanInfo, InvitationInfo, Nets, PasteInfo, Pasted, Picture, Reason,
-    Secret, SessionInfo, Storage, Transfer, Visit,
+    BlockText, Delivery, DialogReply, EntryId, Event, Facts, HumanInfo, InboxItem, InvitationInfo,
+    Nets, Pass, PasteInfo, Pasted, Picture, Reason, RoleRequest, Roles, Secret, SessionInfo,
+    Storage, Transfer, Visit, WorkPage,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -69,6 +70,26 @@ pub enum Reply {
     Preview {
         picture: Option<Picture>,
     },
+    /// Answers `OpenDialog` once it is over. `None` if it was not answered in
+    /// murmur.
+    DialogAnswered {
+        answer: Option<DialogReply>,
+    },
+    /// Answers `Handover`. Empty if this Claude is not to lead.
+    Handover {
+        text: String,
+    },
+    /// Answers `PhonePasses`: one for each machine that may stand in.
+    Passes {
+        passes: Vec<Pass>,
+    },
+    Inbox {
+        items: Vec<InboxItem>,
+        /// There are more than fit.
+        more: bool,
+    },
+    Work(WorkPage),
+    Block(BlockText),
     Failed(Failure),
 }
 
@@ -122,6 +143,16 @@ pub struct Status {
     /// A paste of files on this machine that has not ended.
     #[serde(default)]
     pub paste: Option<PasteInfo>,
+    /// Who has which role.
+    #[serde(default)]
+    pub roles: Roles,
+    /// Requests to move a role that wait for the Human.
+    #[serde(default)]
+    pub role_requests: Vec<RoleRequest>,
+    /// What Claude Code asks on any of the Human's machines, oldest first. Apart
+    /// from `questions`, because programs of older versions cannot read these.
+    #[serde(default)]
+    pub dialogs: Vec<Item>,
 }
 
 /// Something a screen may want to react to.
@@ -184,43 +215,6 @@ pub struct MachineInfo {
     /// Belongs to another Human, who alone decides about it.
     #[serde(default)]
     pub is_foreign: bool,
-}
-
-/// What a machine tells about itself. Fields may be added at any time.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(default)]
-pub struct Facts {
-    /// The version of murmur that runs there.
-    pub version: String,
-    pub update: Option<Update>,
-    /// Running subagents of each agent, oldest first.
-    pub subagents: BTreeMap<Label, Vec<Subagent>>,
-    /// Agents that were started with `murmur claude`, so murmur can restart
-    /// them.
-    pub restartable: Vec<Label>,
-    /// The receive policy for agents without their own. `None` for a machine
-    /// that never said, which means 0.1.6 or older.
-    pub policy: Option<Resolved>,
-}
-
-/// An update that was asked for from any machine.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum Update {
-    Running,
-    /// The newest version is installed already.
-    Current,
-    Failed(Failure),
-}
-
-/// An agent that a Claude instance started for a part of its work.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Subagent {
-    pub id: String,
-    /// Such as "Explore".
-    pub kind: String,
-    /// In Unix milliseconds.
-    pub since: u64,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

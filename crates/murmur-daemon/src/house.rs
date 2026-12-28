@@ -18,15 +18,15 @@ use tokio::{
 };
 
 use crate::{
-    DaemonError,
+    DaemonError, Timing,
     clipboard::Pastes,
-    dial,
+    dial, dialogs,
     fleet::Fleet,
     hub::{Hub, Net, lock, now},
-    nets,
+    inbox, main_role, nets,
     profile::Profile,
     serve::Config,
-    upkeep, web,
+    start, takeover, upkeep, web,
 };
 
 /// Where all sessions but the first are kept, one folder for each.
@@ -53,6 +53,9 @@ pub(crate) struct House {
     /// Held while entering another session, so that two attempts cannot mix.
     entering: AsyncMutex<()>,
     pub(crate) pastes: Pastes,
+    pub(crate) timing: Timing,
+    pub(crate) main_role: main_role::State,
+    pub(crate) dialogs: dialogs::State,
     /// The network changed, so everything on it must be opened again.
     pub(crate) reopen: Notify,
     tasks: Mutex<JoinSet<()>>,
@@ -80,6 +83,9 @@ impl House {
             rooms: Mutex::default(),
             entering: AsyncMutex::default(),
             pastes: Pastes::open(Profile::open(&config.folder)?),
+            timing: config.timing,
+            main_role: main_role::State::default(),
+            dialogs: dialogs::State::default(),
             reopen: Notify::new(),
             tasks: Mutex::default(),
         });
@@ -91,6 +97,10 @@ impl House {
             }
         }
         upkeep::apply_sending(&house)?;
+        house.spawn(main_role::run(house.clone()));
+        house.spawn(takeover::run(house.clone()));
+        house.spawn(start::run(house.clone()));
+        house.spawn(dialogs::run(house.clone()));
         Ok(house)
     }
 
@@ -231,7 +241,7 @@ impl House {
                     is_shown: std::ptr::eq(Arc::as_ptr(hub), current),
                     machines: engine.machines().len(),
                     online: links + 1,
-                    waiting: engine.approvals().len() + engine.questions().len(),
+                    waiting: inbox::waiting(self, hub, active),
                     agents: agents.collect(),
                 })
             });
@@ -331,7 +341,11 @@ pub(crate) fn instance(request: &Request) -> Option<&str> {
         | Request::Subagent { claude_session, .. }
         | Request::Launched { claude_session, .. }
         | Request::Receive { claude_session }
-        | Request::Wait { claude_session } => Some(claude_session),
+        | Request::Wait { claude_session }
+        | Request::Handover { claude_session }
+        | Request::OpenDialog { claude_session, .. }
+        | Request::DialogDone { claude_session, .. }
+        | Request::Transcript { claude_session, .. } => Some(claude_session),
         _ => None,
     }
 }

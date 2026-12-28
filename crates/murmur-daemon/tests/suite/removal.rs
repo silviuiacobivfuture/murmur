@@ -8,7 +8,8 @@ use crate::common::{
 };
 use murmur_pair::Verifier;
 use murmur_proto::{
-    Activity, Event, FileAnswer, FileRequest, Greeting, PeerMessage, Reply, Request, Status,
+    Activity, Event, FileAnswer, FileRequest, Greeting, PeerAsk, PeerMessage, Reply, Request,
+    Status,
 };
 use tokio::time::{Instant, timeout, timeout_at};
 
@@ -77,6 +78,7 @@ async fn a_removed_machine_is_cut_off_whatever_it_does() {
     let history = Request::History {
         before: None,
         limit: 50,
+        with: None,
     };
     let shared = items(a.ask(history).await.unwrap());
     let hash = shared.iter().find_map(|item| match &item.event {
@@ -104,7 +106,7 @@ async fn a_removed_machine_is_cut_off_whatever_it_does() {
             hash: hash.unwrap(),
             offset: 0,
         };
-        let bytes = murmur_proto::encode(&request).unwrap();
+        let bytes = murmur_proto::encode(&PeerAsk::File(request)).unwrap();
         murmur_net::write_frame(&mut send, &bytes).await.ok()?;
         hear::<FileAnswer>(&mut receive).await.ok()
     };

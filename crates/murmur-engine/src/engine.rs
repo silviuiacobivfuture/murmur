@@ -9,9 +9,9 @@ use murmur_store::{Shown, Store};
 use serde::de::DeserializeOwned;
 
 use crate::{
-    EngineError, Retention, agents::Agents, history::History, log::Pending, log::id_of,
-    members::Members, messages::Messages, nets::Nets, people::Names, steer::Chosen, teams::Teams,
-    time::Time,
+    EngineError, Retention, agents::Agents, dialogs::Dialogs, history::History, log::Pending,
+    log::id_of, members::Members, messages::Messages, nets::Nets, people::Names, phones::Phones,
+    roles::Roles, steer::Chosen, teams::Teams, time::Time,
 };
 
 pub(crate) const AGENTS: &str = "agents";
@@ -41,6 +41,9 @@ pub struct Engine {
     pub(crate) nets: Nets,
     pub(crate) names: Names,
     pub(crate) orchestrator: Option<Chosen>,
+    pub(crate) roles: Roles,
+    pub(crate) phones: Phones,
+    pub(crate) dialogs: Dialogs,
     pub(crate) remote_agents: BTreeMap<MachineId, Vec<AgentInfo>>,
     pub(crate) messages: Messages,
     pub(crate) history: History,
@@ -82,6 +85,9 @@ impl Engine {
             nets: Nets::default(),
             names: Names::default(),
             orchestrator: None,
+            roles: Roles::default(),
+            phones: Phones::default(),
+            dialogs: Dialogs::default(),
             remote_agents: BTreeMap::new(),
             messages: Messages::default(),
             history: History::default(),
@@ -233,8 +239,8 @@ impl Engine {
             return None;
         }
         let event = decode(&shown.entry.body).ok()?;
-        // It is shown with its message.
-        if matches!(event, Event::Reason { .. }) {
+        // The one is shown with its message, the other is of use to nobody.
+        if matches!(event, Event::Reason { .. } | Event::PhonePass { .. }) {
             return None;
         }
         Some(Item {

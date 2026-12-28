@@ -36,6 +36,8 @@ pub enum EngineError {
     HumanNameTaken(Label),
     TooManyHumans,
     UnknownHuman(Label),
+    /// This version knows of it, but cannot do it yet.
+    Unfinished,
     Internal,
 }
 
@@ -81,6 +83,7 @@ impl fmt::Display for EngineError {
             }
             Self::UnknownHuman(name) => write!(f, "nobody called {name} was invited here"),
             Self::TooManyHumans => f.write_str("there are too many Humans in this session"),
+            Self::Unfinished => f.write_str("this version of murmur cannot do that yet"),
             Self::Internal => f.write_str("murmur could not encode an event"),
         }
     }
@@ -116,6 +119,7 @@ impl Diagnostic for EngineError {
             Self::HumanNameTaken(_) => "human.name_taken",
             Self::TooManyHumans => "human.too_many",
             Self::UnknownHuman(_) => "human.unknown",
+            Self::Unfinished => "murmur.unfinished",
             Self::Internal => "engine.internal",
         }
     }
@@ -149,6 +153,7 @@ impl Diagnostic for EngineError {
             Self::HumanNameTaken(_) => "names must differ, so that you can tell people apart",
             Self::TooManyHumans => "the limit is 64",
             Self::UnknownHuman(_) => "they never joined, or have another name by now",
+            Self::Unfinished => "it is being built",
             Self::Internal => "this is a bug in murmur",
         }
         .into()
@@ -184,6 +189,7 @@ impl Diagnostic for EngineError {
             Self::HumanNameTaken(_) => "choose another name",
             Self::UnknownHuman(_) => "run `murmur humans` to see who is in the session",
             Self::TooManyHumans => "create another session for the others",
+            Self::Unfinished => "run `murmur update`",
             Self::Internal => "please report it with the output of `murmur doctor`",
         }
         .into()

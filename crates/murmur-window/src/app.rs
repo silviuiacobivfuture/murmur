@@ -5,7 +5,6 @@ use std::{collections::HashMap, path::PathBuf, time::Duration};
 use eframe::egui::{self, Id, Pos2, Ui};
 use murmur_core::Recipient;
 use murmur_proto::Failure;
-use serde::{Deserialize, Serialize};
 
 use crate::{
     Options, WindowError,
@@ -24,53 +23,7 @@ use crate::{
     views::{clipboard::Clips, conversations::Talk},
 };
 
-#[derive(Clone, Copy, Default, PartialEq, Eq, Debug, Serialize, Deserialize)]
-pub enum View {
-    #[default]
-    Overview,
-    Conversations,
-    Clipboard,
-    Transfers,
-    Teams,
-    Approvals,
-    Settings,
-}
-
-impl View {
-    pub const ALL: [Self; 7] = [
-        Self::Overview,
-        Self::Conversations,
-        Self::Clipboard,
-        Self::Transfers,
-        Self::Teams,
-        Self::Approvals,
-        Self::Settings,
-    ];
-
-    pub fn name(self) -> &'static str {
-        match self {
-            Self::Overview => "Overview",
-            Self::Conversations => "Conversations",
-            Self::Clipboard => "Clipboard",
-            Self::Transfers => "Transfers",
-            Self::Teams => "Teams",
-            Self::Approvals => "Approvals",
-            Self::Settings => "Settings",
-        }
-    }
-
-    pub fn icon(self) -> &'static str {
-        match self {
-            Self::Overview => icons::SQUARES_FOUR,
-            Self::Conversations => icons::CHAT_TEXT,
-            Self::Clipboard => icons::CLIPBOARD_TEXT,
-            Self::Transfers => icons::ARROWS_DOWN_UP,
-            Self::Teams => icons::USERS_THREE,
-            Self::Approvals => icons::SHIELD_CHECK,
-            Self::Settings => icons::GEAR,
-        }
-    }
-}
+pub use crate::view::View;
 
 /// Files being dragged over the window.
 #[derive(Default)]

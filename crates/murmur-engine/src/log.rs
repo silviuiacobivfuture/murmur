@@ -15,6 +15,7 @@ use crate::{
     agents::Agents,
     engine::{AGENTS, RETENTION},
     history::MIN_SHORT_AGE,
+    kinds::{is_lasting, is_request},
     privacy::is_withheld,
     time::after,
 };
@@ -355,40 +356,4 @@ pub(crate) fn id_of(entry: &Entry) -> EntryId {
         author: entry.author,
         sequence: entry.sequence,
     }
-}
-
-/// Whether an event shapes the session for good. The body of any other is
-/// deleted when it is old.
-fn is_lasting(event: &Event) -> bool {
-    match event {
-        Event::MachineJoined { .. }
-        | Event::MachineRemoved { .. }
-        | Event::MachineRenamed { .. }
-        | Event::TeamChanged { .. }
-        | Event::PolicySet { .. }
-        | Event::AgentDismissed { .. }
-        | Event::NetNamed { .. }
-        | Event::NetAllowed { .. }
-        | Event::SessionMoved { .. }
-        | Event::MachineOf { .. }
-        | Event::HumanNamed { .. }
-        | Event::Orchestrator { .. } => true,
-        Event::Message(_)
-        | Event::Progress { .. }
-        | Event::Decision { .. }
-        | Event::ClipText(_)
-        | Event::ClipFiles(_)
-        | Event::Answer(_)
-        | Event::Reason { .. }
-        | Event::Question(_)
-        | Event::Order { .. } => false,
-    }
-}
-
-/// Whether an event asks one machine to do something.
-fn is_request(event: &Event) -> bool {
-    matches!(
-        event,
-        Event::PolicySet { .. } | Event::AgentDismissed { .. } | Event::Order { .. }
-    )
 }

@@ -7,7 +7,7 @@ use murmur_engine::{Draft, Engine};
 use murmur_proto::{Activity, Invitation, Reply, Request};
 
 use crate::{
-    DaemonError, InvitationError, clipboard, files, find, fleet, guard,
+    DaemonError, InvitationError, agents, clipboard, dispatch, files, find, fleet, guard,
     handover::{self, Handed},
     house::{House, Room},
     hub::now,
@@ -36,6 +36,7 @@ pub(crate) async fn handle(
     house: &House,
     room: &Arc<Room>,
     request: Request,
+    is_page: bool,
 ) -> Result<(Reply, After), DaemonError> {
     let Room { hub, net, .. } = &**room;
     let reply = match request {
@@ -156,15 +157,7 @@ pub(crate) async fn handle(
             folder,
             switch: _,
         } => {
-            let before = house.room_with(&claude_session);
-            let address = hub.update(|engine| {
-                engine.enable_agent(&claude_session, name, title.as_deref(), &folder, now())
-            })?;
-            // The Human moved it here. It can be in one session only.
-            if let Some(before) = before.filter(|before| !Arc::ptr_eq(&before.hub, hub)) {
-                let gone = |engine: &mut Engine| engine.disable_agent(&claude_session, now());
-                before.hub.update(gone)?;
-            }
+            let address = agents::enable(house, room, &claude_session, name, title, &folder)?;
             Reply::Enabled { address }
         }
         Request::DisableAgent { claude_session } => {
@@ -332,11 +325,17 @@ pub(crate) async fn handle(
         Request::Preview { hash, side } => Reply::Preview {
             picture: preview::make(hub, &hash, side).await?,
         },
-        Request::History { before, limit } => {
+        Request::History {
+            before,
+            limit,
+            with,
+        } => {
             let limit = usize::from(limit.min(MAX_HISTORY));
-            Reply::Items {
-                items: hub.with(|active| active.engine.history(before, limit))?,
-            }
+            let items = hub.with(|active| match &with {
+                Some(agent) => active.engine.history_with(agent, before, limit),
+                None => active.engine.history(before, limit),
+            });
+            Reply::Items { items: items? }
         }
         Request::Storage => Reply::Storage(upkeep::storage(hub)?),
         Request::SetLimits { limits } => {
@@ -365,12 +364,29 @@ pub(crate) async fn handle(
             web::revoke(&*web::home(house, hub)?, &phone)?;
             Reply::Done
         }
+        request @ (Request::AskRole { .. }
+        | Request::AnswerRole { .. }
+        | Request::CancelRole { .. }
+        | Request::SetMainOrder { .. }
+        | Request::StartOrchestrator { .. }
+        | Request::WaitForOrchestrator
+        | Request::AllowStart { .. }
+        | Request::Handover { .. }
+        | Request::PhonePasses { .. }
+        | Request::DialogDone { .. }
+        | Request::AnswerDialog { .. }
+        | Request::Inbox
+        | Request::MarkRead { .. }
+        | Request::Transcript { .. }
+        | Request::Work(_)
+        | Request::Block(_)) => dispatch::handle(house, hub, request, is_page).await?,
         // Handled by `clients`, since they use the connection themselves.
         Request::Select { .. }
         | Request::Subscribe
         | Request::Received
         | Request::Wait { .. }
         | Request::Launch { .. }
+        | Request::OpenDialog { .. }
         | Request::Unlock { .. } => Reply::Done,
     };
     Ok((reply, After::Nothing))

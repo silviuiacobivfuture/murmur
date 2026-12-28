@@ -75,6 +75,9 @@ pub fn empty() -> Status {
         humans: Vec::new(),
         invitations: Vec::new(),
         paste: None,
+        roles: murmur_proto::Roles::default(),
+        role_requests: Vec::new(),
+        dialogs: Vec::new(),
     }
 }
 
@@ -165,7 +168,7 @@ pub fn file(hash: u8, name: &str) -> Attachment {
 pub fn daemon(status: Status, items: Vec<Item>) -> impl FnMut(&Request) -> Reply + Send {
     move |request| match request {
         Request::Status => Reply::Status(status.clone()),
-        Request::History { before, limit } => Reply::Items {
+        Request::History { before, limit, .. } => Reply::Items {
             items: items
                 .iter()
                 .filter(|item| before.is_none_or(|before| item.timestamp < before))

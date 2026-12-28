@@ -123,6 +123,183 @@ The Human decides with the reason in view, from any machine and interface.
 - **Orchestrator.** One agent leads the work: the first that joins, until the Human
   chooses another. The latest choice wins everywhere. It gives no extra rights.
 
+## Roles
+
+*In progress: these sections up to "The work of an agent" describe what is being
+built. Until a part is there, asking for it answers `murmur.unfinished`.*
+
+Some things can be done by only one machine or agent at a time.
+
+| Concept | What it is | Who changes it | Where it is kept |
+|---|---|---|---|
+| Human | name, machines, a PIN in each session | themselves; the owner can remove guests | log; the PIN goes only between their own machines |
+| Machine | a key for each session, name, version | its Human; the owner can remove it | log; its present state in `Facts` |
+| Main machine | the only one that serves the page, and who stands in for it | its Human | `Event::Main` |
+| Session | ID, name, owner, net, password | owner | log, `session.json` |
+| Session's home | the usual place for a new orchestrator; one of the owner's machines, not always the main one | owner | `Event::SessionHome` |
+| Agent | name, folder, policy, state | its Human | its machine; live list to the others |
+| Orchestrator | the one agent that leads a session | owner | `Event::Orchestrator` |
+| Team | members | owner; guests for their own agents | log |
+| Phone | ID, name, a cookie for each machine | its Human | ID and removal in the log; the hash of a cookie only on the machine that gave it |
+| Guest | another Human | themselves | their machines have a role only among their own |
+
+The window (`murmur ui`) is local and stays on every machine. "The page" is what
+the main machine serves, and it starts it by itself. `murmur web disable` means
+that no machine serves one. All entries about roles, phones and dialogs are hidden
+from other Humans, in both directions.
+
+**Who is main.** The latest choice of the Human. Without one: the machine with the
+page on, else the founder, else the lowest key. Behind it comes the order the
+Human chose, then all others by key. Only machines whose `Facts::roles` say that
+they can serve are considered, so one with murmur 0.2.1 is never main.
+
+| Main machine | Becomes | When | The Human sees |
+|---|---|---|---|
+| Here | Moving | a takeover was accepted | "Moving to laptop" |
+| Moving | signpost | the new one is chosen | "laptop is the main machine" |
+| Here | Missing | others cannot reach it | nothing yet |
+| Missing | Replaced | it stays away for 2 minutes | a notification, and a banner everywhere |
+| Replaced | Returning | it is back | nothing |
+| Returning | asks for the role | it stayed for 5 minutes | the request, once |
+
+A machine that served the page before keeps a **signpost** at its address. It
+shows no session, only where the page is now, and lets paired phones through.
+
+**A session's home** goes the same way. While it is away, the main machine stands
+in if it is the owner's and in the session, else the owner's next one. If it
+leaves, the founder is home again, or the owner's machine with the lowest key.
+
+**Orchestrator.** The first agent of a session becomes it, once. After that only
+the Human chooses. If it is gone, no other agent follows, and none gets its name.
+
+| Orchestrator | Becomes | When |
+|---|---|---|
+| Here | Away | it ended, was removed, or its machine is away for 2 minutes |
+| Away | Here | it is back. The question disappears |
+| Away | Waiting | the Human waits |
+| Away, Waiting | Starting | the Human starts it again, or a new one on any machine that allows that |
+| Away, Waiting | Here | the Human chooses another agent |
+| Starting | Here | the new one reports in, and gets a handover |
+| Starting | Away | 90 seconds of silence. The reason is shown |
+
+That it is away is not an event. Every screen works it out, so an answer removes
+the question everywhere.
+
+**Starting one** (`Order::Start`) names a folder and the choice it replaces, and
+never a command or text. The machine must have been allowed to do this once,
+locally. The folder must be one where an agent of this session worked, or murmur's
+own. The handover is at most 16 KiB, comes from the log of that machine, and marks
+what agents wrote. The old conversation stays where it was.
+
+A master orchestrator, which leads the orchestrators of all sessions, comes later.
+It will run only on the main machine, and pause when that is unclear.
+
+## When machines come and go
+
+| Case | Result |
+|---|---|
+| A machine sleeps or restarts | Waiting times use its steady clock and begin again, so it takes over nothing at once |
+| Its own network is down | It judges nobody |
+| The network splits | Each side may have a page. That does no harm, since every action is an entry in the log. Once healed, the first in the order keeps it and the other stops. Nobody is asked, since the first never gave it up |
+| Two choices during a split | The latest counts |
+| Clocks are wrong | No waiting time compares the clocks of two machines. A choice is signed later than the one it replaces |
+| The main machine leaves | The next one in the order serves, and murmur asks for a new choice |
+| The last machine | is main and home |
+| The main machine is not in a session | Its page cannot show that one. Machines that are in it say so |
+
+`Timing` holds all waiting times, so that tests can shorten them.
+
+## Takeovers
+
+The main machine and a session's home move only if the Human accepts it by hand,
+whatever the receive policy says. Agents could ask as well, so **asking never
+counts as accepting**, also not when the holder gives a role away.
+
+1. `AskRole` writes `RoleAsked` with the role, its holder and the receiver. All
+   machines must be connected. Both show the request, with a colour of its own.
+2. The Human accepts it **on both**, in the window or a terminal. One answer on
+   the page or a phone counts for both, so a phone is always enough.
+3. The holder judges. It writes the choice, and closes the request with
+   `RoleClosed` once the receiver reports in. After 60 seconds of silence it
+   failed, and nothing moved.
+
+| Ends as | When |
+|---|---|
+| Withdrawn | either side refused, it was cancelled, or a machine went away |
+| Expired | 10 minutes passed on the holder's steady clock |
+| Overtaken | the role moved in another way |
+
+- **Whose answer counts.** The holder's and the receiver's, each signed by that
+  machine and for its own side. For an answer from the page, the holder checks
+  that the machine that signed it serves the page.
+- **What the page is.** The daemon knows it from the pass that it gave to its
+  page. A request cannot claim it.
+- **PIN.** Needed to ask, accept and cancel, and not to refuse. Nothing inside
+  Claude Code may accept.
+- **One at a time** for each role. A holder that is away cannot be asked; the 2
+  minutes above apply.
+
+## Phones on several machines
+
+A cookie works only on the machine that gave it, or a stolen machine could use it
+elsewhere. While a phone has the page open, it gets one pass for each machine that
+may stand in. The code of a pass is only on the phone and its hash in the log
+(`PhonePass`). It works once, on one machine. Removing a phone is final and wins
+over everything.
+
+If the main machine dies while the page is open, the page offers the way to the
+stand-in. If a phone opens the saved address of a dead machine, the browser shows
+its own error, which murmur cannot change.
+
+## Dialogs
+
+What Claude Code itself asks: questions with choices, and for an orchestrator that
+murmur started, whether it may use a tool. Both are an `Ask` in the same
+mechanism.
+
+    hook -- OpenDialog, waits --> daemon -- Dialog --> all machines of the Human
+    hook <-- DialogAnswered ----- daemon <-- DialogAnswer -- the first one to answer
+                                  daemon -- DialogClosed --> all of them
+
+- The question also shows in the terminal, and the first answer counts. If that
+  was the terminal, others see only that it was answered there, not how.
+- The asking machine decides which answer was first, and `DialogClosed` names it.
+- It is closed as cancelled when the hook goes away: the turn, the Claude or its
+  terminal ended. After a restart of the daemon, a hook has a minute to come back
+  with its key.
+- Every question needs an answer. A dialog that is too large stays in the
+  terminal, since it is never cut.
+- A permission is for one use, and denied after 10 minutes. If its details are
+  cut, that is said. Allowing needs the PIN, denying does not.
+- Screens show a dialog at once, and notify after 10 seconds. `Status::dialogs` is
+  apart from the questions of `ask_human`, since older programs cannot read these.
+- Nothing is kept waiting for Claudes that are not enabled: their hook ends at
+  once.
+
+## Inbox
+
+`Request::Inbox` lists what waits in **all** sessions of a machine, and every item
+names its session, so it can be answered without changing to that one. Answers
+count until they were read. What was read is told to the Human's other machines in
+`Facts::read`.
+
+## The work of an agent
+
+What an agent did is read from Claude Code's transcript, on the machine where it
+runs and only while somebody looks. murmur keeps no copy.
+
+- Protocol 4 lets a machine ask another for it, on a stream like those for files
+  (`PeerAsk`). The question names an agent and never a path.
+- Only the Human's own machines get an answer, for enabled agents, and only if the
+  session has a PIN. To all others the agent does not exist.
+- A page has at most 100 entries or 256 KiB. Long texts are cut, and
+  `Request::Block` gets the rest. A `Cursor` is a place in one file; if that was
+  replaced, everything is read again.
+- The format is not documented. Records of an unknown kind are counted and never
+  shown, since some hold whole requests.
+- Thinking and the results of tools begin closed. What looks like a password is
+  hidden until it is opened, which cannot catch all of them.
+
 ## Looking after the other machines
 
 - **Facts.** Machines that speak protocol 2 tell each other their version, running

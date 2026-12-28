@@ -4,7 +4,7 @@
 use murmur_core::{Address, Label, MachineId, Recipient};
 use murmur_proto::{EntryId, Event, Item, Question, Sender};
 
-use crate::{Draft, Engine, EngineError, engine::MAX_TEXT, members::Moment};
+use crate::{Draft, Engine, EngineError, Lead, engine::MAX_TEXT, members::Moment};
 
 /// Longest reason, and longest answer to choose from.
 pub(crate) const MAX_REASON: usize = 4 * 1024;
@@ -19,6 +19,17 @@ pub(crate) struct Chosen {
     at: Moment,
     machine: MachineId,
     agent: Label,
+}
+
+impl Chosen {
+    pub(crate) fn lead(&self) -> Lead {
+        let (_, author, sequence) = self.at;
+        Lead {
+            chosen: EntryId { author, sequence },
+            machine: self.machine,
+            agent: self.agent.clone(),
+        }
+    }
 }
 
 /// Cuts a text at a character boundary.
@@ -167,7 +178,8 @@ impl Engine {
     }
 
     /// Follows an agent here that was enabled or has a new name. The first one
-    /// of a session becomes the orchestrator by itself.
+    /// of a session becomes the orchestrator by itself, but only once: when that
+    /// one is gone, the Human decides who follows.
     pub(crate) fn follow_orchestrator(
         &mut self,
         old: Option<&Label>,
@@ -183,9 +195,31 @@ impl Engine {
             .as_ref()
             .is_some_and(|chosen| chosen.machine == own && Some(&chosen.agent) == old);
         let renamed = was_this && old != Some(new);
-        if renamed || self.orchestrator().is_none() {
+        if renamed || self.orchestrator.is_none() {
             self.choose(own, new.clone(), now)?;
         }
         Ok(())
+    }
+
+    fn is_chosen_here(&self, agent: &Label) -> bool {
+        let own = self.id();
+        let chosen = self.orchestrator.as_ref();
+        chosen.is_some_and(|chosen| chosen.machine == own && chosen.agent == *agent)
+    }
+
+    /// Before an agent here is removed. The choice goes by name, so if it leads,
+    /// no other one may get its name while it stays chosen.
+    pub(crate) fn reserve_lead(&mut self, claude_session: &str, name: &Label) {
+        if self.is_chosen_here(name) {
+            self.agents.reserved = Some((name.clone(), claude_session.to_owned()));
+        }
+    }
+
+    /// Frees that name once somebody else was chosen.
+    pub(crate) fn release_lead(&mut self) {
+        let reserved = self.agents.reserved.as_ref();
+        if reserved.is_some_and(|(name, _)| !self.is_chosen_here(name)) {
+            self.agents.reserved = None;
+        }
     }
 }

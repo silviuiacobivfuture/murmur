@@ -85,6 +85,11 @@ impl Unlocked {
         paired: &Paired,
     ) -> Result<(), WebError> {
         let mut client = connect(daemon).await?;
+        // The daemon has to know that this is the page, see `roles`. What the
+        // pass opens ends with the PIN, right or wrong.
+        if let Some(pin) = daemon.pass.clone() {
+            ask(&mut client, &Request::Unlock { pin }, PATIENCE).await?;
+        }
         ask(&mut client, &Request::Unlock { pin }, PATIENCE).await?;
         let open = Open {
             client: AsyncMutex::new(Some(client)),

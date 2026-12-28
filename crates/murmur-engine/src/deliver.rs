@@ -23,6 +23,7 @@ impl Engine {
     ) -> Result<Address, EngineError> {
         self.transact(now, |engine| {
             let old = engine.address(claude_session).ok();
+            engine.release_lead();
             engine
                 .agents
                 .enable(claude_session, name, title, folder, now)?;
@@ -61,6 +62,7 @@ impl Engine {
             for id in engine.open_for(claude_session) {
                 engine.progress(id, Delivery::Rejected, now)?;
             }
+            engine.reserve_lead(claude_session, &name);
             engine.agents.disable(claude_session);
             engine.save_agents()
         })
@@ -97,6 +99,7 @@ impl Engine {
     ) -> Result<(), EngineError> {
         self.transact(now, |engine| {
             let old = engine.address(claude_session)?;
+            engine.release_lead();
             if engine.agents.retitle(claude_session, title)? {
                 engine.save_agents()?;
                 engine.follow_rename(claude_session, Some(old), now)?;

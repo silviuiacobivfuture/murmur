@@ -5,6 +5,7 @@ mod humans;
 mod local;
 mod nets;
 mod network;
+mod roles;
 mod screens;
 mod tailnet;
 mod update;
@@ -44,6 +45,7 @@ pub fn all() -> Vec<Explanation> {
         local::ENTRIES,
         nets::ENTRIES,
         network::ENTRIES,
+        roles::ENTRIES,
         screens::ENTRIES,
         tailnet::ENTRIES,
         update::ENTRIES,

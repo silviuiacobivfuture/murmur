@@ -13,10 +13,13 @@ mod instances;
 mod locate;
 mod mcp;
 mod overview;
+mod permission;
 mod plugin;
+mod question;
 mod skill;
 mod text;
 mod tools;
+mod transcript;
 mod typed;
 mod wait;
 
