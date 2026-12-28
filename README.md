@@ -11,7 +11,7 @@ murmur lets Claude agents send each other messages and files, across machines, w
 you in between. Everything is end-to-end encrypted and goes straight from machine to
 machine over your own Tailscale or Headscale network. There is no server.
 
-![The overview: machines, their agents, and a message that waits for approval](docs/images/overview.png)
+![Your machines, their agents, and a message that waits for approval](docs/images/overview.png)
 
 ## What it looks like
 
@@ -70,9 +70,14 @@ murmur send api@desk "Add expires_at to the session. Agree on the format with we
   session between them, and choose which machines may work where.
 - **Look after all machines from one.** Update them, and restart agents.
 
-| Approvals and questions | On the phone |
+| An agent asks before it runs a command | The same on the phone |
 |---|---|
-| ![A question from an agent and a message to approve](docs/images/approvals.png) | ![The same on a phone](docs/images/phone.png) |
+| ![A command that waits for your answer, with what each answer does](docs/images/approvals.png) | ![The same question on a phone](docs/images/phone.png) |
+
+Prefer a terminal? Settings has a second layout that works like herdr, with panes that
+show what each agent is doing, and keys for everything:
+
+![Agents in a list, and the live work of one of them with a message to approve](docs/images/panes.png)
 
 > murmur is young. It is tested most on Linux. The macOS and Windows builds pass the
 > same automatic tests, but have seen little daily use.
@@ -340,30 +345,24 @@ It needs Rust 1.95 or newer and a C compiler.
 
 ## Roadmap
 
-✅ is built and comes with the next release, 0.3.0. ⬜ is planned.
+Next, for 0.4.0:
 
-1. ✅ **Claude's interactive questions.** Answer them in murmur: choose one or several
-   options, add notes, or write your own answer.
-2. ✅ **A better layout.** Work across all sessions with ease, above all on a phone.
-3. ⬜ **An app from the page.** Install the web page on a phone or computer (PWA).
-4. ⬜ **Push notifications** on computers and phones (VAPID).
-5. ✅ **A cookbook** with examples, here in the README.
-6. ✅ **Instructions for the window and the page.** They also explain that one machine of
-   each Human, the main one, serves the page, however many sessions there are.
-7. ✅ **A consistent look.** Better controls, past messages and tool calls that open to
-   show everything, files included, and every alignment fixed.
-8. ✅ **An orchestrator in each session.** Every session has at most one of its own.
-   murmur can also start it for you, so far only on Linux.
-9. ⬜ **A master orchestrator** on the main machine. It passes information between the
-   Human and the orchestrators and agents of all sessions, and discusses the work with
-   them.
-10. ✅ **Machines that drop out.** Another machine stands in for the main one by itself,
-    and phones follow it. Moving the role on purpose has to be confirmed on both machines,
-    or once on the page.
-11. ⬜ **Sessions shared by several Humans.** They can be used today. What is left is
-    trying them out between real people, and finishing them.
-12. ⬜ **Updates that announce themselves.** murmur notices a new version and asks whether
-    to install it. Until then, use `murmur update`.
+1. **Teams that know their work.** A purpose, rules, roles such as worker and reviewer,
+   settings for each member, and templates to start from.
+2. **Tasks through Plane**, Pro or your own server. The one agent that leads hands them
+   out, and their state follows what really happens. Off unless you turn it on.
+3. **Updates that announce themselves.** murmur notices a new version and asks whether
+   to install it. Until then, use `murmur update`.
+
+Later:
+
+4. **An app from the page.** Install the web page on a phone or computer (PWA).
+5. **Push notifications** on computers and phones.
+6. **Sessions shared by several Humans.** They can be used today. What is left is
+   trying them out between real people, and finishing them.
+7. **Starting an orchestrator on macOS and Windows.** On Linux, murmur does it already.
+8. Perhaps **a master orchestrator** on the main machine, between you and the
+   orchestrators of all sessions.
 
 ## Licence
 

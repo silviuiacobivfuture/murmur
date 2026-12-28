@@ -173,23 +173,23 @@ Asked on 2026-12-26.
 
 | # | Request | State | Notes |
 |---|---|---|---|
-| 129 | Claude's interactive questions, answered in murmur: several choices, notes, and an answer of one's own | In progress | The types and the way of an answer are there, see Dialogs in ARCHITECTURE.md |
-| 130 | A better layout for working across sessions, above all on phones | In progress | The first screen will be an inbox of all sessions |
+| 129 | Claude's interactive questions, answered in murmur: several choices, notes, and an answer of one's own | Done | In window, page and terminal, also for permissions. See Dialogs in ARCHITECTURE.md. Tested with a stand-in for Claude |
+| 130 | A better layout for working across sessions, above all on phones | Done | Home lists what waits in all sessions. In window and page, from 390 to 1920 points wide |
 | 131 | The page can be installed as an app (PWA) | Not started | |
 | 132 | Push notifications on desktops and phones (VAPID) | Not started | Optional. First choice: the page as an app, with a certificate that murmur makes itself, so no domain. Has to be tried on a real iPhone. Only if nothing else works reliably: Novu, switched on by the Human, with the same short text (who and what kind) |
 | 133 | A cookbook with examples in the README | Done | Eight recipes. A test parses every command in them. For 0.3.0 |
 | 134 | Instructions for the window and the page. Only one machine of each Human, the main one, serves the page, however many sessions there are | Done | In the README, and in the guide as `murmur docs main` and `murmur docs screens`. For 0.3.0 |
-| 135 | A consistent look: better controls, past messages and tool calls that open, files, and every alignment fixed | In progress | |
-| 136 | Each session has its own orchestrator | In progress | 62 is the start of it. Another agent no longer takes the role by itself. `murmur agents orchestrator --start` starts a new one, only on Linux. Tested with whole daemons and a stand-in for Claude |
+| 135 | A consistent look: better controls, past messages and tool calls that open, files, and every alignment fixed | Done | Window and page have one design, compared picture by picture |
+| 136 | Each session has its own orchestrator | Done | 62 is the start of it. Another agent no longer takes the role by itself. `murmur agents orchestrator --start` starts a new one, only on Linux. Tested with whole daemons and a stand-in for Claude |
 | 137 | A master orchestrator on the main machine, between the Human and the orchestrators and agents of all sessions | Not started | |
 | 138 | What happens when a machine drops out, comes back, or the main machine is gone, with a list of the properties of each concept | In progress | The properties and cases are listed in ARCHITECTURE.md under Roles. Built, with `murmur main`, `murmur session home` and `murmur requests`, and tested with whole daemons on one computer. Not yet tried between real machines |
 | 139 | Try out and finish sessions that Humans share | Not started | Built as 99 to 108, not yet tried by two real people |
 | 140 | murmur notices a new version by itself and asks whether to install it | Planned | For 0.4.0, decided on 2026-12-28. One question for all machines, in window, page and terminal. Nothing is installed without a yes, and it can be turned off |
 | 141 | On a Mac, setup breaks at the password when the installer starts it | Done | Reported on 2026-12-28. Since 0.2.0 the installer starts setup also when `tailscale` is not on the PATH, as usual on a Mac. Its input is then `/dev/tty`, which the library that reads the keys could not wait for on macOS. `murmur setup` typed by hand always worked. Released in 0.2.2 on 2026-12-28; the test that types a password on a terminal passes on a real Mac |
-| 142 | A herdr mode: a page that looks and works like herdr | In progress | Wanted on 2026-12-28: its layout and flow, with a sidebar, tabs, split panes and its keys. A pane shows an agent's live work and a message box. It is not a terminal and runs no commands |
-| 143 | Setup and status in the terminal: colourful, interactive, and with the concepts explained | In progress | Wanted on 2026-12-28: setup feels plain, and it is easy to forget what is what. Steps with progress, choices with the arrow keys, and a real status screen |
-| 144 | On a Mac, a beautiful floating window that opens with the shortcut and closes with Escape, as in i3 | In progress | Wanted on 2026-12-28. Today it opens with Ctrl+Option+Shift+M as a pane at the right edge and closes with Escape. To do: floating in the middle, without a title bar and with round corners, and a choice between the two places. After the new Home of the window |
-| 145 | Uplift of the whole interface and system: every control, fonts, spacing and layout, stronger keys, and everything quick, in the page, the window, the terminal and the daemon | In progress | Page and daemon first. The window follows with the same design once its floating form and herdr mode are merged |
+| 142 | A herdr mode: a page that looks and works like herdr | Done | As a layout in window and page. A pane shows an agent's live work and a message box. It is not a terminal and runs no commands |
+| 143 | Setup and status in the terminal: colourful, interactive, and with the concepts explained | Done | Steps with progress, choices with the arrow keys, and a status screen |
+| 144 | On a Mac, a beautiful floating window that opens with the shortcut and closes with Escape, as in i3 | Done | Built, as a choice next to the pane at the edge. Drawn and used on Linux, not yet seen on a real Mac |
+| 145 | Uplift of the whole interface and system: every control, fonts, spacing and layout, stronger keys, and everything quick, in the page, the window, the terminal and the daemon | Done | Page, window, terminal and daemon, with measured times |
 | 146 | Teams with a purpose, rules and settings, editable in the window, the page and the command line, also by agents | Planned | Decided on 2026-12-28. Changes of what needs the Human's approval always need that approval by hand |
 | 147 | Trust inside a team, set for each member, with settings that cascade | Planned | Off by default |
 | 148 | Roles in a team, tied to the life of a task | Planned | |
