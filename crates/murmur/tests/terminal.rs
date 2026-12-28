@@ -25,7 +25,7 @@ pid, terminal = pty.fork()
 if pid == 0:
     fcntl.ioctl(0, termios.TIOCSWINSZ, struct.pack("HHHH", 40, 100, 0, 0))
     os.execvp(sys.argv[2], sys.argv[2:])
-seen, rest, end = b"", b"", time.time() + 60
+seen, rest, end, late = b"", b"", time.time() + 60, False
 while time.time() < end:
     if not select.select([terminal], [], [], 1)[0]:
         continue
@@ -43,11 +43,14 @@ while time.time() < end:
             os.write(terminal, names.get(key, key).encode())
             time.sleep(0.05)
 else:
+    late = True
     os.kill(pid, signal.SIGKILL)
 sys.stdout.write(seen.decode("utf-8", "replace"))
 sys.stdout.flush()
 if answers:
     sys.exit("never asked: %s" % answers)
+if late:
+    sys.exit("it still ran after a minute, maybe with a question that has no answer here")
 sys.exit(os.waitstatus_to_exitcode(os.waitpid(pid, 0)[1]))
 "#;
 
@@ -159,18 +162,20 @@ fn setup_can_be_walked_through_with_keys_and_stopped_at_any_time() {
             "{shown}"
         );
     }
-    let (shown, code) = typed(
-        home,
-        setup,
-        "Continue with this network?=y\n\
+    // On a Mac there is always a desktop, so one more thing is offered.
+    let hotkeys = match cfg!(target_os = "macos") {
+        true => "\nSet up hotkeys?=n",
+        false => "",
+    };
+    let answers = "Continue with this network?=y\n\
          What would you like?=<down><down><enter>\n\
          Name of the new session=<enter>\n\
          Machine name=<ctrl-u>tower<enter>\n\
          New session password=correct horse battery<enter>\n\
          Repeat the password=correct horse battery<enter>\n\
          Set a PIN now?=<enter>\n\
-         Add murmur to Claude Code?=n",
-    );
+         Add murmur to Claude Code?=n";
+    let (shown, code) = typed(home, setup, &format!("{answers}{hotkeys}"));
     assert_eq!(code, 0, "{shown}");
     for part in ["Step 5 of 5", "murmur is ready", "Three things to do next"] {
         assert!(shown.contains(part), "{part}: {shown}");
