@@ -376,8 +376,9 @@ goes only when they want to.
 
 The signpost knows paired phones, so it gives passes too. A phone that has a cookie
 on the other machine from before keeps it; both are one device from then on, and
-are removed together. `murmur web pair` works on every machine: it makes a pass
-that pairs a new phone, for 5 minutes.
+are removed together. `murmur web pair` makes a code on the machine with the page. With
+a PIN it works on every other one too: it makes a pass that pairs a new phone, for 5
+minutes. Without a PIN a program there could do that, so it only says where to go.
 
 **Opening the saved address of a machine that is off.** The browser keeps the page
 for a year and opens it without asking, so it can look for the others. That is not

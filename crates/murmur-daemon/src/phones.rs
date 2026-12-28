@@ -5,31 +5,30 @@
 //! on the machine that gave it, whose list (`murmur_web::Phones`) has the same
 //! IDs.
 
+mod book;
+
 use std::{
     collections::{BTreeSet, HashMap},
-    sync::{Arc, Mutex, OnceLock, Weak},
+    sync::{Arc, Mutex},
     time::{Duration, Instant},
 };
 
 use murmur_core::{Label, MachineId};
-use murmur_engine::{Engine, KnownPass};
+use murmur_engine::Engine;
 use murmur_proto::{Device, Pass, PhoneId, Reply, Secret};
-use murmur_web::{
-    Book, Found, Given as GivenBy, Ticket, WebError, hash_of, mark_of, new_code, seal_of,
-};
+use murmur_web::{Given as GivenBy, WebError, hash_of, mark_of, new_code, seal_of};
 use tokio::task::block_in_place;
 
+pub(crate) use self::book::Known;
 use crate::{
-    DaemonError,
+    DaemonError, RoleError,
     house::House,
     hub::{Hub, lock, now},
     main_role::{holder, may_serve},
     profile::random,
-    shared, web,
+    web,
 };
 
-/// Passes that were used on this machine, by their hash.
-const USED: &str = "passes_used";
 /// A pass is as good as a paired phone, so a forgotten one must end.
 const PASS_MILLIS: u64 = 90 * DAY_MILLIS;
 /// A phone gets a new one in time, whenever its page is open.
@@ -154,7 +153,8 @@ pub(crate) fn passes(
 }
 
 /// Makes a code that pairs a new phone with the machine that serves the page,
-/// from any other one. `None` if none can be reached.
+/// from any other one. `None` if none can be reached. Needs a PIN, or a program on
+/// any machine could let in a phone, and `good` would not take the code either.
 pub(crate) fn pair_there(house: &House, hub: &Hub) -> Result<Option<Reply>, DaemonError> {
     let Some(there) = holder(house) else {
         return Ok(None);
@@ -163,6 +163,10 @@ pub(crate) fn pair_there(house: &House, hub: &Hub) -> Result<Option<Reply>, Daem
     let Some(url) = facts.and_then(|facts| facts.page_url) else {
         return Ok(None);
     };
+    if !web::has_pin(hub)? {
+        let name = hub.machine_name(there).ok_or(DaemonError::PageOff)?;
+        return Err(RoleError::PairElsewhere(name).into());
+    }
     let (code, hash) = new_code(true)?;
     let phone = PhoneId(random()?);
     hub.update(|engine| engine.give_pass(phone, there, hash, true, now()))?;
@@ -312,100 +316,4 @@ fn tend(house: &House, hub: &Hub) -> Result<(), DaemonError> {
         })?;
     }
     Ok(())
-}
-
-/// What the page asks about phones, answered from the log of its session.
-pub(crate) struct Known(pub(crate) Arc<OnceLock<Weak<Hub>>>);
-
-impl Known {
-    fn with<T>(
-        &self,
-        action: impl FnOnce(&Hub) -> Result<T, DaemonError>,
-    ) -> Result<T, DaemonError> {
-        let hub = self.0.get().and_then(Weak::upgrade);
-        action(&*hub.ok_or(DaemonError::NoSession)?)
-    }
-}
-
-fn used(engine: &Engine) -> Result<Vec<[u8; 32]>, DaemonError> {
-    let stored = shared::load::<Vec<[u8; 32]>>(engine, USED)?;
-    Ok(stored.map_or_else(Vec::new, |(_, used)| used))
-}
-
-/// The pass, if it still lets its phone in.
-fn good(engine: &Engine, hash: &[u8; 32]) -> Result<Option<KnownPass>, DaemonError> {
-    let Some(pass) = engine.find_pass(hash) else {
-        return Ok(None);
-    };
-    let limit = match pass.pairs {
-        true => PAIR_MILLIS,
-        false => PASS_MILLIS,
-    };
-    let is_good = age(pass.since).is_some_and(|age| age < limit)
-        && engine.is_newest_pass(hash)
-        && !used(engine)?.contains(hash);
-    Ok(is_good.then_some(pass))
-}
-
-impl Book for Known {
-    fn redeem(&self, hash: [u8; 32], pairs: bool) -> Result<Option<Ticket>, String> {
-        let redeemed = self.with(|hub| {
-            // One at a time, since this holds the engine.
-            hub.with(|active| {
-                let engine = &active.engine;
-                let found = good(engine, &hash)?;
-                let Some(pass) = found.filter(|pass| pass.pairs == pairs) else {
-                    return Ok(None);
-                };
-                let mut used = used(engine)?;
-                // Those that are too old by now need not be remembered.
-                used.retain(|hash| {
-                    let pass = engine.find_pass(hash);
-                    pass.is_none_or(|pass| age(pass.since).is_none_or(|age| age < PASS_MILLIS))
-                });
-                used.push(hash);
-                // Before the phone gets anything for it.
-                shared::save_here(engine, USED, &used)?;
-                let mut known = engine.phones().into_iter();
-                let name = known
-                    .find(|(id, _)| *id == pass.phone)
-                    .map(|(_, name)| name);
-                Ok::<_, DaemonError>(Some(Ticket {
-                    phone: pass.phone,
-                    name,
-                    given: GivenBy {
-                        by: pass.by,
-                        at: pass.at,
-                    },
-                }))
-            })
-        });
-        redeemed.map_err(|error| error.to_string())
-    }
-
-    fn find(&self, beginning: [u8; 16]) -> Option<Found> {
-        let found = self.with(|hub| {
-            hub.with(|active| {
-                let engine = &active.engine;
-                let hash = engine.pass_like(beginning);
-                let hash = hash.filter(|hash| engine.find_pass(hash).is_some());
-                let found = hash.map(|hash| {
-                    let is_good = good(engine, &hash)?.is_some();
-                    Ok::<_, DaemonError>(Found { hash, is_good })
-                });
-                found.transpose()
-            })
-        });
-        found.ok()?
-    }
-
-    fn names(&self) -> Vec<Label> {
-        self.with(|hub| Ok(names(hub))).unwrap_or_default()
-    }
-
-    fn join(&self, phone: PhoneId, name: &Label) -> Result<(), String> {
-        let joined = self
-            .with(|hub| hub.update(|engine| engine.set_phone(phone, Some(name.clone()), now())));
-        joined.map_err(|error| error.to_string())
-    }
 }

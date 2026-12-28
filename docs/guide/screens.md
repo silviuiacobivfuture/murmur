@@ -56,7 +56,8 @@ arranged it.
 ## On a phone
 
 The phone must be on your tailnet: install the Tailscale app, sign in with the same
-user and switch it on. Then, on any machine:
+user and switch it on. Then, on the machine that serves the page, or on any machine if
+you have a PIN:
 
 ```
 murmur web pair
