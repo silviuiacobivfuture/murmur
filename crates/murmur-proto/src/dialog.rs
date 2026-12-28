@@ -4,6 +4,8 @@
 use murmur_core::Label;
 use serde::{Deserialize, Serialize};
 
+use crate::EntryId;
+
 /// What Claude Code accepts, with some room.
 pub const MAX_CHOICES: usize = 16;
 /// Choices to pick from in one question.
@@ -80,8 +82,8 @@ pub struct Pick {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Closed {
-    /// The answer from murmur was handed to Claude.
-    Murmur,
+    /// Claude got this `DialogAnswer`. If there are others, they came too late.
+    Murmur(EntryId),
     /// Answered in the terminal. What was said there stays there.
     Terminal,
     /// The turn or the instance ended first.

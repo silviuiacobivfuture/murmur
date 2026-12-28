@@ -15,7 +15,8 @@ impl Dialogs {
     ///
     /// - An answer or the end may arrive before the dialog itself.
     /// - `DialogClosed` counts only from the machine that wrote the dialog.
-    /// - Of several answers the earliest `at` counts, as with decisions.
+    /// - Several answers can arrive. The asking machine takes the first valid one
+    ///   it gets, and `Closed::Murmur` tells the others which one that was.
     pub(crate) fn learn(&mut self, id: EntryId, at: Moment, event: &Event, is_own: bool) {
         let _ = (id, at, event, is_own);
     }
@@ -65,8 +66,9 @@ impl Engine {
         Err(EngineError::Unfinished)
     }
 
-    /// The answer that counts, if there is one.
-    pub fn dialog_reply(&self, dialog: EntryId) -> Option<DialogReply> {
+    /// For a dialog of this machine: the first valid answer that arrived, and
+    /// its entry, for `Closed::Murmur`.
+    pub fn dialog_reply(&self, dialog: EntryId) -> Option<(EntryId, DialogReply)> {
         let _ = dialog;
         None
     }

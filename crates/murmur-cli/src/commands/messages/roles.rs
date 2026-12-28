@@ -65,7 +65,7 @@ pub(super) fn summary(names: &Names, item: &Item) -> String {
         }
         Event::DialogClosed { dialog, how } => {
             let how = match how {
-                Closed::Murmur => "was answered",
+                Closed::Murmur(_) => "was answered",
                 Closed::Terminal => "was answered in the terminal",
                 Closed::Cancelled => "was withdrawn",
                 Closed::Expired => "was not answered in time",

@@ -94,6 +94,11 @@ pub const ENTRIES: &[Explanation] = &[
         ],
     ),
     entry(
+        "role.not_here",
+        "A request to move a role is accepted on the two machines it is about.",
+        &["Accept it on both of them, or once on the page or phone."],
+    ),
+    entry(
         "role.not_yours",
         "A role can only move between machines of the same Human.",
         &["Choose one of your own machines. `murmur status` lists them."],

@@ -305,7 +305,8 @@ pub enum Event {
         pairs: bool,
     },
     Dialog(Dialog),
-    /// The machine that asked uses the first valid one.
+    /// The machine that asked uses the first valid one that it gets, and names it
+    /// in `DialogClosed`.
     DialogAnswer {
         dialog: EntryId,
         reply: DialogReply,
@@ -374,7 +375,8 @@ mod tests {
             },
         ];
         let kinds: Vec<_> = new.iter().map(|event| encode(event).unwrap()[0]).collect();
-        assert_eq!(kinds, (20..31).collect::<Vec<u8>>());
+        // The last one of 0.2.1, `HumanNamed`, is 20.
+        assert_eq!(kinds, (21..32).collect::<Vec<u8>>());
         let start = Order::Start {
             folder: None,
             replaces: None,

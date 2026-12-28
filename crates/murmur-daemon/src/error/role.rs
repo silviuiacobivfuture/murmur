@@ -16,6 +16,7 @@ pub enum RoleError {
     Failed,
     Unknown,
     Held(Label),
+    NotHere,
     MainStandingIn(Label),
     MainAway(Label),
     MainNotInSession(Label),
@@ -94,6 +95,12 @@ impl RoleError {
                 format!("{name} already has this role"),
                 "there is nothing to move",
                 "choose another machine",
+            ),
+            Self::NotHere => (
+                "role.not_here",
+                "this machine has no part in this request".into(),
+                "only the machine that has the role and the one that gets it can accept",
+                "answer it there, or on the page or phone",
             ),
             Self::MainStandingIn(name) => (
                 "main.standing_in",
