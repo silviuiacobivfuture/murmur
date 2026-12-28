@@ -24,7 +24,7 @@ use crate::{
     DaemonError, Timing,
     house::{House, Room},
     hub::{Hub, now},
-    profile::PAGE,
+    profile::{PAGE, PAGE_OFF},
     web::{self, Show},
 };
 
@@ -76,7 +76,14 @@ impl Mind {
         let hub = &room.hub;
         let stands_in: Under = setting(hub, STANDS_IN)?.flatten();
         let was_here = setting(hub, WAS_HERE)?.unwrap_or(false);
-        let wanted = is_page_on(&house.first().hub);
+        let first = &house.first().hub;
+        let wanted = is_page_on(first);
+        // An older version turned it off. Leaving the session deletes that.
+        if first.profile.load(PAGE)? == Some(false)
+            && first.profile.load::<bool>(PAGE_OFF)?.is_none()
+        {
+            first.profile.save(PAGE_OFF, &true)?;
+        }
         *self = Self {
             up: Some(now),
             net: Some(now),

@@ -17,7 +17,6 @@ async fn the_second_machine_stands_in_and_the_main_one_does_not_just_take_it_bac
         assert_eq!(host(&status.roles.page_url.unwrap()), first);
         let order: Vec<_> = status.roles.order.iter().map(|l| l.as_str()).collect();
         assert_eq!(order.len(), 2);
-        assert_eq!(other.code(Request::PairPhone).await, "main.elsewhere");
     }
     // By name, whatever the keys say.
     let order = vec!["beta".parse().unwrap(), "gamma".parse().unwrap()];

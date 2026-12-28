@@ -47,6 +47,11 @@ async fn a_paired_phone_controls_the_session_until_revoked() {
     assert_eq!(machine.code(turn_on()).await, "session.none");
     machine.create("alpha").await;
     machine.enable("sa", "One").await;
+    // The first machine has it from the start.
+    machine
+        .ask(Request::SetWeb { enabled: false })
+        .await
+        .unwrap();
     assert_eq!(machine.code(Request::PairPhone).await, "web.off");
     machine.ask(turn_on()).await.unwrap();
     machine
