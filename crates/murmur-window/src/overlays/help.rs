@@ -1,6 +1,9 @@
 //! The list of keyboard shortcuts that do something now.
 
-use eframe::egui::{Align, Event, Key, Layout, ScrollArea, Ui, UiBuilder, Vec2};
+use eframe::egui::{
+    Align, Event, Key, Layout, Role, ScrollArea, Sense, Ui, UiBuilder, Vec2, WidgetInfo, pos2,
+    text::LayoutJob,
+};
 
 use super::Next;
 use crate::{
@@ -108,10 +111,21 @@ fn part(ui: &mut Ui, title: &str, lines: &Lines) {
     }
     let keys = if theme::is_small(ui) { 120.0 } else { 132.0 };
     for (index, (presses, about)) in lines.iter().enumerate() {
-        let (place, _) = ui.allocate_exact_size(
-            Vec2::new(ui.available_width(), LINE),
-            eframe::egui::Sense::hover(),
+        let color = Palette::of(ui).text;
+        let mut job = LayoutJob::simple(
+            about.clone(),
+            theme::regular(theme::BODY),
+            color,
+            ui.available_width() - keys - theme::GAP,
         );
+        for section in &mut job.sections {
+            section.format.line_height = Some(theme::LINE);
+        }
+        let text = ui.painter().layout_job(job);
+        let tall = (text.size().y + 10.0).max(LINE);
+        let size = Vec2::new(ui.available_width(), tall);
+        let (place, response) = ui.allocate_exact_size(size, Sense::hover());
+        response.widget_info(|| WidgetInfo::labeled(Role::Label, true, about));
         if index > 0 {
             let line = (1.0, Palette::of(ui).line);
             ui.painter().hline(place.x_range(), place.top(), line);
@@ -119,13 +133,13 @@ fn part(ui: &mut Ui, title: &str, lines: &Lines) {
         let across = Layout::left_to_right(Align::Center);
         let mut line = ui.new_child(UiBuilder::new().max_rect(place).layout(across));
         line.spacing_mut().item_spacing.x = theme::GAP;
-        let start = line.cursor().left();
         for press in presses {
             kit::keys(&mut line, press);
         }
-        let used = line.cursor().left() - start;
-        line.add_space((keys + 12.0 - used).max(0.0));
-        kit::text(&mut line, about, theme::regular(theme::BODY), None);
+        // What has many keys begins later.
+        let left = line.cursor().left().max(place.left() + keys + theme::GAP);
+        let top = place.center().y - text.size().y / 2.0;
+        ui.painter().galley(pos2(left, top), text, color);
     }
     ui.add_space(20.0);
 }
@@ -153,8 +167,8 @@ fn named(key: &str) -> String {
         "shift" => "Shift".into(),
         "enter" => "Enter".into(),
         "escape" => "Esc".into(),
-        "pagedown" => "Page Down".into(),
-        "pageup" => "Page Up".into(),
+        "pagedown" => "Page\u{a0}Down".into(),
+        "pageup" => "Page\u{a0}Up".into(),
         other => other.to_uppercase(),
     }
 }

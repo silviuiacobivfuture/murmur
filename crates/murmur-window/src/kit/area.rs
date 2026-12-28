@@ -1,4 +1,4 @@
-use eframe::egui::{Align, Layout, Rect, ScrollArea, Ui, UiBuilder, Vec2};
+use eframe::egui::{Align, Id, Layout, Rect, ScrollArea, Ui, UiBuilder, Vec2};
 
 use crate::{
     herdr::look,
@@ -94,22 +94,28 @@ pub fn rows(
     output.inner
 }
 
-/// Draws something tall only if it is near what can be seen. Its place is kept
-/// from the last time it was.
+/// So that what gets the focus next is there already.
+const NEAR: f32 = 200.0;
+
+/// Draws something only if it is near what can be seen. Its place is kept from
+/// the last time it was. Before that it is as high as `guess`, and a few
+/// are measured in each frame, so that opening a view does not take longer.
 pub fn lazily(
     ui: &mut Ui,
     id: impl std::hash::Hash + std::fmt::Debug,
+    guess: f32,
     contents: impl FnOnce(&mut Ui),
 ) {
     let width = ui.available_width();
     let id = ui.scope_id().with(id);
     let known: Option<Vec2> = ui.data(|data| data.get_temp(id));
-    if let Some(size) = known.filter(|size| size.x == width) {
-        let place = Rect::from_min_size(ui.cursor().min, size);
-        if !ui.is_rect_visible(place.expand(NEAR)) {
-            ui.allocate_space(size);
-            return;
-        }
+    let known = known.filter(|size| size.x == width);
+    let size = known.unwrap_or(Vec2::new(width, guess));
+    let place = Rect::from_min_size(ui.cursor().min, size);
+    let is_near = ui.is_rect_visible(place.expand(NEAR));
+    if !is_near && (known.is_some() || !is_next(ui)) {
+        ui.allocate_space(size);
+        return;
     }
     let drawn = ui.push_id(id, contents);
     let size = Vec2::new(width, drawn.response.rect.height());
@@ -118,5 +124,17 @@ pub fn lazily(
     }
 }
 
-/// So that what gets the focus next is there already.
-const NEAR: f32 = 200.0;
+/// Whether this is one of the few out of sight that are measured in this frame.
+fn is_next(ui: &Ui) -> bool {
+    const FEW: u32 = 4;
+    let (id, now) = (Id::unique("measured"), ui.ctx().cumulative_pass_nr());
+    ui.ctx().request_repaint();
+    ui.data_mut(|data| {
+        let (last, count) = data.get_temp_mut_or(id, (now, 0));
+        if *last != now {
+            (*last, *count) = (now, 0);
+        }
+        *count += 1;
+        *count <= FEW
+    })
+}

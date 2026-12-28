@@ -207,7 +207,7 @@ fn dashed(ui: &Ui, rect: Rect) {
         RoundedRect::new(edge, CornerRadiusF32::same(radius)),
     );
     points.extend(points.first().copied());
-    let stroke = Stroke::new(1.0, Palette::of(ui).border.gamma_multiply(0.6));
+    let stroke = Stroke::new(1.0, Palette::of(ui).line);
     ui.painter()
         .extend(Shape::dashed_line(&points, stroke, 3.0, 3.0));
 }

@@ -113,16 +113,14 @@ pub fn card(app: &mut App, ui: &mut Ui, machine: &MachineInfo) {
     });
     for agent in &machine.agents {
         kit::divider(ui);
-        if !narrow {
-            // The lines are taller than what is in them.
-            ui.add_space(-4.0);
-        }
-        ui.push_id(&agent.name, |ui| {
-            agent_line(app, ui, machine, agent, narrow)
+        // The lines are taller than what is in them.
+        let less = if narrow { 0.0 } else { -4.0 };
+        ui.add_space(less);
+        let guess = if narrow { 100.0 } else { 40.0 };
+        kit::lazily(ui, &agent.name, guess, |ui| {
+            agent_line(app, ui, machine, agent, narrow);
         });
-        if !narrow {
-            ui.add_space(-4.0);
-        }
+        ui.add_space(less);
     }
 }
 

@@ -214,7 +214,7 @@ pub fn said(ui: &mut Ui, actor: Actor, is_inside: bool, contents: impl FnOnce(&m
 
 /// Who said it and when, with more about it between the two.
 pub fn title(ui: &mut Ui, actor: Actor, name: &str, at: Option<u64>, more: impl FnOnce(&mut Ui)) {
-    kit::line(ui, message::TITLE, |ui| {
+    kit::line(ui, 22.0, |ui| {
         let color = Palette::of(ui).actor(actor);
         kit::icon_in(ui, look::actor(actor), theme::ICON, color);
         kit::right(ui, |ui| {

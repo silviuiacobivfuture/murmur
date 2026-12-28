@@ -45,9 +45,6 @@ pub fn margin(ui: &Ui) -> Margin {
     }
 }
 
-/// The height of the line that says who wrote it.
-pub const TITLE: f32 = 28.0;
-
 /// Names a message for the keys.
 pub fn mark(id: EntryId) -> Id {
     Id::unique(("message", id))

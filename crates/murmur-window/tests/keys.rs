@@ -6,7 +6,7 @@ mod support;
 
 use std::time::{Duration, Instant};
 
-use eframe::egui::{Event, Key, Modifiers};
+use eframe::egui::{Event, Key, Modifiers, accesskit::Role};
 use egui_kittest::kittest::{By, NodeT, Queryable};
 use murmur_proto::Request;
 use support::{
@@ -256,4 +256,21 @@ fn approvals_are_answered_by_key_for_the_marked_message() {
         .collect();
     assert_eq!(answers, [(902, true), (901, false)], "the oldest first");
     assert!(stage.shows("Nothing waits for you"));
+}
+
+#[test]
+fn escape_closes_a_menu_and_chooses_nothing() {
+    let mut stage = Stage::new(Some(data::busy()), SIZE);
+    stage.ctrl(Key::Num5);
+    stage.click("Receive policy for docs@desk: Inbox");
+    let option = Role::MenuItemRadio;
+    let is_open = |stage: &Stage| stage.window.query_all_by_role(option).next().is_some();
+    assert!(is_open(&stage));
+    stage.key(Key::Escape);
+    assert!(!is_open(&stage));
+    shows(&stage, &["Settings"]);
+    assert!(!stage.wishes.lock().unwrap().close);
+    stage.click("Rename");
+    let sets = |request: &Request| matches!(request, Request::SetPolicy { .. });
+    assert!(!stage.seen().iter().any(sets));
 }

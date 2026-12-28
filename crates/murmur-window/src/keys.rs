@@ -11,7 +11,7 @@ pub use list::KEYS;
 
 use std::time::Instant;
 
-use eframe::egui::{Context, Event, FocusDirection, Id, Key, Modifiers, Rect, Response, Ui};
+use eframe::egui::{Context, Event, FocusDirection, Id, Key, Modifiers, Popup, Rect, Response, Ui};
 
 use crate::{
     app::{App, View},
@@ -138,7 +138,7 @@ pub fn act(app: &mut App, ctx: &Context) {
 }
 
 fn act_on(app: &mut App, ctx: &Context) {
-    if app.overlay.is_some() || ctx.any_popup_open() {
+    if app.overlay.is_some() || Popup::is_any_open(ctx) {
         return;
     }
     let events = ctx.input(|input| input.events.clone());

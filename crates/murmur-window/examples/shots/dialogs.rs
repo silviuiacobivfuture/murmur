@@ -1,0 +1,100 @@
+//! Dialogs, menus and long lists, named as the pictures of the page.
+
+use eframe::egui::{self, Key};
+use egui_kittest::kittest::Queryable;
+use murmur_proto::AgentInfo;
+
+use super::{
+    Shots, open,
+    support::{State, data, people, stage::Stage},
+};
+
+/// More agents than fit on a screen.
+fn many() -> State {
+    let mut state = data::busy();
+    for machine in &mut state.status.machines {
+        let model = machine.agents[0].clone();
+        machine.agents.extend((0..32).map(|n| AgentInfo {
+            name: format!("agent-{n}").parse().unwrap(),
+            title: format!("Task number {n}"),
+            ..model.clone()
+        }));
+    }
+    state
+}
+
+fn press(stage: &mut Stage, label: &str) {
+    let mut all = stage.window.get_all_by_label(label);
+    all.next().unwrap().scroll_to_me();
+    drop(all);
+    stage.settle();
+    stage.click(label);
+}
+
+pub fn all(shots: &Shots) {
+    let dark = (egui::Theme::Dark, "dark");
+    let light = (egui::Theme::Light, "light");
+    for (size, (theme, look)) in [
+        ((390.0, 844.0), dark),
+        ((1280.0, 800.0), dark),
+        ((1280.0, 800.0), light),
+    ] {
+        let save = |stage: &mut Stage, name: &str| {
+            shots.save(stage, &format!("{name}-{}-{look}", size.0));
+        };
+        let new = |state| {
+            let stage = open(Some(state), size);
+            stage.window.ctx.set_theme(theme);
+            stage
+        };
+        let mut stage = new(data::busy());
+        stage.key(Key::F1);
+        save(&mut stage, "dialog-help");
+        stage.key(Key::Escape);
+        stage.ctrl(Key::K);
+        stage.write("re");
+        save(&mut stage, "dialog-finder");
+        stage.key(Key::Escape);
+        stage.view("Teams");
+        stage.click("New team");
+        save(&mut stage, "dialog-team");
+        stage.key(Key::Escape);
+        stage.ctrl(Key::Num5);
+        press(&mut stage, "Receive policy for docs@desk: Inbox");
+        save(&mut stage, "dialog-menu");
+        stage.key(Key::Escape);
+        for (button, name) in [
+            ("Rename", "dialog-rename"),
+            (
+                "Remove api-refactor@desk from the session",
+                "dialog-confirm",
+            ),
+            ("Set a PIN", "dialog-pin"),
+            ("Invite somebody", "dialog-invite"),
+            ("Pair a phone", "dialog-pair"),
+        ] {
+            press(&mut stage, button);
+            save(&mut stage, name);
+            stage.key(Key::Escape);
+        }
+
+        let mut stage = new(data::busy());
+        stage.ctrl(Key::K);
+        stage.write("@front");
+        stage.key(Key::Enter);
+        stage.key(Key::Escape);
+        save(&mut stage, "with-team");
+        stage.key(Key::K);
+        save(&mut stage, "marked-message");
+        let mut stage = new(data::busy());
+        std::thread::sleep(std::time::Duration::from_millis(700));
+        stage.key(Key::J);
+        save(&mut stage, "marked-card");
+        let mut stage = new(many());
+        stage.view("Agents");
+        save(&mut stage, "many-agents");
+        let mut stage = new(people::shared());
+        stage.view("Agents");
+        save(&mut stage, "shared");
+    }
+}

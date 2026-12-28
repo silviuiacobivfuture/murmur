@@ -111,7 +111,7 @@ pub fn show(app: &mut App, ctx: &egui::Context) {
         true => Color32::from_black_alpha(153),
         false => Color32::from_rgba_unmultiplied(0x14, 0x17, 0x1e, 82),
     };
-    let popup = ctx.any_popup_open();
+    let popup = egui::Popup::is_any_open(ctx);
     let id = Id::unique("overlay");
     // What is typed there changes how much is found, so its upper edge stays.
     let area = match overlay {

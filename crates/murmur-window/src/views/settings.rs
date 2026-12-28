@@ -44,7 +44,8 @@ const PARTS: [(&str, &str, Contents); 11] = [
         |app, ui, status| {
             super::fleet::update_all(app, ui, status);
             for machine in &status.machines {
-                kit::lazily(ui, ("machine", machine.id), |ui| {
+                let guess = 90.0 + 57.0 * (1 + machine.agents.len()) as f32;
+                kit::lazily(ui, ("machine", machine.id), guess, |ui| {
                     kit::card(ui, |ui| super::machines::card(app, ui, machine));
                 });
             }
