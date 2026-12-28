@@ -28,7 +28,9 @@ x11rb = "0.14"
 
 [dev-dependencies]
 egui_kittest = { version = "0.38.1", default-features = false, features = ["wgpu"] }
+murmur-daemon.workspace = true
 tempfile = "3"
+tokio = { workspace = true, features = ["rt-multi-thread"] }
 
 [lints]
 workspace = true

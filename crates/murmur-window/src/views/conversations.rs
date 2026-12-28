@@ -253,7 +253,7 @@ fn conversation(app: &mut App, ui: &mut Ui, with: &Recipient, alone: bool) {
 }
 
 /// What a tooltip in the overview says, for those who have no mouse.
-fn whereabouts(app: &App, ui: &mut Ui, with: &Recipient, alone: bool) {
+pub fn whereabouts(app: &App, ui: &mut Ui, with: &Recipient, alone: bool) {
     let Recipient::Agent(address) = with else {
         return;
     };
@@ -272,7 +272,7 @@ fn whereabouts(app: &App, ui: &mut Ui, with: &Recipient, alone: bool) {
 }
 
 /// Who is on the other side right now.
-fn about(app: &mut App, ui: &mut Ui, with: &Recipient) {
+pub fn about(app: &mut App, ui: &mut Ui, with: &Recipient) {
     match with {
         Recipient::Agent(address) => {
             if let Some((machine, agent)) = app.model.agent(address) {

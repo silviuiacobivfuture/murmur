@@ -37,6 +37,8 @@ mod threads;
 mod view;
 mod views;
 mod window;
+mod work;
+mod work_link;
 
 use std::path::PathBuf;
 

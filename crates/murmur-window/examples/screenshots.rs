@@ -1,6 +1,6 @@
 //! Draws every view and state off-screen and writes them as images:
 //!
-//!     cargo run -p murmur-window --example screenshots -- <folder> [cards | home]
+//!     cargo run -p murmur-window --example screenshots -- <folder> [cards | home | work]
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 #[path = "shots/cards.rs"]
@@ -11,6 +11,8 @@ mod home;
 mod support;
 #[path = "shots/widths.rs"]
 mod widths;
+#[path = "shots/work.rs"]
+mod work;
 
 use std::{path::PathBuf, time::Duration};
 
@@ -60,10 +62,12 @@ fn main() {
     match std::env::args().nth(2).as_deref() {
         Some("cards") => return cards::all(&shots),
         Some("home") => return home::all(&shots),
+        Some("work") => return work::all(&shots),
         _ => {}
     }
     cards::all(&shots);
     home::all(&shots);
+    work::all(&shots);
     widths::all(&shots);
     views(&shots);
     pictures(&shots);

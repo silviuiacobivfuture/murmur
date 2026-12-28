@@ -5,11 +5,14 @@
 
 mod support;
 
-use std::path::PathBuf;
+use std::{
+    path::PathBuf,
+    time::{Duration, Instant},
+};
 
 use eframe::egui::{DroppedFile, HoveredFile, Key, Modifiers, pos2};
 use egui_kittest::kittest::Queryable;
-use support::{data, stage::Stage};
+use support::{State, data, stage::Stage};
 
 const SIZE: (f32, f32) = (1120.0, 740.0);
 const VIEWS: [&str; 7] = [
@@ -191,28 +194,43 @@ fn the_clipboard_search_finds_old_items_and_copies() {
     );
 }
 
+/// The quickest of many frames, which other work on the machine disturbs least.
+fn quickest(stage: &mut Stage) -> Duration {
+    let frame = |_| {
+        let start = Instant::now();
+        stage.window.step();
+        start.elapsed()
+    };
+    (0..60).map(frame).min().unwrap()
+}
+
 #[test]
 fn thousands_of_items_stay_quick() {
-    let mut state = data::busy();
-    let more = state.history.clone();
+    let few = data::busy();
+    let mut many = data::busy();
+    let more = many.history.clone();
     for round in 1..7_u64 {
-        state.history.extend(more.iter().cloned().map(|mut item| {
+        many.history.extend(more.iter().cloned().map(|mut item| {
             item.id.sequence += round * 1_000_000;
             item.timestamp.millis -= round * 40 * 24 * 3_600_000;
             item
         }));
     }
-    assert!(state.history.len() > 18_000);
-    let mut stage = Stage::new(Some(state), SIZE);
-    for key in [Key::Num3, Key::Num4] {
-        stage.ctrl(key);
-        let start = std::time::Instant::now();
-        for _ in 0..20 {
-            stage.window.step();
-        }
-        let frame = start.elapsed() / 20;
-        println!("{key:?}: {frame:?} a frame");
-        // Generous: this is an unoptimised build on a machine with other work.
-        assert!(frame.as_millis() < 50, "{frame:?}");
+    assert!(many.history.len() > 18_000);
+    let mut few = Stage::new(
+        Some(State {
+            history: few.history[..300].to_vec(),
+            ..few
+        }),
+        SIZE,
+    );
+    let mut many = Stage::new(Some(many), SIZE);
+    for key in [Key::Num1, Key::Num3, Key::Num4] {
+        few.ctrl(key);
+        many.ctrl(key);
+        let (few, many) = (quickest(&mut few), quickest(&mut many));
+        println!("{key:?}: {few:?} a frame with 300 items, {many:?} with 18,000");
+        // A fixed limit would depend on the machine and on what else it does.
+        assert!(many < few * 3 + Duration::from_millis(5), "{key:?}");
     }
 }

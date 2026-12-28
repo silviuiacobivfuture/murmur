@@ -8,7 +8,11 @@ pub mod inbox;
 pub mod look;
 pub mod past;
 pub mod people;
+pub mod reading;
+pub mod sending;
 pub mod stage;
+pub mod talks;
+pub mod work;
 
 use std::{
     path::PathBuf,
@@ -17,10 +21,9 @@ use std::{
 };
 
 use murmur_client::{Lines, Listener, Stream};
-use murmur_core::{Policy, PolicySource, Resolved, Timestamp};
+use murmur_core::{Policy, PolicySource, Resolved};
 use murmur_proto::{
-    Activity, Attachment, Delivery, EntryId, Event, Failure, Item, Message, Reply, Request, Scope,
-    Sender, Sent, Status, TeamInfo,
+    Activity, Attachment, EntryId, Failure, Item, Reply, Request, Scope, Sender, Status, TeamInfo,
 };
 use tokio::sync::{broadcast, oneshot};
 
@@ -37,6 +40,8 @@ pub struct State {
     pub elsewhere: Vec<(String, State)>,
     /// Answers of agents that the Human has read.
     pub read: Vec<EntryId>,
+    /// What the agents did.
+    pub work: work::Work,
 }
 
 /// Runs until it is dropped.
@@ -119,6 +124,20 @@ struct Server {
 }
 
 impl Server {
+    /// Until there is something new, if the request says so.
+    async fn wait(&self, request: &Request, place: &Option<String>) {
+        let Request::Work(ask) = request else { return };
+        let seen = |state: &mut State| state.at(place).seen.push(request.clone());
+        seen(&mut self.state.lock().unwrap());
+        let end = tokio::time::Instant::now() + Duration::from_millis(ask.wait_ms.into());
+        while tokio::time::Instant::now() < end {
+            if !work::is_waiting(&self.state.lock().unwrap().at(place).work, request) {
+                return;
+            }
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+    }
+
     async fn serve(self, mut lines: Lines<Stream>) {
         let mut unlocked = false;
         let mut place = None;
@@ -133,6 +152,7 @@ impl Server {
                 }
                 return;
             }
+            self.wait(&request, &place).await;
             let reply = {
                 let mut state = self.state.lock().unwrap();
                 match &request {
@@ -147,10 +167,15 @@ impl Server {
             if lines.write(&reply).await.is_err() {
                 return;
             }
-            if !matches!(
+            let reads = matches!(
                 request,
-                Request::Status | Request::History { .. } | Request::Inbox
-            ) {
+                Request::Status
+                    | Request::History { .. }
+                    | Request::Inbox
+                    | Request::Work(_)
+                    | Request::Block(_)
+            );
+            if !reads {
                 let _ = self.activity.send(Activity::StatusChanged);
                 let _ = self.activity.send(Activity::HistoryChanged);
             }
@@ -169,14 +194,19 @@ impl State {
             Request::History {
                 before,
                 limit,
-                with: None,
+                with,
             } => {
-                let older = |item: &&Item| before.is_none_or(|time| item.timestamp < time);
+                let older = |item: &&Item| {
+                    before.is_none_or(|time| item.timestamp < time)
+                        && with.as_ref().is_none_or(|with| talks::is_with(item, with))
+                };
                 let items = self.history.iter().filter(older);
                 return Reply::Items {
                     items: items.take(usize::from(*limit)).cloned().collect(),
                 };
             }
+            // Noted before it waited.
+            Request::Work(_) => {}
             _ => self.seen.push(request.clone()),
         }
         if let Request::Unlock { pin } = request {
@@ -266,6 +296,8 @@ impl State {
                     picture: Some(data::picture()),
                 };
             }
+            Request::Work(ask) => return work::page(&self.work, ask),
+            Request::Block(ask) => return work::block(&self.work, ask),
             Request::Storage => return Reply::Storage(data::storage()),
             Request::Nets => return Reply::Nets(data::nets()),
             Request::ChangeNets { password, .. } if password.0 != data::PASSWORD => {
@@ -307,60 +339,6 @@ impl State {
         }
         teams.retain(|team| !team.members.is_empty());
     }
-
-    fn send(&mut self, to: &murmur_core::Recipient, text: &str, files: usize) -> Reply {
-        let (team, receivers) = match to {
-            murmur_core::Recipient::Agent(address) => (None, vec![address.clone()]),
-            murmur_core::Recipient::Team(name) => {
-                let team = self.status.teams.iter().find(|team| team.name == *name);
-                (
-                    Some(name.clone()),
-                    team.map_or(vec![], |team| team.members.clone()),
-                )
-            }
-        };
-        let mut messages = Vec::new();
-        for to in receivers {
-            let id = EntryId {
-                author: data::DESK,
-                sequence: 1_000_000 + self.history.len() as u64,
-            };
-            let machine = self.status.machines.iter().find(|m| m.name == to.machine);
-            let online = machine.is_some_and(|machine| machine.online);
-            let state = if online {
-                Delivery::Delivered
-            } else {
-                Delivery::Queued
-            };
-            let message = Message {
-                from: Sender::User,
-                to: to.clone(),
-                machine: machine.map_or(data::LAPTOP, |machine| machine.id),
-                team: team.clone(),
-                text: text.into(),
-                attachments: vec![data::file("attached.txt", 2_048); files],
-                reply_to: None,
-                hops: 0,
-            };
-            self.history.insert(
-                0,
-                Item {
-                    id,
-                    machine: "desk".parse().unwrap(),
-                    timestamp: Timestamp {
-                        millis: data::now(),
-                        counter: self.history.len() as u32,
-                    },
-                    event: Event::Message(message),
-                    state: Some(state),
-                    reason: None,
-                    other_human: None,
-                },
-            );
-            messages.push(Sent { id, to, state });
-        }
-        Reply::Sent { messages }
-    }
 }
 
 fn protected(request: &Request) -> bool {
@@ -377,6 +355,8 @@ fn protected(request: &Request) -> bool {
             | Request::PairPhone
             | Request::RevokePhone { .. }
             | Request::SetPin { .. }
+            | Request::Work(_)
+            | Request::Block(_)
     ) || cards::protected(request)
 }
 

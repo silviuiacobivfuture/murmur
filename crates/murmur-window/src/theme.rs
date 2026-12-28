@@ -89,7 +89,6 @@ pub enum Actor {
     /// Another Human, or an agent of theirs.
     Guest,
     Subagent,
-    #[allow(dead_code, reason = "for the view of an agent's work")]
     Tool,
     #[allow(dead_code, reason = "for the view of an agent's work")]
     Failed,

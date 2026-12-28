@@ -36,6 +36,11 @@ pub mod waiting;
 pub mod waiting_line;
 pub mod work;
 pub mod work_entry;
+pub mod work_lines;
+pub mod work_list;
+pub mod work_talks;
+pub mod work_text;
+pub mod work_tree;
 
 use eframe::egui::{Align, Layout, Ui};
 

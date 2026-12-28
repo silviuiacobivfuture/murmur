@@ -5,7 +5,7 @@ use std::{
     path::PathBuf,
 };
 
-use murmur_core::{Address, Recipient};
+use murmur_core::Recipient;
 use murmur_proto::EntryId;
 
 use super::{cards::Cards, messages};
@@ -41,8 +41,6 @@ pub struct Talk {
     pub layout: messages::Heights,
     /// Whether it was opened from another view, where going back leads.
     pub direct: bool,
-    /// The agent whose work is open.
-    pub worker: Option<Address>,
     /// The composer takes the focus in the next frame.
     pub focus: bool,
 }
@@ -92,9 +90,6 @@ impl Talk {
     pub fn renamed(&mut self, renames: &Renames) {
         if let Some(selected) = &mut self.selected {
             *selected = renames.recipient(selected);
-        }
-        if let Some(worker) = &mut self.worker {
-            *worker = renames.address(worker);
         }
         for (with, old) in std::mem::take(&mut self.drafts) {
             let draft = self.drafts.entry(renames.recipient(&with)).or_default();

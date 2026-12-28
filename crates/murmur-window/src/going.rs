@@ -49,9 +49,7 @@ impl App {
         if self.model.agent(&agent).is_none() {
             return self.open(Recipient::Agent(agent));
         }
-        self.go(View::Work);
-        self.overlay = None;
-        self.talk.worker = Some(agent);
+        self.open_work(agent);
     }
 
     /// Opens the agent that had to wait until the agents were known.
@@ -117,7 +115,7 @@ impl App {
     /// The agent or team that fills the view.
     pub(crate) fn opened_with(&self) -> Option<Recipient> {
         match self.view {
-            View::Work => self.talk.worker.clone().map(Recipient::Agent),
+            View::Work => self.work.who.clone().map(Recipient::Agent),
             View::Messages => self.talk.selected.clone(),
             _ => None,
         }

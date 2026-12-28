@@ -173,6 +173,7 @@ pub fn empty() -> State {
         seen: vec![],
         elsewhere: vec![],
         read: vec![],
+        work: super::work::Work::default(),
     }
 }
 

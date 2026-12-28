@@ -137,6 +137,7 @@ impl App {
         self.model = Model::new();
         self.loaded = Loaded::default();
         self.clips = Clips::default();
+        self.end_work();
         self.drag = Drag::default();
         self.overlay = None;
         self.opening = None;

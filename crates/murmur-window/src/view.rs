@@ -84,12 +84,13 @@ impl View {
     pub fn icon(self) -> &'static str {
         match self {
             Self::Home => icons::HOUSE,
-            Self::Agents | Self::Work => icons::ROBOT,
+            Self::Agents => icons::ROBOT,
             Self::Messages => icons::CHAT_TEXT,
             Self::Teams => icons::USERS_THREE,
             Self::Clipboard => icons::CLIPBOARD_TEXT,
             Self::Transfers => icons::ARROWS_DOWN_UP,
             Self::Settings => icons::GEAR,
+            Self::Work => icons::WRENCH,
         }
     }
 }

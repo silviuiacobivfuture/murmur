@@ -215,8 +215,46 @@ fn the_last_places_are_one_click_away_and_open_again_after_closing() {
     let place = std::fs::read_to_string(place).unwrap();
     assert!(place.contains(r#""view":"Work""#), "{place}");
     stage.reopen();
-    hides(&stage, &["Waiting for you", "Write to"]);
-    shows(&stage, &["docs@desk"]);
+    hides(&stage, &["Waiting for you"]);
+    shows(&stage, &["With others", "Write to docs"]);
+    stage.click("Back");
+    shows(&stage, &["Rename this machine"]);
+}
+
+#[test]
+fn the_work_of_an_agent_is_opened_from_everywhere_and_left_to_there() {
+    let mut stage = listed(shared());
+    let at_work = ["With others", "Everybody"];
+    // From what waits here, whose agent is of this Human.
+    stage.click("See the work of Code reviewer");
+    shows(&stage, &["With others", "Write to Code reviewer"]);
+    stage.click("Back");
+    shows(&stage, &["Waiting for you", "Continue with Code reviewer"]);
+    // From the row of an agent, and from its conversation.
+    stage.ctrl(Key::Num2);
+    click_on(&mut stage, "API refactor, api-refactor@desk");
+    shows(&stage, &["With others", "Write to API refactor"]);
+    stage.click("Back");
+    shows(&stage, &["Rename this machine"]);
+    write_to_reviewer(&mut stage);
+    hides(&stage, &at_work);
+    stage.click("See the work of Code reviewer");
+    shows(&stage, &["With others"]);
+    stage.click("Back");
+    hides(&stage, &at_work);
+    shows(&stage, &["Write to Code reviewer"]);
+}
+
+#[test]
+fn the_work_in_another_session_opens_there() {
+    let mut stage = listed(office(|other| {
+        let text = "Should the report round the numbers?";
+        other.status.questions = vec![inbox::question(303, "reports", text)];
+    }));
+    stage.click("See the work of reports");
+    stage.wait_for("Choose a session, 2 waiting in others");
+    stage.wait_for("Write to Monthly reports");
+    shows(&stage, &["With others"]);
 }
 
 #[test]
