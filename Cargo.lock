@@ -2815,6 +2815,7 @@ dependencies = [
  "blake3",
  "getrandom 0.4.4",
  "image",
+ "murmur-cli",
  "murmur-client",
  "murmur-core",
  "murmur-engine",

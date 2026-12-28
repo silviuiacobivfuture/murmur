@@ -6,6 +6,7 @@
 mod common;
 
 mod clipboard;
+mod commands;
 mod contract;
 mod daemons;
 mod dialogs;
