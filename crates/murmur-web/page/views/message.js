@@ -5,12 +5,19 @@ const EXCERPT = 2500;
 // More recipients than this are summed up by state.
 const LISTED = 4;
 
+// All that decides how a message looks. What was written never changes.
+const messageSign = (who, { key, item, message, copies }) => [
+  who, namesNow(), noPicture.size, when(item.timestamp.millis), item.cut, item.broken, talk.expanded.has(key), copies.map(({ to, state: how }) => `${to} ${how}`), blocked(),
+  message.reply_to && log.items.has(idOf(message.reply_to)),
+  openApprovals().filter((open) => copies.some((copy) => copy.key === idOf(open.id))).map((open) => [idOf(open.id), isAnswering(open)]),
+].join('|');
+
 function messageView(who, entry) {
   const { item, message } = entry;
   const author = authorOf(item, message);
   const actor = actorOf(who, item, author);
   // The Human's own messages stand out by their background and their name.
-  return h('article', { key: entry.key, class: `message ${actor === 'human' ? 'mine' : ''}`, 'data-message': '' },
+  return h('article', { key: entry.key, class: `message ${actor === 'human' ? 'mine' : ''}`, 'data-message': '', 'data-item': entry.key, tabindex: -1 },
     h('span', { class: `bar ${actor}` }),
     messageTitle(who, entry, author, actor),
     message.reply_to && quote(message.reply_to),
@@ -30,18 +37,28 @@ function messageTitle(who, entry, author, actor) {
   const time = item.timestamp.millis;
   const route = messageRoute(who, item, message, author);
   const human = otherAuthor(item);
-  const reply = () => {
-    const draft = draftFor(who);
-    draft.reply = { id: item.id, start: oneLine(message.text, 80) };
-    talk.drafts.set(who, draft);
-    wantFocus('composer');
-  };
   return h('div', { class: 'line message-title' },
     icon(ACTORS[actor], 16, actor),
     grow(h('h2', { class: 'cut strong', 'data-tip': author }, author ? titleOf(author) : human || 'You'),
       author && human && badge('USER', `of ${human}`, 'guest'), route && faint(route)),
-    button('Reply', reply, { icon: 'ARROW_BEND_UP_LEFT', look: 'bare', small: true }),
+    button('Reply', () => replyTo(who, entry), { icon: 'ARROW_BEND_UP_LEFT', look: 'bare', small: true, bareIcon: isTouch.matches, tip: 'Reply (R)' }),
     h('span', { class: 'faint', 'data-tip': exact(time) }, when(time)));
+}
+
+function replyTo(who, { item, message }) {
+  const draft = draftFor(who);
+  draft.reply = { id: item.id, start: oneLine(message.text, 80) };
+  talk.drafts.set(who, draft);
+  wantFocus('composer');
+}
+
+// With the keyboard: to the message that is marked, or else to the last.
+function replyToMarked() {
+  const all = sorted.byName.get(talk.selected) || [];
+  const marked = document.activeElement.closest('[data-message]');
+  const entry = marked ? all.find(({ key }) => key === marked.getAttribute('data-item')) : all.at(-1);
+  if (!entry) return false;
+  return replyTo(talk.selected, entry);
 }
 
 function messageRoute(who, item, message, author) {

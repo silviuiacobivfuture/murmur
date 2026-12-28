@@ -9,7 +9,7 @@ function messageList(who) {
   const entries = all.slice(-talk.shown);
   const more = all.length > entries.length || hasOlder();
   return h('div', {
-    key: `messages ${who}`, id: 'messages', class: 'scroll messages', 'data-with': who, tabindex: 0,
+    key: `messages ${who}`, id: 'messages', class: 'scroll edge messages', 'data-with': who, tabindex: 0,
     'aria-label': `Messages with ${titleOf(who)}`,
     onscroll: () => { if (more) moreMessages(); },
   },
@@ -19,7 +19,7 @@ function messageList(who) {
       loadOlder();
     }, { small: true, blocked: blocked() })
     : faint('Loading earlier messages')),
-  entries.map((entry) => messageView(who, entry)));
+  entries.map((entry) => part('article', entry.key, messageSign(who, entry), () => messageView(who, entry))));
 }
 
 // Loads more when the start comes near.

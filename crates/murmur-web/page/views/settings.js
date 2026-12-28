@@ -1,15 +1,16 @@
 // Machines and agents, the web page and phones, the PIN, storage and
 // appearance.
 
-const settingsPart = (title, about, ...cards) => h('section', { key: title, class: 'group' },
-  h('div', { class: 'line part' }, heading(title), about && faint(about)), ...cards);
+// What it is about, and beside or below it what can be set.
+const settingsPart = (title, about, ...cards) => h('section', { key: title, class: 'group wide', 'data-item': '', tabindex: -1, 'aria-label': title },
+  h('div', { class: 'lines' }, heading(title), about && note(about)), h('div', { class: 'cards' }, ...cards));
 
 function settingsView() {
   const { status } = state;
   return [
     header('Settings', ''),
-    column('settings', WIDEST,
-      settingsPart('Machines and agents', 'Changes work from any machine in the session.', updateAll(), machines().map(machineSettings)),
+    column('settings', null,
+      settingsPart('Machines and agents', 'Changes work from any machine in the session.', updateAll(), machines().map(machinePart)),
       settingsPart('Humans', 'Everybody who takes part in this session.', humanSettings(status)),
       settingsPart('Sessions', `${thisMachine()} can be in several. Each agent is in one of them.`, placeSettings()),
       settingsPart('Trusted nets', 'The networks this session may live on. It belongs to one at a time.', netSettings()),
@@ -25,6 +26,15 @@ function settingsView() {
 }
 
 const thisMachine = () => (machines().find((machine) => machine.is_this) || { name: 'the computer' }).name;
+
+// What the settings of a machine say, to draw them only if that changed.
+function machinePart(machine) {
+  const id = hex(machine.id);
+  const busy = [...pending.values()].filter(({ kind }) => ['restart', 'policy', 'dismiss', 'update'].includes(kind)).length;
+  const sign = [namesNow(), JSON.stringify([machine.online, machine.facts, machine.agents.map(({ name, policy }) => [name, policy])]), JSON.stringify(outbox),
+    blocked(), busy, guest(), JSON.stringify(state.status.orchestrator), state.menu && state.menu.id].join('|');
+  return part('section', id, sign, () => machineSettings(machine));
+}
 
 function machineSettings(machine) {
   const id = hex(machine.id);
@@ -169,6 +179,11 @@ function pageSettings() {
       draw();
     })),
     layoutChoice(),
+    h('div', { key: 'letters', class: 'line wraps' }, word('Keys of one letter', 'medium'), segmented('Keys of one letter', [[true, 'KEYBOARD', 'On'], [false, 'PROHIBIT', 'Off']], prefs.letters, (letters) => {
+      prefs.letters = letters;
+      savePrefs();
+      draw();
+    }), faint('Off if you speak to this device instead of typing')),
     divider(),
     h('div', { class: 'line tall-line' }, word('Save files to', 'medium'), word("Your browser's download folder", 'soft')));
 }

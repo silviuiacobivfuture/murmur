@@ -235,7 +235,7 @@ function speakerOf(place, entry) {
 
 function textView(place, { key, entry }, isTask) {
   const [actor, name, about] = isTask ? ['agent', 'Its task'] : speakerOf(place, entry);
-  return h('article', { key: `${place.at}/${key}`, class: `message ${actor === 'human' ? 'mine' : ''}`, 'data-message': '' },
+  return h('article', { key: `${place.at}/${key}`, class: `message ${actor === 'human' ? 'mine' : ''}`, 'data-message': '', 'data-item': '', tabindex: -1 },
     h('span', { class: `bar ${actor}` }),
     h('div', { class: 'line said-by' }, icon(ACTORS[actor], 16, actor),
       grow(h('h2', { class: `cut strong ${actor}` }, name), about && faint(about)),
@@ -284,6 +284,22 @@ function subagentView(place, { step }, runs) {
           () => results.map((entry) => entryText(place, entry)))],
     ];
   });
+}
+
+// A block is only drawn again if it changed. One that is open can change inside, so
+// it is always drawn.
+function blockPart(place, block, isLast, runs) {
+  const { track } = place;
+  const { key, entry, step, steps = step ? [step] : [] } = block;
+  // A single step has no group around it.
+  const at = `${place.at}/${block.kind === 'steps' && steps.length === 1 ? steps[0].key : key}`;
+  const make = () => blockView(place, block, isLast, runs);
+  if (track.of !== work || work.opened.has(at)) return make();
+  const time = entry ? entry.at : steps.at(-1).at;
+  const sign = ['block', at, place.name, namesNow(), blocked(), runs && isLast, runs && Boolean(step), time && when(time), steps.length, steps.filter(hasFailed).length,
+    steps.length > 0 && isUnanswered(steps.at(-1)), !track.older && track.blocks[0] === block,
+    entry && [entry.text.length, entry.busy, entry.broken, entry.parts, work.opened.has(`secret ${entryKey(entry)}`)]].join('|');
+  return part(block.kind === 'text' ? 'article' : 'div', at, sign, make);
 }
 
 // `isTask` is for the first text of a subagent, which its agent wrote.

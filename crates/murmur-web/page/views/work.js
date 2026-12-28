@@ -286,18 +286,19 @@ function workView(who = workedBy()) {
     Object.assign(work, { tab, fresh: 0, shown: WORK_STEP });
     draw();
   };
+  const tabs = segmented('work-tab', [['work', 'WRENCH', 'Work'], ['with', 'CHAT_TEXT', 'With others']], work.tab, choose);
   return h('div', { key: `work ${who}`, class: 'fills work' },
-    h('header', { class: 'line head' }, iconButton('ARROW_LEFT', 'Back', goBack),
-      grow(h('h1', { class: 'cut title', 'data-tip': title }, title)), conversationAbout(who)),
+    h('header', { class: 'line head' }, iconButton('ARROW_LEFT', 'Back', goBack, { tip: 'Back (Esc)' }),
+      grow(h('h1', { class: 'cut title', 'data-tip': title }, title)), conversationAbout(who), !isNarrow() && tabs),
     whereIs(who, true),
-    segmented('work-tab', [['work', 'WRENCH', 'Work'], ['with', 'CHAT_TEXT', 'With others']], work.tab, choose),
+    isNarrow() && tabs,
     work.tab === 'work' ? workList(who, title) : talksList(who),
     composer(who));
 }
 
 const workScroll = (tab, name, ...kids) => h('div', { key: tab, class: 'fills listed' },
   h('div', {
-    id: 'messages', class: 'scroll messages', 'data-work': tab, tabindex: 0, 'aria-label': name,
+    id: 'messages', class: 'scroll edge messages', 'data-work': tab, tabindex: 0, 'aria-label': name,
     onscroll: () => {
       if (work.fresh && isAtEnd()) {
         work.fresh = 0;
@@ -340,8 +341,8 @@ function trackView(place, runs, shown = Infinity) {
       : faint('Loading earlier steps')),
     skipped > 0 && !hasMore && h('p', { key: 'skipped', class: 'faint' },
       `${plural(skipped, 'record', 'records')} of a kind that murmur does not know ${skipped === 1 ? 'is' : 'are'} not shown.`),
-    visible.map((block) => blockView(place, block, block === blocks.at(-1), runs)),
-    !loaded && !failure && h('p', { key: 'loading', class: 'faint' }, 'Loading'),
+    visible.map((block) => blockPart(place, block, block === blocks.at(-1), runs)),
+    !loaded && !failure && h('p', { key: 'loading', class: 'faint awaited' }, 'Loading'),
     loaded && !blocks.length && !hasMore && h('p', { key: 'nothing', class: 'faint' }, 'Nothing yet.'),
     failure && h('p', { key: 'failure', class: 'small warn' }, `Not up to date: ${failure.message}. Fix: ${failure.fix}`),
   ];

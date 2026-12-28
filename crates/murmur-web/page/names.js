@@ -65,6 +65,17 @@ function currentAddress(id, recorded) {
   return `${agent}@${names.machines.get(id) || recorded.machine}`;
 }
 
+// Changes whenever somebody may be called something else.
+let named = { status: null, sign: '' };
+function namesNow() {
+  const { status } = state;
+  if (named.status !== status) {
+    const people = !status ? [] : status.machines.map((machine) => [machine.name, machine.is_foreign && machine.human, machine.agents.map(({ name, title }) => `${name} ${title}`)]);
+    named = { status, sign: `${here.id} ${JSON.stringify(people)}` };
+  }
+  return named.sign;
+}
+
 const receiverOf = (message) => currentAddress(hex(message.machine), message.to);
 
 // The agent that wrote a message, or null for the Human. The machine comes from

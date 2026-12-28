@@ -9,6 +9,7 @@ const BESIDE = 900;
 const firstCards = () => (isPhone() ? 3 : 5);
 const FIRST_ANSWERS = 3;
 const MORE = 10;
+const MAX_WORKING = 5;
 // How many more the Human wants to see. `whole` has the messages that are shown in full.
 const unfolded = { cards: 0, answers: 0, whole: new Set() };
 
@@ -27,7 +28,7 @@ function homeView() {
     header('Home', about.filter(Boolean).join(', '), newMessage(isPhone())),
     isWide
       ? column('home', null, h('div', { class: 'line top beside' },
-        h('div', { class: 'column grow' }, all.waiting, all.answers), h('div', { class: 'column aside' }, all.next, all.sessions)))
+        h('div', { class: 'column grow' }, all.waiting, all.answers), h('div', { class: 'column aside' }, all.next, workingPart(), all.sessions)))
       : column('home', WIDEST, all.next, all.waiting, all.answers, all.sessions),
   ];
 }
@@ -52,25 +53,34 @@ function whoWaits({ kind, item }) {
   return kind === 'dialog' ? dialogFrom(item) : null;
 }
 
-// Whose card it is, and the way to what the agent did before it asked.
-function aboveCard({ session, session_name: name, what }) {
+// A card, whose it is, and the way to what the agent did before it asked. The keys
+// act on the card that is marked.
+function waitsView(entry, first) {
+  const { session, session_name: name, what } = entry;
   const who = whoWaits(what);
-  return h('div', { key: 'above', class: 'line above-card' }, grow(whoseSession(session, name)),
-    who && button('See its work', () => goTo({ session, view: 'Work', who }), {
-      icon: 'WRENCH', look: 'bare', small: true, blocked: whyNotGo(session), 'aria-label': `See the work of ${titleOf(who, session)}`,
-    }));
+  const made = waitingCard(entry, first);
+  const whose = whoseSession(session, name);
+  if (made && who) {
+    // There is room beside the buttons of most cards.
+    const isBeside = what.kind === 'approval' || (isPermission(entry) && !isPhone());
+    made.append(h('div', { key: 'its work', class: `its-work ${isBeside ? `up ${what.kind}` : ''}` }, button('See its work', () => goTo({ session, view: 'Work', who }), {
+      icon: 'WRENCH', look: 'bare', small: true, blocked: whyNotGo(session), 'aria-label': `See the work of ${titleOf(who, session)}`, tip: 'V',
+    })));
+  }
+  return h('div', {
+    key: keyOf(entry), id: `card ${keyOf(entry)}`, class: 'waits', role: 'group', 'aria-label': titleOfWaiting(entry), tabindex: 0, 'data-item': '', 'data-card': keyOf(entry),
+  }, whose, made);
 }
 
 function waitingPart(open) {
   const shown = open.slice(0, firstCards() + unfolded.cards);
-  const first = nextApproval();
+  const first = shown.find(({ what }) => what.kind === 'approval' && !isAnswering(what.item));
   return homePart('waiting', 'Waiting for you', null,
     inbox.failure && isOnline() && h('div', { key: 'failure', class: 'line wraps' }, icon('WARNING', 16, 'warn'),
       grow(h('p', { class: 'note' }, `Other sessions may have more: ${clean(inbox.failure.message)}`)), button('Try again', loadInbox)),
     rolesNow().leading.state === 'starting' && orchestratorCard(rolesNow()),
     !open.length && nothingWaits(),
-    h('div', { key: 'cards', class: `home-cards ${isSettling() ? 'settling' : ''}` }, shown.map((entry) =>
-      h('div', { key: keyOf(entry), class: 'waits' }, aboveCard(entry), waitingCard(entry, first)))),
+    h('div', { key: 'cards', class: `home-cards ${isSettling() ? 'settling' : ''}` }, shown.map((entry) => waitsView(entry, first && first.what.item))),
     endedCards(),
     moreButton(open.length - shown.length, () => {
       unfolded.cards += MORE;
@@ -81,7 +91,7 @@ function waitingPart(open) {
 }
 
 function nothingWaits() {
-  if (!inbox.items && !inbox.failure) return card({ key: 'none' }, faint('Looking in all sessions'));
+  if (!inbox.items && !inbox.failure) return card({ key: 'none', class: 'awaited' }, faint('Looking in all sessions'));
   return card({ key: 'none' }, line(icon('CHECK_CIRCLE', 20, 'good'), word('Nothing waits for you', 'medium')),
     note('Questions from your agents appear here, and messages between agents that need your approval, from every session.'));
 }
@@ -177,6 +187,19 @@ function continueRow(place) {
   const [glyph, tone] = who ? isShown || isTeam(who) ? conversationIcon(who) : ['ROBOT', 'plain'] : [VIEWS.find(([name]) => name === view)[1], 'plain'];
   return homeRow(session, { key: `${session} ${who || view}`, name: `Continue with ${title}, ${about}` },
     () => goTo(place), icon(glyph, 18, tone), word(title, 'medium'), faint(about));
+}
+
+// Beside what waits: who is at work now in the session that is shown.
+function workingPart() {
+  const all = machines().filter(({ online }) => online).flatMap((machine) => machine.agents.filter(({ status }) => status === 'working').map((agent) => ({ machine, agent })));
+  if (!all.length) return null;
+  return homePart('working', 'Working now', all.length > MAX_WORKING && button(`All ${all.length}`, () => openView('Agents'), { look: 'bare', small: true }),
+    card({ class: 'home-rows' }, all.slice(0, MAX_WORKING).map(({ machine, agent }) => {
+      const to = `${agent.name}@${machine.name}`;
+      const about = oneLine(agent.activity, 160) || 'Working';
+      return row({ key: to, height: null, bleed: true, name: `${titleOfAgent(agent)}, ${to}, ${about}`, tip: `${to}\n${lasting('Working', agent.since)}` }, () => openAgent(to),
+        icon('LIGHTNING', 18, 'accent'), h('span', { class: 'lines grow' }, word(titleOfAgent(agent), 'medium'), h('span', { class: 'small soft cut' }, about)));
+    })));
 }
 
 function sessionsPart() {
