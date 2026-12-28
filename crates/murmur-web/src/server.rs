@@ -132,6 +132,10 @@ impl Server {
         bind(listen).await.map(|_| ())
     }
 
+    pub fn port(&self) -> u16 {
+        self.address.port()
+    }
+
     /// The page's address, without a pairing code.
     pub fn url(&self) -> String {
         format!("http://{}/", self.address)

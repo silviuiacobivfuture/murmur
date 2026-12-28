@@ -15,6 +15,7 @@ use crate::{
     hub::Hub,
     inbox::{self, Pile},
     requests::{After, handle},
+    web,
 };
 
 /// What is known about the client.
@@ -136,8 +137,9 @@ async fn serve(
                 .await
                 .map(|()| None),
             Request::Unlock { pin } => {
-                visitor.is_page |= house.first().hub.web.issued(&pin);
-                let reply = match guard::unlock_client(hub, &house.first().hub, pin).await {
+                let page = web::room(&house);
+                visitor.is_page |= page.hub.web.issued(&pin);
+                let reply = match guard::unlock_client(hub, &page.hub, pin).await {
                     Ok(shown) => {
                         visitor.unlocked = shown;
                         Reply::Done

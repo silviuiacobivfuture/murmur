@@ -38,7 +38,7 @@ pub(crate) struct Room {
     pub(crate) hub: Arc<Hub>,
     pub(crate) net: Net,
     /// The first one is in the data folder itself, as in versions that knew
-    /// only one. It also keeps the web page and its phones.
+    /// only one.
     pub(crate) is_first: bool,
 }
 
@@ -154,9 +154,6 @@ impl House {
         hub.spawn(dial::connector(hub.clone(), net));
         hub.spawn(dial::watch_sleep(hub.clone()));
         hub.spawn(upkeep::run(hub.clone()));
-        if is_first {
-            hub.spawn(web::resume(hub.clone()));
-        }
         Ok(room)
     }
 
@@ -164,7 +161,7 @@ impl House {
         lock(&self.rooms).clone()
     }
 
-    /// Keeps the web page, whichever session is meant.
+    /// The one in the data folder itself. See also `web::room`.
     pub(crate) fn first(&self) -> Arc<Room> {
         lock(&self.rooms)[0].clone()
     }
