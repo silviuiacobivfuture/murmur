@@ -38,7 +38,6 @@ function dragged(event) {
   if (drag === 'edge') ui.width = Math.min(Math.max(Math.round((event.clientX * ui.width) / side.width), SIDEBAR.least), SIDEBAR.most);
   else if (drag === 'divide') ui.share = inBounds((event.clientY - side.top) / side.height);
   else dragBorder(event);
-  ui.isLight = true;
   shifted();
 }
 
@@ -62,7 +61,8 @@ function rightClicked(event) {
   let menu = null;
   if (tab) menu = tabMenu(Number(tab.getAttribute('data-tab')));
   else if (session) menu = spaceMenu(allSpaces().find(({ id }) => id === session.getAttribute('data-space')));
-  else if (pane) menu = paneMenu(paneAt(pane.getAttribute('data-pane')));
+  // There a long press selects text, and the button ⋮ is for the menu.
+  else if (pane && event.pointerType !== 'touch') menu = paneMenu(paneAt(pane.getAttribute('data-pane')));
   if (!menu) return;
   event.preventDefault();
   openMenu(menu, { x: event.clientX, y: event.clientY });
@@ -74,7 +74,6 @@ function watchMouse() {
   for (const end of ['pointerup', 'pointercancel']) document.addEventListener(end, () => { drag = null; });
   document.addEventListener('contextmenu', rightClicked);
   document.addEventListener('focusin', focusPressed);
-  document.addEventListener('input', (event) => { if (event.target.closest('.hd-pane .composer')) ui.isLight = true; });
   // The keys of a mode are not for the field that has the focus.
   document.addEventListener('keydown', (event) => {
     if (!layout.isOpen || !ui.mode || state.overlay) return;

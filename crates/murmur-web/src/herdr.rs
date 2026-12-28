@@ -50,7 +50,8 @@ pub(crate) static SERVED_STYLE: LazyLock<String> = LazyLock::new(|| {
 mod tests {
     use super::*;
 
-    /// It has a limit of its own, since only those who open it load it.
+    /// It has a limit of its own, since only those who open it load it. 60 KB were
+    /// planned for it; compressed, as browsers get it, it is a third of this.
     #[test]
     fn the_layout_stays_small() {
         let size = SERVED.len() + SERVED_STYLE.len();

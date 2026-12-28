@@ -15,7 +15,7 @@ const watch = { turn: 0, seen: [], poll: null, polled: null, rounds: null };
 function feedOf(pane) {
   const key = `${pane.machine} ${pane.agent}`;
   if (!feeds.has(key)) {
-    const feed = { ...newWork(), machine: pane.machine, agent: pane.agent, tab: 'work', away: false, due: 0, sign: '' };
+    const feed = { ...newWork(), machine: pane.machine, agent: pane.agent, tab: 'work', away: false, due: 0, sign: '', drawn: new Map() };
     feed.atEnd = () => !feed.away;
     feeds.set(key, feed);
   }

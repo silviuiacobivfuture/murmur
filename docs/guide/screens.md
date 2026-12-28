@@ -30,6 +30,14 @@ except for unsent messages.
 
 Everything works with the keyboard. Press F1 for the list of keys.
 
+## Several agents side by side
+
+In the page, choose the layout `herdr` under Settings, or open `/herdr`. It looks and works
+like the terminal program of that name: sessions and agents at the left, tabs, and panes that
+each show what one agent does. Press Ctrl+B and then `?` for all keys, or use the menus. There
+are no terminals in it, and closing a pane never ends an agent. The browser remembers how you
+arranged it.
+
 ## On a phone
 
 The phone must be on your tailnet: install the Tailscale app, sign in with the same

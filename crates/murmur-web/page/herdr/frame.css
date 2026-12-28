@@ -3,7 +3,7 @@
 
 body.herdr {
   --page: #1e1f24; --side: #1e1f24; --card: #1e1f24; --raised: #2f3138; --chosen: #2b2f3b; --edge: #3a3c45; --border: #6f7482;
-  --text: #c3c8d4; --soft: #a9afbd; --faint: #9297a6; --accent: #7aa8e6; --on-accent: #14161c;
+  --text: #c3c8d4; --soft: #a9afbd; --faint: #989dac; --accent: #7aa8e6; --on-accent: #14161c;
   --good: #98c379; --warn: #e5c07b; --bad: #ef7f88; --agent: #c3c8d4; --peer: #c99be8; --guest: #f09ac8; --human: #7aa8e6;
   --teal: #7fc8c0; --purple: #c08be0; --band: #2f3036;
   display: block; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
@@ -28,6 +28,7 @@ body.herdr {
 .hd-side { position: relative; flex: none; display: flex; flex-direction: column; width: var(--side); min-height: 0; border-right: 1px solid var(--edge); user-select: none; -webkit-user-select: none; }
 .hd-side.slim { width: 6ch; }
 .slim :is(.name, .about, .guest, .hd-more, .hd-heading, .hd-mark ~ .blocked), .slim > .line { display: none; }
+.slim > .hd-list { flex: 1 !important; }
 .slim .hd-row { gap: 0; padding: 0; }
 .hd-list { min-width: 0; }
 .hd-heading { color: var(--faint); padding: 0 1ch 6px; white-space: pre; }

@@ -47,23 +47,26 @@ function paneView(pane, box, isFramed) {
 
 // What has to change for the work to look different.
 function signOf(feed, who) {
-  const tracks = [...feed.tracks.values()].map(({ id, version, loaded, busy, failure, older }) => [id, version, loaded, busy, failure && failure.message, older]);
-  return JSON.stringify([tracks, feed.opened.size, feed.shown, feed.fresh, workSign(who), state.connection, isLocked(), Math.floor(Date.now() / MINUTE)]);
+  const tracks = [...feed.tracks.values()].map(({ entries, version, loaded, busy, failure, older }) => [
+    version, loaded, busy, failure && failure.message, older, [...entries.values()].some((entry) => entry.busy)]);
+  const { agent } = agentAt(who);
+  return JSON.stringify([tracks, feed.shown, feed.fresh, agent.status, agent.activity, state.connection, Math.floor(Date.now() / MINUTE)]);
 }
 
 function feedView(pane, who, found) {
   const feed = feedOf(pane);
   const id = `feed-${pane.id}`;
   const track = trackOf(null, feed);
-  const sign = found ? signOf(feed, who) : '';
-  // Drawing hundreds of lines for every letter that is typed would be slow.
-  if (ui.isLight && found && feed.drawn === sign && document.getElementById(id)) return h('div', { key: 'feed', 'data-kept': true });
-  feed.drawn = sign;
   const reason = whyNoWork(who) || whyNoTrack(who, track);
+  const sign = reason ? '' : signOf(feed, who);
+  // To draw hundreds of lines in each pane for every letter that is typed is slow.
+  // `held` tells that something was just opened.
+  if (sign && !feed.held && feed.drawn.get(id) === sign && document.getElementById(id)) return h('div', { key: 'feed', 'data-kept': true });
+  feed.drawn.set(id, sign);
   const runs = Boolean(found) && found.machine.online && found.agent.status === 'working';
   return h('div', { key: 'feed', class: 'hd-feed-box' },
     h('div', {
-      id, class: `hd-feed scroll work ${reason ? 'reason' : ''}`, tabindex: 0, 'aria-label': `What ${titleOf(who)} did`,
+      id, class: 'hd-feed scroll work', tabindex: 0, 'aria-label': `What ${titleOf(who)} did`,
       onscroll: (event) => scrolled(feed, event.target),
     }, reason || [
       trackView({ at: '', track, name: titleOf(who) }, runs, feed.shown),
@@ -104,7 +107,7 @@ function noteFeeds() {
     if (!list) return { pane };
     const top = list.getBoundingClientRect().top;
     const seen = [...list.querySelectorAll('[data-message]')].find((one) => one.getBoundingClientRect().bottom > top);
-    return { pane, list, seen, offset: seen && seen.getBoundingClientRect().top - top, high: list.clientHeight };
+    return { pane, seen, offset: seen && seen.getBoundingClientRect().top - top };
   });
 }
 

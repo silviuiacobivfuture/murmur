@@ -31,8 +31,6 @@ const ui = {
   want: null,
   // Whether the tabs need arrows.
   isOver: false,
-  // Only a text or a size changed, so the agents need no new drawing.
-  isLight: false,
   used: Date.now(),
 };
 

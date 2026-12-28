@@ -203,7 +203,7 @@ function closeSpace(session = allSpaces().find(({ id }) => id === spaceId())) {
   const { tabs = [] } = ui.spaces.get(session.id) || {};
   const count = tabs.flatMap(({ root }) => panesOf(root)).length;
   openOverlay({
-    kind: 'herdr-ask', view: sureView, title: 'Close workspace?', detail: `${spaceName(session)} — ${plural(count, 'pane', 'panes')}`,
+    kind: 'herdr-ask', view: sureView, focus: 'hd-sure', title: 'Close workspace?', detail: `${spaceName(session)} — ${plural(count, 'pane', 'panes')}`,
     note: 'This closes its tabs and panes here and starts with a new one. The session and its agents go on.',
     submit: () => {
       ui.spaces.delete(session.id);

@@ -10,10 +10,10 @@ function sidebarView() {
     h('div', { key: 'spaces', class: 'hd-list scroll', css: part(ui.share) }, h('h2', { class: 'hd-heading' }, ' spaces'), allSpaces().map(spaceRow)),
     h('div', { key: 'new', class: 'line' }, wordKey('new', newSpace, 'New workspace'), bit('grow'), menuKeyFor('murmur', globalMenu, 'menu')),
     isSlim && wordKey('»', toggleSidebar, 'Show the sidebar'),
-    !isSlim && [border('divide', 'Border between workspaces and agents'),
-    phone && tabRows(),
-    agentsPart(part(1 - ui.share)),
-    border('edge', 'Border of the sidebar')]);
+    !isSlim && [
+      border('divide', 'Border between workspaces and agents'),
+      phone && tabRows(), agentsPart(part(1 - ui.share)), border('edge', 'Border of the sidebar'),
+    ]);
 }
 
 // A row with two lines and a menu.

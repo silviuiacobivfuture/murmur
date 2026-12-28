@@ -218,6 +218,21 @@ assert.deepEqual(works(), []);
 run('state.status = given');
 pre('z');
 
+// Another session with a PIN has one connection for everything, so nothing waits
+// on it. And reading does not keep the page unlocked for ever.
+context.far = { ...context.given, pin_set: true, sessions: [session(OFFICE, 'office', false), session(HOME, 'home', true)] };
+run('state.status = far; state.unlocked = true');
+asked.length = 0;
+drawn();
+await soon(1500);
+drawn();
+assert.ok(works().length >= 6 && works().every(({ body: { wait_ms: wait } }) => !wait), JSON.stringify(works().map(({ body: one }) => one)));
+run('ui.used = Date.now() - UNATTENDED - 1');
+drawn();
+assert.equal(asked.findLast(({ path }) => path !== 'work').path, 'lock');
+assert.equal(run('state.unlocked'), false);
+run('ui.used = Date.now(); state.status = given');
+
 // What waits is in the pane of its agent, once, and blocks it. A tap right
 // after something moved does not count.
 context.item = {

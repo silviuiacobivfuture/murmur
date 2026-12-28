@@ -56,7 +56,6 @@ function drawHerdr() {
   notePlaces();
   const before = state.status ? noteFeeds() : [];
   show(document.getElementById('main'), herdrView());
-  ui.isLight = false;
   if (!state.status) return;
   fitPrompts();
   keepFeeds(before);

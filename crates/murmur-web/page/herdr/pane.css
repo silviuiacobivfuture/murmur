@@ -67,7 +67,7 @@
 .hd-pane .composer:focus-within { border-color: var(--soft); }
 .hd-pane .composer:focus-within::before { color: var(--accent); }
 .hd-pane .composer > * { grid-column: 1 / -1; }
-.hd-pane .composer textarea { grid-area: 1 / 2; min-height: 20px; line-height: 20px; }
+.hd-pane .composer textarea { scrollbar-width: none;  grid-area: 1 / 2; min-height: 20px; line-height: 20px; }
 /* Only its icon is seen. */
 .hd-pane .composer .actions > .button:first-child .cut { position: absolute; clip-path: inset(50%); }
 /* The buttons are on the line of the text, and what they mean is below it. */
