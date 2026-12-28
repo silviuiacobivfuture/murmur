@@ -190,6 +190,12 @@ Asked on 2026-12-26.
 | 143 | Setup and status in the terminal: colourful, interactive, and with the concepts explained | In progress | Wanted on 2026-12-28: setup feels plain, and it is easy to forget what is what. Steps with progress, choices with the arrow keys, and a real status screen |
 | 144 | On a Mac, a beautiful floating window that opens with the shortcut and closes with Escape, as in i3 | In progress | Wanted on 2026-12-28. Today it opens with Ctrl+Option+Shift+M as a pane at the right edge and closes with Escape. To do: floating in the middle, without a title bar and with round corners, and a choice between the two places. After the new Home of the window |
 | 145 | Uplift of the whole interface and system: every control, fonts, spacing and layout, stronger keys, and everything quick, in the page, the window, the terminal and the daemon | In progress | Page and daemon first. The window follows with the same design once its floating form and herdr mode are merged |
+| 146 | Teams with a purpose, rules and settings, editable in the window, the page and the command line, also by agents | Being planned | Decided on 2026-12-28. Changes of what needs the Human's approval always need that approval by hand |
+| 147 | Trust inside a team, set for each member, with settings that cascade | Being planned | Off by default |
+| 148 | Roles in a team, tied to the life of a task | Being planned | |
+| 149 | Tasks through Plane, cloud or self-hosted: projects, modules, assignees and statuses in step with reality, hooks that tell agents of their tasks, and the language of tasks as a setting | Being planned | Off by default. Only the orchestrator creates and assigns tasks; only agents of a team get them |
+| 150 | Templates for teams | Being planned | |
+| 151 | Another word for session | Being planned | Under discussion with the Human |
 
 ## Waiting for a look on real machines
 
