@@ -14,6 +14,7 @@ use crate::{
     check::{self, Check, Level, Repair},
     daemon::Daemon,
     service::Action,
+    text::clean,
 };
 
 const TRIES: usize = 3;
@@ -44,6 +45,13 @@ pub async fn run(env: &mut Env, args: args::Setup) -> Outcome {
                 env.note(&format!(
                     "\nThe session is on the net {net}. Only machines that you let onto this net \
                      can take part. `murmur net` shows and changes that."
+                ));
+            }
+            if let Some(page) = status.web.as_ref().filter(|_| created) {
+                env.note(&format!(
+                    "Your page for phones is on: {}. Pair a phone with `murmur web pair`, or turn \
+                     the page off with `murmur web disable`.",
+                    clean(page)
                 ));
             }
             // One PIN covers the session, so only its first machine asks.

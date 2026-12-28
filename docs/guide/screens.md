@@ -33,16 +33,22 @@ Everything works with the keyboard. Press F1 for the list of keys.
 ## On a phone
 
 The phone must be on your tailnet: install the Tailscale app, sign in with the same
-user and switch it on. Then, on one machine:
+user and switch it on. Then, on any machine:
 
 ```
-murmur web enable
 murmur web pair
 ```
 
 Scan the code with the camera and confirm. murmur waits and tells you when the phone
 arrives, or what keeps it away. The code works once, for five minutes. Add
 the page to your home screen to open it like an app.
+
+The first machine of a session serves the page by itself. If it is off for two minutes,
+another one takes over. The phone finds that one and is let in without a new code. This
+also works when you open the page while its machine is off, as long as the browser still
+has it. If the browser only shows its own error, open the address of another machine. The
+settings list them under "If this machine is off". Put one of them on your home screen
+next to the first.
 
 ```
 murmur web devices

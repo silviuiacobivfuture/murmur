@@ -44,12 +44,7 @@ pub fn show(app: &mut App, ui: &mut Ui, status: &Status) {
     kit::divider(ui);
     kit::controls(ui, |ui| {
         kit::right(ui, |ui| {
-            // Only where the page is.
-            let off = match (on, &status.web) {
-                (false, _) => Some("Turn on the web page first"),
-                (true, None) => Some("Do this on the machine that serves the page"),
-                (true, Some(_)) => None,
-            };
+            let off = (!on).then_some("Turn on the web page first");
             let pair = Button::new("Pair a phone")
                 .icon(icons::QR_CODE)
                 .blocked(blocked.or(off));
@@ -85,6 +80,58 @@ pub fn show(app: &mut App, ui: &mut Ui, status: &Status) {
                 });
                 ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
                     kit::text(ui, phone.as_str(), theme::regular(theme::BODY), None);
+                });
+            });
+        });
+    }
+    if on {
+        addresses(ui, status);
+    }
+}
+
+/// Where the page would be if this machine is off, for a browser that did not
+/// keep it.
+fn addresses(ui: &mut Ui, status: &Status) {
+    let others = status
+        .machines
+        .iter()
+        .filter(|machine| !machine.is_this && !machine.is_foreign);
+    let pages: Vec<_> = others
+        .filter_map(|machine| {
+            let roles = machine.facts.as_ref()?.roles.as_ref()?;
+            let url = roles.page_url.as_ref().filter(|_| roles.able)?;
+            Some((&machine.name, url))
+        })
+        .collect();
+    if pages.is_empty() {
+        return;
+    }
+    kit::divider(ui);
+    kit::text(
+        ui,
+        "If this machine is off",
+        theme::medium(theme::BODY),
+        None,
+    );
+    kit::note(
+        ui,
+        "Paired devices then find the machine that took over by themselves. If a browser only \
+         shows its own error, open one of these. You can put them on the home screen as well.",
+    );
+    for (machine, url) in pages {
+        kit::controls(ui, |ui| {
+            kit::icon(ui, icons::DESKTOP, theme::ICON_LIST, Tone::Plain);
+            kit::right(ui, |ui| {
+                ui.push_id(machine, |ui| {
+                    let name = format!("Copy the address of {machine}");
+                    let copy = Button::new("Copy").icon(icons::COPY).small().named(&name);
+                    if ui.add(copy).clicked() {
+                        ui.ctx().copy_text(url.clone());
+                    }
+                });
+                ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
+                    kit::text(ui, machine.as_str(), theme::regular(theme::BODY), None);
+                    kit::faint(ui, text::one_line(url, 200));
                 });
             });
         });

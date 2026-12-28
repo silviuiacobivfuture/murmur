@@ -77,6 +77,31 @@ async fn a_first_machine_creates_a_session() {
     assert!(prompts.contains("Machine name [hazel]"), "{prompts}");
 }
 
+/// The first machine serves the page by itself, which the Human should know.
+#[tokio::test]
+async fn setup_says_that_the_page_is_on_and_how_to_pair() {
+    let line = ["setup", "--create", "home", "--password-stdin", "--yes"];
+    for page in [None, Some("http://100.64.0.2:47801/")] {
+        let mut world = World::new();
+        world.stdin("correct horse battery\n");
+        let mut others = enrolling(vec![], vec![]);
+        let reply = move |request: &Request| match others(request) {
+            Reply::Status(mut status) if status.session.is_some() => {
+                status.web = page.map(Into::into);
+                Reply::Status(status)
+            }
+            reply => reply,
+        };
+        let code = world.run(&line, reply).await;
+        assert_eq!(code, 0, "{}", world.err.text());
+        let shown = world.err.text();
+        let says = |what: &str| shown.contains(what);
+        assert_eq!(says("page for phones is on"), page.is_some(), "{shown}");
+        assert_eq!(says("murmur web pair"), page.is_some());
+        assert_eq!(says("murmur web disable"), page.is_some());
+    }
+}
+
 #[tokio::test]
 async fn a_failed_search_does_not_lead_into_a_second_session() {
     let mut world = World::new();
