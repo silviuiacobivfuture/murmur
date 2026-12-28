@@ -56,6 +56,8 @@ pub enum What {
         is_bad: bool,
     },
     Note(String),
+    /// What the agent is doing now, in the layout herdr.
+    Runs(String),
     Faint(String),
     Warn(String),
     /// What comes before, with a button if it does not load by itself.

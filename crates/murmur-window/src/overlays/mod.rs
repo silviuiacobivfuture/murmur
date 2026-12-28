@@ -45,6 +45,7 @@ pub enum Overlay {
     Invite(invite::Invite),
     Accept(accept::Accept),
     Name(name::Name),
+    Herdr(crate::herdr::dialogs::Dialog),
     /// A request to move a role, which it closes with.
     Takeover(EntryId),
 }
@@ -81,6 +82,7 @@ impl Overlay {
     fn width(&self) -> f32 {
         match self {
             Self::Help => 880.0,
+            Self::Herdr(dialog) => dialog.width(),
             Self::Net(_)
             | Self::Confirm(_)
             | Self::Pair(_)
@@ -112,7 +114,7 @@ pub fn show(app: &mut App, ctx: &egui::Context) {
             let p = Palette::of(ui);
             Frame::new()
                 .fill(p.card)
-                .stroke(Stroke::new(1.0, p.line))
+                .stroke(Stroke::new(1.0, crate::herdr::look::edge(ui)))
                 .corner_radius(CornerRadius::same(12))
                 .inner_margin(Margin::same(theme::PAD))
                 .show(ui, |ui| {
@@ -151,6 +153,7 @@ fn contents(overlay: &mut Overlay, app: &mut App, ui: &mut Ui) -> Next {
         Overlay::Invite(invite) => invite.show(app, ui),
         Overlay::Accept(accept) => accept.show(app, ui),
         Overlay::Name(name) => name.show(app, ui),
+        Overlay::Herdr(dialog) => dialog.show(app, ui),
         Overlay::Takeover(request) => takeovers::overlay(app, ui, *request),
     }
 }

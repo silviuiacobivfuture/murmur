@@ -25,6 +25,9 @@ pub struct WorkLink {
     reading: Place,
     /// Whether somebody looks at the work of an agent.
     seen: watch::Sender<bool>,
+    /// Goes up when the Human looks at another agent, which ends the waiting for
+    /// the one before.
+    passed: watch::Sender<u64>,
     /// Goes up with every lock, which ends whatever runs.
     turn: watch::Sender<u64>,
 }
@@ -36,6 +39,7 @@ impl WorkLink {
             waiting: Place::default(),
             reading: Place::default(),
             seen: watch::Sender::new(false),
+            passed: watch::Sender::new(0),
             turn: watch::Sender::new(0),
         }
     }
@@ -48,10 +52,18 @@ impl WorkLink {
             .send_if_modified(|known| std::mem::replace(known, seen) != seen);
     }
 
+    /// Ends what waits for news, as `show` does, but somebody still looks.
+    pub fn skip(&self) {
+        self.passed.send_modify(|passed| *passed += 1);
+    }
+
     pub async fn ask(&self, request: &Request) -> Result<Reply, ClientError> {
         let mut turn = self.turn.subscribe();
-        let waits = matches!(request, Request::Work(ask) if ask.wait_ms > 0);
-        let place = if waits { &self.waiting } else { &self.reading };
+        let place = if waits(request) {
+            &self.waiting
+        } else {
+            &self.reading
+        };
         select! {
             result = self.ask_in(place, request) => result,
             // The connection in use ends here as well.
@@ -65,9 +77,11 @@ impl WorkLink {
         let Some(mut client) = kept.take() else {
             drop(kept);
             let mut seen = self.seen.subscribe();
+            let mut passed = self.passed.subscribe();
             return select! {
                 result = self.target.send(request) => result,
                 _ = seen.wait_for(|seen| !seen) => Err(ClientError::Disconnected),
+                _ = passed.changed(), if waits(request) => Err(ClientError::Disconnected),
             };
         };
         let result = on(&mut client, request).await;
@@ -100,4 +114,8 @@ impl WorkLink {
             }
         }
     }
+}
+
+fn waits(request: &Request) -> bool {
+    matches!(request, Request::Work(ask) if ask.wait_ms > 0)
 }

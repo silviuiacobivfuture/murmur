@@ -41,24 +41,7 @@ pub fn show(app: &mut App, ui: &mut Ui, with: &Recipient) {
         .show(ui, |ui| {
             ui.set_width(ui.available_width());
             ui.spacing_mut().item_spacing.y = 6.0;
-            if let Some((_, start)) = draft.reply.clone() {
-                kit::controls(ui, |ui| {
-                    kit::icon(
-                        ui,
-                        icons::ARROW_BEND_UP_LEFT,
-                        theme::ICON_SMALL,
-                        Tone::Accent,
-                    );
-                    kit::right(ui, |ui| {
-                        if icon_button(ui, icons::X, "Do not reply to this message").clicked() {
-                            draft.reply = None;
-                        }
-                        ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
-                            kit::faint(ui, format!("Reply to: {start}"));
-                        });
-                    });
-                });
-            }
+            replying(ui, &mut draft);
             egui::ScrollArea::vertical()
                 .max_height(TALLEST)
                 .show(ui, |ui| {
@@ -85,6 +68,33 @@ pub fn show(app: &mut App, ui: &mut Ui, with: &Recipient) {
             send |= actions(app, ui, with, &draft);
         });
 
+    deliver(app, with, draft, send);
+}
+
+/// The message that this one answers.
+pub fn replying(ui: &mut Ui, draft: &mut Draft) {
+    if let Some((_, start)) = draft.reply.clone() {
+        kit::controls(ui, |ui| {
+            kit::icon(
+                ui,
+                icons::ARROW_BEND_UP_LEFT,
+                theme::ICON_SMALL,
+                Tone::Accent,
+            );
+            kit::right(ui, |ui| {
+                if icon_button(ui, icons::X, "Do not reply to this message").clicked() {
+                    draft.reply = None;
+                }
+                ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
+                    kit::faint(ui, format!("Reply to: {start}"));
+                });
+            });
+        });
+    }
+}
+
+/// Sends a message if it can be sent, and keeps what is written until it was.
+pub fn deliver(app: &mut App, with: &Recipient, mut draft: Draft, send: bool) {
     let ready =
         !draft.is_empty() && !draft.sending && app.model.is_online() && nobody(app, with).is_none();
     if send && ready {
@@ -107,7 +117,7 @@ pub fn show(app: &mut App, ui: &mut Ui, with: &Recipient) {
 }
 
 /// Whether agents may write to each other about this message without asking.
-fn permission(ui: &mut Ui, ask_each: &mut bool) {
+pub fn permission(ui: &mut Ui, ask_each: &mut bool) {
     let mut together = !*ask_each;
     let label = RichText::new("Let agents work together on this without asking me")
         .font(theme::regular(theme::SMALL));
@@ -118,7 +128,7 @@ fn permission(ui: &mut Ui, ask_each: &mut bool) {
     *ask_each = !together;
 }
 
-fn files(ui: &mut Ui, files: &mut Vec<std::path::PathBuf>) {
+pub fn files(ui: &mut Ui, files: &mut Vec<std::path::PathBuf>) {
     if files.is_empty() {
         return;
     }
@@ -158,15 +168,7 @@ fn actions(app: &mut App, ui: &mut Ui, with: &Recipient, draft: &Draft) -> bool 
             app.overlay = Some(Overlay::Files(FilePicker::attach(with.clone(), ui.ctx())));
         }
         kit::right(ui, |ui| {
-            let blocked = if sending {
-                Some("It is being sent")
-            } else if let Some(reason) = nobody(app, with) {
-                Some(reason)
-            } else if draft.is_empty() {
-                Some("Write something or attach a file first")
-            } else {
-                app.model.blocked()
-            };
+            let blocked = cannot_send(app, with, draft);
             let label = if sending { "Sending" } else { "Send" };
             let button = Button::new(label)
                 .icon(icons::PAPER_PLANE_RIGHT)
@@ -180,6 +182,18 @@ fn actions(app: &mut App, ui: &mut Ui, with: &Recipient, draft: &Draft) -> bool 
         });
     });
     send
+}
+
+pub fn cannot_send(app: &App, with: &Recipient, draft: &Draft) -> Option<&'static str> {
+    if draft.sending {
+        Some("It is being sent")
+    } else if let Some(reason) = nobody(app, with) {
+        Some(reason)
+    } else if draft.is_empty() {
+        Some("Write something or attach a file first")
+    } else {
+        app.model.blocked()
+    }
 }
 
 /// Why a message to a team would reach nobody.
@@ -196,7 +210,7 @@ pub fn nobody(app: &App, with: &Recipient) -> Option<&'static str> {
 }
 
 /// What will happen to the message, before it is sent.
-fn explain(app: &App, with: &Recipient) -> (String, Tone) {
+pub fn explain(app: &App, with: &Recipient) -> (String, Tone) {
     if let Some(reason) = nobody(app, with) {
         return (reason.into(), Tone::Warn);
     }

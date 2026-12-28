@@ -11,7 +11,7 @@ use super::{
     work_entry::{Wish, draw, rail, room},
     work_lines::{Line, Lines, What},
 };
-use crate::{app::App, theme};
+use crate::{app::App, herdr::look, theme};
 
 const BETWEEN: f32 = 4.0;
 /// Between what is inside something else.
@@ -61,6 +61,10 @@ pub struct List {
     is_away: bool,
     /// Something was just opened, so what was pressed must stay where it is.
     is_held: bool,
+    /// How far apart the lines are.
+    between: f32,
+    /// How far to scroll, as a key asked for.
+    wanted: f32,
 }
 
 impl List {
@@ -75,6 +79,14 @@ impl List {
     pub fn go_to_end(&mut self) {
         self.is_away = false;
         self.total = 0.0;
+    }
+
+    pub fn view(&self) -> f32 {
+        self.view
+    }
+
+    pub fn scroll_by(&mut self, by: f32) {
+        self.wanted += by;
     }
 
     pub fn subagents(&self) -> &[String] {
@@ -101,8 +113,8 @@ impl List {
     fn gap(&self, index: usize) -> f32 {
         let depth = |index: usize| self.lines.all.get(index).map_or(0, |l| l.rails.len());
         match (depth(index), depth(index + 1)) {
-            (here, next) if next < here => AFTER + BETWEEN,
-            (0, _) => BETWEEN,
+            (here, next) if next < here => AFTER + self.between,
+            (0, _) => self.between,
             _ => BETWEEN_PARTS,
         }
     }
@@ -144,6 +156,7 @@ fn scroll(
     make: fn(&App, &Address) -> Lines,
     wish: &mut Option<Wish>,
 ) -> bool {
+    list.between = look::between(ui, BETWEEN);
     let sign = Sign::of(app);
     let mut has_changed = !list.sign.as_ref().is_some_and(|known| known.is_same(&sign));
     if has_changed {
@@ -161,6 +174,8 @@ fn scroll(
     }
     let (tops, total) = list.places();
     let view = ui.available_height();
+    // With more lines than in the last frame, their end would count as too far.
+    ui.spacing_mut().scroll.kinetic.rubber_band = false;
     let mut area = ScrollArea::vertical()
         .id_salt("work")
         .auto_shrink(false)
@@ -179,6 +194,11 @@ fn scroll(
         }
     }
     list.is_held = false;
+    let by = std::mem::take(&mut list.wanted);
+    if by != 0.0 {
+        let most = (total - view).max(0.0);
+        area = area.vertical_scroll_offset((list.offset + by).clamp(0.0, most));
+    }
 
     let output = area.show_viewport(ui, |ui, viewport| {
         ui.set_height(total);
@@ -225,7 +245,7 @@ fn scroll(
 
 /// Draws new lines without showing anything, to learn their heights.
 fn measure(list: &mut List, app: &App, ui: &mut Ui, who: &Address) {
-    let one_line = theme::pressable(ui, 30.0);
+    let one_line = look::fold_height(ui);
     // There the title of a line can take several.
     let is_small = theme::is_small(ui);
     let mut heights = HashMap::with_capacity(list.lines.all.len());

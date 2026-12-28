@@ -26,8 +26,12 @@ impl App {
         id: u64,
         result: Result<Reply, Failure>,
     ) -> Option<Result<Reply, Failure>> {
+        if let Some(who) = self.asked_by(id) {
+            let answer = |app: &mut Self| app.work_answered(ctx, id, result);
+            return self.with_feed(&who, answer).flatten();
+        }
         let Some(asked) = self.work.asked.remove(&id) else {
-            return Some(result);
+            return self.others_answered(ctx, id, result);
         };
         self.work.version += 1;
         match asked {

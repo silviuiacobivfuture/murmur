@@ -10,6 +10,7 @@ use super::{
 use crate::{
     action::PinChange,
     app::App,
+    herdr::{self, look},
     icons,
     kit::{self, Button, icon_button},
     overlays::{Overlay, pin::PinPrompt},
@@ -80,6 +81,13 @@ pub fn show(app: &mut App, ui: &mut Ui) {
     }
 }
 
+/// The work alone, as a pane of the layout herdr shows it.
+pub fn pane(app: &mut App, ui: &mut Ui, who: &Address, title: &str) {
+    if !(cannot_read(app, ui, who) || nothing_read(app, ui, who, title)) {
+        list(app, ui, who, herdr::entry::lines);
+    }
+}
+
 fn choice<T: Copy + PartialEq>(
     ui: &mut Ui,
     name: &str,
@@ -110,6 +118,15 @@ fn list(app: &mut App, ui: &mut Ui, who: &Address, make: fn(&App, &Address) -> w
 /// What came while the Human was reading further up.
 fn below(app: &mut App, ui: &mut Ui, list: Rect) {
     let label = format!("{} new below", app.work.fresh);
+    if look::is_on(ui) {
+        let label = format!("↓ {} new", app.work.fresh);
+        if herdr::entry::below(ui, list, &label) {
+            app.work.list.go_to_end();
+            app.work.fresh = 0;
+            ui.ctx().request_repaint();
+        }
+        return;
+    }
     let height = theme::pressable(ui, 26.0);
     let top = list.bottom() - height - 10.0;
     let place = Rect::from_min_size(

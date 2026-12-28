@@ -1,0 +1,92 @@
+//! An empty pane asks which agent it shall show.
+
+use eframe::egui::{Id, Rect, Ui, UiBuilder, vec2};
+
+use super::{
+    Where,
+    look::{self, LINE},
+    parts::{arrows, bit, row, rows, say, write, write_right},
+    tree::Id as PaneId,
+};
+use crate::{
+    app::App,
+    theme::{self, Palette},
+    views::joining,
+};
+
+fn id(pane: PaneId, index: usize) -> Id {
+    Id::unique(("herdr choice", pane, index))
+}
+
+pub fn show(app: &mut App, ui: &mut Ui, area: Rect, pane: PaneId) {
+    let p = Palette::of(ui);
+    let ch = look::ch(ui);
+    let agents = app.herdr.agents.clone();
+    let choices = app.choices();
+    let wants = app.herdr.takes_keys(ui, pane);
+    if let Some((_, Where::Best)) = wants {
+        ui.memory_mut(|memory| memory.request_focus(id(pane, 0)));
+        ui.ctx().request_repaint();
+    }
+    let height = theme::pressable(ui, 26.0);
+    let place = area.shrink2(vec2(2.0, 0.0));
+    let head = 2.0 * LINE + 8.0;
+    let mut chosen = None;
+    let mut has_focus = false;
+    rows(
+        ui,
+        place,
+        "herdr choices",
+        (head, height, choices.len()),
+        |ui, index, area| {
+            let line = area.shrink2(vec2(ch, 0.0));
+            let Some(index) = index else {
+                let line = line.with_max_y(line.top() + LINE);
+                let ask = "Which agent shall this pane show?";
+                say(ui, line, &[bit(ask, p.warn).bold()]);
+                let help = match choices.is_empty() {
+                    true => "No agent is enabled in this workspace yet.",
+                    false => "↑↓ move · enter show · esc back",
+                };
+                let below = line.translate(vec2(0.0, LINE + 2.0));
+                say(ui, below, &[bit(help, p.faint)]);
+                return;
+            };
+            let agent = &agents[choices[index]];
+            let word = agent.state.word();
+            let name = format!("{}, {}, {word}", agent.title, agent.who);
+            let response = row(ui, area, id(pane, index), false, &name);
+            if response.has_focus() {
+                has_focus = true;
+                ui.painter().rect_filled(area, 0.0, p.selected);
+                let stroke = eframe::egui::Stroke::new(1.0, p.accent);
+                let kind = eframe::egui::StrokeKind::Inside;
+                ui.painter().rect_stroke(area, 0.0, stroke, kind);
+            }
+            arrows(ui, &response, index, choices.len(), |index| id(pane, index));
+            let color = agent.state.color(ui);
+            let sign = agent.state.sign(app.herdr.spaces.marks);
+            write(ui, line, &[bit(sign, color)]);
+            let wide = write_right(ui, line, &[bit(word, color)]);
+            let text = line.with_min_x(line.left() + 2.0 * ch);
+            let text = text.with_max_x(text.right() - wide - ch);
+            let who = bit(format!("  {}", agent.who), p.faint);
+            write(ui, text, &[bit(&agent.title, p.text).bold(), who]);
+            if response.clicked() {
+                chosen = Some(agent.shown.clone());
+            }
+        },
+    );
+    app.herdr.is_choosing |= has_focus;
+    if let Some(chosen) = chosen {
+        app.fill_pane(pane, chosen);
+    }
+    if choices.is_empty()
+        && let Some(missing) = joining::missing(&app.model, "", &[])
+    {
+        let place = place.shrink2(vec2(ch, 0.0)).translate(vec2(0.0, head));
+        let place = place.with_max_y(area.bottom());
+        let mut ui = ui.new_child(UiBuilder::new().id_salt("missing").max_rect(place));
+        joining::explain(&mut ui, &missing, &joining::command(&app.model));
+    }
+}

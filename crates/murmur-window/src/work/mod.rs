@@ -2,6 +2,7 @@
 //! Human looks at it, and forgotten when the window is locked or shows another
 //! session. Nothing of it is ever stored here.
 
+pub mod panes;
 pub mod talks;
 pub mod track;
 pub mod words;
@@ -90,6 +91,10 @@ impl Work {
         self.tracks.entry(id.clone()).or_insert_with(new)
     }
 
+    fn entries(&self) -> usize {
+        self.tracks.values().map(|track| track.pieces.len()).sum()
+    }
+
     /// Whether nothing of a transcript is here or on its way.
     fn is_empty(&self) -> bool {
         let is_new = |track: &Track| !track.is_loaded && track.stuck.is_none();
@@ -151,16 +156,13 @@ impl App {
             self.go_back();
         }
         self.work = Work::default();
+        self.herdr_reconnected();
     }
 
     /// Whether anything of a transcript is kept, and how many entries, for tests.
     #[doc(hidden)]
     pub fn work_entries(&self) -> usize {
-        self.work
-            .tracks
-            .values()
-            .map(|track| track.pieces.len())
-            .sum()
+        self.work.entries() + self.herdr.feeds.entries()
     }
 
     pub(crate) fn machine_of(&self, who: &Address) -> Option<&MachineInfo> {
@@ -177,6 +179,7 @@ impl App {
         self.work.who = self.work.who.as_ref().map(|who| renames.address(who));
         self.work.talks.sort(&self.model.names);
         self.work.version += 1;
+        self.herdr.feeds.renamed(renames);
     }
 
     /// Runs after every update, also while the window is hidden.
@@ -185,14 +188,20 @@ impl App {
             let status = app.model.status.as_ref();
             status.is_some_and(|status| status.session.is_none())
         };
-        if (self.model.is_locked() || is_out(self)) && !self.work.is_empty() {
-            self.leave_work();
-            self.work.forget();
+        if self.model.is_locked() || is_out(self) {
+            self.herdr.feeds = panes::Feeds::default();
+            if !self.work.is_empty() {
+                self.leave_work();
+                self.work.forget();
+            }
         }
     }
 
     /// Runs in every frame before it is drawn: starts and ends the reading.
     pub(crate) fn tend_work(&mut self, ctx: &Context) {
+        if self.herdr.is_open {
+            return self.tend_panes(ctx);
+        }
         if self.view == View::Work && self.work.who.is_none() {
             // The window was closed here. What was read then is not kept.
             self.view = View::default();

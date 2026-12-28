@@ -12,6 +12,7 @@ use crate::{
     chrome::Chrome,
     control, drafts,
     dropping::{self, Drag, Pointer},
+    herdr::Herdr,
     inbox::Inbox,
     link::{Link, Update},
     loaded::Loaded,
@@ -60,6 +61,7 @@ pub struct App {
     pub(crate) talk: Talk,
     pub(crate) clips: Clips,
     pub(crate) work: Work,
+    pub(crate) herdr: Herdr,
     pub(crate) drag: Drag,
     /// A text field had the focus in the last frame. egui drops the focus on
     /// Escape before the frame starts, so this is remembered.
@@ -109,12 +111,14 @@ impl App {
             talk,
             clips: Clips::default(),
             work: Work::default(),
+            herdr: Herdr::default(),
             drag: Drag::default(),
             typing: false,
             chrome: Chrome::default(),
             in_i3: false,
             pointer: Box::new(egui::Context::pointer_latest_pos),
-        })
+        }
+        .start_herdr(ctx))
     }
 
     pub(crate) fn with_pointer(mut self, pointer: Pointer) -> Self {
@@ -218,7 +222,9 @@ impl App {
         self.note_input(ui.ctx());
         self.watch_drag(ui.ctx());
         let already_open = self.overlay.is_some();
-        shell::shortcuts(self, ui.ctx());
+        if !self.begin_herdr(ui) {
+            shell::shortcuts(self, ui.ctx());
+        }
         self.tend_work(ui.ctx());
         shell::show(self, ui);
         dropping::hint(self, ui.ctx());
@@ -235,13 +241,14 @@ impl App {
         self.note_place();
         self.note_read(ui.ctx());
         self.send_marks();
+        self.end_herdr(ui.ctx());
         // Durations on screen are in minutes, so this keeps them right.
         ui.ctx().request_repaint_after(Duration::from_secs(30));
     }
 
     /// Locks the window after a long pause, before the new input does anything.
     fn note_input(&mut self, ctx: &egui::Context) {
-        if ctx.input(|input| input.raw.events.is_empty()) {
+        if ctx.input(|input| input.raw.events.is_empty()) && !self.herdr_keys_came(ctx) {
             return;
         }
         if self.link.touch() >= control::IDLE_MILLIS && self.model.unlocked {
@@ -261,7 +268,11 @@ impl App {
     /// Attaches files to the message being written to somebody.
     pub(crate) fn attach(&mut self, to: Recipient, files: Vec<PathBuf>) {
         self.talk.attach(&to, files);
-        self.open(to);
+        match to {
+            // There every agent has a line to write in.
+            Recipient::Agent(who) if self.herdr.is_open => self.open_agent(who),
+            to => self.open(to),
+        }
     }
 
     pub(crate) fn save_folder(&self) -> PathBuf {

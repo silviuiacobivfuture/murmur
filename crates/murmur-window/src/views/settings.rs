@@ -137,7 +137,7 @@ fn control_pin(app: &mut App, ui: &mut Ui, set: bool) {
     }
 }
 
-fn window(app: &mut App, ui: &mut Ui) {
+pub fn window(app: &mut App, ui: &mut Ui) {
     kit::controls(ui, |ui| {
         kit::text(ui, "Theme", theme::medium(theme::BODY), None);
         let options = [
@@ -153,6 +153,18 @@ fn window(app: &mut App, ui: &mut Ui) {
     });
     kit::divider(ui);
     where_it_opens(app, ui);
+    kit::divider(ui);
+    kit::controls(ui, |ui| {
+        kit::text(ui, "Layout", theme::medium(theme::BODY), None);
+        let options = [
+            (crate::prefs::Layout::Murmur, icons::HOUSE, "murmur"),
+            (crate::prefs::Layout::Herdr, icons::STACK, "herdr"),
+        ];
+        if let Some(layout) = segmented(ui, &options, Some(app.prefs.layout)) {
+            app.set_layout(layout);
+        }
+    });
+    kit::faint(ui, "herdr shows several agents side by side");
     kit::divider(ui);
     kit::controls(ui, |ui| {
         kit::right(ui, |ui| {

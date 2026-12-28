@@ -12,7 +12,9 @@ use crate::{
     app::{App, View},
     icons,
     kit::{self, Field, Row, row},
-    look, people, text,
+    look, people,
+    prefs::Layout,
+    text,
     theme::{self, Tone},
     views::joining::{self, Missing},
 };
@@ -36,6 +38,8 @@ pub struct Finder {
 enum Found {
     View(View),
     Recipient(Recipient),
+    /// The layout that is not open now.
+    Layout(Layout),
     /// The shared clipboard, for files.
     Clipboard,
 }
@@ -119,12 +123,16 @@ impl Finder {
         let query = self.query.trim().to_lowercase();
         let mut found = Vec::new();
         match self.purpose {
-            Purpose::GoTo => found.extend(
-                View::ALL
-                    .into_iter()
-                    .filter(|view| view.is_called(&query))
-                    .map(Found::View),
-            ),
+            Purpose::GoTo => {
+                let views = View::ALL.into_iter().filter(|view| view.is_called(&query));
+                found.extend(views.map(Found::View));
+                let other = other_layout(app);
+                let (name, about) = layout_words(other);
+                let words = format!("{name} {about}").to_lowercase();
+                if !query.is_empty() && words.contains(&query) {
+                    found.push(Found::Layout(other));
+                }
+            }
             Purpose::Files(_) if "shared clipboard".contains(&query) => {
                 found.push(Found::Clipboard);
             }
@@ -173,7 +181,11 @@ impl Finder {
             _ => Vec::new(),
         };
         match target {
-            Found::View(view) => app.go(view),
+            Found::View(view) => {
+                app.set_layout(Layout::Murmur);
+                app.go(view);
+            }
+            Found::Layout(layout) => app.set_layout(layout),
             Found::Recipient(to) if files.is_empty() => match (&self.purpose, to) {
                 (Purpose::GoTo, Recipient::Agent(agent)) => app.open_agent(agent),
                 (_, to) => app.open(to),
@@ -184,6 +196,20 @@ impl Finder {
                 app.act(action, Request::CopyFiles { files });
             }
         }
+    }
+}
+
+fn other_layout(app: &App) -> Layout {
+    match app.prefs.layout {
+        Layout::Murmur => Layout::Herdr,
+        Layout::Herdr => Layout::Murmur,
+    }
+}
+
+fn layout_words(layout: Layout) -> (&'static str, &'static str) {
+    match layout {
+        Layout::Murmur => ("Layout: murmur", "The usual window"),
+        Layout::Herdr => ("Layout: herdr", "Several agents side by side"),
     }
 }
 
@@ -201,6 +227,10 @@ fn line(
             view.name().to_owned(),
             "View".into(),
         ),
+        Found::Layout(layout) => {
+            let (name, about) = layout_words(*layout);
+            (icons::STACK, Tone::Plain, name.to_owned(), about.to_owned())
+        }
         Found::Clipboard => (
             icons::CLIPBOARD_TEXT,
             Tone::Plain,

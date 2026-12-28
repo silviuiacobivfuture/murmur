@@ -16,6 +16,7 @@ use super::{
 };
 use crate::{
     app::App,
+    herdr::{entry as herdr_entry, look as look_of_herdr},
     icons,
     kit::{self, Button},
     look, text,
@@ -36,6 +37,7 @@ pub enum Wish {
 /// How far the bar and the contents of something open are from its left.
 fn indent(ui: &Ui) -> (f32, f32) {
     match theme::is_small(ui) {
+        _ if look_of_herdr::is_on(ui) => (4.0, 12.0),
         true => (8.0, 9.0),
         false => (18.0, 11.0),
     }
@@ -65,6 +67,9 @@ pub fn rail(ui: &Ui, line: Rect, depth: usize, more: f32, is_subagent: bool) {
 pub fn draw(app: &App, ui: &mut Ui, who: &Address, line: &Line, wish: &mut Option<Wish>) {
     ui.set_width(ui.available_width());
     ui.spacing_mut().item_spacing.y = 6.0;
+    if look_of_herdr::is_on(ui) && herdr_entry::draw(app, ui, line, wish) {
+        return;
+    }
     let p = Palette::of(ui);
     match &line.what {
         What::Fold(look) => {
@@ -92,10 +97,14 @@ pub fn draw(app: &App, ui: &mut Ui, who: &Address, line: &Line, wish: &mut Optio
         }
         What::Fault(at) => {
             let Some(piece) = piece(app, at) else { return };
+            let margin = match look_of_herdr::is_on(ui) {
+                true => Margin::symmetric(16, 2),
+                false => Margin::symmetric(12, 8),
+            };
             Frame::new()
                 .fill(p.wash(Tone::Bad))
                 .corner_radius(CornerRadius::same(10))
-                .inner_margin(Margin::symmetric(12, 8))
+                .inner_margin(margin)
                 .show(ui, |ui| {
                     ui.set_width(ui.available_width());
                     ui.spacing_mut().item_spacing.y = 4.0;
@@ -116,7 +125,7 @@ pub fn draw(app: &App, ui: &mut Ui, who: &Address, line: &Line, wish: &mut Optio
             let tone = if *is_bad { Tone::Bad } else { Tone::Plain };
             kit::text(ui, name, theme::medium(theme::SMALL), Some(tone));
         }
-        What::Note(text) => drop(kit::note(ui, text)),
+        What::Note(text) | What::Runs(text) => drop(kit::note(ui, text)),
         What::Faint(text) => drop(kit::details(ui, text)),
         What::Warn(text) => {
             let text = RichText::new(text::clean(text)).font(theme::regular(theme::SMALL));
@@ -176,7 +185,7 @@ pub fn draw(app: &App, ui: &mut Ui, who: &Address, line: &Line, wish: &mut Optio
     }
 }
 
-fn piece<'a>(app: &'a App, at: &At) -> Option<&'a Piece> {
+pub fn piece<'a>(app: &'a App, at: &At) -> Option<&'a Piece> {
     app.work.track(&at.track)?.pieces.get(at.piece)
 }
 

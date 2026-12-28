@@ -191,7 +191,7 @@ fn nothing(app: &App, ui: &mut Ui) {
 }
 
 /// The agent that waits, unless it is the Human's own message.
-fn who_waits(app: &App, entry: &InboxItem) -> Option<Address> {
+pub fn who_waits(app: &App, entry: &InboxItem) -> Option<Address> {
     let names = app.names_in(&entry.session);
     match &entry.what {
         Waiting::Approval { item } => names.author(item, threads::message(item)?),
@@ -257,7 +257,7 @@ pub fn whose(app: &App, ui: &mut Ui, entry: &InboxItem) {
     }
 }
 
-fn card(app: &mut App, ui: &mut Ui, entry: &InboxItem, first: bool) {
+pub fn card(app: &mut App, ui: &mut Ui, entry: &InboxItem, first: bool) {
     let session = &entry.session;
     match &entry.what {
         Waiting::Approval { item } => approvals::card(app, ui, session, item, first),

@@ -82,11 +82,13 @@ not get too long. Messages show their Reply button when the pointer is over them
 
 ## Several agents side by side
 
-In the page, choose the layout `herdr` under Settings, or open `/herdr`. It looks and works
-like the terminal program of that name: sessions and agents at the left, tabs, and panes that
-each show what one agent does. Press Ctrl+B and then `?` for all keys, or use the menus. There
-are no terminals in it, and closing a pane never ends an agent. The browser remembers how you
-arranged it.
+In the page or in the window, choose the layout `herdr` under Settings, or type "layout" in
+the search with Ctrl+K. In the page, `/herdr` opens it as well. It looks and works like the
+terminal program of that name: sessions and agents at the left, tabs, and panes that each show
+what one agent does. Press Ctrl+B and then `?` for all keys, or use the menus. There are no
+terminals in it, and closing a pane never ends an agent. The browser and the window each
+remember how you arranged it. To go back, press Ctrl+B and then `q`, or choose
+"detach: back to murmur" in the menu.
 
 ## On a phone
 
