@@ -8,15 +8,15 @@ function settingsView() {
   const { status } = state;
   return [
     header('Settings', ''),
-    column('settings', 820,
+    column('settings', WIDEST,
       settingsPart('Machines and agents', 'Changes work from any machine in the session.', updateAll(), machines().map(machineSettings)),
       settingsPart('Humans', 'Everybody who takes part in this session.', humanSettings(status)),
       settingsPart('Sessions', `${thisMachine()} can be in several. Each agent is in one of them.`, placeSettings()),
       settingsPart('Trusted nets', 'The networks this session may live on. It belongs to one at a time.', netSettings()),
       settingsPart('Web page', 'Check on your agents from a phone in the same tailnet.', mobileSettings(status)),
       settingsPart('PIN', 'Stops agents with shell access from acting as you.', pinSettings(status.pin_set)),
-      settingsPart('Storage', `How much ${thisMachine()} keeps.`, storageSettings()),
       settingsPart('Notifications', `How ${thisMachine()} tells you that an agent needs you.`, popupSettings(status.popups)),
+      settingsPart('Storage', `How much ${thisMachine()} keeps.`, storageSettings()),
       settingsPart('Experimental', 'May change or go away.', sendingSettings(status.fast_sending)),
       settingsPart('This page', 'Kept in this browser.', pageSettings()),
       faint(`murmur ${oneLine(status.version, 40)}`)),
@@ -35,10 +35,10 @@ function machineSettings(machine) {
     h('div', { class: 'line wraps machine-line' }, icon(machine.is_this ? 'DESKTOP' : 'LAPTOP', 20),
       grow(heading(machine.name), humanBadge(machine), faint(place), versionOf(machine)),
       !machine.is_foreign && [updateButton(machine),
-        button('Rename', () => openOverlay(rename(machine)), { icon: 'PENCIL_SIMPLE', small: true, blocked: blocked() })],
+        button('Rename', () => openOverlay(rename(machine)), { icon: 'PENCIL_SIMPLE', blocked: blocked() })],
       // The owner of a session can send any machine away.
       !(machine.is_foreign && guest()) && button('Remove', () => openOverlay(removeMachine(machine)), {
-        icon: 'TRASH', small: true,
+        icon: 'TRASH',
         blocked: machine.is_this ? 'Remove this machine from another one, or leave the session in a terminal' : blocked(),
       })),
     divider(),
@@ -72,7 +72,7 @@ function agentSettings(machine, agent) {
       policyWaiting(machine, agent.name),
       policyButton(machine, agent.name, own ? policy : null, own ? name : `Inherited (${name})`),
       restartButton(machine, agent.name),
-      iconButton('X', `Remove ${to} from the session`, () => openOverlay(dismissAgent(machine, agent.name)), {
+      iconButton('TRASH', `Remove ${to} from the session`, () => openOverlay(dismissAgent(machine, agent.name)), {
         blocked: blocked() || (leaving ? 'It is removed when its machine is back' : null),
       })),
   ];

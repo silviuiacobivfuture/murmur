@@ -48,7 +48,7 @@ function drawMenu() {
         closeMenu();
         menu.choose(value);
       },
-    }, value === menu.current ? icon('CHECK', 15, 'own') : h('span', { class: 'no-icon' }),
+    }, value === menu.current ? icon('CHECK', 16, 'own') : h('span', { class: 'no-icon' }),
     h('span', null, h('span', { class: 'medium' }, name), h('span', { class: 'small soft' }, about)))), why && note(why)));
   const about = anchor.getBoundingClientRect();
   const { width, height } = box.getBoundingClientRect();

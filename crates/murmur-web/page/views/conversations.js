@@ -90,7 +90,8 @@ function conversationList() {
   const all = listedConversations();
   const missing = whatIsMissing(talk.filter, all);
   return [
-    header('Conversations', '', iconButton('PLUS', 'New message', () => openOverlay(finder('write')), { tip: 'New message (Alt+N)' })),
+    // Beside the messages there is no room for the word.
+    header('Conversations', '', newMessage(isSplit())),
     field('conversation-filter', 'Find by name', talk.filter, (value) => { talk.filter = value; }, { icon: 'MAGNIFYING_GLASS' }),
     missing && explainMissing(missing),
     all.length > 0 && longList('conversations', CONVERSATION_HEIGHT, all, conversationRow),
@@ -105,7 +106,7 @@ function conversationRow(who, css) {
   return row({
     key: who, height: CONVERSATION_HEIGHT - 8, selected: talk.selected === who, name, tip: name, css,
   }, () => openConversation(who),
-  icon(glyph, 17, tone),
+  icon(glyph, 18, tone),
   h('span', { class: 'lines grow' },
     h('span', { class: 'line' }, h('span', { class: 'cut medium grow' }, title),
       last && h('span', { class: 'faint' }, when(last.item.timestamp.millis))),
@@ -139,10 +140,20 @@ function conversation(who, alone) {
         talk.selected = null;
         draw();
       }),
-      grow(h('h1', { class: 'cut overlay-title', 'data-tip': title }, title), title !== who && word(who, 'small soft')),
+      grow(h('h1', { class: 'cut title', 'data-tip': title }, title), title !== who && !alone && word(who, 'small soft')),
       conversationAbout(who)),
+    whereIs(who, alone),
     messageList(who),
     composer(who));
+}
+
+// What a tooltip in the overview says, for those who have no mouse.
+// Where the list is hidden, the address is here too: the title needs its room.
+function whereIs(who, alone) {
+  const found = !isTeam(who) && agentAt(who);
+  const running = found ? subagentsOf(found.machine, found.agent.name) : [];
+  const about = [alone && titleOf(who) !== who && who, ...(found ? placeOf(who, found.agent) : []), running.length && `Subagents: ${subagentSummary(running)}`].filter(Boolean);
+  return about.length > 0 && h('p', { key: 'about', class: 'faint about' }, about.join(' · '));
 }
 
 // Who is on the other side right now.
@@ -150,7 +161,7 @@ function conversationAbout(who) {
   if (isTeam(who)) {
     const team = teamOf(who);
     return button(plural(team ? team.members.length : 0, 'agent', 'agents'), () => openView('Teams'), {
-      icon: 'USERS_THREE', small: true,
+      icon: 'USERS_THREE',
     });
   }
   const found = agentAt(who);

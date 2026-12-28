@@ -1,5 +1,7 @@
 // The building blocks every view is made of, as in the window.
 
+// Icons are 14 pixels in badges and small lines, 16 in controls and texts, 18 in
+// lists and 20 at the title of a card.
 const icon = (name, pixels = 16, tone = 'plain', tip = null) =>
   svg('svg', {
     class: `icon ${tone}`, viewBox: '0 0 256 256', 'aria-hidden': 'true', 'data-tip': tip,
@@ -29,7 +31,9 @@ const empty = (glyph, title, help, ...more) => h('div', { key: `empty ${title}`,
 
 const waitFor = (what) => empty('HOURGLASS', what, 'This usually takes a moment.');
 
-// A scrolling column that fills the rest of the view.
+// A scrolling column that fills the rest of the view. `WIDEST` keeps its lines
+// readable; the 6 pixels are for the scroll bar.
+const WIDEST = 826;
 const column = (name, widest, ...kids) => h('div', { key: name, id: `scroll-${name}`, class: 'scroll' },
   h('div', { class: 'column', css: { 'max-width': widest ? `${widest}px` : 'none' } }, ...kids));
 

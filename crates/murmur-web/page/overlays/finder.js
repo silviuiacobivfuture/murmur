@@ -52,7 +52,7 @@ function foundRow(overlay, target, selected) {
   const [glyph, tone, name, about] = describeFound(target);
   return row({
     key: `${target.view || target.to || 'clipboard'}`, height: FOUND_HEIGHT - 2, selected, name: `${name}, ${about}`,
-  }, () => choose(overlay, target), icon(glyph, 17, tone), word(name, 'medium'), faint(about));
+  }, () => choose(overlay, target), icon(glyph, 18, tone), word(name, 'medium'), faint(about));
 }
 
 function describeFound({ view, glyph, to }) {

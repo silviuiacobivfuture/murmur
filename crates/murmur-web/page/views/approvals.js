@@ -15,7 +15,7 @@ function approvalsView() {
   return [
     header('Approvals', about),
     items.length || questions.length
-      ? column('approvals', 820, questions.map(questionCard), items.map((item) => approvalCard(item, item === next)),
+      ? column('approvals', WIDEST, questions.map(questionCard), items.map((item) => approvalCard(item, item === next)),
         items.length > 0 && note("To stop being asked, set the receiving agent's policy to Auto under Settings. Messages from your other agents then reach it at once, and can start work before you have read them."))
       : empty('SHIELD_CHECK', 'Nothing needs your approval',
         "Messages between agents wait here if the receiving agent's policy is Ask, whichever machine it is on, and so do questions from your agents. You can change policies under Settings."),
@@ -45,7 +45,7 @@ function approvalCard(item, first) {
       note(`Agents have exchanged ${message.hops} messages without you. Allow it only if they are still making progress.`)),
     h('div', { class: 'well said', tabindex: 0, 'aria-label': 'The message' },
       h('p', { class: 'text' }, clean(message.text).trim() ? message.text : '(no text)')),
-    message.attachments.map((file, index) => h('div', { key: `file ${index}`, class: 'line' }, icon('PAPERCLIP', 15),
+    message.attachments.map((file, index) => h('div', { key: `file ${index}`, class: 'line' }, icon('PAPERCLIP'),
       word(attachmentLine(file)), faint(oneLine(file.media_type, 60)))),
     reasonLines(item),
     approvalAnswer(item, message, first));

@@ -25,6 +25,7 @@ const context = vm.createContext({
   addEventListener() {},
   navigator: { platform: 'Linux', userAgent: '' },
   location: { hash: '', href: 'https://desk.example/' },
+  innerWidth: 1280,
 });
 context.window = context;
 
@@ -34,6 +35,32 @@ assert.equal(listed.pop(), 'page/start.js');
 vm.runInContext(listed.map((path) => fs.readFileSync(path, 'utf8')).join('\n'), context);
 const run = (code) => vm.runInContext(code, context);
 const textOf = (code) => run(`h('div', null, ${code})`).text;
+
+// The colours are the same as the window's.
+const css = fs.readFileSync('page/style/theme.css', 'utf8');
+const rust = fs.readFileSync('../murmur-window/src/theme.rs', 'utf8');
+const renamed = { selected: 'chosen', line: 'edge' };
+for (const [theme, from] of [['DARK', ':root {'], ['LIGHT', ':root[data-theme="light"] {']]) {
+  const block = css.slice(css.indexOf(from)).split('}')[0];
+  const own = Object.fromEntries([...block.matchAll(/--([a-z-]+): (#[0-9a-f]{6});/g)].map(([, name, colour]) => [name, colour]));
+  const palette = rust.slice(rust.indexOf(`const ${theme}: Palette`)).split('};')[0];
+  const theirs = [...palette.matchAll(/([a-z_]+): rgb\(0x([0-9a-f]{6})\)/g)]
+    .map(([, name, colour]) => [renamed[name] || name.replace('_', '-'), `#${colour}`]);
+  assert.deepEqual(own, Object.fromEntries(theirs), theme);
+}
+
+// Icons have four sizes, and larger ones only where nothing else is shown.
+for (const path of listed) {
+  for (const [use, pixels] of fs.readFileSync(path, 'utf8').matchAll(/\bicon\([^()]*?, (\d+)[,)]/g)) {
+    assert.ok([14, 16, 18, 20, 28, 36].includes(Number(pixels)), `${use} in ${path}`);
+  }
+}
+
+// How wide a view is follows the padding around it.
+assert.equal(run('viewWidth()'), 1280 - 196 - 26);
+context.innerWidth = 390;
+assert.equal(run('viewWidth()'), 390 - 56 - 18);
+context.innerWidth = 1280;
 
 const show = (machines, teams) => {
   context.given = { machines, teams };

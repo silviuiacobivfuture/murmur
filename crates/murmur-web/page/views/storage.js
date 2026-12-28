@@ -23,18 +23,20 @@ function storageSettings() {
     return card({ key: 'storage' }, storageFailure
       ? [failureLines(storageFailure), line(button('Try again', loadStorage))] : note('Loading'));
   }
-  const fact = (name, ...about) => h('div', { class: 'line fact' }, word(name, 'medium'), h('p', { class: 'grow' }, about));
+  const change = (name, edit) => button('Change', () => openOverlay(edit), { blocked: blocked(), 'aria-label': `Change the limits for ${name}` });
+  const fact = (name, about, more, edit) => [
+    h('div', { key: name, class: 'line tall-line' }, grow(word(name, 'medium'), faint(about)), edit && change(name, edit)),
+    more && note(more)];
+  const rule = (name) => h('div', { key: `line ${name}`, class: 'divider' });
   const total = used.limits.bytes === null ? '' : `, and at most ${size(used.limits.bytes)} in total`;
   return card({ key: 'storage' },
-    h('div', { class: 'line wraps' }, h('div', { class: 'lines grow' },
-      fact('History', `${plural(used.kept, 'message or clip', 'messages and clips')}, ${size(used.bytes)}`),
-      fact('Keeps', keptText(used.limits), total),
-      fact('Files', `${size(used.received)} of ${size(used.files.space)} from other machines. `, used.files.automatic
-        ? `They come by themselves up to ${size(used.files.automatic)} each` : 'They come only when you ask for them'),
-      fact('Disk', `${size(used.disk_free)} free of ${size(used.disk_total)}`)),
-    h('div', { class: 'line' },
-      button('Change history', () => openOverlay(limitsEdit(used.limits)), { blocked: blocked() }),
-      button('Change files', () => openOverlay(spaceEdit(used.files)), { blocked: blocked() }))),
+    fact('History', `${plural(used.kept, 'message or clip', 'messages and clips')}, ${size(used.bytes)}`,
+      `Keeps ${keptText(used.limits)}${total}`, limitsEdit(used.limits)),
+    rule('history'),
+    fact('Files', `${size(used.received)} of ${size(used.files.space)} from other machines`, used.files.automatic
+      ? `Come by themselves up to ${size(used.files.automatic)} each` : 'Come only when you ask for them', spaceEdit(used.files)),
+    rule('files'),
+    fact('Disk', `${size(used.disk_free)} free of ${size(used.disk_total)}`),
     note('The last 8 days and open messages are always kept.'));
 }
 

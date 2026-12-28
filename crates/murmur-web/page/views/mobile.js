@@ -19,10 +19,10 @@ function mobileSettings({ web, phones, visits }) {
     button('Pair a phone', pairPhone, {
       icon: 'QR_CODE', blocked: blocked() || (on ? null : 'Turn on the web page first'),
     })),
-    phones.map((phone) => h('div', { key: phone, class: 'line' }, icon('DEVICE_MOBILE', 17),
+    phones.map((phone) => h('div', { key: phone, class: 'line' }, icon('DEVICE_MOBILE', 18),
       grow(word(phone), phone === state.phone && faint('This device')),
       button('Remove', () => openOverlay(revokePhone(phone)), {
-        icon: 'TRASH', small: true, blocked: blocked(), 'aria-label': `Remove ${phone}`,
+        icon: 'TRASH', blocked: blocked(), 'aria-label': `Remove ${phone}`,
       }))));
 }
 

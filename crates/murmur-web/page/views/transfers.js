@@ -11,7 +11,7 @@ function transfersView() {
   return [
     header('Transfers', active.length ? `${active.length} in progress` : 'Nothing is moving now'),
     state.transfers.length
-      ? column('transfers', 900, group('In progress', active), group('Finished', over))
+      ? column('transfers', WIDEST, group('In progress', active), group('Finished', over))
       : empty('ARROWS_DOWN_UP', 'No transfers yet',
         `Files on their way to or from another machine appear here with their progress. ${isTouch.matches
           ? 'Attach a file to a message to send it.' : 'Drop a file anywhere on this page to send it.'}`),

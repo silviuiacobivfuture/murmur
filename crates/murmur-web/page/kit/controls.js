@@ -17,7 +17,7 @@ function button(label, onclick, options = {}) {
     'data-why': reason ? '' : null,
     onclick: reason ? null : onclick,
     ...more,
-  }, glyph && icon(glyph, small ? 15 : 16, 'own'), !bareIcon && h('span', { class: 'cut' }, label));
+  }, glyph && icon(glyph, 16, 'own'), !bareIcon && h('span', { class: 'cut' }, label));
 }
 
 const iconButton = (glyph, name, onclick, options) =>
@@ -34,7 +34,7 @@ function row(options, onclick, ...kids) {
     'aria-current': selected ? 'true' : null,
     'data-tip': tip,
     'data-drop': drop,
-    css: { height: `${height}px`, ...css },
+    css: { height: height ? `${height}px` : null, ...css },
     onclick,
     ...more,
   }, ...kids);
@@ -43,7 +43,7 @@ function row(options, onclick, ...kids) {
 // A one-line text field. The hint also names it for screen readers.
 function field(id, hint, value, oninput, options = {}) {
   const { icon: glyph, ...more } = options;
-  return h('label', { key: id, class: 'well field' }, glyph && icon(glyph, 15),
+  return h('label', { key: id, class: 'well field' }, glyph && icon(glyph),
     h('input', {
       id, type: 'text', placeholder: hint, 'aria-label': hint, value,
       autocomplete: 'off', autocapitalize: 'none', spellcheck: 'false', enterkeyhint: 'done',
@@ -72,7 +72,7 @@ function segmented(name, options, current, choose) {
       role: 'radio', 'aria-checked': String(value === current), tabindex: value === current ? 0 : -1,
       onclick: () => choose(value),
       // The mark shows the choice without relying on its colour.
-    }, icon(value === current ? 'CHECK' : glyph, 15, 'own'), label)));
+    }, icon(value === current ? 'CHECK' : glyph, 16, 'own'), label)));
 }
 
 // A list of rows of one height that can be very long: only the visible ones

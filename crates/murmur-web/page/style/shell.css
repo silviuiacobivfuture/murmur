@@ -51,11 +51,10 @@ body.outside #side, body.outside #status { display: none; }
 .notice.bad { background: color-mix(in srgb, var(--bad) 14%, var(--card)); }
 .notice.warn { background: color-mix(in srgb, var(--warn) 14%, var(--card)); }
 .notice-line { min-height: 28px; }
-.notice.warn .notice-line { min-height: 32px; }
 .notice + .notice { margin-top: 8px; }
 .details { max-height: 110px; overflow: auto; }
-.details > div { display: flex; gap: 8px; }
-.details dt { flex: none; width: 32px; color: var(--faint); font-size: 12px; line-height: 18px; }
+.details > div { display: flex; align-items: baseline; gap: 8px; }
+.details dt { flex: none; width: 40px; color: var(--faint); font-size: 12px; }
 .details dd { min-width: 0; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
 
 dialog {

@@ -57,7 +57,7 @@ function placeLine(session) {
       session.is_shown
         ? badge('CHECK', 'Shown', 'good')
         : button('Show', () => switchSession(session.id), {
-          small: true, 'aria-label': `Show the session ${session.name}`, blocked: mustStay(),
+          'aria-label': `Show the session ${session.name}`, blocked: mustStay(),
         })),
     faint(`${onlineOf(session)} · ${agents}`));
 }
