@@ -34,6 +34,10 @@ pub async fn run(env: &mut Env, command: Option<Questions>) -> Outcome {
     let Event::Question(question) = &item.event else {
         return Err(CliError::UnexpectedReply);
     };
+    let to = Address {
+        agent: question.from.clone(),
+        machine: item.machine.clone(),
+    };
     let text = match text {
         // A number chooses one of the answers offered.
         Some(text) => match text.trim().parse::<usize>() {
@@ -45,23 +49,24 @@ pub async fn run(env: &mut Env, command: Option<Questions>) -> Outcome {
     if text.trim().is_empty() {
         return Err(CliError::NothingToSend);
     }
-    let to = Address {
-        agent: question.from.clone(),
-        machine: item.machine.clone(),
-    };
     let done = format!("Answered {to}.{}", when_back(&status, &to.machine));
-    let request = Request::Send {
+    let request = answer(item, to, text);
+    let reply = daemon.perform(env, &request).await?;
+    finish(env, &reply, &done)
+}
+
+/// The Human's answer to a question of this agent.
+pub fn answer(question: &Item, to: Address, text: String) -> Request {
+    Request::Send {
         from: Sender::User,
         to: Recipient::Agent(to),
         text,
         files: vec![],
-        reply_to: Some(item.id),
+        reply_to: Some(question.id),
         why: String::new(),
         next: String::new(),
         together: false,
-    };
-    let reply = daemon.perform(env, &request).await?;
-    finish(env, &reply, &done)
+    }
 }
 
 fn list(env: &mut Env, status: &Status) -> Outcome {

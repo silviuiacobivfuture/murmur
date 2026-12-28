@@ -1,43 +1,74 @@
 //! `murmur setup`: the guided first run. The daemon holds all progress, so
 //! stopping at any point and running it again continues from there.
 
-use std::time::Duration;
-
 use murmur_client::ClientError;
 use murmur_core::Label;
-use murmur_proto::Request;
-use tokio::time::{Instant, sleep};
+use murmur_proto::{Request, Status};
 
-use super::{Outcome, doctor, look, network, pin, session, welcome};
+use super::{Outcome, background, doctor, look, network, pin, session, welcome};
 use crate::{
     CliError, Env, args,
     check::{self, Check, Level, Repair},
-    daemon::Daemon,
-    service::Action,
+    daemon::{Daemon, this_machine},
+    talk::or_interrupted,
 };
 
 const TRIES: usize = 3;
+/// What setup goes through, in this order.
+const STEPS: [&str; 4] = [
+    "This machine",
+    "Background service",
+    "Your session",
+    "A PIN (optional)",
+];
+/// The program itself does this one, after the session is there.
+const LAST_STEP: &str = "Claude Code and hotkeys";
 
 pub async fn run(env: &mut Env, args: args::Setup) -> Outcome {
+    match steps(env, args).await {
+        // Friendlier than an error, and it says how to go on.
+        Err(error @ (CliError::Interrupted | CliError::Declined)) if env.draws() => {
+            env.note(
+                "\nStopped. What was done until here stays, and nothing else was changed. To go \
+                 on, run `murmur setup` again.",
+            );
+            Err(CliError::Reported(Box::new(error)))
+        }
+        result => result,
+    }
+}
+
+async fn steps(env: &mut Env, args: args::Setup) -> Outcome {
     let wanted = args.login_server.as_deref();
     if is_enrolled(env).await {
         if wanted.is_some() {
             network::ready(env, wanted, args.yes.yes).await?;
         }
     } else {
-        env.part(
-            "Welcome to murmur",
-            "murmur connects your machines and the Claude agents on them: messages, files and a \
-             shared clipboard, encrypted and without a server in between. This takes about a \
-             minute. You can stop with Ctrl+C and run `murmur setup` again at any time.",
-        );
+        welcome(env, args.yes.yes);
+        env.step();
         requirements(env, wanted, args.yes.yes).await?;
+        env.finished("This machine is ready for murmur.");
+        env.step();
     }
-    let mut daemon = ensure_daemon(env, &args).await?;
+    let mut daemon = background::ensure(env, &args).await?;
+    env.finished("murmur runs in the background.");
     let mut status = daemon.status().await?;
     match &status.session {
-        Some(name) => check_same(&args, name)?,
+        Some(name) => {
+            check_same(&args, name)?;
+            // murmur was set up before, and only did not run.
+            if env.has_plan() {
+                env.step();
+                entered(env, &status);
+                env.step();
+                env.finished(
+                    "Nothing to do: the PIN belongs to the session, which is there already.",
+                );
+            }
+        }
         None => {
+            env.step();
             let created = enroll(env, &mut daemon, &args).await?;
             status = daemon.status().await?;
             if let Some(net) = &status.net {
@@ -46,14 +77,52 @@ pub async fn run(env: &mut Env, args: args::Setup) -> Outcome {
                      can take part. `murmur net` shows and changes that."
                 ));
             }
+            entered(env, &status);
+            env.step();
             // One PIN covers the session, so only its first machine asks.
             if created && !status.pin_set && !args.no_pin && !args.yes.yes && env.can_ask() {
                 offer_pin(env, &mut daemon).await?;
+            } else if status.pin_set {
+                env.finished("Your session has a PIN already. It is the same on every machine.");
+            } else {
+                env.finished("No PIN for now. `murmur pin set` sets one for the whole session.");
             }
         }
     }
-    autostart(env, &args)?;
+    background::autostart(env, &args)?;
     welcome::show(env, status)
+}
+
+/// What murmur is, and what comes now.
+fn welcome(env: &mut Env, yes: bool) {
+    const ABOUT: &str = "murmur connects your machines and the Claude agents on them: messages, \
+                         files and a shared clipboard, encrypted and without a server in between. \
+                         This takes about a minute.";
+    if !env.can_ask() || yes {
+        env.part("Welcome to murmur", ABOUT);
+        return env.note("You can stop with Ctrl+C and run `murmur setup` again at any time.");
+    }
+    let mut steps = STEPS.to_vec();
+    if env.more_follows {
+        steps.push(LAST_STEP);
+    }
+    env.part("Welcome to murmur", ABOUT);
+    env.note(match env.draws() {
+        true => {
+            "Choose with the arrow keys and Enter. Escape or Ctrl+C stops at any time. Nothing is \
+             lost then: `murmur setup` goes on from there."
+        }
+        false => "You can stop with Ctrl+C and run `murmur setup` again at any time.",
+    });
+    env.plan(&steps);
+}
+
+fn entered(env: &mut Env, status: &Status) {
+    if let (Some(session), Some(machine)) = (&status.session, this_machine(status)) {
+        env.finished(&format!(
+            "This machine is {machine} in the session {session}."
+        ));
+    }
 }
 
 /// A machine that is already set up needs no checks to be told so.
@@ -67,11 +136,12 @@ async fn is_enrolled(env: &Env) -> bool {
 /// Checks the system before anything is changed, and offers to install and
 /// connect Tailscale.
 async fn requirements(env: &mut Env, wanted: Option<&str>, yes: bool) -> Result<(), CliError> {
-    env.part(
-        "This machine",
-        "Checking what murmur needs. Optional things can be missing; murmur then works without \
-         the part that is named.",
-    );
+    const ABOUT: &str = "Checking what murmur needs. Optional things can be missing; murmur then \
+                         works without the part that is named.";
+    match env.has_plan() {
+        true => env.note(ABOUT),
+        false => env.part("This machine", ABOUT),
+    }
     let mut checks = examine(env).await;
     let others = |check: &Check| check.blocks() && check.repair != Some(Repair::Tailscale);
     // Nothing is worth installing if murmur cannot work here anyway.
@@ -122,7 +192,14 @@ async fn firewall(env: &mut Env) -> Result<(), CliError> {
 
 /// Shows what needs attention.
 async fn examine(env: &mut Env) -> Vec<Check> {
-    let checks = check::judge(&check::gather(env).await);
+    if env.draws() {
+        env.busy("Checking this machine");
+    }
+    let mut checks = check::judge(&check::gather(env).await);
+    if env.has_plan() && env.more_follows {
+        // The last step offers it, so it is nothing to worry about here.
+        checks.retain(|check| check.repair != Some(Repair::Plugin));
+    }
     let attention: Vec<_> = checks
         .iter()
         .filter(|check| check.level != Level::Ok)
@@ -165,15 +242,19 @@ async fn enroll(env: &mut Env, daemon: &mut Daemon, args: &args::Setup) -> Resul
             flag: "--create <name> or --join <name>",
         });
     }
-    env.part(
-        "Your session",
-        "A session is the private group of your machines. The first machine creates it with a \
-         name and a password, and the others join it with that password.",
+    env.concept(
+        "Session",
+        "the private group of your machines. The first machine creates it with a name and a \
+         password, and the others join it with that password.",
     );
     if let Some(choice) = look::choose(env, daemon).await? {
         session::enter(env, daemon, &choice, &args.entry, false).await?;
         return Ok(false);
     }
+    env.note(
+        "\nYou create a new session here. Your other machines join it later: install murmur \
+         there, and setup finds it.",
+    );
     let default = "home".parse().ok();
     let name = session::ask_name(
         env,
@@ -211,7 +292,10 @@ pub async fn create(
             password,
             another,
         };
-        match daemon.perform(env, &request).await {
+        if env.draws() {
+            env.busy("Creating the session");
+        }
+        match or_interrupted(daemon.perform(env, &request)).await {
             Err(CliError::Client(ClientError::Refused(failure)))
                 if failure.code == "pair.password_too_short" && !from_stdin && tries > 1 =>
             {
@@ -224,7 +308,7 @@ pub async fn create(
 }
 
 async fn offer_pin(env: &mut Env, daemon: &mut Daemon) -> Result<(), CliError> {
-    env.part("A PIN (optional)", pin::PURPOSE);
+    env.concept("PIN", pin::PURPOSE.trim_start_matches("A PIN "));
     env.weigh(
         &[
             "Agents that run commands cannot use murmur to approve their own messages, write as \
@@ -239,92 +323,14 @@ async fn offer_pin(env: &mut Env, daemon: &mut Daemon) -> Result<(), CliError> {
         "no, unless your agents run commands without asking you.",
     );
     if !env.agree("Set a PIN now?", false, "--no-pin")? {
-        env.note("You can set one later with `murmur pin set`.");
+        env.finished("No PIN for now. You can set one later with `murmur pin set`.");
         return Ok(());
     }
     // Setup itself has succeeded, so a problem is shown but not returned.
     match pin::choose_first(env, daemon).await {
-        Ok(()) => env.note("The PIN is set."),
+        Ok(()) => env.note("The PIN is set for the whole session."),
         Err(CliError::Interrupted) => return Err(CliError::Interrupted),
         Err(error) => env.warn(&error.failure()),
-    }
-    Ok(())
-}
-
-async fn ensure_daemon(env: &mut Env, args: &args::Setup) -> Result<Daemon, CliError> {
-    let missing = match Daemon::connect(env).await {
-        Err(error @ CliError::Client(ClientError::NotRunning)) => error,
-        result => return result,
-    };
-    let (question, action) = if args.no_autostart {
-        ("murmur is not running. Start it now?", Action::Start)
-    } else {
-        (
-            "murmur is not running. Start it now and at every login?",
-            Action::Enable,
-        )
-    };
-    if !args.yes.yes {
-        if !env.can_ask() {
-            return Err(missing);
-        }
-        env.part(
-            "Background service",
-            "murmur works quietly in the background, so that messages and clips arrive even when \
-             no window is open.",
-        );
-        env.weigh(
-            &["Messages, clips and agents on this machine work without you starting anything."],
-            &["One more small program runs all the time (about 20 MB of memory)."],
-            "yes. `murmur service disable` turns it off again.",
-        );
-        if !env.agree(question, true, "--yes")? {
-            return Err(CliError::Declined);
-        }
-    }
-    env.service.apply(action, env.system.as_mut())?;
-    wait_for_daemon(env).await
-}
-
-/// Waits for a daemon that was just started.
-pub async fn wait_for_daemon(env: &Env) -> Result<Daemon, CliError> {
-    let deadline = Instant::now() + env.start_timeout;
-    loop {
-        match Daemon::connect(env).await {
-            Err(CliError::Client(ClientError::NotRunning)) if Instant::now() < deadline => {
-                sleep(Duration::from_millis(100)).await;
-            }
-            result => return result,
-        }
-    }
-}
-
-/// Setup has already succeeded here, so a problem is shown but not returned.
-fn autostart(env: &mut Env, args: &args::Setup) -> Result<(), CliError> {
-    if args.no_autostart {
-        return Ok(());
-    }
-    let result = env.service.state(env.system.as_mut());
-    let result = match result {
-        Ok(state) if state.enabled => Ok(()),
-        Ok(_) if args.yes.yes => env.service.apply(Action::Enable, env.system.as_mut()),
-        Ok(_) if env.can_ask() => {
-            if env.agree("Start murmur at every login?", true, "--yes")? {
-                env.service.apply(Action::Enable, env.system.as_mut())
-            } else {
-                Ok(())
-            }
-        }
-        Ok(_) => {
-            env.note(
-                "murmur does not start at login yet. Run `murmur service enable` to change that.",
-            );
-            Ok(())
-        }
-        Err(error) => Err(error),
-    };
-    if let Err(error) = result {
-        env.warn(&error.failure());
     }
     Ok(())
 }

@@ -2,17 +2,21 @@
 
 mod agents;
 mod approvals;
+mod background;
 mod clip;
+mod concepts;
 mod doctor;
 mod files;
 mod fix;
 mod history;
 mod humans;
+mod live;
 mod look;
 mod machines;
 mod messages;
 mod nets;
 mod network;
+mod overview;
 mod pin;
 mod policy;
 mod questions;
@@ -44,7 +48,8 @@ use crate::{
 type Outcome = Result<u8, CliError>;
 
 pub use machines::update as update_machines;
-pub use welcome::{join_command, next_steps};
+pub use status::begin;
+pub use welcome::{Extras, join_command, last_page};
 
 const NO_SESSION: &str = "This machine is not in a session yet. Run `murmur setup` to create \
                           or join one.";
@@ -59,7 +64,9 @@ pub async fn run(command: args::Command, env: &mut Env) -> Outcome {
         Command::Invite(args) => humans::invite(env, args).await,
         Command::Accept(args) => humans::accept(env, args).await,
         Command::Humans { command } => humans::run(env, command).await,
-        Command::Status => status::run(env).await,
+        Command::Status { live: true } => watch::run(env).await,
+        Command::Status { live: false } => status::run(env).await,
+        Command::Concepts => concepts::run(env).await,
         Command::Agents { command } => agents::run(env, command).await,
         Command::Send(args) => send::run(env, args).await,
         Command::Inbox(args) => history::inbox(env, args).await,

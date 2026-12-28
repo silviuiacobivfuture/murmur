@@ -131,7 +131,7 @@ fn subagents<'a>(machine: &'a MachineInfo, agent: &AgentInfo) -> &'a [Subagent] 
 }
 
 /// Its activity, and the subagents that work for it, such as "2 Explore".
-fn doing(machine: &MachineInfo, agent: &AgentInfo) -> String {
+pub fn doing(machine: &MachineInfo, agent: &AgentInfo) -> String {
     let mut kinds: Vec<(&str, usize)> = Vec::new();
     for one in subagents(machine, agent) {
         match kinds.iter_mut().find(|(kind, _)| *kind == one.kind) {
@@ -150,7 +150,7 @@ fn doing(machine: &MachineInfo, agent: &AgentInfo) -> String {
     format!("[subagents: {}] {activity}", kinds.join(", "))
 }
 
-fn is_orchestrator(status: &Status, machine: &MachineInfo, agent: &AgentInfo) -> bool {
+pub fn is_orchestrator(status: &Status, machine: &MachineInfo, agent: &AgentInfo) -> bool {
     let chosen = status.orchestrator.as_ref();
     chosen.is_some_and(|it| it.agent == agent.name && it.machine == machine.name)
 }
@@ -165,7 +165,7 @@ pub fn title(agent: &AgentInfo) -> String {
 }
 
 /// Shortens the home folder, which is only known for this machine.
-fn folder(machine: &MachineInfo, folder: &str) -> String {
+pub fn folder(machine: &MachineInfo, folder: &str) -> String {
     let folder = clean(folder);
     let home = std::env::home_dir().unwrap_or_default();
     let home = home.to_string_lossy();
@@ -186,7 +186,7 @@ pub fn policy_name(policy: Policy) -> &'static str {
     }
 }
 
-fn policy_text(resolved: Resolved) -> String {
+pub fn policy_text(resolved: Resolved) -> String {
     let source = match resolved.source {
         PolicySource::Agent => "",
         PolicySource::Machine => " (machine)",

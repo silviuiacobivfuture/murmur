@@ -45,8 +45,10 @@ fn enrolling(
 #[tokio::test]
 async fn a_first_machine_creates_a_session() {
     let mut world = World::new();
+    // The network, a new session, its name, the machine's name.
     world.person(&[
         "",
+        "3",
         "",
         "Bad Name",
         "tower",
@@ -80,7 +82,7 @@ async fn a_first_machine_creates_a_session() {
 #[tokio::test]
 async fn a_failed_search_does_not_lead_into_a_second_session() {
     let mut world = World::new();
-    world.person(&["", ""]);
+    world.person(&["", "4"]);
     let mut others = enrolling(vec![], vec![]);
     let reply = move |request: &Request| match request {
         Request::FindSessions => refuse("tailnet.unreadable"),
@@ -90,7 +92,39 @@ async fn a_failed_search_does_not_lead_into_a_second_session() {
     assert_eq!(code, 4, "{}", world.err.text());
     assert!(world.changes().is_empty());
     let prompts = world.prompts.lock().unwrap().join("|");
-    assert!(prompts.contains("Create a new session anyway? [y/N]"));
+    assert!(prompts.contains("What would you like? [1-4]"));
+}
+
+/// Somebody nearly made a second session because Enter was enough for it.
+#[tokio::test]
+async fn without_a_session_nothing_is_created_unless_it_is_chosen() {
+    let mut world = World::new();
+    world.person(&["", "", "1", "4"]);
+    let code = world.run(&["setup"], enrolling(vec![], vec![])).await;
+    assert_eq!(code, 4, "{}", world.err.text());
+    assert!(world.changes().is_empty());
+    let shown = world.err.text();
+    for text in [
+        "Look again",
+        "Join by address",
+        "Create a new session",
+        "Stop, and fix",
+    ] {
+        assert_eq!(shown.matches(text).count(), 2, "{text}: {shown}");
+    }
+    assert!(shown.contains("`murmur doctor`"), "{shown}");
+}
+
+#[tokio::test]
+async fn a_session_that_is_not_found_can_be_joined_by_address() {
+    let mut world = World::new();
+    world.env.port = 47_800;
+    world.person(&["", "2", "somewhere", "100.64.0.7", "", "right one", "n"]);
+    let code = world.run(&["setup"], enrolling(vec![], vec![])).await;
+    assert_eq!(code, 0, "{}", world.err.text());
+    assert!(world.err.text().contains("no computer of yours"));
+    assert!(matches!(world.changes().as_slice(),
+        [Request::Join { through, .. }] if through.to_string() == "100.64.0.7:47800"));
 }
 
 #[tokio::test]
@@ -162,7 +196,7 @@ async fn sessions_with_the_same_name_are_never_confused() {
 #[tokio::test]
 async fn interrupting_changes_nothing_and_rerunning_is_safe() {
     let mut world = World::new();
-    world.person(&["", "home", "", "^C"]);
+    world.person(&["", "3", "home", "", "^C"]);
     assert_eq!(world.run(&["setup"], enrolling(vec![], vec![])).await, 130);
     assert_eq!(world.changes(), []);
 
@@ -221,10 +255,8 @@ async fn passwords_are_never_accepted_or_repeated_as_arguments() {
     assert!(!shown.contains("hunter2"), "{shown}");
 }
 
-#[tokio::test]
-async fn setup_starts_the_daemon_after_asking() {
-    let mut world = World::new();
-    world.person(&["", "y", "", "", "long password", "long password", "n"]);
+/// Runs setup where the daemon only answers once its service is started.
+async fn start(world: &mut World, reply: impl FnMut(&Request) -> Reply + Send + 'static) -> u8 {
     let socket = world.env.socket.clone();
     let requests = Arc::clone(&world.requests);
     let started = Arc::new(Mutex::new(false));
@@ -238,12 +270,32 @@ async fn setup_starts_the_daemon_after_asking() {
             tokio::time::sleep(std::time::Duration::from_millis(20)).await;
         }
         let listener = Listener::bind(&socket).await.unwrap();
-        serve(listener, requests, enrolling(vec![], vec![])).await;
+        serve(listener, requests, reply).await;
     });
-    let code = world.alone(&["setup"]).await;
+    world.alone(&["setup"]).await
+}
+
+#[tokio::test]
+async fn setup_starts_the_daemon_after_asking() {
+    let mut world = World::new();
+    world.person(&["", "y", "3", "", "", "long password", "long password", "n"]);
+    let code = start(&mut world, enrolling(vec![], vec![])).await;
     assert_eq!(code, 0, "{}", world.err.text());
     assert_eq!(world.changes().len(), 1);
     assert!(world.env.service.folder.join("murmur.service").exists());
+}
+
+/// Somebody who runs setup again because murmur stopped keeps the session.
+#[tokio::test]
+async fn setup_of_a_stopped_murmur_only_starts_it() {
+    let mut world = World::new();
+    world.person(&["", "y"]);
+    let code = start(&mut world, daemon(status(), vec![])).await;
+    let shown = world.err.text();
+    assert_eq!(code, 0, "{shown}");
+    assert!(world.changes().is_empty());
+    assert!(shown.contains("Step 4 of 4"), "{shown}");
+    assert!(shown.contains("This machine is desk in the session home."));
 }
 
 #[tokio::test]

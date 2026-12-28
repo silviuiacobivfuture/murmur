@@ -2,7 +2,7 @@
 
 use std::path::{Path, PathBuf};
 
-use murmur_proto::{Attachment, Direction, Item, Moving, Reply, Request, Transfer};
+use murmur_proto::{Attachment, Direction, Item, Moving, Reply, Request, Status, Transfer};
 
 use super::{Outcome, messages::file_name, success};
 use crate::{
@@ -202,6 +202,17 @@ fn progress(transfer: &Transfer) -> Cell {
     let filled = usize::try_from(percent / 10).unwrap_or(0);
     let bar = "█".repeat(filled) + &"░".repeat(10 - filled);
     cell(Tone::Warn, format!("{bar} {percent}%"))
+}
+
+/// What moves now, or did not arrive. `None` if there is nothing of that.
+pub fn moving(look: &Look, status: &Status) -> Option<String> {
+    let moving: Vec<_> = status
+        .transfers
+        .iter()
+        .filter(|transfer| transfer.done < transfer.total || transfer.failed)
+        .cloned()
+        .collect();
+    (!moving.is_empty()).then(|| transfer_view(look, &moving))
 }
 
 pub fn transfer_view(look: &Look, transfers: &[Transfer]) -> String {
