@@ -129,7 +129,7 @@ async fn files_move_between_old_and_new_protocols() {
     }
 }
 
-/// Until it is known who asks and whether there is a PIN, nothing is given.
+/// This machine is the Human's own, so it is told what is missing.
 #[tokio::test(flavor = "multi_thread")]
 async fn the_work_of_an_agent_is_not_given_to_just_anyone() {
     let (a, mut b) = pair().await;
@@ -146,7 +146,7 @@ async fn the_work_of_an_agent_is_not_given_to_just_anyone() {
     say(&mut send, &PeerAsk::Work(ask)).await;
     let answer = timeout(Duration::from_secs(20), hear(&mut receive)).await;
     let answer: WorkAnswer = answer.unwrap().unwrap();
-    assert_eq!(answer, WorkAnswer::Refused(WorkRefusal::Unknown));
+    assert_eq!(answer, WorkAnswer::Refused(WorkRefusal::PinNeeded));
 }
 
 /// The other direction: this machine asks one that did not update yet.
