@@ -10,7 +10,7 @@ use super::{
 };
 
 /// Reasons, a question with offered answers, and the lead.
-fn state() -> State {
+pub fn state() -> State {
     let mut state = data::busy();
     state.status.lead = Some("api-refactor@desk".parse().unwrap());
     state.status.approvals[0].reason = Some(Reason {

@@ -192,7 +192,7 @@ fn agents() -> Vec<MachineInfo> {
                     "API refactor",
                     Working,
                     (Policy::Ask, Default),
-                    "Splitting the room handler into smaller modules",
+                    "Splitting the login handler into smaller modules",
                     12,
                 ),
                 agent(
@@ -275,7 +275,7 @@ pub fn busy() -> State {
             on: "laptop",
             to: "api-refactor@desk",
             team: None,
-            text: "The settings page needs one more field in GET /v1/room: `expires_at`, as Unix \
+            text: "The settings page needs one more field in GET /v1/login: `expires_at`, as Unix \
                milliseconds.\n\nCould you add it next to `created_at`? I attached the failing \
                test and a screenshot of what the page shows without it.",
             state: Delivery::AwaitingApproval,
