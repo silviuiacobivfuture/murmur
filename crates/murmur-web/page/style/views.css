@@ -5,7 +5,8 @@
 .machine { gap: 0; padding-bottom: 8px; }
 .machine .facts { margin: 2px 0 12px; }
 .machine > .note { margin: 12px 0 8px; }
-.machine .row { margin-top: 4px; margin-bottom: 4px; }
+/* Their height is known, so the browser need not look into those out of sight. */
+.machine .row { margin-top: 4px; margin-bottom: 4px; content-visibility: auto; }
 .doing { gap: 5px; }
 .doing > .medium { flex: none; }
 .teams { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(460px, 100%), 1fr)); align-items: start; gap: 16px; }
@@ -79,6 +80,7 @@ pre {
 .part > .heading { flex: none; }
 .transfer { display: flex; flex-direction: column; gap: 12px; }
 .member { min-height: 40px; }
+@media (min-width: 820px) { .group .member { content-visibility: auto; contain-intrinsic-height: 40px; } }
 .card > .member { margin: -5px 0; }
 .theirs { min-height: 32px; }
 .place { gap: 4px; }

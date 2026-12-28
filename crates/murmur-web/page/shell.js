@@ -12,7 +12,11 @@ const viewWidth = () => Math.min(innerWidth - (isPhone() ? 24 : (isNarrow() ? 60
 function openView(name) {
   if (layout.isOpen) setLayout('murmur');
   const view = viewCalled(name);
-  if (state.view !== view) trail.push(state.view);
+  if (state.view !== view) {
+    trail.push(state.view);
+    // It opens at its end again, so nothing further up has to be made.
+    talk.shown = STEP;
+  }
   trail.splice(0, trail.length - 20);
   state.view = view;
   state.menu = null;
@@ -129,7 +133,7 @@ function navigationRow(view, glyph, index) {
   const selected = tabOf(state.view) === view;
   return row({
     key: view, id: `view-${index}`, height: null, selected, name: label,
-    tip: `${label} (${index + 1})`,
+    tip: `${label} (${prefs.letters ? '' : `${COMMAND}+`}${index + 1})`,
   }, () => openTab(view),
   icon(glyph, isPhone() ? 20 : 18, selected ? 'accent' : 'plain'),
   (!isSmall || isPhone()) && word(view, `medium ${selected ? '' : 'soft'}`),

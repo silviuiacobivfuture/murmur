@@ -44,7 +44,7 @@
 .button.primary:focus-visible { outline-offset: 2px; }
 /* What the keys act on. A click marks it as well, so it always shows. */
 [data-item]:focus-visible, .waits:focus { outline: 2px solid var(--accent); outline-offset: -2px; }
-.waits:focus { outline-offset: 2px; }
+.waits:focus { outline-offset: -1px; }
 
 .row {
   position: relative; flex: none; display: flex; align-items: center; gap: 10px;

@@ -1,6 +1,6 @@
 // Finds a view, agent or team by typing part of its name.
 
-const FOUND_HEIGHT = 44;
+const FOUND_HEIGHT = 46;
 
 // The purpose is `go`, `write` or `files`, which are then sent.
 const finder = (purpose, files = []) => ({ kind: 'finder', purpose, files, query: '', selected: 0 });
