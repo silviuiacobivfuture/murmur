@@ -2,7 +2,11 @@
 
 use std::{collections::BTreeMap, sync::LazyLock};
 
-use hyper::HeaderMap;
+use hyper::{
+    HeaderMap,
+    header::{CACHE_CONTROL, HeaderValue},
+    http::request::Parts,
+};
 
 use crate::{
     respond::{Response, bytes, cached},
@@ -22,6 +26,7 @@ const SCRIPT: &str = concat!(
     include_str!("../page/people.js"),
     include_str!("../page/sessions.js"),
     include_str!("../page/net.js"),
+    include_str!("../page/passes.js"),
     include_str!("../page/model.js"),
     include_str!("../page/inbox.js"),
     include_str!("../page/history.js"),
@@ -122,14 +127,40 @@ static SERVED_STYLE: LazyLock<String> = LazyLock::new(|| {
         .join("\n")
 });
 
+/// Changes with every part of the page that has to fit the others.
+static VERSION: LazyLock<String> = LazyLock::new(|| {
+    let mut all = blake3::Hasher::new();
+    for part in [include_str!("../page/index.html"), &SERVED, &SERVED_STYLE] {
+        all.update(part.as_bytes());
+    }
+    all.finalize().to_hex()[..16].to_owned()
+});
+
+pub(crate) fn version() -> &'static str {
+    &VERSION
+}
+
+/// Names its script and style with their version, so that a browser cannot mix
+/// those of two versions.
+static INDEX: LazyLock<String> = LazyLock::new(|| {
+    let index = include_str!("../page/index.html");
+    index.replace("{version}", version())
+});
+
+/// Browsers open the page from what they kept, without asking. So it opens while
+/// this machine is down, which is when the phone has to find another one. There
+/// is no other way without HTTPS. What it kept holds nothing of any session, and
+/// an old version replaces itself (`checkVersion` in `net.js`).
+const KEPT: HeaderValue = HeaderValue::from_static("private, max-age=31536000");
+
 /// Compressed once, when a page is opened for the first time.
 static LASTING: LazyLock<BTreeMap<&str, Lasting>> = LazyLock::new(|| {
     let page = [
-        ("/", include_bytes!("../page/index.html").as_slice()),
+        ("/", INDEX.as_bytes()),
         ("/page.js", SERVED.as_bytes()),
         ("/page.css", SERVED_STYLE.as_bytes()),
         ("/sans.woff", FONT),
-        ("/icon.svg", include_bytes!("../page/icon.svg")),
+        ("/icon.svg", include_bytes!("../page/icon.svg").as_slice()),
         ("/icon.png", include_bytes!("../page/icon.png")),
         (
             "/manifest.webmanifest",
@@ -139,6 +170,17 @@ static LASTING: LazyLock<BTreeMap<&str, Lasting>> = LazyLock::new(|| {
     page.map(|(path, content)| (path, Lasting::new(content)))
         .into()
 });
+
+/// The answer to a request for a file of the page.
+pub(crate) fn answer(parts: &Parts) -> Option<Response> {
+    let path = parts.uri.path();
+    let mut response = find(path, &parts.headers)?;
+    let of_version = |query: &str| query.strip_prefix("v=") == Some(version());
+    if path == "/" || parts.uri.query().is_some_and(of_version) {
+        response.headers_mut().insert(CACHE_CONTROL, KEPT);
+    }
+    Some(response)
+}
 
 pub(crate) fn find(path: &str, asked: &HeaderMap) -> Option<Response> {
     let response = whole(path)?;
@@ -150,10 +192,7 @@ pub(crate) fn find(path: &str, asked: &HeaderMap) -> Option<Response> {
 
 fn whole(path: &str) -> Option<Response> {
     Some(match path {
-        "/" => bytes(
-            "text/html; charset=utf-8",
-            include_str!("../page/index.html"),
-        ),
+        "/" => bytes("text/html; charset=utf-8", INDEX.as_str()),
         "/page.js" => bytes("text/javascript; charset=utf-8", SERVED.as_str()),
         "/page.css" => bytes("text/css; charset=utf-8", SERVED_STYLE.as_str()),
         "/sans.woff" => cached(bytes("font/woff", FONT)),

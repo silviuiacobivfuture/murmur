@@ -7,6 +7,7 @@ use std::{
 };
 
 use murmur_core::Label;
+use murmur_proto::PhoneId;
 use serde::{Deserialize, Serialize};
 use tokio::sync::{oneshot, watch};
 
@@ -27,6 +28,10 @@ pub struct Phone {
     pub token_hash: [u8; 32],
     /// Unix milliseconds.
     pub paired: u64,
+    /// The same on every machine that the phone gets into. `None` if an older
+    /// version paired it, until `Phones::identify`.
+    #[serde(default)]
+    pub id: Option<PhoneId>,
 }
 
 /// Keeps the list of phones across restarts. The daemon implements it. Calls
@@ -49,6 +54,7 @@ struct Entry {
 /// A request from a paired phone. `revoked` closes when the phone is revoked.
 pub(crate) struct Paired {
     pub name: Label,
+    pub id: Option<PhoneId>,
     pub revoked: watch::Receiver<()>,
 }
 
@@ -87,37 +93,110 @@ impl Phones {
     /// the change is saved. If saving fails the phone stays locked out until
     /// the daemon restarts, so the error must be shown.
     pub fn revoke(&self, name: &Label) -> Result<(), WebError> {
+        match self.shut_out(|phone| phone.name == *name)? {
+            true => Ok(()),
+            false => Err(WebError::UnknownPhone(name.clone())),
+        }
+    }
+
+    /// As `revoke`, for all phones that `is_out` finds. Returns whether there
+    /// were any.
+    pub fn shut_out(&self, is_out: impl Fn(&Phone) -> bool) -> Result<bool, WebError> {
         let _saving = lock(&self.saving);
         {
             let mut entries = self.entries();
             let before = entries.len();
-            entries.retain(|entry| entry.phone.name != *name);
+            entries.retain(|entry| !is_out(&entry.phone));
             if entries.len() == before {
-                return Err(WebError::UnknownPhone(name.clone()));
+                return Ok(false);
             }
         }
-        self.store.save(&self.list()).map_err(WebError::Store)
+        self.store.save(&self.list()).map_err(WebError::Store)?;
+        Ok(true)
     }
 
     /// Adds a phone and returns its token. The name gets a number if it is
-    /// already taken. Blocks while saving.
-    pub(crate) fn add(&self, wanted: &Label) -> Result<(Label, String), WebError> {
+    /// already taken, here or among `others`. Blocks while saving.
+    pub(crate) fn add(
+        &self,
+        wanted: &Label,
+        id: Option<PhoneId>,
+        others: &[Label],
+    ) -> Result<(Label, String), WebError> {
+        let _saving = lock(&self.saving);
+        let phones = self.list();
+        let names = phones.iter().map(|phone| &phone.name).chain(others);
+        let name = free_name(wanted, &names.collect::<Vec<_>>())?;
+        let id = id.map_or_else(random_id, Ok)?;
+        let token = self.enter(phones, name.clone(), id)?;
+        Ok((name, token))
+    }
+
+    /// Lets in a phone that another machine knows by this name, and returns its
+    /// token here. An earlier one ends, since the phone does not have it any more.
+    pub(crate) fn let_in(&self, id: PhoneId, name: Label) -> Result<String, WebError> {
         let _saving = lock(&self.saving);
         let mut phones = self.list();
+        phones.retain(|phone| phone.id != Some(id));
+        self.enter(phones, name, id)
+    }
+
+    /// For use while saving. `phones` are those that stay.
+    fn enter(&self, mut phones: Vec<Phone>, name: Label, id: PhoneId) -> Result<String, WebError> {
         if phones.len() >= MAX_PHONES {
             return Err(WebError::TooManyPhones);
         }
-        let name = free_name(wanted, &phones)?;
         let token = random_hex::<32>()?;
         let phone = Phone {
-            name: name.clone(),
+            name,
             token_hash: *hash(&token).as_bytes(),
             paired: unix_millis(SystemTime::now()),
+            id: Some(id),
         };
         phones.push(phone.clone());
         self.store.save(&phones).map_err(WebError::Store)?;
-        self.entries().push(Entry::new(phone));
-        Ok((name, token))
+        let mut entries = self.entries();
+        entries.retain(|entry| entry.phone.id != Some(id));
+        entries.push(Entry::new(phone));
+        Ok(token)
+    }
+
+    /// Gives the phones an ID that have none, or renames those with an ID. Does
+    /// nothing if nothing is new. Blocks while saving.
+    fn amend(&self, change: impl Fn(&mut Phone) -> Result<(), WebError>) -> Result<(), WebError> {
+        let _saving = lock(&self.saving);
+        let before = self.list();
+        let mut phones = before.clone();
+        phones.iter_mut().try_for_each(change)?;
+        if phones == before {
+            return Ok(());
+        }
+        self.store.save(&phones).map_err(WebError::Store)?;
+        for entry in self.entries().iter_mut() {
+            let mut phones = phones.iter();
+            let same = phones.find(|phone| phone.token_hash == entry.phone.token_hash);
+            entry.phone = same.unwrap_or(&entry.phone).clone();
+        }
+        Ok(())
+    }
+
+    /// Phones that an older version paired get an ID, and keep their cookie.
+    pub fn identify(&self) -> Result<(), WebError> {
+        self.amend(|phone| {
+            if phone.id.is_none() {
+                phone.id = Some(random_id()?);
+            }
+            Ok(())
+        })
+    }
+
+    pub(crate) fn rename(&self, id: PhoneId, name: &Label) -> Result<(), WebError> {
+        self.amend(|phone| {
+            if phone.id == Some(id) {
+                phone.name = name.clone();
+            }
+            Ok(())
+        })
     }
 
     /// Takes over phones that were paired with this machine in another session.
@@ -133,7 +212,8 @@ impl Phones {
             if phones.len() >= MAX_PHONES {
                 return Err(WebError::TooManyPhones);
             }
-            phone.name = free_name(&phone.name, &phones)?;
+            let names: Vec<_> = phones.iter().map(|phone| &phone.name).collect();
+            phone.name = free_name(&phone.name, &names)?;
             phones.push(phone.clone());
             new.push(Entry::new(phone));
         }
@@ -150,6 +230,7 @@ impl Phones {
             if given == blake3::Hash::from_bytes(entry.phone.token_hash) {
                 found = Some(Paired {
                     name: entry.phone.name.clone(),
+                    id: entry.phone.id,
                     revoked: entry.alive.subscribe(),
                 });
             }
@@ -189,123 +270,25 @@ fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-fn free_name(wanted: &Label, phones: &[Phone]) -> Result<Label, WebError> {
-    let taken = |name: &Label| phones.iter().any(|phone| phone.name == *name);
+fn random_id() -> Result<PhoneId, WebError> {
+    let mut id = [0; 16];
+    getrandom::fill(&mut id).map_err(|error| WebError::Io(error.to_string()))?;
+    Ok(PhoneId(id))
+}
+
+fn free_name(wanted: &Label, names: &[&Label]) -> Result<Label, WebError> {
+    let taken = |name: &Label| names.contains(&name);
     if !taken(wanted) {
         return Ok(wanted.clone());
     }
     // Leaves room for the number within a label's 63 characters.
     let stem: String = wanted.as_str().chars().take(59).collect();
-    (2..=MAX_PHONES + 1)
+    (2..=names.len() + 2)
         .filter_map(|n| format!("{}-{n}", stem.trim_end_matches('-')).parse().ok())
         .find(|name| !taken(name))
         .ok_or(WebError::TooManyPhones)
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[derive(Default)]
-    struct Memory {
-        saved: Arc<Mutex<Vec<Phone>>>,
-        broken: bool,
-    }
-
-    impl PhoneStore for Memory {
-        fn load(&self) -> Result<Vec<Phone>, String> {
-            Ok(lock(&self.saved).clone())
-        }
-        fn save(&self, phones: &[Phone]) -> Result<(), String> {
-            if self.broken {
-                return Err("the disk is full".into());
-            }
-            *lock(&self.saved) = phones.to_vec();
-            Ok(())
-        }
-    }
-
-    fn label(text: &str) -> Label {
-        text.parse().unwrap()
-    }
-
-    #[test]
-    fn tokens_survive_a_restart_but_are_stored_only_as_hashes() {
-        let saved = Arc::new(Mutex::new(Vec::new()));
-        let store = || {
-            Box::new(Memory {
-                saved: saved.clone(),
-                broken: false,
-            })
-        };
-        let (_, token) = Phones::open(store()).unwrap().add(&label("pixel")).unwrap();
-        assert!(
-            !serde_json::to_string(&*lock(&saved))
-                .unwrap()
-                .contains(&token)
-        );
-
-        let phones = Phones::open(store()).unwrap();
-        let paired = phones.authenticate(&token).unwrap();
-        assert_eq!(paired.name, label("pixel"));
-        phones.revoke(&label("pixel")).unwrap();
-        assert!(paired.revoked.has_changed().is_err());
-        assert!(phones.authenticate(&token).is_none());
-        assert!(lock(&saved).is_empty());
-        assert!(phones.revoke(&label("pixel")).is_err());
-    }
-
-    #[test]
-    fn phones_of_another_session_keep_their_cookies() {
-        let [old, new] = [(); 2].map(|()| Phones::open(Box::<Memory>::default()).unwrap());
-        let (_, first) = old.add(&label("pixel")).unwrap();
-        let (_, second) = new.add(&label("pixel")).unwrap();
-        for _ in 0..2 {
-            new.adopt(old.list()).unwrap();
-            let named = |token: &str| new.authenticate(token).unwrap().name;
-            assert_eq!(named(&first), label("pixel-2"));
-            assert_eq!(named(&second), label("pixel"));
-            assert_eq!(new.list().len(), 2);
-        }
-    }
-
-    #[test]
-    fn names_stay_unique_and_the_number_of_phones_is_limited() {
-        let phones = Phones::open(Box::<Memory>::default()).unwrap();
-        let long = label(&"a".repeat(63));
-        for _ in 0..MAX_PHONES {
-            phones.add(&long).unwrap();
-        }
-        let mut names: Vec<_> = phones.list().into_iter().map(|p| p.name).collect();
-        names.sort();
-        names.dedup();
-        assert_eq!(names.len(), MAX_PHONES);
-        assert_eq!(phones.add(&long), Err(WebError::TooManyPhones));
-    }
-
-    #[test]
-    fn a_phone_that_cannot_be_saved_is_not_paired() {
-        let phones = Phones::open(Box::new(Memory {
-            broken: true,
-            ..Memory::default()
-        }))
-        .unwrap();
-        assert!(matches!(
-            phones.add(&label("pixel")),
-            Err(WebError::Store(_))
-        ));
-        assert!(phones.list().is_empty());
-    }
-
-    #[test]
-    fn the_oldest_stream_gives_way() {
-        let phones = Phones::open(Box::<Memory>::default()).unwrap();
-        let (name, _) = phones.add(&label("pixel")).unwrap();
-        let mut open: Vec<_> = (0..=MAX_STREAMS)
-            .map(|_| phones.open_stream(&name).unwrap())
-            .collect();
-        use tokio::sync::oneshot::error::TryRecvError::{Closed, Empty};
-        assert_eq!(open[0].try_recv(), Err(Closed));
-        assert_eq!(open[1].try_recv(), Err(Empty));
-    }
-}
+#[path = "phones_tests.rs"]
+mod tests;

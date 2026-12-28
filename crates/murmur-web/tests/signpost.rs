@@ -26,7 +26,8 @@ async fn it_tells_where_the_page_is_and_nothing_else() {
         names: Vec::new(),
         daemon: setup.daemon.socket.clone(),
         downloads: setup.folder.path().join("downloads"),
-        pass: None,
+        pass: Some(murmur_proto::Secret("pass-of-the-page".into())),
+        book: None,
     };
     let page = Server::can_start(config.listen).await.unwrap_err();
     assert_eq!(page.code(), "web.address_in_use");
@@ -50,7 +51,19 @@ async fn it_tells_where_the_page_is_and_nothing_else() {
     assert!(policy.contains("default-src 'none'"));
     assert_eq!(page.header("cache-control"), Some("no-store"));
     assert_eq!(setup.get("/page.css", "").await.status, 200);
-    assert_eq!(setup.get("/page.js", "").await.status, 404);
+    assert_eq!(page.header("set-cookie"), None);
+
+    // A paired phone gets its own page, which knows how to go on, and a pass.
+    let own = setup.get("/", &cookie).await.text();
+    assert!(own.contains("/page.js") && !own.contains("refresh"));
+    let passes = setup.post("/api/passes", &cookie, r#"{"held":[]}"#).await;
+    assert_eq!(passes.status, 200, "{}", passes.text());
+    assert!(passes.text().contains(&"c".repeat(64)));
+    for stranger in ["", "murmur=1", &format!("{cookie}0")] {
+        let refused = setup.post("/api/passes", stranger, r#"{"held":[]}"#).await;
+        assert_eq!(refused.status, 409);
+        assert!(!refused.text().contains("ccc"));
+    }
 
     // A page that is still open learns it from any request, paired or not.
     for cookie in [cookie.as_str(), ""] {
@@ -81,5 +94,6 @@ fn clone(config: &Config) -> Config {
         daemon: config.daemon.clone(),
         downloads: config.downloads.clone(),
         pass: config.pass.clone(),
+        book: config.book.clone(),
     }
 }

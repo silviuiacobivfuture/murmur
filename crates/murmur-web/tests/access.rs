@@ -19,8 +19,8 @@ async fn an_unpaired_phone_gets_the_page_and_nothing_else() {
     for (name, value) in [
         ("x-content-type-options", "nosniff"),
         ("referrer-policy", "no-referrer"),
-        // Kept, but never used without asking whether it is still the same.
-        ("cache-control", "private, no-cache"),
+        // Kept, so that it opens while the computer is down.
+        ("cache-control", "private, max-age=31536000"),
     ] {
         assert_eq!(page.header(name), Some(value));
     }
@@ -204,6 +204,7 @@ async fn it_listens_only_where_it_may() {
             daemon: folder.path().join("daemon.sock"),
             downloads: folder.path().join("downloads"),
             pass: None,
+            book: None,
         };
         let phones = Phones::open(Box::<common::Memory>::default()).unwrap();
         Server::start(config, phones).await

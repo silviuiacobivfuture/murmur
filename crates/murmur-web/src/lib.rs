@@ -14,6 +14,7 @@
 //! - `squeeze`: compression, and what a browser may keep.
 //! - `visits`: which devices got here, for those that cannot connect.
 //! - `hub`, `hubs`: one subscription to each session, shared by all open pages.
+//! - `passes`: how a phone gets from the page of one machine to another.
 //! - `people`: other Humans in a session.
 //! - `roles`: roles, dialogs, the inbox, and what agents did.
 //! - `unlocked`: for which phone and session the PIN was given.
@@ -31,6 +32,7 @@ mod hubs;
 mod limits;
 mod live;
 mod owner;
+mod passes;
 mod people;
 mod phones;
 mod pictures;
@@ -45,6 +47,7 @@ mod upload;
 mod visits;
 
 pub use error::WebError;
+pub use passes::{Book, Found, Ticket, hash_of, mark_of, new_code};
 pub use phones::{Phone, PhoneStore, Phones};
 pub use server::{Config, PairCode, Server};
 pub use signpost::Signpost;

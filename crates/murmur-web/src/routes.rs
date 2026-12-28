@@ -22,6 +22,7 @@ use crate::{
     limits::Attempts,
     live,
     owner::{self, Owners},
+    passes::{self, Book},
     people,
     phones::{Paired, Phones},
     pictures,
@@ -32,8 +33,8 @@ use crate::{
     visits::Visits,
 };
 
-const JSON: &str = "application/json";
-const MAX_BODY: usize = 64 * 1024;
+pub(crate) const JSON: &str = "application/json";
+pub(crate) const MAX_BODY: usize = 64 * 1024;
 /// The daemon takes 512 KB of text, which can be longer as JSON.
 const MAX_MESSAGE: usize = 1024 * 1024;
 const BODY_PATIENCE: Duration = Duration::from_secs(20);
@@ -41,6 +42,7 @@ const BODY_PATIENCE: Duration = Duration::from_secs(20);
 pub(crate) struct Context {
     pub gate: Gate,
     pub phones: Arc<Phones>,
+    pub book: Option<Arc<dyn Book>>,
     pub codes: Codes,
     pub attempts: Attempts,
     pub visits: Visits,
@@ -62,16 +64,21 @@ impl Context {
             response
         });
         squeeze(&asked, &mut response);
+        respond::name_version(response.headers_mut());
         respond::protect(response.headers_mut());
         response
     }
 
     async fn route(&self, from: IpAddr, request: Request<Incoming>) -> Result<Response, WebError> {
         let (parts, body) = request.into_parts();
-        self.gate.check(&parts)?;
         let path = parts.uri.path();
         let reads = parts.method == Method::GET;
-        if reads && let Some(asset) = assets::find(path, &parts.headers) {
+        if reads && path == "/api/here" {
+            self.gate.check_host(&parts)?;
+            return passes::here(self.book.clone(), &parts).await;
+        }
+        self.gate.check(&parts)?;
+        if reads && let Some(asset) = assets::answer(&parts) {
             return Ok(asset);
         }
         let writes = parts.method == Method::POST;
@@ -80,8 +87,13 @@ impl Context {
             require(&parts.headers, JSON)?;
             return self.pair(from, &read(body, MAX_BODY).await?).await;
         }
-
         let token = self.gate.token(&parts.headers);
+        if writes && path == "/api/enter" {
+            self.attempts.check(from)?;
+            require(&parts.headers, JSON)?;
+            let had = token.and_then(|token| self.phones.authenticate(token));
+            return self.enter(from, &read(body, MAX_BODY).await?, had).await;
+        }
         let paired = self.identify(from, token)?;
         let (session, path) = session_of(path);
         let mut daemon = Daemon {
@@ -174,6 +186,7 @@ impl Context {
             }
             "/api/name" => owners.forward::<people::NameHuman>(daemon, body).await,
             "/api/exclude" => owners.forward::<people::RemoveHuman>(daemon, body).await,
+            "/api/passes" => passes::give(daemon, body, paired).await,
             "/api/accept" => people::accept(owners, daemon, body, paired).await,
             "/api/dialog" => roles::answer_dialog(owners, daemon, body).await,
             "/api/read" => api::forward::<roles::MarkRead>(daemon, body).await,
@@ -209,20 +222,43 @@ impl Context {
             code: String,
             name: Label,
         }
+        let Pair { code, name } = api::parse(body)?;
+        // Another machine may have made it.
+        let code = self.codes.redeem(&code).is_err().then_some(code);
+        let (book, phones) = (self.book.clone(), self.phones.clone());
+        let paired = passes::pair(book, phones, code, name).await;
+        let (name, token) = paired.inspect_err(|error| self.note(from, error))?;
+        self.welcome(name, Some(&token))
+    }
+
+    async fn enter(
+        &self,
+        from: IpAddr,
+        body: &[u8],
+        had: Option<Paired>,
+    ) -> Result<Response, WebError> {
+        let (book, phones) = (self.book.clone(), self.phones.clone());
+        let entered = passes::enter(book, phones, body, had).await;
+        let (name, token) = entered.inspect_err(|error| self.note(from, error))?;
+        self.welcome(name, token.as_deref())
+    }
+
+    /// Counts a wrong guess.
+    fn note(&self, from: IpAddr, error: &WebError) {
+        if matches!(error, WebError::BadCode | WebError::BadPass) {
+            self.attempts.failed(from);
+        }
+    }
+
+    fn welcome(&self, name: Label, token: Option<&str>) -> Result<Response, WebError> {
         #[derive(Serialize)]
         struct Welcome {
             name: Label,
         }
-        let Pair { code, name } = api::parse(body)?;
-        self.codes
-            .redeem(&code)
-            .inspect_err(|_| self.attempts.failed(from))?;
-        let phones = self.phones.clone();
-        let (name, token) = tokio::task::spawn_blocking(move || phones.add(&name))
-            .await
-            .map_err(|error| WebError::Io(error.to_string()))??;
         let mut response = respond::json(&Welcome { name })?;
-        self.add_cookie(&mut response, &self.gate.set_cookie(&token));
+        if let Some(token) = token {
+            self.add_cookie(&mut response, &self.gate.set_cookie(token));
+        }
         Ok(response)
     }
 
@@ -252,7 +288,7 @@ fn session_of(path: &str) -> (Option<String>, String) {
 
 /// Checked before the body is read.
 fn is_known(path: &str) -> bool {
-    const CHANGES: [&str; 41] = [
+    const CHANGES: [&str; 42] = [
         "decide",
         "policy",
         "team",
@@ -294,12 +330,13 @@ fn is_known(path: &str) -> bool {
         "answer",
         "cancel",
         "order",
+        "passes",
     ];
     let name = path.strip_prefix("/api/");
     name.is_some_and(|name| CHANGES.contains(&name))
 }
 
-async fn read(body: Incoming, limit: usize) -> Result<Vec<u8>, WebError> {
+pub(crate) async fn read(body: Incoming, limit: usize) -> Result<Vec<u8>, WebError> {
     let too_large = || WebError::TooLarge(limit as u64);
     // Refuses a declared size at once, and checks what really arrives.
     if body.size_hint().lower() > limit as u64 {
