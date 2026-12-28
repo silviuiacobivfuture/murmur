@@ -22,8 +22,22 @@ On Windows, in PowerShell:
 irm https://github.com/silviuiacobivfuture/murmur/releases/latest/download/install.ps1 | iex
 ```
 
-The installer needs no administrator rights. It starts `murmur setup`, which asks
-a few questions and explains each one:
+The installer needs no administrator rights. It starts `murmur setup`, which leads
+through a few steps, shows how far you are, and explains each new word:
+
+```
+✓ ✓ ● ○ ○  Step 3 of 5  Your session
+```
+
+- **Answer** with the arrow keys and Enter, or type the number of a choice. For yes or
+  no, `y` or `n` is enough. The marked answer is the one that Enter takes.
+- **Stop** with Escape or Ctrl+C at any time. What is done stays done, and `murmur setup`
+  goes on from there.
+- **With a screen reader**, or if the keys do not work, start it as
+  `NO_COLOR=1 murmur setup`. It then asks with plain lines, and you type each answer. In
+  PowerShell, type `$env:NO_COLOR=1` first.
+
+About your network:
 
 - **Tailscale is missing?** Setup shows the commands that install the latest version,
   and runs them only after you say yes. This does need administrator rights.
@@ -44,9 +58,18 @@ Without a terminal, setup never installs Tailscale. It says what to do instead.
 
 ## 2. Create a session on the first machine
 
-A session is the private group of your machines. Setup asks for its name and for a
-password with at least 10 characters. You type the password once on each machine that joins. murmur does not
-store it, so keep it somewhere safe.
+A session is the private group of your machines. Setup first looks for one on your other
+machines. If there is none, it asks what you would like:
+
+- **Look again:** your session is on another machine, which is off or does not run murmur.
+- **Join by address:** you know the name or address of that machine.
+- **Create a new session:** this is your first machine. Do not choose this if you have a
+  session already: the machines of two sessions do not see each other.
+- **Stop, and fix the network first:** nothing is created.
+
+For a new session it asks for a name, and for a password with at least 10 characters. You
+type the password once on each machine that joins. murmur does not store it, so keep it
+somewhere safe.
 
 The session belongs to the network this machine is on. `murmur docs nets` explains how
 to use several.
@@ -57,17 +80,33 @@ asking you. `murmur docs security` explains it.
 ## 3. Join from the second machine
 
 Install murmur there in the same way. Setup finds the session by itself and asks for
-the password. If it finds none, it says which computers did not answer, and can look
-again. Then look at both machines:
+the password. If it finds none, it says which computers did not answer, and offers the same
+choices as above. Then type `murmur`, or `murmur status`, to see how things are:
 
 ```
-$ murmur status
-Session home, this machine is laptop
+$ murmur
+Session       home  yours
+This machine  laptop
+Main machine  desk
+Page          https://desk.example.ts.net/
+Orchestrator  api@desk  leads the other agents
 
-MACHINE  STATE           VERSION  AGENTS    DELAY
-laptop   ● this machine  0.1.3    1 agent
-desk     ● online        0.1.3    2 agents  4 ms
+Waits for you  1  ──────────────────────────────────────────
+? web@laptop writes to api@desk
+  Could you add expires_at?
+  `murmur approvals allow 3f9c2a-7` or `murmur approvals deny 3f9c2a-7`
+
+Machines and their agents  2 of 2 online  ──────────────────
+● laptop                  this machine  murmur 0.3.0
+  └─ web                  ○ idle         2m    Ran the login test
+● desk                    online  main machine  murmur 0.3.0
+  └─ api  orchestrator    ● working      3m    Running tests
 ```
+
+`murmur status --live` keeps this on the screen. Move with the arrow keys, open something
+with Enter, answer what waits, and leave with `q`.
+
+Forgot what a word means? `murmur concepts` shows what is what, with your own names.
 
 ## 4. Add your first agent
 
