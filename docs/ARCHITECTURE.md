@@ -187,11 +187,46 @@ the Human chooses. If it is gone, no other agent follows, and none gets its name
 That it is away is not an event. Every screen works it out, so an answer removes
 the question everywhere.
 
-**Starting one** (`Order::Start`) names a folder and the choice it replaces, and
-never a command or text. The machine must have been allowed to do this once,
-locally. The folder must be one where an agent of this session worked, or murmur's
-own. The handover is at most 16 KiB, comes from the log of that machine, and marks
-what agents wrote. The old conversation stays where it was.
+**Starting one.** The Human asks for it on any machine, which needs the PIN. If it
+is to run elsewhere, `Order::Start` travels in the log. It names a folder and the
+choice it replaces, and never a command or text. The machine that gets it checks
+everything itself, and shows why it refuses:
+
+- It was allowed to start a Claude, which the Human does there, once.
+- The session has a PIN. Without one, any program could allow what the new one
+  asks for. If the PIN is removed later, nothing can be allowed any more.
+- Nobody else was chosen meanwhile, and the order is less than 10 minutes old.
+- The folder is one where an agent of this session worked, or murmur's own. Claude
+  Code must trust it, which only the Human can tell it, in a terminal.
+
+It then runs `claude --bg` in a systemd scope of its own, or the Claude would end
+with the daemon. Arguments hold only fixed text, paths, and IDs that were checked,
+since other accounts can read them. A random key in its environment shows which
+Claude is the new one. With that key, its `SessionStart` hook fetches the handover,
+and only then does it lead. If that fails or takes 90 seconds, the Claude is ended
+and nobody new leads.
+
+The handover comes from the log of that machine and marks what agents wrote. A hook
+can give Claude at most 10,000 characters, so it has at most 7,000 bytes. The old
+conversation stays where it was. The old orchestrator is told in the Human's name
+that it does not lead any more, once it is there again.
+
+**What it may do.** It runs in Claude Code's normal mode, never with permissions
+bypassed. The Human's own rules in Claude Code apply. Everything else, murmur's
+tools included, is asked in murmur (see "Dialogs"). The hook for this is only in the
+settings file that murmur gives to such a Claude. In the plugin, it would start a
+process for every permission of every Claude.
+
+**Sleep.** Claude Code ends a background Claude after about an hour without work,
+and its waiting hook with it. For a Claude that murmur started, a hook that vanished
+therefore does not mean that it is gone. If a message is there for it and no hook
+waits, murmur asks Claude Code whether it runs, and wakes it with `--resume` only if
+not: a second one would be a copy. A copy that comes about anyway is ended. After
+three attempts in vain the Human is asked. One that said that it ends stays ended
+until the Human restarts it.
+
+So far this works only on Linux with systemd. Elsewhere murmur refuses, since it is
+not proven that such a Claude outlives the daemon and finds its login.
 
 A master orchestrator, which leads the orchestrators of all sessions, comes later.
 It will run only on the main machine, and pause when that is unclear.
@@ -271,8 +306,10 @@ mechanism.
   with its key.
 - Every question needs an answer. A dialog that is too large stays in the
   terminal, since it is never cut.
-- A permission is for one use, and denied after 10 minutes. If its details are
-  cut, that is said. Allowing needs the PIN, denying does not.
+- A permission is for one use, and denied after 10 minutes, or if murmur does not
+  answer. It shows the whole command, the folder and everything else the tool gets,
+  with hidden characters made visible. If that is cut, it is said. Allowing needs
+  the PIN, denying does not. Only Claudes that murmur started ask this way.
 - Screens show a dialog at once, and notify after 10 seconds. `Status::dialogs` is
   apart from the questions of `ask_human`, since older programs cannot read these.
 - Nothing is kept waiting for Claudes that are not enabled: their hook ends at
