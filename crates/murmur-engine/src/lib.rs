@@ -24,6 +24,7 @@ mod phones;
 mod privacy;
 mod roles;
 mod send;
+mod signed;
 mod steer;
 mod subagents;
 mod tasks;

@@ -6,7 +6,7 @@
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
 use murmur_core::{Entry, MachineId, Range, Timestamp, VersionVector};
-use murmur_net::{MAX_FRAME, verify_signature};
+use murmur_net::MAX_FRAME;
 use murmur_proto::{EntryId, Event, decode, encode, signing_bytes};
 use murmur_store::Batch;
 
@@ -17,6 +17,7 @@ use crate::{
     history::MIN_SHORT_AGE,
     kinds::{is_lasting, is_request},
     privacy::is_withheld,
+    signed::{self, is_signed},
     time::after,
 };
 
@@ -186,7 +187,11 @@ impl Engine {
         self.transact(now, |engine| {
             let mut requests = Vec::new();
             let mut added = 0;
-            for entry in entries {
+            let is_wanted = |entry: &Entry| {
+                engine.versions.seen(entry.author) < entry.sequence && !is_withheld(entry)
+            };
+            let verdicts = signed::check(&engine.session.id, &entries, is_wanted);
+            for (entry, verdict) in entries.into_iter().zip(verdicts) {
                 let is_next = engine.versions.seen(entry.author) + 1 == entry.sequence;
                 if !is_next || !engine.members.is_vouched(entry.author) {
                     continue;
@@ -197,7 +202,11 @@ impl Engine {
                     && sender.is_some_and(|sender| {
                         engine.members.may_withhold(sender, entry.author, own)
                     });
-                if !is_withheld && !engine.is_acceptable(&entry, event.as_ref(), now) {
+                let is_acceptable = || {
+                    engine.is_intact(&entry, event.as_ref(), now)
+                        && verdict.unwrap_or_else(|| is_signed(&engine.session.id, &entry))
+                };
+                if !is_withheld && !is_acceptable() {
                     continue;
                 }
                 engine.versions.advance(entry.author, entry.sequence);
@@ -215,20 +224,15 @@ impl Engine {
         })
     }
 
-    fn is_acceptable(&self, entry: &Entry, event: Option<&Event>, now: u64) -> bool {
-        let is_complete = if entry.is_short() {
+    /// Whether an entry has the body it is signed with, or may lack it by now.
+    fn is_intact(&self, entry: &Entry, event: Option<&Event>, now: u64) -> bool {
+        if entry.is_short() {
             let present = self.time.present(now);
             !entry.lasting && entry.timestamp.millis.saturating_add(MIN_SHORT_AGE) <= present
         } else {
             *blake3::hash(&entry.body).as_bytes() == entry.hash
                 && event.is_none_or(|event| is_lasting(event) == entry.lasting)
-        };
-        is_complete
-            && verify_signature(
-                entry.author,
-                &signing_bytes(&self.session.id, entry),
-                &entry.signature,
-            )
+        }
     }
 
     /// Does what other machines asked of this one, and remembers that it did.
