@@ -16,6 +16,7 @@ function openView(name) {
   state.view = view;
   state.menu = null;
   here.left = null;
+  isWriting = false;
   if (view === 'Settings') {
     loadStorage();
     loadNets();
@@ -30,8 +31,7 @@ function openTab(view) {
   openView(view);
 }
 
-// Opens an agent: its work, or the messages with it if there is no such view or
-// it has left.
+// Opens an agent: its work, or the messages with it if it has left.
 function openAgent(who) {
   if (!state.status) {
     openView('Agents');
@@ -39,7 +39,7 @@ function openAgent(who) {
     return;
   }
   state.overlay = null;
-  if (typeof openWork === 'function' && agentAt(who)) openWork(who);
+  if (agentAt(who)) openWork(who);
   else openConversation(who);
 }
 
@@ -80,7 +80,7 @@ function goBack() {
 function waitingIn(name) {
   const view = viewCalled(name);
   if (view === 'Home') return blocking().length;
-  return view === 'Clipboard' ? state.transfers.filter((transfer) => !isOver(transfer)).length : 0;
+  return view === 'Clipboard' ? state.transfers.filter((transfer) => !isOver(transfer)).length + (uploadingNow() ? 1 : 0) : 0;
 }
 
 // How much a view has for the Human, what that is, and its colour.
@@ -181,6 +181,15 @@ function problemBox(title, failure, extra, action) {
       h('div', null, h('dt', null, name), h('dd', null, detail)))));
 }
 
+// How far an upload of this page is.
+function uploadText() {
+  const file = uploadingNow();
+  return file && `${oneLine(file.name, 60)}: ${Math.floor(file.share * 100)}%`;
+}
+
+// For phones, which have no status line. The count at Clipboard leads here.
+const uploadLine = () => isPhone() && uploadText() && line(icon('ARROWS_DOWN_UP', 16, 'accent'), word(uploadText()));
+
 // One quiet line with the last result and anything still going on. A phone shows
 // only a result, and only for a moment.
 function statusLine() {
@@ -189,11 +198,10 @@ function statusLine() {
     return done && now() - done.at < SHOWN_DONE && [icon('CHECK', 16, 'good'), h('p', { class: 'medium' }, done.text)];
   }
   const moving = state.transfers.find((transfer) => !isOver(transfer));
-  const uploading = uploadingNow();
   const percent = (share) => `${Math.floor(share * 100)}%`;
   return [
     h('div', { class: 'line grow' }, lastResult()),
-    uploading ? faint(`${oneLine(uploading.name, 60)}: ${percent(uploading.share)}`)
+    uploadText() ? faint(uploadText())
       : moving && faint(`${transferTitle(moving)}: ${percent(moving.done / Math.max(moving.total, 1))}`),
     lockButton(),
   ];

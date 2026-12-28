@@ -11,7 +11,10 @@ class Node {
     Object.assign(this, { data, kids: [], attributes: {}, style: { setProperty() {} } });
   }
   append(...kids) { this.kids.push(...kids); }
-  setAttribute(name, value) { this.attributes[name] = value; }
+  setAttribute(name, value) {
+    assert.ok(!name.startsWith('on'), `browsers block ${name} as an attribute`);
+    this.attributes[name] = value;
+  }
   addEventListener() {}
   get text() { return this.data ?? this.kids.map((kid) => kid.text).join(' ').replace(/\s+/g, ' ').trim(); }
   all(test) { return [...(test(this) ? [this] : []), ...this.kids.flatMap((kid) => kid.all(test))]; }
@@ -178,8 +181,14 @@ hasNot(draw('homeView()'), 'laptop the main machine');
 assert.equal(run("waitingIn('Home')"), 0);
 for (const view of ['Home', 'Settings']) {
   run(`state.view = '${view}'`);
+  // One line on a small screen, and with what it means on a large one.
+  context.innerWidth = 390;
+  has(draw('waitingBar()'), 'Make laptop the main machine?');
+  hasNot(draw('waitingBar()'), 'Nothing moves');
+  context.innerWidth = 1280;
   has(draw('waitingBar()'), 'Make laptop the main machine?', 'Nothing moves until you accept it');
 }
+context.innerWidth = 390;
 has(draw("takeoverView({ key: idOf(state.status.role_requests[0].id) })"), 'Accept for both machines');
 assert.ok(!run("takeoverView({ key: 'gone' })"));
 moving = takeover({ role: 'home', is_page: false });

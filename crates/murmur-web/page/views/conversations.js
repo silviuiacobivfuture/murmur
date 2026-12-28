@@ -25,6 +25,8 @@ const newTalk = () => ({
 const talk = newTalk();
 
 const isTouch = matchMedia('(pointer: coarse)');
+// On a phone the field, or the keyboard, would cover what one wants to read.
+const mayFocus = () => !isTouch.matches && !isPhone();
 const isSplit = () => viewWidth() >= SPLIT;
 
 function selectConversation(who) {
@@ -40,8 +42,7 @@ function openConversation(who) {
   openView('Messages');
   state.overlay = null;
   selectConversation(who);
-  // The keyboard of a phone would cover what one wants to read.
-  if (who && !isTouch.matches) wantFocus('composer');
+  if (who && mayFocus()) wantFocus('composer');
   draw();
 }
 
@@ -100,7 +101,8 @@ function conversationList() {
     // Beside the messages there is no room for the word.
     header('Messages', '', newMessage(isSplit())),
     parts('Messages'),
-    field('conversation-filter', 'Find by name', talk.filter, (value) => { talk.filter = value; }, { icon: 'MAGNIFYING_GLASS' }),
+    // A phone needs the room for the list, as long as that is short.
+    (!isPhone() || talk.filter || all.length > 12) && field('conversation-filter', 'Find by name', talk.filter, (value) => { talk.filter = value; }, { icon: 'MAGNIFYING_GLASS' }),
     missing && explainMissing(missing),
     all.length > 0 && longList('conversations', CONVERSATION_HEIGHT, all, conversationRow),
   ];
@@ -146,6 +148,7 @@ function conversation(who, alone) {
     h('header', { class: 'line head' },
       alone && iconButton('ARROW_LEFT', 'Back', goBack),
       grow(h('h1', { class: 'cut title', 'data-tip': title }, title), title !== who && !alone && word(who, 'small soft')),
+      !isTeam(who) && agentAt(who) && iconButton('WRENCH', `See the work of ${title}`, () => openAgent(who), { tip: 'What it did' }),
       conversationAbout(who)),
     whereIs(who, alone),
     messageList(who),

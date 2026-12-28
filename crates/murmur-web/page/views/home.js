@@ -45,6 +45,22 @@ function whoseSession(id, name) {
     word(name, 'small medium'), mark && word(mark, 'small guest whose-mark'));
 }
 
+// The agent that waits, or null if it is the Human's own message.
+function whoWaits({ kind, item }) {
+  if (kind === 'approval') return authorOf(item, messageOf(item));
+  if (kind === 'question') return askerOf(item);
+  return kind === 'dialog' ? dialogFrom(item) : null;
+}
+
+// Whose card it is, and the way to what the agent did before it asked.
+function aboveCard({ session, session_name: name, what }) {
+  const who = whoWaits(what);
+  return h('div', { key: 'above', class: 'line above-card' }, grow(whoseSession(session, name)),
+    who && button('See its work', () => goTo({ session, view: 'Work', who }), {
+      icon: 'WRENCH', look: 'bare', small: true, blocked: whyNotGo(session), 'aria-label': `See the work of ${titleOf(who, session)}`,
+    }));
+}
+
 function waitingPart(open) {
   const shown = open.slice(0, firstCards() + unfolded.cards);
   const first = nextApproval();
@@ -54,7 +70,7 @@ function waitingPart(open) {
     rolesNow().leading.state === 'starting' && orchestratorCard(rolesNow()),
     !open.length && nothingWaits(),
     h('div', { key: 'cards', class: `home-cards ${isSettling() ? 'settling' : ''}` }, shown.map((entry) =>
-      h('div', { key: keyOf(entry), class: 'waits' }, whoseSession(entry.session, entry.session_name), waitingCard(entry, first)))),
+      h('div', { key: keyOf(entry), class: 'waits' }, aboveCard(entry), waitingCard(entry, first)))),
     endedCards(),
     moreButton(open.length - shown.length, () => {
       unfolded.cards += MORE;
@@ -89,7 +105,7 @@ function titleOfWaiting({ session, what: { kind, item, agent } }) {
   }
 }
 
-// The oldest of what waits, on one line above the other views of a phone.
+// The oldest of what waits, on one line above the other views of a small screen.
 function waitingLine() {
   if (state.view === 'Home') return null;
   const open = blocking().filter(({ what }) => !(what.item && isAnswering(what.item)));
@@ -97,11 +113,13 @@ function waitingLine() {
   const [first] = open;
   const place = sessions().length > 1 ? ` · ${first.session_name}` : '';
   const text = `${titleOfWaiting(first)}${place}`;
-  return h('button', {
-    key: 'waiting', type: 'button', class: 'notice warn waiting-line', 'aria-label': `${text}, ${atLeast(open.length)} waiting. Open Home`,
-    onclick: () => openView('Home'),
-  }, icon('BELL_RINGING', 18, 'warn'), word(text, 'medium grow'), h('span', { class: 'count urgent' }, atLeast(open.length)));
+  return noticeLine('waiting', 'BELL_RINGING', 'warn', text, atLeast(open.length), () => openView('Home'));
 }
+
+// A notice on one line that can be pressed as a whole.
+const noticeLine = (key, glyph, tone, text, count, open) => h('button', {
+  key, type: 'button', class: `notice ${tone} notice-row`, 'aria-label': count ? `${text}, ${count} waiting` : text, onclick: open,
+}, icon(glyph, 18, tone), word(text, 'medium grow'), Boolean(count) && h('span', { class: `count ${tone === 'warn' ? 'urgent' : tone}` }, count));
 
 function answersPart(all) {
   if (!all.length) return null;
@@ -121,7 +139,7 @@ function answerRow(entry) {
   const title = `${titleOf(who, session)} answered you`;
   return homeRow(session, { key: keyOf(entry), name: `${title}, ${name}: ${oneLine(text, 200)}` }, () => {
     markRead([entry], true);
-    goTo({ session, view: 'Messages', who: team ? `@${team}` : who });
+    goTo({ session, view: team ? 'Messages' : 'Work', who: team ? `@${team}` : who });
   }, icon('ROBOT', 18, 'agent'),
   h('span', { class: 'lines grow' },
     h('span', { class: 'line' }, word(title, 'medium grow'), h('span', { class: 'faint' }, when(item.timestamp.millis))),

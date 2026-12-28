@@ -28,13 +28,35 @@ function attach(to, files) {
   draft.files.push(...added);
   talk.drafts.set(to, draft);
   startUploads(added);
-  openConversation(to);
+  // Where one can already write to it, the view stays.
+  if (state.view === 'Work' && workedBy() === to) draw();
+  else openConversation(to);
 }
 
 const attachTo = (to) => pickFiles((files) => attach(to, files));
 
+// Whether the Human is writing. Leaving the field for a button beside it does
+// not end that, since the button would move away under the finger.
+let isWriting = false;
+function stopWriting() {
+  setTimeout(() => {
+    const { activeElement: element } = document;
+    if (!isWriting || (element && element.id === 'composer')) return;
+    if (element && element.closest('.composer')) {
+      stopWriting();
+      return;
+    }
+    isWriting = false;
+    draw();
+  }, 250);
+}
+
+// On small screens an empty field nobody writes in is one line.
+const isResting = (draft) => isNarrow() && !isWriting && isEmptyDraft(draft) && !draft.reply;
+
 function composer(to) {
   const draft = draftFor(to);
+  const resting = isResting(draft);
   const change = () => {
     if (isEmptyDraft(draft) && !draft.reply && !draft.askEach) talk.drafts.delete(to);
     else talk.drafts.set(to, draft);
@@ -42,7 +64,7 @@ function composer(to) {
   };
   const { reply, sending, files } = draft;
   const hint = `Write to ${titleOf(to)}`;
-  return h('div', { key: 'composer', class: 'well composer' },
+  return h('div', { key: 'composer', class: `well composer ${resting ? 'resting' : ''}` },
     reply && h('div', { key: 'reply', class: 'line' }, icon('ARROW_BEND_UP_LEFT', 14, 'accent'),
       grow(faint(`Reply to: ${reply.start}`)),
       iconButton('X', 'Do not reply to this message', () => {
@@ -50,7 +72,13 @@ function composer(to) {
         change();
       })),
     h('textarea', {
-      id: 'composer', rows: 2, placeholder: hint, 'aria-label': hint, value: draft.text, readonly: sending,
+      id: 'composer', rows: resting ? 1 : 2, placeholder: hint, 'aria-label': hint, value: draft.text, readonly: sending,
+      onfocus: () => {
+        if (isWriting) return;
+        isWriting = true;
+        draw();
+      },
+      onblur: stopWriting,
       oninput: (event) => {
         draft.text = event.target.value;
         change();
@@ -68,8 +96,8 @@ function composer(to) {
       change();
     }, sending))),
     permission(draft, change),
-    h('div', { key: 'actions', class: 'line' },
-      button('Attach', () => attachTo(to), { icon: 'PAPERCLIP', small: true, tip: `${COMMAND}+O`, blocked: sending && 'It is being sent' }),
+    h('div', { key: 'actions', class: 'line actions' },
+      button('Attach', () => attachTo(to), { icon: 'PAPERCLIP', look: resting ? 'bare' : '', bareIcon: resting, small: true, tip: `${COMMAND}+O`, blocked: sending && 'It is being sent' }),
       grow(composerNote(to)),
       button(sending ? 'Sending' : 'Send', () => sendDraft(to), {
         icon: 'PAPER_PLANE_RIGHT', look: 'primary', small: true, tip: isTouch.matches ? null : 'Enter', blocked: whyNotSend(to, draft),
@@ -128,7 +156,7 @@ function sendDraft(to) {
       together: !draft.askEach,
     },
   });
-  if (!isTouch.matches) wantFocus('composer');
+  if (mayFocus()) wantFocus('composer');
 }
 
 // What will happen to the message, before it is sent.

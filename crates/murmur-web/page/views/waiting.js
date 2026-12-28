@@ -30,9 +30,9 @@ function writerOf(item, session) {
 
 const asks = (title) => h('div', { class: 'line top' }, icon('BELL_RINGING', 18, 'warn'), h('h2', { class: 'strong' }, title));
 
-// What waits, above every page but the one that lists it. A phone has only a
-// line for it. Takeovers are apart from it and end soon, so they are on every page.
-const waitingBar = () => [standInLine(), takeoverBar(), state.view !== 'Home' && (isPhone() ? waitingLine() : permissionBar() || oldestBar())];
+// What waits, above every page but the one that lists it. Small screens
+// have only a line for it. Takeovers are apart from it and end soon, so they are on every page.
+const waitingBar = () => [standInLine(), takeoverBar(), state.view !== 'Home' && (isNarrow() ? waitingLine() : permissionBar() || oldestBar())];
 
 function askBar(key, name, title, about, label = 'Answer') {
   const more = waitingIn('Home') - 1;

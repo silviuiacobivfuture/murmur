@@ -72,11 +72,12 @@ function describeFound({ view, glyph, to }) {
 }
 
 function choose(overlay, { view, to }) {
-  const { files } = overlay;
+  const { files, purpose } = overlay;
   state.overlay = null;
   if (view) openView(view);
   else if (!to) shareFiles(files);
   else if (files.length) attach(to, files);
+  else if (purpose === 'go') openAgent(to);
   else openConversation(to);
 }
 

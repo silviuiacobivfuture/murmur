@@ -7,6 +7,13 @@
   .views .count { position: absolute; top: 1px; right: 1px; min-width: 16px; height: 16px; padding: 0 3px; font-size: 10px; line-height: 16px; }
 }
 
+/* The content needs the room more than an empty field, see `isResting`. */
+.composer.resting { flex-direction: row; align-items: center; gap: 4px; margin-right: 0; padding: 0 0 0 12px; }
+.resting textarea { flex: 1; min-width: 0; min-height: 0; overflow: hidden; }
+.resting textarea::placeholder { white-space: nowrap; }
+.resting .permission { display: none; }
+.resting .button:not(:first-child), .resting .actions > .grow { display: none; }
+
 /* The navigation is at the bottom, where a thumb reaches it. */
 @media (max-width: 599.98px) {
   body { grid-template: minmax(0, 1fr) auto / minmax(0, 1fr); grid-template-areas: "main" "side"; }
@@ -18,6 +25,7 @@
   .views .row.selected { background: transparent; }
   .views .row.selected::before { top: 0; bottom: auto; left: 28%; right: 28%; width: auto; height: 3px; }
   .views .count { top: 4px; right: auto; left: calc(50% + 5px); }
+  .notice-row { min-height: 44px; }
   .top-line { flex: none; }
   .top-line .button { padding: 0 8px; margin-left: -8px; }
   .top-line > .button { margin: 0; }
@@ -27,7 +35,6 @@
     pointer-events: none; background: var(--card); border: 1px solid var(--good); border-radius: 10px;
   }
   #status:empty { display: none; }
-  .waiting-line { flex-direction: row; align-items: center; gap: 8px; width: 100%; min-height: 44px; }
 
   /* The name needs the room. */
   .row .crown .cut, .member .crown .cut { display: none; }
@@ -61,6 +68,7 @@
   .choices .row { height: 44px; }
   .found .row { height: 44px !important; }
   .composer textarea { min-height: 44px; }
+  .resting textarea { line-height: 44px; }
   .choice { padding: 10px 8px; }
   /* Smaller text makes phones zoom into a field. */
   input, textarea { font-size: 16px; }

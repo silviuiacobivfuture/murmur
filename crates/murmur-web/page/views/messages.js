@@ -26,6 +26,10 @@ function messageList(who) {
 function moreMessages() {
   const list = document.getElementById('messages');
   if (!list || list.scrollTop > 240) return;
+  if (list.hasAttribute('data-work')) {
+    moreWork(list.getAttribute('data-work'));
+    return;
+  }
   const all = sorted.byName.get(list.getAttribute('data-with')) || [];
   if (all.length > talk.shown) {
     talk.shown += STEP;
@@ -50,11 +54,18 @@ function noteScroll() {
   const list = document.getElementById('messages');
   if (!list) return null;
   const top = list.getBoundingClientRect().top;
-  const anchor = [...list.children].find((child) =>
-    child.hasAttribute('data-message') && child.getBoundingClientRect().bottom > top);
+  // Something was just opened there, and has to stay where it is.
+  const { held } = work;
+  work.held = false;
+  const atEnd = !held && list.scrollHeight - list.scrollTop - list.clientHeight < 4;
+  // Of parts inside each other, the one that begins on the screen.
+  const anchor = !atEnd && [...list.querySelectorAll('[data-message]')].find((part) => {
+    const place = part.getBoundingClientRect();
+    return place.bottom > top && (place.top >= top || !part.querySelector('[data-message]'));
+  });
   return {
     list,
-    atEnd: list.scrollHeight - list.scrollTop - list.clientHeight < 4,
+    atEnd,
     anchor,
     offset: anchor && anchor.getBoundingClientRect().top - top,
   };

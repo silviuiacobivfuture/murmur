@@ -97,10 +97,12 @@ function takeoverBar() {
   if (!first) return null;
   const { request, session } = first;
   const title = takeoverTitle(request, session);
+  const look = () => openOverlay({ kind: 'takeover', key: idOf(request.id) });
+  if (isNarrow()) return noticeLine('takeover', 'ARROWS_LEFT_RIGHT', 'takeover', title, more.length && more.length + 1, look);
   return h('section', { key: `takeover ${idOf(request.id)}`, class: 'notice takeover-notice', 'aria-label': 'Takeover' },
     h('div', { class: 'line top' }, icon('ARROWS_LEFT_RIGHT', 18, 'takeover'), h('h2', { class: 'strong' }, title)),
     note(request.holder_accepted && request.receiver_accepted ? 'It is moving now.' : `It would move there from ${request.holder}. Nothing moves until you accept it.`),
-    line(button(more.length ? `Look at it, ${more.length} more` : 'Look at it', () => openOverlay({ kind: 'takeover', key: idOf(request.id) }), { look: 'primary takes' })));
+    line(button(more.length ? `Look at it, ${more.length} more` : 'Look at it', look, { look: 'primary takes' })));
 }
 
 // Closes by itself once the request has ended.

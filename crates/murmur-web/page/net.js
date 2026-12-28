@@ -18,12 +18,14 @@ const TURNED_OFF = {
 // shows another session by then, it does neither: nobody waits for it any more.
 // A request that names its session is always answered, whichever one is shown.
 // An empty name is for what does not depend on the session.
-async function call(path, body, patience = 25000, session = null) {
+// `stop` is for one that can be ended before, and then replaces the patience.
+async function call(path, body, patience = 25000, session = null, stop = null) {
   const { turn } = here;
   const id = session ?? here.id;
   const isLate = () => session === null && turn !== here.turn;
   const options = { credentials: 'same-origin', cache: 'no-store' };
-  if (AbortSignal.timeout) options.signal = AbortSignal.timeout(patience);
+  if (stop) options.signal = stop.signal;
+  else if (AbortSignal.timeout) options.signal = AbortSignal.timeout(patience);
   if (body !== undefined) {
     options.method = 'POST';
     options.headers = { 'Content-Type': 'application/json' };

@@ -10,7 +10,10 @@ class Node {
     Object.assign(this, { data, kids: [], attributes: {}, style: { setProperty() {} } });
   }
   append(...kids) { this.kids.push(...kids); }
-  setAttribute(name, value) { this.attributes[name] = value; }
+  setAttribute(name, value) {
+    assert.ok(!name.startsWith('on'), `browsers block ${name} as an attribute`);
+    this.attributes[name] = value;
+  }
   addEventListener() {}
   get text() { return this.data ?? [this.attributes['aria-label'], ...this.kids.map((kid) => kid.text)].join(' '); }
 }

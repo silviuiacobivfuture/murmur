@@ -36,7 +36,7 @@ let noted = '';
 
 // The agent or team that fills the view, or null.
 function openedWith() {
-  if (state.view === 'Work') return typeof workedBy === 'function' ? workedBy() : null;
+  if (state.view === 'Work') return workedBy();
   return state.view === 'Messages' ? talk.selected : null;
 }
 
@@ -182,7 +182,7 @@ function showSession(id) {
   }
   const { turn } = here;
   reconnect().then(() => {
-    if (turn === here.turn && state.view === 'Messages' && !isTouch.matches) wantFocus('composer');
+    if (turn === here.turn && state.view === 'Messages' && mayFocus()) wantFocus('composer');
   });
   draw();
 }

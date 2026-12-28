@@ -9,7 +9,8 @@
 .waits { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
 .waits .approval { margin-bottom: 0; }
 .in-session { gap: 5px; }
-.waits > .in-session { padding-left: 2px; }
+.above-card { min-height: 24px; padding-left: 2px; }
+.above-card .button { margin: -4px 0; }
 .beside { gap: 18px; }
 .beside > .column { min-width: 0; padding: 0; }
 .beside > .grow { max-width: 820px; }

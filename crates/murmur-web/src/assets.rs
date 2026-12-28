@@ -42,6 +42,7 @@ const SCRIPT: &str = concat!(
     include_str!("../page/views/overview.js"),
     include_str!("../page/views/home.js"),
     include_str!("../page/views/work-entry.js"),
+    include_str!("../page/views/work-talks.js"),
     include_str!("../page/views/work.js"),
     include_str!("../page/views/conversations.js"),
     include_str!("../page/views/messages.js"),
@@ -105,12 +106,28 @@ fn without_comments(script: &str) -> String {
         .collect()
 }
 
+/// The styles, made smaller in the same way.
+static SERVED_STYLE: LazyLock<String> = LazyLock::new(|| {
+    let mut kept = String::new();
+    let mut rest = STYLE;
+    while let Some((before, after)) = rest.split_once("/*") {
+        kept.push_str(before);
+        rest = after.split_once("*/").map_or("", |(_, after)| after);
+    }
+    kept.push_str(rest);
+    let lines = kept.lines().map(str::trim_start);
+    lines
+        .filter(|line| !line.is_empty())
+        .collect::<Vec<_>>()
+        .join("\n")
+});
+
 /// Compressed once, when a page is opened for the first time.
 static LASTING: LazyLock<BTreeMap<&str, Lasting>> = LazyLock::new(|| {
     let page = [
         ("/", include_bytes!("../page/index.html").as_slice()),
         ("/page.js", SERVED.as_bytes()),
-        ("/page.css", STYLE.as_bytes()),
+        ("/page.css", SERVED_STYLE.as_bytes()),
         ("/sans.woff", FONT),
         ("/icon.svg", include_bytes!("../page/icon.svg")),
         ("/icon.png", include_bytes!("../page/icon.png")),
@@ -138,7 +155,7 @@ fn whole(path: &str) -> Option<Response> {
             include_str!("../page/index.html"),
         ),
         "/page.js" => bytes("text/javascript; charset=utf-8", SERVED.as_str()),
-        "/page.css" => bytes("text/css; charset=utf-8", STYLE),
+        "/page.css" => bytes("text/css; charset=utf-8", SERVED_STYLE.as_str()),
         "/sans.woff" => cached(bytes("font/woff", FONT)),
         "/icon.svg" => bytes("image/svg+xml", include_str!("../page/icon.svg")),
         "/icon.png" => bytes("image/png", &include_bytes!("../page/icon.png")[..]),
@@ -157,7 +174,7 @@ mod tests {
 
     #[test]
     fn the_whole_page_stays_small() {
-        let page = include_str!("../page/index.html").len() + SERVED.len() + STYLE.len();
+        let page = include_str!("../page/index.html").len() + SERVED.len() + SERVED_STYLE.len();
         let icons = include_str!("../page/icon.svg").len()
             + include_bytes!("../page/icon.png").len()
             + include_str!("../page/manifest.webmanifest").len();

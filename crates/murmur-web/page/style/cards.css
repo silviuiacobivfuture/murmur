@@ -26,6 +26,7 @@
 .pick-name { flex: none; width: 60px; }
 
 .button.takes { --fill: var(--takeover); }
+.notice.takeover { background: color-mix(in srgb, var(--takeover) 16%, var(--card)); }
 .takeover-notice { background: color-mix(in srgb, var(--takeover) 16%, var(--card)); border: 2px solid var(--takeover); }
 .takeover-card { border: 2px solid var(--takeover); }
 .sides { display: flex; align-items: center; justify-content: center; gap: 12px; }

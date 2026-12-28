@@ -12,6 +12,7 @@ function draw() {
 
 function render() {
   state.view = viewCalled(state.view);
+  tendWork();
   const inside = state.phase !== 'unpaired' && !welcome.code;
   const waiting = inside ? waitingIn('Home') : 0;
   const phone = isPhone();
@@ -55,6 +56,7 @@ function currentView() {
   return {
     Home: homeView,
     Agents: overviewView,
+    // Opened by `openAgent`, and not in the navigation.
     Work: () => workView(),
     Messages: conversationsView,
     Teams: teamsView,

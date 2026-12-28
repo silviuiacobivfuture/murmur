@@ -10,7 +10,10 @@ class Node {
     Object.assign(this, { data, kids: [], attributes: {}, style: { setProperty() {} } });
   }
   append(...kids) { this.kids.push(...kids); }
-  setAttribute(name, value) { this.attributes[name] = value; }
+  setAttribute(name, value) {
+    assert.ok(!name.startsWith('on'), `browsers block ${name} as an attribute`);
+    this.attributes[name] = value;
+  }
   addEventListener() {}
   get text() { return this.data ?? [this.attributes['aria-label'], ...this.kids.map((kid) => kid.text)].join(' '); }
   find(matches) { return [...(matches(this) ? [this] : []), ...this.kids.flatMap((kid) => kid.find(matches))]; }
@@ -186,11 +189,11 @@ assert.deepEqual([world[HOME].waiting.length, world[OFFICE].waiting.length], [0,
 assert.equal(run('notes.size'), 0);
 assert.equal(run('waitingIn("Home")'), 0);
 
-// Opening an answer leads to its session, marks it as read, and back to Home.
+// Opening an answer leads to the agent's work in its session, marks it as read, and back to Home.
 context.innerWidth = 390;
 press(viewOf('homeView()'), 'answered you');
 await settled();
-assert.deepEqual([run('here.id'), run('state.view'), run('talk.selected')], [OFFICE, 'Messages', 'docs@lap']);
+assert.deepEqual([run('here.id'), run('state.view'), run('workedBy()')], [OFFICE, 'Work', 'docs@lap']);
 assert.equal(world[OFFICE].waiting.length, 0);
 assert.equal(run('isAlone()'), true);
 run('rememberPlace(); goBack()');
@@ -293,6 +296,19 @@ assert.ok(single.includes('Wait for it') && !single.includes('another session'),
 Object.assign(answers, { status: known, inbox });
 await run('load()');
 await settled();
+
+// An empty field for writing is one line on a small screen, until it is used.
+const isResting = () => run("composer('docs@lap')").attributes.class.includes('resting');
+context.innerWidth = 390;
+run('talk.drafts.clear(); isWriting = false');
+assert.ok(isResting());
+run('isWriting = true');
+assert.ok(!isResting());
+run("isWriting = false; talk.drafts.set('docs@lap', { ...draftFor('docs@lap'), text: 'Hello' })");
+assert.ok(!isResting());
+run('talk.drafts.clear()');
+context.innerWidth = 1280;
+assert.ok(!isResting());
 
 // The names of older versions still lead to their views.
 for (const [old, now] of [['Overview', 'Agents'], ['Conversations', 'Messages'], ['Approvals', 'Home'], ['Teams', 'Teams'], ['Transfers', 'Transfers']]) {
