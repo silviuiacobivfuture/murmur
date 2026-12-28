@@ -180,7 +180,12 @@ async fn a_no_and_a_second_thought_leave_all_as_it_was() {
 async fn the_pin_stands_before_every_yes() {
     let [a, b] = with_page().await;
     let new = Some(Secret("4711".into()));
-    let set = Request::SetPin { current: None, new };
+    let password = Some(Secret(crate::common::PASSWORD.into()));
+    let set = Request::SetPin {
+        current: None,
+        new,
+        password,
+    };
     a.ask(set).await.unwrap();
     b.until("the PIN is known", |s| s.pin_set).await;
     refused(&a, By::Agent, "main beta", "control.locked").await;
