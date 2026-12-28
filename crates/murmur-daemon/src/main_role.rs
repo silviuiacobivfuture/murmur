@@ -118,7 +118,7 @@ async fn look(house: &House, mind: &mut Mind) -> Result<(), DaemonError> {
         sessions: house.rooms().iter().filter(|r| r.hub.has_session()).count(),
         ..RoleFacts::default()
     };
-    let mut around = Around::look(hub, timing.look)?;
+    let mut around = Around::look(hub)?;
     mind.connect(house, &around, instant).await;
     mind.hear(&around, timing, instant);
     // Long enough after the start to have heard of the others.
@@ -129,7 +129,7 @@ async fn look(house: &House, mind: &mut Mind) -> Result<(), DaemonError> {
             order: Vec::new(),
         };
         hub.update(|engine| engine.choose_main(choice, now()))?;
-        around = Around::look(hub, timing.look)?;
+        around = Around::look(hub)?;
     }
     mind.defend(hub, &mut around, timing, instant)?;
     mind.learn(&around);
@@ -232,7 +232,7 @@ pub(crate) async fn take_back(
 ) -> Result<(), DaemonError> {
     let room = web::room(house);
     let mut mind = house.main_role.mind.lock().await;
-    let mut around = Around::look(&room.hub, house.timing.look)?;
+    let mut around = Around::look(&room.hub)?;
     let before = before.unwrap_or_else(|| MainChoice {
         page: true,
         main: around.own,

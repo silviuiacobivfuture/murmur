@@ -8,7 +8,7 @@ use murmur_proto::{Greeting, Holding, Reply, Request, Secret, Status, WORK_PROTO
 
 use crate::common::{
     pages::*,
-    raw::{Raw, hello_as},
+    raw::{Raw, hello_as, say_old_facts},
     *,
 };
 
@@ -157,7 +157,9 @@ async fn with_an_old_version_around_every_page_stays() {
     let address = b.addresses.lock().unwrap().last().copied().unwrap();
     let peer = raw.connect(&b, address).await;
     let newest = WORK_PROTOCOL - 1;
-    let _streams = hello_as(&peer, Greeting { oldest: 1, newest }).await;
+    let (mut send, _receive) = hello_as(&peer, Greeting { oldest: 1, newest }).await;
+    // It says what it does, and nothing about roles.
+    say_old_facts(&mut send).await;
     b.until("both online", all_online(2)).await;
     tokio::time::sleep(Duration::from_secs(5)).await;
     let status = b.status().await;

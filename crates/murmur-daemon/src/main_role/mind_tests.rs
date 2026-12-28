@@ -144,3 +144,24 @@ fn a_machine_that_was_just_lost_still_counts_as_serving() {
     assert!(seen.is_good && seen.serves.is_none(), "it says so itself");
     assert!(!hear(Reach::Direct(None), 5 * MINUTE).is_good, "too old");
 }
+
+#[test]
+fn whoever_is_connected_and_silent_is_waited_for() {
+    let timing = Timing::default();
+    let start = Instant::now();
+    let says = || Reach::Direct(Some(RoleFacts::default()));
+    let is_settled = |second: Reach, third: Reach, after: Duration| {
+        let mut around = around(1, 1, &[], second);
+        around.others.insert(id(3), third);
+        let mut mind = Mind::default();
+        mind.hear(&around, &timing, start);
+        mind.is_settled(&around, &timing, start + after)
+    };
+    assert!(is_settled(says(), says(), Duration::ZERO));
+    assert!(is_settled(Reach::Direct(None), says(), Duration::ZERO));
+    // One that nobody reaches may be known to the other.
+    assert!(!is_settled(Reach::Gone, says(), Duration::ZERO));
+    assert!(is_settled(Reach::Gone, says(), timing.look));
+    // It may be the one that stands in.
+    assert!(!is_settled(Reach::Silent, says(), 60 * MINUTE));
+}

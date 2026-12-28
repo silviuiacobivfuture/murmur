@@ -102,7 +102,7 @@ async fn the_page_asks_for_the_pin_and_a_removed_phone_has_no_say() {
 async fn a_main_machine_that_is_back_asks_and_gets_the_role() {
     let [mut a, b] = with_page().await;
     a.stop().await;
-    let second = page_of(&b).await;
+    let second = stands_in(&b, "beta").await;
     let phone = Browser::pair(&b, "pixel").await;
     a.resume().await;
     let request = shown(&b, Role::Main).await;
@@ -148,7 +148,7 @@ async fn a_main_machine_that_is_back_asks_and_gets_the_role() {
 async fn a_returning_main_machine_can_be_accepted_on_both_computers() {
     let [mut a, b] = with_page().await;
     a.stop().await;
-    page_of(&b).await;
+    stands_in(&b, "beta").await;
     a.resume().await;
     let id = shown(&b, Role::Main).await.id;
     shown(&a, Role::Main).await;
@@ -233,7 +233,7 @@ async fn a_third_machine_gets_the_role_while_the_main_one_is_gone() {
         machine.until("the order is known", ordered).await;
     }
     a.stop().await;
-    page_of(&b).await;
+    stands_in(&b, "beta").await;
     let phone = Browser::pair(&b, "pixel").await;
     phone.done("role", r#"{"role":"main","to":"gamma"}"#).await;
     let request = shown(&b, Role::Main).await;
@@ -311,7 +311,7 @@ async fn the_page_answers_for_the_home_of_another_session() {
 async fn whoever_stands_in_can_stay_although_the_main_machine_is_back() {
     let [mut a, b] = with_page().await;
     a.stop().await;
-    page_of(&b).await;
+    stands_in(&b, "beta").await;
     let phone = Browser::pair(&b, "pixel").await;
     a.resume().await;
     let id = shown(&b, Role::Main).await.id;

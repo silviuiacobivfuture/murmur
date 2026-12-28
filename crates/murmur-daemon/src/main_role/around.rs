@@ -8,7 +8,7 @@ use std::{
 
 use murmur_core::{Label, MachineId};
 use murmur_engine::{Engine, MainChoice};
-use murmur_proto::{EntryId, Role, RoleFacts};
+use murmur_proto::{EntryId, FACTS_PROTOCOL, Role, RoleFacts};
 
 use super::{
     may_serve,
@@ -23,7 +23,8 @@ use crate::{
 #[derive(Debug, Clone)]
 pub(crate) enum Reach {
     Gone,
-    /// Connected, and about to say what it does.
+    /// Connected, and about to say what it does. That can take minutes, since a
+    /// machine that was away for long gets everything else first.
     Silent,
     /// Connected. `None` if its murmur does not know of roles.
     Direct(Option<RoleFacts>),
@@ -63,15 +64,18 @@ pub(super) fn machines(active: &Active) -> BTreeMap<MachineId, Label> {
     all.filter(|(id, _)| engine.is_same_human(*id)).collect()
 }
 
-/// How `machine` can be reached. A connection counts as silent for `patience`.
-pub(crate) fn reach(hub: &Hub, machine: MachineId, patience: Duration) -> Reach {
+/// How `machine` can be reached. Whether it is too old to say what it does shows
+/// in the protocol, and never in how long it takes: a slow stand-in would lose
+/// the page to a main machine that came back.
+pub(crate) fn reach(hub: &Hub, machine: MachineId) -> Reach {
     let facts = || hub.fleet.of(machine).and_then(|facts| facts.roles);
     let links = lock(&hub.links);
     match links.get(&machine).filter(|link| link.greeted) {
         Some(link) if hub.fleet.heard_since(machine, link.since) => Reach::Direct(facts()),
-        Some(link) if link.since.elapsed() < patience => Reach::Silent,
-        // It has nothing to say, since it is too old.
-        Some(_) => Reach::Direct(None),
+        Some(link) if link.protocol.is_some_and(|spoken| spoken < FACTS_PROTOCOL) => {
+            Reach::Direct(None)
+        }
+        Some(_) => Reach::Silent,
         None => {
             let known = links.values().filter_map(|link| link.known.clone());
             let known: Vec<_> = known.collect();
@@ -87,7 +91,7 @@ pub(crate) fn reach(hub: &Hub, machine: MachineId, patience: Duration) -> Reach 
 }
 
 impl Around {
-    pub(super) fn look(hub: &Hub, patience: Duration) -> Result<Self, DaemonError> {
+    pub(super) fn look(hub: &Hub) -> Result<Self, DaemonError> {
         let mut around = hub.with(|active| {
             let engine = &active.engine;
             Ok::<_, DaemonError>(Self {
@@ -100,7 +104,7 @@ impl Around {
             })
         })?;
         let others = around.names.keys().filter(|id| **id != around.own);
-        let others = others.map(|id| (*id, reach(hub, *id, patience)));
+        let others = others.map(|id| (*id, reach(hub, *id)));
         around.others = others.collect();
         Ok(around)
     }

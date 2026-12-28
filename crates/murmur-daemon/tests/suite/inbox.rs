@@ -12,7 +12,7 @@ use crate::common::{
     Machine, PASSWORD, PATIENCE, all_online,
     inbox::{id, inbox, item, read_all, told, until},
     items, pair,
-    raw::{Raw, hear, hello_as, say},
+    raw::{Raw, hear, hello_as, say, say_old_facts},
 };
 use crate::{
     humans::{office, send},
@@ -343,8 +343,7 @@ async fn a_machine_that_says_nothing_about_reading_is_no_trouble() {
         newest: 3,
     };
     let (mut send, _receive) = hello_as(&peer, old).await;
-    let facts = r#"{"version":"0.2.1","subagents":{},"restartable":[]}"#;
-    say(&mut send, &PeerMessage::Facts(facts.into())).await;
+    say_old_facts(&mut send).await;
     a.until("the old version", runs("0.2.1")).await;
     assert_eq!(told(&inbox(&a).await), [("answer", "home", "went")]);
 }

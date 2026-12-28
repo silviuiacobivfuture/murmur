@@ -164,6 +164,12 @@ pub async fn hello_as(peer: &Peer, own: Greeting) -> (SendStream, RecvStream) {
     (send, receive)
 }
 
+/// What 0.2.1 says about itself: nothing about roles, nor about what was read.
+pub async fn say_old_facts(send: &mut SendStream) {
+    let facts = r#"{"version":"0.2.1","subagents":{},"restartable":[]}"#;
+    say(send, &PeerMessage::Facts(facts.into())).await;
+}
+
 pub fn now() -> u64 {
     let time = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH);
     time.unwrap().as_millis() as u64

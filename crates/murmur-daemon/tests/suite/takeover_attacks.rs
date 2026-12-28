@@ -202,7 +202,7 @@ async fn a_machine_that_stands_in_keeps_the_page_until_it_gives_it_back() {
     b.until("the order is known", ordered).await;
     let (alpha, gamma) = (Raw::id_of(&a), Raw::id_of(&c));
     a.stop().await;
-    let page = page_of(&b).await;
+    let page = stands_in(&b, "beta").await;
     // Until it stood in for a while, it would not insist.
     tokio::time::sleep(quick().missing * 5 / 4).await;
     a.resume().await;

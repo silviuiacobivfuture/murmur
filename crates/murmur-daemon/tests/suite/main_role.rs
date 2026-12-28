@@ -4,7 +4,7 @@ use std::time::Duration;
 
 use murmur_proto::{Holding, Request, Status};
 
-use crate::common::{pages::*, *};
+use crate::common::{liar::Liar, pages::*, *};
 
 #[tokio::test(flavor = "multi_thread")]
 async fn the_second_machine_stands_in_and_the_main_one_does_not_just_take_it_back() {
@@ -57,7 +57,7 @@ async fn the_second_machine_stands_in_and_the_main_one_does_not_just_take_it_bac
     page_of(&a).await;
     c.until("alpha serves", is("alpha", Holding::Here, None))
         .await;
-    assert!(facts(&c, "alpha").await.serving);
+    until_serving(&c, "alpha").await;
 }
 
 /// With only two, nobody else can say that the main machine is gone.
@@ -65,16 +65,36 @@ async fn the_second_machine_stands_in_and_the_main_one_does_not_just_take_it_bac
 async fn of_two_machines_the_other_one_stands_in() {
     let [mut a, mut b] = with_page().await;
     a.stop().await;
-    page_of(&b).await;
+    stands_in(&b, "beta").await;
     // It goes on after its own restart.
     b.stop().await;
     b.resume().await;
-    page_of(&b).await;
+    stands_in(&b, "beta").await;
     b.until("still", is("alpha", Holding::Replaced, Some("beta")))
         .await;
     a.resume().await;
     a.until("it waits", is("alpha", Holding::Returning, Some("beta")))
         .await;
+}
+
+/// A machine that was away for long gets all that it missed first, and hears only
+/// then who serves the page. Until then it must not take it back.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_stand_in_that_is_slow_to_say_so_keeps_the_page() {
+    let [mut a, mut b] = with_page().await;
+    a.stop().await;
+    stands_in(&b, "beta").await;
+    let says = facts(&b, "beta").await;
+    b.stop().await;
+    a.resume().await;
+    let mut slow = Liar::instead_of(&b, &a).await;
+    a.until("both online", all_online(2)).await;
+    tokio::time::sleep(quick().look * 5).await;
+    assert!(!facts(&a, "alpha").await.serving, "it cannot know yet");
+    slow.pretend(says).await;
+    a.until("it waits", is("alpha", Holding::Returning, Some("beta")))
+        .await;
+    a.until("no page here", |s| s.web.is_none()).await;
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -101,7 +121,7 @@ async fn a_short_restart_moves_nothing() {
 async fn a_main_machine_that_flaps_does_not_disturb_whoever_stands_in() {
     let [mut a, b] = with_page().await;
     a.stop().await;
-    let second = page_of(&b).await;
+    let second = stands_in(&b, "beta").await;
     for _ in 0..5 {
         a.resume().await;
         b.until("alpha waits", is("alpha", Holding::Returning, Some("beta")))
@@ -137,8 +157,8 @@ async fn after_a_split_there_is_one_page_again() {
         .await;
     b.until("beta too", is("alpha", Holding::Replaced, Some("beta")))
         .await;
-    assert!(facts(&a, "alpha").await.serving);
-    assert!(facts(&b, "beta").await.serving);
+    until_serving(&a, "alpha").await;
+    until_serving(&b, "beta").await;
 
     // Healed: now they find each other.
     let found = there.lock().unwrap().clone();
@@ -164,7 +184,7 @@ async fn a_signpost_stays_where_the_page_was() {
     let first = page_of(&a).await;
     assert!(open(&first, "/").await.unwrap().contains("/page.js"));
     a.stop().await;
-    let second = page_of(&b).await;
+    let second = stands_in(&b, "beta").await;
     a.resume().await;
     a.until("it waits", is("alpha", Holding::Returning, Some("beta")))
         .await;
@@ -253,11 +273,12 @@ async fn a_machine_without_a_network_does_not_stand_in() {
 /// What the stand-in for Tailscale says about its own machine.
 #[cfg(unix)]
 fn online(machine: &Machine, is_online: bool) {
-    let change = format!(r#"s/\\"Online\\":[a-z]*/\\"Online\\":{is_online}/"#);
-    let program = machine.folder.path().join("tailscale");
-    let mut sed = std::process::Command::new("sed");
-    let done = sed.args(["-i", &change]).arg(program).status().unwrap();
-    assert!(done.success());
+    let offline = machine.folder.path().join("offline");
+    let done = match is_online {
+        true => std::fs::remove_file(offline),
+        false => std::fs::write(offline, ""),
+    };
+    done.unwrap();
 }
 
 /// Otherwise the role would move without the Human having said so.
@@ -271,7 +292,7 @@ async fn another_order_does_not_give_the_page_back() {
         "beta" => (&b, "gamma"),
         _ => (&c, "beta"),
     };
-    let page = page_of(first).await;
+    let page = stands_in(first, &name).await;
     a.resume().await;
     a.until("it waits", is("alpha", Holding::Returning, Some(&name)))
         .await;

@@ -6,12 +6,13 @@ use murmur_client::Client;
 use murmur_core::Policy;
 use murmur_daemon::Timing;
 use murmur_proto::{
-    Activity, EntryId, Greeting, Holding, Reply, Request, Role, RoleRequest, Secret, Status,
+    Activity, EntryId, FACTS_PROTOCOL, Greeting, Holding, Reply, Request, Role, RoleRequest,
+    Secret, Status, WORK_PROTOCOL,
 };
 
 use crate::common::{
     pages::*,
-    raw::{Raw, hello_as},
+    raw::{Raw, hello_as, say_old_facts},
     *,
 };
 
@@ -333,14 +334,23 @@ async fn a_machine_with_an_old_version_can_neither_give_nor_get_a_role() {
     a.until("beta offline", |s| !all_online(2)(s)).await;
     let away = a.code(ask(Role::Main, "beta")).await;
     assert_eq!(away, "role.receiver_away");
-    let raw = Raw::instead_of(&b);
-    let peer = raw.find(&a).await;
-    let _streams = hello_as(&peer, Greeting::OWN).await;
-    a.until("both online", all_online(2)).await;
-    // It says nothing about itself, as 0.2.1 does.
-    tokio::time::sleep(quick().look * 2).await;
-    for role in [Role::Main, Role::Home] {
-        assert_eq!(a.code(ask(role, "beta")).await, "role.outdated");
+    // The first one cannot say anything about itself. 0.2.1 can, but nothing
+    // about roles.
+    for newest in [FACTS_PROTOCOL - 1, WORK_PROTOCOL - 1] {
+        let raw = Raw::instead_of(&b);
+        let peer = raw.find(&a).await;
+        let (mut send, _receive) = hello_as(&peer, Greeting { oldest: 1, newest }).await;
+        if newest >= FACTS_PROTOCOL {
+            say_old_facts(&mut send).await;
+            let said = |s: &Status| s.machines.iter().any(|m| !m.is_this && m.facts.is_some());
+            a.until("its version", said).await;
+        }
+        a.until("both online", all_online(2)).await;
+        for role in [Role::Main, Role::Home] {
+            assert_eq!(a.code(ask(role, "beta")).await, "role.outdated", "{newest}");
+        }
+        assert!(a.status().await.role_requests.is_empty());
+        peer.connection.close(0_u32.into(), b"");
+        a.until("beta offline", |s| !all_online(2)(s)).await;
     }
-    assert!(a.status().await.role_requests.is_empty());
 }

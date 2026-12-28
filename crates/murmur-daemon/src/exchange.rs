@@ -221,7 +221,9 @@ pub(crate) async fn receive_changes(
                 take_hints(hub, peer, addresses);
             }
             PeerMessage::Facts(facts) => {
-                hub.fleet.heard(peer.id, &facts);
+                let since = lock(&hub.links).get(&peer.id).map(|link| link.since);
+                let since = since.unwrap_or_else(Instant::now);
+                hub.fleet.heard(peer.id, &facts, since);
                 inbox::heard(hub, peer.id);
                 hub.changed();
             }

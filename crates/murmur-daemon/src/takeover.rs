@@ -109,7 +109,7 @@ async fn look(house: &House, hub: &Hub) -> Result<(), DaemonError> {
             Stage::Open {
                 judge,
                 is_accepted: true,
-            } if judge.machine == own && !is_moving(None) && can_take(house, hub, &asked) => {
+            } if judge.machine == own && !is_moving(None) && can_take(hub, &asked) => {
                 match moving::begin(house, hub, &asked) {
                     // Answered or closed in this very moment.
                     Err(DaemonError::Engine(EngineError::RequestEnded)) => {}
@@ -140,16 +140,16 @@ fn close(hub: &Hub, request: EntryId, how: RoleEnd) {
 }
 
 /// Whether the receiver is there and can do the work.
-fn can_take(house: &House, hub: &Hub, asked: &Asked) -> bool {
-    check_receiver(house, hub, asked.role, asked.to, None).is_ok()
+fn can_take(hub: &Hub, asked: &Asked) -> bool {
+    check_receiver(hub, asked.role, asked.to, None).is_ok()
 }
 
 /// Whether a machine is there and knows of roles.
-fn check(house: &House, hub: &Hub, machine: MachineId, away: RoleError) -> Result<(), RoleError> {
+fn check(hub: &Hub, machine: MachineId, away: RoleError) -> Result<(), RoleError> {
     if machine == hub.key.id() {
         return Ok(());
     }
-    match reach(hub, machine, house.timing.look) {
+    match reach(hub, machine) {
         Reach::Direct(Some(_)) | Reach::Through(Some(_)) => Ok(()),
         Reach::Direct(None) => Err(match away {
             RoleError::HolderAway(name) | RoleError::ReceiverAway(name) => {
@@ -162,7 +162,6 @@ fn check(house: &House, hub: &Hub, machine: MachineId, away: RoleError) -> Resul
 }
 
 fn check_receiver(
-    house: &House,
     hub: &Hub,
     role: Role,
     to: MachineId,
@@ -170,7 +169,7 @@ fn check_receiver(
 ) -> Result<(), DaemonError> {
     let name = name.cloned().or_else(|| hub.machine_name(to));
     let name = name.ok_or(EngineError::Internal)?;
-    check(house, hub, to, RoleError::ReceiverAway(name.clone()))?;
+    check(hub, to, RoleError::ReceiverAway(name.clone()))?;
     match role == Role::Home || is_able(hub, to) {
         true => Ok(()),
         false => Err(RoleError::Unable(name).into()),
@@ -260,9 +259,9 @@ pub(crate) fn ask(house: &House, hub: &Hub, role: Role, to: &Label) -> Result<()
     }
     if holder != place.named || !place.is_away {
         let name = hub.machine_name(holder).ok_or(EngineError::Internal)?;
-        check(house, hub, holder, RoleError::HolderAway(name))?;
+        check(hub, holder, RoleError::HolderAway(name))?;
     }
-    check_receiver(house, hub, role, receiver, Some(to))?;
+    check_receiver(hub, role, receiver, Some(to))?;
     hub.update(|engine| engine.ask_role(role, holder, receiver, now()))?;
     Ok(())
 }
@@ -290,16 +289,13 @@ pub(crate) fn answer(
     };
     let for_both = is_page && judge.is_some_and(|judge| counts(house, hub, &asked, judge, own));
     if allow {
-        check_receiver(house, hub, asked.role, asked.to, None)?;
+        check_receiver(hub, asked.role, asked.to, None)?;
         let decides = judge.map_or(asked.holder, |judge| judge.machine);
         let name = hub.machine_name(decides).ok_or(EngineError::Internal)?;
         let away = RoleError::HolderAway(name);
-        check(house, hub, decides, away.clone())?;
+        check(hub, decides, away.clone())?;
         // It has to see for itself that this machine serves the page.
-        if for_both
-            && decides != own
-            && !matches!(reach(hub, decides, house.timing.look), Reach::Direct(_))
-        {
+        if for_both && decides != own && !matches!(reach(hub, decides), Reach::Direct(_)) {
             return Err(away.into());
         }
     }

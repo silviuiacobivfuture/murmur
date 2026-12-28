@@ -135,7 +135,7 @@ impl Inner {
                 .collect();
             seen.by_page = answers.iter().copied().min();
         }
-        let is_there = |id| id == own || reach(hub, id, house.timing.look).is_there();
+        let is_there = |id| id == own || reach(hub, id).is_there();
         let decides = track.judge.map_or(asked.holder, |judge| judge.machine);
         if is_there(asked.to) && is_there(decides) {
             track.lost = None;
