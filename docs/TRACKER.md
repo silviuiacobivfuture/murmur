@@ -176,7 +176,7 @@ Asked on 2026-12-26.
 | 129 | Claude's interactive questions, answered in murmur: several choices, notes, and an answer of one's own | In progress | The types and the way of an answer are there, see Dialogs in ARCHITECTURE.md |
 | 130 | A better layout for working across sessions, above all on phones | In progress | The first screen will be an inbox of all sessions |
 | 131 | The page can be installed as an app (PWA) | Not started | |
-| 132 | Push notifications on desktops and phones (VAPID) | Not started | |
+| 132 | Push notifications on desktops and phones (VAPID) | Not started | Optional. First choice: the page as an app, with a certificate that murmur makes itself, so no domain. Has to be tried on a real iPhone. Only if nothing else works reliably: Novu, switched on by the Human, with the same short text (who and what kind) |
 | 133 | A cookbook with examples in the README | Not started | |
 | 134 | Instructions for the window and the page. Only one machine of each Human, the main one, serves the page, however many sessions there are | In progress | The rules are in ARCHITECTURE.md under Roles |
 | 135 | A consistent look: better controls, past messages and tool calls that open, files, and every alignment fixed | In progress | |
