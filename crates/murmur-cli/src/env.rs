@@ -112,7 +112,7 @@ impl Env {
             folder: env::current_dir().unwrap_or_default(),
             hostname,
             inside_claude: set("CLAUDECODE"),
-            zone: TimeZone::system(),
+            zone: zone(),
             now: unix_millis,
             system: Box::new(Tools),
             service: Service::current(),
@@ -286,6 +286,17 @@ fn host() -> Host {
     Host::new(env::consts::OS, env::consts::ARCH, &release, brew)
 }
 
+/// Read directly, since looking the zone up by its name first goes through the
+/// folders of all zones. Only the name is lost, which is never shown.
+fn zone() -> TimeZone {
+    let local = || {
+        let is_plain = cfg!(unix) && env::var_os("TZ").is_none();
+        let data = is_plain.then(|| std::fs::read("/etc/localtime"))?.ok()?;
+        TimeZone::tzif("Local", &data).ok()
+    };
+    local().unwrap_or_else(TimeZone::system)
+}
+
 fn terminal_width() -> usize {
     match crossterm::terminal::size() {
         Ok((width, _)) if width > 0 => width.into(),
@@ -331,6 +342,15 @@ pub fn tailscale_program() -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_local_time_zone_is_the_systems() {
+        let (here, system) = (zone(), TimeZone::system());
+        for month in 0..24 {
+            let time = jiff::Timestamp::from_second(1_780_000_000 + month * 2_592_000).unwrap();
+            assert_eq!(here.to_offset(time), system.to_offset(time));
+        }
+    }
 
     #[test]
     fn hostnames_become_valid_names() {
