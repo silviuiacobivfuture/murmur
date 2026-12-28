@@ -15,6 +15,7 @@ use murmur_web::Signpost;
 use super::{
     STANDS_IN, WAS_HERE,
     around::{Around, Reach, Track},
+    claim::{Claim, DEBT},
     is_page_on, keep,
     picture::{Picture, home_of},
     rule::{Part, Seen, Under},
@@ -41,10 +42,17 @@ pub(super) struct Mind {
     net_lost: Option<Instant>,
     /// Since when it hears another machine.
     heard: Option<Instant>,
+    /// When it first heard one since `up`. Only then it can know whether somebody
+    /// replaced it.
+    met: Option<Instant>,
     tracks: BTreeMap<MachineId, Track>,
     /// Homes of all sessions that are away, and since when.
     homes_away: BTreeMap<([u8; 16], MachineId), Instant>,
-    choice: Option<(EntryId, MainChoice)>,
+    pub(super) choice: Option<(EntryId, MainChoice)>,
+    /// Whether the Human accepted the present one.
+    is_given: bool,
+    /// Former choices since the last one that was accepted, with whom they named.
+    pub(super) past: BTreeMap<EntryId, MachineId>,
     /// See `View::same`.
     pub(super) same: BTreeSet<EntryId>,
     /// See `View::serves`.
@@ -60,6 +68,7 @@ pub(super) struct Mind {
     was_here: bool,
     is_noted: bool,
     stands_in: Under,
+    pub(super) claim: Claim,
 }
 
 impl Mind {
@@ -84,6 +93,10 @@ impl Mind {
         {
             first.profile.save(PAGE_OFF, &true)?;
         }
+        let claim = Claim {
+            debt: setting(hub, DEBT)?.unwrap_or_default(),
+            ..Claim::default()
+        };
         *self = Self {
             up: Some(now),
             net: Some(now),
@@ -91,6 +104,7 @@ impl Mind {
             was_here: was_here || wanted,
             is_noted: was_here,
             stands_in,
+            claim,
             serves: stands_in.map(Some),
             room: Arc::downgrade(room),
             ..Self::default()
@@ -121,12 +135,18 @@ impl Mind {
 
     fn come_back(&mut self, now: Instant) {
         self.up = Some(now);
+        self.met = None;
         self.asked = false;
+        self.claim.pause();
         // One that stands in goes on, until the main machine says that it serves.
         // A main machine has to find out first whether somebody replaced it.
         if self.stands_in.is_none() {
             self.serves = None;
         }
+    }
+
+    pub(super) fn met(&self) -> Option<Instant> {
+        self.met
     }
 
     pub(super) fn up(&self, now: Instant) -> Duration {
@@ -172,7 +192,10 @@ impl Mind {
         }
         let mut others = around.others.values();
         match others.any(|reach| matches!(reach, Reach::Direct(_))) {
-            true => _ = self.heard.get_or_insert(now),
+            true => {
+                self.heard.get_or_insert(now);
+                self.met.get_or_insert(now);
+            }
             false => self.heard = None,
         }
     }
@@ -192,24 +215,32 @@ impl Mind {
                 .is_some_and(|since| now.duration_since(since) >= timing.look)
     }
 
-    /// Notes a new choice. If only the order of those who stand in is new, all
-    /// goes on as before. The same choice again means something else: whoever
-    /// stood in gives the role back.
+    /// Notes a new choice. One that names the same main machine again changes
+    /// nothing for those who stand in: the order is new, or somebody insists on
+    /// what was so before. Only what the Human accepted ends that. The request can
+    /// arrive after the choice.
     pub(super) fn learn(&mut self, around: &Around) {
-        if self.choice == around.choice {
+        let is_given = around.is_given && !self.is_given;
+        self.is_given = around.is_given;
+        if self.choice != around.choice {
+            let before = std::mem::replace(&mut self.choice, around.choice.clone());
+            self.past
+                .extend(before.map(|(id, choice)| (id, choice.main)));
+        } else if !is_given {
             return;
         }
-        let before = std::mem::replace(&mut self.choice, around.choice.clone());
-        let (Some((old, before)), Some((_, choice))) = (before, &self.choice) else {
-            return;
-        };
-        let is_same = before.main == choice.main && before.page == choice.page;
-        if is_same && before.order != choice.order {
-            self.same.insert(old);
-        } else {
-            self.same.clear();
+        if is_given {
+            self.past.clear();
             self.asked = false;
         }
+        self.compare();
+    }
+
+    /// Finds the former choices that name the same main machine.
+    pub(super) fn compare(&mut self) {
+        let main = self.choice.as_ref().map(|(_, choice)| choice.main);
+        let past = self.past.iter().filter(|(_, named)| Some(**named) == main);
+        self.same = past.map(|(id, _)| *id).collect();
     }
 
     /// Makes this machine do its part. An error if the page could not start.

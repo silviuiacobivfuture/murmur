@@ -303,6 +303,12 @@ fn answer(app: &mut App, ui: &mut Ui, takeover: &Takeover) {
 /// Where an answer is still missing, if none can be given here.
 fn elsewhere(request: &RoleRequest, own: Option<&Name>) -> String {
     let RoleRequest { holder, to, .. } = request;
+    if request.holder_away {
+        return format!(
+            "{holder} cannot be reached and stays out of it. If it comes back, it finds {to} in \
+             its place. Only you can accept this, on the page of {to}."
+        );
+    }
     let (given, taken) = (request.holder_accepted, request.receiver_accepted);
     let missing = match (given, taken) {
         (true, _) => to.to_string(),

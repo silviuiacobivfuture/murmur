@@ -8,6 +8,8 @@
 //! request. Whether a machine is still in the session is looked at when somebody
 //! asks, since that can change later.
 
+mod choice;
+
 use std::collections::{BTreeMap, BTreeSet};
 
 use murmur_core::{Label, MachineId, Timestamp};
@@ -65,6 +67,8 @@ pub struct Asked {
     /// Who has the role according to the one who asked, which may be wrong.
     pub holder: MachineId,
     pub to: MachineId,
+    /// When it was signed, by the clock of the machine that asked.
+    pub at: u64,
     /// When this machine first had it, for its own clock.
     pub since: u64,
     /// Answers by the holder and by the receiver, each for its own side.
@@ -102,7 +106,8 @@ impl Roles {
     /// - `RoleClosed` counts from the holder, and `Withdrawn` also from the
     ///   machine that asked.
     pub(crate) fn learn(&mut self, at: Moment, event: &Event, is_own: bool, received: u64) {
-        if !is_own {
+        // A choice from the end of time could never be replaced.
+        if !is_own || at.0.millis == u64::MAX {
             return;
         }
         let (_, author, sequence) = at;
@@ -169,88 +174,6 @@ fn latest<T>(held: &mut Option<(Moment, T)>, at: Moment, new: T) {
 }
 
 impl Engine {
-    /// `None` until the Human chose. Then the daemon has a rule for who it is.
-    pub fn main_choice(&self) -> Option<MainChoice> {
-        let (_, choice) = self.roles.main.as_ref()?;
-        // The machines of other Humans have a role only among their own.
-        self.is_same_human(choice.main).then(|| MainChoice {
-            order: self.stand_ins(choice),
-            ..*choice
-        })
-    }
-
-    /// The entry of the latest choice, by which machines tell whether they act on
-    /// the same one.
-    pub fn main_chosen(&self) -> Option<EntryId> {
-        self.main_choice()?;
-        let ((_, author, sequence), _) = self.roles.main.as_ref()?;
-        Some(EntryId {
-            author: *author,
-            sequence: *sequence,
-        })
-    }
-
-    /// The order of a choice, without the main machine and those that left.
-    fn stand_ins(&self, choice: &MainChoice) -> Vec<MachineId> {
-        let mut seen = BTreeSet::from([choice.main]);
-        let order = choice.order.iter().copied();
-        order
-            .filter(|machine| self.is_own_member(*machine) && seen.insert(*machine))
-            .collect()
-    }
-
-    /// Replaces the choice, signed later than the one before. Fails if the main
-    /// machine is not one of this Human's.
-    pub fn choose_main(&mut self, choice: MainChoice, now: u64) -> Result<(), EngineError> {
-        self.require_own_member(choice.main)?;
-        let order = self.stand_ins(&choice);
-        let choice = MainChoice { order, ..choice };
-        let before = self.roles.main.as_ref().map(|((at, ..), _)| *at);
-        let asked = self.last_asked(Role::Main);
-        // It stays in the log for good, so the same is not said twice, unless it
-        // answers a request: who stood in gives the role back to the one chosen.
-        if self.main_choice().as_ref() == Some(&choice) && asked <= before {
-            return Ok(());
-        }
-        let replaced = before.max(asked);
-        let MainChoice { page, main, order } = choice;
-        self.record_over(replaced, Event::Main { page, main, order }, now)?;
-        Ok(())
-    }
-
-    /// The home that was chosen, while it is in the session. `None`: the founder,
-    /// and if that one is gone the owner's machine with the lowest key. Always
-    /// `None` on the machines of guests, who are not told.
-    pub fn home_choice(&self) -> Option<MachineId> {
-        let (_, home) = self.roles.home.as_ref()?;
-        (self.is_owners() && self.is_own_member(*home)).then_some(*home)
-    }
-
-    /// Fails unless this machine and the new home belong to the owner.
-    pub fn choose_home(&mut self, machine: MachineId, now: u64) -> Result<(), EngineError> {
-        self.require_owner()?;
-        self.require_own_member(machine)?;
-        let before = self.roles.home.as_ref().map(|((at, ..), _)| *at);
-        let asked = self.last_asked(Role::Home);
-        if self.home_choice() == Some(machine) && asked <= before {
-            return Ok(());
-        }
-        let replaced = before.max(asked);
-        self.record_over(replaced, Event::SessionHome { machine }, now)?;
-        Ok(())
-    }
-
-    /// When the latest open request for a role was signed. A choice made here
-    /// counts as later than those, whatever the clocks say, so that every machine
-    /// sees that it came after them.
-    fn last_asked(&self, role: Role) -> Option<Timestamp> {
-        let asked = self.roles.requests.values().filter_map(|known| known.asked);
-        asked
-            .filter(|asked| asked.role == role)
-            .map(|asked| asked.at.0)
-            .max()
-    }
-
     /// Records a request. The daemon has checked that all three machines can be
     /// reached. Fails if both machines are the same or not this Human's.
     pub fn ask_role(
@@ -268,7 +191,9 @@ impl Engine {
         if holder == to {
             return Err(EngineError::RoleHeld(name));
         }
-        self.record(Event::RoleAsked { role, holder, to }, now)
+        // Signed later than what it is to replace, or it would seem to be done.
+        let present = self.last_chosen(role);
+        self.record_over(present, Event::RoleAsked { role, holder, to }, now)
     }
 
     /// Requests that were not closed, oldest first. One that names a machine
@@ -299,6 +224,7 @@ impl Engine {
                     role: asked.role,
                     holder: asked.holder,
                     to: asked.to,
+                    at: asked.at.0.millis,
                     since: asked.since,
                     by_holder: side(asked.holder),
                     by_receiver: side(asked.to),

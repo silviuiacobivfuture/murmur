@@ -14,6 +14,8 @@ pub enum RoleError {
     NotYours,
     Outdated(Label),
     Failed,
+    Unable(Label),
+    Taken(Label),
     Unknown,
     Held(Label),
     NotHere,
@@ -68,7 +70,7 @@ impl RoleError {
                 "role.holder_away",
                 format!("{name}, which has this role, cannot be reached"),
                 "it has to give the role up itself",
-                "wait until it is back",
+                "wait until it is back, or until another machine stands in",
             ),
             Self::NotYours => (
                 "role.not_yours",
@@ -87,6 +89,18 @@ impl RoleError {
                 "the role did not move".into(),
                 "the new machine did not report in, so nothing changed",
                 "try again, or look at `murmur status` on that machine",
+            ),
+            Self::Unable(name) => (
+                "role.unable",
+                format!("{name} cannot serve the page"),
+                "its page did not start there",
+                "look at `murmur status` on that machine, or choose another one",
+            ),
+            Self::Taken(name) => (
+                "role.taken",
+                format!("{name} tried to take a role from this machine"),
+                "you did not accept that here, so everything stayed as it was",
+                "ask for it again if it was you; otherwise remove that machine",
             ),
             Self::Unknown => (
                 "role.unknown",

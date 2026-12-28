@@ -7,8 +7,8 @@ use std::{
 };
 
 use murmur_core::{Label, MachineId};
-use murmur_engine::MainChoice;
-use murmur_proto::{EntryId, RoleFacts};
+use murmur_engine::{Engine, MainChoice};
+use murmur_proto::{EntryId, Role, RoleFacts};
 
 use super::{
     may_serve,
@@ -21,7 +21,7 @@ use crate::{
 
 /// How another machine can be reached.
 #[derive(Debug, Clone)]
-pub(super) enum Reach {
+pub(crate) enum Reach {
     Gone,
     /// Connected, and about to say what it does.
     Silent,
@@ -32,14 +32,14 @@ pub(super) enum Reach {
 }
 
 impl Reach {
-    pub(super) fn facts(&self) -> Option<&RoleFacts> {
+    pub(crate) fn facts(&self) -> Option<&RoleFacts> {
         match self {
             Self::Direct(facts) | Self::Through(facts) => facts.as_ref(),
             Self::Gone | Self::Silent => None,
         }
     }
 
-    pub(super) fn is_there(&self) -> bool {
+    pub(crate) fn is_there(&self) -> bool {
         !matches!(self, Self::Gone)
     }
 }
@@ -49,6 +49,9 @@ pub(super) struct Around {
     pub(super) own: MachineId,
     pub(super) names: BTreeMap<MachineId, Label>,
     pub(super) choice: Option<(EntryId, MainChoice)>,
+    /// The Human accepted a request that led to this choice. So whoever stood in
+    /// gives the role away with it, and does not just insist on what it does.
+    pub(super) is_given: bool,
     pub(super) others: BTreeMap<MachineId, Reach>,
     founder: MachineId,
 }
@@ -61,7 +64,7 @@ pub(super) fn machines(active: &Active) -> BTreeMap<MachineId, Label> {
 }
 
 /// How `machine` can be reached. A connection counts as silent for `patience`.
-pub(super) fn reach(hub: &Hub, machine: MachineId, patience: Duration) -> Reach {
+pub(crate) fn reach(hub: &Hub, machine: MachineId, patience: Duration) -> Reach {
     let facts = || hub.fleet.of(machine).and_then(|facts| facts.roles);
     let links = lock(&hub.links);
     match links.get(&machine).filter(|link| link.greeted) {
@@ -90,6 +93,7 @@ impl Around {
             Ok::<_, DaemonError>(Self {
                 own: engine.id(),
                 names: machines(active),
+                is_given: is_given(engine),
                 choice: engine.main_chosen().zip(engine.main_choice()),
                 others: BTreeMap::new(),
                 founder: active.enrolment.founder,
@@ -112,6 +116,7 @@ impl Around {
             own,
             names,
             choice: Some(choice),
+            is_given: false,
             others: BTreeMap::from([other]),
             founder: own,
         }
@@ -177,6 +182,21 @@ impl Around {
             && self.others.values().all(is_known)
             && self.usual(own) == Some(self.own)
     }
+}
+
+/// An answer on a page counts only from whoever then wrote the choice, since
+/// others could claim to have one.
+fn is_given(engine: &Engine) -> bool {
+    let Some((id, choice)) = engine.main_chosen().zip(engine.main_choice()) else {
+        return false;
+    };
+    engine.roles_asked().into_iter().any(|asked| {
+        let on_both = asked.by_holder == Some(true) && asked.by_receiver == Some(true);
+        asked.role == Role::Main
+            && asked.to == choice.main
+            && asked.moved == Some(choice.main)
+            && (on_both || asked.by_page.contains(&(id.author, true)))
+    })
 }
 
 /// What was seen of another machine until now.

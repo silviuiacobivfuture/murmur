@@ -21,9 +21,11 @@ use tempfile::TempDir;
 use tokio::{sync::oneshot, task::JoinHandle, time::timeout};
 
 pub const PASSWORD: &str = "correct horse battery";
+pub mod browser;
 #[cfg(unix)]
 pub mod claude;
 pub mod inbox;
+pub mod liar;
 pub mod pages;
 pub mod phone;
 pub mod raw;

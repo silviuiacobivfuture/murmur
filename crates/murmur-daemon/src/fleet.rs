@@ -50,6 +50,8 @@ pub(crate) struct Fleet {
     /// This machine's part in the roles. `main_role` and `start` keep it up to
     /// date, each its own fields.
     pub(crate) roles: Mutex<RoleFacts>,
+    /// Whom this machine takes for the home of each session, by its key there.
+    pub(crate) homes: Mutex<HashMap<MachineId, MachineId>>,
     pub(crate) starts: start::State,
     pub(crate) work: work::State,
 }
@@ -95,6 +97,7 @@ impl Fleet {
         };
         let mut roles = lock(&self.roles).clone();
         self.starts.describe(engine, &mut roles);
+        roles.home = lock(&self.homes).get(&engine.id()).copied();
         Facts {
             version: env!("CARGO_PKG_VERSION").into(),
             update: self.update(),

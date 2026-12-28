@@ -24,12 +24,12 @@ pub fn quick() -> Timing {
 
 /// Machines of one Human, named `alpha`, `beta` and `gamma`.
 pub async fn machines<const N: usize>() -> [Machine; N] {
-    machines_with(true).await
+    machines_in(quick()).await
 }
 
 /// As a version left them that turned on no page by itself.
 pub async fn old_machines<const N: usize>() -> [Machine; N] {
-    machines_with(false).await
+    machines_with(quick(), false).await
 }
 
 /// Creates a session as an older version did, which turned on no page: as if the
@@ -41,11 +41,15 @@ pub async fn as_before(machine: &Machine, create: impl Future<Output = ()>) {
     std::fs::remove_file(file).unwrap();
 }
 
-async fn machines_with<const N: usize>(page: bool) -> [Machine; N] {
+pub async fn machines_in<const N: usize>(timing: Timing) -> [Machine; N] {
+    machines_with(timing, true).await
+}
+
+async fn machines_with<const N: usize>(timing: Timing, page: bool) -> [Machine; N] {
     let addresses = Addresses::default();
     let mut all = Vec::new();
     for name in ["alpha", "beta", "gamma"].into_iter().take(N) {
-        let machine = Machine::start_timed(&addresses, quick()).await;
+        let machine = Machine::start_timed(&addresses, timing).await;
         match all.is_empty() {
             true if page => machine.create(name).await,
             true => as_before(&machine, machine.create(name)).await,
@@ -119,7 +123,11 @@ pub async fn until_signpost(host: &str, to: &str) -> String {
 
 /// The page is on in `alpha`, and everybody knows.
 pub async fn with_page<const N: usize>() -> [Machine; N] {
-    let all = machines::<N>().await;
+    with_page_in(quick()).await
+}
+
+pub async fn with_page_in<const N: usize>(timing: Timing) -> [Machine; N] {
+    let all = machines_in::<N>(timing).await;
     turn(&all[0], true).await;
     for machine in &all {
         let known = |s: &Status| s.roles.page_url.is_some();
@@ -127,6 +135,12 @@ pub async fn with_page<const N: usize>() -> [Machine; N] {
         machine
             .until("alpha is main", is("alpha", Holding::Here, None))
             .await;
+        // It says so only once it is sure that nobody stands in for it.
+        while !facts(machine, "alpha").await.serving {
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
     }
+    // The others look at that at their next turn.
+    tokio::time::sleep(quick().look * 2).await;
     all
 }

@@ -28,6 +28,9 @@ const REPORT_AFTER: Duration = Duration::from_secs(1);
 /// What this link knows about the other machine.
 pub(crate) struct Known {
     state: Mutex<State>,
+    /// The members it is connected to. Apart from `state`, which is held while
+    /// the session is read, since whoever reads the session asks for this.
+    reaches: Mutex<BTreeSet<MachineId>>,
     pub(crate) greeted: Notify,
     /// Something arrived that may change what to send.
     pub(crate) news: Notify,
@@ -39,8 +42,6 @@ struct State {
     /// What it knows, or is being told, to be stored here.
     told: VersionVector,
     unreported: Option<Instant>,
-    /// The members it is connected to.
-    reaches: BTreeSet<MachineId>,
     since: Instant,
     waits: BTreeMap<MachineId, Wait>,
 }
@@ -61,10 +62,10 @@ impl Known {
                 versions: VersionVector::default(),
                 told,
                 unreported: None,
-                reaches: BTreeSet::new(),
                 since: Instant::now(),
                 waits: BTreeMap::new(),
             }),
+            reaches: Mutex::default(),
             greeted: Notify::new(),
             news: Notify::new(),
         })
@@ -84,13 +85,13 @@ impl Known {
     }
 
     pub(crate) fn reaches(&self, machines: BTreeSet<MachineId>) {
-        lock(&self.state).reaches = machines;
+        *lock(&self.reaches) = machines;
         self.news.notify_one();
     }
 
     /// Whether the other machine says that it is connected to this one.
     pub(crate) fn reaches_machine(&self, machine: MachineId) -> bool {
-        lock(&self.state).reaches.contains(&machine)
+        lock(&self.reaches).contains(&machine)
     }
 
     /// The other machine sent these, so both know that both have them.
@@ -142,6 +143,7 @@ impl State {
         &mut self,
         own: MachineId,
         stored: &VersionVector,
+        reaches: &BTreeSet<MachineId>,
         others: &[(MachineId, VersionVector)],
         now: Instant,
     ) -> BTreeSet<MachineId> {
@@ -149,7 +151,7 @@ impl State {
         // has not said so yet. It cannot have any to machines it never heard of.
         let is_new = now.duration_since(self.since) < PATIENCE;
         let is_near = |id: MachineId| {
-            self.reaches.contains(&id)
+            reaches.contains(&id)
                 || (is_new && self.versions.seen(id) > 0 && others.iter().any(|o| o.0 == id))
         };
         let mut left = BTreeSet::new();
@@ -200,12 +202,14 @@ pub(crate) fn next_batch(
         .into_iter()
         .map(|(id, known)| (id, known.versions()))
         .collect();
+    let reaches = lock(&known.reaches).clone();
     let mut state = lock(&known.state);
     let mut entries = hub.with(|active| {
         let engine = &active.engine;
         if trusted(active, peer) {
             let own = hub.key.id();
-            let left = state.left_to_others(own, engine.versions(), &others, Instant::now());
+            let left =
+                state.left_to_others(own, engine.versions(), &reaches, &others, Instant::now());
             return engine.missing_for(Some(peer), &state.versions, &left, BATCH_ENTRIES);
         }
         // It may still learn of its removal and what came before.
@@ -256,7 +260,8 @@ mod tests {
         known.reaches(reaches.iter().copied().collect());
         let stored = versions(&[(OWN, 2), (HIGHER, 2), (AWAY, 2)]);
         let later = Instant::now() + PATIENCE;
-        let left = lock(&known.state).left_to_others(OWN, &stored, others, later);
+        let left =
+            lock(&known.state).left_to_others(OWN, &stored, &lock(&known.reaches), others, later);
         left.into_iter().collect()
     }
 
@@ -278,8 +283,9 @@ mod tests {
         let stored = versions(&[(AWAY, 3)]);
         let start = Instant::now();
         let is_left = |after: Duration| {
+            let reaches = lock(&known.reaches).clone();
             let mut state = lock(&known.state);
-            let left = state.left_to_others(OWN, &stored, &[], start + after);
+            let left = state.left_to_others(OWN, &stored, &reaches, &[], start + after);
             left.contains(&AWAY)
         };
         assert!(is_left(Duration::ZERO));

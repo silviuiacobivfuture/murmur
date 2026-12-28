@@ -57,6 +57,7 @@ pub(crate) struct House {
     /// `None` where murmur cannot start a Claude.
     pub(crate) starter: Option<Starter>,
     pub(crate) main_role: main_role::State,
+    pub(crate) takeover: takeover::State,
     pub(crate) dialogs: dialogs::State,
     /// The network changed, so everything on it must be opened again.
     pub(crate) reopen: Notify,
@@ -88,6 +89,7 @@ impl House {
             timing: config.timing,
             starter: config.starter.clone(),
             main_role: main_role::State::default(),
+            takeover: takeover::State::default(),
             dialogs: dialogs::State::default(),
             reopen: Notify::new(),
             tasks: Mutex::default(),

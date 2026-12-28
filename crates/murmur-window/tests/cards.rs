@@ -243,7 +243,7 @@ fn a_takeover_is_refused_or_withdrawn_and_only_a_side_can_accept() {
     request.is_side = false;
     request.receiver_accepted = false;
     request.holder = "build-box".parse().unwrap();
-    let mut stage = listed(cards::moving(vec![request]));
+    let mut stage = listed(cards::moving(vec![request.clone()]));
     stage.click("Look at it");
     shows(
         &stage,
@@ -252,6 +252,14 @@ fn a_takeover_is_refused_or_withdrawn_and_only_a_side_can_accept() {
     hides(&stage, &["Accept for", "Refuse"]);
     stage.click("Withdraw");
     assert_eq!(last(&stage), Some(Request::CancelRole { id }));
+
+    // The main machine is gone, and this window is on its stand-in.
+    request.holder_away = true;
+    let stage = listed(cards::moving(vec![request]));
+    let about = "build-box cannot be reached and stays out of it. If it comes back, it finds \
+                 laptop in its place. Only you can accept this, on the page of laptop.";
+    shows(&stage, &[about, "Withdraw"]);
+    hides(&stage, &["Accept for", "Refuse"]);
 }
 
 #[test]

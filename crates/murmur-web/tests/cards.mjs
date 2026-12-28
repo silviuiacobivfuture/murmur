@@ -200,6 +200,15 @@ has(moving, 'Accept it in murmur on laptop.', 'cannot be accepted here');
 hasNot(moving, 'Accept for', 'Refuse');
 press(moving, 'Withdraw');
 assert.equal(last().path, 'cancel');
+// The main machine is gone, and the phone is on the page of its stand-in.
+moving = takeover({ holder_away: true });
+has(moving, 'Accept without desk', 'desk cannot be reached', 'it finds laptop in its place', 'An agent could have asked');
+hasNot(moving, 'Accept for both');
+press(moving, 'Accept without desk');
+assert.deepEqual([last().path, last().body.allow], ['answer', true]);
+moving = takeover({ holder_away: true, is_page: false, is_side: false });
+has(moving, 'on the page of laptop', 'Withdraw');
+hasNot(moving, 'Accept without', 'Refuse');
 moving = takeover({ holder_accepted: true, receiver_accepted: true });
 has(moving, 'It is moving now');
 hasNot(moving, 'Accept for', 'Refuse');

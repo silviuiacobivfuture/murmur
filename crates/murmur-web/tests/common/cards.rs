@@ -102,6 +102,7 @@ pub fn takeover(status: &mut Status, role: Role, is_page: bool) {
         receiver_accepted: false,
         is_side: true,
         is_page,
+        holder_away: false,
     });
 }
 

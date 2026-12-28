@@ -18,13 +18,13 @@ impl Members for Everyone {
     }
 }
 
-fn key(machine: &Machine) -> MachineKey {
+pub(super) fn key(machine: &Machine) -> MachineKey {
     let seed = fs::read(machine.folder.path().join("data/machine.key")).unwrap();
     MachineKey::from_seed(&seed.try_into().unwrap()).unwrap()
 }
 
 /// The session a machine is in, or none it could be in.
-fn session(machine: &Machine) -> [u8; 16] {
+pub(super) fn session(machine: &Machine) -> [u8; 16] {
     #[derive(serde::Deserialize)]
     struct Stored {
         session: [u8; 16],
@@ -32,6 +32,20 @@ fn session(machine: &Machine) -> [u8; 16] {
     let json = fs::read(machine.folder.path().join("data/session.json"));
     let stored = json.map(|json| serde_json::from_slice::<Stored>(&json).unwrap());
     stored.map_or([0; 16], |stored| stored.session)
+}
+
+/// Makes a machine whose daemon has stopped forget where the others are.
+pub fn forget_addresses(machine: &Machine) {
+    #[derive(serde::Deserialize)]
+    struct Stored {
+        storage_key: [u8; 32],
+    }
+    let data = machine.folder.path().join("data");
+    let json = fs::read(data.join("session.json")).unwrap();
+    let stored: Stored = serde_json::from_slice(&json).unwrap();
+    let store = murmur_store::Store::open(&data.join("murmur.db"), &stored.storage_key).unwrap();
+    // What cannot be read counts as nothing.
+    store.set_setting("addresses", &[]).unwrap();
 }
 
 pub struct Raw {
@@ -64,6 +78,20 @@ impl Raw {
         let id = key(machine).id();
         let session = session(machine);
         self.endpoint.connect(address, &session, id).await.unwrap()
+    }
+
+    /// Connects wherever it is. Others are, or were, at some of the addresses.
+    pub async fn find(&self, machine: &Machine) -> Peer {
+        let (session, id) = (session(machine), key(machine).id());
+        let addresses = machine.addresses.lock().unwrap().clone();
+        for address in addresses {
+            let connect = self.endpoint.connect(address, &session, id);
+            let limit = Duration::from_secs(1);
+            if let Ok(Ok(peer)) = timeout(limit, connect).await {
+                return peer;
+            }
+        }
+        panic!("it is nowhere");
     }
 
     pub async fn accept(&self) -> Result<Peer, NetError> {

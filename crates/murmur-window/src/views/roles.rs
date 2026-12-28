@@ -68,7 +68,7 @@ fn state(holder: &Holder) -> Option<(String, String)> {
             format!("{other} stands in"),
             format!(
                 "{machine} is away, so {other} does its work. Once {machine} is back for good, \
-                 it asks you for it."
+                 it asks you for it. If it never comes back, move this to {other}."
             ),
         ),
         Holding::Returning => (

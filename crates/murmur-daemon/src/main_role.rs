@@ -2,14 +2,18 @@
 //! When it is away, the first machine in the order that can stands in, and
 //! gives the page back only when the Human accepts that (`takeover`).
 //!
+//! - `place`: the same for whoever decides about a request to move a role.
 //! - `rule`: who serves, as a function of what is known.
 //! - `around`: what is known about the other machines.
+//! - `claim`: that nobody else gives away what this machine has.
 //! - `mind`: what this machine keeps in mind between two looks.
 //! - `picture`: how all that is told to screens.
 
 mod around;
+mod claim;
 mod mind;
 mod picture;
+mod place;
 mod rule;
 
 use std::{
@@ -27,6 +31,12 @@ use self::{
     mind::Mind,
     picture::Picture,
     rule::{Part, Seen, View},
+};
+pub(crate) use self::{
+    around::{Reach, reach},
+    claim::{Debt, report},
+    picture::home,
+    place::{met_others, nobody, place, serves_page},
 };
 use crate::{
     DaemonError, RoleError,
@@ -118,6 +128,7 @@ async fn look(house: &House, mind: &mut Mind) -> Result<(), DaemonError> {
         hub.update(|engine| engine.choose_main(choice, now()))?;
         around = Around::look(hub, timing.look)?;
     }
+    mind.defend(hub, &mut around, timing, instant)?;
     mind.learn(&around);
     if let Some((_, choice)) = &around.choice {
         facts.wanted = false;
@@ -143,6 +154,7 @@ async fn look(house: &House, mind: &mut Mind) -> Result<(), DaemonError> {
     let asks = view.may_ask(mind.up(instant)) && around.chosen() == Some(around.own);
     let mut picture = Picture::new(&around, &view, part);
     let shown = mind.show(hub, part, picture.signpost()).await;
+    mind.hold(&around, part, shown.is_ok(), timing, instant);
     mind.remember(house, hub, part, order.first() == Some(&around.own))?;
 
     if let Part::Serve { under, is_sure } = part {
@@ -153,6 +165,7 @@ async fn look(house: &House, mind: &mut Mind) -> Result<(), DaemonError> {
     facts.page_url = mind.url.clone();
     picture.settle(&around, &facts, shown.is_ok());
     picture.homes = mind.homes(house, &picture, instant);
+    picture.met = mind.met();
     tell(house, facts, picture);
 
     if asks && !mind.asked {
@@ -204,8 +217,32 @@ pub(crate) fn holder(house: &House) -> Option<MachineId> {
 
 /// Whether this machine serves the page with the sessions now. An answer given
 /// on the page counts for both sides only then.
-pub(crate) fn is_serving(house: &House, _: &Hub) -> bool {
+pub(crate) fn is_serving(house: &House) -> bool {
     lock(&house.first().hub.fleet.roles).serving
+}
+
+/// Takes the role back that this machine gave away, since the new one does not
+/// report in. It goes on with what it did before.
+pub(crate) async fn take_back(
+    house: &House,
+    before: Option<MainChoice>,
+) -> Result<(), DaemonError> {
+    let room = web::room(house);
+    let mut mind = house.main_role.mind.lock().await;
+    let mut around = Around::look(&room.hub, house.timing.look)?;
+    let before = before.unwrap_or_else(|| MainChoice {
+        page: true,
+        main: around.own,
+        order: Vec::new(),
+    });
+    let written = room.hub.update(|engine| {
+        engine.choose_main(before, now())?;
+        Ok::<_, EngineError>(engine.main_chosen().zip(engine.main_choice()))
+    })?;
+    if let Some(written) = written {
+        mind.go_on(&mut around, written);
+    }
+    look(house, &mut mind).await
 }
 
 /// For screens: the main machine, the order, and the home, with how they are.

@@ -95,7 +95,7 @@ pub const ENTRIES: &[Explanation] = &[
         "The machine that has the role cannot be reached, so it cannot give the role up.",
         &[
             "Switch it on and check with `murmur status` that it is connected.",
-            "If the main machine stays away, another one stands in by itself.",
+            "If it is gone for good, wait until another machine stands in. Then open the page there, and move the role to that machine.",
         ],
     ),
     entry(
@@ -118,6 +118,22 @@ pub const ENTRIES: &[Explanation] = &[
         "The machine that should get the role cannot be reached.",
         &[
             "Switch it on and check with `murmur status` that it is connected.",
+            "Choose another machine.",
+        ],
+    ),
+    entry(
+        "role.taken",
+        "Another of your machines gave away a role that this one has, and you did not accept that here. This machine took it back.",
+        &[
+            "If you did this while the two were not connected, ask for the role again.",
+            "If you did not, somebody else may control that machine. Remove it with `murmur machines remove <machine>`.",
+        ],
+    ),
+    entry(
+        "role.unable",
+        "The machine that should become the main one cannot serve the page.",
+        &[
+            "Run `murmur status` on that machine to see why its page does not start.",
             "Choose another machine.",
         ],
     ),

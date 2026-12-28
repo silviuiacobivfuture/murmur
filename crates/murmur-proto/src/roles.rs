@@ -1,7 +1,7 @@
 //! Which machine and which agent has a part that only one can have: the main
 //! machine, a session's home, and the orchestrator.
 
-use murmur_core::{Address, Label};
+use murmur_core::{Address, Label, MachineId};
 use serde::{Deserialize, Serialize};
 
 use crate::{EntryId, Failure, Secret};
@@ -64,6 +64,10 @@ pub struct RoleRequest {
     pub is_side: bool,
     /// This machine serves the page, so accepting there counts for both sides.
     pub is_page: bool,
+    /// The holder is away for so long that it was replaced, and the one who
+    /// stands in is to have the role for good. Only its page can accept that.
+    #[serde(default)]
+    pub holder_away: bool,
 }
 
 /// How the main machine or a session's home is doing.
@@ -154,6 +158,9 @@ pub struct RoleFacts {
     /// The Human turned the page on there before there were main machines, and
     /// nobody chose one since.
     pub wanted: bool,
+    /// The machine that it takes for the home of the session, if one was chosen.
+    /// So a new home shows that it knows.
+    pub home: Option<MachineId>,
     /// How many phones are paired there.
     pub phones: usize,
     /// How many sessions its page shows.
