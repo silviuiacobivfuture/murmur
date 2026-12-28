@@ -68,6 +68,7 @@ fn model(text: &str) -> Model {
         receiver_accepted: false,
         is_side: true,
         is_page: false,
+        holder_away: false,
     };
     let status = Status {
         session: Some("home".parse().unwrap()),
