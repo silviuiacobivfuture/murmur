@@ -199,8 +199,10 @@ shows no session, only where the page is now, and lets paired phones through.
   anything, and every page stays.
 - **Back after a break.** A main machine that restarted, slept or lost its network
   shows its page again, but says so to the others only when it knows that nobody
-  stands in. If somebody does, it becomes a signpost. Its restart within 2 minutes
-  changes nothing.
+  stands in. For that it waits for each machine that is connected and has not said
+  yet what it does, however long that takes: after a long absence, all that it missed
+  comes first. If somebody stands in, it becomes a signpost. Its restart within 2
+  minutes changes nothing.
 
 **A session's home** is only a place, so nothing has to be given back. While it is
 away, the main machine stands in if it is the owner's and in the session, else the

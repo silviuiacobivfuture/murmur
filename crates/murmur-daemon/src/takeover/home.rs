@@ -1,10 +1,7 @@
 //! The home of a session leaves this machine only with its own signature, as the
 //! main machine does (`main_role/claim.rs`).
 
-use std::{
-    collections::HashMap,
-    time::{Duration, Instant},
-};
+use std::{collections::HashMap, time::Instant};
 
 use murmur_core::MachineId;
 use murmur_proto::EntryId;
@@ -115,7 +112,7 @@ fn remember(
     let known = known.map(|(_, debt)| debt).unwrap_or_default();
     let mut debt = known.clone();
     debt.forgive(|former| {
-        let reach = reach(hub, former, Duration::MAX);
+        let reach = reach(hub, former);
         matches!(reach, Reach::Direct(Some(facts)) if facts.home.is_some() && facts.home == home)
     });
     let chosen = engine.home_chosen();

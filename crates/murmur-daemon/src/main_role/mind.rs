@@ -206,10 +206,14 @@ impl Mind {
     }
 
     /// Whether all others said what they do, or some did and had time to mention
-    /// the rest.
+    /// the rest. Nobody mentions what one does that is connected and still
+    /// silent, so that one is waited for.
     pub(super) fn is_settled(&self, around: &Around, timing: &Timing, now: Instant) -> bool {
-        let mut others = around.others.values();
-        others.all(|reach| matches!(reach, Reach::Direct(_)))
+        let others = || around.others.values();
+        if others().any(|reach| matches!(reach, Reach::Silent)) {
+            return false;
+        }
+        others().all(|reach| matches!(reach, Reach::Direct(_)))
             || self
                 .heard
                 .is_some_and(|since| now.duration_since(since) >= timing.look)
@@ -323,7 +327,7 @@ impl Mind {
         let mut homes = BTreeMap::new();
         let mut away = BTreeMap::new();
         for room in house.rooms() {
-            let Some((session, home, is_here)) = home_of(&room.hub, &house.timing) else {
+            let Some((session, home, is_here)) = home_of(&room.hub) else {
                 continue;
             };
             let key = (session, home.id);

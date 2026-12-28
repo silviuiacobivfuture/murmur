@@ -11,7 +11,7 @@ use super::{
     rule::{Part, View},
 };
 use crate::{
-    DaemonError, Timing,
+    DaemonError,
     hub::{Active, Hub},
 };
 
@@ -172,7 +172,7 @@ pub(crate) fn home(active: &Active) -> Option<(MachineId, bool)> {
 
 /// With the ID of the session, and whether it can be reached. `None` in the
 /// sessions of others, who do not tell.
-pub(super) fn home_of(hub: &Hub, timing: &Timing) -> Option<([u8; 16], Home, bool)> {
+pub(super) fn home_of(hub: &Hub) -> Option<([u8; 16], Home, bool)> {
     let found = hub.with(|active| {
         let (session, own) = (active.enrolment.session, active.engine.id());
         let names = machines(active);
@@ -181,7 +181,7 @@ pub(super) fn home_of(hub: &Hub, timing: &Timing) -> Option<([u8; 16], Home, boo
     });
     let (session, own, id, is_chosen, mut names) = found.ok()??;
     let name = names.remove(&id)?;
-    let is_there = |id: MachineId| id == own || reach(hub, id, timing.look).is_there();
+    let is_there = |id: MachineId| id == own || reach(hub, id).is_there();
     let others = names.into_iter().filter(|(id, _)| is_there(*id));
     let home = Home {
         id,

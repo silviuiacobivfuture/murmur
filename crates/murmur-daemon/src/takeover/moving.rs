@@ -1,7 +1,7 @@
 //! What follows once the Human accepted: this machine writes the choice, waits
 //! until the new one has the role, and takes it back if that does not happen.
 
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 use murmur_core::MachineId;
 use murmur_engine::{Asked, Engine, EngineError, MainChoice};
@@ -80,7 +80,7 @@ fn has_it(hub: &Hub, role: Role, to: MachineId, chosen: Option<EntryId>) -> bool
     let is_own = to == hub.key.id();
     let facts = match is_own {
         true => Some(lock(&hub.fleet.roles).clone()),
-        false => match reach(hub, to, Duration::MAX) {
+        false => match reach(hub, to) {
             Reach::Direct(facts) | Reach::Through(facts) => facts,
             Reach::Gone | Reach::Silent => None,
         },

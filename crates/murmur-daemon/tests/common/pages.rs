@@ -87,6 +87,28 @@ pub async fn facts(seen_by: &Machine, name: &str) -> RoleFacts {
     found.unwrap().facts.unwrap().roles.unwrap_or_default()
 }
 
+/// The page of a machine that stands in, once it says so. A main machine that
+/// comes back a moment before that finds nobody, and keeps its page.
+pub async fn stands_in(machine: &Machine, name: &str) -> String {
+    let page = page_of(machine).await;
+    until_serving(machine, name).await;
+    page
+}
+
+/// Waits until a machine says that it serves the page, as `seen_by` knows it.
+/// That a page is on or a main machine is there can be known a moment before.
+pub async fn until_serving(seen_by: &Machine, name: &str) {
+    let says_so = |status: &Status| {
+        let mut machines = status.machines.iter();
+        let found = machines.find(|machine| machine.name.as_str() == name);
+        let facts = found.and_then(|machine| machine.facts.as_ref());
+        facts.is_some_and(|facts| facts.roles.as_ref().is_some_and(|roles| roles.serving))
+    };
+    seen_by
+        .until(&format!("{name} says that it serves"), says_so)
+        .await;
+}
+
 pub fn host(url: &str) -> String {
     url["http://".len()..].trim_end_matches('/').to_owned()
 }
@@ -136,9 +158,7 @@ pub async fn with_page_in<const N: usize>(timing: Timing) -> [Machine; N] {
             .until("alpha is main", is("alpha", Holding::Here, None))
             .await;
         // It says so only once it is sure that nobody stands in for it.
-        while !facts(machine, "alpha").await.serving {
-            tokio::time::sleep(Duration::from_millis(20)).await;
-        }
+        until_serving(machine, "alpha").await;
     }
     // The others look at that at their next turn.
     tokio::time::sleep(quick().look * 2).await;

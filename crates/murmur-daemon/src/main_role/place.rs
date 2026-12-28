@@ -1,6 +1,6 @@
 //! Who has a role now, for those who decide whether it moves.
 
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 use murmur_core::{Label, MachineId};
 use murmur_engine::EngineError;
@@ -26,7 +26,7 @@ pub(crate) fn serves_page(house: &House, hub: &Hub, machine: MachineId) -> bool 
     if machine == hub.key.id() {
         return is_serving(house);
     }
-    let direct = reach(hub, machine, Duration::ZERO);
+    let direct = reach(hub, machine);
     if !matches!(&direct, Reach::Direct(Some(facts)) if facts.serving) {
         return false;
     }
@@ -68,7 +68,7 @@ pub(crate) fn met_others(house: &House) -> Option<Instant> {
 /// example because the holder was lost only just now, or if there is no page.
 pub(crate) fn place(house: &House, hub: &Hub, active: &Active, role: Role) -> Option<Place> {
     let picture = lock(&house.main_role.picture);
-    let is_gone = |id| id != active.engine.id() && !reach(hub, id, Duration::ZERO).is_there();
+    let is_gone = |id| id != active.engine.id() && !reach(hub, id).is_there();
     match role {
         Role::Main => {
             let (named, acting) = picture.main.zip(picture.holder)?;

@@ -8,13 +8,14 @@ use murmur_tailnet::Client as Tailscale;
 use crate::common::*;
 
 /// Its networks are the profiles `home` and `work`. A file holds which one is
-/// active.
+/// active, and it is offline while there is another one with that name.
 const CLIENT: &str = r#"#!/bin/sh
 at="$(dirname "$0")/active"
 now="$(cat "$at")"
+[ -e "$(dirname "$0")/offline" ] && online=false || online=true
 case "$*" in
   "status --json")
-    echo "{\"BackendState\":\"Running\",\"Self\":{\"UserID\":1,\"HostName\":\"x\",\"TailscaleIPs\":[\"100.64.0.1\"],\"Online\":true},\"CurrentTailnet\":{\"Name\":\"$now.example\"}}" ;;
+    echo "{\"BackendState\":\"Running\",\"Self\":{\"UserID\":1,\"HostName\":\"x\",\"TailscaleIPs\":[\"100.64.0.1\"],\"Online\":$online},\"CurrentTailnet\":{\"Name\":\"$now.example\"}}" ;;
   "debug prefs") echo "{\"ControlURL\":\"https://$now.example\"}" ;;
   "switch --list --json")
     for one in home work; do
