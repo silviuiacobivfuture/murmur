@@ -1,18 +1,18 @@
 //! The question whether a message may be delivered. It is on every page, since
 //! agents stand still until it is answered.
 
-use eframe::egui::{Align, Color32, CornerRadius, Frame, Layout, Margin, Stroke, Ui};
+use eframe::egui::{Align, Color32, Label, Layout, Ui, UiBuilder, text::LayoutJob};
 use murmur_proto::{Ask, Dialog, Event, Item, Message, Request, Status};
 
 use super::{cards, dialogs, roles, takeovers, waiting_line};
 use crate::{
     action::Action,
     app::{App, View},
-    icons,
+    icons, keys,
     kit::{self, Button},
     outbox::Change,
-    people, shell, text,
-    theme::{self, Palette, Tone},
+    people, text,
+    theme::{self, Palette},
     threads,
 };
 
@@ -88,7 +88,7 @@ pub fn bar(app: &mut App, ui: &mut Ui) {
     if app.view == View::Home {
         return;
     }
-    if shell::is_narrow(ui.ctx()) {
+    if theme::is_narrow(ui.ctx()) {
         return waiting_line::show(app, ui);
     }
     // First, because it is denied if nobody answers for 10 minutes.
@@ -112,82 +112,102 @@ pub fn bar(app: &mut App, ui: &mut Ui) {
         app.model.title(&to),
         to.machine
     );
-    let mut answer = None;
-    warning(ui, |ui| {
-        title(ui, question);
-        let said = match text::one_line(&message.text, 300) {
-            said if said.trim().is_empty() => "(no text)".into(),
-            said => said,
-        };
-        kit::note(ui, said);
+    let said = match text::one_line(&message.text, 300) {
+        said if said.trim().is_empty() => "(no text)".into(),
+        said => said,
+    };
+    let all = match more {
+        0 => "Details".into(),
+        _ => format!("{more} more"),
+    };
+    let warn = Palette::of(ui).warn;
+    let about = |ui: &mut Ui| {
+        said_shortly(ui, said);
         context(ui, item);
-        kit::controls(ui, |ui| {
-            kit::right(ui, |ui| {
-                let all = match more {
-                    0 => "Details".into(),
-                    _ => format!("{more} more"),
-                };
-                if ui.add(Button::new(&all).bare()).clicked() {
-                    app.go(View::Home);
-                }
-                ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
-                    answer = buttons(ui, app.model.blocked());
-                    // The question says it already.
-                    if !theme::is_small(ui) {
-                        kit::faint(ui, "Not delivered until you answer");
-                    }
-                });
-            });
-        });
+        kit::faint(ui, "Not delivered until you answer");
+    };
+    let mut wants_all = false;
+    let answer = asking(ui, (icons::BELL_RINGING, warn), &question, about, |ui| {
+        // The last one is drawn first, from the right.
+        let answer = answers(ui, app.model.blocked());
+        let details = Button::new(&all).bare().tip("O");
+        wants_all = ui.add(details).clicked();
+        answer
     });
+    if wants_all {
+        keys::open_waiting(app, ui.ctx());
+    }
     if let Some(allow) = answer {
         decide(app, &here, item, message, allow);
     }
 }
 
-/// A box above a view, in the colour of what it is about.
-pub fn notice(ui: &mut Ui, fill: Color32, edge: Stroke, contents: impl FnOnce(&mut Ui)) {
-    Frame::new()
-        .fill(fill)
-        .stroke(edge)
-        .corner_radius(CornerRadius::same(10))
-        .inner_margin(Margin::symmetric(14, 10))
-        .show(ui, |ui| {
-            ui.set_width(ui.available_width());
-            ui.spacing_mut().item_spacing.y = 4.0;
-            contents(ui);
+/// What is asked, and beside it what can be done. The title wraps, because it
+/// holds the names that the answer depends on.
+pub fn asking<R>(
+    ui: &mut Ui,
+    (glyph, color): (&str, Color32),
+    title: &str,
+    about: impl FnOnce(&mut Ui),
+    actions: impl FnOnce(&mut Ui) -> R,
+) -> R {
+    let id = ui.scope_id().with(("actions", glyph));
+    let known: Option<f32> = ui.data(|data| data.get_temp(id));
+    let (result, width) = kit::notice(ui, color, |ui| {
+        let whole = ui.available_rect_before_wrap();
+        let room = known.unwrap_or(240.0);
+        let mut place = whole;
+        place.max.x -= room + 16.0;
+        let across = Layout::left_to_right(Align::Min);
+        let text = ui.scope_builder(UiBuilder::new().max_rect(place).layout(across), |ui| {
+            ui.spacing_mut().item_spacing.x = 10.0;
+            kit::icon_in(ui, glyph, theme::ICON_LIST, color);
+            ui.vertical(|ui| {
+                ui.spacing_mut().item_spacing.y = 2.0;
+                cards::strong(ui, title);
+                about(ui);
+            });
         });
-    ui.add_space(theme::GAP);
-}
-
-fn warning(ui: &mut Ui, contents: impl FnOnce(&mut Ui)) {
-    let fill = Palette::of(ui).wash(Tone::Warn);
-    notice(ui, fill, Stroke::NONE, contents);
-}
-
-/// Wraps, because it holds the names that the answer depends on.
-fn title(ui: &mut Ui, text: String) {
-    ui.horizontal_top(|ui| {
-        kit::icon(ui, icons::BELL_RINGING, theme::ICON_LIST, Tone::Warn);
-        cards::strong(ui, &text);
+        let mut place = whole;
+        place.set_height(text.response.rect.height().max(theme::CONTROL));
+        let across = Layout::right_to_left(Align::Center);
+        let beside = UiBuilder::new().max_rect(place).layout(across);
+        let actions = ui.scope_builder(beside, actions);
+        (actions.inner, actions.response.rect.width())
     });
+    if known.is_none_or(|known| (known - width).abs() > 0.5) {
+        ui.data_mut(|data| data.insert_temp(id, width));
+        ui.ctx()
+            .request_discard("the room for the buttons is known now");
+    }
+    result
+}
+
+/// On two lines at most.
+pub fn said_shortly(ui: &mut Ui, said: String) {
+    let (color, width) = (Palette::of(ui).soft, ui.available_width());
+    let mut job = LayoutJob::simple(said, theme::regular(theme::BODY), color, width);
+    job.wrap.max_rows = 2;
+    for section in &mut job.sections {
+        section.format.line_height = Some(theme::LINE);
+    }
+    ui.add(Label::new(job).wrap());
 }
 
 /// Something that is answered in the list, with the way there.
 fn ask_bar(app: &mut App, ui: &mut Ui, (name, about, label): (String, &str, &str), more: usize) {
-    warning(ui, |ui| {
-        title(ui, name);
-        // About three lines of a small window.
-        let limit = if theme::is_small(ui) { 110 } else { 300 };
-        kit::note(ui, text::one_line(about, limit));
-        let label = match more {
-            0 => label.to_owned(),
-            _ => format!("{label}, {more} more"),
-        };
-        if ui.add(Button::new(&label).primary()).clicked() {
-            app.go(View::Home);
-        }
+    let label = match more {
+        0 => label.to_owned(),
+        _ => format!("{label}, {more} more"),
+    };
+    let warn = Palette::of(ui).warn;
+    let about = |ui: &mut Ui| said_shortly(ui, text::one_line(about, 300));
+    let clicked = asking(ui, (icons::BELL_RINGING, warn), &name, about, |ui| {
+        ui.add(Button::new(&label).primary().tip("O")).clicked()
     });
+    if clicked {
+        keys::open_waiting(app, ui.ctx());
+    }
 }
 
 fn open_dialogs(status: &Status) -> impl Iterator<Item = (&Item, &Dialog)> {
@@ -245,5 +265,14 @@ pub fn buttons(ui: &mut Ui, blocked: Option<&str>) -> Option<bool> {
     let allow = ui.add(allow.blocked(blocked)).clicked();
     let deny = Button::new("Deny").icon(icons::X).danger();
     let deny = ui.add(deny.blocked(blocked)).clicked();
+    (allow || deny).then_some(allow)
+}
+
+/// The same from the right to the left.
+fn answers(ui: &mut Ui, blocked: Option<&str>) -> Option<bool> {
+    let deny = Button::new("Deny").icon(icons::X).danger();
+    let deny = ui.add(deny.blocked(blocked)).clicked();
+    let allow = Button::new("Allow").icon(icons::CHECK).primary();
+    let allow = ui.add(allow.blocked(blocked)).clicked();
     (allow || deny).then_some(allow)
 }

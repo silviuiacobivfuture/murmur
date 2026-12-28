@@ -8,7 +8,7 @@ use eframe::egui::{
 use crate::{
     app::{App, View},
     icons,
-    kit::{self, Button, Row, icon_button, row},
+    kit::{self, Button, Row, row},
     model::Connection,
     overlays::{Overlay, finder::Finder},
     theme::{self, Palette, RADIUS, Tone},
@@ -16,20 +16,18 @@ use crate::{
 };
 
 /// Height of the navigation of a small window.
-const BOTTOM: f32 = 54.0;
+const BOTTOM: f32 = 56.0;
 
 /// Shows only icons if it is narrow.
 pub fn show(app: &mut App, ui: &mut Ui, narrow: bool) {
     if !narrow {
-        ui.horizontal(|ui| {
-            ui.add_space(8.0);
-            ui.vertical(|ui| {
-                ui.spacing_mut().item_spacing.y = 2.0;
-                views::places::title(app, ui);
-                connection(app, ui);
-            });
+        kit::indented(ui, kit::PADDING, |ui| {
+            let several = app.sessions().len() > 1;
+            ui.spacing_mut().item_spacing.y = if several { 4.0 } else { 0.0 };
+            views::places::title(app, ui);
+            connection(app, ui);
         });
-        ui.add_space(10.0);
+        ui.add_space(20.0 - ui.spacing().item_spacing.y);
     } else {
         views::places::small(app, ui);
     }
@@ -47,7 +45,6 @@ pub fn show(app: &mut App, ui: &mut Ui, narrow: bool) {
         };
         let response = row(ui, &line, |ui| {
             if narrow {
-                // The row has 10 pixels at each side.
                 ui.add_space((ui.available_width() - 18.0) / 2.0);
             }
             let tone = if selected { Tone::Accent } else { Tone::Plain };
@@ -60,40 +57,35 @@ pub fn show(app: &mut App, ui: &mut Ui, narrow: bool) {
             if count.number > 0 {
                 let p = Palette::of(ui);
                 let (number, tone) = (count.number.to_string(), count.tone());
-                kit::right(ui, |ui| counter(ui, &number, on(&p, tone), p.tone(tone)));
+                kit::right(ui, |ui| kit::count(ui, &number, on(&p, tone), p.tone(tone)));
             }
         });
         if narrow {
             let center = response.rect.right_top() + Vec2::new(-9.0, 9.0);
             bubble(ui, center, count.number, count.tone());
         }
-        let tip = format!("{label} (Ctrl+{})", index + 1);
+        let command = if app.prefs.has_letters() { "" } else { "Ctrl+" };
+        let tip = format!("{label} ({command}{})", index + 1);
         if response.on_hover_text(tip).clicked() {
             app.go_to_tab(view);
         }
     }
     ui.with_layout(Layout::bottom_up(Align::Min), |ui| {
-        if narrow {
-            if icon_button(ui, icons::KEYBOARD, "Keyboard shortcuts (F1)").clicked() {
-                app.overlay = Some(Overlay::Help);
-            }
-            if icon_button(ui, icons::MAGNIFYING_GLASS, "Go to (Ctrl+K)").clicked() {
-                app.overlay = Some(Overlay::Finder(Finder::go_to()));
-            }
-            return;
-        }
-        let help = Button::new("Shortcuts")
-            .icon(icons::KEYBOARD)
-            .bare()
-            .tip("F1");
-        if ui.add(help).clicked() {
+        let help = Button::new("Shortcuts").icon(icons::KEYBOARD).bare();
+        let find = Button::new("Go to").icon(icons::MAGNIFYING_GLASS).bare();
+        let (help, find) = match narrow {
+            true => (
+                help.icon_only().tip("Keyboard shortcuts (?)"),
+                find.icon_only().tip("Go to (Ctrl+K)"),
+            ),
+            false => (help.key("?"), find.key("Ctrl+K")),
+        };
+        // In the middle of the narrow one, below the icons of the views.
+        let inset = if narrow { 4.0 } else { 0.0 };
+        if kit::indented(ui, inset, |ui| ui.add(help.named("Keyboard shortcuts"))).clicked() {
             app.overlay = Some(Overlay::Help);
         }
-        let find = Button::new("Go to")
-            .icon(icons::MAGNIFYING_GLASS)
-            .bare()
-            .tip("Ctrl+K");
-        if ui.add(find).clicked() {
+        if kit::indented(ui, inset, |ui| ui.add(find)).clicked() {
             app.overlay = Some(Overlay::Finder(Finder::go_to()));
         }
     });
@@ -140,8 +132,6 @@ fn tab(app: &App, ui: &mut Ui, size: Vec2, index: usize, view: View) -> bool {
         let mut bar = rect.shrink2(Vec2::new(rect.width() * 0.28, 0.0));
         bar.set_height(3.0);
         painter.rect_filled(bar, CornerRadius::same(2), p.accent);
-    } else if response.hovered() {
-        painter.rect_filled(rect.shrink(4.0), CornerRadius::same(RADIUS), p.raised);
     }
     let (icon, word) = match selected {
         true => (p.accent, p.text),
@@ -224,19 +214,7 @@ pub fn bubble(ui: &Ui, center: Pos2, count: usize, tone: Tone) {
     let size = Vec2::new((number.size().x + 6.0).max(16.0), 16.0);
     let rect = Rect::from_center_size(center, size);
     painter.rect_filled(rect, CornerRadius::same(8), p.tone(tone));
-    painter.galley(center - number.size() / 2.0, number, p.side);
-}
-
-/// The same in a line, also for a count that may be higher.
-pub fn counter(ui: &mut Ui, count: &str, color: Color32, fill: Color32) {
-    let galley = ui
-        .painter()
-        .layout_no_wrap(count.to_owned(), theme::bold(11.5), color);
-    let size = Vec2::new((galley.size().x + 12.0).max(20.0), 20.0);
-    let (rect, _) = ui.allocate_exact_size(size, Sense::hover());
-    ui.painter().rect_filled(rect, CornerRadius::same(10), fill);
-    ui.painter()
-        .galley(rect.center() - galley.size() / 2.0, galley, color);
+    painter.galley(center - number.size() / 2.0, number, on(&p, tone));
 }
 
 fn connection(app: &App, ui: &mut Ui) {
@@ -245,9 +223,15 @@ fn connection(app: &App, ui: &mut Ui) {
         Connection::Connecting => (icons::HOURGLASS, "Connecting", Tone::Plain),
         Connection::Offline(_) => (icons::PLUGS, "Disconnected", Tone::Bad),
     };
-    ui.horizontal(|ui| {
+    kit::line(ui, 20.0, |ui| {
         ui.spacing_mut().item_spacing.x = 5.0;
         kit::icon(ui, glyph, theme::ICON_SMALL, tone);
+        // The usual state is quiet.
+        let tone = if tone == Tone::Good {
+            Tone::Plain
+        } else {
+            tone
+        };
         kit::text(ui, word, theme::regular(theme::SMALL), Some(tone));
     });
 }

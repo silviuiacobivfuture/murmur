@@ -46,15 +46,20 @@ pub fn steering(shots: &Shots) {
 
 pub fn all(shots: &Shots) {
     let views = [
-        ("Agents", "overview"),
-        ("Messages", "conversations"),
+        ("Agents", "agents"),
+        ("Messages", "messages"),
         ("Clipboard", "clipboard"),
         ("Transfers", "transfers"),
         ("Teams", "teams"),
-        ("Home", "approvals"),
+        ("Home", "home"),
         ("Settings", "settings"),
     ];
-    for (width, height) in [(390.0, 844.0), (700.0, 900.0), (1280.0, 800.0)] {
+    for (width, height) in [
+        (390.0, 844.0),
+        (700.0, 900.0),
+        (1280.0, 800.0),
+        (1920.0, 1080.0),
+    ] {
         for (theme, look) in [(egui::Theme::Dark, "dark"), (egui::Theme::Light, "light")] {
             let mut stage = open(Some(state()), (width, height));
             stage.window.ctx.set_theme(theme);
@@ -66,7 +71,7 @@ pub fn all(shots: &Shots) {
             let mut stage = open(Some(state()), (width, 3_600.0));
             stage.window.ctx.set_theme(theme);
             stage.ctrl(Key::Num5);
-            shots.save(&mut stage, &format!("settings-long-{width}-{look}"));
+            shots.save(&mut stage, &format!("settings-low-{width}-{look}"));
         }
     }
 }

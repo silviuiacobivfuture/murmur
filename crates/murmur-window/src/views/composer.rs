@@ -30,45 +30,129 @@ pub fn show(app: &mut App, ui: &mut Ui, with: &Recipient) {
     let mut send = focused
         && open
         && ui.input_mut(|i| i.modifiers.is_none() && i.consume_key(Modifiers::NONE, Key::Enter));
-    if open && ui.input_mut(|i| i.consume_key(Modifiers::COMMAND, Key::O)) {
-        app.overlay = Some(Overlay::Files(FilePicker::attach(with.clone(), ui.ctx())));
-    }
 
-    let faint = Palette::of(ui).faint;
+    let p = Palette::of(ui);
     let hint = format!("Write to {}", app.model.title_of(with));
-    kit::entry(ui, focused)
-        .inner_margin(Margin::symmetric(12, 9))
-        .show(ui, |ui| {
-            ui.set_width(ui.available_width());
-            ui.spacing_mut().item_spacing.y = 6.0;
-            replying(ui, &mut draft);
-            egui::ScrollArea::vertical()
-                .max_height(TALLEST)
-                .show(ui, |ui| {
-                    let newline = KeyboardShortcut::new(Modifiers::SHIFT, Key::Enter);
-                    let edit = TextEdit::multiline(&mut draft.text)
-                        .id(id)
-                        .frame(Frame::NONE)
-                        .margin(Margin::ZERO)
-                        .hint_text(RichText::new(&hint).color(faint))
-                        .desired_width(f32::INFINITY)
-                        .desired_rows(ROWS)
-                        .return_key(newline)
-                        .interactive(!draft.sending);
-                    let response = ui.add(edit);
-                    response
-                        .widget_info(|| WidgetInfo::labeled(Role::MultilineTextInput, true, &hint));
-                    if app.talk.focus && open {
-                        app.talk.focus = false;
-                        response.request_focus();
-                    }
+    let resting = is_resting(ui, &draft, focused || app.talk.focus);
+    let margin = match resting {
+        true => Margin {
+            left: 14,
+            right: 2,
+            ..Margin::ZERO
+        },
+        false => Margin {
+            left: 14,
+            right: 10,
+            top: 10,
+            bottom: 8,
+        },
+    };
+    let entry = kit::entry(ui, focused).corner_radius(theme::ROUND);
+    entry.fill(p.card).inner_margin(margin).show(ui, |ui| {
+        ui.set_width(ui.available_width());
+        ui.spacing_mut().item_spacing.y = 6.0;
+        if resting {
+            let height = theme::control(ui);
+            kit::line(ui, height, |ui| {
+                kit::right(ui, |ui| {
+                    ui.spacing_mut().item_spacing.x = 4.0;
+                    send |= send_button(app, ui, with, &draft);
+                    attach(app, ui, with, draft.sending);
+                    let across = egui::Layout::left_to_right(egui::Align::Center);
+                    ui.with_layout(across, |ui| {
+                        write(app, ui, (id, &hint, 1), &mut draft);
+                    });
                 });
-            files(ui, &mut draft.files);
+            });
+            return;
+        }
+        replying(ui, &mut draft);
+        egui::ScrollArea::vertical()
+            .max_height(TALLEST)
+            .show(ui, |ui| write(app, ui, (id, &hint, ROWS), &mut draft));
+        files(ui, &mut draft.files);
+        // On a small window it needs a line of its own.
+        let apart = theme::is_small(ui);
+        if apart {
             permission(ui, &mut draft.ask_each);
-            send |= actions(app, ui, with, &draft);
+        }
+        kit::small_controls(ui, |ui| {
+            attach(app, ui, with, draft.sending);
+            if !apart {
+                permission(ui, &mut draft.ask_each);
+            }
+            kit::right(ui, |ui| {
+                send |= send_button(app, ui, with, &draft);
+                let (line, tone) = explain(app, with);
+                kit::text(ui, line, theme::regular(theme::SMALL), Some(tone));
+            });
         });
+    });
 
     deliver(app, with, draft, send);
+}
+
+/// On a small window an empty field nobody writes in is one line. Leaving it
+/// for a button beside it does not end that at once, since the button would move
+/// away under the pointer.
+fn is_resting(ui: &Ui, draft: &Draft, focused: bool) -> bool {
+    const LEAVES: f64 = 0.25;
+    if !theme::is_narrow(ui.ctx()) || !draft.is_empty() || draft.reply.is_some() {
+        return false;
+    }
+    let (now, id) = (ui.input(|input| input.time), Id::unique("written"));
+    if focused {
+        ui.data_mut(|data| data.insert_temp(id, now));
+        return false;
+    }
+    let last: Option<f64> = ui.data(|data| data.get_temp(id));
+    let left = last.map_or(0.0, |last| last + LEAVES - now);
+    if left > 0.0 {
+        let left = std::time::Duration::from_secs_f64(left);
+        ui.ctx().request_repaint_after(left);
+    }
+    left <= 0.0
+}
+
+fn write(app: &mut App, ui: &mut Ui, (id, hint, rows): (Id, &str, usize), draft: &mut Draft) {
+    let newline = KeyboardShortcut::new(Modifiers::SHIFT, Key::Enter);
+    let edit = TextEdit::multiline(&mut draft.text)
+        .id(id)
+        .frame(Frame::NONE)
+        .margin(Margin::ZERO)
+        .hint_text(RichText::new(hint).color(Palette::of(ui).faint))
+        .font(theme::regular(theme::written(ui)))
+        .desired_width(f32::INFINITY)
+        .desired_rows(rows)
+        .return_key(newline)
+        .interactive(!draft.sending);
+    let response = ui.add(edit);
+    response.widget_info(|| WidgetInfo::labeled(Role::MultilineTextInput, true, hint));
+    if app.talk.focus && app.overlay.is_none() {
+        app.talk.focus = false;
+        response.request_focus();
+    }
+}
+
+fn attach(app: &mut App, ui: &mut Ui, with: &Recipient, sending: bool) {
+    let attach = Button::new("Attach files").icon(icons::PAPERCLIP);
+    let attach = attach
+        .bare()
+        .small()
+        .icon_only()
+        .tip("Attach files (Ctrl+O)");
+    let blocked = sending.then_some("It is being sent");
+    if ui.add(attach.blocked(blocked)).clicked() {
+        app.overlay = Some(Overlay::Files(FilePicker::attach(with.clone(), ui.ctx())));
+    }
+}
+
+fn send_button(app: &App, ui: &mut Ui, with: &Recipient, draft: &Draft) -> bool {
+    let blocked = cannot_send(app, with, draft);
+    let label = if draft.sending { "Sending" } else { "Send" };
+    let button = Button::new(label).icon(icons::PAPER_PLANE_RIGHT).primary();
+    ui.add(button.small().tip("Enter").blocked(blocked))
+        .clicked()
 }
 
 /// The message that this one answers.
@@ -119,12 +203,11 @@ pub fn deliver(app: &mut App, with: &Recipient, mut draft: Draft, send: bool) {
 /// Whether agents may write to each other about this message without asking.
 pub fn permission(ui: &mut Ui, ask_each: &mut bool) {
     let mut together = !*ask_each;
-    let label = RichText::new("Let agents work together on this without asking me")
-        .font(theme::regular(theme::SMALL));
+    let label = "Let agents work together on this without asking me";
     let tip = "On: agents may message each other about this task at once. It ends with your \
                next message, and policies such as Block still apply.\nOff: you allow each of \
                those messages, as the receiving agent's policy says.";
-    ui.checkbox(&mut together, label).on_hover_text(tip);
+    kit::check(ui, &mut together, label).on_hover_text(tip);
     *ask_each = !together;
 }
 
@@ -153,35 +236,6 @@ pub fn files(ui: &mut Ui, files: &mut Vec<std::path::PathBuf>) {
     if let Some(index) = removed {
         files.remove(index);
     }
-}
-
-/// The line under the text. Returns whether to send.
-fn actions(app: &mut App, ui: &mut Ui, with: &Recipient, draft: &Draft) -> bool {
-    let sending = draft.sending;
-    let mut send = false;
-    kit::small_controls(ui, |ui| {
-        let attach = Button::new("Attach")
-            .icon(icons::PAPERCLIP)
-            .small()
-            .tip("Ctrl+O");
-        if ui.add(attach).clicked() {
-            app.overlay = Some(Overlay::Files(FilePicker::attach(with.clone(), ui.ctx())));
-        }
-        kit::right(ui, |ui| {
-            let blocked = cannot_send(app, with, draft);
-            let label = if sending { "Sending" } else { "Send" };
-            let button = Button::new(label)
-                .icon(icons::PAPER_PLANE_RIGHT)
-                .primary()
-                .small();
-            send = ui.add(button.tip("Enter").blocked(blocked)).clicked();
-            ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
-                let (line, tone) = explain(app, with);
-                kit::text(ui, line, theme::regular(theme::SMALL), Some(tone));
-            });
-        });
-    });
-    send
 }
 
 pub fn cannot_send(app: &App, with: &Recipient, draft: &Draft) -> Option<&'static str> {

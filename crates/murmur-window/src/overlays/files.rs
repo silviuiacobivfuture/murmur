@@ -7,10 +7,11 @@ use std::{
 
 use eframe::egui::{self, Id, Key, Modifiers, ScrollArea, Ui};
 use murmur_core::Recipient;
+use murmur_proto::Request;
 
 use super::{Next, arrows, focus_once};
 use crate::{
-    action::show_path,
+    action::{Action, show_path},
     app::App,
     icons,
     kit::{self, Button, Field, Row, icon_button, row},
@@ -25,6 +26,8 @@ const MAX_ENTRIES: usize = 10_000;
 
 enum Purpose {
     Attach(Recipient),
+    /// On the clipboard of the session.
+    Share,
     SaveFolder,
 }
 
@@ -52,6 +55,11 @@ impl FilePicker {
     pub fn attach(to: Recipient, ctx: &egui::Context) -> Self {
         let home = std::env::home_dir().unwrap_or_else(|| PathBuf::from("/"));
         Self::new(Purpose::Attach(to), home, ctx)
+    }
+
+    pub fn share(ctx: &egui::Context) -> Self {
+        let home = std::env::home_dir().unwrap_or_else(|| PathBuf::from("/"));
+        Self::new(Purpose::Share, home, ctx)
     }
 
     pub fn folder(start: PathBuf, ctx: &egui::Context) -> Self {
@@ -103,6 +111,10 @@ impl FilePicker {
         let (title, hint) = match &self.purpose {
             Purpose::Attach(to) => (
                 format!("Attach files for {}", app.model.title_of(to)),
+                "Type a name, or a path that starts with / or ~",
+            ),
+            Purpose::Share => (
+                "Put a file on the shared clipboard".to_owned(),
                 "Type a name, or a path that starts with / or ~",
             ),
             Purpose::SaveFolder => (
@@ -163,7 +175,7 @@ impl FilePicker {
 
     fn visible(&self) -> Vec<&Entry> {
         let filter = self.filter.trim().to_lowercase();
-        let files = matches!(self.purpose, Purpose::Attach(_));
+        let files = !matches!(self.purpose, Purpose::SaveFolder);
         let entries = self.listing.iter().flatten();
         entries
             .filter(|entry| files || entry.folder)
@@ -176,7 +188,7 @@ impl FilePicker {
         let mut selected = self.selected;
         let visible = self.visible();
         let moved = arrows(ui, &mut selected, visible.len());
-        let enter = ui.input(|input| input.key_pressed(Key::Enter));
+        let enter = ui.input(super::is_entered);
         let mut chosen = enter
             .then(|| {
                 visible
@@ -266,16 +278,27 @@ impl FilePicker {
         if let Some((path, folder)) = chosen {
             if folder {
                 self.open(path, ui.ctx());
-            } else if let Purpose::Attach(to) = &self.purpose {
-                app.attach(to.clone(), vec![path]);
+            } else {
+                match &self.purpose {
+                    Purpose::Attach(to) => app.attach(to.clone(), vec![path]),
+                    Purpose::Share => {
+                        let files = vec![path];
+                        app.act(Action::ShareFiles(1), Request::CopyFiles { files });
+                    }
+                    Purpose::SaveFolder => return Next::Stay,
+                }
                 return Next::Close;
             }
         }
-        if matches!(self.purpose, Purpose::Attach(_)) {
-            kit::faint(
-                ui,
-                "Enter opens a folder or attaches a file. You can also drop files here.",
-            );
+        let hint = match self.purpose {
+            Purpose::Attach(_) => {
+                "Enter opens a folder or attaches a file. You can also drop files here."
+            }
+            Purpose::Share => "Every machine in the session can then save it.",
+            Purpose::SaveFolder => "",
+        };
+        if !hint.is_empty() {
+            kit::faint(ui, hint);
             return Next::Stay;
         }
         let mut next = Next::Stay;

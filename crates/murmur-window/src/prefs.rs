@@ -44,6 +44,8 @@ pub struct Prefs {
     pub folder: Option<PathBuf>,
     /// Where the window opens, if the Human chose.
     pub at: Option<At>,
+    /// Whether keys of one letter do something, if the Human chose.
+    pub letters: Option<bool>,
 }
 
 /// How the window is laid out.
@@ -62,6 +64,11 @@ impl Prefs {
             true => At::Middle,
             false => At::Edge,
         })
+    }
+
+    /// Off for those who speak to the computer instead of typing.
+    pub fn has_letters(&self) -> bool {
+        self.letters.unwrap_or(true)
     }
 
     pub fn load(path: Option<&Path>) -> Self {
@@ -94,6 +101,7 @@ mod tests {
             layout: Layout::Herdr,
             folder: Some("/tmp/x".into()),
             at: Some(At::Middle),
+            letters: Some(false),
         };
         prefs.save(&path).unwrap();
         assert_eq!(Prefs::load(Some(&path)), prefs);

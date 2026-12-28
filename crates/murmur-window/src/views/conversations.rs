@@ -2,14 +2,14 @@
 
 use std::collections::HashSet;
 
-use eframe::egui::{self, Align, Id, Key, Layout, Modifiers, Panel, Ui};
+use eframe::egui::{self, Align, Id, Layout, Panel, Ui, UiBuilder};
 use murmur_core::Recipient;
 
 use super::{composer, joining, messages};
 use crate::{
     app::{App, View},
     icons,
-    kit::{self, Button, Field, Row, icon_button, row},
+    kit::{self, Button, Field, Row, icon_button, marks::Place, row},
     look, people, text,
     theme::{self, Tone},
 };
@@ -19,6 +19,9 @@ pub const SPLIT: f32 = 620.0;
 
 /// A list with more entries than this has a field to search in it.
 const SHORT: usize = 12;
+/// The height of a conversation in the list, and the space below it.
+const HEIGHT: f32 = 50.0;
+const BETWEEN: f32 = 8.0;
 
 pub fn show(app: &mut App, ui: &mut Ui) {
     let split = app.is_split();
@@ -26,24 +29,39 @@ pub fn show(app: &mut App, ui: &mut Ui) {
         // The most recent conversation is the likely one.
         app.talk.selected = app.model.sorted.threads.first().map(|t| t.with.clone());
     }
-    step(app, ui);
-    if split {
-        let width = (ui.available_width() * 0.32).clamp(220.0, 320.0);
-        Panel::left("conversations")
-            .resizable(false)
-            .show_separator_line(false)
-            .exact_size(width)
-            .frame(egui::Frame::new().inner_margin(egui::Margin {
-                right: 14,
-                ..egui::Margin::ZERO
-            }))
-            .show(ui, |ui| list(app, ui, true));
+    let Some(with) = app.talk.selected.clone() else {
+        return if split {
+            beside(app, ui, |app, ui| nothing(app, ui));
+        } else {
+            list(app, ui, false);
+        };
+    };
+    match split {
+        true => beside(app, ui, |app, ui| conversation(app, ui, &with, false)),
+        false => conversation(app, ui, &with, true),
     }
-    match app.talk.selected.clone() {
-        Some(with) => conversation(app, ui, &with, !split),
-        None if split => nothing(app, ui),
-        None => list(app, ui, false),
-    }
+}
+
+/// The list, and what is open in it.
+fn beside(app: &mut App, ui: &mut Ui, open: impl FnOnce(&mut App, &mut Ui)) {
+    let gap = if theme::is_narrow(ui.ctx()) {
+        16.0
+    } else {
+        24.0
+    };
+    let whole = ui.available_rect_before_wrap();
+    let width = (whole.width() * 0.3).clamp(240.0, 340.0);
+    let down = Layout::top_down(Align::Min);
+    let mut left = whole;
+    left.set_width(width);
+    let mut right = whole;
+    right.min.x = left.max.x + gap;
+    let part = |place, name: &str| {
+        let part = UiBuilder::new().id_salt(name).max_rect(place);
+        part.layout(down)
+    };
+    ui.scope_builder(part(left, "list"), |ui| list(app, ui, true));
+    ui.scope_builder(part(right, "open"), |ui| open(app, ui));
 }
 
 fn nothing(app: &App, ui: &mut Ui) {
@@ -55,25 +73,8 @@ fn nothing(app: &App, ui: &mut Ui) {
     kit::empty(ui, icons::CHAT_TEXT, "No messages yet", help);
 }
 
-/// Alt with the arrow keys moves through the conversations.
-fn step(app: &mut App, ui: &Ui) {
-    let pressed = |key| ui.input_mut(|input| input.consume_key(Modifiers::ALT, key));
-    let by = i64::from(pressed(Key::ArrowDown)) - i64::from(pressed(Key::ArrowUp));
-    if by == 0 || app.overlay.is_some() {
-        return;
-    }
-    let all = listed(app);
-    let now = all
-        .iter()
-        .position(|with| Some(with) == app.talk.selected.as_ref());
-    let next = now.map_or(0, |now| now as i64 + by);
-    if let Some(with) = usize::try_from(next).ok().and_then(|next| all.get(next)) {
-        app.open(with.clone());
-    }
-}
-
 /// Conversations with messages first, then everybody else.
-fn listed(app: &App) -> Vec<Recipient> {
+pub fn listed(app: &App) -> Vec<Recipient> {
     let mut all: Vec<_> = app
         .model
         .sorted
@@ -95,25 +96,20 @@ fn listed(app: &App) -> Vec<Recipient> {
 }
 
 fn list(app: &mut App, ui: &mut Ui, split: bool) {
-    kit::controls(ui, |ui| {
-        kit::right(ui, |ui| {
-            // Beside the messages there is no room for the word.
-            super::overview::new_message(app, ui, split);
-            ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
-                kit::text(ui, "Messages", theme::bold(theme::TITLE), None);
-            });
-        });
+    super::header(app, ui, "Messages", "", |app, ui| {
+        // Beside the messages there is no room for the word.
+        let icon_only = split || theme::is_small(ui);
+        super::overview::new_message(app, ui, icon_only);
     });
-    super::parts(app, ui);
+    super::parts(app, ui, split);
     let all = listed(app);
     // A small window needs the room for the list, as long as that is short.
     if !theme::is_small(ui) || !app.talk.filter.is_empty() || all.len() > SHORT {
         let field = Field::new("conversation filter", "Find by name")
             .icon(icons::MAGNIFYING_GLASS)
             .show(ui, &mut app.talk.filter);
-        if app.overlay.is_none() && ui.input_mut(|i| i.consume_key(Modifiers::COMMAND, Key::F)) {
-            field.request_focus();
-        }
+        app.asked
+            .searches(ui, &field, app.talk.filter.chars().count());
     }
     if let Some(missing) = joining::missing(&app.model, &app.talk.filter, &all) {
         joining::explain(ui, &missing, &joining::command(&app.model));
@@ -121,19 +117,25 @@ fn list(app: &mut App, ui: &mut Ui, split: bool) {
     if all.is_empty() {
         return;
     }
+    let chosen = all
+        .iter()
+        .position(|with| Some(with) == app.talk.selected.as_ref());
+    let reveal = chosen.filter(|_| std::mem::take(&mut app.talk.reveal));
     let mut opened = None;
-    egui::ScrollArea::vertical().auto_shrink(false).show_rows(
-        ui,
-        58.0 - ui.spacing().item_spacing.y,
-        all.len(),
-        |ui, range| {
-            for with in &all[range] {
-                if item(app, ui, with) {
-                    opened = Some(with.clone());
+    kit::marks::within(ui, Place::List, |ui| {
+        ui.spacing_mut().item_spacing.y = BETWEEN;
+        kit::rows(
+            ui,
+            "conversations",
+            (HEIGHT, all.len()),
+            reveal,
+            |ui, index| {
+                if item(app, ui, &all[index]) {
+                    opened = Some(all[index].clone());
                 }
-            }
-        },
-    );
+            },
+        );
+    });
     if let Some(with) = opened {
         app.open(with);
     }
@@ -169,7 +171,7 @@ fn item(app: &App, ui: &mut Ui, with: &Recipient) -> bool {
     let name = format!("{title}, {with}");
     let line = Row {
         id: Id::unique(("conversation", with)),
-        height: 58.0 - ui.spacing().item_spacing.y,
+        height: HEIGHT,
         selected: app.talk.selected.as_ref() == Some(with),
         bleed: 0.0,
         name: &name,
@@ -217,17 +219,20 @@ fn conversation(app: &mut App, ui: &mut Ui, with: &Recipient, alone: bool) {
             app.go_back();
         }
         kit::right(ui, |ui| {
-            about(app, ui, with);
             if let Recipient::Agent(agent) = with
                 && app.model.agent(agent).is_some()
             {
                 let name = format!("See the work of {}", app.model.title(agent));
-                let work = Button::new("What it did").named(&name).icon(icons::WRENCH);
-                let work = work.bare().icon_only().tip("What it did");
+                let work = Button::new("Its work").named(&name).icon(icons::WRENCH);
+                let mut work = work.tip("What it did (V)");
+                if alone {
+                    work = work.icon_only();
+                }
                 if ui.add(work).clicked() {
                     app.open_agent(agent.clone());
                 }
             }
+            about(app, ui, with);
             ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
                 let title = app.model.title_of(with);
                 let address = with.to_string();
@@ -244,8 +249,8 @@ fn conversation(app: &mut App, ui: &mut Ui, with: &Recipient, alone: bool) {
         .resizable(false)
         .show_separator_line(false)
         .frame(egui::Frame::new().inner_margin(egui::Margin {
-            top: 8,
-            right: 6,
+            top: 12,
+            bottom: if theme::is_small(ui) { 8 } else { 16 },
             ..egui::Margin::ZERO
         }))
         .show(ui, |ui| composer::show(app, ui, with));
@@ -267,6 +272,8 @@ pub fn whereabouts(app: &App, ui: &mut Ui, with: &Recipient, alone: bool) {
         about.extend(running.map(|running| format!("Subagents: {running}")));
     }
     if !about.is_empty() {
+        // It belongs to the title.
+        ui.add_space(-10.0);
         kit::details(ui, about.join(" · "));
     }
 }

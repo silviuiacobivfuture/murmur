@@ -1,6 +1,6 @@
 //! Draws every view and state off-screen and writes them as images:
 //!
-//!     cargo run -p murmur-window --example screenshots -- <folder> [cards | herdr | home | work]
+//!     cargo run -p murmur-window --example screenshots -- <folder> [cards | herdr | home | widths | work]
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 #[path = "shots/cards.rs"]
@@ -65,6 +65,7 @@ fn main() {
         Some("cards") => return cards::all(&shots),
         Some("herdr") => return herdr::all(&shots),
         Some("home") => return home::all(&shots),
+        Some("widths") => return widths::all(&shots),
         Some("work") => return work::all(&shots),
         _ => {}
     }

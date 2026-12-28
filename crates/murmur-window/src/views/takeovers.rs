@@ -6,14 +6,14 @@ use eframe::egui::{Align, Label, Layout, Margin, RichText, ScrollArea, Stroke, U
 use murmur_core::Label as Name;
 use murmur_proto::{EntryId, ROLE_REQUEST_MILLIS, Request, Role, RoleRequest, Waiting};
 
-use super::{cards, roles::role_name, waiting::notice, waiting_line};
+use super::{cards, roles::role_name, waiting, waiting_line};
 use crate::{
     action::Action,
     app::App,
     icons,
     kit::{self, Button},
     overlays::{self, Next, Overlay},
-    shell, text,
+    text,
     theme::{self, Palette},
 };
 
@@ -109,7 +109,7 @@ fn card(app: &mut App, ui: &mut Ui, takeover: &Takeover) {
             cards::title(ui, icons::ARROWS_LEFT_RIGHT, p.takeover, &name, &about);
             sides(ui, request);
             ui.scope(|ui| {
-                ui.spacing_mut().item_spacing.y = 6.0;
+                ui.spacing_mut().item_spacing.y = 8.0;
                 let [moves, then] = moves(request);
                 fact(ui, "Moves", &moves);
                 fact(ui, "Then", &then);
@@ -134,15 +134,15 @@ fn sides(ui: &mut Ui, request: &RoleRequest) {
         let font = theme::bold(theme::BODY);
         let galley = ui
             .painter()
-            .layout(name.to_string(), font, color, width - 12.0);
+            .layout(name.to_string(), font, color, width - 16.0);
         galley.size().y
     };
     let names = name_height(&request.holder).max(name_height(&request.to));
     ui.allocate_ui_with_layout(
-        Vec2::new(ui.available_width(), names + 88.0),
+        Vec2::new(ui.available_width(), names + 92.0),
         Layout::left_to_right(Align::Center),
         |ui| {
-            ui.set_height(names + 88.0);
+            ui.set_height(names + 92.0);
             ui.spacing_mut().item_spacing.x = GAP;
             let (holder, to) = (&request.holder, &request.to);
             side(
@@ -171,13 +171,13 @@ fn side(ui: &mut Ui, width: f32, names: f32, name: &Name, about: &str, accepted:
     let frame = eframe::egui::Frame::new()
         .fill(p.raised)
         .corner_radius(theme::RADIUS)
-        .inner_margin(Margin::symmetric(6, 10));
+        .inner_margin(Margin::symmetric(8, 12));
     frame.show(ui, |ui| {
         ui.allocate_ui_with_layout(
-            Vec2::new(width - 12.0, names + 60.0),
+            Vec2::new(width - 16.0, names + 60.0),
             Layout::top_down(Align::Center),
             |ui| {
-                ui.set_min_size(Vec2::new(width - 12.0, names + 60.0));
+                ui.set_min_size(Vec2::new(width - 16.0, names + 60.0));
                 ui.spacing_mut().item_spacing.y = 2.0;
                 kit::icon(ui, icons::DESKTOP, theme::ICON_CARD, theme::Tone::Plain);
                 cards::strong(ui, name.as_str());
@@ -263,7 +263,7 @@ fn answer(app: &mut App, ui: &mut Ui, takeover: &Takeover) {
     };
     let mut allow = None;
     ui.scope(|ui| {
-        ui.spacing_mut().item_spacing.y = 10.0;
+        ui.spacing_mut().item_spacing.y = cards::between(ui);
         let label = format!("Accept for {own}");
         let accept = Button::new(&label)
             .icon(icons::ARROWS_LEFT_RIGHT)
@@ -331,35 +331,28 @@ pub fn bar(app: &mut App, ui: &mut Ui) {
         return;
     };
     let request = &first.request;
-    let p = Palette::of(ui);
-    let mut opened = false;
-    if shell::is_narrow(ui.ctx()) {
-        let count = (all.len() > 1).then(|| all.len().to_string());
-        let (glyph, color) = (icons::ARROWS_LEFT_RIGHT, p.takeover);
-        opened = waiting_line::row(ui, glyph, color, &title(first), count.as_deref());
-        ui.add_space(theme::GAP);
+    let color = Palette::of(ui).takeover;
+    let (glyph, more) = (icons::ARROWS_LEFT_RIGHT, all.len() - 1);
+    let opened = if theme::is_narrow(ui.ctx()) {
+        let count = (more > 0).then(|| all.len().to_string());
+        waiting_line::row(ui, glyph, color, &title(first), count.as_deref())
     } else {
-        let edge = Stroke::new(2.0, p.takeover);
-        notice(ui, p.tint(p.takeover), edge, |ui| {
-            ui.horizontal_top(|ui| {
-                kit::icon_in(ui, icons::ARROWS_LEFT_RIGHT, theme::ICON_LIST, p.takeover);
-                cards::strong(ui, &title(first));
-            });
-            let about = match request.holder_accepted && request.receiver_accepted {
-                true => "It is moving now.".into(),
-                false => format!(
-                    "It would move there from {}. Nothing moves until you accept it.",
-                    request.holder
-                ),
-            };
-            kit::note(ui, about);
-            let label = match all.len() - 1 {
-                0 => "Look at it".to_owned(),
-                more => format!("Look at it, {more} more"),
-            };
-            opened = ui.add(Button::new(&label).primary_in(p.takeover)).clicked();
-        });
-    }
+        let about = match request.holder_accepted && request.receiver_accepted {
+            true => "It is moving now.".into(),
+            false => format!(
+                "It would move there from {}. Nothing moves until you accept it.",
+                request.holder
+            ),
+        };
+        let label = match more {
+            0 => "Look at it".to_owned(),
+            more => format!("Look at it, {more} more"),
+        };
+        let about = |ui: &mut Ui| waiting::said_shortly(ui, about);
+        waiting::asking(ui, (glyph, color), &title(first), about, |ui| {
+            ui.add(Button::new(&label).primary_in(color)).clicked()
+        })
+    };
     if opened {
         app.overlay = Some(Overlay::Takeover(request.id));
     }

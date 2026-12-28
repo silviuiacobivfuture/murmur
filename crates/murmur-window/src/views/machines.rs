@@ -1,6 +1,6 @@
 //! One machine in the settings: its name, its agents and their policies.
 
-use eframe::egui::{Align, ComboBox, Layout, Role, Ui, WidgetInfo};
+use eframe::egui::{Align, Layout, Ui};
 use murmur_core::{Label as Name, Policy, PolicySource};
 use murmur_proto::{AgentInfo, MachineInfo, Request, Scope};
 
@@ -8,7 +8,7 @@ use crate::{
     action::Action,
     app::App,
     icons,
-    kit::{self, Button, icon_button_if},
+    kit::{self, Button, Select, icon_button_if},
     look,
     model::{self, MachinePolicy, machine_policy},
     names,
@@ -113,9 +113,16 @@ pub fn card(app: &mut App, ui: &mut Ui, machine: &MachineInfo) {
     });
     for agent in &machine.agents {
         kit::divider(ui);
+        if !narrow {
+            // The lines are taller than what is in them.
+            ui.add_space(-4.0);
+        }
         ui.push_id(&agent.name, |ui| {
             agent_line(app, ui, machine, agent, narrow)
         });
+        if !narrow {
+            ui.add_space(-4.0);
+        }
     }
 }
 
@@ -250,41 +257,34 @@ fn policy_menu(
     word: &str,
     width: f32,
 ) {
-    let mut chosen = None;
-    let inherit = inherited(agent);
     let blocked = app.model.blocked();
-    ui.add_enabled_ui(blocked.is_none(), |ui| {
-        ui.spacing_mut().interact_size.y = theme::control(ui);
-        let menu = ComboBox::from_id_salt("policy")
-            .width(width)
-            .height(f32::INFINITY)
-            .truncate()
-            .selected_text(word);
-        let shown = menu.show_ui(ui, |ui| {
-            kit::menu(ui);
-            let policies = [Policy::Ask, Policy::Auto, Policy::Inbox, Policy::Block];
-            let options = std::iter::once((None, inherit.0, inherit.1))
-                .chain(policies.map(|p| (Some(p), look::policy(p).word, look::explain_policy(p))));
-            for (policy, name, about) in options {
-                if kit::choice(ui, current == Some(policy), true, name, about) {
-                    chosen = Some(policy);
-                }
+    let inherit = inherited(agent);
+    let policies = [Policy::Ask, Policy::Auto, Policy::Inbox, Policy::Block];
+    let policies: Vec<_> = std::iter::once(None).chain(policies.map(Some)).collect();
+    let options: Vec<_> = policies
+        .iter()
+        .map(|policy| match policy {
+            None => (inherit.0.to_owned(), inherit.1.to_owned()),
+            Some(policy) => {
+                let about = look::explain_policy(*policy);
+                (look::policy(*policy).word.to_owned(), about.to_owned())
             }
-        });
-        // All menus look alike, so a screen reader needs to hear whose it is.
-        let whose = agent.map_or(machine.name.to_string(), |agent| {
-            format!("{agent}@{}", machine.name)
-        });
-        let name = format!("Receive policy for {whose}: {word}");
-        shown
-            .response
-            .widget_info(|| WidgetInfo::labeled(Role::ComboBox, blocked.is_none(), &name));
-        kit::focus_ring(ui, &shown.response, theme::RADIUS);
-        if let Some(reason) = blocked {
-            shown.response.on_disabled_hover_text(reason);
-        }
+        })
+        .collect();
+    // All menus look alike, so a screen reader needs to hear whose it is.
+    let whose = agent.map_or(machine.name.to_string(), |agent| {
+        format!("{agent}@{}", machine.name)
     });
-    let Some(policy) = chosen.filter(|policy| current != Some(*policy)) else {
+    let select = Select {
+        id: "policy",
+        name: &format!("Receive policy for {whose}: {word}"),
+        word,
+        width,
+        blocked,
+    };
+    let current = current.and_then(|now| policies.iter().position(|policy| *policy == now));
+    let chosen = select.show(ui, &options, current);
+    let Some(policy) = chosen.map(|chosen| policies[chosen]) else {
         return;
     };
     let (scope, whose) = match agent {

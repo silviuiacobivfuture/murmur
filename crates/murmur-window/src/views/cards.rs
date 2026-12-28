@@ -6,7 +6,7 @@ use std::{
 };
 
 use eframe::egui::{
-    Align, Color32, Label, Layout, Rect, RichText, Sense, Ui, UiBuilder, Vec2, pos2,
+    Align, Color32, Label, Layout, Rect, Response, RichText, Sense, Ui, UiBuilder, Vec2, pos2,
 };
 use murmur_proto::{EntryId, Item, Leading, Status};
 
@@ -25,8 +25,10 @@ use crate::{
 const SETTLE: Duration = Duration::from_millis(600);
 /// How many that ended elsewhere are kept.
 const MAX_ENDED: usize = 5;
+const FOLLOWING: f32 = 13.0;
 /// The buttons of a card, with what follows from them at the right.
-pub const ACTION: f32 = 236.0;
+pub const ACTION: f32 = 244.0;
+const BESIDE: f32 = 16.0;
 
 /// What belongs to the cards of one session.
 #[derive(Default)]
@@ -190,12 +192,12 @@ pub fn caution(ui: &mut Ui, text: &str) {
     eframe::egui::Frame::new()
         .fill(p.wash(Tone::Warn))
         .corner_radius(theme::RADIUS)
-        .inner_margin(eframe::egui::Margin::symmetric(10, 8))
+        .inner_margin(eframe::egui::Margin::symmetric(12, 10))
         .show(ui, |ui| {
             ui.set_width(ui.available_width());
             ui.horizontal_top(|ui| {
                 kit::icon(ui, icons::WARNING, theme::ICON, Tone::Warn);
-                ui.add(Label::new(look::lined(ui, RichText::new(text).color(p.text))).wrap());
+                ui.add(Label::new(look::lined(RichText::new(text).color(p.text))).wrap());
             });
         });
 }
@@ -207,15 +209,14 @@ pub fn outcome<R>(ui: &mut Ui, about: &str, action: impl FnOnce(&mut Ui) -> R) -
             .vertical(|ui| {
                 ui.spacing_mut().item_spacing.y = 4.0;
                 let result = action(ui);
-                kit::note(ui, about);
-                ui.add_space(4.0);
+                following(ui, about);
                 result
             })
             .inner;
     }
     let (p, control) = (Palette::of(ui), theme::control(ui));
-    let room = ui.available_width() - ACTION - 12.0;
-    let font = theme::regular(theme::BODY);
+    let room = ui.available_width() - ACTION - BESIDE;
+    let font = theme::regular(FOLLOWING);
     let text = ui.painter().layout(about.into(), font, p.soft, room);
     let text = text.size().y;
     let size = Vec2::new(ui.available_width(), text.max(control));
@@ -232,11 +233,26 @@ pub fn outcome<R>(ui: &mut Ui, about: &str, action: impl FnOnce(&mut Ui) -> R) -
         )
     };
     let result = action(&mut part(rect.left(), ACTION, control));
-    kit::note(&mut part(rect.left() + ACTION + 12.0, room, text), about);
+    following(&mut part(rect.left() + ACTION + BESIDE, room, text), about);
     result
+}
+
+/// What follows from a button.
+fn following(ui: &mut Ui, about: &str) {
+    let about = RichText::new(about).font(theme::regular(FOLLOWING));
+    ui.add(Label::new(about.color(Palette::of(ui).soft)).wrap());
+}
+
+/// How far such buttons are apart.
+pub fn between(ui: &Ui) -> f32 {
+    if theme::is_small(ui) { 14.0 } else { 10.0 }
 }
 
 /// The same with an ordinary button. Returns whether it was pressed.
 pub fn press(ui: &mut Ui, button: Button<'_>, about: &str) -> bool {
-    outcome(ui, about, |ui| ui.add(button.wide()).clicked())
+    pressing(ui, button, about).clicked()
+}
+
+pub fn pressing(ui: &mut Ui, button: Button<'_>, about: &str) -> Response {
+    outcome(ui, about, |ui| ui.add(button.wide()))
 }

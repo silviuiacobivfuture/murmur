@@ -79,11 +79,33 @@ pub fn key_of(entry: &InboxItem) -> Key {
     (entry.session.clone(), id_of(&entry.what))
 }
 
+/// What the Human is asked for.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Kind {
+    /// To let a message through.
+    Approval,
+    Question,
+    /// To let a tool run.
+    Permission,
+    /// To choose between the answers of a dialog.
+    Choice,
+    Other,
+}
+
+pub fn kind(entry: &InboxItem) -> Kind {
+    match &entry.what {
+        Waiting::Approval { .. } => Kind::Approval,
+        Waiting::Question { .. } => Kind::Question,
+        Waiting::Dialog { item } => match &item.event {
+            Event::Dialog(dialog) if matches!(dialog.ask, Ask::Permission(_)) => Kind::Permission,
+            _ => Kind::Choice,
+        },
+        _ => Kind::Other,
+    }
+}
+
 fn is_permission(entry: &InboxItem) -> bool {
-    let Waiting::Dialog { item } = &entry.what else {
-        return false;
-    };
-    matches!(&item.event, Event::Dialog(dialog) if matches!(dialog.ask, Ask::Permission(_)))
+    kind(entry) == Kind::Permission
 }
 
 /// Takeovers are not among them, since they have a place of their own.

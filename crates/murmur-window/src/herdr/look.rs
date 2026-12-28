@@ -32,6 +32,8 @@ const DARK: Palette = Palette {
     faint: rgb(0x989dac),
     accent: rgb(0x7aa8e6),
     on_accent: rgb(0x14161c),
+    ink: rgb(0x7aa8e6),
+    on_ink: rgb(0x14161c),
     good: rgb(0x98c379),
     warn: rgb(0xe5c07b),
     bad: rgb(0xef7f88),
@@ -56,6 +58,8 @@ const LIGHT: Palette = Palette {
     faint: rgb(0x595e6e),
     accent: rgb(0x2459c4),
     on_accent: rgb(0xffffff),
+    ink: rgb(0x2459c4),
+    on_ink: rgb(0xffffff),
     good: rgb(0x2c6b22),
     warn: rgb(0x7d5200),
     bad: rgb(0xb0223c),
@@ -116,13 +120,13 @@ pub fn edge(ui: &Ui) -> Color32 {
 
 /// The height of a line that can be opened.
 pub fn fold_height(ui: &Ui) -> f32 {
-    theme::pressable(ui, if is_on(ui) { LINE } else { 30.0 })
+    theme::pressable(ui, if is_on(ui) { LINE } else { 32.0 })
 }
 
-/// Text of several lines, as far apart as in a terminal.
-pub fn lined(ui: &Ui, text: egui::RichText) -> egui::RichText {
-    let height = is_on(ui).then_some(LINE);
-    text.line_height(height)
+/// Text of several lines, as far apart as in a terminal. The other layout has
+/// the same height for its own letters.
+pub fn lined(text: egui::RichText) -> egui::RichText {
+    text.line_height(Some(LINE))
 }
 
 /// How far apart the parts of an agent's work are.
@@ -182,6 +186,9 @@ const SYSTEM: [(&str, &str, [u32; 2]); 6] = [
     ),
 ];
 
+/// Letters of one width look larger than others of the same size.
+const SCALE: f32 = 13.5 / theme::BODY;
+
 /// egui stops the program on a file that is no font.
 fn font(path: &str, index: u32) -> Option<FontData> {
     let bytes = std::fs::read(path).ok()?;
@@ -190,6 +197,7 @@ fn font(path: &str, index: u32) -> Option<FontData> {
         .any(|start| bytes.starts_with(start));
     let mut font = FontData::from_owned(bytes);
     font.index = index;
+    font.tweak.scale = SCALE;
     is_font.then_some(font)
 }
 

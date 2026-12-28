@@ -11,7 +11,7 @@ use support::{
     Fake, State, cards, data,
     herdr::{LARGE, many, open, opened, state},
     inbox,
-    look::{last, wait_until_steady},
+    look::wait_until_steady,
     reading::asked,
     stage::Stage,
     work,
@@ -138,7 +138,13 @@ fn what_an_agent_asks_is_in_its_pane_and_no_key_allows_it() {
     wait_until_steady(&mut stage);
     stage.click("Allow once");
     let allowed = DialogReply::Allow(true);
-    assert!(matches!(last(&stage), Some(Request::AnswerDialog { reply, .. }) if reply == allowed));
+    // Other requests may follow, such as for more of the work.
+    let seen = stage.seen().into_iter();
+    let answers: Vec<_> = seen.filter(is_answer).collect();
+    assert!(
+        matches!(&answers[..], [Request::AnswerDialog { reply, .. }] if *reply == allowed),
+        "{answers:?}"
+    );
     stage.settle();
     assert!(!stage.shows("Frontend: settings page waits for you") || stage.shows("Allowed"));
 }

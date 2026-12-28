@@ -1,7 +1,8 @@
 //! What waits, on one line above the views of a window that has no room for more.
 
 use eframe::egui::{
-    Align, Color32, CornerRadius, Id, Layout, Role, Sense, Ui, UiBuilder, Vec2, WidgetInfo,
+    Align, Color32, CornerRadius, Id, Layout, Role, Sense, Stroke, StrokeKind, Ui, UiBuilder, Vec2,
+    WidgetInfo,
 };
 use murmur_proto::{Event, InboxItem, Waiting};
 
@@ -11,8 +12,8 @@ use super::{
 };
 use crate::{
     app::{App, View},
-    icons, kit, navigation, text,
-    theme::{self, Palette, RADIUS},
+    icons, kit, text,
+    theme::{self, Palette, ROUND},
     threads,
 };
 
@@ -36,7 +37,6 @@ pub fn show(app: &mut App, ui: &mut Ui) {
     if row(ui, icons::BELL_RINGING, warn, &line, Some(&count)) {
         app.go(View::Home);
     }
-    ui.add_space(theme::GAP);
 }
 
 /// What waits, in a few words.
@@ -78,11 +78,19 @@ pub fn row(ui: &mut Ui, glyph: &str, color: Color32, line: &str, count: Option<&
         None => line.to_owned(),
     };
     response.widget_info(|| WidgetInfo::labeled(Role::Button, true, &name));
-    let fill = match response.hovered() {
-        true => p.card.lerp_to_gamma(color, 0.22),
-        false => p.tint(color),
+    let (fill, edge) = p.notice(color);
+    let fill = if response.hovered() {
+        p.tint(color)
+    } else {
+        fill
     };
-    ui.painter().rect_filled(rect, CornerRadius::same(10), fill);
+    let edge = match color == p.takeover {
+        true => Stroke::new(2.0, color),
+        false => Stroke::new(1.0, edge),
+    };
+    let radius = CornerRadius::same(ROUND);
+    let painter = ui.painter();
+    painter.rect(rect, radius, fill, edge, StrokeKind::Inside);
     let padding = if theme::is_small(ui) { 10.0 } else { 14.0 };
     let place = rect.shrink2(Vec2::new(padding, 0.0));
     let across = Layout::left_to_right(Align::Center);
@@ -90,13 +98,14 @@ pub fn row(ui: &mut Ui, glyph: &str, color: Color32, line: &str, count: Option<&
     kit::icon_in(ui, glyph, theme::ICON_LIST, color);
     kit::right(ui, |ui| {
         if let Some(count) = count {
-            navigation::counter(ui, count, p.side, color);
+            let word = if color == p.takeover { p.card } else { p.side };
+            kit::count(ui, count, word, color);
         }
         ui.with_layout(across, |ui| {
             let line = text::one_line(line, 300);
             kit::text(ui, line, theme::medium(theme::BODY), None);
         });
     });
-    kit::focus_ring(ui, &response, RADIUS);
+    kit::focus_ring(ui, &response, ROUND);
     response.clicked()
 }

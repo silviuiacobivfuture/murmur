@@ -2,7 +2,7 @@
 
 use std::path::PathBuf;
 
-use eframe::egui::{Id, Key, ScrollArea, Ui};
+use eframe::egui::{Align, Id, Layout as Lay, ScrollArea, Ui};
 use murmur_core::Recipient;
 use murmur_proto::Request;
 
@@ -19,7 +19,7 @@ use crate::{
     views::joining::{self, Missing},
 };
 
-const LINE: f32 = 44.0;
+const LINE: f32 = 46.0;
 
 enum Purpose {
     GoTo,
@@ -80,7 +80,7 @@ impl Finder {
         }
         let found = self.find(app);
         let moved = arrows(ui, &mut self.selected, found.len());
-        let enter = ui.input(|input| input.key_pressed(Key::Enter));
+        let enter = ui.input(super::is_entered);
         let field = Field::new("finder", hint)
             .icon(icons::MAGNIFYING_GLASS)
             .show(ui, &mut self.query);
@@ -97,7 +97,7 @@ impl Finder {
         let mut chosen = enter.then(|| found.get(self.selected).cloned()).flatten();
         ui.spacing_mut().item_spacing.y = 2.0;
         ScrollArea::vertical()
-            .max_height(6.5 * LINE)
+            .max_height(ui.ctx().content_rect().height() * 0.56)
             .show(ui, |ui| {
                 for (index, target) in found.iter().enumerate() {
                     let selected = index == self.selected;
@@ -154,6 +154,11 @@ impl Finder {
         {
             recipients.push(typed);
         }
+        // What begins with the letters is the likely one.
+        recipients.sort_by_cached_key(|recipient| {
+            let title = app.model.title_of(recipient).to_lowercase();
+            !recipient.to_string().starts_with(&query) && !title.starts_with(&query)
+        });
         found.extend(recipients.into_iter().map(Found::Recipient));
         found
     }
@@ -270,6 +275,14 @@ fn line(
     row(ui, &line, |ui| {
         kit::icon(ui, glyph, theme::ICON_LIST, tone);
         kit::text(ui, name, theme::medium(theme::BODY), None);
-        kit::faint(ui, about);
+        if !selected || theme::is_small(ui) {
+            kit::faint(ui, about);
+            return;
+        }
+        kit::right(ui, |ui| {
+            kit::keys(ui, "Enter");
+            let across = Lay::left_to_right(Align::Center);
+            ui.with_layout(across, |ui| kit::faint(ui, about));
+        });
     })
 }

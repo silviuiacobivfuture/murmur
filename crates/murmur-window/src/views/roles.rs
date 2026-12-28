@@ -12,7 +12,7 @@ use crate::{
     icons,
     kit::{self, Button, Select, icon_button_if},
     overlays::Overlay,
-    theme::{self, Palette, Tone},
+    theme::{self, Tone},
 };
 
 /// How wide the menu for a machine is.
@@ -91,7 +91,6 @@ pub fn stand_in(ui: &mut Ui, status: &Status) {
     if let (Some(_), Some((word, about))) = (&main.standing_in, state(main)) {
         let word = format!("{word} for {}", main.machine);
         kit::badge(ui, icons::DESKTOP, &word, Tone::Warn).on_hover_text(about);
-        ui.add_space(4.0);
     }
 }
 
@@ -179,13 +178,11 @@ fn condition(ui: &mut Ui, holder: Option<&Holder>) {
     };
     match state(holder) {
         Some((word, _)) => {
-            let p = Palette::of(ui);
-            let (color, fill) = match holder.state {
-                Holding::Moving => (p.takeover, p.tint(p.takeover)),
-                Holding::Returning => (p.soft, p.raised),
-                _ => (p.warn, p.wash(Tone::Warn)),
+            match holder.state {
+                Holding::Moving => kit::takeover_badge(ui, icons::DESKTOP, &word),
+                Holding::Returning => kit::badge(ui, icons::DESKTOP, &word, Tone::Plain),
+                _ => kit::badge(ui, icons::DESKTOP, &word, Tone::Warn),
             };
-            kit::badge_in(ui, icons::DESKTOP, &word, color, fill);
         }
         None if !holder.is_chosen => {
             kit::faint(ui, "chosen by murmur");
@@ -204,7 +201,7 @@ fn change(
     fit: &[&Label],
 ) {
     if let Some(request) = request {
-        let color = Palette::of(ui).takeover;
+        let color = crate::theme::Palette::of(ui).takeover;
         let answer = Button::new("Answer the request")
             .icon(icons::ARROWS_LEFT_RIGHT)
             .primary_in(color);

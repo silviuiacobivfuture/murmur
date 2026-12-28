@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use eframe::egui::{
-    self, Align, Id, Key, Label, Layout, Modifiers, Panel, RichText, ScrollArea, Ui, Vec2,
+    self, Align, Id, Key, Label, Layout, Modifiers, RichText, ScrollArea, Ui, Vec2,
 };
 use murmur_proto::{EntryId, Event, Item};
 
@@ -12,12 +12,15 @@ use crate::{
     app::App,
     icons,
     kit::{self, Button, Field, Row, row},
-    look, text,
+    look,
+    overlays::{Overlay, files::FilePicker},
+    text,
     theme::{self, Palette, Tone},
 };
 
 const SPLIT: f32 = 620.0;
 const LINE: f32 = 52.0;
+const BETWEEN: f32 = 24.0;
 /// Longer texts are cut in the preview. Copying always takes all of it.
 const PREVIEW: usize = 20_000;
 
@@ -25,6 +28,8 @@ const PREVIEW: usize = 20_000;
 pub struct Clips {
     pub query: String,
     pub selected: Option<EntryId>,
+    /// The list scrolls to it.
+    reveal: bool,
     /// The filter result, rebuilt only when the query or the history changes.
     found: Vec<Arc<Item>>,
     found_for: Option<(String, u64)>,
@@ -67,15 +72,25 @@ pub fn show(app: &mut App, ui: &mut Ui) {
     } else {
         format!("{}{more}", text::plural(found, "match", "matches"))
     };
-    super::header(ui, "Clipboard", &about, |_| {});
-    super::parts(app, ui);
+    super::header(app, ui, "Clipboard", &about, |_, _| {});
+    super::parts(app, ui, false);
     super::pasting::show(app, ui);
-    let field = Field::new("clipboard search", "Search text, file names and machines")
-        .icon(icons::MAGNIFYING_GLASS)
-        .show(ui, &mut app.clips.query);
-    if app.overlay.is_none() && ui.input_mut(|i| i.consume_key(Modifiers::COMMAND, Key::F)) {
-        field.request_focus();
-    }
+    let field = kit::controls(ui, |ui| {
+        kit::right(ui, |ui| {
+            let mut share = Button::new("Share files").icon(icons::PAPERCLIP);
+            if theme::is_small(ui) {
+                share = share.icon_only().tip("Share files");
+            }
+            if ui.add(share.blocked(app.model.blocked())).clicked() {
+                app.overlay = Some(Overlay::Files(FilePicker::share(ui.ctx())));
+            }
+            Field::new("clipboard search", "Search text, file names and machines")
+                .icon(icons::MAGNIFYING_GLASS)
+                .show(ui, &mut app.clips.query)
+        })
+    });
+    app.asked
+        .searches(ui, &field, app.clips.query.chars().count());
     // Enter takes the focus from the field in the same frame.
     let entered = field.lost_focus() && ui.input(|input| input.key_pressed(Key::Enter));
     if entered {
@@ -96,32 +111,27 @@ pub fn show(app: &mut App, ui: &mut Ui) {
     if !app.clips.selected.is_some_and(known) {
         app.clips.selected = app.clips.found.first().map(|item| item.id);
     }
-    let width = ui.available_width();
-    let margin = egui::Frame::new();
-    if width >= SPLIT {
-        Panel::right("clip")
-            .resizable(false)
-            .show_separator_line(false)
-            .exact_size(width * 0.46)
-            .frame(margin.inner_margin(egui::Margin {
-                left: 12,
-                right: 6,
-                ..Default::default()
-            }))
-            .show(ui, |ui| preview(app, ui));
+    let whole = ui.available_rect_before_wrap();
+    let (mut first, mut second) = (whole, whole);
+    if whole.width() >= SPLIT {
+        first.set_width((whole.width() - BETWEEN) / 2.0);
+        second.min.x = first.max.x + BETWEEN;
+        second.max.y -= 16.0;
     } else {
-        Panel::bottom("clip")
-            .resizable(false)
-            .show_separator_line(false)
-            .exact_size((ui.available_height() * 0.5).min(260.0))
-            .frame(margin.inner_margin(egui::Margin {
-                top: 8,
-                right: 6,
-                ..Default::default()
-            }))
-            .show(ui, |ui| preview(app, ui));
+        let height = (whole.height() * 0.5).min(260.0);
+        second.max.y -= 12.0;
+        second.min.y = second.max.y - height;
+        first.max.y = second.min.y - 12.0;
     }
-    list(app, ui);
+    let down = Layout::top_down(Align::Min);
+    let part = |place, name: &str| {
+        let part = egui::UiBuilder::new().id_salt(name).max_rect(place);
+        part.layout(down)
+    };
+    ui.scope_builder(part(first, "clips"), |ui| {
+        kit::marks::within(ui, kit::marks::Place::List, |ui| list(app, ui));
+    });
+    ui.scope_builder(part(second, "clip"), |ui| preview(app, ui));
 }
 
 fn none(app: &App, ui: &mut Ui) {
@@ -152,57 +162,57 @@ fn list(app: &mut App, ui: &mut Ui) {
     let count = app.clips.found.len();
     let now = text::now();
     let mut chosen = None;
-    let mut at_end = false;
     ui.spacing_mut().item_spacing.y = 2.0;
-    ScrollArea::vertical()
-        .auto_shrink(false)
-        .show_rows(ui, LINE, count, |ui, range| {
-            at_end = range.end + 20 >= count;
-            for item in &app.clips.found[range] {
-                let name = summary(item);
-                let line = Row {
-                    id: Id::unique(("clip", item.id)),
-                    height: LINE,
-                    selected: app.clips.selected == Some(item.id),
-                    bleed: 0.0,
-                    name: &name,
-                };
-                let response = row(ui, &line, |ui| {
-                    let glyph = match &item.event {
-                        Event::ClipFiles(_) => icons::FILES,
-                        _ => icons::TEXT_T,
-                    };
-                    let shown = match &item.event {
-                        Event::ClipFiles(files) => {
-                            let room = Vec2::splat(LINE - 14.0);
-                            files
-                                .first()
-                                .and_then(|file| app.loaded.file(ui, file, room))
-                        }
-                        _ => None,
-                    };
-                    if shown.is_none() {
-                        kit::icon(ui, glyph, theme::ICON_LIST, Tone::Plain);
-                    }
-                    ui.with_layout(Layout::top_down(Align::Min), |ui| {
-                        ui.spacing_mut().item_spacing.y = 1.0;
-                        ui.add_space(7.0);
-                        kit::text(ui, &name, theme::regular(theme::BODY), None);
-                        let when = text::when(item.timestamp.millis, now);
-                        kit::faint(ui, format!("{} · {when}", item.machine));
-                    });
-                });
-                if response.clicked() || response.gained_focus() {
-                    chosen = Some(item.id);
-                }
-            }
-        });
+    let found = &app.clips.found;
+    let wanted = app.clips.selected.filter(|_| app.clips.reveal);
+    let reveal = wanted.and_then(|id| found.iter().position(|item| item.id == id));
+    let range = kit::rows(ui, "clips", (LINE, count), reveal, |ui, index| {
+        let item = &found[index];
+        let name = summary(item);
+        let line = Row {
+            id: Id::unique(("clip", item.id)),
+            height: LINE,
+            selected: app.clips.selected == Some(item.id),
+            bleed: 0.0,
+            name: &name,
+        };
+        let response = row(ui, &line, |ui| one(app, ui, item, &name, now));
+        if response.clicked() || response.gained_focus() {
+            chosen = Some(item.id);
+        }
+    });
+    app.clips.reveal = false;
     if let Some(id) = chosen {
         app.clips.selected = Some(id);
     }
-    if at_end && app.model.history.has_older() {
+    if range.end + 20 >= count && app.model.history.has_older() {
         messages::load_older(app);
     }
+}
+
+fn one(app: &App, ui: &mut Ui, item: &Item, name: &str, now: u64) {
+    let glyph = match &item.event {
+        Event::ClipFiles(_) => icons::FILES,
+        _ => icons::TEXT_T,
+    };
+    let shown = match &item.event {
+        Event::ClipFiles(files) => {
+            let room = Vec2::splat(LINE - 14.0);
+            let first = files.first();
+            first.and_then(|file| app.loaded.file(ui, file, room))
+        }
+        _ => None,
+    };
+    if shown.is_none() {
+        kit::icon(ui, glyph, theme::ICON_LIST, Tone::Plain);
+    }
+    ui.with_layout(Layout::top_down(Align::Min), |ui| {
+        ui.spacing_mut().item_spacing.y = 1.0;
+        ui.add_space(7.0);
+        kit::text(ui, name, theme::regular(theme::BODY), None);
+        let when = text::when(item.timestamp.millis, now);
+        kit::faint(ui, format!("{} · {when}", item.machine));
+    });
 }
 
 fn summary(item: &Item) -> String {
@@ -250,6 +260,7 @@ fn keys(app: &mut App, ui: &Ui, in_search: bool, entered: bool) {
         let next = now.map_or(0, |now| now as i64 + by).max(0) as usize;
         if let Some(item) = found.get(next) {
             app.clips.selected = Some(item.id);
+            app.clips.reveal = true;
         }
     }
     if entered {
@@ -294,7 +305,10 @@ fn preview(app: &mut App, ui: &mut Ui) {
                 let (shown, cut) = text::excerpt(content, PREVIEW);
                 let color = Palette::of(ui).text;
                 ScrollArea::vertical().auto_shrink(false).show(ui, |ui| {
-                    let body = RichText::new(shown).monospace().color(color);
+                    let body = RichText::new(shown)
+                        .monospace()
+                        .line_height(Some(theme::MONO_LINE))
+                        .color(color);
                     ui.add(Label::new(body).wrap().selectable(true));
                     if cut {
                         kit::note(ui, "Only the start is shown. Copy takes the whole text.");

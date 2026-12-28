@@ -16,8 +16,8 @@ pub fn show(app: &mut App, ui: &mut Ui) {
         0 => "Nothing is moving now".to_owned(),
         count => format!("{count} in progress"),
     };
-    super::header(ui, "Transfers", &about, |_| {});
-    super::parts(app, ui);
+    super::header(app, ui, "Transfers", &about, |_, _| {});
+    super::parts(app, ui, false);
     if app.model.transfers.is_empty() {
         kit::empty(
             ui,

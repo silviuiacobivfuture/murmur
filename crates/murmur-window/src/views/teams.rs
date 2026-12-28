@@ -1,6 +1,6 @@
 //! Named groups of agents.
 
-use eframe::egui::{Align, Layout, Ui};
+use eframe::egui::{Align, Layout, Ui, Vec2};
 use murmur_core::{Address, Recipient};
 use murmur_proto::{Request, TeamInfo};
 
@@ -24,20 +24,17 @@ pub fn show(app: &mut App, ui: &mut Ui) {
         0 => String::new(),
         count => text::plural(count as u64, "team", "teams"),
     };
-    ui.scope(|ui| {
-        // Its button ends where the cards do.
-        ui.set_max_width(ui.available_width().min(theme::WIDEST));
-        super::header(ui, "Teams", &about, |ui| {
-            let new = Button::new("New team")
-                .icon(icons::PLUS)
-                .primary()
-                .blocked(blocked);
-            if ui.add(new).clicked() {
-                app.overlay = Some(Overlay::Team(TeamEdit::new(None)));
-            }
-        });
+    let small = theme::is_small(ui);
+    super::header(app, ui, "Teams", &about, |app, ui| {
+        let mut new = Button::new("New team").icon(icons::PLUS).primary();
+        if small {
+            new = new.icon_only().tip("New team");
+        }
+        if ui.add(new.blocked(blocked)).clicked() {
+            app.overlay = Some(Overlay::Team(TeamEdit::new(None)));
+        }
     });
-    super::parts(app, ui);
+    super::parts(app, ui, false);
     if status.teams.is_empty() {
         kit::empty(
             ui,
@@ -48,12 +45,26 @@ pub fn show(app: &mut App, ui: &mut Ui) {
         );
         return;
     }
-    kit::column(ui, "teams", theme::WIDEST, |ui| {
-        for team in &status.teams {
-            ui.push_id(&team.name, |ui| {
-                kit::card(ui, |ui| card(app, ui, team, blocked));
+    kit::column(ui, "teams", f32::INFINITY, |ui| {
+        const LEAST: f32 = 460.0;
+        const GAP: f32 = 16.0;
+        let all = ui.available_width();
+        let count = ((all + GAP) / (LEAST + GAP)).floor().max(1.0);
+        let width = (all - GAP * (count - 1.0)) / count;
+        ui.spacing_mut().item_spacing = Vec2::splat(GAP);
+        for teams in status.teams.chunks(count as usize) {
+            ui.horizontal_top(|ui| {
+                for team in teams {
+                    let down = Layout::top_down(Align::Min);
+                    ui.allocate_ui_with_layout(Vec2::new(width, 0.0), down, |ui| {
+                        ui.set_width(width);
+                        ui.spacing_mut().item_spacing = Vec2::new(theme::GAP, 12.0);
+                        ui.push_id(&team.name, |ui| {
+                            kit::card_of_rows(ui, |ui| card(app, ui, team, blocked));
+                        });
+                    });
+                }
             });
-            ui.add_space(4.0);
         }
     });
 }
@@ -87,6 +98,8 @@ fn card(app: &mut App, ui: &mut Ui, team: &TeamInfo, blocked: Option<&str>) {
     }
     for member in &team.members {
         kit::divider(ui);
+        // The lines have more room inside than the parts of a card.
+        ui.add_space(-6.0);
         ui.horizontal(|ui| {
             ui.set_height(theme::pressable(ui, 40.0));
             let state = app
@@ -112,6 +125,11 @@ fn card(app: &mut App, ui: &mut Ui, team: &TeamInfo, blocked: Option<&str>) {
                         remove(app, team, member);
                     }
                 });
+                let tone = if tone == Tone::Warn {
+                    tone
+                } else {
+                    Tone::Plain
+                };
                 kit::text(ui, word, theme::regular(theme::SMALL), Some(tone));
                 ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
                     kit::text(
@@ -124,9 +142,10 @@ fn card(app: &mut App, ui: &mut Ui, team: &TeamInfo, blocked: Option<&str>) {
                 });
             });
         });
+        ui.add_space(-6.0);
     }
     let area = area.with_max_y(ui.min_rect().bottom());
-    super::overview::drop_target(app, ui, area.expand(12.0), &recipient);
+    super::overview::drop_target(app, ui, area.expand(15.0), &recipient);
 }
 
 fn write(app: &mut App, ui: &mut Ui, team: &Recipient) {

@@ -15,6 +15,7 @@ mod history;
 mod i3;
 mod icons;
 mod inbox;
+mod keys;
 mod kit;
 mod link;
 mod loaded;

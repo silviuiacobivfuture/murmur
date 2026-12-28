@@ -1,8 +1,8 @@
 //! One message: who wrote it, its text and files, and how far it got.
 
 use eframe::egui::{
-    Align, CornerRadius, Frame, Label, Layout, Margin, Rect, RichText, Sense, Shape, Stroke, Ui,
-    Vec2, pos2,
+    Align, CornerRadius, Frame, Id, Label, Layout, Margin, Rect, RichText, Sense, Shape, Stroke,
+    Ui, Vec2, pos2,
 };
 use murmur_core::{Address, Recipient};
 use murmur_proto::{Attachment, Delivery, EntryId, Message};
@@ -31,6 +31,28 @@ pub enum Wish {
     Answer(Vec<EntryId>, bool),
 }
 
+/// Around a message, beside its bar.
+pub fn margin(ui: &Ui) -> Margin {
+    let (sides, top, bottom) = match theme::is_small(ui) {
+        true => (12, 8, 10),
+        false => (16, 10, 12),
+    };
+    Margin {
+        left: sides,
+        right: sides,
+        top,
+        bottom,
+    }
+}
+
+/// The height of the line that says who wrote it.
+pub const TITLE: f32 = 28.0;
+
+/// Names a message for the keys.
+pub fn mark(id: EntryId) -> Id {
+    Id::unique(("message", id))
+}
+
 pub fn draw(app: &App, ui: &mut Ui, with: &Recipient, entry: &Entry, wish: &mut Option<Wish>) {
     let Some(message) = entry.message() else {
         return;
@@ -44,10 +66,11 @@ pub fn draw(app: &App, ui: &mut Ui, with: &Recipient, entry: &Entry, wish: &mut 
     } else {
         p.page
     };
+    let id = mark(entry.id());
     let shown = Frame::new()
         .fill(fill)
-        .corner_radius(CornerRadius::same(10))
-        .inner_margin(Margin::symmetric(12, 9))
+        .corner_radius(CornerRadius::same(theme::ROUND))
+        .inner_margin(margin(ui))
         .show(ui, |ui| {
             ui.set_width(ui.available_width());
             ui.spacing_mut().item_spacing.y = 4.0;
@@ -62,7 +85,27 @@ pub fn draw(app: &App, ui: &mut Ui, with: &Recipient, entry: &Entry, wish: &mut 
             states(app, ui, entry, wish);
             question(app, ui, entry, wish);
         });
-    bar(ui, shown.response.rect, actor);
+    let rect = shown.response.rect;
+    bar(ui, rect, actor);
+    if !ui.is_visible() {
+        return;
+    }
+    let response = ui.interact(rect, id, Sense::focusable_noninteractive());
+    kit::marks::note(ui, id, rect, false);
+    kit::focus_ring(ui, &response, theme::ROUND);
+}
+
+/// Whether the pointer or the keyboard is on a message.
+fn is_marked(ui: &Ui, id: EntryId) -> bool {
+    // As it was drawn in the last frame.
+    let Some(last) = ui.ctx().read_response(mark(id)) else {
+        return false;
+    };
+    let focused = ui.memory(|memory| memory.focused());
+    let inside = focused.and_then(|id| ui.ctx().read_response(id));
+    last.has_focus()
+        || inside.is_some_and(|inside| last.rect.contains_rect(inside.rect))
+        || ui.rect_contains_pointer(last.rect)
 }
 
 /// Who wrote a message, seen from the conversation it is shown in.
@@ -80,8 +123,8 @@ fn actor(with: &Recipient, entry: &Entry, author: Option<&Address>) -> Actor {
 pub fn bar(ui: &Ui, message: Rect, actor: Actor) {
     let color = Palette::of(ui).actor(actor);
     let bar = Rect::from_min_max(
-        message.min + Vec2::new(0.0, 8.0),
-        pos2(message.left() + 3.0, message.bottom() - 8.0),
+        message.min + Vec2::new(0.0, 10.0),
+        pos2(message.left() + 3.0, message.bottom() - 10.0),
     );
     if actor != Actor::Guest {
         ui.painter().rect_filled(bar, 0.0, color);
@@ -120,17 +163,26 @@ fn title(
         (None, ..) => Some(format!("on {}", entry.item.machine)),
         _ => None,
     };
+    let is_here = is_marked(ui, entry.id());
     kit::small_controls(ui, |ui| {
         let color = Palette::of(ui).actor(actor);
         kit::icon_in(ui, look::actor(actor), theme::ICON, color);
         kit::right(ui, |ui| {
             let time = entry.item.timestamp.millis;
             kit::faint(ui, text::when(time, text::now())).on_hover_text(text::exact(time));
-            let reply = Button::new("Reply")
-                .icon(icons::ARROW_BEND_UP_LEFT)
-                .small()
-                .bare();
-            if ui.add(reply).clicked() {
+            let reply = Button::new("Reply").icon(icons::ARROW_BEND_UP_LEFT);
+            // It shows where one is, and is otherwise only in the way.
+            let reply = ui.scope(|ui| {
+                if !is_here {
+                    ui.set_opacity(0.0);
+                }
+                ui.add(reply.small().bare().tip("Reply (R)"))
+            });
+            let reply = reply.inner;
+            if reply.has_focus() && !is_here {
+                ui.ctx().request_repaint();
+            }
+            if reply.clicked() {
                 *wish = Some(Wish::Reply(entry.id(), text::one_line(&message.text, 80)));
             }
             ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
@@ -174,11 +226,13 @@ fn body(app: &App, ui: &mut Ui, entry: &Entry, message: &Message, wish: &mut Opt
     let limit = if expanded { usize::MAX } else { EXCERPT };
     let (body, cut) = text::excerpt(&message.text, limit);
     let color = Palette::of(ui).text;
-    ui.add(
-        Label::new(herdr::look::lined(ui, RichText::new(body).color(color)))
-            .wrap()
-            .selectable(true),
-    );
+    let body = herdr::look::lined(RichText::new(body).color(color));
+    // Lines longer than this are hard to read.
+    let width = ui.available_width().min(theme::TEXT);
+    ui.scope(|ui| {
+        ui.set_max_width(width);
+        ui.add(Label::new(body).wrap().selectable(true));
+    });
     if cut || expanded {
         let label = if expanded {
             "Show less"
@@ -214,7 +268,7 @@ fn states(app: &App, ui: &mut Ui, entry: &Entry, wish: &mut Option<Wish>) {
     let many = entry.copies.len() > LISTED;
     let each = !many || app.talk.expanded.contains(&entry.id());
     ui.horizontal_wrapped(|ui| {
-        ui.spacing_mut().item_spacing = Vec2::splat(5.0);
+        ui.spacing_mut().item_spacing = Vec2::new(12.0, 4.0);
         if each {
             for copy in &entry.copies {
                 let Some(state) = copy.state else { continue };
