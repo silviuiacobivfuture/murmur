@@ -8,6 +8,7 @@
 //! - `phones`, `codes`: which phones are paired, and how one becomes paired.
 //! - `gate`: checks made before any request is answered.
 //! - `routes`, `api`, `history`, `owner`, `live`: the requests themselves.
+//! - `signpost`: what a machine shows that served the page before.
 //! - `pictures`: small copies of pictures.
 //! - `download`, `upload`: files, through private folders that are cleaned up.
 //! - `squeeze`: compression, and what a browser may keep.
@@ -37,6 +38,7 @@ mod respond;
 mod roles;
 mod routes;
 mod server;
+mod signpost;
 mod squeeze;
 mod unlocked;
 mod upload;
@@ -45,3 +47,4 @@ mod visits;
 pub use error::WebError;
 pub use phones::{Phone, PhoneStore, Phones};
 pub use server::{Config, PairCode, Server};
+pub use signpost::Signpost;

@@ -142,6 +142,16 @@ pub struct RoleFacts {
     pub serving: bool,
     /// Its page can start. A main machine without this is replaced.
     pub able: bool,
+    /// The choice of a main machine that it serves for. `None` while nobody
+    /// chose one. Whoever serves for an older choice is about to stop.
+    pub under: Option<EntryId>,
+    /// The Human turned the page on there before there were main machines, and
+    /// nobody chose one since.
+    pub wanted: bool,
+    /// How many phones are paired there.
+    pub phones: usize,
+    /// How many sessions its page shows.
+    pub sessions: usize,
     /// The Human allowed on this machine that others make it start a Claude.
     pub start_allowed: bool,
     pub start: Option<Start>,

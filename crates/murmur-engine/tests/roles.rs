@@ -50,6 +50,9 @@ fn the_latest_choice_counts_whatever_the_clocks_say() {
     a.engine.choose_main(main_on(3, &[2, 1]), 3_000).unwrap();
     a.engine.choose_home(id(2), 3_000).unwrap();
     assert_eq!(*a.engine.versions(), before);
+    let chosen = a.engine.main_chosen().unwrap();
+    assert_eq!(chosen.author, id(3));
+    assert_eq!(c.engine.main_chosen(), Some(chosen));
 }
 
 #[test]
