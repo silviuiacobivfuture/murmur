@@ -237,7 +237,7 @@ impl Engine {
             }
             Event::Dialog(_) | Event::DialogAnswer { .. } | Event::DialogClosed { .. } => {
                 let is_own = self.is_own_word(id.author);
-                self.dialogs.learn(id, moment, event, is_own);
+                self.dialogs.learn(id, event, is_own);
             }
             Event::ClipText(_)
             | Event::ClipFiles(_)
