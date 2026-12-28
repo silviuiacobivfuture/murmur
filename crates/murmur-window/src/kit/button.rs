@@ -31,6 +31,10 @@ pub struct Button<'a> {
     blocked: Option<&'a str>,
     icon_only: bool,
     small: bool,
+    /// As wide as its place.
+    wide: bool,
+    /// Instead of the usual one of a main action.
+    color: Option<Color32>,
 }
 
 impl<'a> Button<'a> {
@@ -44,6 +48,8 @@ impl<'a> Button<'a> {
             blocked: None,
             icon_only: false,
             small: false,
+            wide: false,
+            color: None,
         }
     }
 
@@ -61,6 +67,17 @@ impl<'a> Button<'a> {
     /// An action that takes something away.
     pub fn danger(mut self) -> Self {
         self.look = Look::Danger;
+        self
+    }
+
+    /// A main action in the colour of what it is about.
+    pub fn primary_in(mut self, color: Color32) -> Self {
+        self.color = Some(color);
+        self.primary()
+    }
+
+    pub fn wide(mut self) -> Self {
+        self.wide = true;
         self
     }
 
@@ -140,7 +157,12 @@ impl Widget for Button<'_> {
         let content = glyph.as_ref().map_or(0.0, |galley| galley.size().x)
             + gap
             + label.as_ref().map_or(0.0, |galley| galley.size().x);
-        let width = (content + 2.0 * padding).max(height);
+        let least = if self.wide {
+            ui.available_width()
+        } else {
+            height
+        };
+        let width = (content + 2.0 * padding).max(least);
         let sense = if enabled {
             Sense::click()
         } else {
@@ -153,7 +175,11 @@ impl Widget for Button<'_> {
         let hovered = enabled && response.hovered();
         let pressed = enabled && response.is_pointer_button_down_on();
         let (mut fill, mut line, mut color) = match self.look {
-            Look::Primary => (p.accent, Color32::TRANSPARENT, p.on_accent),
+            Look::Primary => (
+                self.color.unwrap_or(p.accent),
+                Color32::TRANSPARENT,
+                p.on_accent,
+            ),
             // Its edge shows it on a notice, where the fill alone would vanish.
             Look::Danger => (p.wash(theme::Tone::Bad), p.bad, p.bad),
             Look::Plain => (p.raised, p.border, p.text),

@@ -2,7 +2,7 @@
 
 #[allow(
     unused_imports,
-    reason = "the page has HOUSE and ARROWS_LEFT_RIGHT already, and takes its icons from here"
+    reason = "the page has HOUSE already, and takes its icons from here"
 )]
 pub use egui_phosphor::regular::{
     ARROW_BEND_UP_LEFT, ARROW_DOWN, ARROW_LEFT, ARROW_UP, ARROWS_CLOCKWISE, ARROWS_DOWN_UP,

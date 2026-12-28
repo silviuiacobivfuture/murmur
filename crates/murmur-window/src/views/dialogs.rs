@@ -1,1 +1,252 @@
-//! Cards for what Claude Code asks: questions with choices, and permissions.
+//! What Claude Code itself asks: questions with choices, and whether it may use
+//! a tool. The first answer counts, whether it is given here, on another screen
+//! or in the terminal.
+
+use std::time::Duration;
+
+use eframe::egui::{Label, Margin, RichText, Ui};
+use murmur_proto::{Ask, Closed, Dialog, DialogReply, EntryId, Event, Item, Permission, Request};
+
+use super::{
+    cards::{self, Ended},
+    choices,
+};
+use crate::{
+    action::Action,
+    app::App,
+    icons,
+    kit::{self, Button},
+    text,
+    theme::{self, Palette, Tone},
+};
+
+/// How long one that ended elsewhere is still shown if nothing was written in it.
+const FAREWELL: Duration = Duration::from_secs(60);
+/// From here on the number of lines is worth telling.
+const MANY_LINES: usize = 12;
+
+/// All of them, and those that were settled elsewhere a moment ago.
+pub fn cards(app: &mut App, ui: &mut Ui) {
+    let Some(status) = app.model.status.clone() else {
+        return;
+    };
+    for item in &status.dialogs {
+        let Event::Dialog(dialog) = &item.event else {
+            continue;
+        };
+        ui.push_id(item.id, |ui| {
+            kit::card(ui, |ui| card(app, ui, item, dialog));
+        });
+        ui.add_space(4.0);
+    }
+    let count = app.talk.cards.ended.len();
+    let ended = std::mem::take(&mut app.talk.cards.ended).into_iter();
+    let left: Vec<_> = ended
+        .filter(|ended| ended.touched || ended.at.elapsed() < FAREWELL)
+        .filter(|ended| {
+            let id = ended.item.id;
+            let stays = ui.push_id(id, |ui| kit::card(ui, |ui| farewell(app, ui, ended)));
+            ui.add_space(4.0);
+            stays.inner
+        })
+        .collect();
+    if left.len() < count {
+        app.talk.cards.moved();
+    }
+    app.talk.cards.ended = left;
+}
+
+/// Whether there is anything to show.
+pub fn any(app: &App) -> bool {
+    let status = app.model.status.as_ref();
+    status.is_some_and(|status| !status.dialogs.is_empty()) || !app.talk.cards.ended.is_empty()
+}
+
+/// What a tool does, and what is shown of it.
+fn tool(name: &str) -> (String, &'static str) {
+    let (does, what) = match name {
+        "Bash" => ("wants to run a command", "command"),
+        "Write" => ("wants to write a file", "file"),
+        "Edit" => ("wants to change a file", "change"),
+        "WebFetch" => ("wants to open a web page", "request"),
+        "WebSearch" => ("wants to search the web", "request"),
+        other => {
+            let name = text::one_line(other, 80);
+            return (format!("wants to use {name}"), "request");
+        }
+    };
+    (does.into(), what)
+}
+
+/// Who asks for what.
+pub fn title(app: &App, item: &Item, dialog: &Dialog) -> String {
+    let who = app.model.title(&app.model.names.asker(item, &dialog.from));
+    match &dialog.ask {
+        Ask::Permission(permission) => format!("{who} {}", tool(&permission.tool).0),
+        Ask::Questions(questions) if questions.len() == 1 => format!("{who} asks you a question"),
+        Ask::Questions(questions) => format!("{who} asks you {} questions", questions.len()),
+    }
+}
+
+fn origin(app: &App, item: &Item, dialog: &Dialog) -> String {
+    let from = app.model.names.asker(item, &dialog.from);
+    let when = text::when(item.timestamp.millis, text::now());
+    format!("{from} · {when}")
+}
+
+/// Why it cannot be answered now, if that is so.
+fn busy(app: &App, dialog: EntryId) -> Option<&'static str> {
+    if app.talk.cards.is_answered(dialog) {
+        return Some("Your answer is on its way");
+    }
+    let sending = cards::is_sending(app, dialog).then_some("It is being sent");
+    app.model.blocked().or(sending)
+}
+
+fn card(app: &mut App, ui: &mut Ui, item: &Item, dialog: &Dialog) {
+    ui.spacing_mut().item_spacing.y = 12.0;
+    let glyph = match dialog.ask {
+        Ask::Permission(_) => icons::SHIELD_CHECK,
+        Ask::Questions(_) => icons::BELL_RINGING,
+    };
+    let (name, from) = (title(app, item, dialog), origin(app, item, dialog));
+    cards::title(ui, glyph, Palette::of(ui).warn, &name, &from);
+    let busy = busy(app, item.id);
+    let reply = match &dialog.ask {
+        Ask::Permission(permission) => allow(app, ui, item, permission, busy),
+        Ask::Questions(questions) => choices::show(app, ui, item.id, questions, busy),
+    };
+    let Some(reply) = reply.filter(|_| app.talk.cards.is_steady()) else {
+        return;
+    };
+    let agent = app.model.title(&app.model.names.asker(item, &dialog.from));
+    let request = Request::AnswerDialog {
+        dialog: item.id,
+        reply: reply.clone(),
+    };
+    let dialog = item.id;
+    app.act(
+        Action::Dialog {
+            dialog,
+            agent,
+            reply,
+        },
+        request,
+    );
+}
+
+/// All that is known of what would happen, never in a part that scrolls, so
+/// that nothing of it can be missed.
+fn allow(
+    app: &App,
+    ui: &mut Ui,
+    item: &Item,
+    permission: &Permission,
+    busy: Option<&str>,
+) -> Option<DialogReply> {
+    let p = Palette::of(ui);
+    let Permission { detail, is_cut, .. } = permission;
+    let (_, what) = tool(&permission.tool);
+    let shown = text::clean(detail);
+    let how_much = match is_cut {
+        true => "Only the start of the",
+        false => "The whole",
+    };
+    let lines = match shown.split('\n').count() {
+        count if count > MANY_LINES => format!(", {count} lines"),
+        _ => String::new(),
+    };
+    let intro = RichText::new(format!("{how_much} {what}{lines}:"));
+    let intro = intro.font(theme::regular(theme::SMALL)).color(p.soft);
+    ui.add(Label::new(intro).wrap());
+    let is_hidden = shown != detail.replace("\r\n", "\n");
+    kit::well(ui)
+        .inner_margin(Margin::symmetric(12, 10))
+        .show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            let body = match shown.trim().is_empty() {
+                true => "(nothing to show)".into(),
+                false => shown.strip_suffix('\n').unwrap_or(&shown).to_owned(),
+            };
+            let body = RichText::new(body).monospace().color(p.text);
+            ui.add(Label::new(body).wrap().selectable(true));
+        });
+    if is_hidden {
+        let warning = format!(
+            "This {what} has invisible characters, which are left out here. That can be a \
+             trick. If you do not know why, deny it."
+        );
+        cards::caution(ui, &warning);
+    }
+    if *is_cut {
+        let warning = format!(
+            "You do not see everything: the {what} is too long to show here. Allow it only if \
+             you know the rest. To be safe, deny it and ask the agent for smaller steps."
+        );
+        cards::caution(ui, &warning);
+    }
+    let mut answer = None;
+    ui.scope(|ui| {
+        ui.spacing_mut().item_spacing.y = 10.0;
+        // What is cut must not look like the obvious choice.
+        let allow = match is_cut {
+            true => Button::new("Allow anyway"),
+            false => Button::new("Allow once").primary(),
+        };
+        let about = format!(
+            "It happens now on {}, this one time. For the next one you are asked again.{}",
+            item.machine,
+            cards::needs_pin(app)
+        );
+        if cards::press(ui, allow.icon(icons::CHECK).blocked(busy), &about) {
+            answer = Some(DialogReply::Allow(true));
+        }
+        let deny = Button::new("Deny").icon(icons::X).danger().blocked(busy);
+        let about = "It does not happen. The agent is told so and carries on without it.";
+        if cards::press(ui, deny, about) {
+            answer = Some(DialogReply::Allow(false));
+        }
+    });
+    kit::details(
+        ui,
+        "Without an answer it is denied 10 minutes after it was asked.",
+    );
+    answer
+}
+
+/// How it ended, from the history.
+fn end(app: &App, id: EntryId) -> Option<Closed> {
+    let mut newest = app.model.history.oldest_first().rev();
+    newest.find_map(|item| match item.event {
+        Event::DialogClosed { dialog, how } if dialog == id => Some(how),
+        _ => None,
+    })
+}
+
+/// Returns whether it stays.
+fn farewell(app: &App, ui: &mut Ui, ended: &Ended) -> bool {
+    let item = &ended.item;
+    let Event::Dialog(dialog) = &item.event else {
+        return false;
+    };
+    ui.spacing_mut().item_spacing.y = 12.0;
+    let name = format!("Settled: {}", title(app, item, dialog));
+    let color = Palette::of(ui).tone(Tone::Plain);
+    let from = origin(app, item, dialog);
+    cards::title(ui, icons::CHECK_CIRCLE, color, &name, &from);
+    let how = match end(app, item.id) {
+        Some(Closed::Terminal) => "It was answered in the terminal.",
+        Some(Closed::Cancelled) => {
+            "It needs no answer any more: the agent was stopped, or it went on without one."
+        }
+        Some(Closed::Expired) => "Nobody answered within 10 minutes, so it was denied.",
+        Some(Closed::Murmur(_)) => "It was answered on another screen.",
+        None => "It was answered elsewhere, or is not needed any more.",
+    };
+    let lost = match ended.touched {
+        true => " What you chose here was not sent.",
+        false => "",
+    };
+    kit::note(ui, format!("{how}{lost}"));
+    !kit::controls(ui, |ui| ui.add(Button::new("OK")).clicked())
+}

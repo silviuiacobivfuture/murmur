@@ -20,7 +20,7 @@ use crate::{
     results::Pending,
     shell, text,
     theme::{self, Palette, Tone},
-    views::{clipboard::Clips, conversations::Talk},
+    views::{cards, clipboard::Clips, conversations::Talk},
 };
 
 pub use crate::view::View;
@@ -126,6 +126,7 @@ impl App {
                 Follow::Renamed(renames) => self.renamed(&renames),
             }
             self.note_session();
+            cards::settle(self);
         }
         self.show_entered(ctx);
         if let Some(Overlay::Pair(pair)) = &mut self.overlay

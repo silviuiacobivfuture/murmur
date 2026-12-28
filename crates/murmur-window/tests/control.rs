@@ -374,7 +374,7 @@ fn versions_subagents_updates_and_restarts_are_within_reach() {
 
 #[test]
 fn faster_sending_is_an_experiment_that_is_off_at_first() {
-    let mut stage = Stage::new(Some(with_facts()), (1120.0, 2800.0));
+    let mut stage = Stage::new(Some(with_facts()), (1120.0, 3400.0));
     stage.ctrl(Key::Num7);
     assert!(stage.shows(murmur_proto::FAST_SENDING));
     let is_set = |request: &Request| matches!(request, Request::SetFastSending { enabled: true });
@@ -386,7 +386,7 @@ fn faster_sending_is_an_experiment_that_is_off_at_first() {
 
 #[test]
 fn notifications_are_chosen_in_the_settings() {
-    let mut stage = Stage::new(Some(with_facts()), (1120.0, 2400.0));
+    let mut stage = Stage::new(Some(with_facts()), (1120.0, 3000.0));
     stage.ctrl(Key::Num7);
     assert!(stage.shows(Popups::Simple.about()));
     stage.click("With buttons");

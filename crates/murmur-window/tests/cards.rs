@@ -1,0 +1,277 @@
+//! Dialogs and takeovers: what the Human sees, and what reaches the daemon.
+// The window needs i3, and its stand-in for the daemon a Unix socket.
+#![cfg(unix)]
+#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+
+mod support;
+
+use std::time::Duration;
+
+use eframe::egui::Key;
+use egui_kittest::kittest::Queryable;
+use murmur_proto::{Closed, DialogReply, Pick, Request, Role};
+use support::{
+    State, cards,
+    look::{enabled, hides, last, listed, nth, shows, stage, wait_until_steady},
+};
+
+#[test]
+fn every_question_needs_an_answer_and_what_was_picked_stays() {
+    let mut stage = listed(cards::with(vec![cards::questions()]));
+    shows(
+        &stage,
+        &[
+            "Frontend: settings page asks you 4 questions",
+            "Question 1 of 4 · Database · choose one",
+            "Question 2 of 4 · Sign-in · choose one or more",
+            "Still without an answer: questions 1, 2, 3, 4.",
+        ],
+    );
+    assert!(!enabled(&stage, "Send answers"));
+    stage.click("SQLite");
+    stage.click("PostgreSQL");
+    stage.click("With a password");
+    stage.click("With a link by e-mail");
+    nth(&mut stage, "Another answer", 1);
+    stage.write(" A passkey ");
+    nth(&mut stage, "Another answer", 2);
+    stage.write("Ask \"Ann\", then");
+    shows(&stage, &["Still without an answer: question 4."]);
+    stage
+        .window
+        .get_by_label_contains("Your answer: What should")
+        .click();
+    stage.settle();
+    stage.write("Finch");
+    nth(&mut stage, "Add a note", 0);
+    stage.write("Only with a backup");
+    // Something else changes meanwhile.
+    let daemon = stage.daemon.as_ref().unwrap();
+    daemon.change(|state| state.status.phones.clear());
+    stage.settle();
+    assert!(stage.holds("Finch") && stage.holds("Only with a backup"));
+    assert!(enabled(&stage, "Send answers"));
+    stage.click("Send answers");
+    let pick = |options: &[u8], other: &str, notes: &str| Pick {
+        options: options.into(),
+        other: other.into(),
+        notes: notes.into(),
+    };
+    let expected = Request::AnswerDialog {
+        dialog: cards::questions().id,
+        reply: DialogReply::Picks(vec![
+            pick(&[1], "", "Only with a backup"),
+            pick(&[0, 1], "A passkey", ""),
+            pick(&[], "Ask \"Ann\", then", ""),
+            pick(&[], "Finch", ""),
+        ]),
+    };
+    assert_eq!(last(&stage), Some(expected));
+    shows(&stage, &["Answered Frontend: settings page"]);
+    // The Human's own answer does not come back as news.
+    hides(&stage, &["Settled", "asks you 4 questions"]);
+}
+
+#[test]
+fn an_answer_from_the_terminal_ends_it_and_says_what_became_of_the_draft() {
+    let mut stage = listed(cards::with(vec![cards::question()]));
+    stage.click("Green");
+    let close = |state: &mut State| cards::close(state, Closed::Terminal);
+    stage.daemon.as_ref().unwrap().change(close);
+    stage.wait_for("It was answered in the terminal. What you chose here was not sent.");
+    shows(
+        &stage,
+        &["Settled: Frontend: settings page asks you a question"],
+    );
+    stage.click("OK");
+    hides(&stage, &["Settled"]);
+    shows(&stage, &["Nothing needs your approval"]);
+}
+
+#[test]
+fn right_after_a_card_vanished_a_click_does_nothing() {
+    let first = cards::permission(1, "ls", false);
+    let second = cards::permission(2, "rm -r build", false);
+    let mut stage = listed(cards::with(vec![first.clone(), second.clone()]));
+    let daemon = stage.daemon.as_ref().unwrap();
+    daemon.change(|state| state.status.dialogs.retain(|item| item.id == second.id));
+    while stage.window.query_all_by_label("Allow once").count() > 1 {
+        std::thread::sleep(Duration::from_millis(5));
+        stage.window.step();
+    }
+    stage.window.get_by_label("Allow once").click();
+    stage.window.step();
+    stage.window.step();
+    wait_until_steady(&mut stage);
+    assert_eq!(last(&stage), None);
+    stage.click("Allow once");
+    let expected = Request::AnswerDialog {
+        dialog: second.id,
+        reply: DialogReply::Allow(true),
+    };
+    assert_eq!(last(&stage), Some(expected));
+}
+
+#[test]
+fn a_permission_shows_everything_or_warns_before_the_button() {
+    let mut stage = listed(cards::with(vec![cards::permission(
+        1,
+        cards::COMMAND,
+        false,
+    )]));
+    shows(
+        &stage,
+        &[
+            "wants to run a command",
+            "The whole command:",
+            "restart releases.service",
+            "It happens now on laptop, this one time.",
+            "The agent is told so",
+            "denied 10 minutes after",
+        ],
+    );
+    hides(
+        &stage,
+        &["You do not see everything", "invisible characters", "PIN."],
+    );
+    stage.click("Deny");
+    let denied = DialogReply::Allow(false);
+    assert!(matches!(last(&stage), Some(Request::AnswerDialog { reply, .. }) if reply == denied));
+    shows(&stage, &["Denied it to Frontend: settings page"]);
+
+    let mut state = cards::with(vec![cards::trick()]);
+    state.pin = Some("4711".into());
+    state.status.pin_set = true;
+    let mut stage = listed(state);
+    shows(
+        &stage,
+        &[
+            "Only the start of the command, 42 lines:",
+            "Needs your PIN.",
+        ],
+    );
+    hides(&stage, &["Allow once", "\u{202e}"]);
+    let top = |text: &str| stage.window.get_by_label_contains(text).rect().top();
+    let allow = top("Allow anyway");
+    assert!(top("invisible characters") < allow && top("You do not see everything") < allow);
+    stage.click("Allow anyway");
+    shows(&stage, &["Enter your PIN"]);
+    stage.write("4711");
+    stage.key(Key::Enter);
+    let allowed = DialogReply::Allow(true);
+    assert!(matches!(last(&stage), Some(Request::AnswerDialog { reply, .. }) if reply == allowed));
+    shows(&stage, &["Allowed it for Frontend: settings page"]);
+}
+
+#[test]
+fn an_answer_to_a_takeover_counts_for_this_machine_only() {
+    let request = cards::takeover(Role::Main);
+    let id = request.id;
+    let mut stage = stage(cards::moving(vec![request]), Key::Num1);
+    shows(
+        &stage,
+        &[
+            "Make laptop the main machine?",
+            "Nothing moves until you accept it",
+        ],
+    );
+    stage.click("Look at it");
+    shows(
+        &stage,
+        &[
+            "A machine takes over",
+            "laptop serves it, and desk does not",
+            "open for about 8 more min",
+            "This is the answer of desk only. Nothing moves until you accept it in murmur on laptop too.",
+            "An agent could have asked",
+        ],
+    );
+    // Even though this machine serves the page.
+    hides(
+        &stage,
+        &[
+            "both machines count",
+            "Accept for both",
+            "Accept for laptop",
+        ],
+    );
+    stage.click("Accept for desk");
+    let allow = true;
+    assert_eq!(last(&stage), Some(Request::AnswerRole { id, allow }));
+    shows(
+        &stage,
+        &[
+            "Accepted: laptop as the main machine",
+            "desk accepted. Nothing moves until you accept it in murmur on laptop too.",
+        ],
+    );
+    hides(&stage, &["Accept for desk", "Refuse"]);
+    let daemon = stage.daemon.as_ref().unwrap();
+    daemon.change(|state| state.status.role_requests[0].receiver_accepted = true);
+    stage.wait_for("It is moving now, which takes up to a minute");
+    hides(&stage, &["Withdraw"]);
+    let daemon = stage.daemon.as_ref().unwrap();
+    daemon.change(|state| state.status.role_requests.clear());
+    stage.settle();
+    hides(&stage, &["A machine takes over", "Make laptop"]);
+}
+
+#[test]
+fn a_takeover_is_refused_or_withdrawn_and_only_a_side_can_accept() {
+    let mut request = cards::takeover(Role::Home);
+    request.receiver_accepted = true;
+    let id = request.id;
+    let mut stage = listed(cards::moving(vec![request.clone()]));
+    shows(
+        &stage,
+        &[
+            "the home of the session",
+            "laptop accepted already, so it moves at once.",
+        ],
+    );
+    // It is not one of the messages and questions that are counted.
+    hides(&stage, &["waiting for you", "1 question"]);
+    stage.click("Refuse");
+    let allow = false;
+    assert_eq!(last(&stage), Some(Request::AnswerRole { id, allow }));
+    shows(&stage, &["Nothing needs your approval"]);
+
+    request.is_side = false;
+    request.receiver_accepted = false;
+    request.holder = "build-box".parse().unwrap();
+    let mut stage = listed(cards::moving(vec![request]));
+    shows(
+        &stage,
+        &["Accept it in murmur on build-box and on laptop. It cannot be accepted here."],
+    );
+    hides(&stage, &["Accept for", "Refuse"]);
+    stage.click("Withdraw");
+    assert_eq!(last(&stage), Some(Request::CancelRole { id }));
+}
+
+#[test]
+fn what_waits_is_above_every_other_view() {
+    let mut state = cards::away(false, None);
+    cards::replace(&mut state.status);
+    let mut stage = stage(state, Key::Num2);
+    shows(
+        &stage,
+        &["desk stands in for build-box", "Nobody leads your agents."],
+    );
+    let daemon = stage.daemon.as_ref().unwrap();
+    daemon.change(|state| {
+        state.status.dialogs = vec![cards::question(), cards::permission(9, "ls", false)];
+    });
+    // The permission first, because it ends by itself.
+    stage.wait_for("wants to run a command");
+    hides(&stage, &["asks you a question"]);
+    stage.click("Look at it, 2 more");
+    shows(
+        &stage,
+        &[
+            "asks you a question",
+            "The orchestrator is away",
+            "3 questions",
+        ],
+    );
+}

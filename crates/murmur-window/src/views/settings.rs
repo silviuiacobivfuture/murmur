@@ -52,6 +52,12 @@ pub fn show(app: &mut App, ui: &mut Ui) {
         kit::card(ui, |ui| super::mobile::show(app, ui, &status));
         section(
             ui,
+            "Main machine and home",
+            "What only one machine can do at a time.",
+        );
+        super::roles::settings(app, ui, &status);
+        section(
+            ui,
             "PIN",
             "Stops agents with shell access from acting as you.",
         );

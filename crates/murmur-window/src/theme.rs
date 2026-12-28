@@ -64,7 +64,6 @@ pub struct Palette {
     pub guest: Color32,
     pub tool: Color32,
     /// Requests to move a role from one machine to another, and nothing else.
-    #[allow(dead_code, reason = "for the cards of takeovers")]
     pub takeover: Color32,
 }
 
