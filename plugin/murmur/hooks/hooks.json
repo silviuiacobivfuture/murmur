@@ -12,6 +12,16 @@
               "session-start"
             ],
             "timeout": 5
+          },
+          {
+            "type": "command",
+            "command": "murmur",
+            "args": [
+              "hook",
+              "wait"
+            ],
+            "asyncRewake": true,
+            "timeout": 86400
           }
         ]
       }

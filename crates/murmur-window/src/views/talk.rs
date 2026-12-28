@@ -34,6 +34,8 @@ impl Draft {
 pub struct Talk {
     pub selected: Option<Recipient>,
     pub filter: String,
+    /// The list shows those too of whom only messages are left.
+    pub with_removed: bool,
     pub drafts: HashMap<Recipient, Draft>,
     /// For the cards of what Claude Code asks and of the lead.
     pub cards: Cards,

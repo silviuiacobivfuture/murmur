@@ -107,7 +107,8 @@ If the machine that served it is off, wait 2 minutes until another one stands in
 1. Does `murmur agents` list it? If not, type `/murmur` in that Claude session.
 2. Does `murmur approvals` show a message that waits for you?
 3. Is its policy `inbox`? Then it reads messages on its next turn only.
-4. Was murmur updated while it ran? Start a new Claude session.
+4. Is it `offline`? Then its Claude is closed. Open the same Claude session again.
+5. Was murmur updated while it ran? Start a new Claude session.
 
 ## I see no notifications
 

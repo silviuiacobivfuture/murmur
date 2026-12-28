@@ -14,7 +14,7 @@ use crate::{
     DaemonError,
     hub::{Hub, lock, now},
     lines::Lines,
-    start,
+    presence, start,
 };
 
 /// A client that stays connected and silent for this long has its messages.
@@ -162,11 +162,14 @@ pub(crate) async fn wait(
         }
         tokio::select! {
             _ = changes.changed() => {}
-            // The waiting hook ended, which means its Claude instance did.
+            // The waiting hook ended, usually with its Claude instance.
             _ = lines.read::<Request>() => {
                 // Claude Code puts one without a terminal to sleep, which is not
-                // the end of it.
-                if waiting.is_newest() && !start::hook_ended(hub, &claude_session) {
+                // the end of it. A hook can also end alone.
+                if waiting.is_newest()
+                    && !start::hook_ended(hub, &claude_session)
+                    && !presence::is_there(hub, &claude_session)
+                {
                     let _ = hub.update(|engine| engine.agent_offline(&claude_session, now()));
                 }
                 return Err(ClientError::Disconnected);

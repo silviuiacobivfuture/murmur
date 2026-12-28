@@ -28,7 +28,8 @@ pub enum HookEvent {
     SessionStart,
     UserPromptSubmit,
     Stop,
-    /// The second `Stop` hook, which waits in the background for a message.
+    /// The second hook of `Stop` and `SessionStart`, which waits in the
+    /// background for a message. A Claude that was opened again may have some.
     Wait,
     StopFailure,
     Interrupt,
@@ -294,6 +295,7 @@ fn note(input: &Input, context: &Context, enabled: bool) {
         let note = Note {
             claude_session: input.session_id.clone(),
             title: input.title().map(Into::into),
+            ..Note::default()
         };
         instances::write(context, &note);
     }

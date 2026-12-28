@@ -5,7 +5,7 @@ use std::{path::PathBuf, time::Duration};
 
 use murmur_client::Client;
 use murmur_core::Address;
-use murmur_proto::{Delivery, Event, Item, Reply, Request, Sender, Sent};
+use murmur_proto::{Delivery, Event, Hold, Item, Reply, Request, Sender, Sent, Status};
 use rmcp::schemars::{self, JsonSchema};
 use serde::{Deserialize, de::DeserializeOwned};
 use serde_json::{Map, Value};
@@ -198,7 +198,9 @@ impl Caller<'_> {
             together: false,
         };
         match self.client.request(&request).await? {
-            Reply::Sent { messages } => Ok(messages.iter().map(sent).collect()),
+            Reply::Sent { messages } => {
+                Ok(messages.iter().map(|one| sent(one, &me.status)).collect())
+            }
             _ => Err(AgentError::UnexpectedReply),
         }
     }
@@ -329,8 +331,15 @@ impl Caller<'_> {
     }
 }
 
-fn sent(message: &Sent) -> String {
+fn sent(message: &Sent, status: &Status) -> String {
+    let hold = status.hold(&message.to, message.state);
     let state = match message.state {
+        _ if hold == Some(Hold::Claude) => {
+            "received; that Claude is closed, and gets it when it is opened again"
+        }
+        _ if hold == Some(Hold::Machine) => {
+            "received; its machine is away, and the agent gets it when that is back"
+        }
         Delivery::Queued => {
             "sent; its machine has not confirmed it yet, and gets it as soon as it is reachable"
         }

@@ -90,7 +90,8 @@ fn few_lines(ui: &Ui, text: String, color: eframe::egui::Color32, width: f32) ->
 pub fn places(app: &mut App, ui: &mut Ui, waiting: usize) {
     let is_known = |spot: &&Spot| match (&spot.who, app.is_here(&spot.room)) {
         (Some(who), true) => {
-            app.model.sorted.thread(who).is_some() || app.model.recipients().contains(who)
+            let has_messages = app.model.sorted.thread(who).is_some();
+            (has_messages && !app.model.is_removed(who)) || app.model.recipients().contains(who)
         }
         _ => app.rooms().iter().any(|room| room.id == spot.room),
     };

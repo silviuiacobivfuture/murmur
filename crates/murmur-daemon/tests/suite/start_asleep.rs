@@ -177,3 +177,42 @@ async fn it_is_given_up_after_some_attempts() {
     assert_eq!(woken(&claude), 3);
     a.until("the Human is asked", is_away).await;
 }
+
+/// Its process ends when it is put to sleep, which does not close it.
+#[tokio::test(flavor = "multi_thread")]
+async fn one_whose_process_ended_is_asked_for_and_not_closed() {
+    use murmur_client::instances::{Note, folder, started};
+
+    let (_a, b, claude) = led().await;
+    let mut process = std::process::Command::new("sleep")
+        .arg("600")
+        .spawn()
+        .unwrap();
+    let note = Note {
+        claude_session: NEW.into(),
+        title: None,
+        started: started(process.id()),
+    };
+    let folder = folder(&b.socket()).unwrap();
+    std::fs::create_dir_all(&folder).unwrap();
+    let file = folder.join(format!("{}.json", process.id()));
+    std::fs::write(file, serde_json::to_vec(&note).unwrap()).unwrap();
+    b.ask(turn(NEW, true)).await.unwrap();
+    tokio::time::sleep(Duration::from_secs(5)).await;
+    let looked = claude.calls("agents").len();
+    assert_eq!(
+        status_of(&b.status().await, NAME),
+        Some(AgentStatus::Working)
+    );
+
+    claude.is_running(false);
+    process.kill().unwrap();
+    process.wait().unwrap();
+    claude.until_called("agents", looked + 1).await;
+    b.until("it sleeps", |s| {
+        status_of(s, NAME) == Some(AgentStatus::Idle)
+    })
+    .await;
+    tokio::time::sleep(Duration::from_secs(6)).await;
+    assert_eq!(status_of(&b.status().await, NAME), Some(AgentStatus::Idle));
+}

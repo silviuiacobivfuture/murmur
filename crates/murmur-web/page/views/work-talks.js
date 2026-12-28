@@ -139,7 +139,7 @@ function talkView({ key, prompt, item, message, copies, asks, at: time, who }) {
   const actor = prompt ? 'human' : actorOf(who, item, author);
   const human = item && otherAuthor(item);
   const [to, kind] = prompt ? ['in the terminal', 'faint'] : talkRoute(who, item, message, author, asks);
-  const state = copies && copies.length === 1 && copies[0].state && copies[0].state !== 'delivered' && look('delivery', copies[0].state);
+  const state = copies && copies.length === 1 && copies[0].state && copies[0].state !== 'delivered' && look('delivery', deliveryOf(copies[0]));
   return h('article', { key, class: `message talk ${actor === 'human' ? 'mine' : ''}`, 'data-message': '', 'data-item': '', tabindex: -1 },
     h('span', { class: `bar ${actor}` }),
     h('div', { class: 'line said-by' }, icon(ACTORS[actor], 16, actor),

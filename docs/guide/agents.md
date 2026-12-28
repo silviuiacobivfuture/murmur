@@ -36,6 +36,10 @@ Web     web@laptop       ● working  3m   Running the l…  ask (default)
 
 Subagents that an agent started are listed with it while they run.
 
+An agent is `offline` when its Claude is closed, also if it was killed or its terminal
+was closed. This shows after a few seconds. It keeps its name and its messages. On
+Windows, a Claude that was killed can still look open.
+
 ## What others see
 
 Other machines in the room see that an agent works, and what it reports itself. Your
@@ -78,3 +82,7 @@ interrupts what it is doing.
 ```
 murmur agents remove web@laptop
 ```
+
+It is no longer offered as somebody to write to. In the window and on the page, its
+messages stay behind the line "Removed agents" at the end of the conversations. The same
+holds for agents whose machine or Human left the room, and for teams that are gone.

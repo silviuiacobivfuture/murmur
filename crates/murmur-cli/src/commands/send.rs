@@ -3,7 +3,7 @@
 use std::{fs, path::PathBuf, time::Duration};
 
 use murmur_core::{Label, Recipient};
-use murmur_proto::{Delivery, EntryId, Reply, Request, Sender, Sent};
+use murmur_proto::{Delivery, EntryId, Hold, Reply, Request, Sender, Sent};
 use tokio::time::{Instant, sleep};
 
 use super::{Outcome, show_state};
@@ -12,7 +12,7 @@ use crate::{
     daemon::Daemon,
     error::exit,
     ids::{matches, parse_full},
-    look::delivery_state,
+    look::{delivery_state, hold_state},
 };
 
 /// How many recent entries a short ID is looked up in.
@@ -66,12 +66,20 @@ pub async fn run(env: &mut Env, args: args::Send) -> Outcome {
     } else {
         exit::OK
     };
+    // Without it, the state alone has to do.
+    let status = daemon.status().await.ok();
     if env.json {
         env.print_json(&Reply::Sent { messages })?;
     } else {
         let lines: Vec<_> = messages
             .iter()
-            .map(|sent| line(env, sent, away.contains(&sent.to.machine)))
+            .map(|sent| {
+                let status = status.as_ref();
+                match status.and_then(|status| status.hold(&sent.to, sent.state)) {
+                    Some(hold) => held(env, sent, hold),
+                    None => line(env, sent, away.contains(&sent.to.machine)),
+                }
+            })
             .collect();
         let mut text = lines.join("\n");
         if code == exit::OK && args.sender.is_none() && env.width.is_some() {
@@ -119,6 +127,15 @@ async fn settle(daemon: &mut Daemon, messages: &mut [Sent]) -> Vec<Label> {
         }
     }
     away
+}
+
+fn held(env: &Env, sent: &Sent, hold: Hold) -> String {
+    let meaning = match hold {
+        Hold::Claude => "its Claude is closed, and gets it when it is opened again".into(),
+        Hold::Machine => format!("{} went away, and gets it when it is back", sent.to.machine),
+    };
+    let state = show_state(env, hold_state(hold));
+    format!("{state}  {}: {meaning}", sent.to)
 }
 
 fn line(env: &Env, sent: &Sent, away: bool) -> String {

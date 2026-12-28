@@ -10,7 +10,7 @@ use murmur_proto::{Attachment, Event, Item, Message, Order, Sender, Status};
 use super::agents::policy_name;
 use crate::{
     ids::{attachments, short, short_hash},
-    look::{Look, Tone, delivery_state},
+    look::{Look, State, Tone, delivery_state, hold_state},
     text::{bytes, clean, clean_lines, count, indent, width},
 };
 
@@ -34,8 +34,12 @@ pub fn sender(message: &Message, item: &Item) -> String {
     }
 }
 
-/// Current machine names. Log entries name machines by key.
-pub struct Names(HashMap<MachineId, String>);
+/// What the log does not say itself: current machine names, since entries name
+/// machines by key, and which agents are there.
+pub struct Names {
+    machines: HashMap<MachineId, String>,
+    status: Status,
+}
 
 impl Names {
     pub fn new(status: &Status, items: &[Item]) -> Self {
@@ -47,12 +51,25 @@ impl Names {
             _ => None,
         });
         let current = status.machines.iter().map(|m| (m.id, m.name.to_string()));
-        Self(logged.chain(current).collect())
+        Self {
+            machines: logged.chain(current).collect(),
+            status: status.clone(),
+        }
+    }
+
+    /// How far a message got, or what it waits for.
+    pub fn state(&self, item: &Item) -> Option<State> {
+        let state = item.state?;
+        let hold = match &item.event {
+            Event::Message(message) => self.status.hold(&message.to, state),
+            _ => None,
+        };
+        Some(hold.map_or_else(|| delivery_state(state), hold_state))
     }
 
     fn get(&self, id: MachineId) -> String {
         let unknown = || format!("machine {}...", crate::json::hex(&id.0[..3]));
-        self.0.get(&id).cloned().unwrap_or_else(unknown)
+        self.machines.get(&id).cloned().unwrap_or_else(unknown)
     }
 }
 
@@ -187,8 +204,7 @@ pub fn block(look: &Look, names: &Names, item: &Item, full: bool) -> String {
     let title = summary(names, item);
     let time = look.time(item.timestamp.millis);
     let mut details = Vec::new();
-    if let Some(state) = item.state {
-        let (symbol, word, tone) = delivery_state(state);
+    if let Some((symbol, word, tone)) = names.state(item) {
         details.push((format!("{symbol} {word}"), tone));
     }
     if matches!(

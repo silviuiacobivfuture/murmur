@@ -168,7 +168,7 @@ function homeRow(room, options, open, ...kids) {
 // Where the Human was last. On a phone one line has to do while something waits.
 function continuePart(waiting) {
   const known = here.recent.filter(({ room, who }) => (room === here.id
-    ? recipients().includes(who) || sorted.byName.has(who) : rooms().some(({ id }) => id === room)));
+    ? recipients().includes(who) || (sorted.byName.has(who) && !isRemoved(who)) : rooms().some(({ id }) => id === room)));
   const places = here.left ? [{ room: here.id, view: here.left }, ...known] : known;
   if (!places.length) return null;
   return homePart('continue', 'Continue', null,

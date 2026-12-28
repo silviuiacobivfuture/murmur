@@ -186,6 +186,8 @@ async fn old_error_codes_are_still_explained() {
     ] {
         let mut world = World::new();
         assert_eq!(world.alone(&["explain", code]).await, 0, "{code}");
+        let text = world.out.text();
+        assert!(!text.contains("orchestrator"), "{code}: {text}");
     }
 }
 
@@ -194,5 +196,7 @@ async fn old_names_of_guide_pages_lead_somewhere() {
     for page in ["sessions", "orchestrator", "session"] {
         let mut world = World::new();
         assert_eq!(world.alone(&["docs", page]).await, 0, "{page}");
+        let text = world.out.text();
+        assert!(text.contains("room") || text.contains("lead"), "{text}");
     }
 }

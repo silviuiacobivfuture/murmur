@@ -151,6 +151,7 @@ impl Finder {
         // that does not exist would reach nobody.
         if let Ok(typed @ Recipient::Agent(_)) = query.parse::<Recipient>()
             && !recipients.contains(&typed)
+            && !app.model.is_removed(&typed)
         {
             recipients.push(typed);
         }

@@ -5,7 +5,11 @@ use std::collections::HashSet;
 use eframe::egui::{self, Align, Id, Layout, Panel, Ui, UiBuilder};
 use murmur_core::Recipient;
 
-use super::{composer, joining, messages};
+use super::{
+    composer,
+    joining::{self, Missing},
+    messages,
+};
 use crate::{
     app::{App, View},
     icons,
@@ -27,7 +31,9 @@ pub fn show(app: &mut App, ui: &mut Ui) {
     let split = app.is_split();
     if split && app.talk.selected.is_none() {
         // The most recent conversation is the likely one.
-        app.talk.selected = app.model.sorted.threads.first().map(|t| t.with.clone());
+        let mut threads = app.model.sorted.threads.iter().map(|t| &t.with);
+        let latest = threads.find(|with| !app.model.is_removed(with));
+        app.talk.selected = latest.cloned();
     }
     let Some(with) = app.talk.selected.clone() else {
         return if split {
@@ -73,26 +79,49 @@ fn nothing(app: &App, ui: &mut Ui) {
     kit::empty(ui, icons::CHAT_TEXT, "No messages yet", help);
 }
 
-/// Conversations with messages first, then everybody else.
+/// A line in the list.
+enum Line {
+    With(Recipient),
+    /// Opens and closes what follows it: those of whom only messages are left.
+    Removed(usize),
+}
+
+/// Everybody that is in the list right now, in its order.
 pub fn listed(app: &App) -> Vec<Recipient> {
-    let mut all: Vec<_> = app
-        .model
-        .sorted
-        .threads
-        .iter()
-        .map(|t| t.with.clone())
-        .collect();
-    let known: HashSet<_> = all.iter().cloned().collect();
-    let others = app.model.recipients().into_iter();
-    all.extend(others.filter(|with| !known.contains(with)));
+    let lines = lines(app).into_iter();
+    let with = lines.filter_map(|line| match line {
+        Line::With(with) => Some(with),
+        Line::Removed(_) => None,
+    });
+    with.collect()
+}
+
+/// Conversations with messages first, then everybody else. At the end those
+/// whose agent or team does not exist any more.
+fn lines(app: &App) -> Vec<Line> {
+    let model = &app.model;
+    let mut all: Vec<_> = model.sorted.threads.iter().map(|t| &t.with).collect();
+    let known: HashSet<_> = all.iter().copied().collect();
+    let others = model.recipients();
+    all.extend(others.iter().filter(|with| !known.contains(with)));
     let filter = app.talk.filter.trim().to_lowercase();
     if !filter.is_empty() {
         all.retain(|with| {
             with.to_string().contains(&filter)
-                || app.model.title_of(with).to_lowercase().contains(&filter)
+                || model.title_of(with).to_lowercase().contains(&filter)
         });
     }
-    all
+    let (removed, present): (Vec<_>, Vec<_>) =
+        all.into_iter().partition(|with| model.is_removed(with));
+    let line = |with: &Recipient| Line::With(with.clone());
+    let mut lines: Vec<_> = present.into_iter().map(line).collect();
+    if !removed.is_empty() {
+        lines.push(Line::Removed(removed.len()));
+        if app.talk.with_removed {
+            lines.extend(removed.into_iter().map(line));
+        }
+    }
+    lines
 }
 
 fn list(app: &mut App, ui: &mut Ui, split: bool) {
@@ -102,7 +131,7 @@ fn list(app: &mut App, ui: &mut Ui, split: bool) {
         super::overview::new_message(app, ui, icon_only);
     });
     super::parts(app, ui, split);
-    let all = listed(app);
+    let all = lines(app);
     // A small window needs the room for the list, as long as that is short.
     if !theme::is_small(ui) || !app.talk.filter.is_empty() || all.len() > SHORT {
         let field = Field::new("conversation filter", "Find by name")
@@ -111,17 +140,22 @@ fn list(app: &mut App, ui: &mut Ui, split: bool) {
         app.asked
             .searches(ui, &field, app.talk.filter.chars().count());
     }
-    if let Some(missing) = joining::missing(&app.model, &app.talk.filter, &all) {
+    let has_removed = all.iter().any(|line| matches!(line, Line::Removed(_)));
+    let missing = joining::missing(&app.model, &app.talk.filter, &listed(app));
+    // What was looked for may be among the removed ones.
+    let missing = missing.filter(|missing| !has_removed || *missing != Missing::Name);
+    if let Some(missing) = missing {
         joining::explain(ui, &missing, &joining::command(&app.model));
     }
     if all.is_empty() {
         return;
     }
-    let chosen = all
-        .iter()
-        .position(|with| Some(with) == app.talk.selected.as_ref());
+    let chosen = all.iter().position(
+        |line| matches!(line, Line::With(with) if Some(with) == app.talk.selected.as_ref()),
+    );
     let reveal = chosen.filter(|_| std::mem::take(&mut app.talk.reveal));
     let mut opened = None;
+    let mut turned = false;
     kit::marks::within(ui, Place::List, |ui| {
         ui.spacing_mut().item_spacing.y = BETWEEN;
         kit::rows(
@@ -129,16 +163,46 @@ fn list(app: &mut App, ui: &mut Ui, split: bool) {
             "conversations",
             (HEIGHT, all.len()),
             reveal,
-            |ui, index| {
-                if item(app, ui, &all[index]) {
-                    opened = Some(all[index].clone());
+            |ui, index| match &all[index] {
+                Line::With(with) => {
+                    if item(app, ui, with) {
+                        opened = Some(with.clone());
+                    }
                 }
+                Line::Removed(count) => turned |= removed(app, ui, *count),
             },
         );
     });
+    app.talk.with_removed ^= turned;
     if let Some(with) = opened {
         app.open(with);
     }
+}
+
+/// One closed line for all that are not there any more.
+fn removed(app: &App, ui: &mut Ui, count: usize) -> bool {
+    let title = format!("Removed agents ({count})");
+    let line = Row {
+        id: Id::unique("removed agents"),
+        height: HEIGHT,
+        selected: false,
+        bleed: 0.0,
+        name: &title,
+    };
+    let about = match app.talk.with_removed {
+        true => "Close the list",
+        false => "Their messages are still here",
+    };
+    let shown = row(ui, &line, |ui| {
+        kit::icon(ui, icons::CARET_UP_DOWN, theme::ICON_LIST, Tone::Plain);
+        ui.with_layout(Layout::top_down(Align::Min), |ui| {
+            ui.spacing_mut().item_spacing.y = 1.0;
+            ui.add_space(6.0);
+            kit::text(ui, &title, theme::medium(theme::BODY), None);
+            kit::faint(ui, about);
+        });
+    });
+    shown.clicked()
 }
 
 fn item(app: &App, ui: &mut Ui, with: &Recipient) -> bool {

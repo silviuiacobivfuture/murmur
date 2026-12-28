@@ -8,34 +8,32 @@
 
 use std::{fs, path::PathBuf};
 
-use serde::{Deserialize, Serialize};
+pub(crate) use murmur_client::instances::Note;
+use murmur_client::instances::{folder, is_running, started};
 
 use crate::Context;
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub(crate) struct Note {
-    pub(crate) claude_session: String,
-    pub(crate) title: Option<String>,
-}
-
-/// Next to the daemon's socket, in a folder only this user can open. Windows
-/// pipes have no folder, and there an MCP server cannot learn its parent.
 fn path(context: &Context) -> Option<PathBuf> {
-    if cfg!(windows) {
-        return None;
-    }
-    let folder = context.socket.parent()?.join("instances");
+    let folder = folder(&context.socket)?;
     Some(folder.join(format!("{}.json", context.claude_pid?)))
 }
 
 pub(crate) fn read(context: &Context) -> Option<Note> {
-    serde_json::from_slice(&fs::read(path(context)?).ok()?).ok()
+    let note: Note = serde_json::from_slice(&fs::read(path(context)?).ok()?).ok()?;
+    // One that was killed leaves its note to whoever gets its number next.
+    let is_other = |began: &String| is_running(context.claude_pid?, began).map(|is| !is);
+    let is_other = note.started.as_ref().and_then(is_other).unwrap_or(false);
+    (!is_other).then_some(note)
 }
 
 /// Failing to write only matters after `/clear` or `/resume`, and must not
 /// disturb Claude, so errors are ignored.
 pub(crate) fn write(context: &Context, note: &Note) {
     let Some(path) = path(context) else { return };
+    let note = &Note {
+        started: context.claude_pid.and_then(started),
+        ..note.clone()
+    };
     if read(context).as_ref() == Some(note) {
         return;
     }
@@ -72,7 +70,7 @@ pub(crate) async fn claude_ended(context: &Context) {
             continue;
         };
         let ended = if cfg!(target_os = "linux") {
-            !std::path::Path::new("/proc").join(pid.to_string()).exists()
+            started(pid).is_none()
         } else {
             // An orphaned process gets a new parent.
             started_by == Some(pid) && crate::context::parent() != started_by

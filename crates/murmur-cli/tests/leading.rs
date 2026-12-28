@@ -97,6 +97,28 @@ async fn waiting_choosing_and_the_wrong_mix() {
 }
 
 #[tokio::test]
+async fn who_leads_and_where_new_ones_start_is_shown() {
+    let mut led = with_roles();
+    led.roles.leading = Leading::Here;
+    led.lead = Some("builder@desk".parse().unwrap());
+    let mut world = World::new();
+    assert_eq!(world.run(&["lead"], daemon(led.clone(), vec![])).await, 0);
+    assert!(world.changes().is_empty());
+    let text = world.out.text();
+    assert!(text.contains("Lead          builder@desk"), "{text}");
+    assert!(text.contains("New leads on  desk  this one"), "{text}");
+
+    let mut world = World::new();
+    let code = world.run(&["lead", "--json"], daemon(led, vec![])).await;
+    assert_eq!(code, 0);
+    let json = world.json();
+    for name in ["lead", "starts_on", "home", "request"] {
+        assert!(json.get(name).is_some(), "{name}: {json}");
+    }
+    assert_eq!(json["starts_on"], json["home"]);
+}
+
+#[tokio::test]
 async fn who_allows_a_start_is_shown() {
     let mut state = with_roles();
     let roles = RoleFacts {

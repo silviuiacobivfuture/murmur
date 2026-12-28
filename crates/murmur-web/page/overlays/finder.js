@@ -56,7 +56,7 @@ function find({ purpose, query }) {
   // does not exist would reach nobody.
   const typed = query.trim().toLowerCase();
   const isNew = !isTeam(typed) && typed.includes('@') && isRecipient(typed);
-  if (isNew && !known.includes(typed)) known.push(typed);
+  if (isNew && !known.includes(typed) && !isRemoved(typed)) known.push(typed);
   // What begins with the letters is the likely one.
   const begins = (to) => !typed || [to, titleOf(to)].some((text) => text.toLowerCase().startsWith(typed));
   return [...found, ...known.filter(begins), ...known.filter((to) => !begins(to))].map((one) => (typeof one === 'string' ? { to: one } : one));

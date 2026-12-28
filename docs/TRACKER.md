@@ -196,6 +196,8 @@ Asked on 2026-12-26.
 | 149 | Tasks through Plane, Pro or self-hosted: projects, modules, assignees and statuses in step with reality, hooks that tell agents of their tasks, and the language of tasks as a setting | Planned | Off by default. Only the lead creates and assigns tasks; only agents of a team get them. murmur uses an account of its own in Plane, and setting it up explains why, step by step, in window, page and terminal |
 | 150 | Templates for teams | Planned | |
 | 151 | "Session" is renamed to room, and "orchestrator" to lead, everywhere | Done | Commands, options, texts, error codes, page and guide. Old commands, programs, machines, open pages and data go on working, tried with 0.3.0 and 0.4.0 together |
+| 152 | A closed Claude is shown as closed, and a message to it says that it waits until that Claude is opened | Done | Reported on 2026-12-28. The daemon looks whether the process still runs, on Linux and macOS. On Windows, one that was killed can still look open |
+| 153 | Removed agents are no longer among the conversations | Done | Reported on 2026-12-29. They are behind one line, "Removed agents". Removing a single conversation follows in 0.4.0 |
 
 ## Waiting for a look on real machines
 

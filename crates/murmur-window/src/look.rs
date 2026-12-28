@@ -1,7 +1,7 @@
 //! One icon, word and tone for every state, used everywhere it is shown.
 
 use murmur_core::{Policy, PolicySource, Resolved};
-use murmur_proto::{AgentStatus, Attachment, Delivery};
+use murmur_proto::{AgentStatus, Attachment, Delivery, Hold};
 
 use crate::{
     icons,
@@ -27,6 +27,24 @@ pub fn delivery(state: Delivery) -> Look {
         Delivery::Delivered => look(icons::CHECKS, "Delivered", Tone::Plain),
         Delivery::Rejected => look(icons::PROHIBIT, "Rejected", Tone::Bad),
         Delivery::Expired => look(icons::HOURGLASS, "Expired", Tone::Bad),
+    }
+}
+
+/// What a message waits for that is not under way, and what that means.
+pub fn hold(hold: Hold) -> (Look, &'static str) {
+    match hold {
+        Hold::Claude => (
+            look(
+                icons::CIRCLE_DASHED,
+                "Waits until Claude is opened",
+                Tone::Plain,
+            ),
+            "Its Claude is closed. It gets this when that Claude is opened again",
+        ),
+        Hold::Machine => (
+            look(icons::WIFI_SLASH, "Waits for its machine", Tone::Plain),
+            "Its machine cannot be reached now. The agent gets this when it is back",
+        ),
     }
 }
 

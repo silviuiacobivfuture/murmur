@@ -5,14 +5,15 @@ use eframe::egui::{
     Ui, Vec2, pos2,
 };
 use murmur_core::{Address, Recipient};
-use murmur_proto::{Attachment, Delivery, EntryId, Message};
+use murmur_proto::{Attachment, EntryId, Message};
 
 use super::waiting::{self, buttons, is_answering};
 use crate::{
     app::App,
     herdr, icons,
     kit::{self, Button},
-    look, people, text,
+    look::{self, Look},
+    people, text,
     theme::{self, Actor, Palette, Tone},
     threads::Entry,
 };
@@ -269,20 +270,18 @@ fn states(app: &App, ui: &mut Ui, entry: &Entry, wish: &mut Option<Wish>) {
         if each {
             for copy in &entry.copies {
                 let Some(state) = copy.state else { continue };
-                let look = look::delivery(state);
+                let (look, about) = app.model.delivery(state, &copy.to);
                 let word = match entry.copies.len() {
                     1 => look.word.to_owned(),
                     _ => format!("{}: {}", app.model.title(&copy.to), look.word),
                 };
-                let tip = format!("{}. {}", copy.to, look::explain_delivery(state));
+                let tip = format!("{}. {about}", copy.to);
                 kit::badge(ui, look.icon, &word, look.tone).on_hover_text(tip);
             }
         } else {
-            for (state, count) in counts(entry) {
-                let look = look::delivery(state);
+            for (look, about, count) in counts(app, entry) {
                 let word = format!("{count} {}", look.word.to_lowercase());
-                kit::badge(ui, look.icon, &word, look.tone)
-                    .on_hover_text(look::explain_delivery(state));
+                kit::badge(ui, look.icon, &word, look.tone).on_hover_text(about);
             }
         }
         if many {
@@ -322,12 +321,17 @@ fn question(app: &App, ui: &mut Ui, entry: &Entry, wish: &mut Option<Wish>) {
     });
 }
 
-fn counts(entry: &Entry) -> Vec<(Delivery, usize)> {
-    let mut counts: Vec<(Delivery, usize)> = Vec::new();
-    for state in entry.copies.iter().filter_map(|copy| copy.state) {
-        match counts.iter_mut().find(|(known, _)| *known == state) {
-            Some((_, count)) => *count += 1,
-            None => counts.push((state, 1)),
+fn counts(app: &App, entry: &Entry) -> Vec<(Look, &'static str, usize)> {
+    let mut counts: Vec<(Look, &'static str, usize)> = Vec::new();
+    for copy in &entry.copies {
+        let Some(state) = copy.state else { continue };
+        let (look, about) = app.model.delivery(state, &copy.to);
+        match counts
+            .iter_mut()
+            .find(|(known, ..)| known.word == look.word)
+        {
+            Some((.., count)) => *count += 1,
+            None => counts.push((look, about, 1)),
         }
     }
     counts

@@ -23,7 +23,7 @@ use crate::{
     dial, dialogs,
     fleet::Fleet,
     hub::{Hub, Net, lock, now},
-    inbox, main_role, nets, phones,
+    inbox, main_role, nets, phones, presence,
     profile::Profile,
     serve::Config,
     start, takeover, upkeep, web,
@@ -110,6 +110,7 @@ impl House {
         house.spawn(main_role::run(house.clone()));
         house.spawn(takeover::run(house.clone()));
         house.spawn(start::run(house.clone()));
+        house.spawn(presence::run(house.clone()));
         house.spawn(dialogs::run(house.clone()));
         house.spawn(phones::run(house.clone()));
         Ok(house)

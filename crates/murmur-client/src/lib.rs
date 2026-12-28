@@ -2,6 +2,7 @@
 //! per line, over a Unix socket or a Windows named pipe.
 
 mod error;
+pub mod instances;
 mod lines;
 #[cfg(windows)]
 mod owner;
