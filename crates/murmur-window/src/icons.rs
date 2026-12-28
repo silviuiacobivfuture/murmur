@@ -1,9 +1,5 @@
 //! The icons in use, so that one thing always has the same icon.
 
-#[allow(
-    unused_imports,
-    reason = "the page has ARROWS_LEFT_RIGHT already, and takes its icons from here"
-)]
 pub use egui_phosphor::regular::{
     ARROW_BEND_UP_LEFT, ARROW_DOWN, ARROW_LEFT, ARROW_UP, ARROWS_CLOCKWISE, ARROWS_DOWN_UP,
     ARROWS_LEFT_RIGHT, BELL_RINGING, CARET_UP_DOWN, CHAT_TEXT, CHECK, CHECK_CIRCLE, CHECK_SQUARE,

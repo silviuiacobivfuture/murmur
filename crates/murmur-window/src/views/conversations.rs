@@ -9,7 +9,7 @@ use eframe::egui::{self, Align, Id, Key, Layout, Modifiers, Panel, Ui};
 use murmur_core::Recipient;
 use murmur_proto::EntryId;
 
-use super::{composer, joining, messages};
+use super::{cards::Cards, composer, joining, messages};
 use crate::{
     app::App,
     icons,
@@ -49,6 +49,8 @@ pub struct Talk {
     pub drafts: HashMap<Recipient, Draft>,
     /// What the Human adds to a decision, or answers to a question.
     pub notes: HashMap<EntryId, String>,
+    /// For the cards of what Claude Code asks and of the orchestrator.
+    pub cards: Cards,
     pub expanded: HashSet<EntryId>,
     pub layout: messages::Heights,
     /// The composer takes the focus in the next frame.

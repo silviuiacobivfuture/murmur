@@ -15,10 +15,11 @@ pub mod rename;
 pub mod team;
 
 use eframe::egui::{
-    self, Color32, CornerRadius, Frame, Id, Key, Margin, Modal, Response, Stroke, Ui,
+    self, Color32, CornerRadius, Frame, Id, Key, Label, Margin, Modal, Response, RichText, Stroke,
+    Ui,
 };
 
-use murmur_proto::Failure;
+use murmur_proto::{EntryId, Failure};
 
 use crate::{
     app::App,
@@ -26,7 +27,8 @@ use crate::{
     kit::{self, icon_button},
     names::Renames,
     text,
-    theme::{self, Palette, Tone},
+    theme::{self, Palette},
+    views::takeovers,
 };
 
 pub enum Overlay {
@@ -43,6 +45,8 @@ pub enum Overlay {
     Invite(invite::Invite),
     Accept(accept::Accept),
     Name(name::Name),
+    /// A request to move a role, which it closes with.
+    Takeover(EntryId),
 }
 
 /// Whether a dialog stays open.
@@ -147,11 +151,12 @@ fn contents(overlay: &mut Overlay, app: &mut App, ui: &mut Ui) -> Next {
         Overlay::Invite(invite) => invite.show(app, ui),
         Overlay::Accept(accept) => accept.show(app, ui),
         Overlay::Name(name) => name.show(app, ui),
+        Overlay::Takeover(request) => takeovers::overlay(app, ui, *request),
     }
 }
 
 /// The title of a dialog. Returns true if its close button was pressed.
-fn title(ui: &mut Ui, title: &str) -> bool {
+pub fn title(ui: &mut Ui, title: &str) -> bool {
     kit::controls(ui, |ui| {
         kit::right(ui, |ui| {
             let close = icon_button(ui, icons::X, "Close (Escape)").clicked();
@@ -163,10 +168,12 @@ fn title(ui: &mut Ui, title: &str) -> bool {
     })
 }
 
-/// Why the last attempt failed, inside the dialog.
-fn failure_lines(ui: &mut Ui, failure: &Failure) {
+/// Why the last attempt failed.
+pub fn failure_lines(ui: &mut Ui, failure: &Failure) {
     let line = format!("{} [{}]", text::clean(&failure.message), failure.code);
-    kit::text(ui, line, theme::medium(theme::BODY), Some(Tone::Bad));
+    let color = Palette::of(ui).bad;
+    let line = RichText::new(line).font(theme::medium(theme::BODY));
+    ui.add(Label::new(line.color(color)).wrap());
     kit::note(ui, format!("Why: {}", text::clean(&failure.why)));
     kit::note(ui, format!("Fix: {}", text::clean(&failure.fix)));
 }

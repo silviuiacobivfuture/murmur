@@ -2,7 +2,9 @@
 //! never touches anything outside its socket.
 #![allow(dead_code)]
 
+pub mod cards;
 pub mod data;
+pub mod look;
 pub mod past;
 pub mod people;
 pub mod stage;
@@ -267,7 +269,7 @@ impl State {
                     expires: data::now() + 119_500,
                 };
             }
-            _ => {}
+            _ => cards::answer(request, &mut self.status),
         }
         Reply::Done
     }
@@ -358,7 +360,7 @@ fn protected(request: &Request) -> bool {
             | Request::PairPhone
             | Request::RevokePhone { .. }
             | Request::SetPin { .. }
-    )
+    ) || cards::protected(request)
 }
 
 pub fn attachment(name: &str) -> Attachment {

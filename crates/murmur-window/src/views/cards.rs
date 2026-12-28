@@ -1,0 +1,206 @@
+//! What the cards for dialogs, takeovers and the orchestrator have in common.
+
+use std::{
+    collections::{HashMap, HashSet},
+    time::{Duration, Instant},
+};
+
+use eframe::egui::{
+    Align, Color32, Label, Layout, Rect, RichText, Sense, Ui, UiBuilder, Vec2, pos2,
+};
+use murmur_proto::{EntryId, Item, Leading, Status};
+
+use super::{begin::Begin, choices::Draft};
+use crate::{
+    action::Action,
+    app::{App, View},
+    icons,
+    kit::{self, Button},
+    theme::{self, Palette, Tone},
+};
+
+/// After the cards moved, the pointer may be on another one than was meant.
+const SETTLE: Duration = Duration::from_millis(600);
+/// How many that ended elsewhere are kept.
+const MAX_ENDED: usize = 5;
+/// The buttons of a card, with what follows from them at the right.
+pub const ACTION: f32 = 236.0;
+
+/// What belongs to the cards of one session.
+#[derive(Default)]
+pub struct Cards {
+    /// What was picked and written for each question of a dialog.
+    pub drafts: HashMap<EntryId, Vec<Draft>>,
+    /// Those that were answered here.
+    answered: HashSet<EntryId>,
+    /// All that were open before.
+    listed: Vec<Item>,
+    pub ended: Vec<Ended>,
+    /// Which cards were there before, from the top.
+    places: Vec<Option<EntryId>>,
+    moved: Option<Instant>,
+    /// Where a new orchestrator is to start.
+    pub begin: Begin,
+}
+
+/// A dialog that ended elsewhere.
+pub struct Ended {
+    pub item: Item,
+    /// The Human had begun to answer it.
+    pub touched: bool,
+    pub at: Instant,
+}
+
+impl Cards {
+    pub fn answered(&mut self, dialog: EntryId) {
+        self.answered.insert(dialog);
+        self.drafts.remove(&dialog);
+    }
+
+    pub fn is_answered(&self, dialog: EntryId) -> bool {
+        self.answered.contains(&dialog)
+    }
+
+    /// Something vanished, so what is below is in another place now.
+    pub fn moved(&mut self) {
+        self.moved = Some(Instant::now());
+    }
+
+    /// Whether a click is meant for what is under the pointer.
+    pub fn is_steady(&self) -> bool {
+        self.moved.is_none_or(|moved| moved.elapsed() > SETTLE)
+    }
+}
+
+/// Cards that wait in the list, besides approvals and questions of agents.
+pub fn waiting(status: &Status) -> usize {
+    status.dialogs.len() + usize::from(is_leaderless(status))
+}
+
+pub fn is_leaderless(status: &Status) -> bool {
+    matches!(status.roles.leading, Leading::Away { .. })
+}
+
+/// Compares what is open with what was open before. What ended elsewhere while
+/// the Human was at it does not just vanish.
+pub fn settle(app: &mut App) {
+    let Some(status) = app.model.status.clone() else {
+        return;
+    };
+    let requests = status.role_requests.iter().map(|request| Some(request.id));
+    let leading = is_leaderless(&status).then_some(None);
+    let dialogs = status.dialogs.iter().map(|item| Some(item.id));
+    let places: Vec<_> = requests.chain(leading).chain(dialogs).collect();
+    if places == app.talk.cards.places {
+        return;
+    }
+    let is_open = |id: EntryId| status.dialogs.iter().any(|item| item.id == id);
+    let is_watched = app.view == View::Approvals;
+    let before = std::mem::replace(&mut app.talk.cards.listed, status.dialogs.clone());
+    for item in before.into_iter().filter(|item| !is_open(item.id)) {
+        let drafts = app.talk.cards.drafts.get(&item.id);
+        let touched = drafts.is_some_and(|drafts| drafts.iter().any(Draft::is_touched));
+        let is_own = app.talk.cards.is_answered(item.id) || is_sending(app, item.id);
+        if !is_own && (touched || is_watched) {
+            let at = Instant::now();
+            app.talk.cards.ended.push(Ended { item, touched, at });
+        }
+    }
+    let cards = &mut app.talk.cards;
+    let surplus = cards.ended.len().saturating_sub(MAX_ENDED);
+    cards.ended.drain(..surplus);
+    cards.drafts.retain(|id, _| is_open(*id));
+    cards.answered.retain(|id| is_open(*id));
+    // Another one at the end moves nothing.
+    if !places.starts_with(&cards.places) {
+        cards.moved();
+    }
+    cards.places = places;
+}
+
+pub fn is_sending(app: &App, id: EntryId) -> bool {
+    app.is_pending(|action| matches!(action, Action::Dialog { dialog, .. } if *dialog == id))
+}
+
+/// What a button needs if there is a PIN that was not given yet.
+pub fn needs_pin(app: &App) -> &'static str {
+    if app.model.is_locked() {
+        " Needs your PIN."
+    } else {
+        ""
+    }
+}
+
+/// The title of a card. It wraps, because the decision depends on it.
+pub fn title(ui: &mut Ui, glyph: &str, color: Color32, title: &str, about: &str) {
+    ui.horizontal_top(|ui| {
+        kit::icon_in(ui, glyph, theme::ICON_CARD, color);
+        ui.vertical(|ui| {
+            ui.spacing_mut().item_spacing.y = 2.0;
+            strong(ui, title);
+            kit::details(ui, about);
+        });
+    });
+}
+
+/// Bold text that wraps.
+pub fn strong(ui: &mut Ui, text: &str) {
+    ui.add(Label::new(RichText::new(text).font(theme::bold(theme::BODY))).wrap());
+}
+
+/// What the Human has to know before pressing a button.
+pub fn caution(ui: &mut Ui, text: &str) {
+    let p = Palette::of(ui);
+    eframe::egui::Frame::new()
+        .fill(p.wash(Tone::Warn))
+        .corner_radius(theme::RADIUS)
+        .inner_margin(eframe::egui::Margin::symmetric(10, 8))
+        .show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            ui.horizontal_top(|ui| {
+                kit::icon(ui, icons::WARNING, theme::ICON, Tone::Warn);
+                ui.add(Label::new(RichText::new(text).color(p.text)).wrap());
+            });
+        });
+}
+
+/// A button and what follows from it: beside it, or below on a small window.
+pub fn outcome<R>(ui: &mut Ui, about: &str, action: impl FnOnce(&mut Ui) -> R) -> R {
+    if theme::is_small(ui) {
+        return ui
+            .vertical(|ui| {
+                ui.spacing_mut().item_spacing.y = 4.0;
+                let result = action(ui);
+                kit::note(ui, about);
+                ui.add_space(4.0);
+                result
+            })
+            .inner;
+    }
+    let (p, control) = (Palette::of(ui), theme::control(ui));
+    let room = ui.available_width() - ACTION - 12.0;
+    let font = theme::regular(theme::BODY);
+    let text = ui.painter().layout(about.into(), font, p.soft, room);
+    let text = text.size().y;
+    let size = Vec2::new(ui.available_width(), text.max(control));
+    let (rect, _) = ui.allocate_exact_size(size, Sense::hover());
+    let mut part = |left: f32, width: f32, height: f32| {
+        let corner = pos2(left, rect.center().y - height / 2.0);
+        let place = Rect::from_min_size(corner, Vec2::new(width, height));
+        let down = Layout::top_down(Align::Min);
+        ui.new_child(
+            UiBuilder::new()
+                .id_salt(left as i32)
+                .max_rect(place)
+                .layout(down),
+        )
+    };
+    let result = action(&mut part(rect.left(), ACTION, control));
+    kit::note(&mut part(rect.left() + ACTION + 12.0, room, text), about);
+    result
+}
+
+/// The same with an ordinary button. Returns whether it was pressed.
+pub fn press(ui: &mut Ui, button: Button<'_>, about: &str) -> bool {
+    outcome(ui, about, |ui| ui.add(button.wide()).clicked())
+}

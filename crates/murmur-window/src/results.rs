@@ -173,6 +173,7 @@ impl App {
                     self.entered = people::shown(status).map(|shown| shown.id.clone());
                 }
             }
+            Action::Dialog { dialog, .. } => self.talk.cards.answered(dialog),
             Action::Limits => self.loaded.want_storage(),
             Action::Net(_) => {
                 self.overlay.take_if(|open| matches!(open, Overlay::Net(_)));

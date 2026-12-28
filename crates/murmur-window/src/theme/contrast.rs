@@ -43,6 +43,7 @@ fn buttons_stay_readable_under_the_pointer() {
         let mixed = [0.0, HOVERED, PRESSED];
         for (fill, word) in [
             (p.accent, p.on_accent),
+            (p.takeover, p.on_accent),
             (p.raised, p.text),
             (p.bad, p.on_accent),
         ] {
@@ -71,6 +72,23 @@ fn controls_can_be_seen_wherever_they_are() {
                 let ratio = contrast(edge, background);
                 assert!(ratio >= 3.0, "{edge:?} on {background:?}: {ratio}");
             }
+        }
+    }
+}
+
+#[test]
+fn takeovers_are_readable_and_look_like_nothing_else() {
+    for p in [DARK, LIGHT] {
+        let wash = p.tint(p.takeover);
+        for text in [p.text, p.soft, p.takeover] {
+            let ratio = contrast(text, wash);
+            assert!(ratio >= 4.5, "{text:?} on a takeover: {ratio}");
+        }
+        for background in [p.page, p.card, p.raised] {
+            assert!(contrast(p.takeover, background) >= 4.5, "{background:?}");
+        }
+        for other in [p.accent, p.good, p.warn, p.bad] {
+            assert_ne!(p.takeover, other);
         }
     }
 }

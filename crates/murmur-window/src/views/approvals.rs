@@ -4,7 +4,7 @@ use eframe::egui::{Align, Key, Label, Layout, RichText, ScrollArea, Ui};
 use murmur_proto::{Item, MAX_HOPS, Message};
 
 use super::{
-    questions,
+    cards, dialogs, orchestrator, questions, takeovers,
     waiting::{self, is_answering, writer},
 };
 use crate::{
@@ -26,7 +26,8 @@ pub fn show(app: &mut App, ui: &mut Ui) {
         1 => "1 message is waiting for you".into(),
         count => format!("{count} messages are waiting for you"),
     };
-    let about = match (status.questions.len(), about.is_empty()) {
+    let questions_open = status.questions.len() + cards::waiting(&status);
+    let about = match (questions_open, about.is_empty()) {
         (0, _) => about,
         (count, true) => text::plural(count as u64, "question", "questions"),
         (count, false) => {
@@ -35,7 +36,9 @@ pub fn show(app: &mut App, ui: &mut Ui) {
         }
     };
     super::header(ui, "Approvals", &about, |_| {});
-    if items.is_empty() && status.questions.is_empty() {
+    let has_cards =
+        !status.role_requests.is_empty() || orchestrator::is_shown(&status) || dialogs::any(app);
+    if items.is_empty() && status.questions.is_empty() && !has_cards {
         kit::empty(
             ui,
             icons::SHIELD_CHECK,
@@ -48,6 +51,9 @@ pub fn show(app: &mut App, ui: &mut Ui) {
     }
     let mut answer = None;
     kit::column(ui, "approvals", theme::WIDEST, |ui| {
+        takeovers::cards(app, ui);
+        orchestrator::cards(app, ui);
+        dialogs::cards(app, ui);
         questions::cards(app, ui, &status.questions);
         if items.is_empty() {
             return;

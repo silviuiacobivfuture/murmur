@@ -3,7 +3,7 @@
 use std::path::PathBuf;
 
 use murmur_core::{Address, Label, Popups, Recipient};
-use murmur_proto::{Delivery, EntryId, Failure, NetChange, Reply};
+use murmur_proto::{Delivery, DialogReply, EntryId, Failure, NetChange, Reply};
 
 use crate::{look, outbox::Change, text, views::humans::invited};
 
@@ -51,6 +51,31 @@ pub enum Action {
     RemoveHuman(Label),
     Unlock,
     SetPin(PinChange),
+    /// What Claude Code asked for this agent.
+    Dialog {
+        dialog: EntryId,
+        agent: String,
+        reply: DialogReply,
+    },
+    /// Asks whether a machine gets a role, which is named here.
+    Role {
+        to: Label,
+        role: String,
+    },
+    AnswerRole {
+        id: EntryId,
+        to: Label,
+        role: String,
+        allow: bool,
+    },
+    CancelRole(EntryId),
+    MainOrder,
+    /// A new orchestrator on this machine.
+    Start(Label),
+    /// For the orchestrator to come back.
+    Wait,
+    /// Whether a Claude may be started on this machine.
+    AllowStart(Label, bool),
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -102,6 +127,14 @@ impl Action {
             Self::RemoveHuman(human) => format!("{human} was not removed"),
             Self::Unlock => "The window stays locked".into(),
             Self::SetPin(_) => "The PIN is unchanged".into(),
+            Self::Dialog { agent, .. } => format!("Your answer to {agent} was not used"),
+            Self::Role { to, role } => format!("{to} was not proposed as {role}"),
+            Self::AnswerRole { to, .. } => format!("Your answer about {to} did not count"),
+            Self::CancelRole(_) => "The request was not withdrawn".into(),
+            Self::MainOrder => "The order is unchanged".into(),
+            Self::Start(machine) => format!("No orchestrator was started on {machine}"),
+            Self::Wait => "murmur keeps asking about the orchestrator".into(),
+            Self::AllowStart(..) => "Whether Claude may start here is unchanged".into(),
         }
     }
 
@@ -171,6 +204,24 @@ impl Action {
             Self::SetPin(PinChange::Set) => "PIN set".into(),
             Self::SetPin(PinChange::Change) => "PIN changed".into(),
             Self::SetPin(PinChange::Remove) => "PIN removed".into(),
+            Self::Dialog { agent, reply, .. } => match reply {
+                DialogReply::Picks(_) => format!("Answered {agent}"),
+                DialogReply::Allow(true) => format!("Allowed it for {agent}"),
+                DialogReply::Allow(false) => format!("Denied it to {agent}"),
+            },
+            Self::Role { .. } => "Asked. Now accept it above, or nothing moves".into(),
+            Self::AnswerRole {
+                to, role, allow, ..
+            } => {
+                let word = if *allow { "Accepted" } else { "Refused" };
+                format!("{word}: {to} as {role}")
+            }
+            Self::CancelRole(_) => "Request withdrawn. Nothing moves".into(),
+            Self::MainOrder => "Order changed".into(),
+            Self::Start(machine) => format!("Starting a new orchestrator on {machine}"),
+            Self::Wait => "Waiting for the orchestrator".into(),
+            Self::AllowStart(machine, true) => format!("A Claude may start on {machine}"),
+            Self::AllowStart(machine, false) => format!("No Claude starts on {machine}"),
         }
     }
 }
