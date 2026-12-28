@@ -16,10 +16,12 @@ const TURNED_OFF = {
 
 // Resolves to the reply, or throws a failure in the daemon's form. If the page
 // shows another session by then, it does neither: nobody waits for it any more.
-async function call(path, body, patience = 25000) {
+// `stop` is for one that can be ended before, and then replaces the patience.
+async function call(path, body, patience = 25000, stop = null) {
   const { id, turn } = here;
   const options = { credentials: 'same-origin', cache: 'no-store' };
-  if (AbortSignal.timeout) options.signal = AbortSignal.timeout(patience);
+  if (stop) options.signal = stop.signal;
+  else if (AbortSignal.timeout) options.signal = AbortSignal.timeout(patience);
   if (body !== undefined) {
     options.method = 'POST';
     options.headers = { 'Content-Type': 'application/json' };

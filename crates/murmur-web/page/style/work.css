@@ -1,1 +1,60 @@
 /* What an agent did. */
+
+.work .segments { flex: none; }
+.listed { position: relative; }
+.work .messages { gap: 4px; }
+.fresh { position: absolute; bottom: 10px; left: 0; right: 0; display: flex; justify-content: center; pointer-events: none; }
+.fresh .button { pointer-events: auto; box-shadow: 0 2px 10px rgb(0 0 0 / 30%); }
+
+.said-by { min-height: 22px; }
+.said-by > .faint, .fold-line > .faint { flex: none; }
+.said-by .cut.small { flex: 0 9999 auto; }
+.typed { flex: none; border-top: 1px dashed var(--border); padding-top: 2px; }
+
+.fold, .failed-notice { flex: none; display: flex; flex-direction: column; min-width: 0; }
+.fold-line {
+  display: flex; align-items: center; gap: 8px; width: 100%; min-width: 0; min-height: 30px; padding: 3px 12px;
+  border-radius: 8px; color: var(--soft);
+}
+.fold-line:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.fold-line > .medium { flex: none; }
+.fold.open > .fold-line { color: var(--text); }
+.caret {
+  flex: none; width: 0; height: 0; margin: 0 2px;
+  border: 4px solid transparent; border-left: 6px solid; border-right: 0;
+}
+.open > .fold-line > .caret { transform: rotate(90deg); }
+.fold-body {
+  display: flex; flex-direction: column; gap: 6px; min-width: 0; margin: 2px 0 6px 18px; padding: 2px 0 2px 10px;
+  border-left: 1px solid var(--border);
+}
+.fold-body > *, .track > * { flex: none; }
+.subagent > .fold-line .medium { color: var(--agent); }
+.subagent > .fold-body { border-left: 2px solid var(--agent); }
+.track { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.track .message { padding: 6px 10px; }
+
+.entry-text { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; min-width: 0; }
+.entry-text > * { max-width: 100%; }
+.entry-text pre { width: 100%; max-height: 340px; padding: 8px 10px; overflow: auto; }
+.thought .text { color: var(--soft); }
+.failed-notice {
+  gap: 4px; padding: 8px 12px; border-radius: 10px; background: color-mix(in srgb, var(--bad) 14%, var(--card));
+}
+
+@media (hover: hover) {
+  .fold-line:hover { background: var(--raised); }
+}
+@media (pointer: coarse), (max-width: 600px) {
+  .fold-line { min-height: 44px; padding: 3px 6px; }
+  .fold-body { margin-left: 8px; padding-left: 8px; }
+}
+@media (max-width: 600px) {
+  /* What happened needs the room more than when, or than an empty field. */
+  .fold-line > .cut { white-space: normal; overflow-wrap: anywhere; }
+  .fold-body .fold-line > .faint { display: none; }
+  .work .composer:not(:focus-within):has(textarea:placeholder-shown) .permission { display: none; }
+  .work .empty { gap: 6px; padding-top: 0; }
+  .work .empty > .icon { display: none; }
+  .work .composer:not(:focus-within) textarea:placeholder-shown { max-height: 44px; }
+}

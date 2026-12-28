@@ -28,7 +28,9 @@ function attach(to, files) {
   draft.files.push(...added);
   talk.drafts.set(to, draft);
   startUploads(added);
-  openConversation(to);
+  // Where one can already write to it, the view stays.
+  if (state.view === 'Work' && workedBy() === to) draw();
+  else openConversation(to);
 }
 
 const attachTo = (to) => pickFiles((files) => attach(to, files));

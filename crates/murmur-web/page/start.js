@@ -11,6 +11,7 @@ function draw() {
 }
 
 function render() {
+  tendWork();
   const inside = state.phase !== 'unpaired' && !welcome.code;
   const waiting = inside ? waitingIn('Approvals') : 0;
   document.title = waiting ? `(${waiting}) murmur` : 'murmur';
@@ -47,6 +48,8 @@ function currentView() {
   }
   return {
     Overview: overviewView,
+    // Opened by `openWork`, and not in the navigation.
+    Work: () => workView(),
     Conversations: conversationsView,
     Clipboard: clipboardView,
     Transfers: transfersView,
