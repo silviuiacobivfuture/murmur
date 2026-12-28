@@ -32,6 +32,8 @@ mod setup;
 #[cfg(unix)]
 mod start;
 #[cfg(unix)]
+mod start_allowed;
+#[cfg(unix)]
 mod start_asleep;
 mod steering;
 #[cfg(unix)]

@@ -36,6 +36,8 @@ pub enum RoleError {
     ClaudeFailed(String),
     StartNeedsPin,
     StartUnsupported,
+    StartOtherPin(Label),
+    PairElsewhere(Label),
 }
 
 impl RoleError {
@@ -215,6 +217,18 @@ impl RoleError {
                 "set a PIN first".into(),
                 "without one, other programs could allow what the new Claude asks for",
                 "set a PIN for this session, then start it again",
+            ),
+            Self::StartOtherPin(session) => (
+                "start.other_pin",
+                format!("this needs the PIN of the session {session} as well"),
+                "it applies to the whole machine, and each session there has its own PIN",
+                "do the same in that session too, within 10 minutes",
+            ),
+            Self::PairElsewhere(name) => (
+                "web.pair_there",
+                format!("make the code on {name}, which serves the page"),
+                "without a PIN, a program here could let a phone in",
+                "run `murmur web pair` there, or set a PIN to do it on any machine",
             ),
             Self::StartUnsupported => (
                 "start.unsupported",

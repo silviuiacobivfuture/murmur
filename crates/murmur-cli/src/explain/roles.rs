@@ -185,6 +185,11 @@ pub const ENTRIES: &[Explanation] = &[
         &["Run `claude` in a terminal on that machine and log in."],
     ),
     entry(
+        "start.other_pin",
+        "Whether other machines may start a Claude here applies to this whole machine. So every session on it that has a PIN has to agree, or a program could make a session of its own and allow it there.",
+        &["Choose the other session and do the same there within 10 minutes."],
+    ),
+    entry(
         "start.outdated",
         "Another orchestrator was chosen in the meantime, so no new one was started.",
         &["Look at `murmur status` to see who leads."],

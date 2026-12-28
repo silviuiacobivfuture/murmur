@@ -226,7 +226,9 @@ is to run elsewhere, `Order::Start` travels in the log. It names a folder and th
 choice it replaces, and never a command or text. The machine that gets it checks
 everything itself, and shows why it refuses:
 
-- It was allowed to start a Claude, which the Human does there, once.
+- It was allowed to start a Claude, which the Human does there, once. That is for the
+  whole machine, so each of its sessions that has a PIN has to agree within 10 minutes.
+  One of them is enough to take it back.
 - The session has a PIN. Without one, any program could allow what the new one
   asks for. If the PIN is removed later, nothing can be allowed any more.
 - Nobody else was chosen meanwhile, and the order is less than 10 minutes old.
