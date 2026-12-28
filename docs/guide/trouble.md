@@ -88,6 +88,16 @@ whether it ever reached the page, with what to do in each case. If the phone is 
 and still cannot reach it, switch Tailscale off and on again, first on the phone, then
 on the machine.
 
+If the machine that served it is off, wait 2 minutes until another one stands in. Then
+`murmur main` says on any machine which one it is, and its address.
+
+## A request to move the main machine does nothing
+
+1. Run `murmur requests`. It says which machine still waits for your answer.
+2. Accept it there too, or once on the page or your phone.
+3. If the old main machine is off, only an answer on the page counts.
+4. After 10 minutes it is over. Ask again with `murmur main <machine>`.
+
 ## An agent does not react
 
 1. Does `murmur agents` list it? If not, type `/murmur` in that Claude session.

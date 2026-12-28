@@ -66,7 +66,8 @@ she made it herself. Say no to such a code from anybody else.
 | Approve messages to your agents, change or restart them | yes | no |
 | Approve messages to Ann's agents, change or restart them | no | yes |
 | Put Ann's agents into a team that you use | yes | no |
-| Choose the orchestrator, change the password or the net | yes | no |
+| Choose the orchestrator and the session's home | yes | no |
+| Change the password or the net | yes | no |
 | Remove Ann's machines from the session | yes | yes |
 
 A message from Ann's agents waits for your OK, as any other does. So does one that Ann
@@ -80,7 +81,8 @@ writes herself. You can accept them without being asked, agent by agent: see
 - messages and files between her agents and yours
 
 Ann never sees what you copy and paste, conversations she takes no part in, your other
-sessions, or your PIN.
+sessions, your PIN, what your agents do in Claude Code, or which of your machines is the
+main one.
 
 ## End it
 

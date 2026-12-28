@@ -177,12 +177,12 @@ Asked on 2026-12-26.
 | 130 | A better layout for working across sessions, above all on phones | In progress | The first screen will be an inbox of all sessions |
 | 131 | The page can be installed as an app (PWA) | Not started | |
 | 132 | Push notifications on desktops and phones (VAPID) | Not started | Optional. First choice: the page as an app, with a certificate that murmur makes itself, so no domain. Has to be tried on a real iPhone. Only if nothing else works reliably: Novu, switched on by the Human, with the same short text (who and what kind) |
-| 133 | A cookbook with examples in the README | Not started | |
-| 134 | Instructions for the window and the page. Only one machine of each Human, the main one, serves the page, however many sessions there are | In progress | The rules are in ARCHITECTURE.md under Roles |
+| 133 | A cookbook with examples in the README | Done | Eight recipes. A test parses every command in them. For 0.3.0 |
+| 134 | Instructions for the window and the page. Only one machine of each Human, the main one, serves the page, however many sessions there are | Done | In the README, and in the guide as `murmur docs main` and `murmur docs screens`. For 0.3.0 |
 | 135 | A consistent look: better controls, past messages and tool calls that open, files, and every alignment fixed | In progress | |
-| 136 | Each session has its own orchestrator | In progress | 62 is the start of it. Another agent no longer takes the role by itself |
+| 136 | Each session has its own orchestrator | In progress | 62 is the start of it. Another agent no longer takes the role by itself. `murmur agents orchestrator --start` starts a new one, only on Linux. Tested with whole daemons and a stand-in for Claude |
 | 137 | A master orchestrator on the main machine, between the Human and the orchestrators and agents of all sessions | Not started | |
-| 138 | What happens when a machine drops out, comes back, or the main machine is gone, with a list of the properties of each concept | In progress | The properties and cases are listed in ARCHITECTURE.md under Roles |
+| 138 | What happens when a machine drops out, comes back, or the main machine is gone, with a list of the properties of each concept | In progress | The properties and cases are listed in ARCHITECTURE.md under Roles. Built, with `murmur main`, `murmur session home` and `murmur requests`, and tested with whole daemons on one computer. Not yet tried between real machines |
 | 139 | Try out and finish sessions that Humans share | Not started | Built as 99 to 108, not yet tried by two real people |
 | 140 | murmur notices a new version by itself and asks whether to install it | Not started | Today only `murmur update --check` looks for one. Nothing is installed without a yes |
 | 141 | On a Mac, setup breaks at the password when the installer starts it | Done | Reported on 2026-12-28. Since 0.2.0 the installer starts setup also when `tailscale` is not on the PATH, as usual on a Mac. Its input is then `/dev/tty`, which the library that reads the keys could not wait for on macOS. `murmur setup` typed by hand always worked. Released in 0.2.2 on 2026-12-28; the test that types a password on a terminal passes on a real Mac |

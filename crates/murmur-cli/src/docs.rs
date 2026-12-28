@@ -54,6 +54,7 @@ pub const PAGES: &[Page] = &[
         "Several sessions, and working with other people"
     ),
     page!("screens", "The window, the page, your phone, notifications"),
+    page!("main", "Which machine serves the page, and who stands in"),
     page!("security", "What is protected, the PIN, a lost machine"),
     page!("upkeep", "Updates, storage, and how to remove murmur"),
     page!("trouble", "What to do when something does not work"),
