@@ -12,8 +12,8 @@ use murmur_agent::Context;
 use murmur_client::{Lines, Listener, Stream};
 use murmur_core::{Address, MachineId, Policy, PolicySource, Resolved, Timestamp};
 use murmur_proto::{
-    AgentInfo, AgentStatus, Attachment, Delivery, EntryId, Event, Failure, Item, MachineInfo,
-    Message, Reply, Request, Sender, Sent, Status, TeamInfo,
+    AgentInfo, AgentStatus, Attachment, Delivery, DialogReply, EntryId, Event, Failure, Item,
+    MachineInfo, Message, Reply, Request, Sender, Sent, Status, TeamInfo,
 };
 use tokio::{sync::Notify, task::JoinHandle};
 
@@ -30,6 +30,8 @@ pub struct State {
     /// Counts waits, so that a newer one replaces an older one.
     pub waits: u32,
     pub approvals: Vec<Item>,
+    /// How dialogs end. They stay open until it is set.
+    pub dialog_ends: Option<Option<DialogReply>>,
 }
 
 pub struct Fake {
@@ -134,6 +136,7 @@ async fn serve(stream: Stream, state: Arc<Mutex<State>>, changed: Arc<Notify>) {
         state.lock().unwrap().requests.push(request.clone());
         let reply = match request {
             Request::Wait { claude_session } => wait(&claude_session, &state, &changed).await,
+            Request::OpenDialog { claude_session, .. } => dialog(&claude_session, &state).await,
             request => answer(&mut state.lock().unwrap(), request),
         };
         if lines.write(&reply).await.is_err() {
@@ -166,6 +169,21 @@ async fn wait(session: &str, state: &Mutex<State>, changed: &Notify) -> Reply {
         }
         // Looks again now and then, in case a change came in between.
         let _ = tokio::time::timeout(Duration::from_millis(20), change).await;
+    }
+}
+
+async fn dialog(session: &str, state: &Mutex<State>) -> Reply {
+    loop {
+        {
+            let state = state.lock().unwrap();
+            if !state.agents.contains_key(session) {
+                return not_enabled();
+            }
+            if let Some(answer) = state.dialog_ends.clone() {
+                return Reply::DialogAnswered { answer };
+            }
+        }
+        tokio::time::sleep(Duration::from_millis(10)).await;
     }
 }
 

@@ -39,7 +39,7 @@ pub(crate) async fn handle(
             claude_session,
             ask,
             answers,
-        } => dialogs::done(house, hub, &claude_session, &ask, &answers)?,
+        } => dialogs::done(hub, &claude_session, &ask, &answers)?,
         Request::AnswerDialog { dialog, reply } => dialogs::answer(hub, dialog, reply)?,
         Request::Inbox => return inbox::list(house),
         Request::MarkRead { answers } => inbox::mark(hub, &answers)?,

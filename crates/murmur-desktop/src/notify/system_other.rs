@@ -31,8 +31,7 @@ impl SystemChannel for System {
                 .map_err(|error| DesktopError::Notifications(error.to_string()));
         }
         let subject = notice.approval.filter(|_| popups == Popups::Buttons);
-        if let Some(subject) = subject {
-            let (yes, no) = subject.labels();
+        if let Some((yes, no)) = subject.and_then(Subject::labels) {
             notification.action("allow", yes).action("deny", no);
         }
         let (decide, window) = (self.decide.clone(), self.window.clone());

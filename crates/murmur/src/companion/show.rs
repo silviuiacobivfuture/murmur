@@ -2,7 +2,10 @@
 
 use std::{
     collections::{HashMap, HashSet},
-    sync::{Arc, Mutex, PoisonError, mpsc},
+    sync::{
+        Arc, Mutex, PoisonError,
+        mpsc::{self, RecvTimeoutError},
+    },
 };
 
 use murmur_client::ClientError;
@@ -30,8 +33,16 @@ pub(super) fn show(incoming: &mpsc::Receiver<(String, News)>, runtime: &tokio::r
         statuses: HashMap::new(),
         paste: None,
     };
-    while let Ok((session, news)) = incoming.recv() {
-        screen.take(session, news);
+    loop {
+        let next = match screen.notifier.tell_dialogs() {
+            Some(wait) => incoming.recv_timeout(wait),
+            None => incoming.recv().map_err(RecvTimeoutError::from),
+        };
+        match next {
+            Ok((session, news)) => screen.take(session, news),
+            Err(RecvTimeoutError::Timeout) => {}
+            Err(RecvTimeoutError::Disconnected) => return,
+        }
     }
 }
 
@@ -52,10 +63,12 @@ impl Screen {
                 let open = status.approvals.iter().chain(&status.questions);
                 let open = open.map(|item| item.id).collect();
                 self.withdraw(&session, &open);
+                self.notifier.set_dialogs(&session, Some(&status));
                 self.statuses.insert(session, *status);
             }
             News::Left => {
                 self.withdraw(&session, &HashSet::new());
+                self.notifier.set_dialogs(&session, None);
                 self.statuses.remove(&session);
             }
             News::Answer(item) => {
@@ -135,6 +148,8 @@ async fn decide(Decision { subject, allow }: Decision, sessions: Sessions) {
         }
         Subject::Paste if allow => (String::new(), Request::ContinuePaste),
         Subject::Paste => (String::new(), Request::ForgetPaste),
+        // It has no buttons.
+        Subject::Dialog(_) => return,
     };
     let answer = async { connect(&session).await?.request(&request).await };
     if let Err::<_, ClientError>(error) = answer.await {

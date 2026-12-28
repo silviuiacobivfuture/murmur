@@ -1,4 +1,3 @@
-mod dialog;
 mod role;
 mod work;
 
@@ -6,14 +5,14 @@ use std::{fmt, path::PathBuf};
 
 use murmur_client::ClientError;
 use murmur_core::{Address, Diagnostic, Label};
-use murmur_engine::EngineError;
+use murmur_engine::{DialogError, EngineError};
 use murmur_net::NetError;
 use murmur_pair::PairError;
 use murmur_store::StoreError;
 use murmur_tailnet::TailnetError;
 use murmur_web::WebError;
 
-pub use self::{dialog::DialogError, role::RoleError, work::WorkError};
+pub use self::{role::RoleError, work::WorkError};
 use crate::{ClipboardError, InvitationError};
 
 #[derive(Debug, Clone, PartialEq, Eq)]

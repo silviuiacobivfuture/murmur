@@ -130,14 +130,14 @@ impl System {
         } else {
             notice.body.clone()
         };
-        let decides = notice.approval.is_some() && popups == Popups::Buttons;
+        let buttons = notice.approval.filter(|_| popups == Popups::Buttons);
+        let buttons = buttons.and_then(Subject::labels);
         let mut actions = Vec::new();
         // dunst runs this one at once if there are others, so they need a menu.
-        if has_window && !(decides && link.is_dunst) {
+        if has_window && !(buttons.is_some() && link.is_dunst) {
             actions.extend(["default", "Open murmur"]);
         }
-        if let Some(subject) = notice.approval.filter(|_| decides) {
-            let (yes, no) = subject.labels();
+        if let Some((yes, no)) = buttons {
             actions.extend(["allow", yes, "deny", no]);
         }
         if !link.actions {

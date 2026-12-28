@@ -31,7 +31,7 @@ mod time;
 
 pub use clean::Storage;
 pub use engine::{Engine, MAX_FILES, Session};
-pub use error::EngineError;
+pub use error::{DialogError, EngineError};
 pub use handover::Lead;
 pub use history::Retention;
 pub use messages::MESSAGE_LIFETIME_MILLIS;

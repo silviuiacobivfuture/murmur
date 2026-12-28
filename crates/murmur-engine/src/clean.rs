@@ -33,10 +33,12 @@ impl Engine {
             engine.expire_overdue(now)?;
             let short_of = engine.disk_short_of();
             let (messages, dialogs) = (&engine.messages, &engine.dialogs);
+            // Nobody closes those of a machine that left.
+            let members = &engine.members;
             let excess = engine
                 .history
                 .excess(engine.retention, short_of, now, |id| {
-                    messages.is_open(id) || dialogs.is_open(id)
+                    messages.is_open(id) || (dialogs.is_open(id) && members.contains(id.author))
                 });
             for id in &excess {
                 let gone = engine.history.forget(*id);

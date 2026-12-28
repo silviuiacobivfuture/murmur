@@ -73,14 +73,17 @@ pub enum Subject {
     Message(EntryId),
     /// Whether the interrupted paste should continue.
     Paste,
+    /// What Claude Code asks. It cannot be answered in a notification.
+    Dialog(EntryId),
 }
 
 impl Subject {
-    /// The buttons for yes and no.
-    pub(super) fn labels(self) -> (&'static str, &'static str) {
+    /// The buttons for yes and no, if that can answer it.
+    pub(super) fn labels(self) -> Option<(&'static str, &'static str)> {
         match self {
-            Self::Message(_) => ("Allow", "Deny"),
-            Self::Paste => ("Continue", "Give up"),
+            Self::Message(_) => Some(("Allow", "Deny")),
+            Self::Paste => Some(("Continue", "Give up")),
+            Self::Dialog(_) => None,
         }
     }
 }

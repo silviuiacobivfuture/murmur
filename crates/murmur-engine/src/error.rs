@@ -1,13 +1,18 @@
+mod dialog;
+
 use std::fmt;
 
 use murmur_core::{Address, Diagnostic, Label};
 use murmur_net::NetError;
 use murmur_store::StoreError;
 
+pub use self::dialog::DialogError;
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum EngineError {
     Store(StoreError),
     Net(NetError),
+    Dialog(DialogError),
     UnknownMachine(Label),
     UnknownAgent(Address),
     UnknownTeam(Label),
@@ -53,11 +58,18 @@ impl From<NetError> for EngineError {
     }
 }
 
+impl From<DialogError> for EngineError {
+    fn from(error: DialogError) -> Self {
+        Self::Dialog(error)
+    }
+}
+
 impl fmt::Display for EngineError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Store(error) => error.fmt(f),
             Self::Net(error) => error.fmt(f),
+            Self::Dialog(error) => error.fmt(f),
             Self::UnknownMachine(name) => write!(f, "there is no machine named {name}"),
             Self::UnknownAgent(address) => write!(f, "there is no agent {address}"),
             Self::UnknownTeam(name) => write!(f, "there is no one to reach in team {name}"),
@@ -96,6 +108,7 @@ impl Diagnostic for EngineError {
         match self {
             Self::Store(error) => error.code(),
             Self::Net(error) => error.code(),
+            Self::Dialog(error) => error.code(),
             Self::UnknownMachine(_) => "machine.unknown",
             Self::UnknownAgent(_) => "agent.unknown",
             Self::UnknownTeam(_) => "team.unknown",
@@ -128,6 +141,7 @@ impl Diagnostic for EngineError {
         match self {
             Self::Store(error) => return error.why(),
             Self::Net(error) => return error.why(),
+            Self::Dialog(error) => return error.why(),
             Self::UnknownMachine(_) => "it never joined this session, or it was removed",
             Self::UnknownAgent(_) => "no Claude instance on that machine enabled that name",
             Self::UnknownTeam(_) => "it has no members other than the sender",
@@ -163,6 +177,7 @@ impl Diagnostic for EngineError {
         match self {
             Self::Store(error) => return error.fix(),
             Self::Net(error) => return error.fix(),
+            Self::Dialog(error) => return error.fix(),
             Self::UnknownMachine(_) => "run `murmur status` to list machines",
             Self::UnknownAgent(_) => {
                 "run `murmur agents` to list agents; a missing one joins with /murmur in its \

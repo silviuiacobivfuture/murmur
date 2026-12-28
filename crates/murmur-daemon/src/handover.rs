@@ -104,15 +104,19 @@ pub(crate) async fn write(lines: &mut Lines<Stream>, reply: &Reply) -> Result<()
     written.unwrap_or(Err(ClientError::Disconnected))
 }
 
-/// Marks the newest wait of an agent until it ends.
-struct Waiting<'a> {
+/// Marks the newest wait of an agent, or of a hook with a dialog, until it ends.
+pub(crate) struct Waiting<'a> {
     waits: &'a Mutex<HashMap<String, u64>>,
     claude_session: &'a str,
     ticket: u64,
 }
 
 impl<'a> Waiting<'a> {
-    fn begin(waits: &'a Mutex<HashMap<String, u64>>, claude_session: &'a str, ticket: u64) -> Self {
+    pub(crate) fn begin(
+        waits: &'a Mutex<HashMap<String, u64>>,
+        claude_session: &'a str,
+        ticket: u64,
+    ) -> Self {
         lock(waits).insert(claude_session.to_owned(), ticket);
         Self {
             waits,
@@ -121,7 +125,7 @@ impl<'a> Waiting<'a> {
         }
     }
 
-    fn is_newest(&self) -> bool {
+    pub(crate) fn is_newest(&self) -> bool {
         lock(self.waits).get(self.claude_session) == Some(&self.ticket)
     }
 }

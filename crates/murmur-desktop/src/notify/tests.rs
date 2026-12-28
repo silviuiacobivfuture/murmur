@@ -9,6 +9,8 @@ use murmur_proto::{
 use super::*;
 use crate::bar::Bar;
 
+mod dialogs;
+
 /// What the test channels were told, and whether they work.
 #[derive(Default)]
 struct Log {

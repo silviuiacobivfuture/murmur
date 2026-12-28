@@ -51,20 +51,36 @@ pub(crate) async fn wait(input: &Input, context: &Context) -> Output {
     }
 }
 
-/// Waits through restarts of the daemon. `None` means there is nothing more to
-/// wait for: a newer hook took over, or this instance is not enabled.
+/// `None` means there is nothing more to wait for: a newer hook took over, or
+/// this instance is not enabled.
 async fn next_messages(input: &Input, context: &Context) -> Option<Vec<Item>> {
     let request = Request::Wait {
         claude_session: input.session_id.clone(),
     };
+    let again = input.turn(false, false, Some(String::new()));
+    match through_restarts(context, &request, &again).await? {
+        Reply::Items { items } if !items.is_empty() => Some(items),
+        _ => None,
+    }
+}
+
+/// Makes a request that the daemon answers only when something happens, and
+/// makes it again after the daemon restarted. `again` comes before it then, since
+/// a restarted daemon takes every agent for offline. `None` if the daemon is not
+/// there at first, refuses, or keeps ending the connection.
+pub(crate) async fn through_restarts(
+    context: &Context,
+    request: &Request,
+    again: &Request,
+) -> Option<Reply> {
     let mut was_connected = false;
     let mut short_waits = 0;
     let mut pause = FIRST_PAUSE;
     loop {
         let started = Instant::now();
-        match attempt(input, context, &request, &mut was_connected).await {
-            Ok(Reply::Items { items }) if !items.is_empty() => return Some(items),
-            Ok(_) | Err(ClientError::Refused(_)) => return None,
+        match attempt(context, request, again, &mut was_connected).await {
+            Ok(reply) => return Some(reply),
+            Err(ClientError::Refused(_)) => return None,
             Err(_) if !was_connected => return None,
             Err(ClientError::NotRunning) => {}
             Err(_) if started.elapsed() >= SHORT_WAIT => {
@@ -82,17 +98,14 @@ async fn next_messages(input: &Input, context: &Context) -> Option<Vec<Item>> {
 }
 
 async fn attempt(
-    input: &Input,
     context: &Context,
     request: &Request,
+    again: &Request,
     was_connected: &mut bool,
 ) -> Result<Reply, ClientError> {
     let mut client = Client::connect(&context.socket).await?;
     if std::mem::replace(was_connected, true) {
-        // A restarted daemon takes every agent for offline.
-        client
-            .request(&input.turn(false, false, Some(String::new())))
-            .await?;
+        client.request(again).await?;
     }
     client.request(request).await
 }

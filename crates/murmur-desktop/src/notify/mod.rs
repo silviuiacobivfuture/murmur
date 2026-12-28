@@ -2,6 +2,7 @@
 //! cursor badge, system notification, status bar, then the next CLI command.
 
 mod channel;
+mod dialogs;
 mod notice;
 mod pending;
 #[cfg(target_os = "linux")]
@@ -25,6 +26,7 @@ use crate::{DesktopError, text::one_line};
 use channel::NoBadge;
 use channel::{BadgeChannel, Decide, Missed, SystemChannel};
 pub use channel::{Channel, ChannelReport, CursorMode, Decision, OpenWindow, Subject};
+use dialogs::Dialogs;
 pub(crate) use notice::Notice;
 use notice::Titles;
 pub(crate) use pending::Pending;
@@ -59,6 +61,7 @@ pub struct Notifier {
     paused: bool,
     pause_checked: Option<(Instant, bool)>,
     titles: Titles,
+    dialogs: Dialogs,
     /// When each problem was last shown.
     problems: HashMap<String, Instant>,
 }
@@ -90,6 +93,7 @@ impl Notifier {
             paused: false,
             pause_checked: None,
             titles: Titles::default(),
+            dialogs: Dialogs::default(),
             problems: HashMap::new(),
         }
     }
