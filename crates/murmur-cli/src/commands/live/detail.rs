@@ -98,7 +98,7 @@ fn permission(look: &Look, asked: &Permission) -> String {
         "It wants to use {} once. {}\n\n",
         look.paint(Tone::Strong, &clean(&asked.tool)),
         if asked.is_cut {
-            "This is only the start of it:"
+            "This is only a part of it:"
         } else {
             "This is all of it:"
         }

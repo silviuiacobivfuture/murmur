@@ -147,7 +147,7 @@ fn allow(
     let (_, what) = tool(&permission.tool);
     let shown = text::clean(detail);
     let how_much = match is_cut {
-        true => "Only the start of the",
+        true => "Only a part of the",
         false => "The whole",
     };
     let lines = match shown.split('\n').count() {

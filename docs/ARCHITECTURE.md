@@ -379,8 +379,11 @@ mechanism.
   terminal, since it is never cut.
 - A permission is for one use, and denied after 10 minutes, or if murmur does not
   answer. It shows the whole command, the folder and everything else the tool gets,
-  with hidden characters made visible. If that is cut, it is said. Allowing needs
-  the PIN, denying does not. Only Claudes that murmur started ask this way.
+  with hidden characters made visible. The file, address or command comes first. A
+  long field is cut on its own and says so there, so a long text cannot push out where
+  it is written to. Further lines of a value are indented, so they cannot pass for
+  another field. Allowing needs the PIN, denying does not. Only Claudes that murmur
+  started ask this way.
 - Screens show a dialog at once, and notify after 10 seconds. `Status::dialogs` is
   apart from the questions of `ask_human`, since older programs cannot read these.
 - Nothing is kept waiting for Claudes that are not enabled: their hook ends at
