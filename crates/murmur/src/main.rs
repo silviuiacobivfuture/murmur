@@ -26,19 +26,71 @@ use murmur_agent::{Context, InstalledClaude, Output};
 use murmur_cli::{Env, Extra, exit};
 use murmur_core::Diagnostic;
 use murmur_proto::Failure;
+use tokio::runtime::Builder;
 
 /// Every command here ends with an exit code or with something to explain.
 type Outcome = Result<u8, Failure>;
 
-#[tokio::main]
-async fn main() -> ExitCode {
-    show_missed_notices();
+fn main() -> ExitCode {
     // Arguments that are not text belong to no option checked here.
     let arguments: Vec<_> = std::env::args_os()
         .map(|argument| argument.to_string_lossy().into_owned())
         .collect();
+    let started = runtime(&arguments).enable_all().build();
+    let runtime = match started {
+        Ok(runtime) => runtime,
+        Err(error) => {
+            eprintln!("murmur could not start: {error}");
+            return ExitCode::from(exit::FAILED);
+        }
+    };
+    runtime.block_on(async {
+        match for_claude(&arguments) {
+            Some(ForClaude::Hook(event)) => {
+                ExitCode::from(finish(&murmur_agent::run_hook(event, &context()).await))
+            }
+            Some(ForClaude::Mcp) => ExitCode::from(ended(mcp().await)),
+            None => command(&arguments).await,
+        }
+    })
+}
+
+/// What Claude Code runs, at every step of every agent.
+enum ForClaude<'a> {
+    Hook(&'a str),
+    Mcp,
+}
+
+/// These need nothing of the command line, whose preparation takes longer than
+/// all that they do. Anything unusual is left to it.
+fn for_claude(arguments: &[String]) -> Option<ForClaude<'_>> {
+    match arguments {
+        [_, hook, event] if hook == "hook" && !event.starts_with('-') => {
+            Some(ForClaude::Hook(event))
+        }
+        [_, mcp] if mcp == "mcp" => Some(ForClaude::Mcp),
+        _ => None,
+    }
+}
+
+/// Threads take longer to start and end than most commands take to run.
+fn runtime(arguments: &[String]) -> Builder {
+    const LONG: [&str; 3] = ["daemon", "desktop", "ui"];
+    if for_claude(arguments).is_some() {
+        return Builder::new_current_thread();
+    }
+    let mut builder = Builder::new_multi_thread();
+    let command = arguments.get(1).map(String::as_str);
+    if !command.is_some_and(|command| LONG.contains(&command)) {
+        builder.worker_threads(2);
+    }
+    builder
+}
+
+async fn command(arguments: &[String]) -> ExitCode {
+    show_missed_notices();
     let mut env = Env::real();
-    env.more_follows = welcome::wanted(&arguments);
+    env.more_follows = welcome::wanted(arguments);
     let command = arguments.get(1).map(String::as_str);
     if matches!(command, None | Some("doctor" | "setup")) {
         if let Some(claude) = murmur_agent::find_claude() {
@@ -124,7 +176,7 @@ fn extras() -> Vec<Extra> {
         extra(hidden("keys"), hotkeys::listener::run),
         extra(
             command("mcp", "Serve Claude Code over standard input and output"),
-            mcp,
+            |_| mcp(),
         ),
         Extra::new(hidden("hook").arg(words.clone()), |matches| async move {
             let event = arguments(&matches).join(" ");
@@ -147,13 +199,20 @@ where
 {
     Extra::new(command, |matches| async move {
         let notify = matches!(matches.try_get_one::<bool>("notify"), Ok(Some(true)));
-        run(matches).await.unwrap_or_else(|failure| {
-            Env::real().warn(&failure);
-            if notify {
-                companion::show_problem(failure);
-            }
-            exit::FAILED
-        })
+        let outcome = run(matches).await;
+        let problem = outcome.as_ref().err().filter(|_| notify).cloned();
+        let code = ended(outcome);
+        if let Some(failure) = problem {
+            companion::show_problem(failure);
+        }
+        code
+    })
+}
+
+fn ended(outcome: Outcome) -> u8 {
+    outcome.unwrap_or_else(|failure| {
+        Env::real().warn(&failure);
+        exit::FAILED
     })
 }
 
@@ -177,7 +236,7 @@ fn finish(output: &Output) -> u8 {
     output.code
 }
 
-async fn mcp(_: ArgMatches) -> Outcome {
+async fn mcp() -> Outcome {
     let served = murmur_agent::serve_mcp(context()).await;
     served.map(|()| exit::OK).map_err(|error| error.failure())
 }
