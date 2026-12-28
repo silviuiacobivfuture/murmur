@@ -158,9 +158,10 @@ fn a_permission_shows_everything_or_warns_before_the_button() {
     shows(&stage, &["Enter your PIN"]);
     stage.write("4711");
     stage.key(Key::Enter);
+    // It is unlocked first and asked again then, which can take a moment.
+    stage.wait_for("Allowed it for Frontend: settings page");
     let allowed = DialogReply::Allow(true);
     assert!(matches!(last(&stage), Some(Request::AnswerDialog { reply, .. }) if reply == allowed));
-    shows(&stage, &["Allowed it for Frontend: settings page"]);
 }
 
 #[test]
