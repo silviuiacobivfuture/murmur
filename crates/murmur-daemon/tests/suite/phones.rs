@@ -24,6 +24,7 @@ async fn a_phone_gets_into_the_stand_in_and_back_without_a_new_code() {
     let [mut a, b] = with_page().await;
     let first = Browser::pair(&a, PIXEL).await;
     b.until("both know the phone", has(PIXEL)).await;
+    first.until_pass_for("beta").await;
     let passes = first.passes(&[]).await;
     let [pass] = passes.as_slice() else {
         panic!("one for each other machine: {passes:?}");
@@ -114,8 +115,8 @@ async fn a_removed_phone_is_out_everywhere() {
     let [mut a, b] = with_page().await;
     let first = Browser::pair(&a, PIXEL).await;
     let other = Browser::pair(&a, "tab").await;
-    let pass = first.passes(&[]).await.remove(0);
-    let theirs = other.passes(&[]).await.remove(0);
+    let pass = first.until_pass_for("beta").await;
+    let theirs = other.until_pass_for("beta").await;
     b.until("both are known", |s| s.phones.len() == 2).await;
     arrived().await;
     a.stop().await;
@@ -260,10 +261,11 @@ async fn only_a_phone_gets_passes_and_only_for_itself() {
     assert_eq!(known.post("/api/passes", id).await.0, 400);
     // Not without end, since each one stays in the log.
     let mut given = 0;
+    known.until_pass_for("beta").await;
     for _ in 0..12 {
         given += known.passes(&[]).await.len();
     }
-    assert_eq!(given, 8);
+    assert_eq!(given, 7);
 }
 
 /// The machines of a guest are never places for the phone of somebody else.
@@ -275,6 +277,7 @@ async fn a_guest_machine_gets_no_phone_and_gives_no_pass() {
     b.until("the page is known", |s| s.roles.page_url.is_some())
         .await;
     let phone = Browser::pair(&a, PIXEL).await;
+    phone.until_pass_for("beta").await;
     let passes = phone.passes(&[]).await;
     let names: Vec<_> = passes.iter().map(|pass| pass.machine.as_str()).collect();
     assert_eq!(names, ["beta"]);

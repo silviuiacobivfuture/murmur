@@ -218,6 +218,8 @@ async fn two_sessions_have_one_page() {
     assert_eq!(b.status().await.web, None);
     a.stop().await;
     page_of(&b).await;
+    // Screens learn it a moment after the page is there.
+    b.until("it stands in", |s| main(s).2.is_some()).await;
     let status = seen(&mut office).await;
     let main = status.roles.main.unwrap();
     assert_eq!(main.standing_in.unwrap().as_str(), "beta");
