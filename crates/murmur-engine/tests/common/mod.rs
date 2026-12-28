@@ -1,8 +1,11 @@
 //! Two or three engines that exchange their logs directly.
 #![allow(dead_code)]
 
+pub mod forged;
 pub mod memory;
 pub mod office;
+pub mod roles;
+pub mod talk;
 
 use std::path::Path;
 

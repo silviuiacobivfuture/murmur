@@ -5,6 +5,7 @@ mod clock;
 mod error;
 mod policy;
 mod popups;
+pub mod quote;
 mod sync;
 mod text;
 

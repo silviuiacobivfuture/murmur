@@ -63,6 +63,11 @@ pub const ENTRIES: &[Explanation] = &[
         ],
     ),
     entry(
+        "phone.removed",
+        "This phone was removed, on this or another of your machines. That cannot be undone.",
+        &["Run `murmur web pair` on a computer and scan the new code."],
+    ),
+    entry(
         "role.denied",
         "A request to move a role was refused, so everything stayed as it was.",
         &["Ask again if that was a mistake."],
