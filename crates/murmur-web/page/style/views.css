@@ -3,6 +3,7 @@
 .columns { display: flex; align-items: flex-start; gap: 16px; }
 .columns > div { flex: 1 1 0; display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 .machine { gap: 0; padding-bottom: 8px; }
+.machine > .line { min-height: 32px; }
 .machine .facts { margin: 2px 0 12px; }
 .machine > .note { margin: 12px 0 8px; }
 /* Their height is known, so the browser need not look into those out of sight. */

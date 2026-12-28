@@ -18,7 +18,7 @@
 
 /* A button, and beside it what follows. */
 .outcomes, .begin { display: flex; flex-direction: column; gap: 10px; }
-.outcome { display: grid; grid-template-columns: 220px minmax(0, 1fr); align-items: center; gap: 4px 16px; }
+.outcome { display: grid; grid-template-columns: 244px minmax(0, 1fr); align-items: center; gap: 4px 16px; }
 .outcome > .button { width: 100%; }
 .outcome > .note { font-size: 13px; }
 .begin { padding-top: 16px; border-top: 1px solid var(--edge); }
