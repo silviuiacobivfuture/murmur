@@ -111,6 +111,16 @@ pub(crate) async fn open(
 ) -> Result<(), ClientError> {
     let mut changes = hub.changes.subscribe();
     let waiting = Waiting::begin(&house.dialogs.hooks, &key, hub.next_id());
+    // Questions wait for as long as Claude does.
+    let limit = matches!(ask, Ask::Permission(_)).then_some(house.timing.permission);
+    let expires = async {
+        match limit {
+            Some(limit) => tokio::time::sleep(limit).await,
+            None => std::future::pending().await,
+        }
+    };
+    tokio::pin!(expires);
+    let mut is_expired = false;
     let dialog = match begin(hub, claude_session, &key, ask) {
         Ok(dialog) => dialog,
         Err(error) => return write(lines, &Reply::Failed(Failure::from(&error))).await,
@@ -128,6 +138,12 @@ pub(crate) async fn open(
         }
         tokio::select! {
             _ = changes.changed() => {}
+            () = &mut expires, if !is_expired => {
+                is_expired = true;
+                if let Err(error) = expire(hub, dialog) {
+                    return write(lines, &Reply::Failed(Failure::from(&error))).await;
+                }
+            }
             // The hook ended, or the Claude it belongs to did.
             _ = lines.read::<Request>() => {
                 if waiting.is_newest() && let Err(error) = close(hub, dialog, Closed::Cancelled) {
@@ -192,6 +208,16 @@ fn progress(
             (None, None) => return Ok(None),
         }
     }
+}
+
+/// Nobody allowed it in time. An answer that arrived just now still counts.
+fn expire(hub: &Hub, dialog: EntryId) -> Result<(), DaemonError> {
+    hub.update(|engine| match engine.dialog_reply(dialog) {
+        Some(_) => Ok(()),
+        None => engine.close_dialog(dialog, Closed::Expired, now()),
+    })?;
+    hub.tell(Activity::HistoryChanged);
+    Ok(())
 }
 
 fn close(hub: &Hub, dialog: EntryId, how: Closed) -> Result<(), DaemonError> {
@@ -305,6 +331,9 @@ pub(crate) fn end_with(hub: &Hub, request: &Request) {
 
 /// The Human's answer to a dialog on any machine of theirs.
 pub(crate) fn answer(hub: &Hub, dialog: EntryId, reply: DialogReply) -> Result<(), DaemonError> {
+    if reply == DialogReply::Allow(true) {
+        permission::may_allow(hub)?;
+    }
     hub.update(|engine| engine.answer_dialog(dialog, reply, now()))?;
     hub.tell(Activity::HistoryChanged);
     Ok(())

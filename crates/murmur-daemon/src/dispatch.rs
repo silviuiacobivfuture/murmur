@@ -25,8 +25,11 @@ pub(crate) async fn handle(
         }
         Request::WaitForOrchestrator => start::wait(hub)?,
         Request::AllowStart { allowed } => start::allow(house, allowed)?,
-        Request::Handover { claude_session } => {
-            let text = start::handover(hub, &claude_session)?;
+        Request::Handover {
+            claude_session,
+            key,
+        } => {
+            let text = start::handover(house, &claude_session, &key)?;
             return Ok(Reply::Handover { text });
         }
         // With the codes, whoever asks could get into every page.

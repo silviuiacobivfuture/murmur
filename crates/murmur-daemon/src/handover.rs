@@ -13,6 +13,7 @@ use tokio::time::timeout;
 use crate::{
     DaemonError,
     hub::{Hub, lock, now},
+    start,
 };
 
 /// A client that stays connected and silent for this long has its messages.
@@ -171,7 +172,9 @@ pub(crate) async fn wait(
             _ = changes.changed() => {}
             // The waiting hook ended, which means its Claude instance did.
             _ = lines.read::<Request>() => {
-                if waiting.is_newest() {
+                // Claude Code puts one without a terminal to sleep, which is not
+                // the end of it.
+                if waiting.is_newest() && !start::hook_ended(hub, &claude_session) {
                     let _ = hub.update(|engine| engine.agent_offline(&claude_session, now()));
                 }
                 return Err(ClientError::Disconnected);
