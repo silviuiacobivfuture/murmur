@@ -81,8 +81,10 @@ fn phone(status: &Status, node: &Node, look: &Look) -> Check {
         "web.not_reached",
         format!("{name} is online, but has not reached the page since it was turned on"),
         format!(
-            "open the page's address on it. If it does not load, allow TCP port {port} in this \
-             machine's firewall and in your tailnet's access rules"
+            "open the page's address on it. If it does not load, switch Tailscale off and on \
+             again on the phone. If that does not help, log out of Tailscale there and in again: \
+             an old login can look connected and reach nothing. Then allow TCP port {port} in \
+             this machine's firewall and in your tailnet's access rules"
         ),
     );
     // Perhaps nobody has tried yet.

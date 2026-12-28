@@ -52,6 +52,7 @@ async fn the_reason_a_phone_cannot_connect_is_named() {
             "pixel is in your tailnet, but offline",
         ),
         (phone(true, 1), page_on(), "has not reached the page"),
+        (phone(true, 1), page_on(), "log out of Tailscale there"),
         (phone(true, 1), reached, "pixel reached the page 2m ago"),
     ] {
         let mut world = world(&peers);

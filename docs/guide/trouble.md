@@ -85,8 +85,12 @@ murmur web
 
 It says whether the page is on, whether your phone is online in your tailnet, and
 whether it ever reached the page, with what to do in each case. If the phone is online
-and still cannot reach it, switch Tailscale off and on again, first on the phone, then
-on the machine.
+and still cannot reach it:
+
+1. Switch Tailscale off and on again, first on the phone, then on the machine.
+2. Log out of Tailscale on the phone and in again, with the same user and server. An old
+   login can look connected and reach nothing.
+3. Let the phone through the machine's firewall. `murmur web` says which port.
 
 If the machine that served it is off, wait 2 minutes until another one stands in. Then
 `murmur main` says on any machine which one it is, and its address.

@@ -337,6 +337,8 @@ pub(super) const ENTRIES: &[Explanation] = &[
         "The phone is connected to the tailnet, but nothing from it has arrived at the web page since the page was turned on.",
         &[
             "Open the address shown by `murmur web` on the phone.",
+            "Switch Tailscale off and on again on the phone.",
+            "Log out of Tailscale on the phone and in again, with the same user and server. An old login can look connected and reach nothing.",
             "Allow the port in that address in this machine's firewall, for example with `sudo ufw allow in on tailscale0`.",
             "If your tailnet has its own access rules, let the phone reach this machine.",
         ],
