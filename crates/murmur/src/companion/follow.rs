@@ -146,6 +146,7 @@ async fn newest(client: &mut Client) -> Result<Vec<Item>, ClientError> {
     let request = Request::History {
         before: None,
         limit: 20,
+        with: None,
     };
     match client.request(&request).await {
         Ok(Reply::Items { items }) => Ok(items),

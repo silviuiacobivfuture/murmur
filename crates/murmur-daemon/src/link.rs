@@ -161,7 +161,7 @@ async fn serve(hub: &Arc<Hub>, peer: &Peer) -> Result<(), DaemonError> {
     tokio::select! {
         result = send_changes(hub, peer, &known, send, protocol) => result,
         result = receive_changes(hub, peer, &known, receive) => result,
-        result = answer_files(hub, peer) => result,
+        result = answer_files(hub, peer, protocol) => result,
         // Ends the connection even if the other machine stops reading.
         () = async { removed(hub, peer).await; sleep(GOODBYE).await } => Ok(()),
         () = outgrown(hub, protocol) => Err(NetError::Outdated { here: false }.into()),
@@ -195,6 +195,8 @@ async fn greet(
             if let Some(link) = lock(&hub.links).get_mut(&peer.id) {
                 link.protocol = Some(protocol);
             }
+            // For those who wait in `protocol`.
+            hub.changes.send_modify(|count| *count += 1);
             Ok((send, receive, protocol, known))
         }
         Err(outdated) => {
@@ -202,6 +204,25 @@ async fn greet(
             Err(NetError::Outdated { here }.into())
         }
     }
+}
+
+/// What this machine and the other one agreed on. Waits for it if the connection
+/// has only just begun.
+pub(crate) async fn protocol(hub: &Hub, peer: &Peer) -> Result<u16, DaemonError> {
+    let mut changes = hub.changes.subscribe();
+    let agreed = async {
+        loop {
+            changes.borrow_and_update();
+            let found = lock(&hub.links).get(&peer.id).map(|link| link.protocol);
+            match found {
+                Some(Some(protocol)) => return Some(protocol),
+                Some(None) if changes.changed().await.is_ok() => {}
+                _ => return None,
+            }
+        }
+    };
+    let agreed = timeout(GREETING_TIMEOUT, agreed).await.ok().flatten();
+    agreed.ok_or_else(|| NetError::Unreachable.into())
 }
 
 /// Whether the other machine is too old for a session with invited Humans. It
@@ -233,9 +254,9 @@ async fn removed(hub: &Hub, peer: &Peer) {
 }
 
 /// Serves files only for as long as the other machine is trusted.
-async fn answer_files(hub: &Arc<Hub>, peer: &Peer) -> Result<(), DaemonError> {
+async fn answer_files(hub: &Arc<Hub>, peer: &Peer, protocol: u16) -> Result<(), DaemonError> {
     tokio::select! {
-        result = files::answer_requests(hub, peer) => result,
+        result = files::answer_requests(hub, peer, protocol) => result,
         () = removed(hub, peer) => std::future::pending().await,
     }
 }

@@ -1,5 +1,7 @@
 //! How log entries look, wherever they are listed.
 
+mod roles;
+
 use std::collections::HashMap;
 
 use murmur_core::MachineId;
@@ -161,11 +163,25 @@ pub fn summary(names: &Names, item: &Item) -> String {
             match order {
                 Order::Update => format!("{who} asked {machine} to update murmur"),
                 Order::Restart(agent) => format!("{who} asked to restart {agent}@{machine}"),
+                Order::Start { .. } => {
+                    format!("{who} asked {machine} to start an orchestrator")
+                }
             }
         }
         Event::AgentDismissed { machine, agent } => {
             format!("{who} removed {agent}@{}", names.get(*machine))
         }
+        Event::Main { .. }
+        | Event::SessionHome { .. }
+        | Event::RoleAsked { .. }
+        | Event::RoleAnswered { .. }
+        | Event::RoleClosed { .. }
+        | Event::OrchestratorWait { .. }
+        | Event::Phone { .. }
+        | Event::PhonePass { .. }
+        | Event::Dialog(_)
+        | Event::DialogAnswer { .. }
+        | Event::DialogClosed { .. } => roles::summary(names, item),
     }
 }
 

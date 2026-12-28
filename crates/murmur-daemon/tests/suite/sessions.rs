@@ -37,6 +37,7 @@ async fn texts(client: &mut Client) -> Vec<String> {
     let history = Request::History {
         before: None,
         limit: 100,
+        with: None,
     };
     let items = items(client.request(&history).await.unwrap());
     let text = |event| match event {

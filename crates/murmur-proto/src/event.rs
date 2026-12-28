@@ -4,7 +4,7 @@
 use murmur_core::{Address, Label, MachineId, Policy};
 use serde::{Deserialize, Serialize};
 
-use crate::NetId;
+use crate::{Closed, Dialog, DialogReply, NetId, PhoneId, Role, RoleEnd};
 
 /// After this many messages between agents without a Human, one must approve.
 pub const MAX_HOPS: u8 = 16;
@@ -115,6 +115,16 @@ pub enum Order {
     Update,
     /// Start an agent's Claude again, in the same conversation.
     Restart(Label),
+    /// Start a Claude that takes over as orchestrator. It carries no command and
+    /// no text, and the machine must allow it.
+    Start {
+        /// One where an agent of this session worked before. `None` is murmur's
+        /// own empty folder.
+        folder: Option<String>,
+        /// The choice of orchestrator that it replaces. If there is a later one,
+        /// nothing is started.
+        replaces: Option<EntryId>,
+    },
 }
 
 /// Where a message is on its way to the agent.
@@ -239,4 +249,136 @@ pub enum Event {
         human: Option<HumanId>,
         name: Label,
     },
+    /// Machines with murmur 0.2.1 keep and pass on this and everything below,
+    /// without effect. None of it is for other Humans.
+    ///
+    /// Which machine serves the page. The latest choice of each Human wins.
+    Main {
+        /// `false`: no machine serves one.
+        page: bool,
+        main: MachineId,
+        /// Who stands in, first choice first. All others follow by key.
+        order: Vec<MachineId>,
+    },
+    /// The machine that is the home of this session. The latest choice wins.
+    SessionHome {
+        machine: MachineId,
+    },
+    /// Wants to move a role. Nothing moves before the Human accepted it on both
+    /// sides.
+    RoleAsked {
+        role: Role,
+        /// Who had it then, or stood in.
+        holder: MachineId,
+        to: MachineId,
+    },
+    /// By the holder or the receiver, for its own side. A refusal by either ends
+    /// the request.
+    RoleAnswered {
+        request: EntryId,
+        allow: bool,
+        /// Given on the page or a phone, so it counts for both sides. The holder
+        /// believes this only from the machine that serves the page.
+        page: bool,
+    },
+    /// By the holder, or by the machine that asked if it withdraws.
+    RoleClosed {
+        request: EntryId,
+        how: RoleEnd,
+    },
+    /// The Human wants to wait until the orchestrator of this choice is back.
+    OrchestratorWait {
+        chosen: EntryId,
+    },
+    /// A paired phone. `None` removes it for good, whatever else arrives.
+    Phone {
+        phone: PhoneId,
+        name: Option<Label>,
+    },
+    /// Lets a phone in once, on one machine.
+    PhonePass {
+        phone: PhoneId,
+        machine: MachineId,
+        /// Of the code, which only the phone has.
+        hash: [u8; 32],
+        /// It pairs a new phone, and is valid for 5 minutes after it arrived.
+        pairs: bool,
+    },
+    Dialog(Dialog),
+    /// The machine that asked uses the first valid one.
+    DialogAnswer {
+        dialog: EntryId,
+        reply: DialogReply,
+    },
+    /// By the machine that asked.
+    DialogClosed {
+        dialog: EntryId,
+        how: Closed,
+    },
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{Ask, encode};
+
+    /// Another order would make machines take one kind of entry for another.
+    #[test]
+    fn the_newest_kinds_keep_their_numbers() {
+        let machine = MachineId([1; 32]);
+        let id = EntryId {
+            author: machine,
+            sequence: 1,
+        };
+        let phone = PhoneId([2; 16]);
+        let new = [
+            Event::Main {
+                page: true,
+                main: machine,
+                order: vec![],
+            },
+            Event::SessionHome { machine },
+            Event::RoleAsked {
+                role: Role::Home,
+                holder: machine,
+                to: machine,
+            },
+            Event::RoleAnswered {
+                request: id,
+                allow: true,
+                page: false,
+            },
+            Event::RoleClosed {
+                request: id,
+                how: RoleEnd::Done,
+            },
+            Event::OrchestratorWait { chosen: id },
+            Event::Phone { phone, name: None },
+            Event::PhonePass {
+                phone,
+                machine,
+                hash: [3; 32],
+                pairs: false,
+            },
+            Event::Dialog(Dialog {
+                from: "api".parse().unwrap(),
+                ask: Ask::Questions(vec![]),
+            }),
+            Event::DialogAnswer {
+                dialog: id,
+                reply: DialogReply::Allow(false),
+            },
+            Event::DialogClosed {
+                dialog: id,
+                how: Closed::Terminal,
+            },
+        ];
+        let kinds: Vec<_> = new.iter().map(|event| encode(event).unwrap()[0]).collect();
+        assert_eq!(kinds, (20..31).collect::<Vec<u8>>());
+        let start = Order::Start {
+            folder: None,
+            replaces: None,
+        };
+        assert_eq!(encode(&start).unwrap(), [2, 0, 0]);
+    }
 }

@@ -17,8 +17,8 @@ use std::{
 use murmur_client::{Lines, Listener, Stream};
 use murmur_core::{Address, PolicySource, Resolved};
 use murmur_proto::{
-    Activity, Delivery, EntryId, Failure, Limits, Reply, Request, Scope, Secret, Sent, Status,
-    Storage,
+    Activity, BlockText, Delivery, EntryId, Failure, Limits, Reply, Request, Scope, Secret, Sent,
+    Status, Storage, WorkPage,
 };
 use murmur_web::{Config, Phone, PhoneStore, Phones, Server};
 use tokio::{sync::broadcast, task::JoinHandle};
@@ -153,7 +153,11 @@ fn take(world: &mut World, files: &[PathBuf]) -> Option<Reply> {
 fn answer(request: &Request, world: &mut World) -> Reply {
     match request {
         Request::Status => return Reply::Status(world.status.clone()),
-        Request::History { before, limit } => {
+        Request::History {
+            before,
+            limit,
+            with: None,
+        } => {
             let items = world.history.iter();
             let older = items.filter(|item| before.is_none_or(|before| item.timestamp < before));
             return Reply::Items {
@@ -298,6 +302,23 @@ fn answer(request: &Request, world: &mut World) -> Reply {
         | Request::CancelInvitation { .. }
         | Request::NameHuman { .. }
         | Request::RemoveHuman { .. } => return people::answer(request, status),
+        Request::Inbox => {
+            return Reply::Inbox {
+                items: Vec::new(),
+                more: false,
+            };
+        }
+        Request::Work(_) => return Reply::Work(WorkPage::default()),
+        Request::Block(_) => return Reply::Block(BlockText::default()),
+        Request::AskRole { .. }
+        | Request::AnswerRole { .. }
+        | Request::CancelRole { .. }
+        | Request::SetMainOrder { .. }
+        | Request::StartOrchestrator { .. }
+        | Request::WaitForOrchestrator
+        | Request::AllowStart { .. }
+        | Request::AnswerDialog { .. }
+        | Request::MarkRead { .. } => {}
         other => panic!("the page must never ask for {other:?}"),
     }
     Reply::Done

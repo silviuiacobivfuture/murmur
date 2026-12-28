@@ -386,6 +386,7 @@ async fn history(target: &Target, before: Option<Timestamp>) -> Result<Vec<Item>
     let ask = Request::History {
         before,
         limit: PAGE,
+        with: None,
     };
     match target.send(&ask).await? {
         Reply::Items { items } => Ok(items),

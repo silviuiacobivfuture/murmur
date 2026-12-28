@@ -172,7 +172,13 @@ async fn two_addresses_of_one_machine_do_not_cause_endless_searching() {
 
 async fn has_clip(machine: &Machine, wanted: &str) -> bool {
     let (before, limit) = (None, 5);
-    let history = machine.ask(Request::History { before, limit }).await;
+    let history = machine
+        .ask(Request::History {
+            before,
+            limit,
+            with: None,
+        })
+        .await;
     let is_wanted = |item: &Item| matches!(&item.event, Event::ClipText(text) if text == wanted);
     items(history.unwrap()).iter().any(is_wanted)
 }

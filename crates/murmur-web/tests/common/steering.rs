@@ -42,6 +42,7 @@ pub fn steering(status: &mut Status) {
         subagents: BTreeMap::new(),
         restartable: Vec::new(),
         policy: None,
+        ..Facts::default()
     };
     let mut own = facts(Some(Update::Current));
     let running = vec![one("1", "Explore"), one("2", "Explore"), one("3", "Plan")];

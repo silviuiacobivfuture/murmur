@@ -156,7 +156,11 @@ impl State {
     fn answer(&mut self, request: &Request, unlocked: &mut bool) -> Reply {
         match request {
             Request::Status => return Reply::Status(self.status.clone()),
-            Request::History { before, limit } => {
+            Request::History {
+                before,
+                limit,
+                with: None,
+            } => {
                 let older = |item: &&Item| before.is_none_or(|time| item.timestamp < time);
                 let items = self.history.iter().filter(older);
                 return Reply::Items {

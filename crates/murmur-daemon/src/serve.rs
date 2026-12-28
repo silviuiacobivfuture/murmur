@@ -11,7 +11,7 @@ use tokio::{
 };
 
 use crate::{
-    DaemonError, Network,
+    DaemonError, Network, Timing,
     clients::{Visitor, attend},
     fleet::Updater,
     host,
@@ -42,6 +42,7 @@ pub struct Config {
     pub network: Network,
     /// `None` where updates cannot be installed.
     pub updater: Option<Updater>,
+    pub timing: Timing,
 }
 
 /// Runs the daemon until `shutdown` completes. Needs a multi-threaded runtime.

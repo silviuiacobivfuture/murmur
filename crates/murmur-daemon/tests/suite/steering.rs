@@ -75,6 +75,7 @@ async fn agents_work_together_on_a_task_that_allows_it() {
         let newest = || Request::History {
             before: None,
             limit: 20,
+            with: None,
         };
         let is_done = |item: &Item| item.id == task && item.state == Some(Delivery::Delivered);
         while !items(a.ask(newest()).await.unwrap()).iter().any(is_done) {

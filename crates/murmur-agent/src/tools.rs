@@ -247,7 +247,13 @@ impl Caller<'_> {
             .map(|at| ids::parse_position(&at))
             .transpose()?;
         let me = self.identify().await?;
-        let items = self.items(&Request::History { before, limit }).await?;
+        let items = self
+            .items(&Request::History {
+                before,
+                limit,
+                with: None,
+            })
+            .await?;
         Ok(history::page(&items, limit, &me))
     }
 
@@ -280,6 +286,7 @@ impl Caller<'_> {
         let request = Request::History {
             before: None,
             limit: HASH_SEARCH,
+            with: None,
         };
         let items = self.items(&request).await?;
         let mut found: Vec<_> = items

@@ -104,7 +104,13 @@ impl Use {
             };
             b.ask(turn).await.unwrap();
             let (before, limit) = (None, 50);
-            a.ask(Request::History { before, limit }).await.unwrap();
+            a.ask(Request::History {
+                before,
+                limit,
+                with: None,
+            })
+            .await
+            .unwrap();
         }
         b.stop().await;
         // Here a machine gets a new address each time. Nobody dials the old ones.

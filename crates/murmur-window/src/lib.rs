@@ -31,6 +31,7 @@ mod target;
 mod text;
 mod theme;
 mod threads;
+mod view;
 mod views;
 mod window;
 

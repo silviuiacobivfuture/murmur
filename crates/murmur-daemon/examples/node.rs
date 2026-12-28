@@ -17,6 +17,7 @@ async fn main() {
         folder: folder.join("data"),
         network: Network::tailnet(PORT),
         updater: None,
+        timing: murmur_daemon::Timing::default(),
     };
     let input_closed = async {
         let mut byte = [0];

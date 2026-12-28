@@ -12,7 +12,7 @@ use crate::common::{
 };
 use murmur_net::Peer;
 use murmur_proto::{
-    Attachment, Event, FileAnswer, FileRequest, PeerMessage, Reply, Request, encode,
+    Attachment, Event, FileAnswer, FileRequest, PeerAsk, PeerMessage, Reply, Request, encode,
 };
 use quinn::{RecvStream, SendStream};
 use tokio::{
@@ -35,6 +35,7 @@ async fn copy(machine: &Machine, name: &str, contents: &[u8]) -> Attachment {
     let history = Request::History {
         before: None,
         limit: 1,
+        with: None,
     };
     let newest = items(machine.ask(history).await.unwrap()).remove(0);
     match newest.event {
@@ -150,7 +151,7 @@ async fn ask_without_reading(peer: &Peer, file: &Attachment, times: usize) -> Jo
             hash: file.hash,
             offset: 0,
         };
-        say(&mut send, &request).await;
+        say(&mut send, &PeerAsk::File(request)).await;
         answers.spawn(async move {
             let answer = hear::<FileAnswer>(&mut receive).await;
             let follows = matches!(answer, Ok(FileAnswer::Follows));

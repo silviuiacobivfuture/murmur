@@ -1,6 +1,6 @@
 //! Messages and clips, a page at a time, and single ones in full.
 
-use murmur_core::{MachineId, Timestamp};
+use murmur_core::{Address, MachineId, Timestamp};
 use murmur_proto::{EntryId, Event, Item, Reply, Request};
 use serde::Serialize;
 
@@ -28,9 +28,9 @@ struct Shown {
 }
 
 pub(crate) async fn page(daemon: &Daemon, query: Option<&str>) -> Result<Response, WebError> {
-    let (before, limit) = position(query.unwrap_or_default())?;
+    let (before, limit, with) = position(query.unwrap_or_default())?;
     json(
-        &ask(daemon, before, limit)
+        &ask(daemon, before, limit, with)
             .await?
             .map(shorten)
             .collect::<Vec<_>>(),
@@ -45,7 +45,7 @@ pub(crate) async fn whole(daemon: &Daemon, query: Option<&str>) -> Result<Respon
         millis: at.millis,
         counter: at.counter.checked_add(1).ok_or_else(bad)?,
     };
-    let mut items = ask(daemon, Some(after), SAME_TIME).await?;
+    let mut items = ask(daemon, Some(after), SAME_TIME, None).await?;
     json(
         &items
             .find(|item| item.id == id)
@@ -57,8 +57,16 @@ async fn ask(
     daemon: &Daemon,
     before: Option<Timestamp>,
     limit: u16,
+    with: Option<Address>,
 ) -> Result<std::vec::IntoIter<Item>, WebError> {
-    match daemon.ask(&Request::History { before, limit }).await? {
+    match daemon
+        .ask(&Request::History {
+            before,
+            limit,
+            with,
+        })
+        .await?
+    {
         Reply::Items { items } => Ok(items.into_iter()),
         _ => Err(unexpected()),
     }
@@ -77,17 +85,18 @@ fn time(value: &str) -> Option<Timestamp> {
     })
 }
 
-/// Reads `limit=50&before=<time>`.
-fn position(query: &str) -> Result<(Option<Timestamp>, u16), WebError> {
-    let (mut before, mut limit) = (None, MAX_PAGE);
+/// Reads `limit=50&before=<time>&with=<agent>`.
+fn position(query: &str) -> Result<(Option<Timestamp>, u16, Option<Address>), WebError> {
+    let (mut before, mut limit, mut with) = (None, MAX_PAGE, None);
     for pair in query.split('&').filter(|pair| !pair.is_empty()) {
         match pair.split_once('=').ok_or_else(bad)? {
             ("limit", value) => limit = value.parse::<u16>().map_err(|_| bad())?,
             ("before", value) => before = Some(time(value).ok_or_else(bad)?),
+            ("with", value) => with = Some(value.parse().map_err(|_| bad())?),
             _ => return Err(bad()),
         }
     }
-    Ok((before, limit.clamp(1, MAX_PAGE)))
+    Ok((before, limit.clamp(1, MAX_PAGE), with))
 }
 
 /// Reads `id=<author>.<sequence>&at=<time>`.
@@ -127,9 +136,11 @@ mod tests {
             millis: 12,
             counter: 3,
         });
-        assert_eq!(position("before=12.3&limit=20"), Ok((before, 20)));
-        assert_eq!(position("limit=9999"), Ok((None, MAX_PAGE)));
-        assert_eq!(position(""), Ok((None, MAX_PAGE)));
+        assert_eq!(position("before=12.3&limit=20"), Ok((before, 20, None)));
+        let with = Some("one@alpha".parse().unwrap());
+        assert_eq!(position("with=one@alpha"), Ok((None, MAX_PAGE, with)));
+        assert_eq!(position("limit=9999"), Ok((None, MAX_PAGE, None)));
+        assert_eq!(position(""), Ok((None, MAX_PAGE, None)));
         for bad in ["before=12", "limit=-1", "x=1", "before"] {
             assert!(position(bad).is_err(), "{bad}");
         }

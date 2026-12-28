@@ -14,6 +14,7 @@
 //! - `visits`: which devices got here, for those that cannot connect.
 //! - `hub`, `hubs`: one subscription to each session, shared by all open pages.
 //! - `people`: other Humans in a session.
+//! - `roles`: roles, dialogs, the inbox, and what agents did.
 //! - `unlocked`: for which phone and session the PIN was given.
 
 mod api;
@@ -33,6 +34,7 @@ mod people;
 mod phones;
 mod pictures;
 mod respond;
+mod roles;
 mod routes;
 mod server;
 mod squeeze;

@@ -7,12 +7,15 @@ use murmur_proto::{EntryId, Event, decode};
 
 use crate::{
     Engine, EngineError,
+    dialogs::Dialogs,
     history::{Bucket, History, Weight},
     log::id_of,
     members::Members,
     messages::Messages,
     nets::Nets,
     people::Names,
+    phones::Phones,
+    roles::Roles,
     teams::Teams,
 };
 
@@ -77,6 +80,13 @@ impl Engine {
             Event::Question(question) => {
                 let bucket = self.bucket_for(id.author, &question.from);
                 self.history.add(id, weight, bucket, None, &[]);
+            }
+            Event::Dialog(dialog) => {
+                let bucket = self.bucket_for(id.author, &dialog.from);
+                self.history.add(id, weight, bucket, None, &[]);
+            }
+            Event::DialogAnswer { dialog, .. } | Event::DialogClosed { dialog, .. } => {
+                self.history.add_about(*dialog, id, weight);
             }
             Event::Progress { message, .. }
             | Event::Decision { message, .. }
@@ -212,6 +222,23 @@ impl Engine {
                     self.nets.learn(moment, event);
                 }
             }
+            Event::Main { .. }
+            | Event::SessionHome { .. }
+            | Event::RoleAsked { .. }
+            | Event::RoleAnswered { .. }
+            | Event::RoleClosed { .. }
+            | Event::OrchestratorWait { .. } => {
+                let is_own = self.is_own_word(id.author);
+                self.roles.learn(moment, event, is_own, received);
+            }
+            Event::Phone { .. } | Event::PhonePass { .. } => {
+                let is_own = self.is_own_word(id.author);
+                self.phones.learn(moment, event, is_own, received);
+            }
+            Event::Dialog(_) | Event::DialogAnswer { .. } | Event::DialogClosed { .. } => {
+                let is_own = self.is_own_word(id.author);
+                self.dialogs.learn(id, moment, event, is_own);
+            }
             Event::ClipText(_)
             | Event::ClipFiles(_)
             | Event::Answer(_)
@@ -228,6 +255,13 @@ impl Engine {
     fn may_shape(&mut self, author: MachineId, machine: MachineId) -> bool {
         self.note_unsure(machine);
         self.members.is_owners(author) || self.members.same_human(author, machine)
+    }
+
+    /// Whether the Human of this machine is behind an entry by `author`.
+    fn is_own_word(&mut self, author: MachineId) -> bool {
+        self.note_unsure(author);
+        self.note_unsure(self.id());
+        self.is_same_human(author)
     }
 
     /// Notes that an entry was judged without knowing whose machine it is about.
@@ -283,6 +317,9 @@ impl Engine {
         self.names = Names::default();
         self.unsure.clear();
         self.orchestrator = None;
+        self.roles = Roles::default();
+        self.phones = Phones::default();
+        self.dialogs = Dialogs::default();
         self.messages = Messages::reading();
         self.history = History::default();
         self.read = Some(VersionVector::default());

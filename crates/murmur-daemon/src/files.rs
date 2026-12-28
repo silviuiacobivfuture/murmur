@@ -1,6 +1,7 @@
 //! Moves attachments between machines, and deletes what is not needed.
 
 mod progress;
+mod serve;
 
 use std::{
     collections::HashSet,
@@ -11,18 +12,22 @@ use std::{
 };
 
 use murmur_engine::{EngineError, MAX_FILES};
-use murmur_net::{NetError, PARALLEL_FILES, Peer};
-use murmur_proto::{Attachment, Direction, Event, FileAnswer, FileRequest, WireEntry, decode};
+use murmur_net::{NetError, Peer};
+use murmur_proto::{
+    Attachment, Direction, Event, FileAnswer, FileRequest, PeerAsk, WORK_PROTOCOL, WireEntry,
+    decode,
+};
 use murmur_store::{Blobs, CHUNK, Hash, StoreError, folder_size};
-use quinn::{RecvStream, SendStream};
-use tokio::{sync::Semaphore, task::block_in_place, time::timeout};
+use quinn::RecvStream;
+use tokio::{task::block_in_place, time::timeout};
 
 use self::progress::Progress;
+pub(crate) use self::serve::answer_requests;
 use crate::{
     DaemonError,
     host::{hear, say},
-    hub::{Active, Hub, lock, now},
-    upkeep,
+    hub::{Hub, lock, now},
+    link, upkeep,
 };
 
 const RECENT: usize = 200;
@@ -282,6 +287,8 @@ async fn fetch_from(
     peer: &Peer,
     file: &Attachment,
 ) -> Result<(), DaemonError> {
+    // What a stream begins with depends on it.
+    let protocol = link::protocol(hub, peer).await?;
     let (mut send, mut receive) = peer.connection.open_bi().await.map_err(NetError::from)?;
     let mut partial = block_in_place(|| blobs.receive(&file.hash))?;
     if partial.offset() > file.size {
@@ -292,7 +299,11 @@ async fn fetch_from(
         hash: file.hash,
         offset: partial.offset(),
     };
-    say(&mut send, &request).await?;
+    if protocol >= WORK_PROTOCOL {
+        say(&mut send, &PeerAsk::File(request.clone())).await?;
+    } else {
+        say(&mut send, &request).await?;
+    }
     let answer = timeout(STALLED, hear::<FileAnswer>(&mut receive)).await;
     if !matches!(answer, Ok(Ok(FileAnswer::Follows))) {
         if partial.offset() == 0 {
@@ -324,66 +335,6 @@ async fn read_exact(receive: &mut RecvStream, buffer: &mut [u8]) -> Result<(), D
         return Err(NetError::Lost("the file stopped arriving".into()).into());
     };
     Ok(result.map_err(|error| NetError::Lost(error.to_string()))?)
-}
-
-/// Serves files to one machine until its connection closes.
-pub(crate) async fn answer_requests(hub: &Arc<Hub>, peer: &Peer) -> Result<(), DaemonError> {
-    let slots = Arc::new(Semaphore::new(PARALLEL_FILES as usize));
-    loop {
-        // The semaphore is never closed.
-        let Ok(slot) = slots.clone().acquire_owned().await else {
-            return Ok(());
-        };
-        let stream = peer.connection.accept_bi().await.map_err(NetError::from)?;
-        let (task_hub, peer) = (hub.clone(), peer.clone());
-        hub.spawn(async move {
-            // The other machine notices a cut-off file and asks again.
-            let _ = answer(&task_hub, &peer, stream).await;
-            drop(slot);
-        });
-    }
-}
-
-async fn answer(
-    hub: &Hub,
-    peer: &Peer,
-    (mut send, mut receive): (SendStream, RecvStream),
-) -> Result<(), DaemonError> {
-    let request: FileRequest = match timeout(STALLED, hear(&mut receive)).await {
-        Ok(request) => request?,
-        Err(_) => return Err(DaemonError::FileUnavailable),
-    };
-    // It may have been removed since it connected.
-    if !hub.trusts(peer.id) {
-        return say(&mut send, &FileAnswer::Missing).await;
-    }
-    let blobs = hub.blobs()?;
-    let may_fetch = |active: &mut Active| {
-        let may = active.engine.may_fetch(&request.hash, peer.id);
-        Ok::<_, DaemonError>(may)
-    };
-    let is_here = hub.with(may_fetch)? && blobs.contains(&request.hash);
-    let Some(file) = find(hub, &request.hash)?.filter(|_| is_here) else {
-        return say(&mut send, &FileAnswer::Missing).await;
-    };
-    let mut reader = block_in_place(|| blobs.read(&request.hash))?;
-    reader.seek(request.offset)?;
-    let _ = send.set_priority(-1);
-    say(&mut send, &FileAnswer::Follows).await?;
-    let mut progress = Progress::new(hub, peer, &file, Direction::Sending, request.offset);
-    while let Some(chunk) = block_in_place(|| reader.next_chunk())? {
-        if !hub.trusts(peer.id) {
-            return Err(DaemonError::FileUnavailable);
-        }
-        let Ok(sent) = timeout(STALLED, send.write_all(&chunk)).await else {
-            return Err(NetError::Lost("the file is not being read".into()).into());
-        };
-        sent.map_err(|error| NetError::Lost(error.to_string()))?;
-        progress.add(chunk.len());
-    }
-    let _ = send.finish();
-    progress.finish();
-    Ok(())
 }
 
 /// Looks a file up in the shared history.

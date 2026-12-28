@@ -9,7 +9,7 @@
 
 use murmur_engine::Engine;
 use murmur_pair::{Attempts, PairError, Verifier, check_pin, hash_pin};
-use murmur_proto::{Request, Secret, Sender, decode, encode};
+use murmur_proto::{DialogReply, Request, Secret, Sender, decode, encode};
 
 use crate::{
     DaemonError,
@@ -45,6 +45,10 @@ fn is_protected(request: &Request) -> bool {
     if matches!(request, Request::Decide { note, .. } if !note.trim().is_empty()) {
         return true;
     }
+    // Saying no is always possible.
+    if let Request::AnswerDialog { reply, .. } = request {
+        return *reply != DialogReply::Allow(false);
+    }
     matches!(
         request,
         Request::Send {
@@ -71,6 +75,17 @@ fn is_protected(request: &Request) -> bool {
             | Request::SetWeb { .. }
             | Request::PairPhone
             | Request::RevokePhone { .. }
+            | Request::AskRole { .. }
+            | Request::AnswerRole { allow: true, .. }
+            | Request::CancelRole { .. }
+            | Request::SetMainOrder { .. }
+            | Request::StartOrchestrator { .. }
+            | Request::WaitForOrchestrator
+            | Request::AllowStart { .. }
+            | Request::PhonePasses { .. }
+            // They can hold secrets.
+            | Request::Work(_)
+            | Request::Block(_)
     )
 }
 

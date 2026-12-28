@@ -30,6 +30,7 @@ pub async fn run(matches: ArgMatches) -> Outcome {
         socket: murmur_client::default_path(),
         network: Network::tailnet(port),
         updater: Some(std::sync::Arc::new(spread::start)),
+        timing: murmur_daemon::Timing::default(),
     };
     let desktop = tokio::spawn(keep_companion());
     let result = murmur_daemon::run(config, stopped()).await;

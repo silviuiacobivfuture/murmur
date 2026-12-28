@@ -1,32 +1,15 @@
 //! Requests to the local daemon. The CLI, MCP server, hooks and window all use
 //! these, with the same names and fields.
 
-use std::{fmt, net::SocketAddr, path::PathBuf};
+use std::{collections::BTreeMap, net::SocketAddr, path::PathBuf};
 
 use murmur_core::{Address, Label, Policy, Popups, Recipient, Timestamp};
 use serde::{Deserialize, Serialize};
 
-use crate::{EntryId, Failure, FileLimits, Limits, NetChange, Sender};
-
-/// Text that must never appear in logs or error messages.
-#[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(transparent)]
-pub struct Secret(pub String);
-
-impl fmt::Debug for Secret {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str("Secret(..)")
-    }
-}
-
-/// Which receive policy to change, on any machine in the session.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum Scope {
-    /// Every agent on a machine without a policy of its own.
-    Machine(Label),
-    Agent(Address),
-}
+use crate::{
+    Ask, BlockAsk, DialogReply, EntryId, Failure, FileLimits, Limits, NetChange, PhoneId, Role,
+    Scope, Secret, Sender, WorkAsk,
+};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "request", rename_all = "snake_case")]
@@ -332,5 +315,79 @@ pub enum Request {
     History {
         before: Option<Timestamp>,
         limit: u16,
+        /// Only what this agent and the Human or another agent said to each other.
+        #[serde(default)]
+        with: Option<Address>,
     },
+    /// Asks the Human to move a role, on the holder and on the receiver.
+    AskRole {
+        role: Role,
+        to: Label,
+    },
+    /// The Human's answer. The daemon knows from the connection whether it comes
+    /// from the page, and so for which side it counts.
+    AnswerRole {
+        id: EntryId,
+        allow: bool,
+    },
+    CancelRole {
+        id: EntryId,
+    },
+    /// Who stands in for the main machine, first choice first.
+    SetMainOrder {
+        order: Vec<Label>,
+    },
+    /// Starts a new Claude that takes over as orchestrator.
+    StartOrchestrator {
+        machine: Label,
+        /// See `Order::Start`.
+        folder: Option<String>,
+    },
+    /// Asks no more about the orchestrator until it was back.
+    WaitForOrchestrator,
+    /// Whether other machines may make this one start a Claude.
+    AllowStart {
+        allowed: bool,
+    },
+    /// By the hook of a Claude that starts: what it has to know to lead.
+    Handover {
+        claude_session: String,
+    },
+    /// By the page only: lets a phone in on the machines that may stand in.
+    PhonePasses {
+        phone: PhoneId,
+    },
+    /// By a hook: Claude Code asks its user something. Keeps the connection
+    /// open until that is over. Whoever ends it early withdraws the dialog.
+    OpenDialog {
+        claude_session: String,
+        /// Random. After the daemon restarted, the hook comes back with it.
+        key: String,
+        ask: Ask,
+    },
+    /// By a hook: a dialog was answered, here or in the terminal.
+    DialogDone {
+        claude_session: String,
+        ask: Ask,
+        /// By question. Only compared with the answer from murmur, never kept.
+        answers: BTreeMap<String, String>,
+    },
+    AnswerDialog {
+        dialog: EntryId,
+        reply: DialogReply,
+    },
+    /// What waits in all sessions of this machine.
+    Inbox,
+    /// The Human read these answers.
+    MarkRead {
+        answers: Vec<EntryId>,
+    },
+    /// By a hook: where Claude Code keeps the transcript of this instance.
+    Transcript {
+        claude_session: String,
+        path: PathBuf,
+    },
+    /// What an agent on any of the Human's machines did.
+    Work(WorkAsk),
+    Block(BlockAsk),
 }

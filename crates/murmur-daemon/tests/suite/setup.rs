@@ -122,6 +122,7 @@ async fn a_machine_nobody_can_find_joins_by_address_and_stays_reachable() {
     let history = Request::History {
         before: None,
         limit: 50,
+        with: None,
     };
     let history = items(c.ask(history).await.unwrap());
     let hi = Event::ClipText("hi".into());

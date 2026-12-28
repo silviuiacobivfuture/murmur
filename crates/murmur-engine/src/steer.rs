@@ -4,7 +4,7 @@
 use murmur_core::{Address, Label, MachineId, Recipient};
 use murmur_proto::{EntryId, Event, Item, Question, Sender};
 
-use crate::{Draft, Engine, EngineError, engine::MAX_TEXT, members::Moment};
+use crate::{Draft, Engine, EngineError, Lead, engine::MAX_TEXT, members::Moment};
 
 /// Longest reason, and longest answer to choose from.
 pub(crate) const MAX_REASON: usize = 4 * 1024;
@@ -19,6 +19,17 @@ pub(crate) struct Chosen {
     at: Moment,
     machine: MachineId,
     agent: Label,
+}
+
+impl Chosen {
+    pub(crate) fn lead(&self) -> Lead {
+        let (_, author, sequence) = self.at;
+        Lead {
+            chosen: EntryId { author, sequence },
+            machine: self.machine,
+            agent: self.agent.clone(),
+        }
+    }
 }
 
 /// Cuts a text at a character boundary.

@@ -48,6 +48,7 @@ async fn clip(machine: &Machine) -> Vec<Attachment> {
     let history = Request::History {
         before: None,
         limit: 50,
+        with: None,
     };
     let all = items(machine.ask(history).await.unwrap()).into_iter();
     let mut clips = all.filter_map(|item| match item.event {
