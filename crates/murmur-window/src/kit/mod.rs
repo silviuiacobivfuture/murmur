@@ -1,28 +1,35 @@
 //! The building blocks every view is made of.
 
+mod area;
+mod badge;
 mod button;
 mod field;
+pub mod marks;
 mod menu;
 mod offer;
 mod row;
+mod segments;
 
 use eframe::egui::{
-    self, Align, Color32, CornerRadius, FontId, Frame, Label, Layout, Margin, Response, RichText,
-    ScrollArea, Stroke, StrokeKind, Ui, Vec2,
+    self, Align, Color32, CornerRadius, FontId, Frame, Label, Layout, Margin, Rect, Response,
+    RichText, Stroke, StrokeKind, Ui, Vec2,
 };
 
 use crate::{
     herdr::look,
-    theme::{self, Actor, Palette, RADIUS, Tone},
+    theme::{self, Palette, RADIUS, Tone},
 };
 
+pub use area::{column, lazily, room_beside, rows, to_edge};
+pub use badge::{badge, count, guest_badge, key_size, key_word, keys, takeover_badge};
 pub use button::{Button, icon_button, icon_button_if};
 #[cfg(test)]
-pub(crate) use button::{HOVERED, PRESSED};
-pub use field::{Field, segmented};
-pub use menu::{choice, menu};
-pub use offer::{Area, Offer, Select};
-pub use row::{Row, row};
+pub(crate) use button::{HOVERED, INK_HOVERED, INK_PRESSED, PRESSED};
+pub use field::Field;
+pub use menu::{Select, choice, menu};
+pub use offer::{Area, Offer, check};
+pub use row::{PADDING, Row, row};
+pub use segments::{segmented, segmented_wide};
 
 pub fn text(ui: &mut Ui, text: impl Into<String>, font: FontId, tone: Option<Tone>) -> Response {
     let p = Palette::of(ui);
@@ -79,7 +86,7 @@ pub fn labelled(ui: &mut Ui, name: &str, about: impl FnOnce(&mut Ui)) {
 pub fn note(ui: &mut Ui, text: impl Into<String>) -> Response {
     let color = Palette::of(ui).soft;
     let text = RichText::new(text).font(theme::regular(theme::BODY));
-    ui.add(Label::new(look::lined(ui, text.color(color))).wrap())
+    ui.add(Label::new(look::lined(text.color(color))).wrap())
 }
 
 pub fn heading(ui: &mut Ui, title: &str) -> Response {
@@ -102,62 +109,82 @@ pub fn icon_in(ui: &mut Ui, glyph: &str, size: f32, color: Color32) -> Response 
     response
 }
 
-/// An icon and a word, so that a state never depends on its colour.
-pub fn badge(ui: &mut Ui, glyph: &str, word: &str, tone: Tone) -> Response {
-    let p = Palette::of(ui);
-    badge_in(ui, glyph, word, p.tone(tone), p.wash(tone))
-}
-
-/// Says whose something is, in the colour of other Humans.
-pub fn guest_badge(ui: &mut Ui, name: &str) -> Response {
-    let p = Palette::of(ui);
-    let color = p.actor(Actor::Guest);
-    badge_in(ui, crate::icons::USER, name, color, p.tint(color))
-}
-
-/// The same in any colour.
-pub fn badge_in(ui: &mut Ui, glyph: &str, word: &str, color: Color32, fill: Color32) -> Response {
-    let painter = ui.painter();
-    let icon = painter.layout_no_wrap(glyph.into(), theme::icon(theme::ICON_SMALL), color);
-    let word = painter.layout_no_wrap(word.into(), theme::medium(theme::SMALL), color);
-    let gap = if word.is_empty() { 0.0 } else { 5.0 };
-    let size = Vec2::new(icon.size().x + word.size().x + gap + 14.0, 22.0);
-    let (rect, response) = ui.allocate_exact_size(size, egui::Sense::hover());
-    let name = word.text().to_owned();
-    response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, &name));
-    let painter = ui.painter();
-    painter.rect_filled(rect, CornerRadius::same(6), fill);
-    let middle = |height: f32| rect.center().y - height / 2.0;
-    let left = rect.left() + 7.0;
-    let word_left = left + icon.size().x + gap;
-    painter.galley(egui::pos2(left, middle(icon.size().y)), icon, color);
-    painter.galley(egui::pos2(word_left, middle(word.size().y)), word, color);
-    response
-}
-
 pub fn card<R>(ui: &mut Ui, contents: impl FnOnce(&mut Ui) -> R) -> R {
     let line = Palette::of(ui).line;
     card_in(ui, Stroke::new(1.0, line), contents)
 }
 
+/// A card that ends with a list, whose rows have room of their own.
+pub fn card_of_rows<R>(ui: &mut Ui, contents: impl FnOnce(&mut Ui) -> R) -> R {
+    let edge = Stroke::new(1.0, Palette::of(ui).line);
+    with_edge(ui, edge, 8.0, contents)
+}
+
 /// A card with an edge of its own.
 pub fn card_in<R>(ui: &mut Ui, edge: Stroke, contents: impl FnOnce(&mut Ui) -> R) -> R {
+    with_edge(ui, edge, 0.0, contents)
+}
+
+/// `less` room below than at the other sides.
+fn with_edge<R>(ui: &mut Ui, edge: Stroke, less: f32, contents: impl FnOnce(&mut Ui) -> R) -> R {
     let p = Palette::of(ui);
     // In a pane the cards are parts of it.
-    let (edge, margin) = match look::is_on(ui) {
+    let (edge, mut margin) = match look::is_on(ui) {
         true => (Stroke::NONE, Margin::symmetric(0, 8)),
-        false => (edge, Margin::same(14)),
+        false if theme::is_small(ui) => (edge, Margin::same(14)),
+        false => (edge, Margin::same(16)),
     };
+    margin.bottom -= less as i8;
     Frame::new()
         .fill(p.card)
         .stroke(edge)
-        .corner_radius(CornerRadius::same(10))
+        .corner_radius(CornerRadius::same(theme::ROUND))
         .inner_margin(margin)
         .show(ui, |ui| {
             ui.set_width(ui.available_width());
             contents(ui)
         })
         .inner
+}
+
+/// A box above a view, in the colour of what it is about.
+pub fn notice<R>(ui: &mut Ui, color: Color32, contents: impl FnOnce(&mut Ui) -> R) -> R {
+    let p = Palette::of(ui);
+    let (fill, edge) = p.notice(color);
+    // A takeover is asked for so seldom that it has to be told from the others.
+    let edge = match color == p.takeover {
+        true => Stroke::new(2.0, color),
+        false => Stroke::new(1.0, edge),
+    };
+    let margin = match theme::is_small(ui) {
+        true => Margin::symmetric(10, 8),
+        false => Margin {
+            left: 14,
+            right: 12,
+            top: 10,
+            bottom: 10,
+        },
+    };
+    Frame::new()
+        .fill(fill)
+        .stroke(edge)
+        .corner_radius(CornerRadius::same(theme::ROUND))
+        .inner_margin(margin)
+        .show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            ui.spacing_mut().item_spacing.y = 4.0;
+            contents(ui)
+        })
+        .inner
+}
+
+/// Something that begins further to the right.
+pub fn indented<R>(ui: &mut Ui, by: f32, contents: impl FnOnce(&mut Ui) -> R) -> R {
+    let margin = Margin {
+        left: by as i8,
+        ..Margin::ZERO
+    };
+    Frame::new().inner_margin(margin).show(ui, contents).inner
 }
 
 /// A line across the current width.
@@ -171,20 +198,36 @@ pub fn divider(ui: &mut Ui) {
 /// What an empty list says: what belongs here and how to get it.
 pub fn empty(ui: &mut Ui, glyph: &str, title: &str, help: &str) {
     ui.vertical_centered(|ui| {
-        let above = if look::is_on(ui) { 0.0 } else { 0.22 };
-        ui.add_space((ui.available_height() * above).clamp(12.0, 140.0));
+        let above = if look::is_on(ui) { 0.0 } else { 0.18 };
+        ui.add_space((ui.available_height() * above).clamp(12.0, 160.0));
         if !look::is_on(ui) {
-            icon(ui, glyph, 36.0, Tone::Plain);
+            icon_in(ui, glyph, 36.0, Palette::of(ui).faint);
+            ui.add_space(4.0);
         }
-        ui.add_space(4.0);
         heading(ui, title);
-        let width = 420.0_f32.min(ui.available_width());
+        let width = 440.0_f32.min(ui.available_width());
         ui.allocate_ui(Vec2::new(width, 0.0), |ui| note(ui, help));
     });
 }
 
-/// Shown until the first data arrives.
+/// Shown until the first data arrives. Most things arrive before one could read
+/// that they are awaited, so it waits a moment.
 pub fn loading(ui: &mut Ui, what: &str) {
+    const WAITS: f64 = 0.25;
+    let (now, frame) = ui.input(|input| (input.time, f64::from(input.stable_dt)));
+    let id = ui.scope_id().with(("loading", what));
+    let (since, seen): (f64, f64) = ui.data(|data| data.get_temp(id)).unwrap_or((now, now));
+    // It was gone in between, and is another wait now.
+    let since = if now - seen > frame + 1.0 { now } else { since };
+    ui.data_mut(|data| data.insert_temp(id, (since, now)));
+    let shown = ((now - since - WAITS) / 0.12).clamp(0.0, 1.0) as f32;
+    if shown < 1.0 {
+        ui.set_opacity(shown);
+        ui.ctx().request_repaint_after(match shown > 0.0 {
+            true => std::time::Duration::ZERO,
+            false => std::time::Duration::from_secs_f64((since + WAITS + 0.01 - now).max(0.0)),
+        });
+    }
     empty(
         ui,
         crate::icons::HOURGLASS,
@@ -195,37 +238,25 @@ pub fn loading(ui: &mut Ui, what: &str) {
 
 /// Marks the widget the keyboard acts on.
 pub fn focus_ring(ui: &Ui, response: &Response, radius: u8) {
-    if response.has_focus() {
-        let accent = Palette::of(ui).accent;
-        ui.painter().rect_stroke(
-            response.rect,
-            CornerRadius::same(radius),
-            Stroke::new(2.0, accent),
-            StrokeKind::Inside,
-        );
-        if response.gained_focus() {
-            response.scroll_to_me(None);
-        }
-    }
+    ring(ui, response, response.rect, radius);
 }
 
-/// A scrolling column that fills the rest of the view, with the content kept
-/// clear of the scroll bar and to a readable width.
-pub fn column<R>(ui: &mut Ui, id: &str, widest: f32, contents: impl FnOnce(&mut Ui) -> R) -> R {
-    ScrollArea::vertical()
-        .id_salt(id)
-        .auto_shrink(false)
-        .show(ui, |ui| {
-            let width = (ui.available_width() - 6.0).min(widest);
-            ui.allocate_ui_with_layout(Vec2::new(width, 0.0), Layout::top_down(Align::Min), |ui| {
-                ui.set_width(width);
-                let result = contents(ui);
-                ui.add_space(theme::GAP);
-                result
-            })
-            .inner
-        })
-        .inner
+/// The same around something that is filled, on which it would be lost.
+fn ring_around(ui: &Ui, response: &Response, radius: u8) {
+    ring(ui, response, response.rect.expand(4.0), radius + 4);
+}
+
+fn ring(ui: &Ui, response: &Response, rect: Rect, radius: u8) {
+    if !response.has_focus() {
+        return;
+    }
+    let stroke = Stroke::new(2.0, Palette::of(ui).accent);
+    let radius = CornerRadius::same(radius);
+    ui.painter()
+        .rect_stroke(rect, radius, stroke, StrokeKind::Inside);
+    if response.gained_focus() {
+        response.scroll_to_me(None);
+    }
 }
 
 /// A line of a known height. egui aligns widgets only to those before them, so
@@ -260,15 +291,15 @@ pub fn right<R>(ui: &mut Ui, contents: impl FnOnce(&mut Ui) -> R) -> R {
 pub fn progress(ui: &mut Ui, share: f32, tone: Tone) {
     let p = Palette::of(ui);
     let (rect, response) =
-        ui.allocate_exact_size(Vec2::new(ui.available_width(), 6.0), egui::Sense::hover());
+        ui.allocate_exact_size(Vec2::new(ui.available_width(), 4.0), egui::Sense::hover());
     let share = share.clamp(0.0, 1.0);
     response.widget_info(|| egui::WidgetInfo::new(egui::Role::ProgressIndicator));
     ui.painter()
-        .rect_filled(rect, CornerRadius::same(3), p.raised);
+        .rect_filled(rect, CornerRadius::same(2), p.raised);
     let mut filled = rect;
     filled.set_width(rect.width() * share);
     ui.painter()
-        .rect_filled(filled, CornerRadius::same(3), p.tone(tone));
+        .rect_filled(filled, CornerRadius::same(2), p.tone(tone));
 }
 
 /// A frame around something to read.

@@ -1,15 +1,12 @@
 //! Colours, type and spacing. Everything on screen takes its look from here.
 
-use std::sync::Arc;
+use eframe::egui::{self, Color32, FontFamily, FontId};
 
-use eframe::egui::{
-    self, Color32, CornerRadius, FontData, FontDefinitions, FontFamily, FontId, Margin, Stroke,
-    TextStyle, Theme, Vec2, epaint::text::VariationCoords, style::ScrollStyle,
-};
-
+/// Corners of controls, of cards, and of dialogs.
 pub const RADIUS: u8 = 8;
+pub const ROUND: u8 = 12;
+pub const DIALOG: u8 = 14;
 pub const GAP: f32 = 8.0;
-pub const PAD: i8 = 16;
 /// Height of buttons and fields where there is room. `control` gives the one to
 /// use.
 pub const CONTROL: f32 = 32.0;
@@ -19,8 +16,14 @@ const TOUCH: f32 = 44.0;
 const SMALL_WINDOW: f32 = 600.0;
 /// Room for a short word before what it is about, such as "Why".
 pub const LABEL: f32 = 40.0;
+/// Below this width the navigation shows only icons.
+const NARROW_WINDOW: f32 = 820.0;
+/// The widest that a view gets.
+pub const FRAME: f32 = 1360.0;
 /// The widest a column gets, so that its lines stay readable.
-pub const WIDEST: f32 = 820.0;
+pub const WIDEST: f32 = 860.0;
+/// The widest that a text gets, for the same reason.
+pub const TEXT: f32 = 760.0;
 
 /// Icons in badges and small lines.
 pub const ICON_SMALL: f32 = 14.0;
@@ -31,13 +34,18 @@ pub const ICON_LIST: f32 = 18.0;
 /// Icons at the title of a card.
 pub const ICON_CARD: f32 = 20.0;
 
-const SANS: &[u8] = include_bytes!("../assets/AdwaitaSans-Regular.ttf");
-
-/// Text sizes. Four are enough for a clear hierarchy.
-pub const TITLE: f32 = 19.0;
-pub const HEADING: f32 = 14.5;
-pub const BODY: f32 = 13.5;
-pub const SMALL: f32 = 12.0;
+/// Text sizes: of a view, of a name or dialog, of a part, of texts, and of what
+/// is said about them.
+pub const TITLE: f32 = 20.0;
+pub const NAME: f32 = 16.0;
+pub const HEADING: f32 = 15.0;
+pub const BODY: f32 = 14.0;
+pub const SMALL: f32 = 12.5;
+pub const COUNT: f32 = 11.5;
+/// How far apart the lines of a text of the size `BODY` are.
+pub const LINE: f32 = 20.0;
+/// The same for code of the size `SMALL`.
+pub const MONO_LINE: f32 = 19.0;
 
 #[derive(Clone, Copy)]
 pub struct Palette {
@@ -55,6 +63,9 @@ pub struct Palette {
     pub faint: Color32,
     pub accent: Color32,
     pub on_accent: Color32,
+    /// The main action, which is told by its strength and not by a colour.
+    pub ink: Color32,
+    pub on_ink: Color32,
     pub good: Color32,
     pub warn: Color32,
     pub bad: Color32,
@@ -100,51 +111,55 @@ const fn rgb(hex: u32) -> Color32 {
 }
 
 const DARK: Palette = Palette {
-    page: rgb(0x15171c),
-    side: rgb(0x101216),
-    card: rgb(0x1c1f26),
-    raised: rgb(0x262a33),
-    selected: rgb(0x263247),
-    line: rgb(0x2b303a),
-    border: rgb(0x7a8292),
-    text: rgb(0xe7e9ee),
-    soft: rgb(0xaab1be),
-    faint: rgb(0x969dac),
+    page: rgb(0x131418),
+    side: rgb(0x0d0e11),
+    card: rgb(0x1a1c21),
+    raised: rgb(0x25282f),
+    selected: rgb(0x2b2f38),
+    line: rgb(0x282b33),
+    border: rgb(0x757b88),
+    text: rgb(0xeceef2),
+    soft: rgb(0xb3b8c3),
+    faint: rgb(0x989eab),
     accent: rgb(0x82aaf5),
     on_accent: rgb(0x0f1420),
+    ink: rgb(0xe9ebf0),
+    on_ink: rgb(0x15171b),
     good: rgb(0x7ccb97),
-    warn: rgb(0xe3b767),
-    bad: rgb(0xf08c93),
+    warn: rgb(0xf0b254),
+    bad: rgb(0xf58a8f),
     human: rgb(0x82aaf5),
     agent: rgb(0x5fc9c4),
     peer: rgb(0xc3a0f5),
     guest: rgb(0xf09ac8),
-    tool: rgb(0xaab1be),
-    takeover: rgb(0xc5d35c),
+    tool: rgb(0xb3b8c3),
+    takeover: rgb(0xd3ee6a),
 };
 
 const LIGHT: Palette = Palette {
-    page: rgb(0xf6f7f9),
-    side: rgb(0xeceef2),
+    page: rgb(0xf7f7f9),
+    side: rgb(0xeeeff2),
     card: rgb(0xffffff),
-    raised: rgb(0xeef0f4),
-    selected: rgb(0xdfe8fb),
-    line: rgb(0xd8dce3),
-    border: rgb(0x7a828f),
-    text: rgb(0x1a1e25),
-    soft: rgb(0x4a5261),
-    faint: rgb(0x5c6574),
+    raised: rgb(0xeeeff3),
+    selected: rgb(0xe3e6ec),
+    line: rgb(0xdfe1e7),
+    border: rgb(0x7b818d),
+    text: rgb(0x16181d),
+    soft: rgb(0x474d59),
+    faint: rgb(0x5b626f),
     accent: rgb(0x2a5cc9),
     on_accent: rgb(0xffffff),
+    ink: rgb(0x1b1e25),
+    on_ink: rgb(0xffffff),
     good: rgb(0x1d6f42),
-    warn: rgb(0x855300),
-    bad: rgb(0xb0303c),
+    warn: rgb(0x8a4b00),
+    bad: rgb(0xb3263a),
     human: rgb(0x2a5cc9),
     agent: rgb(0x0b6b68),
     peer: rgb(0x6f3fb8),
     guest: rgb(0xa32a6d),
-    tool: rgb(0x4a5261),
-    takeover: rgb(0x566300),
+    tool: rgb(0x474d59),
+    takeover: rgb(0x4f6b00),
 };
 
 impl Palette {
@@ -188,7 +203,18 @@ impl Palette {
 
     /// A quiet background in any colour.
     pub fn tint(&self, color: Color32) -> Color32 {
-        self.card.lerp_to_gamma(color, 0.14)
+        self.card.lerp_to_gamma(color, 0.12)
+    }
+
+    /// The same behind more than a word, with the colour of its edge.
+    pub fn notice(&self, color: Color32) -> (Color32, Color32) {
+        let mixed = |share| self.card.lerp_to_gamma(color, share);
+        (mixed(0.07), mixed(0.55))
+    }
+
+    /// Something under the pointer, over what has no fill of its own.
+    pub fn over(&self, share: f32) -> Color32 {
+        self.text.gamma_multiply(share)
     }
 }
 
@@ -199,6 +225,16 @@ pub fn is_small(ui: &egui::Ui) -> bool {
 
 fn small(ctx: &egui::Context) -> bool {
     ctx.content_rect().width() < SMALL_WINDOW
+}
+
+/// Whether there is no room for more than the icons of the navigation.
+pub fn is_narrow(ctx: &egui::Context) -> bool {
+    ctx.content_rect().width() < NARROW_WINDOW
+}
+
+/// The size of a text that is written. A finger covers more of it.
+pub fn written(ui: &egui::Ui) -> f32 {
+    if is_small(ui) { 16.0 } else { BODY }
 }
 
 /// Height of the status line, which holds a small button.
@@ -236,105 +272,8 @@ pub fn icon(size: f32) -> FontId {
     FontId::new(size, FontFamily::Name("phosphor".into()))
 }
 
-/// Applies the fonts and both themes to a context.
-pub fn install(ctx: &egui::Context) {
-    ctx.set_fonts(fonts());
-    for theme in [Theme::Dark, Theme::Light] {
-        ctx.style_mut_of(theme, |style| {
-            apply(style, Palette::pick(theme == Theme::Dark))
-        });
-    }
-    ctx.options_mut(|options| {
-        // Zooming stays available through Ctrl with plus and minus.
-        options.zoom_with_keyboard = true;
-    });
-}
-
-pub fn fonts() -> FontDefinitions {
-    let mut fonts = FontDefinitions::default();
-    egui_phosphor::add_to_fonts(&mut fonts, egui_phosphor::Variant::Regular);
-    let fallback = fonts
-        .families
-        .get(&FontFamily::Proportional)
-        .cloned()
-        .unwrap_or_default();
-    let weights = [
-        ("sans", 410.0, FontFamily::Proportional),
-        ("sans-medium", 520.0, FontFamily::Name("medium".into())),
-        ("sans-bold", 630.0, FontFamily::Name("bold".into())),
-    ];
-    for (name, weight, family) in weights {
-        let mut data = FontData::from_static(SANS);
-        data.tweak.coords = VariationCoords::new([(b"wght", weight)]);
-        fonts.font_data.insert(name.into(), Arc::new(data));
-        let mut names = vec![name.to_owned()];
-        names.extend(fallback.iter().cloned());
-        fonts.families.insert(family, names);
-    }
-    fonts
-}
-
-pub fn apply(style: &mut egui::Style, p: Palette) {
-    style.text_styles = [
-        (TextStyle::Heading, bold(TITLE)),
-        (TextStyle::Body, regular(BODY)),
-        (TextStyle::Button, medium(BODY)),
-        (TextStyle::Small, regular(SMALL)),
-        (TextStyle::Monospace, FontId::monospace(12.5)),
-    ]
-    .into();
-    style.animation_time = 0.1;
-    style.interaction.selectable_labels = false;
-    style.interaction.tooltip_delay = 0.4;
-
-    let spacing = &mut style.spacing;
-    spacing.item_spacing = Vec2::splat(GAP);
-    spacing.button_padding = Vec2::new(12.0, 6.0);
-    // Lines are as high as their text. Controls set their own height.
-    spacing.interact_size.y = 20.0;
-    spacing.menu_margin = Margin::same(6);
-    spacing.tooltip_width = 420.0;
-    spacing.scroll = ScrollStyle {
-        bar_width: 8.0,
-        ..ScrollStyle::thin()
-    };
-
-    let visuals = &mut style.visuals;
-    visuals.override_text_color = None;
-    visuals.panel_fill = p.page;
-    visuals.window_fill = p.card;
-    visuals.window_stroke = Stroke::new(1.0, p.line);
-    visuals.window_corner_radius = CornerRadius::same(12);
-    visuals.menu_corner_radius = CornerRadius::same(10);
-    visuals.extreme_bg_color = p.page;
-    visuals.text_edit_bg_color = Some(p.page);
-    visuals.faint_bg_color = p.raised;
-    visuals.hyperlink_color = p.accent;
-    visuals.weak_text_color = Some(p.faint);
-    visuals.warn_fg_color = p.warn;
-    visuals.error_fg_color = p.bad;
-    visuals.selection.bg_fill = p.accent.gamma_multiply(0.35);
-    visuals.selection.stroke = Stroke::new(1.5, p.accent);
-    // A blinking cursor would repaint the window forever.
-    visuals.text_cursor.blink = false;
-    visuals.text_cursor.stroke = Stroke::new(1.5, p.accent);
-
-    let widgets = &mut visuals.widgets;
-    for (state, fill, line, text) in [
-        (&mut widgets.noninteractive, p.card, p.line, p.text),
-        (&mut widgets.inactive, p.raised, p.border, p.text),
-        (&mut widgets.hovered, p.raised, p.faint, p.text),
-        (&mut widgets.active, p.selected, p.accent, p.text),
-        (&mut widgets.open, p.raised, p.accent, p.text),
-    ] {
-        state.bg_fill = fill;
-        state.weak_bg_fill = fill;
-        state.bg_stroke = Stroke::new(1.0, line);
-        state.fg_stroke = Stroke::new(1.0, text);
-        state.corner_radius = CornerRadius::same(RADIUS);
-        state.expansion = 0.0;
-    }
-}
+mod style;
+pub use style::{apply, fonts, install};
 
 #[cfg(test)]
 mod contrast;

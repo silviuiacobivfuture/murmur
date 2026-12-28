@@ -1,5 +1,5 @@
 use eframe::egui::{
-    self, ComboBox, CornerRadius, Frame, Id, Margin, Response, RichText, Role, Sense, Stroke,
+    self, Color32, CornerRadius, Frame, Id, Margin, Rect, Response, RichText, Role, Sense, Stroke,
     StrokeKind, TextEdit, Ui, Vec2, WidgetInfo,
 };
 
@@ -9,7 +9,7 @@ use crate::{
 };
 
 /// How wide a mark is.
-const MARK: f32 = 17.0;
+const MARK: f32 = 16.0;
 
 /// One answer to pick, with what it means below. All of it can be pressed.
 pub struct Offer<'a> {
@@ -22,17 +22,13 @@ pub struct Offer<'a> {
 }
 
 impl Offer<'_> {
-    /// Returns whether it was pressed.
-    pub fn show(self, ui: &mut Ui) -> bool {
+    pub fn show(self, ui: &mut Ui) -> Response {
         let p = Palette::of(ui);
         let width = ui.available_width();
-        let (left, padding) = (
-            10.0 + MARK + 10.0,
-            if theme::is_small(ui) { 12.0 } else { 8.0 },
-        );
+        let (left, padding) = (12.0 + MARK + 10.0, 10.0);
         let color = if self.enabled { p.text } else { p.faint };
         let painter = ui.painter();
-        let room = width - left - 10.0;
+        let room = width - left - 12.0;
         let label = painter.layout(self.label.into(), theme::medium(theme::BODY), color, room);
         let soft = if self.enabled { p.soft } else { p.faint };
         let about = (!self.about.is_empty())
@@ -59,7 +55,7 @@ impl Offer<'_> {
         let (fill, line) = match (self.chosen, self.enabled && response.hovered()) {
             (true, _) => (p.selected, p.accent),
             (false, true) => (p.raised, p.border),
-            (false, false) => (p.card, p.border),
+            (false, false) => (egui::Color32::TRANSPARENT, p.border),
         };
         let stroke = Stroke::new(1.0, line);
         let painter = ui.painter();
@@ -71,14 +67,17 @@ impl Offer<'_> {
             StrokeKind::Inside,
         );
         let top = rect.top() + (height - text.max(MARK)) / 2.0;
-        self.mark(ui, rect.left_top() + Vec2::new(10.0, top - rect.top()));
+        self.mark(
+            ui,
+            rect.left_top() + Vec2::new(12.0, top - rect.top() + 1.0),
+        );
         let below = top + label.size().y;
         painter.galley(egui::pos2(rect.left() + left, top), label, color);
         if let Some(about) = about {
             painter.galley(egui::pos2(rect.left() + left, below), about, soft);
         }
         super::focus_ring(ui, &response, RADIUS);
-        response.clicked()
+        response
     }
 
     /// Round if only one can be picked, as everywhere.
@@ -142,14 +141,14 @@ impl Area<'_> {
         let focused = ui.memory(|memory| memory.has_focus(self.id));
         let faint = Palette::of(ui).faint;
         super::entry(ui, focused)
-            .inner_margin(Margin::symmetric(10, 8))
+            .inner_margin(Margin::symmetric(12, 8))
             .show(ui, |ui| {
                 let edit = TextEdit::multiline(text)
                     .id(self.id)
                     .frame(Frame::NONE)
                     .margin(Margin::ZERO)
                     .hint_text(RichText::new(self.hint).color(faint))
-                    .font(theme::regular(theme::BODY))
+                    .font(theme::regular(theme::written(ui)))
                     .desired_width(f32::INFINITY)
                     .desired_rows(2)
                     .char_limit(self.limit)
@@ -169,52 +168,47 @@ impl Area<'_> {
     }
 }
 
-/// A button that opens a list to choose from.
-pub struct Select<'a> {
-    pub id: &'a str,
-    /// For screen readers, since all menus look alike.
-    pub name: &'a str,
-    pub word: &'a str,
-    pub width: f32,
-    pub blocked: Option<&'a str>,
-}
-
-impl Select<'_> {
-    /// Each option is a name and what it means. Returns the place of the one
-    /// that was chosen.
-    pub fn show(
-        self,
-        ui: &mut Ui,
-        options: &[(String, String)],
-        current: Option<usize>,
-    ) -> Option<usize> {
-        let mut chosen = None;
-        let enabled = self.blocked.is_none();
-        ui.add_enabled_ui(enabled, |ui| {
-            ui.spacing_mut().interact_size.y = theme::control(ui);
-            let tallest = ui.ctx().content_rect().height() * 0.6;
-            let shown = ComboBox::from_id_salt(self.id)
-                .width(self.width)
-                .height(tallest)
-                .truncate()
-                .selected_text(self.word)
-                .show_ui(ui, |ui| {
-                    super::menu(ui);
-                    for (index, (name, about)) in options.iter().enumerate() {
-                        let is_current = current == Some(index);
-                        if super::choice(ui, is_current, true, name, about) {
-                            chosen = Some(index);
-                        }
-                    }
-                });
-            shown
-                .response
-                .widget_info(|| WidgetInfo::labeled(Role::ComboBox, enabled, self.name));
-            super::focus_ring(ui, &shown.response, RADIUS);
-            if let Some(reason) = self.blocked {
-                shown.response.on_disabled_hover_text(reason);
-            }
-        });
-        chosen.filter(|chosen| current != Some(*chosen))
+/// One thing that is on or off, with what it means at its right.
+pub fn check(ui: &mut Ui, on: &mut bool, label: &str) -> Response {
+    const BOX: f32 = 15.0;
+    let p = Palette::of(ui);
+    let color = Color32::PLACEHOLDER;
+    let painter = ui.painter();
+    let small = theme::regular(theme::SMALL);
+    let word = painter.layout_no_wrap(label.into(), small, color);
+    let room = ui.available_width();
+    let size = Vec2::new(
+        (BOX + 8.0 + word.size().x).min(room),
+        theme::pressable(ui, 28.0),
+    );
+    let (rect, mut response) = ui.allocate_exact_size(size, Sense::click());
+    if response.clicked() {
+        *on = !*on;
+        response.mark_changed();
     }
+    let is_on = *on;
+    response.widget_info(|| WidgetInfo::selected(Role::CheckBox, true, is_on, label));
+    let middle = rect.left_center() + Vec2::new(BOX / 2.0, 0.0);
+    let place = Rect::from_center_size(middle, Vec2::splat(BOX));
+    let painter = ui.painter().with_clip_rect(rect.intersect(ui.clip_rect()));
+    let round = CornerRadius::same(3);
+    if is_on {
+        painter.rect_filled(place, round, p.accent);
+        let mark = theme::icon(12.0);
+        let center = egui::Align2::CENTER_CENTER;
+        painter.text(
+            place.center(),
+            center,
+            crate::icons::CHECK,
+            mark,
+            p.on_accent,
+        );
+    } else {
+        let edge = Stroke::new(1.0, p.border);
+        painter.rect_stroke(place, round, edge, StrokeKind::Inside);
+    }
+    let top = rect.center().y - word.size().y / 2.0;
+    painter.galley(egui::pos2(place.right() + 8.0, top), word, p.text);
+    super::focus_ring(ui, &response, 4);
+    response
 }

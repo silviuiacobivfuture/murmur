@@ -24,7 +24,7 @@ pub fn delivery(state: Delivery) -> Look {
         Delivery::Received => look(icons::TRAY, "Received", Tone::Accent),
         Delivery::Ready => look(icons::PAPER_PLANE_RIGHT, "Waking agent", Tone::Accent),
         Delivery::AwaitingApproval => look(icons::HAND_PALM, "Awaiting approval", Tone::Warn),
-        Delivery::Delivered => look(icons::CHECKS, "Delivered", Tone::Good),
+        Delivery::Delivered => look(icons::CHECKS, "Delivered", Tone::Plain),
         Delivery::Rejected => look(icons::PROHIBIT, "Rejected", Tone::Bad),
         Delivery::Expired => look(icons::HOURGLASS, "Expired", Tone::Bad),
     }
@@ -67,10 +67,10 @@ pub fn agent(status: AgentStatus, machine_online: bool) -> Look {
 
 pub fn policy(policy: Policy) -> Look {
     match policy {
-        Policy::Ask => look(icons::HAND_PALM, "Ask", Tone::Warn),
-        Policy::Auto => look(icons::CHECK, "Auto", Tone::Accent),
+        Policy::Ask => look(icons::HAND_PALM, "Ask", Tone::Plain),
+        Policy::Auto => look(icons::CHECK, "Auto", Tone::Plain),
         Policy::Inbox => look(icons::TRAY, "Inbox", Tone::Plain),
-        Policy::Block => look(icons::PROHIBIT, "Block", Tone::Bad),
+        Policy::Block => look(icons::PROHIBIT, "Block", Tone::Plain),
     }
 }
 
