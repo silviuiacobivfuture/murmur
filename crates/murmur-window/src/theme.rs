@@ -63,6 +63,9 @@ pub struct Palette {
     pub peer: Color32,
     pub guest: Color32,
     pub tool: Color32,
+    /// Requests to move a role from one machine to another, and nothing else.
+    #[allow(dead_code, reason = "for the cards of takeovers")]
+    pub takeover: Color32,
 }
 
 /// What a colour means. The meaning is always also given as an icon or a word.
@@ -119,6 +122,7 @@ const DARK: Palette = Palette {
     peer: rgb(0xc3a0f5),
     guest: rgb(0xf09ac8),
     tool: rgb(0xaab1be),
+    takeover: rgb(0xc5d35c),
 };
 
 const LIGHT: Palette = Palette {
@@ -142,6 +146,7 @@ const LIGHT: Palette = Palette {
     peer: rgb(0x6f3fb8),
     guest: rgb(0xa32a6d),
     tool: rgb(0x4a5261),
+    takeover: rgb(0x566300),
 };
 
 impl Palette {

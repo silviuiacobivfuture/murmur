@@ -19,7 +19,7 @@ function openView(view) {
 }
 
 function waitingIn(view) {
-  if (view === 'Approvals') return state.status ? state.status.approvals.length + state.status.questions.length : 0;
+  if (view === 'Approvals') return state.status ? state.status.approvals.length + state.status.questions.length + waitingCards() : 0;
   if (view === 'Transfers') return state.transfers.filter((transfer) => !isOver(transfer)).length;
   return 0;
 }

@@ -8,14 +8,16 @@ const nextApproval = () => openApprovals().find((item) => !isAnswering(item));
 function approvalsView() {
   const items = openApprovals();
   const questions = openQuestions();
-  const asked = questions.length ? plural(questions.length, 'question', 'questions') : '';
+  const cards = [rolesNow().leading.state !== 'waiting' && orchestratorCard(rolesNow()), ...dialogCards()].filter(Boolean);
+  const count = questions.length + waitingCards();
+  const asked = count ? plural(count, 'question', 'questions') : '';
   const waiting = ['', '1 message is waiting for you'][items.length] ?? `${items.length} messages are waiting for you`;
   const about = [waiting, asked].filter(Boolean).join(', and ');
   const next = nextApproval();
   return [
     header('Approvals', about),
-    items.length || questions.length
-      ? column('approvals', WIDEST, questions.map(questionCard), items.map((item) => approvalCard(item, item === next)),
+    items.length || questions.length || cards.length
+      ? column('approvals', WIDEST, cards, questions.map(questionCard), items.map((item) => approvalCard(item, item === next)),
         items.length > 0 && note("To stop being asked, set the receiving agent's policy to Auto under Settings. Messages from your other agents then reach it at once, and can start work before you have read them."))
       : empty('SHIELD_CHECK', 'Nothing needs your approval',
         "Messages between agents wait here if the receiving agent's policy is Ask, whichever machine it is on, and so do questions from your agents. You can change policies under Settings."),

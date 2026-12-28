@@ -11,7 +11,7 @@
   --page: #15171c; --side: #101216; --card: #1c1f26; --raised: #262a33;
   --chosen: #263247; --edge: #2b303a; --border: #7a8292; --text: #e7e9ee; --soft: #aab1be; --faint: #969dac;
   --accent: #82aaf5; --on-accent: #0f1420; --good: #7ccb97; --warn: #e3b767; --bad: #f08c93;
-  --human: #82aaf5; --agent: #5fc9c4; --peer: #c3a0f5; --guest: #f09ac8; --tool: #aab1be;
+  --human: #82aaf5; --agent: #5fc9c4; --peer: #c3a0f5; --guest: #f09ac8; --tool: #aab1be; --takeover: #c5d35c;
   --dim: rgb(0 0 0 / 67%);
   color-scheme: dark;
 }
@@ -19,7 +19,7 @@
   --page: #f6f7f9; --side: #eceef2; --card: #ffffff; --raised: #eef0f4;
   --chosen: #dfe8fb; --edge: #d8dce3; --border: #7a828f; --text: #1a1e25; --soft: #4a5261; --faint: #5c6574;
   --accent: #2a5cc9; --on-accent: #ffffff; --good: #1d6f42; --warn: #855300; --bad: #b0303c;
-  --human: #2a5cc9; --agent: #0b6b68; --peer: #6f3fb8; --guest: #a32a6d; --tool: #4a5261;
+  --human: #2a5cc9; --agent: #0b6b68; --peer: #6f3fb8; --guest: #a32a6d; --tool: #4a5261; --takeover: #566300;
   --dim: rgb(0 0 0 / 35%);
   color-scheme: light;
 }
@@ -48,6 +48,7 @@ dd, dt { display: block; }
 .good { color: var(--good); }
 .warn { color: var(--warn); }
 .bad { color: var(--bad); }
+.takeover { color: var(--takeover); }
 
 /* Who did something. Not the same as a tone, which says how it is going. A
    subagent has the colour of its agent, and what failed that of `bad`. */

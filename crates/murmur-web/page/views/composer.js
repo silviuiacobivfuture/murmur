@@ -6,7 +6,7 @@ const draftFor = (to) => talk.drafts.get(to) || { text: '', files: [], reply: nu
 const isEmptyDraft = (draft) => !draft.text.trim() && !draft.files.length;
 // In any session.
 const unsentDrafts = () => [talk, ...here.elsewhere.values()]
-  .flatMap(({ drafts }) => [...drafts.values()]).filter((draft) => !isEmptyDraft(draft)).length;
+  .flatMap(({ drafts, picks }) => [...[...drafts.values()].filter((draft) => !isEmptyDraft(draft)), ...[...picks.values()].filter(isTouched)]).length;
 
 function markSending(to, sending) {
   const draft = talk.drafts.get(to);

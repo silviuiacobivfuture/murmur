@@ -14,6 +14,7 @@ function settingsView() {
       settingsPart('Sessions', `${thisMachine()} can be in several. Each agent is in one of them.`, placeSettings()),
       settingsPart('Trusted nets', 'The networks this session may live on. It belongs to one at a time.', netSettings()),
       settingsPart('Web page', 'Check on your agents from a phone in the same tailnet.', mobileSettings(status)),
+      settingsPart('Main machine and home', 'What only one machine can do at a time.', mainSettings()),
       settingsPart('PIN', 'Stops agents with shell access from acting as you.', pinSettings(status.pin_set)),
       settingsPart('Notifications', `How ${thisMachine()} tells you that an agent needs you.`, popupSettings(status.popups)),
       settingsPart('Storage', `How much ${thisMachine()} keeps.`, storageSettings()),
@@ -129,7 +130,7 @@ function pinSettings(set) {
         button('Remove', edit('remove'), { icon: 'TRASH', blocked: blocked() })]
       : button('Set a PIN', edit('set'), { icon: 'LOCK', blocked: blocked() || (guest() && 'In a session of somebody else, run `murmur pin set` on the computer') })),
     !set && note('Recommended only if your agents run commands without asking you: they could then use murmur to allow their own messages or write as you.'),
-    note(!isHome() ? 'With a PIN, this page asks for it once before you write messages or change anything in this session. It locks again 10 minutes after the last use.' : 'With a PIN, this page asks for it once before you remove machines, pair or remove devices, turn the page off or change storage limits. It locks again 10 minutes after the last use. Paired devices write messages, answer approvals and change policies without it.'));
+    note(!isHome() ? 'With a PIN, this page asks for it once before you write messages or change anything in this session. It locks again 10 minutes after the last use.' : 'With a PIN, this page asks for it once before you remove machines, pair or remove devices, move the main machine or a home, start a Claude, let one run a command, turn the page off or change storage limits. It locks again 10 minutes after the last use. Paired devices write messages, answer approvals and change policies without it.'));
 }
 
 // As in murmur-core.
