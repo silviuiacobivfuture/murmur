@@ -35,12 +35,14 @@ function missingFrom({ purpose, query }, found) {
 // Who is used to the former name of a view finds it by that.
 const formerly = (view) => [...FORMER].filter(([, name]) => name === view).map(([old]) => old);
 
-// Entries are { view }, { to } or { clipboard }.
+// Entries are { view }, { to }, { layout } or { clipboard }.
 function find({ purpose, query }) {
   const found = [];
   if (purpose === 'go') {
     found.push(...VIEWS.filter(([view]) => contains(query, view, ...formerly(view))).map(([view, glyph]) => ({ view, glyph })));
   }
+  const [other] = LAYOUTS.find(([name]) => (name === 'herdr') !== layout.isOpen);
+  if (purpose === 'go' && query.trim() && contains(query, `layout: ${other}`)) found.push({ layout: other });
   if (purpose === 'files' && contains(query, 'shared clipboard')) found.push({ clipboard: true });
   const known = recipients().filter((to) => contains(query, to, titleOf(to)));
   // An agent that is not listed can still be written to by address. A team that
@@ -54,11 +56,12 @@ function find({ purpose, query }) {
 function foundRow(overlay, target, selected) {
   const [glyph, tone, name, about] = describeFound(target);
   return row({
-    key: `${target.view || target.to || 'clipboard'}`, height: FOUND_HEIGHT - 2, selected, name: `${name}, ${about}`,
+    key: `${target.view || target.to || target.layout || 'clipboard'}`, height: FOUND_HEIGHT - 2, selected, name: `${name}, ${about}`,
   }, () => choose(overlay, target), icon(glyph, 18, tone), word(name, 'medium'), faint(about));
 }
 
-function describeFound({ view, glyph, to }) {
+function describeFound({ view, glyph, to, layout: other }) {
+  if (other) return ['STACK', 'plain', `Layout: ${other}`, other === 'herdr' ? 'Several agents side by side' : 'The usual page'];
   if (view) return [glyph, 'plain', view, 'View'];
   if (!to) return ['CLIPBOARD_TEXT', 'plain', 'Shared clipboard', 'Every machine in the session can then save them'];
   if (isTeam(to)) {
@@ -71,10 +74,11 @@ function describeFound({ view, glyph, to }) {
   return [mark.icon, mark.tone, titleOf(to), `${to}${ofHuman(otherOf(found.machine))} · ${mark.word}`];
 }
 
-function choose(overlay, { view, to }) {
+function choose(overlay, { view, to, layout: other }) {
   const { files, purpose } = overlay;
   state.overlay = null;
-  if (view) openView(view);
+  if (other) setLayout(other);
+  else if (view) openView(view);
   else if (!to) shareFiles(files);
   else if (files.length) attach(to, files);
   else if (purpose === 'go') openAgent(to);

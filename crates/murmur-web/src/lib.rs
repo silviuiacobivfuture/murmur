@@ -25,6 +25,7 @@ mod daemon;
 mod download;
 mod error;
 mod gate;
+mod herdr;
 mod history;
 mod hub;
 mod hubs;

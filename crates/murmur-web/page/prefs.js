@@ -7,6 +7,7 @@ const wantsDark = matchMedia('(prefers-color-scheme: dark)');
 
 const prefs = {
   theme: 'dark',
+  layout: 'murmur',
   // By session: problems up to this time were dismissed.
   seen: {},
 };
@@ -15,6 +16,7 @@ function loadPrefs() {
   try {
     const saved = JSON.parse(localStorage.getItem('murmur')) || {};
     if (THEMES.includes(saved.theme)) prefs.theme = saved.theme;
+    if (saved.layout === 'herdr') prefs.layout = saved.layout;
     if (saved.seen && typeof saved.seen === 'object') prefs.seen = saved.seen;
   } catch {
     // Damaged, or storage is not allowed.

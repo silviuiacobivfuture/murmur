@@ -168,7 +168,7 @@ function talkText(key, { text }) {
   const stored = work.talks.items.get(key);
   const [body, isCut] = open ? [text, false] : excerpt(text, TALK_EXCERPT);
   const toggle = () => {
-    toggleWork(at);
+    toggleWork(at, work);
     if (!open && stored.cut) loadTalk(stored);
   };
   return [

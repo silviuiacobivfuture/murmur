@@ -34,6 +34,8 @@ function morph(live, next) {
     if (live.data !== next.data) live.data = next.data;
     return;
   }
+  // Drawn before, and known to be the same.
+  if (next.hasAttribute('data-kept')) return;
   for (const { name } of [...live.attributes]) {
     // The address of a picture is set after it was drawn.
     if (name !== 'style' && name !== 'src' && !next.hasAttribute(name)) live.removeAttribute(name);

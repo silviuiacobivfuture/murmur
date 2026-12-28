@@ -113,7 +113,7 @@ impl Post {
     fn route(&self, parts: &Parts) -> Result<Response, WebError> {
         self.gate.check(parts)?;
         match parts.uri.path() {
-            "/" => Ok(respond::bytes(
+            "/" | "/herdr" => Ok(respond::bytes(
                 "text/html; charset=utf-8",
                 self.to().page().into_bytes(),
             )),
