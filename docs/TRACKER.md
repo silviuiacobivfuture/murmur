@@ -193,9 +193,9 @@ Asked on 2026-12-26.
 | 146 | Teams with a purpose, rules and settings, editable in the window, the page and the command line, also by agents | Being planned | Decided on 2026-12-28. Changes of what needs the Human's approval always need that approval by hand |
 | 147 | Trust inside a team, set for each member, with settings that cascade | Being planned | Off by default |
 | 148 | Roles in a team, tied to the life of a task | Being planned | |
-| 149 | Tasks through Plane, cloud or self-hosted: projects, modules, assignees and statuses in step with reality, hooks that tell agents of their tasks, and the language of tasks as a setting | Being planned | Off by default. Only the orchestrator creates and assigns tasks; only agents of a team get them |
+| 149 | Tasks through Plane, Pro or self-hosted: projects, modules, assignees and statuses in step with reality, hooks that tell agents of their tasks, and the language of tasks as a setting | Being planned | Off by default. Only the orchestrator creates and assigns tasks; only agents of a team get them |
 | 150 | Templates for teams | Being planned | |
-| 151 | Another word for session | Being planned | Under discussion with the Human |
+| 151 | Session is renamed to room everywhere | Not started | Decided on 2026-12-28. After the branches that are being built are merged, since it touches everything. Commands and data of older versions have to go on working |
 
 ## Waiting for a look on real machines
 
