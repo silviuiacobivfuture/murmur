@@ -4,6 +4,7 @@
 
 pub mod cards;
 pub mod data;
+pub mod herdr;
 pub mod inbox;
 pub mod look;
 pub mod past;
@@ -172,6 +173,7 @@ impl Server {
                 Request::Status
                     | Request::History { .. }
                     | Request::Inbox
+                    | Request::Select { .. }
                     | Request::Work(_)
                     | Request::Block(_)
             );
