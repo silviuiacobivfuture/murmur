@@ -11,7 +11,10 @@ use eframe::egui::{
     ScrollArea, Stroke, StrokeKind, Ui, Vec2,
 };
 
-use crate::theme::{self, Actor, Palette, RADIUS, Tone};
+use crate::{
+    herdr::look,
+    theme::{self, Actor, Palette, RADIUS, Tone},
+};
 
 pub use button::{Button, icon_button, icon_button_if};
 #[cfg(test)]
@@ -75,14 +78,8 @@ pub fn labelled(ui: &mut Ui, name: &str, about: impl FnOnce(&mut Ui)) {
 /// An explanation that may take several lines.
 pub fn note(ui: &mut Ui, text: impl Into<String>) -> Response {
     let color = Palette::of(ui).soft;
-    ui.add(
-        Label::new(
-            RichText::new(text)
-                .font(theme::regular(theme::BODY))
-                .color(color),
-        )
-        .wrap(),
-    )
+    let text = RichText::new(text).font(theme::regular(theme::BODY));
+    ui.add(Label::new(look::lined(ui, text.color(color))).wrap())
 }
 
 pub fn heading(ui: &mut Ui, title: &str) -> Response {
@@ -146,11 +143,16 @@ pub fn card<R>(ui: &mut Ui, contents: impl FnOnce(&mut Ui) -> R) -> R {
 /// A card with an edge of its own.
 pub fn card_in<R>(ui: &mut Ui, edge: Stroke, contents: impl FnOnce(&mut Ui) -> R) -> R {
     let p = Palette::of(ui);
+    // In a pane the cards are parts of it.
+    let (edge, margin) = match look::is_on(ui) {
+        true => (Stroke::NONE, Margin::symmetric(0, 8)),
+        false => (edge, Margin::same(14)),
+    };
     Frame::new()
         .fill(p.card)
         .stroke(edge)
         .corner_radius(CornerRadius::same(10))
-        .inner_margin(Margin::same(14))
+        .inner_margin(margin)
         .show(ui, |ui| {
             ui.set_width(ui.available_width());
             contents(ui)
@@ -169,8 +171,11 @@ pub fn divider(ui: &mut Ui) {
 /// What an empty list says: what belongs here and how to get it.
 pub fn empty(ui: &mut Ui, glyph: &str, title: &str, help: &str) {
     ui.vertical_centered(|ui| {
-        ui.add_space((ui.available_height() * 0.22).clamp(12.0, 140.0));
-        icon(ui, glyph, 36.0, Tone::Plain);
+        let above = if look::is_on(ui) { 0.0 } else { 0.22 };
+        ui.add_space((ui.available_height() * above).clamp(12.0, 140.0));
+        if !look::is_on(ui) {
+            icon(ui, glyph, 36.0, Tone::Plain);
+        }
         ui.add_space(4.0);
         heading(ui, title);
         let width = 420.0_f32.min(ui.available_width());

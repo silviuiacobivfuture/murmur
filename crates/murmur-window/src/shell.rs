@@ -22,7 +22,7 @@ use crate::{
 /// Below this width the navigation shows only icons.
 const NARROW: f32 = 820.0;
 /// How long a small window shows a result, in milliseconds.
-const SHOWN_DONE: u64 = 4_000;
+pub const SHOWN_DONE: u64 = 4_000;
 
 pub fn is_narrow(ctx: &egui::Context) -> bool {
     ctx.content_rect().width() < NARROW
@@ -31,6 +31,9 @@ pub fn is_narrow(ctx: &egui::Context) -> bool {
 /// The navigation is at the side, and at the bottom of a window that is as small
 /// as a phone. There it leaves when one conversation or agent fills the view.
 pub fn show(app: &mut App, ui: &mut Ui) {
+    if app.herdr.is_open {
+        return crate::herdr::show(app, ui);
+    }
     let p = Palette::of(ui);
     let (small, narrow) = (theme::is_small(ui), is_narrow(ui.ctx()));
     let side = if narrow { 56.0 } else { 196.0 };
@@ -133,7 +136,7 @@ fn result(app: &App, ctx: &egui::Context) {
 }
 
 /// Errors stay above the view, in full, until they are dismissed.
-fn problems(app: &mut App, ui: &mut Ui) {
+pub fn problems(app: &mut App, ui: &mut Ui) {
     if let Connection::Offline(failure) = &app.model.connection {
         let title = match app.model.status {
             Some(_) => "Disconnected. This is the last known state; unsent text is kept",

@@ -10,7 +10,7 @@ use murmur_proto::{Attachment, Delivery, EntryId, Message};
 use super::waiting::{self, buttons, is_answering};
 use crate::{
     app::App,
-    icons,
+    herdr, icons,
     kit::{self, Button},
     look, people, text,
     theme::{self, Actor, Palette, Tone},
@@ -175,7 +175,7 @@ fn body(app: &App, ui: &mut Ui, entry: &Entry, message: &Message, wish: &mut Opt
     let (body, cut) = text::excerpt(&message.text, limit);
     let color = Palette::of(ui).text;
     ui.add(
-        Label::new(RichText::new(body).color(color))
+        Label::new(herdr::look::lined(ui, RichText::new(body).color(color)))
             .wrap()
             .selectable(true),
     );

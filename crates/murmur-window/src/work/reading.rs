@@ -75,7 +75,7 @@ impl App {
         format!("{pin} {found:?}")
     }
 
-    fn is_stuck(&self, track: &Track, who: &Address) -> bool {
+    pub(super) fn is_stuck(&self, track: &Track, who: &Address) -> bool {
         track.stuck.as_ref().is_some_and(|stuck| {
             match LASTING.contains(&stuck.failure.code.as_str()) {
                 true => stuck.sign == self.work_sign(who),
@@ -84,7 +84,13 @@ impl App {
         })
     }
 
-    fn ask_work(&mut self, track: &Id, at: At, wait_ms: u32, asked: Asked) -> Option<u64> {
+    pub(super) fn ask_work(
+        &mut self,
+        track: &Id,
+        at: At,
+        wait_ms: u32,
+        asked: Asked,
+    ) -> Option<u64> {
         let agent = self.work.who.clone()?;
         let id = self.link.ask(Request::Work(WorkAsk {
             agent,
@@ -127,7 +133,7 @@ impl App {
     }
 
     /// Only those whose steps are in the list, one at a time.
-    fn follow_subagents(&mut self, ctx: &Context, who: &Address) {
+    pub(super) fn follow_subagents(&mut self, ctx: &Context, who: &Address) {
         for id in self.work.list.subagents().to_vec() {
             let id = Some(id);
             let Some(track) = self.work.track(&id) else {

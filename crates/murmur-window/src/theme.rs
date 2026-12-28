@@ -149,7 +149,8 @@ const LIGHT: Palette = Palette {
 
 impl Palette {
     pub fn of(ui: &egui::Ui) -> Self {
-        Self::pick(ui.visuals().dark_mode)
+        crate::herdr::look::palette(ui.visuals())
+            .unwrap_or_else(|| Self::pick(ui.visuals().dark_mode))
     }
 
     fn pick(dark: bool) -> Self {
@@ -249,7 +250,7 @@ pub fn install(ctx: &egui::Context) {
     });
 }
 
-fn fonts() -> FontDefinitions {
+pub fn fonts() -> FontDefinitions {
     let mut fonts = FontDefinitions::default();
     egui_phosphor::add_to_fonts(&mut fonts, egui_phosphor::Variant::Regular);
     let fallback = fonts
@@ -273,7 +274,7 @@ fn fonts() -> FontDefinitions {
     fonts
 }
 
-fn apply(style: &mut egui::Style, p: Palette) {
+pub fn apply(style: &mut egui::Style, p: Palette) {
     style.text_styles = [
         (TextStyle::Heading, bold(TITLE)),
         (TextStyle::Body, regular(BODY)),

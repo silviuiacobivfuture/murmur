@@ -9,6 +9,7 @@ mod drafts;
 mod dropping;
 mod error;
 mod going;
+mod herdr;
 mod history;
 mod i3;
 mod icons;

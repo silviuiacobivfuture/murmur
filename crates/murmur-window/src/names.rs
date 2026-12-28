@@ -102,6 +102,15 @@ impl Names {
         }
     }
 
+    /// What an agent is called now that was noted earlier.
+    pub fn now(&self, machine: MachineId, agent: &Label) -> Label {
+        let noted = Address {
+            agent: agent.clone(),
+            machine: agent.clone(),
+        };
+        self.current(machine, &noted).agent
+    }
+
     pub fn receiver(&self, message: &Message) -> Address {
         self.current(message.machine, &message.to)
     }

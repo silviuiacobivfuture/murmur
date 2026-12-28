@@ -14,6 +14,7 @@ use super::{begin::Begin, choices::Draft};
 use crate::{
     action::Action,
     app::{App, View},
+    herdr::look,
     icons,
     inbox::Key,
     kit::{self, Button},
@@ -194,14 +195,14 @@ pub fn caution(ui: &mut Ui, text: &str) {
             ui.set_width(ui.available_width());
             ui.horizontal_top(|ui| {
                 kit::icon(ui, icons::WARNING, theme::ICON, Tone::Warn);
-                ui.add(Label::new(RichText::new(text).color(p.text)).wrap());
+                ui.add(Label::new(look::lined(ui, RichText::new(text).color(p.text))).wrap());
             });
         });
 }
 
 /// A button and what follows from it: beside it, or below on a small window.
 pub fn outcome<R>(ui: &mut Ui, about: &str, action: impl FnOnce(&mut Ui) -> R) -> R {
-    if theme::is_small(ui) {
+    if theme::is_small(ui) || look::is_on(ui) {
         return ui
             .vertical(|ui| {
                 ui.spacing_mut().item_spacing.y = 4.0;

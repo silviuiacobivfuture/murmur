@@ -6,6 +6,7 @@ use murmur_core::{Address, Recipient};
 use crate::{
     app::{App, View},
     place::{MAX_RECENT, Spot},
+    prefs::Layout,
     views::conversations::SPLIT,
 };
 
@@ -45,6 +46,10 @@ impl App {
             self.go(View::Agents);
             self.opening = Some(agent);
             return;
+        }
+        if self.herdr.is_open && self.prefs.layout == Layout::Herdr {
+            self.overlay = None;
+            return self.show_in_herdr(&self.space_id(), &agent);
         }
         if self.model.agent(&agent).is_none() {
             return self.open(Recipient::Agent(agent));

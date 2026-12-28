@@ -289,9 +289,16 @@ impl App {
     /// screen.
     pub(crate) fn note_read(&mut self, ctx: &Context) {
         let is_there = self.model.is_online() && self.model.status.is_some();
-        let Some(who) = self.opened_with().filter(|_| is_there) else {
-            return;
+        let shown: Vec<_> = match self.herdr.is_open {
+            true => {
+                let panes = self.herdr.feeds.on_screen.iter().cloned();
+                panes.map(Recipient::Agent).collect()
+            }
+            false => self.opened_with().into_iter().collect(),
         };
+        if !is_there || shown.is_empty() {
+            return;
+        }
         if self.view == View::Messages && !self.model.history.loaded {
             return;
         }
@@ -299,8 +306,9 @@ impl App {
         let is_shown = |entry: &&InboxItem| {
             self.is_here(&entry.session)
                 && !self.inbox.tried.contains(&key_of(entry))
-                && answerer(self, entry)
-                    .is_some_and(|(agent, team)| agent == who || team == Some(who.clone()))
+                && answerer(self, entry).is_some_and(|(agent, team)| {
+                    shown.contains(&agent) || team.is_some_and(|team| shown.contains(&team))
+                })
         };
         let seen: Vec<_> = new.iter().filter(is_shown).cloned().collect();
         if !seen.is_empty() {

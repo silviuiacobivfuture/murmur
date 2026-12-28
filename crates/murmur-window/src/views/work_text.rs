@@ -13,6 +13,7 @@ use super::{
 };
 use crate::{
     app::App,
+    herdr::{entry::ink, look},
     icons,
     kit::{self, Button},
     text::{self, one_line},
@@ -112,7 +113,15 @@ pub fn entry(
 /// A text of any length. Of a long one, only the visible parts are laid out
 /// once their heights are known.
 fn long(ui: &mut Ui, text: &str, font: FontId, color: Color32) {
+    let is_inked = look::is_on(ui) && font == theme::regular(theme::BODY);
     let part = |ui: &mut Ui, text: &str| {
+        if is_inked {
+            let text = ink(ui, text, color);
+            return ui
+                .add(Label::new(text).wrap().selectable(true))
+                .rect
+                .height();
+        }
         let text = RichText::new(text).font(font.clone()).color(color);
         ui.add(Label::new(text).wrap().selectable(true))
             .rect

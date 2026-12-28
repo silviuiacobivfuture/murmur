@@ -29,8 +29,19 @@ impl From<Look> for ThemePreference {
 #[serde(default)]
 pub struct Prefs {
     pub theme: Look,
+    pub layout: Layout,
     /// Where files are saved, if not the default.
     pub folder: Option<PathBuf>,
+}
+
+/// How the window is laid out.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Layout {
+    #[default]
+    Murmur,
+    /// Several agents side by side, in panes.
+    Herdr,
 }
 
 impl Prefs {
@@ -61,6 +72,7 @@ mod tests {
         let path = folder.path().join("deep/window.json");
         let prefs = Prefs {
             theme: Look::Light,
+            layout: Layout::Herdr,
             folder: Some("/tmp/x".into()),
         };
         prefs.save(&path).unwrap();
