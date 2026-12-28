@@ -28,3 +28,28 @@ impl Context {
         .concat()
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Both sides build it, and the other one can be an older murmur. What an old
+    /// verifier still accepts is tested in murmur-daemon.
+    #[test]
+    fn the_context_never_changes() {
+        let context = Context {
+            session: [1; 16],
+            joiner: MachineId([2; 32]),
+            responder: MachineId([3; 32]),
+            channel: [4; 32],
+        };
+        let bytes = [
+            b"murmur-pair-v1".as_slice(),
+            &[1; 16],
+            &[2; 32],
+            &[3; 32],
+            &[4; 32],
+        ];
+        assert_eq!(context.encode(), bytes.concat());
+    }
+}

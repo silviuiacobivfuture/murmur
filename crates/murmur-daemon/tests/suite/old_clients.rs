@@ -7,6 +7,7 @@ use murmur_proto::{
     Answer, Ask, Asked, Closed, Dialog, DialogReply, EntryId, Event, Greeting, Item, Order,
     PeerMessage, Reply, Request,
 };
+use serde_json::{Value, json};
 
 use crate::common::{
     Machine, all_online, items, pair,
@@ -129,4 +130,23 @@ async fn an_older_program_is_not_sent_what_it_cannot_read() {
     old.write(&request).await.unwrap();
     let two = items(old.read().await.unwrap().unwrap());
     assert_eq!(two.len(), 4);
+}
+
+/// A page or window of 0.3.0 compares these codes, and the tools of a running
+/// Claude show them.
+#[tokio::test(flavor = "multi_thread")]
+async fn an_older_program_gets_the_codes_that_it_knows() {
+    let a = Machine::start(&Default::default()).await;
+    let mut old = Lines::new(connect(&a.socket()).await.unwrap());
+    let code = async |old: &mut Lines<Stream>, request: Value| {
+        old.write(&request).await.unwrap();
+        let reply: Value = old.read().await.unwrap().unwrap();
+        reply["code"].as_str().unwrap().to_owned()
+    };
+    for reads in [0, 1] {
+        let copy = json!({"reads": reads, "request": "copy_text", "text": "x"});
+        assert_eq!(code(&mut old, copy).await, "session.none");
+        let select = json!({"reads": reads, "request": "select", "session": "nowhere"});
+        assert_eq!(code(&mut old, select).await, "session.unknown");
+    }
 }

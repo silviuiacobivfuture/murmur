@@ -94,3 +94,17 @@ impl ResolvesServerCert for Seats {
         true
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Machines with other versions of murmur ask for the same name.
+    #[test]
+    fn the_name_on_the_network_never_changes() {
+        assert_eq!(name(&[7; 16]), "s70c2d13635d0fcf351846232a0568c51");
+        assert_eq!(FIRST, "murmur");
+        let protocols = [crate::endpoint::ALPN_MEMBER, crate::endpoint::ALPN_PAIR];
+        assert_eq!(protocols, [&b"murmur/1"[..], b"murmur-pair/1"]);
+    }
+}

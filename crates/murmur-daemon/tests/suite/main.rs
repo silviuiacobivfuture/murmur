@@ -22,6 +22,7 @@ mod main_role;
 #[cfg(unix)]
 mod nets;
 mod old_clients;
+mod old_data;
 #[cfg(unix)]
 mod page_session;
 mod phones;

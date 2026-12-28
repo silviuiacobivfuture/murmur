@@ -26,8 +26,8 @@ use crate::{
     verify::KeyVerifier,
 };
 
-const ALPN_MEMBER: &[u8] = b"murmur/1";
-const ALPN_PAIR: &[u8] = b"murmur-pair/1";
+pub(crate) const ALPN_MEMBER: &[u8] = b"murmur/1";
+pub(crate) const ALPN_PAIR: &[u8] = b"murmur-pair/1";
 pub(crate) const CLOSE_NOT_MEMBER: u32 = 1;
 /// The side that receives this code must be updated.
 pub(crate) const CLOSE_UPDATE_RECEIVER: u32 = 2;

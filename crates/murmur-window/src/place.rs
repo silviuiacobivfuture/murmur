@@ -137,6 +137,14 @@ impl App {
 mod tests {
     use super::*;
 
+    /// 0.3.0 reads the same file, if the Human goes back to it.
+    #[test]
+    fn the_file_keeps_its_names() {
+        let kept = r#"{"view":"Messages","session":"2b","talks":{"2b":"docs@desk"},"recent":[{"session":"1a","view":"Work","who":"@web"}]}"#;
+        let place: Place = serde_json::from_str(kept).unwrap();
+        assert_eq!(serde_json::to_string(&place).unwrap(), kept);
+    }
+
     #[test]
     fn what_an_earlier_version_noted_still_leads_to_the_same_place() {
         let shared = "2b".repeat(16);

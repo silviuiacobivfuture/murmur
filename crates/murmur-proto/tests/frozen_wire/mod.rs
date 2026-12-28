@@ -1,0 +1,141 @@
+//! The messages between machines. They have no names on the way, only numbers.
+
+use murmur_core::{Entry, MachineId, Timestamp};
+use murmur_proto::{
+    FileAnswer, FileRequest, Greeting, HostMessage, HumanId, Invitation, JoinerMessage, PROTOCOL,
+    PeerAsk, PeerMessage, WorkAnswer, WorkRefusal, encode, signing_bytes,
+};
+use serde::Serialize;
+
+const M: MachineId = MachineId([1; 32]);
+const ID: [u8; 16] = [7; 16];
+
+pub fn hex(bytes: &[u8]) -> String {
+    bytes.iter().map(|byte| format!("{byte:02x}")).collect()
+}
+
+fn all<T: Serialize>(name: &str, messages: &[T]) -> String {
+    let line = |message| format!("{name} {}\n", hex(&encode(message).unwrap()));
+    messages.iter().map(line).collect()
+}
+
+#[test]
+fn messages_between_machines_keep_their_bytes() {
+    let label = |name: &str| name.parse().unwrap();
+    let entry = Entry {
+        author: M,
+        sequence: 3,
+        timestamp: Timestamp {
+            millis: 5,
+            counter: 1,
+        },
+        lasting: true,
+        hash: [6; 32],
+        signature: [8; 64],
+        body: b"body".to_vec(),
+    };
+    let agents = r#"[{"name":"api","title":"t","status":"idle","policy":{"policy":"auto","source":"agent"},"folder":"/f","activity":"a","since":5}]"#;
+    let file = FileRequest {
+        hash: [6; 32],
+        offset: 9,
+    };
+    let (session, name, founder) = (ID, label("home"), M);
+    let mut lines = hex(&signing_bytes(&ID, &entry)) + "\n";
+    lines += &all(
+        "peer",
+        &[
+            PeerMessage::Hello {
+                name: label("desk"),
+                versions: [(M, 3)].into_iter().collect(),
+                clock: 5,
+            },
+            PeerMessage::Entries(vec![entry.into()]),
+            PeerMessage::Stored([(M, 3)].into_iter().collect()),
+            PeerMessage::Agents(serde_json::from_str(agents).unwrap()),
+            PeerMessage::Verifier {
+                changed: 5,
+                bytes: vec![1, 2],
+            },
+            PeerMessage::Pin {
+                changed: 5,
+                hash: Some(vec![1, 2]),
+            },
+            PeerMessage::Addresses(vec![(M, "100.64.0.1:47800".parse().unwrap())]),
+            PeerMessage::Facts("{}".into()),
+        ],
+    );
+    lines += &all(
+        "ask",
+        &[PeerAsk::File(file.clone()), PeerAsk::Work("{}".into())],
+    );
+    lines += &all(
+        "work",
+        &[
+            WorkAnswer::Given("{}".into()),
+            WorkAnswer::Refused(WorkRefusal::Unknown),
+            WorkAnswer::Refused(WorkRefusal::PinNeeded),
+            WorkAnswer::Refused(WorkRefusal::Busy),
+        ],
+    );
+    lines += &all("file", &[file]);
+    lines += &all("answer", &[FileAnswer::Follows, FileAnswer::Missing]);
+    let request = vec![1, 2];
+    lines += &all(
+        "joiner",
+        &[
+            JoinerMessage::Describe,
+            JoinerMessage::Join {
+                request: request.clone(),
+            },
+            JoinerMessage::Prove {
+                finalization: vec![1, 2],
+                name: label("desk"),
+            },
+            JoinerMessage::JoinUnseen {
+                request: request.clone(),
+            },
+            JoinerMessage::DescribeAll,
+            JoinerMessage::UseInvitation {
+                id: [3; 8],
+                request,
+            },
+        ],
+    );
+    lines += &all(
+        "host",
+        &[
+            HostMessage::Offer {
+                session,
+                name: label("home"),
+                machine: label("desk"),
+            },
+            HostMessage::Challenge {
+                response: vec![1, 2],
+            },
+            HostMessage::Welcome { founder },
+            HostMessage::Throttled {
+                retry_after_secs: 5,
+            },
+            HostMessage::Rejected,
+            HostMessage::Nothing,
+            HostMessage::Admitted {
+                session,
+                name: label("home"),
+                founder,
+            },
+            HostMessage::Offers(vec![(ID, label("home"), label("desk"))]),
+            HostMessage::NoInvitation,
+            HostMessage::AdmittedAs {
+                session,
+                name,
+                founder,
+                human: HumanId(M),
+            },
+        ],
+    );
+    let invitation: Invitation =
+        serde_json::from_str(include_str!("../frozen/invitation.txt")).unwrap();
+    lines += &format!("code {}\n", invitation.code().0);
+    assert_eq!(lines, include_str!("../frozen/wire.txt"));
+    assert!(PROTOCOL >= Greeting::OWN.oldest && Greeting::OWN.oldest == 1);
+}

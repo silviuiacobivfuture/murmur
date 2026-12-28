@@ -115,6 +115,21 @@ pub fn take(preferences: &Path) -> HashMap<String, Talk> {
 mod tests {
     use super::*;
 
+    /// Another version of murmur may read it.
+    #[test]
+    fn the_file_keeps_its_names() {
+        let id = serde_json::to_string(&[1; 32]).unwrap();
+        let kept = format!(
+            r#"[{{"session":"2b","to":"docs@desk","text":"t","files":["/a"],"ask_each":true}},{{"session":"2b","dialog":{{"author":{id},"sequence":5}},"answers":[{{"options":[1],"own":true,"other":"o","noted":true,"notes":"n"}}]}}]"#
+        );
+        let read: Vec<Kept> = serde_json::from_str(&kept).unwrap();
+        assert!(matches!(
+            read[..],
+            [Kept::Message { .. }, Kept::Answers { .. }]
+        ));
+        assert_eq!(serde_json::to_string(&read).unwrap(), kept);
+    }
+
     #[test]
     fn unsent_text_is_there_again_once() {
         let folder = tempfile::tempdir().unwrap();
