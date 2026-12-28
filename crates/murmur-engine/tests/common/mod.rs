@@ -4,6 +4,8 @@
 pub mod forged;
 pub mod memory;
 pub mod office;
+pub mod roles;
+pub mod talk;
 
 use std::path::Path;
 
