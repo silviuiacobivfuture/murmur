@@ -189,6 +189,7 @@ Asked on 2026-12-26.
 | 142 | A herdr mode: a page that looks and works like herdr | In progress | Wanted on 2026-12-28: its layout and flow, with a sidebar, tabs, split panes and its keys. A pane shows an agent's live work and a message box. It is not a terminal and runs no commands |
 | 143 | Setup and status in the terminal: colourful, interactive, and with the concepts explained | In progress | Wanted on 2026-12-28: setup feels plain, and it is easy to forget what is what. Steps with progress, choices with the arrow keys, and a real status screen |
 | 144 | On a Mac, a beautiful floating window that opens with the shortcut and closes with Escape, as in i3 | In progress | Wanted on 2026-12-28. Today it opens with Ctrl+Option+Shift+M as a pane at the right edge and closes with Escape. To do: floating in the middle, without a title bar and with round corners, and a choice between the two places. After the new Home of the window |
+| 145 | Uplift of the whole interface and system: every control, fonts, spacing and layout, stronger keys, and everything quick, in the page, the window, the terminal and the daemon | In progress | Page and daemon first. The window follows with the same design once its floating form and herdr mode are merged |
 
 ## Waiting for a look on real machines
 
