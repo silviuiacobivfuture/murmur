@@ -68,7 +68,7 @@ pub(crate) struct AllowStart {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub(crate) struct AnswerDialog {
+struct AnswerDialog {
     dialog: EntryId,
     reply: DialogReply,
 }
@@ -115,12 +115,6 @@ impl From<AllowStart> for Request {
     }
 }
 
-impl From<AnswerDialog> for Request {
-    fn from(AnswerDialog { dialog, reply }: AnswerDialog) -> Self {
-        Self::AnswerDialog { dialog, reply }
-    }
-}
-
 impl From<MarkRead> for Request {
     fn from(MarkRead { answers }: MarkRead) -> Self {
         Self::MarkRead { answers }
@@ -140,6 +134,27 @@ pub(crate) async fn answer_role(
         // The page's pass would stand for the PIN.
         None if allow && daemon.status().await?.pin_set => return Err(WebError::Locked),
         None => daemon.ask(&request).await?,
+    };
+    match reply {
+        Reply::Done => Ok(done()),
+        _ => Err(unexpected()),
+    }
+}
+
+/// Allowing a tool runs something, so it needs the PIN, if there is one. Answers
+/// to questions are like messages, which a paired phone writes without it.
+pub(crate) async fn answer_dialog(
+    owners: &Owners,
+    daemon: &Daemon,
+    body: &[u8],
+) -> Result<Response, WebError> {
+    let AnswerDialog { dialog, reply } = parse(body)?;
+    let allows = reply == DialogReply::Allow(true);
+    let request = Request::AnswerDialog { dialog, reply };
+    let reply = match &daemon.open {
+        Some(_) if allows => owners.ask(daemon, &request).await?,
+        None if allows && daemon.status().await?.pin_set => return Err(WebError::Locked),
+        _ => daemon.ask(&request).await?,
     };
     match reply {
         Reply::Done => Ok(done()),

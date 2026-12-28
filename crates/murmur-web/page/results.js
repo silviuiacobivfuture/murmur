@@ -84,6 +84,7 @@ function succeeded(action, reply) {
   let done = doneText(action, reply);
   if (action.kind === 'send') talk.drafts.delete(action.to);
   if (action.kind === 'answer') talk.notes.delete(action.key);
+  if (action.kind === 'dialog') dialogAnswered(action);
   if (action.kind === 'decide') talk.notes.delete(change.message);
   if (action.kind === 'unlock' || action.kind === 'pin') {
     state.unlocked = action.pin !== 'remove';

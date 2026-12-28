@@ -175,7 +175,7 @@ impl Context {
             "/api/name" => owners.forward::<people::NameHuman>(daemon, body).await,
             "/api/exclude" => owners.forward::<people::RemoveHuman>(daemon, body).await,
             "/api/accept" => people::accept(owners, daemon, body, paired).await,
-            "/api/dialog" => api::forward::<roles::AnswerDialog>(daemon, body).await,
+            "/api/dialog" => roles::answer_dialog(owners, daemon, body).await,
             "/api/read" => api::forward::<roles::MarkRead>(daemon, body).await,
             "/api/work" => roles::work(daemon, body).await,
             "/api/block" => roles::block(daemon, body).await,

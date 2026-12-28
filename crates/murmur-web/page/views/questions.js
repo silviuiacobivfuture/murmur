@@ -52,4 +52,5 @@ const noteField = (key, hint, submit) => field(`note ${key}`, hint, talk.notes.g
 function dropNotes(status) {
   const open = new Set([...status.approvals, ...status.questions].map((item) => idOf(item.id)));
   for (const key of talk.notes.keys()) if (!open.has(key)) talk.notes.delete(key);
+  settleDialogs(status);
 }
