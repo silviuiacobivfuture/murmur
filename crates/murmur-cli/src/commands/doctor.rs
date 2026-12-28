@@ -236,6 +236,8 @@ fn pin(status: &Status) -> Check {
 fn web(status: &Status) -> Check {
     let found = if status.web.is_some() {
         "on; if a phone cannot open it, `murmur web` says why"
+    } else if status.roles.page_url.is_some() {
+        "on another machine, since only the main one serves it"
     } else {
         "off; `murmur web pair` turns it on and connects a phone"
     };

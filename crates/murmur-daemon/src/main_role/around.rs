@@ -97,6 +97,22 @@ impl Around {
         Ok(around)
     }
 
+    #[cfg(test)]
+    pub(super) fn of(
+        own: MachineId,
+        names: BTreeMap<MachineId, Label>,
+        choice: (EntryId, MainChoice),
+        other: (MachineId, Reach),
+    ) -> Self {
+        Self {
+            own,
+            names,
+            choice: Some(choice),
+            others: BTreeMap::from([other]),
+            founder: own,
+        }
+    }
+
     pub(super) fn choice_id(&self) -> Option<EntryId> {
         self.choice.as_ref().map(|(id, _)| *id)
     }

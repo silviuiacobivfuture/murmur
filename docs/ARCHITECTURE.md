@@ -167,9 +167,30 @@ they can serve are considered, so one with murmur 0.2.1 is never main.
 A machine that served the page before keeps a **signpost** at its address. It
 shows no session, only where the page is now, and lets paired phones through.
 
-**A session's home** goes the same way. While it is away, the main machine stands
-in if it is the owner's and in the session, else the owner's next one. If it
-leaves, the founder is home again, or the owner's machine with the lowest key.
+- **Each works it out alone** (`main_role/rule.rs`), from its connections and from
+  what the others say: whether they can serve, whether they do, and for which
+  choice (`RoleFacts::under`). A new choice therefore counts at once, and the page
+  stays where it was until the new machine has it.
+- **The page's session** is the one where the choice was made. Its PIN protects the
+  page. If there are several, own ones come first, then the lowest ID.
+- **No page unasked.** Without a choice, only a machine where the page was on
+  before serves it. `murmur web enable` makes a choice: the main machine if there
+  is one, else the machine where it was run.
+- **After an update**, a machine that has the page on goes on at once. After 2
+  minutes it notes itself as the main one. If several have it on, that is the one
+  with phones, then the one with more sessions. The others become signposts. One
+  that was off at that time cannot be asked, and becomes a signpost later. While
+  a connected machine is too old to say whether it has a page, nobody notes
+  anything, and every page stays.
+- **Back after a break.** A main machine that restarted, slept or lost its network
+  shows its page again, but says so to the others only when it knows that nobody
+  stands in. If somebody does, it becomes a signpost. Its restart within 2 minutes
+  changes nothing.
+
+**A session's home** is only a place, so nothing has to be given back. While it is
+away, the main machine stands in if it is the owner's and in the session, else the
+owner's next one. If it leaves, the founder is home again, or the owner's machine
+with the lowest key.
 
 **Orchestrator.** The first agent of a session becomes it, once. After that only
 the Human chooses. If it is gone, no other agent follows, and none gets its name.
@@ -202,7 +223,7 @@ It will run only on the main machine, and pause when that is unclear.
 |---|---|
 | A machine sleeps or restarts | Waiting times use its steady clock and begin again, so it takes over nothing at once |
 | Its own network is down | It judges nobody |
-| The network splits | Each side may have a page. That does no harm, since every action is an entry in the log. Once healed, the first in the order keeps it and the other stops. Nobody is asked, since the first never gave it up |
+| The network splits | Each side may have a page. That does no harm, since every action is an entry in the log. Once healed, the first in the order keeps it and the other stops after half a minute. Nobody is asked, since the first never gave it up |
 | Two choices during a split | The latest counts |
 | Clocks are wrong | No waiting time compares the clocks of two machines. A choice is signed later than the one it replaces |
 | The main machine leaves | The next one in the order serves, and murmur asks for a new choice |
@@ -493,8 +514,9 @@ in the browser.
 - Answers are compressed. A browser keeps the page's own files and asks each time
   whether they are still the same; what belongs to the session is never kept. After
   a change the page loads the 20 newest entries, and more only if there is a gap.
-- Off until `murmur web enable` or `murmur ui`. It listens only on the tailnet
-  address. A click on a notification never turns it on.
+- Off until `murmur web enable` or `murmur ui`, once for all machines. From then on
+  the main machine starts it by itself. It listens only on the tailnet address. A
+  click on a notification never turns it on.
 - Being on the tailnet grants nothing. Each device is paired once with a single-use
   code that expires, and can be revoked. `murmur ui` pairs this machine's browser
   under the name `<machine>-browser`, and still asks there first. The code reaches

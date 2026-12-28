@@ -64,11 +64,13 @@ impl Screen {
                 let open = open.map(|item| item.id).collect();
                 self.withdraw(&session, &open);
                 self.notifier.set_dialogs(&session, Some(&status));
+                self.notifier.set_roles(&session, Some(&status));
                 self.statuses.insert(session, *status);
             }
             News::Left => {
                 self.withdraw(&session, &HashSet::new());
                 self.notifier.set_dialogs(&session, None);
+                self.notifier.set_roles(&session, None);
                 self.statuses.remove(&session);
             }
             News::Answer(item) => {

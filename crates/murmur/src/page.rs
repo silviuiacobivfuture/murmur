@@ -16,6 +16,8 @@ use tempfile::NamedTempFile;
 use crate::Outcome;
 
 const LOOK_AGAIN: Duration = Duration::from_millis(500);
+/// For the page to start, here or on the main machine.
+const STARTS_WITHIN: Duration = Duration::from_secs(10);
 /// For the Human to confirm it. The code works for five minutes.
 const PATIENCE: Duration = Duration::from_secs(2 * 60);
 
@@ -32,7 +34,7 @@ pub async fn open(env: &mut Env, asked: bool) -> Outcome {
         });
     };
     let browser = browser_name(&own.name);
-    if status.web.is_none() {
+    if status.web.is_none() && status.roles.page_url.is_none() {
         if !asked {
             return Err(Failure {
                 code: "ui.page_off".into(),
@@ -46,7 +48,23 @@ pub async fn open(env: &mut Env, asked: bool) -> Outcome {
             "Turned on murmur's page. Your other devices on the tailnet can reach it too, but \
              each must be paired first. `murmur web disable` turns it off.",
         );
+        let start = tokio::time::Instant::now();
         status = murmur_cli::status(env).await?;
+        while status.web.is_none()
+            && status.roles.page_url.is_none()
+            && start.elapsed() < STARTS_WITHIN
+        {
+            tokio::time::sleep(LOOK_AGAIN).await;
+            status = murmur_cli::status(env).await?;
+        }
+    }
+    if let Some((url, machine)) = elsewhere(&status) {
+        env.note(&format!(
+            "Your main machine serves the page, and that is {machine} now. If this browser is \
+             not paired there yet, run `murmur web pair` on {machine}."
+        ));
+        show(OsStr::new(&url)).map_err(|error| not_opened(&error))?;
+        return Ok(exit::OK);
     }
     if let Some(known) = address(&status, &browser) {
         show(OsStr::new(&known)).map_err(|error| not_opened(&error))?;
@@ -125,6 +143,14 @@ fn unexpected() -> Failure {
     }
 }
 
+/// Where the page is, and on which machine, if another one serves it.
+fn elsewhere(status: &Status) -> Option<(String, Label)> {
+    let url = status.roles.page_url.clone();
+    let main = status.roles.main.clone()?;
+    let machine = main.standing_in.unwrap_or(main.machine);
+    url.filter(|_| status.web.is_none()).zip(Some(machine))
+}
+
 /// The page's address if this machine's browser is paired already.
 fn address(status: &Status, browser: &Label) -> Option<String> {
     status
@@ -192,5 +218,27 @@ mod tests {
         assert_eq!(address(&status, &browser), None);
         status.phones.push(browser.clone());
         assert_eq!(address(&status, &browser), status.web);
+    }
+
+    #[test]
+    fn the_page_of_another_machine_is_opened_there() {
+        let url = "http://100.64.0.2:47801/";
+        let mut status = Status::default();
+        assert_eq!(elsewhere(&status), None);
+        status.roles.page_url = Some(url.into());
+        status.roles.main = Some(murmur_proto::Holder {
+            machine: "desk".parse().unwrap(),
+            is_chosen: true,
+            state: murmur_proto::Holding::Here,
+            standing_in: None,
+        });
+        let on = |name: &str| Some((url.to_owned(), name.parse().unwrap()));
+        assert_eq!(elsewhere(&status), on("desk"));
+        if let Some(main) = &mut status.roles.main {
+            main.standing_in = Some("laptop".parse().unwrap());
+        }
+        assert_eq!(elsewhere(&status), on("laptop"));
+        status.web = status.roles.page_url.clone();
+        assert_eq!(elsewhere(&status), None, "it is this one");
     }
 }

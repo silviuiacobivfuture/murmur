@@ -2,120 +2,9 @@
 
 use std::time::Duration;
 
-use murmur_proto::{Holding, RoleFacts, Status};
-use tokio::{
-    io::{AsyncReadExt, AsyncWriteExt},
-    net::TcpStream,
-};
+use murmur_proto::{Holding, Request, Status};
 
-use crate::common::{
-    raw::{Raw, hello_as},
-    *,
-};
-use murmur_client::Client;
-use murmur_daemon::Timing;
-use murmur_proto::{Greeting, Request, Secret, WORK_PROTOCOL};
-
-/// Long enough that a busy computer does not look like a sleeping one.
-fn quick() -> Timing {
-    Timing {
-        look: Duration::from_millis(300),
-        missing: Duration::from_secs(3),
-        own_net: Duration::from_secs(1),
-        calm: Duration::from_secs(2),
-        ..Timing::default()
-    }
-}
-
-/// Machines of one Human, named `alpha`, `beta` and `gamma`.
-async fn machines<const N: usize>() -> [Machine; N] {
-    let addresses = Addresses::default();
-    let mut all = Vec::new();
-    for name in ["alpha", "beta", "gamma"].into_iter().take(N) {
-        let machine = Machine::start_timed(&addresses, quick()).await;
-        match all.is_empty() {
-            true => machine.create(name).await,
-            false => _ = machine.join(name, PASSWORD).await.unwrap(),
-        }
-        all.push(machine);
-    }
-    for machine in &all {
-        machine.until("all online", all_online(N)).await;
-    }
-    all.try_into().ok().unwrap()
-}
-
-async fn turn(machine: &Machine, enabled: bool) {
-    machine.ask(Request::SetWeb { enabled }).await.unwrap();
-}
-
-/// What a machine says about its main one: name, state, and who stands in.
-fn main(status: &Status) -> (String, Holding, Option<String>) {
-    let main = status.roles.main.clone().unwrap();
-    let standing_in = main.standing_in.map(|name| name.to_string());
-    (main.machine.to_string(), main.state, standing_in)
-}
-
-fn is(name: &str, state: Holding, other: Option<&str>) -> impl Fn(&Status) -> bool {
-    let wanted = (name.to_owned(), state, other.map(ToOwned::to_owned));
-    move |status| status.roles.main.is_some() && main(status) == wanted
-}
-
-/// The part of a machine in the roles, as `seen_by` knows it.
-async fn facts(seen_by: &Machine, name: &str) -> RoleFacts {
-    let status = seen_by.status().await;
-    let mut machines = status.machines.into_iter();
-    let found = machines.find(|machine| machine.name.as_str() == name);
-    found.unwrap().facts.unwrap().roles.unwrap_or_default()
-}
-
-fn host(url: &str) -> String {
-    url["http://".len()..].trim_end_matches('/').to_owned()
-}
-
-async fn page_of(machine: &Machine) -> String {
-    let status = machine.until("page on", |s| s.web.is_some()).await;
-    host(&status.web.unwrap())
-}
-
-/// What a browser gets there.
-async fn open(host: &str, path: &str) -> std::io::Result<String> {
-    let mut stream = TcpStream::connect(host).await?;
-    let request = format!("GET {path} HTTP/1.1\r\nHost: {host}\r\nConnection: close\r\n\r\n");
-    stream.write_all(request.as_bytes()).await?;
-    let mut answer = String::new();
-    stream.read_to_string(&mut answer).await?;
-    Ok(answer)
-}
-
-async fn until_signpost(host: &str, to: &str) -> String {
-    let search = async {
-        loop {
-            if let Ok(page) = open(host, "/").await
-                && page.contains(&format!("The page is on {to} now"))
-            {
-                return page;
-            }
-            tokio::time::sleep(Duration::from_millis(20)).await;
-        }
-    };
-    let found = tokio::time::timeout(PATIENCE, search).await;
-    found.unwrap_or_else(|_| panic!("no signpost to {to}"))
-}
-
-/// The page is on in `alpha`, and everybody knows.
-async fn with_page<const N: usize>() -> [Machine; N] {
-    let all = machines::<N>().await;
-    turn(&all[0], true).await;
-    for machine in &all {
-        let known = |s: &Status| s.roles.page_url.is_some();
-        machine.until("the page is known", known).await;
-        machine
-            .until("alpha is main", is("alpha", Holding::Here, None))
-            .await;
-    }
-    all
-}
+use crate::common::{pages::*, *};
 
 #[tokio::test(flavor = "multi_thread")]
 async fn the_second_machine_stands_in_and_the_main_one_does_not_just_take_it_back() {
@@ -311,21 +200,6 @@ async fn a_signpost_stays_where_the_page_was() {
     assert_eq!(b.status().await.web, None);
 }
 
-/// Nobody asked for a page, so there is none, whatever happens.
-#[tokio::test(flavor = "multi_thread")]
-async fn no_page_appears_where_nobody_wanted_one() {
-    let [mut a, b] = machines().await;
-    let known = is("alpha", Holding::Here, None);
-    let status = b.until("the founder is main", known).await;
-    assert!(!status.roles.main.unwrap().is_chosen);
-    a.stop().await;
-    tokio::time::sleep(Duration::from_secs(5)).await;
-    let status = b.status().await;
-    assert_eq!((status.web, status.roles.page_url), (None, None));
-    let main = status.roles.main.unwrap();
-    assert_eq!((main.state, main.standing_in), (Holding::Missing, None));
-}
-
 #[tokio::test(flavor = "multi_thread")]
 async fn a_main_machine_whose_page_cannot_start_is_replaced() {
     let [mut a, b] = with_page().await;
@@ -414,83 +288,6 @@ async fn another_order_does_not_give_the_page_back() {
     assert_eq!(a.status().await.web, None);
 }
 
-/// As an older version leaves it: the page is on, and nobody chose a machine.
-async fn update_from_old(machine: &mut Machine, phones: &[&str]) {
-    machine.stop().await;
-    let data = machine.folder.path().join("data");
-    std::fs::write(data.join("page.json"), "true").unwrap();
-    let phone = |name: &&str| {
-        let hash = vec![name.len() as u8; 32];
-        serde_json::json!({ "name": name, "token_hash": hash, "paired": 1 })
-    };
-    let phones: Vec<_> = phones.iter().map(phone).collect();
-    std::fs::write(
-        data.join("phones.json"),
-        serde_json::to_vec(&phones).unwrap(),
-    )
-    .unwrap();
-    machine.resume().await;
-}
-
-#[tokio::test(flavor = "multi_thread")]
-async fn an_update_keeps_the_page_where_it_is_on() {
-    let [a, mut b] = machines().await;
-    update_from_old(&mut b, &["pixel"]).await;
-    // At once, and not only when it is clear who is the main machine.
-    page_of(&b).await;
-    let chosen = |s: &Status| s.roles.main.as_ref().is_some_and(|main| main.is_chosen);
-    for machine in [&a, &b] {
-        let status = machine.until("beta is noted", chosen).await;
-        assert_eq!(main(&status).0, "beta", "alpha founded the session");
-    }
-    assert_eq!(a.status().await.web, None);
-    assert_eq!(b.status().await.phones.len(), 1);
-}
-
-#[tokio::test(flavor = "multi_thread")]
-async fn of_several_pages_the_one_with_phones_stays_after_an_update() {
-    let [mut a, mut b] = machines().await;
-    a.stop().await;
-    update_from_old(&mut b, &["pixel"]).await;
-    let second = page_of(&b).await;
-    a.resume().await;
-    update_from_old(&mut a, &[]).await;
-    let first = page_of(&a).await;
-    let beta = is("beta", Holding::Here, None);
-    a.until("beta is main", &beta).await;
-    a.until("one page", |s| s.web.is_none()).await;
-    until_signpost(&first, "beta").await;
-    assert_eq!(page_of(&b).await, second);
-    // A restart does not bring the old page back.
-    a.stop().await;
-    a.resume().await;
-    a.until("beta is main", &beta).await;
-    a.until("no page here", |s| s.web.is_none()).await;
-}
-
-/// It may have a page with phones of which it cannot tell.
-#[tokio::test(flavor = "multi_thread")]
-async fn with_an_old_version_around_every_page_stays() {
-    let [mut a, mut b] = machines().await;
-    a.stop().await;
-    let raw = Raw::instead_of(&a);
-    update_from_old(&mut b, &["pixel"]).await;
-    let address = b.addresses.lock().unwrap().last().copied().unwrap();
-    let peer = raw.connect(&b, address).await;
-    let newest = WORK_PROTOCOL - 1;
-    let _streams = hello_as(&peer, Greeting { oldest: 1, newest }).await;
-    b.until("both online", all_online(2)).await;
-    tokio::time::sleep(Duration::from_secs(5)).await;
-    let status = b.status().await;
-    assert!(status.web.is_some());
-    assert!(!status.roles.main.unwrap().is_chosen);
-    assert!(status.roles.order.is_empty(), "an old one cannot stand in");
-    // Once it is chosen, the old version changes nothing.
-    turn(&b, true).await;
-    let main = b.status().await.roles.main.unwrap();
-    assert_eq!((main.machine.as_str(), main.is_chosen), ("beta", true));
-}
-
 #[tokio::test(flavor = "multi_thread")]
 async fn a_main_machine_that_leaves_is_followed_by_the_next() {
     let [a, b, c] = with_page().await;
@@ -518,26 +315,6 @@ async fn a_main_machine_that_leaves_is_followed_by_the_next() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn the_page_of_a_guest_is_their_own() {
-    let (a, b, c) = super::humans::office().await;
-    turn(&a, true).await;
-    b.until("the page is known", |s| s.roles.page_url.is_some())
-        .await;
-    let status = c.status().await;
-    let main = status.roles.main.unwrap();
-    assert_eq!((main.machine.as_str(), main.is_chosen), ("gamma", false));
-    assert_eq!((status.roles.page_url, status.roles.home), (None, None));
-    let order = vec!["alpha".parse().unwrap()];
-    let refused = c.code(Request::SetMainOrder { order }).await;
-    assert_eq!(refused, "role.not_yours");
-    turn(&c, true).await;
-    page_of(&c).await;
-    let status = a.status().await;
-    assert_eq!(status.roles.main.unwrap().machine.as_str(), "alpha");
-    assert_eq!(status.roles.order.len(), 1, "not the guest's machine");
-}
-
-#[tokio::test(flavor = "multi_thread")]
 async fn while_the_home_is_away_the_main_machine_stands_in() {
     let [mut a, b, c] = with_page().await;
     let home = |s: &Status| {
@@ -559,38 +336,4 @@ async fn while_the_home_is_away_the_main_machine_stands_in() {
         let same = |s: &Status| home(s).2 == main;
         machine.until("the same machine", same).await;
     }
-}
-
-/// One page for all of them, in the session where it was turned on.
-#[tokio::test(flavor = "multi_thread")]
-async fn two_sessions_have_one_page() {
-    let [mut a, b] = with_page().await;
-    let another = Request::CreateSession {
-        session: "office".parse().unwrap(),
-        machine: "beta".parse().unwrap(),
-        password: Secret("staple battery horse".into()),
-        another: true,
-    };
-    b.ask(another).await.unwrap();
-    let mut office: Client = b.client().await;
-    let session = "office".into();
-    office.request(&Request::Select { session }).await.unwrap();
-    let seen = async |office: &mut Client| match office.request(&Request::Status).await {
-        Ok(murmur_proto::Reply::Status(status)) => status,
-        other => panic!("unexpected {other:?}"),
-    };
-    let status = seen(&mut office).await;
-    assert_eq!(status.roles.main.unwrap().machine.as_str(), "alpha");
-    let home = status.roles.home;
-    assert!(home.is_none_or(|home| home.machine.as_str() == "beta"));
-    // Turning it on there is about the same page.
-    let on = Request::SetWeb { enabled: true };
-    office.request(&on).await.unwrap();
-    assert_eq!(b.status().await.web, None);
-    a.stop().await;
-    page_of(&b).await;
-    let status = seen(&mut office).await;
-    let main = status.roles.main.unwrap();
-    assert_eq!(main.standing_in.unwrap().as_str(), "beta");
-    assert_eq!(status.roles.home.unwrap().machine.as_str(), "beta");
 }

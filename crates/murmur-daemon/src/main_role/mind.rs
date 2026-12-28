@@ -300,3 +300,7 @@ impl Mind {
         homes
     }
 }
+
+#[cfg(test)]
+#[path = "mind_tests.rs"]
+mod tests;

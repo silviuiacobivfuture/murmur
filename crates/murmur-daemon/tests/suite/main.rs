@@ -10,6 +10,7 @@ mod contract;
 mod daemons;
 mod dialogs;
 mod files;
+mod first_main;
 mod fleet;
 mod humans;
 mod inbox;
