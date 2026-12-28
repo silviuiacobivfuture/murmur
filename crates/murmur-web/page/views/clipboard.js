@@ -38,7 +38,7 @@ function clipboardView() {
       icon: 'MAGNIFYING_GLASS',
       onkeydown: (event) => { if (event.key === 'Enter' && !event.isComposing) copyClip(); },
     }), button('Share files', () => pickFiles(shareFiles), {
-      icon: 'PAPERCLIP', blocked: blocked(), tip: 'Put files on the shared clipboard',
+      icon: 'PAPERCLIP', blocked: blocked(), bareIcon: isPhone(), tip: 'Put files on the shared clipboard',
     })),
     found.length
       ? h('div', { key: 'clips', class: `clips ${split ? 'beside' : 'below'}` },

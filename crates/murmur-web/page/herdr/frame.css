@@ -5,7 +5,7 @@ body.herdr {
   --page: #1e1f24; --side: #1e1f24; --card: #1e1f24; --raised: #2f3138; --chosen: #2b2f3b; --edge: #3a3c45; --border: #6f7482;
   --text: #c3c8d4; --soft: #a9afbd; --faint: #989dac; --accent: #7aa8e6; --on-accent: #14161c;
   --good: #98c379; --warn: #e5c07b; --bad: #ef7f88; --agent: #c3c8d4; --peer: #c99be8; --guest: #f09ac8; --human: #7aa8e6;
-  --teal: #7fc8c0; --purple: #c08be0; --band: #2f3036;
+  --teal: #7fc8c0; --purple: #c08be0; --band: #2f3036; --ink: var(--accent); --on-ink: var(--on-accent); --pad: 0px;
   display: block; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
   background: var(--page); font: 13.5px/20px "Adwaita Mono", "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace;
 }
@@ -83,10 +83,12 @@ body.herdr {
 .hd-menu button:focus { background: var(--accent); color: var(--on-accent); }
 
 .herdr dialog { border: 1px solid var(--accent); border-radius: 0; }
+.herdr #overlay-body { gap: 8px; padding: 16px; }
+.herdr #overlay-body > header { margin: 0; }
 .herdr :is(.button, .field, .well, .card, .segment, .choice, .offer, .notice, .caution, .badge, #menu, #tip, .side, .count) { border-radius: 0; }
 .hd-bar-title { border-bottom: 1px solid var(--edge); color: var(--accent); }
 .hd-keys .hd-row { min-height: 24px; align-items: center; }
-.hd-keys kbd { flex: none; width: 16ch; padding: 0; background: none; color: var(--accent); }
+.hd-keys kbd { flex: none; width: 16ch; padding: 0; border: 0; background: none; text-align: left; color: var(--accent); }
 .hd-keys h3 { margin-top: 8px; }
 .hd-filters { gap: 0; }
 .hd-goto { height: 46vh; }

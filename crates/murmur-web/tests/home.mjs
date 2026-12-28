@@ -15,6 +15,8 @@ class Node {
     this.attributes[name] = value;
   }
   addEventListener() {}
+  cloneNode() { return this; }
+  remove() {}
   get text() { return this.data ?? [this.attributes['aria-label'], ...this.kids.map((kid) => kid.text)].join(' '); }
   find(matches) { return [...(matches(this) ? [this] : []), ...this.kids.flatMap((kid) => kid.find(matches))]; }
 }
@@ -44,7 +46,7 @@ const context = vm.createContext({
   document: {
     hidden: false, createElement: () => new Node(), createElementNS: () => new Node(), createTextNode: (data) => new Node(data),
     getElementById: () => new Node(), addEventListener() {},
-    documentElement: { dataset: {} }, querySelector: () => ({}),
+    documentElement: { dataset: {}, style: { setProperty() {} } }, body: new Node(), querySelector: () => ({}),
   },
   matchMedia: () => ({ matches: false, addEventListener() {} }),
   addEventListener() {}, requestAnimationFrame() {}, EventSource: class { close() {} },

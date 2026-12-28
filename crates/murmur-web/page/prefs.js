@@ -2,12 +2,14 @@
 // kept the defaults apply.
 
 const THEMES = ['dark', 'light', 'system'];
-const COLOURS = { dark: '#101216', light: '#eceef2' };
+const COLOURS = { dark: '#0d0e11', light: '#eeeff2' };
 const wantsDark = matchMedia('(prefers-color-scheme: dark)');
 
 const prefs = {
   theme: 'dark',
   layout: 'murmur',
+  // Whether single letters do something. Some who dictate need them off.
+  letters: true,
   // By session: problems up to this time were dismissed.
   seen: {},
 };
@@ -17,6 +19,7 @@ function loadPrefs() {
     const saved = JSON.parse(localStorage.getItem('murmur')) || {};
     if (THEMES.includes(saved.theme)) prefs.theme = saved.theme;
     if (saved.layout === 'herdr') prefs.layout = saved.layout;
+    prefs.letters = saved.letters !== false;
     if (saved.seen && typeof saved.seen === 'object') prefs.seen = saved.seen;
   } catch {
     // Damaged, or storage is not allowed.

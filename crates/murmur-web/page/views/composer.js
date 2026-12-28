@@ -64,6 +64,8 @@ function composer(to, id = 'composer') {
     draw();
   };
   const { reply, sending, files } = draft;
+  // Where there is room it is on the line of the buttons.
+  const isApart = isPhone() || layout.isOpen;
   const hint = `Write to ${titleOf(to)}`;
   return h('div', { key: 'composer', class: `well composer ${resting ? 'resting' : ''}` },
     reply && h('div', { key: 'reply', class: 'line' }, icon('ARROW_BEND_UP_LEFT', 14, 'accent'),
@@ -96,10 +98,11 @@ function composer(to, id = 'composer') {
       draft.files = files.filter((other) => other !== file);
       change();
     }, sending))),
-    permission(draft, change),
+    isApart && permission(draft, change),
     h('div', { key: 'actions', class: 'line actions' },
-      button('Attach', () => attachTo(to), { icon: 'PAPERCLIP', look: resting ? 'bare' : '', bareIcon: resting, small: true, tip: `${COMMAND}+O`, blocked: sending && 'It is being sent' }),
-      grow(composerNote(to)),
+      button('Attach files', () => attachTo(to), { icon: 'PAPERCLIP', look: 'bare', bareIcon: true, small: true, tip: `Attach files (${COMMAND}+O)`, blocked: sending && 'It is being sent' }),
+      !isApart && permission(draft, change),
+      h('span', { class: 'line grow noted' }, composerNote(to)),
       button(sending ? 'Sending' : 'Send', () => sendDraft(to), {
         icon: 'PAPER_PLANE_RIGHT', look: 'primary', small: true, tip: isTouch.matches ? null : 'Enter', blocked: whyNotSend(to, draft),
       })));
@@ -176,6 +179,10 @@ function composerNote(to) {
 function fitComposer() {
   const text = document.getElementById('composer');
   if (!text) return;
+  // Measuring takes long beside many messages, so only if something changed.
+  const sign = `${text.value} ${text.clientWidth} ${text.rows}`;
+  if (text.fitted === sign) return;
+  text.fitted = sign;
   text.style.height = 'auto';
   text.style.height = `${Math.min(text.scrollHeight, TALLEST)}px`;
 }

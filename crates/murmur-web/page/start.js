@@ -11,6 +11,15 @@ function draw() {
 }
 
 function render() {
+  isDrawing = true;
+  try {
+    drawPage();
+  } finally {
+    isDrawing = false;
+  }
+}
+
+function drawPage() {
   state.view = viewCalled(state.view);
   tendWork();
   const inside = state.phase !== 'unpaired' && !welcome.code;
@@ -24,7 +33,7 @@ function render() {
   const before = noteScroll();
   show(document.getElementById('side'), inside && navigation());
   show(document.getElementById('main'), inside
-    ? [phone ? !alone && topLine() : isNarrow() && sessionLine(), problems(), waitingBar(), h('div', { key: state.view, class: 'view' }, currentView())]
+    ? [!phone && isNarrow() && sessionLine(), problems(), waitingBar(), h('div', { key: state.view, class: 'view' }, currentView())]
     : welcomeView());
   show(document.getElementById('status'), inside && statusLine());
   fitComposer();
@@ -120,6 +129,17 @@ setInterval(() => {
 // A safety net, in case an update was missed.
 setInterval(() => { if (!document.hidden && state.phase === 'ready' && isOnline()) load(); }, 60000);
 
+// A scroll bar takes no room on phones and most Macs, and some elsewhere.
+function measureBar() {
+  const box = h('div', { class: 'hidden', css: { width: '50px', height: '50px', overflow: 'scroll', 'scrollbar-gutter': 'stable' } });
+  document.body.append(box);
+  // Browsers that keep room for it say best how much that is.
+  if (box.style.scrollbarGutter) box.style.overflow = 'auto';
+  document.documentElement.style.setProperty('--bar', `${box.offsetWidth - box.clientWidth}px`);
+  box.remove();
+}
+
+measureBar();
 loadPrefs();
 recallPlace();
 recallPlaces();

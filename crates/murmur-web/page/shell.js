@@ -7,16 +7,21 @@ const isNarrow = () => innerWidth < NARROW;
 const PHONE = 600;
 const isPhone = () => innerWidth < PHONE;
 // The width that a view has.
-const viewWidth = () => innerWidth - (isPhone() ? 18 : (isNarrow() ? 56 : 196) + 26);
+const viewWidth = () => Math.min(innerWidth - (isPhone() ? 24 : (isNarrow() ? 60 + 32 : 208 + 48)), 1360);
 
 function openView(name) {
   if (layout.isOpen) setLayout('murmur');
   const view = viewCalled(name);
-  if (state.view !== view) trail.push(state.view);
+  if (state.view !== view) {
+    trail.push(state.view);
+    // It opens at its end again, so nothing further up has to be made.
+    talk.shown = STEP;
+  }
   trail.splice(0, trail.length - 20);
   state.view = view;
   state.menu = null;
   here.left = null;
+  lastMark.area = '';
   isWriting = false;
   if (view === 'Settings') {
     loadStorage();
@@ -105,13 +110,20 @@ function navigation() {
     h('div', { class: 'tools' }, narrow
       ? [
         iconButton('MAGNIFYING_GLASS', 'Go to', () => openOverlay(finder('go')), { tip: `Go to (${COMMAND}+K)` }),
-        iconButton('KEYBOARD', 'Keyboard shortcuts', () => openOverlay({ kind: 'help' }), { tip: 'Keyboard shortcuts (F1)' }),
+        iconButton('KEYBOARD', 'Keyboard shortcuts', () => openOverlay({ kind: 'help' }), { tip: 'Keyboard shortcuts (?)' }),
       ]
       : [
-        button('Go to', () => openOverlay(finder('go')), { icon: 'MAGNIFYING_GLASS', look: 'bare', tip: `${COMMAND}+K` }),
-        button('Shortcuts', () => openOverlay({ kind: 'help' }), { icon: 'KEYBOARD', look: 'bare', tip: 'F1' }),
+        toolButton('Go to', () => openOverlay(finder('go')), 'MAGNIFYING_GLASS', `${COMMAND}+K`),
+        toolButton('Shortcuts', () => openOverlay({ kind: 'help' }), 'KEYBOARD', '?'),
       ]),
   ];
+}
+
+// A button that also shows its key.
+function toolButton(name, open, glyph, key) {
+  const made = button(name, open, { icon: glyph, look: 'bare' });
+  made.append(h('kbd', { 'aria-hidden': 'true' }, key));
+  return made;
 }
 
 function navigationRow(view, glyph, index) {
@@ -121,7 +133,7 @@ function navigationRow(view, glyph, index) {
   const selected = tabOf(state.view) === view;
   return row({
     key: view, id: `view-${index}`, height: null, selected, name: label,
-    tip: `${label} (${COMMAND}+${index + 1})`,
+    tip: `${label} (${prefs.letters ? '' : `${COMMAND}+`}${index + 1})`,
   }, () => openTab(view),
   icon(glyph, isPhone() ? 20 : 18, selected ? 'accent' : 'plain'),
   (!isSmall || isPhone()) && word(view, `medium ${selected ? '' : 'soft'}`),
@@ -129,15 +141,16 @@ function navigationRow(view, glyph, index) {
   count > 0 && h('span', { class: `count ${tone}` }, isSmall ? Math.min(count, 99) : count));
 }
 
-// What the navigation holds elsewhere, at the top of a phone.
-function topLine() {
-  const name = (state.status && state.status.session) || 'murmur';
-  const mark = markOf(shownIn(state.status));
-  return h('div', { key: 'top', class: 'line top-line' },
-    sessions().length < 2 ? word(name, 'medium grow') : grow(sessionButton(name)),
-    mark && word(mark, 'small medium guest whose-mark'),
-    state.status && state.status.pin_set && lockButton(true),
-    iconButton('MAGNIFYING_GLASS', 'Go to', () => openOverlay(finder('go'))));
+// A phone has the session and the search in the title line.
+function phoneHeader(title, about, actions) {
+  const { session, pin_set: pinSet } = state.status;
+  const whose = markOf(shownIn(state.status));
+  return h('header', { class: 'line head' },
+    h('div', { class: 'lines grow' }, h('h1', { class: 'cut title' }, title),
+      h('div', { class: 'line' }, sessions().length < 2 ? faint(session) : sessionButton(session),
+        whose && word(whose, 'small medium guest whose-mark'), about && faint(`· ${about}`))),
+    pinSet && lockButton(true),
+    iconButton('MAGNIFYING_GLASS', 'Go to', () => openOverlay(finder('go'))), actions);
 }
 
 function connection() {

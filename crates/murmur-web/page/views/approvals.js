@@ -3,18 +3,63 @@
 // As in the daemon: from here on agents have talked for long without the Human.
 const MAX_HOPS = 16;
 
-// The first message that waits for an answer, in any session.
-const nextApproval = () => {
-  const next = blocking().find(({ what }) => what.kind === 'approval' && !isAnswering(what.item));
-  return next && next.what.item;
+// The card that the Human has marked, and what it is about.
+const markedCard = () => {
+  const { activeElement: active } = document;
+  return active.hasAttribute('data-card') ? active : null;
 };
-const sessionOfItem = (item) => (blocking().find(({ what }) => what.item === item) || { session: here.id }).session;
+const markedEntry = () => {
+  const card = markedCard();
+  return card && blocking().find((entry) => keyOf(entry) === card.getAttribute('data-card'));
+};
+// Until then no key answers, because a card was marked for the Human.
+let restUntil = 0;
 
-// Returns whether the key was used.
-function approvalKey(key) {
-  const item = nextApproval();
-  if (!item || !isOnline() || !['a', 'd'].includes(key.toLowerCase())) return false;
-  decide(item, key.toLowerCase() === 'a', sessionOfItem(item));
+function isInSight(card) {
+  const { top, bottom } = card.getBoundingClientRect();
+  const area = card.closest('.scroll').getBoundingClientRect();
+  return bottom > area.top + 40 && top < area.bottom - 40;
+}
+
+// A key only ever answers the message of the marked card, and only if that can be
+// seen and nothing has just moved. For a command it goes to the button instead,
+// so that one key never lets anything run. Returns whether the key was used.
+function answerMarked(allow) {
+  const card = markedCard();
+  if (!card) return markFirst('approval') || markFirst('permission');
+  const entry = markedEntry();
+  if (!entry || isSettling() || !isSteady() || Date.now() < restUntil || !isInSight(card)) return true;
+  const { session, what: { kind, item } } = entry;
+  if (kind === 'approval') {
+    if (!blocked() && !isAnswering(item)) decide(item, allow, session);
+  } else if (isPermission(entry)) card.querySelector(`[data-answer="${allow ? 'yes' : 'no'}"]`).focus({ focusVisible: true });
+  return true;
+}
+
+// Marks the first card of a kind, without answering anything.
+function markFirst(kind) {
+  const entry = blocking().find((one) => (isPermission(one) ? 'permission' : one.what.kind) === kind);
+  const card = entry && document.getElementById(`card ${keyOf(entry)}`);
+  if (!card) return false;
+  restUntil = Date.now() + SETTLE;
+  card.focus({ focusVisible: true });
+  card.scrollIntoView({ block: 'nearest' });
+  return true;
+}
+
+function openWaitingCard() {
+  if (state.view !== 'Home') openView('Home');
+  const [first] = blocking();
+  restUntil = Date.now() + SETTLE;
+  if (first) wantFocus(`card ${keyOf(first)}`);
+}
+
+// Goes to what can be written or chosen in the marked card.
+function writeInMarked() {
+  const card = markedCard();
+  const found = card && card.querySelector('input:not([disabled]), textarea:not([disabled])');
+  if (!found) return false;
+  found.focus({ focusVisible: true });
   return true;
 }
 
@@ -66,6 +111,6 @@ function approvalAnswer(item, message, first, session) {
   return [
     noteField(idOf(item.id), 'Add a note (optional): why not, or what to do instead'),
     h('div', { key: 'answer', class: 'line' }, answerButtons((allow) => decide(item, allow, session), reason),
-      first && !isTouch.matches && !isPhone() && faint('Press A to allow or D to deny')),
+      first && prefs.letters && !isTouch.matches && !isPhone() && h('span', { class: 'line faint key-hint' }, keys('J'), 'marks it, then', keys('A'), 'allows and', keys('D'), 'denies')),
   ];
 }

@@ -12,6 +12,7 @@ class Node {
   append(...kids) { this.kids.push(...kids); }
   setAttribute(name, value) { this.attributes[name] = value; }
   addEventListener() {}
+  cloneNode() { return this; }
   get text() { return this.data ?? [this.attributes['aria-label'], ...this.kids.map((kid) => kid.text)].join(' '); }
 }
 const listed = [...fs.readFileSync('src/assets.rs', 'utf8').matchAll(/"\.\.\/(page\/[^"]+\.js)"/g)].map(([, path]) => path);

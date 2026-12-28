@@ -1,4 +1,6 @@
-// The window's shortcuts, as far as a browser leaves them to a page.
+// All keys of the page in one list, for what they do and for the help. Letters
+// work only while nobody types, and only without Ctrl, Alt or Shift. So they
+// never take one from the browser, the system or a screen reader.
 
 const IS_MAC = /Mac|iPhone|iPad/.test(navigator.platform);
 const COMMAND = IS_MAC ? 'Cmd' : 'Ctrl';
@@ -8,6 +10,68 @@ const pressedCommand = (event) =>
   (IS_MAC ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey) && !event.altKey && !event.shiftKey;
 const pressedAlt = (event) => event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey;
 const isPlain = (event) => !event.altKey && !event.ctrlKey && !event.metaKey;
+
+const isIn = (...views) => () => views.includes(state.view);
+const withAgent = () => ['Work', 'Messages'].includes(state.view) && openedWith();
+const searchField = () => document.getElementById({ Messages: 'conversation-filter', Clipboard: 'clip-search' }[state.view]);
+const asksHere = (kinds) => () => state.view === 'Home' && blocking().some((entry) => kinds.includes(isPermission(entry) ? 'permission' : entry.what.kind));
+const turnView = (by) => {
+  const place = VIEWS.findIndex(([view]) => view === (state.view === 'Work' ? 'Agents' : state.view));
+  openView(VIEWS[(place + by + VIEWS.length) % VIEWS.length][0]);
+};
+
+// Where it is told, what is pressed, what that does in words, when it works, and
+// what does it. That returns false if there was nothing to do. Without it, the
+// browser does it or a field.
+const HERE = 'Here';
+const EVERYWHERE = 'Everywhere';
+const WRITING = 'While you write';
+const KEYS = [
+  [HERE, 'j arrowdown', 'Next in the list', null, (event) => stepItem(1, event)],
+  [HERE, 'k arrowup', 'The one before', null, (event) => stepItem(-1, event)],
+  [HERE, 'enter', 'Open what is marked', () => state.view !== 'Home' || !blocking().length, () => false],
+  [HERE, 'a', 'Allow the marked message', asksHere(['approval']), () => answerMarked(true)],
+  [HERE, 'd', 'Deny it', asksHere(['approval']), () => answerMarked(false)],
+  [HERE, 'a', 'At a command: go to Allow. Enter then presses it', asksHere(['permission']), () => answerMarked(true)],
+  [HERE, 'd', 'At a command: go to Deny', asksHere(['permission']), () => answerMarked(false)],
+  [HERE, 'enter', 'Answer the marked card, or add a note', asksHere(['approval', 'question', 'dialog']), () => writeInMarked()],
+  [HERE, 'w', 'Write', withAgent, () => focusOn('composer')],
+  [HERE, 'r', 'Reply to the marked message, or the last one', () => state.view === 'Messages' && Boolean(talk.selected), () => replyToMarked()],
+  [HERE, 'v', 'Its work, or its messages', () => (state.view === 'Home' ? blocking().length > 0 : withAgent() && !isTeam(withAgent())), () => changeSide()],
+  [HERE, '/ ctrl+f', 'Search here', () => ['Messages', 'Clipboard'].includes(state.view), () => search()],
+  [HERE, '/', 'Find a view, agent or team', () => !['Messages', 'Clipboard'].includes(state.view), () => search()],
+  [HERE, 'alt+arrowdown', 'Next conversation', isIn('Messages'), () => stepConversation(1)],
+  [HERE, 'alt+arrowup', 'The one before', isIn('Messages'), () => stepConversation(-1)],
+  [HERE, 'ctrl+o', 'Attach files', () => state.view === 'Messages' && Boolean(talk.selected), () => attachTo(talk.selected)],
+  [HERE, 'ctrl+c', 'Copy the chosen item', isIn('Clipboard'), () => !isTyping() && !String(getSelection()) && copyClip()],
+  [HERE, 'escape', 'Back', () => isAlone() || (state.view === 'Messages' && isSplit()), () => leave()],
+  [EVERYWHERE, 'o', 'Go to what waits for you', () => blocking().length > 0, () => openWaitingCard()],
+  [EVERYWHERE, `1–${TABS.length} ctrl+1–${TABS.length}`, 'Open a view'],
+  [EVERYWHERE, 'alt+pagedown', 'Next view', null, () => turnView(1)],
+  [EVERYWHERE, 'alt+pageup', 'The one before', null, () => turnView(-1)],
+  [EVERYWHERE, 'ctrl+k', 'Go to a view, agent or team', null, () => openOverlay(finder('go'))],
+  [EVERYWHERE, 'n alt+n', 'New message', null, () => openOverlay(finder('write'))],
+  [EVERYWHERE, 's', 'Choose a session', () => sessions().length > 1, () => chooseSession()],
+  // Without a use for them, these keep the browser's own meaning.
+  [EVERYWHERE, 'ctrl+d', 'Dismiss the shown problem', () => notices.problems.length > 0, () => dismissProblem()],
+  [EVERYWHERE, 'ctrl+l', 'Lock or unlock', () => Boolean(state.status && state.status.pin_set), () => toggleLock()],
+  [EVERYWHERE, 'ctrl+r', 'Reconnect now', null, () => retryNow()],
+  [EVERYWHERE, 'ctrl++ ctrl+-', 'Larger or smaller'],
+  [EVERYWHERE, '? f1', 'This list', null, () => openOverlay({ kind: 'help' })],
+  [WRITING, 'enter', 'Send', withAgent],
+  [WRITING, 'shift+enter', 'New line', withAgent],
+  [WRITING, 'escape', 'Leave the field. Letters are keys again'],
+];
+
+// Such as `ctrl+k`, `alt+n`, `j` or `enter`.
+function nameOfPress(event) {
+  // On a Mac, Alt with a letter types another character.
+  const key = event.altKey && /^Key[A-Z]$/.test(event.code || '') ? event.code.slice(3).toLowerCase() : event.key.toLowerCase();
+  if (pressedCommand(event)) return `ctrl+${key}`;
+  if (pressedAlt(event)) return `alt+${key}`;
+  if (!isPlain(event) || (event.shiftKey && /^[a-z0-9]$/.test(key))) return null;
+  return key;
+}
 
 function onKey(event) {
   if (event.isComposing || state.phase !== 'ready') return;
@@ -22,96 +86,98 @@ function onKey(event) {
 
 // Returns whether the key was used.
 function pageKey(event) {
-  if (pressedCommand(event)) return commandKey(event);
-  if (pressedAlt(event)) return altKey(event);
-  if (!isPlain(event)) return false;
-  if (event.key === 'F1' || (event.key === '?' && !isTyping())) openOverlay({ kind: 'help' });
-  else if (event.key === 'Escape') return leaveField();
-  else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') return arrow(event);
-  else if (state.view === 'Home' && !isTyping() && !event.shiftKey) return approvalKey(event.key);
-  else return false;
-  return true;
-}
-
-function commandKey(event) {
-  const view = TABS[Number(event.key) - 1];
-  if (/^[1-9]$/.test(event.key) && view) {
-    openView(view[0]);
-    if (view[0] === 'Messages') wantFocus('composer');
-    return true;
-  }
-  switch (event.key.toLowerCase()) {
-    case 'k': openOverlay(finder('go')); return true;
-    case 'r': retryNow(); return true;
-    // Without a use for them, these keep the browser's own meaning.
-    case 'd':
-      if (!notices.problems.length) return false;
-      dismissProblem();
-      return true;
-    case 'l':
-      if (!state.status || !state.status.pin_set) return false;
-      toggleLock();
-      return true;
-    case 'f': {
-      const search = document.getElementById({ Messages: 'conversation-filter', Clipboard: 'clip-search' }[state.view]);
-      if (!search) return false;
-      search.focus();
-      search.select();
+  const name = nameOfPress(event);
+  if (!name) return false;
+  if (isTyping()) {
+    if (name === 'escape') return leaveField();
+    if (document.activeElement.id === 'clip-search' && /^arrow(up|down)$/.test(name)) {
+      stepClip(name === 'arrowdown' ? 1 : -1);
       return true;
     }
-    case 'o':
-      if (state.view !== 'Messages' || !talk.selected) return false;
-      attachTo(talk.selected);
-      return true;
-    case 'c':
-      if (state.view !== 'Clipboard' || isTyping() || String(getSelection())) return false;
-      return copyClip();
-    default: return false;
+    if (name !== 'f1' && !/^(ctrl|alt)\+/.test(name)) return false;
   }
+  if (name.length === 1 && name !== '?' && !prefs.letters) return false;
+  // Held down, a key could act on more than the Human has seen.
+  if (event.repeat && !/arrow|page|^[jk]$/.test(name)) return /^[a-z0-9/?]$/.test(name);
+  const view = TABS[Number(name.replace('ctrl+', '')) - 1];
+  if (view) {
+    openTab(view[0]);
+    if (view[0] === 'Messages' && name.startsWith('ctrl+')) wantFocus('composer');
+    return true;
+  }
+  const found = KEYS.find(([, pressed, , when, run]) => run && pressed.split(' ').includes(name) && (!when || when()));
+  return Boolean(found) && found[4](event) !== false;
 }
 
-function altKey(event) {
-  // On a Mac, Alt with a letter types another character.
-  if (event.code === 'KeyN') openOverlay(finder('write'));
-  else if (event.key === 'PageDown' || event.key === 'PageUp') {
-    const place = VIEWS.findIndex(([view]) => view === (state.view === 'Work' ? 'Agents' : state.view));
-    const by = event.key === 'PageDown' ? 1 : -1;
-    openView(VIEWS[(place + by + VIEWS.length) % VIEWS.length][0]);
-  } else if (state.view === 'Messages' && /^Arrow(Up|Down)$/.test(event.key)) {
-    stepConversation(event.key === 'ArrowDown' ? 1 : -1);
-  } else return false;
+function focusOn(id) {
+  const element = document.getElementById(id);
+  if (!element) return false;
+  element.focus({ focusVisible: true });
   return true;
 }
 
-// A page cannot close itself, so Escape only leaves what is being typed in.
+function search() {
+  const found = searchField();
+  if (!found) return openOverlay(finder('go'));
+  found.focus();
+  return found.select();
+}
+
+// A page cannot close itself, so Escape only leaves what is being typed in. What
+// is around the field is marked then, so that the keys go on from there.
 function leaveField() {
-  if (!isTyping()) return false;
-  document.activeElement.blur();
+  const active = document.activeElement;
+  const card = active.closest('[data-card]');
+  active.blur();
+  if (card) card.focus();
+  else if (active.closest('.composer')) focusOn('messages');
   return true;
 }
 
-// Moves between the rows of a list. Without a focus it starts in the navigation.
-function arrow(event) {
-  const by = event.key === 'ArrowDown' ? 1 : -1;
+function leave() {
+  if (isAlone()) return goBack();
+  const chosen = document.querySelector('#conversations .selected');
+  if (!chosen || document.activeElement === chosen) return false;
+  return chosen.focus({ focusVisible: true });
+}
+
+function changeSide() {
+  if (state.view === 'Home') {
+    const entry = markedEntry();
+    const who = entry && whoWaits(entry.what);
+    return who ? goTo({ session: entry.session, view: 'Work', who }) : false;
+  }
+  const who = withAgent();
+  if (state.view === 'Work') return openConversation(who);
+  return agentAt(who) ? openAgent(who) : false;
+}
+
+function chooseSession() {
+  if (!document.getElementById('sessions')) return false;
+  return toggleSessions();
+}
+
+// The place of what was marked last. If it is gone, the next is in its place.
+const lastMark = { area: '', place: 0 };
+
+const LISTS = ['#conversations', '#messages', '#clips', '#main .scroll'];
+// Where the arrows scroll by themselves, only the letters go from one to another.
+function stepItem(by, event) {
   const active = document.activeElement;
-  if (active.id === 'clip-search') {
-    stepClip(by);
-    return true;
+  if (active.getAttribute('role') === 'radio') return false;
+  const area = active.closest('#side, .scroll') || LISTS.map((list) => document.querySelector(list)).find(Boolean) || document.getElementById('side');
+  if (/^Arrow/.test(event.key) && area.id === 'messages') return false;
+  const all = [...area.querySelectorAll('[data-item], button.row, .fold-line')].filter((one) => one.offsetParent);
+  const place = all.indexOf(active.closest('[data-item], button.row, .fold-line'));
+  let next = place + by;
+  if (place < 0) {
+    if (area.id === 'messages') next = all.length - 1;
+    else next = lastMark.area === area.id ? lastMark.place : Math.max(all.findIndex((one) => one.matches('.selected')), 0);
   }
-  if (isTyping() || active.getAttribute('role') === 'radio') return false;
-  if (active === document.body || active.id === 'main') {
-    const tab = document.getElementById(`view-${TABS.findIndex(([view]) => view === tabOf(state.view))}`);
-    // A phone hides the navigation beside an open conversation.
-    if (!tab) return false;
-    tab.focus();
-    return true;
-  }
-  const area = active.closest('#side, .scroll');
-  if (!area || !active.classList.contains('row')) return false;
-  const rows = [...area.querySelectorAll('button.row')];
-  // Rows of a long list are not in the order in which they are shown.
-  rows.sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top);
-  const next = rows[rows.indexOf(active) + by];
-  if (next) next.focus();
+  next = Math.min(Math.max(next, 0), all.length - 1);
+  if (!all[next]) return false;
+  Object.assign(lastMark, { area: area.id, place: next });
+  all[next].focus({ focusVisible: true });
+  all[next].scrollIntoView({ block: 'nearest' });
   return true;
 }

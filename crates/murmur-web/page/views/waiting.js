@@ -28,7 +28,10 @@ function writerOf(item, session) {
   return author ? `${titleOf(author, session)}${ofHuman(human)}` : human || `the Human on ${item.machine}`;
 }
 
-const asks = (title) => h('div', { class: 'line top' }, icon('BELL_RINGING', 18, 'warn'), h('h2', { class: 'strong' }, title));
+// What is asked, and beside it what can be done. The title wraps, because it holds
+// the names that the answer depends on.
+const askNotice = (key, name, title, about, ...actions) => h('section', { key, class: 'notice warn', 'aria-label': name },
+  h('div', { class: 'line top asking' }, icon('BELL_RINGING', 18, 'warn'), h('div', { class: 'lines grow' }, h('h2', { class: 'strong' }, title), about), line(...actions)));
 
 // What waits, above every page but the one that lists it. Small screens
 // have only a line for it. Takeovers are apart from it and end soon, so they are on every page.
@@ -36,8 +39,8 @@ const waitingBar = () => [standInLine(), takeoverBar(), state.view !== 'Home' &&
 
 function askBar(key, name, title, about, label = 'Answer') {
   const more = waitingIn('Home') - 1;
-  return h('section', { key, class: 'notice warn', 'aria-label': name }, asks(title), about && note(oneLine(about, 300)),
-    line(button(more > 0 ? `${label}, ${more} more` : label, () => openView('Home'), { look: 'primary' })));
+  return askNotice(key, name, title, about && note(oneLine(about, 300)),
+    button(more > 0 ? `${label}, ${more} more` : label, openWaitingCard, { look: 'primary', tip: 'O' }));
 }
 
 function dialogBar(item) {
@@ -57,14 +60,9 @@ function oldestBar() {
   const message = messageOf(item);
   const to = receiverOf(message);
   const question = `Allow ${writerOf(item)} on ${item.machine} to message ${titleOf(to)} on ${address(to).machine}?`;
-  return h('section', { key: `waiting ${idOf(item.id)}`, class: 'notice warn', 'aria-label': 'Approval' },
-    // It wraps, because it holds the names that the answer depends on.
-    asks(question),
-    note(oneLine(message.text, 300).trim() || '(no text)'),
-    reasonLines(item),
-    h('div', { class: 'line' }, answerButtons((allow) => decide(item, allow)),
-      grow(faint('Not delivered until you answer')),
-      button(more.length ? `${more.length} more` : 'Details', () => openView('Home'), { look: 'bare' })));
+  return askNotice(`waiting ${idOf(item.id)}`, 'Approval', question,
+    [note(oneLine(message.text, 300).trim() || '(no text)'), reasonLines(item), faint('Not delivered until you answer')],
+    button(more.length ? `${more.length} more` : 'Details', openWaitingCard, { look: 'bare', tip: 'O' }), answerButtons((allow) => decide(item, allow)));
 }
 
 // The oldest question of an agent, once no message waits.
@@ -75,10 +73,8 @@ function questionBar() {
       'Nobody leads your agents. You decide whether to wait, choose another or start a new one.', 'Choose') : null);
   }
   const { from, text } = item.event.question;
-  return h('section', { key: `asked ${idOf(item.id)}`, class: 'notice warn', 'aria-label': 'Question' },
-    asks(`${from}@${item.machine} asks you`),
-    note(oneLine(text, 300)),
-    line(button(more.length ? `Answer, ${more.length} more` : 'Answer', () => openView('Home'), { look: 'primary' })));
+  return askNotice(`asked ${idOf(item.id)}`, 'Question', `${from}@${item.machine} asks you`, note(oneLine(text, 300)),
+    button(more.length ? `Answer, ${more.length} more` : 'Answer', openWaitingCard, { look: 'primary', tip: 'O' }));
 }
 
 const answerButtons = (answer, reason = blocked()) => [

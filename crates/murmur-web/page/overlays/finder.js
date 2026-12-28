@@ -1,6 +1,6 @@
 // Finds a view, agent or team by typing part of its name.
 
-const FOUND_HEIGHT = 44;
+const FOUND_HEIGHT = 46;
 
 // The purpose is `go`, `write` or `files`, which are then sent.
 const finder = (purpose, files = []) => ({ kind: 'finder', purpose, files, query: '', selected: 0 });
@@ -20,9 +20,16 @@ function finderView(overlay) {
       overlay.selected = 0;
     }, { icon: 'MAGNIFYING_GLASS', enterkeyhint: 'go' }),
     missingFrom(overlay, found),
-    found.length > 0 && h('div', { key: 'found', id: 'found', class: 'scroll found' },
-      found.map((target, index) => foundRow(overlay, target, index === overlay.selected))),
+    found.length > 0 && foundList(overlay, found),
   ];
+}
+
+function foundList(overlay, found) {
+  const list = longList('found', FOUND_HEIGHT, found, (target, css) => foundRow(overlay, target, target === found[overlay.selected], css));
+  list.setAttribute('class', 'scroll long found');
+  list.style.setProperty('--tall', `${found.length * FOUND_HEIGHT}px`);
+  list.isStyled = true;
+  return list;
 }
 
 // Says why there is no agent to choose, where one was looked for.
@@ -50,14 +57,17 @@ function find({ purpose, query }) {
   const typed = query.trim().toLowerCase();
   const isNew = !isTeam(typed) && typed.includes('@') && isRecipient(typed);
   if (isNew && !known.includes(typed)) known.push(typed);
-  return [...found, ...known.map((to) => ({ to }))];
+  // What begins with the letters is the likely one.
+  const begins = (to) => !typed || [to, titleOf(to)].some((text) => text.toLowerCase().startsWith(typed));
+  return [...found, ...known.filter(begins), ...known.filter((to) => !begins(to))].map((one) => (typeof one === 'string' ? { to: one } : one));
 }
 
-function foundRow(overlay, target, selected) {
+function foundRow(overlay, target, selected, css) {
   const [glyph, tone, name, about] = describeFound(target);
   return row({
-    key: `${target.view || target.to || target.layout || 'clipboard'}`, height: FOUND_HEIGHT - 2, selected, name: `${name}, ${about}`,
-  }, () => choose(overlay, target), icon(glyph, 18, tone), word(name, 'medium'), faint(about));
+    key: `${target.view || target.to || target.layout || 'clipboard'}`, height: FOUND_HEIGHT - 2, selected, name: `${name}, ${about}`, css,
+  }, () => choose(overlay, target), icon(glyph, 18, tone), word(name, 'medium'), faint(about),
+  selected && !isTouch.matches && [h('span', { class: 'grow' }), keys('Enter')]);
 }
 
 function describeFound({ view, glyph, to, layout: other }) {

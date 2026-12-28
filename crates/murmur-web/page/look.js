@@ -6,7 +6,7 @@ const LOOKS = {
     received: ['TRAY', 'Received', 'accent', "On the other machine, held for the agent's next turn"],
     ready: ['PAPER_PLANE_RIGHT', 'Waking agent', 'accent', 'On the other machine, about to be delivered'],
     awaiting_approval: ['HAND_PALM', 'Awaiting approval', 'warn', 'Waiting for somebody to allow it on the other machine'],
-    delivered: ['CHECKS', 'Delivered', 'good', 'The agent has it'],
+    delivered: ['CHECKS', 'Delivered', 'plain', 'The agent has it'],
     rejected: ['PROHIBIT', 'Rejected', 'bad', "Denied, or blocked by the agent's receive policy"],
     expired: ['HOURGLASS', 'Expired', 'bad', 'It could not be delivered in time. Send it again'],
   },
@@ -17,10 +17,10 @@ const LOOKS = {
     unreachable: ['WIFI_SLASH', 'Unreachable', 'plain'],
   },
   policy: {
-    ask: ['HAND_PALM', 'Ask', 'warn', 'You approve each message from another agent before it is delivered.'],
-    auto: ['CHECK', 'Auto', 'accent', 'Messages are delivered and wake the agent immediately.'],
+    ask: ['HAND_PALM', 'Ask', 'plain', 'You approve each message from another agent before it is delivered.'],
+    auto: ['CHECK', 'Auto', 'plain', 'Messages are delivered and wake the agent immediately.'],
     inbox: ['TRAY', 'Inbox', 'plain', "Messages wait for the agent's next turn and never wake it."],
-    block: ['PROHIBIT', 'Block', 'bad', 'Messages are rejected and the sender is told.'],
+    block: ['PROHIBIT', 'Block', 'plain', 'Messages are rejected and the sender is told.'],
   },
 };
 

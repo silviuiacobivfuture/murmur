@@ -83,10 +83,16 @@ function longList(id, height, items, item) {
   const visible = live ? live.clientHeight : innerHeight;
   const first = Math.max(0, Math.floor(top / height) - 6);
   const last = Math.min(items.length, Math.ceil((top + visible) / height) + 6);
-  return h('div', { key: id, id, class: 'scroll long', onscroll: draw },
+  return h('div', { key: id, id, class: 'scroll long', onscroll: () => { if (isPassed(id, first, last, height, items.length)) draw(); } },
     h('div', { class: 'tall', css: { height: `${items.length * height}px` } },
       items.slice(first, last).map((entry, index) =>
         item(entry, { top: `${(first + index) * height}px` }))));
+}
+
+// Whether a long list was scrolled so far that other rows are needed.
+function isPassed(id, first, last, height, count) {
+  const { scrollTop: top, clientHeight } = document.getElementById(id);
+  return (first > 0 && top / height < first + 2) || (last < count && (top + clientHeight) / height > last - 2);
 }
 
 // Scrolls a long list so that an entry can be seen. It exists only after that.

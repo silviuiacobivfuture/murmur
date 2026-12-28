@@ -113,7 +113,7 @@ pub(crate) fn without_comments(script: &str) -> String {
         .collect()
 }
 
-/// The styles, made smaller in the same way.
+/// The styles, made smaller in the same way, and without spaces that mean nothing.
 static SERVED_STYLE: LazyLock<String> = LazyLock::new(|| without_style_comments(STYLE));
 
 pub(crate) fn without_style_comments(style: &str) -> String {
@@ -129,6 +129,10 @@ pub(crate) fn without_style_comments(style: &str) -> String {
         .filter(|line| !line.is_empty())
         .collect::<Vec<_>>()
         .join("\n")
+        .replace("; }", "}")
+        .replace("; ", ";")
+        .replace(" { ", "{")
+        .replace(" {\n", "{\n")
 }
 
 /// Changes with every part of the page that has to fit the others.
@@ -252,6 +256,16 @@ mod tests {
             is_text ^= !is_comment && line.matches('`').count() % 2 == 1;
         }
         assert!(!is_text);
+    }
+
+    #[test]
+    fn styles_lose_only_spaces_that_mean_nothing() {
+        let style =
+            "/* Why. */\n.a :hover, .b { top: 0; left: 1px; }\n@media x {\n  .c { top: 0; }\n}\n";
+        let kept = ".a :hover, .b{top: 0;left: 1px}\n@media x{\n.c{top: 0}\n}";
+        assert_eq!(without_style_comments(style), kept);
+        // They would be missed in a text.
+        assert!(!STYLE.contains("content: ';") && !STYLE.contains("content: '{"));
     }
 
     fn files(folder: &Path) -> Vec<PathBuf> {

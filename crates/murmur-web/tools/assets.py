@@ -202,26 +202,27 @@ def outline(font, index):
         axes.append(values)
     ascent, descent = struct.unpack_from(">hh", font.tables["hhea"], 4)
     middle, scale = (ascent + descent) / 2, 256 / font.em
-    # In tenths, so that nothing is lost by writing only the distances.
-    grid = lambda x, y: (round(x * scale * 10), round((128 - (y - middle) * scale) * 10))
+    # Whole steps, which are less than a tenth of a pixel for the largest icon, but
+    # counted in tenths, because the middle of two points can be a half.
+    grid = lambda x, y: (10 * round(x * scale), 10 * round(128 - (y - middle) * scale))
     path, start = Path2D(), 0
     for end in ends:
-        points = [(axes[0][i], axes[1][i], flags[i] & 1) for i in range(start, end + 1)]
+        points = [(*grid(axes[0][i], axes[1][i]), flags[i] & 1) for i in range(start, end + 1)]
         start = end + 1
         while not points[0][2]:
             points = points[1:] + points[:1]
-        path.move(grid(*points[0][:2]))
+        path.move(points[0][:2])
         points.append(points[0])
         curve = None
         for x, y, on in points[1:]:
             if curve and on:
-                path.curve(grid(*curve), grid(x, y))
+                path.curve(curve, (x, y))
                 curve = None
             elif curve:
-                path.curve(grid(*curve), grid((curve[0] + x) / 2, (curve[1] + y) / 2))
+                path.curve(curve, ((curve[0] + x) // 2, (curve[1] + y) // 2))
                 curve = (x, y)
             elif on:
-                path.line(grid(x, y))
+                path.line((x, y))
             else:
                 curve = (x, y)
         path.close()

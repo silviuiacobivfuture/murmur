@@ -1,7 +1,7 @@
 /* What is around every view, and the dialogs above it. */
 
 body {
-  display: grid; grid-template: minmax(0, 1fr) 30px / 196px minmax(0, 1fr);
+  display: grid; grid-template: minmax(0, 1fr) 30px / var(--nav) minmax(0, 1fr);
   grid-template-areas: "side main" "status status";
   padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
 }
@@ -10,15 +10,16 @@ body.outside #side, body.outside #status { display: none; }
 
 #side {
   grid-area: side; display: flex; flex-direction: column; min-height: 0; overflow-y: auto; scrollbar-width: none;
-  padding: 12px 8px; background: var(--side); user-select: none; -webkit-user-select: none;
+  padding: 16px 10px 8px; background: var(--side); border-right: 1px solid var(--edge); user-select: none; -webkit-user-select: none;
 }
-.session { flex: none; padding: 0 8px; margin-bottom: 21px; }
-.session .name { line-height: 20px; }
-.session > .accent { margin-top: 2px; line-height: 16px; }
-.session > .line + .line, .session > .accent + .line { margin-top: 4px; }
-.sessions { flex: none; position: relative; align-self: center; margin-bottom: 6px; }
-.sessions .count { position: absolute; top: 0; right: -3px; min-width: 16px; height: 16px; padding: 0 3px; font-size: 10px; line-height: 16px; pointer-events: none; }
-.connection { display: flex; align-items: center; gap: 5px; margin-top: 4px; font-size: 12px; }
+.session { flex: none; padding: 0 2px 0 12px; margin-bottom: 20px; }
+.session > .line:first-child { min-height: 32px; }
+.session > .guest { margin-bottom: 4px; white-space: normal; }
+.session > .line + .line, .session > .guest + .line { margin: 4px 0; }
+.sessions { flex: none; position: relative; align-self: center; margin-bottom: 8px; }
+.sessions .count { position: absolute; top: -2px; right: -4px; min-width: 16px; height: 16px; padding: 0 3px; font-size: 10px; line-height: 16px; pointer-events: none; }
+.connection { display: flex; align-items: center; gap: 5px; font-size: 12.5px; color: var(--soft); }
+.connection.bad { color: var(--bad); }
 .views { flex: none; display: flex; flex-direction: column; gap: 2px; }
 .views .row { height: 36px; }
 .count {
@@ -27,54 +28,63 @@ body.outside #side, body.outside #status { display: none; }
 }
 .count.urgent { background: var(--warn); color: var(--side); }
 .count.news { background: var(--accent); color: var(--on-accent); }
-.tools { flex: none; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; margin-top: 8px; }
+.count.takeover { background: var(--takeover); color: var(--card); }
+.tools { flex: none; display: flex; flex-direction: column; gap: 2px; margin-top: 8px; }
+.tools .button { justify-content: flex-start; gap: 10px; padding: 0 12px; }
+.tools .button.only { padding: 0 7px; }
+.tools kbd { margin-left: auto; border-color: transparent; background: none; color: var(--faint); }
 
 #main {
   grid-area: main; display: flex; flex-direction: column; gap: 8px; min-width: 0; min-height: 0;
-  padding: 14px 10px 10px 16px;
+  padding: 16px 0 0 var(--pad);
 }
-.view { flex: 1; display: flex; flex-direction: column; gap: 8px; min-height: 0; }
-.view > .line { flex: none; }
+#main > :not(.view), .view > .line, .view > .segments { flex: none; margin-right: var(--pad); }
+.view { flex: 1; display: flex; flex-direction: column; gap: 12px; min-height: 0; }
 .notice + .view { margin-top: 8px; }
 
-#main > .whose { flex: none; }
-
 #status {
-  grid-area: status; display: flex; align-items: center; gap: 8px; min-width: 0; padding: 0 12px;
-  background: var(--side); user-select: none; -webkit-user-select: none;
+  grid-area: status; display: flex; align-items: center; gap: 8px; min-width: 0; padding: 0 16px 0 22px;
+  background: var(--side); border-top: 1px solid var(--edge); user-select: none; -webkit-user-select: none;
 }
 #status > .faint { flex: 0 1 auto; }
 
+/* What is wrong or waits, above every view: what it is, and at the right what
+   can be done. */
 .notice {
-  flex: none; display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 10px 14px; border-radius: 10px;
-  color: var(--text);
+  flex: none; display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 10px 12px 10px 14px;
+  border: 1px solid var(--edge); border-radius: 12px; color: var(--text); background: var(--card);
 }
-.notice.bad { background: color-mix(in srgb, var(--bad) 14%, var(--card)); }
-.notice.warn { background: color-mix(in srgb, var(--warn) 14%, var(--card)); }
+.notice.bad { border-color: color-mix(in srgb, var(--bad) 55%, var(--card)); background: color-mix(in srgb, var(--bad) 7%, var(--card)); }
+.notice.warn { border-color: color-mix(in srgb, var(--warn) 55%, var(--card)); background: color-mix(in srgb, var(--warn) 7%, var(--card)); }
+.notice.takeover, .takeover-notice { border: 2px solid var(--takeover); background: color-mix(in srgb, var(--takeover) 8%, var(--card)); }
 .notice-line { min-height: 28px; }
-.notice-row { flex-direction: row; align-items: center; gap: 8px; width: 100%; min-height: 40px; }
-.notice-row .count.takeover { color: var(--card); background: var(--takeover); }
-.notice + .notice { margin-top: 8px; }
-.details { max-height: 110px; overflow: auto; }
+.asking { gap: 10px; }
+.asking > .icon { margin-top: 2px; }
+.asking > .line:last-child { flex: none; align-self: center; }
+.asking .note { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.notice-row { flex-direction: row; align-items: center; gap: 8px; min-height: 40px; }
+.details { max-height: 120px; padding-left: 26px; overflow: auto; }
 .details > div { display: flex; align-items: baseline; gap: 8px; }
-.details dt { flex: none; width: 40px; color: var(--faint); font-size: 12px; }
+.details dt { flex: none; width: 34px; color: var(--faint); font-size: 12.5px; }
 .details dd { min-width: 0; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
 
 dialog {
   margin: auto; max-width: calc(100vw - 24px); max-height: calc(100dvh - 40px); padding: 0; overflow: hidden;
-  color: var(--text); background: var(--card); border: 1px solid var(--edge); border-radius: 12px;
+  color: var(--text); background: var(--card); border: 1px solid var(--edge); border-radius: 14px; box-shadow: var(--shadow);
 }
-dialog[open] { display: flex; }
+dialog[open] { display: flex; animation: appear 90ms ease-out; }
+/* What is typed changes how much is found, so its upper edge stays in place. */
+dialog.finds { margin-top: min(14dvh, 140px); }
 dialog::backdrop { background: var(--dim); }
-#overlay-body { flex: 1; display: flex; flex-direction: column; gap: 8px; min-width: 0; padding: 16px; overflow: auto; }
+#overlay-body { flex: 1; display: flex; flex-direction: column; gap: 12px; min-width: 0; padding: 20px; overflow: auto; }
 #overlay-body > * { flex: none; }
 #overlay-body > .scroll { flex: 0 1 auto; }
-#overlay-body > header { min-height: 32px; }
-.found { display: flex; flex-direction: column; gap: 2px; max-height: 286px; }
+#overlay-body > header { min-height: 32px; margin: -4px -6px 0 0; }
+.found { margin: 0 -8px; height: min(56dvh, var(--tall)); }
 .found .faint, .choices .faint { flex: 0 1 auto; }
-.choices { display: flex; flex-direction: column; gap: 2px; max-height: 260px; }
-.choices .row { height: 34px; }
-.trust { display: flex; flex-direction: column; gap: 10px; min-height: 110px; max-height: 300px; }
+.choices { display: flex; flex-direction: column; gap: 2px; max-height: min(40dvh, 360px); }
+.choices .row { height: 36px; }
+.trust { display: flex; flex-direction: column; gap: 12px; min-height: 110px; max-height: 300px; }
 .trust > * { flex: none; }
 .trust ul { margin-top: 4px; padding-left: 18px; }
 .trust li { margin-top: 4px; }
@@ -82,20 +92,18 @@ dialog::backdrop { background: var(--dim); }
 .secret-code pre { overflow-wrap: anywhere; user-select: all; -webkit-user-select: all; }
 .problem { color: var(--bad); font-weight: 520; overflow-wrap: anywhere; }
 
-.shortcuts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(340px, 100%), 1fr)); gap: 0 16px; }
-.shortcuts dl { display: flex; flex-direction: column; gap: 6px; margin: 8px 0 16px; }
-.shortcuts dl > div { display: flex; align-items: center; gap: 12px; min-height: 24px; }
-.shortcuts dt { flex: none; width: 150px; }
-kbd {
-  display: inline-block; padding: 0 7px; border-radius: 5px; background: var(--raised);
-  font: 520 12px/22px Sans, system-ui, sans-serif; white-space: nowrap;
-}
+.shortcuts { columns: 340px 2; column-gap: 32px; }
+.shortcuts section { break-inside: avoid; padding-bottom: 20px; }
+.shortcuts dl { display: flex; flex-direction: column; margin-top: 4px; }
+.shortcuts dl > div { display: flex; align-items: center; gap: 12px; min-height: 30px; }
+.shortcuts dl > div + div { border-top: 1px solid var(--edge); }
+.shortcuts dt { flex: none; width: 132px; }
 
-.pairing-code { display: flex; flex-direction: column; align-items: center; gap: 8px; }
-.code { width: 260px; max-width: 100%; border-radius: 6px; background: #fff; fill: #000; }
+.pairing-code { display: flex; flex-direction: column; align-items: center; gap: 12px; }
+.code { width: 260px; max-width: 100%; border-radius: 8px; background: #fff; fill: #000; }
 .address { overflow-wrap: anywhere; text-align: center; user-select: all; -webkit-user-select: all; }
 .limit > span { flex: 1 1 0; }
 .limit > .field { flex: 0 0 130px; }
 
 .welcome { min-height: 100dvh; display: grid; place-items: center; padding: 16px; }
-.welcome .card { width: min(420px, 100%); padding: 20px; gap: 12px; }
+.welcome .card { width: min(440px, 100%); padding: 24px; }

@@ -23,7 +23,7 @@ const otherAuthor = (item) => (typeof item.other_human === 'string' ? oneLine(it
 const ofHuman = (name) => (name ? ` of ${name}` : '');
 // Why nothing on a machine can be changed from here.
 const theirs = (machine) => (machine.is_foreign ? `It belongs to ${otherOf(machine)}, who alone decides about it` : null);
-const humanBadge = (machine) => machine.is_foreign && badge('USER', otherOf(machine), 'accent', theirs(machine));
+const humanBadge = (machine) => machine.is_foreign && badge('USER', otherOf(machine), 'guest', theirs(machine));
 
 const sessions = () => (state.status && state.status.sessions) || [];
 const shownIn = (status) => ((status && status.sessions) || []).find((session) => session.is_shown);

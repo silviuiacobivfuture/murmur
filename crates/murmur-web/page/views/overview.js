@@ -1,6 +1,6 @@
 // Machines and what their agents are doing.
 
-const COLUMN = 400;
+const COLUMN = 420;
 const ALONE = 'Only one machine is in the session. To add another, install murmur there and run `murmur setup`. It finds this session and asks for its password.';
 
 const newMessage = (bareIcon = false) => button('New message', () => openOverlay(finder('write')), {
@@ -19,13 +19,13 @@ function overviewView() {
 
 // Fills the columns evenly: each card goes to the shortest one.
 function machineColumns() {
-  const count = Math.min(Math.max(Math.floor((viewWidth() + 12) / (COLUMN + 12)), 1), 3);
+  const count = Math.min(Math.max(Math.floor((viewWidth() + 16) / (COLUMN + 16)), 1), 3);
   const columns = Array.from({ length: count }, () => ({ height: 0, cards: [] }));
   for (const machine of machines()) {
     const shortest = columns.reduce((best, other) => (other.height < best.height ? other : best));
     shortest.cards.push(machineCard(machine));
     // Rows have a fixed height, so this is as good as measuring.
-    shortest.height += 103 + (machine.agents.length ? 81 * machine.agents.length : 52);
+    shortest.height += 100 + (machine.agents.length ? 85 * machine.agents.length : 60);
   }
   return h('div', { class: 'columns' }, columns.map(({ cards }) => h('div', null, cards)));
 }
@@ -41,7 +41,7 @@ function machineCard(machine) {
         : badge('WIFI_SLASH', 'Offline', 'plain')),
     h('p', { class: 'faint cut facts' }, machineFacts(machine)),
     machine.agents.length
-      ? machine.agents.map((agent) => [h('div', { key: `line ${agent.name}`, class: 'divider' }), agentRow(machine, agent)])
+      ? machine.agents.map((agent) => [h('div', { key: `line ${agent.name}`, class: 'divider' }), agentPart(machine, agent)])
       : [divider(), note(joiningHint(machine))]);
 }
 
@@ -61,28 +61,35 @@ function placeOf(to, agent) {
   return [folder && `Folder: ${folder}`, inTeams.length && `Teams: ${inTeams.join(', ')}`].filter(Boolean);
 }
 
-function agentRow(machine, agent) {
+function agentPart(machine, agent) {
+  const to = `${agent.name}@${machine.name}`;
+  const running = subagentsOf(machine, agent.name);
+  const sign = [to, machine.online, otherOf(machine), JSON.stringify(agent), span(agent.since), placeOf(to, agent),
+    running.map(({ kind, since }) => `${kind} ${span(since)}`), isOrchestrator(to), state.drag.target === to].join('|');
+  return part('button', to, sign, () => agentRow(machine, agent, running));
+}
+
+function agentRow(machine, agent, running) {
   const to = `${agent.name}@${machine.name}`;
   const title = titleOfAgent(agent);
   const whose = ofHuman(otherOf(machine));
   const mark = agentLook(machine, agent);
   const policy = look('policy', agent.policy.policy);
   const activity = oneLine(agent.activity, 200) || (agent.status === 'working' ? 'Working' : 'Nothing to report');
-  const running = subagentsOf(machine, agent.name);
   const tip = [
     activity,
     ...running.map((one) => `Subagent: ${oneLine(one.kind, 40)} for ${span(one.since)}`),
     ...placeOf(to, agent),
     'Press Enter or click to open it',
   ].filter(Boolean).join('\n');
-  return row({ key: to, height: running.length ? 90 : 72, bleed: true, name: `${title}, ${to}${whose}, ${mark.word}${isOrchestrator(to) ? ', orchestrator' : ''}`, tip, drop: to },
+  return row({ key: to, height: running.length ? 94 : 76, bleed: true, name: `${title}, ${to}${whose}, ${mark.word}${isOrchestrator(to) ? ', orchestrator' : ''}`, tip, drop: to },
     () => openAgent(to),
     icon(mark.icon, 18, mark.tone, mark.word),
     h('span', { class: 'lines grow' },
       word(title, 'medium'), faint(`${to}${whose}`),
       h('span', { class: 'line doing' },
-        h('span', { class: `small medium ${mark.tone}` }, lasting(mark.word, agent.since)),
-        word(`· ${activity}`, 'small soft')),
+        h('span', { class: `small medium ${agent.status === 'working' && machine.online ? 'accent' : 'soft'}` }, lasting(mark.word, agent.since)),
+        word(`· ${activity}`, 'small faint')),
       running.length > 0 && word(`Subagents: ${subagentSummary(running)}`, 'small agent')),
     isOrchestrator(to) && orchestratorBadge(),
     badge(policy.icon, policy.word, policy.tone, `${policy.about} This is ${SOURCES[agent.policy.source]}.`));
