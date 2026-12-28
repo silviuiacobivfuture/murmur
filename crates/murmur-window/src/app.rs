@@ -21,6 +21,7 @@ use crate::{
     shell, text,
     theme::{self, Palette, Tone},
     views::{clipboard::Clips, conversations::Talk},
+    work::Work,
 };
 
 pub use crate::view::View;
@@ -58,6 +59,7 @@ pub struct App {
     pub(crate) options: Options,
     pub(crate) talk: Talk,
     pub(crate) clips: Clips,
+    pub(crate) work: Work,
     pub(crate) drag: Drag,
     /// A text field had the focus in the last frame. egui drops the focus on
     /// Escape before the frame starts, so this is remembered.
@@ -92,6 +94,7 @@ impl App {
             options,
             talk,
             clips: Clips::default(),
+            work: Work::default(),
             drag: Drag::default(),
             typing: false,
             pointer: Box::new(egui::Context::pointer_latest_pos),
@@ -108,7 +111,9 @@ impl App {
     pub fn update(&mut self, ctx: &egui::Context) {
         while let Some(update) = self.link.next() {
             if let Update::Answer { id, result } = update {
-                if let Some(result) = self.loaded.answered(ctx, id, *result) {
+                if let Some(result) = self.loaded.answered(ctx, id, *result)
+                    && let Some(result) = self.work_answered(ctx, id, result)
+                {
                     self.answered(id, result);
                 }
                 continue;
@@ -127,6 +132,7 @@ impl App {
             }
             self.note_session();
         }
+        self.guard_work();
         self.show_entered(ctx);
         if let Some(Overlay::Pair(pair)) = &mut self.overlay
             && let Some(status) = &self.model.status
@@ -142,6 +148,7 @@ impl App {
     /// new name.
     fn renamed(&mut self, renames: &Renames) {
         self.talk.renamed(renames);
+        self.work_renamed(renames);
         if let Some(overlay) = &mut self.overlay {
             overlay.renamed(renames);
         }
@@ -158,6 +165,7 @@ impl App {
         self.watch_drag(ui.ctx());
         let already_open = self.overlay.is_some();
         shell::shortcuts(self, ui.ctx());
+        self.tend_work(ui.ctx());
         shell::show(self, ui);
         drop_hint(self, ui.ctx());
         // The key that opened a dialog must not also act in it.

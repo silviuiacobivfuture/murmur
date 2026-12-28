@@ -29,6 +29,11 @@ pub mod transfers;
 pub mod waiting;
 pub mod work;
 pub mod work_entry;
+pub mod work_lines;
+pub mod work_list;
+pub mod work_talks;
+pub mod work_text;
+pub mod work_tree;
 
 use eframe::egui::{Align, Layout, Ui};
 
@@ -69,6 +74,7 @@ pub fn show(app: &mut App, ui: &mut Ui) {
             View::Teams => teams::show(app, ui),
             View::Approvals => approvals::show(app, ui),
             View::Settings => settings::show(app, ui),
+            View::Work => work::show(app, ui),
         },
     });
 }

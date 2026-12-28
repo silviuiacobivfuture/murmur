@@ -14,6 +14,8 @@ pub enum View {
     Teams,
     Approvals,
     Settings,
+    /// Of one agent. It is opened from others and has no place among them.
+    Work,
 }
 
 impl View {
@@ -36,6 +38,7 @@ impl View {
             Self::Teams => "Teams",
             Self::Approvals => "Approvals",
             Self::Settings => "Settings",
+            Self::Work => "Work",
         }
     }
 
@@ -48,6 +51,7 @@ impl View {
             Self::Teams => icons::USERS_THREE,
             Self::Approvals => icons::SHIELD_CHECK,
             Self::Settings => icons::GEAR,
+            Self::Work => icons::WRENCH,
         }
     }
 }

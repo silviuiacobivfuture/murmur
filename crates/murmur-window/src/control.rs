@@ -17,6 +17,7 @@ use tokio::{sync::Mutex, time::sleep};
 use crate::{
     target::{Target, on},
     text,
+    work_link::WorkLink,
 };
 
 /// The code of the answer to an action that needs the PIN first.
@@ -30,6 +31,7 @@ pub struct Control {
     target: Arc<Target>,
     /// Set while unlocked. Requests on it are answered one after the other.
     client: Mutex<Option<Client>>,
+    pub work: WorkLink,
     /// The last input, in Unix milliseconds, so that sleep counts as well.
     touched: Arc<AtomicU64>,
 }
@@ -37,6 +39,7 @@ pub struct Control {
 impl Control {
     pub fn new(target: Arc<Target>, touched: Arc<AtomicU64>) -> Self {
         Self {
+            work: WorkLink::new(target.clone()),
             target,
             client: Mutex::new(None),
             touched,
@@ -55,6 +58,7 @@ impl Control {
                 self.set_pin(request, current.as_ref(), new.as_ref()).await
             }
             Request::AcceptInvitation { .. } => (self.target.enter(request).await, None),
+            Request::Work(_) | Request::Block(_) => (self.work.ask(request).await, None),
             _ if !is_controlled(request) => (self.target.send(request).await, None),
             _ => {
                 let mut kept = self.client.lock().await;
@@ -74,10 +78,10 @@ impl Control {
     }
 
     async fn unlock(&self, pin: &Secret) -> Result<(), ClientError> {
-        let mut client = self.target.connect().await?;
-        on(&mut client, &Request::Unlock { pin: pin.clone() }).await?;
+        let client = self.target.unlocked(pin).await?;
         self.touched.store(text::now(), Ordering::Relaxed);
         *self.client.lock().await = Some(client);
+        self.work.unlock(pin).await;
         Ok(())
     }
 
@@ -112,11 +116,13 @@ impl Control {
     }
 
     pub async fn lock(&self) {
+        self.work.lock();
         *self.client.lock().await = None;
     }
 
     /// Forgets the connection after the daemon has gone. True if there was one.
     pub fn lost(&self) -> bool {
+        self.work.lock();
         // A request in progress holds the lock and finds out by itself.
         self.client
             .try_lock()

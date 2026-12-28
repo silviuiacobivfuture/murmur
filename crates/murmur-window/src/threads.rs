@@ -134,7 +134,7 @@ fn threads(history: &History, names: &Names) -> Vec<Thread> {
 }
 
 /// What an agent tells or asks the Human is shown like any message of that agent.
-fn as_message(item: &Arc<Item>) -> Arc<Item> {
+pub fn as_message(item: &Arc<Item>) -> Arc<Item> {
     let (from, team, text, reply_to) = match &item.event {
         Event::Answer(answer) => (&answer.from, &answer.team, &answer.text, Some(answer.to)),
         Event::Question(question) => (&question.from, &None, &question.text, None),
@@ -160,7 +160,7 @@ fn as_message(item: &Arc<Item>) -> Arc<Item> {
     })
 }
 
-fn same_send(last: &Entry, item: &Item, message: &Message, to: &Address) -> bool {
+pub fn same_send(last: &Entry, item: &Item, message: &Message, to: &Address) -> bool {
     let close = item
         .timestamp
         .millis

@@ -77,7 +77,7 @@ fn actor(with: &Recipient, entry: &Entry, author: Option<&Address>) -> Actor {
 
 /// Marks whose message it is at its left. Dashed for other Humans, so that it
 /// does not depend on the colour.
-fn bar(ui: &Ui, message: Rect, actor: Actor) {
+pub fn bar(ui: &Ui, message: Rect, actor: Actor) {
     let color = Palette::of(ui).actor(actor);
     let bar = Rect::from_min_max(
         message.min + Vec2::new(0.0, 8.0),

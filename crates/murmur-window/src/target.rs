@@ -3,7 +3,7 @@
 use std::{path::PathBuf, sync::OnceLock, time::Duration};
 
 use murmur_client::{Client, ClientError};
-use murmur_proto::{Reply, Request, Status};
+use murmur_proto::{Reply, Request, Secret, Status};
 use tokio::time::timeout;
 
 const ANSWER: Duration = Duration::from_secs(60);
@@ -44,6 +44,13 @@ impl Target {
             let session = session.clone();
             on(&mut client, &Request::Select { session }).await?;
         }
+        Ok(client)
+    }
+
+    /// A connection on which the PIN was given.
+    pub async fn unlocked(&self, pin: &Secret) -> Result<Client, ClientError> {
+        let mut client = self.connect().await?;
+        on(&mut client, &Request::Unlock { pin: pin.clone() }).await?;
         Ok(client)
     }
 

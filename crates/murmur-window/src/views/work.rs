@@ -1,1 +1,269 @@
-//! What an agent did, newest at the end, with everything to open.
+//! What an agent did, newest at the end, with everything to open. Beside it,
+//! what it exchanged with others.
+
+use eframe::egui::{Align, Frame, Layout, Margin, Panel, Rect, Ui, UiBuilder, Vec2};
+use murmur_core::{Address, Recipient};
+
+use super::{
+    composer, conversations, fleet, work_entry::Wish, work_lines, work_list, work_talks, work_tree,
+};
+use crate::{
+    action::PinChange,
+    app::App,
+    icons,
+    kit::{self, Button, icon_button},
+    overlays::{Overlay, pin::PinPrompt},
+    text, theme,
+    work::{STEP, Tab, talks::Filter},
+};
+
+const TABS: [(Tab, &str, &str); 2] = [
+    (Tab::Work, icons::WRENCH, "Work"),
+    (Tab::With, icons::CHAT_TEXT, "With others"),
+];
+const FILTERS: [(Filter, &str, &str); 3] = [
+    (Filter::All, icons::STACK, "Everybody"),
+    (Filter::Human, icons::USER, "Human"),
+    (Filter::Agents, icons::CHAT_TEXT, "Agents"),
+];
+
+/// Shows the agent that `App::open_work` was called for.
+pub fn show(app: &mut App, ui: &mut Ui) {
+    let Some(who) = app.work.who.clone() else {
+        let help = "Choose one in Agents.";
+        return kit::empty(ui, icons::ROBOT, "No agent is chosen", help);
+    };
+    let with = Recipient::Agent(who.clone());
+    let title = app.model.title(&who);
+    kit::controls(ui, |ui| {
+        if icon_button(ui, icons::ARROW_LEFT, "Back").clicked() {
+            app.close_work();
+        }
+        kit::right(ui, |ui| {
+            conversations::about(app, ui, &with);
+            ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
+                kit::text(ui, &title, theme::bold(theme::TITLE), None).on_hover_text(&title);
+            });
+        });
+    });
+    conversations::whereabouts(app, ui, &with, true);
+    let filter = app.work.talks.filter;
+    if let Some(tab) = choice(ui, "tab", &TABS, app.work.tab) {
+        app.work.choose(tab, filter);
+    }
+    Panel::bottom("composer")
+        .resizable(false)
+        .show_separator_line(false)
+        .frame(Frame::new().inner_margin(Margin {
+            top: 8,
+            right: 6,
+            ..Margin::ZERO
+        }))
+        .show(ui, |ui| composer::show(app, ui, &with));
+    match app.work.tab {
+        Tab::Work => {
+            if !(cannot_read(app, ui, &who) || nothing_read(app, ui, &who, &title)) {
+                list(app, ui, &who, work_tree::work);
+            }
+        }
+        Tab::With => {
+            if let Some(filter) = choice(ui, "filter", &FILTERS, filter) {
+                app.work.choose(Tab::With, filter);
+            }
+            let talks = &app.work.talks;
+            if talks.is_loaded || talks.failure.is_some() {
+                list(app, ui, &who, work_talks::lines);
+            } else {
+                kit::loading(ui, "Loading messages");
+            }
+        }
+    }
+}
+
+fn choice<T: Copy + PartialEq>(
+    ui: &mut Ui,
+    name: &str,
+    options: &[(T, &str, &str)],
+    current: T,
+) -> Option<T> {
+    // Changes the spacing, which is not for what comes after it.
+    ui.push_id(name, |ui| kit::segmented(ui, options, Some(current)))
+        .inner
+}
+
+fn list(app: &mut App, ui: &mut Ui, who: &Address, make: fn(&App, &Address) -> work_lines::Lines) {
+    let place = ui.available_rect_before_wrap();
+    let mut wish = None;
+    let is_near = work_list::show(app, ui, who, make, &mut wish);
+    if app.work.list.is_at_end() {
+        app.work.fresh = 0;
+    } else if app.work.fresh > 0 {
+        below(app, ui, place);
+    }
+    if let Some(wish) = wish {
+        carry_out(app, wish);
+    } else if is_near {
+        earlier(app, ui, who);
+    }
+}
+
+/// What came while the Human was reading further up.
+fn below(app: &mut App, ui: &mut Ui, list: Rect) {
+    let label = format!("{} new below", app.work.fresh);
+    let height = theme::pressable(ui, 26.0);
+    let top = list.bottom() - height - 10.0;
+    let place = Rect::from_min_size(
+        eframe::egui::pos2(list.left(), top),
+        Vec2::new(list.width(), height),
+    );
+    let builder = UiBuilder::new().id_salt("fresh").max_rect(place);
+    let mut above = ui.new_child(builder.layout(Layout::top_down(Align::Center)));
+    let button = Button::new(&label).icon(icons::ARROW_DOWN).primary();
+    if above.add(button.small()).clicked() {
+        app.work.list.go_to_end();
+        app.work.fresh = 0;
+        ui.ctx().request_repaint();
+    }
+}
+
+fn carry_out(app: &mut App, wish: Wish) {
+    match wish {
+        Wish::Toggle(place) => app.work.toggle(place),
+        Wish::More(track, piece) => app.load_block(&track, &piece),
+        Wish::LookAgain(track, step) => app.look_again(&track, &step),
+        Wish::Earlier(track) => {
+            app.retry_work(&track);
+            app.load_work(&track);
+        }
+        Wish::EarlierTalks => {
+            app.work.talks.failure = None;
+            app.load_talks(true);
+        }
+    }
+}
+
+/// Shows more when the start comes near.
+fn earlier(app: &mut App, ui: &Ui, who: &Address) {
+    let has_hidden = match (app.work.tab, app.work.track(&None)) {
+        (_, None) => return,
+        (Tab::Work, Some(track)) if track.stuck.is_some() => return,
+        (Tab::Work, Some(track)) => track.blocks.len() > app.work.shown,
+        (Tab::With, Some(track)) => app.work.talks.merged(track).len() > app.work.shown,
+    };
+    if has_hidden {
+        app.work.shown += STEP;
+        app.work.version += 1;
+        ui.ctx().request_repaint();
+    } else if app.work.tab == Tab::With {
+        app.load_talks(true);
+    } else if app.machine_of(who).is_some() {
+        app.load_work(&None);
+    }
+}
+
+/// Why the work cannot be shown at all, with what helps.
+fn cannot_read(app: &mut App, ui: &mut Ui, who: &Address) -> bool {
+    let Some(machine) = app.machine_of(who) else {
+        let title = "This agent is not enabled now";
+        kit::empty(
+            ui,
+            icons::ROBOT,
+            title,
+            "Its work can be read again once it is back.",
+        );
+        return true;
+    };
+    if let Some(human) = crate::people::other(machine) {
+        let title = format!("Only {human} can read this");
+        let help = "What an agent did stays with the Human it belongs to. You see what it \
+                    exchanged with others.";
+        kit::empty(ui, icons::LOCK, &title, help);
+        return true;
+    }
+    if app.model.is_locked() {
+        let help = "What an agent did can hold secrets, so it needs your PIN.";
+        kit::empty(ui, icons::LOCK, "Locked", help);
+        let unlock = Button::new("Unlock").icon(icons::LOCK_OPEN).primary();
+        if ui.vertical_centered(|ui| ui.add(unlock)).inner.clicked() {
+            app.overlay = Some(Overlay::Pin(PinPrompt::unlock()));
+        }
+        return true;
+    }
+    false
+}
+
+/// Why there is nothing yet, or why it could not be read.
+fn nothing_read(app: &mut App, ui: &mut Ui, who: &Address, name: &str) -> bool {
+    let Some(track) = app.work.track(&None) else {
+        return true;
+    };
+    let Some(stuck) = &track.stuck else {
+        if !track.is_loaded {
+            kit::loading(ui, &format!("Reading what {name} did"));
+        }
+        return !track.is_loaded;
+    };
+    let Some(machine) = app.machine_of(who).cloned() else {
+        return true;
+    };
+    if !track.pieces.is_empty() {
+        return false;
+    }
+    let failure = stuck.failure.clone();
+    let on = &machine.name;
+    let (glyph, title, help) = match failure.code.as_str() {
+        "work.pin_needed" => (
+            icons::LOCK,
+            "This needs a PIN".to_owned(),
+            format!(
+                "{name} runs on {on}. What it did can hold secrets, so another machine shows it \
+                 only in a session with a PIN."
+            ),
+        ),
+        "work.outdated" => (
+            icons::DOWNLOAD_SIMPLE,
+            format!("murmur on {on} is too old for this"),
+            "Update that machine to see what its agents do.".into(),
+        ),
+        "work.missing" => (
+            icons::HOURGLASS,
+            "Nothing to show yet".into(),
+            "It appears after the current turn of the agent. If it never does, start the agent \
+             again."
+                .into(),
+        ),
+        "work.away" => (
+            icons::WIFI_SLASH,
+            format!("{on} cannot be reached"),
+            "What an agent did stays on its machine. It appears here when that machine is back."
+                .into(),
+        ),
+        _ => {
+            let (what, why, fix) = (&failure.message, &failure.why, &failure.fix);
+            (
+                icons::WARNING_CIRCLE,
+                "The work was not loaded".into(),
+                text::clean(&format!("{what}. {why}. Fix: {fix}.")),
+            )
+        }
+    };
+    kit::empty(ui, glyph, &title, &help);
+    let blocked = app.model.blocked();
+    let has_pin = app.model.status.as_ref().is_some_and(|s| s.pin_set);
+    ui.vertical_centered(|ui| {
+        if failure.code == "work.pin_needed" && !has_pin {
+            let set = Button::new("Set a PIN").icon(icons::LOCK).primary();
+            if ui.add(set.blocked(blocked)).clicked() {
+                app.overlay = Some(Overlay::Pin(PinPrompt::edit(PinChange::Set)));
+            }
+            return;
+        }
+        if failure.code == "work.outdated" {
+            fleet::update_button(app, ui, &machine);
+        }
+        if ui.add(Button::new("Try again").blocked(blocked)).clicked() {
+            app.retry_work(&None);
+        }
+    });
+    true
+}

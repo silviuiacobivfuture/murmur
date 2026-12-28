@@ -69,6 +69,7 @@ pub struct Link {
     updates: Receiver<Update>,
     retry: Arc<Notify>,
     touched: Arc<AtomicU64>,
+    pub control: Arc<Control>,
     next: u64,
 }
 
@@ -89,8 +90,9 @@ impl Link {
         let retry = Arc::new(Notify::new());
         let touched = Arc::new(AtomicU64::new(text::now()));
         let target = Arc::new(Target::new(socket, session));
+        let control = Arc::new(Control::new(target.clone(), touched.clone()));
         let worker = Worker {
-            control: Arc::new(Control::new(target.clone(), touched.clone())),
+            control: control.clone(),
             target,
             out: Out { sender, wake },
             retry: retry.clone(),
@@ -104,6 +106,7 @@ impl Link {
             updates,
             retry,
             touched,
+            control,
             next: 0,
         })
     }
