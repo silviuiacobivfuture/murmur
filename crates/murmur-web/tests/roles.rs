@@ -85,10 +85,23 @@ async fn moving_a_role_needs_the_pin_but_refusing_does_not() {
         assert!(text.contains("control.locked"), "{path}: {text}");
     }
     assert!(setup.daemon.asked().is_empty());
+    // What allows a tool to run needs it as well, and nothing else about dialogs.
+    let dialog = |reply| json!({"dialog": id(), "reply": reply});
+    let allow = dialog(json!({"allow": true}));
+    let (status, text) = post(&setup, &cookie, "dialog", allow.clone()).await;
+    assert_eq!(status, 409, "{text}");
+    assert!(text.contains("control.locked"), "{text}");
+    assert!(setup.daemon.asked().is_empty());
+    let picks = json!({"picks": [{"options": [0], "other": "", "notes": ""}]});
+    for reply in [json!({"allow": false}), picks] {
+        let (status, text) = post(&setup, &cookie, "dialog", dialog(reply)).await;
+        assert_eq!(status, 204, "{text}");
+    }
     let refuse = json!({"id": id(), "allow": false});
     assert_eq!(post(&setup, &cookie, "answer", refuse).await.0, 204);
     let pin = json!({"pin": "1234"});
     assert_eq!(post(&setup, &cookie, "unlock", pin).await.0, 204);
     let accept = json!({"id": id(), "allow": true});
     assert_eq!(post(&setup, &cookie, "answer", accept).await.0, 204);
+    assert_eq!(post(&setup, &cookie, "dialog", allow).await.0, 204);
 }
