@@ -186,3 +186,18 @@ source-available licence, not open source as the OSI defines it.
 Version 0.1.0 was published under Apache-2.0 and stays available under it. The
 libraries and fonts inside the program have their own licences, which come with every
 release.
+
+
+Todo
+
+1. add support for claude interactive questions mode (proper ui and support for multi selection anf adding extra notes or custom answer)
+2. add better layout on the ui such that its easy to work across sessions from it especially on mobile
+3. add pwa support for the ui
+4. add support for vapid notifications (desktop and mobile)
+5. add cookbook with usage examples here in the readme 
+6. add instructions on how to use the ui (and inform users that the ui can only be served by one machine per human (the primary machine) irregardless of how many sessions the human has
+7. ensure the ui looks proper snd is consistent. enhance the existing controls and allow proper view for past messages tool calls with expand files etc. fix all alignment issues.
+8. ensure the session orchestrator exists in the form of one per session. each session has its own orchestrator
+9. add the concept of master orchestrator. this one is meant to live on the main machine. itnis meant to route and discuss and exchange informstion between human and all orchestrators within all sessions and their agents (agents within said session)
+10.add proper reconciliation for cases where machines suddenly drop, drop and come back, or for when main machines are no longer reachable. make list of all properties of each concept (ie: machine, main mschine, session, session orchestrator, master orchestrator, etc)
+11. test out and finish human to human shared sessions
