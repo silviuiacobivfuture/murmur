@@ -121,6 +121,7 @@ pub fn takeover(role: Role) -> RoleRequest {
         is_side: true,
         // The main machine serves the page, which changes nothing in a window.
         is_page: true,
+        holder_away: false,
     }
 }
 

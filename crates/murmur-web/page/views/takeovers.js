@@ -64,7 +64,15 @@ function takeoverAnswer(request, session) {
   }), text + pin);
   const refuse = outcome(button('Refuse', () => answerRole(request, false, session), { icon: 'X', blocked: reason }),
     'Nothing changes, and the request ends on both machines.');
+  const withdraw = () => outcome(button('Withdraw', () => act({
+    kind: 'role-cancel', path: 'cancel', session, key, request, body: { id: request.id },
+  }), { icon: 'X', blocked: reason }), `Nothing changes, and the request ends.${pin}`);
   const care = note('An agent could have asked for this as well. Accept it only if you want it yourself.');
+  if (request.holder_away) {
+    const alone = `${holder} cannot be reached and stays out of it. If it comes back, it finds ${to} in its place.`;
+    if (request.is_page) return [h('div', { key: 'answers', class: 'outcomes' }, accept(`Accept without ${holder}`, alone), refuse), care];
+    return [note(`${alone} Only you can accept this, on the page of ${to}.`), h('div', { key: 'answers', class: 'outcomes' }, withdraw())];
+  }
   if (request.is_page) {
     return [h('div', { key: 'answers', class: 'outcomes' },
       accept('Accept for both machines', `One answer here is enough. ${holder} and ${to} both count as accepted, and it moves at once.`), refuse), care];
@@ -78,9 +86,7 @@ function takeoverAnswer(request, session) {
   }
   return [
     note(`Accept it in murmur on ${[!given && holder, !taken && to].filter(Boolean).join(' and on ')}. It cannot be accepted here.`),
-    h('div', { key: 'answers', class: 'outcomes' }, outcome(button('Withdraw', () => act({
-      kind: 'role-cancel', path: 'cancel', session, key, request, body: { id: request.id },
-    }), { icon: 'X', blocked: reason }), `Nothing changes, and the request ends.${pin}`)),
+    h('div', { key: 'answers', class: 'outcomes' }, withdraw()),
   ];
 }
 
@@ -123,7 +129,7 @@ function cannotTake(machine, role) {
 
 const holderStates = ({ machine, state: how, standing_in: other }) => ({
   missing: [`${machine} cannot be reached`, 'warn', `If ${machine} is away for 2 minutes, another machine takes over by itself.`],
-  replaced: [`${other} stands in`, 'warn', `${machine} is away, so ${other} does its work. Once ${machine} is back for good, it asks you for it.`],
+  replaced: [`${other} stands in`, 'warn', `${machine} is away, so ${other} does its work. Once ${machine} is back for good, it asks you for it. If it never comes back, move this to ${other}.`],
   returning: [`${machine} is back`, 'plain', `${machine} was away. In a few minutes it asks you whether it gets this back.`],
   moving: ['Moving', 'takeover', 'You accepted that it moves. This takes up to a minute.'],
 }[how]);

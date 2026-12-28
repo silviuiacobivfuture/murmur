@@ -220,6 +220,7 @@ pub fn play(state: &str, world: &mut World) -> bool {
                 receiver_accepted: false,
                 is_side: true,
                 is_page: true,
+                holder_away: false,
             });
             for (_, office) in &mut world.elsewhere {
                 office.status.roles.leading = Leading::Away {
