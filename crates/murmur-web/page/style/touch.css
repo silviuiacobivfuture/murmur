@@ -7,7 +7,35 @@
   .views .count { position: absolute; top: 1px; right: 1px; min-width: 16px; height: 16px; padding: 0 3px; font-size: 10px; line-height: 16px; }
 }
 
-@media (max-width: 600px) {
+/* The content needs the room more than an empty field, see `isResting`. */
+.composer.resting { flex-direction: row; align-items: center; gap: 4px; margin-right: 0; padding: 0 0 0 12px; }
+.resting textarea { flex: 1; min-width: 0; min-height: 0; overflow: hidden; }
+.resting textarea::placeholder { white-space: nowrap; }
+.resting .permission { display: none; }
+.resting .button:not(:first-child), .resting .actions > .grow { display: none; }
+
+/* The navigation is at the bottom, where a thumb reaches it. */
+@media (max-width: 599.98px) {
+  body { grid-template: minmax(0, 1fr) auto / minmax(0, 1fr); grid-template-areas: "main" "side"; }
+  #side { padding: 0 4px env(safe-area-inset-bottom); border-top: 1px solid var(--edge); overflow: visible; }
+  .alone #side { display: none; }
+  .alone #main { padding-bottom: calc(8px + env(safe-area-inset-bottom)); }
+  .views { flex-direction: row; gap: 0; }
+  .views .row { flex: 1 1 0; flex-direction: column; justify-content: center; gap: 3px; height: 54px; padding: 0 2px; font-size: 11.5px; }
+  .views .row.selected { background: transparent; }
+  .views .row.selected::before { top: 0; bottom: auto; left: 28%; right: 28%; width: auto; height: 3px; }
+  .views .count { top: 4px; right: auto; left: calc(50% + 5px); }
+  .notice-row { min-height: 44px; }
+  .top-line { flex: none; }
+  .top-line .button { padding: 0 8px; margin-left: -8px; }
+  .top-line > .button { margin: 0; }
+  /* It says what happened, over whatever is below, and goes away by itself. */
+  #status {
+    position: fixed; z-index: 3; top: calc(8px + env(safe-area-inset-top)); left: 8px; right: 8px; min-height: 40px; padding: 8px 12px;
+    pointer-events: none; background: var(--card); border: 1px solid var(--good); border-radius: 10px;
+  }
+  #status:empty { display: none; }
+
   /* The name needs the room. */
   .row .crown .cut, .member .crown .cut { display: none; }
   .wraps { flex-wrap: wrap; }
@@ -31,21 +59,26 @@
   .head > .grow { gap: 8px; }
 }
 
-@media (pointer: coarse), (max-width: 600px) {
+@media (pointer: coarse), (max-width: 599.98px) {
   .permission { min-height: 44px; }
   .joining .line > .grow { padding-top: 13px; }
-  body { grid-template-rows: minmax(0, 1fr) calc(44px + env(safe-area-inset-bottom)); }
-  #status { padding-bottom: env(safe-area-inset-bottom); }
   #hint { bottom: calc(58px + env(safe-area-inset-bottom)); }
-  #side { padding: 8px 6px; }
-  .views .row { height: 44px; }
   .button, .button.small, .segment, .field { height: 44px; min-width: 44px; }
   .button.small { padding: 0 11px; }
   .choices .row { height: 44px; }
   .found .row { height: 44px !important; }
   .composer textarea { min-height: 44px; }
+  .resting textarea { line-height: 44px; }
   .choice { padding: 10px 8px; }
   /* Smaller text makes phones zoom into a field. */
   input, textarea { font-size: 16px; }
   .approval .well, .messages, .preview .scroll { -webkit-overflow-scrolling: touch; }
+}
+
+/* Larger than a phone, but for fingers. */
+@media (pointer: coarse) and (min-width: 600px) {
+  body { grid-template-rows: minmax(0, 1fr) calc(44px + env(safe-area-inset-bottom)); }
+  #status { padding-bottom: env(safe-area-inset-bottom); }
+  #side { padding: 8px 6px; }
+  .views .row { height: 44px; }
 }

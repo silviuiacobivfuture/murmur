@@ -15,14 +15,14 @@ function orchestratorCard({ leading }, session) {
   const { state: how, agent, since } = leading;
   if (how === 'starting') {
     return card({ key: 'orchestrator', class: 'ask-card' },
-      cardTitle('HOURGLASS', 'accent', `A new orchestrator is starting on ${leading.machine}`, 'This takes up to 90 seconds', elsewhereBadge(session)),
+      cardTitle('HOURGLASS', 'accent', `A new orchestrator is starting on ${leading.machine}`, 'This takes up to 90 seconds'),
       note('It first reads what the old one was working on, and then leads your agents. You need not do anything.'));
   }
   if (how !== 'away' && how !== 'waiting') return null;
   const waits = how === 'waiting';
   return card({ key: 'orchestrator', class: 'ask-card' },
     cardTitle('CROWN', waits ? 'plain' : 'warn', waits ? 'You are waiting for the orchestrator' : 'The orchestrator is away',
-      `${at(agent)}${since ? ` · for ${span(since)}` : ''}`, elsewhereBadge(session)),
+      `${at(agent)}${since ? ` · for ${span(since)}` : ''}`),
     note('It leads the work of this session: it splits up tasks and gathers the results. Your other agents go on with what they have, but nobody leads them. What to do is up to you.'),
     leading.failure && h('div', { key: 'failure', class: 'notice bad', role: 'alert' },
       h('h3', { class: 'strong' }, 'The last start did not work'), failureLines(leading.failure)),
@@ -35,10 +35,9 @@ function leaderChoices({ agent, restartable }, waits, session) {
     'murmur stops asking. As soon as it is back, it leads again. You can still choose something else later, under Settings.');
   // The machines and agents of another session are not known here.
   if (isElsewhere(session)) {
-    return h('div', { key: 'choices', class: 'outcomes' }, wait, outcome(button('Choose another', () => {
-      switchSession(session);
-      openView('Approvals');
-    }, { icon: 'CROWN', look: 'primary', blocked: mustStay() }), `Goes to ${sessionNamed(session)}, where you can choose another agent or start a new one.`));
+    const other = sessions().find(({ id }) => id === session);
+    if (markOf(other)) return note(`This session belongs to ${ownerOf(other)}, who alone decides about it.`);
+    return h('div', { key: 'choices', class: 'outcomes' }, wait, outcome(button('Choose another', () => goTo({ session, view: 'Home' }), { icon: 'CROWN', look: 'primary', blocked: whyNotGo(session) }), `Goes to ${sessionCalled(session)}, where you can choose another agent or start a new one.`));
   }
   const closed = guest();
   if (closed) return note(`${closed}.`);
@@ -129,7 +128,8 @@ const CARD_TEXTS = {
   dialog: [({ agent }) => `Your answer to ${agent} was not used`,
     ({ agent, reply }) => (reply.picks ? `Answered ${agent}` : `${reply.allow ? 'Allowed it for' : 'Denied it to'} ${agent}`)],
   role: [({ role, to }) => `${to} was not proposed as ${roleName(role)}`, () => 'Asked. Now accept it above, or nothing moves'],
-  'role-answer': [({ request }) => `Your answer about ${request.to} did not count`, ({ request, allow }) => `${allow ? 'Accepted' : 'Refused'}: ${request.to} as ${roleName(request.role)}`],
+  'role-answer': [({ request }) => `Your answer about ${request.to} did not count`,
+    ({ request, allow, session }) => `${allow ? 'Accepted' : 'Refused'}: ${request.to} as ${roleName(request.role, session)}`],
   'role-cancel': [() => 'The request was not withdrawn', () => 'Request withdrawn. Nothing moves'],
   order: [() => 'The order is unchanged', () => 'Order changed'],
   start: [({ machine }) => `No orchestrator was started on ${machine}`, ({ machine }) => `Starting a new orchestrator on ${machine}`],

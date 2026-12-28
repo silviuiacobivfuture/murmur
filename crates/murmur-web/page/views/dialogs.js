@@ -36,8 +36,8 @@ function cardsOf(session) {
   return here.elsewhere.get(session);
 }
 
-const sessionNamed = (session) => (sessions().find(({ id }) => id === session) || { name: 'another session' }).name;
-const elsewhereBadge = (session) => isElsewhere(session) && badge('STACK', sessionNamed(session), 'plain', 'The session it belongs to');
+// Whether another session has a PIN is only known once it asks for it.
+const needsPin = (session) => (!isElsewhere(session) && isLocked() ? ' Needs your PIN.' : '');
 
 const openDialogs = () => (state.status && state.status.dialogs) || [];
 const askOf = (item) => item.event.dialog.ask;
@@ -89,7 +89,7 @@ function dialogCard(item, session) {
   const time = item.timestamp.millis;
   const title = `${dialogTitle(item, session)} ${dialogAsks(ask)}`;
   return card({ key, class: 'ask-card', 'aria-label': title },
-    cardTitle(ask.permission ? 'SHIELD_CHECK' : 'BELL_RINGING', 'warn', title, `${dialogFrom(item)} · ${when(time)}`, elsewhereBadge(session)),
+    cardTitle(ask.permission ? 'SHIELD_CHECK' : 'BELL_RINGING', 'warn', title, `${dialogFrom(item)} · ${when(time)}`),
     ask.permission ? permissionBody(item, ask.permission, session) : questionsBody(item, ask.questions, session));
 }
 
@@ -107,7 +107,7 @@ function permissionBody(item, { tool, detail, is_cut: isCut }, session) {
     isCut && warning('cut', `You do not see everything: the ${what} is too long to show here. Allow it only if you know the rest. To be safe, deny it and ask the agent for smaller steps.`),
     h('div', { key: 'answers', class: 'outcomes' },
       outcome(button(isCut ? 'Allow anyway' : 'Allow once', answer(true), { icon: 'CHECK', look: isCut ? '' : 'primary', blocked: reason }),
-        `It happens now on ${item.machine}, this one time. For the next one you are asked again.${isLocked() ? ' Needs your PIN.' : ''}`),
+        `It happens now on ${item.machine}, this one time. For the next one you are asked again.${needsPin(session)}`),
       outcome(button('Deny', answer(false), { icon: 'X', look: 'danger', blocked: reason }),
         'It does not happen. The agent is told so and carries on without it.')),
     h('p', { key: 'end', class: 'faint' }, 'Without an answer it is denied 10 minutes after it was asked.'),
@@ -186,7 +186,7 @@ function choiceView(id, { text, header: topic, options, several }, pick, about, 
 // the Human was at it does not just vanish.
 function settleDialogs(status) {
   const open = new Map((status.dialogs || []).map((item) => [idOf(item.id), item]));
-  const isWatched = ['Home', 'Approvals'].includes(state.view);
+  const isWatched = state.view === 'Home';
   for (const [key, item] of talk.listed) {
     if (open.has(key)) continue;
     cardsMoved = Date.now();
@@ -225,8 +225,5 @@ function endedCard({ key, item, touched }) {
     line(button('OK', leave)));
 }
 
-// All of them, for the view that lists what waits.
-function dialogCards() {
-  const ended = talk.ended.filter(({ touched, at: since }) => touched || Date.now() - since < FAREWELL);
-  return [...openDialogs().map((item) => dialogCard(item)), ...ended.map(endedCard)];
-}
+// What ended elsewhere, for the view that lists what waits.
+const endedCards = () => talk.ended.filter(({ touched, at: since }) => touched || Date.now() - since < FAREWELL).map(endedCard);

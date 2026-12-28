@@ -378,6 +378,7 @@ pub fn world() -> World {
         taken: Vec::new(),
         refuse: None,
         elsewhere: Vec::new(),
+        work: super::work::Work::default(),
     }
 }
 

@@ -6,9 +6,11 @@ pub mod cards;
 pub mod data;
 mod guard;
 pub mod http;
+pub mod inbox;
 pub mod nets;
 pub mod people;
 pub mod steering;
+pub mod work;
 
 use std::{
     path::PathBuf,
@@ -18,8 +20,8 @@ use std::{
 use murmur_client::{Lines, Listener, Stream};
 use murmur_core::{Address, PolicySource, Resolved};
 use murmur_proto::{
-    Activity, BlockText, Delivery, EntryId, Failure, Limits, Reply, Request, Scope, Secret, Sent,
-    Status, Storage, WorkPage,
+    Activity, Delivery, EntryId, Failure, Limits, Reply, Request, Scope, Secret, Sent, Status,
+    Storage,
 };
 use murmur_web::{Config, Phone, PhoneStore, Phones, Server};
 use tokio::{sync::broadcast, task::JoinHandle};
@@ -37,6 +39,8 @@ pub struct World {
     pub refuse: Option<Failure>,
     /// The other sessions of this machine, by their ID.
     pub elsewhere: Vec<(String, World)>,
+    /// What agents did.
+    pub work: work::Work,
 }
 
 pub struct Daemon {
@@ -114,6 +118,7 @@ async fn client(
                     unlocked = false;
                     reply
                 }
+                None if request == Request::Inbox => inbox::list(&world),
                 None => {
                     let is_first = place.is_none();
                     guard::guard(&request, world.at(&place), is_first, &mut unlocked)
@@ -129,6 +134,8 @@ async fn client(
                 | Request::Nets
                 | Request::Unlock { .. }
                 | Request::Select { .. }
+                | Request::Work(_)
+                | Request::Block(_)
         );
         if lines.write(&reply).await.is_err() {
             return;
@@ -157,16 +164,20 @@ fn answer(request: &Request, world: &mut World) -> Reply {
         Request::History {
             before,
             limit,
-            with: None,
+            with,
         } => {
             let items = world.history.iter();
-            let older = items.filter(|item| before.is_none_or(|before| item.timestamp < before));
+            let older = items
+                .filter(|item| before.is_none_or(|before| item.timestamp < before))
+                .filter(|item| with.as_ref().is_none_or(|with| work::is_with(item, with)));
             return Reply::Items {
                 items: older.take((*limit).into()).cloned().collect(),
             };
         }
         Request::Storage => return Reply::Storage(world.storage),
         Request::Nets => return Reply::Nets(nets::nets()),
+        Request::Work(ask) => return work::page(&world.work, ask),
+        Request::Block(ask) => return work::block(&world.work, ask),
         Request::Send { files, .. } | Request::CopyFiles { files } => {
             world.asked.push(request.clone());
             if let Some(reply) = take(world, files) {
@@ -303,14 +314,6 @@ fn answer(request: &Request, world: &mut World) -> Reply {
         | Request::CancelInvitation { .. }
         | Request::NameHuman { .. }
         | Request::RemoveHuman { .. } => return people::answer(request, status),
-        Request::Inbox => {
-            return Reply::Inbox {
-                items: Vec::new(),
-                more: false,
-            };
-        }
-        Request::Work(_) => return Reply::Work(WorkPage::default()),
-        Request::Block(_) => return Reply::Block(BlockText::default()),
         Request::AskRole { .. }
         | Request::AnswerRole { .. }
         | Request::CancelRole { .. }

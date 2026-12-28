@@ -6,6 +6,7 @@ function teamsView() {
     // Its button ends where the cards do.
     h('div', { class: 'measured' }, header('Teams', all.length ? plural(all.length, 'team', 'teams') : '',
       button('New team', () => openOverlay(teamEdit(null)), { icon: 'PLUS', look: 'primary', blocked: blocked() }))),
+    parts('Messages'),
     all.length
       ? column('teams', WIDEST, all.map(teamCard))
       : empty('USERS_THREE', 'No teams yet',

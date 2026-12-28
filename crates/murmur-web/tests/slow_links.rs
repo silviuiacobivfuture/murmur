@@ -45,7 +45,7 @@ async fn the_page_is_small_and_loaded_only_once() {
         let old = get(&setup, path, "", "If-None-Match: \"other\"\r\n").await;
         assert_eq!(old.status, 200);
     }
-    assert!(total < 90_000, "{total} bytes");
+    assert!(total < 100_000, "{total} bytes");
 }
 
 #[tokio::test]

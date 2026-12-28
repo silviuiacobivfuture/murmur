@@ -31,6 +31,8 @@ function clipboardView() {
   const split = isSplit();
   return [
     header('Clipboard', `${count}${hasOlder() ? '+' : ''}`),
+    parts('Clipboard'),
+    uploadLine(),
     pasteCard(),
     line(field('clip-search', 'Search text, file names and machines', clips.query, (value) => { clips.query = value; }, {
       icon: 'MAGNIFYING_GLASS',

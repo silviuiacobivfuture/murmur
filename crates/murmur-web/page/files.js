@@ -74,7 +74,7 @@ function copyText(text, done) {
 
 // Whoever is under the pointer, or else the open conversation.
 const dropGoesTo = () =>
-  state.drag.target || (state.view === 'Conversations' && talk.selected) || null;
+  state.drag.target || (state.view === 'Messages' && talk.selected) || null;
 
 const hasFiles = (event) => event.dataTransfer && [...event.dataTransfer.types].includes('Files');
 

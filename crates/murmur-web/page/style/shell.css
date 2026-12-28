@@ -26,6 +26,7 @@ body.outside #side, body.outside #status { display: none; }
   font-size: 11.5px; font-weight: 630; line-height: 20px; background: var(--raised); color: var(--soft);
 }
 .count.urgent { background: var(--warn); color: var(--side); }
+.count.news { background: var(--accent); color: var(--on-accent); }
 .tools { flex: none; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; margin-top: 8px; }
 
 #main {
@@ -51,6 +52,8 @@ body.outside #side, body.outside #status { display: none; }
 .notice.bad { background: color-mix(in srgb, var(--bad) 14%, var(--card)); }
 .notice.warn { background: color-mix(in srgb, var(--warn) 14%, var(--card)); }
 .notice-line { min-height: 28px; }
+.notice-row { flex-direction: row; align-items: center; gap: 8px; width: 100%; min-height: 40px; }
+.notice-row .count.takeover { color: var(--card); background: var(--takeover); }
 .notice + .notice { margin-top: 8px; }
 .details { max-height: 110px; overflow: auto; }
 .details > div { display: flex; align-items: baseline; gap: 8px; }

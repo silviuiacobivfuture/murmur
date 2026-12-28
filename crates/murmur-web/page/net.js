@@ -16,10 +16,16 @@ const TURNED_OFF = {
 
 // Resolves to the reply, or throws a failure in the daemon's form. If the page
 // shows another session by then, it does neither: nobody waits for it any more.
-async function call(path, body, patience = 25000) {
-  const { id, turn } = here;
+// A request that names its session is always answered, whichever one is shown.
+// An empty name is for what does not depend on the session.
+// `stop` is for one that can be ended before, and then replaces the patience.
+async function call(path, body, patience = 25000, session = null, stop = null) {
+  const { turn } = here;
+  const id = session ?? here.id;
+  const isLate = () => session === null && turn !== here.turn;
   const options = { credentials: 'same-origin', cache: 'no-store' };
-  if (AbortSignal.timeout) options.signal = AbortSignal.timeout(patience);
+  if (stop) options.signal = stop.signal;
+  else if (AbortSignal.timeout) options.signal = AbortSignal.timeout(patience);
   if (body !== undefined) {
     options.method = 'POST';
     options.headers = { 'Content-Type': 'application/json' };
@@ -28,16 +34,19 @@ async function call(path, body, patience = 25000) {
   let response;
   let reply = null;
   try {
-    response = await fetch(apiPath(path), options);
+    response = await fetch(apiPath(path, id), options);
     const text = await response.text();
     if (text) reply = JSON.parse(text);
   } catch {
-    if (turn !== here.turn) return never();
+    if (isLate()) return never();
     throw OFFLINE;
   }
   if (response.status === 401) unpair();
-  if (id && turn === here.turn && reply && reply.code === GONE) sessionGone(reply);
-  if (turn !== here.turn) return never();
+  if (isLate()) return never();
+  if (id && id === here.id && reply && reply.code === GONE) {
+    sessionGone(reply);
+    return never();
+  }
   if (response.ok) return reply;
   throw reply && reply.message ? reply : OFFLINE;
 }
@@ -53,6 +62,7 @@ function unpair() {
   Object.assign(here, { id: null, entered: null });
   here.elsewhere.clear();
   forgetPlace();
+  forgetInbox();
   forgetSession();
   draw();
 }
@@ -73,6 +83,8 @@ async function load() {
   loading = true;
   try {
     applyStatus(await call('status'));
+    openWaited();
+    loadInbox();
     state.phase = 'ready';
     state.connection = 'online';
     state.offline = null;
@@ -160,6 +172,8 @@ function heard(update) {
       break;
     case 'history_changed':
       loadHistory();
+      // It may be an answer.
+      loadInbox();
       break;
     case 'approval_needed':
       say('A message needs your approval');

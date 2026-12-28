@@ -169,7 +169,16 @@ pub(crate) async fn inbox(daemon: &Daemon) -> Result<Response, WebError> {
     }
 }
 
+/// It can hold secrets, so the page's pass does not stand for the PIN.
+async fn needs_pin(daemon: &Daemon) -> Result<(), WebError> {
+    match daemon.open.is_none() && daemon.status().await?.pin_set {
+        true => Err(WebError::Locked),
+        false => Ok(()),
+    }
+}
+
 pub(crate) async fn work(daemon: &Daemon, body: &[u8]) -> Result<Response, WebError> {
+    needs_pin(daemon).await?;
     let request = Request::Work(parse::<WorkAsk>(body)?);
     match daemon.ask_within(&request, WORK_PATIENCE).await? {
         Reply::Work(page) => json(&page),
@@ -178,6 +187,7 @@ pub(crate) async fn work(daemon: &Daemon, body: &[u8]) -> Result<Response, WebEr
 }
 
 pub(crate) async fn block(daemon: &Daemon, body: &[u8]) -> Result<Response, WebError> {
+    needs_pin(daemon).await?;
     let request = Request::Block(parse::<BlockAsk>(body)?);
     match daemon.ask_within(&request, WORK_PATIENCE).await? {
         Reply::Block(text) => json(&text),

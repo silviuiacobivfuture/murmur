@@ -12,7 +12,7 @@ const requestFor = (role) => roleRequests().find((request) => request.role === r
 const roleFacts = (machine) => (machine.online && machine.facts && machine.facts.roles) || null;
 const ownMachines = () => machines().filter((machine) => !machine.is_foreign);
 
-const homeName = (session) => (isElsewhere(session) ? sessionNamed(session) : state.status.session);
+const homeName = (session) => (isElsewhere(session) ? sessionCalled(session) : state.status.session);
 const roleName = (role, session) => (role === 'main' ? 'the main machine' : `the home of the session ${homeName(session)}`);
 
 // What moves and what happens then, by role.
@@ -42,7 +42,7 @@ function takeoverCard(request, session) {
     h('span', { class: `small ${accepted ? 'good' : 'soft'}` }, accepted ? 'Accepted' : 'Not accepted yet'));
   return card({ key: `takeover ${idOf(request.id)}`, class: 'ask-card takeover-card', 'aria-label': title },
     cardTitle('ARROWS_LEFT_RIGHT', 'takeover', title,
-      `Asked for on ${from}, ${when(since)} · ${left > 0 ? `open for about ${left} more min` : 'about to end'}`, role === 'home' && elsewhereBadge(session)),
+      `Asked for on ${from}, ${when(since)} · ${left > 0 ? `open for about ${left} more min` : 'about to end'}`),
     h('div', { key: 'sides', class: 'sides' }, side(holder, 'has it now', request.holder_accepted),
       icon('ARROWS_LEFT_RIGHT', 28, 'takeover'), side(to, 'would get it', request.receiver_accepted)),
     h('dl', { key: 'moves', class: 'moves' }, [...MOVES[role](request), ['If it fails', `${to} has a minute to take over. If it cannot, everything stays as it is.`]].map(([name, text]) =>
@@ -58,7 +58,7 @@ function takeoverAnswer(request, session) {
   const key = idOf(request.id);
   const busy = isPending((action) => ['role-answer', 'role-cancel'].includes(action.kind) && action.key === key);
   const reason = blocked() || (busy ? 'Your answer is on its way' : null);
-  const pin = isLocked() ? ' Needs your PIN.' : '';
+  const pin = needsPin(session);
   const accept = (label, text) => outcome(button(label, () => answerRole(request, true, session), {
     icon: 'ARROWS_LEFT_RIGHT', look: 'primary takes', blocked: reason,
   }), text + pin);
@@ -84,21 +84,31 @@ function takeoverAnswer(request, session) {
   ];
 }
 
+// Those of all sessions. What the status of the shown one says is newer.
+function takeovers() {
+  const others = waitingItems().filter(({ session, what }) => what.kind === 'role' && isElsewhere(session));
+  const all = [...roleRequests().map((request) => ({ request })), ...others.map(({ session, what }) => ({ request: what.request, session }))];
+  return [...new Map(all.reverse().map((one) => [idOf(one.request.id), one])).values()].reverse();
+}
+
 // Above every view, since it is open for a short time only.
 function takeoverBar() {
-  const [request, ...more] = roleRequests();
-  if (!request) return null;
-  const title = takeoverTitle(request);
+  const [first, ...more] = takeovers();
+  if (!first) return null;
+  const { request, session } = first;
+  const title = takeoverTitle(request, session);
+  const look = () => openOverlay({ kind: 'takeover', key: idOf(request.id) });
+  if (isNarrow()) return noticeLine('takeover', 'ARROWS_LEFT_RIGHT', 'takeover', title, more.length && more.length + 1, look);
   return h('section', { key: `takeover ${idOf(request.id)}`, class: 'notice takeover-notice', 'aria-label': 'Takeover' },
     h('div', { class: 'line top' }, icon('ARROWS_LEFT_RIGHT', 18, 'takeover'), h('h2', { class: 'strong' }, title)),
     note(request.holder_accepted && request.receiver_accepted ? 'It is moving now.' : `It would move there from ${request.holder}. Nothing moves until you accept it.`),
-    line(button(more.length ? `Look at it, ${more.length} more` : 'Look at it', () => openOverlay({ kind: 'takeover', key: idOf(request.id) }), { look: 'primary takes' })));
+    line(button(more.length ? `Look at it, ${more.length} more` : 'Look at it', look, { look: 'primary takes' })));
 }
 
 // Closes by itself once the request has ended.
 function takeoverView({ key }) {
-  const request = roleRequests().find((other) => idOf(other.id) === key);
-  return request && [overlayTitle('A machine takes over'), takeoverCard(request)];
+  const found = takeovers().find(({ request }) => idOf(request.id) === key);
+  return found && [overlayTitle('A machine takes over'), takeoverCard(found.request, found.session)];
 }
 
 const askRole = (role, to) => act({ kind: 'role', path: 'role', role, to, body: { role, to } });

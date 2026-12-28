@@ -1,14 +1,22 @@
 // What the page knows about the session, and what the Human has open.
 
 const VIEWS = [
-  ['Overview', 'SQUARES_FOUR'],
-  ['Conversations', 'CHAT_TEXT'],
+  ['Home', 'HOUSE'],
+  ['Agents', 'ROBOT'],
+  ['Messages', 'CHAT_TEXT'],
+  ['Teams', 'USERS_THREE'],
   ['Clipboard', 'CLIPBOARD_TEXT'],
   ['Transfers', 'ARROWS_DOWN_UP'],
-  ['Teams', 'USERS_THREE'],
-  ['Approvals', 'SHIELD_CHECK'],
   ['Settings', 'GEAR'],
 ];
+// Views that share the place of another one in the navigation. `Work` is that of
+// one agent, so only `openAgent` leads to it.
+const PARTS = new Map([['Teams', 'Messages'], ['Transfers', 'Clipboard'], ['Work', 'Agents']]);
+const tabOf = (view) => PARTS.get(view) || view;
+const TABS = VIEWS.filter(([view]) => !PARTS.has(view));
+// Names that older versions used. Browsers still remember them.
+const FORMER = new Map([['Overview', 'Agents'], ['Conversations', 'Messages'], ['Approvals', 'Home']]);
+const viewCalled = (name) => FORMER.get(name) || name;
 
 // Finished transfers kept for reference.
 const MAX_TRANSFERS = 100;
@@ -27,7 +35,7 @@ const state = {
   nets: null,
   // Most recent first.
   transfers: [],
-  view: 'Overview',
+  view: 'Home',
   overlay: null,
   menu: null,
   // The agent or team under dragged files, if any.
@@ -77,6 +85,7 @@ function moved(transfer) {
 // Keeps whatever the Human has open or written with an agent that has a new name.
 function renamed(rename) {
   renameTalk(rename);
+  for (const place of here.recent) if (place.session === here.id) place.who = rename(place.who);
   const follow = (action) => { if (action.kind === 'send') action.to = rename(action.to); };
   for (const action of pending.values()) follow(action);
   for (let overlay = state.overlay; overlay; overlay = overlay.under) {
@@ -114,9 +123,11 @@ const recipients = () => [...teams().map((team) => `@${team.name}`), ...allAgent
 // The agent's title, which is untrusted, or its name without one.
 const titleOfAgent = (agent) => oneLine(agent.title, 80) || agent.name;
 
-// The name to show for an agent or team.
-function titleOf(recipient) {
+// The name to show for an agent or team. Titles are known only in the session that
+// is shown, and another one can have an agent with the same address.
+function titleOf(recipient, session = here.id) {
   if (isTeam(recipient)) return recipient;
+  if (session !== here.id) return address(recipient).agent;
   const found = agentAt(recipient);
   return found ? titleOfAgent(found.agent) : address(recipient).agent;
 }

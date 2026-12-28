@@ -32,11 +32,14 @@ function missingFrom({ purpose, query }, found) {
   return isNeeded && missing && explainMissing(missing);
 }
 
+// Who is used to the former name of a view finds it by that.
+const formerly = (view) => [...FORMER].filter(([, name]) => name === view).map(([old]) => old);
+
 // Entries are { view }, { to } or { clipboard }.
 function find({ purpose, query }) {
   const found = [];
   if (purpose === 'go') {
-    found.push(...VIEWS.filter(([view]) => contains(query, view)).map(([view, glyph]) => ({ view, glyph })));
+    found.push(...VIEWS.filter(([view]) => contains(query, view, ...formerly(view))).map(([view, glyph]) => ({ view, glyph })));
   }
   if (purpose === 'files' && contains(query, 'shared clipboard')) found.push({ clipboard: true });
   const known = recipients().filter((to) => contains(query, to, titleOf(to)));
@@ -69,11 +72,12 @@ function describeFound({ view, glyph, to }) {
 }
 
 function choose(overlay, { view, to }) {
-  const { files } = overlay;
+  const { files, purpose } = overlay;
   state.overlay = null;
   if (view) openView(view);
   else if (!to) shareFiles(files);
   else if (files.length) attach(to, files);
+  else if (purpose === 'go') openAgent(to);
   else openConversation(to);
 }
 

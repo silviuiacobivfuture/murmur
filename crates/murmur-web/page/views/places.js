@@ -3,15 +3,18 @@
 
 const elsewhereName = (count) => (count ? `Choose a session, ${count} waiting in others` : 'Choose a session');
 
-function sessionMenu(glyph, count) {
-  const options = sessions().map((session) => [session.id, session.name, summaryOf(session)]);
-  const toggle = () => toggleMenu({
-    id: 'sessions', label: 'Sessions', options, current: here.id, choose: switchSession, why: mustStay,
-  });
-  return iconButton(glyph, elsewhereName(count), toggle, {
-    id: 'sessions', 'aria-haspopup': 'menu', 'aria-expanded': String(isMenuOpen('sessions')),
-  });
-}
+const toggleSessions = () => toggleMenu({
+  id: 'sessions', label: 'Sessions', options: sessions().map((session) => [session.id, session.name, summaryOf(session)]),
+  current: here.id, choose: switchSession, why: mustStay,
+});
+const opensSessions = () => ({ id: 'sessions', 'aria-haspopup': 'menu', 'aria-expanded': String(isMenuOpen('sessions')) });
+
+const sessionMenu = (glyph, count) => iconButton(glyph, elsewhereName(count), toggleSessions, opensSessions());
+
+// On a phone the name of the session itself opens the menu.
+const sessionButton = (name) => button(name, toggleSessions, {
+  icon: 'CARET_UP_DOWN', look: 'bare', ...opensSessions(), 'aria-label': `${name}. ${elsewhereName(waitingElsewhere())}`,
+});
 
 // Names the session at the top of the navigation. With several of them it is a
 // menu to choose from.

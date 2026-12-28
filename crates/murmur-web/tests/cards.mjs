@@ -11,7 +11,10 @@ class Node {
     Object.assign(this, { data, kids: [], attributes: {}, style: { setProperty() {} } });
   }
   append(...kids) { this.kids.push(...kids); }
-  setAttribute(name, value) { this.attributes[name] = value; }
+  setAttribute(name, value) {
+    assert.ok(!name.startsWith('on'), `browsers block ${name} as an attribute`);
+    this.attributes[name] = value;
+  }
   addEventListener() {}
   get text() { return this.data ?? this.kids.map((kid) => kid.text).join(' ').replace(/\s+/g, ' ').trim(); }
   all(test) { return [...(test(this) ? [this] : []), ...this.kids.flatMap((kid) => kid.all(test))]; }
@@ -67,7 +70,7 @@ const show = (changes = {}) => {
     roles: { main: holder('desk'), page_url: null, order: ['laptop', 'nas'], home: holder('desk'), leading: { state: 'here' } }, ...changes,
   };
   context.given = status;
-  run("Object.assign(state, { connection: 'online', phase: 'ready', status: given, view: 'Approvals', unlocked: false }); here.id = 'a'.repeat(32); settleDialogs(given); cardsMoved = 0");
+  run("Object.assign(state, { connection: 'online', phase: 'ready', status: given, view: 'Home', unlocked: false }); here.id = 'a'.repeat(32); settleDialogs(given); cardsMoved = 0");
 };
 
 const entry = (sequence, event) => ({ id: { author: [9], sequence }, machine: 'laptop', timestamp: { millis: 1, counter: 0 }, event });
@@ -84,7 +87,7 @@ context.item = questions;
 
 // Every question needs an answer, and what was picked stays when it is drawn again.
 show({ dialogs: [questions] });
-const cards = () => draw('dialogCards()');
+const cards = () => draw("[blocking().map((entry) => waitingCard(entry)), endedCards()]");
 const inputs = () => cards().all((node) => node.tag === 'input');
 const areas = () => cards().all((node) => node.tag === 'textarea');
 const pick = (place, checked = true) => inputs()[place].onchange({ target: { checked } });
@@ -141,7 +144,7 @@ assert.equal(cards().text, '');
 run("dialogCard(item, 'b'.repeat(32))").all((node) => node.tag === 'input')[1].onchange({ target: { checked: true } });
 assert.equal(run('talk.picks.size'), 0);
 assert.equal(run("here.elsewhere.get('b'.repeat(32)).picks.size"), 1);
-has(draw("dialogCard(item, 'b'.repeat(32))"), 'home');
+has(draw("waitingCard({ session: 'b'.repeat(32), what: { kind: 'dialog', item } })"), 'api asks you 3 questions');
 
 // A permission shows everything, and says so if it cannot.
 const permission = (detail, isCut, tool = 'Bash') => ask(2, { permission: { tool, detail, is_cut: isCut } });
@@ -174,12 +177,18 @@ press(moving, 'Accept for both machines');
 assert.deepEqual([last().path, last().body], ['answer', { id: request().id, allow: true }]);
 press(moving, 'Refuse');
 assert.equal(last().body.allow, false);
-hasNot(draw('approvalsView()'), 'laptop the main machine');
-assert.equal(run("waitingIn('Approvals')"), 0);
-for (const view of ['Approvals', 'Settings']) {
+hasNot(draw('homeView()'), 'laptop the main machine');
+assert.equal(run("waitingIn('Home')"), 0);
+for (const view of ['Home', 'Settings']) {
   run(`state.view = '${view}'`);
+  // One line on a small screen, and with what it means on a large one.
+  context.innerWidth = 390;
+  has(draw('waitingBar()'), 'Make laptop the main machine?');
+  hasNot(draw('waitingBar()'), 'Nothing moves');
+  context.innerWidth = 1280;
   has(draw('waitingBar()'), 'Make laptop the main machine?', 'Nothing moves until you accept it');
 }
+context.innerWidth = 390;
 has(draw("takeoverView({ key: idOf(state.status.role_requests[0].id) })"), 'Accept for both machines');
 assert.ok(!run("takeoverView({ key: 'gone' })"));
 moving = takeover({ role: 'home', is_page: false });
@@ -201,7 +210,7 @@ const away = (more, changes) => {
   return draw('orchestratorCard(rolesNow())');
 };
 let gone = away();
-assert.equal(run("waitingIn('Approvals')"), 1);
+assert.equal(run("waitingIn('Home')"), 1);
 has(gone, 'The orchestrator is away', 'lead@desk', 'Wait for it', 'Choose another', 'Start on laptop', 'It gets a summary', 'desk does not allow it yet', 'nas needs a newer murmur');
 hasNot(gone, 'Start it again', 'Start on desk');
 press(gone, 'Wait for it');
@@ -225,11 +234,11 @@ gone = away({}, { sessions: [{ id: 'a'.repeat(32), name: 'office', is_shown: tru
 has(gone, 'belongs to ann');
 hasNot(gone, 'Wait for it', 'Start on');
 show({ roles: { ...status.roles, leading: { state: 'starting', machine: 'laptop' } } });
-has(draw('approvalsView()'), 'A new orchestrator is starting on laptop');
+has(draw('homeView()'), 'A new orchestrator is starting on laptop');
 
 // Settings: who can have a role, the order, and what happens during a request.
 show({ roles: { ...status.roles, leading: leading('waiting') } });
-assert.equal(run("waitingIn('Approvals')"), 0);
+assert.equal(run("waitingIn('Home')"), 0);
 let settings = draw('mainSettings()');
 has(settings, 'Main machine desk', 'Home of this session', 'May start Claude on desk', 'You are waiting for the orchestrator', 'laptop allows it.');
 press(settings, 'Move to');

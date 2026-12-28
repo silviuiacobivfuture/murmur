@@ -10,7 +10,10 @@ class Node {
     Object.assign(this, { data, kids: [], attributes: {}, style: { setProperty() {} } });
   }
   append(...kids) { this.kids.push(...kids); }
-  setAttribute(name, value) { this.attributes[name] = value; }
+  setAttribute(name, value) {
+    assert.ok(!name.startsWith('on'), `browsers block ${name} as an attribute`);
+    this.attributes[name] = value;
+  }
   addEventListener() {}
   get text() { return this.data ?? [this.attributes['aria-label'], ...this.kids.map((kid) => kid.text)].join(' '); }
 }
@@ -59,7 +62,7 @@ for (const path of listed) {
 // How wide a view is follows the padding around it.
 assert.equal(run('viewWidth()'), 1280 - 196 - 26);
 context.innerWidth = 390;
-assert.equal(run('viewWidth()'), 390 - 56 - 18);
+assert.equal(run('viewWidth()'), 390 - 18);
 context.innerWidth = 1280;
 
 const show = (machines, teams) => {
@@ -137,7 +140,8 @@ assert.ok(run('policyReach(own)').includes('for new agents'));
 run("own.facts.policy = { policy: 'ask', source: 'default' }");
 assert.equal(run('machinePolicy(own)'), null);
 
-// The page opens again where it was left, also in a new tab.
+// The page opens again where it was left. A new tab starts at Home, with the same
+// session and a way to go on.
 const storage = () => {
   const kept = new Map();
   return {
@@ -145,21 +149,24 @@ const storage = () => {
   };
 };
 Object.assign(context, { sessionStorage: storage(), localStorage: storage(), home: 'a'.repeat(32), office: 'b'.repeat(32) });
-run(`Object.assign(state, { view: 'Conversations', status: { machines: [], teams: [], sessions: [{ id: home, is_shown: true }, { id: office }] } });
+run(`Object.assign(state, { view: 'Messages', status: { machines: [], teams: [], sessions: [{ id: home, is_shown: true }, { id: office }] } });
   here.id = home; talk.selected = 'docs@desk';
   here.elsewhere = new Map([[office, { ...newTalk(), selected: 'mail@lap' }], ['c'.repeat(32), { ...newTalk(), selected: 'old@gone' }]]);
   rememberPlace();`);
-const startAgain = () => run("here.id = null; here.elsewhere = new Map(); Object.assign(talk, newTalk()); state.view = 'Overview'; recallPlace();");
+const startAgain = () => run("here.id = null; here.elsewhere = new Map(); Object.assign(talk, newTalk()); state.view = 'Home'; recallPlace();");
+startAgain();
+assert.equal(run('state.view'), 'Messages');
 context.sessionStorage = storage();
 startAgain();
-assert.deepEqual([run('state.view'), run('here.id'), run('talk.selected')], ['Conversations', context.home, 'docs@desk']);
+assert.deepEqual([run('state.view'), run('here.id'), run('talk.selected')], ['Home', context.home, 'docs@desk']);
+assert.equal(run('here.recent[0].who'), 'docs@desk');
 assert.equal(run('here.elsewhere.size'), 1);
 assert.equal(run('here.elsewhere.get(office).selected'), 'mail@lap');
 run('forgetPlace()');
 assert.equal(context.localStorage.kept.size, 0);
 context.localStorage.setItem('murmur-place', '{"view":"constructor","session":"../x","talks":{"y":1}}');
 startAgain();
-assert.deepEqual([run('state.view'), run('here.id'), run('here.elsewhere.size')], ['Overview', null, 0]);
+assert.deepEqual([run('state.view'), run('here.id'), run('here.elsewhere.size')], ['Home', null, 0]);
 
 // Agents of another Human: whose they are, and how they get here.
 const foreign = { ...machine('annpc', ['design']), is_foreign: true, human: 'ann' };

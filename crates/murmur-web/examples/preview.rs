@@ -78,6 +78,26 @@ async fn main() {
                 setup.daemon.tell(Activity::HistoryChanged);
             }
             "steering" => common::steering::steering(&mut world.lock().unwrap().status),
+            "work" => {
+                let mut world = world.lock().unwrap();
+                world.work = common::work::sample();
+                world.history.extend(common::work::talks());
+                world
+                    .history
+                    .sort_by_key(|item| std::cmp::Reverse(item.timestamp));
+                activity = Activity::HistoryChanged;
+            }
+            "work-more" => {
+                let lines = common::work::used("new", "Bash", "command: git diff", "+1 line");
+                let said = common::work::said(murmur_proto::Actor::Agent, "", "One more thing.");
+                let lines = lines.into_iter().chain([said]).collect();
+                common::work::more(&mut world.lock().unwrap().work, lines);
+            }
+            refuse if refuse.starts_with("work-refuse ") => {
+                let failure = common::work::refusal(&refuse[12..], "it was refused");
+                world.lock().unwrap().work.refuse = Some(failure);
+            }
+            "work-answer" => world.lock().unwrap().work.refuse = None,
             "progress" => activity = Activity::Moved(data::transfer(41_000_000)),
             "problem" => {
                 activity = Activity::Problem(Failure {
@@ -120,6 +140,7 @@ async fn main() {
                 status.session = None;
                 status.machines.clear();
             }
+            inbox if common::inbox::play(inbox, &mut world.lock().unwrap()) => {}
             other => eprintln!("unknown command {other}"),
         }
         setup.daemon.tell(activity);
