@@ -3,11 +3,12 @@
 use std::sync::Arc;
 
 use murmur_core::{Address, Label, MachineId, Policy, PolicySource, Recipient};
-use murmur_proto::{AgentInfo, Failure, MachineInfo, Status, Transfer};
+use murmur_proto::{AgentInfo, Delivery, Failure, MachineInfo, Status, Transfer};
 
 use crate::{
     history::History,
     link::Update,
+    look::{self, Look},
     names::{self, Names, Renames},
     outbox::Outbox,
     text,
@@ -175,6 +176,21 @@ impl Model {
             Recipient::Agent(address) => self.title(address),
             Recipient::Team(_) => recipient.to_string(),
         }
+    }
+
+    /// How far a message to an agent got, and what that means.
+    pub fn delivery(&self, state: Delivery, to: &Address) -> (Look, &'static str) {
+        let status = self.status.as_ref();
+        match status.and_then(|status| status.hold(to, state)) {
+            Some(hold) => look::hold(hold),
+            None => (look::delivery(state), look::explain_delivery(state)),
+        }
+    }
+
+    /// Whether there are only messages left of somebody.
+    pub fn is_removed(&self, with: &Recipient) -> bool {
+        let status = self.status.as_ref();
+        status.is_some_and(|status| status.is_gone(with)) && self.sorted.thread(with).is_some()
     }
 
     pub fn recipients(&self) -> Vec<Recipient> {

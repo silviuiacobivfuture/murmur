@@ -116,10 +116,9 @@ function doneText(action, reply) {
 
 function sentText(to, messages) {
   if (!messages.length) return `Nobody received it: ${to} has no members`;
-  const word = (state) => look('delivery', state).word.toLowerCase();
-  if (messages.length === 1) return `To ${at(messages[0].to)}: ${word(messages[0].state)}`;
-  const counts = countBy(messages.map((message) => message.state));
-  return `To ${to}: ${counts.map(([state, count]) => `${count} ${word(state)}`).join(', ')}`;
+  const words = messages.map((sent) => look('delivery', deliveryOf({ state: sent.state, to: at(sent.to) })).word.toLowerCase());
+  if (words.length === 1) return `To ${at(messages[0].to)}: ${words[0]}`;
+  return `To ${to}: ${countBy(words).map(([word, count]) => `${count} ${word}`).join(', ')}`;
 }
 
 function countBy(values) {

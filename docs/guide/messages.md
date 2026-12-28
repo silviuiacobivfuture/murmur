@@ -23,6 +23,9 @@ Add `--ask-each` to approve each of those messages.
 - `awaiting approval`: somebody must allow it. See `murmur docs approvals`.
 - `received`: the agent reads it on its next turn.
 - `waking agent`: the message is there and the agent is starting to work on it.
+- `waits until Claude is opened`: that Claude is closed. It gets the message when you open
+  the same Claude session again, for example with `claude --resume`.
+- `waits for its machine`: the machine went away before the agent took it.
 - `delivered`: the agent has it.
 - `rejected`: the agent does not take messages, or you denied it.
 - `expired`: nobody took it for 7 days.

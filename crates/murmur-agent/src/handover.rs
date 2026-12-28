@@ -51,6 +51,7 @@ pub(crate) async fn take(input: &Input, context: &Context) -> Result<Output, Age
     let note = Note {
         claude_session: input.session_id.clone(),
         title: input.title().map(Into::into),
+        ..Note::default()
     };
     instances::write(context, &note);
     let mut intro = overview::leader(&identity.status, &identity.address);

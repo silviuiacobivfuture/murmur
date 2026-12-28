@@ -6,6 +6,9 @@ const LOOKS = {
     received: ['TRAY', 'Received', 'accent', "On the other machine, held for the agent's next turn"],
     ready: ['PAPER_PLANE_RIGHT', 'Waking agent', 'accent', 'On the other machine, about to be delivered'],
     awaiting_approval: ['HAND_PALM', 'Awaiting approval', 'warn', 'Waiting for somebody to allow it on the other machine'],
+    // Not states of the message: they say what a ready one waits for.
+    closed: ['CIRCLE_DASHED', 'Waits until Claude is opened', 'plain', 'Its Claude is closed. It gets this when that Claude is opened again'],
+    away: ['WIFI_SLASH', 'Waits for its machine', 'plain', 'Its machine cannot be reached now. The agent gets this when it is back'],
     delivered: ['CHECKS', 'Delivered', 'plain', 'The agent has it'],
     rejected: ['PROHIBIT', 'Rejected', 'bad', "Denied, or blocked by the agent's receive policy"],
     expired: ['HOURGLASS', 'Expired', 'bad', 'It could not be delivered in time. Send it again'],
@@ -40,6 +43,14 @@ const UNKNOWN = ['CIRCLE_DASHED', 'Unknown', 'plain', 'This page does not know t
 function look(kind, name) {
   const [icon, word, tone, about] = LOOKS[kind][name] || UNKNOWN;
   return { icon, word, tone, about };
+}
+
+// What keeps a message from its agent, or else how far it got.
+function deliveryOf({ state: got, to }) {
+  const found = ['ready', 'received'].includes(got) && agentAt(to);
+  if (!found) return got;
+  if (!found.machine.online) return 'away';
+  return found.agent.status === 'offline' ? 'closed' : got;
 }
 
 // An agent on an unreachable machine is never shown as online.

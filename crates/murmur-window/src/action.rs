@@ -3,9 +3,9 @@
 use std::path::PathBuf;
 
 use murmur_core::{Address, Label, Popups, Recipient};
-use murmur_proto::{Delivery, DialogReply, EntryId, Failure, NetChange, Reply};
+use murmur_proto::{DialogReply, EntryId, Failure, NetChange, Reply};
 
-use crate::{look, outbox::Change, text, views::humans::invited};
+use crate::{look, model::Model, outbox::Change, text, views::humans::invited};
 
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum Action {
@@ -138,9 +138,9 @@ impl Action {
         }
     }
 
-    pub fn succeeded(&self, reply: &Reply) -> String {
+    pub fn succeeded(&self, model: &Model, reply: &Reply) -> String {
         match self {
-            Self::Send(to) => sent(to, reply),
+            Self::Send(to) => sent(model, to, reply),
             Self::Answer(_, agent) => format!("Answered {agent}"),
             Self::Update(Some(machine)) => format!("Asked {machine} to update"),
             Self::Update(None) => "Asked every machine to update".into(),
@@ -244,7 +244,7 @@ fn net(change: &NetChange) -> String {
     }
 }
 
-fn sent(to: &Recipient, reply: &Reply) -> String {
+fn sent(model: &Model, to: &Recipient, reply: &Reply) -> String {
     let Reply::Sent { messages } = reply else {
         return format!("Sent to {to}");
     };
@@ -253,21 +253,20 @@ fn sent(to: &Recipient, reply: &Reply) -> String {
         [one] => format!(
             "To {}: {}",
             one.to,
-            look::delivery(one.state).word.to_lowercase()
+            model.delivery(one.state, &one.to).0.word.to_lowercase()
         ),
         many => {
-            let mut counts: Vec<(Delivery, u64)> = Vec::new();
+            let mut counts: Vec<(&str, u64)> = Vec::new();
             for message in many {
-                match counts.iter_mut().find(|(state, _)| *state == message.state) {
+                let word = model.delivery(message.state, &message.to).0.word;
+                match counts.iter_mut().find(|(known, _)| *known == word) {
                     Some((_, count)) => *count += 1,
-                    None => counts.push((message.state, 1)),
+                    None => counts.push((word, 1)),
                 }
             }
             let parts: Vec<_> = counts
                 .iter()
-                .map(|(state, count)| {
-                    format!("{count} {}", look::delivery(*state).word.to_lowercase())
-                })
+                .map(|(word, count)| format!("{count} {}", word.to_lowercase()))
                 .collect();
             format!("To {to}: {}", parts.join(", "))
         }
@@ -323,7 +322,7 @@ impl Notices {
 mod tests {
     use super::*;
     use murmur_core::MachineId;
-    use murmur_proto::{EntryId, Sent};
+    use murmur_proto::{Delivery, EntryId, Sent};
 
     #[test]
     fn a_team_send_counts_each_state() {
@@ -338,7 +337,8 @@ mod tests {
                 state,
             })
             .collect();
-        let text = Action::Send("@web".parse().unwrap()).succeeded(&Reply::Sent { messages });
+        let text = Action::Send("@web".parse().unwrap())
+            .succeeded(&Model::new(), &Reply::Sent { messages });
         assert_eq!(text, "To @web: 2 delivered, 1 queued");
     }
 

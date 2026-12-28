@@ -182,3 +182,41 @@ assert.ok(empty.includes('ann types /murmur in office in each Claude session'), 
 assert.ok(run('joiningHint(machines()[1])').includes('ann types /murmur in office'));
 run('state.status.sessions[0].is_own = false');
 assert.ok(textOf('teamView(teamEdit(null))').includes('The owner of this session decides about agents of others'));
+
+// A message to a closed Claude says that it waits, and never that it wakes it.
+show([machine('desk', ['docs', 'web']), { ...machine('studio', ['mail']), online: false }], []);
+run("state.status.machines[0].agents[0].status = 'offline'");
+const got = (state, to) => run(`look('delivery', deliveryOf({ state: '${state}', to: '${to}' })).word`);
+assert.equal(got('ready', 'docs@desk'), 'Waits until Claude is opened');
+assert.equal(got('received', 'docs@desk'), 'Waits until Claude is opened');
+assert.equal(got('delivered', 'docs@desk'), 'Delivered');
+assert.equal(got('ready', 'web@desk'), 'Waking agent');
+assert.equal(got('ready', 'mail@studio'), 'Waits for its machine');
+assert.equal(run("sentText('docs@desk', [{ state: 'ready', to: { agent: 'docs', machine: 'desk' } }])"), 'To docs@desk: waits until claude is opened');
+
+// Who does not exist any more is behind one line at the end, and is not offered.
+const say = (sequence, agent, on, team = null) => ({
+  key: `m-${sequence}`, id: { author: on.id, sequence }, machine: on.name, timestamp: { millis: sequence, counter: 0 }, state: 'delivered',
+  event: { message: { from: 'user', to: { agent, machine: on.name }, machine: on.id, team, text: `To ${agent}`, attachments: [], reply_to: null, hops: 0 } },
+});
+const [desk, studio, away] = [machine('desk', ['docs']), machine('studio'), { ...machine('laptop'), online: false }];
+show([desk, away], []);
+context.told = [say(1, 'docs', desk), say(2, 'old', desk), say(3, 'build', studio), say(4, 'later', away)];
+run("state.status.session = 'home'; Object.assign(log, { sorted: told }); sortThreads(true); Object.assign(talk, newTalk())");
+const rows = () => textOf('conversationLines().map((who) => conversationRow(who))');
+const lines = () => JSON.parse(run('JSON.stringify(conversationLines())'));
+assert.deepEqual(lines(), ['later@laptop', 'docs@desk', 2]);
+assert.ok(rows().includes('Removed agents (2)'));
+assert.ok(!rows().includes('To old'));
+run('talk.withRemoved = true');
+assert.deepEqual(lines(), ['later@laptop', 'docs@desk', 2, 'build@studio', 'old@desk']);
+assert.ok(rows().includes('To old'));
+assert.equal(whyNot('old@desk'), 'This agent is not in the session any more');
+assert.deepEqual(offered('write', 'old@desk'), []);
+run("talk.withRemoved = false; talk.filter = 'build'");
+assert.deepEqual(lines(), [1]);
+assert.ok(!textOf('conversationList()').includes('No agent or team has this name'));
+// It joined again.
+desk.agents.push(machine('desk', ['old']).agents[0]);
+run("talk.filter = ''");
+assert.deepEqual(lines(), ['later@laptop', 'old@desk', 'docs@desk', 1]);

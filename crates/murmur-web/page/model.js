@@ -120,6 +120,15 @@ const allAgents = () => machines().flatMap((machine) =>
   machine.agents.map((agent) => `${agent.name}@${machine.name}`));
 const recipients = () => [...teams().map((team) => `@${team.name}`), ...allAgents()];
 
+// Whether only messages are left of an agent or a team. A machine that is away
+// may not have told its agents yet, so they are not taken for removed.
+function isRemoved(who) {
+  if (!state.status || !state.status.session || !sorted.byName.has(who)) return false;
+  if (isTeam(who)) return !teamOf(who);
+  const machine = machines().find((other) => other.name === address(who).machine);
+  return !machine || (!agentAt(who) && Boolean(machine.is_this || machine.facts || machine.agents.length));
+}
+
 // The agent's title, which is untrusted, or its name without one.
 const titleOfAgent = (agent) => oneLine(agent.title, 80) || agent.name;
 

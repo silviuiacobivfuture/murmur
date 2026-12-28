@@ -11,7 +11,7 @@ use super::{
 };
 use crate::{
     ids::short,
-    look::{Look, agent_state, delivery_state, machine_state},
+    look::{Look, agent_state, machine_state},
     text::clean,
 };
 
@@ -74,8 +74,8 @@ impl Seen {
             .filter(|item| item.timestamp > before && is_visible(item))
             .map(|item| {
                 let mut text = summary(names, item);
-                if let Some(state) = item.state {
-                    text += &format!(" [{}]", delivery_state(state).1);
+                if let Some((_, word, _)) = names.state(item) {
+                    text += &format!(" [{word}]");
                 }
                 let content = preview(&item.event);
                 if !content.is_empty() {

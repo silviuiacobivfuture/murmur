@@ -7,7 +7,7 @@ const LISTED = 4;
 
 // All that decides how a message looks. What was written never changes.
 const messageSign = (who, { key, item, message, copies }) => [
-  who, namesNow(), noPicture.size, when(item.timestamp.millis), item.cut, item.broken, talk.expanded.has(key), copies.map(({ to, state: how }) => `${to} ${how}`), blocked(),
+  who, namesNow(), noPicture.size, when(item.timestamp.millis), item.cut, item.broken, talk.expanded.has(key), copies.map((copy) => `${copy.to} ${deliveryOf(copy)}`), blocked(),
   message.reply_to && log.items.has(idOf(message.reply_to)),
   openApprovals().filter((open) => copies.some((copy) => copy.key === idOf(open.id))).map((open) => [idOf(open.id), isAnswering(open)]),
 ].join('|');
@@ -100,10 +100,10 @@ function messageStates({ key, copies }) {
   const each = !many || talk.expanded.has(key);
   const states = each
     ? copies.filter((copy) => copy.state).map((copy) => {
-      const mark = look('delivery', copy.state);
+      const mark = look('delivery', deliveryOf(copy));
       return badge(mark.icon, copies.length === 1 ? mark.word : `${titleOf(copy.to)}: ${mark.word}`, mark.tone, `${copy.to}. ${mark.about}`);
     })
-    : countBy(copies.map((copy) => copy.state).filter(Boolean)).map(([name, count]) => {
+    : countBy(copies.filter((copy) => copy.state).map(deliveryOf)).map(([name, count]) => {
       const mark = look('delivery', name);
       return badge(mark.icon, `${count} ${mark.word.toLowerCase()}`, mark.tone, mark.about);
     });

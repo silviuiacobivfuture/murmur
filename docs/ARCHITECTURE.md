@@ -518,7 +518,12 @@ into an error, an event or a log.
 - Messages for offline machines stay queued on the sender until acknowledged or
   expired.
 - An agent is offline when its Claude instance ends or its machine cannot be
-  reached. Its messages wait for it.
+  reached. Its messages wait for it, and every screen says so.
+- A Claude that is killed says nothing. Hooks therefore note its process next to the
+  daemon's socket, and the daemon looks every few seconds whether it still runs.
+  An agent goes offline if two looks in a row do not find it, and is idle again if its
+  process is there without a waiting hook, for example after the daemon restarted.
+  What cannot be told, as in a container or on Windows, changes nothing.
 - Wake from sleep triggers an immediate reconnect. Otherwise a missing machine is
   tried again after 1 to 60 seconds.
 - Peer addresses are stored and shared between members, so machines still find

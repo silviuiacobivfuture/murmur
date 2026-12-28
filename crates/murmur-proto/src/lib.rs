@@ -8,6 +8,7 @@ mod asked;
 mod dialog;
 mod event;
 mod facts;
+mod holds;
 mod inbox;
 mod invitation;
 mod net;
@@ -32,6 +33,7 @@ pub use event::{
     Reason, Sender,
 };
 pub use facts::{Facts, Subagent, Update};
+pub use holds::Hold;
 pub use inbox::{INBOX_ITEMS, InboxItem, MAX_READ, Waiting};
 pub use invitation::{InvalidInvitation, Invitation};
 pub use net::{FoundNet, NetChange, NetId, NetInfo, Nets};

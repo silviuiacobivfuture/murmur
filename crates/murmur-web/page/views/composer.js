@@ -134,6 +134,7 @@ function fileChip(file, key, remove, sending) {
 
 // Why a message to a team would reach nobody.
 function whyNobody(to) {
+  if (isRemoved(to) && !isTeam(to)) return 'This agent is not in the session any more';
   if (!isTeam(to) || !state.status) return null;
   const team = teamOf(to);
   if (!team) return 'This team does not exist any more';

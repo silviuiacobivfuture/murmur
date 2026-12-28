@@ -176,7 +176,7 @@ impl App {
 
     fn succeeded(&mut self, session: Option<String>, action: Action, reply: Reply) {
         let place = self.place_of(session.as_deref());
-        let mut done = format!("{}{place}", action.succeeded(&reply));
+        let mut done = format!("{}{place}", action.succeeded(&self.model, &reply));
         let is_here = session.is_none();
         let key = |id| (session.clone().unwrap_or_else(|| self.here()), Some(id));
         let path = match &reply {

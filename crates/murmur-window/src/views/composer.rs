@@ -250,10 +250,11 @@ pub fn cannot_send(app: &App, with: &Recipient, draft: &Draft) -> Option<&'stati
     }
 }
 
-/// Why a message to a team would reach nobody.
+/// Why a message would reach nobody.
 pub fn nobody(app: &App, with: &Recipient) -> Option<&'static str> {
     let Recipient::Team(name) = with else {
-        return None;
+        let is_removed = app.model.is_removed(with);
+        return is_removed.then_some("This agent is not in the session any more");
     };
     let status = app.model.status.as_ref()?;
     match status.teams.iter().find(|team| team.name == *name) {

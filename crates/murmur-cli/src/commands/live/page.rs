@@ -7,7 +7,7 @@ use crate::{
         overview::{self, Target, Waits},
         requests::Can,
     },
-    look::{Look, Tone, delivery_state},
+    look::{Look, Tone},
     text::{fit, width},
 };
 
@@ -155,8 +155,9 @@ fn recent(look: &Look, model: &Model, free: usize, lines: &mut Vec<String>) {
     lines.push(format!("  {}", look.paint(Tone::Title, "Newest")));
     lines.extend(recent.into_iter().rev().map(|item| {
         let time = look.time(item.timestamp.millis);
-        let state = item.state.map(delivery_state);
-        let state = state.map_or(String::new(), |(_, word, _)| format!(" [{word}]"));
+        let state = names
+            .state(item)
+            .map_or(String::new(), |(_, word, _)| format!(" [{word}]"));
         let what = format!("{}{state}  {}", summary(&names, item), preview(&item.event));
         let what = fit(what.trim_end(), columns.saturating_sub(width(&time) + 4));
         format!("  {}  {what}", look.paint(Tone::Quiet, &time))

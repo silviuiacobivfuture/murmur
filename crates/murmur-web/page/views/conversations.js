@@ -12,6 +12,8 @@ const newTalk = () => ({
   // Whether the conversation was opened from another view, to go back there.
   direct: false,
   filter: '',
+  // Whether the list shows those too of whom only messages are left.
+  withRemoved: false,
   // By recipient: { text, files, reply, sending, askEach }.
   drafts: new Map(),
   // By message or question: what the Human adds to the answer.
@@ -63,7 +65,8 @@ function renameTalk(change) {
 function conversationsView() {
   const split = isSplit();
   // The most recent conversation is the likely one.
-  if (split && !talk.selected && sorted.threads.length) selectConversation(sorted.threads[0].who);
+  const latest = split && !talk.selected && sorted.threads.find(({ who }) => !isRemoved(who));
+  if (latest) selectConversation(latest.who);
   const { selected } = talk;
   if (!split) {
     return selected
@@ -77,12 +80,17 @@ function conversationsView() {
       : 'You can write the first one as soon as an agent has joined.')));
 }
 
-// Conversations with messages first, then everybody else.
-function listedConversations() {
-  const all = sorted.threads.map((thread) => thread.who);
+// Conversations with messages first, then everybody else. At the end those whose
+// agent or team does not exist any more, behind a line that is their number.
+function conversationLines() {
+  let all = sorted.threads.map((thread) => thread.who);
   all.push(...recipients().filter((who) => !sorted.byName.has(who)));
-  return talk.filter.trim() ? all.filter((who) => contains(talk.filter, who, titleOf(who))) : all;
+  if (talk.filter.trim()) all = all.filter((who) => contains(talk.filter, who, titleOf(who)));
+  const removed = all.filter(isRemoved);
+  if (!removed.length) return all;
+  return [...all.filter((who) => !removed.includes(who)), removed.length, ...(talk.withRemoved ? removed : [])];
 }
+const listedConversations = () => conversationLines().filter(isNaN);
 
 // Alt with the arrow keys moves through the conversations.
 function stepConversation(by) {
@@ -91,24 +99,39 @@ function stepConversation(by) {
   const next = place < 0 ? 0 : place + by;
   if (!all[next]) return;
   openConversation(all[next]);
-  reveal('conversations', CONVERSATION_HEIGHT, next);
+  reveal('conversations', CONVERSATION_HEIGHT, conversationLines().indexOf(all[next]));
 }
 
 function conversationList() {
-  const all = listedConversations();
-  const missing = whatIsMissing(talk.filter, all);
+  const all = conversationLines();
+  const listed = listedConversations();
+  const missing = whatIsMissing(talk.filter, listed);
+  // What was looked for may be among the removed ones.
+  const isAmongRemoved = missing && missing.name && all.length > listed.length;
   return [
     // Beside the messages there is no room for the word.
     header('Messages', '', newMessage(isSplit())),
     parts('Messages'),
     // A phone needs the room for the list, as long as that is short.
     (!isPhone() || talk.filter || all.length > 12) && field('conversation-filter', 'Find by name', talk.filter, (value) => { talk.filter = value; }, { icon: 'MAGNIFYING_GLASS' }),
-    missing && explainMissing(missing),
+    missing && !isAmongRemoved && explainMissing(missing),
     all.length > 0 && longList('conversations', CONVERSATION_HEIGHT, all, conversationRow),
   ];
 }
 
+function removedRow(count, css) {
+  const title = `Removed agents (${count})`;
+  return row({ key: 'removed', height: CONVERSATION_HEIGHT - 8, name: title, css }, () => {
+    talk.withRemoved = !talk.withRemoved;
+    draw();
+  },
+  icon('CARET_UP_DOWN', 18, 'plain'),
+  h('span', { class: 'lines grow' }, h('span', { class: 'cut medium' }, title),
+    faint(talk.withRemoved ? 'Close the list' : 'Their messages are still here')));
+}
+
 function conversationRow(who, css) {
+  if (typeof who === 'number') return removedRow(who, css);
   const title = titleOf(who);
   const last = (sorted.byName.get(who) || []).at(-1);
   const [glyph, tone] = conversationIcon(who);

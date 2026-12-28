@@ -168,6 +168,14 @@ impl Engine {
         Ok(())
     }
 
+    /// How an agent here is, and since when.
+    pub fn agent_state(&self, claude_session: &str) -> Result<(AgentStatus, u64), EngineError> {
+        let mut agents = self.agents.iter();
+        let found = agents.find(|(session, _)| *session == claude_session);
+        let (_, agent) = found.ok_or(EngineError::NotEnabled)?;
+        Ok((agent.status, agent.since))
+    }
+
     /// What applies to agents here without a policy of their own.
     pub fn machine_policy(&self) -> Resolved {
         Policy::resolve(None, self.agents.machine_policy)

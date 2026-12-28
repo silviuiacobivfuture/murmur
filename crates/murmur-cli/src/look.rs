@@ -1,7 +1,7 @@
 //! Colour, symbols and time. Colour only repeats what a word already says.
 
 use jiff::{Timestamp, tz::TimeZone};
-use murmur_proto::{AgentInfo, AgentStatus, Delivery, MachineInfo};
+use murmur_proto::{AgentInfo, AgentStatus, Delivery, Hold, MachineInfo};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Tone {
@@ -217,6 +217,13 @@ pub fn machine_state(machine: &MachineInfo) -> State {
         ("●", "online", Tone::Good)
     } else {
         ("-", "offline", Tone::Quiet)
+    }
+}
+
+pub fn hold_state(hold: Hold) -> State {
+    match hold {
+        Hold::Claude => ("…", "waits until Claude is opened", Tone::Warn),
+        Hold::Machine => ("…", "waits for its machine", Tone::Warn),
     }
 }
 

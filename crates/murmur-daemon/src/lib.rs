@@ -27,6 +27,7 @@ mod nets;
 mod network;
 mod permission;
 mod phones;
+mod presence;
 mod preview;
 mod profile;
 mod relay;

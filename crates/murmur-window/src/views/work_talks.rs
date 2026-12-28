@@ -120,7 +120,7 @@ pub fn talk(
             if let (Some(human), Some(_)) = (&human, &talk.author) {
                 kit::guest_badge(ui, &format!("of {human}"));
             }
-            state(ui, talk);
+            state(app, ui, talk);
             if let Some((route, to)) = route(app, who, talk) {
                 let route = RichText::new(route).font(theme::regular(theme::SMALL));
                 let color = to.map_or(p.faint, |to| p.actor(to));
@@ -155,13 +155,12 @@ pub fn talk(
 }
 
 /// How far it got, if it has not arrived.
-fn state(ui: &mut Ui, talk: &Talk) {
+fn state(app: &App, ui: &mut Ui, talk: &Talk) {
     if let [copy] = talk.entry.copies.as_slice()
         && let Some(state) = copy.state.filter(|state| *state != Delivery::Delivered)
     {
-        let look = look::delivery(state);
-        kit::badge(ui, look.icon, look.word, look.tone)
-            .on_hover_text(look::explain_delivery(state));
+        let (look, about) = app.model.delivery(state, &copy.to);
+        kit::badge(ui, look.icon, look.word, look.tone).on_hover_text(about);
     }
 }
 

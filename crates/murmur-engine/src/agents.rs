@@ -50,7 +50,7 @@ pub(crate) struct Agent {
     #[serde(skip)]
     activity: String,
     #[serde(skip)]
-    since: u64,
+    pub(crate) since: u64,
     /// Hop count for the next message it sends.
     #[serde(skip)]
     pub(crate) hops: u8,

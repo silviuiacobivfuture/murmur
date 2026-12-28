@@ -78,6 +78,7 @@ async fn enabled(
     let note = Note {
         claude_session: session.into(),
         title: title.map(Into::into),
+        ..Note::default()
     };
     instances::write(context, &note);
     let done = if is_moved { "Moved" } else { "Enabled" };
