@@ -88,11 +88,12 @@ pub fn explain(ui: &mut Ui, missing: &Missing, join: &str) {
 /// An instruction with a button that copies its command.
 fn step(ui: &mut Ui, text: &str, command: &str) {
     ui.horizontal_top(|ui| {
-        let width = (ui.available_width() - theme::CONTROL - ui.spacing().item_spacing.x).max(0.0);
+        let width =
+            (ui.available_width() - theme::control(ui) - ui.spacing().item_spacing.x).max(0.0);
         let down = Layout::top_down(eframe::egui::Align::Min);
         ui.allocate_ui_with_layout(Vec2::new(width, 0.0), down, |ui| {
             ui.set_width(width);
-            ui.add_space(6.0);
+            ui.add_space((theme::control(ui) - 20.0) / 2.0);
             kit::note(ui, text);
         });
         if icon_button(ui, icons::COPY, &format!("Copy {command}")).clicked() {

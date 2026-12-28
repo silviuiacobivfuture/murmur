@@ -3,7 +3,10 @@
 use murmur_core::{Policy, PolicySource, Resolved};
 use murmur_proto::{AgentStatus, Attachment, Delivery};
 
-use crate::{icons, theme::Tone};
+use crate::{
+    icons,
+    theme::{Actor, Tone},
+};
 
 pub struct Look {
     pub icon: &'static str,
@@ -19,11 +22,24 @@ pub fn delivery(state: Delivery) -> Look {
     match state {
         Delivery::Queued => look(icons::CLOCK, "Queued", Tone::Plain),
         Delivery::Received => look(icons::TRAY, "Received", Tone::Accent),
-        Delivery::Ready => look(icons::LIGHTNING, "Waking agent", Tone::Accent),
+        Delivery::Ready => look(icons::PAPER_PLANE_RIGHT, "Waking agent", Tone::Accent),
         Delivery::AwaitingApproval => look(icons::HAND_PALM, "Awaiting approval", Tone::Warn),
         Delivery::Delivered => look(icons::CHECKS, "Delivered", Tone::Good),
         Delivery::Rejected => look(icons::PROHIBIT, "Rejected", Tone::Bad),
         Delivery::Expired => look(icons::HOURGLASS, "Expired", Tone::Bad),
+    }
+}
+
+/// The icon of somebody who wrote or did something.
+pub fn actor(actor: Actor) -> &'static str {
+    match actor {
+        Actor::Human => icons::USER,
+        Actor::Agent => icons::ROBOT,
+        Actor::Peer => icons::CHAT_TEXT,
+        Actor::Guest => icons::USERS_THREE,
+        Actor::Subagent => icons::TREE_STRUCTURE,
+        Actor::Tool => icons::WRENCH,
+        Actor::Failed => icons::WARNING_CIRCLE,
     }
 }
 
@@ -52,7 +68,7 @@ pub fn agent(status: AgentStatus, machine_online: bool) -> Look {
 pub fn policy(policy: Policy) -> Look {
     match policy {
         Policy::Ask => look(icons::HAND_PALM, "Ask", Tone::Warn),
-        Policy::Auto => look(icons::LIGHTNING, "Auto", Tone::Accent),
+        Policy::Auto => look(icons::CHECK, "Auto", Tone::Accent),
         Policy::Inbox => look(icons::TRAY, "Inbox", Tone::Plain),
         Policy::Block => look(icons::PROHIBIT, "Block", Tone::Bad),
     }

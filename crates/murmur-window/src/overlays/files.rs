@@ -134,9 +134,9 @@ impl FilePicker {
     }
 
     fn path_line(&self, ui: &mut Ui) -> bool {
-        kit::line(ui, theme::CONTROL, |ui| {
+        kit::controls(ui, |ui| {
             let up = icon_button(ui, icons::ARROW_UP, "Parent folder (Backspace)").clicked();
-            kit::icon(ui, icons::FOLDER, 16.0, Tone::Plain);
+            kit::icon(ui, icons::FOLDER, theme::ICON, Tone::Plain);
             kit::text(
                 ui,
                 show_path(&self.folder),
@@ -187,11 +187,12 @@ impl FilePicker {
         let tallest = (ui.ctx().content_rect().height() - 280.0).clamp(80.0, 320.0);
         ui.spacing_mut().item_spacing.y = 2.0;
         let gap = ui.spacing().item_spacing.y;
+        let height = theme::pressable(ui, LINE);
         let mut area = ScrollArea::vertical()
             .id_salt(&self.folder)
             .max_height(tallest);
         if moved {
-            let line = LINE + gap;
+            let line = height + gap;
             area = area.vertical_scroll_offset((selected as f32 * line - tallest / 2.0).max(0.0));
         }
         match &self.listing {
@@ -217,12 +218,12 @@ impl FilePicker {
                 );
             }
             Ok(_) => {
-                area.show_rows(ui, LINE, visible.len(), |ui, range| {
+                area.show_rows(ui, height, visible.len(), |ui, range| {
                     for index in range {
                         let entry = visible[index];
                         let line = Row {
                             id: Id::unique(("entry", index)),
-                            height: LINE,
+                            height,
                             selected: index == selected,
                             bleed: 0.0,
                             name: &entry.name,
@@ -233,7 +234,7 @@ impl FilePicker {
                             } else {
                                 icons::FILE
                             };
-                            kit::icon(ui, glyph, 17.0, Tone::Plain);
+                            kit::icon(ui, glyph, theme::ICON_LIST, Tone::Plain);
                             kit::right(ui, |ui| {
                                 if !entry.folder {
                                     kit::faint(ui, text::size(entry.size));
@@ -278,7 +279,7 @@ impl FilePicker {
             return Next::Stay;
         }
         let mut next = Next::Stay;
-        kit::line(ui, theme::CONTROL, |ui| {
+        kit::controls(ui, |ui| {
             kit::right(ui, |ui| {
                 let blocked = self
                     .listing

@@ -202,7 +202,7 @@ impl PinPrompt {
         }
         ui.add_space(4.0);
         let mut next = Next::Stay;
-        kit::line(ui, theme::CONTROL, |ui| {
+        kit::controls(ui, |ui| {
             kit::right(ui, |ui| {
                 let blocked = app.model.blocked().or(missing);
                 let go = ui

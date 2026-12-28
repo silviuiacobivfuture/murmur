@@ -4,7 +4,7 @@ const LOOKS = {
   delivery: {
     queued: ['CLOCK', 'Queued', 'plain', 'Waiting for the other machine to be reachable'],
     received: ['TRAY', 'Received', 'accent', "On the other machine, held for the agent's next turn"],
-    ready: ['LIGHTNING', 'Waking agent', 'accent', 'On the other machine, about to be delivered'],
+    ready: ['PAPER_PLANE_RIGHT', 'Waking agent', 'accent', 'On the other machine, about to be delivered'],
     awaiting_approval: ['HAND_PALM', 'Awaiting approval', 'warn', 'Waiting for somebody to allow it on the other machine'],
     delivered: ['CHECKS', 'Delivered', 'good', 'The agent has it'],
     rejected: ['PROHIBIT', 'Rejected', 'bad', "Denied, or blocked by the agent's receive policy"],
@@ -18,11 +18,22 @@ const LOOKS = {
   },
   policy: {
     ask: ['HAND_PALM', 'Ask', 'warn', 'You approve each message from another agent before it is delivered.'],
-    auto: ['LIGHTNING', 'Auto', 'accent', 'Messages are delivered and wake the agent immediately.'],
+    auto: ['CHECK', 'Auto', 'accent', 'Messages are delivered and wake the agent immediately.'],
     inbox: ['TRAY', 'Inbox', 'plain', "Messages wait for the agent's next turn and never wake it."],
     block: ['PROHIBIT', 'Block', 'bad', 'Messages are rejected and the sender is told.'],
   },
 };
+
+// Whose words or work something is, with the class for the colour. The name is
+// always written as well.
+const ACTORS = { human: 'USER', agent: 'ROBOT', peer: 'CHAT_TEXT', guest: 'USERS_THREE' };
+
+// Who wrote a message, seen from the conversation it is shown in.
+function actorOf(who, item, author) {
+  if (otherAuthor(item)) return 'guest';
+  if (!author) return 'human';
+  return author === who ? 'agent' : 'peer';
+}
 
 const UNKNOWN = ['CIRCLE_DASHED', 'Unknown', 'plain', 'This page does not know this state yet'];
 

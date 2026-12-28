@@ -15,7 +15,7 @@ function updateButton(machine) {
   const old = machine.online && !machine.facts
     && 'Run `murmur update` on that machine once. Later versions update from here';
   return button('Update', () => askUpdate([machine.name]), {
-    icon: 'DOWNLOAD_SIMPLE', small: true, 'aria-label': `Update ${machine.name}`,
+    icon: 'DOWNLOAD_SIMPLE', 'aria-label': `Update ${machine.name}`,
     blocked: blocked() || old || (isUpdating(machine) ? 'It is updating now' : null),
   });
 }

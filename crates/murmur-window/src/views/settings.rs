@@ -18,7 +18,7 @@ pub fn show(app: &mut App, ui: &mut Ui) {
         return;
     };
     super::header(ui, "Settings", "", |_| {});
-    kit::column(ui, "settings", 820.0, |ui| {
+    kit::column(ui, "settings", theme::WIDEST, |ui| {
         section(
             ui,
             "Machines and agents",
@@ -87,7 +87,7 @@ fn section(ui: &mut Ui, title: &str, about: &str) {
 fn control_pin(app: &mut App, ui: &mut Ui, set: bool) {
     let blocked = app.model.blocked();
     let mut change = None;
-    kit::line(ui, theme::CONTROL, |ui| {
+    kit::controls(ui, |ui| {
         kit::right(ui, |ui| {
             if set {
                 let remove = Button::new("Remove").icon(icons::TRASH).blocked(blocked);
@@ -132,7 +132,7 @@ fn control_pin(app: &mut App, ui: &mut Ui, set: bool) {
 }
 
 fn window(app: &mut App, ui: &mut Ui) {
-    kit::line(ui, theme::CONTROL, |ui| {
+    kit::controls(ui, |ui| {
         kit::text(ui, "Theme", theme::medium(theme::BODY), None);
         let options = [
             (Look::Dark, icons::MOON, "Dark"),
@@ -146,7 +146,7 @@ fn window(app: &mut App, ui: &mut Ui) {
         }
     });
     kit::divider(ui);
-    kit::line(ui, theme::CONTROL, |ui| {
+    kit::controls(ui, |ui| {
         kit::right(ui, |ui| {
             if ui.add(Button::new("Change").icon(icons::FOLDER)).clicked() {
                 app.overlay = Some(Overlay::Files(FilePicker::folder(

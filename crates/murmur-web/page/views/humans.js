@@ -20,11 +20,11 @@ function humanLine(human, isOwner, index) {
   let change = null;
   if (human.is_you) {
     change = button(human.name ? 'Change your name' : 'Choose your name', () => openOverlay({ kind: 'name', name: human.name || '' }), {
-      icon: 'PENCIL_SIMPLE', small: true, blocked: blocked(),
+      icon: 'PENCIL_SIMPLE', blocked: blocked(),
     });
   } else if (human.name && isOwner) {
     change = button('Remove', () => openOverlay(removeHuman(human.name)), {
-      icon: 'TRASH', small: true, blocked: blocked(), 'aria-label': `Remove ${human.name} from the session`,
+      icon: 'TRASH', blocked: blocked(), 'aria-label': `Remove ${human.name} from the session`,
     });
   }
   return h('div', { key: `human ${index}`, class: 'line wraps' }, icon('USER', 18),
@@ -37,7 +37,7 @@ function invitationLine({ human, expires }, index) {
   const cancel = () => act({ kind: 'uninvite', human, path: 'uninvite', body: { human } });
   return h('div', { key: `invitation ${index}`, class: 'line wraps' }, icon('CLOCK', 18),
     grow(word(`Invitation for ${whom}`, 'medium'), faint(`not used yet, works until ${exact(expires)}`)),
-    button('Cancel', cancel, { small: true, blocked: blocked(), 'aria-label': `Cancel the invitation for ${whom}` }));
+    button('Cancel', cancel, { blocked: blocked(), 'aria-label': `Cancel the invitation for ${whom}` }));
 }
 
 const removeHuman = (human) => askFirst(`Remove ${human} from the session?`,

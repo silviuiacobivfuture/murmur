@@ -144,7 +144,7 @@ fn connection(app: &App, ui: &mut Ui) {
     };
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = 5.0;
-        kit::icon(ui, glyph, 13.0, tone);
+        kit::icon(ui, glyph, theme::ICON_SMALL, tone);
         kit::text(ui, word, theme::regular(theme::SMALL), Some(tone));
     });
 }

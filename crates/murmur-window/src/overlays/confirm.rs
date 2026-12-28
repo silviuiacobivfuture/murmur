@@ -8,7 +8,7 @@ use crate::{
     action::Action,
     app::App,
     kit::{self, Button},
-    text, theme,
+    text,
 };
 
 enum Then {
@@ -63,7 +63,7 @@ impl Confirm {
             Then::Quit => None,
         };
         let mut next = Next::Stay;
-        kit::line(ui, theme::CONTROL, |ui| {
+        kit::controls(ui, |ui| {
             kit::right(ui, |ui| {
                 let go = Button::new(self.button).danger().blocked(blocked);
                 if ui.add(go).clicked() {

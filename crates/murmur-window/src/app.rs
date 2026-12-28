@@ -288,9 +288,10 @@ fn drop_hint(app: &App, ctx: &egui::Context) {
         ),
         None => "Drop to choose who gets the files, or drop on an agent".into(),
     };
+    let above = -14.0 - theme::status(ctx);
     egui::Area::new(Id::unique("drop hint"))
         .order(egui::Order::Foreground)
-        .anchor(egui::Align2::CENTER_BOTTOM, [0.0, -44.0])
+        .anchor(egui::Align2::CENTER_BOTTOM, [0.0, above])
         .interactable(false)
         .show(ctx, |ui| {
             let p = Palette::of(ui);
@@ -301,7 +302,7 @@ fn drop_hint(app: &App, ctx: &egui::Context) {
                 .inner_margin(egui::Margin::symmetric(16, 10))
                 .show(ui, |ui| {
                     kit::line(ui, 20.0, |ui| {
-                        kit::icon(ui, icons::PAPERCLIP, 17.0, Tone::Accent);
+                        kit::icon(ui, icons::PAPERCLIP, theme::ICON_LIST, Tone::Accent);
                         kit::text(ui, hint, theme::medium(theme::BODY), None);
                     });
                 });

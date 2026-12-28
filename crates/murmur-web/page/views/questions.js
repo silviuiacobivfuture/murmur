@@ -24,7 +24,7 @@ function questionCard(item) {
     if (written.trim() && !reason) answerQuestion(item, written.trim());
   };
   return card({ key, class: 'approval', 'aria-label': `${titleOf(from)} asks you` },
-    h('div', { class: 'line' }, icon('BELL_RINGING', 16, 'accent'),
+    h('div', { class: 'line' }, icon('BELL_RINGING', 20, 'warn'),
       grow(word(`${titleOf(from)} asks you`, 'strong'), faint(from)),
       h('span', { class: 'faint', 'data-tip': exact(time) }, when(time))),
     h('p', { class: 'text' }, text),

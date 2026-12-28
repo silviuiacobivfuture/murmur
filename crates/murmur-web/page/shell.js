@@ -4,7 +4,7 @@
 const NARROW = 820;
 const isNarrow = () => innerWidth < NARROW;
 // The width that a view has.
-const viewWidth = () => innerWidth - (isNarrow() ? 56 : 196) - 26;
+const viewWidth = () => innerWidth - (isNarrow() ? 56 : 196) - (innerWidth > 600 ? 26 : 18);
 
 function openView(view) {
   if (state.view !== view) trail.push(state.view);
@@ -63,7 +63,7 @@ function connection() {
     connecting: ['HOURGLASS', 'Connecting', 'plain'],
     offline: ['PLUGS', 'Disconnected', 'bad'],
   }[state.connection];
-  return h('p', { class: `connection ${tone}` }, icon(glyph, 13, tone), text);
+  return h('p', { class: `connection ${tone}` }, icon(glyph, 14, tone), text);
 }
 
 // Errors stay above the view, in full, until they are dismissed.

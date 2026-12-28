@@ -76,7 +76,7 @@ pub fn show(app: &mut App, ui: &mut Ui) {
 /// The title line of a view, with its actions at the right.
 pub fn header(ui: &mut Ui, title: &str, about: &str, actions: impl FnOnce(&mut Ui)) {
     ui.horizontal(|ui| {
-        ui.set_height(theme::CONTROL);
+        ui.set_height(theme::control(ui));
         kit::right(ui, |ui| {
             actions(ui);
             ui.with_layout(Layout::left_to_right(Align::Center), |ui| {

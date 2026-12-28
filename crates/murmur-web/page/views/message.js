@@ -8,14 +8,15 @@ const LISTED = 4;
 function messageView(who, entry) {
   const { item, message } = entry;
   const author = authorOf(item, message);
-  const isOwn = !author && !otherAuthor(item);
+  const actor = actorOf(who, item, author);
   // The Human's own messages stand out by their background and their name.
-  return h('article', { key: entry.key, class: `message ${isOwn ? 'mine' : ''}`, 'data-message': '' },
-    messageTitle(who, entry, author),
+  return h('article', { key: entry.key, class: `message ${actor === 'human' ? 'mine' : ''}`, 'data-message': '' },
+    h('span', { class: `bar ${actor}` }),
+    messageTitle(who, entry, author, actor),
     message.reply_to && quote(message.reply_to),
     messageBody(entry),
     message.attachments.map((file) => [h('div', { key: `file ${hex(file.hash)} ${file.name}`, class: 'line file' },
-      icon('PAPERCLIP', 15),
+      icon('PAPERCLIP'),
       button('Save', () => saveFile(file), {
         icon: 'DOWNLOAD_SIMPLE', small: true, blocked: blocked(), 'aria-label': `Save ${oneLine(file.name, 80)}`,
       }),
@@ -24,7 +25,7 @@ function messageView(who, entry) {
     messageQuestion(entry));
 }
 
-function messageTitle(who, entry, author) {
+function messageTitle(who, entry, author, actor) {
   const { item, message } = entry;
   const time = item.timestamp.millis;
   const route = messageRoute(who, item, message, author);
@@ -36,9 +37,9 @@ function messageTitle(who, entry, author) {
     wantFocus('composer');
   };
   return h('div', { class: 'line message-title' },
-    icon(author ? 'ROBOT' : 'USER', 15),
+    icon(ACTORS[actor], 16, actor),
     grow(h('h2', { class: 'cut strong', 'data-tip': author }, author ? titleOf(author) : human || 'You'),
-      author && human && badge('USER', human, 'accent'), route && faint(route)),
+      author && human && badge('USER', `of ${human}`, 'guest'), route && faint(route)),
     button('Reply', reply, { icon: 'ARROW_BEND_UP_LEFT', look: 'bare', small: true }),
     h('span', { class: 'faint', 'data-tip': exact(time) }, when(time)));
 }
@@ -55,7 +56,7 @@ function messageRoute(who, item, message, author) {
 function quote(answered) {
   const item = log.items.get(idOf(answered));
   const said = item && (item.event.message || item.event.answer || item.event.question);
-  return h('div', { class: 'line quote' }, icon('ARROW_BEND_UP_LEFT', 13),
+  return h('div', { class: 'line quote' }, icon('ARROW_BEND_UP_LEFT', 14),
     faint(said ? oneLine(said.text, 120) : 'an earlier message'));
 }
 

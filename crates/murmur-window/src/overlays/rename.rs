@@ -52,7 +52,7 @@ impl Rename {
         }
         ui.add_space(4.0);
         let mut next = Next::Stay;
-        kit::line(ui, theme::CONTROL, |ui| {
+        kit::controls(ui, |ui| {
             kit::right(ui, |ui| {
                 let reason = problem.as_ref().err().map(String::as_str);
                 let blocked = app.model.blocked().or(reason);

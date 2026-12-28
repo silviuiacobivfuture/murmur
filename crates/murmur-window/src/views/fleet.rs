@@ -1,6 +1,6 @@
 //! Versions, updates and restarts of any machine and agent.
 
-use eframe::egui::Ui;
+use eframe::egui::{Role, Ui, WidgetInfo};
 use murmur_core::{Address, Label as Name};
 use murmur_proto::{AgentInfo, MachineInfo, Request, Status, Update};
 
@@ -9,10 +9,24 @@ use crate::{
     app::App,
     icons,
     kit::{self, Button, icon_button},
+    look,
     overlays::{Overlay, confirm::Confirm},
     text,
     theme::{self, Tone},
 };
+
+/// Only the crown on a small window, where the name needs the room.
+pub fn orchestrator_badge(ui: &mut Ui) {
+    let name = "Orchestrator";
+    let word = if theme::is_small(ui) { "" } else { name };
+    let badge = kit::badge(ui, icons::CROWN, word, Tone::Accent);
+    badge.widget_info(|| WidgetInfo::labeled(Role::Label, true, name));
+    let tip = match word {
+        "" => format!("{name}. {}", look::ORCHESTRATOR),
+        _ => look::ORCHESTRATOR.to_owned(),
+    };
+    badge.on_hover_text(tip);
+}
 
 pub fn update_button(app: &mut App, ui: &mut Ui, machine: &MachineInfo) {
     let busy = updating(machine).then_some("It is updating now");
@@ -20,7 +34,6 @@ pub fn update_button(app: &mut App, ui: &mut Ui, machine: &MachineInfo) {
         .then_some("Run `murmur update` on that machine once. Later versions update from here");
     let update = Button::new("Update")
         .icon(icons::DOWNLOAD_SIMPLE)
-        .small()
         .blocked(app.model.blocked().or(old).or(busy));
     if ui.add(update).clicked() {
         ask(app, vec![machine.name.clone()]);
@@ -41,7 +54,7 @@ pub fn version(ui: &mut Ui, machine: &MachineInfo) {
 
 /// One button for the whole session.
 pub fn update_all(app: &mut App, ui: &mut Ui, status: &Status) {
-    kit::line(ui, theme::CONTROL, |ui| {
+    kit::controls(ui, |ui| {
         let mut own = status.machines.iter().filter(|m| !m.is_foreign);
         let blocked = own.all(updating);
         let blocked = blocked.then_some("All machines are updating now");

@@ -152,7 +152,7 @@ fn contents(overlay: &mut Overlay, app: &mut App, ui: &mut Ui) -> Next {
 
 /// The title of a dialog. Returns true if its close button was pressed.
 fn title(ui: &mut Ui, title: &str) -> bool {
-    kit::line(ui, theme::CONTROL, |ui| {
+    kit::controls(ui, |ui| {
         kit::right(ui, |ui| {
             let close = icon_button(ui, icons::X, "Close (Escape)").clicked();
             ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
@@ -174,7 +174,7 @@ fn failure_lines(ui: &mut Ui, failure: &Failure) {
 /// The end of a dialog: whether the button was pressed, or Cancel.
 fn buttons(ui: &mut Ui, label: &str, blocked: Option<&str>) -> (bool, Next) {
     ui.add_space(4.0);
-    kit::line(ui, theme::CONTROL, |ui| {
+    kit::controls(ui, |ui| {
         kit::right(ui, |ui| {
             let button = kit::Button::new(label).primary().blocked(blocked);
             let pressed = ui.add(button).clicked();

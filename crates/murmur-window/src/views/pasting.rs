@@ -24,8 +24,8 @@ pub fn show(app: &mut App, ui: &mut Ui) {
 
 fn card(app: &mut App, ui: &mut Ui, paste: &PasteInfo) {
     let running = paste.state == PasteState::Running;
-    kit::line(ui, theme::CONTROL, |ui| {
-        kit::icon(ui, icons::CLIPBOARD_TEXT, 18.0, Tone::Accent);
+    kit::controls(ui, |ui| {
+        kit::icon(ui, icons::CLIPBOARD_TEXT, theme::ICON_CARD, Tone::Accent);
         kit::right(ui, |ui| {
             if !running {
                 buttons(app, ui, paste);
@@ -47,12 +47,12 @@ fn card(app: &mut App, ui: &mut Ui, paste: &PasteInfo) {
 fn buttons(app: &mut App, ui: &mut Ui, paste: &PasteInfo) {
     let offline = format!("{} is not online", paste.from);
     let waiting = (paste.state == PasteState::Waiting).then_some(offline.as_str());
-    let resume = Button::new("Continue").small().primary();
+    let resume = Button::new("Continue").primary();
     let resume = resume.blocked(app.model.blocked().or(waiting));
     if ui.add(resume).clicked() {
         app.act(Action::ContinuePaste, Request::ContinuePaste);
     }
-    let forget = Button::new("Give up").small();
+    let forget = Button::new("Give up");
     if ui.add(forget.blocked(app.model.blocked())).clicked() {
         app.act(Action::ForgetPaste, Request::ForgetPaste);
     }

@@ -64,7 +64,7 @@ function clipRow(item, css) {
   const name = clipSummary(item);
   return row({ key: item.key, height: CLIP_HEIGHT - 2, selected: clips.selected === item.key, name, css, onfocus: select }, select,
     (item.event.clip_files && item.event.clip_files[0] && filePicture(item.event.clip_files[0], 'tiny'))
-      || icon(item.event.clip_files ? 'FILES' : 'TEXT_T', 17),
+      || icon(item.event.clip_files ? 'FILES' : 'TEXT_T', 18),
     h('span', { class: 'lines grow' }, word(name),
       faint(`${item.machine} · ${when(item.timestamp.millis)}`)));
 }
@@ -109,10 +109,10 @@ function clipPreview(item) {
       faint('Files are saved by your browser, usually to Downloads'),
       h('div', { class: 'scroll' }, files.map((file, index) => [
         h('div', { key: `line ${index}`, class: 'divider' }),
-        h('div', { key: `file ${index}`, class: 'line file' }, icon('FILE', 17),
+        h('div', { key: `file ${index}`, class: 'line file' }, icon('FILE', 18),
           grow(word(attachmentLine(file), '', attachmentLine(file))),
           button('Save', () => saveFile(file), {
-            icon: 'DOWNLOAD_SIMPLE', small: true, blocked: blocked(), 'aria-label': `Save ${oneLine(file.name, 80)}`,
+            icon: 'DOWNLOAD_SIMPLE', blocked: blocked(), 'aria-label': `Save ${oneLine(file.name, 80)}`,
           })),
         filePicture(file, 'whole'),
       ])));

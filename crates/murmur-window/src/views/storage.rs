@@ -78,7 +78,7 @@ fn automatic(used: &Storage) -> String {
 
 fn fact(app: &mut App, ui: &mut Ui, name: &str, about: &str, more: &str, edit: Option<LimitsEdit>) {
     let blocked = app.model.blocked();
-    kit::line(ui, theme::CONTROL, |ui| {
+    kit::controls(ui, |ui| {
         kit::right(ui, |ui| {
             if let Some(edit) = edit {
                 let label = format!("Change the limits for {name}");

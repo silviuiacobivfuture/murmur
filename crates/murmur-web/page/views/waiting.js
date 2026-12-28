@@ -13,7 +13,7 @@ function decide(item, allow) {
 const reasonLines = ({ reason }) => (reason ? [reasonLine('Why', reason.why), reasonLine('Then', reason.next)] : null);
 
 const reasonLine = (name, said) => (clean(said).trim()
-  ? h('div', { key: name, class: 'line top reason' }, h('span', { class: 'faint party-name' }, name), note(clean(said).trim()))
+  ? h('div', { key: name, class: 'line reason' }, h('span', { class: 'faint party-name' }, name), note(clean(said).trim()))
   : null);
 
 function isAnswering(item) {
@@ -28,6 +28,8 @@ function writerOf(item) {
   return author ? `${titleOf(author)}${ofHuman(human)}` : human || `the Human on ${item.machine}`;
 }
 
+const asks = (title) => h('div', { class: 'line top' }, icon('BELL_RINGING', 18, 'warn'), h('h2', { class: 'strong' }, title));
+
 // The oldest open question, above every page but the one that lists them all.
 function waitingBar() {
   if (state.view === 'Approvals') return null;
@@ -37,7 +39,8 @@ function waitingBar() {
   const to = receiverOf(message);
   const question = `Allow ${writerOf(item)} on ${item.machine} to message ${titleOf(to)} on ${address(to).machine}?`;
   return h('section', { key: `waiting ${idOf(item.id)}`, class: 'notice warn', 'aria-label': 'Approval' },
-    h('div', { class: 'line notice-line' }, icon('BELL_RINGING', 18, 'warn'), h('h2', { class: 'cut strong', 'data-tip': question }, question)),
+    // It wraps, because it holds the names that the answer depends on.
+    asks(question),
     note(oneLine(message.text, 300).trim() || '(no text)'),
     reasonLines(item),
     h('div', { class: 'line' }, answerButtons((allow) => decide(item, allow)),
@@ -51,7 +54,7 @@ function questionBar() {
   if (!item) return null;
   const { from, text } = item.event.question;
   return h('section', { key: `asked ${idOf(item.id)}`, class: 'notice warn', 'aria-label': 'Question' },
-    h('div', { class: 'line notice-line' }, icon('BELL_RINGING', 18, 'warn'), h('h2', { class: 'strong' }, `${from}@${item.machine} asks you`)),
+    asks(`${from}@${item.machine} asks you`),
     note(oneLine(text, 300)),
     line(button(more.length ? `Answer, ${more.length} more` : 'Answer', () => openView('Approvals'), { look: 'primary' })));
 }

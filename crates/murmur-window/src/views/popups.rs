@@ -13,7 +13,7 @@ use crate::{
 };
 
 pub fn show(app: &mut App, ui: &mut Ui, current: Popups) {
-    kit::line(ui, theme::CONTROL, |ui| {
+    kit::controls(ui, |ui| {
         kit::text(ui, "Show them", theme::medium(theme::BODY), None);
         let options = [
             (Popups::Simple, icons::BELL_RINGING, "Simple"),

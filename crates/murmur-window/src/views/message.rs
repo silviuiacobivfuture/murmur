@@ -1,7 +1,10 @@
 //! One message: who wrote it, its text and files, and how far it got.
 
-use eframe::egui::{Align, CornerRadius, Frame, Label, Layout, Margin, RichText, Sense, Ui, Vec2};
-use murmur_core::Recipient;
+use eframe::egui::{
+    Align, CornerRadius, Frame, Label, Layout, Margin, Rect, RichText, Sense, Shape, Stroke, Ui,
+    Vec2, pos2,
+};
+use murmur_core::{Address, Recipient};
 use murmur_proto::{Attachment, Delivery, EntryId, Message};
 
 use super::waiting::{self, buttons, is_answering};
@@ -10,7 +13,7 @@ use crate::{
     icons,
     kit::{self, Button},
     look, people, text,
-    theme::{self, Palette, Tone},
+    theme::{self, Actor, Palette, Tone},
     threads::Entry,
 };
 
@@ -35,9 +38,13 @@ pub fn draw(app: &App, ui: &mut Ui, with: &Recipient, entry: &Entry, wish: &mut 
     let p = Palette::of(ui);
     let author = app.model.names.author(&entry.item, message);
     // The Human's own messages stand out by their background and their name.
-    let is_own = author.is_none() && entry.item.other_human.is_none();
-    let fill = if is_own { p.card } else { p.page };
-    Frame::new()
+    let actor = actor(with, entry, author.as_ref());
+    let fill = if actor == Actor::Human {
+        p.card
+    } else {
+        p.page
+    };
+    let shown = Frame::new()
         .fill(fill)
         .corner_radius(CornerRadius::same(10))
         .inner_margin(Margin::symmetric(12, 9))
@@ -55,6 +62,35 @@ pub fn draw(app: &App, ui: &mut Ui, with: &Recipient, entry: &Entry, wish: &mut 
             states(app, ui, entry, wish);
             question(app, ui, entry, wish);
         });
+    bar(ui, shown.response.rect, actor);
+}
+
+/// Who wrote a message, seen from the conversation it is shown in.
+fn actor(with: &Recipient, entry: &Entry, author: Option<&Address>) -> Actor {
+    match (author, with) {
+        _ if entry.item.other_human.is_some() => Actor::Guest,
+        (None, _) => Actor::Human,
+        (Some(author), Recipient::Agent(here)) if author == here => Actor::Agent,
+        _ => Actor::Peer,
+    }
+}
+
+/// Marks whose message it is at its left. Dashed for other Humans, so that it
+/// does not depend on the colour.
+fn bar(ui: &Ui, message: Rect, actor: Actor) {
+    let color = Palette::of(ui).actor(actor);
+    let bar = Rect::from_min_max(
+        message.min + Vec2::new(0.0, 8.0),
+        pos2(message.left() + 3.0, message.bottom() - 8.0),
+    );
+    if actor != Actor::Guest {
+        ui.painter().rect_filled(bar, 0.0, color);
+        return;
+    }
+    let ends = [bar.center_top(), bar.center_bottom()];
+    let stroke = Stroke::new(3.0, color);
+    ui.painter()
+        .extend(Shape::dashed_line(&ends, stroke, 6.0, 3.0));
 }
 
 fn title(
@@ -67,9 +103,10 @@ fn title(
 ) {
     let author = app.model.names.author(&entry.item, message);
     let human = people::author(&entry.item);
-    let (glyph, name) = match &author {
-        Some(address) => (icons::ROBOT, app.model.title(address)),
-        None => (icons::USER, human.clone().unwrap_or_else(|| "You".into())),
+    let actor = actor(with, entry, author.as_ref());
+    let name = match &author {
+        Some(address) => app.model.title(address),
+        None => human.clone().unwrap_or_else(|| "You".into()),
     };
     let is_agent = author.is_some();
     let to = app.model.names.receiver(message);
@@ -83,8 +120,9 @@ fn title(
         (None, ..) => Some(format!("on {}", entry.item.machine)),
         _ => None,
     };
-    kit::line(ui, 28.0, |ui| {
-        kit::icon(ui, glyph, 15.0, Tone::Plain);
+    kit::small_controls(ui, |ui| {
+        let color = Palette::of(ui).actor(actor);
+        kit::icon_in(ui, look::actor(actor), theme::ICON, color);
         kit::right(ui, |ui| {
             let time = entry.item.timestamp.millis;
             kit::faint(ui, text::when(time, text::now())).on_hover_text(text::exact(time));
@@ -101,7 +139,7 @@ fn title(
                     shown.on_hover_text(address.to_string());
                 }
                 if let Some(human) = human.filter(|_| is_agent) {
-                    kit::badge(ui, icons::USER, &human, Tone::Accent);
+                    kit::guest_badge(ui, &format!("of {human}"));
                 }
                 if let Some(route) = route {
                     kit::faint(ui, route);
@@ -118,7 +156,12 @@ fn quote(app: &App, ui: &mut Ui, answered: EntryId) {
         _ => "an earlier message".into(),
     };
     ui.horizontal(|ui| {
-        kit::icon(ui, icons::ARROW_BEND_UP_LEFT, 13.0, Tone::Plain);
+        kit::icon(
+            ui,
+            icons::ARROW_BEND_UP_LEFT,
+            theme::ICON_SMALL,
+            Tone::Plain,
+        );
         kit::faint(ui, line);
     });
 }
@@ -153,8 +196,8 @@ const PICTURE: Vec2 = Vec2::new(420.0, 260.0);
 
 fn attachment(app: &App, ui: &mut Ui, file: &Attachment, wish: &mut Option<Wish>) {
     ui.push_id(file.hash, |ui| {
-        kit::line(ui, 28.0, |ui| {
-            kit::icon(ui, icons::PAPERCLIP, 15.0, Tone::Plain);
+        kit::small_controls(ui, |ui| {
+            kit::icon(ui, icons::PAPERCLIP, theme::ICON, Tone::Plain);
             let save = Button::new("Save").icon(icons::DOWNLOAD_SIMPLE).small();
             if ui.add(save.blocked(app.model.blocked())).clicked() {
                 *wish = Some(Wish::Save(file.clone()));
@@ -219,7 +262,7 @@ fn question(app: &App, ui: &mut Ui, entry: &Entry, wish: &mut Option<Wish>) {
     };
     waiting::context(ui, first);
     let ids: Vec<_> = open.iter().map(|item| item.id).collect();
-    kit::line(ui, theme::CONTROL, |ui| {
+    kit::controls(ui, |ui| {
         if let Some(allow) = buttons(app, ui) {
             *wish = Some(Wish::Answer(ids, allow));
         }

@@ -9,10 +9,10 @@ function pasteCard() {
   const resume = () => act({ kind: 'resume', path: 'paste', body: { resume: true } });
   const forget = () => act({ kind: 'forget', path: 'paste', body: { resume: false } });
   return card({ key: 'paste', class: 'pasting', 'aria-label': title },
-    line(icon('CLIPBOARD_TEXT', 18, 'accent'), grow(word(title, 'medium')),
-      !running && button('Give up', forget, { small: true, blocked: blocked() }),
+    line(icon('CLIPBOARD_TEXT', 20, 'accent'), grow(word(title, 'medium')),
+      !running && button('Give up', forget, { blocked: blocked() }),
       !running && button('Continue', resume, {
-        small: true, look: 'primary', blocked: blocked() || (waiting && `${paste.from} is not online`),
+        look: 'primary', blocked: blocked() || (waiting && `${paste.from} is not online`),
       })),
     faint(`${oneLine(paste.names.join(', '), 160)} · ${size(paste.done)} of ${size(paste.total)} is here`),
     progress(paste.done / Math.max(paste.total, 1), title),

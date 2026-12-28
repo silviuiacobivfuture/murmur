@@ -3,14 +3,16 @@
 const COLUMN = 400;
 const ALONE = 'Only one machine is in the session. To add another, install murmur there and run `murmur setup`. It finds this session and asks for its password.';
 
+const newMessage = (bareIcon = false) => button('New message', () => openOverlay(finder('write')), {
+  icon: 'PLUS', look: 'primary', bareIcon, tip: bareIcon ? 'New message (Alt+N)' : 'Alt+N',
+});
+
 function overviewView() {
   const agents = machines().flatMap((machine) => machine.agents.map((agent) => ({ machine, agent })));
   const working = agents.filter(({ machine, agent }) => machine.online && agent.status === 'working').length;
   const about = `${plural(agents.length, 'agent', 'agents')} on ${plural(machines().length, 'machine', 'machines')}, ${working} working`;
   return [
-    header('Overview', about, button('New message', () => openOverlay(finder('write')), {
-      icon: 'PLUS', look: 'primary', tip: 'Alt+N',
-    })),
+    header('Overview', about, newMessage()),
     column('overview', null, pasteCard(), machineColumns(), machines().length === 1 && note(ALONE)),
   ];
 }
@@ -36,7 +38,7 @@ function machineCard(machine) {
       !machine.is_foreign && iconButton('PENCIL_SIMPLE', `Rename ${machine.name}`, () => openOverlay(rename(machine)), { tip: 'Rename this machine' }),
       machine.online
         ? badge('CHECK_CIRCLE', 'Online', 'good')
-        : badge('WIFI_SLASH', 'Offline', 'bad')),
+        : badge('WIFI_SLASH', 'Offline', 'plain')),
     h('p', { class: 'faint cut facts' }, machineFacts(machine)),
     machine.agents.length
       ? machine.agents.map((agent) => [h('div', { key: `line ${agent.name}`, class: 'divider' }), agentRow(machine, agent)])
@@ -52,6 +54,13 @@ function machineFacts(machine) {
   return facts.join(' · ') || 'Latency not measured yet';
 }
 
+// Where an agent works and which teams it is in.
+function placeOf(to, agent) {
+  const inTeams = teams().filter((team) => team.members.some((member) => at(member) === to)).map((team) => `@${team.name}`);
+  const folder = oneLine(agent.folder, 200);
+  return [folder && `Folder: ${folder}`, inTeams.length && `Teams: ${inTeams.join(', ')}`].filter(Boolean);
+}
+
 function agentRow(machine, agent) {
   const to = `${agent.name}@${machine.name}`;
   const title = titleOfAgent(agent);
@@ -59,13 +68,11 @@ function agentRow(machine, agent) {
   const mark = agentLook(machine, agent);
   const policy = look('policy', agent.policy.policy);
   const activity = oneLine(agent.activity, 200) || (agent.status === 'working' ? 'Working' : 'Nothing to report');
-  const inTeams = teams().filter((team) => team.members.some((member) => at(member) === to)).map((team) => `@${team.name}`);
   const running = subagentsOf(machine, agent.name);
   const tip = [
     activity,
-    `Folder: ${oneLine(agent.folder, 200)}`,
     ...running.map((one) => `Subagent: ${oneLine(one.kind, 40)} for ${span(one.since)}`),
-    inTeams.length && `Teams: ${inTeams.join(', ')}`,
+    ...placeOf(to, agent),
     'Press Enter or click to write to it',
   ].filter(Boolean).join('\n');
   return row({ key: to, height: running.length ? 90 : 72, bleed: true, name: `${title}, ${to}${whose}, ${mark.word}${isOrchestrator(to) ? ', orchestrator' : ''}`, tip, drop: to },
@@ -76,7 +83,7 @@ function agentRow(machine, agent) {
       h('span', { class: 'line doing' },
         h('span', { class: `small medium ${mark.tone}` }, lasting(mark.word, agent.since)),
         word(`· ${activity}`, 'small soft')),
-      running.length > 0 && word(`Subagents: ${subagentSummary(running)}`, 'small accent')),
+      running.length > 0 && word(`Subagents: ${subagentSummary(running)}`, 'small agent')),
     isOrchestrator(to) && orchestratorBadge(),
     badge(policy.icon, policy.word, policy.tone, `${policy.about} This is ${SOURCES[agent.policy.source]}.`));
 }

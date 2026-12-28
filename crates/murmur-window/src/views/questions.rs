@@ -52,7 +52,7 @@ fn card(
     let from = from(item, question);
     let mut answer = None;
     kit::line(ui, 24.0, |ui| {
-        kit::icon(ui, icons::BELL_RINGING, 16.0, Tone::Accent);
+        kit::icon(ui, icons::BELL_RINGING, theme::ICON_CARD, Tone::Warn);
         kit::right(ui, |ui| {
             let time = item.timestamp.millis;
             kit::faint(ui, text::when(time, text::now())).on_hover_text(text::exact(time));
@@ -75,17 +75,16 @@ fn card(
     let blocked = app.model.blocked().or(sending);
     if !question.options.is_empty() {
         ui.horizontal_wrapped(|ui| {
-            for (n, option) in question.options.iter().enumerate() {
+            // Not inside a scope of its own, which would not wrap.
+            for option in &question.options {
                 let label = text::one_line(option, 200);
-                ui.push_id(n, |ui| {
-                    if ui.add(Button::new(&label).blocked(blocked)).clicked() {
-                        answer = Some(option.clone());
-                    }
-                });
+                if ui.add(Button::new(&label).blocked(blocked)).clicked() {
+                    answer = Some(option.clone());
+                }
             }
         });
     }
-    kit::line(ui, theme::CONTROL, |ui| {
+    kit::controls(ui, |ui| {
         kit::right(ui, |ui| {
             let empty = written.trim().is_empty();
             let missing = empty.then_some("Write an answer first");
