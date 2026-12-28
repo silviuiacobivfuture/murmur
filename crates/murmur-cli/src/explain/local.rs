@@ -34,6 +34,13 @@ pub(super) const ENTRIES: &[Explanation] = &[
         &["Check that the disk is not full and that the file you redirect to is writable."],
     ),
     entry(
+        "cli.terminal",
+        "murmur asks for passwords without showing them, and this terminal does not let it read what you type.",
+        &[
+            "Open a new terminal window and run the command there. To finish the setup: `murmur setup`.",
+        ],
+    ),
+    entry(
         "cli.usage",
         "The command line has a word or option that murmur does not know, or something is missing.",
         &["Run the command with --help to see what it accepts."],

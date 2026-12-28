@@ -218,7 +218,10 @@ main() {
   # Setup also offers to install Tailscale if it is missing.
   if [ "${MURMUR_NO_SETUP:-}" != 1 ] && (: </dev/tty) 2>/dev/null; then
     echo
-    "$bin/murmur" setup </dev/tty || true
+    "$bin/murmur" setup </dev/tty || {
+      echo
+      echo "murmur is installed, but not set up yet. To go on, type: murmur setup"
+    }
   else
     echo
     echo "Next, in a terminal: murmur setup"
