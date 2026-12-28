@@ -2973,6 +2973,7 @@ dependencies = [
  "jiff",
  "murmur-client",
  "murmur-core",
+ "murmur-daemon",
  "murmur-proto",
  "qrcodegen",
  "serde",

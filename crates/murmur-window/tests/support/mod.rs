@@ -5,7 +5,10 @@
 pub mod data;
 pub mod past;
 pub mod people;
+pub mod reading;
 pub mod stage;
+pub mod talks;
+pub mod work;
 
 use std::{
     path::PathBuf,
@@ -32,6 +35,8 @@ pub struct State {
     pub seen: Vec<Request>,
     /// Other sessions by their ID, each with a state of its own.
     pub elsewhere: Vec<(String, State)>,
+    /// What the agents did.
+    pub work: work::Work,
 }
 
 /// Runs until it is dropped.
@@ -114,6 +119,20 @@ struct Server {
 }
 
 impl Server {
+    /// Until there is something new, if the request says so.
+    async fn wait(&self, request: &Request, place: &Option<String>) {
+        let Request::Work(ask) = request else { return };
+        let seen = |state: &mut State| state.at(place).seen.push(request.clone());
+        seen(&mut self.state.lock().unwrap());
+        let end = tokio::time::Instant::now() + Duration::from_millis(ask.wait_ms.into());
+        while tokio::time::Instant::now() < end {
+            if !work::is_waiting(&self.state.lock().unwrap().at(place).work, request) {
+                return;
+            }
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+    }
+
     async fn serve(self, mut lines: Lines<Stream>) {
         let mut unlocked = false;
         let mut place = None;
@@ -128,6 +147,7 @@ impl Server {
                 }
                 return;
             }
+            self.wait(&request, &place).await;
             let reply = {
                 let mut state = self.state.lock().unwrap();
                 match &request {
@@ -140,7 +160,8 @@ impl Server {
             if lines.write(&reply).await.is_err() {
                 return;
             }
-            if !matches!(request, Request::Status | Request::History { .. }) {
+            let reads = matches!(request, Request::Work(_) | Request::Block(_));
+            if !reads && !matches!(request, Request::Status | Request::History { .. }) {
                 let _ = self.activity.send(Activity::StatusChanged);
                 let _ = self.activity.send(Activity::HistoryChanged);
             }
@@ -159,14 +180,19 @@ impl State {
             Request::History {
                 before,
                 limit,
-                with: None,
+                with,
             } => {
-                let older = |item: &&Item| before.is_none_or(|time| item.timestamp < time);
+                let older = |item: &&Item| {
+                    before.is_none_or(|time| item.timestamp < time)
+                        && with.as_ref().is_none_or(|with| talks::is_with(item, with))
+                };
                 let items = self.history.iter().filter(older);
                 return Reply::Items {
                     items: items.take(usize::from(*limit)).cloned().collect(),
                 };
             }
+            // Noted before it waited.
+            Request::Work(_) => {}
             _ => self.seen.push(request.clone()),
         }
         if let Request::Unlock { pin } = request {
@@ -247,6 +273,8 @@ impl State {
                     picture: Some(data::picture()),
                 };
             }
+            Request::Work(ask) => return work::page(&self.work, ask),
+            Request::Block(ask) => return work::block(&self.work, ask),
             Request::Storage => return Reply::Storage(data::storage()),
             Request::Nets => return Reply::Nets(data::nets()),
             Request::ChangeNets { password, .. } if password.0 != data::PASSWORD => {
@@ -358,6 +386,8 @@ fn protected(request: &Request) -> bool {
             | Request::PairPhone
             | Request::RevokePhone { .. }
             | Request::SetPin { .. }
+            | Request::Work(_)
+            | Request::Block(_)
     )
 }
 

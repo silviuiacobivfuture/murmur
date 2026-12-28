@@ -171,6 +171,41 @@ impl Stage {
         self.settle();
     }
 
+    /// Shows the work of an agent.
+    pub fn open_work(&mut self, who: &str) {
+        let app = self.window.state_mut().as_mut().unwrap();
+        app.open_work(who.parse().unwrap());
+        self.settle();
+    }
+
+    /// Opens or closes a line whose name begins like this.
+    pub fn press_line(&mut self, name: &str) {
+        let line = By::new().predicate(|node| {
+            node.role() == Role::Button && node.label().is_some_and(|label| label.starts_with(name))
+        });
+        self.window.query_all(line).next().expect(name).click();
+        self.settle();
+    }
+
+    /// Turns the wheel over the middle of the window. Down is positive.
+    pub fn scroll(&mut self, by: f32) {
+        self.turn_wheel(by);
+        self.settle();
+        self.settle();
+    }
+
+    pub fn turn_wheel(&mut self, by: f32) {
+        let middle = self.window.ctx.content_rect().center();
+        self.window.hover_at(middle);
+        self.window.event(eframe::egui::Event::MouseWheel {
+            unit: eframe::egui::MouseWheelUnit::Point,
+            delta: vec2(0.0, -by),
+            phase: eframe::egui::TouchPhase::Move,
+            source: eframe::egui::MouseWheelSource::Unknown,
+            modifiers: Modifiers::NONE,
+        });
+    }
+
     /// Clicks the first widget with exactly this name.
     pub fn click(&mut self, label: &str) {
         self.window.get_all_by_label(label).next().unwrap().click();
