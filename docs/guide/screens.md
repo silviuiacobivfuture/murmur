@@ -45,10 +45,10 @@ except for unsent messages.
 
 ## Without the mouse
 
-Everything works with the keyboard. Press F1, or `?` in the page, for the keys that do
-something at the place where you are.
+Everything works with the keyboard, with the same keys in the window and the page. Press F1
+or `?` for those that do something at the place where you are.
 
-In the page, single letters work while you are not typing. Escape leaves a field:
+Single letters work while you are not typing. Escape leaves a field:
 
 | Key | What it does |
 |---|---|
@@ -63,7 +63,7 @@ In the page, single letters work while you are not typing. Escape leaves a field
 | `/` | search here. Ctrl+K finds a view, agent or team from anywhere |
 | `n`, or Alt+N | new message |
 | `s` | choose a session |
-| Escape | back |
+| Escape | back. In the window, when there is nothing to go back to: close it |
 
 `a` and `d` only answer the message that has the frame around it and that you can see. If
 none has, `a` marks the first one and answers nothing. Just after a list has changed, or
@@ -71,13 +71,13 @@ while the key is held down, they do nothing. A command is never answered by a le
 key goes to the button, and Enter presses it.
 
 If you do not want single letters, for example because you use speech input, turn them off
-under Settings, "This page". The keys with Ctrl and Alt stay.
+under Settings, "This window" or "This page". The keys with Ctrl and Alt stay.
 
-## How the page is arranged
+## How the window and the page are arranged
 
-The views are at the left, or at the bottom on a phone. What waits for you is on Home, with
+The views are at the left, or at the bottom on a phone and in a narrow window. What waits for you is on Home, with
 the agents that work now beside it. In all other views a bar above the content says what
-waits. On a wide screen everything stays inside one frame in the middle, so that lines do
+waits. On a wide screen or window everything stays inside one frame in the middle, so that lines do
 not get too long. Messages show their Reply button when the pointer is over them.
 
 ## Several agents side by side
