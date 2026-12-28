@@ -1,0 +1,20 @@
+[package]
+name = "murmur-plane"
+description = "A client for Plane, the project management server."
+version.workspace = true
+license-file.workspace = true
+publish = false
+edition.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+murmur-core.workspace = true
+# The same versions and features as in murmur-update.
+rustls = { version = "0.23.49", default-features = false, features = ["aws_lc_rs", "prefer-post-quantum", "std", "tls12"] }
+serde.workspace = true
+serde_json.workspace = true
+# The system's certificates, so that networks with their own authority work.
+ureq = { version = "3.6.0", default-features = false, features = ["platform-verifier", "rustls-no-provider"] }
+
+[lints]
+workspace = true

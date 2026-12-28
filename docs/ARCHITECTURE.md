@@ -600,6 +600,23 @@ Every error has the same form in the CLI, MCP, UI and `--json`:
   the history leaves out the others, but its pages stay full. 0.2.1 says nothing and
   gets only what it knew. Every new kind of event or order raises `READS`.
 
+## Plane
+
+`crates/murmur-plane` is a client for Plane, the project management server. Nothing
+uses it yet.
+
+- It speaks version 1 of the API as Plane Community 1.4.1 has it. What belongs to that
+  version is in `src/v1`; version 2 would get a folder beside it.
+- Webhooks need a public address, so changes are found by asking. The API can sort by
+  the last change but not filter by it. So murmur remembers the time of each work item
+  and compares it with a list of the last ones and the number of all: one small request
+  if nothing changed.
+- A change is never sent twice. After a lost answer it is looked up in Plane, by its
+  external ID where there is one, and otherwise the caller learns that it is not known.
+- All clients of one key in a process share a count of 60 requests a minute.
+- The key goes only to the address that was entered, never after a redirect, and without
+  encryption only to private addresses, which is checked at every connection.
+
 ## Transfers
 
 Files are content-addressed, sent in chunks on their own streams, verified on

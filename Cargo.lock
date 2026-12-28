@@ -2900,6 +2900,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "murmur-plane"
+version = "0.2.2"
+dependencies = [
+ "murmur-core",
+ "rustls",
+ "serde",
+ "serde_json",
+ "ureq",
+]
+
+[[package]]
 name = "murmur-proto"
 version = "0.3.0"
 dependencies = [
