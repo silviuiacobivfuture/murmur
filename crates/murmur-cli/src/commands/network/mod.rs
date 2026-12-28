@@ -10,8 +10,9 @@ use std::time::Duration;
 use murmur_tailnet::{Login, Progress, TAILSCALE_SERVER, TailnetError};
 use server::Server;
 
-use super::session::ask_number;
-use crate::{CliError, Env, check::Os, interrupt::Interrupt, look::duration, text::clean};
+use crate::{
+    CliError, Env, check::Os, interrupt::Interrupt, look::duration, prompt::Offer, text::clean,
+};
 
 /// Someone may have to ask an administrator meanwhile.
 const LOGIN_LIMIT: Duration = Duration::from_secs(10 * 60);
@@ -149,26 +150,23 @@ fn choose(env: &mut Env) -> Result<Server, CliError> {
          the list of machines; the traffic between them stays encrypted and does not pass \
          through it in readable form.",
     );
-    env.option(
-        1,
-        "Tailscale's own servers",
-        &[
-            "Nothing to run yourself. You sign in with an account you have, such as Google, \
-             Microsoft or GitHub.",
-            "Free for personal use.",
-        ],
-        &["The company Tailscale knows your machines, their names and addresses."],
-    );
-    env.option(
-        2,
-        "A private server (Headscale)",
-        &["The list of machines stays with you or your organization."],
-        &["Someone must run that server and keep it up to date. You need its address."],
-    );
+    let offers = [
+        Offer::new(
+            "Tailscale's own servers",
+            "Nothing to run yourself, and free for personal use. You sign in with an account you \
+             have, such as Google, Microsoft or GitHub. The company Tailscale then knows your \
+             machines, their names and addresses.",
+        ),
+        Offer::new(
+            "A private server (Headscale)",
+            "The list of machines stays with you or your organization. Someone must run that \
+             server and keep it up to date. You need its address.",
+        ),
+    ];
     env.note(
         "Recommended: 1, unless you already have such a server or your other machines use one.",
     );
-    if ask_number(env, "Which network?", 2, FLAG)? == 0 {
+    if env.choose("Which network?", &offers, FLAG)? == 0 {
         return Ok(Server {
             url: TAILSCALE_SERVER.into(),
             encrypted: true,

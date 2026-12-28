@@ -13,14 +13,18 @@ use std::{
     time::{Duration, Instant},
 };
 
-/// Runs its arguments on a terminal of their own, and types a line whenever the
-/// text before it appears. Python is there on every system that is tested.
+/// Runs its last arguments on a terminal of their own. The first one says what
+/// to press when a question is there: `question=keys`, one per line. A question
+/// is complete when the line about its keys is. Python is there on every system
+/// that is tested.
 const TYPIST: &str = r#"
-import os, pty, select, signal, sys, time
-answers = [("New session password: ", "correct horse battery"), ("Repeat the password: ", "correct horse battery")]
+import fcntl, os, pty, re, select, signal, struct, sys, termios, time
+answers = [line.split("=", 1) for line in sys.argv[1].splitlines()]
+names = {"<up>": "\x1b[A", "<down>": "\x1b[B", "<enter>": "\r", "<esc>": "\x1b", "<ctrl-c>": "\x03", "<ctrl-u>": "\x15"}
 pid, terminal = pty.fork()
 if pid == 0:
-    os.execvp(sys.argv[1], sys.argv[1:])
+    fcntl.ioctl(0, termios.TIOCSWINSZ, struct.pack("HHHH", 40, 100, 0, 0))
+    os.execvp(sys.argv[2], sys.argv[2:])
 seen, rest, end = b"", b"", time.time() + 60
 while time.time() < end:
     if not select.select([terminal], [], [], 1)[0]:
@@ -32,15 +36,22 @@ while time.time() < end:
     if not data:
         break
     seen, rest = seen + data, rest + data
-    if answers and answers[0][0].encode() in rest:
+    question = re.escape(answers[0][0].encode()) + rb".*(Esc stops|q leaves|Esc goes back)" if answers else None
+    if question and re.search(question, rest, re.S):
         rest = b""
-        os.write(terminal, answers.pop(0)[1].encode() + b"\r")
+        for key in re.findall("<.*?>|[^<]+", answers.pop(0)[1]):
+            os.write(terminal, names.get(key, key).encode())
+            time.sleep(0.05)
 else:
     os.kill(pid, signal.SIGKILL)
 sys.stdout.write(seen.decode("utf-8", "replace"))
 sys.stdout.flush()
-sys.exit(os.waitstatus_to_exitcode(os.waitpid(pid, 0)[1]) != 0)
+if answers:
+    sys.exit("never asked: %s" % answers)
+sys.exit(os.waitstatus_to_exitcode(os.waitpid(pid, 0)[1]))
 "#;
+
+const PROGRAM: &str = env!("CARGO_BIN_EXE_murmur");
 
 struct Daemon(Child);
 
@@ -69,39 +80,112 @@ fn prepare(home: &Path, program: &str) -> Command {
     command
 }
 
-#[test]
-fn setup_reads_a_password_when_its_input_is_the_controlling_terminal() {
-    let folder = tempfile::tempdir().unwrap();
-    let home = folder.path();
+/// Programs that must not be the real ones, and murmur's daemon.
+fn start(home: &Path) -> Daemon {
     fs::create_dir(home.join("bin")).unwrap();
     let status = r#"{"BackendState":"Running","Self":{"HostName":"desk","OS":"linux","UserID":1,"Online":true,"TailscaleIPs":["127.0.0.1"]}}"#;
-    let tailscale = home.join("bin/tailscale");
-    fs::write(&tailscale, format!("#!/bin/sh\necho '{status}'\n")).unwrap();
-    fs::set_permissions(&tailscale, fs::Permissions::from_mode(0o755)).unwrap();
-
-    let program = env!("CARGO_BIN_EXE_murmur");
+    let programs = [
+        ("tailscale", format!("echo '{status}'")),
+        ("claude", "echo '2.1.357 (Claude Code)'".into()),
+        ("systemctl", "exit 1".into()),
+        ("launchctl", "exit 1".into()),
+        ("sudo", "exit 1".into()),
+    ];
+    for (name, body) in programs {
+        let path = home.join("bin").join(name);
+        fs::write(&path, format!("#!/bin/sh\n{body}\n")).unwrap();
+        fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).unwrap();
+    }
     let free = UdpSocket::bind("0.0.0.0:0").unwrap();
     let port = free.local_addr().unwrap().port().to_string();
     drop(free);
-    let mut daemon = prepare(home, program);
+    let mut daemon = prepare(home, PROGRAM);
     daemon.args(["daemon", "--port", &port]);
     daemon.stdout(Stdio::null()).stderr(Stdio::null());
-    let _daemon = Daemon(daemon.spawn().unwrap());
+    let daemon = Daemon(daemon.spawn().unwrap());
     let started = Instant::now();
     while !home.join("run/daemon.sock").exists() {
         assert!(started.elapsed() < Duration::from_secs(20));
         std::thread::sleep(Duration::from_millis(20));
     }
+    daemon
+}
 
-    let setup = "setup --create home --machine desk --no-autostart --no-pin --yes";
+/// What was on the terminal, and the exit code.
+fn typed(home: &Path, line: &str, answers: &str) -> (String, i32) {
     let output = prepare(home, "python3")
-        .args(["-c", TYPIST, "sh", "-c"])
-        .arg(format!("'{program}' {setup} </dev/tty"))
+        .args(["-c", TYPIST, answers, "sh", "-c"])
+        .arg(format!("'{PROGRAM}' {line} </dev/tty"))
         .output()
         .unwrap();
-    let shown = String::from_utf8_lossy(&output.stdout);
+    let shown = String::from_utf8_lossy(&output.stdout).into_owned();
     let errors = String::from_utf8_lossy(&output.stderr);
-    assert!(output.status.success(), "{shown}\n{errors}");
-    assert!(shown.contains("Repeat the password: "), "{shown}");
+    assert!(errors.is_empty(), "{shown}\n{errors}");
+    (shown, output.status.code().unwrap())
+}
+
+#[test]
+fn setup_reads_a_password_when_its_input_is_the_controlling_terminal() {
+    let folder = tempfile::tempdir().unwrap();
+    let home = folder.path();
+    let _daemon = start(home);
+    let setup = "setup --create home --machine desk --no-autostart --no-pin --yes";
+    let (shown, code) = typed(
+        home,
+        setup,
+        "New session password=correct horse battery<enter>\n\
+         Repeat the password=correct horse battery<enter>",
+    );
+    assert_eq!(code, 0, "{shown}");
+    assert!(shown.contains("both are the same"), "{shown}");
     assert!(!shown.contains("correct horse"), "{shown}");
+}
+
+/// Everything that a person sees the first time, with arrow keys.
+#[test]
+fn setup_can_be_walked_through_with_keys_and_stopped_at_any_time() {
+    let folder = tempfile::tempdir().unwrap();
+    let home = folder.path();
+    let _daemon = start(home);
+    let setup = "setup --no-autostart";
+    for (stop, code) in [("<ctrl-c>", 130), ("<esc>", 130)] {
+        let answers = format!("Continue with this network?=<enter>\nWhat would you like?={stop}");
+        let (shown, ended) = typed(home, setup, &answers);
+        assert_eq!(ended, code, "{shown}");
+        assert!(shown.contains("To go on, run"), "{shown}");
+        // The cursor is back.
+        assert!(
+            shown.rfind("\x1b[?25h") > shown.rfind("\x1b[?25l"),
+            "{shown}"
+        );
+    }
+    let (shown, code) = typed(
+        home,
+        setup,
+        "Continue with this network?=y\n\
+         What would you like?=<down><down><enter>\n\
+         Name of the new session=<enter>\n\
+         Machine name=<ctrl-u>tower<enter>\n\
+         New session password=correct horse battery<enter>\n\
+         Repeat the password=correct horse battery<enter>\n\
+         Set a PIN now?=<enter>\n\
+         Add murmur to Claude Code?=n",
+    );
+    assert_eq!(code, 0, "{shown}");
+    for part in ["Step 5 of 5", "murmur is ready", "Three things to do next"] {
+        assert!(shown.contains(part), "{part}: {shown}");
+    }
+    assert!(!shown.contains("correct horse"), "{shown}");
+
+    // Without a command, it shows how things are now.
+    let (shown, code) = typed(home, "", "");
+    assert_eq!(code, 0, "{shown}");
+    assert!(shown.contains("tower"), "{shown}");
+    assert!(shown.contains("Nothing waits for you"), "{shown}");
+
+    // The live view opens a machine, and leaves the terminal as it was.
+    let answers = "murmur, live=<enter>\nIts agents=<esc>\nThis machine=q";
+    let (shown, code) = typed(home, "status --live", answers);
+    assert_eq!(code, 0, "{shown}");
+    assert!(shown.trim_end().ends_with("\x1b[?1049l"), "{shown:?}");
 }

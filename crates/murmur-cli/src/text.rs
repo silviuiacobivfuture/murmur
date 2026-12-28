@@ -58,6 +58,7 @@ pub fn wrap(text: &str, limit: Option<usize>) -> Vec<String> {
         return text.split('\n').map(str::to_owned).collect();
     };
     let limit = limit.max(8);
+    let text = &keep_commands(text, limit);
     let mut lines = Vec::new();
     for line in text.split('\n') {
         // Lines that fit keep their spacing, which matters for code.
@@ -81,7 +82,28 @@ pub fn wrap(text: &str, limit: Option<usize>) -> Vec<String> {
         }
         lines.push(current);
     }
+    for line in &mut lines {
+        *line = line.replace(KEPT, " ");
+    }
     lines
+}
+
+/// Stands for a space where no line may end. From the private part of Unicode,
+/// so no text means anything by it.
+const KEPT: char = '\u{e000}';
+
+/// Commands between backticks stay on one line, so that they can be copied.
+fn keep_commands(text: &str, limit: usize) -> String {
+    let pieces: Vec<_> = text.split('`').collect();
+    if pieces.len() % 2 == 0 {
+        return text.to_owned();
+    }
+    let keep = |(index, piece): (usize, &&str)| match index % 2 == 1 && width(piece) + 3 < limit {
+        true => piece.replace(' ', &KEPT.to_string()),
+        false => (*piece).to_owned(),
+    };
+    let pieces: Vec<_> = pieces.iter().enumerate().map(keep).collect();
+    pieces.join("`")
 }
 
 /// Breaks long lines at spaces only, so that commands and addresses stay whole.
@@ -115,7 +137,7 @@ pub fn reflow(text: &str, limit: Option<usize>) -> String {
     lines.collect::<Vec<_>>().join("\n")
 }
 
-fn visible_width(text: &str) -> usize {
+pub fn visible_width(text: &str) -> usize {
     // Only our own colour codes remain in text that is ready to print.
     let mut pieces = text.split("\x1b[");
     let first = pieces.next().map_or(0, width);
@@ -129,6 +151,31 @@ pub fn indent(text: &str, by: usize, limit: Option<usize>) -> String {
     wrap(text, limit.map(|limit| limit.saturating_sub(by)))
         .iter()
         .map(|line| format!("{pad}{line}").trim_end().to_owned() + "\n")
+        .collect()
+}
+
+/// The fonts of old Windows consoles have no ticks, and would show boxes.
+pub fn for_console(text: String) -> String {
+    #[cfg(windows)]
+    {
+        let set = |name| std::env::var_os(name).is_some();
+        if !set("WT_SESSION") && !set("TERM_PROGRAM") {
+            return simple(&text);
+        }
+    }
+    text
+}
+
+/// With signs that every console font has.
+#[cfg(any(windows, test))]
+fn simple(text: &str) -> String {
+    text.chars()
+        .map(|c| match c {
+            '✓' => '√',
+            '✗' => 'x',
+            '⠋' | '⠙' | '⠹' | '⠸' | '⠼' | '⠴' | '⠦' | '⠧' | '⠇' | '⠏' => '·',
+            c => c,
+        })
         .collect()
 }
 
@@ -181,6 +228,12 @@ mod tests {
     }
 
     #[test]
+    fn commands_are_not_broken_by_wrapping() {
+        let lines = wrap("one two `murmur web enable` three", Some(24));
+        assert_eq!(lines, ["one two", "`murmur web enable`", "three"]);
+    }
+
+    #[test]
     fn reflowing_keeps_commands_whole_and_ignores_colour() {
         let text = "  \x1b[32m✓\x1b[0m run `murmur-with-a-long-name` now";
         let shown = reflow(text, Some(10));
@@ -192,6 +245,11 @@ mod tests {
             reflow("\x1b[32mok\x1b[0m go", Some(5)),
             "\x1b[32mok\x1b[0m go"
         );
+    }
+
+    #[test]
+    fn old_consoles_get_signs_that_they_have() {
+        assert_eq!(simple("✓ a ✗ b → ●"), "√ a x b → ●");
     }
 
     #[test]

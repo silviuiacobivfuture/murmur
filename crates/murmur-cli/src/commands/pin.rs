@@ -4,7 +4,7 @@ use murmur_client::ClientError;
 use murmur_proto::{Reply, Request, Secret};
 
 use super::{NO_SESSION, Outcome, finish};
-use crate::{CliError, Env, args::Pin, daemon::Daemon};
+use crate::{CliError, Env, args::Pin, daemon::Daemon, prompt::Rule};
 
 /// Honest about its limit, so that nobody relies on it too much.
 pub const PURPOSE: &str = "A PIN stops agents that can run commands from simply acting as you, \
@@ -13,9 +13,11 @@ pub const PURPOSE: &str = "A PIN stops agents that can run commands from simply 
 
 /// Sets the first PIN of a session.
 pub async fn choose_first(env: &mut Env, daemon: &mut Daemon) -> Result<(), CliError> {
-    choose(env, daemon, |new| set(None, new)).await
+    choose(env, daemon, Rule::New(LEAST), |new| set(None, new)).await
 }
 
+/// The daemon decides. This only tells while somebody types.
+const LEAST: usize = 4;
 const TRIES: usize = 3;
 
 pub async fn run(env: &mut Env, command: Pin) -> Outcome {
@@ -28,14 +30,17 @@ pub async fn run(env: &mut Env, command: Pin) -> Outcome {
         (Pin::Set, true) => Err(CliError::PinAlreadySet),
         (Pin::Change | Pin::Remove | Pin::Reset, false) => Err(CliError::PinNotSet),
         (Pin::Set, false) => {
-            choose(env, &mut daemon, |new| set(None, new)).await?;
+            choose(env, &mut daemon, Rule::New(LEAST), |new| set(None, new)).await?;
             let done = "The PIN is set for the whole session. murmur asks for it before you \
                         send, approve or change who may do what.";
             finish(env, &Reply::Done, done)
         }
         (Pin::Change, true) => {
             let current = ask(env, "Current PIN: ")?;
-            choose(env, &mut daemon, |new| set(Some(current.clone()), new)).await?;
+            choose(env, &mut daemon, Rule::New(LEAST), |new| {
+                set(Some(current.clone()), new)
+            })
+            .await?;
             finish(
                 env,
                 &Reply::Done,
@@ -76,7 +81,7 @@ async fn reset(env: &mut Env, daemon: &mut Daemon) -> Outcome {
         password: password.clone(),
         new: (!new.0.is_empty()).then_some(new),
     };
-    choose(env, daemon, request).await?;
+    choose(env, daemon, Rule::NewOrNone(LEAST), request).await?;
     let done = "The PIN is reset for the whole session.";
     finish(env, &reply, done)
 }
@@ -94,11 +99,16 @@ fn ask(env: &mut Env, prompt: &str) -> Result<Secret, CliError> {
 async fn choose(
     env: &mut Env,
     daemon: &mut Daemon,
+    rule: Rule<'_>,
     request: impl Fn(Secret) -> Request,
 ) -> Result<(), CliError> {
     for left in (0..TRIES).rev() {
-        let new = ask(env, "New PIN: ")?;
-        if ask(env, "Repeat the PIN: ")? != new {
+        let mut pin = |prompt: &str, rule: Rule| {
+            let pin = env.pin_that(prompt, rule)?;
+            pin.ok_or(CliError::PinNeedsTerminal)
+        };
+        let new = pin("New PIN: ", rule)?;
+        if pin("Repeat the PIN: ", Rule::Again(&new.0))? != new {
             env.note("The PINs are different. Please try again.");
             continue;
         }

@@ -3,7 +3,7 @@
 use murmur_client::ClientError;
 use murmur_proto::{Failure, Status};
 
-use super::{Outcome, network, setup::wait_for_daemon, success};
+use super::{Outcome, background, network, success};
 use crate::{
     CliError, Env, args,
     check::{self, Check, Level, Repair},
@@ -328,7 +328,7 @@ pub async fn apply(env: &mut Env, repair: Repair) -> Result<(), CliError> {
             // A running service keeps the old decision.
             if Daemon::connect(env).await.is_ok() {
                 env.service.apply(Action::Restart, env.system.as_mut())?;
-                wait_for_daemon(env).await?;
+                background::wait(env).await?;
             }
             Ok(())
         }
@@ -350,7 +350,7 @@ pub async fn apply(env: &mut Env, repair: Repair) -> Result<(), CliError> {
                 Action::Restart
             };
             env.service.apply(action, env.system.as_mut())?;
-            wait_for_daemon(env).await.map(|_| ())
+            background::wait(env).await.map(|_| ())
         }
     }
 }

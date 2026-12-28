@@ -1,0 +1,190 @@
+//! What waits for the Human.
+
+use murmur_proto::{Ask, Event, Item, Leading, Role, RoleRequest, Status};
+
+use super::{Rows, SHOWN, Target};
+use crate::{
+    commands::messages,
+    ids::short,
+    look::Tone,
+    text::{clean, count},
+};
+
+/// One of the things that wait.
+#[derive(Clone, Copy)]
+pub enum Waits<'a> {
+    /// A message between agents that needs an approval.
+    Approval(&'a Item),
+    /// What an agent asks through murmur.
+    Question(&'a Item),
+    /// What Claude Code itself asks.
+    Dialog(&'a Item),
+    /// A role that is to move to another machine.
+    Role(&'a RoleRequest),
+}
+
+impl<'a> Waits<'a> {
+    pub fn all(status: &'a Status) -> Vec<Self> {
+        let roles = status.role_requests.iter().map(Self::Role);
+        let dialogs = status.dialogs.iter().map(Self::Dialog);
+        let questions = status.questions.iter().map(Self::Question);
+        let approvals = status.approvals.iter().map(Self::Approval);
+        roles
+            .chain(dialogs)
+            .chain(questions)
+            .chain(approvals)
+            .collect()
+    }
+
+    pub fn target(self) -> Target {
+        Target::Waits(match self {
+            Self::Approval(item) | Self::Question(item) | Self::Dialog(item) => item.id,
+            Self::Role(request) => request.id,
+        })
+    }
+
+    /// It is allowed or denied. Everything else needs words or a choice.
+    pub fn is_yes_or_no(self) -> bool {
+        match self {
+            Self::Approval(_) => true,
+            Self::Question(_) | Self::Role(_) => false,
+            Self::Dialog(item) => matches!(&item.event,
+                Event::Dialog(dialog) if matches!(dialog.ask, Ask::Permission(_))),
+        }
+    }
+
+    /// Who wants what.
+    pub fn title(self) -> String {
+        match self {
+            Self::Approval(item) => match &item.event {
+                Event::Message(message) => {
+                    let sender = messages::sender(message, item);
+                    format!("{sender} writes to {}", message.to)
+                }
+                _ => String::new(),
+            },
+            Self::Question(item) => match &item.event {
+                Event::Question(question) => format!("{}@{} asks you", question.from, item.machine),
+                _ => String::new(),
+            },
+            Self::Dialog(item) => match &item.event {
+                Event::Dialog(dialog) => {
+                    let what = match &dialog.ask {
+                        Ask::Permission(asked) => format!("wants to use {}", clean(&asked.tool)),
+                        Ask::Questions(asked) => {
+                            let asked = count(asked.len(), "question", "questions");
+                            format!("asks you {asked} in Claude Code")
+                        }
+                    };
+                    format!("{}@{} {what}", dialog.from, item.machine)
+                }
+                _ => String::new(),
+            },
+            Self::Role(request) => {
+                let role = match request.role {
+                    Role::Main => "The role of the main machine",
+                    Role::Home => "The home of this session",
+                };
+                format!(
+                    "{role} is to move from {} to {}",
+                    request.holder, request.to
+                )
+            }
+        }
+    }
+
+    /// The beginning of what it is about.
+    fn preview(self) -> String {
+        match self {
+            Self::Approval(item) | Self::Question(item) => messages::preview(&item.event),
+            Self::Dialog(item) => match &item.event {
+                Event::Dialog(dialog) => match &dialog.ask {
+                    Ask::Permission(asked) => clean(&asked.detail),
+                    Ask::Questions(asked) => asked
+                        .first()
+                        .map_or(String::new(), |first| clean(&first.text)),
+                },
+                _ => String::new(),
+            },
+            Self::Role(request) => format!("{} asked for it", request.from),
+        }
+    }
+
+    /// How to answer without the live view.
+    fn answer(self) -> String {
+        match self {
+            Self::Approval(item) => {
+                let id = short(item.id);
+                format!("`murmur approvals allow {id}` or `murmur approvals deny {id}`")
+            }
+            Self::Question(item) => {
+                format!("`murmur questions answer {} <text>`", short(item.id))
+            }
+            Self::Dialog(_) => {
+                "`murmur status --live`, `murmur ui`, or the terminal of that Claude".into()
+            }
+            Self::Role(request) => format!(
+                "`murmur ui` on {} and on {}, or once on your phone",
+                request.holder, request.to
+            ),
+        }
+    }
+}
+
+pub fn show(rows: &mut Rows, status: &Status) {
+    let all = Waits::all(status);
+    let is_leaderless = matches!(status.roles.leading, Leading::Away { .. });
+    let elsewhere = status.sessions.iter().filter(|session| !session.is_shown);
+    let elsewhere: Vec<_> = elsewhere.filter(|session| session.waiting > 0).collect();
+    let total = all.len() + usize::from(is_leaderless);
+    if total == 0 && elsewhere.is_empty() {
+        rows.blank();
+        let line = rows.line().put(Tone::Good, "✓ Nothing waits for you.");
+        return rows.push(line, None);
+    }
+    rows.heading(Tone::Warn, "Waits for you", &total.to_string());
+    let shown = if rows.live { all.len() } else { SHOWN };
+    for waits in all.iter().take(shown) {
+        let tone = match waits {
+            Waits::Role(_) => Tone::Move,
+            _ => Tone::Warn,
+        };
+        let line = rows
+            .line()
+            .put(tone, "? ")
+            .put(Tone::Strong, &waits.title());
+        rows.push(line, Some(waits.target()));
+        let line = rows
+            .line()
+            .put(Tone::Plain, &format!("  {}", waits.preview()));
+        rows.push(line, None);
+        if !rows.live {
+            rows.text(Tone::Quiet, 2, &waits.answer());
+        }
+    }
+    if all.len() > shown {
+        let more = format!(
+            "and {} more. `murmur status --live` shows all of them.",
+            all.len() - shown
+        );
+        rows.text(Tone::Quiet, 2, &more);
+    }
+    if let Leading::Away { agent, since, .. } = &status.roles.leading {
+        let gone = format!(
+            "The orchestrator {agent} is gone for {}",
+            rows.look.since(*since)
+        );
+        let line = rows.line().put(Tone::Warn, "? ").put(Tone::Strong, &gone);
+        rows.push(line, None);
+        let answer = "`murmur agents orchestrator <agent@machine>` chooses another one. In \
+                      `murmur ui` you can also wait, or start a new one.";
+        rows.text(Tone::Quiet, 2, answer);
+    }
+    for session in elsewhere {
+        let text = format!(
+            "{} more in your session {}: `murmur status --session {}`",
+            session.waiting, session.name, session.name
+        );
+        rows.text(Tone::Plain, 2, &text);
+    }
+}
