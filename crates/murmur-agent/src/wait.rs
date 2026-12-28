@@ -64,24 +64,33 @@ async fn next_messages(input: &Input, context: &Context) -> Option<Vec<Item>> {
     }
 }
 
-/// Makes a request that the daemon answers only when something happens, and
-/// makes it again after the daemon restarted. `again` comes before it then, since
-/// a restarted daemon takes every agent for offline. `None` if the daemon is not
-/// there at first, refuses, or keeps ending the connection.
+/// As `insist`, for those who do not care why there is no reply.
 pub(crate) async fn through_restarts(
     context: &Context,
     request: &Request,
     again: &Request,
 ) -> Option<Reply> {
+    insist(context, request, again).await.ok()
+}
+
+/// Makes a request that the daemon answers only when something happens, and
+/// makes it again after the daemon restarted. `again` comes before it then, since
+/// a restarted daemon takes every agent for offline. Fails if the daemon is not
+/// there at first, refuses, or keeps ending the connection.
+pub(crate) async fn insist(
+    context: &Context,
+    request: &Request,
+    again: &Request,
+) -> Result<Reply, ClientError> {
     let mut was_connected = false;
     let mut short_waits = 0;
     let mut pause = FIRST_PAUSE;
     loop {
         let started = Instant::now();
         match attempt(context, request, again, &mut was_connected).await {
-            Ok(reply) => return Some(reply),
-            Err(ClientError::Refused(_)) => return None,
-            Err(_) if !was_connected => return None,
+            Ok(reply) => return Ok(reply),
+            Err(error @ ClientError::Refused(_)) => return Err(error),
+            Err(error) if !was_connected => return Err(error),
             Err(ClientError::NotRunning) => {}
             Err(_) if started.elapsed() >= SHORT_WAIT => {
                 short_waits = 0;
@@ -90,7 +99,7 @@ pub(crate) async fn through_restarts(
             Err(_) => short_waits += 1,
         }
         if short_waits >= MAX_SHORT_WAITS {
-            return None;
+            return Err(ClientError::Disconnected);
         }
         sleep_until(Instant::now() + pause).await;
         pause = (pause * 2).min(LONGEST_PAUSE);

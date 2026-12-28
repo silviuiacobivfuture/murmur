@@ -124,8 +124,8 @@ fn the_written_plugin_is_complete_and_matches_the_code() {
                     ("PostToolUse", &true.into())
                 );
             }
-            // Allowing the use of tools from murmur is not built yet.
-            assert_ne!(name, "permission");
+            // Only Claudes that murmur starts have these, by their settings.
+            assert!(!matches!(name, "permission" | "handover"), "{event}");
             if hook["asyncRewake"] == true {
                 assert_eq!(name, "wait");
                 assert!(hook["timeout"].as_u64().unwrap() > WAIT_LIMIT.as_secs());

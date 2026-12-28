@@ -30,6 +30,10 @@ pub enum RoleError {
     Folder,
     Silent,
     Running,
+    Untrusted,
+    ClaudeFailed(String),
+    StartNeedsPin,
+    StartUnsupported,
 }
 
 impl RoleError {
@@ -179,6 +183,30 @@ impl RoleError {
                 "a new orchestrator is already starting".into(),
                 "there can be one at a time",
                 "wait a moment",
+            ),
+            Self::Untrusted => (
+                "start.untrusted",
+                "Claude Code does not trust this folder yet".into(),
+                "only you can say that it does, in a terminal",
+                "run `claude` in that folder once and accept it, or choose another folder",
+            ),
+            Self::ClaudeFailed(why) => (
+                "start.failed",
+                format!("Claude Code did not start: {why}"),
+                "murmur starts it in the background with `claude --bg`",
+                "run `claude` on that machine to see what is wrong",
+            ),
+            Self::StartNeedsPin => (
+                "start.pin_needed",
+                "set a PIN first".into(),
+                "without one, other programs could allow what the new Claude asks for",
+                "set a PIN for this session, then start it again",
+            ),
+            Self::StartUnsupported => (
+                "start.unsupported",
+                "murmur cannot start a Claude on this machine".into(),
+                "so far this is proven only on Linux with systemd",
+                "choose another machine, or run `murmur claude` here yourself",
             ),
         }
     }

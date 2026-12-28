@@ -179,6 +179,17 @@ impl Engine {
         })
     }
 
+    /// The entry of the latest choice, by which machines tell whether they act on
+    /// the same one.
+    pub fn main_chosen(&self) -> Option<EntryId> {
+        self.main_choice()?;
+        let ((_, author, sequence), _) = self.roles.main.as_ref()?;
+        Some(EntryId {
+            author: *author,
+            sequence: *sequence,
+        })
+    }
+
     /// The order of a choice, without the main machine and those that left.
     fn stand_ins(&self, choice: &MainChoice) -> Vec<MachineId> {
         let mut seen = BTreeSet::from([choice.main]);

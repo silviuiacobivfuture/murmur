@@ -48,4 +48,5 @@ pub use fleet::Updater;
 pub use invite::InvitationError;
 pub use network::{Network, PORT};
 pub use serve::{Config, run};
+pub use start::Starter;
 pub use timing::Timing;

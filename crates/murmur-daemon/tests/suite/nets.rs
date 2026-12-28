@@ -26,7 +26,7 @@ case "$*" in
 esac
 "#;
 
-fn install(folder: &Path) -> Tailscale {
+pub fn install(folder: &Path) -> Tailscale {
     let program = folder.join("tailscale");
     std::fs::write(folder.join("active"), "home").unwrap();
     // Written by another process: while this one has a file open for writing, a

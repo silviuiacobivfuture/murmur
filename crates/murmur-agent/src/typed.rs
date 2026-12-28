@@ -88,6 +88,7 @@ mod tests {
             claude_pid: None,
             folder: PathBuf::new(),
             launcher: None,
+            start_key: None,
         };
         note(&context("s1"), "s1", "/murmur approvals allow a-1");
         assert!(take_typed(&context("s2")).is_err());

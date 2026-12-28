@@ -167,9 +167,30 @@ they can serve are considered, so one with murmur 0.2.1 is never main.
 A machine that served the page before keeps a **signpost** at its address. It
 shows no session, only where the page is now, and lets paired phones through.
 
-**A session's home** goes the same way. While it is away, the main machine stands
-in if it is the owner's and in the session, else the owner's next one. If it
-leaves, the founder is home again, or the owner's machine with the lowest key.
+- **Each works it out alone** (`main_role/rule.rs`), from its connections and from
+  what the others say: whether they can serve, whether they do, and for which
+  choice (`RoleFacts::under`). A new choice therefore counts at once, and the page
+  stays where it was until the new machine has it.
+- **The page's session** is the one where the choice was made. Its PIN protects the
+  page. If there are several, own ones come first, then the lowest ID.
+- **No page unasked.** Without a choice, only a machine where the page was on
+  before serves it. `murmur web enable` makes a choice: the main machine if there
+  is one, else the machine where it was run.
+- **After an update**, a machine that has the page on goes on at once. After 2
+  minutes it notes itself as the main one. If several have it on, that is the one
+  with phones, then the one with more sessions. The others become signposts. One
+  that was off at that time cannot be asked, and becomes a signpost later. While
+  a connected machine is too old to say whether it has a page, nobody notes
+  anything, and every page stays.
+- **Back after a break.** A main machine that restarted, slept or lost its network
+  shows its page again, but says so to the others only when it knows that nobody
+  stands in. If somebody does, it becomes a signpost. Its restart within 2 minutes
+  changes nothing.
+
+**A session's home** is only a place, so nothing has to be given back. While it is
+away, the main machine stands in if it is the owner's and in the session, else the
+owner's next one. If it leaves, the founder is home again, or the owner's machine
+with the lowest key.
 
 **Orchestrator.** The first agent of a session becomes it, once. After that only
 the Human chooses. If it is gone, no other agent follows, and none gets its name.
@@ -187,11 +208,46 @@ the Human chooses. If it is gone, no other agent follows, and none gets its name
 That it is away is not an event. Every screen works it out, so an answer removes
 the question everywhere.
 
-**Starting one** (`Order::Start`) names a folder and the choice it replaces, and
-never a command or text. The machine must have been allowed to do this once,
-locally. The folder must be one where an agent of this session worked, or murmur's
-own. The handover is at most 16 KiB, comes from the log of that machine, and marks
-what agents wrote. The old conversation stays where it was.
+**Starting one.** The Human asks for it on any machine, which needs the PIN. If it
+is to run elsewhere, `Order::Start` travels in the log. It names a folder and the
+choice it replaces, and never a command or text. The machine that gets it checks
+everything itself, and shows why it refuses:
+
+- It was allowed to start a Claude, which the Human does there, once.
+- The session has a PIN. Without one, any program could allow what the new one
+  asks for. If the PIN is removed later, nothing can be allowed any more.
+- Nobody else was chosen meanwhile, and the order is less than 10 minutes old.
+- The folder is one where an agent of this session worked, or murmur's own. Claude
+  Code must trust it, which only the Human can tell it, in a terminal.
+
+It then runs `claude --bg` in a systemd scope of its own, or the Claude would end
+with the daemon. Arguments hold only fixed text, paths, and IDs that were checked,
+since other accounts can read them. A random key in its environment shows which
+Claude is the new one. With that key, its `SessionStart` hook fetches the handover,
+and only then does it lead. If that fails or takes 90 seconds, the Claude is ended
+and nobody new leads.
+
+The handover comes from the log of that machine and marks what agents wrote. A hook
+can give Claude at most 10,000 characters, so it has at most 7,000 bytes. The old
+conversation stays where it was. The old orchestrator is told in the Human's name
+that it does not lead any more, once it is there again.
+
+**What it may do.** It runs in Claude Code's normal mode, never with permissions
+bypassed. The Human's own rules in Claude Code apply. Everything else, murmur's
+tools included, is asked in murmur (see "Dialogs"). The hook for this is only in the
+settings file that murmur gives to such a Claude. In the plugin, it would start a
+process for every permission of every Claude.
+
+**Sleep.** Claude Code ends a background Claude after about an hour without work,
+and its waiting hook with it. For a Claude that murmur started, a hook that vanished
+therefore does not mean that it is gone. If a message is there for it and no hook
+waits, murmur asks Claude Code whether it runs, and wakes it with `--resume` only if
+not: a second one would be a copy. A copy that comes about anyway is ended. After
+three attempts in vain the Human is asked. One that said that it ends stays ended
+until the Human restarts it.
+
+So far this works only on Linux with systemd. Elsewhere murmur refuses, since it is
+not proven that such a Claude outlives the daemon and finds its login.
 
 A master orchestrator, which leads the orchestrators of all sessions, comes later.
 It will run only on the main machine, and pause when that is unclear.
@@ -202,7 +258,7 @@ It will run only on the main machine, and pause when that is unclear.
 |---|---|
 | A machine sleeps or restarts | Waiting times use its steady clock and begin again, so it takes over nothing at once |
 | Its own network is down | It judges nobody |
-| The network splits | Each side may have a page. That does no harm, since every action is an entry in the log. Once healed, the first in the order keeps it and the other stops. Nobody is asked, since the first never gave it up |
+| The network splits | Each side may have a page. That does no harm, since every action is an entry in the log. Once healed, the first in the order keeps it and the other stops after half a minute. Nobody is asked, since the first never gave it up |
 | Two choices during a split | The latest counts |
 | Clocks are wrong | No waiting time compares the clocks of two machines. A choice is signed later than the one it replaces |
 | The main machine leaves | The next one in the order serves, and murmur asks for a new choice |
@@ -271,8 +327,10 @@ mechanism.
   with its key.
 - Every question needs an answer. A dialog that is too large stays in the
   terminal, since it is never cut.
-- A permission is for one use, and denied after 10 minutes. If its details are
-  cut, that is said. Allowing needs the PIN, denying does not.
+- A permission is for one use, and denied after 10 minutes, or if murmur does not
+  answer. It shows the whole command, the folder and everything else the tool gets,
+  with hidden characters made visible. If that is cut, it is said. Allowing needs
+  the PIN, denying does not. Only Claudes that murmur started ask this way.
 - Screens show a dialog at once, and notify after 10 seconds. `Status::dialogs` is
   apart from the questions of `ask_human`, since older programs cannot read these.
 - Nothing is kept waiting for Claudes that are not enabled: their hook ends at
@@ -493,8 +551,9 @@ in the browser.
 - Answers are compressed. A browser keeps the page's own files and asks each time
   whether they are still the same; what belongs to the session is never kept. After
   a change the page loads the 20 newest entries, and more only if there is a gap.
-- Off until `murmur web enable` or `murmur ui`. It listens only on the tailnet
-  address. A click on a notification never turns it on.
+- Off until `murmur web enable` or `murmur ui`, once for all machines. From then on
+  the main machine starts it by itself. It listens only on the tailnet address. A
+  click on a notification never turns it on.
 - Being on the tailnet grants nothing. Each device is paired once with a single-use
   code that expires, and can be revoked. `murmur ui` pairs this machine's browser
   under the name `<machine>-browser`, and still asks there first. The code reaches

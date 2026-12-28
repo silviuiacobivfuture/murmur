@@ -10,6 +10,7 @@ use super::*;
 use crate::bar::Bar;
 
 mod dialogs;
+mod roles;
 
 /// What the test channels were told, and whether they work.
 #[derive(Default)]

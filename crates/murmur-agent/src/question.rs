@@ -20,7 +20,7 @@ use crate::{
 };
 
 /// The only tool that this is about, also if a hook is called for others.
-const TOOL: &str = "AskUserQuestion";
+pub(crate) const TOOL: &str = "AskUserQuestion";
 const LIMIT: Duration = Duration::from_secs(2);
 
 /// What the tool is given. Whatever else is in it goes back to Claude Code as it
@@ -118,7 +118,7 @@ pub(crate) async fn ask(input: &Input, context: &Context) -> Result<Output, Agen
 }
 
 /// Only has to differ from those of other hooks on this machine.
-fn key() -> String {
+pub(crate) fn key() -> String {
     use std::hash::{BuildHasher, RandomState};
     // Each state has random keys of its own.
     let random = || RandomState::new().hash_one(std::process::id());

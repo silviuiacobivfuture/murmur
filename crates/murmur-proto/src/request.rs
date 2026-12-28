@@ -352,6 +352,9 @@ pub enum Request {
     /// By the hook of a Claude that starts: what it has to know to lead.
     Handover {
         claude_session: String,
+        /// What murmur gave to the Claude that it started, see `START_KEY`.
+        #[serde(default)]
+        key: String,
     },
     /// By the page only: lets a phone in on the machines that may stand in.
     PhonePasses {

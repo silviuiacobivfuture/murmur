@@ -37,6 +37,7 @@ impl Real {
             socket: stage.socket(),
             network: Network::Fixed(Arc::default()),
             updater: None,
+            starter: None,
             timing: Timing::default(),
         };
         runtime.spawn(run(config, async {

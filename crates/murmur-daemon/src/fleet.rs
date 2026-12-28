@@ -36,6 +36,8 @@ pub(crate) struct Fleet {
     updater: Option<Updater>,
     /// From other machines.
     facts: Mutex<BTreeMap<MachineId, Facts>>,
+    /// When each last said something about itself.
+    heard: Mutex<HashMap<MachineId, Instant>>,
     update: Mutex<Option<(Update, Instant)>>,
     /// `murmur claude` processes by the ID they gave their Claude. Each waits
     /// for its number to grow.
@@ -66,7 +68,15 @@ impl Fleet {
             && let Ok(facts) = serde_json::from_str(facts)
         {
             lock(&self.facts).insert(machine, facts);
+            lock(&self.heard).insert(machine, Instant::now());
         }
+    }
+
+    /// Whether what is known about a machine is not from before `since`.
+    pub(crate) fn heard_since(&self, machine: MachineId, since: Instant) -> bool {
+        lock(&self.heard)
+            .get(&machine)
+            .is_some_and(|at| *at >= since)
     }
 
     pub(crate) fn of(&self, machine: MachineId) -> Option<Facts> {
@@ -75,19 +85,23 @@ impl Fleet {
 
     /// What this machine tells the others.
     pub(crate) fn own(&self, engine: &murmur_engine::Engine) -> Facts {
+        let asleep = start::ended_here(engine);
         let is_waiting = |session: &str| {
             let launched = lock(&self.launched);
             launched
                 .get(session)
                 .is_some_and(|launcher| lock(&self.launchers).contains_key(launcher))
+                || asleep.iter().any(|one| one == session)
         };
+        let mut roles = lock(&self.roles).clone();
+        self.starts.describe(engine, &mut roles);
         Facts {
             version: env!("CARGO_PKG_VERSION").into(),
             update: self.update(),
             subagents: engine.subagents(),
             restartable: engine.agents_where(is_waiting),
             policy: Some(engine.machine_policy()),
-            roles: Some(lock(&self.roles).clone()),
+            roles: Some(roles),
             read: engine.read_answers(),
         }
     }
@@ -179,7 +193,9 @@ fn restart_here(hub: &Hub, agent: &Label) {
         && let Some(waiting) = lock(&hub.fleet.launchers).get(&launcher)
     {
         waiting.send_modify(|count| *count += 1);
+        return;
     }
+    start::wake(hub, session);
 }
 
 /// Does what other machines asked for since the last time.

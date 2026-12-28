@@ -4,14 +4,14 @@
 use std::{io::Read, str::FromStr, time::Duration};
 
 use murmur_client::Client;
-use murmur_proto::{Reply, Request};
+use murmur_proto::{OWN_PROMPT, Reply, Request};
 use serde::Deserialize;
 use serde_json::json;
 
 use crate::{
     AgentError, Context, Output,
     context::within,
-    frame,
+    frame, handover,
     identity::identify,
     instances::{self, Note},
     overview, permission, question, transcript, typed, wait,
@@ -22,7 +22,7 @@ const LIMIT: Duration = Duration::from_secs(2);
 const END_LIMIT: Duration = Duration::from_millis(500);
 const MAX_INPUT: u64 = 32 * 1024 * 1024;
 
-/// The events in the plugin's hooks.json.
+/// The events in the plugin's hooks.json, and those of Claudes that murmur starts.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum HookEvent {
     SessionStart,
@@ -39,8 +39,11 @@ pub enum HookEvent {
     Question,
     /// Such a question was answered, wherever that was.
     Answered,
-    /// Claude Code asks whether it may use a tool.
+    /// Claude Code asks whether it may use a tool. Only Claudes that murmur
+    /// started have this hook and the next one.
     Permission,
+    /// Such a Claude begins.
+    Handover,
 }
 
 impl FromStr for HookEvent {
@@ -60,6 +63,7 @@ impl FromStr for HookEvent {
             "question" => Self::Question,
             "answered" => Self::Answered,
             "permission" => Self::Permission,
+            "handover" => Self::Handover,
             _ => return Err(()),
         })
     }
@@ -73,6 +77,7 @@ pub(crate) struct Input {
     pub(crate) session_id: String,
     pub(crate) session_title: Option<String>,
     source: String,
+    pub(crate) cwd: String,
     reason: String,
     prompt: String,
     last_assistant_message: Option<String>,
@@ -165,6 +170,7 @@ pub async fn handle_hook(event: HookEvent, input: &[u8], context: &Context) -> O
         HookEvent::Question => question::ask(&input, context).await,
         HookEvent::Answered => question::answered(&input, context).await,
         HookEvent::Permission => permission::ask(&input, context).await,
+        HookEvent::Handover => handover::take(&input, context).await,
         HookEvent::Wait => Ok(wait::wait(&input, context).await),
         HookEvent::SessionEnd => {
             if !matches!(input.reason.as_str(), "clear" | "resume") {
@@ -316,10 +322,13 @@ fn is_from_user(prompt: &str) -> bool {
         _ => start,
     };
     let is_internal = |text: &str| NOT_FROM_USER.iter().any(|name| text.starts_with(name));
-    !is_internal(start) && !is_internal(tag) && !prompt.contains("<murmur-message ")
+    !start.starts_with(OWN_PROMPT)
+        && !is_internal(start)
+        && !is_internal(tag)
+        && !prompt.contains("<murmur-message ")
 }
 
-fn add_context(event: &str, context: &str) -> Output {
+pub(crate) fn add_context(event: &str, context: &str) -> Output {
     let output = json!({
         "hookSpecificOutput": { "hookEventName": event, "additionalContext": context }
     });
@@ -341,6 +350,7 @@ mod tests {
         for prompt in [
             "<task-notification>\n<task-id>1</task-id>",
             " [agent] <cross-session-message from=\"x\">",
+            "[murmur] This session was asleep",
             "Stop hook feedback: <murmur-message id=\"a-1\"",
         ] {
             assert!(!is_from_user(prompt), "{prompt:?}");

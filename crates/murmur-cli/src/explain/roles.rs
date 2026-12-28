@@ -146,6 +146,14 @@ pub const ENTRIES: &[Explanation] = &[
         ],
     ),
     entry(
+        "start.failed",
+        "murmur ran `claude --bg` on the machine, and it ended with an error.",
+        &[
+            "Run `claude` in a terminal on that machine and see what it says.",
+            "Update Claude Code there: starting in the background needs a recent version.",
+        ],
+    ),
+    entry(
         "start.folder",
         "A new orchestrator can start only in a folder where an agent of this session worked before, or in murmur's own.",
         &["Choose another folder, or none."],
@@ -166,6 +174,11 @@ pub const ENTRIES: &[Explanation] = &[
         &["Look at `murmur status` to see who leads."],
     ),
     entry(
+        "start.pin_needed",
+        "The new orchestrator asks you in murmur before it uses a tool. Without a PIN, any program on your machines could answer for you.",
+        &["Set a PIN for the session, in the settings of any window or on the page."],
+    ),
+    entry(
         "start.plugin_missing",
         "Claude Code is installed on the machine, but without the murmur plugin.",
         &["Run `murmur setup` on that machine."],
@@ -181,6 +194,22 @@ pub const ENTRIES: &[Explanation] = &[
         &[
             "Try again.",
             "Run `murmur claude` in a terminal on that machine to see what it says.",
+        ],
+    ),
+    entry(
+        "start.unsupported",
+        "murmur can start a Claude in the background only on Linux with systemd. Elsewhere this is not proven yet.",
+        &[
+            "Choose another machine.",
+            "Run `murmur claude` there yourself, then /murmur, and choose it as orchestrator.",
+        ],
+    ),
+    entry(
+        "start.untrusted",
+        "Claude Code asks once whether you trust a folder, and murmur never answers that for you.",
+        &[
+            "Run `claude` in that folder on that machine and accept it.",
+            "Choose a folder where Claude Code already worked.",
         ],
     ),
     entry(

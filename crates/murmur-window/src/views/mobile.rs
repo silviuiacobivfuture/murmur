@@ -15,7 +15,8 @@ use crate::{
 
 pub fn show(app: &mut App, ui: &mut Ui, status: &Status) {
     let blocked = app.model.blocked();
-    let on = status.web.is_some();
+    let page = status.web.as_ref().or(status.roles.page_url.as_ref());
+    let on = page.is_some();
     kit::controls(ui, |ui| {
         kit::right(ui, |ui| {
             let busy = app.is_pending(|action| matches!(action, Action::Web(_)));
@@ -29,7 +30,7 @@ pub fn show(app: &mut App, ui: &mut Ui, status: &Status) {
                     true => kit::badge(ui, icons::CHECK_CIRCLE, "On", Tone::Good),
                     false => kit::badge(ui, icons::CIRCLE_DASHED, "Off", Tone::Plain),
                 };
-                let line = status.web.as_deref().map_or_else(
+                let line = page.map_or_else(
                     || "Nothing is reachable from a phone".into(),
                     |url| text::one_line(url, 200),
                 );
@@ -37,13 +38,18 @@ pub fn show(app: &mut App, ui: &mut Ui, status: &Status) {
             });
         });
     });
-    if on {
+    if status.web.is_some() {
         kit::note(ui, visit(status));
     }
     kit::divider(ui);
     kit::controls(ui, |ui| {
         kit::right(ui, |ui| {
-            let off = (!on).then_some("Turn on the web page first");
+            // Only where the page is.
+            let off = match (on, &status.web) {
+                (false, _) => Some("Turn on the web page first"),
+                (true, None) => Some("Do this on the machine that serves the page"),
+                (true, Some(_)) => None,
+            };
             let pair = Button::new("Pair a phone")
                 .icon(icons::QR_CODE)
                 .blocked(blocked.or(off));

@@ -13,8 +13,9 @@ use crate::{
     handover::{self, Handed},
     house::{House, Room},
     hub::{Active, now},
-    invite, join, nets, preview,
+    invite, join, main_role, nets, preview,
     shared::{self, POPUPS},
+    start,
     status::status,
     upkeep, web,
 };
@@ -171,6 +172,7 @@ pub(crate) async fn handle(
         },
         Request::AgentOffline { claude_session } => {
             hub.update(|engine| engine.agent_offline(&claude_session, now()))?;
+            start::ended(hub, &claude_session);
             Reply::Done
         }
         Request::Turn {
@@ -359,10 +361,10 @@ pub(crate) async fn handle(
             Reply::Done
         }
         Request::SetWeb { enabled } => {
-            web::set(&*web::home(house, hub)?, enabled).await?;
+            main_role::set_page(house, hub, enabled).await?;
             Reply::Done
         }
-        Request::PairPhone => web::pair(&*web::home(house, hub)?).await?,
+        Request::PairPhone => web::pair(house, hub).await?,
         Request::RevokePhone { phone } => {
             web::revoke(&*web::home(house, hub)?, &phone)?;
             Reply::Done

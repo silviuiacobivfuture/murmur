@@ -31,6 +31,11 @@ impl Engine {
         self.orchestrator.as_ref().map(Chosen::lead)
     }
 
+    /// What a machine is or was called, also after it left.
+    pub fn last_name(&self, machine: MachineId) -> Option<Label> {
+        self.members.name(machine)
+    }
+
     /// Records that the Human wants to wait for the present orchestrator. Does
     /// nothing if nobody ever led.
     pub fn wait_for_orchestrator(&mut self, now: u64) -> Result<(), EngineError> {

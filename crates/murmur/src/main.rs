@@ -2,6 +2,7 @@
 //! the daemon's local API.
 
 mod background;
+mod begin;
 mod clip;
 mod companion;
 mod hotkeys;

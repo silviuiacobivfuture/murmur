@@ -21,7 +21,8 @@ const LEAVING: &str = "leaving.json";
 pub(crate) const DATABASE: &str = "murmur.db";
 pub(crate) const FILES: &str = "files";
 pub(crate) const PHONES: &str = "phones.json";
-/// Whether the web page is on.
+/// Whether the web page is on here. Since there are main machines, the log says
+/// where it is (`main_role`), and this is for older versions.
 pub(crate) const PAGE: &str = "page.json";
 /// Files on their way to a paired phone.
 pub(crate) const DOWNLOADS: &str = "downloads";

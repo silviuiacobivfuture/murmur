@@ -18,7 +18,7 @@ use tokio::{
 };
 
 use crate::{
-    DaemonError, Timing,
+    DaemonError, Starter, Timing,
     clipboard::Pastes,
     dial, dialogs,
     fleet::Fleet,
@@ -38,13 +38,13 @@ pub(crate) struct Room {
     pub(crate) hub: Arc<Hub>,
     pub(crate) net: Net,
     /// The first one is in the data folder itself, as in versions that knew
-    /// only one. It also keeps the web page and its phones.
+    /// only one.
     pub(crate) is_first: bool,
 }
 
 pub(crate) struct House {
-    folder: PathBuf,
-    socket: PathBuf,
+    pub(crate) folder: PathBuf,
+    pub(crate) socket: PathBuf,
     pub(crate) network: crate::Network,
     fleet: Arc<Fleet>,
     pub(crate) port: Arc<Port>,
@@ -54,6 +54,8 @@ pub(crate) struct House {
     entering: AsyncMutex<()>,
     pub(crate) pastes: Pastes,
     pub(crate) timing: Timing,
+    /// `None` where murmur cannot start a Claude.
+    pub(crate) starter: Option<Starter>,
     pub(crate) main_role: main_role::State,
     pub(crate) dialogs: dialogs::State,
     /// The network changed, so everything on it must be opened again.
@@ -84,6 +86,7 @@ impl House {
             entering: AsyncMutex::default(),
             pastes: Pastes::open(Profile::open(&config.folder)?),
             timing: config.timing,
+            starter: config.starter.clone(),
             main_role: main_role::State::default(),
             dialogs: dialogs::State::default(),
             reopen: Notify::new(),
@@ -154,9 +157,6 @@ impl House {
         hub.spawn(dial::connector(hub.clone(), net));
         hub.spawn(dial::watch_sleep(hub.clone()));
         hub.spawn(upkeep::run(hub.clone()));
-        if is_first {
-            hub.spawn(web::resume(hub.clone()));
-        }
         Ok(room)
     }
 
@@ -164,7 +164,7 @@ impl House {
         lock(&self.rooms).clone()
     }
 
-    /// Keeps the web page, whichever session is meant.
+    /// The one in the data folder itself. See also `web::room`.
     pub(crate) fn first(&self) -> Arc<Room> {
         lock(&self.rooms)[0].clone()
     }
@@ -342,7 +342,7 @@ pub(crate) fn instance(request: &Request) -> Option<&str> {
         | Request::Launched { claude_session, .. }
         | Request::Receive { claude_session }
         | Request::Wait { claude_session }
-        | Request::Handover { claude_session }
+        | Request::Handover { claude_session, .. }
         | Request::OpenDialog { claude_session, .. }
         | Request::DialogDone { claude_session, .. }
         | Request::Transcript { claude_session, .. } => Some(claude_session),
