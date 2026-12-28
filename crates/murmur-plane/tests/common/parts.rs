@@ -1,0 +1,183 @@
+//! Labels, modules, single work items and comments of the small Plane.
+
+use murmur_plane::Id;
+use serde_json::{Value, json};
+
+use super::{
+    PROJECT, id,
+    plane::{Reply, World, conflict, missing, page, text},
+};
+
+impl World {
+    pub fn labels(&mut self, method: &str, path: &[&str], query: &str, body: &Value) -> Reply {
+        let same = self
+            .labels
+            .iter()
+            .find(|label| label["name"] == body["name"]);
+        let at = path
+            .first()
+            .and_then(|id| self.labels.iter().position(|one| one["id"] == *id));
+        match (method, at) {
+            ("GET", _) if path.is_empty() => (200, page(&self.labels, query)),
+            ("POST", _) => match same {
+                Some(label) => conflict(&label["id"]),
+                None => {
+                    let label =
+                        json!({"id": self.new_id(), "name": body["name"], "color": body["color"]});
+                    self.labels.push(label.clone());
+                    (201, label)
+                }
+            },
+            ("GET", Some(at)) => (200, self.labels[at].clone()),
+            ("PATCH", Some(at)) => {
+                self.labels[at]["name"] = body["name"].clone();
+                self.labels[at]["color"] = body["color"].clone();
+                (200, self.labels[at].clone())
+            }
+            ("DELETE", Some(at)) => {
+                self.labels.remove(at);
+                (204, Value::Null)
+            }
+            _ => missing(),
+        }
+    }
+
+    pub fn module(&mut self, method: &str, path: &[&str], query: &str, body: &Value) -> Reply {
+        match method {
+            "POST" => {
+                for new in body["issues"].as_array().unwrap() {
+                    if self.items.iter().any(|item| item["id"] == *new) {
+                        self.in_module.push(new.as_str().unwrap().into());
+                    }
+                }
+                let entries = self
+                    .in_module
+                    .iter()
+                    .map(|item| json!({"id": id(5), "issue": item}));
+                (200, entries.collect())
+            }
+            "DELETE" => {
+                self.in_module
+                    .retain(|item| Some(item.as_str()) != path.first().copied());
+                (204, Value::Null)
+            }
+            _ => {
+                let items: Vec<_> = self
+                    .in_module
+                    .iter()
+                    .map(|item| json!({"id": item}))
+                    .collect();
+                (200, page(&items, query))
+            }
+        }
+    }
+
+    pub fn on_item(
+        &mut self,
+        method: &str,
+        item: &str,
+        path: &[&str],
+        query: &str,
+        body: &Value,
+    ) -> Reply {
+        let found = self.items.iter().find(|one| one["id"] == item);
+        let Some(found) = found.filter(|one| one["archived_at"].is_null()).cloned() else {
+            return missing();
+        };
+        let own: Id = item.parse().unwrap();
+        match (method, path) {
+            ("GET", []) => (200, found),
+            ("PATCH", []) => {
+                self.write(own, body);
+                (200, self.item(own).clone())
+            }
+            ("DELETE", []) => {
+                self.delete(own);
+                (204, Value::Null)
+            }
+            (_, ["comments", rest @ ..]) => self.on_comment(method, own, rest, query, body),
+            ("GET", ["relations"]) => {
+                let mut all = json!({"blocking": [], "blocked_by": []});
+                for (from, kind, to) in self.relations.iter().filter(|one| one.0 == item) {
+                    let _ = from;
+                    let end = json!({"project_id": id(PROJECT), "issue_id": to});
+                    all[kind].as_array_mut().unwrap().push(end);
+                }
+                (200, all)
+            }
+            ("POST", ["relations"]) => {
+                let kind = text(body, "relation_type");
+                let mut made = Vec::new();
+                for other in body["issues"].as_array().unwrap() {
+                    let other = other.as_str().unwrap();
+                    let old = self
+                        .relations
+                        .iter()
+                        .find(|one| one.0 == item && one.2 == other);
+                    if old.is_none_or(|old| old.1 == kind) {
+                        self.relations
+                            .push((item.into(), kind.into(), other.into()));
+                        made.push(json!({"id": other, "relation_type": kind}));
+                    }
+                }
+                (201, made.into())
+            }
+            _ => missing(),
+        }
+    }
+
+    pub fn on_comment(
+        &mut self,
+        method: &str,
+        item: Id,
+        path: &[&str],
+        query: &str,
+        body: &Value,
+    ) -> Reply {
+        let is_here = |one: &&Value| one["issue"] == json!(item);
+        let at = path
+            .first()
+            .and_then(|id| self.comments.iter().position(|one| one["id"] == *id));
+        match (method, at) {
+            ("GET", _) if path.is_empty() => {
+                let all: Vec<_> = self
+                    .comments
+                    .iter()
+                    .filter(is_here)
+                    .rev()
+                    .cloned()
+                    .collect();
+                (200, page(&all, query))
+            }
+            ("GET", Some(at)) if is_here(&&self.comments[at]) => (200, self.comments[at].clone()),
+            ("POST", _) => {
+                let external = &body["external_id"];
+                let old = self
+                    .comments
+                    .iter()
+                    .find(|one| one["external_id"] == *external);
+                if let (false, Some(old)) = (external.is_null(), old) {
+                    return conflict(&old["id"]);
+                }
+                self.comment(item, text(body, "comment_html"));
+                let comment = self.comments.last_mut().unwrap();
+                comment["external_id"] = external.clone();
+                comment["external_source"] = body["external_source"].clone();
+                (201, comment.clone())
+            }
+            ("PATCH", Some(at)) => {
+                let time = self.tick();
+                self.comments[at]["comment_html"] = body["comment_html"].clone();
+                self.comments[at]["updated_at"] = json!(time);
+                self.edit(item, "x", Value::Null);
+                (200, self.comments[at].clone())
+            }
+            ("DELETE", Some(at)) => {
+                self.comments.remove(at);
+                self.edit(item, "x", Value::Null);
+                (204, Value::Null)
+            }
+            _ => missing(),
+        }
+    }
+}

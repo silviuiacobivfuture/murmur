@@ -1,0 +1,212 @@
+//! What Plane has, independent of the version of its API. Names and texts were
+//! written by people: they are shortened and cleaned, but still not to be trusted.
+
+use serde::{Deserialize, Serialize};
+
+use crate::{Date, Id, Moment, RichText};
+
+/// What answers at the address.
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct Server {
+    pub api: Api,
+    /// Such as `PLANE_COMMUNITY`, if the server tells it.
+    pub edition: Option<String>,
+    /// Such as `1.4.1`, if the server tells it.
+    pub version: Option<String>,
+    /// Whom the key belongs to.
+    pub me: User,
+}
+
+/// The version of the API that is used.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum Api {
+    V1,
+}
+
+/// A person or a bot with an account.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct User {
+    pub id: Id,
+    /// The name that Plane shows.
+    pub name: String,
+    pub email: Option<String>,
+}
+
+/// What somebody may do in a workspace or a project. More comes later in the order.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Role {
+    /// Looks and comments. A guest cannot get work items.
+    Guest,
+    Member,
+    Admin,
+}
+
+/// Somebody in a workspace or a project.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Member {
+    pub user: User,
+    pub role: Role,
+    /// Whoever was removed stays in the list, inactive.
+    pub is_active: bool,
+    pub is_bot: bool,
+}
+
+impl Member {
+    /// Whether work items of the project can be given to them.
+    pub fn is_assignable(&self) -> bool {
+        self.is_active && self.role >= Role::Member
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Project {
+    pub id: Id,
+    pub name: String,
+    /// The start of the names of its work items, such as `WEB` in `WEB-12`.
+    pub key: String,
+    pub description: String,
+    /// Whether the owner of the key is a member. Public projects are listed for
+    /// everybody, but only members see what is in them.
+    pub is_member: bool,
+    pub is_archived: bool,
+    pub has_modules: bool,
+    pub has_cycles: bool,
+}
+
+/// What a state means. Every project names its states itself.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum StateGroup {
+    Backlog,
+    Unstarted,
+    Started,
+    Completed,
+    Cancelled,
+    /// One that this version of murmur does not know.
+    #[serde(other)]
+    Other,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct State {
+    pub id: Id,
+    pub name: String,
+    pub group: StateGroup,
+    /// Work items get it if no other is chosen.
+    pub is_default: bool,
+    /// The place among the states of the project.
+    pub order: f64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Label {
+    pub id: Id,
+    pub name: String,
+    pub color: String,
+}
+
+/// A part of a project with its own work items.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Module {
+    pub id: Id,
+    pub name: String,
+    pub description: String,
+    /// Such as `in-progress`, as Plane writes it.
+    pub status: String,
+    pub lead: Option<Id>,
+    pub start: Option<Date>,
+    pub target: Option<Date>,
+}
+
+/// A time in which chosen work items are to be done.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Cycle {
+    pub id: Id,
+    pub name: String,
+    pub description: String,
+    pub start: Option<Moment>,
+    pub end: Option<Moment>,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Priority {
+    Urgent,
+    High,
+    Medium,
+    Low,
+    /// None was chosen, or one that this version of murmur does not know.
+    #[default]
+    #[serde(other)]
+    None,
+}
+
+/// The ID that something has in another program. Plane finds it again by it.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub struct External {
+    /// The program, such as `murmur`.
+    pub source: String,
+    /// Unique among everything of that program in the project.
+    pub id: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct WorkItem {
+    pub id: Id,
+    pub project: Id,
+    /// The number in `WEB-12`. It is never used again.
+    pub number: u64,
+    pub title: String,
+    pub description: RichText,
+    pub state: Option<Id>,
+    pub priority: Priority,
+    pub assignees: Vec<Id>,
+    pub labels: Vec<Id>,
+    pub parent: Option<Id>,
+    pub start: Option<Date>,
+    pub target: Option<Date>,
+    pub external: Option<External>,
+    pub is_archived: bool,
+    pub created_by: Option<Id>,
+    pub created: Moment,
+    /// Also moves when somebody comments or relates it to another.
+    pub updated: Moment,
+    pub completed: Option<Moment>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Comment {
+    pub id: Id,
+    pub item: Id,
+    pub text: RichText,
+    /// Whoever wrote it.
+    pub author: Option<Id>,
+    pub external: Option<External>,
+    pub created: Moment,
+    pub updated: Moment,
+}
+
+/// How a work item stands to another one, read from the first to the second.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum RelationKind {
+    Blocking,
+    BlockedBy,
+    Duplicate,
+    RelatesTo,
+    StartBefore,
+    StartAfter,
+    FinishBefore,
+    FinishAfter,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub struct Relation {
+    pub kind: RelationKind,
+    /// The other work item. It can be in another project.
+    pub item: Id,
+    pub project: Id,
+}
