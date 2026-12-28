@@ -3,7 +3,7 @@ use eframe::egui::{
     TextEdit, Ui, Vec2, WidgetInfo,
 };
 
-use crate::theme::{self, CONTROL, Palette, RADIUS, Tone};
+use crate::theme::{self, Palette, RADIUS, Tone};
 
 /// A one-line text field.
 pub struct Field<'a> {
@@ -39,15 +39,18 @@ impl<'a> Field<'a> {
         let focused = ui.memory(|memory| memory.has_focus(self.id));
         let width = ui.available_width();
         let faint = Palette::of(ui).faint;
-        super::well(ui, focused)
+        let height = theme::control(ui);
+        super::entry(ui, focused)
             .inner_margin(Margin::symmetric(10, 0))
             .show(ui, |ui| {
                 ui.set_width(width - 22.0);
-                ui.set_height(CONTROL - 2.0);
+                ui.set_height(height - 2.0);
                 ui.horizontal_centered(|ui| {
                     if let Some(glyph) = self.glyph {
-                        super::icon(ui, glyph, 15.0, Tone::Plain);
+                        super::icon(ui, glyph, theme::ICON, Tone::Plain);
                     }
+                    // The text would be at the top of anything higher than itself.
+                    ui.spacing_mut().interact_size.y = 0.0;
                     let response = ui.add(
                         TextEdit::singleline(text)
                             .id(self.id)
@@ -78,7 +81,8 @@ pub fn segmented<T: Copy + PartialEq>(
     let mut chosen = None;
     // The first line starts out as high as its buttons, so that a label before
     // it stays level with them.
-    ui.spacing_mut().interact_size.y = CONTROL;
+    let height = theme::control(ui);
+    ui.spacing_mut().interact_size.y = height;
     ui.horizontal_wrapped(|ui| {
         ui.spacing_mut().item_spacing = Vec2::splat(4.0);
         for &(value, glyph, name) in options {
@@ -88,18 +92,17 @@ pub fn segmented<T: Copy + PartialEq>(
             let mark = if selected { crate::icons::CHECK } else { glyph };
             let icon = ui
                 .painter()
-                .layout_no_wrap(mark.into(), theme::icon(15.0), color);
+                .layout_no_wrap(mark.into(), theme::icon(theme::ICON), color);
             let word = ui
                 .painter()
                 .layout_no_wrap(name.into(), theme::medium(theme::BODY), color);
-            let width = icon.size().x + word.size().x + 30.0;
-            let (rect, response) =
-                ui.allocate_exact_size(Vec2::new(width, CONTROL), Sense::click());
+            let width = icon.size().x + word.size().x + 29.0;
+            let (rect, response) = ui.allocate_exact_size(Vec2::new(width, height), Sense::click());
             response.widget_info(|| WidgetInfo::selected(Role::RadioButton, true, selected, name));
             let (fill, line) = match (selected, response.hovered()) {
                 (true, _) => (p.selected, p.accent),
-                (false, true) => (p.raised, p.line),
-                (false, false) => (p.card, p.line),
+                (false, true) => (p.raised, p.border),
+                (false, false) => (p.card, p.border),
             };
             ui.painter().rect(
                 rect,

@@ -12,7 +12,7 @@ use crate::{
 };
 
 pub fn show(app: &mut App, ui: &mut Ui, current: bool) {
-    kit::line(ui, theme::CONTROL, |ui| {
+    kit::controls(ui, |ui| {
         let name = "Faster sending on poor connections";
         kit::text(ui, name, theme::medium(theme::BODY), None);
         let options = [

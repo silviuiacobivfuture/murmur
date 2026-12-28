@@ -181,7 +181,7 @@ fn list(app: &mut App, ui: &mut Ui) {
                         _ => None,
                     };
                     if shown.is_none() {
-                        kit::icon(ui, glyph, 17.0, Tone::Plain);
+                        kit::icon(ui, glyph, theme::ICON_LIST, Tone::Plain);
                     }
                     ui.with_layout(Layout::top_down(Align::Min), |ui| {
                         ui.spacing_mut().item_spacing.y = 1.0;
@@ -280,7 +280,7 @@ fn preview(app: &mut App, ui: &mut Ui) {
         let time = item.timestamp.millis;
         match &item.event {
             Event::ClipText(content) => {
-                kit::line(ui, theme::CONTROL, |ui| {
+                kit::controls(ui, |ui| {
                     let copy = Button::new("Copy").icon(icons::COPY).primary();
                     if ui
                         .add(copy.tip("Ctrl+C, or Enter while searching"))
@@ -308,11 +308,11 @@ fn preview(app: &mut App, ui: &mut Ui) {
                     for (index, file) in files.iter().enumerate() {
                         ui.push_id(index, |ui| {
                             kit::divider(ui);
-                            kit::line(ui, 28.0, |ui| {
-                                kit::icon(ui, icons::FILE, 17.0, Tone::Plain);
+                            kit::controls(ui, |ui| {
+                                kit::icon(ui, icons::FILE, theme::ICON_LIST, Tone::Plain);
                                 kit::right(ui, |ui| {
                                     let save = Button::new("Save").icon(icons::DOWNLOAD_SIMPLE);
-                                    let save = save.small().blocked(app.model.blocked());
+                                    let save = save.blocked(app.model.blocked());
                                     if ui.add(save).clicked() {
                                         messages::save(app, file);
                                     }

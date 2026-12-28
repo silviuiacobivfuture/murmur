@@ -5,7 +5,7 @@
 
 mod support;
 
-use eframe::egui::Key;
+use eframe::egui::{Key, accesskit::Role};
 use egui_kittest::kittest::Queryable;
 use murmur_core::Popups;
 use murmur_proto::Request;
@@ -232,8 +232,8 @@ fn a_change_for_an_offline_machine_is_waiting_until_it_is_back() {
     let mut stage = Stage::new(Some(data::busy()), (1120.0, 2400.0));
     stage.ctrl(Key::Num7);
     stage.click("Receive policy for release@build-box: Block");
-    let auto = stage.window.get_all_by_label_contains("  Auto").next();
-    auto.unwrap().click();
+    let role = Role::MenuItemRadio;
+    stage.window.get_by_role_and_label(role, "Auto").click();
     stage.settle();
     let is_policy = |request: &Request| matches!(request, Request::SetPolicy { .. });
     assert_eq!(count(&stage, is_policy), 1);

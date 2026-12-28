@@ -229,13 +229,13 @@ fn line(
     let label = format!("{name}, {about}");
     let line = Row {
         id: Id::unique(("found", index)),
-        height: LINE - ui.spacing().item_spacing.y,
+        height: theme::pressable(ui, LINE - ui.spacing().item_spacing.y),
         selected,
         bleed: 0.0,
         name: &label,
     };
     row(ui, &line, |ui| {
-        kit::icon(ui, glyph, 17.0, tone);
+        kit::icon(ui, glyph, theme::ICON_LIST, tone);
         kit::text(ui, name, theme::medium(theme::BODY), None);
         kit::faint(ui, about);
     })

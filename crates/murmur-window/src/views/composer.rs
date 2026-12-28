@@ -36,14 +36,19 @@ pub fn show(app: &mut App, ui: &mut Ui, with: &Recipient) {
 
     let faint = Palette::of(ui).faint;
     let hint = format!("Write to {}", app.model.title_of(with));
-    kit::well(ui, focused)
+    kit::entry(ui, focused)
         .inner_margin(Margin::symmetric(12, 9))
         .show(ui, |ui| {
             ui.set_width(ui.available_width());
             ui.spacing_mut().item_spacing.y = 6.0;
             if let Some((_, start)) = draft.reply.clone() {
-                kit::line(ui, theme::CONTROL, |ui| {
-                    kit::icon(ui, icons::ARROW_BEND_UP_LEFT, 14.0, Tone::Accent);
+                kit::controls(ui, |ui| {
+                    kit::icon(
+                        ui,
+                        icons::ARROW_BEND_UP_LEFT,
+                        theme::ICON_SMALL,
+                        Tone::Accent,
+                    );
                     kit::right(ui, |ui| {
                         if icon_button(ui, icons::X, "Do not reply to this message").clicked() {
                             draft.reply = None;
@@ -144,7 +149,7 @@ fn files(ui: &mut Ui, files: &mut Vec<std::path::PathBuf>) {
 fn actions(app: &mut App, ui: &mut Ui, with: &Recipient, draft: &Draft) -> bool {
     let sending = draft.sending;
     let mut send = false;
-    kit::line(ui, 28.0, |ui| {
+    kit::small_controls(ui, |ui| {
         let attach = Button::new("Attach")
             .icon(icons::PAPERCLIP)
             .small()

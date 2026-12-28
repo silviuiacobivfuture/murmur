@@ -1,7 +1,7 @@
 //! The sessions of this machine: the menu in the navigation, and the list in
 //! the settings.
 
-use eframe::egui::{Align, Button as MenuItem, Layout, Popup, Response, RichText, Ui};
+use eframe::egui::{Align, Layout, Popup, Response, Ui};
 use murmur_proto::{SessionInfo, Status};
 
 use crate::{
@@ -86,27 +86,16 @@ fn open_name(elsewhere: usize) -> String {
 fn menu(app: &mut App, ui: &Ui, open: &Response) {
     let mut chosen = None;
     Popup::menu(open).show(|ui| {
-        ui.set_min_width(300.0);
+        kit::menu(ui);
+        let free = app.must_stay().is_none();
         for session in app.sessions() {
-            let mark = if session.is_shown {
-                icons::CHECK
-            } else {
-                "   "
-            };
-            let label = format!("{mark}  {}", session.name);
-            let item = MenuItem::selectable(session.is_shown, label);
-            let item = ui.add_enabled(
-                app.must_stay().is_none(),
-                item.min_size([300.0, 26.0].into()),
-            );
-            kit::focus_ring(ui, &item, theme::RADIUS);
-            if item.clicked() {
+            let (name, about) = (session.name.as_str(), people::summary(session));
+            if kit::choice(ui, session.is_shown, free, name, &about) {
                 chosen = Some(session.id.clone());
             }
-            ui.label(RichText::new(people::summary(session)).small().weak());
         }
         if let Some(reason) = app.must_stay() {
-            ui.label(RichText::new(reason).small().weak());
+            kit::note(ui, reason);
         }
     });
     if let Some(id) = chosen {
@@ -134,14 +123,14 @@ pub fn show(app: &mut App, ui: &mut Ui, status: &Status) {
 fn one(app: &App, ui: &mut Ui, session: &SessionInfo, chosen: &mut Option<String>) {
     // Both badges need more room than a small window has.
     let narrow = ui.available_width() < 460.0;
-    kit::line(ui, theme::CONTROL, |ui| {
-        kit::icon(ui, icons::STACK, 18.0, Tone::Plain);
+    kit::controls(ui, |ui| {
+        kit::icon(ui, icons::STACK, theme::ICON_LIST, Tone::Plain);
         kit::right(ui, |ui| {
             if session.is_shown {
                 kit::badge(ui, icons::CHECK, "Shown", Tone::Good);
             } else {
                 let name = format!("Show the session {}", session.name);
-                let show = Button::new("Show").small().named(&name);
+                let show = Button::new("Show").named(&name);
                 if ui.add(show.blocked(app.must_stay())).clicked() {
                     *chosen = Some(session.id.clone());
                 }

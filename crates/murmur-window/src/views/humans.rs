@@ -54,21 +54,21 @@ pub fn show(app: &mut App, ui: &mut Ui, status: &Status) {
 
 fn one(app: &mut App, ui: &mut Ui, human: &HumanInfo, is_owner: bool) {
     let blocked = app.model.blocked();
-    kit::line(ui, theme::CONTROL, |ui| {
-        kit::icon(ui, icons::USER, 18.0, Tone::Plain);
+    kit::controls(ui, |ui| {
+        kit::icon(ui, icons::USER, theme::ICON_LIST, Tone::Plain);
         kit::right(ui, |ui| {
             if human.is_you {
                 let label = match human.name {
                     Some(_) => "Change your name",
                     None => "Choose your name",
                 };
-                let rename = Button::new(label).icon(icons::PENCIL_SIMPLE).small();
+                let rename = Button::new(label).icon(icons::PENCIL_SIMPLE);
                 if ui.add(rename.blocked(blocked)).clicked() {
                     app.overlay = Some(Overlay::Name(Name::new(human.name.as_ref())));
                 }
             } else if let Some(name) = human.name.as_ref().filter(|_| is_owner) {
                 let label = format!("Remove {name} from the session");
-                let remove = Button::new("Remove").icon(icons::TRASH).small();
+                let remove = Button::new("Remove").icon(icons::TRASH);
                 if ui.add(remove.named(&label).blocked(blocked)).clicked() {
                     app.overlay = Some(Overlay::Confirm(remove_human(name)));
                 }
@@ -85,11 +85,11 @@ fn one(app: &mut App, ui: &mut Ui, human: &HumanInfo, is_owner: bool) {
 
 fn open(app: &mut App, ui: &mut Ui, invitation: &InvitationInfo) {
     let whom = invited(invitation.human.as_ref());
-    kit::line(ui, theme::CONTROL, |ui| {
-        kit::icon(ui, icons::CLOCK, 18.0, Tone::Plain);
+    kit::controls(ui, |ui| {
+        kit::icon(ui, icons::CLOCK, theme::ICON_LIST, Tone::Plain);
         kit::right(ui, |ui| {
             let label = format!("Cancel the invitation for {whom}");
-            let cancel = Button::new("Cancel").small().named(&label);
+            let cancel = Button::new("Cancel").named(&label);
             if ui.add(cancel.blocked(app.model.blocked())).clicked() {
                 let human = invitation.human.clone();
                 app.act(

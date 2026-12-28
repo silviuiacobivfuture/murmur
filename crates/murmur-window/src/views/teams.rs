@@ -8,7 +8,7 @@ use crate::{
     action::Action,
     app::App,
     icons,
-    kit::{self, Button, icon_button},
+    kit::{self, Button, icon_button_if},
     look,
     overlays::{Overlay, confirm::Confirm, team::TeamEdit},
     people, text,
@@ -24,14 +24,18 @@ pub fn show(app: &mut App, ui: &mut Ui) {
         0 => String::new(),
         count => text::plural(count as u64, "team", "teams"),
     };
-    super::header(ui, "Teams", &about, |ui| {
-        let new = Button::new("New team")
-            .icon(icons::PLUS)
-            .primary()
-            .blocked(blocked);
-        if ui.add(new).clicked() {
-            app.overlay = Some(Overlay::Team(TeamEdit::new(None)));
-        }
+    ui.scope(|ui| {
+        // Its button ends where the cards do.
+        ui.set_max_width(ui.available_width().min(theme::WIDEST));
+        super::header(ui, "Teams", &about, |ui| {
+            let new = Button::new("New team")
+                .icon(icons::PLUS)
+                .primary()
+                .blocked(blocked);
+            if ui.add(new).clicked() {
+                app.overlay = Some(Overlay::Team(TeamEdit::new(None)));
+            }
+        });
     });
     if status.teams.is_empty() {
         kit::empty(
@@ -43,7 +47,7 @@ pub fn show(app: &mut App, ui: &mut Ui) {
         );
         return;
     }
-    kit::column(ui, "teams", 820.0, |ui| {
+    kit::column(ui, "teams", theme::WIDEST, |ui| {
         for team in &status.teams {
             ui.push_id(&team.name, |ui| {
                 kit::card(ui, |ui| card(app, ui, team, blocked));
@@ -56,21 +60,14 @@ pub fn show(app: &mut App, ui: &mut Ui) {
 fn card(app: &mut App, ui: &mut Ui, team: &TeamInfo, blocked: Option<&str>) {
     let recipient = Recipient::Team(team.name.clone());
     let area = ui.max_rect();
-    kit::line(ui, theme::CONTROL, |ui| {
-        kit::icon(ui, icons::USERS_THREE, 20.0, Tone::Plain);
+    // The name gets the first line for itself where there is little room.
+    let small = theme::is_small(ui);
+    kit::controls(ui, |ui| {
+        kit::icon(ui, icons::USERS_THREE, theme::ICON_CARD, Tone::Plain);
         kit::right(ui, |ui| {
-            let add = Button::new("Add agents")
-                .icon(icons::PLUS)
-                .small()
-                .blocked(blocked);
-            if ui.add(add).clicked() {
-                app.overlay = Some(Overlay::Team(TeamEdit::new(Some(team.name.clone()))));
-            }
-            if ui
-                .add(Button::new("Message").icon(icons::CHAT_TEXT).small())
-                .clicked()
-            {
-                app.open(recipient.clone());
+            if !small {
+                add(app, ui, team, blocked);
+                write(app, ui, &recipient);
             }
             ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
                 kit::heading(ui, &recipient.to_string());
@@ -81,10 +78,16 @@ fn card(app: &mut App, ui: &mut Ui, team: &TeamInfo, blocked: Option<&str>) {
             });
         });
     });
+    if small {
+        kit::controls(ui, |ui| {
+            write(app, ui, &recipient);
+            add(app, ui, team, blocked);
+        });
+    }
     for member in &team.members {
         kit::divider(ui);
         ui.horizontal(|ui| {
-            ui.set_height(40.0);
+            ui.set_height(theme::pressable(ui, 40.0));
             let state = app
                 .model
                 .agent(member)
@@ -93,7 +96,7 @@ fn card(app: &mut App, ui: &mut Ui, team: &TeamInfo, blocked: Option<&str>) {
                 Some(look) => (look.icon, look.word, look.tone),
                 None => (icons::WARNING, "Not enabled now", Tone::Warn),
             };
-            kit::icon(ui, glyph, 16.0, tone);
+            kit::icon(ui, glyph, theme::ICON_LIST, tone);
             let found = app.model.agent(member);
             let machine = found.map(|(machine, _)| machine);
             let theirs = machine.and_then(people::theirs);
@@ -103,11 +106,10 @@ fn card(app: &mut App, ui: &mut Ui, team: &TeamInfo, blocked: Option<&str>) {
             kit::right(ui, |ui| {
                 ui.push_id(member, |ui| {
                     let name = format!("Remove {member} from this team");
-                    ui.add_enabled_ui(blocked.is_none() && fixed.is_none(), |ui| {
-                        if icon_button(ui, icons::X, &name).clicked() {
-                            remove(app, team, member);
-                        }
-                    });
+                    let refused = blocked.or(fixed.as_deref());
+                    if icon_button_if(ui, icons::TRASH, &name, refused).clicked() {
+                        remove(app, team, member);
+                    }
                 });
                 kit::text(ui, word, theme::regular(theme::SMALL), Some(tone));
                 ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
@@ -124,6 +126,20 @@ fn card(app: &mut App, ui: &mut Ui, team: &TeamInfo, blocked: Option<&str>) {
     }
     let area = area.with_max_y(ui.min_rect().bottom());
     super::overview::drop_target(app, ui, area.expand(12.0), &recipient);
+}
+
+fn write(app: &mut App, ui: &mut Ui, team: &Recipient) {
+    let message = Button::new("Message").icon(icons::CHAT_TEXT);
+    if ui.add(message).clicked() {
+        app.open(team.clone());
+    }
+}
+
+fn add(app: &mut App, ui: &mut Ui, team: &TeamInfo, blocked: Option<&str>) {
+    let add = Button::new("Add agents").icon(icons::PLUS).blocked(blocked);
+    if ui.add(add).clicked() {
+        app.overlay = Some(Overlay::Team(TeamEdit::new(Some(team.name.clone()))));
+    }
 }
 
 fn remove(app: &mut App, team: &TeamInfo, agent: &Address) {

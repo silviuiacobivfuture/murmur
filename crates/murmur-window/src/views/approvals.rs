@@ -1,6 +1,6 @@
 //! Messages that wait for the Human's answer.
 
-use eframe::egui::{self, Align, Key, Label, Layout, RichText, ScrollArea, Ui};
+use eframe::egui::{Align, Key, Label, Layout, RichText, ScrollArea, Ui};
 use murmur_proto::{Item, MAX_HOPS, Message};
 
 use super::{
@@ -47,7 +47,7 @@ pub fn show(app: &mut App, ui: &mut Ui) {
         return;
     }
     let mut answer = None;
-    kit::column(ui, "approvals", 820.0, |ui| {
+    kit::column(ui, "approvals", theme::WIDEST, |ui| {
         questions::cards(app, ui, &status.questions);
         if items.is_empty() {
             return;
@@ -99,6 +99,20 @@ pub fn show(app: &mut App, ui: &mut Ui) {
     }
 }
 
+/// Who asks, and for whom, must be readable in full before it is allowed.
+fn party(ui: &mut Ui, name: &str, title: String, about: &str) {
+    kit::labelled(ui, name, |ui| {
+        ui.vertical(|ui| {
+            ui.spacing_mut().item_spacing.y = 2.0;
+            let title = RichText::new(title).font(theme::bold(theme::BODY));
+            ui.add(Label::new(title).wrap());
+            if !about.is_empty() {
+                kit::details(ui, about);
+            }
+        });
+    });
+}
+
 fn request(
     app: &App,
     ui: &mut Ui,
@@ -119,12 +133,17 @@ fn request(
             ),
             ("To", app.model.title(&to), Some(to.to_string())),
         ] {
+            if theme::is_small(ui) {
+                let mut about = address.unwrap_or_default();
+                if let (Some(team), "To") = (&message.team, name) {
+                    about += &format!(" through @{team}");
+                }
+                party(ui, name, title, about.trim());
+                continue;
+            }
             ui.horizontal(|ui| {
                 ui.set_height(20.0);
-                ui.allocate_ui(egui::vec2(36.0, 18.0), |ui| {
-                    ui.set_width(36.0);
-                    kit::faint(ui, name);
-                });
+                kit::label(ui, name);
                 kit::right(ui, |ui| {
                     if name == "From" {
                         kit::faint(ui, text::when(item.timestamp.millis, now))
@@ -142,7 +161,7 @@ fn request(
         }
         if message.hops >= MAX_HOPS {
             ui.horizontal_top(|ui| {
-                kit::icon(ui, icons::WARNING, 16.0, Tone::Warn);
+                kit::icon(ui, icons::WARNING, theme::ICON, Tone::Warn);
                 kit::note(
                     ui,
                     format!(
@@ -154,7 +173,7 @@ fn request(
             });
         }
         ui.add_space(4.0);
-        kit::well(ui, false).inner_margin(12).show(ui, |ui| {
+        kit::well(ui).inner_margin(12).show(ui, |ui| {
             ui.set_width(ui.available_width());
             // Inside another scrolling area, egui would offer it almost no height.
             let area = ScrollArea::vertical().max_height(300.0);
@@ -174,7 +193,7 @@ fn request(
         });
         for file in &message.attachments {
             ui.horizontal(|ui| {
-                kit::icon(ui, icons::PAPERCLIP, 15.0, Tone::Plain);
+                kit::icon(ui, icons::PAPERCLIP, theme::ICON, Tone::Plain);
                 kit::text(
                     ui,
                     look::attachment(file),
@@ -185,6 +204,12 @@ fn request(
             });
         }
         waiting::context(ui, item);
+        if theme::is_small(ui) {
+            // Above, the names take the whole width.
+            let time = item.timestamp.millis;
+            kit::faint(ui, format!("Asked {}", text::when(time, now)))
+                .on_hover_text(text::exact(time));
+        }
         ui.add_space(4.0);
         if let Some(allowed) = app.model.outbox.answer(item.id) {
             let word = if allowed { "Allowed" } else { "Denied" };
@@ -194,7 +219,7 @@ fn request(
                 None => format!("{word}. Waiting for the other machine to confirm"),
             };
             ui.horizontal_top(|ui| {
-                kit::icon(ui, icons::CLOCK, 16.0, Tone::Plain);
+                kit::icon(ui, icons::CLOCK, theme::ICON, Tone::Plain);
                 kit::note(ui, line);
             });
             return;
@@ -203,7 +228,7 @@ fn request(
         let blocked = app.model.blocked().or(waiting);
         let hint = "Add a note (optional): why not, or what to do instead";
         Field::new(("note", item.id), hint).show(ui, note);
-        kit::line(ui, theme::CONTROL, |ui| {
+        kit::controls(ui, |ui| {
             let allow = Button::new("Allow")
                 .icon(icons::CHECK)
                 .primary()

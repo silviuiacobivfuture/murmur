@@ -75,7 +75,7 @@ impl TeamEdit {
             (None, false) => format!("Create with {count}"),
         };
         let mut next = Next::Stay;
-        kit::line(ui, theme::CONTROL, |ui| {
+        kit::controls(ui, |ui| {
             kit::right(ui, |ui| {
                 let button = Button::new(&label)
                     .primary()
@@ -206,7 +206,7 @@ impl TeamEdit {
                 let name = format!("{title}, {about}");
                 let line = Row {
                     id: Id::unique(("candidate", &address)),
-                    height: 34.0,
+                    height: theme::pressable(ui, 34.0),
                     selected: place.is_some(),
                     bleed: 0.0,
                     name: &name,
@@ -216,7 +216,7 @@ impl TeamEdit {
                         Some(_) => (icons::CHECK_SQUARE, Tone::Accent),
                         None => (icons::SQUARE, Tone::Plain),
                     };
-                    kit::icon(ui, glyph, 18.0, tone);
+                    kit::icon(ui, glyph, theme::ICON_LIST, tone);
                     kit::text(ui, title, theme::medium(theme::BODY), None);
                     kit::faint(ui, about);
                 });

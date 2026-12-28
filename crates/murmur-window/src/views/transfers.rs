@@ -29,7 +29,7 @@ pub fn show(app: &mut App, ui: &mut Ui) {
         return;
     }
     let app = &*app;
-    kit::column(ui, "transfers", 900.0, |ui| {
+    kit::column(ui, "transfers", theme::WIDEST, |ui| {
         for (title, group) in [("In progress", active), ("Finished", over)] {
             if group.is_empty() {
                 continue;
@@ -68,7 +68,7 @@ fn line(app: &App, ui: &mut Ui, transfer: &Transfer) {
     let share = transfer.done as f64 / transfer.total.max(1) as f64;
     let finished = is_over(transfer) && !transfer.failed;
     ui.horizontal(|ui| {
-        kit::icon(ui, arrow, 18.0, Tone::Plain);
+        kit::icon(ui, arrow, theme::ICON_LIST, Tone::Plain);
         if let Some(hash) = transfer.picture.filter(|_| finished) {
             app.loaded
                 .picture(ui, &hash, &transfer.name, Vec2::splat(36.0));

@@ -1,7 +1,7 @@
 //! The question whether a message may be delivered. It is on every page, since
 //! agents stand still until it is answered.
 
-use eframe::egui::{Align, CornerRadius, Frame, Label, Layout, Margin, RichText, Ui, vec2};
+use eframe::egui::{Align, CornerRadius, Frame, Label, Layout, Margin, RichText, Ui};
 use murmur_proto::{Event, Item, Message, Request, Status};
 
 use crate::{
@@ -46,11 +46,7 @@ pub fn reason(ui: &mut Ui, name: &str, said: &str) {
     if said.trim().is_empty() {
         return;
     }
-    ui.horizontal_top(|ui| {
-        ui.allocate_ui(vec2(36.0, 18.0), |ui| {
-            ui.set_width(36.0);
-            kit::faint(ui, name);
-        });
+    kit::labelled(ui, name, |ui| {
         kit::note(ui, said.trim());
     });
 }
@@ -107,7 +103,7 @@ pub fn bar(app: &mut App, ui: &mut Ui) {
             };
             kit::note(ui, said);
             context(ui, item);
-            kit::line(ui, theme::CONTROL, |ui| {
+            kit::controls(ui, |ui| {
                 kit::right(ui, |ui| {
                     let all = match more {
                         0 => "Details".into(),
@@ -118,7 +114,10 @@ pub fn bar(app: &mut App, ui: &mut Ui) {
                     }
                     ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
                         answer = buttons(app, ui);
-                        kit::faint(ui, "Not delivered until you answer");
+                        // The question says it already.
+                        if !theme::is_small(ui) {
+                            kit::faint(ui, "Not delivered until you answer");
+                        }
                     });
                 });
             });
@@ -132,7 +131,7 @@ pub fn bar(app: &mut App, ui: &mut Ui) {
 /// Wraps, because it holds the names that the answer depends on.
 fn title(ui: &mut Ui, text: String) {
     ui.horizontal_top(|ui| {
-        kit::icon(ui, icons::BELL_RINGING, 18.0, Tone::Warn);
+        kit::icon(ui, icons::BELL_RINGING, theme::ICON_LIST, Tone::Warn);
         let text = RichText::new(text).font(theme::bold(theme::BODY));
         ui.add(Label::new(text).wrap());
     });

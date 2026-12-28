@@ -16,7 +16,7 @@ use crate::{
 pub fn show(app: &mut App, ui: &mut Ui, status: &Status) {
     let blocked = app.model.blocked();
     let on = status.web.is_some();
-    kit::line(ui, theme::CONTROL, |ui| {
+    kit::controls(ui, |ui| {
         kit::right(ui, |ui| {
             let busy = app.is_pending(|action| matches!(action, Action::Web(_)));
             let blocked = blocked.or(busy.then_some("Already changing"));
@@ -41,7 +41,7 @@ pub fn show(app: &mut App, ui: &mut Ui, status: &Status) {
         kit::note(ui, visit(status));
     }
     kit::divider(ui);
-    kit::line(ui, theme::CONTROL, |ui| {
+    kit::controls(ui, |ui| {
         kit::right(ui, |ui| {
             let off = (!on).then_some("Turn on the web page first");
             let pair = Button::new("Pair a phone")
@@ -60,14 +60,11 @@ pub fn show(app: &mut App, ui: &mut Ui, status: &Status) {
         });
     });
     for phone in &status.phones {
-        kit::line(ui, 28.0, |ui| {
-            kit::icon(ui, icons::DEVICE_MOBILE, 17.0, Tone::Plain);
+        kit::controls(ui, |ui| {
+            kit::icon(ui, icons::DEVICE_MOBILE, theme::ICON_LIST, Tone::Plain);
             kit::right(ui, |ui| {
                 ui.push_id(phone, |ui| {
-                    let remove = Button::new("Remove")
-                        .icon(icons::TRASH)
-                        .small()
-                        .blocked(blocked);
+                    let remove = Button::new("Remove").icon(icons::TRASH).blocked(blocked);
                     if ui.add(remove).clicked() {
                         app.overlay = Some(Overlay::Confirm(Confirm::act(
                             format!("Remove the device {phone}?"),

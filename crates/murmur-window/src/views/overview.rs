@@ -2,8 +2,8 @@
 
 use std::sync::Arc;
 
-use eframe::egui::{Align, Id, Layout, Rect, Ui, UiBuilder, Vec2};
-use murmur_core::Recipient;
+use eframe::egui::{Align, Id, Label, Layout, Rect, RichText, Ui, UiBuilder, Vec2};
+use murmur_core::{Address, Recipient};
 use murmur_proto::{AgentInfo, AgentStatus, MachineInfo, Status};
 
 use super::{fleet, joining};
@@ -14,7 +14,7 @@ use crate::{
     look, model, names,
     overlays::{Overlay, finder::Finder, rename::Rename},
     people, text,
-    theme::{self, Palette, Tone},
+    theme::{self, Actor, Palette, Tone},
 };
 
 const COLUMN: f32 = 400.0;
@@ -39,15 +39,7 @@ pub fn show(app: &mut App, ui: &mut Ui) {
         text::plural(agents.len() as u64, "agent", "agents"),
         text::plural(status.machines.len() as u64, "machine", "machines"),
     );
-    super::header(ui, "Overview", &about, |ui| {
-        let write = Button::new("New message")
-            .icon(icons::PLUS)
-            .primary()
-            .tip("Ctrl+N");
-        if ui.add(write).clicked() {
-            app.overlay = Some(Overlay::Finder(Finder::write()));
-        }
-    });
+    super::header(ui, "Overview", &about, |ui| new_message(app, ui, false));
     kit::column(ui, "overview", f32::INFINITY, |ui| {
         super::pasting::show(app, ui);
         machines(app, ui, &status);
@@ -55,6 +47,18 @@ pub fn show(app: &mut App, ui: &mut Ui) {
             kit::note(ui, ALONE);
         }
     });
+}
+
+/// The button is the same wherever a message can be started.
+pub fn new_message(app: &mut App, ui: &mut Ui, icon_only: bool) {
+    let write = Button::new("New message").icon(icons::PLUS).primary();
+    let write = match icon_only {
+        true => write.icon_only().tip("New message (Ctrl+N)"),
+        false => write.tip("Ctrl+N"),
+    };
+    if ui.add(write).clicked() {
+        app.overlay = Some(Overlay::Finder(Finder::write()));
+    }
 }
 
 /// Fills the columns evenly: each card goes to the shortest one.
@@ -91,17 +95,17 @@ fn machines(app: &mut App, ui: &mut Ui, status: &Arc<Status>) {
 
 fn card(app: &mut App, ui: &mut Ui, machine: &MachineInfo) {
     ui.spacing_mut().item_spacing.y = 4.0;
-    kit::line(ui, theme::CONTROL, |ui| {
+    kit::controls(ui, |ui| {
         let glyph = if machine.is_this {
             icons::DESKTOP
         } else {
             icons::LAPTOP
         };
-        kit::icon(ui, glyph, 20.0, Tone::Plain);
+        kit::icon(ui, glyph, theme::ICON_CARD, Tone::Plain);
         kit::right(ui, |ui| {
             match machine.online {
                 true => kit::badge(ui, icons::CHECK_CIRCLE, "Online", Tone::Good),
-                false => kit::badge(ui, icons::WIFI_SLASH, "Offline", Tone::Bad),
+                false => kit::badge(ui, icons::WIFI_SLASH, "Offline", Tone::Plain),
             };
             people::badge(ui, machine);
             if !machine.is_foreign
@@ -146,6 +150,20 @@ fn facts(machine: &MachineInfo) -> String {
     facts.join(" · ")
 }
 
+/// Where an agent works and which teams it is in.
+pub fn place_of(app: &App, address: &Address, agent: &AgentInfo) -> Vec<String> {
+    let mut place = Vec::new();
+    if !agent.folder.is_empty() {
+        place.push(format!("Folder: {}", text::one_line(&agent.folder, 200)));
+    }
+    let teams = app.model.teams_of(address);
+    if !teams.is_empty() {
+        let teams: Vec<_> = teams.iter().map(|team| format!("@{team}")).collect();
+        place.push(format!("Teams: {}", teams.join(", ")));
+    }
+    place
+}
+
 fn agent_row(app: &mut App, ui: &mut Ui, machine: &MachineInfo, agent: &AgentInfo) {
     let address = names::address(machine, agent);
     let title = model::title(agent);
@@ -170,7 +188,7 @@ fn agent_row(app: &mut App, ui: &mut Ui, machine: &MachineInfo, agent: &AgentInf
         activity => activity,
     };
     let contents = |ui: &mut Ui| {
-        kit::icon(ui, state.icon, 18.0, state.tone).on_hover_text(state.word);
+        kit::icon(ui, state.icon, theme::ICON_LIST, state.tone).on_hover_text(state.word);
         kit::right(ui, |ui| {
             let about = format!(
                 "{} {}",
@@ -179,8 +197,7 @@ fn agent_row(app: &mut App, ui: &mut Ui, machine: &MachineInfo, agent: &AgentInf
             );
             kit::badge(ui, policy.icon, policy.word, policy.tone).on_hover_text(about);
             if app.model.is_orchestrator(&address) {
-                kit::badge(ui, icons::CROWN, "Orchestrator", Tone::Accent)
-                    .on_hover_text(look::ORCHESTRATOR);
+                fleet::orchestrator_badge(ui);
             }
             ui.with_layout(Layout::top_down(Align::Min), |ui| {
                 ui.spacing_mut().item_spacing.y = 1.0;
@@ -195,28 +212,24 @@ fn agent_row(app: &mut App, ui: &mut Ui, machine: &MachineInfo, agent: &AgentInf
                 });
                 if let Some(running) = &running {
                     let running = format!("Subagents: {running}");
-                    let small = theme::regular(theme::SMALL);
-                    kit::text(ui, running, small, Some(Tone::Accent));
+                    let running = RichText::new(running).font(theme::regular(theme::SMALL));
+                    let color = Palette::of(ui).actor(Actor::Subagent);
+                    ui.add(Label::new(running.color(color)).truncate());
                 }
             });
         });
     };
     let response = row(ui, &line, contents);
     drop_target(app, ui, response.rect, &Recipient::Agent(address.clone()));
-    let teams = app.model.teams_of(&address);
-    let teams: Vec<_> = teams.iter().map(|team| format!("@{team}")).collect();
+    let place = place_of(app, &address, agent);
     let hint = |ui: &mut Ui| {
         ui.set_max_width(400.0);
         kit::note(ui, activity);
-        kit::faint(
-            ui,
-            format!("Folder: {}", text::one_line(&agent.folder, 200)),
-        );
         for one in fleet::subagent_list(machine, agent) {
             kit::faint(ui, format!("Subagent: {one}"));
         }
-        if !teams.is_empty() {
-            kit::faint(ui, format!("Teams: {}", teams.join(", ")));
+        for line in place {
+            kit::faint(ui, line);
         }
         kit::faint(ui, "Press Enter or click to write to it");
     };

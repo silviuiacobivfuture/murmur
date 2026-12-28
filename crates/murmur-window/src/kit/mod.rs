@@ -2,17 +2,21 @@
 
 mod button;
 mod field;
+mod menu;
 mod row;
 
 use eframe::egui::{
-    self, Align, CornerRadius, FontId, Frame, Label, Layout, Margin, Response, RichText,
+    self, Align, Color32, CornerRadius, FontId, Frame, Label, Layout, Margin, Response, RichText,
     ScrollArea, Stroke, StrokeKind, Ui, Vec2,
 };
 
-use crate::theme::{self, Palette, RADIUS, Tone};
+use crate::theme::{self, Actor, Palette, RADIUS, Tone};
 
-pub use button::{Button, icon_button};
+pub use button::{Button, icon_button, icon_button_if};
+#[cfg(test)]
+pub(crate) use button::{HOVERED, PRESSED};
 pub use field::{Field, segmented};
+pub use menu::{choice, menu};
 pub use row::{Row, row};
 
 pub fn text(ui: &mut Ui, text: impl Into<String>, font: FontId, tone: Option<Tone>) -> Response {
@@ -34,6 +38,35 @@ pub fn faint(ui: &mut Ui, text: impl Into<String>) -> Response {
     )
 }
 
+/// Secondary text that may take several lines.
+pub fn details(ui: &mut Ui, text: impl Into<String>) -> Response {
+    let color = Palette::of(ui).faint;
+    let text = RichText::new(text).font(theme::regular(theme::SMALL));
+    ui.add(Label::new(text.color(color)).wrap())
+}
+
+/// A short word in a column of its own, before what it is about.
+pub fn label(ui: &mut Ui, name: &str) {
+    ui.allocate_ui(Vec2::new(theme::LABEL, 18.0), |ui| {
+        ui.set_width(theme::LABEL);
+        faint(ui, name);
+    });
+}
+
+/// The same with an explanation beside it, both on one baseline.
+pub fn labelled(ui: &mut Ui, name: &str, about: impl FnOnce(&mut Ui)) {
+    ui.horizontal_top(|ui| {
+        let down = Layout::top_down(Align::Min);
+        ui.allocate_ui_with_layout(Vec2::new(theme::LABEL, 18.0), down, |ui| {
+            ui.set_width(theme::LABEL);
+            // What its larger neighbour has above the baseline more than it.
+            ui.add_space((theme::BODY - theme::SMALL).floor());
+            faint(ui, name);
+        });
+        about(ui);
+    });
+}
+
 /// An explanation that may take several lines.
 pub fn note(ui: &mut Ui, text: impl Into<String>) -> Response {
     let color = Palette::of(ui).soft;
@@ -52,7 +85,10 @@ pub fn heading(ui: &mut Ui, title: &str) -> Response {
 }
 
 pub fn icon(ui: &mut Ui, glyph: &str, size: f32, tone: Tone) -> Response {
-    let color = Palette::of(ui).tone(tone);
+    icon_in(ui, glyph, size, Palette::of(ui).tone(tone))
+}
+
+pub fn icon_in(ui: &mut Ui, glyph: &str, size: f32, color: Color32) -> Response {
     let (rect, response) = ui.allocate_exact_size(Vec2::splat(size), egui::Sense::hover());
     ui.painter().text(
         rect.center(),
@@ -67,19 +103,30 @@ pub fn icon(ui: &mut Ui, glyph: &str, size: f32, tone: Tone) -> Response {
 /// An icon and a word, so that a state never depends on its colour.
 pub fn badge(ui: &mut Ui, glyph: &str, word: &str, tone: Tone) -> Response {
     let p = Palette::of(ui);
-    let color = p.tone(tone);
+    badge_in(ui, glyph, word, p.tone(tone), p.wash(tone))
+}
+
+/// Says whose something is, in the colour of other Humans.
+pub fn guest_badge(ui: &mut Ui, name: &str) -> Response {
+    let p = Palette::of(ui);
+    let color = p.actor(Actor::Guest);
+    badge_in(ui, crate::icons::USER, name, color, p.tint(color))
+}
+
+fn badge_in(ui: &mut Ui, glyph: &str, word: &str, color: Color32, fill: Color32) -> Response {
     let painter = ui.painter();
-    let icon = painter.layout_no_wrap(glyph.into(), theme::icon(14.0), color);
+    let icon = painter.layout_no_wrap(glyph.into(), theme::icon(theme::ICON_SMALL), color);
     let word = painter.layout_no_wrap(word.into(), theme::medium(theme::SMALL), color);
-    let size = Vec2::new(icon.size().x + word.size().x + 5.0 + 14.0, 22.0);
+    let gap = if word.is_empty() { 0.0 } else { 5.0 };
+    let size = Vec2::new(icon.size().x + word.size().x + gap + 14.0, 22.0);
     let (rect, response) = ui.allocate_exact_size(size, egui::Sense::hover());
     let name = word.text().to_owned();
     response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, &name));
     let painter = ui.painter();
-    painter.rect_filled(rect, CornerRadius::same(6), p.wash(tone));
+    painter.rect_filled(rect, CornerRadius::same(6), fill);
     let middle = |height: f32| rect.center().y - height / 2.0;
     let left = rect.left() + 7.0;
-    let word_left = left + icon.size().x + 5.0;
+    let word_left = left + icon.size().x + gap;
     painter.galley(egui::pos2(left, middle(icon.size().y)), icon, color);
     painter.galley(egui::pos2(word_left, middle(word.size().y)), word, color);
     response
@@ -174,6 +221,18 @@ pub fn line<R>(ui: &mut Ui, height: f32, contents: impl FnOnce(&mut Ui) -> R) ->
     .inner
 }
 
+/// A line of buttons and fields.
+pub fn controls<R>(ui: &mut Ui, contents: impl FnOnce(&mut Ui) -> R) -> R {
+    let height = theme::control(ui);
+    line(ui, height, contents)
+}
+
+/// A line of small buttons.
+pub fn small_controls<R>(ui: &mut Ui, contents: impl FnOnce(&mut Ui) -> R) -> R {
+    let height = theme::pressable(ui, 28.0);
+    line(ui, height, contents)
+}
+
 /// Places contents at the right end of the current line, first item outermost.
 pub fn right<R>(ui: &mut Ui, contents: impl FnOnce(&mut Ui) -> R) -> R {
     ui.with_layout(Layout::right_to_left(Align::Center), contents)
@@ -195,14 +254,24 @@ pub fn progress(ui: &mut Ui, share: f32, tone: Tone) {
         .rect_filled(filled, CornerRadius::same(3), p.tone(tone));
 }
 
-/// A frame for text fields and other wells.
-pub fn well(ui: &Ui, focused: bool) -> Frame {
+/// A frame around something to read.
+pub fn well(ui: &Ui) -> Frame {
+    framed(ui, Stroke::new(1.0, Palette::of(ui).line))
+}
+
+/// A frame around something to write in.
+pub fn entry(ui: &Ui, focused: bool) -> Frame {
     let p = Palette::of(ui);
     let stroke = if focused {
         Stroke::new(2.0, p.accent)
     } else {
-        Stroke::new(1.0, p.line)
+        Stroke::new(1.0, p.border)
     };
+    framed(ui, stroke)
+}
+
+fn framed(ui: &Ui, stroke: Stroke) -> Frame {
+    let p = Palette::of(ui);
     Frame::new()
         .fill(p.page)
         .stroke(stroke)

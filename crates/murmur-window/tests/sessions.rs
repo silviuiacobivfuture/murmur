@@ -4,7 +4,7 @@
 
 mod support;
 
-use eframe::egui::Key;
+use eframe::egui::{Key, accesskit::Role};
 use egui_kittest::kittest::Queryable;
 use murmur_proto::{Request, Sender};
 use support::{
@@ -18,10 +18,9 @@ const TALL: (f32, f32) = (1120.0, 3600.0);
 
 fn choose(stage: &mut Stage, menu: &str, name: &str) {
     stage.click(menu);
-    // The list in the settings has the names as well, without a mark before.
-    let item = format!("  {name}");
-    let item = stage.window.get_by_label_contains(&item);
-    item.click();
+    // The list in the settings has the names as well.
+    let role = Role::MenuItemRadio;
+    stage.window.get_by_role_and_label(role, name).click();
     stage.settle();
 }
 

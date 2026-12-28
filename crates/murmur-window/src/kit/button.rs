@@ -1,9 +1,14 @@
 use eframe::egui::{
     self, Color32, CornerRadius, Response, Role, Sense, Stroke, StrokeKind, Ui, Vec2, Widget,
     WidgetInfo,
+    text::{LayoutJob, TextWrapping},
 };
 
-use crate::theme::{self, CONTROL, Palette, RADIUS};
+use crate::theme::{self, Palette, RADIUS};
+
+/// How much of the text's colour is mixed in.
+pub(crate) const HOVERED: f32 = 0.08;
+pub(crate) const PRESSED: f32 = 0.16;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Look {
@@ -25,7 +30,7 @@ pub struct Button<'a> {
     /// Why it cannot be used now.
     blocked: Option<&'a str>,
     icon_only: bool,
-    height: f32,
+    small: bool,
 }
 
 impl<'a> Button<'a> {
@@ -38,7 +43,7 @@ impl<'a> Button<'a> {
             tip: None,
             blocked: None,
             icon_only: false,
-            height: CONTROL,
+            small: false,
         }
     }
 
@@ -65,7 +70,13 @@ impl<'a> Button<'a> {
     }
 
     pub fn small(mut self) -> Self {
-        self.height = 26.0;
+        self.small = true;
+        self
+    }
+
+    /// Shows only the icon. The word stays as its name and tooltip.
+    pub fn icon_only(mut self) -> Self {
+        self.icon_only = true;
         self
     }
 
@@ -87,69 +98,80 @@ impl<'a> Button<'a> {
 
 /// A button without a visible word. The name is shown as a tooltip.
 pub fn icon_button(ui: &mut Ui, glyph: &str, name: &str) -> Response {
-    let mut button = Button::new(name).icon(glyph).bare().tip(name);
-    button.icon_only = true;
-    ui.add(button)
+    icon_button_if(ui, glyph, name, None)
+}
+
+/// The same, with the reason if it cannot be used now.
+pub fn icon_button_if(ui: &mut Ui, glyph: &str, name: &str, blocked: Option<&str>) -> Response {
+    let button = Button::new(name).icon(glyph).bare().tip(name);
+    ui.add(button.icon_only().blocked(blocked))
 }
 
 impl Widget for Button<'_> {
     fn ui(self, ui: &mut Ui) -> Response {
         let p = Palette::of(ui);
         let enabled = self.blocked.is_none() && ui.is_enabled();
-        let small = self.height < CONTROL;
+        let small = self.small;
+        let height = theme::pressable(ui, if small { 26.0 } else { theme::CONTROL });
         let font = theme::medium(if small { theme::SMALL } else { theme::BODY });
-        let size = if small { 15.0 } else { 16.0 };
         // Colours are set when painting, once it is known whether it is hovered.
         let unset = Color32::PLACEHOLDER;
         let glyph = self.glyph.map(|glyph| {
             ui.painter()
-                .layout_no_wrap(glyph.into(), theme::icon(size), unset)
+                .layout_no_wrap(glyph.into(), theme::icon(theme::ICON), unset)
         });
-        let label =
-            (!self.icon_only).then(|| ui.painter().layout_no_wrap(self.label.into(), font, unset));
-
-        let gap = if glyph.is_some() && label.is_some() {
+        let gap = if glyph.is_some() && !self.icon_only {
             7.0
         } else {
             0.0
         };
-        let content = glyph.as_ref().map_or(0.0, |galley| galley.size().x)
-            + gap
-            + label.as_ref().map_or(0.0, |galley| galley.size().x);
         let padding = match (self.icon_only, small) {
             (true, _) => 8.0,
             (false, true) => 9.0,
             (false, false) => 13.0,
         };
-        let width = (content + 2.0 * padding).max(self.height);
+        // It ends where its place does, however long the word is.
+        let taken = glyph.as_ref().map_or(0.0, |galley| galley.size().x) + gap + 2.0 * padding;
+        let label = (!self.icon_only).then(|| {
+            let mut job = LayoutJob::simple_singleline(self.label.into(), font, unset);
+            job.wrap = TextWrapping::truncate_at_width(ui.max_rect().width() - taken);
+            ui.painter().layout_job(job)
+        });
+        let content = glyph.as_ref().map_or(0.0, |galley| galley.size().x)
+            + gap
+            + label.as_ref().map_or(0.0, |galley| galley.size().x);
+        let width = (content + 2.0 * padding).max(height);
         let sense = if enabled {
             Sense::click()
         } else {
             Sense::hover()
         };
-        let (rect, response) = ui.allocate_exact_size(Vec2::new(width, self.height), sense);
+        let (rect, response) = ui.allocate_exact_size(Vec2::new(width, height), sense);
         let name = self.name.unwrap_or(self.label);
         response.widget_info(|| WidgetInfo::labeled(Role::Button, enabled, name));
 
         let hovered = enabled && response.hovered();
         let pressed = enabled && response.is_pointer_button_down_on();
-        let (mut fill, line, mut color) = match self.look {
+        let (mut fill, mut line, mut color) = match self.look {
             Look::Primary => (p.accent, Color32::TRANSPARENT, p.on_accent),
-            Look::Danger => (p.wash(theme::Tone::Bad), Color32::TRANSPARENT, p.bad),
-            Look::Plain => (p.raised, p.line, p.text),
+            // Its edge shows it on a notice, where the fill alone would vanish.
+            Look::Danger => (p.wash(theme::Tone::Bad), p.bad, p.bad),
+            Look::Plain => (p.raised, p.border, p.text),
             Look::Bare => (Color32::TRANSPARENT, Color32::TRANSPARENT, p.soft),
         };
         if !enabled {
-            fill = if self.look == Look::Bare {
-                fill
-            } else {
-                p.raised
-            };
+            if self.look != Look::Bare {
+                (fill, line) = (p.raised, p.line);
+            }
             color = p.faint;
         } else if hovered || pressed {
-            fill = match self.look {
-                Look::Bare => p.raised,
-                _ => fill.lerp_to_gamma(p.text, if pressed { 0.16 } else { 0.08 }),
+            if self.look == Look::Danger {
+                (fill, color) = (p.bad, p.on_accent);
+            }
+            fill = match (self.look, pressed) {
+                (Look::Bare, _) => p.raised,
+                (Look::Danger, false) => fill,
+                _ => fill.lerp_to_gamma(p.text, if pressed { PRESSED } else { HOVERED }),
             };
         }
         let radius = CornerRadius::same(RADIUS);

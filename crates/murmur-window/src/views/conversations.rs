@@ -16,7 +16,6 @@ use crate::{
     kit::{self, Button, Field, Row, icon_button, row},
     look,
     names::Renames,
-    overlays::{Overlay, finder::Finder},
     people, text,
     theme::{self, Tone},
 };
@@ -131,12 +130,12 @@ pub fn show(app: &mut App, ui: &mut Ui) {
                 right: 14,
                 ..egui::Margin::ZERO
             }))
-            .show(ui, |ui| list(app, ui));
+            .show(ui, |ui| list(app, ui, true));
     }
     match app.talk.selected.clone() {
         Some(with) => conversation(app, ui, &with, !split),
         None if split => nothing(app, ui),
-        None => list(app, ui),
+        None => list(app, ui, false),
     }
 }
 
@@ -188,13 +187,11 @@ fn listed(app: &App) -> Vec<Recipient> {
     all
 }
 
-fn list(app: &mut App, ui: &mut Ui) {
-    ui.horizontal(|ui| {
-        ui.set_height(theme::CONTROL);
+fn list(app: &mut App, ui: &mut Ui, split: bool) {
+    kit::controls(ui, |ui| {
         kit::right(ui, |ui| {
-            if icon_button(ui, icons::PLUS, "New message (Ctrl+N)").clicked() {
-                app.overlay = Some(Overlay::Finder(Finder::write()));
-            }
+            // Beside the messages there is no room for the word.
+            super::overview::new_message(app, ui, split);
             ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
                 kit::text(ui, "Conversations", theme::bold(theme::TITLE), None);
             });
@@ -268,7 +265,7 @@ fn item(app: &App, ui: &mut Ui, with: &Recipient) -> bool {
     };
     row(ui, &line, |ui| {
         let (glyph, tone) = glyph(app, with);
-        kit::icon(ui, glyph, 17.0, tone);
+        kit::icon(ui, glyph, theme::ICON_LIST, tone);
         ui.with_layout(Layout::top_down(Align::Min), |ui| {
             ui.spacing_mut().item_spacing.y = 1.0;
             ui.add_space(6.0);
@@ -304,8 +301,7 @@ fn glyph(app: &App, with: &Recipient) -> (&'static str, Tone) {
 }
 
 fn conversation(app: &mut App, ui: &mut Ui, with: &Recipient, alone: bool) {
-    ui.horizontal(|ui| {
-        ui.set_height(theme::CONTROL);
+    kit::controls(ui, |ui| {
         if alone && icon_button(ui, icons::ARROW_LEFT, "All conversations").clicked() {
             app.talk.selected = None;
         }
@@ -314,13 +310,15 @@ fn conversation(app: &mut App, ui: &mut Ui, with: &Recipient, alone: bool) {
             ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
                 let title = app.model.title_of(with);
                 let address = with.to_string();
-                kit::text(ui, &title, theme::bold(16.0), None).on_hover_text(&title);
-                if title != address {
+                kit::text(ui, &title, theme::bold(theme::TITLE), None).on_hover_text(&title);
+                // Where the list is hidden, it is in the line below.
+                if title != address && !alone {
                     kit::text(ui, address, theme::regular(theme::SMALL), Some(Tone::Plain));
                 }
             });
         });
     });
+    whereabouts(app, ui, with, alone);
     Panel::bottom("composer")
         .resizable(false)
         .show_separator_line(false)
@@ -331,6 +329,25 @@ fn conversation(app: &mut App, ui: &mut Ui, with: &Recipient, alone: bool) {
         }))
         .show(ui, |ui| composer::show(app, ui, with));
     messages::show(app, ui, with);
+}
+
+/// What a tooltip in the overview says, for those who have no mouse.
+fn whereabouts(app: &App, ui: &mut Ui, with: &Recipient, alone: bool) {
+    let Recipient::Agent(address) = with else {
+        return;
+    };
+    let mut about = Vec::new();
+    if alone && app.model.title_of(with) != with.to_string() {
+        about.push(with.to_string());
+    }
+    if let Some((machine, agent)) = app.model.agent(address) {
+        about.extend(super::overview::place_of(app, address, agent));
+        let running = super::fleet::subagents(machine, agent);
+        about.extend(running.map(|running| format!("Subagents: {running}")));
+    }
+    if !about.is_empty() {
+        kit::details(ui, about.join(" · "));
+    }
 }
 
 /// Who is on the other side right now.
@@ -350,7 +367,7 @@ fn about(app: &mut App, ui: &mut Ui, with: &Recipient) {
             let members = teams.filter(|t| t.name == *name).map(|t| t.members.len());
             let label = text::plural(members.sum::<usize>() as u64, "agent", "agents");
             if ui
-                .add(Button::new(&label).icon(icons::USERS_THREE).small())
+                .add(Button::new(&label).icon(icons::USERS_THREE))
                 .clicked()
             {
                 app.view = crate::app::View::Teams;

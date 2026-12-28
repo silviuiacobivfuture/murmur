@@ -2,7 +2,7 @@
 
 use eframe::egui::{
     self, Align, CentralPanel, CornerRadius, Frame, Id, Key, Layout, Margin, Modifiers, Panel,
-    ScrollArea, Ui, Vec2,
+    ScrollArea, Ui,
 };
 
 use crate::{
@@ -24,7 +24,7 @@ pub fn show(app: &mut App, ui: &mut Ui) {
     let p = Palette::of(ui);
     let narrow = ui.available_width() < NARROW;
     Panel::bottom("status")
-        .exact_size(30.0)
+        .exact_size(theme::status(ui.ctx()))
         .show_separator_line(false)
         .frame(
             Frame::new()
@@ -36,11 +36,10 @@ pub fn show(app: &mut App, ui: &mut Ui) {
         .resizable(false)
         .show_separator_line(false)
         .exact_size(if narrow { 56.0 } else { 196.0 })
-        .frame(
-            Frame::new()
-                .fill(p.side)
-                .inner_margin(Margin::symmetric(8, 12)),
-        )
+        .frame(Frame::new().fill(p.side).inner_margin(Margin::symmetric(
+            if theme::is_small(ui) { 6 } else { 8 },
+            12,
+        )))
         .show(ui, |ui| navigation::show(app, ui, narrow));
     CentralPanel::default()
         .frame(Frame::new().fill(p.page).inner_margin(Margin {
@@ -102,8 +101,8 @@ fn problem(
         .show(ui, |ui| {
             ui.set_width(ui.available_width());
             ui.spacing_mut().item_spacing.y = 4.0;
-            kit::line(ui, 28.0, |ui| {
-                kit::icon(ui, icons::WARNING_CIRCLE, 18.0, Tone::Bad);
+            kit::small_controls(ui, |ui| {
+                kit::icon(ui, icons::WARNING_CIRCLE, theme::ICON_LIST, Tone::Bad);
                 kit::right(ui, |ui| {
                     if let Some(name) = button {
                         pressed = ui.add(Button::new(name).small()).clicked();
@@ -133,11 +132,7 @@ fn problem(
                         ("Fix", failure.fix.clone()),
                     ];
                     for (name, detail) in details {
-                        ui.horizontal_top(|ui| {
-                            ui.allocate_ui(Vec2::new(32.0, 16.0), |ui| {
-                                ui.set_width(32.0);
-                                kit::faint(ui, name);
-                            });
+                        kit::labelled(ui, name, |ui| {
                             let detail = egui::RichText::new(clean(&detail)).color(p.text);
                             ui.add(egui::Label::new(detail).wrap().selectable(true));
                         });
@@ -154,12 +149,12 @@ fn clean(value: &str) -> String {
 /// One quiet line with the last result and anything still going on.
 fn status_line(app: &mut App, ui: &mut Ui) {
     ui.horizontal_centered(|ui| {
-        ui.set_height(30.0);
+        ui.set_height(theme::status(ui.ctx()));
         if !app.pending.is_empty() {
-            kit::icon(ui, icons::HOURGLASS, 14.0, Tone::Plain);
+            kit::icon(ui, icons::HOURGLASS, theme::ICON_SMALL, Tone::Plain);
             kit::faint(ui, "Working on it");
         } else if let Some(done) = &app.notices.done {
-            kit::icon(ui, icons::CHECK, 14.0, Tone::Good);
+            kit::icon(ui, icons::CHECK, theme::ICON_SMALL, Tone::Good);
             let path = done.path.clone();
             let line = format!("{} · {}", done.text, text::when(done.at, text::now()));
             if let Some(path) = path {

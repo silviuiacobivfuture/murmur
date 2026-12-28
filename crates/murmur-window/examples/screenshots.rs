@@ -5,6 +5,8 @@
 
 #[path = "../tests/support/mod.rs"]
 mod support;
+#[path = "shots/widths.rs"]
+mod widths;
 
 use std::{path::PathBuf, time::Duration};
 
@@ -40,9 +42,10 @@ fn main() {
     );
     std::fs::create_dir_all(&folder).unwrap();
     let shots = Shots(folder);
+    widths::all(&shots);
     views(&shots);
     pictures(&shots);
-    steering(&shots);
+    widths::steering(&shots);
     nets(&shots);
     sessions(&shots);
     joining(&shots);
@@ -50,6 +53,11 @@ fn main() {
     states(&shots);
     small(&shots);
     light(&shots);
+}
+
+fn choose(stage: &mut Stage, name: &str) {
+    let role = egui::accesskit::Role::MenuItemRadio;
+    stage.window.get_by_role_and_label(role, name).click();
 }
 
 /// Before any agent has joined.
@@ -80,7 +88,7 @@ fn sessions(shots: &Shots) {
         shots.save(&mut stage, &format!("{name}-own"));
         stage.click("Choose a session, 1 waiting in others");
         shots.save(&mut stage, &format!("{name}-menu"));
-        stage.window.get_by_label_contains("  office").click();
+        choose(&mut stage, "office");
         stage.wait_for("not yours");
         shots.save(&mut stage, &format!("{name}-of-ann"));
         stage.ctrl(Key::Num2);
@@ -116,7 +124,7 @@ fn sessions(shots: &Shots) {
     shots.save(&mut stage, "sessions-code");
     stage.key(Key::Escape);
     stage.click("Choose a session, 1 waiting in others");
-    stage.window.get_by_label_contains("  office").click();
+    choose(&mut stage, "office");
     stage.wait_for("not yours");
     shots.save(&mut stage, "sessions-of-ann-settings");
 }
@@ -130,41 +138,6 @@ fn nets(shots: &Shots) {
     shots.save(&mut stage, "nets-settings");
     stage.click("Switch this machine to home");
     shots.save(&mut stage, "nets-switch");
-}
-
-/// Reasons, a question with offered answers, and the orchestrator.
-fn steering(shots: &Shots) {
-    let mut state = data::busy();
-    state.status.orchestrator = Some("api-refactor@desk".parse().unwrap());
-    state.status.approvals[0].reason = Some(murmur_proto::Reason {
-        why: "The login test fails since its change to the token format".into(),
-        next: "I merge the branch once it confirms".into(),
-        ..murmur_proto::Reason::default()
-    });
-    let question = murmur_proto::Question {
-        from: "design-tokens".parse().unwrap(),
-        text: "Which blue is the brand colour?".into(),
-        why: "The buttons and links depend on it, and the guide lists two".into(),
-        options: vec![
-            "#1D4ED8, the dark one".into(),
-            "#3B82F6, the light one".into(),
-        ],
-    };
-    let author = state.status.machines[1].id;
-    let question = data::item(author, "laptop", 950, 60_000, question_event(question));
-    state.status.questions.push(question);
-    let mut stage = open(Some(state), LARGE);
-    shots.save(&mut stage, "steering-overview");
-    stage.ctrl(Key::Num6);
-    shots.save(&mut stage, "steering-approvals");
-    stage.ctrl(Key::Num7);
-    shots.save(&mut stage, "steering-settings");
-    stage.ctrl(Key::Num2);
-    shots.save(&mut stage, "steering-conversations");
-}
-
-fn question_event(question: murmur_proto::Question) -> murmur_proto::Event {
-    murmur_proto::Event::Question(question)
 }
 
 fn views(shots: &Shots) {
