@@ -1,5 +1,4 @@
 //! Pictures in place of file names, and how much is kept.
-#![cfg(unix)]
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 mod support;

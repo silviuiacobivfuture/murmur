@@ -1,6 +1,5 @@
 //! An orchestrator that is away, and the settings of the main machine and home.
 // The window needs i3, and its stand-in for the daemon a Unix socket.
-#![cfg(unix)]
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 mod support;

@@ -1,6 +1,5 @@
 //! How much the layout herdr asks and draws with many panes, agents and lines,
 //! and what stays of it when the window is locked.
-#![cfg(unix)]
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 mod support;

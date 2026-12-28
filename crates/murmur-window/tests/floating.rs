@@ -1,5 +1,4 @@
 //! Choosing where the window opens.
-#![cfg(unix)]
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 mod support;

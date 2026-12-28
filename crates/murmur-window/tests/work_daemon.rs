@@ -1,6 +1,5 @@
 //! An agent's work from a real daemon that reads an invented transcript.
 // The stand-in for the desktop needs a Unix socket.
-#![cfg(unix)]
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 mod support;

@@ -1,6 +1,5 @@
 //! The layout herdr: how panes, tabs and workspaces are arranged, by every key.
 //! What is in the panes is in `herdr_panes.rs`.
-#![cfg(unix)]
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 mod support;

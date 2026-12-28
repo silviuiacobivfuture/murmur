@@ -1,6 +1,5 @@
 //! What the panes of the layout herdr show and do: work, messages, cards, and
 //! what an agent asks. How they are arranged is in `herdr.rs`.
-#![cfg(unix)]
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 mod support;

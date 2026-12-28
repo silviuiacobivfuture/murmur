@@ -1,6 +1,5 @@
 //! The dialogs, the menus and the workspaces of the layout herdr, and how it is
 //! on a window as small as a phone.
-#![cfg(unix)]
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 mod support;

@@ -1,7 +1,7 @@
 //! Runs the window off-screen against a fake daemon.
 
 use std::{
-    path::PathBuf,
+    path::{Path, PathBuf},
     sync::{
         Arc, Mutex,
         atomic::{AtomicBool, Ordering},
@@ -40,6 +40,15 @@ pub struct Wishes {
     pub copied: Vec<String>,
 }
 
+/// Windows has pipes with names instead of files.
+fn socket_in(folder: &Path) -> PathBuf {
+    if cfg!(windows) {
+        let name = folder.file_name().unwrap().to_string_lossy();
+        return format!(r"\\.\pipe\murmur-window-{name}").into();
+    }
+    folder.join("daemon.sock")
+}
+
 impl Stage {
     pub fn new(state: Option<State>, size: (f32, f32)) -> Self {
         Self::build(state, size, |builder| builder)
@@ -51,7 +60,7 @@ impl Stage {
         adjust: impl FnOnce(HarnessBuilder<Option<App>>) -> HarnessBuilder<Option<App>>,
     ) -> Self {
         let folder = tempfile::tempdir().unwrap();
-        let socket = folder.path().join("daemon.sock");
+        let socket = socket_in(folder.path());
         let daemon = state.map(|state| Fake::start(socket.clone(), state));
         let options = Options {
             socket,
@@ -100,7 +109,7 @@ impl Stage {
     }
 
     pub fn socket(&self) -> PathBuf {
-        self.folder.path().join("daemon.sock")
+        socket_in(self.folder.path())
     }
 
     /// Lets the background thread and the window catch up with each other.

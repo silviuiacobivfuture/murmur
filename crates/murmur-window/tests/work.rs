@@ -1,6 +1,5 @@
 //! What an agent did, as the window shows it. All transcripts are invented.
 // The stand-in for the daemon needs a Unix socket.
-#![cfg(unix)]
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 mod support;

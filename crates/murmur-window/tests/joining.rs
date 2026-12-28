@@ -1,5 +1,4 @@
 //! Before any agent has joined: nothing may lead to a message that cannot arrive.
-#![cfg(unix)]
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 mod support;

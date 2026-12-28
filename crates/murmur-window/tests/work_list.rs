@@ -1,5 +1,4 @@
 //! Long lists of what an agent did: what is read never moves, and drawing is quick.
-#![cfg(unix)]
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 mod support;

@@ -166,6 +166,8 @@ fn begin(hub: &Hub, claude_session: &str, key: &str, ask: Ask) -> Result<EntryId
     })?;
     let is_same = |one: &Held| one.key == key && one.claude_session == claude_session;
     if let Some(one) = known.into_iter().find(is_same) {
+        // Whoever waited for it until now has to notice.
+        hub.changes.send_modify(|count| *count += 1);
         return Ok(one.dialog);
     }
     if let Ask::Permission(_) = &ask {

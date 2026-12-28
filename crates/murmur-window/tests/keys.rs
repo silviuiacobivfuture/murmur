@@ -1,5 +1,4 @@
 //! Keys alone reach everything, and never answer what the Human did not mean.
-#![cfg(unix)]
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 mod support;
@@ -74,9 +73,14 @@ fn a_letter_first_marks_and_then_answers_the_message() {
     stage.key(Key::A);
     assert_eq!(decided(&stage), [true]);
     // The next one took its place and is not marked by the Human.
-    stage.key(Key::D);
+    let began = Instant::now();
     stage.key(Key::D);
     assert_eq!(decided(&stage), [true]);
+    stage.key(Key::D);
+    // After that long, the second key is meant for the card that the first marked.
+    if began.elapsed() < Duration::from_millis(600) {
+        assert_eq!(decided(&stage), [true]);
+    }
     assert!(waiting > 1);
 }
 

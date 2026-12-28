@@ -1,6 +1,5 @@
 //! The first screen: what waits in every session is answered in place, and the
 //! last places are there again.
-#![cfg(unix)]
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 mod support;
