@@ -3,12 +3,16 @@
 
 use std::time::Duration;
 
+use murmur_core::{Label, MachineId};
 use murmur_proto::*;
 use tokio::time::timeout;
 
 use crate::common::{
     claude::{NEW, human, led},
     liar::Liar,
+    pages::*,
+    phone::Browser,
+    phone::until_known,
     raw::Raw,
     *,
 };
@@ -63,5 +67,99 @@ async fn it_allows_nothing_that_is_asked_later() {
             human(&b, remove("alpha")).await.unwrap();
             b.until("alone", |s| s.machines.len() == 1).await;
         }
+    }
+}
+
+/// It makes a pass for a phone of the thief, which comes to the page of `there`.
+async fn let_in(liar: &mut Liar, there: &Machine, page: &str) -> Browser {
+    let machine: MachineId = Raw::id_of(there);
+    let phone = PhoneId([9; 16]);
+    let name = Some("tablet".parse().unwrap());
+    let code = "ab".repeat(32);
+    let hash = *blake3::hash(code.as_bytes()).as_bytes();
+    let pass = Event::PhonePass {
+        phone,
+        machine,
+        hash,
+        pairs: false,
+    };
+    liar.claim(Event::Phone { phone, name }).await;
+    liar.claim(pass).await;
+    let pass = Pass {
+        machine: "alpha".parse().unwrap(),
+        url: format!("http://{page}/"),
+        code: Secret(code),
+        mark: blake3::Hash::from_bytes(hash).to_hex().to_string(),
+    };
+    until_known(&pass).await;
+    Browser::enter(&pass).await.unwrap()
+}
+
+async fn until_out(phone: &Browser) {
+    let out = async {
+        while phone.status().await != 401 {
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+    };
+    timeout(PATIENCE, out).await.unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn it_leaves_no_phone_behind() {
+    let [a, mut b] = with_page().await;
+    let page = page_of(&a).await;
+    let honest = Browser::pair(&a, "pixel").await;
+    b.until("the phone", |s| s.phones.len() == 1).await;
+    b.stop().await;
+    let mut liar = Liar::instead_of(&b, &a).await;
+    let thief = let_in(&mut liar, &a, &page).await;
+    assert_eq!(thief.status().await, 200);
+    // The Human sees through whom it came.
+    let devices = a.status().await.devices;
+    let through: Vec<_> = devices
+        .iter()
+        .map(|one| (one.name.as_str(), one.through.as_ref().map(Label::as_str)))
+        .collect();
+    assert_eq!(through, [("pixel", None), ("tablet", Some("beta"))]);
+    a.ask(remove("beta")).await.unwrap();
+    until_out(&thief).await;
+    assert_eq!(honest.status().await, 200);
+    let mut a = a;
+    a.stop().await;
+    a.resume().await;
+    let page = page_of(&a).await;
+    assert_eq!(thief.at(&page).status().await, 401);
+    assert_eq!(honest.at(&page).status().await, 200);
+}
+
+/// The phone gets passes for all other pages from the first one it is in.
+#[tokio::test(flavor = "multi_thread")]
+async fn nor_one_that_went_on_to_another_page() {
+    let [mut a, mut b, c] = with_page().await;
+    let page = page_of(&a).await;
+    let honest = Browser::pair(&a, "pixel").await;
+    c.until("the phone", |s| s.phones.len() == 1).await;
+    let good = honest.until_pass_for("gamma").await;
+    b.stop().await;
+    let mut liar = Liar::instead_of(&b, &a).await;
+    let thief = let_in(&mut liar, &a, &page).await;
+    let pass = thief.until_pass_for("gamma").await;
+    let known = |s: &Status| s.phones.len() == 2;
+    c.until("both phones", known).await;
+    tokio::time::sleep(Duration::from_millis(500)).await;
+    a.stop().await;
+    page_of(&c).await;
+    let honest = Browser::enter(&good).await.unwrap();
+    let thief = Browser::enter(&pass).await.unwrap();
+    assert_eq!(thief.status().await, 200);
+    // Perhaps only `alpha` knows that the phone came through `beta`. It then ends
+    // that as soon as it is back.
+    c.ask(remove("beta")).await.unwrap();
+    a.resume().await;
+    until_out(&thief).await;
+    assert_eq!(honest.status().await, 200);
+    for machine in [&a, &c] {
+        let gone = |s: &Status| s.devices.iter().all(|one| one.name.as_str() == "pixel");
+        machine.until("only the own one", gone).await;
     }
 }

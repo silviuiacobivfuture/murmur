@@ -81,6 +81,8 @@ murmur web disable
 
 A paired phone can write to your agents and approve messages. Remove a lost one at
 once with `revoke`. If the page does not open, see `murmur docs trouble`.
+The settings show through which machine a phone was let in. It has to be paired again if
+you remove that machine.
 
 ## Notifications
 

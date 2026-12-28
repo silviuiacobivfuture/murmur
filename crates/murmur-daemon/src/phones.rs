@@ -12,9 +12,9 @@ use std::{
 };
 
 use murmur_core::{Label, MachineId};
-use murmur_engine::Engine;
-use murmur_proto::{Pass, PhoneId, Reply, Secret};
-use murmur_web::{Book, Found, Ticket, WebError, hash_of, mark_of, new_code};
+use murmur_engine::{Engine, KnownPass};
+use murmur_proto::{Device, Pass, PhoneId, Reply, Secret};
+use murmur_web::{Book, Found, Given as GivenBy, Ticket, WebError, hash_of, mark_of, new_code};
 use tokio::task::block_in_place;
 
 use crate::{
@@ -178,6 +178,43 @@ pub(crate) fn names(hub: &Hub) -> Vec<Label> {
     all.filter(|name| seen.insert(name.clone())).collect()
 }
 
+/// Since when each phone gets into the page here, and through which machine.
+pub(crate) fn devices(house: &House, hub: &Hub) -> Vec<Device> {
+    let name_of = |given: GivenBy| {
+        let mut rooms = house.rooms().into_iter();
+        rooms.find_map(|room| room.hub.machine_name(given.by))
+    };
+    let phones = hub.web.phones.list().into_iter();
+    let device = |phone: murmur_web::Phone| Device {
+        through: phone.given.and_then(name_of),
+        name: phone.name,
+        since: phone.paired,
+    };
+    phones.map(device).collect()
+}
+
+/// Whether a phone was let in by a machine that is not one of the Human's any
+/// more, or could have been. The page may have been that of another session at
+/// that time, where the machines have other keys.
+fn is_over(house: &House, phone: PhoneId, given: GivenBy) -> Result<bool, DaemonError> {
+    let mut is_known = false;
+    for room in house.rooms() {
+        if !room.hub.has_session() {
+            continue;
+        }
+        let (is_member, is_doubtful) = room.hub.with(|active| {
+            let engine = &active.engine;
+            let is_doubtful = engine.is_doubtful(phone, given.at);
+            Ok::<_, DaemonError>((engine.is_own_member(given.by), is_doubtful))
+        })?;
+        if is_doubtful {
+            return Ok(true);
+        }
+        is_known |= is_member;
+    }
+    Ok(!is_known)
+}
+
 /// Removes a phone everywhere. What has the same name is the same device: it was
 /// paired on several machines before they knew each other's phones.
 pub(crate) fn remove(hub: &Hub, name: &Label) -> Result<(), DaemonError> {
@@ -203,7 +240,7 @@ pub(crate) fn remove(hub: &Hub, name: &Label) -> Result<(), DaemonError> {
 
 /// Compares the phones that have a cookie here with the log, whenever something
 /// changes: names those that it does not know, and shuts out those that were
-/// removed on another machine.
+/// removed on another machine or came with one that was removed.
 pub(crate) async fn run(house: Arc<House>) {
     let mut changes = house.first().hub.fleet.changes.subscribe();
     loop {
@@ -211,7 +248,7 @@ pub(crate) async fn run(house: Arc<House>) {
         let hub = web::room(&house).hub.clone();
         if hub.has_session() && !hub.is_removed() {
             // The next change tries again.
-            let _ = tend(&hub);
+            let _ = tend(&house, &hub);
         }
         if changes.changed().await.is_err() {
             return;
@@ -220,9 +257,34 @@ pub(crate) async fn run(house: Arc<House>) {
     }
 }
 
-fn tend(hub: &Hub) -> Result<(), DaemonError> {
+fn tend(house: &House, hub: &Hub) -> Result<(), DaemonError> {
     let phones = &hub.web.phones;
     block_in_place(|| phones.identify())?;
+    let mut over = Vec::new();
+    for phone in phones.list() {
+        if let (Some(id), Some(given)) = (phone.id, phone.given)
+            && is_over(house, id, given)?
+        {
+            over.push(id);
+        }
+    }
+    if !over.is_empty() {
+        // If it was sent on from here in the meantime, the others cannot tell.
+        hub.update(|engine| {
+            let mut unaware = over
+                .iter()
+                .filter(|id| engine.gave_unaware(**id))
+                .copied()
+                .collect::<Vec<_>>()
+                .into_iter();
+            unaware.try_for_each(|id| engine.set_phone(id, None, now()))
+        })?;
+        let is_out = |phone: &murmur_web::Phone| {
+            phone.given.is_some() && phone.id.is_some_and(|id| over.contains(&id))
+        };
+        block_in_place(|| phones.shut_out(is_out))?;
+        hub.changed();
+    }
     let here = phones.list();
     let (removed, unnamed) = hub.with(|active| {
         let engine = &active.engine;
@@ -267,8 +329,8 @@ fn used(engine: &Engine) -> Result<Vec<[u8; 32]>, DaemonError> {
     Ok(stored.map_or_else(Vec::new, |(_, used)| used))
 }
 
-/// The phone that this pass still lets in, and whether it pairs a new one.
-fn good(engine: &Engine, hash: &[u8; 32]) -> Result<Option<(PhoneId, bool)>, DaemonError> {
+/// The pass, if it still lets its phone in.
+fn good(engine: &Engine, hash: &[u8; 32]) -> Result<Option<KnownPass>, DaemonError> {
     let Some(pass) = engine.find_pass(hash) else {
         return Ok(None);
     };
@@ -279,7 +341,7 @@ fn good(engine: &Engine, hash: &[u8; 32]) -> Result<Option<(PhoneId, bool)>, Dae
     let is_good = age(pass.since).is_some_and(|age| age < limit)
         && engine.is_newest_pass(hash)
         && !used(engine)?.contains(hash);
-    Ok(is_good.then_some((pass.phone, pass.pairs)))
+    Ok(is_good.then_some(pass))
 }
 
 impl Book for Known {
@@ -289,7 +351,7 @@ impl Book for Known {
             hub.with(|active| {
                 let engine = &active.engine;
                 let found = good(engine, &hash)?;
-                let Some((phone, _)) = found.filter(|(_, new)| *new == pairs) else {
+                let Some(pass) = found.filter(|pass| pass.pairs == pairs) else {
                     return Ok(None);
                 };
                 let mut used = used(engine)?;
@@ -302,8 +364,17 @@ impl Book for Known {
                 // Before the phone gets anything for it.
                 shared::save_here(engine, USED, &used)?;
                 let mut known = engine.phones().into_iter();
-                let name = known.find(|(id, _)| *id == phone).map(|(_, name)| name);
-                Ok::<_, DaemonError>(Some(Ticket { phone, name }))
+                let name = known
+                    .find(|(id, _)| *id == pass.phone)
+                    .map(|(_, name)| name);
+                Ok::<_, DaemonError>(Some(Ticket {
+                    phone: pass.phone,
+                    name,
+                    given: GivenBy {
+                        by: pass.by,
+                        at: pass.at,
+                    },
+                }))
             })
         });
         redeemed.map_err(|error| error.to_string())

@@ -27,7 +27,7 @@ use crate::{
     api::parse,
     codes::{hash, random_hex, unhex},
     daemon::{Daemon, unexpected},
-    phones::{Paired, Phones},
+    phones::{Given, Paired, Phones},
     respond::{Response, json},
 };
 
@@ -56,6 +56,7 @@ pub struct Ticket {
     pub phone: PhoneId,
     /// `None` if it was not paired yet.
     pub name: Option<Label>,
+    pub given: Given,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -164,7 +165,7 @@ pub(crate) async fn enter(
             }
             return Ok((name, None));
         }
-        let token = phones.let_in(ticket.phone, name.clone())?;
+        let token = phones.let_in(ticket.phone, name.clone(), ticket.given)?;
         Ok((name, Some(token)))
     };
     blocking(enter).await
@@ -180,18 +181,18 @@ pub(crate) async fn pair(
 ) -> Result<(Label, String), WebError> {
     let pair = move || {
         let names = book.as_ref().map(|book| book.names()).unwrap_or_default();
-        let id = match (code, &book) {
+        let pass = match (code, &book) {
             (None, _) => None,
             (Some(code), Some(book)) => {
                 let ticket = redeem(&**book, &code, true).map_err(|error| match error {
                     WebError::BadPass => WebError::BadCode,
                     error => error,
                 })?;
-                Some(ticket.phone)
+                Some((ticket.phone, ticket.given))
             }
             (Some(_), None) => return Err(WebError::BadCode),
         };
-        phones.add(&wanted, id, &names)
+        phones.add(&wanted, pass, &names)
     };
     blocking(pair).await
 }

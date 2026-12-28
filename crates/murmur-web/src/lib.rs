@@ -49,6 +49,6 @@ mod visits;
 
 pub use error::WebError;
 pub use passes::{Book, Found, Ticket, hash_of, mark_of, new_code};
-pub use phones::{Phone, PhoneStore, Phones};
+pub use phones::{Given, Phone, PhoneStore, Phones};
 pub use server::{Config, PairCode, Server};
 pub use signpost::Signpost;

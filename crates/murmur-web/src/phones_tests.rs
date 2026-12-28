@@ -23,6 +23,14 @@ fn label(text: &str) -> Label {
     text.parse().unwrap()
 }
 
+const GIVEN: Given = Given {
+    by: murmur_core::MachineId([1; 32]),
+    at: murmur_core::Timestamp {
+        millis: 1,
+        counter: 0,
+    },
+};
+
 #[test]
 fn tokens_survive_a_restart_but_are_stored_only_as_hashes() {
     let saved = Arc::new(Mutex::new(Vec::new()));
@@ -110,14 +118,15 @@ fn the_oldest_stream_gives_way() {
 fn a_phone_from_another_machine_has_one_cookie_here() {
     let phones = Phones::open(Box::<Memory>::default()).unwrap();
     let id = PhoneId([1; 16]);
-    let first = phones.let_in(id, label("pixel")).unwrap();
+    let first = phones.let_in(id, label("pixel"), GIVEN).unwrap();
     let paired = phones.authenticate(&first).unwrap();
     assert_eq!(paired.id, Some(id));
-    let second = phones.let_in(id, label("pixel")).unwrap();
+    let second = phones.let_in(id, label("pixel"), GIVEN).unwrap();
     assert!(phones.authenticate(&first).is_none());
     assert!(paired.revoked.has_changed().is_err());
     assert!(phones.authenticate(&second).is_some());
     assert_eq!(phones.list().len(), 1);
+    assert_eq!(phones.list()[0].given, Some(GIVEN));
     // Nobody else gets the name of a phone that is known elsewhere.
     let (name, _) = phones.add(&label("tab"), None, &[label("tab")]).unwrap();
     assert_eq!(name, label("tab-2"));

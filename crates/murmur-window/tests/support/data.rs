@@ -151,6 +151,7 @@ pub fn empty() -> State {
             transfers: vec![],
             web: None,
             phones: vec![],
+            devices: vec![],
             pin_set: false,
             problems: vec![],
             orchestrator: None,

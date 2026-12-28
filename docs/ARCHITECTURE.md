@@ -335,6 +335,16 @@ may stand in. The code of a pass is only on the phone and its hash in the log
 Removing a phone is final and wins over everything. It also ends the passes that
 were given to it, and removing a machine ends those that it gave.
 
+A cookie got with a pass or a code of another machine remembers which one that was, and
+ends when that machine is removed. The phone could have carried on from there to a third
+machine, so what it was given before the removal ends there too. A phone that was paired
+on the page's own machine stays. The settings show for each phone since when it is paired
+and through which machine.
+
+**Limits.** A machine that did not know of the first pass learns of it only from one that
+does, so the phone stays there until both are connected. While there is no PIN, a phone
+that got in this way can pair another one on the page, which then counts as paired there.
+
 **When the page's machine does not answer,** the page asks the others in turn
 whether they serve it, goes to the one that does, and says so. Whoever is writing
 goes only when they want to.

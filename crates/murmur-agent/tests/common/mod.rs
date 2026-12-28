@@ -325,6 +325,7 @@ fn status(state: &State) -> Status {
         transfers: vec![],
         web: None,
         phones: vec![],
+        devices: vec![],
         pin_set: false,
         problems: Vec::new(),
         orchestrator: None,

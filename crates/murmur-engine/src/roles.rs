@@ -307,7 +307,7 @@ impl Engine {
     }
 
     /// Whether a machine is in the session and belongs to this Human.
-    pub(crate) fn is_own_member(&self, machine: MachineId) -> bool {
+    pub fn is_own_member(&self, machine: MachineId) -> bool {
         self.members.contains(machine) && self.is_same_human(machine)
     }
 

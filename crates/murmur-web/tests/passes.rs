@@ -7,11 +7,18 @@ mod common;
 use std::sync::{Arc, Mutex};
 
 use common::{Setup, http::*, setup_with};
-use murmur_core::Label;
+use murmur_core::{Label, MachineId, Timestamp};
 use murmur_proto::{PhoneId, Request};
-use murmur_web::{Book, Found, Ticket, hash_of, mark_of, new_code};
+use murmur_web::{Book, Found, Given, Ticket, hash_of, mark_of, new_code};
 
 const PIXEL: PhoneId = PhoneId([1; 16]);
+const GIVEN: Given = Given {
+    by: MachineId([1; 32]),
+    at: Timestamp {
+        millis: 1,
+        counter: 0,
+    },
+};
 
 /// Stands in for the log, with one pass.
 #[derive(Default)]
@@ -29,6 +36,7 @@ impl Book for Log {
         Ok(is_first.then(|| Ticket {
             phone: PIXEL,
             name: (!pairs).then(|| "pixel".parse().unwrap()),
+            given: GIVEN,
         }))
     }
     fn find(&self, beginning: [u8; 16]) -> Option<Found> {

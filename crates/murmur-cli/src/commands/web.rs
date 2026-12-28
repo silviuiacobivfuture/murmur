@@ -52,13 +52,26 @@ pub async fn run(env: &mut Env, command: Option<Web>) -> Outcome {
         }
         Web::Pair => pair(env, &mut daemon).await,
         Web::Devices => {
-            let phones = daemon.status().await?.phones;
+            let Status {
+                phones, devices, ..
+            } = daemon.status().await?;
             if env.json {
-                env.print_json(&serde_json::json!({ "phones": phones }))?;
+                env.print_json(&serde_json::json!({ "phones": phones, "devices": devices }))?;
             } else if phones.is_empty() {
                 env.print("No devices are paired. Pair a phone with `murmur web pair`.")?;
             } else {
-                let names: Vec<_> = phones.iter().map(Label::as_str).collect();
+                let look = env.look();
+                let line = |phone: &Label| {
+                    let Some(device) = devices.iter().find(|one| one.name == *phone) else {
+                        return phone.to_string();
+                    };
+                    let ago = look.since(device.since);
+                    // Shows one that somebody let in without the Human.
+                    let through = device.through.as_ref();
+                    let through = through.map_or_else(String::new, |by| format!(" through {by}"));
+                    format!("{phone}  paired {ago} ago{through}")
+                };
+                let names: Vec<_> = phones.iter().map(line).collect();
                 let hint = env
                     .look()
                     .hint("Remove one with `murmur web revoke <device>`.");

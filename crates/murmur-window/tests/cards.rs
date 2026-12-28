@@ -145,10 +145,7 @@ fn a_permission_shows_everything_or_warns_before_the_button() {
     let mut stage = listed(state);
     shows(
         &stage,
-        &[
-            "Only the start of the command, 42 lines:",
-            "Needs your PIN.",
-        ],
+        &["Only a part of the command, 42 lines:", "Needs your PIN."],
     );
     hides(&stage, &["Allow once", "\u{202e}"]);
     let top = |text: &str| stage.window.get_by_label_contains(text).rect().top();

@@ -76,12 +76,15 @@ fn a_pass_is_for_one_machine_and_goes_with_its_phone() {
     sync(&mut a.engine, &mut b.engine);
     sync_at(&mut a.engine, &mut c.engine, 7_000);
     let mut c = c.restart();
+    let found = c.engine.find_pass(&[1; 32]).unwrap();
     let known = KnownPass {
         phone: phone(1),
         pairs: true,
         since: 7_000,
+        by: key(1).id(),
+        at: found.at,
     };
-    assert_eq!(c.engine.find_pass(&[1; 32]), Some(known));
+    assert_eq!(found, known);
     assert_eq!(c.engine.find_pass(&[2; 32]), None);
     for engine in [&a.engine, &b.engine] {
         assert_eq!(engine.find_pass(&[1; 32]), None);
@@ -102,14 +105,20 @@ fn what_a_removed_machine_gave_away_opens_nothing() {
     let (mut a, _, _) = trio();
     claim(&mut a.engine, 3, 1_000, &pass(1, 1, 1));
     claim(&mut a.engine, 2, 1_000, &pass(1, 1, 2));
+    claim(&mut a.engine, 2, 1_000, &pass(2, 1, 4));
     assert!(a.engine.find_pass(&[1; 32]).is_some());
     a.engine.remove(&"gamma".parse().unwrap(), 2_000).unwrap();
     claim(&mut a.engine, 3, 1_000, &pass(1, 1, 3));
     claim(&mut a.engine, 3, 1_000, &named(1, None));
-    let a = a.restart();
+    let mut a = a.restart();
     assert_eq!(a.engine.find_pass(&[1; 32]), None);
     assert_eq!(a.engine.find_pass(&[3; 32]), None);
-    assert!(a.engine.find_pass(&[2; 32]).is_some());
+    // The phone could have come to that machine with a pass of the other one.
+    assert_eq!(a.engine.find_pass(&[2; 32]), None);
+    assert!(a.engine.find_pass(&[4; 32]).is_some());
+    // What it is given now, it got from somebody who knows.
+    claim(&mut a.engine, 2, 3_000, &pass(1, 1, 5));
+    assert!(a.engine.find_pass(&[5; 32]).is_some());
     assert!(!a.engine.is_phone_removed(phone(1)));
 }
 

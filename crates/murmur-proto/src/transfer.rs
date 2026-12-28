@@ -46,3 +46,13 @@ pub struct Visit {
     /// Unix milliseconds.
     pub at: u64,
 }
+
+/// A paired phone or browser.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Device {
+    pub name: Label,
+    /// Unix milliseconds.
+    pub since: u64,
+    /// The machine whose code or pass let it in, if it was another one.
+    pub through: Option<Label>,
+}
