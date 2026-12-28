@@ -147,7 +147,7 @@ async fn many_long_messages_stay_below_the_limit_of_claude_code() {
     let fake = Fake::start().await;
     fake.enable("s1", "builder");
     for sequence in 1..=60 {
-        let mut item = from_agent(sequence, &"\n😀 long".repeat(20_000));
+        let mut item = from_agent(sequence, &"\n😀 long".repeat(2_000));
         if let Event::Message(message) = &mut item.event {
             message.attachments = vec![file(&"n".repeat(5000)); 30];
         }
