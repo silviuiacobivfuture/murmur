@@ -197,7 +197,8 @@ impl Chrome {
             }
             Shape::Rect(filled) => {
                 let rect = &mut filled.rect;
-                if is_near(rect.top(), inside.top()) {
+                // What is low is a button or a tab, and stays below the strip.
+                if is_near(rect.top(), inside.top()) && rect.height() > 2.0 * STRIP {
                     rect.min.y = frame.top();
                 }
                 let at = |x: bool, y: bool| if x && y { self.radius } else { 0 };
