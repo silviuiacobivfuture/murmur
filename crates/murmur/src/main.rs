@@ -40,15 +40,18 @@ async fn main() -> ExitCode {
     let mut env = Env::real();
     env.more_follows = welcome::wanted(&arguments);
     let command = arguments.get(1).map(String::as_str);
-    if matches!(command, Some("doctor" | "setup")) {
+    if matches!(command, None | Some("doctor" | "setup")) {
         if let Some(claude) = murmur_agent::find_claude() {
             env.claude = claude.to_string_lossy().into_owned();
         }
         env.has_plugin = murmur_agent::is_plugin_installed();
     }
     let code = murmur_cli::run_with(std::env::args_os(), extras(), &mut env).await;
-    if code == exit::OK && env.more_follows {
-        tokio::task::block_in_place(|| welcome::offer(env.entered.take()));
+    if code == exit::OK
+        && env.more_follows
+        && let Some(status) = env.entered.take()
+    {
+        tokio::task::block_in_place(|| welcome::offer(&mut env, &status));
     }
     ExitCode::from(code)
 }

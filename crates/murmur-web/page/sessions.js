@@ -69,6 +69,7 @@ function rememberPlace() {
 function forgetPlace() {
   noted = '';
   Object.assign(here, { recent: [], left: null });
+  forgetLayout();
   try {
     sessionStorage.removeItem(REMEMBERED);
     localStorage.removeItem(REMEMBERED);

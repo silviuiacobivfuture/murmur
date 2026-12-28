@@ -19,6 +19,7 @@ function render() {
   // An open conversation needs the whole height of a phone, and has a way back.
   const alone = phone && isAlone();
   document.title = waiting ? `(${waiting}) murmur` : 'murmur';
+  if (drawLayout(inside)) return;
   document.body.className = inside ? (alone ? 'alone' : '') : 'outside';
   const before = noteScroll();
   show(document.getElementById('side'), inside && navigation());
@@ -45,7 +46,7 @@ function currentView() {
   if (!state.status) {
     return state.connection === 'offline'
       ? empty('PLUGS', 'The computer is not answering',
-        'Everything here comes from it. Follow the fix above; this page connects by itself as soon as murmur answers.')
+        'Everything here comes from it. See above what to do; this page connects by itself as soon as murmur answers.')
       : waitFor('Connecting to the murmur daemon');
   }
   if (!state.status.session) {
@@ -70,7 +71,7 @@ function currentView() {
 // has one extra entry for it, as long as there is something to go back from.
 const trail = [];
 let guarded = Boolean(history.state && history.state.guard);
-const canGoBack = () => state.phase === 'ready' && Boolean(state.overlay || state.menu || isAlone() || trail.length);
+const canGoBack = () => state.phase === 'ready' && Boolean(state.overlay || state.menu || isDeeper());
 
 function guardBack() {
   if (guarded || !canGoBack()) return;
@@ -81,6 +82,7 @@ function guardBack() {
 window.addEventListener('popstate', (event) => {
   const was = guarded;
   guarded = Boolean(event.state && event.state.guard);
+  if (followLayout()) return;
   // Opening a pairing link here is no way back.
   if (guarded || !was) return;
   if (!canGoBack()) {
@@ -89,11 +91,12 @@ window.addEventListener('popstate', (event) => {
   }
   if (state.overlay) closeOverlay();
   else if (state.menu) closeMenu();
-  else goBack();
+  else goHigher();
 });
 
 window.addEventListener('hashchange', () => {
   takeCode();
+  if (takePass()) reconnect();
   draw();
 });
 window.addEventListener('resize', draw);
@@ -105,7 +108,7 @@ window.addEventListener('beforeunload', (event) => {
 document.addEventListener('keydown', onKey);
 document.addEventListener('visibilitychange', () => {
   if (document.hidden || state.phase === 'unpaired') return;
-  if (Date.now() - beat > 20000) reconnect();
+  if (Date.now() - beat > 20000 || !isOnline()) reconnect();
   draw();
 });
 isTouch.addEventListener('change', draw);
@@ -119,8 +122,11 @@ setInterval(() => { if (!document.hidden && state.phase === 'ready' && isOnline(
 
 loadPrefs();
 recallPlace();
+recallPlaces();
 watchDrag();
 takeCode();
+takePass();
+startLayout();
 draw();
 if (!welcome.code) {
   reconnect();

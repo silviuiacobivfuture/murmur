@@ -23,7 +23,8 @@ function mobileSettings({ web, phones, visits }) {
       grow(word(phone), phone === state.phone && faint('This device')),
       button('Remove', () => openOverlay(revokePhone(phone)), {
         icon: 'TRASH', blocked: blocked(), 'aria-label': `Remove ${phone}`,
-      }))));
+      }))),
+    on && addressLines());
 }
 
 const setPage = (on) => ({ kind: 'page', on, path: 'page', body: { enabled: on } });

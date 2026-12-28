@@ -17,8 +17,10 @@ mod interrupt;
 mod json;
 mod look;
 mod meant;
+mod prompt;
 mod service;
 mod table;
+mod talk;
 mod text;
 
 use std::{ffi::OsString, future::Future, pin::Pin};
@@ -28,13 +30,15 @@ use murmur_proto::{Failure, Reply, Request, Status};
 
 pub use ask::Ask;
 pub use check::{Check, Claude, Desktop, Facts, Firewall, Host, Level, Port, judge};
-pub use commands::next_steps;
+pub use commands::{Extras, last_page};
 pub use env::{Env, data_folder};
 pub use error::{CliError, exit};
 pub use explain::{Explanation, all as explanations, find as explanation};
 pub use look::{Look, Tone};
 pub use meant::distance;
+pub use prompt::{Input, Offer, Screen};
 pub use service::{Manager, Ran, Service, System, Tools, launch_agent, logon_task, systemd_unit};
+pub use talk::Talk;
 
 type Run = Box<dyn FnOnce(ArgMatches) -> Pin<Box<dyn Future<Output = u8>>>>;
 
@@ -78,6 +82,11 @@ pub async fn run_with(
     let options = args.iter().take_while(|arg| *arg != "--");
     env.json |= options.into_iter().any(|arg| arg == "--json");
 
+    // A script, or a person who cannot be asked, gets the help as always.
+    if args.len() == 1 && env.can_ask() && env.width.is_some() && !env.inside_claude {
+        let result = commands::begin(env).await;
+        return ended(env, result).await;
+    }
     let mut command = args::Cli::command();
     for extra in &extras {
         command = command.subcommand(extra.command.clone());
@@ -107,6 +116,10 @@ pub async fn run_with(
         }
         Err(error) => return stopped(env, &error, secret),
     };
+    ended(env, result).await
+}
+
+async fn ended(env: &mut Env, result: Result<u8, CliError>) -> u8 {
     match result {
         Ok(code) => code,
         Err(error) => {

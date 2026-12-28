@@ -23,7 +23,7 @@ use murmur_proto::{
     Activity, Delivery, EntryId, Failure, Limits, Reply, Request, Scope, Secret, Sent, Status,
     Storage,
 };
-use murmur_web::{Config, Phone, PhoneStore, Phones, Server};
+use murmur_web::{Book, Config, Phone, PhoneStore, Phones, Server};
 use tokio::{sync::broadcast, task::JoinHandle};
 
 pub struct World {
@@ -323,6 +323,7 @@ fn answer(request: &Request, world: &mut World) -> Reply {
         | Request::AllowStart { .. }
         | Request::AnswerDialog { .. } => cards::answer(request, status),
         Request::MarkRead { .. } => {}
+        Request::PhonePasses { .. } => return people::passes(),
         other => panic!("the page must never ask for {other:?}"),
     }
     Reply::Done
@@ -369,6 +370,11 @@ pub struct Setup {
 }
 
 pub async fn setup(port: u16) -> Setup {
+    setup_with(port, None).await
+}
+
+/// `book`: what the log would know about phones.
+pub async fn setup_with(port: u16, book: Option<Arc<dyn Book>>) -> Setup {
     let folder = tempfile::tempdir().unwrap();
     let daemon = Daemon::start(folder.path().join("daemon.sock")).await;
     let store = Memory::default();
@@ -379,6 +385,7 @@ pub async fn setup(port: u16) -> Setup {
         daemon: daemon.socket.clone(),
         downloads: folder.path().join("downloads"),
         pass: Some(Secret(guard::PASS.into())),
+        book,
     };
     let server = Server::start(config, phones.clone()).await.unwrap();
     let host = server.url()[7..].trim_end_matches('/').to_owned();

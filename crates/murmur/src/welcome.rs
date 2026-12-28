@@ -1,67 +1,102 @@
 //! What `murmur setup` offers after the session works: the Claude Code plugin
 //! and the hotkeys. Both can be done later with their own commands.
 
-use std::io::{BufRead, IsTerminal, Write};
+use std::io::IsTerminal;
 
-use murmur_cli::{Env, Tone, next_steps};
-use murmur_desktop::hotkeys::Place;
+use murmur_cli::{CliError, Env, Extras, Offer, Tone, last_page};
+use murmur_desktop::hotkeys::{Action, Place};
 use murmur_proto::{Failure, Status};
 
-use crate::{hotkeys, install_plugin};
+use crate::{hotkeys, install_plugin, settings::Settings};
 
 /// After every way to get into a session. Only for people: scripts pass options, and get no questions.
+/// Without any command, murmur offers setup itself.
 pub fn wanted(arguments: &[String]) -> bool {
     let quiet = ["--yes", "-y", "--json", "--help", "-h", "--password-stdin"];
-    arguments
-        .get(1)
-        .is_some_and(|name| matches!(name.as_str(), "setup" | "join" | "accept"))
+    let leads_here = |name: &String| matches!(name.as_str(), "setup" | "join" | "accept");
+    arguments.get(1).is_none_or(leads_here)
         && !arguments.iter().any(|a| quiet.contains(&a.as_str()))
         && std::io::stdin().is_terminal()
         && std::io::stderr().is_terminal()
 }
 
-pub fn offer(status: Option<Status>) {
-    let mut env = Env::real();
-    if !murmur_agent::is_plugin_installed() {
-        offer_plugin(&mut env);
+pub fn offer(env: &mut Env, status: &Status) {
+    if env.has_plan() {
+        env.step();
     }
-    if hotkeys::place() != Place::Nowhere && !hotkeys::are_installed() {
-        env.part(
-            "Hotkeys",
-            "They share and paste between your machines from any program, and open murmur's \
-             window. murmur sets them up in the way of your desktop, next to your own ones.",
+    if offers(env).is_err() {
+        env.note(
+            "\nStopped. Your session is ready. The rest can follow at any time: `murmur plugin \
+             install` and `murmur hotkeys install`.",
         );
-        env.weigh(
-            &["Copy on one machine and paste on another without a terminal."],
-            &["Four key combinations are taken. You see them, and can change them, first."],
-            "yes. `murmur hotkeys remove` takes them out again.",
-        );
-        if confirm("Set up hotkeys?") {
-            choose_hotkeys(&mut env);
-        }
     }
-    let steps = next_steps(&env.err_look(), status.as_ref());
-    env.note(&format!("\n{steps}"));
+    let has_keys = hotkeys::are_installed();
+    let extras = Extras {
+        plugin: murmur_agent::is_plugin_installed(),
+        hotkey: has_keys.then(|| Settings::load().hotkeys.get(Action::Window).to_string()),
+    };
+    let page = last_page(&env.err_look(), status, &extras);
+    env.note(&format!("\n{page}"));
 }
 
-fn offer_plugin(env: &mut Env) {
-    env.part(
-        "Claude Code",
-        "The plugin adds the command /murmur. A Claude session takes part only after you type \
-         /murmur in it. Then it can message your other agents and share files with them. You \
-         approve each message between agents, unless you change that with `murmur policy`.",
+/// Fails only if the Human stopped.
+fn offers(env: &mut Env) -> Result<(), CliError> {
+    if murmur_agent::is_plugin_installed() {
+        env.finished("Claude Code knows /murmur already.");
+    } else {
+        offer_plugin(env)?;
+    }
+    if hotkeys::place() == Place::Nowhere {
+        return Ok(());
+    }
+    if hotkeys::are_installed() {
+        env.finished("The hotkeys are set up already.");
+        return Ok(());
+    }
+    const ABOUT: &str = "Hotkeys share and paste between your machines from any program, and open \
+                         murmur's window. murmur sets them up in the way of your desktop, next to \
+                         your own ones.";
+    match env.has_plan() {
+        true => env.note(&format!("\n{ABOUT}")),
+        false => env.part("Hotkeys", ABOUT),
+    }
+    env.weigh(
+        &["Copy on one machine and paste on another without a terminal."],
+        &["Four key combinations are taken. You see them, and can change them, first."],
+        "yes. `murmur hotkeys remove` takes them out again.",
+    );
+    if env.agree("Set up hotkeys?", true, "a terminal")? {
+        choose_hotkeys(env)?;
+    }
+    Ok(())
+}
+
+fn offer_plugin(env: &mut Env) -> Result<(), CliError> {
+    if !env.has_plan() {
+        env.part("Claude Code", "");
+    }
+    env.concept(
+        "Agent",
+        "a Claude Code session in which you typed /murmur. It can then message your other agents \
+         and share files with them. All others stay out.",
+    );
+    env.note(
+        "A plugin adds the command /murmur to Claude Code. You approve each message between \
+         agents, unless you change that with `murmur policy`.",
     );
     env.weigh(
         &["Your Claude sessions can work together, also across machines."],
         &["Every new session starts with a few more tools and a short note about murmur."],
         "yes, if you use Claude Code on this machine.",
     );
-    if confirm("Add murmur to Claude Code?") {
+    if env.agree("Add murmur to Claude Code?", true, "a terminal")? {
+        env.busy("Adding the plugin to Claude Code");
         match install_plugin() {
             Ok(done) => finished(env, done),
             Err(failure) => later(env, &failure, "murmur plugin install"),
         }
     }
+    Ok(())
 }
 
 fn finished(env: &mut Env, what: &str) {
@@ -69,7 +104,7 @@ fn finished(env: &mut Env, what: &str) {
     env.note(&format!("{tick} {what}"));
 }
 
-fn choose_hotkeys(env: &mut Env) {
+fn choose_hotkeys(env: &mut Env) -> Result<(), CliError> {
     const LATER: &str = "murmur hotkeys install";
     let mut chosen = match hotkeys::suggested() {
         Ok((hotkeys, why)) => {
@@ -78,30 +113,45 @@ fn choose_hotkeys(env: &mut Env) {
             }
             hotkeys
         }
-        Err(failure) => return later(env, &failure, LATER),
+        Err(failure) => {
+            later(env, &failure, LATER);
+            return Ok(());
+        }
     };
     loop {
         match hotkeys::preview(&env.err_look(), &chosen) {
             Ok(preview) => env.note(&format!("\n{preview}")),
-            Err(failure) => return later(env, &failure, LATER),
-        }
-        let answer = ask(
-            "\nPress Enter to use these keys. Or type other modifiers, such as \
-             Super+Ctrl+Shift, or `skip`:",
-        );
-        match answer.as_deref() {
-            None | Some("skip") => {
-                env.note(&format!("Skipped. You can do this later with `{LATER}`."));
-                return;
+            Err(failure) => {
+                later(env, &failure, LATER);
+                return Ok(());
             }
-            Some("") => match hotkeys::apply(&chosen) {
-                Ok(()) => return,
+        }
+        let offers = [
+            Offer::new("Use these keys", ""),
+            Offer::new(
+                "Choose other modifiers",
+                "Such as Super+Ctrl+Shift, together with the same letters.",
+            ),
+            Offer::new("Skip", "Do it later with `murmur hotkeys install`."),
+        ];
+        match env.choose("What would you like?", &offers, "a terminal")? {
+            0 => match hotkeys::apply(&chosen) {
+                Ok(()) => return Ok(()),
                 Err(failure) => env.warn(&failure),
             },
-            Some(modifiers) => match hotkeys::with_modifiers(modifiers) {
-                Ok(other) => chosen = other,
-                Err(failure) => env.warn(&failure),
-            },
+            1 => {
+                let check = |text: &str| hotkeys::with_modifiers(text).map(|_| ());
+                let question = ("Modifiers", "Super+Alt+Shift");
+                let text = env.ask_checked(question, &check, "the modifiers", "a terminal")?;
+                match hotkeys::with_modifiers(&text) {
+                    Ok(other) => chosen = other,
+                    Err(failure) => env.warn(&failure),
+                }
+            }
+            _ => {
+                env.note(&format!("Skipped. You can do this later with `{LATER}`."));
+                return Ok(());
+            }
         }
     }
 }
@@ -111,22 +161,6 @@ fn later(env: &mut Env, failure: &Failure, command: &str) {
     env.note(&format!(
         "The rest of setup is done. Try this part again with `{command}`."
     ));
-}
-
-fn confirm(question: &str) -> bool {
-    let answer = ask(&format!("{question} [Y/n]"));
-    answer.is_some_and(|answer| matches!(answer.to_lowercase().as_str(), "" | "y" | "yes"))
-}
-
-/// `None` if there is no answer to be had.
-fn ask(question: &str) -> Option<String> {
-    eprint!("{question} ");
-    let _ = std::io::stderr().flush();
-    let mut answer = String::new();
-    match std::io::stdin().lock().read_line(&mut answer) {
-        Ok(1..) => Some(answer.trim().to_owned()),
-        _ => None,
-    }
 }
 
 #[cfg(test)]

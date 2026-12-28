@@ -2,9 +2,14 @@
 
 use std::{collections::BTreeMap, sync::LazyLock};
 
-use hyper::HeaderMap;
+use hyper::{
+    HeaderMap,
+    header::{CACHE_CONTROL, HeaderValue},
+    http::request::Parts,
+};
 
 use crate::{
+    herdr,
     respond::{Response, bytes, cached},
     squeeze::Lasting,
 };
@@ -22,6 +27,7 @@ const SCRIPT: &str = concat!(
     include_str!("../page/people.js"),
     include_str!("../page/sessions.js"),
     include_str!("../page/net.js"),
+    include_str!("../page/passes.js"),
     include_str!("../page/model.js"),
     include_str!("../page/inbox.js"),
     include_str!("../page/history.js"),
@@ -37,6 +43,7 @@ const SCRIPT: &str = concat!(
     include_str!("../page/kit/menu.js"),
     include_str!("../page/kit/tip.js"),
     include_str!("../page/keys.js"),
+    include_str!("../page/layout.js"),
     include_str!("../page/shell.js"),
     include_str!("../page/unpaired.js"),
     include_str!("../page/views/overview.js"),
@@ -97,7 +104,7 @@ const FONT: &[u8] = include_bytes!("../page/sans.woff");
 /// are left out, so no text of the page is touched.
 static SERVED: LazyLock<String> = LazyLock::new(|| without_comments(SCRIPT));
 
-fn without_comments(script: &str) -> String {
+pub(crate) fn without_comments(script: &str) -> String {
     let is_kept = |line: &&str| !line.starts_with("//") || line.contains("License");
     let lines = script.split_inclusive('\n');
     lines
@@ -107,9 +114,11 @@ fn without_comments(script: &str) -> String {
 }
 
 /// The styles, made smaller in the same way.
-static SERVED_STYLE: LazyLock<String> = LazyLock::new(|| {
+static SERVED_STYLE: LazyLock<String> = LazyLock::new(|| without_style_comments(STYLE));
+
+pub(crate) fn without_style_comments(style: &str) -> String {
     let mut kept = String::new();
-    let mut rest = STYLE;
+    let mut rest = style;
     while let Some((before, after)) = rest.split_once("/*") {
         kept.push_str(before);
         rest = after.split_once("*/").map_or("", |(_, after)| after);
@@ -120,16 +129,53 @@ static SERVED_STYLE: LazyLock<String> = LazyLock::new(|| {
         .filter(|line| !line.is_empty())
         .collect::<Vec<_>>()
         .join("\n")
+}
+
+/// Changes with every part of the page that has to fit the others.
+static VERSION: LazyLock<String> = LazyLock::new(|| {
+    let mut all = blake3::Hasher::new();
+    let index = include_str!("../page/index.html");
+    for part in [
+        index,
+        &SERVED,
+        &SERVED_STYLE,
+        &herdr::SERVED,
+        &herdr::SERVED_STYLE,
+    ] {
+        all.update(part.as_bytes());
+    }
+    all.finalize().to_hex()[..16].to_owned()
 });
+
+pub(crate) fn version() -> &'static str {
+    &VERSION
+}
+
+/// Names its script and style with their version, so that a browser cannot mix
+/// those of two versions.
+static INDEX: LazyLock<String> = LazyLock::new(|| {
+    let index = include_str!("../page/index.html");
+    index.replace("{version}", version())
+});
+
+/// Browsers open the page from what they kept, without asking. So it opens while
+/// this machine is down, which is when the phone has to find another one. There
+/// is no other way without HTTPS. What it kept holds nothing of any session, and
+/// an old version replaces itself (`checkVersion` in `net.js`).
+const KEPT: HeaderValue = HeaderValue::from_static("private, max-age=31536000");
 
 /// Compressed once, when a page is opened for the first time.
 static LASTING: LazyLock<BTreeMap<&str, Lasting>> = LazyLock::new(|| {
     let page = [
-        ("/", include_bytes!("../page/index.html").as_slice()),
+        ("/", INDEX.as_bytes()),
+        // The same page. Its script sees the address and shows the other layout.
+        ("/herdr", INDEX.as_bytes()),
+        ("/herdr.js", herdr::SERVED.as_bytes()),
+        ("/herdr.css", herdr::SERVED_STYLE.as_bytes()),
         ("/page.js", SERVED.as_bytes()),
         ("/page.css", SERVED_STYLE.as_bytes()),
         ("/sans.woff", FONT),
-        ("/icon.svg", include_bytes!("../page/icon.svg")),
+        ("/icon.svg", include_bytes!("../page/icon.svg").as_slice()),
         ("/icon.png", include_bytes!("../page/icon.png")),
         (
             "/manifest.webmanifest",
@@ -139,6 +185,17 @@ static LASTING: LazyLock<BTreeMap<&str, Lasting>> = LazyLock::new(|| {
     page.map(|(path, content)| (path, Lasting::new(content)))
         .into()
 });
+
+/// The answer to a request for a file of the page.
+pub(crate) fn answer(parts: &Parts) -> Option<Response> {
+    let path = parts.uri.path();
+    let mut response = find(path, &parts.headers)?;
+    let of_version = |query: &str| query.strip_prefix("v=") == Some(version());
+    if matches!(path, "/" | "/herdr") || parts.uri.query().is_some_and(of_version) {
+        response.headers_mut().insert(CACHE_CONTROL, KEPT);
+    }
+    Some(response)
+}
 
 pub(crate) fn find(path: &str, asked: &HeaderMap) -> Option<Response> {
     let response = whole(path)?;
@@ -150,10 +207,9 @@ pub(crate) fn find(path: &str, asked: &HeaderMap) -> Option<Response> {
 
 fn whole(path: &str) -> Option<Response> {
     Some(match path {
-        "/" => bytes(
-            "text/html; charset=utf-8",
-            include_str!("../page/index.html"),
-        ),
+        "/" | "/herdr" => bytes("text/html; charset=utf-8", INDEX.as_str()),
+        "/herdr.js" => bytes("text/javascript; charset=utf-8", herdr::SERVED.as_str()),
+        "/herdr.css" => bytes("text/css; charset=utf-8", herdr::SERVED_STYLE.as_str()),
         "/page.js" => bytes("text/javascript; charset=utf-8", SERVED.as_str()),
         "/page.css" => bytes("text/css; charset=utf-8", SERVED_STYLE.as_str()),
         "/sans.woff" => cached(bytes("font/woff", FONT)),
@@ -226,7 +282,9 @@ mod tests {
     #[test]
     fn every_page_file_is_served() {
         let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("page");
-        for path in files(&folder) {
+        // The other layout has a list of its own.
+        let is_page = |path: &PathBuf| !path.starts_with(folder.join("herdr"));
+        for path in files(&folder).into_iter().filter(is_page) {
             let kind = path.extension().and_then(|kind| kind.to_str());
             let text = std::fs::read_to_string(&path).unwrap_or_default();
             match kind {

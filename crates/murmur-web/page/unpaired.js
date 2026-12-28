@@ -65,7 +65,7 @@ function welcomeView() {
   if (welcome.code) {
     return h('div', { key: 'pair', class: 'welcome' }, card(null,
       icon('DEVICE_MOBILE', 36), h('h1', { class: 'title' }, 'Pair this device?'),
-      note('It can then see what your agents do, answer approvals, write to them and change the settings. You can remove it again on the computer at any time.'),
+      note('It can then see what your agents do, answer approvals, write to them and change the settings. It also finds your other machines by itself if this one is off. You can remove it again on the computer at any time.'),
       field('device-name', 'Name for this device', welcome.name, (value) => { welcome.name = value; }, {
         maxlength: 63, onkeydown: enter(pairThis),
       }),
@@ -74,7 +74,7 @@ function welcomeView() {
   }
   return h('div', { key: 'unpaired', class: 'welcome' }, card(null,
     icon('QR_CODE', 36), h('h1', { class: 'title' }, 'This device is not paired'),
-    note('On the computer, open murmur and choose Pair a phone under Settings, or run `murmur web pair`. Then scan the code with this device\u2019s camera. Each code works once, for 5 minutes.'),
+    note('On any of your computers, open murmur and choose Pair a phone under Settings, or run `murmur web pair`. Then scan the code with this device\u2019s camera. Each code works once, for 5 minutes.'),
     wrong,
     field('pair-link', 'Or paste the pairing link', welcome.link, (value) => { welcome.link = value; }, {
       inputmode: 'url', onkeydown: enter(useLink),

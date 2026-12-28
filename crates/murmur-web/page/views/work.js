@@ -11,9 +11,9 @@ const MAX_WORK = 4000;
 // Problems that do not go away by asking again.
 const LASTING = ['work.pin_needed', 'work.outdated', 'work.missing', 'work.away', 'agent.unknown', LOCKED];
 
-// A transcript: that of the agent, or with an ID that of a subagent.
-const newTrack = (id) => ({
-  id, entries: new Map(), groups: new Map(), version: 0, built: -1, blocks: [],
+// A transcript, with an ID that of a subagent. It belongs to `of`: `work` or a pane.
+const newTrack = (id, of) => ({
+  id, of, entries: new Map(), groups: new Map(), version: 0, built: -1, blocks: [],
   loaded: false, busy: false, missing: false, failure: null, older: null, newer: null, skipped: 0,
 });
 
@@ -26,6 +26,7 @@ const newWork = () => ({
   fresh: 0,
   // Something was just opened, so what was pressed must stay where it is.
   held: false,
+  atEnd: isAtEnd,
   talks: newTalks(),
 });
 const work = { ...newWork(), machine: null, agent: null, tab: 'work', turn: 0, poll: null };
@@ -52,18 +53,18 @@ function stopWork() {
 }
 
 // The agent that is shown, also after it got another name.
-const workedBy = () => work.agent && currentAddress(work.machine, {
-  agent: work.agent, machine: (machineById(work.machine) || { name: 'gone' }).name,
+const workedBy = (of = work) => of.agent && currentAddress(of.machine, {
+  agent: of.agent, machine: (machineById(of.machine) || { name: 'gone' }).name,
 });
 
-function trackOf(id) {
-  if (!work.tracks.has(id)) work.tracks.set(id, newTrack(id));
-  return work.tracks.get(id);
+function trackOf(id, of = work) {
+  if (!of.tracks.has(id)) of.tracks.set(id, newTrack(id, of));
+  return of.tracks.get(id);
 }
 
-function toggleWork(at) {
-  if (!work.opened.delete(at)) work.opened.add(at);
-  work.held = true;
+function toggleWork(at, of) {
+  if (!of.opened.delete(at)) of.opened.add(at);
+  of.held = true;
   draw();
 }
 
@@ -103,8 +104,12 @@ function tendWork() {
 }
 
 const askWork = (track, at, wait = 0, stop = null) => call('work', {
-  agent: address(workedBy()), subagent: track.id, at, wait_ms: wait,
+  agent: address(workedBy(track.of)), subagent: track.id, at, wait_ms: wait,
 }, 45000, null, stop);
+
+// With a PIN, another session than the first has one connection for everything.
+// Waiting there would hold up all else.
+const workWait = () => (isHome() || !state.status.pin_set ? WORK_WAIT : 0);
 
 const pause = (millis) => new Promise((ok) => { setTimeout(ok, millis); });
 
@@ -118,11 +123,8 @@ async function followWork() {
     const began = Date.now();
     const count = track.version;
     const isNews = track.loaded && track.newer;
-    // Another session than the first is asked over one connection for everything,
-    // if it has a PIN. Waiting there would hold up all else.
-    const wait = isHome() || !state.status.pin_set ? WORK_WAIT : 0;
     try {
-      const page = await askWork(track, isNews ? { after: track.newer } : 'newest', isNews ? wait : 0, poll);
+      const page = await askWork(track, isNews ? { after: track.newer } : 'newest', isNews ? workWait() : 0, poll);
       if (work.poll !== poll) return;
       absorbWork(track, page, isNews ? 'after' : 'newest');
     } catch (failure) {
@@ -140,15 +142,16 @@ async function followWork() {
 
 function failWork(track, failure) {
   if (failure.code === LOCKED) state.unlocked = false;
-  track.failure = { ...failure, sign: workSign(workedBy()), until: Date.now() + 8000 };
+  track.failure = { ...failure, sign: workSign(workedBy(track.of)), until: Date.now() + 8000 };
 }
 
 function absorbWork(track, page, where) {
+  const { of } = track;
   track.failure = null;
   if (page.state === 'changed') {
     // It was replaced, so everything is read again.
     const { id } = track;
-    Object.assign(track, newTrack(id), { version: track.version + 1 });
+    Object.assign(track, newTrack(id, of), { version: track.version + 1 });
     return;
   }
   track.missing = page.state === 'missing' && !track.entries.size;
@@ -162,10 +165,10 @@ function absorbWork(track, page, where) {
   const fresh = page.entries.map((entry) => [entryKey(entry), entry]).filter(([key]) => !track.entries.has(key));
   track.entries = new Map(where === 'before' ? [...fresh, ...known] : [...known, ...fresh]);
   track.version += 1;
-  if (where === 'after' && !isAtEnd()) {
-    if (!track.id && work.tab === 'work') work.fresh += fresh.filter(([, entry]) => entry.kind !== 'result').length;
+  if (where === 'after' && !of.atEnd()) {
+    if (!track.id && of.tab === 'work') of.fresh += fresh.filter(([, entry]) => entry.kind !== 'result').length;
     // Otherwise what is being read would leave the page at the top.
-    work.shown += fresh.length;
+    of.shown += fresh.length;
   } else if (where === 'after' && track.entries.size > MAX_WORK) dropOldest(track);
 }
 
@@ -181,20 +184,21 @@ function dropOldest(track) {
 // Loads the start of a transcript, or what came before. A page can be empty
 // although there is more, since a machine reads only so much at once.
 async function loadWork(track) {
-  if (track.busy || !mayRead(workedBy()) || (track.loaded && !track.older)) return;
-  const { tracks } = work;
-  const isWanted = () => work.tracks === tracks && mayRead(workedBy());
+  const { of } = track;
+  if (track.busy || !mayRead(workedBy(of)) || (track.loaded && !track.older)) return;
+  const { tracks } = of;
+  const isWanted = () => of.tracks === tracks && mayRead(workedBy(of));
   track.busy = true;
   const count = track.version;
   try {
     do {
       const isFirst = !track.loaded;
       const page = await askWork(track, isFirst ? 'newest' : { before: track.older });
-      if (work.tracks !== tracks) return;
+      if (of.tracks !== tracks) return;
       absorbWork(track, page, isFirst ? 'newest' : 'before');
     } while (track.version === count && track.older && isWanted());
   } catch (failure) {
-    if (work.tracks !== tracks) return;
+    if (of.tracks !== tracks) return;
     failWork(track, failure);
   }
   track.busy = false;
@@ -202,46 +206,46 @@ async function loadWork(track) {
 }
 
 // Subagents that are open are asked now and then.
-async function refreshSubagents() {
-  if (!work.poll) return;
-  const { tracks } = work;
-  const seen = new Set([...document.querySelectorAll('[data-track]')].map((element) => element.getAttribute('data-track')));
+async function refreshSubagents(of, area) {
+  const { tracks } = of;
+  const seen = new Set([...area.querySelectorAll('[data-track]')].map((element) => element.getAttribute('data-track')));
   for (const id of seen) {
     const track = tracks.get(id);
-    if (!track || track.busy || !track.newer || isStuck(track, workedBy())) continue;
+    if (!track || track.busy || !track.newer || isStuck(track, workedBy(of))) continue;
     try {
       const page = await askWork(track, { after: track.newer });
-      if (work.tracks !== tracks) return;
+      if (of.tracks !== tracks) return;
       absorbWork(track, page, 'after');
     } catch (failure) {
-      if (work.tracks !== tracks) return;
+      if (of.tracks !== tracks) return;
       failWork(track, failure);
     }
     draw();
   }
 }
-setInterval(refreshSubagents, 4000);
+setInterval(() => { if (work.poll) refreshSubagents(work, document); }, 4000);
 
 // A subagent gets its ID a moment after the use of the tool was written down.
 // Reading from there again tells it.
 async function lookAgain(track, step) {
-  const { tracks } = work;
+  const { of } = track;
+  const { tracks } = of;
   const id = subagentOf(step);
   if (id) {
-    tracks.set(id, newTrack(id));
+    tracks.set(id, newTrack(id, of));
     draw();
     return;
   }
   try {
     const page = await askWork(track, { after: step.tool.cursor });
-    if (work.tracks !== tracks) return;
+    if (of.tracks !== tracks) return;
     for (const entry of page.entries) {
       const known = track.entries.get(entryKey(entry));
       if (known && entry.subagent) known.subagent = entry.subagent;
     }
     track.version += 1;
   } catch (failure) {
-    if (work.tracks === tracks) addProblem('The subagent was not found', failure);
+    if (of.tracks === tracks) addProblem('The subagent was not found', failure);
   }
   draw();
 }
@@ -249,13 +253,14 @@ async function lookAgain(track, step) {
 // Gets more of a long text. The first part replaces the start that is here.
 async function loadBlock(track, entry) {
   if (entry.busy) return;
-  const { tracks } = work;
+  const { of } = track;
+  const { tracks } = of;
   const offset = entry.next || 0;
   Object.assign(entry, { busy: true, broken: null });
   draw();
   try {
     const { text, next, state: found } = await call('block', {
-      agent: address(workedBy()), subagent: track.id, cursor: entry.cursor, block: entry.block, offset,
+      agent: address(workedBy(of)), subagent: track.id, cursor: entry.cursor, block: entry.block, offset,
     }, 45000);
     if (found === 'ok') {
       Object.assign(entry, { text: offset ? entry.text + text : text, next, is_cut: next !== null, parts: (entry.parts || 0) + 1 });
@@ -264,8 +269,8 @@ async function loadBlock(track, entry) {
     entry.broken = failure.message;
   }
   entry.busy = false;
-  if (work.tracks !== tracks) return;
-  work.held = true;
+  if (of.tracks !== tracks) return;
+  of.held = true;
   draw();
 }
 
@@ -357,9 +362,8 @@ function whyNoWork(who) {
   return null;
 }
 
-function whyNoTrack(who) {
+function whyNoTrack(who, track = trackOf(null)) {
   const { machine } = agentAt(who);
-  const track = trackOf(null);
   const { failure } = track;
   if (!track.loaded && !failure) return waitFor(`Reading what ${titleOf(who)} did`);
   if (!failure || track.entries.size) return null;

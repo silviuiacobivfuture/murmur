@@ -26,6 +26,7 @@ use crate::{
     hubs::Hubs,
     limits::{Attempts, Connections},
     owner::Owners,
+    passes::Book,
     respond::Response,
     routes::Context,
     signpost::Post,
@@ -51,6 +52,8 @@ pub struct Config {
     pub downloads: PathBuf,
     /// Unlocks the daemon's protected actions, since the Human paired each phone.
     pub pass: Option<Secret>,
+    /// The phones of the Human's other machines. Without it none of them get in.
+    pub book: Option<Arc<dyn Book>>,
 }
 
 /// A link that pairs one phone, to be shown as a QR code.
@@ -89,7 +92,7 @@ impl Site {
     async fn answer(&self, from: IpAddr, request: Request<Incoming>) -> Response {
         match self {
             Self::Page(context) => context.answer(from, request).await,
-            Self::Post(post) => post.answer(request),
+            Self::Post(post) => post.answer(from, request).await,
         }
     }
 }
@@ -107,6 +110,7 @@ impl Server {
         let context = Arc::new(Context {
             gate: Gate::new(address, &config.names),
             phones,
+            book: config.book,
             codes: Codes::default(),
             attempts: Attempts::default(),
             visits: Visits::default(),
@@ -127,9 +131,9 @@ impl Server {
         })
     }
 
-    /// Whether the page could be served here now.
-    pub async fn can_start(listen: SocketAddr) -> Result<(), WebError> {
-        bind(listen).await.map(|_| ())
+    /// Where the page could be served now. It differs only in an open port.
+    pub async fn can_start(listen: SocketAddr) -> Result<SocketAddr, WebError> {
+        bind(listen).await.map(|(_, address)| address)
     }
 
     pub fn port(&self) -> u16 {

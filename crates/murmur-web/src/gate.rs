@@ -44,9 +44,8 @@ impl Gate {
         }
     }
 
-    /// Refuses unknown hosts, which stops DNS rebinding, and requests made by
-    /// other sites.
-    pub fn check(&self, request: &Parts) -> Result<(), WebError> {
+    /// Refuses unknown hosts, which stops DNS rebinding. Returns the host.
+    pub fn check_host(&self, request: &Parts) -> Result<String, WebError> {
         let host = single(&request.headers, &HOST)
             .map(str::to_ascii_lowercase)
             .filter(|host| self.hosts.contains(host))
@@ -55,6 +54,12 @@ impl Gate {
         if request.uri.authority().is_some() {
             return Err(WebError::WrongHost);
         }
+        Ok(host)
+    }
+
+    /// Refuses unknown hosts, and requests made by other sites.
+    pub fn check(&self, request: &Parts) -> Result<(), WebError> {
+        let host = self.check_host(request)?;
         let reads = request.method == Method::GET;
         if !request.headers.contains_key(ORIGIN) {
             return if reads {

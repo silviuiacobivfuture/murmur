@@ -52,7 +52,8 @@ function overlayView(overlay) {
     case 'accept': return acceptView(overlay);
     case 'name': return nameView(overlay);
     case 'takeover': return takeoverView(overlay);
-    default: return confirmView(overlay);
+    // The layout herdr brings its own.
+    default: return overlay.view ? overlay.view(overlay) : confirmView(overlay);
   }
 }
 
@@ -100,6 +101,7 @@ const overlayButtons = (...buttons) => h('div', { class: 'line ends' },
 // Returns whether the key was used.
 function overlayKey(event) {
   const { overlay } = state;
+  if (overlay.onkey && overlay.onkey(event)) return true;
   if (event.key === 'Escape') {
     closeOverlay();
     return true;

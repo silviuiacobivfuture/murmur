@@ -17,7 +17,7 @@ use std::{
 };
 
 use jiff::tz::TimeZone;
-use murmur_cli::{Ask, Env, Host, Manager, Ran, Service, System, run_with};
+use murmur_cli::{Ask, Env, Host, Manager, Ran, Service, System, Talk, run_with};
 use murmur_client::{Lines, Listener};
 use murmur_proto::{Reply, Request};
 use tempfile::TempDir;
@@ -134,6 +134,8 @@ impl World {
             pin_terminal: None,
             out_color: false,
             err_color: false,
+            shades: false,
+            can_draw: false,
             width: None,
             json: false,
             session: None,
@@ -171,6 +173,7 @@ impl World {
             more_follows: false,
             entered: None,
             start_timeout: Duration::from_secs(3),
+            talk: Talk::default(),
         };
         Self {
             folder,

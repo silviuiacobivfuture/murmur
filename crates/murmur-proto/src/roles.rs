@@ -183,5 +183,11 @@ pub struct Pass {
     pub machine: Label,
     /// The address of the page there.
     pub url: String,
+    /// Empty if the phone has it already.
     pub code: Secret,
+    /// The hash of the code, which is no secret among the Human's machines and
+    /// unknown to all others. Whoever is shown the first half and answers with
+    /// the second is one of them.
+    #[serde(default)]
+    pub mark: String,
 }

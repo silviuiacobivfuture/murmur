@@ -159,11 +159,11 @@ function titleOfStep({ tool, thought }) {
 
 // A line that opens what is below it. `at` is a path of keys, since a transcript
 // could name itself as its own subagent.
-function fold(at, look, body) {
-  const open = work.opened.has(at);
+function fold({ track: { of } }, at, look, body) {
+  const open = of.opened.has(at);
   const { glyph, tone, title, about, failed, waiting, time, kind = '' } = look;
   return h('div', { key: at, class: `fold ${kind} ${open ? 'open' : ''}`, 'data-message': '' },
-    h('button', { type: 'button', class: 'fold-line', 'aria-expanded': String(open), onclick: () => toggleWork(at) },
+    h('button', { type: 'button', class: 'fold-line', 'aria-expanded': String(open), onclick: () => toggleWork(at, of) },
       h('span', { class: 'caret' }), icon(glyph, 16, failed && !waiting ? 'bad' : tone),
       h('span', { class: 'cut grow' }, title, about && h('span', { class: 'faint' }, ` ${about}`)),
       failed > 0 && h('span', { class: 'small medium bad' }, failed === true ? 'Failed' : `${failed} failed`),
@@ -175,7 +175,7 @@ function fold(at, look, body) {
 function stepsView(place, { key, steps }, runs) {
   if (steps.length === 1) return stepView(place, steps[0], runs);
   const failed = steps.filter(hasFailed).length;
-  return fold(`${place.at}/${key}`, {
+  return fold(place, `${place.at}/${key}`, {
     glyph: 'WRENCH', tone: 'tool', title: summaryOfSteps(steps), failed,
     waiting: runs && isUnanswered(steps.at(-1)), time: steps.at(-1).at,
   }, () => steps.map((step) => stepView(place, step, runs && step === steps.at(-1))));
@@ -183,7 +183,7 @@ function stepsView(place, { key, steps }, runs) {
 
 function stepView(place, step, runs) {
   const { tool, thought, results } = step;
-  return fold(`${place.at}/${step.key}`, {
+  return fold(place, `${place.at}/${step.key}`, {
     glyph: thought ? 'CHAT_TEXT' : 'WRENCH', tone: 'tool', title: titleOfStep(step),
     failed: hasFailed(step), waiting: runs && isUnanswered(step), time: step.at, kind: thought ? 'thought' : '',
   }, () => (thought ? entryText(place, thought) : [
@@ -203,16 +203,16 @@ function entryText(place, entry) {
   if (isPictureEntry(entry)) {
     return h('div', { key, class: 'line' }, icon('FILE'), note(`${oneLine(entry.name, 60) || 'Picture'}, ${size(entry.size)}. It is not shown here.`));
   }
-  if (entry.sensitive && !work.opened.has(`secret ${key}`)) {
+  if (entry.sensitive && !track.of.opened.has(`secret ${key}`)) {
     return h('div', { key, class: 'line secret' }, icon('LOCK', 16, 'warn'),
       h('span', { class: 'note grow' }, 'Hidden, because something in it looks like a password or token.'),
-      button('Show', () => toggleWork(`secret ${key}`), { small: true, tip: 'murmur cannot recognise every secret. Others may be in plain sight.' }));
+      button('Show', () => toggleWork(`secret ${key}`, track.of), { small: true, tip: 'murmur cannot recognise every secret. Others may be in plain sight.' }));
   }
   if (!entry.text.trim()) return h('p', { key, class: 'note' }, 'Nothing.');
   const isPlain = ['text', 'thinking', 'notice'].includes(entry.kind);
   const loaded = (entry.parts || 0) >= MAX_PARTS;
   return h('div', { key, class: 'entry-text' },
-    isPlain ? h('p', { class: 'text' }, entry.text) : h('pre', { class: 'well', tabindex: 0 }, entry.text),
+    isPlain ? h('p', { class: 'text' }, layout.ink ? layout.ink(entry.text) : entry.text) : h('pre', { class: 'well', tabindex: 0 }, entry.text),
     entry.broken && note(`The rest was not loaded: ${entry.broken}`),
     entry.is_cut && (loaded ? note(`It has ${size(entry.size)}, which is too long for this page.`)
       : button(entry.busy ? 'Loading' : `Show more of ${size(entry.size)}`, () => loadBlock(track, entry), {
@@ -251,7 +251,7 @@ function noticeView(place, { key, entry }) {
       h('div', { class: 'line' }, icon('WARNING_CIRCLE', 16, 'bad'), h('span', { class: 'strong bad' }, 'Claude Code failed')),
       entryText(place, entry));
   }
-  return fold(at, {
+  return fold(place, at, {
     glyph: 'TEXT_T', tone: 'plain', title: 'Note of Claude Code', time: entry.at,
     about: entry.sensitive ? '' : oneLine(entry.text, 120),
   }, () => entryText(place, entry));
@@ -265,12 +265,12 @@ function subagentView(place, { step }, runs) {
   const id = subagentOf(step);
   const kind = oneLine(fieldOf(tool, 'subagent_type'), 40);
   const name = `Subagent${kind ? ` ${kind}` : ''}`;
-  return fold(at, {
+  return fold(place, at, {
     glyph: 'TREE_STRUCTURE', tone: 'agent', kind: 'subagent', failed: hasFailed(step),
     title: h('span', { class: 'medium' }, name), about: tool.sensitive ? '' : oneLine(fieldOf(tool, 'description'), 160),
     waiting: runs && isUnanswered(step), time: step.at,
   }, () => {
-    const track = id && trackOf(id);
+    const track = id && trackOf(id, place.track.of);
     const isMissing = !track || track.missing;
     return [
       isMissing && [
@@ -280,7 +280,7 @@ function subagentView(place, { step }, runs) {
       ],
       !isMissing && trackView({ at, track, name: kind || 'Subagent' }, isUnanswered(step)),
       results.length > 0 && [partName(hasFailed(step) ? 'Its answer: failed' : 'Its answer', hasFailed(step) ? 'bad' : 'soft'),
-        fold(`${at}/answer`, { glyph: 'ARROW_BEND_UP_LEFT', tone: 'agent', title: 'What the agent got back' },
+        fold(place, `${at}/answer`, { glyph: 'ARROW_BEND_UP_LEFT', tone: 'agent', title: 'What the agent got back' },
           () => results.map((entry) => entryText(place, entry)))],
     ];
   });

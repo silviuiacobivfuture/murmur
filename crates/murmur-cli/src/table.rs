@@ -150,6 +150,7 @@ mod tests {
     fn draw(width: Option<usize>) -> String {
         let look = Look {
             color: false,
+            shades: false,
             width,
             now: 0,
             zone: TimeZone::UTC,

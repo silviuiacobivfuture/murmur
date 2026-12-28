@@ -57,7 +57,13 @@ pub enum Command {
         command: Option<Humans>,
     },
     /// Show the session, its machines and what needs your attention
-    Status,
+    Status {
+        /// Keep it on the screen, move through it and answer what waits
+        #[arg(long)]
+        live: bool,
+    },
+    /// Show what is what in murmur, with your own names
+    Concepts,
     /// List agents and what they are working on, or remove one
     Agents {
         #[command(subcommand)]
@@ -120,7 +126,7 @@ pub enum Command {
         #[command(subcommand)]
         command: Option<Web>,
     },
-    /// Follow the session live
+    /// Follow the session live, the same as `status --live`
     Watch,
     /// Show how much this machine stores, or change how much it keeps
     Storage {

@@ -81,7 +81,10 @@ async fn only_the_human_may_do_what_matters() {
     let pin = Secret(PIN.into());
     client.request(&Request::Unlock { pin }).await.unwrap();
     let phone = PhoneId([1; 16]);
-    let passes = Request::PhonePasses { phone };
+    let passes = Request::PhonePasses {
+        phone,
+        held: Vec::new(),
+    };
     assert_eq!(code(&mut client, passes).await, "control.locked");
 }
 

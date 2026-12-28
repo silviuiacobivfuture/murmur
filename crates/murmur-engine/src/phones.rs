@@ -142,6 +142,41 @@ impl Engine {
         Ok(())
     }
 
+    /// Whether nobody replaced this pass. Each machine that gives passes to a
+    /// phone means only the last one for the same place.
+    pub fn is_newest_pass(&self, hash: &[u8; 32]) -> bool {
+        let Some(pass) = self.phones.passes.get(hash) else {
+            return false;
+        };
+        let place = |pass: &Pass| {
+            let (_, giver, _) = pass.at;
+            (giver, pass.machine, pass.known.phone)
+        };
+        let mut all = self.phones.passes.values();
+        !all.any(|other| place(other) == place(pass) && other.at > pass.at)
+    }
+
+    /// The hash of a pass that begins like this, which is as good as a name.
+    pub fn pass_like(&self, beginning: [u8; 16]) -> Option<[u8; 32]> {
+        let mut first = [0; 32];
+        first[..16].copy_from_slice(&beginning);
+        let (hash, _) = self.phones.passes.range(first..).next()?;
+        (hash[..16] == beginning).then_some(*hash)
+    }
+
+    /// Whether a pass that this machine gave is still good on `machine`, as far
+    /// as can be seen from here, and since when.
+    pub fn given_pass(&self, hash: &[u8; 32], phone: PhoneId, machine: MachineId) -> Option<u64> {
+        let pass = self.phones.passes.get(hash)?;
+        let (_, giver, _) = pass.at;
+        let is_good = giver == self.id()
+            && pass.machine == machine
+            && pass.known.phone == phone
+            && !self.is_phone_removed(phone)
+            && self.is_newest_pass(hash);
+        is_good.then_some(pass.known.since)
+    }
+
     /// The pass for this machine with this hash, unless its phone was removed.
     /// Nor does it count once the machine that gave it was removed: whoever stole
     /// that one could have made some for later.

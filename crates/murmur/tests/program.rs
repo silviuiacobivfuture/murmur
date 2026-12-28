@@ -10,13 +10,18 @@ use std::{
     os::unix::fs::PermissionsExt,
     path::PathBuf,
     process::{Child, Command, Output, Stdio},
-    sync::mpsc::{RecvTimeoutError, channel},
+    sync::{
+        Mutex, PoisonError,
+        mpsc::{RecvTimeoutError, channel},
+    },
     time::{Duration, Instant},
 };
 
 use serde_json::{Value, json};
 use tempfile::TempDir;
 
+/// Every page has the same address here.
+static PAGE: Mutex<()> = Mutex::new(());
 const PROGRAM: &str = env!("CARGO_BIN_EXE_murmur");
 const PATIENCE: Duration = Duration::from_secs(20);
 const LIMIT: Duration = Duration::from_secs(90);
@@ -103,6 +108,14 @@ impl Home {
         }
     }
 
+    /// Creates a session, which turns the page on.
+    fn set_up(&self) {
+        let setup =
+            "setup --create home --machine desk --password-stdin --no-autostart --no-pin --yes";
+        let setup: Vec<_> = setup.split(' ').collect();
+        self.ok(&setup, "correct horse battery\n");
+    }
+
     /// Stops it as a service manager would.
     fn stop(&mut self) {
         let mut daemon = self.daemon.take().unwrap();
@@ -152,24 +165,14 @@ fn text(bytes: &[u8]) -> String {
 
 #[test]
 fn a_session_works_from_setup_to_leaving() {
+    let _page = PAGE.lock().unwrap_or_else(PoisonError::into_inner);
     let mut home = Home::new();
     let stopped = home.run(&["status"], "");
     assert_eq!(stopped.status.code(), Some(3));
     assert!(text(&stopped.stderr).contains("  fix: "));
 
     home.start();
-    let setup = [
-        "setup",
-        "--create",
-        "home",
-        "--machine",
-        "desk",
-        "--password-stdin",
-        "--no-autostart",
-        "--no-pin",
-        "--yes",
-    ];
-    home.ok(&setup, "correct horse battery\n");
+    home.set_up();
     assert!(home.ok(&["status"], "").contains("desk"));
 
     // Claude Code runs the prompt hook first, then the skill's command.
@@ -318,6 +321,7 @@ fn the_added_commands_explain_themselves() {
 /// The page is there for those who prefer it, and where no window can open.
 #[test]
 fn murmur_opens_in_the_browser() {
+    let _page = PAGE.lock().unwrap_or_else(PoisonError::into_inner);
     let mut home = Home::new();
     home.start();
     let refused = |home: &Home, arguments: &[&str], code: &str| {
@@ -326,9 +330,9 @@ fn murmur_opens_in_the_browser() {
         assert!(said.contains(code), "{arguments:?}: {said}");
     };
     refused(&home, &["ui", "--page"], "ui.no_session");
-    let setup = "setup --create home --machine desk --password-stdin --no-autostart --no-pin --yes";
-    let setup: Vec<_> = setup.split(' ').collect();
-    home.ok(&setup, "correct horse battery\n");
+    home.set_up();
+    assert!(home.json(&["web", "--json"])["web"].is_string());
+    home.ok(&["web", "disable"], "");
     // A click must not make this machine reachable.
     refused(&home, &["ui", "--page", "--notify"], "ui.page_off");
     assert!(home.json(&["web", "--json"])["web"].is_null());

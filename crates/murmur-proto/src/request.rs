@@ -359,6 +359,9 @@ pub enum Request {
     /// By the page only: lets a phone in on the machines that may stand in.
     PhonePasses {
         phone: PhoneId,
+        /// The marks of the passes that the phone has, which it can keep.
+        #[serde(default)]
+        held: Vec<String>,
     },
     /// By a hook: Claude Code asks its user something. Keeps the connection
     /// open until that is over. Whoever ends it early withdraws the dialog.

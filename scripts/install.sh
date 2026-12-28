@@ -24,6 +24,20 @@ fail() {
   exit 1
 }
 
+# Colours only where a person looks at them. Words say the same without them.
+bold=''
+good=''
+plain=''
+if [ -t 1 ] && [ -z "${NO_COLOR:-}" ] && [ "${TERM:-dumb}" != dumb ]; then
+  bold=$(printf '\033[1m')
+  good=$(printf '\033[32m')
+  plain=$(printf '\033[0m')
+fi
+
+done_with() {
+  echo "$good✓$plain $1"
+}
+
 has() {
   command -v "$1" >/dev/null 2>&1
 }
@@ -148,7 +162,7 @@ add_to_path() {
     case $answer in
       '' | y | Y | yes)
         if printf '\n# Added by the murmur installer\n%s\n' "$line" >>"$startup"; then
-          echo "Done. It works in every terminal you open from now on."
+          done_with "Added. \`murmur\` works in every terminal you open from now on."
           return
         fi
         ;;
@@ -179,7 +193,8 @@ main() {
   trap 'rm -rf "$folder"' EXIT
   trap 'exit 130' INT TERM
 
-  echo "Downloading murmur for $target"
+  echo "${bold}Installing murmur$plain"
+  echo "Downloading it for $target ..."
   get SHA256SUMS
   check_signature
   get "$archive"
@@ -199,12 +214,13 @@ main() {
       "it is a folder, or belongs to another user" "remove it, or set MURMUR_BIN to another folder"
   fi
   rm -rf "$folder"
-  echo "Installed $version as $bin/murmur"
   if [ -n "$signature" ]; then
-    echo "Its signature and checksum are correct."
+    done_with "Its signature and checksum are correct."
   else
-    echo "Its checksum is correct. The signature was not checked."
+    done_with "Its checksum is correct. The signature was not checked."
   fi
+
+  done_with "Installed $version as $bin/murmur"
 
   case :$PATH: in
     *":$bin:"*) ;;
@@ -224,7 +240,7 @@ main() {
     }
   else
     echo
-    echo "Next, in a terminal: murmur setup"
+    echo "Next, in a terminal: ${bold}murmur setup$plain"
   fi
 }
 

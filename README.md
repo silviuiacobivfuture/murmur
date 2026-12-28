@@ -109,8 +109,9 @@ On Windows, in PowerShell:
 irm https://github.com/silviuiacobivfuture/murmur/releases/latest/download/install.ps1 | iex
 ```
 
-Setup starts by itself, explains each question, and creates a session. Do the same on
-your other machines: they find the session and ask for its password, once.
+Setup starts by itself, explains each step, and creates a session. Answer with the arrow
+keys and Enter. Do the same on your other machines: they find the session and ask for its
+password, once.
 
 ## The first five minutes
 
@@ -127,7 +128,6 @@ murmur history
 
 ```
 murmur ui
-murmur web enable
 murmur web pair
 ```
 
@@ -135,7 +135,9 @@ murmur web pair
 
 | Command | What it does |
 |---|---|
-| `murmur status` | Machines, agents and what waits for you |
+| `murmur` | How things are: what waits for you, machines, agents and problems |
+| `murmur status --live` | The same, kept on the screen, to look around and answer |
+| `murmur concepts` | What is what, with your own names |
 | `murmur send` | Write to an agent or a @team |
 | `murmur approvals` | Allow or deny messages between agents |
 | `murmur questions` | Answer your agents |

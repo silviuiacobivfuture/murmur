@@ -17,6 +17,8 @@ pub enum WebError {
     TooManyPhones,
     NotPaired,
     BadCode,
+    /// Of a phone that comes from another machine.
+    BadPass,
     Throttled {
         retry_after_secs: u64,
     },
@@ -72,6 +74,7 @@ impl fmt::Display for WebError {
             Self::TooManyPhones => "no more phones can be paired",
             Self::NotPaired => "this phone is not paired",
             Self::BadCode => "this pairing code does not work",
+            Self::BadPass => "this device could not get in with its pass",
             Self::Throttled { .. } => "too many failed attempts",
             Self::WrongHost => "the page was opened at an unknown address",
             Self::WrongOrigin => "the request came from another page",
@@ -108,6 +111,7 @@ impl Diagnostic for WebError {
             Self::TooManyPhones => "web.too_many_phones",
             Self::NotPaired => "web.not_paired",
             Self::BadCode => "web.bad_code",
+            Self::BadPass => "web.bad_pass",
             Self::Throttled { .. } => "web.throttled",
             Self::WrongHost => "web.wrong_host",
             Self::WrongOrigin => "web.wrong_origin",
@@ -138,6 +142,7 @@ impl Diagnostic for WebError {
             Self::TooManyPhones => "the limit is 16",
             Self::NotPaired => "it was never paired, or was revoked",
             Self::BadCode => "codes work once, for 5 minutes, and a newer one replaces them",
+            Self::BadPass => "a pass works once, for 90 days, and not after the device was removed",
             Self::Throttled { retry_after_secs } => {
                 return format!("this device must wait {retry_after_secs} seconds");
             }
@@ -172,8 +177,8 @@ impl Diagnostic for WebError {
             Self::Store(_) => "run `murmur doctor`, then try again",
             Self::UnknownPhone(_) => "run `murmur web devices` to see the paired phones",
             Self::TooManyPhones => "revoke one with `murmur web devices`",
-            Self::NotPaired | Self::BadCode => {
-                "make a new code with murmur on the computer, and scan it"
+            Self::NotPaired | Self::BadCode | Self::BadPass => {
+                "make a new code with murmur on any of your machines, and scan it"
             }
             Self::Throttled { .. } => "wait, then try again with a new code",
             Self::WrongHost => "open the address shown by `murmur status`",

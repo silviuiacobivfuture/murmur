@@ -119,7 +119,7 @@ async fn show(env: &mut Env, status: &Status) -> Outcome {
             )
         }
         None if page(status).is_some() => format!(
-            "The web page is on another machine: {}\nOnly your main machine serves it.",
+            "The web page is on another machine: {}\nOnly your main machine serves it. Pair a phone with `murmur web pair`.",
             clean(page(status).map_or("", String::as_str))
         ),
         None => "The web page is off. Turn it on with `murmur web enable`.".into(),
@@ -200,7 +200,9 @@ async fn wait(env: &mut Env, daemon: &mut Daemon, expires: u64) -> Result<(), Cl
                 "A device ({address}) opened the page. Confirm on it to pair it."
             ));
         }
-        if !arrived && !explained && (env.now)() >= start + EXPLAIN_AFTER {
+        // Another machine that serves the page sees the phone, not this one.
+        let is_here = status.web.is_some();
+        if is_here && !arrived && !explained && (env.now)() >= start + EXPLAIN_AFTER {
             explained = true;
             let checks = diagnose(env, &status).await;
             let text = check::view(&env.err_look(), &checks);

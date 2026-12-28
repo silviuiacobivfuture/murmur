@@ -29,7 +29,7 @@ function attach(to, files) {
   talk.drafts.set(to, draft);
   startUploads(added);
   // Where one can already write to it, the view stays.
-  if (state.view === 'Work' && workedBy() === to) draw();
+  if (layout.isOpen || (state.view === 'Work' && workedBy() === to)) draw();
   else openConversation(to);
 }
 
@@ -41,7 +41,7 @@ let isWriting = false;
 function stopWriting() {
   setTimeout(() => {
     const { activeElement: element } = document;
-    if (!isWriting || (element && element.id === 'composer')) return;
+    if (!isWriting || (element && element.matches('.composer textarea'))) return;
     if (element && element.closest('.composer')) {
       stopWriting();
       return;
@@ -54,7 +54,8 @@ function stopWriting() {
 // On small screens an empty field nobody writes in is one line.
 const isResting = (draft) => isNarrow() && !isWriting && isEmptyDraft(draft) && !draft.reply;
 
-function composer(to) {
+// Several can be on the page of the layout herdr, each with its own `id`.
+function composer(to, id = 'composer') {
   const draft = draftFor(to);
   const resting = isResting(draft);
   const change = () => {
@@ -72,7 +73,7 @@ function composer(to) {
         change();
       })),
     h('textarea', {
-      id: 'composer', rows: resting ? 1 : 2, placeholder: hint, 'aria-label': hint, value: draft.text, readonly: sending,
+      id, rows: resting ? 1 : 2, placeholder: hint, 'aria-label': hint, value: draft.text, readonly: sending,
       onfocus: () => {
         if (isWriting) return;
         isWriting = true;

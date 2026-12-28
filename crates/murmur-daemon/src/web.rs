@@ -3,31 +3,32 @@
 
 use std::{
     net::{Ipv4Addr, SocketAddr},
-    sync::Arc,
+    sync::{Arc, OnceLock, Weak},
 };
 
 use murmur_core::Label;
-use murmur_proto::{Activity, Reply, Secret, Visit};
+use murmur_proto::{Activity, PhoneId, Reply, Secret, Visit};
 use murmur_web::{Config, Phone, PhoneStore, Phones, Server, Signpost, WebError};
-use tokio::{
-    sync::{Mutex, broadcast},
-    task::block_in_place,
-};
+use tokio::sync::{Mutex, broadcast};
 
 use crate::{
     DaemonError, Network,
+    fleet::Fleet,
     guard::stored_pin,
     house::House,
     house::Room,
     hub::{Active, Hub, lock},
-    main_role,
+    main_role, phones,
     profile::{DOWNLOADS, PHONES, Profile, random},
 };
 
 pub(crate) const PORT: u16 = 47_801;
 
 pub(crate) struct Web {
-    phones: Arc<Phones>,
+    pub(crate) phones: Arc<Phones>,
+    pub(crate) given: phones::Given,
+    /// Whose page this is.
+    pub(crate) hub: Arc<OnceLock<Weak<Hub>>>,
     server: Mutex<Option<Running>>,
     /// Where the page is, if it is shown here.
     address: std::sync::Mutex<Option<String>>,
@@ -55,11 +56,14 @@ impl Web {
     pub(crate) fn open(
         profile: &Profile,
         activity: broadcast::Sender<Activity>,
+        fleet: Arc<Fleet>,
     ) -> Result<Self, DaemonError> {
-        let store = Stored(profile.clone(), activity);
+        let store = Stored(profile.clone(), activity, fleet);
         let pass = random::<32>()?.map(|byte| format!("{byte:02x}")).concat();
         Ok(Self {
             phones: Phones::open(Box::new(store))?,
+            given: phones::Given::default(),
+            hub: Arc::default(),
             server: Mutex::default(),
             address: std::sync::Mutex::default(),
             port: std::sync::Mutex::default(),
@@ -89,6 +93,12 @@ impl Web {
         self.phones.list().into_iter().map(|p| p.name).collect()
     }
 
+    /// Whether a phone has a cookie of this page.
+    pub(crate) fn knows(&self, phone: PhoneId) -> bool {
+        let mut phones = self.phones.list().into_iter();
+        phones.any(|known| known.id == Some(phone))
+    }
+
     /// Takes over the phones of another session, unless this one has a PIN:
     /// they did not show it.
     pub(crate) fn adopt(&self, other: &Self) -> Result<(), DaemonError> {
@@ -104,7 +114,7 @@ impl Web {
     }
 }
 
-struct Stored(Profile, broadcast::Sender<Activity>);
+struct Stored(Profile, broadcast::Sender<Activity>, Arc<Fleet>);
 
 impl PhoneStore for Stored {
     fn load(&self) -> Result<Vec<Phone>, String> {
@@ -115,6 +125,8 @@ impl PhoneStore for Stored {
     fn save(&self, phones: &[Phone]) -> Result<(), String> {
         let saved = self.0.save(PHONES, &phones);
         let _ = self.1.send(Activity::StatusChanged);
+        // `phones::run` tells the other machines.
+        self.2.changes.send_modify(|count| *count += 1);
         saved.map_err(|error| error.to_string())
     }
 
@@ -167,11 +179,12 @@ pub(crate) async fn show(hub: &Hub, what: Show) -> Result<(), DaemonError> {
             daemon: hub.socket.clone(),
             downloads: hub.profile.path(DOWNLOADS),
             pass: Some(web.pass.clone()),
+            book: Some(Arc::new(phones::Known(web.hub.clone()))),
         };
-        let phones = web.phones.clone();
+        let paired = web.phones.clone();
         let started = match what {
-            Show::Signpost(to) => Server::start_signpost(config, phones, to).await,
-            _ => Server::start(config, phones).await,
+            Show::Signpost(to) => Server::start_signpost(config, paired, to).await,
+            _ => Server::start(config, paired).await,
         };
         let started = started.inspect_err(|_| *lock(&web.port) = 0)?;
         *lock(&web.port) = started.port();
@@ -196,8 +209,10 @@ pub(crate) async fn try_out(hub: &Hub) -> Result<Option<String>, DaemonError> {
         return Ok(Some(running.server.url()));
     }
     let (listen, _) = place(hub).await?;
-    Server::can_start(listen).await?;
-    Ok((listen.port() != 0).then(|| format!("http://{listen}/")))
+    let address = Server::can_start(listen).await?;
+    // Others are told of it, so it stays the same if the port was open.
+    *lock(&hub.web.port) = address.port();
+    Ok(Some(format!("http://{address}/")))
 }
 
 /// The page and its phones are kept with the session in which the Human chose
@@ -239,17 +254,13 @@ pub(crate) fn has_pin(hub: &Hub) -> Result<bool, DaemonError> {
 pub(crate) async fn pair(house: &House, hub: &Hub) -> Result<Reply, DaemonError> {
     let home = home(house, hub)?;
     let server = home.web.server.lock().await;
-    let server = server.as_ref().filter(|running| running.is_page);
-    let server = server.ok_or_else(|| main_role::page_elsewhere(house))?;
+    let Some(server) = server.as_ref().filter(|running| running.is_page) else {
+        let made = phones::pair_there(house, &home)?;
+        return made.ok_or_else(|| main_role::page_elsewhere(house));
+    };
     let code = server.server.pair_phone()?;
     Ok(Reply::PairCode {
         url: code.url,
         expires: code.expires,
     })
-}
-
-pub(crate) fn revoke(hub: &Hub, phone: &Label) -> Result<(), DaemonError> {
-    let result = block_in_place(|| hub.web.phones.revoke(phone));
-    hub.changed();
-    Ok(result?)
 }

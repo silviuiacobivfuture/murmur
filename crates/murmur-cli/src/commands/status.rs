@@ -1,11 +1,14 @@
 //! `murmur status`: what matters now, and the command for each next step.
 
+use murmur_client::ClientError;
 use murmur_core::Label;
 use murmur_proto::{PasteInfo, PasteState, Reply, Status};
 
-use super::{NO_SESSION, Outcome, agents, approvals, files, machines, questions, sessions};
+use super::{
+    NO_SESSION, Outcome, agents, approvals, files, machines, overview, questions, sessions, setup,
+};
 use crate::{
-    Env,
+    CliError, Env, args,
     daemon::{Daemon, this_machine},
     error::exit,
     look::{Look, Tone},
@@ -18,18 +21,43 @@ pub async fn run(env: &mut Env) -> Outcome {
         env.print_json(&Reply::Status(status))?;
         return Ok(exit::OK);
     }
+    show(env, &status)
+}
+
+/// A terminal gets the overview. Programs that read the output keep the lines
+/// they know.
+fn show(env: &mut Env, status: &Status) -> Outcome {
     let look = env.look();
-    let text = if status.session.is_none() {
-        look.hint(NO_SESSION)
-    } else {
-        view(&look, &status)
+    let text = match (&status.session, look.width) {
+        (None, _) => look.hint(NO_SESSION),
+        (Some(_), Some(_)) => overview::view(&look, status),
+        (Some(_), None) => view(&look, status),
     };
     env.print(&text)?;
     Ok(exit::OK)
 }
 
-/// The heading of the status and live views.
-pub fn title(look: &Look, status: &Status) -> String {
+/// `murmur` alone, typed by a person: how things are, or the way to begin.
+pub async fn begin(env: &mut Env) -> Outcome {
+    let status = async { Daemon::connect(env).await?.status().await }.await;
+    let offer = match status {
+        Ok(status) if status.session.is_some() => return show(env, &status),
+        Ok(_) => "murmur runs here, but this machine is in no session yet.",
+        Err(CliError::Client(ClientError::NotRunning)) => {
+            "murmur does not run here, or is not set up yet. Setup does both."
+        }
+        Err(error) => return Err(error),
+    };
+    env.note(offer);
+    if !env.agree("Set up murmur now?", true, "--yes")? {
+        env.note("Nothing was changed. `murmur setup` does it later, and `murmur --help` lists all commands.");
+        return Ok(exit::OK);
+    }
+    setup::run(env, args::Setup::default()).await
+}
+
+/// The heading of the old view.
+fn title(look: &Look, status: &Status) -> String {
     let session = status.session.as_ref().map_or("none", Label::as_str);
     let mut text = format!("Session {}", look.paint(Tone::Strong, session));
     let owner = status.humans.iter().find(|human| human.is_owner);
@@ -50,7 +78,7 @@ pub fn title(look: &Look, status: &Status) -> String {
 }
 
 /// The paste that is going on or was interrupted, and what to do about it.
-fn paste_view(look: &Look, paste: &PasteInfo) -> String {
+pub fn paste_view(look: &Look, paste: &PasteInfo) -> String {
     let from = &paste.from;
     let names: Vec<_> = paste.names.iter().take(3).map(|name| clean(name)).collect();
     let more = match paste.names.len().saturating_sub(names.len()) {
@@ -86,7 +114,7 @@ fn paste_view(look: &Look, paste: &PasteInfo) -> String {
     text
 }
 
-pub fn view(look: &Look, status: &Status) -> String {
+fn view(look: &Look, status: &Status) -> String {
     let mut text = title(look, status);
     for problem in &status.problems {
         let line = |name: &str, text: &str| {
@@ -115,15 +143,8 @@ pub fn view(look: &Look, status: &Status) -> String {
     }
     text += "\n";
     text += &agents::view(look, status);
-    let moving: Vec<_> = status
-        .transfers
-        .iter()
-        .filter(|transfer| transfer.done < transfer.total || transfer.failed)
-        .cloned()
-        .collect();
-    if !moving.is_empty() {
-        text += "\n";
-        text += &files::transfer_view(look, &moving);
+    if let Some(moving) = files::moving(look, status) {
+        text += &format!("\n{moving}");
     }
     if let Some(paste) = &status.paste {
         text += &format!("\n{}", paste_view(look, paste));

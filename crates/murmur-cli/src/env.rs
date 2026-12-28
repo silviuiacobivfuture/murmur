@@ -19,7 +19,8 @@ use crate::{
     json,
     look::{Look, Tone},
     service::{Service, System, Tools},
-    text::{clean, indent, reflow},
+    talk::Talk,
+    text::{clean, for_console, indent, reflow},
 };
 
 const PORT: u16 = 47800;
@@ -36,6 +37,11 @@ pub struct Env {
     pub pin_terminal: Option<Box<dyn Ask>>,
     pub out_color: bool,
     pub err_color: bool,
+    /// It knows 256 colours.
+    pub shades: bool,
+    /// The terminal can move its cursor, so questions and live views can be
+    /// drawn. Without it, everything is asked and told in lines.
+    pub can_draw: bool,
     /// The terminal's width, or `None` when the output is not a terminal.
     pub width: Option<usize>,
     pub json: bool,
@@ -72,15 +78,16 @@ pub struct Env {
     pub entered: Option<murmur_proto::Status>,
     /// How long to wait for the daemon after starting it.
     pub start_timeout: Duration,
+    /// Where a longer conversation is, such as setup.
+    pub talk: Talk,
 }
 
 impl Env {
     /// The real terminal, files and system.
     pub fn real() -> Self {
         let set = |name: &str| env::var_os(name).is_some_and(|value| !value.is_empty());
-        let color = !set("NO_COLOR")
-            && env::var_os("TERM").is_none_or(|term| term != "dumb")
-            && ansi_works();
+        let can_draw = env::var_os("TERM").is_none_or(|term| term != "dumb") && ansi_works();
+        let color = !set("NO_COLOR") && can_draw;
         let out_terminal = io::stdout().is_terminal();
         let err_terminal = io::stderr().is_terminal();
         // Set by programs that show the output elsewhere, such as Claude Code.
@@ -97,6 +104,8 @@ impl Env {
                 .then(|| Box::new(ControllingTerminal) as Box<dyn Ask>),
             out_color: color && out_terminal,
             err_color: color && err_terminal,
+            shades: many_colours(),
+            can_draw,
             width: out_terminal.then(terminal_width),
             json: false,
             session: None,
@@ -120,12 +129,14 @@ impl Env {
             more_follows: false,
             entered: None,
             start_timeout: Duration::from_secs(10),
+            talk: Talk::default(),
         }
     }
 
     pub fn look(&self) -> Look {
         Look {
             color: self.out_color,
+            shades: self.shades,
             width: self.width,
             now: (self.now)(),
             zone: self.zone.clone(),
@@ -142,8 +153,12 @@ impl Env {
 
     /// Writes a result to standard output.
     pub fn print(&mut self, text: &str) -> Result<(), CliError> {
+        self.talk.rest();
         let mut text = reflow(text.trim_end_matches('\n'), self.width);
         text.push('\n');
+        if self.width.is_some() {
+            text = for_console(text);
+        }
         self.write_raw(text.as_bytes())
     }
 
@@ -166,11 +181,15 @@ impl Env {
     /// Writes progress for a person to standard error.
     pub fn note(&mut self, text: &str) {
         if !self.json {
+            self.talk.rest();
             // Losing a progress line must not stop the work itself.
             let look = self.err_look();
             let lines = text.trim_end_matches('\n').split('\n');
             let lines: Vec<_> = lines.map(|l| look.commands(Tone::Plain, l)).collect();
-            let text = reflow(&lines.join("\n"), self.width);
+            let mut text = reflow(&lines.join("\n"), self.width);
+            if self.ask.is_some() {
+                text = for_console(text);
+            }
             let _ = writeln!(self.err, "{text}");
             let _ = self.err.flush();
         }
@@ -186,13 +205,6 @@ impl Env {
     pub fn weigh(&mut self, pros: &[&str], cons: &[&str], advice: &str) {
         let look = self.err_look();
         self.note(look.weigh(pros, cons, advice).trim_end());
-    }
-
-    /// One of several things to choose from, with what speaks for and against it.
-    pub fn option(&mut self, number: usize, title: &str, pros: &[&str], cons: &[&str]) {
-        let look = self.err_look();
-        let title = look.paint(Tone::Strong, title);
-        self.note(&format!("{number}  {title}\n{}", look.sides(pros, cons)));
     }
 
     /// Shows an error that does not stop the command.
@@ -295,6 +307,19 @@ fn ansi_works() -> bool {
     return crossterm::ansi_support::supports_ansi();
     #[cfg(not(windows))]
     true
+}
+
+/// Those that do not know them show other colours or none, so this is only true
+/// for terminals that say so.
+fn many_colours() -> bool {
+    let var = |name: &str| env::var(name).unwrap_or_default();
+    let term = var("TERM");
+    cfg!(windows)
+        || ["256", "direct", "kitty", "ghostty", "alacritty"]
+            .iter()
+            .any(|name| term.contains(name))
+        || !var("COLORTERM").is_empty()
+        || var("TERM_PROGRAM") == "Apple_Terminal"
 }
 
 /// Where the client is now, which changes when setup installs it.

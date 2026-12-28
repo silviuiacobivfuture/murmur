@@ -4,10 +4,13 @@ use std::net::SocketAddr;
 
 use murmur_client::ClientError;
 use murmur_core::Label;
-use murmur_proto::{FoundSession, Reply, Request, Secret};
+use murmur_proto::{Failure, FoundSession, Reply, Request, Secret};
 
 use super::{NO_SESSION, Outcome, finish, welcome};
-use crate::{CliError, Env, args, daemon::Daemon, env::machine_name, text::clean};
+use crate::{
+    CliError, Env, args, daemon::Daemon, env::machine_name, prompt::Offer, talk::or_interrupted,
+    text::clean,
+};
 
 const TRIES: usize = 3;
 
@@ -47,10 +50,12 @@ pub async fn join(env: &mut Env, args: args::Join) -> Outcome {
 }
 
 /// Reads an address, which may leave out the usual port.
-fn address(text: &str, port: u16) -> Option<SocketAddr> {
+pub fn address(text: &str, port: u16) -> Option<SocketAddr> {
     let without_port = || Some(SocketAddr::new(text.parse().ok()?, port));
     text.parse().ok().or_else(without_port)
 }
+
+pub const SEARCHING: &str = "Looking for sessions on your other machines...";
 
 /// Finds the one session that was asked for.
 pub async fn find(
@@ -69,7 +74,7 @@ pub async fn find(
     }
     let name = name.map(str::parse::<Label>).transpose()?;
     let through = through.map(str::parse::<Label>).transpose()?;
-    env.note("Looking for sessions on your other machines...");
+    env.busy(SEARCHING);
     let own = daemon.status().await?.sessions;
     // This machine is in some already, which other machines offer as well.
     let is_new = |choice: &Choice| {
@@ -93,10 +98,8 @@ pub async fn find(
         }),
         ([], None) => Err(CliError::NoSessions(seen(env).await)),
         (many, _) if env.can_ask() => {
-            for (index, choice) in many.iter().enumerate() {
-                env.note(&format!("  {}  {}", index + 1, describe(choice)));
-            }
-            let index = ask_number(env, "Which one?", many.len(), "a session name")?;
+            let offers: Vec<_> = many.iter().map(|it| Offer::new(describe(it), "")).collect();
+            let index = env.choose("Which one?", &offers, "a session name")?;
             Ok(many[index].clone())
         }
         (many, _) => {
@@ -141,7 +144,7 @@ pub struct Search {
 }
 
 pub async fn search(env: &mut Env, daemon: &mut Daemon) -> Result<Search, CliError> {
-    match daemon.request(env, &Request::FindSessions).await? {
+    match or_interrupted(daemon.request(env, &Request::FindSessions)).await? {
         Reply::Sessions { sessions, silent } => Ok(Search { sessions, silent }),
         _ => Err(CliError::UnexpectedReply),
     }
@@ -179,22 +182,6 @@ pub fn describe(choice: &Choice) -> String {
     format!("{} (on {})", choice.name, machines.join(", "))
 }
 
-/// Asks for a number from 1 and returns an index from 0.
-pub fn ask_number(
-    env: &mut Env,
-    question: &str,
-    count: usize,
-    flag: &'static str,
-) -> Result<usize, CliError> {
-    loop {
-        let answer = env.ask_line(&format!("{question} [1-{count}] "), "a choice", flag)?;
-        match answer.parse::<usize>() {
-            Ok(number) if (1..=count).contains(&number) => return Ok(number - 1),
-            _ => env.note(&format!("Please type a number from 1 to {count}.")),
-        }
-    }
-}
-
 /// Asks for a name until it is valid. An empty answer takes the default.
 pub fn ask_name(
     env: &mut Env,
@@ -203,21 +190,13 @@ pub fn ask_name(
     what: &'static str,
     flag: &'static str,
 ) -> Result<Label, CliError> {
-    let shown = default
-        .as_ref()
-        .map_or(String::new(), |name| format!(" [{name}]"));
-    loop {
-        let answer = env.ask_line(&format!("{question}{shown}: "), what, flag)?;
-        if answer.is_empty()
-            && let Some(name) = &default
-        {
-            return Ok(name.clone());
-        }
-        match answer.parse() {
-            Ok(name) => return Ok(name),
-            Err(error) => env.warn(&CliError::Core(error).failure()),
-        }
-    }
+    let start = default.as_ref().map_or("", Label::as_str);
+    let check = |text: &str| match text.parse::<Label>() {
+        Ok(_) => Ok(()),
+        Err(error) => Err(Failure::from(&error)),
+    };
+    let name = env.ask_checked((question, start), &check, what, flag)?;
+    Ok(name.parse()?)
 }
 
 /// The name to suggest, and where it comes from. Computers often share a
@@ -253,36 +232,43 @@ pub async fn choose_machine(
         let example = suggested
             .as_ref()
             .map_or("laptop", |(name, _)| name.as_str());
-        env.note(&format!(
-            "\nGive this machine a name, so that you can tell your machines apart.\n\
-             A Claude agent called \"docs\" on it would then be docs@{example}.\n\
-             You can change the name later."
-        ));
+        env.concept(
+            "Machine",
+            &format!(
+                "this computer, under a name that tells it apart from your others. A Claude agent \
+                 called \"docs\" on it would then be docs@{example}."
+            ),
+        );
         if let Some((_, source)) = &suggested {
-            env.note(&format!(
-                "Press Enter to use the name in brackets, {source}."
-            ));
+            env.note(&match env.draws() {
+                true => format!("The name below is {source}. You can change it, now or later."),
+                false => format!(
+                    "You can change the name later. Press Enter to use the name in brackets, \
+                     {source}."
+                ),
+            });
         }
     }
     let default = suggested.map(|(name, _)| name);
     if let (Some(name), false) = (&default, env.can_ask()) {
         return Ok(name.clone());
     }
-    loop {
-        let name = ask_name(
-            env,
-            "Machine name",
-            default.clone(),
-            "a name for this machine",
-            "--machine <name>",
-        )?;
-        if !taken.contains(&name) {
-            return Ok(name);
+    let start = default.as_ref().map_or("", Label::as_str);
+    let check = |text: &str| {
+        let name: Label = text.parse().map_err(|error| Failure::from(&error))?;
+        match taken.contains(&name) {
+            true => Err(Failure {
+                code: "machine.name_taken".into(),
+                message: format!("another machine in this session is called {name}"),
+                why: "murmur tells machines apart by their names".into(),
+                fix: "choose a different name".into(),
+            }),
+            false => Ok(()),
         }
-        env.note(&format!(
-            "Another machine in this session is called {name}. Please choose a different name."
-        ));
-    }
+    };
+    let (what, flag) = ("a name for this machine", "--machine <name>");
+    let name = env.ask_checked(("Machine name", start), &check, what, flag)?;
+    Ok(name.parse()?)
 }
 
 /// Asks for the name and password, and joins. A person can correct both.
@@ -297,7 +283,7 @@ pub async fn enter(
     let mut machine = choose_machine(env, entry.machine.as_deref(), &taken).await?;
     let mut password = env.password(entry.password_stdin)?;
     for left in (0..TRIES).rev() {
-        env.note("Joining...");
+        env.busy("Joining...");
         let failure = match join_any(env, daemon, choice, (&machine, &password), another).await {
             Err(CliError::Client(ClientError::Refused(failure))) if left > 0 => failure,
             result => return result,
@@ -334,7 +320,9 @@ async fn join_any(
             session: choice.id,
             another,
         };
-        result = daemon.perform(env, &request).await.map(|_| ());
+        result = or_interrupted(daemon.perform(env, &request))
+            .await
+            .map(|_| ());
         let unreachable = matches!(&result, Err(CliError::Client(ClientError::Refused(failure)))
             if matches!(failure.code.as_str(), "net.unreachable" | "net.lost"));
         if !unreachable {

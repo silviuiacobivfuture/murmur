@@ -24,6 +24,7 @@ const GROUPS: [(&str, &[&str]); 5] = [
         &[
             "ui",
             "status",
+            "concepts",
             "watch",
             "agents",
             "inbox",

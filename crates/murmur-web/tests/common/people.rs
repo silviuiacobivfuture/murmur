@@ -198,3 +198,14 @@ pub fn answer(request: &Request, status: &mut Status) -> Reply {
     }
     Reply::Done
 }
+
+/// The daemon knows phones from the log. Here all get the same pass.
+pub fn passes() -> murmur_proto::Reply {
+    let pass = murmur_proto::Pass {
+        machine: super::data::label("laptop"),
+        url: "http://100.64.0.2:47801/".into(),
+        code: murmur_proto::Secret("c".repeat(64)),
+        mark: "d".repeat(64),
+    };
+    murmur_proto::Reply::Passes { passes: vec![pass] }
+}
