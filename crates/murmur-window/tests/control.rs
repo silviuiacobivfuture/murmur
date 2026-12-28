@@ -130,28 +130,6 @@ fn a_new_pin_is_typed_twice_and_only_then_set() {
 }
 
 #[test]
-fn approvals_are_answered_by_key_for_the_marked_message() {
-    let mut stage = Stage::new(Some(data::busy()), SIZE);
-    stage.ctrl(Key::Num1);
-    assert!(stage.shows("api-refactor@desk"));
-    assert!(stage.shows("design-tokens@laptop"), "of another machine");
-    stage.key(Key::A);
-    // A key right after a card vanished could be meant for that one.
-    look::wait_until_steady(&mut stage);
-    stage.key(Key::D);
-    let answers: Vec<_> = stage
-        .seen()
-        .into_iter()
-        .filter_map(|request| match request {
-            Request::Decide { message, allow, .. } => Some((message.sequence, allow)),
-            _ => None,
-        })
-        .collect();
-    assert_eq!(answers, [(902, true), (901, false)], "the oldest first");
-    assert!(stage.shows("Nothing waits for you"));
-}
-
-#[test]
 fn a_waiting_message_can_be_answered_on_every_page() {
     let mut stage = Stage::new(Some(data::busy()), SIZE);
     let answers = |stage: &Stage| -> Vec<_> {

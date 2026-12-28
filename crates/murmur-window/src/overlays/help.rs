@@ -1,132 +1,177 @@
-//! The list of keyboard shortcuts.
+//! The list of keyboard shortcuts that do something now.
 
-use eframe::egui::{
-    self, CornerRadius, Grid, ScrollArea, Sense, Ui, Vec2, WidgetInfo, accesskit::Role,
-};
+use eframe::egui::{Align, Event, Key, Layout, ScrollArea, Ui, UiBuilder, Vec2};
 
 use super::Next;
 use crate::{
+    app::App,
+    keys::{Group, KEYS},
     kit,
     theme::{self, Palette},
 };
 
-/// A title, and keys with what they do.
-type Group = (&'static str, &'static [(&'static str, &'static str)]);
+/// From this width on there are two columns.
+const TWO: f32 = 712.0;
+const BETWEEN: f32 = 32.0;
+const LINE: f32 = 30.0;
 
-const KEYS: f32 = 150.0;
+/// Keys, and what they do.
+type Lines = Vec<(Vec<String>, String)>;
 
-const GROUPS: [Group; 4] = [
-    (
-        "In this window",
-        &[
-            ("Ctrl+1 to Ctrl+5", "Open a view"),
-            ("Ctrl+Tab", "Next view, with Shift the previous one"),
-            ("Ctrl+K", "Go to a view, agent or team"),
-            ("Ctrl+N", "New message"),
-            ("Ctrl+F", "Search in this view"),
-            ("Tab, arrow keys", "Move between controls"),
-            ("Enter or Space", "Use the marked control"),
-            ("Ctrl+D", "Dismiss the shown problem"),
-            ("Ctrl+R", "Reconnect now"),
-            ("Ctrl+L", "Lock or unlock, if a PIN is set"),
-            ("Ctrl+Plus, Ctrl+Minus", "Larger or smaller"),
-            ("F1 or ?", "This list"),
-            ("Escape", "Close a dialog or the window"),
-        ],
-    ),
-    (
-        "Messages",
-        &[
-            ("Alt+Up, Alt+Down", "Previous or next conversation"),
-            ("Enter", "Send"),
-            ("Shift+Enter", "New line"),
-            ("Ctrl+O", "Attach files"),
-        ],
-    ),
-    (
-        "Clipboard",
-        &[("Up, Down", "Choose an item"), ("Ctrl+C", "Copy it")],
-    ),
-    (
-        "Home",
-        &[
-            ("A", "Allow the first message that waits"),
-            ("D", "Deny it"),
-        ],
-    ),
-];
-
-pub fn show(ui: &mut Ui, hotkeys: &[(String, &str)]) -> Next {
+pub fn show(app: &App, ui: &mut Ui) -> Next {
     let closed = super::title(ui, "Keyboard shortcuts");
-    let tallest = (ui.ctx().content_rect().height() - 140.0).max(120.0);
+    let letters = app.prefs.has_letters();
+    let parts = parts(app, letters);
+    let tallest = (ui.ctx().content_rect().height() - 160.0).max(120.0);
     ScrollArea::vertical().max_height(tallest).show(ui, |ui| {
-        ui.set_width(ui.available_width());
-        outside(ui, hotkeys);
-        let (general, others) = GROUPS.split_at(1);
-        if ui.available_width() >= 760.0 {
-            ui.columns(2, |sides| {
-                groups(&mut sides[0], general);
-                groups(&mut sides[1], others);
-            });
-        } else {
-            groups(ui, &GROUPS);
+        scroll(ui, tallest);
+        let width = ui.available_width();
+        ui.set_width(width);
+        ui.spacing_mut().item_spacing.y = 0.0;
+        if width < TWO {
+            for (title, lines) in &parts {
+                part(ui, title, lines);
+            }
+            return;
         }
-    });
-    if closed { Next::Close } else { Next::Stay }
-}
-
-/// The hotkeys that need no window, apart from the keys used inside it.
-fn outside(ui: &mut Ui, hotkeys: &[(String, &str)]) {
-    const TITLE: &str = "Anywhere on this machine";
-    if hotkeys.is_empty() {
-        kit::heading(ui, TITLE);
-        let missing = "Not set up. Run `murmur hotkeys install` in a terminal.";
-        kit::text(ui, missing, theme::regular(theme::BODY), None);
-        ui.add_space(8.0);
-    } else {
-        let keys: Vec<_> = hotkeys
-            .iter()
-            .map(|(keys, what)| (keys.as_str(), *what))
-            .collect();
-        list(ui, TITLE, &keys);
-    }
-}
-
-fn groups(ui: &mut Ui, groups: &[Group]) {
-    for (title, keys) in groups {
-        list(ui, title, keys);
-    }
-}
-
-fn list(ui: &mut Ui, title: &str, keys: &[(&str, &str)]) {
-    kit::heading(ui, title);
-    Grid::new(title)
-        .num_columns(2)
-        .spacing([12.0, 6.0])
-        .show(ui, |ui| {
-            for (key, action) in keys {
-                ui.allocate_ui(Vec2::new(KEYS, 24.0), |ui| {
-                    ui.set_width(KEYS);
-                    keycap(ui, key);
+        let half = (width - BETWEEN) / 2.0;
+        let (left, right) = parts.split_at(split(&parts));
+        ui.horizontal_top(|ui| {
+            ui.spacing_mut().item_spacing.x = BETWEEN;
+            for side in [left, right] {
+                let down = Layout::top_down(Align::Min);
+                ui.allocate_ui_with_layout(Vec2::new(half, 0.0), down, |ui| {
+                    ui.set_width(half);
+                    ui.spacing_mut().item_spacing = Vec2::new(theme::GAP, 0.0);
+                    for (title, lines) in side {
+                        part(ui, title, lines);
+                    }
                 });
-                kit::text(ui, *action, theme::regular(theme::BODY), None);
-                ui.end_row();
             }
         });
-    ui.add_space(8.0);
+    });
+    if !letters {
+        let off = "Keys of one letter are off. Turn them on under Settings, This window.";
+        kit::note(ui, off);
+    }
+    let again = ui.input(|input| {
+        let mut events = input.events.iter();
+        events.any(|event| matches!(event, Event::Text(text) if text == "?"))
+    });
+    if closed || again {
+        Next::Close
+    } else {
+        Next::Stay
+    }
 }
 
-fn keycap(ui: &mut Ui, key: &str) {
-    let p = Palette::of(ui);
-    let galley = ui
-        .painter()
-        .layout_no_wrap(key.into(), theme::medium(theme::SMALL), p.text);
-    let size = Vec2::new(galley.size().x + 14.0, 22.0);
-    let (rect, response) = ui.allocate_exact_size(size, Sense::hover());
-    // Painted text is not read out by itself.
-    response.widget_info(|| WidgetInfo::labeled(Role::Label, true, key));
-    ui.painter()
-        .rect_filled(rect, CornerRadius::same(5), p.raised);
-    let place = egui::pos2(rect.left() + 7.0, rect.center().y - galley.size().y / 2.0);
-    ui.painter().galley(place, galley, p.text);
+fn parts(app: &App, letters: bool) -> Vec<(String, Lines)> {
+    let here = format!("Here, in {}", app.view.name());
+    let groups = [
+        (Group::Here, here),
+        (Group::Everywhere, "Everywhere".into()),
+        (Group::Writing, "While you write".into()),
+    ];
+    let mut parts: Vec<_> = groups
+        .into_iter()
+        .map(|(group, title)| {
+            let told = KEYS.iter();
+            let told = told.filter(|key| key.group == group && key.is_told(app));
+            let lines = told.map(|key| {
+                let presses = key.shown(letters).map(label).collect();
+                (presses, key.about.to_owned())
+            });
+            (title, lines.collect::<Lines>())
+        })
+        .collect();
+    let hotkeys = app.options.hotkeys.iter();
+    let hotkeys = hotkeys.map(|(keys, what)| (vec![keys.replace('+', " ")], (*what).to_owned()));
+    parts.push(("Anywhere on this machine".into(), hotkeys.collect()));
+    parts
+}
+
+/// How many parts are on the left so that both sides are about as long.
+fn split(parts: &[(String, Lines)]) -> usize {
+    let tall = |parts: &[(String, Lines)]| -> usize {
+        parts.iter().map(|(_, lines)| lines.len().max(1) + 2).sum()
+    };
+    let longer = |at: &usize| tall(&parts[..*at]).max(tall(&parts[*at..]));
+    (1..parts.len()).min_by_key(longer).unwrap_or(1)
+}
+
+fn part(ui: &mut Ui, title: &str, lines: &Lines) {
+    kit::heading(ui, title);
+    ui.add_space(4.0);
+    if lines.is_empty() {
+        let missing = "Not set up. Run `murmur hotkeys install` in a terminal.";
+        kit::note(ui, missing);
+    }
+    let keys = if theme::is_small(ui) { 120.0 } else { 132.0 };
+    for (index, (presses, about)) in lines.iter().enumerate() {
+        let (place, _) = ui.allocate_exact_size(
+            Vec2::new(ui.available_width(), LINE),
+            eframe::egui::Sense::hover(),
+        );
+        if index > 0 {
+            let line = (1.0, Palette::of(ui).line);
+            ui.painter().hline(place.x_range(), place.top(), line);
+        }
+        let across = Layout::left_to_right(Align::Center);
+        let mut line = ui.new_child(UiBuilder::new().max_rect(place).layout(across));
+        line.spacing_mut().item_spacing.x = theme::GAP;
+        let start = line.cursor().left();
+        for press in presses {
+            kit::keys(&mut line, press);
+        }
+        let used = line.cursor().left() - start;
+        line.add_space((keys + 12.0 - used).max(0.0));
+        kit::text(&mut line, about, theme::regular(theme::BODY), None);
+    }
+    ui.add_space(20.0);
+}
+
+/// `ctrl+k` as it is on the keyboard, with a space between two keys.
+fn label(press: &str) -> String {
+    let mut words = Vec::new();
+    let mut rest = press;
+    // `ctrl++` is Ctrl with +.
+    while let Some(at) = rest.find('+').filter(|at| *at > 0 && at + 1 < rest.len()) {
+        words.push(named(&rest[..at]));
+        rest = &rest[at + 1..];
+    }
+    words.push(named(rest));
+    words.join(" ")
+}
+
+fn named(key: &str) -> String {
+    match key {
+        "down" => "↓".into(),
+        "up" => "↑".into(),
+        "ctrl" if cfg!(target_os = "macos") => "⌘".into(),
+        "ctrl" => "Ctrl".into(),
+        "alt" => "Alt".into(),
+        "shift" => "Shift".into(),
+        "enter" => "Enter".into(),
+        "escape" => "Esc".into(),
+        "pagedown" => "Page Down".into(),
+        "pageup" => "Page Up".into(),
+        other => other.to_uppercase(),
+    }
+}
+
+/// The dialog has nothing to choose, so the keys of lists move it.
+fn scroll(ui: &mut Ui, page: f32) {
+    let by = ui.input(|input| {
+        let pressed = |key| input.key_pressed(key);
+        let line = 2.0 * LINE;
+        let down = pressed(Key::J) || pressed(Key::ArrowDown);
+        let up = pressed(Key::K) || pressed(Key::ArrowUp);
+        let far = page - LINE;
+        f32::from(u8::from(up)) * line - f32::from(u8::from(down)) * line
+            + f32::from(u8::from(pressed(Key::PageUp))) * far
+            - f32::from(u8::from(pressed(Key::PageDown))) * far
+    });
+    if by != 0.0 {
+        ui.scroll_with_delta(Vec2::new(0.0, by));
+    }
 }
