@@ -3,7 +3,7 @@
 use std::{future::Future, path::PathBuf, process::ExitCode, time::Duration};
 
 use murmur_client::Client;
-use murmur_proto::{Reply, Request, Status};
+use murmur_proto::{Reply, Request, START_KEY, Status};
 
 use crate::AgentError;
 
@@ -22,6 +22,8 @@ pub struct Context {
     pub folder: PathBuf,
     /// Set if `murmur claude` started the Claude instance.
     pub launcher: Option<String>,
+    /// Set if the daemon started the Claude instance as an orchestrator.
+    pub start_key: Option<String>,
 }
 
 impl Context {
@@ -41,6 +43,7 @@ impl Context {
                 .or_else(|| std::env::current_dir().ok())
                 .unwrap_or_default(),
             launcher: text(LAUNCHER),
+            start_key: text(START_KEY),
         }
     }
 }

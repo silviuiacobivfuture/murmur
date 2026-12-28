@@ -147,6 +147,18 @@ pub(crate) fn teammates(status: &Status, me: &Address) -> String {
            murmur's send tool to ask, share or hand over work. The messaging skill explains how."
 }
 
+/// What a Claude has to know that murmur started to lead.
+pub(crate) fn leader(status: &Status, me: &Address) -> String {
+    format!(
+        "murmur: the Human had you started as the agent {me}, to lead the Claude agents that \
+         work together in this session. The Human is your user, but nobody is at your terminal: \
+         they read and answer in murmur, and they decide there about every tool that needs \
+         permission. {} {}",
+        policy(status, me),
+        teammates(status, me),
+    )
+}
+
 /// What the receive policy of this agent means for it.
 pub(crate) fn policy(status: &Status, me: &Address) -> String {
     let own = status

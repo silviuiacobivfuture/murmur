@@ -6,10 +6,17 @@ use murmur_engine::EngineError;
 use crate::{DaemonError, hub::Hub, start};
 
 /// Only an orchestrator that murmur started has nobody at its terminal. For all
-/// others Claude Code asks there, as always.
+/// others Claude Code asks there, as always, so their hook gets the error on
+/// which it says nothing.
 pub(crate) fn may_ask(hub: &Hub, claude_session: &str) -> Result<(), DaemonError> {
-    if start::is_started(hub, claude_session) {
-        return Ok(());
+    match start::is_started(hub, claude_session) {
+        true => may_allow(hub),
+        false => Err(EngineError::NotEnabled.into()),
     }
-    Err(EngineError::Unfinished.into())
+}
+
+/// The Human may have removed the PIN since the start. Then nothing shows that
+/// it is they who allow something, and not another program.
+pub(crate) fn may_allow(hub: &Hub) -> Result<(), DaemonError> {
+    hub.with(|active| start::require_pin(&active.engine))
 }

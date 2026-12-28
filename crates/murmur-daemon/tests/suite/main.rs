@@ -24,7 +24,11 @@ mod removal;
 mod secrets;
 mod sessions;
 mod setup;
+// Its stand-in for Claude Code is a shell script.
+#[cfg(unix)]
 mod start;
+#[cfg(unix)]
+mod start_asleep;
 mod steering;
 mod storage;
 mod takeover;

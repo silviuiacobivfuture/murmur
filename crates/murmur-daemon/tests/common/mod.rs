@@ -14,13 +14,15 @@ use std::{
 };
 
 use murmur_client::{Client, ClientError};
-use murmur_daemon::{Config, DaemonError, Network, Timing, Updater, run};
+use murmur_daemon::{Config, DaemonError, Network, Starter, Timing, Updater, run};
 use murmur_proto::{Item, Reply, Request, Secret, Status};
 use murmur_tailnet::Client as Tailscale;
 use tempfile::TempDir;
 use tokio::{sync::oneshot, task::JoinHandle, time::timeout};
 
 pub const PASSWORD: &str = "correct horse battery";
+#[cfg(unix)]
+pub mod claude;
 pub mod inbox;
 pub mod pages;
 pub mod raw;
@@ -42,6 +44,8 @@ pub struct Machine {
     tailscale: Option<Tailscale>,
     /// Tests that wait for the daemon to act by itself make this shorter.
     pub timing: Timing,
+    /// Only tests that start a Claude have a stand-in for it.
+    pub starter: Option<Starter>,
     running: Option<Running>,
 }
 
@@ -75,6 +79,7 @@ impl Machine {
             addresses: addresses.clone(),
             updates: Arc::default(),
             timing: Timing::default(),
+            starter: None,
             running: None,
         };
         machine.resume().await;
@@ -106,6 +111,7 @@ impl Machine {
                 None => Network::Fixed(self.addresses.clone()),
             },
             updater: Some(updater),
+            starter: self.starter.clone(),
             timing: self.timing,
         };
         let task = tokio::spawn(run(config, async {

@@ -1,36 +1,78 @@
 //! Notices that the orchestrator is gone, and starts a new one if the Human
-//! wants that.
+//! wants that. `watch` tells how the present one is doing, `claude` runs Claude
+//! Code, `known` remembers which ones murmur started, `begin` starts one, and
+//! `asleep` wakes them.
 
-use std::sync::Arc;
+mod asleep;
+mod begin;
+mod claude;
+mod known;
+mod state;
+mod watch;
+
+use std::{path::Path, sync::Arc};
 
 use murmur_core::Label;
-use murmur_engine::EngineError;
-use murmur_proto::{EntryId, Leading};
+use murmur_engine::{Engine, EngineError};
+use murmur_proto::{AgentStatus, EntryId, Order, Start};
+use tokio::time::{Instant, sleep_until};
 
+pub use self::claude::Starter;
+pub(crate) use self::{
+    asleep::{hook_ended, wake},
+    begin::{handover, require_pin},
+    state::State,
+    watch::leading,
+};
+use self::{
+    begin::{begin, check},
+    state::Wanted,
+};
 use crate::{
-    DaemonError,
+    DaemonError, RoleError,
     house::House,
-    hub::{Active, Hub},
+    hub::{Active, Hub, lock, now},
+    shared,
 };
 
-/// The Claude that is being started here, if there is one. In `Fleet`, since
-/// orders from other machines arrive without a `House`.
-#[derive(Default)]
-pub(crate) struct State {}
+/// Whether this machine may start a Claude because another one asks. Not shared.
+const ALLOWED: &str = "start_allowed";
+/// Nobody wants an orchestrator any more that they asked for this long ago.
+const ORDER_MILLIS: u64 = 10 * 60 * 1000;
 
-/// Ends a Claude that was started and stayed silent, and keeps
-/// `RoleFacts::{start_allowed, start, asks_permission}` up to date.
+/// Does what was asked for, notices when the orchestrator goes or comes back,
+/// and wakes the Claudes that murmur started.
 pub(crate) async fn run(house: Arc<House>) {
-    let _ = &house.timing;
-}
-
-/// How the orchestrator is doing, for screens. The Human is asked only after
-/// `Timing::missing`, and not again while they want to wait.
-pub(crate) fn leading(house: &House, hub: &Hub, active: &Active) -> Leading {
-    let _ = (house, hub);
-    match active.engine.orchestrator() {
-        Some(_) => Leading::Here,
-        None => Leading::None,
+    let fleet = house.first().hub.fleet.clone();
+    let mut changes = fleet.changes.subscribe();
+    let mut next_folders = Instant::now();
+    *lock(&fleet.starts.allowed) = is_allowed(&house);
+    loop {
+        changes.borrow_and_update();
+        let wanted = std::mem::take(&mut *lock(&fleet.starts.wanted));
+        for wanted in wanted {
+            begin(&house, &wanted);
+        }
+        let folders_due = Instant::now() >= next_folders;
+        if folders_due {
+            next_folders = Instant::now() + house.timing.look;
+        }
+        let mut due = Instant::now() + house.timing.look;
+        for room in house.rooms() {
+            if !room.hub.has_session() || room.hub.is_removed() {
+                continue;
+            }
+            if folders_due {
+                note_folders(&house, &room.hub);
+            }
+            due = due.min(watch::look(&house, &room.hub));
+            due = due.min(asleep::look(&house, &room.hub));
+        }
+        tokio::select! {
+            _ = changes.changed() => {}
+            () = fleet.starts.look.notified() => {}
+            () = sleep_until(due) => {}
+        }
     }
 }
 
@@ -41,8 +83,56 @@ pub(crate) fn start(
     machine: &Label,
     folder: Option<String>,
 ) -> Result<(), DaemonError> {
-    let _ = (house, hub, machine, folder);
-    Err(EngineError::Unfinished.into())
+    let (is_here, replaces) = hub.with(|active| {
+        let engine = &active.engine;
+        if !engine.is_owners() {
+            return Err(EngineError::OwnerOnly.into());
+        }
+        require_pin(engine)?;
+        let mut all = engine.machines().into_iter();
+        let found = all.find(|(_, name)| name == machine);
+        let (id, _) = found.ok_or_else(|| EngineError::UnknownMachine(machine.clone()))?;
+        if !engine.is_same_human(id) {
+            return Err(EngineError::NotYours(machine.clone()).into());
+        }
+        let is_here = id == engine.id();
+        if !is_here {
+            if !lock(&hub.links).contains_key(&id) {
+                return Err(RoleError::ReceiverAway(machine.clone()).into());
+            }
+            let facts = hub.fleet.of(id).and_then(|facts| facts.roles);
+            let facts = facts.ok_or_else(|| RoleError::Outdated(machine.clone()))?;
+            if !facts.start_allowed {
+                return Err(RoleError::StartNotAllowed(machine.clone()).into());
+            }
+            if matches!(facts.start, Some(Start::Running(_))) {
+                return Err(RoleError::Running.into());
+            }
+        }
+        Ok::<_, DaemonError>((is_here, engine.lead().map(|lead| lead.chosen)))
+    })?;
+    if !is_here {
+        let order = Order::Start { folder, replaces };
+        hub.update(|engine| engine.order(std::slice::from_ref(machine), &order, now()))?;
+        return Ok(());
+    }
+    let wanted = Wanted {
+        machine: hub.key.id(),
+        folder,
+        replaces,
+    };
+    // The Human is here to hear of it.
+    check(house, hub, &wanted)?;
+    if hub.fleet.starts.is_running() {
+        return Err(RoleError::Running.into());
+    }
+    want(hub, wanted);
+    Ok(())
+}
+
+fn want(hub: &Hub, wanted: Wanted) {
+    lock(&hub.fleet.starts.wanted).push(wanted);
+    hub.fleet.starts.look.notify_one();
 }
 
 /// Another machine of this Human asks for it. Nothing happens unless that was
@@ -53,29 +143,109 @@ pub(crate) fn ordered(
     replaces: Option<EntryId>,
     age_millis: u64,
 ) {
-    let _ = (&hub.fleet.starts, folder, replaces, age_millis);
+    if age_millis < ORDER_MILLIS {
+        let machine = hub.key.id();
+        want(
+            hub,
+            Wanted {
+                machine,
+                folder,
+                replaces,
+            },
+        );
+    }
 }
 
 pub(crate) fn wait(hub: &Hub) -> Result<(), DaemonError> {
-    hub.update(|engine| engine.wait_for_orchestrator(crate::hub::now()))
+    hub.update(|engine| engine.wait_for_orchestrator(now()))
 }
 
-/// Whether other machines may start a Claude here. Applies to this machine.
+fn is_allowed(house: &House) -> bool {
+    let is_allowed = |active: &mut Active| {
+        let stored = shared::load::<bool>(&active.engine, ALLOWED).ok().flatten();
+        Ok::<_, DaemonError>(stored.is_some_and(|(_, allowed)| allowed))
+    };
+    let mut rooms = house.rooms().into_iter();
+    house.starter.is_some() && rooms.any(|room| room.hub.with(is_allowed).unwrap_or(false))
+}
+
+/// Whether other machines may start a Claude here. Applies to this machine, so
+/// all its sessions remember the same.
 pub(crate) fn allow(house: &House, allowed: bool) -> Result<(), DaemonError> {
-    let _ = (house, allowed);
-    Err(EngineError::Unfinished.into())
+    if allowed && house.starter.is_none() {
+        return Err(RoleError::StartUnsupported.into());
+    }
+    let mut rooms = house.rooms();
+    rooms.retain(|room| room.hub.has_session());
+    let first = rooms.first().ok_or(DaemonError::NoSession)?;
+    for room in &rooms {
+        let save = |active: &mut Active| shared::save_here(&active.engine, ALLOWED, &allowed);
+        room.hub.with(save)?;
+    }
+    *lock(&first.hub.fleet.starts.allowed) = allowed;
+    for room in rooms {
+        note_folders(house, &room.hub);
+        room.hub.changed();
+    }
+    Ok(())
 }
 
-/// What a Claude that starts has to know. Empty unless murmur started it here
-/// to lead. It becomes the orchestrator with this.
-pub(crate) fn handover(hub: &Hub, claude_session: &str) -> Result<String, DaemonError> {
-    let _ = (hub, claude_session);
-    Err(EngineError::Unfinished.into())
+/// Finds out where an orchestrator of this session can start.
+fn note_folders(house: &House, hub: &Hub) {
+    let starts = &hub.fleet.starts;
+    let mut found = Vec::new();
+    if let Some(starter) = &house.starter
+        && *lock(&starts.allowed)
+        && let Ok(own) = claude::own_folder(&house.folder)
+    {
+        let trusted = tokio::task::block_in_place(|| (starter.trusted)());
+        let agents = hub.with(|active| Ok::<_, DaemonError>(active.engine.agents()));
+        let agents = agents.unwrap_or_default().into_iter();
+        found.push(own.to_string_lossy().into_owned());
+        found.extend(agents.map(|agent| agent.folder));
+        found.sort();
+        found.dedup();
+        // Claude Code decides in the end. This only avoids offering in vain.
+        found.retain(|folder| {
+            let folder = Path::new(folder);
+            folder.is_absolute() && folder.is_dir() && trusted.iter().any(|t| folder.starts_with(t))
+        });
+    }
+    let before = lock(&starts.folders).insert(hub.key.id(), found.clone());
+    if before.unwrap_or_default() != found {
+        hub.changed();
+    }
 }
 
 /// Whether murmur started this Claude as an orchestrator, so that it has no
 /// terminal where the Human could allow a tool.
 pub(crate) fn is_started(hub: &Hub, claude_session: &str) -> bool {
-    let _ = (hub, claude_session);
-    false
+    let known = hub.with(|active| Ok::<_, DaemonError>(known::all(&active.engine)));
+    let known = known.unwrap_or_default();
+    known.iter().any(|one| one.claude_session == claude_session)
+}
+
+/// Those that ended and that murmur can start again, by their Claude session.
+pub(crate) fn ended_here(engine: &Engine) -> Vec<String> {
+    let known = known::all(engine).into_iter().filter(|one| one.ended);
+    let agents = engine.agents();
+    let is_off = |session: &str| {
+        let name = engine.agents_where(|id| id == session);
+        let agent = agents.iter().find(|agent| name.contains(&agent.name));
+        agent.is_some_and(|agent| agent.status == AgentStatus::Offline)
+    };
+    known
+        .map(|one| one.claude_session)
+        .filter(|session| is_off(session))
+        .collect()
+}
+
+/// A Claude said that it ends.
+pub(crate) fn ended(hub: &Hub, claude_session: &str) {
+    let ended = hub.with(|active| known::set_ended(&active.engine, claude_session, true));
+    match ended {
+        Ok(true) => hub.changed(),
+        Ok(false) => {}
+        Err(error) => hub.problem(&error),
+    }
 }

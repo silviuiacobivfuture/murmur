@@ -55,7 +55,7 @@ pub fn find_claude() -> Option<PathBuf> {
 }
 
 /// Also asks the Human's shell, which can take a moment.
-pub(crate) fn find_thoroughly() -> Option<PathBuf> {
+pub fn find_thoroughly() -> Option<PathBuf> {
     find_claude().or_else(ask_shell)
 }
 
@@ -81,6 +81,21 @@ pub fn is_plugin_installed() -> bool {
     folder.is_some_and(|folder| is_listed(&folder))
 }
 
+/// The folders that the Human accepted in Claude Code, by its own list. It also
+/// trusts everything in them. Empty if the list has a form not known here.
+pub fn trusted_folders() -> Vec<PathBuf> {
+    let set = env::var_os("CLAUDE_CONFIG_DIR").map(PathBuf::from);
+    let folder = set.or_else(env::home_dir).unwrap_or_default();
+    trusted_in(&fs::read(folder.join(".claude.json")).unwrap_or_default())
+}
+
+fn trusted_in(list: &[u8]) -> Vec<PathBuf> {
+    let list: serde_json::Value = serde_json::from_slice(list).unwrap_or_default();
+    let projects = list["projects"].as_object().into_iter().flatten();
+    let accepted = projects.filter(|(_, about)| about["hasTrustDialogAccepted"] == true);
+    accepted.map(|(folder, _)| folder.into()).collect()
+}
+
 fn is_listed(folder: &Path) -> bool {
     let list = fs::read(folder.join("plugins/installed_plugins.json")).unwrap_or_default();
     let list: serde_json::Value = serde_json::from_slice(&list).unwrap_or_default();
@@ -101,6 +116,16 @@ mod tests {
         fs::create_dir_all(&folder).unwrap();
         fs::write(folder.join(NAMES[0]), "").unwrap();
         assert_eq!(own(home.path()), Some(folder.join(NAMES[0])));
+    }
+
+    #[test]
+    fn only_folders_that_were_accepted_are_trusted() {
+        let list = r#"{"projects":{"/a":{"hasTrustDialogAccepted":true},
+            "/b":{"hasTrustDialogAccepted":false},"/c":{}}}"#;
+        assert_eq!(trusted_in(list.as_bytes()), [PathBuf::from("/a")]);
+        for other in ["", "{}", "[]", r#"{"projects":[1]}"#] {
+            assert!(trusted_in(other.as_bytes()).is_empty());
+        }
     }
 
     #[test]

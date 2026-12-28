@@ -11,7 +11,7 @@ use tokio::{
 };
 
 use crate::{
-    DaemonError, Network, Timing,
+    DaemonError, Network, Starter, Timing,
     clients::{Visitor, attend},
     fleet::Updater,
     host,
@@ -42,6 +42,8 @@ pub struct Config {
     pub network: Network,
     /// `None` where updates cannot be installed.
     pub updater: Option<Updater>,
+    /// `None` where murmur cannot start a Claude.
+    pub starter: Option<Starter>,
     pub timing: Timing,
 }
 

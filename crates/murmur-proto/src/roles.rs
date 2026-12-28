@@ -10,6 +10,12 @@ use crate::{EntryId, Failure, Secret};
 pub const ROLE_REQUEST_MILLIS: u64 = 10 * 60 * 1000;
 /// The longest handover to a new orchestrator.
 pub const MAX_HANDOVER: usize = 16 * 1024;
+/// The environment variable by which the hooks of a Claude know that murmur just
+/// started it to lead. It holds a random key that works once.
+pub const START_KEY: &str = "MURMUR_START";
+/// How prompts begin that murmur itself gives to a Claude. They are not the
+/// Human's.
+pub const OWN_PROMPT: &str = "[murmur]";
 
 /// A phone that is paired with a Human's main machine, whatever it is called.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
@@ -155,6 +161,9 @@ pub struct RoleFacts {
     /// The Human allowed on this machine that others make it start a Claude.
     pub start_allowed: bool,
     pub start: Option<Start>,
+    /// Where a new orchestrator of this session can start there: folders that
+    /// Claude Code trusts, murmur's own among them.
+    pub folders: Vec<String>,
     /// An orchestrator started here asks for permissions in murmur.
     pub asks_permission: bool,
 }

@@ -32,6 +32,7 @@ pub struct State {
     pub approvals: Vec<Item>,
     /// How dialogs end. They stay open until it is set.
     pub dialog_ends: Option<Option<DialogReply>>,
+    pub handover_by_key: HashMap<String, String>,
 }
 
 pub struct Fake {
@@ -60,6 +61,7 @@ impl Fake {
                 claude_pid: Some(std::process::id()),
                 folder: PathBuf::from("/work/app"),
                 launcher: None,
+                start_key: None,
             },
             task: None,
             _folder: folder,
@@ -190,6 +192,9 @@ async fn dialog(session: &str, state: &Mutex<State>) -> Reply {
 fn answer(state: &mut State, request: Request) -> Reply {
     match request {
         Request::Status => Reply::Status(status(state)),
+        Request::Handover { key, .. } => Reply::Handover {
+            text: state.handover_by_key.remove(&key).unwrap_or_default(),
+        },
         Request::Turn {
             claude_session,
             working,

@@ -6,7 +6,7 @@ use clap::{Arg, ArgMatches, Command};
 use murmur_cli::exit;
 use murmur_daemon::{Config, Network, PORT};
 
-use crate::{Outcome, companion, failure, spread, start_again};
+use crate::{Outcome, begin, companion, failure, spread, start_again};
 
 const RESTART: Duration = Duration::from_secs(5);
 /// Another one runs in this desktop session, started by i3 for example.
@@ -30,6 +30,7 @@ pub async fn run(matches: ArgMatches) -> Outcome {
         socket: murmur_client::default_path(),
         network: Network::tailnet(port),
         updater: Some(std::sync::Arc::new(spread::start)),
+        starter: begin::starter(),
         timing: murmur_daemon::Timing::default(),
     };
     let desktop = tokio::spawn(keep_companion());

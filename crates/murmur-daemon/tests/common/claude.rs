@@ -1,0 +1,261 @@
+//! A stand-in for Claude Code and systemd that only notes how it was called.
+//! The tests do themselves what its hooks would do.
+
+use std::{
+    fs,
+    os::unix::fs::PermissionsExt,
+    path::{Path, PathBuf},
+    sync::Arc,
+    time::Duration,
+};
+
+use murmur_client::ClientError;
+use murmur_daemon::{Starter, Timing};
+use murmur_proto::{AgentStatus, Leading, MachineInfo, Reply, Request, Secret, Start, Status};
+use tokio::time::timeout;
+
+use super::{Machine, PATIENCE, pair};
+
+pub const PIN: &str = "4071";
+/// The session that the stand-in starts, and its short ID.
+pub const NEW: &str = "1a2b3c4d-11c1-5252-8f83-b44272c89a39";
+pub const SHORT: &str = "1a2b3c4d";
+
+/// Files next to it tell it what to do.
+const CLAUDE: &str = r#"#!/bin/sh
+here=$(dirname "$0")
+echo "$*" >> "$here/log"
+case "$1" in
+  auth) [ ! -e "$here/logged-out" ] ;;
+  agents) cat "$here/sessions" ;;
+  stop) ;;
+  *)
+    if [ -e "$here/untrusted" ]; then echo "Error: Workspace not trusted." >&2; exit 1; fi
+    if [ -e "$here/broken" ]; then echo "no space left" >&2; exit 1; fi
+    pwd > "$here/folder"
+    env > "$here/env"
+    printf %s "$MURMUR_START" > "$here/key.new"
+    mv "$here/key.new" "$here/key"
+    if [ -e "$here/sessions.next" ]; then mv "$here/sessions.next" "$here/sessions"; fi
+    echo "backgrounded · $(cat "$here/id")" ;;
+esac
+"#;
+const SYSTEMD_RUN: &str = r#"#!/bin/sh
+here=$(dirname "$0")
+echo "$*" >> "$here/scopes"
+while [ "$1" != "--" ]; do shift; done
+shift
+exec "$@"
+"#;
+
+pub struct Claude {
+    pub folder: PathBuf,
+}
+
+impl Claude {
+    /// Lets a machine start Claudes from now on.
+    pub async fn install(machine: &mut Machine, timing: Timing) -> Self {
+        let folder = machine.folder.path().join("bin");
+        fs::create_dir_all(&folder).unwrap();
+        for (name, content) in [("claude", CLAUDE), ("systemd-run", SYSTEMD_RUN)] {
+            fs::write(folder.join(name), content).unwrap();
+            fs::set_permissions(folder.join(name), fs::Permissions::from_mode(0o755)).unwrap();
+        }
+        let this = Self { folder };
+        this.set("id", SHORT);
+        this.set("sessions", "[]");
+        this.set("log", "");
+        let (program, plugin) = (this.folder.join("claude"), this.folder.join("no-plugin"));
+        let trusted = machine.folder.path().to_owned();
+        machine.stop().await;
+        machine.timing = timing;
+        machine.starter = Some(Starter {
+            find: Arc::new(move || program.is_file().then(|| program.clone())),
+            has_plugin: Arc::new(move || !plugin.exists()),
+            trusted: Arc::new(move || vec![trusted.clone()]),
+            murmur: "/opt/murmur".into(),
+            systemd_run: Some(this.folder.join("systemd-run")),
+        });
+        machine.resume().await;
+        this
+    }
+
+    pub fn set(&self, name: &str, content: &str) {
+        fs::write(self.folder.join(name), content).unwrap();
+    }
+
+    pub fn unset(&self, name: &str) {
+        fs::remove_file(self.folder.join(name)).unwrap();
+    }
+
+    pub fn read(&self, name: &str) -> String {
+        fs::read_to_string(self.folder.join(name)).unwrap_or_default()
+    }
+
+    /// Calls that begin like this.
+    pub fn calls(&self, start: &str) -> Vec<String> {
+        let log = self.read("log");
+        let calls = log.lines().filter(|line| line.starts_with(start));
+        calls.map(Into::into).collect()
+    }
+
+    pub async fn until_called(&self, start: &str, count: usize) {
+        let wait = async {
+            while self.calls(start).len() < count {
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+        };
+        let called = timeout(PATIENCE, wait).await;
+        assert!(called.is_ok(), "no {start:?} in {}", self.read("log"));
+    }
+
+    /// The key that a new Claude would find in its environment.
+    pub async fn key(&self) -> String {
+        self.until_called("--bg", 1).await;
+        while self.read("key").is_empty() {
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+        let key = self.read("key");
+        self.unset("key");
+        key
+    }
+
+    /// What its list says about the new one.
+    pub fn is_running(&self, is_running: bool) {
+        let pid = if is_running { r#""pid":7,"# } else { "" };
+        let one = format!(r#"[{{{pid}"id":"{SHORT}","sessionId":"{NEW}","status":"idle"}}]"#);
+        self.set("sessions", &one);
+    }
+}
+
+pub fn quick() -> Timing {
+    Timing {
+        look: Duration::from_millis(200),
+        missing: Duration::from_millis(400),
+        start_silent: Duration::from_secs(4),
+        permission: Duration::from_secs(2),
+        ..Timing::default()
+    }
+}
+
+/// As the Human, who knows the PIN.
+pub async fn human(machine: &Machine, request: Request) -> Result<Reply, ClientError> {
+    let mut client = machine.client().await;
+    let pin = Secret(PIN.into());
+    client.request(&Request::Unlock { pin }).await?;
+    client.request(&request).await
+}
+
+pub async fn human_code(machine: &Machine, request: Request) -> String {
+    let refused = human(machine, request).await;
+    refused.unwrap_err().failure().code
+}
+
+pub fn start_on(name: &str, folder: Option<&Path>) -> Request {
+    Request::StartOrchestrator {
+        machine: name.parse().unwrap(),
+        folder: folder.map(|folder| folder.to_string_lossy().into_owned()),
+    }
+}
+
+pub fn offline(session: &str) -> Request {
+    Request::AgentOffline {
+        claude_session: session.into(),
+    }
+}
+
+pub fn turn(session: &str, working: bool) -> Request {
+    Request::Turn {
+        claude_session: session.into(),
+        working,
+        by_user: false,
+        activity: Some("x".into()),
+        title: None,
+        answer: None,
+    }
+}
+
+pub async fn report(machine: &Machine, session: &str, key: &str) -> String {
+    let request = Request::Handover {
+        claude_session: session.into(),
+        key: key.into(),
+    };
+    match machine.ask(request).await {
+        Ok(Reply::Handover { text }) => text,
+        other => panic!("unexpected {other:?}"),
+    }
+}
+
+pub fn is_away(status: &Status) -> bool {
+    matches!(status.roles.leading, Leading::Away { .. })
+}
+
+pub fn failed(code: &str) -> impl Fn(&Status) -> bool {
+    move |status| {
+        matches!(&status.roles.leading, Leading::Away { failure: Some(failure), .. }
+            if failure.code == code)
+    }
+}
+
+pub fn status_of(status: &Status, agent: &str) -> Option<AgentStatus> {
+    let all = status.machines.iter().flat_map(|machine| &machine.agents);
+    let mut all = all.filter(|one| one.name.as_str() == agent);
+    all.next().map(|agent| agent.status)
+}
+
+pub fn role_facts(status: &Status, name: &str) -> Option<murmur_proto::RoleFacts> {
+    let is_it = |machine: &&MachineInfo| machine.name.as_str() == name;
+    let machine = status.machines.iter().find(is_it)?;
+    machine.facts.clone()?.roles
+}
+
+pub fn is_starting(status: &Status, name: &str) -> bool {
+    let start = role_facts(status, name).and_then(|facts| facts.start);
+    matches!(start, Some(Start::Running(_)))
+}
+
+/// `alpha`, whose agent `one` led and is gone, and `beta`, which can and may start
+/// a Claude. There is a PIN.
+pub async fn leaderless() -> (Machine, Machine, Claude) {
+    let (mut a, mut b) = pair().await;
+    let claude = Claude::install(&mut b, quick()).await;
+    a.stop().await;
+    a.timing = quick();
+    a.resume().await;
+    a.enable("sa", "one").await;
+    let set = Request::SetPin {
+        current: None,
+        new: Some(Secret(PIN.into())),
+    };
+    a.ask(set).await.unwrap();
+    b.until("the PIN", |s| s.pin_set && s.orchestrator.is_some())
+        .await;
+    human(&b, Request::AllowStart { allowed: true })
+        .await
+        .unwrap();
+    a.until("permission to start", |s| {
+        role_facts(s, "beta").is_some_and(|facts| facts.start_allowed && !facts.folders.is_empty())
+    })
+    .await;
+    a.ask(offline("sa")).await.unwrap();
+    for machine in [&a, &b] {
+        machine.until("nobody leads", is_away).await;
+    }
+    (a, b, claude)
+}
+
+/// As `leaderless`, but the new one leads.
+pub async fn led() -> (Machine, Machine, Claude) {
+    let (a, b, claude) = leaderless().await;
+    human(&a, start_on("beta", None)).await.unwrap();
+    let key = claude.key().await;
+    claude.is_running(true);
+    assert!(!report(&b, NEW, &key).await.is_empty());
+    b.ask(turn(NEW, false)).await.unwrap();
+    for machine in [&a, &b] {
+        machine
+            .until("a new one leads", |s| s.roles.leading == Leading::Here)
+            .await;
+    }
+    (a, b, claude)
+}

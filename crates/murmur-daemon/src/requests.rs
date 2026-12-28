@@ -15,6 +15,7 @@ use crate::{
     hub::{Active, now},
     invite, join, main_role, nets, preview,
     shared::{self, POPUPS},
+    start,
     status::status,
     upkeep, web,
 };
@@ -171,6 +172,7 @@ pub(crate) async fn handle(
         },
         Request::AgentOffline { claude_session } => {
             hub.update(|engine| engine.agent_offline(&claude_session, now()))?;
+            start::ended(hub, &claude_session);
             Reply::Done
         }
         Request::Turn {
