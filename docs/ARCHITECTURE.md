@@ -70,9 +70,11 @@ No client reads the store or opens a peer connection itself.
   acting as the Human, but a program can still pose as an agent of its own machine,
   because hooks cannot know the PIN. Nor can it stop a program running as the same
   user from reading murmur's files or controlling the screen.
-- Prompts stay private. Other machines see that an agent works, what it reports
-  itself with the `activity` tool, and its answers to messages the Human sent
-  through murmur. They never see what the Human types in a Claude session.
+- Prompts stay with their Human. Other machines see that an agent works, what it
+  reports itself with the `activity` tool, and its answers to messages the Human
+  sent through murmur. Only when the Human looks at the work of an agent, with the
+  PIN, does another machine of the same Human get what was typed there, and it
+  keeps nothing of it. Guests and removed machines never get any of it.
 - Text from another agent is untrusted input and is always labelled with its
   origin when shown to an agent.
 
@@ -286,19 +288,34 @@ count until they were read. What was read is told to the Human's other machines 
 ## The work of an agent
 
 What an agent did is read from Claude Code's transcript, on the machine where it
-runs and only while somebody looks. murmur keeps no copy.
+runs and only while somebody looks. murmur keeps no copy, and nothing of it gets
+into an error, an event or a log.
 
-- Protocol 4 lets a machine ask another for it, on a stream like those for files
-  (`PeerAsk`). The question names an agent and never a path.
-- Only the Human's own machines get an answer, for enabled agents, and only if the
-  session has a PIN. To all others the agent does not exist.
-- A page has at most 100 entries or 256 KiB. Long texts are cut, and
-  `Request::Block` gets the rest. A `Cursor` is a place in one file; if that was
-  replaced, everything is read again.
-- The format is not documented. Records of an unknown kind are counted and never
-  shown, since some hold whole requests.
-- Thinking and the results of tools begin closed. What looks like a password is
-  hidden until it is opened, which cannot catch all of them.
+- **Asking.** Protocol 4 lets a machine ask another for it, on a stream like those
+  for files (`PeerAsk`). The question names an agent and never a path.
+- **Who.** Only the Human's own machines get an answer, for enabled agents, and
+  only if the session has a PIN. To all others the agent does not exist. This is
+  checked before every reading, also while somebody waits.
+- **Which file.** Hooks tell where the transcript of their instance is. Each time
+  it is opened, links are resolved first, and the result must be named after the
+  instance and be below `projects`. It is then opened folder by folder without
+  following any link, so replacing one in between gains nothing. It must be a
+  regular file with only one name. A subagent is only looked for beside it.
+- **How much.** A page has at most 100 entries or 256 KiB, for which at most 8 MiB
+  are read. So a page can be empty and still have older ones. Long texts are cut,
+  and `Request::Block` gets the rest. Lines over 4 MiB are only named.
+- **Where.** A `Cursor` is a place in one file. If that was replaced, everything is
+  read again.
+- **At once.** Each machine reads 2 at a time, and all together 8. Waiting for something new
+  takes no such place.
+- **What.** The format is not documented. Records of an unknown kind are counted
+  and never shown, since some hold whole requests. Those that Claude Code is known
+  to keep for itself are not even counted. Only what the Human typed is shown as
+  theirs: when it is not clear who wrote a prompt, it is a notice.
+- **Grouping.** A result has the ID of the use of its tool, and that use names the
+  subagent it started.
+- **Hidden at first.** Thinking and the results of tools begin closed. What looks
+  like a password is hidden until it is opened, which cannot catch all of them.
 
 ## Looking after the other machines
 
