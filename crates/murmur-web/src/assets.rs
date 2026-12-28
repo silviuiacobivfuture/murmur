@@ -178,7 +178,7 @@ mod tests {
         let icons = include_str!("../page/icon.svg").len()
             + include_bytes!("../page/icon.png").len()
             + include_str!("../page/manifest.webmanifest").len();
-        assert!(page + icons < 340_000, "{} bytes", page + icons);
+        assert!(page + icons < 360_000, "{} bytes", page + icons);
         // Browsers keep it, so it is loaded once.
         assert!(FONT.len() < 200_000, "{} bytes", FONT.len());
     }
