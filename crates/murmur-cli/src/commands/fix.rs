@@ -3,7 +3,7 @@
 
 use murmur_proto::Status;
 
-use super::{Outcome, doctor, session, setup, success};
+use super::{Outcome, doctor, room, setup, success};
 use crate::{
     CliError, Env, args,
     check::{self, Check, Level, Repair},
@@ -32,12 +32,12 @@ pub async fn run(env: &mut Env, args: args::Yes) -> Outcome {
         checks = wrong(env).await;
     }
     let mut status = status(env).await;
-    let has_session = |status: &Option<Status>| {
+    let is_in_room = |status: &Option<Status>| {
         let status = status.as_ref();
-        status.is_some_and(|status| status.session.is_some())
+        status.is_some_and(|status| status.room.is_some())
     };
-    if !has_session(&status) && status.is_some() && !args.yes {
-        env.note("\nThis computer is not in a session yet, so setup comes next.");
+    if !is_in_room(&status) && status.is_some() && !args.yes {
+        env.note("\nThis computer is not in a room yet, so setup comes next.");
         setup::run(env, args::Setup::default()).await?;
         checks = wrong(env).await;
         status = self::status(env).await;
@@ -96,7 +96,7 @@ async fn left(env: &mut Env, checks: &[Check], status: Option<&Status>) -> Vec<S
         };
         steps.push(format!("On this computer: {}\n   {does}", check.found));
     }
-    let Some(status) = status.filter(|status| status.session.is_some()) else {
+    let Some(status) = status.filter(|status| status.room.is_some()) else {
         return steps;
     };
     let others = || status.machines.iter().filter(|machine| !machine.is_this);
@@ -122,35 +122,35 @@ async fn left(env: &mut Env, checks: &[Check], status: Option<&Status>) -> Vec<S
     steps
 }
 
-/// People who run setup on two computers can end up with a session on each.
+/// People who run setup on two computers can end up with a room on each.
 async fn alone(env: &mut Env, status: &Status) -> Vec<String> {
-    let own = status.session.as_ref().map_or("", |name| name.as_str());
+    let own = status.room.as_ref().map_or("", |name| name.as_str());
     let mut found = Vec::new();
     if let Ok(mut daemon) = Daemon::connect(env).await
-        && let Ok(search) = session::search(env, &mut daemon).await
+        && let Ok(search) = room::search(env, &mut daemon).await
     {
-        found = session::group(search.sessions, None);
+        found = room::group(search.rooms, None);
         found.retain(|choice| {
-            let is_own = |id: &[u8; 16]| status.sessions.iter().any(|own| own.id == hex(id));
+            let is_own = |id: &[u8; 16]| status.rooms.iter().any(|own| own.id == hex(id));
             !choice.id.as_ref().is_some_and(is_own)
         });
     }
     if found.is_empty() {
         return vec![
-            "On your other computer: this one is alone in its session.\n   Install murmur there, \
-             open a terminal and run `murmur setup`. If it finds no session, run `murmur fix` \
+            "On your other computer: this one is alone in its room.\n   Install murmur there, \
+             open a terminal and run `murmur setup`. If it finds no room, run `murmur fix` \
              there."
                 .into(),
         ];
     }
-    let step = |choice: session::Choice| {
+    let step = |choice: room::Choice| {
         format!(
-            "Two separate sessions: this computer is alone in {own}, and there is also {}.\n   \
+            "Two separate rooms: this computer is alone in {own}, and there is also {}.\n   \
              They do not see each other. To bring this computer into {other}, run `murmur join \
              {other}` here and type the password of {other}. If you do not need {own} any more, \
-             run `murmur --session {own} leave` after that. It deletes the history of {own} \
+             run `murmur --room {own} leave` after that. It deletes the history of {own} \
              here.",
-            session::describe(&choice),
+            room::describe(&choice),
             other = choice.name,
         )
     };

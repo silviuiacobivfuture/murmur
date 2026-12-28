@@ -1,4 +1,4 @@
-// Everybody in the session, as part of the settings.
+// Everybody in the room, as part of the settings.
 
 function humanSettings({ humans, invitations, pin_set: pinSet }) {
   const own = humans.find((human) => human.is_you);
@@ -13,7 +13,7 @@ function humanSettings({ humans, invitations, pin_set: pinSet }) {
       ? [line(button('Invite somebody', () => openWithPin(inviteHuman(own && own.name)), { icon: 'USER_PLUS', blocked: blocked() })),
         note('They take part with their own machines and agents and decide about those themselves. To add a machine of your own, run `murmur setup` on it.')]
       : [line(button('Invite another machine of yours', () => openWithPin(inviteMachine()), { icon: 'USER_PLUS', blocked: blocked() || noPin })),
-        note('Your machines in this session follow you alone. Inviting one needs your PIN, so that no agent can do it in your name.')]);
+        note('Your machines in this room follow you alone. Inviting one needs your PIN, so that no agent can do it in your name.')]);
 }
 
 function humanLine(human, isOwner, index) {
@@ -24,7 +24,7 @@ function humanLine(human, isOwner, index) {
     });
   } else if (human.name && isOwner) {
     change = button('Remove', () => openOverlay(removeHuman(human.name)), {
-      icon: 'TRASH', blocked: blocked(), 'aria-label': `Remove ${human.name} from the session`,
+      icon: 'TRASH', blocked: blocked(), 'aria-label': `Remove ${human.name} from the room`,
     });
   }
   return h('div', { key: `human ${index}`, class: 'line wraps' }, icon('USER', 18),
@@ -40,6 +40,6 @@ function invitationLine({ human, expires }, index) {
     button('Cancel', cancel, { blocked: blocked(), 'aria-label': `Cancel the invitation for ${whom}` }));
 }
 
-const removeHuman = (human) => askFirst(`Remove ${human} from the session?`,
-  `All machines of ${human} leave the session. They keep what they already received, and need a new invitation to come back.`,
-  'Remove from session', { kind: 'exclude', human, path: 'exclude', body: { human } });
+const removeHuman = (human) => askFirst(`Remove ${human} from the room?`,
+  `All machines of ${human} leave the room. They keep what they already received, and need a new invitation to come back.`,
+  'Remove from room', { kind: 'exclude', human, path: 'exclude', body: { human } });

@@ -77,16 +77,16 @@ impl Draft {
 pub fn show(
     app: &mut App,
     ui: &mut Ui,
-    session: &str,
+    room: &str,
     dialog: EntryId,
     questions: &[Choice],
     busy: Option<&str>,
 ) -> Option<DialogReply> {
-    let mut drafts = cards::of(app, session)
+    let mut drafts = cards::of(app, room)
         .drafts
         .remove(&dialog)
         .unwrap_or_default();
-    let mut wanted = app.asked.takes_field(&(session.to_owned(), Some(dialog)));
+    let mut wanted = app.asked.takes_field(&(room.to_owned(), Some(dialog)));
     drafts.resize(questions.len(), Draft::default());
     let count = questions.len();
     for (index, (choice, draft)) in questions.iter().zip(&mut drafts).enumerate() {
@@ -100,7 +100,7 @@ pub fn show(
             ui.spacing_mut().item_spacing.y = 8.0;
             question(
                 ui,
-                (session, dialog, index),
+                (room, dialog, index),
                 choice,
                 draft,
                 place,
@@ -124,7 +124,7 @@ pub fn show(
             missing.join(", ")
         )),
     };
-    let pin = cards::needs_pin(app, session);
+    let pin = cards::needs_pin(app, room);
     let about = left.as_ref().map_or_else(
         || {
             format!(
@@ -145,7 +145,7 @@ pub fn show(
     let sent = cards::press(ui, send, &about);
     let reply = sent.then(|| DialogReply::Picks(drafts.iter().map(Draft::pick).collect()));
     if drafts.iter().any(|draft| *draft != Draft::default()) {
-        cards::of(app, session).drafts.insert(dialog, drafts);
+        cards::of(app, room).drafts.insert(dialog, drafts);
     }
     reply
 }

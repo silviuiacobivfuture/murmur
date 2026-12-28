@@ -27,7 +27,7 @@ use crate::{
     hub::{Hub, now},
 };
 
-/// Kept in the session with the page.
+/// Kept in the room with the page.
 pub(super) const DEBT: &str = "page_debt";
 
 /// From whom this machine has a role.

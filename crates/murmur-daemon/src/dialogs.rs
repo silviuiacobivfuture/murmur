@@ -6,7 +6,7 @@ use std::{
     sync::{Arc, Mutex},
 };
 
-use murmur_client::{ClientError, Lines, Stream};
+use murmur_client::ClientError;
 use murmur_core::answer_text;
 use murmur_engine::{DialogError, Engine, EngineError};
 use murmur_proto::{
@@ -16,9 +16,10 @@ use serde::{Deserialize, Serialize};
 
 use crate::{
     DaemonError,
-    handover::{Waiting, write},
+    handover::Waiting,
     house::House,
     hub::{Hub, lock, now},
+    lines::Lines,
     permission,
 };
 
@@ -68,7 +69,7 @@ pub(crate) async fn run(house: Arc<House>) {
 }
 
 fn sweep(house: &House, hub: &Hub) -> Result<(), DaemonError> {
-    if !hub.has_session() || hub.is_removed() {
+    if !hub.is_in_room() || hub.is_removed() {
         return Ok(());
     }
     // Under the engine's lock, since a hook is noted before its dialog.
@@ -104,7 +105,7 @@ fn sweep(house: &House, hub: &Hub) -> Result<(), DaemonError> {
 pub(crate) async fn open(
     house: &House,
     hub: &Hub,
-    lines: &mut Lines<Stream>,
+    lines: &mut Lines,
     claude_session: &str,
     key: String,
     ask: Ask,
@@ -123,25 +124,25 @@ pub(crate) async fn open(
     let mut is_expired = false;
     let dialog = match begin(hub, claude_session, &key, ask) {
         Ok(dialog) => dialog,
-        Err(error) => return write(lines, &Reply::Failed(Failure::from(&error))).await,
+        Err(error) => return lines.write(&Reply::Failed(Failure::from(&error))).await,
     };
     loop {
         changes.borrow_and_update();
         // The same hook came back on another connection.
         if !waiting.is_newest() {
-            return write(lines, &Reply::DialogAnswered { answer: None }).await;
+            return lines.write(&Reply::DialogAnswered { answer: None }).await;
         }
         match progress(hub, claude_session, dialog) {
-            Ok(Some(answer)) => return write(lines, &Reply::DialogAnswered { answer }).await,
+            Ok(Some(answer)) => return lines.write(&Reply::DialogAnswered { answer }).await,
             Ok(None) => {}
-            Err(error) => return write(lines, &Reply::Failed(Failure::from(&error))).await,
+            Err(error) => return lines.write(&Reply::Failed(Failure::from(&error))).await,
         }
         tokio::select! {
             _ = changes.changed() => {}
             () = &mut expires, if !is_expired => {
                 is_expired = true;
                 if let Err(error) = expire(hub, dialog) {
-                    return write(lines, &Reply::Failed(Failure::from(&error))).await;
+                    return lines.write(&Reply::Failed(Failure::from(&error))).await;
                 }
             }
             // The hook ended, or the Claude it belongs to did.
@@ -203,7 +204,7 @@ fn progress(
         })?;
         match (end, reply) {
             (Some(_), reply) => return Ok(Some(reply.map(|(_, reply)| reply))),
-            // It was disabled, dismissed, or moved to another session.
+            // It was disabled, dismissed, or moved to another room.
             (None, _) if !is_enabled => close(hub, dialog, Closed::Cancelled)?,
             // Written down before Claude gets it, so that all agree on it.
             (None, Some((answer, _))) => close(hub, dialog, Closed::Murmur(answer))?,
@@ -318,7 +319,7 @@ pub(crate) fn end_with(hub: &Hub, request: &Request) {
         all.retain(|one| one.claude_session == *claude_session);
         Ok::<_, DaemonError>(all)
     });
-    // Without a session there is no dialog either.
+    // Without a room there is no dialog either.
     let Some(ended) = ended.ok().filter(|ended| !ended.is_empty()) else {
         return;
     };

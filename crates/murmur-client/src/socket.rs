@@ -51,7 +51,7 @@ mod unix {
     const PAUSE: Duration = Duration::from_millis(50);
 
     /// Nothing was sent yet when the daemon ends a connection this early, for
-    /// example because its session is moving, so it is safe to try again.
+    /// example because its room is moving, so it is safe to try again.
     pub async fn connect(path: &Path) -> Result<Stream, ClientError> {
         for _ in 0..TRIES {
             match connect_once(path).await {

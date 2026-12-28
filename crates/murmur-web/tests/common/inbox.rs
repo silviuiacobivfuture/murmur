@@ -1,4 +1,4 @@
-//! What waits in all sessions, as the real daemon lists it, and states of it to
+//! What waits in all rooms, as the real daemon lists it, and states of it to
 //! look at.
 
 use murmur_proto::{
@@ -17,13 +17,13 @@ pub fn list(world: &World) -> Reply {
     let (mut blocking, mut answers) = (Vec::new(), Vec::new());
     for (id, one) in worlds(world) {
         let status = &one.status;
-        let Some(name) = &status.session else {
+        let Some(name) = &status.room else {
             continue;
         };
         let entry = |since: u64, what| {
             let item = InboxItem {
-                session: id.into(),
-                session_name: name.clone(),
+                room: id.into(),
+                room_name: name.clone(),
                 what,
             };
             (since, item)
@@ -105,7 +105,7 @@ fn clear(world: &mut World) {
     world.history.retain(|item| !answers(item));
 }
 
-/// Tells each session how much waits in the others.
+/// Tells each room how much waits in the others.
 fn count(world: &mut World) {
     let size = |world: &World| {
         let status = &world.status;
@@ -118,9 +118,9 @@ fn count(world: &mut World) {
         .collect();
     let mut all = vec![&mut world.status];
     all.extend(world.elsewhere.iter_mut().map(|(_, one)| &mut one.status));
-    for session in all.into_iter().flat_map(|status| &mut status.sessions) {
-        let own = sizes.iter().find(|(id, _)| *id == session.id);
-        session.waiting = own.map_or(0, |(_, size)| *size);
+    for room in all.into_iter().flat_map(|status| &mut status.rooms) {
+        let own = sizes.iter().find(|(id, _)| *id == room.id);
+        room.waiting = own.map_or(0, |(_, size)| *size);
     }
 }
 
@@ -173,14 +173,14 @@ pub fn play(state: &str, world: &mut World) -> bool {
             world
                 .history
                 .insert(0, answer(602, (1, "station"), long, 5, &text));
-            let name = label("the-session-for-everything-around-the-yearly-report-of-the-team");
+            let name = label("the-room-for-everything-around-the-yearly-report-of-the-team");
             for (_, one) in &mut world.elsewhere {
-                one.status.session = Some(name.clone());
+                one.status.room = Some(name.clone());
             }
             let mut all = vec![&mut world.status];
             all.extend(world.elsewhere.iter_mut().map(|(_, one)| &mut one.status));
             for status in all {
-                status.sessions[1].name = name.clone();
+                status.rooms[1].name = name.clone();
             }
         }
         "rare" => {

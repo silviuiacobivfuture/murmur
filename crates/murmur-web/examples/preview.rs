@@ -135,9 +135,9 @@ async fn main() {
                 status.approvals.clear();
                 status.transfers.clear();
             }
-            "no-session" => {
+            "no-room" => {
                 let status = &mut world.lock().unwrap().status;
-                status.session = None;
+                status.room = None;
                 status.machines.clear();
             }
             inbox if common::inbox::play(inbox, &mut world.lock().unwrap()) => {}

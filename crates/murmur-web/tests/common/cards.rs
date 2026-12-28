@@ -1,5 +1,5 @@
-//! What the cards of the page are about: dialogs, takeovers, and an
-//! orchestrator that is away.
+//! What the cards of the page are about: dialogs, takeovers, and a
+//! lead that is away.
 
 use murmur_core::Label;
 use murmur_proto::{
@@ -118,7 +118,7 @@ pub fn roles(status: &mut Status) {
         main: Some(holder("station")),
         page_url: Some("http://station.example.ts.net:47801/".into()),
         order: vec![label("laptop"), label("build-box"), label("studio")],
-        home: Some(holder("station")),
+        lead_on: Some(holder("station")),
         leading: Leading::Here,
     };
     for machine in &mut status.machines {
@@ -175,7 +175,7 @@ pub fn play(command: &str, world: &mut World) -> bool {
         "roles" => roles(status),
         "quiet" => status.approvals.clear(),
         "takeover" => takeover(status, Role::Main, true),
-        "side" => takeover(status, Role::Home, false),
+        "side" => takeover(status, Role::Lead, false),
         "ended" => status.role_requests.clear(),
         "away" => away(status, None),
         "failed" => away(
@@ -233,8 +233,8 @@ pub fn answer(request: &Request, status: &mut Status) {
             status.role_requests.retain(|one| one.id != *id);
         }
         Request::SetMainOrder { order } => status.roles.order = order.clone(),
-        Request::StartOrchestrator { machine, .. } => start(status, machine),
-        Request::WaitForOrchestrator => {
+        Request::StartLead { machine, .. } => start(status, machine),
+        Request::WaitForLead => {
             if let Leading::Away { agent, .. } = &status.roles.leading {
                 let agent = agent.clone();
                 status.roles.leading = Leading::Waiting { agent };

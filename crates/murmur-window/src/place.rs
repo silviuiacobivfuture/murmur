@@ -16,21 +16,24 @@ use crate::{
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Place {
     pub view: View,
-    /// The ID of the session that was shown.
-    pub session: Option<String>,
-    /// The open conversation of each session.
+    /// The ID of the room that was shown. The file keeps the word from before
+    /// 0.4.0, so that going back to an older version finds its place.
+    #[serde(rename = "session")]
+    pub room: Option<String>,
+    /// The open conversation of each room.
     pub talks: BTreeMap<String, Recipient>,
-    /// Whom the Human had open last, in any session. Earlier versions did not
+    /// Whom the Human had open last, in any room. Earlier versions did not
     /// note it.
     #[serde(default)]
     pub recent: Vec<Spot>,
 }
 
-/// A place in one of the sessions, where the Human can go.
+/// A place in one of the rooms, where the Human can go.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Spot {
-    /// The ID of the session.
-    pub session: String,
+    /// The ID of the room.
+    #[serde(rename = "session")]
+    pub room: String,
     pub view: View,
     /// The agent or team that is open there. The view alone if there is none.
     pub who: Option<Recipient>,
@@ -52,19 +55,19 @@ impl Place {
     }
 
     /// The last places, newest first. From an earlier version there is only one
-    /// conversation of each session, and not their order.
+    /// conversation of each room, and not their order.
     pub fn recent(&self) -> Vec<Spot> {
         if !self.recent.is_empty() {
             return self.recent.clone();
         }
-        let is_shown = |id: &String| Some(id) == self.session.as_ref();
-        let spot = |(session, who): (&String, &Recipient)| Spot {
-            session: session.clone(),
+        let is_shown = |id: &String| Some(id) == self.room.as_ref();
+        let spot = |(room, who): (&String, &Recipient)| Spot {
+            room: room.clone(),
             view: View::Messages,
             who: Some(who.clone()),
         };
         let mut recent: Vec<_> = self.talks.iter().map(spot).collect();
-        recent.sort_by_key(|spot| !is_shown(&spot.session));
+        recent.sort_by_key(|spot| !is_shown(&spot.room));
         recent.truncate(MAX_RECENT);
         recent
     }
@@ -78,14 +81,14 @@ impl Place {
         }
     }
 
-    /// Opens the conversations again and takes the one of the shown session.
-    pub fn open(&self, sessions: &mut HashMap<String, Talk>) -> Talk {
-        for (session, with) in &self.talks {
-            let talk = sessions.entry(session.clone()).or_default();
+    /// Opens the conversations again and takes the one of the shown room.
+    pub fn open(&self, rooms: &mut HashMap<String, Talk>) -> Talk {
+        for (room, with) in &self.talks {
+            let talk = rooms.entry(room.clone()).or_default();
             talk.selected = Some(with.clone());
         }
-        let shown = self.session.as_ref();
-        let mut talk = shown.and_then(|id| sessions.remove(id)).unwrap_or_default();
+        let shown = self.room.as_ref();
+        let mut talk = shown.and_then(|id| rooms.remove(id)).unwrap_or_default();
         talk.focus = self.view == View::Messages;
         talk
     }
@@ -105,21 +108,21 @@ impl App {
     /// Notes every change at once, since the window can end at any time.
     pub(crate) fn note_place(&mut self) {
         // Until the daemon has answered, the place from before still counts.
-        let (Some(preferences), Some(session)) = (&self.options.preferences, &self.session) else {
+        let (Some(preferences), Some(room)) = (&self.options.preferences, &self.room) else {
             return;
         };
         if self.model.status.is_none() {
             return;
         }
-        let known = self.sessions();
+        let known = self.rooms();
         let others = self.elsewhere.iter();
-        let others = others.filter(|(id, _)| known.iter().any(|session| session.id == **id));
-        let talks = others.chain([(session, &self.talk)]);
+        let others = others.filter(|(id, _)| known.iter().any(|room| room.id == **id));
+        let talks = others.chain([(room, &self.talk)]);
         let mut recent = self.recent.clone();
-        recent.retain(|spot| known.iter().any(|session| session.id == spot.session));
+        recent.retain(|spot| known.iter().any(|room| room.id == spot.room));
         let place = Place {
             view: self.view,
-            session: Some(session.clone()),
+            room: Some(room.clone()),
             talks: talks
                 .filter_map(|(id, talk)| Some((id.clone(), talk.selected.clone()?)))
                 .collect(),

@@ -1,4 +1,4 @@
-//! The networks this session may live on, as part of the settings.
+//! The networks this room may live on, as part of the settings.
 
 use eframe::egui::{Align, Layout, Ui};
 use murmur_proto::{NetInfo, Nets, Status};
@@ -33,7 +33,7 @@ pub fn show(app: &mut App, ui: &mut Ui, status: &Status) {
             return;
         }
     };
-    if nets.session != status.net {
+    if nets.room != status.net {
         app.loaded.want_nets();
     }
     let mut edit = None;
@@ -42,7 +42,7 @@ pub fn show(app: &mut App, ui: &mut Ui, status: &Status) {
     if nets.trusted.is_empty() {
         kit::note(
             ui,
-            "No net is trusted yet, so this session works on any network.",
+            "No net is trusted yet, so this room works on any network.",
         );
     }
     for net in &nets.trusted {
@@ -83,7 +83,7 @@ pub fn show(app: &mut App, ui: &mut Ui, status: &Status) {
     kit::note(
         ui,
         guest.as_deref().unwrap_or(
-            "Every change asks for the session password. Machines on different nets cannot \
+            "Every change asks for the room password. Machines on different nets cannot \
              reach each other.",
         ),
     );
@@ -105,7 +105,7 @@ fn button(
     ui: &mut Ui,
     part: Part,
     net: &NetInfo,
-    (is_session, is_active): (bool, bool),
+    (is_room, is_active): (bool, bool),
     blocked: Option<&str>,
     edit: &mut Option<Edit>,
 ) {
@@ -116,9 +116,9 @@ fn button(
             let button = Button::new("Switch").named(&label).blocked(blocked);
             (ui.add(button), Edit::Use(name.clone()))
         }
-        Part::Move if !is_session => {
-            let label = format!("Move the session to {name}");
-            let button = Button::new("Move session here").named(&label);
+        Part::Move if !is_room => {
+            let label = format!("Move the room to {name}");
+            let button = Button::new("Move room here").named(&label);
             (ui.add(button.blocked(blocked)), Edit::Move(name.clone()))
         }
         Part::Rename => {
@@ -126,7 +126,7 @@ fn button(
             let response = icon_button_if(ui, icons::PENCIL_SIMPLE, &label, blocked);
             (response, Edit::Rename(name.clone()))
         }
-        Part::Remove if !is_session => {
+        Part::Remove if !is_room => {
             let label = format!("Stop trusting {name}");
             let response = icon_button_if(ui, icons::TRASH, &label, blocked);
             (response, Edit::Remove(name.clone()))
@@ -148,7 +148,7 @@ fn one(
 ) {
     let name = &net.name;
     let is_active = nets.active.as_ref() == Some(&net.id);
-    let is_session = nets.session.as_ref() == Some(name);
+    let is_room = nets.room.as_ref() == Some(name);
     let small = theme::is_small(ui);
     let title = |ui: &mut Ui| kit::text(ui, name.as_str(), theme::medium(theme::BODY), None);
     if small {
@@ -157,15 +157,15 @@ fn one(
         kit::controls(ui, |ui| {
             kit::right(ui, |ui| {
                 for part in [Part::Remove, Part::Rename, Part::Move, Part::Use] {
-                    button(ui, part, net, (is_session, is_active), blocked, edit);
+                    button(ui, part, net, (is_room, is_active), blocked, edit);
                 }
                 ui.with_layout(Layout::left_to_right(Align::Center), title);
             });
         });
     }
     ui.horizontal(|ui| {
-        if is_session {
-            kit::badge(ui, icons::CHECK_CIRCLE, "Session", Tone::Good);
+        if is_room {
+            kit::badge(ui, icons::CHECK_CIRCLE, "Room", Tone::Good);
         }
         if is_active {
             kit::badge(ui, icons::DESKTOP, "Active here", Tone::Accent);
@@ -175,7 +175,7 @@ fn one(
     if small {
         ui.horizontal_wrapped(|ui| {
             for part in [Part::Use, Part::Move, Part::Rename, Part::Remove] {
-                button(ui, part, net, (is_session, is_active), blocked, edit);
+                button(ui, part, net, (is_room, is_active), blocked, edit);
             }
         });
     }

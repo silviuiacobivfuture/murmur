@@ -19,8 +19,8 @@ Now it is on that machine's clipboard, and you paste it as usual. This works wit
 text, pictures, files and whole folders. A folder arrives with everything in it.
 
 The clipboard is for you, not for your agents. It works between your own machines, in
-whichever session they are, and never asks whether to accept something. Other Humans in
-a session never see it, and agents can neither read it nor put anything on it: they send
+whichever room they are, and never asks whether to accept something. Other Humans in
+a room never see it, and agents can neither read it nor put anything on it: they send
 files with their messages, which you allow or deny as usual.
 
 ## Collecting files

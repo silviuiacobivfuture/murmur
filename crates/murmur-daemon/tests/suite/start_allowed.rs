@@ -1,9 +1,9 @@
-//! Whether a machine lets others start a Claude is for all of its sessions, so the
+//! Whether a machine lets others start a Claude is for all of its rooms, so the
 //! PIN of one is not enough.
 
 use murmur_proto::*;
 
-use super::sessions::with;
+use super::rooms::with;
 use crate::common::{claude::*, *};
 
 fn allow(allowed: bool) -> Request {
@@ -19,13 +19,13 @@ fn secret(text: &str) -> Secret {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn each_session_with_a_pin_has_to_agree() {
+async fn each_room_with_a_pin_has_to_agree() {
     let (a, b, _claude) = leaderless().await;
     human(&b, allow(false)).await.unwrap();
     a.until("not allowed", is_allowed(false)).await;
-    // A program makes a session of its own there.
-    let create = Request::CreateSession {
-        session: "own".parse().unwrap(),
+    // A program makes a room of its own there.
+    let create = Request::CreateRoom {
+        room: "own".parse().unwrap(),
         machine: "beta".parse().unwrap(),
         password: password().unwrap(),
         another: true,

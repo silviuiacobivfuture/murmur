@@ -1,4 +1,4 @@
-// Runs the layout herdr against an invented session, with a stand-in for the
+// Runs the layout herdr against an invented room, with a stand-in for the
 // browser and the server: keys, buttons, the arrangement and what is asked.
 
 import assert from 'node:assert/strict';
@@ -56,8 +56,8 @@ const soon = (millis = 20) => new Promise((ok) => { setTimeout(ok, millis); });
 const asked = [];
 let open = 0;
 let most = 0;
-context.serve = async (path, given, patience, session, stop) => {
-  const one = { path, body: given && JSON.parse(JSON.stringify(given)), session, stop };
+context.serve = async (path, given, patience, room, stop) => {
+  const one = { path, body: given && JSON.parse(JSON.stringify(given)), room, stop };
   asked.push(one);
   if (path !== 'work') return path === 'status' ? { status: { ...context.given, machines: [] } } : {};
   open += 1;
@@ -79,11 +79,11 @@ const entry = (agent, actor, text) => {
 };
 const agent = (name, status = 'idle') => ({ name, title: '', status, folder: '~/code', activity: '', since: 0, policy: { policy: 'ask', source: 'default' } });
 const machine = (n, name, agents, more = {}) => ({ id: [n], name, online: true, is_this: n === 1, facts: null, agents, ...more });
-const session = (id, name, shown) => ({ id, name, is_shown: shown, is_own: true, waiting: 0, machines: 2, online: 2 });
+const room = (id, name, shown) => ({ id, name, is_shown: shown, is_own: true, waiting: 0, machines: 2, online: 2 });
 const HOME = '0'.repeat(32);
 const OFFICE = 'f'.repeat(32);
 context.given = {
-  session: 'home', sessions: [session(HOME, 'home', true), session(OFFICE, 'office', false)], pin_set: false, teams: [], approvals: [], questions: [], dialogs: [], transfers: [], role_requests: [],
+  room: 'home', rooms: [room(HOME, 'home', true), room(OFFICE, 'office', false)], pin_set: false, teams: [], approvals: [], questions: [], dialogs: [], transfers: [], role_requests: [],
   machines: [machine(1, 'desk', [agent('api', 'working'), agent('web')]), machine(2, 'laptop', [agent('docs'), agent('tests'), agent('notes'), agent('lint')]), machine(3, 'away', [agent('old')], { online: false })],
 };
 run(`show = () => {}; call = serve; act = (action) => acted.push(action); const acted = [];
@@ -219,9 +219,9 @@ assert.deepEqual(works(), []);
 run('state.status = given');
 pre('z');
 
-// Another session with a PIN has one connection for everything, so nothing waits
+// Another room with a PIN has one connection for everything, so nothing waits
 // on it. And reading does not keep the page unlocked for ever.
-context.far = { ...context.given, pin_set: true, sessions: [session(OFFICE, 'office', false), session(HOME, 'home', true)] };
+context.far = { ...context.given, pin_set: true, rooms: [room(OFFICE, 'office', false), room(HOME, 'home', true)] };
 run('state.status = far; state.unlocked = true');
 asked.length = 0;
 drawn();

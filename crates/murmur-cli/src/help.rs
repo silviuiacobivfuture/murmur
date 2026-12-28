@@ -27,6 +27,7 @@ const GROUPS: [(&str, &[&str]); 5] = [
             "concepts",
             "watch",
             "agents",
+            "lead",
             "inbox",
             "history",
             "transfers",
@@ -48,8 +49,8 @@ const GROUPS: [(&str, &[&str]); 5] = [
     (
         "Manage",
         &[
-            "policy", "teams", "machines", "main", "net", "session", "invite", "humans", "web",
-            "pin", "config", "hotkeys", "leave",
+            "policy", "teams", "machines", "main", "net", "room", "invite", "humans", "web", "pin",
+            "config", "hotkeys", "leave",
         ],
     ),
     (

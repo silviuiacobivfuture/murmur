@@ -14,15 +14,32 @@ const TURNED_OFF = {
   fix: 'turn it on in murmur on the computer, or run `murmur web enable` there',
 };
 
+// The server keeps the names from before 0.4.0, since a page from then may still
+// be open. They become the new ones here, wherever something is read.
+const NEW_NAMES = { session: 'room', sessions: 'rooms', session_name: 'room_name', orchestrator: 'lead' };
+const newCode = (code) => ({ 'orchestrator.away': 'lead.away', 'main.not_in_session': 'main.not_in_room' }[code] || code.replace(/^session\./, 'room.'));
+
+// For `JSON.parse`, which calls it for each value.
+function inNewWords(name, value) {
+  if (name === 'code' && typeof value === 'string') return newCode(value);
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return value;
+  for (const [old, now] of Object.entries(NEW_NAMES)) {
+    if (!Object.hasOwn(value, old)) continue;
+    value[now] = value[old];
+    delete value[old];
+  }
+  return value;
+}
+
 // Resolves to the reply, or throws a failure in the daemon's form. If the page
-// shows another session by then, it does neither: nobody waits for it any more.
-// A request that names its session is always answered, whichever one is shown.
-// An empty name is for what does not depend on the session.
+// shows another room by then, it does neither: nobody waits for it any more.
+// A request that names its room is always answered, whichever one is shown.
+// An empty name is for what does not depend on the room.
 // `stop` is for one that can be ended before, and then replaces the patience.
-async function call(path, body, patience = 25000, session = null, stop = null) {
+async function call(path, body, patience = 25000, room = null, stop = null) {
   const { turn } = here;
-  const id = session ?? here.id;
-  const isLate = () => session === null && turn !== here.turn;
+  const id = room ?? here.id;
+  const isLate = () => room === null && turn !== here.turn;
   const options = { credentials: 'same-origin', cache: 'no-store' };
   if (stop) options.signal = stop.signal;
   else if (AbortSignal.timeout) options.signal = AbortSignal.timeout(patience);
@@ -36,7 +53,7 @@ async function call(path, body, patience = 25000, session = null, stop = null) {
   try {
     response = await fetch(apiPath(path, id), options);
     const text = await response.text();
-    if (text) reply = JSON.parse(text);
+    if (text) reply = JSON.parse(text, inNewWords);
   } catch {
     if (isLate()) return never();
     throw OFFLINE;
@@ -46,7 +63,7 @@ async function call(path, body, patience = 25000, session = null, stop = null) {
   if (response.status === 401) unpair();
   if (isLate()) return never();
   if (id && id === here.id && reply && reply.code === GONE) {
-    sessionGone(reply);
+    roomGone(reply);
     return never();
   }
   if (response.ok) return reply;
@@ -55,7 +72,7 @@ async function call(path, body, patience = 25000, session = null, stop = null) {
 
 const never = () => new Promise(() => {});
 
-// Nothing of the sessions stays on a device that has no access any more.
+// Nothing of the rooms stays on a device that has no access any more.
 function unpair() {
   disconnect();
   state.phase = 'unpaired';
@@ -66,7 +83,7 @@ function unpair() {
   forgetPlace();
   forgetPlaces();
   forgetInbox();
-  forgetSession();
+  forgetRoom();
   draw();
 }
 
@@ -133,7 +150,7 @@ function connect() {
       load();
       loadHistory();
     }
-    heard(JSON.parse(event.data));
+    heard(JSON.parse(event.data, inNewWords));
   };
   stream.onerror = () => { if (stream === source) lost(); };
 }
@@ -196,7 +213,7 @@ function heard(update) {
       break;
     case 'daemon_lost':
       if (update.code === GONE && here.id) {
-        sessionGone(update);
+        roomGone(update);
         break;
       }
       state.connection = 'offline';

@@ -1,4 +1,4 @@
-//! The cards for dialogs, takeovers and the orchestrator, named and sized as
+//! The cards for dialogs, takeovers and the lead, named and sized as
 //! the pictures of the page, for a comparison with it.
 
 use eframe::egui::{self, Key};
@@ -48,7 +48,7 @@ pub fn all(shots: &Shots) {
             let series = Series { shots, width, look };
             dialogs(&series);
             takeovers(&series);
-            orchestrator(&series);
+            lead(&series);
             settings(&series);
         }
     }
@@ -91,7 +91,7 @@ fn takeovers(series: &Series) {
     let main = cards::takeover(Role::Main);
     let state = cards::moving(vec![main.clone()]);
     series.one(state, 844.0, LIST, "takeover-main");
-    let mut home = cards::takeover(Role::Home);
+    let mut home = cards::takeover(Role::Lead);
     home.receiver_accepted = true;
     let state = cards::moving(vec![home]);
     series.one(state, 844.0, LIST, "takeover-other-accepted");
@@ -112,17 +112,17 @@ fn takeovers(series: &Series) {
     series.one(state, 844.0, OTHER, "bar-both");
 }
 
-fn orchestrator(series: &Series) {
+fn lead(series: &Series) {
     let failed = || cards::away(false, Some(cards::not_logged_in()));
     let mut stage = series.stage(cards::away(true, None), 1_100.0, LIST);
-    series.save(&mut stage, "orchestrator-away");
+    series.save(&mut stage, "lead-away");
     stage.click("Folder: An empty one");
-    series.save(&mut stage, "orchestrator-folder");
-    series.one(failed(), 1_100.0, LIST, "orchestrator-failed");
+    series.save(&mut stage, "lead-folder");
+    series.one(failed(), 1_100.0, LIST, "lead-failed");
     let mut state = cards::away(false, None);
     cards::forbid(&mut state.status);
-    series.one(state, 1_100.0, LIST, "orchestrator-not-allowed");
-    series.one(failed(), 844.0, OTHER, "bar-orchestrator");
+    series.one(state, 1_100.0, LIST, "lead-not-allowed");
+    series.one(failed(), 844.0, OTHER, "bar-lead");
 }
 
 fn settings(series: &Series) {

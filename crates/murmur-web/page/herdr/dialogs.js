@@ -65,10 +65,10 @@ const sureView = ({ title, detail, note: about, submit }) => [
   h('div', { key: 'ends', class: 'line' }, button('↵ confirm', submit, { id: 'hd-sure', look: 'primary' }), button('esc cancel', closeOverlay, { id: 'confirm-cancel' })),
 ];
 
-// A workspace is a session, and those are made in a terminal or by an invitation.
+// A workspace is a room, and those are made in a terminal or by an invitation.
 const newSpaceView = () => [
   barTitle('new workspace'),
-  note('A workspace is a session of murmur. Run `murmur setup` in a terminal to create one, or accept an invitation here. It then appears in the list by itself.'),
+  note('A workspace is a room of murmur. Run `murmur setup` in a terminal to create one, or accept an invitation here. It then appears in the list by itself.'),
   h('div', { key: 'ends', class: 'line' }, acceptButton(), button('esc cancel', closeOverlay, { id: 'confirm-cancel' })),
 ];
 

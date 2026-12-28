@@ -11,7 +11,7 @@ use crate::{AgentInfo, HumanId};
 pub const PROTOCOL: u16 = 4;
 /// The first protocol with `PeerMessage::Facts`.
 pub const FACTS_PROTOCOL: u16 = 2;
-/// The first protocol that knows of invited Humans. A session that has any is
+/// The first protocol that knows of invited Humans. A room that has any is
 /// closed to older versions, since they would show everyone everything.
 pub const GUESTS_PROTOCOL: u16 = 3;
 /// The first protocol where a stream begins with a `PeerAsk`. Before that it
@@ -149,7 +149,7 @@ pub enum WorkRefusal {
     /// There is no such agent, it is not enabled, or it is none of the asker's
     /// business. These look the same from outside.
     Unknown,
-    /// The session has no PIN, which reading from another machine requires.
+    /// The room has no PIN, which reading from another machine requires.
     PinNeeded,
     /// Too many are asking at once.
     Busy,
@@ -169,7 +169,7 @@ pub enum FileAnswer {
     Missing,
 }
 
-/// Sent by a machine that is not in the session.
+/// Sent by a machine that is not in the room.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum JoinerMessage {
     Describe,
@@ -182,11 +182,11 @@ pub enum JoinerMessage {
         finalization: Vec<u8>,
         name: Label,
     },
-    /// As `Join`, by a machine that was not told which session this is.
+    /// As `Join`, by a machine that was not told which room this is.
     JoinUnseen {
         request: Vec<u8>,
     },
-    /// As `Describe`, for all sessions of the other machine.
+    /// As `Describe`, for all rooms of the other machine.
     DescribeAll,
     /// As `JoinUnseen`, with the secret of an invitation as the password.
     UseInvitation {
@@ -199,7 +199,7 @@ pub enum JoinerMessage {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum HostMessage {
     Offer {
-        session: [u8; 16],
+        room: [u8; 16],
         name: Label,
         machine: Label,
     },
@@ -213,21 +213,21 @@ pub enum HostMessage {
         retry_after_secs: u64,
     },
     Rejected,
-    /// This machine has no session, or does not offer it to the asker.
+    /// This machine has no room, or does not offer it to the asker.
     Nothing,
     /// As `Welcome`, after `JoinUnseen`. The password has been proved by now.
     Admitted {
-        session: [u8; 16],
+        room: [u8; 16],
         name: Label,
         founder: MachineId,
     },
-    /// Each session's ID and name, and what the machine is called in it.
+    /// Each room's ID and name, and what the machine is called in it.
     Offers(Vec<([u8; 16], Label, Label)>),
     /// The invitation was used, cancelled or never made here, or is too old.
     NoInvitation,
     /// As `Admitted`, as a further machine of this invited Human.
     AdmittedAs {
-        session: [u8; 16],
+        room: [u8; 16],
         name: Label,
         founder: MachineId,
         human: HumanId,
@@ -237,10 +237,10 @@ pub enum HostMessage {
 /// The bytes a machine signs for a log entry. The hash stands for the body, so
 /// the signature can still be checked once the body is gone. Every field has a
 /// fixed length, so no two entries share an encoding.
-pub fn signing_bytes(session: &[u8; 16], entry: &Entry) -> Vec<u8> {
+pub fn signing_bytes(room: &[u8; 16], entry: &Entry) -> Vec<u8> {
     [
         b"murmur-entry-v2".as_slice(),
-        session,
+        room,
         &entry.author.0,
         &entry.sequence.to_le_bytes(),
         &entry.timestamp.millis.to_le_bytes(),

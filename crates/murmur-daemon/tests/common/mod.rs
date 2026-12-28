@@ -172,7 +172,7 @@ impl Machine {
     }
 
     pub async fn status(&self) -> Status {
-        // Moving to another net and leaving a session end the connections of
+        // Moving to another net and leaving a room end the connections of
         // that moment. Every screen connects again, and so does this. After a
         // crash that does not help.
         for _ in 0..3 {
@@ -203,8 +203,8 @@ impl Machine {
     }
 
     pub async fn create(&self, name: &str) {
-        let request = Request::CreateSession {
-            session: "home".parse().unwrap(),
+        let request = Request::CreateRoom {
+            room: "home".parse().unwrap(),
             machine: name.parse().unwrap(),
             password: Secret(PASSWORD.into()),
             another: false,
@@ -213,11 +213,10 @@ impl Machine {
     }
 
     pub async fn join(&self, name: &str, password: &str) -> Result<Reply, ClientError> {
-        let Reply::Sessions { sessions, .. } = self.ask(Request::FindSessions).await.unwrap()
-        else {
-            panic!("no sessions");
+        let Reply::Rooms { rooms, .. } = self.ask(Request::FindRooms).await.unwrap() else {
+            panic!("no rooms");
         };
-        let through = sessions.first().expect("no session found").address;
+        let through = rooms.first().expect("no room found").address;
         self.join_at(through, name, password).await
     }
 
@@ -225,12 +224,12 @@ impl Machine {
     pub async fn until_left(&self) {
         let left = async {
             while self.client().await.request(&Request::Status).await.is_err()
-                || self.status().await.session.is_some()
+                || self.status().await.room.is_some()
             {
                 tokio::time::sleep(Duration::from_millis(10)).await;
             }
         };
-        timeout(PATIENCE, left).await.expect("still in the session");
+        timeout(PATIENCE, left).await.expect("still in the room");
     }
 
     pub async fn join_at(
@@ -243,7 +242,7 @@ impl Machine {
             through,
             machine: name.parse().unwrap(),
             password: Secret(password.into()),
-            session: None,
+            room: None,
             another: false,
         })
         .await
@@ -279,7 +278,7 @@ pub fn items(reply: Reply) -> Vec<Item> {
     }
 }
 
-/// `alpha`, which created the session, and `beta`, which joined it.
+/// `alpha`, which created the room, and `beta`, which joined it.
 pub async fn pair() -> (Machine, Machine) {
     let addresses = Addresses::default();
     let (a, b) = (

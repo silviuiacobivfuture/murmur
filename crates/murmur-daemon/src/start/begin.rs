@@ -1,4 +1,4 @@
-//! Starts a Claude, and makes it the orchestrator once it reports in.
+//! Starts a Claude, and makes it the lead once it reports in.
 
 use std::{
     path::{Path, PathBuf},
@@ -52,7 +52,7 @@ pub(super) fn check(house: &House, hub: &Hub, wanted: &Wanted) -> Result<PathBuf
             return Err(EngineError::OwnerOnly.into());
         }
         require_pin(engine)?;
-        if engine.lead().map(|lead| lead.chosen) != wanted.replaces {
+        if engine.last_lead().map(|lead| lead.chosen) != wanted.replaces {
             return Err(RoleError::StartOutdated.into());
         }
         let Some(folder) = &wanted.folder else {
@@ -142,7 +142,7 @@ async fn attempt(house: &House, hub: &Hub, folder: &Path, key: &str) -> Result<(
 }
 
 /// What a Claude that starts has to know. Empty unless murmur started it here
-/// to lead, which its key shows. It becomes the orchestrator with this.
+/// to lead, which its key shows. It becomes the lead with this.
 pub(crate) fn handover(
     house: &House,
     claude_session: &str,
@@ -172,7 +172,7 @@ pub(crate) fn handover(
     taken
 }
 
-/// Without a handover nobody becomes the orchestrator.
+/// Without a handover nobody becomes the lead.
 fn take_over(
     engine: &mut Engine,
     starts: &State,
@@ -195,18 +195,18 @@ fn take_over(
         } if expected == key => folder.clone(),
         _ => return Ok(String::new()),
     };
-    if engine.lead().map(|lead| lead.chosen) != *replaces {
+    if engine.last_lead().map(|lead| lead.chosen) != *replaces {
         return Err(RoleError::StartOutdated.into());
     }
     let text = engine.handover(HANDOVER)?;
-    let old = engine.orchestrator();
+    let old = engine.lead();
     let new = engine.enable_agent(claude_session, None, Some(claude::NAME), &folder, now())?;
     let one = Started {
         claude_session: claude_session.to_owned(),
         folder: folder.to_string_lossy().into_owned(),
         ended: false,
     };
-    let chosen = known::add(engine, one).and_then(|()| Ok(engine.set_orchestrator(&new, now())?));
+    let chosen = known::add(engine, one).and_then(|()| Ok(engine.set_lead(&new, now())?));
     if let Err(error) = chosen {
         let _ = engine.disable_agent(claude_session, now());
         return Err(error);
@@ -215,7 +215,7 @@ fn take_over(
     if let Some(old) = old {
         let draft = Draft {
             text: format!(
-                "{new} is the orchestrator now, since you were away. Stop coordinating the \
+                "{new} is the lead now, since you were away. Stop coordinating the \
                  others. If you know something about open work that is not in murmur's history, \
                  send it to {new}."
             ),

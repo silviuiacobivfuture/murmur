@@ -1,4 +1,4 @@
-//! Several sessions, and several Humans in one.
+//! Several rooms, and several Humans in one.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 mod support;
@@ -17,7 +17,7 @@ const LARGE: (f32, f32) = (1120.0, 740.0);
 const TALL: (f32, f32) = (1120.0, 5000.0);
 
 fn choose(stage: &mut Stage, menu: &str, name: &str) {
-    // A small window puts the name of the session before it.
+    // A small window puts the name of the room before it.
     stage.window.get_by_label_contains(menu).click();
     stage.settle();
     // The list in the settings has the names as well.
@@ -27,14 +27,14 @@ fn choose(stage: &mut Stage, menu: &str, name: &str) {
 }
 
 fn to_office(stage: &mut Stage) {
-    choose(stage, "Choose a session, 1 waiting in others", "office");
+    choose(stage, "Choose a room, 1 waiting in others", "office");
     // Home names the owner of the others as well.
-    stage.wait_for("Choose a session, 2 waiting in others");
+    stage.wait_for("Choose a room, 2 waiting in others");
     assert!(stage.shows("of ann, not yours"));
 }
 
 #[test]
-fn what_is_done_after_switching_happens_in_the_other_session() {
+fn what_is_done_after_switching_happens_in_the_other_room() {
     let mut stage = Stage::new(Some(shared()), LARGE);
     to_office(&mut stage);
     stage.ctrl(Key::Num2);
@@ -47,7 +47,7 @@ fn what_is_done_after_switching_happens_in_the_other_session() {
 }
 
 #[test]
-fn drafts_stay_with_their_session_and_are_not_lost_when_closing() {
+fn drafts_stay_with_their_room_and_are_not_lost_when_closing() {
     let mut stage = Stage::new(Some(shared()), LARGE);
     stage.ctrl(Key::Num3);
     stage.write("Half a thought for home");
@@ -59,7 +59,7 @@ fn drafts_stay_with_their_session_and_are_not_lost_when_closing() {
     stage.settle();
     assert!(stage.shows("1 message that is not sent yet"));
     stage.click("Cancel");
-    choose(&mut stage, "Choose a session, 2 waiting in others", "home");
+    choose(&mut stage, "Choose a room, 2 waiting in others", "home");
     stage.wait_for("Connected");
     assert!(stage.holds("Half a thought for home"));
     stage.key(Key::Enter);
@@ -69,7 +69,7 @@ fn drafts_stay_with_their_session_and_are_not_lost_when_closing() {
 }
 
 #[test]
-fn a_session_that_is_gone_gives_way_to_the_usual_one() {
+fn a_room_that_is_gone_gives_way_to_the_usual_one() {
     let mut stage = Stage::new(Some(shared()), LARGE);
     to_office(&mut stage);
     let state = stage.daemon.take().unwrap().state.clone();
@@ -77,7 +77,7 @@ fn a_session_that_is_gone_gives_way_to_the_usual_one() {
     {
         let mut state = state.lock().unwrap();
         state.elsewhere.clear();
-        state.status.sessions.truncate(1);
+        state.status.rooms.truncate(1);
     }
     stage.daemon = Some(support::Fake::share(stage.socket(), state));
     stage.wait_for("office is not on this machine any more");
@@ -86,11 +86,11 @@ fn a_session_that_is_gone_gives_way_to_the_usual_one() {
 }
 
 #[test]
-fn a_small_window_says_whose_session_it_is() {
+fn a_small_window_says_whose_room_it_is() {
     let mut stage = Stage::new(Some(shared()), (460.0, 620.0));
     to_office(&mut stage);
     let named =
-        |stage: &Stage| stage.shows("office. Choose a session") && stage.shows("of ann, not yours");
+        |stage: &Stage| stage.shows("office. Choose a room") && stage.shows("of ann, not yours");
     assert!(named(&stage));
     for key in [Key::Num3, Key::Num1, Key::Num5] {
         stage.ctrl(key);
@@ -112,16 +112,16 @@ fn others_are_named_and_only_their_own_human_controls_their_machines() {
     assert!(stage.shows("Receive policy for desk"));
     for gone in [
         "Receive policy for laptop",
-        "Remove frontend@laptop from the session",
-        "Make frontend@laptop the orchestrator",
+        "Remove frontend@laptop from the room",
+        "Make frontend@laptop the lead",
     ] {
         assert!(!stage.shows(gone), "{gone}");
     }
-    assert!(stage.shows("Make reviewer@desk the orchestrator"));
+    assert!(stage.shows("Make reviewer@desk the lead"));
 
     to_office(&mut stage);
-    assert!(stage.shows("This session belongs to ann"));
-    assert!(!stage.shows("Make reports@desk the orchestrator"));
+    assert!(stage.shows("This room belongs to ann"));
+    assert!(!stage.shows("Make reports@desk the lead"));
     assert!(!stage.shows("Invite somebody"));
 }
 
@@ -132,7 +132,7 @@ fn inviting_asks_for_names_and_password_and_shows_the_code_once() {
     let mut stage = Stage::new(Some(state), TALL);
     stage.ctrl(Key::Num5);
     stage.click("Invite somebody");
-    assert!(stage.shows("Share a session only with people you trust"));
+    assert!(stage.shows("Share a room only with people you trust"));
     stage.write("carol");
     stage.key(Key::Tab);
     stage.write("dan");
@@ -141,7 +141,7 @@ fn inviting_asks_for_names_and_password_and_shows_the_code_once() {
     stage.key(Key::Enter);
     stage.settle();
     assert!(stage.shows("that is not the password [pair.rejected]"));
-    stage.window.get_by_label("Session password").focus();
+    stage.window.get_by_label("Room password").focus();
     stage.settle();
     stage.write(data::PASSWORD);
     stage.key(Key::Enter);
@@ -163,9 +163,9 @@ fn inviting_asks_for_names_and_password_and_shows_the_code_once() {
 }
 
 #[test]
-fn an_invitation_leads_into_the_session_it_is_for() {
+fn an_invitation_leads_into_the_room_it_is_for() {
     let mut state = shared();
-    state.status.sessions.truncate(1);
+    state.status.rooms.truncate(1);
     let mut stage = Stage::new(Some(state), TALL);
     stage.ctrl(Key::Num5);
     stage.click("Accept an invitation");
@@ -178,7 +178,7 @@ fn an_invitation_leads_into_the_session_it_is_for() {
     stage.write(&invitation().code().0);
     stage.key(Key::Enter);
     stage.wait_for("of ann, not yours");
-    assert!(stage.shows("This machine is in the session office now"));
+    assert!(stage.shows("This machine is in the room office now"));
     assert!(seen(&stage, HOME).iter().any(|request| matches!(request,
         Request::AcceptInvitation { machine, another: true, .. } if machine.as_str() == "desk")));
 }
@@ -207,8 +207,8 @@ fn humans_and_invitations_can_be_taken_away() {
     let mut stage = Stage::new(Some(shared()), TALL);
     stage.ctrl(Key::Num5);
     stage.click("Cancel the invitation for carol");
-    stage.click("Remove bob from the session");
-    stage.click("Remove from session");
+    stage.click("Remove bob from the room");
+    stage.click("Remove from room");
     let expected = [
         Request::CancelInvitation {
             human: Some("carol".parse().unwrap()),
@@ -232,7 +232,7 @@ fn the_window_opens_again_where_it_was_left() {
 }
 
 #[test]
-fn a_session_that_ended_meanwhile_is_no_problem() {
+fn a_room_that_ended_meanwhile_is_no_problem() {
     let mut stage = Stage::new(Some(shared()), LARGE);
     to_office(&mut stage);
     let daemon = stage.daemon.as_ref().unwrap();
@@ -253,16 +253,16 @@ fn a_new_team_says_how_agents_of_others_get_into_it() {
     let mut stage = Stage::new(Some(state), LARGE);
     stage.view("Teams");
     stage.click("New team");
-    assert!(stage.shows("is in this session yet"));
+    assert!(stage.shows("is in this room yet"));
     assert!(stage.shows("types /murmur in"));
     let mut stage = Stage::new(Some(shared()), LARGE);
     to_office(&mut stage);
     stage.view("Teams");
     stage.click("New team");
-    assert!(stage.shows("The owner of this session decides about agents of others"));
+    assert!(stage.shows("The owner of this room decides about agents of others"));
 }
 
-/// The daemon checks the session password.
+/// The daemon checks the room password.
 #[test]
 fn a_new_pin_is_typed_twice_and_only_then_set() {
     let mut stage = Stage::new(Some(data::busy()), TALL);

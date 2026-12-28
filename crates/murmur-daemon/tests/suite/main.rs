@@ -24,11 +24,11 @@ mod nets;
 mod old_clients;
 mod old_data;
 #[cfg(unix)]
-mod page_session;
+mod page_room;
 mod phones;
 mod removal;
+mod rooms;
 mod secrets;
-mod sessions;
 mod setup;
 // Its stand-in for Claude Code is a shell script.
 #[cfg(unix)]

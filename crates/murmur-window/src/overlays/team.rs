@@ -134,7 +134,7 @@ impl TeamEdit {
         if app.model.guest().is_some() {
             kit::note(
                 ui,
-                "The owner of this session decides about agents of others, and about teams that \
+                "The owner of this room decides about agents of others, and about teams that \
                  have some.",
             );
             return;
@@ -160,7 +160,7 @@ impl TeamEdit {
             kit::note(
                 ui,
                 format!(
-                    "No agent of {human} is in this session yet. {human} types {join} in each \
+                    "No agent of {human} is in this room yet. {human} types {join} in each \
                      Claude session that should take part."
                 ),
             );
@@ -180,7 +180,7 @@ impl TeamEdit {
             .model
             .agents()
             .filter(|address| !members.contains(address))
-            // Only the owner of a session adds agents of others to a team.
+            // Only the owner of a room adds agents of others to a team.
             .filter(|address| !(is_guest && owner(address).is_some()))
             .filter(|address| {
                 address.to_string().contains(&filter)

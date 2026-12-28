@@ -1,7 +1,7 @@
 // Machines and what their agents are doing.
 
 const COLUMN = 420;
-const ALONE = 'Only one machine is in the session. To add another, install murmur there and run `murmur setup`. It finds this session and asks for its password.';
+const ALONE = 'Only one machine is in the room. To add another, install murmur there and run `murmur setup`. It finds this room and asks for its password.';
 
 const newMessage = (bareIcon = false) => button('New message', () => openOverlay(finder('write')), {
   icon: 'PLUS', look: 'primary', bareIcon, tip: bareIcon ? 'New message (Alt+N)' : 'Alt+N',
@@ -65,7 +65,7 @@ function agentPart(machine, agent) {
   const to = `${agent.name}@${machine.name}`;
   const running = subagentsOf(machine, agent.name);
   const sign = [to, machine.online, otherOf(machine), JSON.stringify(agent), span(agent.since), placeOf(to, agent),
-    running.map(({ kind, since }) => `${kind} ${span(since)}`), isOrchestrator(to), state.drag.target === to].join('|');
+    running.map(({ kind, since }) => `${kind} ${span(since)}`), isLead(to), state.drag.target === to].join('|');
   return part('button', to, sign, () => agentRow(machine, agent, running));
 }
 
@@ -82,7 +82,7 @@ function agentRow(machine, agent, running) {
     ...placeOf(to, agent),
     'Press Enter or click to open it',
   ].filter(Boolean).join('\n');
-  return row({ key: to, height: running.length ? 94 : 76, bleed: true, name: `${title}, ${to}${whose}, ${mark.word}${isOrchestrator(to) ? ', orchestrator' : ''}`, tip, drop: to },
+  return row({ key: to, height: running.length ? 94 : 76, bleed: true, name: `${title}, ${to}${whose}, ${mark.word}${isLead(to) ? ', lead' : ''}`, tip, drop: to },
     () => openAgent(to),
     icon(mark.icon, 18, mark.tone, mark.word),
     h('span', { class: 'lines grow' },
@@ -91,6 +91,6 @@ function agentRow(machine, agent, running) {
         h('span', { class: `small medium ${agent.status === 'working' && machine.online ? 'accent' : 'soft'}` }, lasting(mark.word, agent.since)),
         word(`· ${activity}`, 'small faint')),
       running.length > 0 && word(`Subagents: ${subagentSummary(running)}`, 'small agent')),
-    isOrchestrator(to) && orchestratorBadge(),
+    isLead(to) && leadBadge(),
     badge(policy.icon, policy.word, policy.tone, `${policy.about} This is ${SOURCES[agent.policy.source]}.`));
 }

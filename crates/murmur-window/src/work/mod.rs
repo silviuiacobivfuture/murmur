@@ -1,6 +1,6 @@
 //! What an agent did, and what it exchanged with others. It is read while the
 //! Human looks at it, and forgotten when the window is locked or shows another
-//! session. Nothing of it is ever stored here.
+//! room. Nothing of it is ever stored here.
 
 pub mod panes;
 pub mod talks;
@@ -149,7 +149,7 @@ impl App {
         self.overlay = None;
     }
 
-    /// Forgets the agent as well, because another session is shown.
+    /// Forgets the agent as well, because another room is shown.
     pub(crate) fn end_work(&mut self) {
         self.trail.retain(|view| *view != View::Work);
         if self.view == View::Work {
@@ -186,7 +186,7 @@ impl App {
     pub(crate) fn guard_work(&mut self) {
         let is_out = |app: &Self| {
             let status = app.model.status.as_ref();
-            status.is_some_and(|status| status.session.is_none())
+            status.is_some_and(|status| status.room.is_none())
         };
         if self.model.is_locked() || is_out(self) {
             self.herdr.feeds = panes::Feeds::default();

@@ -77,7 +77,7 @@ pub(crate) struct SetSpace {
     automatic: u64,
 }
 
-/// The daemon checks the session password itself, so no PIN is needed.
+/// The daemon checks the room password itself, so no PIN is needed.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct ChangeNets {
@@ -132,7 +132,7 @@ struct Pairing {
     code: Option<Vec<String>>,
 }
 
-/// The PIN of each session, and what needs it.
+/// The PIN of each room, and what needs it.
 #[derive(Default)]
 pub(crate) struct Owners {
     pub unlocked: Unlocked,
@@ -175,9 +175,9 @@ impl Owners {
         let status = daemon.status().await?;
         if !status.pin_set {
             // Whoever chooses the first PIN can then act as the Human. In a
-            // session of their own, the password undoes that. In another one
+            // room of their own, the password undoes that. In another one
             // nothing would, and the PIN alone lets further machines in.
-            let shown = status.sessions.iter().find(|one| one.is_shown);
+            let shown = status.rooms.iter().find(|one| one.is_shown);
             if shown.is_some_and(|shown| !shown.is_own) {
                 return Err(WebError::FirstPin);
             }
@@ -198,16 +198,16 @@ impl Owners {
         Ok(done())
     }
 
-    /// All sessions share the page, which belongs to one of them. So what the
+    /// All rooms share the page, which belongs to one of them. So what the
     /// daemon itself does not protect needs the PIN of that one, whichever
-    /// session is meant. The PIN of another one is no way around it.
+    /// room is meant. The PIN of another one is no way around it.
     pub async fn check_page(
         &self,
         daemon: &Daemon,
         status: &Status,
         paired: &Paired,
     ) -> Result<(), WebError> {
-        let home = status.sessions.iter().find(|one| one.has_page);
+        let home = status.rooms.iter().find(|one| one.has_page);
         let Some(home) = home.filter(|one| !one.is_shown) else {
             return match status.pin_set && daemon.open.is_none() {
                 true => Err(WebError::Locked),
@@ -215,7 +215,7 @@ impl Owners {
             };
         };
         let there = Daemon {
-            session: Some(home.id.clone()),
+            room: Some(home.id.clone()),
             open: None,
             ..daemon.clone()
         };
@@ -255,7 +255,7 @@ impl Owners {
         Ok(done())
     }
 
-    /// Asks where the PIN was given. Without a PIN in the session it is allowed
+    /// Asks where the PIN was given. Without a PIN in the room it is allowed
     /// anywhere.
     pub async fn ask(&self, daemon: &Daemon, request: &Request) -> Result<Reply, WebError> {
         match &daemon.open {

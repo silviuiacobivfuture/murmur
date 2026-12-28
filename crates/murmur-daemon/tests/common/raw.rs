@@ -23,15 +23,16 @@ pub(super) fn key(machine: &Machine) -> MachineKey {
     MachineKey::from_seed(&seed.try_into().unwrap()).unwrap()
 }
 
-/// The session a machine is in, or none it could be in.
-pub(super) fn session(machine: &Machine) -> [u8; 16] {
+/// The room a machine is in, or none it could be in.
+pub(super) fn room(machine: &Machine) -> [u8; 16] {
     #[derive(serde::Deserialize)]
     struct Stored {
-        session: [u8; 16],
+        #[serde(rename = "session")]
+        room: [u8; 16],
     }
     let json = fs::read(machine.folder.path().join("data/session.json"));
     let stored = json.map(|json| serde_json::from_slice::<Stored>(&json).unwrap());
-    stored.map_or([0; 16], |stored| stored.session)
+    stored.map_or([0; 16], |stored| stored.room)
 }
 
 /// Makes a machine whose daemon has stopped forget where the others are.
@@ -59,14 +60,14 @@ impl Raw {
 
     /// Takes the place of a machine whose daemon has stopped.
     pub fn instead_of(machine: &Machine) -> Self {
-        Self::with(key(machine), Some(session(machine)))
+        Self::with(key(machine), Some(room(machine)))
     }
 
-    fn with(key: MachineKey, session: Option<[u8; 16]>) -> Self {
+    fn with(key: MachineKey, room: Option<[u8; 16]>) -> Self {
         let any = "127.0.0.1:0".parse().unwrap();
         let port = Port::bind(any).unwrap();
         let endpoint = port.open(key, Arc::new(Everyone));
-        endpoint.serve(session.as_ref());
+        endpoint.serve(room.as_ref());
         Self { endpoint }
     }
 
@@ -76,16 +77,16 @@ impl Raw {
 
     pub async fn connect(&self, machine: &Machine, address: SocketAddr) -> Peer {
         let id = key(machine).id();
-        let session = session(machine);
-        self.endpoint.connect(address, &session, id).await.unwrap()
+        let room = room(machine);
+        self.endpoint.connect(address, &room, id).await.unwrap()
     }
 
     /// Connects wherever it is. Others are, or were, at some of the addresses.
     pub async fn find(&self, machine: &Machine) -> Peer {
-        let (session, id) = (session(machine), key(machine).id());
+        let (room, id) = (room(machine), key(machine).id());
         let addresses = machine.addresses.lock().unwrap().clone();
         for address in addresses {
-            let connect = self.endpoint.connect(address, &session, id);
+            let connect = self.endpoint.connect(address, &room, id);
             let limit = Duration::from_secs(1);
             if let Ok(Ok(peer)) = timeout(limit, connect).await {
                 return peer;
@@ -105,7 +106,7 @@ impl Raw {
 /// Entries of a machine whose daemon has stopped, `after` the last one that it
 /// wrote. For those that are deleted one day.
 pub fn entries(machine: &Machine, after: u64, events: &[Event]) -> Vec<WireEntry> {
-    let (key, session) = (key(machine), session(machine));
+    let (key, room) = (key(machine), room(machine));
     let entry = |(sequence, event)| {
         let body = encode(event).unwrap();
         let mut entry = Entry {
@@ -120,7 +121,7 @@ pub fn entries(machine: &Machine, after: u64, events: &[Event]) -> Vec<WireEntry
             signature: [0; 64],
             body,
         };
-        entry.signature = key.sign(&signing_bytes(&session, &entry)).unwrap();
+        entry.signature = key.sign(&signing_bytes(&room, &entry)).unwrap();
         entry.into()
     };
     (after + 1..).zip(events).map(entry).collect()

@@ -17,8 +17,8 @@ use crate::{ClipboardError, InvitationError};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum DaemonError {
-    NoSession,
-    AlreadyInSession,
+    NoRoom,
+    AlreadyInRoom,
     Removed,
     Locked,
     PasswordNeeded,
@@ -53,9 +53,9 @@ pub enum DaemonError {
     /// An update was started and never heard of again.
     UpdateSilent,
     NotRestartable(Address),
-    /// This machine is on another net than the session.
+    /// This machine is on another net than the room.
     OtherNet {
-        session: String,
+        room: String,
         here: Option<String>,
     },
     /// This machine is not registered for a net.
@@ -68,13 +68,13 @@ pub enum DaemonError {
         /// Unless it is Tailscale's own.
         server: Option<String>,
     },
-    UnknownSession(String),
-    /// More than one session fits.
-    AmbiguousSession(String),
-    SessionNameTaken(Label),
-    /// The Claude instance takes part in this other session.
+    UnknownRoom(String),
+    /// More than one room fits.
+    AmbiguousRoom(String),
+    RoomNameTaken(Label),
+    /// The Claude instance takes part in this other room.
     AgentElsewhere(Label),
-    /// The PIN of this other session protects the web page.
+    /// The PIN of this other room protects the web page.
     PageElsewhere(Label),
 }
 
@@ -129,22 +129,22 @@ impl DaemonError {
     /// Code, message, reason and fix of this crate's own errors.
     fn parts(&self) -> (&'static str, String, String, &'static str) {
         let (code, message, why, fix) = match self {
-            Self::NoSession => (
-                "session.none",
-                "this machine is not in a session",
+            Self::NoRoom => (
+                "room.none",
+                "this machine is not in a room",
                 "nothing can be sent or received until it is",
                 "run `murmur setup`",
             ),
-            Self::AlreadyInSession => (
-                "session.already_joined",
-                "this machine is already in that session, or in another one",
+            Self::AlreadyInRoom => (
+                "room.already_joined",
+                "this machine is already in that room, or in another one",
                 "being in several at once has to be asked for",
-                "run `murmur status` to see its sessions, or `murmur session new` for another one",
+                "run `murmur status` to see its rooms, or `murmur room new` for another one",
             ),
             Self::Removed => (
-                "session.removed",
-                "this machine was removed from the session",
-                "another machine in the session removed it",
+                "room.removed",
+                "this machine was removed from the room",
+                "another machine in the room removed it",
                 "run `murmur leave`, then `murmur join` to come back",
             ),
             Self::Locked => (
@@ -155,31 +155,31 @@ impl DaemonError {
             ),
             Self::PasswordNeeded => (
                 "pin.password_needed",
-                "the first PIN needs the session password",
+                "the first PIN needs the room password",
                 "it shows that you set the PIN, and not a program",
-                "enter the session password as well",
+                "enter the room password as well",
             ),
             Self::PasswordReplaced => (
                 "pin.password_replaced",
                 "the PIN cannot be set or reset here",
-                "the session password was changed on this machine without the old one",
-                "set the PIN on another machine of this session",
+                "the room password was changed on this machine without the old one",
+                "set the PIN on another machine of this room",
             ),
             Self::NothingToProve => (
                 "pin.several_machines",
-                "the first PIN cannot be set while you have several machines in this session",
+                "the first PIN cannot be set while you have several machines in this room",
                 "you were invited, so no password shows that it is you and not a program",
-                "remove your other machines from the session, set the PIN and invite them again",
+                "remove your other machines from the room, set the PIN and invite them again",
             ),
             Self::NotOffered => (
-                "session.not_offered",
-                "that machine has no session to join",
+                "room.not_offered",
+                "that machine has no room to join",
                 "it has not created or joined one yet",
                 "run `murmur status` on that machine",
             ),
             Self::JoinIncomplete => (
-                "session.join_incomplete",
-                "the password was accepted, but the session did not arrive",
+                "room.join_incomplete",
+                "the password was accepted, but the room did not arrive",
                 "the connection to the other machine was interrupted",
                 "keep both machines online; it continues by itself",
             ),
@@ -189,7 +189,7 @@ impl DaemonError {
                     None => "this machine's clock seems to be wrong".into(),
                 };
                 return (
-                    "session.clock",
+                    "room.clock",
                     message,
                     "the newest password and PIN win, and a wrong clock makes that unclear".into(),
                     "set the time automatically on both machines, then try again",
@@ -206,26 +206,26 @@ impl DaemonError {
                 let why = "it is no file or folder, or its path is not absolute";
                 return ("file.not_a_file", message, why.into(), "check the path");
             }
-            Self::UnknownSession(typed) => {
+            Self::UnknownRoom(typed) => {
                 return (
-                    "session.unknown",
-                    format!("this machine is in no session called {typed}"),
-                    "it is the name of a session, or the beginning of its ID".into(),
-                    "run `murmur session list` to see them",
+                    "room.unknown",
+                    format!("this machine is in no room called {typed}"),
+                    "it is the name of a room, or the beginning of its ID".into(),
+                    "run `murmur room list` to see them",
                 );
             }
-            Self::AmbiguousSession(typed) => {
+            Self::AmbiguousRoom(typed) => {
                 return (
-                    "session.ambiguous",
-                    format!("this machine is in several sessions called {typed}"),
-                    "different Humans can give their sessions the same name".into(),
-                    "use the beginning of the ID, as shown by `murmur session list`",
+                    "room.ambiguous",
+                    format!("this machine is in several rooms called {typed}"),
+                    "different Humans can give their rooms the same name".into(),
+                    "use the beginning of the ID, as shown by `murmur room list`",
                 );
             }
-            Self::SessionNameTaken(name) => {
+            Self::RoomNameTaken(name) => {
                 return (
-                    "session.name_taken",
-                    format!("this machine is already in a session called {name}"),
+                    "room.name_taken",
+                    format!("this machine is already in a room called {name}"),
                     "two with the same name would be hard to tell apart".into(),
                     "choose another name",
                 );
@@ -233,17 +233,17 @@ impl DaemonError {
             Self::AgentElsewhere(name) => {
                 return (
                     "agent.elsewhere",
-                    format!("this agent is in the session {name}"),
-                    "an agent can be in only one session at a time".into(),
-                    "run `/murmur move <session>` to move it",
+                    format!("this agent is in the room {name}"),
+                    "an agent can be in only one room at a time".into(),
+                    "run `/murmur move <room>` to move it",
                 );
             }
             Self::PageElsewhere(name) => {
                 return (
                     "web.elsewhere",
-                    format!("the PIN of the session {name} protects the web page"),
-                    "all sessions of a machine share one page".into(),
-                    "do this in that session",
+                    format!("the PIN of the room {name} protects the web page"),
+                    "all rooms of a machine share one page".into(),
+                    "do this in that room",
                 );
             }
             Self::Busy => (
@@ -275,11 +275,11 @@ impl DaemonError {
                     "end it, and continue it in its terminal with `murmur claude --continue`",
                 );
             }
-            Self::OtherNet { session, here } => {
+            Self::OtherNet { room, here } => {
                 let here = here.as_ref();
                 return (
                     "net.other",
-                    format!("this session is on the net {session}, and this machine is not"),
+                    format!("this room is on the net {room}, and this machine is not"),
                     here.map_or("it is on no network murmur knows".into(), |here| {
                         format!("it is on {here} now")
                     }),
@@ -292,7 +292,7 @@ impl DaemonError {
                     format!("this machine may not work on the net {net}"),
                     "the Human has not registered it for that net, or took it off".into(),
                     "run `murmur net allow <net> <machine>` on another machine, or `murmur net move <net>` \
-                     here if the session is there now",
+                     here if the room is there now",
                 );
             }
             Self::NetUnidentified => (

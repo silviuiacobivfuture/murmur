@@ -220,23 +220,23 @@ impl Engine {
             }
             Event::Question(_) => self.messages.ask(id),
             Event::Answer(answer) => self.answers.learn(id, at, answer),
-            Event::Orchestrator { machine, agent } => {
+            Event::Lead { machine, agent } => {
                 self.note_unsure(*machine);
                 if self.members.is_owners(id.author) && self.members.is_owners(*machine) {
-                    self.note_orchestrator(moment, *machine, agent);
+                    self.note_lead(moment, *machine, agent);
                 }
             }
-            Event::NetNamed { .. } | Event::NetAllowed { .. } | Event::SessionMoved { .. } => {
+            Event::NetNamed { .. } | Event::NetAllowed { .. } | Event::RoomMoved { .. } => {
                 if self.members.is_owners(id.author) {
                     self.nets.learn(moment, event);
                 }
             }
             Event::Main { .. }
-            | Event::SessionHome { .. }
+            | Event::LeadPlace { .. }
             | Event::RoleAsked { .. }
             | Event::RoleAnswered { .. }
             | Event::RoleClosed { .. }
-            | Event::OrchestratorWait { .. } => {
+            | Event::LeadWait { .. } => {
                 let is_own = self.is_own_word(id.author);
                 self.roles.learn(moment, event, is_own, received);
             }
@@ -304,7 +304,7 @@ impl Engine {
     /// Derives everything from the stored log. Returns how many entries were
     /// read for it.
     pub(crate) fn rebuild(&mut self) -> Result<u64, EngineError> {
-        self.members = Members::new(self.session.founder);
+        self.members = Members::new(self.room.founder);
         self.latest.clear();
         let nothing = VersionVector::default();
         let all = self.versions.missing_from(&nothing).map(|range| range.last);
@@ -345,7 +345,7 @@ impl Engine {
         self.nets = Nets::default();
         self.names = Names::default();
         self.unsure.clear();
-        self.orchestrator = None;
+        self.lead = None;
         self.roles = Roles::default();
         self.phones = Phones::default();
         self.dialogs = Dialogs::default();

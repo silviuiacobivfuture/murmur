@@ -1,5 +1,5 @@
 //! What an agent can do through MCP. Approvals, receive policies and members of
-//! the session are deliberately missing: those decisions belong to the Human.
+//! the room are deliberately missing: those decisions belong to the Human.
 
 use std::{path::PathBuf, time::Duration};
 

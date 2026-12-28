@@ -17,7 +17,8 @@ pub fn hex(bytes: &[u8]) -> String {
 }
 
 pub fn render(value: &impl Serialize, pretty: bool) -> Result<String, CliError> {
-    let value = tidy(serde_json::to_value(value).map_err(|_| CliError::UnexpectedReply)?);
+    let mut value = tidy(serde_json::to_value(value).map_err(|_| CliError::UnexpectedReply)?);
+    both_names(&mut value);
     let text = if pretty {
         serde_json::to_string_pretty(&value)
     } else {
@@ -38,6 +39,34 @@ pub fn render(value: &impl Serialize, pretty: bool) -> Result<String, CliError> 
             }
             safe
         }))
+}
+
+/// What the protocol calls some fields, and what they are called here since
+/// 0.4.0. Scripts from before read the old ones, so both are there until 1.0.
+const ALSO: [(&str, &str); 4] = [
+    ("session", "room"),
+    ("sessions", "rooms"),
+    ("session_name", "room_name"),
+    ("orchestrator", "lead"),
+];
+
+/// An event keeps its form: it has one name and nothing beside that.
+const EVENT: &str = "event";
+
+fn both_names(value: &mut Value) {
+    match value {
+        Value::Array(items) => items.iter_mut().for_each(both_names),
+        Value::Object(fields) => {
+            let fields_of_own = fields.iter_mut().filter(|(name, _)| *name != EVENT);
+            fields_of_own.for_each(|(_, value)| both_names(value));
+            for (old, new) in ALSO {
+                if let Some(value) = fields.get(old).cloned() {
+                    fields.entry(new).or_insert(value);
+                }
+            }
+        }
+        _ => {}
+    }
 }
 
 fn tidy(value: Value) -> Value {
@@ -61,7 +90,7 @@ fn tidy(value: Value) -> Value {
     }
 }
 
-/// Session IDs have 16 bytes; machine IDs and hashes have 32. The protocol has
+/// Room IDs have 16 bytes; machine IDs and hashes have 32. The protocol has
 /// no other lists of numbers.
 fn binary(items: &[Value]) -> Option<Vec<u8>> {
     if !matches!(items.len(), 16 | 32) {
@@ -78,6 +107,23 @@ mod tests {
     use super::*;
     use murmur_core::MachineId;
     use murmur_proto::{Delivery, EntryId, Event};
+
+    #[test]
+    fn fields_have_their_old_and_their_new_names_but_events_stay_as_they_are() {
+        let value = serde_json::json!({
+            "sessions": [{ "session": "a", "orchestrator": true }],
+            "items": [{ "event": { "orchestrator": { "session": 1 } } }],
+            "lead": null, "orchestrator": "b",
+        });
+        let expected = serde_json::json!({
+            "sessions": [{ "session": "a", "room": "a", "orchestrator": true, "lead": true }],
+            "rooms": [{ "session": "a", "room": "a", "orchestrator": true, "lead": true }],
+            "items": [{ "event": { "orchestrator": { "session": 1 } } }],
+            "lead": null, "orchestrator": "b",
+        });
+        let json: Value = serde_json::from_str(&render(&value, false).unwrap()).unwrap();
+        assert_eq!(json, expected);
+    }
 
     #[test]
     fn ids_are_text_and_control_characters_are_escaped() {

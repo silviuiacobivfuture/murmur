@@ -11,10 +11,11 @@ const LIMIT: Duration = Duration::from_secs(110);
 
 /// What was typed here stays in the conversation, there is no terminal to ask
 /// in, and Claude Code waits for the end.
-const TERMINAL_ONLY: [&str; 16] = [
+const TERMINAL_ONLY: [&str; 17] = [
     "claude",
     "setup",
     "join",
+    "room",
     "session",
     "pin",
     "watch",

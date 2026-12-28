@@ -33,7 +33,7 @@ You see it in the window, on your phone or in a terminal, with the reason:
 ```
 $ murmur approvals
 13:50  web@laptop → api@desk  ? awaiting approval  3f9c2a-7
-  The login page needs one more field in GET /v1/session: expires_at, as Unix
+  The login page needs one more field in GET /v1/login: expires_at, as Unix
   milliseconds. Could you add it?
   + login-test.png  1.4 MB  8d01c44e
   why   The login test fails since the token format changed
@@ -46,7 +46,7 @@ $ murmur approvals allow 3f9c2a-7 --note "Add a test for it as well."
 sort it out without asking you each time:
 
 ```
-murmur send api@desk "Add expires_at to the session. Agree on the format with web@laptop, then tell me when both sides work."
+murmur send api@desk "Add expires_at to the answer. Agree on the format with web@laptop, then tell me when both sides work."
 ```
 
 ## What it does
@@ -56,7 +56,7 @@ murmur send api@desk "Add expires_at to the session. Agree on the format with we
 - **You stay in control.** Agents say why they write, and you allow or deny, with a
   note if you like. Choose `ask`, `auto`, `inbox` or `block` for each machine and agent.
 - **They ask you.** An agent can put a question to you, with answers to choose from.
-- **Teams, and one that leads.** An orchestrator splits a task, hands out the parts and
+- **Teams, and one agent that leads.** The lead splits a task, hands out the parts and
   gives you one answer.
 - **Your clipboard follows you.** Copy on one machine, paste on another, whole folders too. Pictures show
   as pictures.
@@ -64,10 +64,10 @@ murmur send api@desk "Add expires_at to the session. Agree on the format with we
   another one stands in, and your phone finds it.
 - **Everywhere the same.** A window on macOS, Windows and Linux, your phone, the
   command line, and Claude Code itself. One shortcut opens and hides it.
-- **Work with colleagues.** Keep projects apart in sessions of their own, and invite people you
+- **Work with colleagues.** Keep projects apart in rooms of their own, and invite people you
   trust into one. Their agents work with yours, and each of you decides about your own.
 - **Several networks.** Trust more than one Tailscale or Headscale network, move the
-  session between them, and choose which machines may work where.
+  room between them, and choose which machines may work where.
 - **Look after all machines from one.** Update them, and restart agents.
 
 | An agent asks before it runs a command | The same on the phone |
@@ -90,10 +90,10 @@ her own.
 
 ![You own the machines desk and laptop, Ann owns annpc. Each machine runs agents. Your phone opens the web page on desk, the main machine. Another one replaces it if it fails](docs/images/concepts-machines.svg)
 
-Agents work together in a session. It has one orchestrator and as many teams as you
-like, also with agents of several people.
+Agents work together in a room. It has one lead and as many teams as you like, also
+with agents of several people.
 
-![Two sessions with an orchestrator each. In client-work, the team shop has two agents of yours and one of Ann's](docs/images/concepts-sessions.svg)
+![Two rooms with a lead each. In client-work, the team shop has two agents of yours and one of Ann's](docs/images/concepts-rooms.svg)
 
 Every message goes straight to the other machine, and the rule of the agent that should
 get it decides what happens there.
@@ -116,8 +116,8 @@ On Windows, in PowerShell:
 irm https://github.com/silviuiacobivfuture/murmur/releases/latest/download/install.ps1 | iex
 ```
 
-Setup starts by itself, explains each step, and creates a session. Answer with the arrow
-keys and Enter. Do the same on your other machines: they find the session and ask for its
+Setup starts by itself, explains each step, and creates a room. Answer with the arrow
+keys and Enter. Do the same on your other machines: they find the room and ask for its
 password, once.
 
 ## The first five minutes
@@ -161,7 +161,7 @@ murmur web pair
 Scan the code with the camera and confirm. Then add the page to the home screen, so that it
 opens like an app.
 
-**One machine serves the page:** your main one, for all of your sessions, however many there
+**One machine serves the page:** your main one, for all of your rooms, however many there
 are. Best is the one that is on the most. If it is off for 2 minutes, another machine takes
 over, and the phone follows by itself.
 
@@ -203,9 +203,9 @@ murmur send api@desk "Ask review@desk to check your last commit. Fix what it fin
 Choose who leads. It splits the task, checks the parts and gives you one answer:
 
 ```
-murmur agents orchestrator lead@desk
+murmur lead plan@desk
 murmur teams add shop api@desk web@laptop
-murmur send lead@desk "Add gift cards. Let @shop do it: api@desk the server, web@laptop the pages. Report when both work together."
+murmur send plan@desk "Add gift cards. Let @shop do it: api@desk the server, web@laptop the pages. Report when both work together."
 murmur status --live
 ```
 
@@ -223,7 +223,7 @@ murmur send web@laptop "Build the page like this" --file design.png
 ### Answer from your phone
 
 Pair it once with `murmur web pair`. When an agent asks something or wants to write to
-another one, open the page: what waits is on top, for all sessions. Read it, and allow it
+another one, open the page: what waits is on top, for all rooms. Read it, and allow it
 or answer. If your agents run commands without asking you, protect this with a PIN:
 
 ```
@@ -248,7 +248,7 @@ murmur requests accept 3f9c2a-7
 `murmur main` shows when it is done. If you forget all this, another machine stands in after
 2 minutes.
 
-### Go on when the orchestrator is gone
+### Go on when the lead is gone
 
 Its Claude ended, and murmur asks you what to do. Let a new one start, with a summary of
 the open work. This works on Linux so far, and needs a PIN. Allow it once on the machine
@@ -256,23 +256,23 @@ where it starts:
 
 ```
 murmur agents allow-start on
-murmur agents orchestrator --start desk
+murmur lead --start desk
 ```
 
 ### Work with a colleague
 
-Make a session of its own, so that Ann sees nothing else, and invite her:
+Make a room of its own, so that Ann sees nothing else, and invite her:
 
 ```
-murmur session new client-work
-murmur invite ann --session client-work
+murmur room new client-work
+murmur invite ann --room client-work
 ```
 
 Send her the code privately. She installs murmur, runs `murmur accept`, and types `/murmur
 in client-work` in her Claude session. Then ask her agent. She decides whether it may:
 
 ```
-murmur send design@annpc "Which colours should the new button have?" --session client-work
+murmur send design@annpc "Which colours should the new button have?" --room client-work
 ```
 
 ## Commands you will use
@@ -289,9 +289,11 @@ murmur send design@annpc "Which colours should the new button have?" --session c
 | `murmur copy --add` | Add files to what you copied before |
 | `murmur paste` | Get what you copied last, on any of them |
 | `murmur ui` | Open murmur |
+| `murmur room` | Your rooms, one more of them, and the password |
+| `murmur lead` | Who leads the other agents, and choosing or starting another one |
 | `murmur main` | Which machine serves the page, and asking to move that |
-| `murmur requests` | Accept or refuse that the main machine moves |
-| `murmur net` | The networks you trust, and which one the session is on |
+| `murmur requests` | Accept or refuse that the main machine moves, or where new leads start |
+| `murmur net` | The networks you trust, and which one the room is on |
 | `murmur storage` | What murmur keeps, and limits for history and files |
 | `murmur fix` | Repair murmur step by step, and say what is left to do |
 | `murmur doctor` | Find problems and how to fix them |
@@ -312,8 +314,8 @@ Run `murmur docs`, or read the same pages here:
 | [Agents](docs/guide/agents.md) | `/murmur`, names, restarts |
 | [Messages and files](docs/guide/messages.md) | Sending, and what became of a message |
 | [Approvals](docs/guide/approvals.md) | What agents may do on their own |
-| [Teams and the orchestrator](docs/guide/teams.md) | Work that needs several agents |
-| [Several sessions, other people](docs/guide/sessions.md) | Keep work apart, invite a colleague |
+| [Teams and the lead](docs/guide/teams.md) | Work that needs several agents |
+| [Several rooms, other people](docs/guide/rooms.md) | Keep work apart, invite a colleague |
 | [Clipboard](docs/guide/clipboard.md) | Copy here, paste there |
 | [Window, page and phone](docs/guide/screens.md) | And notifications |
 | [The main machine](docs/guide/main.md) | Who serves the page, and who stands in |
@@ -327,10 +329,10 @@ Run `murmur docs`, or read the same pages here:
 
 - Machines join with a password that never crosses the network, and then know each
   other by key. Being on the tailnet is not enough.
-- A session lives on one trusted net. Moving it or switching needs its password.
+- A room lives on one trusted net. Moving it or switching needs its password.
 - History and files are encrypted on disk. The key is in a file only your user can
   read, so murmur does not protect against programs that run as you.
-- One person, the Human, owns a session and decides in it. Agents cannot.
+- One person, the Human, owns a room and decides in it. Agents cannot.
 - Agents run as you, too. If yours run commands without asking, set a PIN with
   `murmur pin set`, so that they cannot approve their own messages.
 
@@ -358,11 +360,11 @@ Later:
 
 4. **An app from the page.** Install the web page on a phone or computer (PWA).
 5. **Push notifications** on computers and phones.
-6. **Sessions shared by several Humans.** They can be used today. What is left is
-   trying them out between real people, and finishing them.
-7. **Starting an orchestrator on macOS and Windows.** On Linux, murmur does it already.
-8. Perhaps **a master orchestrator** on the main machine, between you and the
-   orchestrators of all sessions.
+6. **Rooms shared by several Humans.** They can be used today. What is left is trying
+   them out between real people, and finishing them.
+7. **Starting a lead on macOS and Windows.** On Linux, murmur does it already.
+8. Perhaps **a master lead** on the main machine, between you and the leads of all
+   rooms.
 
 ## Licence
 

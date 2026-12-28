@@ -76,8 +76,8 @@ const machine = (name, isThis, url) => ({
 const statusOf = (name) => ({
   now: Date.now(), phone: 'pixel', unlocked: false, problems: [],
   status: {
-    session: 'home', machines: [machine('desk', name === 'desk', DESK), machine('laptop', name === 'laptop', LAPTOP)],
-    teams: [], approvals: [], questions: [], transfers: [], phones: ['pixel'], sessions: [], humans: [], visits: [], roles: {}, web: DESK,
+    room: 'home', machines: [machine('desk', name === 'desk', DESK), machine('laptop', name === 'laptop', LAPTOP)],
+    teams: [], approvals: [], questions: [], transfers: [], phones: ['pixel'], rooms: [], humans: [], visits: [], roles: {}, web: DESK,
   },
 });
 const pass = { machine: 'laptop', url: LAPTOP, code: CODE, mark: MARK, seal: SEAL };

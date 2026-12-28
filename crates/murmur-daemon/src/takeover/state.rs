@@ -11,8 +11,8 @@ use murmur_engine::Asked;
 use murmur_proto::{EntryId, Role, RoleEnd};
 
 use super::{
-    home::Homes,
     moving::Moving,
+    place::Places,
     rule::{Judge, Seen, Stage, stage},
 };
 use crate::{
@@ -26,15 +26,15 @@ use crate::{
 #[derive(Default)]
 pub(crate) struct State(pub(super) Mutex<Inner>);
 
-/// A machine has a key of its own in each session, which stands for that here.
+/// A machine has a key of its own in each room, which stands for that here.
 #[derive(Default)]
 pub(super) struct Inner {
     tracks: HashMap<(MachineId, EntryId), Track>,
-    /// Sessions whose requests from before this machine started are known.
+    /// Rooms whose requests from before this machine started are known.
     begun: HashSet<MachineId>,
     /// Roles that this machine gave away, until the new one reports in.
     pub(super) moving: HashMap<(MachineId, Role), Moving>,
-    pub(super) homes: Homes,
+    pub(super) places: Places,
     /// The last look, by the steady clock and the other one.
     last: Option<(Instant, u64)>,
 }
@@ -87,7 +87,7 @@ impl Inner {
         judge.is_some_and(|judge| judge.alone && judge.machine == own)
     }
 
-    /// When a request in this session can end by itself.
+    /// When a request in this room can end by itself.
     pub(super) fn due(&self, own: MachineId, timing: &Timing) -> Option<Instant> {
         let tracks = self.tracks.iter().filter(|((of, _), _)| *of == own);
         let ends = tracks.flat_map(|(_, track)| {
@@ -171,14 +171,15 @@ impl Track {
 /// in for it and would keep the page: the Human may have no other page then, only
 /// a phone. No third machine has a say.
 ///
-/// For the home, that is whoever decides, or the main machine that the Human chose.
-/// One that only stands in could have said so itself, while the main machine is off.
-/// If the holder of the home is away as well, it is enough that it has the page.
+/// For the place of new leads, that is whoever decides, or the main machine that
+/// the Human chose. One that only stands in could have said so itself, while the
+/// main machine is off. If the holder is away as well, it is enough that it has the
+/// page.
 pub(super) fn counts(house: &House, hub: &Hub, asked: &Asked, judge: Judge, by: MachineId) -> bool {
     let is_part = by == judge.machine
         || match asked.role {
             Role::Main => by == asked.to,
-            Role::Home => judge.alone || main_role::is_chosen_there(house),
+            Role::Lead => judge.alone || main_role::is_chosen_there(house),
         };
     is_part && main_role::serves_page(house, hub, by)
 }

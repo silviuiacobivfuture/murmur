@@ -61,7 +61,7 @@ fn tokens_survive_a_restart_but_are_stored_only_as_hashes() {
 }
 
 #[test]
-fn phones_of_another_session_keep_their_cookies() {
+fn phones_of_another_room_keep_their_cookies() {
     let [old, new] = [(); 2].map(|()| Phones::open(Box::<Memory>::default()).unwrap());
     let (_, first) = old.add(&label("pixel"), None, &[]).unwrap();
     let (_, second) = new.add(&label("pixel"), None, &[]).unwrap();

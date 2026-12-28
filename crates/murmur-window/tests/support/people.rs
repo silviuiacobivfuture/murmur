@@ -1,8 +1,8 @@
-//! Two sessions: one of this Human, whose name is dan and who has invited bob,
+//! Two rooms: one of this Human, whose name is dan and who has invited bob,
 //! and one of ann, to which dan was invited.
 
 use murmur_proto::{
-    Delivery, HumanInfo, Invitation, InvitationInfo, Reply, Request, Secret, SessionInfo,
+    Delivery, HumanInfo, Invitation, InvitationInfo, Reply, Request, RoomInfo, Secret,
 };
 
 use super::{
@@ -13,8 +13,8 @@ use super::{
 pub const HOME: &str = "00112233445566778899aabbccddeeff";
 pub const OFFICE: &str = "ffeeddccbbaa99887766554433221100";
 
-fn sessions(shown: &str) -> Vec<SessionInfo> {
-    let one = |id: &str, name: &str, owner: &str, agents: &[&str], waiting| SessionInfo {
+fn rooms(shown: &str) -> Vec<RoomInfo> {
+    let one = |id: &str, name: &str, owner: &str, agents: &[&str], waiting| RoomInfo {
         id: id.into(),
         name: name.parse().unwrap(),
         owner: Some(owner.parse().unwrap()),
@@ -64,10 +64,10 @@ fn give(state: &mut State, machine: &str, human: &str) {
     }
 }
 
-/// Shown first: the session of this Human, where bob has the laptop.
+/// Shown first: the room of this Human, where bob has the laptop.
 pub fn shared() -> State {
     let mut state = data::busy();
-    state.status.sessions = sessions(HOME);
+    state.status.rooms = rooms(HOME);
     let hello = letter(
         980,
         MINUTE,
@@ -100,9 +100,9 @@ pub fn shared() -> State {
 /// Everything but the desk belongs to ann.
 fn office() -> State {
     let mut state = data::busy();
-    state.status.session = Some("office".parse().unwrap());
-    state.status.sessions = sessions(OFFICE);
-    state.status.orchestrator = Some("frontend@laptop".parse().unwrap());
+    state.status.room = Some("office".parse().unwrap());
+    state.status.rooms = rooms(OFFICE);
+    state.status.lead = Some("frontend@laptop".parse().unwrap());
     state.status.machines[0].agents.truncate(1);
     state.status.machines[0].agents[0].name = "reports".parse().unwrap();
     state.status.machines[0].agents[0].title = "Monthly reports".into();
@@ -122,7 +122,7 @@ fn office() -> State {
 pub fn invitation() -> Invitation {
     Invitation {
         through: "100.64.0.7:47800".parse().unwrap(),
-        session: [7; 16],
+        room: [7; 16],
         id: [3; 8],
         secret: [9; 16],
         is_own: false,
@@ -145,7 +145,7 @@ pub fn invited(password: Option<&Secret>) -> Reply {
 }
 
 impl State {
-    /// The session that a connection is with.
+    /// The room that a connection is with.
     pub fn at(&mut self, place: &Option<String>) -> &mut Self {
         let known = |(id, _): &(String, Self)| Some(id) == place.as_ref();
         match self.elsewhere.iter().position(known) {
@@ -154,23 +154,23 @@ impl State {
         }
     }
 
-    pub fn select(&mut self, session: &str, place: &mut Option<String>) -> Reply {
-        let is_here = self.elsewhere.iter().any(|(id, _)| id == session);
-        let own = self.status.sessions.iter();
-        let is_own = own.filter(|one| one.is_shown).any(|one| one.id == session);
+    pub fn select(&mut self, room: &str, place: &mut Option<String>) -> Reply {
+        let is_here = self.elsewhere.iter().any(|(id, _)| id == room);
+        let own = self.status.rooms.iter();
+        let is_own = own.filter(|one| one.is_shown).any(|one| one.id == room);
         if !is_here && !is_own {
             return Reply::Failed(data::failure(
-                "session.unknown",
-                "this machine is in no session called that",
-                "it is the name of a session, or the beginning of its ID",
-                "run `murmur session list` to see them",
+                "room.unknown",
+                "this machine is in no room called that",
+                "it is the name of a room, or the beginning of its ID",
+                "run `murmur room list` to see them",
             ));
         }
-        *place = is_here.then(|| session.to_owned());
+        *place = is_here.then(|| room.to_owned());
         Reply::Done
     }
 
-    /// The connection is with the new session afterwards.
+    /// The connection is with the new room afterwards.
     pub fn join(&mut self, request: &Request, place: &mut Option<String>) -> Reply {
         self.seen.push(request.clone());
         *place = self.elsewhere.last().map(|(id, _)| id.clone());

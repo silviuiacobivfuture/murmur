@@ -48,7 +48,7 @@ run(`function draw() {} function render() {}
   openOverlay = ({ kind, purpose }) => did('open', kind); goBack = () => { did('back'); return true; }; retryNow = () => did('retry');
   openConversation = (who) => did('messages', who); openAgent = (who) => did('work', who); goTo = ({ view, who }) => did(view, who);
   agentAt = () => ({}); wantFocus = (id) => did('focus', id); blocking = () => waits;
-  let waits = []; Object.assign(state, { phase: 'ready', connection: 'online', unlocked: true, view: 'Home', status: { machines: [], teams: [], approvals: [], questions: [], dialogs: [], transfers: [], phones: [], sessions: [] } });`);
+  let waits = []; Object.assign(state, { phase: 'ready', connection: 'online', unlocked: true, view: 'Home', status: { machines: [], teams: [], approvals: [], questions: [], dialogs: [], transfers: [], phones: [], rooms: [] } });`);
 
 const press = (name, more = {}) => {
   done.length = 0;
@@ -106,7 +106,7 @@ const cardFor = (entry) => {
   known.set(`card ${run('keyOf')(entry)}`, card);
   return card;
 };
-const waiting = (kind, sequence) => ({ session: run('here.id'), what: { kind, item: { id: { author: [1], sequence } } } });
+const waiting = (kind, sequence) => ({ room: run('here.id'), what: { kind, item: { id: { author: [1], sequence } } } });
 const [one, two] = [waiting('approval', 1), waiting('approval', 2)];
 const [first, second] = [one, two].map(cardFor);
 context.given = [one, two];

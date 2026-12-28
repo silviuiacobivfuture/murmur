@@ -1,8 +1,8 @@
-//! Goes from one session to another. The window shows one at a time, with a
-//! connection of its own. What the Human has written stays with its session.
+//! Goes from one room to another. The window shows one at a time, with a
+//! connection of its own. What the Human has written stays with its room.
 
 use eframe::egui::Context;
-use murmur_proto::{Failure, SessionInfo};
+use murmur_proto::{Failure, RoomInfo};
 
 use crate::{
     app::{App, View},
@@ -18,30 +18,30 @@ use crate::{
 const BUSY: &str = "Wait until what you asked for is done";
 
 impl App {
-    /// Every session of this machine, with the one that is shown.
-    pub(crate) fn sessions(&self) -> &[SessionInfo] {
+    /// Every room of this machine, with the one that is shown.
+    pub(crate) fn rooms(&self) -> &[RoomInfo] {
         let status = self.model.status.as_ref();
-        status.map_or(&[], |status| &status.sessions)
+        status.map_or(&[], |status| &status.rooms)
     }
 
-    pub(crate) fn session_called(&self, id: &str) -> String {
-        let session = self.sessions().iter().find(|session| session.id == id);
-        session.map_or_else(|| "another session".into(), |s| s.name.to_string())
+    pub(crate) fn room_called(&self, id: &str) -> String {
+        let room = self.rooms().iter().find(|room| room.id == id);
+        room.map_or_else(|| "another room".into(), |s| s.name.to_string())
     }
 
-    /// What waits for the Human in the sessions that are not shown.
+    /// What waits for the Human in the rooms that are not shown.
     pub(crate) fn waiting_elsewhere(&self) -> usize {
-        let others = self.sessions().iter().filter(|session| !session.is_shown);
-        others.map(|session| session.waiting).sum()
+        let others = self.rooms().iter().filter(|room| !room.is_shown);
+        others.map(|room| room.waiting).sum()
     }
 
-    /// Why the window has to stay with its session now. An answer would
+    /// Why the window has to stay with its room now. An answer would
     /// otherwise arrive in the wrong one.
     pub(crate) fn must_stay(&self) -> Option<&'static str> {
         (!self.pending.is_empty()).then_some(BUSY)
     }
 
-    /// Messages that are not sent yet, in any session.
+    /// Messages that are not sent yet, in any room.
     pub(crate) fn unsent(&self) -> usize {
         let elsewhere = self.elsewhere.values().map(Talk::unsent);
         self.talk.unsent() + elsewhere.sum::<usize>()
@@ -50,7 +50,7 @@ impl App {
     /// Keeps unsent messages for the next time the window opens.
     pub fn keep_drafts(&self) {
         if let Some(preferences) = &self.options.preferences {
-            let shown = self.session.as_ref().map(|id| (id, &self.talk));
+            let shown = self.room.as_ref().map(|id| (id, &self.talk));
             drafts::keep(preferences, self.elsewhere.iter().chain(shown));
         }
     }
@@ -64,12 +64,12 @@ impl App {
     }
 
     pub(crate) fn switch(&mut self, ctx: &Context, to: &str) {
-        if self.must_stay().is_none() && self.session.as_deref() != Some(to) {
-            self.show_session(ctx, Some(to.to_owned()));
+        if self.must_stay().is_none() && self.room.as_deref() != Some(to) {
+            self.show_room(ctx, Some(to.to_owned()));
         }
     }
 
-    /// Shows a session that was just joined, and what became of joining it.
+    /// Shows a room that was just joined, and what became of joining it.
     pub(crate) fn show_entered(&mut self, ctx: &Context) {
         if self.must_stay().is_none()
             && let Some(id) = self.entered.take()
@@ -80,57 +80,57 @@ impl App {
         }
     }
 
-    /// Learns which session the daemon shows if none was chosen.
-    pub(crate) fn note_session(&mut self) {
+    /// Learns which room the daemon shows if none was chosen.
+    pub(crate) fn note_room(&mut self) {
         let status = self.model.status.as_deref();
         let Some(shown) = status.and_then(people::shown) else {
             return;
         };
-        if self.session.as_ref() == Some(&shown.id) {
+        if self.room.as_ref() == Some(&shown.id) {
             return;
         }
-        self.session = Some(shown.id.clone());
+        self.room = Some(shown.id.clone());
         if let Some(talk) = self.elsewhere.remove(&shown.id) {
             self.talk = talk;
         }
     }
 
-    /// The daemon does not know the shown session any more, so this goes to the
+    /// The daemon does not know the shown room any more, so this goes to the
     /// usual one.
-    pub(crate) fn session_gone(&mut self, ctx: &Context, failure: &Failure) {
+    pub(crate) fn room_gone(&mut self, ctx: &Context, failure: &Failure) {
         for (_, pending) in std::mem::take(&mut self.pending) {
-            self.refused(pending.session.as_deref(), &pending.action, failure.clone());
+            self.refused(pending.room.as_deref(), &pending.action, failure.clone());
         }
         // It ended while the window was closed, so nothing on screen changes.
         if self.model.status.is_none() {
-            return self.show_session(ctx, None);
+            return self.show_room(ctx, None);
         }
-        let name = self.model.status.as_ref().and_then(|s| s.session.clone());
-        let name = name.map_or_else(|| "The session".into(), |name| name.to_string());
-        self.show_session(ctx, None);
+        let name = self.model.status.as_ref().and_then(|s| s.room.clone());
+        let name = name.map_or_else(|| "The room".into(), |name| name.to_string());
+        self.show_room(ctx, None);
         self.notices.problem(
             format!("{name} is not on this machine any more"),
             Failure {
                 code: failure.code.clone(),
-                message: "the window shows another session now".into(),
-                why: "this machine left that session or was removed from it".into(),
+                message: "the window shows another room now".into(),
+                why: "this machine left that room or was removed from it".into(),
                 fix: "to come back, join it again or ask its owner for an invitation".into(),
             },
         );
     }
 
-    fn show_session(&mut self, ctx: &Context, to: Option<String>) {
+    fn show_room(&mut self, ctx: &Context, to: Option<String>) {
         let link = Link::start(self.options.socket.clone(), to.clone(), ctx.clone());
         match link {
             Ok(link) => self.link = link,
             Err(error) => {
-                let title = "The other session was not opened".into();
+                let title = "The other room was not opened".into();
                 return self.notices.problem(title, Failure::from(&error));
             }
         }
         let next = to.as_ref().and_then(|id| self.elsewhere.remove(id));
         let talk = std::mem::replace(&mut self.talk, next.unwrap_or_default());
-        if let Some(left) = std::mem::replace(&mut self.session, to) {
+        if let Some(left) = std::mem::replace(&mut self.room, to) {
             self.elsewhere.insert(left, talk);
         }
         self.talk.focus = self.view == View::Messages;

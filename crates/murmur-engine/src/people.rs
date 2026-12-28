@@ -1,4 +1,4 @@
-//! The Humans in the session, and what each of them decides about.
+//! The Humans in the room, and what each of them decides about.
 
 use std::collections::BTreeMap;
 
@@ -10,7 +10,7 @@ use crate::{
     members::{Moment, with_suffix},
 };
 
-/// More than anybody needs in one session.
+/// More than anybody needs in one room.
 const MAX_HUMANS: usize = 64;
 
 /// The latest name of each Human. `None` is the owner.
@@ -26,7 +26,7 @@ impl Names {
 }
 
 impl Engine {
-    /// Whom a machine belongs to. `None` is the owner of the session, and also
+    /// Whom a machine belongs to. `None` is the owner of the room, and also
     /// the answer for a machine that is not in it.
     pub fn human_of(&self, machine: MachineId) -> Option<HumanId> {
         self.members.human(machine).flatten()
@@ -45,7 +45,7 @@ impl Engine {
         Some(name.clone())
     }
 
-    /// Whether this machine belongs to the Human who owns the session.
+    /// Whether this machine belongs to the Human who owns the room.
     pub fn is_owners(&self) -> bool {
         self.members.is_owners(self.id())
     }
@@ -66,8 +66,8 @@ impl Engine {
             .is_some_and(|(theirs, own)| theirs != own)
     }
 
-    /// Whether this machine is known to be in somebody else's session.
-    pub fn is_foreign_session(&self) -> bool {
+    /// Whether this machine is known to be in somebody else's room.
+    pub fn is_foreign_room(&self) -> bool {
         self.human_of(self.id()).is_some()
     }
 
@@ -156,7 +156,7 @@ impl Engine {
         }
     }
 
-    /// Every Human in the session, the owner first, with their machines.
+    /// Every Human in the room, the owner first, with their machines.
     pub fn humans(&self) -> Vec<(Option<HumanId>, Vec<Label>)> {
         let mut humans: BTreeMap<_, Vec<Label>> = BTreeMap::new();
         for (machine, name) in self.machines() {

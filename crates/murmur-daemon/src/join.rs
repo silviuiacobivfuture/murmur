@@ -1,11 +1,11 @@
-//! Creates and joins sessions.
+//! Creates and joins rooms.
 
 use std::{net::SocketAddr, sync::Arc, time::Duration};
 
 use murmur_core::{Label, MachineId, VersionVector};
 use murmur_net::{NetError, Peer};
 use murmur_pair::{Context, Joiner, PairError, Verifier};
-use murmur_proto::{FoundSession, HostMessage, HumanId, Invitation, JoinerMessage, Secret};
+use murmur_proto::{FoundRoom, HostMessage, HumanId, Invitation, JoinerMessage, Secret};
 use tokio::{
     sync::watch,
     task::block_in_place,
@@ -41,14 +41,14 @@ pub(crate) async fn create(
     password: Secret,
 ) -> Result<(), DaemonError> {
     let _entering = hub.entering.lock().await;
-    if hub.has_session() {
-        return Err(DaemonError::AlreadyInSession);
+    if hub.is_in_room() {
+        return Err(DaemonError::AlreadyInRoom);
     }
     let verifier = stretch(password).await?;
-    // Without one, as with an old client, the session belongs to no net.
+    // Without one, as with an old client, the room belongs to no net.
     let on = nets::refresh(hub).await;
     let enrolment = Enrolment {
-        session: random()?,
+        room: random()?,
         name,
         founder: hub.key.id(),
         introducer: None,
@@ -61,14 +61,14 @@ pub(crate) async fn create(
         {
             hub.update(|engine| {
                 engine.name_net(on, name.clone(), now())?;
-                engine.move_session(&name, now())
+                engine.move_room(&name, now())
             })?;
         }
         shared::change_here(hub, PASSWORD, verifier)
     })
 }
 
-/// Makes a session the current one. It is stored last, so that an interrupted
+/// Makes a room the current one. It is stored last, so that an interrupted
 /// setup starts again from nothing, and so does one that failed.
 fn enter(
     hub: &Hub,
@@ -79,7 +79,7 @@ fn enter(
     let result = block_in_place(|| {
         hub.profile.clear()?;
         hub.activate(enrolment.clone())?;
-        net.serve(Some(&enrolment.session));
+        net.serve(Some(&enrolment.room));
         prepare()?;
         hub.profile.enrol(enrolment)
     });
@@ -96,20 +96,20 @@ pub(crate) async fn change_password(hub: &Hub, password: Secret) -> Result<(), D
     shared::change_here(hub, PASSWORD, verifier)
 }
 
-/// Which session to join, and where. Without a session, the one offered there.
+/// Which room to join, and where. Without a room, the one offered there.
 pub(crate) struct Destination {
     pub(crate) through: SocketAddr,
-    pub(crate) session: Option<[u8; 16]>,
+    pub(crate) room: Option<[u8; 16]>,
 }
 
 /// How a joiner shows that it may.
 enum With {
-    /// The session is known, unless the other machine did not offer it.
+    /// The room is known, unless the other machine did not offer it.
     Password(Option<Offer>, Secret),
     Invitation(Invitation),
 }
 
-/// `known` are the sessions that this machine is in already.
+/// `known` are the rooms that this machine is in already.
 pub(crate) async fn join(
     hub: &Arc<Hub>,
     net: &Net,
@@ -126,13 +126,13 @@ pub(crate) async fn join(
         Ok(offers) => {
             let mut offers = offers.into_iter();
             // Without a choice, the first that is new here.
-            let wanted = offers.find(|offer| match &to.session {
+            let wanted = offers.find(|offer| match &to.room {
                 Some(id) => offer.id == *id,
                 None => !known.contains(&offer.id),
             });
-            let offer = wanted.ok_or(match to.session {
+            let offer = wanted.ok_or(match to.room {
                 Some(_) => DaemonError::NotOffered,
-                None => DaemonError::AlreadyInSession,
+                None => DaemonError::AlreadyInRoom,
             })?;
             Some(Offer::from(offer))
         }
@@ -141,12 +141,12 @@ pub(crate) async fn join(
         Err(DaemonError::NotOffered) => None,
         Err(error) => return Err(error),
     };
-    let session = offered.as_ref().map(|offer| offer.session);
+    let room = offered.as_ref().map(|offer| offer.room);
     let with = With::Password(offered, password);
-    come_in(hub, net, (through, session), machine, with, known).await
+    come_in(hub, net, (through, room), machine, with, known).await
 }
 
-/// Joins the session of another Human, or one that this one was invited to.
+/// Joins the room of another Human, or one that this one was invited to.
 pub(crate) async fn accept(
     hub: &Arc<Hub>,
     net: &Net,
@@ -154,7 +154,7 @@ pub(crate) async fn accept(
     machine: Label,
     known: Vec<[u8; 16]>,
 ) -> Result<(), DaemonError> {
-    let at = (invitation.through, Some(invitation.session));
+    let at = (invitation.through, Some(invitation.room));
     let with = With::Invitation(invitation);
     come_in(hub, net, at, machine, with, known).await
 }
@@ -162,26 +162,26 @@ pub(crate) async fn accept(
 async fn come_in(
     hub: &Arc<Hub>,
     net: &Net,
-    (through, session): (SocketAddr, Option<[u8; 16]>),
+    (through, room): (SocketAddr, Option<[u8; 16]>),
     machine: Label,
     with: With,
     known: Vec<[u8; 16]>,
 ) -> Result<(), DaemonError> {
     let entering = hub.entering.lock().await;
-    if hub.has_session() || session.is_some_and(|id| known.contains(&id)) {
-        return Err(DaemonError::AlreadyInSession);
+    if hub.is_in_room() || room.is_some_and(|id| known.contains(&id)) {
+        return Err(DaemonError::AlreadyInRoom);
     }
-    let connected = timeout(PAIR_TIMEOUT, net.connect_to_pair(through, session.as_ref())).await;
+    let connected = timeout(PAIR_TIMEOUT, net.connect_to_pair(through, room.as_ref())).await;
     let peer = connected.map_err(|_| NetError::Unreachable)??;
     let proved = timeout(PAIR_TIMEOUT, prove(hub, &peer, with, machine)).await;
     peer.connection.close(0_u32.into(), b"");
     let (offer, founder, human) = proved.map_err(|_| NetError::Unreachable)??;
     // It may only now be known which one it is.
-    if known.contains(&offer.session) {
-        return Err(DaemonError::AlreadyInSession);
+    if known.contains(&offer.room) {
+        return Err(DaemonError::AlreadyInRoom);
     }
     let enrolment = Enrolment {
-        session: offer.session,
+        room: offer.room,
         name: offer.name,
         founder,
         introducer: Some(peer.id),
@@ -198,7 +198,7 @@ async fn come_in(
     arrival(hub.changes.subscribe(), || first_sync(hub, peer.id)).await
 }
 
-/// How far the first exchange with the session has come.
+/// How far the first exchange with the room has come.
 #[derive(Debug, PartialEq)]
 enum Arrival<T> {
     Complete,
@@ -243,25 +243,25 @@ async fn arrival<T: PartialEq>(
     }
 }
 
-/// The session a machine offers.
+/// The room a machine offers.
 struct Offer {
-    session: [u8; 16],
+    room: [u8; 16],
     name: Label,
 }
 
-impl From<FoundSession> for Offer {
-    fn from(found: FoundSession) -> Self {
+impl From<FoundRoom> for Offer {
+    fn from(found: FoundRoom) -> Self {
         Self {
-            session: found.id,
+            room: found.id,
             name: found.name,
         }
     }
 }
 
 /// Proves that the Human knows the password or has an invitation. Learns the
-/// session's founder, and for an invitation whose machine this becomes.
-/// The exchange also proves that the other machine belongs to a session with
-/// this password, so what it says about the session afterwards can be believed.
+/// room's founder, and for an invitation whose machine this becomes.
+/// The exchange also proves that the other machine belongs to a room with
+/// this password, so what it says about the room afterwards can be believed.
 async fn prove(
     hub: &Hub,
     peer: &Peer,
@@ -289,7 +289,7 @@ async fn prove(
         other => return Err(refusal(&other)),
     };
     let context = Context {
-        session: offered.as_ref().map_or(UNSEEN, |offer| offer.session),
+        room: offered.as_ref().map_or(UNSEEN, |offer| offer.room),
         joiner: hub.key.id(),
         responder: peer.id,
         channel: peer.channel_binding()?,
@@ -300,24 +300,24 @@ async fn prove(
         (HostMessage::Welcome { founder }, Some(offer)) => Ok((offer, founder, None)),
         (
             HostMessage::Admitted {
-                session,
+                room,
                 name,
                 founder,
             },
             None,
         ) if !is_own => {
             let human = is_new.then(|| HumanId(hub.key.id()));
-            Ok((Offer { session, name }, founder, human))
+            Ok((Offer { room, name }, founder, human))
         }
         (
             HostMessage::AdmittedAs {
-                session,
+                room,
                 name,
                 founder,
                 human,
             },
             None,
-        ) if is_own => Ok((Offer { session, name }, founder, Some(human))),
+        ) if is_own => Ok((Offer { room, name }, founder, Some(human))),
         (other, _) => Err(refusal(&other)),
     }
 }

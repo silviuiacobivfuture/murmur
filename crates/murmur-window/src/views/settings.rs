@@ -40,7 +40,7 @@ type Contents = fn(&mut App, &mut Ui, &Arc<Status>);
 const PARTS: [(&str, &str, Contents); 11] = [
     (
         "Machines and agents",
-        "Changes work from any machine in the session.",
+        "Changes work from any machine in the room.",
         |app, ui, status| {
             super::fleet::update_all(app, ui, status);
             for machine in &status.machines {
@@ -53,17 +53,17 @@ const PARTS: [(&str, &str, Contents); 11] = [
     ),
     (
         "Humans",
-        "Everybody who takes part in this session.",
+        "Everybody who takes part in this room.",
         |app, ui, status| kit::card(ui, |ui| super::humans::show(app, ui, status)),
     ),
     (
-        "Sessions",
+        "Rooms",
         "This machine can be in several. Each agent is in one of them.",
         |app, ui, status| kit::card(ui, |ui| super::places::show(app, ui, status)),
     ),
     (
         "Trusted nets",
-        "The networks this session may live on. It belongs to one at a time.",
+        "The networks this room may live on. It belongs to one at a time.",
         |app, ui, status| kit::card(ui, |ui| super::nets::show(app, ui, status)),
     ),
     (
@@ -72,7 +72,7 @@ const PARTS: [(&str, &str, Contents); 11] = [
         |app, ui, status| kit::card(ui, |ui| super::mobile::show(app, ui, status)),
     ),
     (
-        "Main machine and home",
+        "Main machine and leads",
         "What only one machine can do at a time.",
         |app, ui, status| super::roles::settings(app, ui, status),
     ),

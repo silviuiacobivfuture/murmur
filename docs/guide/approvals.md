@@ -64,7 +64,7 @@ on the page, or in `murmur status --live`.
 
 ## Permission to use a tool
 
-An orchestrator that murmur started has no terminal, so it asks you in murmur when it wants
+A lead that murmur started has no terminal, so it asks you in murmur when it wants
 to use a tool. You see the whole command. Allowing it counts for this one time, and needs
 the PIN. Without an answer it is denied after 10 minutes. All other Claude sessions ask in
 their own terminal, as always.

@@ -262,7 +262,7 @@ pub(super) const ENTRIES: &[Explanation] = &[
         "The data was written by a version of murmur that stores it in another form, usually a newer one that was then replaced by an older one. The data was not changed.",
         &[
             "Run `murmur update`.",
-            "Otherwise run `murmur leave` and join the session again. Other machines still hold the shared history.",
+            "Otherwise run `murmur leave` and join the room again. Other machines still hold the shared history.",
         ],
     ),
     entry(
@@ -270,7 +270,7 @@ pub(super) const ENTRIES: &[Explanation] = &[
         "The data on this machine is encrypted with a different key than the one that was found. This happens when only some files were restored from a backup.",
         &[
             "Restore the key file from the same backup as the data.",
-            "Otherwise run `murmur leave` and join the session again.",
+            "Otherwise run `murmur leave` and join the room again.",
         ],
     ),
     entry(

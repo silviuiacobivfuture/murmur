@@ -341,7 +341,7 @@ impl View<'_> {
         };
         let agents = app.herdr.agents.clone();
         let space = app.space_id();
-        let is_it = |agent: &&Agent| agent.session == space && agent.who == *who;
+        let is_it = |agent: &&Agent| agent.room == space && agent.who == *who;
         let agent = agents.iter().find(is_it);
         let mut parts = Vec::new();
         if let Some(agent) = agent.filter(|a| !a.folder.is_empty() && area.width() >= NARROW) {

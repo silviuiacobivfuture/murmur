@@ -13,7 +13,7 @@ pub enum Command {
     Ask {
         id: u64,
         /// One that is not shown.
-        session: Option<String>,
+        room: Option<String>,
         request: Box<Request>,
     },
     History {
@@ -24,7 +24,7 @@ pub enum Command {
     Lock,
 }
 
-/// What waits in all sessions, or why that is not known.
+/// What waits in all rooms, or why that is not known.
 #[derive(Clone, PartialEq)]
 pub struct Found(Result<(Vec<InboxItem>, bool), Failure>);
 
@@ -48,14 +48,10 @@ pub async fn inbox(target: &Target) -> Found {
 
 pub async fn answer(target: Arc<Target>, out: Out, control: Arc<Controls>, command: Command) {
     let update = match command {
-        Command::Ask {
-            id,
-            session,
-            request,
-        } => {
-            let is_shown = session.is_none();
-            let (result, unlocked) = control.of(session).ask(&request).await;
-            // Of another session only the PIN prompt has to know.
+        Command::Ask { id, room, request } => {
+            let is_shown = room.is_none();
+            let (result, unlocked) = control.of(room).ask(&request).await;
+            // Of another room only the PIN prompt has to know.
             if let Some(unlocked) = unlocked.filter(|_| is_shown)
                 && out.send(Update::Unlocked(unlocked)).is_err()
             {
@@ -78,8 +74,8 @@ pub async fn answer(target: Arc<Target>, out: Out, control: Arc<Controls>, comma
         Command::Read(mark) => {
             let answers = mark.answers.clone();
             let request = Request::MarkRead { answers };
-            let session = Some(mark.session.clone()).filter(|session| !session.is_empty());
-            if let Err(error) = control.of(session).ask(&request).await.0
+            let room = Some(mark.room.clone()).filter(|room| !room.is_empty());
+            if let Err(error) = control.of(room).ask(&request).await.0
                 && out.send(Update::NotRead(mark, error.failure())).is_err()
             {
                 return;

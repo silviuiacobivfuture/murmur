@@ -40,7 +40,7 @@ async fn the_reason_a_phone_cannot_connect_is_named() {
     };
     let reached = Status {
         visits: vec![visit],
-        sessions: Vec::new(),
+        rooms: Vec::new(),
         ..page_on()
     };
     for (peers, state, expected) in [
@@ -127,8 +127,8 @@ async fn setup_says_that_the_page_is_on_and_how_to_pair() {
                 ..status()
             }),
             Request::Status => Reply::Status(empty()),
-            Request::FindSessions => Reply::Sessions {
-                sessions: vec![],
+            Request::FindRooms => Reply::Rooms {
+                rooms: vec![],
                 silent: vec![],
             },
             _ => {

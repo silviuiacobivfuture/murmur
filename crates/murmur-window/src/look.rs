@@ -99,6 +99,6 @@ pub fn attachment(file: &Attachment) -> String {
     )
 }
 
-/// What being the orchestrator means.
-pub const ORCHESTRATOR: &str = "It leads the work of this session: it splits larger tasks and \
+/// What being the lead means.
+pub const LEAD: &str = "It leads the work of this room: it splits larger tasks and \
                                 gathers the results. It cannot approve anything for you.";

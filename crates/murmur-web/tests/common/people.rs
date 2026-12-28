@@ -1,8 +1,8 @@
-//! Two sessions: one of this Human, whose name is dan and who has invited bob,
+//! Two rooms: one of this Human, whose name is dan and who has invited bob,
 //! and one of ann, to which dan was invited.
 
 use murmur_proto::{
-    Failure, HumanInfo, Invitation, InvitationInfo, Reply, Request, SessionInfo, Status,
+    Failure, HumanInfo, Invitation, InvitationInfo, Reply, Request, RoomInfo, Status,
 };
 
 use super::{
@@ -14,8 +14,8 @@ use super::{
 pub const HOME: &str = "00112233445566778899aabbccddeeff";
 pub const OFFICE: &str = "ffeeddccbbaa99887766554433221100";
 
-fn sessions(shown: &str) -> Vec<SessionInfo> {
-    let one = |id: &str, name: &str, owner: &str, agents: &[&str], waiting| SessionInfo {
+fn rooms(shown: &str) -> Vec<RoomInfo> {
+    let one = |id: &str, name: &str, owner: &str, agents: &[&str], waiting| RoomInfo {
         id: id.into(),
         name: label(name),
         owner: Some(label(owner)),
@@ -59,9 +59,9 @@ fn give(world: &mut World, machine: &str, human: &str) {
     }
 }
 
-/// Makes the world one of two sessions, where bob has the laptop.
+/// Makes the world one of two rooms, where bob has the laptop.
 pub fn share(world: &mut World) {
-    world.status.sessions = sessions(HOME);
+    world.status.rooms = rooms(HOME);
     let hello = data::message(
         980,
         (3, "laptop", ""),
@@ -89,15 +89,15 @@ pub fn share(world: &mut World) {
 fn office() -> World {
     let mut world = data::world();
     let status = &mut world.status;
-    status.session = Some(label("office"));
-    status.sessions = sessions(OFFICE);
-    status.orchestrator = Some("docs@laptop".parse().unwrap());
+    status.room = Some(label("office"));
+    status.rooms = rooms(OFFICE);
+    status.lead = Some("docs@laptop".parse().unwrap());
     status.machines[0].agents.truncate(1);
     status.machines[0].agents[0].name = label("reports");
     status.machines[0].agents[0].title = "Monthly reports".into();
     status.teams.truncate(1);
     status.approvals.truncate(1);
-    // An entry is in one session only.
+    // An entry is in one room only.
     status.approvals[0].id.sequence = 4100;
     status.humans = vec![
         human("ann", true, &["build-box", "laptop", "studio"]),
@@ -114,7 +114,7 @@ fn office() -> World {
 pub fn invitation() -> Invitation {
     Invitation {
         through: "100.64.0.7:47800".parse().unwrap(),
-        session: [7; 16],
+        room: [7; 16],
         id: [3; 8],
         secret: [9; 16],
         is_own: false,
@@ -131,7 +131,7 @@ fn failure(code: &str, message: &str) -> Reply {
 }
 
 impl World {
-    /// The session that a connection is with.
+    /// The room that a connection is with.
     pub fn at(&mut self, place: &Option<String>) -> &mut Self {
         let known = |(id, _): &(String, Self)| Some(id) == place.as_ref();
         match self.elsewhere.iter().position(known) {
@@ -141,22 +141,22 @@ impl World {
     }
 }
 
-/// Answers what moves a connection to another session.
+/// Answers what moves a connection to another room.
 pub fn enter(request: &Request, world: &mut World, place: &mut Option<String>) -> Option<Reply> {
     match request {
-        Request::Select { session } => {
-            let is_here = world.elsewhere.iter().any(|(id, _)| id == session);
-            let own = world.status.sessions.iter();
-            let is_own = own.filter(|one| one.is_shown).any(|one| one.id == *session);
+        Request::Select { room } => {
+            let is_here = world.elsewhere.iter().any(|(id, _)| id == room);
+            let own = world.status.rooms.iter();
+            let is_own = own.filter(|one| one.is_shown).any(|one| one.id == *room);
             if !is_here && !is_own {
                 return Some(failure(
-                    "session.unknown",
-                    "this machine is in no session called that",
+                    "room.unknown",
+                    "this machine is in no room called that",
                 ));
             }
-            *place = is_here.then(|| session.clone());
+            *place = is_here.then(|| room.clone());
         }
-        // The connection is with the new session afterwards.
+        // The connection is with the new room afterwards.
         Request::AcceptInvitation { .. } => {
             world.at(place).asked.push(request.clone());
             *place = world.elsewhere.last().map(|(id, _)| id.clone());

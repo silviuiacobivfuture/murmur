@@ -1,4 +1,4 @@
-//! Keys and session details kept in the data folder. They are what makes a
+//! Keys and room details kept in the data folder. They are what makes a
 //! restart need no password, so the folder is private to the user.
 
 use std::{
@@ -15,8 +15,10 @@ use zeroize::Zeroizing;
 use crate::DaemonError;
 
 const KEY: &str = "machine.key";
-const SESSION: &str = "session.json";
-/// The session file of a session being left, until everything else is gone.
+/// Files keep the names from when a room was called a session, or going back to an
+/// older version would lose them.
+const ROOM: &str = "session.json";
+/// The room file of a room being left, until everything else is gone.
 const LEAVING: &str = "leaving.json";
 pub(crate) const DATABASE: &str = "murmur.db";
 pub(crate) const FILES: &str = "files";
@@ -24,18 +26,19 @@ pub(crate) const PHONES: &str = "phones.json";
 /// Whether the web page is on here. Since there are main machines, the log says
 /// where it is (`main_role`), and this is for older versions.
 pub(crate) const PAGE: &str = "page.json";
-/// The Human wants no page. It belongs to the machine and stays when a session is
+/// The Human wants no page. It belongs to the machine and stays when a room is
 /// left, so that a new one does not turn the page on again.
 pub(crate) const PAGE_OFF: &str = "page_off.json";
 /// Files on their way to a paired phone.
 pub(crate) const DOWNLOADS: &str = "downloads";
-/// What belongs to one session, apart from its own file and the key.
+/// What belongs to one room, apart from its own file and the key.
 const CONTENTS: [&str; 5] = [DATABASE, FILES, PHONES, PAGE, DOWNLOADS];
 
-/// Everything needed to reopen the session after a restart.
+/// Everything needed to reopen the room after a restart.
 #[derive(Clone, Serialize, Deserialize)]
 pub(crate) struct Enrolment {
-    pub(crate) session: [u8; 16],
+    #[serde(rename = "session")]
+    pub(crate) room: [u8; 16],
     pub(crate) name: Label,
     pub(crate) founder: MachineId,
     /// The machine that let this one in. Trusted until the log arrives.
@@ -83,11 +86,11 @@ impl Profile {
     }
 
     pub(crate) fn enrolment(&self) -> Result<Option<Enrolment>, DaemonError> {
-        self.load(SESSION)
+        self.load(ROOM)
     }
 
     pub(crate) fn enrol(&self, enrolment: &Enrolment) -> Result<(), DaemonError> {
-        self.save(SESSION, enrolment)
+        self.save(ROOM, enrolment)
     }
 
     pub(crate) fn load<T: DeserializeOwned>(&self, name: &str) -> Result<Option<T>, DaemonError> {
@@ -106,25 +109,25 @@ impl Profile {
         self.write(name, &json)
     }
 
-    /// Deletes the session and this machine's key. A machine that joins again
+    /// Deletes the room and this machine's key. A machine that joins again
     /// must do so with a new key.
     ///
-    /// The session ends with one rename. If this is interrupted later, the next
+    /// The room ends with one rename. If this is interrupted later, the next
     /// start finds the renamed file and finishes the work.
     pub(crate) fn erase(&self) -> Result<(), DaemonError> {
         self.begin_erasing()?;
         self.finish_erasing()
     }
 
-    /// From here on the session is over, even if murmur ends right after.
+    /// From here on the room is over, even if murmur ends right after.
     pub(crate) fn begin_erasing(&self) -> Result<(), DaemonError> {
-        match fs::rename(self.path(SESSION), self.path(LEAVING)) {
+        match fs::rename(self.path(ROOM), self.path(LEAVING)) {
             Err(error) if error.kind() != ErrorKind::NotFound => Err(error.into()),
             _ => self.sync(),
         }
     }
 
-    /// Deletes the folder. Only for one that holds nothing but one session,
+    /// Deletes the folder. Only for one that holds nothing but one room,
     /// which must have been erased.
     pub(crate) fn remove(&self) -> Result<(), DaemonError> {
         Ok(fs::remove_dir_all(&self.folder)?)
@@ -141,12 +144,12 @@ impl Profile {
         self.delete(LEAVING)
     }
 
-    /// Makes room for a new session. The session file is written last, so
+    /// Clears the folder for a new room. The room file is written last, so
     /// without one anything here is left from a setup that did not finish. Its
     /// key was never stored, so nobody can read it any more.
     pub(crate) fn clear(&self) -> Result<(), DaemonError> {
-        if self.path(SESSION).try_exists()? {
-            return Err(DaemonError::AlreadyInSession);
+        if self.path(ROOM).try_exists()? {
+            return Err(DaemonError::AlreadyInRoom);
         }
         self.delete_contents()
     }
@@ -225,11 +228,11 @@ mod tests {
         names
     }
 
-    /// Everything a session leaves in the folder, with half-written files.
+    /// Everything a room leaves in the folder, with half-written files.
     fn used() -> (tempfile::TempDir, Profile) {
         let folder = tempfile::tempdir().unwrap();
         let profile = Profile::open(folder.path()).unwrap();
-        for name in [KEY, SESSION, DATABASE, PHONES, PAGE, "machine.new"] {
+        for name in [KEY, ROOM, DATABASE, PHONES, PAGE, "machine.new"] {
             fs::write(profile.path(name), "x").unwrap();
         }
         for name in [FILES, DOWNLOADS] {
@@ -240,7 +243,7 @@ mod tests {
     }
 
     #[test]
-    fn that_no_page_is_wanted_outlives_the_session() {
+    fn that_no_page_is_wanted_outlives_the_room() {
         let (_folder, profile) = used();
         profile.save(PAGE_OFF, &true).unwrap();
         profile.erase().unwrap();
@@ -255,7 +258,7 @@ mod tests {
         let steps: Vec<_> = [KEY].into_iter().chain(CONTENTS).collect();
         for done in 0..=steps.len() {
             let (_folder, profile) = used();
-            fs::rename(profile.path(SESSION), profile.path(LEAVING)).unwrap();
+            fs::rename(profile.path(ROOM), profile.path(LEAVING)).unwrap();
             for name in &steps[..done] {
                 profile.delete(name).unwrap();
             }
@@ -269,11 +272,11 @@ mod tests {
     }
 
     #[test]
-    fn leftovers_go_but_a_session_and_the_key_stay() {
+    fn leftovers_go_but_a_room_and_the_key_stay() {
         let (_folder, profile) = used();
-        assert_eq!(profile.clear(), Err(DaemonError::AlreadyInSession));
+        assert_eq!(profile.clear(), Err(DaemonError::AlreadyInRoom));
         assert_eq!(names(&profile).len(), 8);
-        fs::remove_file(profile.path(SESSION)).unwrap();
+        fs::remove_file(profile.path(ROOM)).unwrap();
         profile.clear().unwrap();
         assert_eq!(names(&profile), [KEY, "machine.new"]);
     }

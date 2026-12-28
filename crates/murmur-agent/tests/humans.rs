@@ -1,4 +1,4 @@
-//! What an agent is told when another Human is in the session.
+//! What an agent is told when another Human is in the room.
 #![cfg(unix)]
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
@@ -44,7 +44,7 @@ async fn an_agent_is_moved_only_when_that_was_typed() {
     let asked = |fake: &Fake| {
         let requests = std::mem::take(&mut fake.state().requests);
         let of_interest = requests.into_iter().filter_map(|request| match request {
-            Request::Select { session } => Some(format!("select {session}")),
+            Request::Select { room } => Some(format!("select {room}")),
             Request::EnableAgent { switch, .. } => Some(format!("enable, switch {switch}")),
             _ => None,
         });

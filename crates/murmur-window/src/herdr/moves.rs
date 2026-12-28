@@ -35,7 +35,7 @@ impl App {
     }
 
     /// The pane that was to get the keyboard can be gone, such as the one from
-    /// before the session was known.
+    /// before the room was known.
     pub(crate) fn keep_keys(&mut self) {
         let wanted = self.herdr.wants;
         if wanted.is_some_and(|(id, _)| self.tab().root.pane(id).is_none()) {
@@ -176,7 +176,7 @@ impl App {
         } else {
             space.tab
         };
-        // A workspace always has a tab, as its session goes on.
+        // A workspace always has a tab, as its room goes on.
         if space.tabs.is_empty() {
             let pane = self.herdr.spaces.pane(None);
             self.herdr

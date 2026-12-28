@@ -75,7 +75,7 @@ pub struct Server {
 /// What is behind the address.
 #[derive(Clone)]
 pub(crate) enum Site {
-    /// The page with the sessions.
+    /// The page with the rooms.
     Page(Arc<Context>),
     /// Only where the page is now.
     Post(Arc<Post>),
@@ -104,7 +104,7 @@ impl Server {
         let daemon = Daemon {
             socket: config.daemon,
             pass: config.pass,
-            session: None,
+            room: None,
             open: None,
         };
         let context = Arc::new(Context {

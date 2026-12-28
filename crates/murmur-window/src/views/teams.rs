@@ -115,7 +115,7 @@ fn card(app: &mut App, ui: &mut Ui, team: &TeamInfo, blocked: Option<&str>) {
             let machine = found.map(|(machine, _)| machine);
             let theirs = machine.and_then(people::theirs);
             let of = people::of(machine.and_then(people::other));
-            // The owner of the session decides about all of its teams.
+            // The owner of the room decides about all of its teams.
             let fixed = theirs.filter(|_| app.model.guest().is_some());
             kit::right(ui, |ui| {
                 ui.push_id(member, |ui| {

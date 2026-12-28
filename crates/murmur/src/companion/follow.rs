@@ -1,4 +1,4 @@
-//! Listens to every session of this machine, and passes on what happens there.
+//! Listens to every room of this machine, and passes on what happens there.
 
 use std::{
     collections::{HashMap, HashSet},
@@ -16,11 +16,11 @@ pub(super) enum News {
     /// An agent answered the Human.
     Answer(Box<Item>),
     Status(Box<Status>),
-    /// This machine is no longer in the session.
+    /// This machine is no longer in the room.
     Left,
 }
 
-/// With the ID of the session it is from, or nothing while there is none.
+/// With the ID of the room it is from, or nothing while there is none.
 pub(super) type Sender = mpsc::Sender<(String, News)>;
 
 /// Ends with the task, also if this one is dropped.
@@ -32,7 +32,7 @@ impl Drop for Follower {
     }
 }
 
-/// Follows the sessions there are until the daemon stops.
+/// Follows the rooms there are until the daemon stops.
 pub(super) async fn all(news: &Sender) -> Result<(), ClientError> {
     let socket = murmur_client::default_path();
     let mut client = Client::connect(&socket).await?;
@@ -42,24 +42,24 @@ pub(super) async fn all(news: &Sender) -> Result<(), ClientError> {
     let mut followers: HashMap<String, Follower> = HashMap::new();
     loop {
         let status = ask_status(&mut client).await?;
-        let mut sessions: HashSet<String> = status.sessions.into_iter().map(|s| s.id).collect();
-        if sessions.is_empty() {
+        let mut rooms: HashSet<String> = status.rooms.into_iter().map(|s| s.id).collect();
+        if rooms.is_empty() {
             // Something can go wrong before there is one as well.
-            sessions.insert(String::new());
+            rooms.insert(String::new());
         }
-        followers.retain(|session, follower| {
-            let is_there = sessions.contains(session);
+        followers.retain(|room, follower| {
+            let is_there = rooms.contains(room);
             if !is_there {
-                let _ = news.send((session.clone(), News::Left));
+                let _ = news.send((room.clone(), News::Left));
             }
             is_there && !follower.0.is_finished()
         });
-        for session in sessions {
-            followers.entry(session.clone()).or_insert_with(|| {
+        for room in rooms {
+            followers.entry(room.clone()).or_insert_with(|| {
                 let (news, ended) = (news.clone(), ended.clone());
                 Follower(tokio::spawn(async move {
-                    // Started again if the session is still there.
-                    let _ = one(&session, &news).await;
+                    // Started again if the room is still there.
+                    let _ = one(&room, &news).await;
                     ended.notify_one();
                 }))
             });
@@ -81,22 +81,22 @@ async fn status_changed(stream: &mut Client) -> Result<(), ClientError> {
     Ok(())
 }
 
-/// A connection that is about one session.
-pub(super) async fn connect(session: &str) -> Result<Client, ClientError> {
+/// A connection that is about one room.
+pub(super) async fn connect(room: &str) -> Result<Client, ClientError> {
     let mut client = Client::connect(&murmur_client::default_path()).await?;
-    if !session.is_empty() {
-        let session = session.to_owned();
-        client.request(&Request::Select { session }).await?;
+    if !room.is_empty() {
+        let room = room.to_owned();
+        client.request(&Request::Select { room }).await?;
     }
     Ok(client)
 }
 
-async fn one(session: &str, news: &Sender) -> Result<(), ClientError> {
-    let mut stream = connect(session).await?;
-    let mut client = connect(session).await?;
+async fn one(room: &str, news: &Sender) -> Result<(), ClientError> {
+    let mut stream = connect(room).await?;
+    let mut client = connect(room).await?;
     stream.request(&Request::Subscribe).await?;
     let send = |item| {
-        let sent = news.send((session.to_owned(), item));
+        let sent = news.send((room.to_owned(), item));
         sent.map_err(|_| ClientError::Disconnected)
     };
     // Approvals that arrived while nothing was listening still need an answer.
@@ -150,7 +150,7 @@ async fn newest(client: &mut Client) -> Result<Vec<Item>, ClientError> {
     };
     match client.request(&request).await {
         Ok(Reply::Items { items }) => Ok(items),
-        // This machine is in no session yet.
+        // This machine is in no room yet.
         Err(ClientError::Refused(_)) => Ok(Vec::new()),
         Ok(_) => Err(ClientError::Malformed),
         Err(error) => Err(error),

@@ -53,7 +53,7 @@ impl Bar {
         let Some(status) = status else {
             return Self::plain("murmur stopped", "stopped", Some(PROBLEM));
         };
-        if status.session.is_none() {
+        if status.room.is_none() {
             return Self::plain("murmur not set up", "not set up", None);
         }
         let others = || status.machines.iter().filter(|machine| !machine.is_this);

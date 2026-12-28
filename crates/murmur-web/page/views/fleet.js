@@ -1,9 +1,9 @@
 // Versions, updates and restarts of any machine and agent.
 
-const isOrchestrator = (to) => Boolean(state.status && state.status.orchestrator) && at(state.status.orchestrator) === to;
+const isLead = (to) => Boolean(state.status && state.status.lead) && at(state.status.lead) === to;
 
-const orchestratorBadge = () => h('span', { class: 'crown' }, badge('CROWN', 'Orchestrator', 'accent',
-  'It leads the work of this session: it splits larger tasks and gathers the results. It cannot approve anything for you.'));
+const leadBadge = () => h('span', { class: 'crown' }, badge('CROWN', 'Lead', 'accent',
+  'It leads the work of this room: it splits larger tasks and gathers the results. It cannot approve anything for you.'));
 
 const factsOf = (machine) => (machine.online ? machine.facts : null);
 const updateOf = (machine) => machine.facts && machine.facts.update;
@@ -20,7 +20,7 @@ function updateButton(machine) {
   });
 }
 
-// One button for the whole session.
+// One button for the whole room.
 const updateAll = () => h('div', { key: 'update all', class: 'line wraps' },
   button(machines().some((machine) => machine.is_foreign) ? 'Update all of your machines' : 'Update every machine', () => askUpdate([]), {
     icon: 'DOWNLOAD_SIMPLE',
@@ -52,10 +52,10 @@ function restartButton(machine, agent) {
   { blocked: blocked() });
 }
 
-const orchestratorButton = (machine, agent) => {
+const leadButton = (machine, agent) => {
   const to = `${agent}@${machine.name}`;
-  return iconButton('CROWN', `Make ${to} the orchestrator`, () => act({
-    kind: 'orchestrator', path: 'orchestrator', agent: to, body: { agent: { agent, machine: machine.name } },
+  return iconButton('CROWN', `Make ${to} the lead`, () => act({
+    kind: 'lead', path: 'lead', agent: to, body: { agent: { agent, machine: machine.name } },
   }), { blocked: blocked() });
 };
 

@@ -16,7 +16,7 @@ impl Members for Fixed {
     }
 }
 
-const SESSION: [u8; 16] = [7; 16];
+const ROOM: [u8; 16] = [7; 16];
 
 fn key(seed: u8) -> MachineKey {
     MachineKey::from_seed(&[seed; 32]).unwrap()
@@ -27,7 +27,7 @@ fn endpoint(seed: u8, members: &[u8]) -> Arc<Endpoint> {
     let address = "127.0.0.1:0".parse().unwrap();
     let port = Port::bind(address).unwrap();
     let endpoint = port.open(key(seed), Arc::new(Fixed(members)));
-    endpoint.serve(Some(&SESSION));
+    endpoint.serve(Some(&ROOM));
     Arc::new(endpoint)
 }
 
@@ -40,7 +40,7 @@ async fn accept(endpoint: &Endpoint) -> Result<Accepted, NetError> {
 async fn members_connect_and_know_each_other() {
     let (a, b) = (endpoint(1, &[2]), endpoint(2, &[1]));
     let address = b.port().local_address().unwrap();
-    let (dialled, accepted) = tokio::join!(a.connect(address, &SESSION, key(2).id()), accept(&b));
+    let (dialled, accepted) = tokio::join!(a.connect(address, &ROOM, key(2).id()), accept(&b));
     let Ok(Accepted::Member(peer)) = accepted else {
         panic!("member was not accepted");
     };
@@ -53,7 +53,7 @@ async fn strangers_are_refused_with_a_clear_error() {
     let (stranger, b) = (endpoint(9, &[]), endpoint(2, &[1]));
     let address = b.port().local_address().unwrap();
     let (dialled, accepted) =
-        tokio::join!(stranger.connect(address, &SESSION, key(2).id()), accept(&b));
+        tokio::join!(stranger.connect(address, &ROOM, key(2).id()), accept(&b));
     assert_eq!(accepted.unwrap_err(), NetError::NotMember);
     let refused = match dialled {
         Ok(peer) => peer.connection.closed().await.into(),
@@ -67,8 +67,7 @@ async fn both_sides_learn_which_version_is_too_old() {
     for here in [true, false] {
         let (a, b) = (endpoint(1, &[2]), endpoint(2, &[1]));
         let address = b.port().local_address().unwrap();
-        let (dialled, accepted) =
-            tokio::join!(a.connect(address, &SESSION, key(2).id()), accept(&b));
+        let (dialled, accepted) = tokio::join!(a.connect(address, &ROOM, key(2).id()), accept(&b));
         let Ok(Accepted::Member(peer)) = accepted else {
             panic!("member was not accepted");
         };
@@ -83,13 +82,13 @@ async fn both_sides_learn_which_version_is_too_old() {
 async fn an_impostor_at_a_known_address_is_detected() {
     let (a, impostor) = (endpoint(1, &[2]), endpoint(3, &[1]));
     let address = impostor.port().local_address().unwrap();
-    let (dialled, _) = tokio::join!(a.connect(address, &SESSION, key(2).id()), accept(&impostor));
+    let (dialled, _) = tokio::join!(a.connect(address, &ROOM, key(2).id()), accept(&impostor));
     assert_eq!(dialled.unwrap_err(), NetError::WrongMachine);
 }
 
 fn context(peer: &Peer, joiner: MachineId, responder: MachineId) -> Context {
     Context {
-        session: SESSION,
+        room: ROOM,
         joiner,
         responder,
         channel: peer.channel_binding().unwrap(),
@@ -129,9 +128,9 @@ async fn password_pairing_works_over_a_real_connection() {
     assert_eq!(shared.as_bytes(), &server.await.unwrap());
 }
 
-/// One machine in two sessions, each with its own key and members.
+/// One machine in two rooms, each with its own key and members.
 #[tokio::test]
-async fn sessions_on_one_port_do_not_mix() {
+async fn rooms_on_one_port_do_not_mix() {
     const OTHER: [u8; 16] = [8; 16];
     let fixed = |seeds: &[u8]| Arc::new(Fixed(seeds.iter().map(|&m| key(m).id()).collect()));
     let both = endpoint(2, &[1]);
@@ -143,7 +142,7 @@ async fn sessions_on_one_port_do_not_mix() {
     let accept = async || server.accept().await.unwrap().complete().await;
 
     let (one, four) = (endpoint(1, &[2]), endpoint(4, &[3]));
-    let (dialled, arrival) = tokio::join!(one.connect(address, &SESSION, key(2).id()), accept());
+    let (dialled, arrival) = tokio::join!(one.connect(address, &ROOM, key(2).id()), accept());
     assert_eq!(dialled.unwrap().id, key(2).id());
     assert_eq!(arrival.unwrap().endpoint, both.number());
     let (dialled, arrival) = tokio::join!(four.connect(address, &OTHER, key(3).id()), accept());
@@ -153,7 +152,7 @@ async fn sessions_on_one_port_do_not_mix() {
     // A member of one is a stranger to the other.
     let (_, arrival) = tokio::join!(one.connect(address, &OTHER, key(3).id()), accept());
     assert_eq!(arrival.unwrap_err(), NetError::NotMember);
-    // One that names no session, like an older version, gets the first.
+    // One that names no room, like an older version, gets the first.
     let (_, arrival) = tokio::join!(one.connect_to_pair(address, None), accept());
     assert_eq!(arrival.unwrap().endpoint, both.number());
     let (peer, arrival) = tokio::join!(one.connect_to_pair(address, Some(&OTHER)), accept());

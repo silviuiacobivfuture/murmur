@@ -151,8 +151,8 @@ async fn setup_offers_a_pin_and_says_what_it_cannot_do() {
         let reply = move |request: &Request| match request {
             Request::Status if enrolled => Reply::Status(status()),
             Request::Status => Reply::Status(empty()),
-            Request::FindSessions => Reply::Sessions {
-                sessions: vec![],
+            Request::FindRooms => Reply::Rooms {
+                rooms: vec![],
                 silent: vec![],
             },
             _ => {
@@ -174,7 +174,7 @@ async fn setup_offers_a_pin_and_says_what_it_cannot_do() {
 }
 
 #[tokio::test]
-async fn a_forgotten_pin_is_reset_with_the_session_password() {
+async fn a_forgotten_pin_is_reset_with_the_room_password() {
     for (typed, new) in [(&["", ""][..], None), (&[PIN, PIN], Some(PIN))] {
         let mut world = World::new();
         let answers: Vec<_> = ["the password"].iter().chain(typed).copied().collect();

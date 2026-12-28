@@ -3,7 +3,7 @@
 //!
 //! - `speed node <folder> <peers>` runs a daemon until its input closes. The
 //!   daemons that share the folder `peers` find each other.
-//! - `speed fill <folder> <machines> <agents> <messages>` makes a session of
+//! - `speed fill <folder> <machines> <agents> <messages>` makes a room of
 //!   daemons that run in `<folder>/m1` and so on, with agents on each machine.
 //! - `speed probe <folder> <rounds>` prints how long requests take.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
@@ -139,8 +139,8 @@ async fn fill(folder: &Path, machines: usize, agents: usize, messages: usize) {
         clients.push(connect(folder, machine).await);
     }
     let name = |machine: usize| format!("m{machine}");
-    let create = Request::CreateSession {
-        session: "home".parse().unwrap(),
+    let create = Request::CreateRoom {
+        room: "home".parse().unwrap(),
         machine: name(1).parse().unwrap(),
         password: Secret(PASSWORD.into()),
         another: false,
@@ -152,7 +152,7 @@ async fn fill(folder: &Path, machines: usize, agents: usize, messages: usize) {
             through: through.parse().unwrap(),
             machine: name(machine).parse().unwrap(),
             password: Secret(PASSWORD.into()),
-            session: None,
+            room: None,
             another: false,
         };
         clients[machine - 1].request(&join).await.unwrap();

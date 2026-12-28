@@ -35,13 +35,13 @@ pub enum WebError {
     /// An uploaded file that is not here, or not this phone's.
     UnknownUpload,
     UnknownItem,
-    /// The session has a PIN, which this phone has not given.
+    /// The room has a PIN, which this phone has not given.
     Locked,
-    /// The PIN of this other session protects the page.
+    /// The PIN of this other room protects the page.
     Elsewhere(Label),
     /// This other machine serves the page now, and this one only leads there.
     Moved(Label),
-    /// In the session of another Human, only the computer can set one.
+    /// In the room of another Human, only the computer can set one.
     FirstPin,
     Daemon(ClientError),
 }
@@ -83,15 +83,15 @@ impl fmt::Display for WebError {
             Self::TooLarge(_) => "this is too large to send from the page",
             Self::TooSlow => "the request took too long",
             Self::Busy => "too much is open at once",
-            Self::NoSpace => "there is no room for this file",
+            Self::NoSpace => "there is no space for this file",
             Self::UnknownUpload => "the uploaded file is not here any more",
             Self::UnknownItem => "this entry is not here any more",
             Self::Locked => "this needs your PIN",
             Self::Elsewhere(name) => {
-                return write!(f, "the PIN of the session {name} protects the web page");
+                return write!(f, "the PIN of the room {name} protects the web page");
             }
             Self::Moved(name) => return write!(f, "{name} serves the page"),
-            Self::FirstPin => "the first PIN of this session is set on the computer",
+            Self::FirstPin => "the first PIN of this room is set on the computer",
             Self::Daemon(error) => return error.fmt(f),
         })
     }
@@ -149,7 +149,7 @@ impl Diagnostic for WebError {
             Self::WrongHost => "only this machine's tailnet address and name are accepted",
             Self::WrongOrigin => "only murmur's own page may ask for changes",
             Self::NotOffered => {
-                "setup, the session password and leaving can only be done on a computer"
+                "setup, the room password and leaving can only be done on a computer"
             }
             Self::TooLarge(limit) => return format!("the limit is {}", size(*limit)),
             Self::TooSlow => "the connection is slow, or the daemon is busy",
@@ -157,11 +157,11 @@ impl Diagnostic for WebError {
             Self::NoSpace => "the computer's disk is almost full",
             Self::UnknownUpload => "uploads are deleted after an hour, and when the page restarts",
             Self::UnknownItem => "it was deleted to keep within the storage limits",
-            Self::Locked => "the session asks for a PIN before you can act",
-            Self::Elsewhere(_) => "all sessions of a machine share one page",
+            Self::Locked => "the room asks for a PIN before you can act",
+            Self::Elsewhere(_) => "all rooms of a machine share one page",
             Self::Moved(_) => "only the main machine does",
             Self::FirstPin => {
-                "with it, a lost phone could bring machines into this session in your name"
+                "with it, a lost phone could bring machines into this room in your name"
             }
             Self::Daemon(error) => return error.why(),
         }
@@ -192,9 +192,9 @@ impl Diagnostic for WebError {
             Self::UnknownUpload => "send it again",
             Self::UnknownItem => "look for it on another machine",
             Self::Locked => "enter it and try again",
-            Self::Elsewhere(_) => "enter the PIN in that session, then try again",
+            Self::Elsewhere(_) => "enter the PIN in that room, then try again",
             Self::Moved(_) => "open the page there; reload this one to get a link",
-            Self::FirstPin => "run `murmur pin set` there, for this session",
+            Self::FirstPin => "run `murmur pin set` there, for this room",
             Self::Daemon(error) => return error.fix(),
         }
         .into()

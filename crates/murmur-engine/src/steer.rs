@@ -139,16 +139,16 @@ impl Engine {
         })
     }
 
-    pub(crate) fn note_orchestrator(&mut self, at: Moment, machine: MachineId, agent: &Label) {
-        if self.orchestrator.as_ref().is_none_or(|now| now.at < at) {
+    pub(crate) fn note_lead(&mut self, at: Moment, machine: MachineId, agent: &Label) {
+        if self.lead.as_ref().is_none_or(|now| now.at < at) {
             let agent = agent.clone();
-            self.orchestrator = Some(Chosen { at, machine, agent });
+            self.lead = Some(Chosen { at, machine, agent });
         }
     }
 
     /// The agent that coordinates the others, while there is one.
-    pub fn orchestrator(&self) -> Option<Address> {
-        let chosen = self.orchestrator.as_ref()?;
+    pub fn lead(&self) -> Option<Address> {
+        let chosen = self.lead.as_ref()?;
         let address = Address {
             agent: chosen.agent.clone(),
             machine: self.members.name(chosen.machine)?,
@@ -158,29 +158,29 @@ impl Engine {
         is_there.then_some(address)
     }
 
-    /// Makes an agent on any machine the orchestrator instead of the present one.
-    pub fn set_orchestrator(&mut self, agent: &Address, now: u64) -> Result<(), EngineError> {
+    /// Makes an agent on any machine the lead instead of the present one.
+    pub fn set_lead(&mut self, agent: &Address, now: u64) -> Result<(), EngineError> {
         self.require_agent(agent)?;
         self.require_owner()?;
         let machine = self.require_machine(&agent.machine)?;
         // It speaks for the owner, so it is one of theirs.
         self.require_same_human(machine)?;
-        if self.orchestrator().as_ref() != Some(agent) {
+        if self.lead().as_ref() != Some(agent) {
             self.choose(machine, agent.agent.clone(), now)?;
         }
         Ok(())
     }
 
     fn choose(&mut self, machine: MachineId, agent: Label, now: u64) -> Result<(), EngineError> {
-        let replaced = self.orchestrator.as_ref().map(|chosen| chosen.at.0);
-        self.record_over(replaced, Event::Orchestrator { machine, agent }, now)?;
+        let replaced = self.lead.as_ref().map(|chosen| chosen.at.0);
+        self.record_over(replaced, Event::Lead { machine, agent }, now)?;
         Ok(())
     }
 
     /// Follows an agent here that was enabled or has a new name. The first one
-    /// of a session becomes the orchestrator by itself, but only once: when that
+    /// of a room becomes the lead by itself, but only once: when that
     /// one is gone, the Human decides who follows.
-    pub(crate) fn follow_orchestrator(
+    pub(crate) fn follow_lead(
         &mut self,
         old: Option<&Label>,
         new: &Label,
@@ -191,11 +191,11 @@ impl Engine {
         }
         let own = self.id();
         let was_this = self
-            .orchestrator
+            .lead
             .as_ref()
             .is_some_and(|chosen| chosen.machine == own && Some(&chosen.agent) == old);
         let renamed = was_this && old != Some(new);
-        if renamed || self.orchestrator.is_none() {
+        if renamed || self.lead.is_none() {
             self.choose(own, new.clone(), now)?;
         }
         Ok(())
@@ -203,7 +203,7 @@ impl Engine {
 
     fn is_chosen_here(&self, agent: &Label) -> bool {
         let own = self.id();
-        let chosen = self.orchestrator.as_ref();
+        let chosen = self.lead.as_ref();
         chosen.is_some_and(|chosen| chosen.machine == own && chosen.agent == *agent)
     }
 

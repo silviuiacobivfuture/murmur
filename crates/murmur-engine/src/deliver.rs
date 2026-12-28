@@ -34,7 +34,7 @@ impl Engine {
             let before = old.as_ref().map(|old| old.agent.clone());
             let address = engine.follow_rename(claude_session, old, now)?;
             if before.is_none() {
-                engine.follow_orchestrator(None, &address.agent, now)?;
+                engine.follow_lead(None, &address.agent, now)?;
             }
             Ok(address)
         })
@@ -49,7 +49,7 @@ impl Engine {
         let new = self.address(claude_session)?;
         if let Some(old) = old.filter(|old| old.agent != new.agent) {
             self.rename_in_teams(&old.agent, Some(&new.agent), now)?;
-            self.follow_orchestrator(Some(&old.agent), &new.agent, now)?;
+            self.follow_lead(Some(&old.agent), &new.agent, now)?;
         }
         Ok(new)
     }

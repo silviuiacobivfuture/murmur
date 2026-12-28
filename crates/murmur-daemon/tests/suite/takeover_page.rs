@@ -37,10 +37,10 @@ async fn one_answer_on_the_page_is_enough() {
     assert_eq!(status, 409, "{answer}");
     assert!(answer.contains("main.elsewhere"), "{answer}");
 
-    // On the page of one machine, about the home of another one.
+    // On the page of one machine, about where new leads of another room start.
     let phone = Browser::pair(&b, "pixel").await;
     phone.done("role", r#"{"role":"home","to":"gamma"}"#).await;
-    let request = shown(&b, Role::Home).await;
+    let request = shown(&b, Role::Lead).await;
     assert_eq!(request.holder.as_str(), "alpha");
     assert!(request.is_page && !request.is_side);
     assert_eq!(phone.answer(request.id, true).await.0, 204);
@@ -50,7 +50,7 @@ async fn one_answer_on_the_page_is_enough() {
     nothing_asked(&[&a, &b, &c]).await;
     // It can refuse there as well.
     phone.done("role", r#"{"role":"home","to":"alpha"}"#).await;
-    let id = shown(&b, Role::Home).await.id;
+    let id = shown(&b, Role::Lead).await.id;
     assert_eq!(phone.answer(id, false).await.0, 204);
     nothing_asked(&[&a, &b, &c]).await;
     assert!(home("gamma")(&a.status().await));
@@ -250,20 +250,20 @@ async fn a_third_machine_gets_the_role_while_the_main_one_is_gone() {
     nothing_asked(&[&a, &b, &c]).await;
 }
 
-/// The page is in one session, and the home that moves in another one, where
+/// The page is in one room, and new leads are to start elsewhere in another, where
 /// each machine has a different key.
 #[tokio::test(flavor = "multi_thread")]
-async fn the_page_answers_for_the_home_of_another_session() {
+async fn the_page_answers_for_the_home_of_another_room() {
     let [a, b] = with_page().await;
-    let office = Request::CreateSession {
-        session: "office".parse().unwrap(),
+    let office = Request::CreateRoom {
+        room: "office".parse().unwrap(),
         machine: "bee".parse().unwrap(),
         password: Secret("staple battery horse".into()),
         another: true,
     };
     b.ask(office).await.unwrap();
-    let sessions = b.status().await.sessions;
-    let id = sessions.iter().find(|s| s.name.as_str() == "office");
+    let rooms = b.status().await.rooms;
+    let id = rooms.iter().find(|s| s.name.as_str() == "office");
     let id = id.unwrap().id.clone();
     let bytes: Vec<u8> = (0..16)
         .map(|at| u8::from_str_radix(&id[at * 2..at * 2 + 2], 16).unwrap())
@@ -273,13 +273,13 @@ async fn the_page_answers_for_the_home_of_another_session() {
         through,
         machine: "ay".parse().unwrap(),
         password: Secret("staple battery horse".into()),
-        session: Some(bytes.try_into().unwrap()),
+        room: Some(bytes.try_into().unwrap()),
         another: true,
     };
     a.ask(join).await.unwrap();
     let mut there: Client = b.client().await;
-    let session = "office".into();
-    there.request(&Request::Select { session }).await.unwrap();
+    let room = "office".into();
+    there.request(&Request::Select { room }).await.unwrap();
     let seen = async |client: &mut Client| match client.request(&Request::Status).await {
         Ok(Reply::Status(status)) => status,
         other => panic!("unexpected {other:?}"),
@@ -336,13 +336,13 @@ async fn whoever_stands_in_can_stay_although_the_main_machine_is_back() {
     page_of(&b).await;
 }
 
-/// The same for the home of a session, which is not on the page's machine.
+/// The same for where new leads start, which is not the page's machine.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_home_that_is_gone_is_replaced_on_the_page() {
     let [a, b, mut c] = with_page().await;
-    a.ask(ask(Role::Home, "gamma")).await.unwrap();
-    let id = shown(&a, Role::Home).await.id;
-    shown(&c, Role::Home).await;
+    a.ask(ask(Role::Lead, "gamma")).await.unwrap();
+    let id = shown(&a, Role::Lead).await.id;
+    shown(&c, Role::Lead).await;
     for machine in [&a, &c] {
         machine.ask(answer(id, true)).await.unwrap();
     }
@@ -352,13 +352,13 @@ async fn a_home_that_is_gone_is_replaced_on_the_page() {
     nothing_asked(&[&a, &b, &c]).await;
     c.stop().await;
     let replaced = |s: &Status| {
-        let home = s.roles.home.as_ref().unwrap();
+        let home = s.roles.lead_on.as_ref().unwrap();
         home.standing_in.as_ref().map(|name| name.as_str()) == Some("alpha")
     };
     a.until("alpha stands in", replaced).await;
     let phone = Browser::pair(&a, "pixel").await;
     phone.done("role", r#"{"role":"home","to":"alpha"}"#).await;
-    let request = shown(&a, Role::Home).await;
+    let request = shown(&a, Role::Lead).await;
     assert!(request.holder_away && request.is_page && !request.is_side);
     a.ask(answer(request.id, true)).await.unwrap();
     a_while().await;

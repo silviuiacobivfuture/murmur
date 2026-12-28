@@ -60,13 +60,13 @@ function openWaited() {
   openAgent(who);
 }
 
-// Why a place in this session cannot be opened now.
-const whyNotGo = (session) => (session === here.id ? null : mustStay());
+// Why a place in this room cannot be opened now.
+const whyNotGo = (room) => (room === here.id ? null : mustStay());
 
-// Opens a place in any session: a view, or with `who` an agent or team.
-function goTo({ session, view, who }) {
-  if (whyNotGo(session)) return;
-  switchSession(session);
+// Opens a place in any room: a view, or with `who` an agent or team.
+function goTo({ room, view, who }) {
+  if (whyNotGo(room)) return;
+  switchRoom(room);
   if (!who) openView(view);
   else if (view === 'Work') openAgent(who);
   else openConversation(who);
@@ -104,7 +104,7 @@ function navigation() {
   const narrow = isNarrow();
   if (isPhone()) return h('div', { class: 'views' }, TABS.map(([view, glyph], index) => navigationRow(view, glyph, index)));
   return [
-    narrow ? smallSessions() : sessionTitle(),
+    narrow ? smallRooms() : roomTitle(),
     h('div', { class: 'views' }, TABS.map(([view, glyph], index) => navigationRow(view, glyph, index))),
     h('div', { class: 'grow' }),
     h('div', { class: 'tools' }, narrow
@@ -141,13 +141,13 @@ function navigationRow(view, glyph, index) {
   count > 0 && h('span', { class: `count ${tone}` }, isSmall ? Math.min(count, 99) : count));
 }
 
-// A phone has the session and the search in the title line.
+// A phone has the room and the search in the title line.
 function phoneHeader(title, about, actions) {
-  const { session, pin_set: pinSet } = state.status;
+  const { room, pin_set: pinSet } = state.status;
   const whose = markOf(shownIn(state.status));
   return h('header', { class: 'line head' },
     h('div', { class: 'lines grow' }, h('h1', { class: 'cut title' }, title),
-      h('div', { class: 'line' }, sessions().length < 2 ? faint(session) : sessionButton(session),
+      h('div', { class: 'line' }, rooms().length < 2 ? faint(room) : roomButton(room),
         whose && word(whose, 'small medium guest whose-mark'), about && faint(`· ${about}`))),
     pinSet && lockButton(true),
     iconButton('MAGNIFYING_GLASS', 'Go to', () => openOverlay(finder('go'))), actions);
@@ -230,13 +230,13 @@ function lastResult() {
     : faint('Ready');
 }
 
-// Whether changes to who has access need the PIN, for sessions that have one.
+// Whether changes to who has access need the PIN, for rooms that have one.
 function lockButton(bareIcon = false) {
   if (!state.status || !state.status.pin_set) return null;
   return isLocked()
     ? button('Locked', toggleLock, {
       icon: 'LOCK', look: 'bare', small: true, bareIcon,
-      tip: `${isHome() ? 'Changing who has access needs the PIN' : 'What you do in this session needs its PIN'}. Click to unlock (${COMMAND}+L)`,
+      tip: `${isHome() ? 'Changing who has access needs the PIN' : 'What you do in this room needs its PIN'}. Click to unlock (${COMMAND}+L)`,
     })
     : button('Unlocked', toggleLock, {
       icon: 'LOCK_OPEN', look: 'bare', small: true, bareIcon,

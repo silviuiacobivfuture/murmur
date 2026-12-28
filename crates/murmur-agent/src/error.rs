@@ -115,7 +115,7 @@ impl Diagnostic for AgentError {
             Self::UnexpectedReply => "the daemon may be an older or newer version".into(),
             Self::UnknownTool(_) => "it may belong to another version of murmur".into(),
             Self::MessageId(_) => {
-                "message IDs look like a1b2c3-42, and the machine must be in the session".into()
+                "message IDs look like a1b2c3-42, and the machine must be in the room".into()
             }
             Self::Cursor(_) => "positions look like 1766500000000.0".into(),
             Self::Hash(_) => "a hash is 64 hexadecimal digits, or a unique start of one".into(),

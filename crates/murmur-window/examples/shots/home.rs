@@ -9,7 +9,7 @@ use super::{
     support::{State, cards, data, inbox, people, stage::Stage},
 };
 
-/// What waits in both sessions, with new answers.
+/// What waits in both rooms, with new answers.
 fn full() -> State {
     let mut state = people::shared();
     state.status.dialogs = vec![cards::question()];
@@ -31,8 +31,8 @@ fn full() -> State {
     office
         .history
         .insert(0, inbox::answer(302, "reports", 4, done));
-    state.status.sessions[1].waiting = 3;
-    state.status.sessions[0].waiting = 3;
+    state.status.rooms[1].waiting = 3;
+    state.status.rooms[0].waiting = 3;
     state
 }
 
@@ -40,8 +40,8 @@ fn nothing() -> State {
     let mut state = people::shared();
     state.status.approvals.clear();
     state.elsewhere[0].1.status.approvals.clear();
-    for session in &mut state.status.sessions {
-        session.waiting = 0;
+    for room in &mut state.status.rooms {
+        room.waiting = 0;
     }
     state
 }

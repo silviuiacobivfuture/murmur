@@ -14,7 +14,7 @@ type there. Run it again after that, until it says "Everything works."
 - On Windows: press the Windows key, type `powershell`, press Enter.
 - On Linux: open the program called Terminal or Console.
 - "command not found": close the terminal and open a new one. If that does not help,
-  install murmur again. This keeps your sessions and settings.
+  install murmur again. This keeps your rooms and settings.
 
 `murmur doctor` only looks, and shows every check.
 
@@ -41,7 +41,7 @@ A machine shows no agent until you type /murmur in a Claude Code session on it.
 ## The machines do not see each other
 
 1. Run `tailscale status` on both. Both must be listed and online.
-   `murmur net` says whether they are on the session's net.
+   `murmur net` says whether they are on the room's net.
 2. Run `murmur fix` on both.
 3. Setup finds only machines of the same Tailscale user. For another one, give its
    address: `murmur join --through <address>`.
@@ -49,19 +49,19 @@ A machine shows no agent until you type /murmur in a Claude Code session on it.
    `murmur fix` lets murmur through, and nothing else. It may be needed again
    after an update.
 
-## Each computer has its own session
+## Each computer has its own room
 
-This happens when setup created a session on both. `murmur fix` notices it when a
-computer is alone in its session. Keep one session, here called `home`. On the computer
+This happens when setup created a room on both. `murmur fix` notices it when a
+computer is alone in its room. Keep one room, here called `home`. On the computer
 that is not in it:
 
 1. Run `murmur join home` and type the password of `home`.
-2. If you do not need the other session, here `spare`, any more, run
-   `murmur --session spare leave`. This deletes its history on this computer.
+2. If you do not need the other room, here `spare`, any more, run
+   `murmur --room spare leave`. This deletes its history on this computer.
 
 ## Tailscale is missing or not logged in
 
-Run `murmur setup`, or `murmur fix` if the machine is in a session already.
+Run `murmur setup`, or `murmur fix` if the machine is in a room already.
 Both offer to install Tailscale and to log in.
 
 - The private server does not answer: open its address in a browser on this machine. A

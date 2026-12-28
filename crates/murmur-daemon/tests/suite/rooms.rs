@@ -1,4 +1,4 @@
-//! One machine in several sessions at once.
+//! One machine in several rooms at once.
 
 use std::path::{Path, PathBuf};
 
@@ -10,19 +10,19 @@ use crate::common::{Machine, PASSWORD, all_online, items, pair, raw::Raw};
 const OTHER: &str = "staple battery horse";
 
 fn create(name: &str, another: bool) -> Request {
-    Request::CreateSession {
-        session: name.parse().unwrap(),
+    Request::CreateRoom {
+        room: name.parse().unwrap(),
         machine: "alpha".parse().unwrap(),
         password: Secret(OTHER.into()),
         another,
     }
 }
 
-/// A client that stays with one session.
-pub async fn with(machine: &Machine, session: &str) -> Client {
+/// A client that stays with one room.
+pub async fn with(machine: &Machine, room: &str) -> Client {
     let mut client = machine.client().await;
-    let session = session.into();
-    client.request(&Request::Select { session }).await.unwrap();
+    let room = room.into();
+    client.request(&Request::Select { room }).await.unwrap();
     client
 }
 
@@ -49,7 +49,7 @@ async fn texts(client: &mut Client) -> Vec<String> {
 }
 
 fn names(status: &Status) -> Vec<&str> {
-    status.sessions.iter().map(|s| s.name.as_str()).collect()
+    status.rooms.iter().map(|s| s.name.as_str()).collect()
 }
 
 fn enable(claude: &str, switch: bool) -> Request {
@@ -81,19 +81,19 @@ async fn two() -> (Machine, Machine, Machine) {
     let (a, b) = pair().await;
     a.ask(create("office", true)).await.unwrap();
     let c = Machine::start(&a.addresses).await;
-    let Reply::Sessions { sessions, .. } = c.ask(Request::FindSessions).await.unwrap() else {
-        panic!("no sessions");
+    let Reply::Rooms { rooms, .. } = c.ask(Request::FindRooms).await.unwrap() else {
+        panic!("no rooms");
     };
-    let mut found: Vec<_> = sessions.iter().map(|s| s.name.as_str()).collect();
+    let mut found: Vec<_> = rooms.iter().map(|s| s.name.as_str()).collect();
     found.dedup();
     assert_eq!(found, ["home", "office"]);
-    let office = sessions.iter().find(|s| s.name.as_str() == "office");
+    let office = rooms.iter().find(|s| s.name.as_str() == "office");
     let office = office.unwrap();
     c.ask(Request::Join {
         through: office.address,
         machine: "gamma".parse().unwrap(),
         password: Secret(OTHER.into()),
-        session: Some(office.id),
+        room: Some(office.id),
         another: false,
     })
     .await
@@ -103,13 +103,13 @@ async fn two() -> (Machine, Machine, Machine) {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn a_machine_is_in_two_sessions_that_share_nothing() {
+async fn a_machine_is_in_two_rooms_that_share_nothing() {
     let (mut a, b, c) = two().await;
     for machine in [&b, &c] {
         machine.enable("s", "worker").await;
     }
-    for (session, other) in [("home", "beta"), ("office", "gamma")] {
-        let client = &mut with(&a, session).await;
+    for (room, other) in [("home", "beta"), ("office", "gamma")] {
+        let client = &mut with(&a, room).await;
         while status(client)
             .await
             .machines
@@ -122,8 +122,8 @@ async fn a_machine_is_in_two_sessions_that_share_nothing() {
         assert_eq!(names(&status), ["home", "office"]);
         assert!(status.machines.iter().any(|m| m.name.as_str() == other));
         assert_eq!(status.machines.len(), 2);
-        let shown = status.sessions.iter().find(|s| s.is_shown).unwrap();
-        assert_eq!(Some(&shown.name), status.session.as_ref());
+        let shown = status.rooms.iter().find(|s| s.is_shown).unwrap();
+        assert_eq!(Some(&shown.name), status.room.as_ref());
         assert_eq!((shown.machines, shown.online), (2, 2));
         client.request(&send(other)).await.unwrap();
     }
@@ -139,8 +139,8 @@ async fn a_machine_is_in_two_sessions_that_share_nothing() {
     // Both are there again after a restart, with their connections.
     a.stop().await;
     a.resume().await;
-    for (session, other) in [("home", "beta"), ("office", "gamma")] {
-        let mut client = with(&a, session).await;
+    for (room, other) in [("home", "beta"), ("office", "gamma")] {
+        let mut client = with(&a, room).await;
         while !all_online(2)(&status(&mut client).await) {
             tokio::time::sleep(std::time::Duration::from_millis(10)).await;
         }
@@ -149,15 +149,12 @@ async fn a_machine_is_in_two_sessions_that_share_nothing() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn another_session_has_to_be_asked_for_by_a_new_name() {
+async fn another_room_has_to_be_asked_for_by_a_new_name() {
     let (a, b) = pair().await;
-    assert_eq!(
-        a.code(create("office", false)).await,
-        "session.already_joined"
-    );
-    assert_eq!(a.code(create("home", true)).await, "session.name_taken");
-    let weak = Request::CreateSession {
-        session: "office".parse().unwrap(),
+    assert_eq!(a.code(create("office", false)).await, "room.already_joined");
+    assert_eq!(a.code(create("home", true)).await, "room.name_taken");
+    let weak = Request::CreateRoom {
+        room: "office".parse().unwrap(),
         machine: "alpha".parse().unwrap(),
         password: Secret("short".into()),
         another: true,
@@ -173,24 +170,24 @@ async fn another_session_has_to_be_asked_for_by_a_new_name() {
         through,
         machine: "beta-2".parse().unwrap(),
         password: Secret(PASSWORD.into()),
-        session: None,
+        room: None,
         another: true,
     };
-    assert_eq!(b.code(again).await, "session.already_joined");
+    assert_eq!(b.code(again).await, "room.already_joined");
     let unknown = Request::Select {
-        session: "nowhere".into(),
+        room: "nowhere".into(),
     };
-    assert_eq!(a.code(unknown).await, "session.unknown");
+    assert_eq!(a.code(unknown).await, "room.unknown");
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn an_agent_is_in_one_session_until_the_human_moves_it() {
+async fn an_agent_is_in_one_room_until_the_human_moves_it() {
     let (a, _b, c) = two().await;
     let (mut home, mut office) = (with(&a, "home").await, with(&a, "office").await);
     home.request(&enable("s", false)).await.unwrap();
     let refused = office.request(&enable("s", false)).await.unwrap_err();
     assert_eq!(refused.failure().code, "agent.elsewhere");
-    // Hooks do not know about sessions. They reach the right one anyway.
+    // Hooks do not know about rooms. They reach the right one anyway.
     let found = async |machine: &Machine| {
         let mut client = machine.client().await;
         let claude_session = "s".to_owned();
@@ -198,18 +195,18 @@ async fn an_agent_is_in_one_session_until_the_human_moves_it() {
             .request(&Request::FindAgent { claude_session })
             .await
             .unwrap();
-        status(&mut client).await.session.unwrap().to_string()
+        status(&mut client).await.room.unwrap().to_string()
     };
     assert_eq!(found(&a).await, "home");
     office.request(&enable("s", true)).await.unwrap();
     assert_eq!(found(&a).await, "office");
     let agents = |status: &Status| {
-        let shown = status.sessions.iter();
+        let shown = status.rooms.iter();
         shown.map(|s| s.agents.len()).collect::<Vec<_>>()
     };
     assert_eq!(agents(&a.status().await), [0, 1]);
 
-    // A message from the other session's machine arrives without more ado.
+    // A message from the other room's machine arrives without more ado.
     let send = Request::Send {
         from: Sender::User,
         to: "worker@alpha".parse().unwrap(),
@@ -234,7 +231,7 @@ async fn an_agent_is_in_one_session_until_the_human_moves_it() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn leaving_one_session_leaves_the_other_alone() {
+async fn leaving_one_room_leaves_the_other_alone() {
     // Whether it is the first one or not.
     for (leave, stay) in [("office", "home"), ("home", "office")] {
         let (mut a, _b, _c) = two().await;
@@ -245,7 +242,7 @@ async fn leaving_one_session_leaves_the_other_alone() {
             .unwrap();
         a.until("one is left", |status| names(status) == [stay])
             .await;
-        // Whoever names no session is with the one that is left.
+        // Whoever names no room is with the one that is left.
         a.until("both online", all_online(2)).await;
         a.stop().await;
         a.resume().await;
@@ -253,21 +250,21 @@ async fn leaving_one_session_leaves_the_other_alone() {
         assert_eq!(names(&a.status().await), [stay]);
         // There is room for another one.
         a.ask(create("third", true)).await.unwrap();
-        assert_eq!(a.status().await.sessions.len(), 2);
+        assert_eq!(a.status().await.rooms.len(), 2);
     }
 }
 
-/// How many sessions the next start would find.
+/// How many rooms the next start would find.
 fn kept(folder: &Path) -> usize {
     let further = std::fs::read_dir(folder.join("sessions")).unwrap();
     let mut folders: Vec<_> = further.map(|entry| entry.unwrap().path()).collect();
     folders.push(folder.to_owned());
-    let has_session = |folder: &&PathBuf| folder.join("session.json").exists();
-    folders.iter().filter(has_session).count()
+    let is_in_room = |folder: &&PathBuf| folder.join("session.json").exists();
+    folders.iter().filter(is_in_room).count()
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn a_session_that_was_left_stays_gone_if_murmur_stops_right_after() {
+async fn a_room_that_was_left_stays_gone_if_murmur_stops_right_after() {
     for (leave, stay) in [("office", "home"), ("home", "office")] {
         let (mut a, _b, _c) = two().await;
         let mut client = with(&a, leave).await;
@@ -281,7 +278,7 @@ async fn a_session_that_was_left_stays_gone_if_murmur_stops_right_after() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn a_session_without_a_pin_is_no_way_around_the_page() {
+async fn a_room_without_a_pin_is_no_way_around_the_page() {
     let (a, _b, _c) = two().await;
     let new = Some(Secret("4321".into()));
     let pin = Request::SetPin {
@@ -295,7 +292,7 @@ async fn a_session_without_a_pin_is_no_way_around_the_page() {
         let refused = office.request(&request).await.unwrap_err();
         assert_eq!(refused.failure().code, "web.elsewhere");
     }
-    // Unlocking one session does not unlock the other.
+    // Unlocking one room does not unlock the other.
     let mut client = with(&a, "home").await;
     let unlock = Request::Unlock {
         pin: Secret("4321".into()),
@@ -305,17 +302,17 @@ async fn a_session_without_a_pin_is_no_way_around_the_page() {
         .request(&Request::SetWeb { enabled: true })
         .await
         .unwrap();
-    for session in ["office", "home"] {
-        let session = session.into();
-        client.request(&Request::Select { session }).await.unwrap();
+    for room in ["office", "home"] {
+        let room = room.into();
+        client.request(&Request::Select { room }).await.unwrap();
     }
     let refused = client.request(&Request::PairPhone).await.unwrap_err();
     assert_eq!(refused.failure().code, "control.locked");
 }
 
-/// Whoever looks at one session learns what waits in the others.
+/// Whoever looks at one room learns what waits in the others.
 #[tokio::test(flavor = "multi_thread")]
-async fn a_change_in_one_session_is_told_in_the_other() {
+async fn a_change_in_one_room_is_told_in_the_other() {
     let (a, _b, _c) = two().await;
     let mut updates = with(&a, "office").await;
     updates.request(&Request::Subscribe).await.unwrap();
@@ -325,7 +322,7 @@ async fn a_change_in_one_session_is_told_in_the_other() {
         loop {
             updates.next().await.unwrap();
             let shown = status(&mut with(&a, "office").await).await;
-            let home = shown.sessions.iter().find(|s| !s.is_shown).unwrap();
+            let home = shown.rooms.iter().find(|s| !s.is_shown).unwrap();
             if home.agents.len() == 1 {
                 return;
             }
@@ -335,9 +332,9 @@ async fn a_change_in_one_session_is_told_in_the_other() {
     tokio::time::timeout(limit, told).await.expect("not told");
 }
 
-/// Versions that know only one session name none.
+/// Versions that know only one room name none.
 #[tokio::test(flavor = "multi_thread")]
-async fn an_older_version_reaches_the_first_session() {
+async fn an_older_version_reaches_the_first_room() {
     let (a, _b, _c) = two().await;
     let address = a.addresses.lock().unwrap()[0];
     let raw = Raw::stranger(9);

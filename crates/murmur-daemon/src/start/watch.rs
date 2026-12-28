@@ -1,4 +1,4 @@
-//! How the orchestrator of a session is doing. That it is away is no entry in
+//! How the lead of a room is doing. That it is away is no entry in
 //! the log: every machine works it out alone.
 
 use murmur_core::{Address, Label};
@@ -13,7 +13,7 @@ use crate::{
     hub::{Active, Hub, lock, now},
 };
 
-/// Which wish to wait is over, since the orchestrator was back after it.
+/// Which wish to wait is over, since the lead was back after it.
 const WAITED: &str = "waited";
 
 /// What this machine saw of the present choice.
@@ -44,13 +44,13 @@ fn is_here(hub: &Hub, engine: &Engine, lead: &Lead) -> Option<bool> {
     Some(engine.is_member(lead.machine) && agents.iter().any(is_it))
 }
 
-/// Looks at the orchestrator, tells screens if something changed, and returns
+/// Looks at the lead, tells screens if something changed, and returns
 /// when to look again at the latest.
 pub(super) fn look(house: &House, hub: &Hub) -> Instant {
     let mut due = Instant::now() + house.timing.look;
     let looked = hub.with(|active| {
         let engine = &active.engine;
-        let Some(lead) = engine.lead() else {
+        let Some(lead) = engine.last_lead() else {
             return Ok(false);
         };
         let here = is_here(hub, engine, &lead);
@@ -106,13 +106,13 @@ fn waited(engine: &Engine) -> Result<Option<u64>, DaemonError> {
     Ok(stored.and_then(|json| serde_json::from_slice(&json).ok()?))
 }
 
-/// How the orchestrator is doing, for screens. The Human is asked only after
+/// How the lead is doing, for screens. The Human is asked only after
 /// `Timing::missing`, and not again while they want to wait.
 pub(crate) fn leading(house: &House, hub: &Hub, active: &Active) -> Leading {
     let engine = &active.engine;
     // Only the owner decides who leads, and guests hear nothing of it.
-    let Some(lead) = engine.lead().filter(|_| engine.is_owners()) else {
-        return match engine.orchestrator() {
+    let Some(lead) = engine.last_lead().filter(|_| engine.is_owners()) else {
+        return match engine.lead() {
             Some(_) => Leading::Here,
             None => Leading::None,
         };

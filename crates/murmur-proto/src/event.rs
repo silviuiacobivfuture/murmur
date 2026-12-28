@@ -9,16 +9,16 @@ use crate::{Closed, Dialog, DialogReply, NetId, PhoneId, Role, RoleEnd};
 /// After this many messages between agents without a Human, one must approve.
 pub const MAX_HOPS: u8 = 16;
 
-/// A log position. It is unique in the session, so it also identifies a message.
+/// A log position. It is unique in the room, so it also identifies a message.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 pub struct EntryId {
     pub author: MachineId,
     pub sequence: u64,
 }
 
-/// A Human who was invited into a session, by the key of the first machine they
+/// A Human who was invited into a room, by the key of the first machine they
 /// joined with. So nobody can add a machine in someone else's name. The one who
-/// owns the session has none.
+/// owns the room has none.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 pub struct HumanId(pub MachineId);
 
@@ -115,13 +115,13 @@ pub enum Order {
     Update,
     /// Start an agent's Claude again, in the same conversation.
     Restart(Label),
-    /// Start a Claude that takes over as orchestrator. It carries no command and
+    /// Start a Claude that takes over as lead. It carries no command and
     /// no text, and the machine must allow it.
     Start {
-        /// One where an agent of this session worked before. `None` is murmur's
+        /// One where an agent of this room worked before. `None` is murmur's
         /// own empty folder.
         folder: Option<String>,
-        /// The choice of orchestrator that it replaces. If there is a later one,
+        /// The choice of lead that it replaces. If there is a later one,
         /// nothing is started.
         replaces: Option<EntryId>,
     },
@@ -196,7 +196,7 @@ pub enum Event {
         agent: Option<Label>,
         policy: Option<Policy>,
     },
-    /// An agent removed from the session from another machine.
+    /// An agent removed from the room from another machine.
     AgentDismissed {
         machine: MachineId,
         agent: Label,
@@ -211,7 +211,8 @@ pub enum Event {
     },
     Question(Question),
     /// The one agent that coordinates the others. The latest choice wins.
-    Orchestrator {
+    #[serde(rename = "orchestrator")]
+    Lead {
         machine: MachineId,
         agent: Label,
     },
@@ -231,8 +232,9 @@ pub enum Event {
         machine: MachineId,
         allowed: bool,
     },
-    /// The net that the session belongs to from now on.
-    SessionMoved {
+    /// The net that the room belongs to from now on.
+    #[serde(rename = "session_moved")]
+    RoomMoved {
         net: NetId,
     },
     /// By one of the owner's machines: the one it admits next is the first of
@@ -243,7 +245,7 @@ pub enum Event {
         machine: MachineId,
         human: HumanId,
     },
-    /// What a Human is called. `None` is the owner of the session. The latest
+    /// What a Human is called. `None` is the owner of the room. The latest
     /// name wins.
     HumanNamed {
         human: Option<HumanId>,
@@ -260,8 +262,9 @@ pub enum Event {
         /// Who stands in, first choice first. All others follow by key.
         order: Vec<MachineId>,
     },
-    /// The machine that is the home of this session. The latest choice wins.
-    SessionHome {
+    /// The machine on which new leads of this room start. The latest choice wins.
+    #[serde(rename = "session_home")]
+    LeadPlace {
         machine: MachineId,
     },
     /// Wants to move a role. Nothing moves before the Human accepted it on both
@@ -286,8 +289,9 @@ pub enum Event {
         request: EntryId,
         how: RoleEnd,
     },
-    /// The Human wants to wait until the orchestrator of this choice is back.
-    OrchestratorWait {
+    /// The Human wants to wait until the lead of this choice is back.
+    #[serde(rename = "orchestrator_wait")]
+    LeadWait {
         chosen: EntryId,
     },
     /// A paired phone. `None` removes it for good, whatever else arrives.
@@ -338,9 +342,9 @@ mod tests {
                 main: machine,
                 order: vec![],
             },
-            Event::SessionHome { machine },
+            Event::LeadPlace { machine },
             Event::RoleAsked {
-                role: Role::Home,
+                role: Role::Lead,
                 holder: machine,
                 to: machine,
             },
@@ -353,7 +357,7 @@ mod tests {
                 request: id,
                 how: RoleEnd::Done,
             },
-            Event::OrchestratorWait { chosen: id },
+            Event::LeadWait { chosen: id },
             Event::Phone { phone, name: None },
             Event::PhonePass {
                 phone,

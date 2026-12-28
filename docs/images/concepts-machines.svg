@@ -4,7 +4,7 @@
 <rect width="1000" height="690" rx="14" fill="#fff"/>
 <rect x="30" y="24" width="320" height="92" rx="10" fill="#e9effb" stroke="#2a5cc9" stroke-width="1.6"/>
 <text x="48" y="54" font-size="21" fill="#2a5cc9" font-weight="700" text-anchor="start">You</text>
-<text x="48" y="79" font-size="16" fill="#1c2430" font-weight="400" text-anchor="start">own machines and sessions,</text>
+<text x="48" y="79" font-size="16" fill="#1c2430" font-weight="400" text-anchor="start">own machines and rooms,</text>
 <text x="48" y="101" font-size="16" fill="#1c2430" font-weight="400" text-anchor="start">approve for your agents</text>
 <rect x="380" y="24" width="250" height="92" rx="10" fill="#fff" stroke="#2a5cc9" stroke-width="1.6"/>
 <text x="398" y="54" font-size="19" fill="#2a5cc9" font-weight="700" text-anchor="start">Your phone</text>
@@ -39,7 +39,7 @@
 <rect x="58" y="410" width="364" height="142" rx="8" fill="#f1ebfa" stroke="#6f3fb8" stroke-width="1.6"/>
 <text x="74" y="438" font-size="16" fill="#6f3fb8" font-weight="700" text-anchor="start">Main machine</text>
 <text x="74" y="462" font-size="15" fill="#1c2430" font-weight="400" text-anchor="start">You have one. It alone serves the</text>
-<text x="74" y="484" font-size="15" fill="#1c2430" font-weight="400" text-anchor="start">page, for all of your sessions. If it</text>
+<text x="74" y="484" font-size="15" fill="#1c2430" font-weight="400" text-anchor="start">page, for all of your rooms. If it</text>
 <text x="74" y="506" font-size="15" fill="#1c2430" font-weight="400" text-anchor="start">is off, another one takes over, and</text>
 <text x="74" y="528" font-size="15" fill="#1c2430" font-weight="400" text-anchor="start">your phone follows.</text>
 <rect x="460" y="216" width="240" height="356" rx="12" fill="#fff" stroke="#2a5cc9" stroke-width="2.2"/>
@@ -65,7 +65,7 @@
 <text x="738" y="361" font-size="15" fill="#1c2430" font-weight="400" text-anchor="start">sessions stay out.</text>
 <text x="738" y="384" font-size="15" fill="#1c2430" font-weight="400" text-anchor="start"></text>
 <text x="738" y="407" font-size="15" fill="#1c2430" font-weight="400" text-anchor="start">Your clipboard and</text>
-<text x="738" y="430" font-size="15" fill="#1c2430" font-weight="400" text-anchor="start">your other sessions</text>
+<text x="738" y="430" font-size="15" fill="#1c2430" font-weight="400" text-anchor="start">your other rooms</text>
 <text x="738" y="453" font-size="15" fill="#1c2430" font-weight="400" text-anchor="start">stay hidden from her.</text>
 <rect x="30" y="644" width="7" height="24" rx="3" fill="#2a5cc9"/>
 <text x="46" y="662" font-size="15" fill="#1c2430" font-weight="400" text-anchor="start">yours</text>

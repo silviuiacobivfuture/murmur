@@ -6,20 +6,19 @@ use std::{
     time::Duration,
 };
 
-use murmur_client::{ClientError, Lines, Stream};
+use murmur_client::ClientError;
 use murmur_proto::{Asked, EntryId, Failure, Item, Reply, Request};
 use tokio::time::timeout;
 
 use crate::{
     DaemonError,
     hub::{Hub, lock, now},
+    lines::Lines,
     start,
 };
 
 /// A client that stays connected and silent for this long has its messages.
 const GRACE: Duration = Duration::from_millis(500);
-/// How long a client may leave a reply unread.
-const PATIENCE: Duration = Duration::from_secs(30);
 
 /// Messages written to a client that may not have read them yet. Until this is
 /// dropped, no other client gets them.
@@ -80,7 +79,7 @@ pub(crate) fn take(
 /// means that the client read its messages, usually `Received`. If it ends
 /// without one, they stay ready.
 pub(crate) async fn next_request(
-    lines: &mut Lines<Stream>,
+    lines: &mut Lines,
     handed: Option<Handed>,
 ) -> Result<Option<Asked>, ClientError> {
     let read = lines.read();
@@ -96,13 +95,6 @@ pub(crate) async fn next_request(
         }
     }
     read.await
-}
-
-/// Sends a reply. A client that stops reading is dropped after a while, so
-/// that it cannot keep its task and its messages forever.
-pub(crate) async fn write(lines: &mut Lines<Stream>, reply: &Reply) -> Result<(), ClientError> {
-    let written = timeout(PATIENCE, lines.write(reply)).await;
-    written.unwrap_or(Err(ClientError::Disconnected))
 }
 
 /// Marks the newest wait of an agent, or of a hook with a dialog, until it ends.
@@ -145,7 +137,7 @@ impl Drop for Waiting<'_> {
 /// Answers once there is a message, or a newer wait for the same agent.
 pub(crate) async fn wait(
     hub: &Arc<Hub>,
-    lines: &mut Lines<Stream>,
+    lines: &mut Lines,
     claude_session: String,
 ) -> Result<Option<Handed>, ClientError> {
     let waiting = Waiting::begin(&hub.waits, &claude_session, hub.next_id());
@@ -154,17 +146,17 @@ pub(crate) async fn wait(
     loop {
         changes.borrow_and_update();
         if !waiting.is_newest() {
-            write(lines, &Reply::Items { items: vec![] }).await?;
+            lines.write(&Reply::Items { items: vec![] }).await?;
             return Ok(None);
         }
         match take(hub, &claude_session, true) {
             Ok((items, _)) if items.is_empty() => {}
             Ok((items, handed)) => {
-                write(lines, &Reply::Items { items }).await?;
+                lines.write(&Reply::Items { items }).await?;
                 return Ok(Some(handed));
             }
             Err(error) => {
-                write(lines, &Reply::Failed(Failure::from(&error))).await?;
+                lines.write(&Reply::Failed(Failure::from(&error))).await?;
                 return Ok(None);
             }
         }
@@ -186,22 +178,6 @@ pub(crate) async fn wait(
 #[cfg(all(test, unix))]
 mod tests {
     use super::*;
-
-    /// Time is simulated here, so nothing really waits.
-    #[tokio::test(start_paused = true)]
-    async fn a_client_that_never_reads_is_dropped() {
-        let (ours, _theirs) = Stream::pair().unwrap();
-        let mut lines = Lines::new(ours);
-        let reply = Reply::Items { items: Vec::new() };
-        let started = tokio::time::Instant::now();
-        let mut written = 0;
-        while write(&mut lines, &reply).await.is_ok() {
-            written += 1;
-            assert!(written < 1_000_000);
-        }
-        assert!(written > 0);
-        assert!(started.elapsed() < PATIENCE * 2);
-    }
 
     /// An agent whose wait is taken for a replaced one stops listening.
     #[test]

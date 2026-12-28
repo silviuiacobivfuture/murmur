@@ -1,11 +1,11 @@
 // The question whether a message may be delivered. It is on every page, since
 // agents stand still until it is answered.
 
-function decide(item, allow, session = here.id) {
+function decide(item, allow, room = here.id) {
   const message = messageOf(item);
   act({
-    kind: 'decide', path: 'decide', session, body: { message: item.id, allow, note: (talk.notes.get(idOf(item.id)) || '').trim() },
-    change: { change: 'decide', message: idOf(item.id), machine: hex(message.machine), allow, from: writerOf(item, session) },
+    kind: 'decide', path: 'decide', room, body: { message: item.id, allow, note: (talk.notes.get(idOf(item.id)) || '').trim() },
+    change: { change: 'decide', message: idOf(item.id), machine: hex(message.machine), allow, from: writerOf(item, room) },
   });
 }
 
@@ -22,10 +22,10 @@ function isAnswering(item) {
     || isPending((action) => action.kind === 'decide' && action.change.message === key);
 }
 
-function writerOf(item, session) {
+function writerOf(item, room) {
   const author = authorOf(item, messageOf(item));
   const human = otherAuthor(item);
-  return author ? `${titleOf(author, session)}${ofHuman(human)}` : human || `the Human on ${item.machine}`;
+  return author ? `${titleOf(author, room)}${ofHuman(human)}` : human || `the Human on ${item.machine}`;
 }
 
 // What is asked, and beside it what can be done. The title wraps, because it holds
@@ -53,7 +53,7 @@ function dialogBar(item) {
 // First, because it is denied if nobody answers for 10 minutes.
 const permissionBar = () => dialogBar(openDialogs().find((item) => askOf(item).permission));
 
-// The oldest open question about a message in the session that is shown.
+// The oldest open question about a message in the room that is shown.
 function oldestBar() {
   const [item, ...more] = openApprovals().filter((other) => !isAnswering(other));
   if (!item) return questionBar();
@@ -69,7 +69,7 @@ function oldestBar() {
 function questionBar() {
   const [item, ...more] = openQuestions();
   if (!item) {
-    return dialogBar(openDialogs()[0]) || (isLeaderless() ? askBar('leaderless', 'Orchestrator', 'The orchestrator is away',
+    return dialogBar(openDialogs()[0]) || (isLeaderless() ? askBar('leaderless', 'Lead', 'The lead is away',
       'Nobody leads your agents. You decide whether to wait, choose another or start a new one.', 'Choose') : null);
   }
   const { from, text } = item.event.question;

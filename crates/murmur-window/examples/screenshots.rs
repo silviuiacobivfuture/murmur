@@ -82,7 +82,7 @@ fn main() {
     pictures(&shots);
     widths::steering(&shots);
     nets(&shots);
-    sessions(&shots);
+    rooms(&shots);
     joining(&shots);
     dialogs(&shots);
     states(&shots);
@@ -116,12 +116,12 @@ fn joining(shots: &Shots) {
     }
 }
 
-/// Two sessions, one of another Human, and the dialogs of an invitation.
-fn sessions(shots: &Shots) {
-    for (size, name) in [(LARGE, "sessions"), (SMALL, "sessions-small")] {
+/// Two rooms, one of another Human, and the dialogs of an invitation.
+fn rooms(shots: &Shots) {
+    for (size, name) in [(LARGE, "rooms"), (SMALL, "rooms-small")] {
         let mut stage = open(Some(people::shared()), size);
         shots.save(&mut stage, &format!("{name}-own"));
-        stage.click_on("Choose a session, 1 waiting in others");
+        stage.click_on("Choose a room, 1 waiting in others");
         shots.save(&mut stage, &format!("{name}-menu"));
         choose(&mut stage, "office");
         stage.wait_for("not yours");
@@ -132,8 +132,8 @@ fn sessions(shots: &Shots) {
     let mut stage = open(Some(people::shared()), LARGE);
     stage.ctrl(Key::Num3);
     stage.click("Code reviewer, reviewer@desk");
-    shots.save(&mut stage, "sessions-message-of-bob");
-    for (size, name) in [((1120.0, 1900.0), "sessions"), (SMALL, "sessions-small")] {
+    shots.save(&mut stage, "rooms-message-of-bob");
+    for (size, name) in [((1120.0, 1900.0), "rooms"), (SMALL, "rooms-small")] {
         let mut stage = open(Some(people::shared()), size);
         stage.ctrl(Key::Num5);
         shots.save(&mut stage, &format!("{name}-settings"));
@@ -156,12 +156,12 @@ fn sessions(shots: &Shots) {
     stage.key(Key::Tab);
     stage.write(data::PASSWORD);
     stage.key(Key::Enter);
-    shots.save(&mut stage, "sessions-code");
+    shots.save(&mut stage, "rooms-code");
     stage.key(Key::Escape);
-    stage.click_on("Choose a session, 1 waiting in others");
+    stage.click_on("Choose a room, 1 waiting in others");
     choose(&mut stage, "office");
     stage.wait_for("not yours");
-    shots.save(&mut stage, "sessions-of-ann-settings");
+    shots.save(&mut stage, "rooms-of-ann-settings");
 }
 
 /// The settings with two trusted nets, and the question before switching.
@@ -246,7 +246,7 @@ fn dialogs(shots: &Shots) {
     stage.click("Rename");
     shots.save(&mut stage, "24-rename-machine");
     stage.key(Key::Escape);
-    stage.click("Remove api-refactor@desk from the session");
+    stage.click("Remove api-refactor@desk from the room");
     shots.save(&mut stage, "25-remove-agent");
     stage.key(Key::Escape);
     stage.ctrl(Key::Num3);
@@ -259,8 +259,8 @@ fn states(shots: &Shots) {
     let mut stage = open(None, LARGE);
     shots.save(&mut stage, "30-daemon-not-running");
     let mut none = data::empty();
-    none.status.session = None;
-    shots.save(&mut open(Some(none), LARGE), "31-no-session");
+    none.status.room = None;
+    shots.save(&mut open(Some(none), LARGE), "31-no-room");
     let mut stage = open(Some(data::empty()), LARGE);
     for (key, name) in [
         ("Agents", "32-empty-overview"),

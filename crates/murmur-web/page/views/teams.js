@@ -26,7 +26,7 @@ function teamCard(team) {
 function memberLine(team, member) {
   const found = agentAt(member);
   const whose = found ? ofHuman(otherOf(found.machine)) : '';
-  // The owner of the session decides about all of its teams.
+  // The owner of the room decides about all of its teams.
   const fixed = found && guest() ? theirs(found.machine) : null;
   const mark = found ? agentLook(found.machine, found.agent)
     : { icon: 'WARNING', word: 'Not enabled now', tone: 'warn' };

@@ -5,8 +5,8 @@ use murmur_core::Label;
 use murmur_proto::{PasteInfo, PasteState, Reply, Status};
 
 use super::{
-    NO_SESSION, Outcome, agents, approvals, files, machines, overview, questions, requests,
-    sessions, setup,
+    NO_ROOM, Outcome, agents, approvals, files, machines, overview, questions, requests, rooms,
+    setup,
 };
 use crate::{
     CliError, Env, args,
@@ -29,8 +29,8 @@ pub async fn run(env: &mut Env) -> Outcome {
 /// they know.
 fn show(env: &mut Env, status: &Status) -> Outcome {
     let look = env.look();
-    let text = match (&status.session, look.width) {
-        (None, _) => look.hint(NO_SESSION),
+    let text = match (&status.room, look.width) {
+        (None, _) => look.hint(NO_ROOM),
         (Some(_), Some(_)) => overview::view(&look, status),
         (Some(_), None) => view(&look, status),
     };
@@ -42,8 +42,8 @@ fn show(env: &mut Env, status: &Status) -> Outcome {
 pub async fn begin(env: &mut Env) -> Outcome {
     let status = async { Daemon::connect(env).await?.status().await }.await;
     let offer = match status {
-        Ok(status) if status.session.is_some() => return show(env, &status),
-        Ok(_) => "murmur runs here, but this machine is in no session yet.",
+        Ok(status) if status.room.is_some() => return show(env, &status),
+        Ok(_) => "murmur runs here, but this machine is in no room yet.",
         Err(CliError::Client(ClientError::NotRunning)) => {
             "murmur does not run here, or is not set up yet. Setup does both."
         }
@@ -59,8 +59,8 @@ pub async fn begin(env: &mut Env) -> Outcome {
 
 /// The heading of the old view.
 fn title(look: &Look, status: &Status) -> String {
-    let session = status.session.as_ref().map_or("none", Label::as_str);
-    let mut text = format!("Session {}", look.paint(Tone::Strong, session));
+    let room = status.room.as_ref().map_or("none", Label::as_str);
+    let mut text = format!("Room {}", look.paint(Tone::Strong, room));
     let owner = status.humans.iter().find(|human| human.is_owner);
     if let Some(owner) = owner.filter(|owner| !owner.is_you) {
         let owner = owner.name.as_ref().map_or("somebody else", Label::as_str);
@@ -158,9 +158,9 @@ fn view(look: &Look, status: &Status) -> String {
     if let Some(paste) = &status.paste {
         text += &format!("\n{}", paste_view(look, paste));
     }
-    if status.sessions.len() > 1 {
-        text += &format!("\n{}", look.heading("Your sessions"));
-        text += &sessions::view(look, status);
+    if status.rooms.len() > 1 {
+        text += &format!("\n{}", look.heading("Your rooms"));
+        text += &rooms::view(look, status);
     }
     if let Some(address) = status.web.as_ref().or(status.roles.page_url.as_ref()) {
         text += &format!("\nWeb page: {}\n", clean(address));

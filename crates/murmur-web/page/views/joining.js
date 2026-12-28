@@ -1,7 +1,7 @@
 // What to say when there is no agent to write to: how one joins.
 
 // Why a search did not lead to an agent: { on } if only machines have this
-// name, { agents } if the session has none, { name } otherwise. `matched` is
+// name, { agents } if the room has none, { name } otherwise. `matched` is
 // what the search found.
 function whatIsMissing(query, matched) {
   // People write a machine's name like a team's.
@@ -15,9 +15,9 @@ function whatIsMissing(query, matched) {
   return matched.length ? null : { name: true };
 }
 
-// What to type in Claude Code to join the session that is shown. The first
-// session would get the agent if no other was named.
-const joinCommand = () => (sessions().length > 1 && state.status.session ? `/murmur in ${state.status.session}` : '/murmur');
+// What to type in Claude Code to join the room that is shown. The first
+// room would get the agent if no other was named.
+const joinCommand = () => (rooms().length > 1 && state.status.room ? `/murmur in ${state.status.room}` : '/murmur');
 
 function explainMissing({ on, name }) {
   if (name) return note('No agent or team has this name.');

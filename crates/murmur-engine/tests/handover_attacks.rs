@@ -147,7 +147,7 @@ fn a_guest_can_neither_hide_a_task_nor_slip_one_in() {
     let bos = "two@beta, which works for bo and not for your Human";
     a.engine.set_remote_agents(key(2).id(), b.engine.agents());
     assert!(told(&a.engine).contains(bos));
-    // It is only for those who may choose the orchestrator.
+    // It is only for those who may choose the lead.
     talk(&mut a.engine, &mut b.engine);
     let guest = b.engine.handover(MAX_HANDOVER);
     assert_eq!(guest, Err(EngineError::OwnerOnly));

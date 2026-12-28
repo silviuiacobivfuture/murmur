@@ -1,5 +1,5 @@
 //! What a machine shows at its old address after the page moved to another one:
-//! where it is now, and nothing of any session. A phone that is paired here gets
+//! where it is now, and nothing of any room. A phone that is paired here gets
 //! a pass and is taken along.
 
 use std::{
@@ -71,7 +71,7 @@ impl Server {
             daemon: Daemon {
                 socket: config.daemon,
                 pass: config.pass,
-                session: None,
+                room: None,
                 open: None,
             },
             to: Mutex::new(to.checked()),

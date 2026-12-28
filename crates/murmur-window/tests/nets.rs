@@ -16,13 +16,13 @@ fn asked(stage: &Stage) -> Vec<NetChange> {
 }
 
 #[test]
-fn a_change_needs_the_session_password() {
+fn a_change_needs_the_room_password() {
     let mut state = data::busy();
     state.status.net = Some("home".parse().unwrap());
     let mut stage = Stage::new(Some(state), (1120.0, 5000.0));
     stage.ctrl(Key::Num5);
     stage.settle();
-    assert!(stage.shows("Active here") && stage.shows("Session"));
+    assert!(stage.shows("Active here") && stage.shows("Room"));
     let net = "home".parse().unwrap();
     stage.click("Switch this machine to home");
     stage.write("a guess");
@@ -34,5 +34,5 @@ fn a_change_needs_the_session_password() {
     stage.settle();
     assert_eq!(asked(&stage), vec![NetChange::Use { net }; 2]);
     assert!(stage.shows("This machine is on home now"));
-    assert!(!stage.shows("Session password"));
+    assert!(!stage.shows("Room password"));
 }

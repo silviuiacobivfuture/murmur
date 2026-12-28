@@ -12,7 +12,7 @@ use crate::{CliError, Env};
 const QUICK: Duration = Duration::from_secs(15);
 /// May derive keys or wait for a slow connection.
 const SLOW: Duration = Duration::from_secs(120);
-/// Joining a session with a long history takes as long as it needs. The daemon
+/// Joining a room with a long history takes as long as it needs. The daemon
 /// gives up when nothing more arrives.
 const JOINING: Duration = Duration::from_secs(60 * 60);
 const PAGE: u16 = 200;
@@ -32,9 +32,9 @@ pub struct Found {
 impl Daemon {
     pub async fn connect(env: &Env) -> Result<Self, CliError> {
         let mut daemon = Self::open(&env.socket).await?;
-        if let Some(session) = &env.session {
-            let session = session.clone();
-            daemon.send(&Request::Select { session }).await?;
+        if let Some(room) = &env.room {
+            let room = room.clone();
+            daemon.send(&Request::Select { room }).await?;
         }
         Ok(daemon)
     }
@@ -145,7 +145,7 @@ impl Daemon {
     }
 }
 
-/// This machine's name in the session.
+/// This machine's name in the room.
 pub fn this_machine(status: &Status) -> Option<&Label> {
     status
         .machines

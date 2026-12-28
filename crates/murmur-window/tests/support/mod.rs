@@ -37,7 +37,7 @@ pub struct State {
     pub refuse: Option<Failure>,
     /// Requests other than `Status` and `History`, in the order they came.
     pub seen: Vec<Request>,
-    /// Other sessions by their ID, each with a state of its own.
+    /// Other rooms by their ID, each with a state of its own.
     pub elsewhere: Vec<(String, State)>,
     /// Answers of agents that the Human has read.
     pub read: Vec<EntryId>,
@@ -157,9 +157,9 @@ impl Server {
             let reply = {
                 let mut state = self.state.lock().unwrap();
                 match &request {
-                    Request::Select { session } => state.select(session, &mut place),
+                    Request::Select { room } => state.select(room, &mut place),
                     Request::AcceptInvitation { .. } => state.join(&request, &mut place),
-                    // About all sessions, and asked again after each change.
+                    // About all rooms, and asked again after each change.
                     Request::Inbox => inbox::list(&state),
                     _ => state.at(&place).answer(&request, &mut unlocked),
                 }
@@ -219,7 +219,7 @@ impl State {
                 failure(
                     "control.wrong_pin",
                     "the PIN is wrong",
-                    "it does not match the one set for this session",
+                    "it does not match the one set for this room",
                     "try again; after five wrong attempts you have to wait a minute",
                 )
             };

@@ -6,10 +6,10 @@ let nextAction = 1;
 
 const LOCKED = 'control.locked';
 const isPending = (matches) => [...pending.values()].some(matches);
-// Whether an action is about a session that is not shown.
-const isAway = ({ session }) => isElsewhere(session);
-// Says so where the result is told. A takeover names its session itself.
-const whereDone = (action) => (isAway(action) && !action.kind.startsWith('role-') ? ` in ${sessionCalled(action.session)}` : '');
+// Whether an action is about a room that is not shown.
+const isAway = ({ room }) => isElsewhere(room);
+// Says so where the result is told. A takeover names its room itself.
+const whereDone = (action) => (isAway(action) && !action.kind.startsWith('role-') ? ` in ${roomCalled(action.room)}` : '');
 
 // Carries out an action. Its result is shown when it arrives. `again` is for
 // one that was refused before unlocking and is not repeated a second time.
@@ -20,7 +20,7 @@ async function act(action, again) {
   if (again && action.kind === 'send') markSending(action.to, true);
   draw();
   try {
-    const reply = await call(action.path, action.body, action.patience, action.session);
+    const reply = await call(action.path, action.body, action.patience, action.room);
     pending.delete(id);
     succeeded(action, reply);
   } catch (failure) {
@@ -70,7 +70,7 @@ function refused(action, failure) {
     refuseAccept(overlay, failure);
     return;
   }
-  const asked = ['unlock', 'pin'].includes(action.kind) && pinFor(action.session);
+  const asked = ['unlock', 'pin'].includes(action.kind) && pinFor(action.room);
   if (asked) {
     refusePin(asked, failure);
     return;
@@ -93,12 +93,12 @@ function succeeded(action, reply) {
   if (action.kind === 'decide') talk.notes.delete(change.message);
   if (action.kind === 'unlock' || action.kind === 'pin') {
     if (!isAway(action)) state.unlocked = action.pin !== 'remove';
-    acceptPin(action.session);
+    acceptPin(action.room);
   }
   if (action.kind === 'invite') showInvitation(action.human, reply);
   if (action.kind === 'accept') {
     if (state.overlay && state.overlay.kind === 'accept') state.overlay = null;
-    here.entered = reply.session;
+    here.entered = reply.room;
   }
   if (action.kind === 'limits' || action.kind === 'space') loadStorage();
   if (action.kind === 'net') {

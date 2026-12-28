@@ -1,10 +1,10 @@
-//! `murmur policy`: for agents and machines anywhere in the session.
+//! `murmur policy`: for agents and machines anywhere in the room.
 
 use murmur_core::{Policy, PolicySource};
 use murmur_proto::{AgentInfo, MachineInfo, Request, Scope, Status};
 
 use super::{
-    NO_SESSION, Outcome,
+    NO_ROOM, Outcome,
     agents::{no_agents, policy_name, title},
     finish, when_back,
 };
@@ -33,7 +33,7 @@ async fn change(env: &mut Env, target: &Target, policy: Option<Policy>) -> Outco
         Some(scope) => scope,
         None => match this_machine(&status) {
             Some(machine) => Scope::Machine(machine.clone()),
-            None => return finish(env, &murmur_proto::Reply::Done, NO_SESSION),
+            None => return finish(env, &murmur_proto::Reply::Done, NO_ROOM),
         },
     };
     let (who, machine, inherited) = match &scope {
@@ -94,8 +94,8 @@ async fn list(env: &mut Env) -> Outcome {
         return Ok(exit::OK);
     }
     let look = env.look();
-    let text = if status.session.is_none() {
-        NO_SESSION.into()
+    let text = if status.room.is_none() {
+        NO_ROOM.into()
     } else if agents(&status).next().is_none() {
         look.hint(&no_agents(&status))
     } else {

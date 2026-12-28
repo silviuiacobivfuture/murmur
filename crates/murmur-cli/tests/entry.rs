@@ -59,7 +59,7 @@ async fn every_command_has_help() {
         "setup",
         "join",
         "leave",
-        "session",
+        "room",
         "status",
         "agents",
         "send",

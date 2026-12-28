@@ -39,7 +39,7 @@ murmur ui --page
 
 The first time, the browser asks whether it may control murmur.
 
-Whenever you open murmur again, it shows what you left: the same session, page and
+Whenever you open murmur again, it shows what you left: the same room, page and
 conversation, with what you had not sent yet. The page in the browser remembers this too,
 except for unsent messages.
 
@@ -62,7 +62,7 @@ Single letters work while you are not typing. Escape leaves a field:
 | `v` | change between an agent's work and its messages |
 | `/` | search here. Ctrl+K finds a view, agent or team from anywhere |
 | `n`, or Alt+N | new message |
-| `s` | choose a session |
+| `s` | choose a room |
 | Escape | back. In the window, when there is nothing to go back to: close it |
 
 `a` and `d` only answer the message that has the frame around it and that you can see. If
@@ -84,7 +84,7 @@ not get too long. Messages show their Reply button when the pointer is over them
 
 In the page or in the window, choose the layout `herdr` under Settings, or type "layout" in
 the search with Ctrl+K. In the page, `/herdr` opens it as well. It looks and works like the
-terminal program of that name: sessions and agents at the left, tabs, and panes that each show
+terminal program of that name: rooms and agents at the left, tabs, and panes that each show
 what one agent does. Press Ctrl+B and then `?` for all keys, or use the menus. There are no
 terminals in it, and closing a pane never ends an agent. The browser and the window each
 remember how you arranged it. To go back, press Ctrl+B and then `q`, or choose
@@ -104,7 +104,7 @@ Scan the code with the camera and confirm. murmur waits and tells you when the p
 arrives, or what keeps it away. The code works once, for five minutes. Add
 the page to your home screen to open it like an app.
 
-One of your machines, the main one, serves the page for all of your sessions. If it is off
+One of your machines, the main one, serves the page for all of your rooms. If it is off
 for two minutes, another one takes over: see `murmur docs main`. The phone finds that one and is let in without a new code. This
 also works when you open the page while its machine is off, as long as the browser still
 has it. If the browser only shows its own error, open the address of another machine. The

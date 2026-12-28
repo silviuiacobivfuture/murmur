@@ -1,4 +1,4 @@
-//! Sessions that belong to a net, with a stand-in for the Tailscale client.
+//! Rooms that belong to a net, with a stand-in for the Tailscale client.
 
 use std::path::Path;
 
@@ -80,7 +80,7 @@ fn online(status: &Status) -> usize {
     online.count()
 }
 
-/// Two machines in a session on the net `home`, and `work` trusted as well.
+/// Two machines in a room on the net `home`, and `work` trusted as well.
 async fn two() -> (Machine, Machine) {
     let addresses = Addresses::default();
     let (a, b) = (start(&addresses).await, start(&addresses).await);
@@ -93,7 +93,7 @@ async fn two() -> (Machine, Machine) {
     change(&a, NetChange::Add { name: work }).await;
     std::fs::write(a.folder.path().join("active"), "home").unwrap();
     let listed = nets(&a).await;
-    assert_eq!(listed.session, Some(name("home")));
+    assert_eq!(listed.room, Some(name("home")));
     let trusted: Vec<_> = listed.trusted.iter().map(|net| net.name.as_str()).collect();
     assert_eq!(trusted, ["home", "work"]);
     assert_eq!(listed.trusted[0].machines, [name("alpha"), name("beta")]);
@@ -104,7 +104,7 @@ async fn two() -> (Machine, Machine) {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn a_session_moves_and_its_machines_follow() {
+async fn a_room_moves_and_its_machines_follow() {
     let (mut a, b) = two().await;
     let work = name("work");
     change(&a, NetChange::Move { net: work.clone() }).await;
@@ -172,7 +172,7 @@ async fn a_machine_taken_off_the_net_is_disconnected() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn every_change_needs_the_session_password() {
+async fn every_change_needs_the_room_password() {
     let machine = start(&Addresses::default()).await;
     machine.create("alpha").await;
     let (home, work) = (name("home"), name("work"));

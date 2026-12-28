@@ -72,15 +72,15 @@ pub async fn examine(env: &mut Env) -> Vec<Check> {
     checks.push(daemon(&status));
     checks.push(service(env));
     if let Ok(status) = &status {
-        checks.push(session(status));
+        checks.push(room(status));
         checks.extend(status.problems.iter().map(reported));
-        if status.session.is_some() {
+        if status.room.is_some() {
             checks.push(peers(status));
             checks.push(pin(status));
             checks.push(web(status));
         }
     } else {
-        for name in ["Session", "Machines"] {
+        for name in ["Room", "Machines"] {
             checks.push(Check {
                 level: Level::Warning,
                 ..Check::bad(
@@ -168,13 +168,13 @@ fn service(env: &mut Env) -> Check {
     }
 }
 
-fn session(status: &Status) -> Check {
-    match &status.session {
-        Some(name) => Check::ok("Session", true, name.as_str()),
+fn room(status: &Status) -> Check {
+    match &status.room {
+        Some(name) => Check::ok("Room", true, name.as_str()),
         None => Check::warning(
-            "Session",
-            "session.none",
-            "this machine is not in a session",
+            "Room",
+            "room.none",
+            "this machine is not in a room",
             "nothing can be sent or received",
             "murmur setup",
         ),
@@ -204,7 +204,7 @@ fn peers(status: &Status) -> Check {
         Check::warning(
             NAME,
             "machine.alone",
-            "this is the only machine in the session",
+            "this is the only machine in the room",
             "there is nothing to exchange with yet",
             "run `murmur setup` on another machine",
         )

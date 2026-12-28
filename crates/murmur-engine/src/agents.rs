@@ -1,4 +1,4 @@
-//! Claude instances on this machine that joined the session.
+//! Claude instances on this machine that joined the room.
 
 use std::{
     collections::{BTreeMap, VecDeque},
@@ -140,7 +140,7 @@ fn slug(text: &str) -> Option<String> {
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub(crate) struct Agents {
     pub(crate) machine_policy: Option<Policy>,
-    /// The name of an orchestrator that was removed here, and its Claude
+    /// The name of a lead that was removed here, and its Claude
     /// session, which alone may have it again.
     #[serde(default)]
     pub(crate) reserved: Option<(Label, String)>,

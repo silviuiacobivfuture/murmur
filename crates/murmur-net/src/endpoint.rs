@@ -53,7 +53,7 @@ const FILE_STREAMS: u32 = 32;
 const REORDERED_PACKETS: u32 = 64;
 const REORDERED_ROUND_TRIPS: f32 = 2.0;
 
-/// Current session membership.
+/// Current room membership.
 pub trait Members: Send + Sync + 'static {
     fn contains(&self, machine: &MachineId) -> bool;
 }
@@ -112,7 +112,7 @@ impl Peer {
 /// An authenticated incoming connection.
 #[derive(Debug)]
 pub enum Accepted {
-    /// Enrolled in the session.
+    /// Enrolled in the room.
     Member(Peer),
     /// Not trusted. May only attempt password pairing.
     Joiner(Peer),
@@ -211,7 +211,7 @@ impl Port {
         }))
     }
 
-    /// Lets one more session use this port. The first one also gets the
+    /// Lets one more room use this port. The first one also gets the
     /// connections of machines that know only one.
     pub fn open(self: &Arc<Self>, key: MachineKey, members: Arc<dyn Members>) -> Endpoint {
         Endpoint {
@@ -257,7 +257,7 @@ impl Port {
     }
 }
 
-/// One session's use of the port, with its own key.
+/// One room's use of the port, with its own key.
 pub struct Endpoint {
     port: Arc<Port>,
     number: u64,
@@ -280,9 +280,9 @@ impl Endpoint {
         &self.port
     }
 
-    /// Which session others reach here from now on.
-    pub fn serve(&self, session: Option<&[u8; 16]>) {
-        let name = session.map(seats::name);
+    /// Which room others reach here from now on.
+    pub fn serve(&self, room: Option<&[u8; 16]>) {
+        let name = room.map(seats::name);
         self.port.seats.rename(self.number, name);
     }
 
@@ -290,22 +290,22 @@ impl Endpoint {
     pub async fn connect(
         &self,
         address: SocketAddr,
-        session: &[u8; 16],
+        room: &[u8; 16],
         id: MachineId,
     ) -> Result<Peer, NetError> {
-        let name = seats::name(session);
+        let name = seats::name(room);
         let peer = self.dial(address, &name, ALPN_MEMBER, Some(id)).await?;
         Ok(peer.trusted())
     }
 
     /// Connects to a machine not yet trusted, for password pairing only. Without
-    /// a session it gets to the first one there.
+    /// a room it gets to the first one there.
     pub async fn connect_to_pair(
         &self,
         address: SocketAddr,
-        session: Option<&[u8; 16]>,
+        room: Option<&[u8; 16]>,
     ) -> Result<Peer, NetError> {
-        let name = session.map_or_else(|| FIRST.to_owned(), seats::name);
+        let name = room.map_or_else(|| FIRST.to_owned(), seats::name);
         self.dial(address, &name, ALPN_PAIR, None).await
     }
 

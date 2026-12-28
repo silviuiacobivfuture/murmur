@@ -7,15 +7,15 @@ use std::{
     time::{Duration, Instant},
 };
 
-use murmur_client::{ClientError, Lines, Stream};
+use murmur_client::ClientError;
 use murmur_core::{Address, Label, MachineId};
-use murmur_proto::{Facts, Failure, Order, Reply, Request, RoleFacts, Update};
+use murmur_proto::{Codes, Facts, Failure, Order, Reply, Request, RoleFacts, Update};
 use tokio::sync::watch;
 
 use crate::{
     DaemonError,
-    handover::write,
     hub::{Hub, lock, now},
+    lines::Lines,
     start, work,
 };
 
@@ -44,14 +44,15 @@ pub(crate) struct Fleet {
     launchers: Mutex<HashMap<String, watch::Sender<u64>>>,
     /// The launcher of each Claude session.
     launched: Mutex<HashMap<String, String>>,
-    /// Changes with every session of this machine, so that those who look at
+    /// Changes with every room of this machine, so that those who look at
     /// one of them learn what waits in the others.
     pub(crate) changes: watch::Sender<u64>,
     /// This machine's part in the roles. `main_role` and `start` keep it up to
     /// date, each its own fields.
     pub(crate) roles: Mutex<RoleFacts>,
-    /// Whom this machine takes for the home of each session, by its key there.
-    pub(crate) homes: Mutex<HashMap<MachineId, MachineId>>,
+    /// Where new leads of each room start, as far as this machine knows, by its
+    /// key there.
+    pub(crate) places: Mutex<HashMap<MachineId, MachineId>>,
     pub(crate) starts: start::State,
     pub(crate) work: work::State,
 }
@@ -67,8 +68,11 @@ impl Fleet {
     /// Notes what a machine says on its connection, which began at `since`.
     pub(crate) fn heard(&self, machine: MachineId, facts: &str, since: Instant) {
         let readable = Some(facts).filter(|facts| facts.len() <= MAX_FACTS);
-        match readable.and_then(|facts| serde_json::from_str(facts).ok()) {
-            Some(facts) => _ = lock(&self.facts).insert(machine, facts),
+        match readable.and_then(|facts| serde_json::from_str::<Facts>(facts).ok()) {
+            Some(mut facts) => {
+                facts.use_codes(Codes::New);
+                lock(&self.facts).insert(machine, facts);
+            }
             // Something unreadable is ignored. The machine still works.
             None if self.heard_since(machine, since) => return,
             // But nobody should wait for more, nor believe what is from before.
@@ -100,7 +104,7 @@ impl Fleet {
         };
         let mut roles = lock(&self.roles).clone();
         self.starts.describe(engine, &mut roles);
-        roles.home = lock(&self.homes).get(&engine.id()).copied();
+        roles.lead_on = lock(&self.places).get(&engine.id()).copied();
         Facts {
             version: env!("CARGO_PKG_VERSION").into(),
             update: self.update(),
@@ -230,7 +234,7 @@ pub(crate) fn launched(hub: &Hub, session: String, launcher: String) {
 /// Answers a `murmur claude` once its Claude has to start again.
 pub(crate) async fn wait(
     hub: &Hub,
-    lines: &mut Lines<Stream>,
+    lines: &mut Lines,
     launcher: String,
 ) -> Result<(), ClientError> {
     let mut asked = {
@@ -246,7 +250,7 @@ pub(crate) async fn wait(
                 let mut all = launched.iter();
                 all.find(|(_, by)| **by == launcher).map(|(session, _)| session.clone())
             };
-            write(lines, &Reply::Restart { claude_session: session }).await
+            lines.write(&Reply::Restart { claude_session: session }).await
         }
         // The process ended, or has nothing to wait for.
         _ = lines.read::<Request>() => Err(ClientError::Disconnected),

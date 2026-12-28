@@ -81,39 +81,40 @@ impl Engine {
     pub(super) fn last_chosen(&self, role: Role) -> Option<Timestamp> {
         match role {
             Role::Main => self.roles.main.as_ref().map(|((at, ..), _)| *at),
-            Role::Home => self.roles.home.as_ref().map(|((at, ..), _)| *at),
+            Role::Lead => self.roles.lead_on.as_ref().map(|((at, ..), _)| *at),
         }
     }
 
-    /// The home that was chosen, while it is in the session. `None`: the founder,
-    /// and if that one is gone the owner's machine with the lowest key. Always
-    /// `None` on the machines of guests, who are not told.
-    pub fn home_choice(&self) -> Option<MachineId> {
-        let (_, home) = self.roles.home.as_ref()?;
-        (self.is_owners() && self.is_own_member(*home)).then_some(*home)
+    /// The machine where new leads start, if one was chosen and is still in the
+    /// room. `None` means the founder, and if that one is gone the owner's machine
+    /// with the lowest key. Always `None` on the machines of guests, who are not
+    /// told.
+    pub fn lead_place(&self) -> Option<MachineId> {
+        let (_, place) = self.roles.lead_on.as_ref()?;
+        (self.is_owners() && self.is_own_member(*place)).then_some(*place)
     }
 
-    /// The entry of the latest choice of a home, if that machine is still there.
-    pub fn home_chosen(&self) -> Option<EntryId> {
-        self.home_choice()?;
-        let ((_, author, sequence), _) = self.roles.home.as_ref()?;
+    /// The entry of the latest such choice, if that machine is still there.
+    pub fn lead_placed(&self) -> Option<EntryId> {
+        self.lead_place()?;
+        let ((_, author, sequence), _) = self.roles.lead_on.as_ref()?;
         Some(EntryId {
             author: *author,
             sequence: *sequence,
         })
     }
 
-    /// Fails unless this machine and the new home belong to the owner.
-    pub fn choose_home(&mut self, machine: MachineId, now: u64) -> Result<(), EngineError> {
+    /// Fails unless this machine and the new one belong to the owner.
+    pub fn place_lead(&mut self, machine: MachineId, now: u64) -> Result<(), EngineError> {
         self.require_owner()?;
         self.require_own_member(machine)?;
-        if self.home_choice() == Some(machine) {
+        if self.lead_place() == Some(machine) {
             return Ok(());
         }
         let replaced = self
-            .last_chosen(Role::Home)
-            .max(self.last_asked(Role::Home));
-        self.record_over(replaced, Event::SessionHome { machine }, now)?;
+            .last_chosen(Role::Lead)
+            .max(self.last_asked(Role::Lead));
+        self.record_over(replaced, Event::LeadPlace { machine }, now)?;
         Ok(())
     }
 

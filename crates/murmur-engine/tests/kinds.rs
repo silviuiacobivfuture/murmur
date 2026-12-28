@@ -32,7 +32,7 @@ fn new_kinds() -> Vec<(Event, bool)> {
             },
             true,
         ),
-        (Event::SessionHome { machine }, true),
+        (Event::LeadPlace { machine }, true),
         (
             Event::RoleAsked {
                 role: Role::Main,
@@ -56,7 +56,7 @@ fn new_kinds() -> Vec<(Event, bool)> {
             },
             true,
         ),
-        (Event::OrchestratorWait { chosen: id }, true),
+        (Event::LeadWait { chosen: id }, true),
         (Event::Phone { phone, name: None }, true),
         (
             Event::PhonePass {

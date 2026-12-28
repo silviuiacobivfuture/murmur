@@ -26,7 +26,7 @@ const MAX_ENTRIES: usize = 10_000;
 
 enum Purpose {
     Attach(Recipient),
-    /// On the clipboard of the session.
+    /// On the clipboard of the room.
     Share,
     SaveFolder,
 }
@@ -294,7 +294,7 @@ impl FilePicker {
             Purpose::Attach(_) => {
                 "Enter opens a folder or attaches a file. You can also drop files here."
             }
-            Purpose::Share => "Every machine in the session can then save it.",
+            Purpose::Share => "Every machine in the room can then save it.",
             Purpose::SaveFolder => "",
         };
         if !hint.is_empty() {

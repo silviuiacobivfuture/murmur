@@ -32,7 +32,7 @@ const FILTERS: [(Option<State>, Key, &str); 5] = [
 pub struct Goto {
     query: String,
     filter: Option<State>,
-    /// The session and the address of the one that Enter opens.
+    /// The room and the address of the one that Enter opens.
     chosen: Option<(String, murmur_core::Address)>,
     is_open: bool,
 }
@@ -67,7 +67,7 @@ impl Goto {
         let next = self.moved(ui, is_search, &found, now);
         let is_moved = next != now;
         if let Some(agent) = found.get(next).filter(|_| is_moved) {
-            self.chosen = Some((agent.session.clone(), agent.who.clone()));
+            self.chosen = Some((agent.room.clone(), agent.who.clone()));
         }
         let mut goes = (ui.input(|input| input.key_pressed(Key::Enter))).then_some(next);
         self.search(ui, found.len());
@@ -112,7 +112,7 @@ impl Goto {
         }
         match goes.and_then(|index| found.get(index)) {
             Some(agent) => {
-                app.show_in_herdr(&agent.session, &agent.who);
+                app.show_in_herdr(&agent.room, &agent.who);
                 Next::Close
             }
             None => Next::Stay,
@@ -150,7 +150,7 @@ impl Goto {
                     || agent.title.to_lowercase().contains(&query)
                     || agent.who.to_string().contains(&query)
                     || names
-                        .get(agent.session.as_str())
+                        .get(agent.room.as_str())
                         .is_some_and(|name| name.contains(&query)))
         };
         all.iter().filter(is_found).collect()
@@ -158,14 +158,14 @@ impl Goto {
 
     /// The one that was chosen, else the one in the focused pane.
     fn place(&self, app: &mut App, found: &[&Agent]) -> usize {
-        let chosen = self.chosen.as_ref().and_then(|(session, who)| {
+        let chosen = self.chosen.as_ref().and_then(|(room, who)| {
             let mut found = found.iter();
-            found.position(|agent| agent.session == *session && agent.who == *who)
+            found.position(|agent| agent.room == *room && agent.who == *who)
         });
         let here = app.space_id();
         let focused = app.pane_now().and_then(|pane| pane.shows);
         let is_focused =
-            |agent: &&Agent| agent.session == here && Some(&agent.shown) == focused.as_ref();
+            |agent: &&Agent| agent.room == here && Some(&agent.shown) == focused.as_ref();
         chosen
             .or_else(|| found.iter().position(is_focused))
             .unwrap_or(0)
@@ -238,7 +238,7 @@ fn groups(found: &[&Agent]) -> Vec<Range<usize>> {
     let mut groups: Vec<Range<usize>> = Vec::new();
     for (index, agent) in found.iter().enumerate() {
         match groups.last_mut() {
-            Some(group) if found[group.start].session == agent.session => group.end = index + 1,
+            Some(group) if found[group.start].room == agent.room => group.end = index + 1,
             _ => groups.push(index..index + 1),
         }
     }
@@ -258,8 +258,8 @@ impl Shown<'_> {
     fn list(&self, ui: &mut Ui, id: Id, is_moved: bool) -> Option<usize> {
         let mut lines = Vec::new();
         for group in groups(self.found) {
-            let session = &self.found[group.start].session;
-            let space = self.spaces.iter().position(|space| space.id == *session);
+            let room = &self.found[group.start].room;
+            let space = self.spaces.iter().position(|space| space.id == *room);
             lines.extend(space.map(Line::Space));
             let last = group.end - 1;
             lines.extend(group.map(|index| Line::Agent(index, index == last)));
@@ -312,7 +312,7 @@ impl Shown<'_> {
         let agent = self.found[index];
         let word = agent.state.word();
         let name = format!("{}, {}, {word}", agent.title, agent.who);
-        let id = Id::unique(("herdr goto", &agent.session, &agent.who));
+        let id = Id::unique(("herdr goto", &agent.room, &agent.who));
         let response = row(ui, area, id, index == self.chosen, &name);
         let line = area.shrink2(vec2(ch, 0.0));
         let branch = if is_last { "└─" } else { "├─" };

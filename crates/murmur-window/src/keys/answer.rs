@@ -45,10 +45,10 @@ pub fn marked(app: &mut App, ctx: &Context, allow: bool) -> bool {
     match &entry.what {
         Waiting::Approval { item } => {
             if app.model.blocked().is_none()
-                && !waiting::is_answering(app, &entry.session, item)
+                && !waiting::is_answering(app, &entry.room, item)
                 && let Some(message) = threads::message(item)
             {
-                waiting::decide(app, &entry.session, item, message, allow);
+                waiting::decide(app, &entry.room, item, message, allow);
             }
         }
         _ if inbox::kind(&entry) == Kind::Permission => app.asked.button = Some((key, allow)),

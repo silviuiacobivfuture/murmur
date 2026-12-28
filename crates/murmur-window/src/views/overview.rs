@@ -18,8 +18,8 @@ use crate::{
 };
 
 const COLUMN: f32 = 420.0;
-const ALONE: &str = "Only this machine is in the session. To add another, install murmur there and \
-    run `murmur setup`. It finds this session and asks for its password.";
+const ALONE: &str = "Only this machine is in the room. To add another, install murmur there and \
+    run `murmur setup`. It finds this room and asks for its password.";
 
 pub fn show(app: &mut App, ui: &mut Ui) {
     let Some(status) = app.model.status.clone() else {
@@ -202,8 +202,8 @@ fn agent_row(app: &mut App, ui: &mut Ui, machine: &MachineInfo, agent: &AgentInf
                 format_args!("This is {}.", look::source(agent.policy))
             );
             kit::badge(ui, policy.icon, policy.word, policy.tone).on_hover_text(about);
-            if app.model.is_orchestrator(&address) {
-                fleet::orchestrator_badge(ui);
+            if app.model.is_lead(&address) {
+                fleet::lead_badge(ui);
             }
             ui.with_layout(Layout::top_down(Align::Min), |ui| {
                 ui.spacing_mut().item_spacing.y = 1.0;

@@ -64,13 +64,13 @@ pub enum CliError {
     AlreadyJoined(String),
     /// What was typed is not an invitation.
     Invitation,
-    UnknownSession {
+    UnknownRoom {
         name: String,
         why: String,
     },
-    AmbiguousSession(String),
+    AmbiguousRoom(String),
     /// With what was seen instead.
-    NoSessions(String),
+    NoRooms(String),
     DaemonTimeout,
     UnexpectedReply,
     /// A required item is missing.
@@ -175,11 +175,11 @@ impl fmt::Display for CliError {
             Self::PasswordMismatch => f.write_str("the two passwords are different"),
             Self::PasswordMissing => f.write_str("no password was entered"),
             Self::PinMismatch => f.write_str("the two PINs are different"),
-            Self::PinAlreadySet => f.write_str("this session already has a PIN"),
-            Self::PinNotSet => f.write_str("this session has no PIN"),
+            Self::PinAlreadySet => f.write_str("this room already has a PIN"),
+            Self::PinNotSet => f.write_str("this room has no PIN"),
             Self::PinNeedsTerminal => f.write_str("the PIN can only be typed on a terminal"),
             Self::PasswordNeedsTerminal => {
-                f.write_str("the session password can only be typed on a terminal here")
+                f.write_str("the room password can only be typed on a terminal here")
             }
             Self::NothingToSend => f.write_str("there is nothing to send"),
             Self::UnnamedAgent => f.write_str("the sending agent is not named"),
@@ -192,12 +192,12 @@ impl fmt::Display for CliError {
             Self::UnknownCode(code) => write!(f, "there is no error code {code:?}"),
             Self::UnknownTopic(topic) => write!(f, "the guide has nothing about {topic:?}"),
             Self::Invitation => f.write_str("this is not a complete invitation"),
-            Self::AlreadyJoined(name) => write!(f, "this machine is already in session {name}"),
-            Self::UnknownSession { name, .. } => write!(f, "no session {name:?} was found"),
-            Self::AmbiguousSession(name) => {
-                write!(f, "there is more than one session to choose from: {name}")
+            Self::AlreadyJoined(name) => write!(f, "this machine is already in room {name}"),
+            Self::UnknownRoom { name, .. } => write!(f, "no room {name:?} was found"),
+            Self::AmbiguousRoom(name) => {
+                write!(f, "there is more than one room to choose from: {name}")
             }
-            Self::NoSessions(_) => f.write_str("no session was found"),
+            Self::NoRooms(_) => f.write_str("no room was found"),
             Self::DaemonTimeout => f.write_str("the murmur daemon took too long to answer"),
             Self::UnexpectedReply => f.write_str("the murmur daemon gave an unexpected answer"),
             Self::Requirements => f.write_str("this machine is not ready for murmur"),
@@ -241,7 +241,7 @@ impl Diagnostic for CliError {
             Self::PinAlreadySet => "pin.already_set",
             Self::PinNotSet => "pin.not_set",
             Self::PinNeedsTerminal => "pin.needs_terminal",
-            Self::PasswordNeedsTerminal => "session.password_needs_terminal",
+            Self::PasswordNeedsTerminal => "room.password_needs_terminal",
             Self::NothingToSend => "message.empty",
             Self::UnnamedAgent => "agent.unnamed",
             Self::File { .. } => "file.unusable",
@@ -253,10 +253,10 @@ impl Diagnostic for CliError {
             Self::UnknownCode(_) => "explain.unknown",
             Self::UnknownTopic(_) => "docs.unknown",
             Self::Invitation => "invite.invalid",
-            Self::AlreadyJoined(_) => "session.already_joined",
-            Self::UnknownSession { .. } => "session.not_found",
-            Self::AmbiguousSession(_) => "session.ambiguous",
-            Self::NoSessions(_) => "session.none_found",
+            Self::AlreadyJoined(_) => "room.already_joined",
+            Self::UnknownRoom { .. } => "room.not_found",
+            Self::AmbiguousRoom(_) => "room.ambiguous",
+            Self::NoRooms(_) => "room.none_found",
             Self::DaemonTimeout => "daemon.timeout",
             Self::UnexpectedReply => "daemon.unexpected_reply",
             Self::Requirements => "setup.requirements",
@@ -290,7 +290,7 @@ impl Diagnostic for CliError {
             | Self::InstallFailed(detail)
             | Self::ServerUnreachable { detail, .. }
             | Self::Output(detail) => return detail.clone(),
-            Self::UnknownSession { why, .. } | Self::NoSessions(why) => return why.clone(),
+            Self::UnknownRoom { why, .. } | Self::NoRooms(why) => return why.clone(),
             Self::FirewallFailed => "macOS did not accept it, or the password was not given",
             Self::Usage { .. } => "the command line was not understood",
             Self::NeedsInput { .. } => {
@@ -301,7 +301,7 @@ impl Diagnostic for CliError {
             Self::PasswordMismatch => "the second entry did not repeat the first",
             Self::PasswordMissing => "the entry was empty",
             Self::PinMismatch => "the second entry did not repeat the first",
-            Self::PinAlreadySet => "one PIN protects all machines in the session",
+            Self::PinAlreadySet => "one PIN protects all machines in the room",
             Self::PinNotSet => "nobody has set one, so your actions are not protected by it",
             Self::PinNeedsTerminal => {
                 "a PIN given by a script, by an agent or in a file would protect nothing"
@@ -320,8 +320,8 @@ impl Diagnostic for CliError {
             Self::UnknownCode(_) => "codes look like tailnet.shields_up",
             Self::UnknownTopic(_) => "no page has that name or mentions that word",
             Self::Invitation => "it begins with murmur- and is easily cut off or mistyped",
-            Self::AlreadyJoined(_) => "setup prepares a machine for its first session only",
-            Self::AmbiguousSession(_) => "the choice must be clear before a password is sent",
+            Self::AlreadyJoined(_) => "setup prepares a machine for its first room only",
+            Self::AmbiguousRoom(_) => "the choice must be clear before a password is sent",
             Self::Requirements => "something it cannot work without is missing",
             Self::DaemonTimeout => "it is busy or stuck",
             Self::UnexpectedReply => "the daemon may be an older or newer version",
@@ -346,7 +346,7 @@ impl Diagnostic for CliError {
             Self::Declined => "run it again and answer yes, or add --yes",
             Self::Interrupted => "run the command again; it is safe to repeat",
             Self::PasswordMismatch => "run the command again and type the same password twice",
-            Self::PasswordMissing => "enter the session password, or pipe it to --password-stdin",
+            Self::PasswordMissing => "enter the room password, or pipe it to --password-stdin",
             Self::PinMismatch => "run the command again and type the same PIN twice",
             Self::PinAlreadySet => "run `murmur pin change`",
             Self::PinNotSet => "run `murmur pin set`",
@@ -365,13 +365,13 @@ impl Diagnostic for CliError {
             Self::UnknownTopic(_) => "run `murmur docs` to list the pages",
             Self::Invitation => "copy all of it again, from `murmur-` to its end",
             Self::AlreadyJoined(_) => {
-                "run `murmur session new <name>` or `murmur join <name>` to be in both"
+                "run `murmur room new <name>` or `murmur join <name>` to be in both"
             }
-            Self::UnknownSession { .. } | Self::NoSessions(_) => {
+            Self::UnknownRoom { .. } | Self::NoRooms(_) => {
                 "run `murmur doctor` on both machines, or name one with \
                  --through <address>"
             }
-            Self::AmbiguousSession(_) => "name one, or add --through <machine>",
+            Self::AmbiguousRoom(_) => "name one, or add --through <machine>",
             Self::Requirements => "follow the instructions above, then run `murmur setup` again",
             Self::DaemonTimeout => "try again, then run `murmur service restart`",
             Self::UnexpectedReply => "run `murmur service restart`",

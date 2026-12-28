@@ -22,7 +22,7 @@ const BOTTOM: f32 = 56.0;
 pub fn show(app: &mut App, ui: &mut Ui, narrow: bool) {
     if !narrow {
         kit::indented(ui, kit::PADDING, |ui| {
-            let several = app.sessions().len() > 1;
+            let several = app.rooms().len() > 1;
             ui.spacing_mut().item_spacing.y = if several { 4.0 } else { 0.0 };
             views::places::title(app, ui);
             connection(app, ui);

@@ -18,7 +18,7 @@ function addDone(text) {
 function addProblem(title, failure, time) {
   const text = (problem) => [problem.title, problem.code, problem.message, problem.why].join('\n');
   const { code, message, why, fix } = failure;
-  const problem = { title, code, message, why, fix, at: time || 0, session: here.id };
+  const problem = { title, code, message, why, fix, at: time || 0, room: here.id };
   const known = notices.problems.find((other) => text(other) === text(problem));
   // Every status repeats the ones that the server remembers.
   if (known && time && known.at >= time) return;
@@ -29,8 +29,8 @@ function addProblem(title, failure, time) {
 
 function dismissProblem() {
   const [first] = notices.problems.splice(0, 1);
-  if (first && first.at > seenUntil(first.session)) {
-    prefs.seen[first.session || ''] = first.at;
+  if (first && first.at > seenUntil(first.room)) {
+    prefs.seen[first.room || ''] = first.at;
     savePrefs();
   }
   draw();
@@ -47,7 +47,7 @@ function failedText(action) {
     case 'sending': return 'The way of sending is unchanged';
     case 'popups': return 'The notifications are unchanged';
     case 'restart': return `${action.agent} was not restarted`;
-    case 'orchestrator': return `${action.agent} did not become the orchestrator`;
+    case 'lead': return `${action.agent} did not become the lead`;
     case 'policy': return `The policy of ${action.change.whose} was not changed`;
     case 'dismiss': return `${action.change.agent} was not removed`;
     case 'rename': return `${action.from} was not renamed`;
@@ -64,7 +64,7 @@ function failedText(action) {
     case 'limits': return 'The storage limits are unchanged';
     case 'invite': return 'No invitation was created';
     case 'uninvite': return `The invitation for ${invited(action.human)} still works`;
-    case 'accept': return `${thisMachine()} did not join the session`;
+    case 'accept': return `${thisMachine()} did not join the room`;
     case 'name': return 'Your name is unchanged';
     case 'exclude': return `${action.human} was not removed`;
     case 'unlock': return 'The page stays locked';
@@ -85,12 +85,12 @@ function doneText(action, reply) {
     case 'sending': return `Faster sending is ${action.body.fast ? 'on' : 'off'}`;
     case 'popups': return `Notifications: ${action.body.popups}`;
     case 'restart': return `Restarting ${action.agent}`;
-    case 'orchestrator': return `${action.agent} is the orchestrator now`;
+    case 'lead': return `${action.agent} is the lead now`;
     case 'policy': {
       const word = change.policy ? look('policy', change.policy).word : 'inherited';
       return `Policy of ${change.whose}: ${word.toLowerCase()}`;
     }
-    case 'dismiss': return `Removed ${change.agent} from the session`;
+    case 'dismiss': return `Removed ${change.agent} from the room`;
     case 'rename': return `Renamed ${action.from} to ${action.to}`;
     case 'team': return action.member
       ? `Added ${action.agent} to @${action.team}`
@@ -100,15 +100,15 @@ function doneText(action, reply) {
     case 'forget': return 'Gave up the interrupted paste';
     case 'page': return `The web page is ${action.on ? 'on' : 'off'}`;
     case 'revoke': return `Removed the device ${action.phone}`;
-    case 'remove': return `Removed ${action.machine} from the session`;
+    case 'remove': return `Removed ${action.machine} from the room`;
     case 'net': return netDone(action.net);
     case 'space':
     case 'limits': return 'Storage limits changed';
     case 'invite': return `Invited ${invited(action.human)}`;
     case 'uninvite': return `The invitation for ${invited(action.human)} does not work any more`;
-    case 'accept': return `${thisMachine()} is in the session ${reply.name} now`;
-    case 'name': return `The others in this session see you as ${action.name} now`;
-    case 'exclude': return `Removed ${action.human} from the session`;
+    case 'accept': return `${thisMachine()} is in the room ${reply.name} now`;
+    case 'name': return `The others in this room see you as ${action.name} now`;
+    case 'exclude': return `Removed ${action.human} from the room`;
     case 'unlock': return 'Unlocked';
     default: return PIN_DONE[action.pin];
   }

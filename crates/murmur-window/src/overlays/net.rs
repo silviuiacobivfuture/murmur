@@ -1,4 +1,4 @@
-//! Changes a trusted net. Each change needs the session password, which is held
+//! Changes a trusted net. Each change needs the room password, which is held
 //! only while this is open.
 
 use eframe::egui::{Key, Ui};
@@ -66,24 +66,24 @@ impl NetEdit {
             Edit::Add(tailnet) => (
                 "Trust this net".into(),
                 format!(
-                    "This machine is on {tailnet}. The session can move to it once it is trusted."
+                    "This machine is on {tailnet}. The room can move to it once it is trusted."
                 ),
                 "Trust",
             ),
             Edit::Rename(net) => (format!("Rename the net {net}"), String::new(), "Rename"),
             Edit::Remove(net) => (
                 format!("Stop trusting {net}?"),
-                "The session can then not move there, and murmur forgets which machines may work \
+                "The room can then not move there, and murmur forgets which machines may work \
                  on it. The login in Tailscale stays."
                     .into(),
                 "Stop trusting",
             ),
             Edit::Move(net) => (
-                format!("Move the session to {net}?"),
+                format!("Move the room to {net}?"),
                 "Every machine then has to switch to that net itself. Machines on other nets \
                  cannot reach each other."
                     .into(),
-                "Move session",
+                "Move room",
             ),
             Edit::Use(net) => (
                 format!("Switch this machine to {net}?"),
@@ -103,7 +103,7 @@ impl NetEdit {
             ),
             Edit::Allow { net, machine, .. } => (
                 format!("Take {machine} off {net}?"),
-                "While the session is on that net, no machine connects to it.".into(),
+                "While the room is on that net, no machine connects to it.".into(),
                 "Take off",
             ),
         }
@@ -148,7 +148,7 @@ impl NetEdit {
             let field = Field::new("net name", "Name, such as home").show(ui, &mut self.name);
             focus_once(&mut self.focused, &field);
         }
-        let field = Field::new(("pin", "session"), "Session password").secret();
+        let field = Field::new(("pin", "room"), "Room password").secret();
         let field = field.show(ui, &mut self.password);
         focus_once(&mut self.focused, &field);
         if let Some(failure) = &self.failure {
@@ -158,7 +158,7 @@ impl NetEdit {
         let missing = match &change {
             _ if self.waiting => Some("Working on it"),
             Err(reason) => Some(reason.as_str()),
-            Ok(_) if self.password.is_empty() => Some("Enter the session password first"),
+            Ok(_) if self.password.is_empty() => Some("Enter the room password first"),
             Ok(_) => None,
         };
         if self.waiting {

@@ -1,4 +1,4 @@
-//! The trusted nets, and the one a session belongs to.
+//! The trusted nets, and the one a room belongs to.
 #![allow(clippy::unwrap_used, clippy::panic)]
 
 mod common;
@@ -28,26 +28,26 @@ fn on(engine: &Engine, net: &str) -> Vec<String> {
 }
 
 #[test]
-fn a_session_without_a_net_connects_as_before() {
+fn a_room_without_a_net_connects_as_before() {
     let (a, b) = pair();
-    assert_eq!((a.engine.nets(), a.engine.session_net()), (vec![], None));
+    assert_eq!((a.engine.nets(), a.engine.room_net()), (vec![], None));
     assert!(a.engine.may_connect(b.engine.id()));
 }
 
 #[test]
-fn a_session_moves_with_all_its_machines() {
+fn a_room_moves_with_all_its_machines() {
     let (mut a, mut b) = pair();
     let (home, work) = (name("home"), name("work"));
     a.engine.name_net(net("home"), home.clone(), 1_000).unwrap();
-    a.engine.move_session(&home, 1_000).unwrap();
+    a.engine.move_room(&home, 1_000).unwrap();
     b.engine.name_net(net("work"), work.clone(), 1_000).unwrap();
     assert_eq!(on(&b.engine, "work"), ["beta"], "only where it was added");
     sync(&mut a.engine, &mut b.engine);
-    b.engine.move_session(&work, 1_000).unwrap();
+    b.engine.move_room(&work, 1_000).unwrap();
     sync(&mut a.engine, &mut b.engine);
     let (a, b) = (a.restart(), b.restart());
     for engine in [&a.engine, &b.engine] {
-        assert_eq!(engine.session_net(), Some(&net("work")));
+        assert_eq!(engine.room_net(), Some(&net("work")));
         assert_eq!(on(engine, "work"), ["alpha", "beta"]);
         assert_eq!(on(engine, "home"), ["alpha", "beta"]);
     }
@@ -61,10 +61,10 @@ fn a_machine_taken_off_a_net_stays_off_it() {
         let id = net(net_name.as_str());
         a.engine.name_net(id, net_name.clone(), 1_000).unwrap();
     }
-    a.engine.move_session(&home, 1_000).unwrap();
+    a.engine.move_room(&home, 1_000).unwrap();
     a.engine.allow_on_net(&work, &beta, true, 1_000).unwrap();
     a.engine.allow_on_net(&work, &beta, false, 1_000).unwrap();
-    a.engine.move_session(&work, 1_000).unwrap();
+    a.engine.move_room(&work, 1_000).unwrap();
     sync(&mut a.engine, &mut b.engine);
     for engine in [&a.engine, &b.engine] {
         assert_eq!(on(engine, "work"), ["alpha"]);
@@ -78,17 +78,17 @@ fn a_machine_taken_off_a_net_stays_off_it() {
 }
 
 #[test]
-fn changes_that_would_cut_the_session_off_are_refused() {
+fn changes_that_would_cut_the_room_off_are_refused() {
     let (mut a, _b) = pair();
     let (home, work) = (name("home"), name("work"));
     a.engine.name_net(net("home"), home.clone(), 1_000).unwrap();
-    a.engine.move_session(&home, 1_000).unwrap();
+    a.engine.move_room(&home, 1_000).unwrap();
     let in_use = Err(EngineError::NetInUse(home.clone()));
     assert_eq!(a.engine.forget_net(&home, 1_000), in_use);
     let own = a.engine.allow_on_net(&home, &name("alpha"), false, 1_000);
     assert_eq!(own, in_use);
     let unknown = Err(EngineError::UnknownNet(work.clone()));
-    assert_eq!(a.engine.move_session(&work, 1_000), unknown);
+    assert_eq!(a.engine.move_room(&work, 1_000), unknown);
     let taken = a.engine.name_net(net("other"), home.clone(), 1_000);
     assert_eq!(taken, Err(EngineError::NetNameTaken(home)));
     // A new name keeps everything else.
@@ -102,11 +102,11 @@ fn changes_that_would_cut_the_session_off_are_refused() {
 }
 
 #[test]
-fn a_new_machine_is_registered_for_the_sessions_net() {
+fn a_new_machine_is_registered_for_the_rooms_net() {
     let (mut a, _b) = pair();
     let home = name("home");
     a.engine.name_net(net("home"), home.clone(), 1_000).unwrap();
-    a.engine.move_session(&home, 1_000).unwrap();
+    a.engine.move_room(&home, 1_000).unwrap();
     let new = key(9).id();
     a.engine.admit(new, name("gamma"), 1_000).unwrap();
     assert_eq!(on(&a.engine, "home"), ["alpha", "beta", "gamma"]);

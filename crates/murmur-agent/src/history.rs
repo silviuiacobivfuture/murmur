@@ -1,4 +1,4 @@
-//! Pages of the session's history, without what an agent may not read.
+//! Pages of the room's history, without what an agent may not read.
 
 use murmur_core::{Address, MachineId};
 use murmur_proto::{Event, Item, Message, Sender, Status};
@@ -77,11 +77,11 @@ fn entry(item: &Item, max: usize, me: &Identity) -> String {
         Event::Order { .. } => return String::new(),
         // Between the Human, their machines, and Claude Code itself.
         Event::Main { .. }
-        | Event::SessionHome { .. }
+        | Event::LeadPlace { .. }
         | Event::RoleAsked { .. }
         | Event::RoleAnswered { .. }
         | Event::RoleClosed { .. }
-        | Event::OrchestratorWait { .. }
+        | Event::LeadWait { .. }
         | Event::Phone { .. }
         | Event::PhonePass { .. }
         | Event::Dialog(_)
@@ -102,21 +102,21 @@ fn entry(item: &Item, max: usize, me: &Identity) -> String {
         }
         // Which networks there are is not the agents' concern. If this machine
         // is on the wrong one, the status says so.
-        Event::NetNamed { .. } | Event::NetAllowed { .. } | Event::SessionMoved { .. } => {
+        Event::NetNamed { .. } | Event::NetAllowed { .. } | Event::RoomMoved { .. } => {
             return String::new();
         }
-        Event::Orchestrator { machine: id, agent } => {
-            format!("{agent}@{} became the orchestrator", machine(*id))
+        Event::Lead { machine: id, agent } => {
+            format!("{agent}@{} became the lead", machine(*id))
         }
-        Event::MachineJoined { name, .. } => format!("{name} joined the session"),
+        Event::MachineJoined { name, .. } => format!("{name} joined the room"),
         Event::MachineRemoved { machine: id, .. } => {
             format!("{} left or was removed", machine(*id))
         }
         Event::MachineOf { machine: id, .. } => {
             format!("{} belongs to an invited Human", machine(*id))
         }
-        Event::HumanNamed { human: None, name } => format!("the session belongs to {name}"),
-        Event::HumanNamed { name, .. } => format!("{name} is invited to the session"),
+        Event::HumanNamed { human: None, name } => format!("the room belongs to {name}"),
+        Event::HumanNamed { name, .. } => format!("{name} is invited to the room"),
         Event::MachineRenamed { machine: id, name } => {
             format!("the machine {} is now called {name}", machine(*id))
         }
@@ -136,7 +136,7 @@ fn entry(item: &Item, max: usize, me: &Identity) -> String {
             None => format!("the receive policy of {} changed", machine(*id)),
         },
         Event::AgentDismissed { machine: id, agent } => {
-            format!("{agent}@{} was removed from the session", machine(*id))
+            format!("{agent}@{} was removed from the room", machine(*id))
         }
     };
     format!("{sent}, from {}: {change}\n", item.machine)

@@ -10,13 +10,13 @@ use quinn::{RecvStream, SendStream};
 
 use super::{
     Machine,
-    raw::{Raw, hear, key, now, say, session},
+    raw::{Raw, hear, key, now, room, say},
 };
 
 pub struct Liar {
     _raw: Raw,
     key: MachineKey,
-    session: [u8; 16],
+    room: [u8; 16],
     send: SendStream,
     /// Reads what comes, so that the other side never waits.
     _reader: tokio::task::JoinHandle<()>,
@@ -48,7 +48,7 @@ impl Liar {
         say(&mut send, &hello).await;
         Self {
             sequence: versions.seen(key.id()),
-            session: session(machine),
+            room: room(machine),
             key,
             send,
             _reader: tokio::spawn(read_all(receive)),
@@ -75,7 +75,7 @@ impl Liar {
         self.claim_as(now(), event, false).await
     }
 
-    /// Writes an entry that shapes the session, as signed at some time.
+    /// Writes an entry that shapes the room, as signed at some time.
     pub async fn claim_at(&mut self, millis: u64, event: Event) -> EntryId {
         self.claim_as(millis, event, true).await
     }
@@ -92,7 +92,7 @@ impl Liar {
             signature: [0; 64],
             body,
         };
-        let signed = signing_bytes(&self.session, &entry);
+        let signed = signing_bytes(&self.room, &entry);
         entry.signature = self.key.sign(&signed).unwrap();
         say(&mut self.send, &PeerMessage::Entries(vec![entry.into()])).await;
         EntryId {

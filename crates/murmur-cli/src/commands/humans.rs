@@ -1,9 +1,9 @@
-//! `murmur invite`, `accept` and `humans`: other people in a session.
+//! `murmur invite`, `accept` and `humans`: other people in a room.
 
 use murmur_core::Label;
 use murmur_proto::{HumanInfo, Invitation, Reply, Request, Secret, Status};
 
-use super::{NO_SESSION, Outcome, finish, session, welcome};
+use super::{NO_ROOM, Outcome, finish, room, welcome};
 use crate::{
     CliError, Env,
     args::{self, Humans},
@@ -14,29 +14,29 @@ use crate::{
     text::count,
 };
 
-/// What it means to share a session. Holds in both directions.
+/// What it means to share a room. Holds in both directions.
 const SEEN: [&str; 2] = [
-    "The names of all Humans, machines, agents and teams in this session, and what each agent \
+    "The names of all Humans, machines, agents and teams in this room, and what each agent \
      is working on at the moment.",
     "Messages and files between their agents and yours. These wait for your approval, unless \
      you chose otherwise for an agent.",
 ];
 const PRIVATE: [&str; 3] = [
     "What you copy and paste, and conversations that they take no part in.",
-    "Your other sessions, your PIN and the session password.",
+    "Your other rooms, your PIN and the room password.",
     "Approvals, settings, restarts and updates of your own machines and agents. Only you decide \
      about those.",
 ];
 
 const OWN_MACHINE: &str = "\nThis invitation makes this machine one of the person who made it. \
-                           They can then read its messages in that session, and approve for \
+                           They can then read its messages in that room, and approve for \
                            its agents. Go on only if you made it yourself, on another machine \
                            of yours.";
 
 fn show_trust(env: &mut Env) {
     let look = env.err_look();
     let mut text = String::from(
-        "\nShare a session only with people you trust, such as colleagues in your office. \
+        "\nShare a room only with people you trust, such as colleagues in your office. \
          Messages from their agents can influence what yours do.\n\n",
     );
     let mut list = |title: &str, lines: &[&str]| {
@@ -54,8 +54,8 @@ fn show_trust(env: &mut Env) {
 pub async fn invite(env: &mut Env, args: args::Invite) -> Outcome {
     let mut daemon = Daemon::connect(env).await?;
     let status = daemon.status().await?;
-    let Some(session) = &status.session else {
-        env.print(NO_SESSION)?;
+    let Some(room) = &status.room else {
+        env.print(NO_ROOM)?;
         return Ok(exit::FAILED);
     };
     let human = args.human.map(|name| name.parse::<Label>()).transpose()?;
@@ -78,10 +78,10 @@ pub async fn invite(env: &mut Env, args: args::Invite) -> Outcome {
         if !args.yes.yes {
             show_trust(env);
         }
-        let question = format!("Invite {human} to session {session}?");
+        let question = format!("Invite {human} to room {room}?");
         env.confirm(&question, args.yes.yes)?;
         if owner.is_none() && own.is_some_and(|own| own.name.is_none()) {
-            owner = Some(session::ask_name(
+            owner = Some(room::ask_name(
                 env,
                 &format!("What should {human} call you?"),
                 None,
@@ -115,7 +115,7 @@ pub async fn invite(env: &mut Env, args: args::Invite) -> Outcome {
          murmur and run `murmur accept`. It asks for this code.",
     );
     env.note(&format!(
-        "\nThen, in each Claude session there that should work here, type `/murmur in {session}`. \
+        "\nThen, in each Claude session there that should work here, type `/murmur in {room}`. \
          Those agents appear in `murmur agents`, and the owner can put them into a team with \
          `murmur teams add <team> <agent@machine>`."
     ));
@@ -138,10 +138,10 @@ pub async fn accept(env: &mut Env, args: args::Accept) -> Outcome {
         if !args.yes.yes {
             show_trust(env);
         }
-        "Join this session?"
+        "Join this room?"
     };
     env.confirm(question, args.yes.yes)?;
-    let machine = session::choose_machine(env, args.machine.as_deref(), &[]).await?;
+    let machine = room::choose_machine(env, args.machine.as_deref(), &[]).await?;
     env.note("Joining...");
     let request = Request::AcceptInvitation {
         code: Secret(code),
@@ -165,16 +165,16 @@ pub async fn run(env: &mut Env, command: Option<Humans>) -> Outcome {
                 }))?;
                 return Ok(exit::OK);
             }
-            let text = match status.session {
+            let text = match status.room {
                 Some(_) => view(&env.look(), &status),
-                None => NO_SESSION.into(),
+                None => NO_ROOM.into(),
             };
             env.print(&text)?;
             Ok(exit::OK)
         }
         Humans::Name { name } => {
             let name: Label = name.parse()?;
-            let done = format!("The others in this session see you as {name} now.");
+            let done = format!("The others in this room see you as {name} now.");
             let reply = daemon.perform(env, &Request::NameHuman { name }).await?;
             finish(env, &reply, &done)
         }
@@ -182,11 +182,11 @@ pub async fn run(env: &mut Env, command: Option<Humans>) -> Outcome {
             let human: Label = human.parse()?;
             if !yes.yes {
                 env.note(&format!(
-                    "All machines of {human} leave the session. They keep what they already \
+                    "All machines of {human} leave the room. They keep what they already \
                      received, and need a new invitation to come back."
                 ));
             }
-            env.confirm(&format!("Remove {human} from the session?"), yes.yes)?;
+            env.confirm(&format!("Remove {human} from the room?"), yes.yes)?;
             let done = format!("Removed {human}.");
             let request = Request::RemoveHuman { human };
             let reply = daemon.perform(env, &request).await?;

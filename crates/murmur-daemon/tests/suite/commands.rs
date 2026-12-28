@@ -1,5 +1,5 @@
-//! The real command line against whole daemons: moving roles, and starting an
-//! orchestrator.
+//! The real command line against whole daemons: moving roles, and starting a
+//! lead.
 
 use std::{
     collections::VecDeque,
@@ -139,9 +139,9 @@ async fn both_machines_accept_in_a_terminal() {
     let said = done(&a, NOBODY, "main").await;
     assert!(said.contains("Main machine  beta"), "{said}");
 
-    done(&a, NOBODY, "session home gamma").await;
-    let request = id(&c, Role::Home).await;
-    shown(&a, Role::Home).await;
+    done(&a, NOBODY, "lead --on gamma").await;
+    let request = id(&c, Role::Lead).await;
+    shown(&a, Role::Lead).await;
     for machine in [&a, &c] {
         done(machine, YES, &format!("requests accept {request}")).await;
     }
@@ -227,17 +227,17 @@ async fn for_a_main_machine_that_is_gone_only_the_page_counts() {
 
 #[cfg(unix)]
 #[tokio::test(flavor = "multi_thread")]
-async fn an_orchestrator_is_started_and_waited_for() {
+async fn a_lead_is_started_and_waited_for() {
     use crate::common::claude::{NEW, PIN, is_starting, leaderless, report, role_facts};
     use murmur_proto::Leading;
 
     let (a, b, claude) = leaderless().await;
     let human = By::Human(&[], &[PIN]);
-    done(&a, human, "agents orchestrator --wait").await;
+    done(&a, human, "lead --wait").await;
     let waits = |s: &Status| matches!(s.roles.leading, Leading::Waiting { .. });
     b.until("the Human waits", waits).await;
 
-    let start = "agents orchestrator --start beta";
+    let start = "lead --start beta";
     refused(&a, By::Agent, start, "control.locked").await;
     refused(&b, By::Agent, "agents allow-start on", "cli.by_hand").await;
     done(&b, human, "agents allow-start off").await;

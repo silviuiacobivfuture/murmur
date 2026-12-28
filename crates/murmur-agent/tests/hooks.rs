@@ -136,7 +136,7 @@ async fn prompts_report_the_turn_and_bring_messages() {
     let turn = (
         true,
         true,
-        "Working in its own session".to_owned(),
+        "Working in its own Claude session".to_owned(),
         Some("Login".to_owned()),
     );
     assert_eq!(fake.turns(), [turn]);
@@ -331,7 +331,7 @@ async fn the_skill_enables_with_the_title_and_disables() {
     assert!(output.stdout.starts_with("Disabled."));
     let output = run_skill("status", &fake.context).await;
     assert!(
-        output.stdout.contains("not in the murmur session"),
+        output.stdout.contains("not in the murmur room"),
         "{}",
         output.stdout
     );

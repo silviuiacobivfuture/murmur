@@ -1,4 +1,4 @@
-//! Who belongs to the session. Every machine derives the same answer from the
+//! Who belongs to the room. Every machine derives the same answer from the
 //! same log entries, whatever order they arrive in.
 //!
 //! - A machine is admitted by an entry of a machine that was admitted before,
@@ -10,7 +10,7 @@
 //!   first, since a removed machine could lie about it. Both count. The same
 //!   goes for one that was removed by a machine the other one admitted.
 //!
-//! - A machine belongs to the session's owner, or to a Human who was invited.
+//! - A machine belongs to the room's owner, or to a Human who was invited.
 //!   One that an invited Human's machine admits belongs to that Human too.
 //!   `humans` explains how that is found out.
 //! - A machine of an invited Human can only remove machines of the same Human.
@@ -183,7 +183,7 @@ impl Members {
         self.joined.contains_key(&machine) && !self.is_removed(machine)
     }
 
-    /// Who a machine belongs to. `None` is the owner of the session. One that
+    /// Who a machine belongs to. `None` is the owner of the room. One that
     /// is not known counts as nobody's.
     pub(crate) fn human(&self, machine: MachineId) -> Option<Option<HumanId>> {
         match self.joined.get(&machine) {
@@ -205,7 +205,7 @@ impl Members {
         one == other || human.is_some() && human == self.human(other)
     }
 
-    /// Whether the session has machines of invited Humans, now or before.
+    /// Whether the room has machines of invited Humans, now or before.
     pub(crate) fn has_guests(&self) -> bool {
         self.joined.values().any(Option::is_some)
     }

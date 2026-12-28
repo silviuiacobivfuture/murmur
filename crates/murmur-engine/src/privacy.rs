@@ -1,5 +1,5 @@
 //! What the machines of one Human may know of what another one does in the same
-//! session.
+//! room.
 //!
 //! A machine asks for everything that it lacks, and the log has no gaps. In place
 //! of an entry that is not for it, it gets one that says only that there is one:
@@ -101,16 +101,16 @@ impl Engine {
             | Event::Order { machine, .. }
             | Event::NetAllowed { machine, .. } => shown_if(same(machine)),
             // The other nets are nobody else's business.
-            Event::NetNamed { net, .. } => shown_if(self.session_net() == Some(&net)),
+            Event::NetNamed { net, .. } => shown_if(self.room_net() == Some(&net)),
             Event::ClipText(_)
             | Event::ClipFiles(_)
             | Event::Question(_)
             | Event::Main { .. }
-            | Event::SessionHome { .. }
+            | Event::LeadPlace { .. }
             | Event::RoleAsked { .. }
             | Event::RoleAnswered { .. }
             | Event::RoleClosed { .. }
-            | Event::OrchestratorWait { .. }
+            | Event::LeadWait { .. }
             | Event::Phone { .. }
             | Event::PhonePass { .. }
             | Event::Dialog(_)
@@ -122,8 +122,8 @@ impl Engine {
             | Event::MachineOf { .. }
             | Event::HumanNamed { .. }
             | Event::TeamChanged { .. }
-            | Event::Orchestrator { .. }
-            | Event::SessionMoved { .. } => Sight::Shown,
+            | Event::Lead { .. }
+            | Event::RoomMoved { .. } => Sight::Shown,
         }
     }
 

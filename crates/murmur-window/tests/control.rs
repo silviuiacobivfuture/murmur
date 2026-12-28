@@ -178,10 +178,10 @@ fn removing_an_agent_asks_first() {
     let mut stage = Stage::new(Some(data::busy()), SIZE);
     stage.ctrl(Key::Num5);
     let is_dismiss = |request: &Request| matches!(request, Request::DismissAgent { .. });
-    stage.click("Remove api-refactor@desk from the session");
+    stage.click("Remove api-refactor@desk from the room");
     stage.key(Key::Enter);
     assert_eq!(count(&stage, is_dismiss), 0, "Enter means cancel");
-    stage.click("Remove api-refactor@desk from the session");
+    stage.click("Remove api-refactor@desk from the room");
     stage.click("Remove agent");
     assert_eq!(count(&stage, is_dismiss), 1);
 }
@@ -282,15 +282,15 @@ fn a_decision_can_carry_a_note() {
 }
 
 #[test]
-fn the_orchestrator_is_shown_and_can_be_changed() {
+fn the_lead_is_shown_and_can_be_changed() {
     let mut state = data::busy();
-    state.status.orchestrator = Some("api-refactor@desk".parse().unwrap());
+    state.status.lead = Some("api-refactor@desk".parse().unwrap());
     let mut stage = Stage::new(Some(state), SIZE);
     stage.ctrl(Key::Num2);
-    assert!(stage.shows("Orchestrator"));
+    assert!(stage.shows("Lead"));
     stage.ctrl(Key::Num5);
-    stage.click("Make reviewer@desk the orchestrator");
-    let is_change = |request: &Request| matches!(request, Request::SetOrchestrator { agent } if agent.to_string() == "reviewer@desk");
+    stage.click("Make reviewer@desk the lead");
+    let is_change = |request: &Request| matches!(request, Request::SetLead { agent } if agent.to_string() == "reviewer@desk");
     assert_eq!(count(&stage, is_change), 1);
 }
 

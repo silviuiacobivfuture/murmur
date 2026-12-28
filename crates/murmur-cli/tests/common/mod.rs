@@ -138,7 +138,7 @@ impl World {
             can_draw: false,
             width: None,
             json: false,
-            session: None,
+            room: None,
             folder: path.to_owned(),
             hostname: "Desk.local".into(),
             inside_claude: false,
@@ -238,7 +238,7 @@ impl World {
         let reads = |r: &&Request| {
             !matches!(
                 r,
-                Request::Status | Request::History { .. } | Request::FindSessions
+                Request::Status | Request::History { .. } | Request::FindRooms
             )
         };
         requests.iter().filter(reads).cloned().collect()

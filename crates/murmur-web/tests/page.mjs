@@ -38,6 +38,9 @@ const listed = [...fs.readFileSync('src/assets.rs', 'utf8').matchAll(/"\.\.\/(pa
 assert.equal(listed.pop(), 'page/start.js');
 vm.runInContext(listed.map((path) => fs.readFileSync(path, 'utf8')).join('\n'), context);
 const run = (code) => vm.runInContext(code, context);
+// The files share one scope, where the later of two with one name would win.
+const functions = listed.flatMap((path) => [...fs.readFileSync(path, 'utf8').matchAll(/^(?:async )?function (\w+)/gm)].map(([, name]) => name));
+assert.deepEqual(functions.filter((name, index) => functions.indexOf(name) !== index), []);
 const textOf = (code) => run(`h('div', null, ${code})`).text;
 
 // The colours are the same as the window's.
@@ -67,6 +70,16 @@ assert.equal(run('viewWidth()'), 390 - 24);
 context.innerWidth = 1920;
 assert.equal(run('viewWidth()'), 1360);
 context.innerWidth = 1280;
+
+// The server uses the names from before 0.4.0, and the page the new ones.
+const read = (value) => JSON.parse(run(`JSON.stringify(JSON.parse(${JSON.stringify(JSON.stringify(value))}, inNewWords))`));
+assert.deepEqual(read({
+  session: 'office', sessions: [{ id: 'a' }], orchestrator: { agent: 'docs' }, problems: [{ code: 'session.none' }], other: { session_name: 'b', claude_session: 'c', text: 'session.none' },
+}), {
+  room: 'office', rooms: [{ id: 'a' }], lead: { agent: 'docs' }, problems: [{ code: 'room.none' }], other: { room_name: 'b', claude_session: 'c', text: 'session.none' },
+});
+assert.deepEqual(['session.unknown', 'main.not_in_session', 'orchestrator.away', 'page.off'].map((code) => read({ code }).code),
+  ['room.unknown', 'main.not_in_room', 'lead.away', 'page.off']);
 
 const show = (machines, teams) => {
   context.given = { machines, teams };
@@ -144,7 +157,7 @@ run("own.facts.policy = { policy: 'ask', source: 'default' }");
 assert.equal(run('machinePolicy(own)'), null);
 
 // The page opens again where it was left. A new tab starts at Home, with the same
-// session and a way to go on.
+// room and a way to go on.
 const storage = () => {
   const kept = new Map();
   return {
@@ -152,7 +165,7 @@ const storage = () => {
   };
 };
 Object.assign(context, { sessionStorage: storage(), localStorage: storage(), home: 'a'.repeat(32), office: 'b'.repeat(32) });
-run(`Object.assign(state, { view: 'Messages', status: { machines: [], teams: [], sessions: [{ id: home, is_shown: true }, { id: office }] } });
+run(`Object.assign(state, { view: 'Messages', status: { machines: [], teams: [], rooms: [{ id: home, is_shown: true }, { id: office }] } });
   here.id = home; talk.selected = 'docs@desk';
   here.elsewhere = new Map([[office, { ...newTalk(), selected: 'mail@lap' }], ['c'.repeat(32), { ...newTalk(), selected: 'old@gone' }]]);
   rememberPlace();`);
@@ -167,18 +180,18 @@ assert.equal(run('here.elsewhere.size'), 1);
 assert.equal(run('here.elsewhere.get(office).selected'), 'mail@lap');
 run('forgetPlace()');
 assert.equal(context.localStorage.kept.size, 0);
-context.localStorage.setItem('murmur-place', '{"view":"constructor","session":"../x","talks":{"y":1}}');
+context.localStorage.setItem('murmur-place', '{"view":"constructor","room":"../x","talks":{"y":1}}');
 startAgain();
 assert.deepEqual([run('state.view'), run('here.id'), run('here.elsewhere.size')], ['Home', null, 0]);
 
 // Agents of another Human: whose they are, and how they get here.
 const foreign = { ...machine('annpc', ['design']), is_foreign: true, human: 'ann' };
 show([machine('desk', ['docs']), foreign], []);
-run("state.status.session = 'office'; state.status.sessions = [{ id: home, is_shown: true, is_own: true }, { id: office }]");
+run("state.status.room = 'office'; state.status.rooms = [{ id: home, is_shown: true, is_own: true }, { id: office }]");
 assert.ok(textOf("teamView({ ...teamEdit(null), chosen: ['design@annpc'] })").includes('ann sees everything that is written to this team'));
 foreign.agents = [];
 const empty = textOf('teamView(teamEdit(null))');
 assert.ok(empty.includes('ann types /murmur in office in each Claude session'), empty);
 assert.ok(run('joiningHint(machines()[1])').includes('ann types /murmur in office'));
-run('state.status.sessions[0].is_own = false');
-assert.ok(textOf('teamView(teamEdit(null))').includes('The owner of this session decides about agents of others'));
+run('state.status.rooms[0].is_own = false');
+assert.ok(textOf('teamView(teamEdit(null))').includes('The owner of this room decides about agents of others'));

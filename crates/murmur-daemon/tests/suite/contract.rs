@@ -60,11 +60,11 @@ async fn only_the_human_may_do_what_matters() {
         Request::AnswerRole { id, allow: true },
         Request::CancelRole { id },
         Request::SetMainOrder { order: vec![] },
-        Request::StartOrchestrator {
+        Request::StartLead {
             machine: to,
             folder: None,
         },
-        Request::WaitForOrchestrator,
+        Request::WaitForLead,
         Request::AllowStart { allowed: true },
         answer(true),
         Request::Work(work()),

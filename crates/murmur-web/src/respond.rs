@@ -12,9 +12,15 @@ use hyper::{
     },
 };
 use murmur_client::ClientError;
+use murmur_proto::Codes;
 use serde::Serialize;
 
 use crate::{WebError, assets, squeeze::Whole};
+
+/// The page may be one from before 0.4.0 that is still open, so everything has
+/// the names that it knows. The present one turns them into the new ones
+/// (`net.js`).
+pub(crate) const PAGE_CODES: Codes = Codes::Old;
 
 pub(crate) type Body = UnsyncBoxBody<Bytes, io::Error>;
 pub(crate) type Response = hyper::Response<Body>;
@@ -92,7 +98,9 @@ pub(crate) fn done() -> Response {
 
 /// A failure in the same form the daemon uses.
 pub(crate) fn error(error: &WebError) -> Response {
-    let mut response = json(&error.failure()).unwrap_or_else(|_| done());
+    let mut failure = error.failure();
+    failure.use_codes(PAGE_CODES);
+    let mut response = json(&failure).unwrap_or_else(|_| done());
     *response.status_mut() = status(error);
     if let WebError::Throttled { retry_after_secs } = error {
         response

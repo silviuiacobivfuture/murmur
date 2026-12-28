@@ -34,14 +34,14 @@ function teamView(overlay) {
 
 // What it means for other Humans, and why agents of theirs are missing.
 function aboutOthers({ chosen }) {
-  if (guest()) return note('The owner of this session decides about agents of others, and about teams that have some.');
+  if (guest()) return note('The owner of this room decides about agents of others, and about teams that have some.');
   const ownersOf = (list) => [...new Set(list.map(otherOf).filter(Boolean))];
   const present = ownersOf(machines().filter((machine) => machine.agents.length));
   return h('div', { key: 'others' },
     ownersOf(chosen.map((agent) => agentAt(agent)).filter(Boolean).map(({ machine }) => machine)).map((human) =>
       note(`${human} sees everything that is written to this team, and approves what reaches their agents.`)),
     ownersOf(machines()).filter((human) => !present.includes(human)).map((human) =>
-      note(`No agent of ${human} is in this session yet. ${theyJoin(human)}`)));
+      note(`No agent of ${human} is in this room yet. ${theyJoin(human)}`)));
 }
 
 const teamChange = (team, agent, member) => ({
@@ -58,7 +58,7 @@ function candidates(overlay) {
   const team = overlay.team && teamOf(`@${overlay.team}`);
   const members = team ? team.members.map(at) : [];
   const ownerIn = (agent) => otherOf(agentAt(agent).machine);
-  // Only the owner of a session adds agents of others to a team.
+  // Only the owner of a room adds agents of others to a team.
   const isGuest = Boolean(guest());
   const agents = allAgents().filter((agent) =>
     !members.includes(agent) && !(isGuest && ownerIn(agent)) && contains(overlay.filter, agent, titleOf(agent)));

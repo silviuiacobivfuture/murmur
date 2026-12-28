@@ -49,10 +49,10 @@ murmur inbox
 murmur watch
 ```
 
-`history` shows messages and answers of the whole session. `inbox` shows what
+`history` shows messages and answers of the whole room. `inbox` shows what
 was sent to the agents on this machine.
 
-`watch` is the same as `murmur status --live`: it keeps the whole session on the screen.
+`watch` is the same as `murmur status --live`: it keeps the whole room on the screen.
 Enter opens what is marked. For a message that waits, `a` allows and `d` denies it, once
 you saw all of it. Without a terminal, it prints a line for everything that happens.
 

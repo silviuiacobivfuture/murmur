@@ -17,7 +17,7 @@ function areaView() {
 }
 
 function herdrView() {
-  if (!state.status || !state.status.session) {
+  if (!state.status || !state.status.room) {
     return h('div', { key: 'herdr', class: 'hd' }, state.status || state.connection === 'offline' ? null : sidebarView(),
       h('div', { key: 'main', class: 'hd-main' }, problems(), currentView(),
         h('div', { class: 'line hd-pad' }, button('Back to murmur', () => setLayout('murmur')))));

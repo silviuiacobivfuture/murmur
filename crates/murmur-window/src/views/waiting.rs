@@ -16,13 +16,13 @@ use crate::{
     threads,
 };
 
-/// Answers in the session that the message belongs to.
-pub fn decide(app: &mut App, session: &str, item: &Item, message: &Message, allow: bool) {
-    let from = writer(app, session, item, message);
-    let key = (session.to_owned(), Some(item.id));
+/// Answers in the room that the message belongs to.
+pub fn decide(app: &mut App, room: &str, item: &Item, message: &Message, allow: bool) {
+    let from = writer(app, room, item, message);
+    let key = (room.to_owned(), Some(item.id));
     let note = app.inbox.notes.get(&key).map(|note| note.trim().to_owned());
     app.act_in(
-        session,
+        room,
         Action::Change(Change::Decide {
             message: item.id,
             machine: message.machine,
@@ -56,21 +56,21 @@ pub fn reason(ui: &mut Ui, name: &str, said: &str) {
 }
 
 /// The Human's answer, while it is on its way to the other machine.
-pub fn given(app: &App, session: &str, item: &Item) -> Option<bool> {
-    let elsewhere = app.inbox.given(&(session.to_owned(), Some(item.id)));
+pub fn given(app: &App, room: &str, item: &Item) -> Option<bool> {
+    let elsewhere = app.inbox.given(&(room.to_owned(), Some(item.id)));
     app.model.outbox.answer(item.id).or(elsewhere)
 }
 
-pub fn is_answering(app: &App, session: &str, item: &Item) -> bool {
+pub fn is_answering(app: &App, room: &str, item: &Item) -> bool {
     let pending = |action: &Action| matches!(action, Action::Change(Change::Decide { message, .. }) if *message == item.id);
-    given(app, session, item).is_some() || app.is_pending_in(session, pending)
+    given(app, room, item).is_some() || app.is_pending_in(room, pending)
 }
 
-pub fn writer(app: &App, session: &str, item: &Item, message: &Message) -> String {
+pub fn writer(app: &App, room: &str, item: &Item, message: &Message) -> String {
     let human = people::author(item);
-    match app.names_in(session).author(item, message) {
+    match app.names_in(room).author(item, message) {
         Some(address) => {
-            let title = app.title_in(session, &address);
+            let title = app.title_in(room, &address);
             format!("{title}{}", people::of(human.as_deref()))
         }
         None => human.unwrap_or_else(|| format!("the Human on {}", item.machine)),
@@ -217,7 +217,7 @@ fn open_dialogs(status: &Status) -> impl Iterator<Item = (&Item, &Dialog)> {
     })
 }
 
-/// All that waits, in any session, besides the one that is shown.
+/// All that waits, in any room, besides the one that is shown.
 fn others(app: &App) -> usize {
     app.inbox.open().len().saturating_sub(1)
 }
@@ -254,7 +254,7 @@ fn asked(app: &mut App, ui: &mut Ui, status: &Status) {
     if cards::is_leaderless(status) {
         let about = "Nobody leads your agents. You decide whether to wait, choose another or \
                      start a new one.";
-        let name = "The orchestrator is away".into();
+        let name = "The lead is away".into();
         ask_bar(app, ui, (name, about, "Choose"), others(app));
     }
 }

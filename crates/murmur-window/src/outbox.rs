@@ -130,7 +130,7 @@ mod tests {
     fn status(online: bool, own: Option<Policy>) -> Status {
         Status {
             version: String::new(),
-            session: None,
+            room: None,
             machines: vec![MachineInfo {
                 id: LAPTOP,
                 name: "laptop".parse().unwrap(),
@@ -159,13 +159,13 @@ mod tests {
             devices: vec![],
             pin_set: false,
             problems: vec![],
-            orchestrator: None,
+            lead: None,
             questions: vec![],
             popups: Default::default(),
             fast_sending: false,
             net: None,
             visits: Vec::new(),
-            sessions: Vec::new(),
+            rooms: Vec::new(),
             humans: vec![],
             invitations: vec![],
             paste: None,

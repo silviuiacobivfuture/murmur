@@ -1,7 +1,7 @@
-//! What waits for the Human, in all sessions of this machine.
+//! What waits for the Human, in all rooms of this machine.
 //!
-//! It shows of each session what `status` and `history` show of it to anybody on
-//! this machine, so no PIN is needed. To answer, a client goes to that session
+//! It shows of each room what `status` and `history` show of it to anybody on
+//! this machine, so no PIN is needed. To answer, a client goes to that room
 //! and gives the PIN of that one, as `guard` demands.
 
 use murmur_core::MachineId;
@@ -25,7 +25,7 @@ const MAX_BYTES: usize = 8 * 1024 * 1024;
 
 /// Something that waits, and since when.
 type Since = (u64, Waiting);
-/// What waits in one session, and the answers there that were not read.
+/// What waits in one room, and the answers there that were not read.
 pub(crate) type Pile = (Vec<Since>, Vec<EntryId>);
 
 /// Everything in the inbox but answers.
@@ -58,13 +58,13 @@ fn leaderless(leading: Leading) -> Option<Since> {
     }
 }
 
-/// How much waits in one session: everything in the inbox but answers that were
+/// How much waits in one room: everything in the inbox but answers that were
 /// not read.
 pub(crate) fn waiting(house: &House, hub: &Hub, active: &Active) -> usize {
     open(house, hub, active).len()
 }
 
-/// What waits in the other sessions, to notice when that changes.
+/// What waits in the other rooms, to notice when that changes.
 pub(crate) fn elsewhere(house: &House, hub: &Hub) -> Vec<Pile> {
     let mut rooms = house.rooms();
     rooms.retain(|room| !std::ptr::eq(&*room.hub, hub));
@@ -84,14 +84,14 @@ pub(crate) fn list(house: &House) -> Result<Reply, DaemonError> {
     let (mut blocking, mut answers) = (Vec::new(), Vec::new());
     for room in house.rooms() {
         let hub = &room.hub;
-        // Fails for the empty place of the first session, where nothing waits.
+        // Fails for the empty place of the first room, where nothing waits.
         let _ = hub.with(|active| {
-            let session = hex(&active.enrolment.session);
+            let room = hex(&active.enrolment.room);
             let name = active.enrolment.name.clone();
             let place = |(since, what)| {
                 let item = InboxItem {
-                    session: session.clone(),
-                    session_name: name.clone(),
+                    room: room.clone(),
+                    room_name: name.clone(),
                     what,
                 };
                 (since, item)
@@ -174,8 +174,8 @@ mod tests {
     fn waits(since: u64) -> InboxItem {
         let agent = "one@alpha".parse().unwrap();
         InboxItem {
-            session: "00".into(),
-            session_name: "home".parse().unwrap(),
+            room: "00".into(),
+            room_name: "home".parse().unwrap(),
             what: Waiting::Leaderless { agent, since },
         }
     }

@@ -23,31 +23,31 @@ const LINE: usize = 45;
 /// Between the parts of a line that names a sender or receiver.
 const GAPS: f32 = 26.0;
 
-/// The first message that waits for an answer, in any session.
+/// The first message that waits for an answer, in any room.
 pub fn next(app: &App) -> Option<InboxItem> {
     let open = app.inbox.open();
     let mut open = open.iter().filter(|entry| match &entry.what {
-        Waiting::Approval { item } => !is_answering(app, &entry.session, item),
+        Waiting::Approval { item } => !is_answering(app, &entry.room, item),
         _ => false,
     });
     open.next().cloned()
 }
 
-pub fn card(app: &mut App, ui: &mut Ui, session: &str, item: &Item, first: bool) {
+pub fn card(app: &mut App, ui: &mut Ui, room: &str, item: &Item, first: bool) {
     let Some(message) = threads::message(item) else {
         return;
     };
-    let key = (session.to_owned(), Some(item.id));
+    let key = (room.to_owned(), Some(item.id));
     let mut note = app.inbox.notes.remove(&key).unwrap_or_default();
     let answer = kit::card(ui, |ui| {
-        request(app, ui, session, item, message, first, &mut note)
+        request(app, ui, room, item, message, first, &mut note)
     });
     if !note.is_empty() {
         app.inbox.notes.insert(key, note);
     }
     // The card that was here before may have been meant.
     if let Some(allow) = answer.filter(|_| !app.inbox.is_settling()) {
-        waiting::decide(app, session, item, message, allow);
+        waiting::decide(app, room, item, message, allow);
     }
 }
 
@@ -115,7 +115,7 @@ fn said(app: &mut App, ui: &mut Ui, key: &inbox::Key, message: &Message) {
 fn request(
     app: &mut App,
     ui: &mut Ui,
-    session: &str,
+    room: &str,
     item: &Item,
     message: &Message,
     first: bool,
@@ -123,9 +123,9 @@ fn request(
 ) -> Option<bool> {
     let mut answer = None;
     let now = text::now();
-    let to = app.names_in(session).receiver(message);
+    let to = app.names_in(room).receiver(message);
     ui.push_id(item.id, |ui| {
-        let from = app.names_in(session).author(item, message);
+        let from = app.names_in(room).author(item, message);
         let from = from.map_or_else(String::new, |author| author.to_string());
         let mut receiver = to.to_string();
         if let Some(team) = &message.team {
@@ -136,11 +136,11 @@ fn request(
         let parties = [
             (
                 "From",
-                writer(app, session, item, message),
+                writer(app, room, item, message),
                 from,
                 when.as_str(),
             ),
-            ("To", app.title_in(session, &to), receiver, ""),
+            ("To", app.title_in(room, &to), receiver, ""),
         ];
         let fits = |(_, title, address, when): &(&str, String, String, &str)| {
             let width = |text: &str, font| {
@@ -186,7 +186,7 @@ fn request(
                 );
             });
         }
-        said(app, ui, &(session.to_owned(), Some(item.id)), message);
+        said(app, ui, &(room.to_owned(), Some(item.id)), message);
         for file in &message.attachments {
             ui.horizontal(|ui| {
                 kit::icon(ui, icons::PAPERCLIP, theme::ICON, Tone::Plain);
@@ -204,7 +204,7 @@ fn request(
             // Above, the names take the whole width.
             kit::faint(ui, format!("Asked {when}")).on_hover_text(text::exact(time));
         }
-        if let Some(allowed) = waiting::given(app, session, item) {
+        if let Some(allowed) = waiting::given(app, room, item) {
             let word = if allowed { "Allowed" } else { "Denied" };
             let machine = app.model.machine(message.machine);
             let line = match machine.filter(|machine| !machine.online) {
@@ -217,21 +217,21 @@ fn request(
             });
             return;
         }
-        let waiting = is_answering(app, session, item).then_some("Your answer is on its way");
+        let waiting = is_answering(app, room, item).then_some("Your answer is on its way");
         let blocked = app.model.blocked().or(waiting);
         let hint = "Add a note (optional): why not, or what to do instead";
-        let field = Field::new(("note", session, item.id), hint).show(ui, note);
-        if app.asked.takes_field(&(session.to_owned(), Some(item.id))) {
+        let field = Field::new(("note", room, item.id), hint).show(ui, note);
+        if app.asked.takes_field(&(room.to_owned(), Some(item.id))) {
             field.request_focus();
         }
         let small = theme::is_small(ui);
-        let who = home::who_asks(app, session, item);
+        let who = home::who_asks(app, room, item);
         kit::controls(ui, |ui| {
             answer = waiting::buttons(ui, blocked);
             if first && !small && app.prefs.has_letters() {
                 key_hint(ui);
             }
-            kit::right(ui, |ui| home::its_work(app, ui, session, who));
+            kit::right(ui, |ui| home::its_work(app, ui, room, who));
         });
     });
     answer

@@ -1,4 +1,4 @@
-// Requests to move the main machine or a session's home. They are not
+// Requests to move the main machine, or where new leads start. They are not
 // approvals: they have a colour, an icon and a place of their own, and only the
 // Human can accept them.
 
@@ -12,30 +12,30 @@ const requestFor = (role) => roleRequests().find((request) => request.role === r
 const roleFacts = (machine) => (machine.online && machine.facts && machine.facts.roles) || null;
 const ownMachines = () => machines().filter((machine) => !machine.is_foreign);
 
-const homeName = (session) => (isElsewhere(session) ? sessionCalled(session) : state.status.session);
-const roleName = (role, session) => (role === 'main' ? 'the main machine' : `the home of the session ${homeName(session)}`);
+const homeName = (room) => (isElsewhere(room) ? roomCalled(room) : state.status.room);
+const roleName = (role, room) => (role === 'main' ? 'the main machine' : `the place for new leads of the room ${homeName(room)}`);
 
 // What moves and what happens then, by role.
 const MOVES = {
   main: ({ holder, to }) => [
-    ['Moves', `This page, for all of your sessions. From then on ${to} serves it, and ${holder} does not.`],
-    ['Then', `This page stops for a moment and goes on at ${to}. Your paired phones are taken along. Agents, sessions and messages stay where they are.`],
+    ['Moves', `This page, for all of your rooms. From then on ${to} serves it, and ${holder} does not.`],
+    ['Then', `This page stops for a moment and goes on at ${to}. Your paired phones are taken along. Agents, rooms and messages stay where they are.`],
   ],
   home: ({ holder, to }) => [
-    ['Moves', `The usual place for a new orchestrator of this session, from ${holder} to ${to}.`],
-    ['Then', 'The orchestrator that leads now stays where it runs. So do all other agents, files and messages, and this page.'],
+    ['Moves', `Where a new lead of this room starts: on ${to}, and not on ${holder}.`],
+    ['Then', 'The agent that leads now stays where it runs. So do all other agents, files and messages, and this page.'],
   ],
 };
 
-function answerRole(request, allow, session) {
-  if (isSteady()) act({ kind: 'role-answer', path: 'answer', session, key: idOf(request.id), request, allow, body: { id: request.id, allow } });
+function answerRole(request, allow, room) {
+  if (isSteady()) act({ kind: 'role-answer', path: 'answer', room, key: idOf(request.id), request, allow, body: { id: request.id, allow } });
 }
 
-const takeoverTitle = ({ role, to }, session) => `Make ${to} ${roleName(role, session)}?`;
+const takeoverTitle = ({ role, to }, room) => (role === 'main' ? `Make ${to} the main machine?` : `Start new leads of the room ${homeName(room)} on ${to}?`);
 
-function takeoverCard(request, session) {
+function takeoverCard(request, room) {
   const { role, from, holder, to, at: since } = request;
-  const title = takeoverTitle(request, session);
+  const title = takeoverTitle(request, room);
   const left = Math.ceil((since + ROLE_REQUEST - now()) / MINUTE);
   const side = (name, about, accepted) => h('div', { class: 'side' }, icon('DESKTOP', 20),
     h('span', { class: 'strong wrapped' }, name), h('span', { class: 'faint' }, about),
@@ -47,10 +47,10 @@ function takeoverCard(request, session) {
       icon('ARROWS_LEFT_RIGHT', 28, 'takeover'), side(to, 'would get it', request.receiver_accepted)),
     h('dl', { key: 'moves', class: 'moves' }, [...MOVES[role](request), ['If it fails', `${to} has a minute to take over. If it cannot, everything stays as it is.`]].map(([name, text]) =>
       h('div', { key: name }, h('dt', null, name), h('dd', null, text)))),
-    takeoverAnswer(request, session));
+    takeoverAnswer(request, room));
 }
 
-function takeoverAnswer(request, session) {
+function takeoverAnswer(request, room) {
   const { holder, to, holder_accepted: given, receiver_accepted: taken } = request;
   if (given && taken) {
     return h('div', { key: 'moving', class: 'line top' }, icon('HOURGLASS', 16, 'takeover'), note('Both machines accepted. It is moving now, which takes up to a minute.'));
@@ -58,14 +58,14 @@ function takeoverAnswer(request, session) {
   const key = idOf(request.id);
   const busy = isPending((action) => ['role-answer', 'role-cancel'].includes(action.kind) && action.key === key);
   const reason = blocked() || (busy ? 'Your answer is on its way' : null);
-  const pin = needsPin(session);
-  const accept = (label, text) => outcome(button(label, () => answerRole(request, true, session), {
+  const pin = needsPin(room);
+  const accept = (label, text) => outcome(button(label, () => answerRole(request, true, room), {
     icon: 'ARROWS_LEFT_RIGHT', look: 'primary takes', blocked: reason,
   }), text + pin);
-  const refuse = outcome(button('Refuse', () => answerRole(request, false, session), { icon: 'X', blocked: reason }),
+  const refuse = outcome(button('Refuse', () => answerRole(request, false, room), { icon: 'X', blocked: reason }),
     'Nothing changes, and the request ends on both machines.');
   const withdraw = () => outcome(button('Withdraw', () => act({
-    kind: 'role-cancel', path: 'cancel', session, key, request, body: { id: request.id },
+    kind: 'role-cancel', path: 'cancel', room, key, request, body: { id: request.id },
   }), { icon: 'X', blocked: reason }), `Nothing changes, and the request ends.${pin}`);
   const care = note('An agent could have asked for this as well. Accept it only if you want it yourself.');
   if (request.holder_away) {
@@ -90,10 +90,10 @@ function takeoverAnswer(request, session) {
   ];
 }
 
-// Those of all sessions. What the status of the shown one says is newer.
+// Those of all rooms. What the status of the shown one says is newer.
 function takeovers() {
-  const others = waitingItems().filter(({ session, what }) => what.kind === 'role' && isElsewhere(session));
-  const all = [...roleRequests().map((request) => ({ request })), ...others.map(({ session, what }) => ({ request: what.request, session }))];
+  const others = waitingItems().filter(({ room, what }) => what.kind === 'role' && isElsewhere(room));
+  const all = [...roleRequests().map((request) => ({ request })), ...others.map(({ room, what }) => ({ request: what.request, room }))];
   return [...new Map(all.reverse().map((one) => [idOf(one.request.id), one])).values()].reverse();
 }
 
@@ -101,8 +101,8 @@ function takeovers() {
 function takeoverBar() {
   const [first, ...more] = takeovers();
   if (!first) return null;
-  const { request, session } = first;
-  const title = takeoverTitle(request, session);
+  const { request, room } = first;
+  const title = takeoverTitle(request, room);
   const look = () => openOverlay({ kind: 'takeover', key: idOf(request.id) });
   if (isNarrow()) return noticeLine('takeover', 'ARROWS_LEFT_RIGHT', 'takeover', title, more.length && more.length + 1, look);
   return h('section', { key: `takeover ${idOf(request.id)}`, class: 'notice takeover-notice', 'aria-label': 'Takeover' },
@@ -114,7 +114,7 @@ function takeoverBar() {
 // Closes by itself once the request has ended.
 function takeoverView({ key }) {
   const found = takeovers().find(({ request }) => idOf(request.id) === key);
-  return found && [overlayTitle('A machine takes over'), takeoverCard(found.request, found.session)];
+  return found && [overlayTitle('A machine takes over'), takeoverCard(found.request, found.room)];
 }
 
 const askRole = (role, to) => act({ kind: 'role', path: 'role', role, to, body: { role, to } });
@@ -145,14 +145,14 @@ function roleSettings(role, name, about) {
   let change = null;
   if (request) change = button('Answer the request', () => openOverlay({ kind: 'takeover', key: idOf(request.id) }), { icon: 'ARROWS_LEFT_RIGHT', look: 'primary takes' });
   else if (fit.length && !closed) {
-    change = menuButton(`role-${role}`, `Move ${name.toLowerCase()} to another machine`, 'Move to', fit.map((machine) =>
+    change = menuButton(`role-${role}`, role === 'main' ? 'Move the main machine to another one' : 'Start new leads on another machine', 'Move to', fit.map((machine) =>
       [machine.name, machine.name, 'Asks you to accept it first. Nothing moves before that.']), null, (to) => askRole(role, to));
   }
   return [
     h('div', { key: role, class: 'line wraps machine-line' }, grow(word(name, 'medium'), holder ? word(holder.machine, 'strong') : faint('Not known yet'),
       how ? badge('DESKTOP', how[0], how[1]) : holder && !holder.is_chosen && faint('chosen by murmur')), change),
     note([about, how && how[2], closed && `${closed}.`, !closed && !fit.length && (whyNot.length
-      ? `It cannot move now: ${whyNot.join(', ')}.` : 'You have no other machine in this session.')].filter(Boolean).join(' ')),
+      ? `It cannot move now: ${whyNot.join(', ')}.` : 'You have no other machine in this room.')].filter(Boolean).join(' ')),
   ];
 }
 
@@ -178,10 +178,10 @@ function orderSettings() {
 
 const mainSettings = () => [
   card({ key: 'main machine' },
-    roleSettings('main', 'Main machine', 'It serves this page for all of your sessions, to phones and browsers. Best is the one that is on the most.'),
+    roleSettings('main', 'Main machine', 'It serves this page for all of your rooms, to phones and browsers. Best is the one that is on the most.'),
     orderSettings()),
   card({ key: 'home machine' },
-    roleSettings('home', 'Home of this session', 'The usual place for a new orchestrator of this session. It need not be the main machine.')),
+    roleSettings('home', 'New leads start on', 'Unless you choose another machine when you start one. It need not be the main machine.')),
   startSettings(),
 ];
 

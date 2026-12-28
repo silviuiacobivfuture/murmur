@@ -1,7 +1,7 @@
-//! The sessions that one machine takes part in, behind the same port.
+//! The rooms that one machine takes part in, behind the same port.
 //!
-//! The name in the TLS handshake says which session a connection is for. It is
-//! derived from the session's ID and does not reveal it. Each session has its own
+//! The name in the TLS handshake says which room a connection is for. It is
+//! derived from the room's ID and does not reveal it. Each room has its own
 //! key, so its members cannot tell which others this machine is in.
 
 use std::sync::{Arc, PoisonError, RwLock};
@@ -14,15 +14,12 @@ use rustls::{
 
 use crate::Members;
 
-/// What versions that know of only one session ask for.
+/// What versions that know of only one room ask for.
 pub(crate) const FIRST: &str = "murmur";
 
-/// The name under which a session is reached.
-pub(crate) fn name(session: &[u8; 16]) -> String {
-    let hash = digest(
-        &SHA256,
-        &[b"murmur session name".as_slice(), session].concat(),
-    );
+/// The name under which a room is reached.
+pub(crate) fn name(room: &[u8; 16]) -> String {
+    let hash = digest(&SHA256, &[b"murmur session name".as_slice(), room].concat());
     let hash = hash.as_ref().iter().take(16);
     std::iter::once("s".to_owned())
         .chain(hash.map(|byte| format!("{byte:02x}")))
@@ -32,13 +29,13 @@ pub(crate) fn name(session: &[u8; 16]) -> String {
 #[derive(Clone)]
 pub(crate) struct Seat {
     pub(crate) number: u64,
-    /// `None` while it has no session.
+    /// `None` while it has no room.
     pub(crate) name: Option<String>,
     pub(crate) key: Arc<CertifiedKey>,
     pub(crate) members: Arc<dyn Members>,
 }
 
-/// The first one also answers those that name no session.
+/// The first one also answers those that name no room.
 #[derive(Default)]
 pub(crate) struct Seats(RwLock<Vec<Seat>>);
 
@@ -85,7 +82,7 @@ impl Seats {
 
 impl ResolvesServerCert for Seats {
     /// Without a key the handshake fails, so nobody learns more than that the
-    /// session is not here.
+    /// room is not here.
     fn resolve(&self, hello: ClientHello<'_>) -> Option<Arc<CertifiedKey>> {
         self.find(hello.server_name()).map(|seat| seat.key)
     }

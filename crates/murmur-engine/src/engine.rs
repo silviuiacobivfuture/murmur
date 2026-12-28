@@ -22,9 +22,9 @@ pub(crate) const MAX_TEXT: usize = 512 * 1024;
 /// Files in one message or clip.
 pub const MAX_FILES: usize = 256;
 
-/// What a machine needs to know to take part in a session.
+/// What a machine needs to know to take part in a room.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Session {
+pub struct RoomId {
     pub id: [u8; 16],
     pub founder: MachineId,
 }
@@ -32,7 +32,7 @@ pub struct Session {
 pub struct Engine {
     pub(crate) store: Store,
     pub(crate) key: MachineKey,
-    pub(crate) session: Session,
+    pub(crate) room: RoomId,
     pub(crate) time: Time,
     pub(crate) versions: VersionVector,
     /// The latest time each author signed.
@@ -42,7 +42,7 @@ pub struct Engine {
     pub(crate) teams: Teams,
     pub(crate) nets: Nets,
     pub(crate) names: Names,
-    pub(crate) orchestrator: Option<Chosen>,
+    pub(crate) lead: Option<Chosen>,
     pub(crate) roles: Roles,
     pub(crate) phones: Phones,
     pub(crate) dialogs: Dialogs,
@@ -74,7 +74,7 @@ pub struct Engine {
 
 impl Engine {
     /// Rebuilds all state from the log.
-    pub fn open(store: Store, key: MachineKey, session: Session) -> Result<Self, EngineError> {
+    pub fn open(store: Store, key: MachineKey, room: RoomId) -> Result<Self, EngineError> {
         let versions = store.versions()?;
         let agents = load(&store, AGENTS)?;
         let retention = load(&store, RETENTION)?;
@@ -84,16 +84,16 @@ impl Engine {
         let mut engine = Self {
             store,
             key,
-            session,
+            room,
             time,
             versions,
             latest: BTreeMap::new(),
-            members: Members::new(session.founder),
+            members: Members::new(room.founder),
             agents,
             teams: Teams::default(),
             nets: Nets::default(),
             names: Names::default(),
-            orchestrator: None,
+            lead: None,
             roles: Roles::default(),
             phones: Phones::default(),
             dialogs: Dialogs::default(),
@@ -119,7 +119,7 @@ impl Engine {
         Ok(engine)
     }
 
-    /// Creates the first log entry of a new session.
+    /// Creates the first log entry of a new room.
     pub fn found(&mut self, name: Label, now: u64) -> Result<(), EngineError> {
         let machine = self.id();
         self.record(Event::MachineJoined { machine, name }, now)?;
@@ -150,10 +150,10 @@ impl Engine {
     pub fn admit(&mut self, machine: MachineId, name: Label, now: u64) -> Result<(), EngineError> {
         if !self.members.contains(machine) {
             self.record(Event::MachineJoined { machine, name }, now)?;
-            // Whoever knows the password registers it for the session's net.
+            // Whoever knows the password registers it for the room's net.
             // Only the owner's machines decide about nets.
             let is_guest = self.human_of(self.id()).is_some();
-            if let Some(net) = self.session_net().cloned().filter(|_| !is_guest) {
+            if let Some(net) = self.room_net().cloned().filter(|_| !is_guest) {
                 self.register(net, machine, true, now)?;
             }
         }

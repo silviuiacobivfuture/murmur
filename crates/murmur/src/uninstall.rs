@@ -27,7 +27,7 @@ pub fn command() -> Command {
         .about("Take murmur off this machine")
         .arg(
             flag("delete-data")
-                .help("Also leave the session and delete the history, files, settings and keys"),
+                .help("Also leave the room and delete the history, files, settings and keys"),
         )
         .arg(
             flag("yes")
@@ -72,9 +72,9 @@ fn agree(env: &mut Env, (yes, delete): (bool, bool)) -> Result<bool, CliError> {
     env.note(&format!(
         "\nThe history, received files, settings and keys are in {}.\n\
          Keep them: murmur continues where it was if you install it again, but whoever can \
-         read your files can read them, and this machine stays in the session.\n\
+         read your files can read them, and this machine stays in the room.\n\
          Delete them: nothing is left here, but it cannot be undone, and if no other machine \
-         is in the session, the session is lost.\n\
+         is in the room, the room is lost.\n\
          Recommended: keep them, unless you are giving this computer away.",
         folder.display()
     ));
@@ -130,13 +130,13 @@ impl Done {
             }
             Err(failure) => return Err(failure),
         };
-        let chosen = self.env.session.take();
-        for session in status.sessions {
-            self.env.session = Some(session.id);
+        let chosen = self.env.room.take();
+        for room in status.rooms {
+            self.env.room = Some(room.id);
             murmur_cli::ask(&mut self.env, &Request::Leave).await?;
-            self.removed(&format!("this machine from the session {}", session.name));
+            self.removed(&format!("this machine from the room {}", room.name));
         }
-        self.env.session = chosen;
+        self.env.room = chosen;
         Ok(())
     }
 

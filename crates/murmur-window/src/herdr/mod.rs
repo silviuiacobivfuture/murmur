@@ -86,9 +86,9 @@ pub struct Herdr {
     is_small: bool,
     /// The sidebar covers such a window.
     is_drawer: bool,
-    /// An agent to show once its session is here.
+    /// An agent to show once its room is here.
     want: Option<(String, Address)>,
-    /// A session to show in the next frame.
+    /// A room to show in the next frame.
     goes: Option<String>,
     /// The pane that gets the keyboard next.
     wants: Option<(Id, Where)>,
@@ -109,7 +109,7 @@ pub struct Herdr {
     others: Others,
 }
 
-/// The status of the sessions that are not shown.
+/// The status of the rooms that are not shown.
 #[derive(Default)]
 struct Others {
     known: HashMap<String, Arc<Status>>,
@@ -215,7 +215,7 @@ impl App {
 
     /// Notes every change at once, since the window can end at any time.
     fn keep_spaces(&mut self) {
-        let known: Vec<_> = self.sessions().iter().map(|s| s.id.clone()).collect();
+        let known: Vec<_> = self.rooms().iter().map(|s| s.id.clone()).collect();
         if !known.is_empty() {
             self.herdr.spaces.all.retain(|id, _| known.contains(id));
         }
@@ -246,7 +246,7 @@ impl App {
         }
     }
 
-    /// Asks the sessions that are not shown, one after the other.
+    /// Asks the rooms that are not shown, one after the other.
     fn look_at_others(&mut self, ctx: &Context) {
         if !self.model.is_online() || self.herdr.others.asked.is_some() {
             return;
@@ -256,8 +256,8 @@ impl App {
             if self.herdr.others.next.is_some_and(|next| now < next) {
                 return;
             }
-            let others = self.sessions().iter().filter(|session| !session.is_shown);
-            let others: Vec<_> = others.map(|session| session.id.clone()).collect();
+            let others = self.rooms().iter().filter(|room| !room.is_shown);
+            let others: Vec<_> = others.map(|room| room.id.clone()).collect();
             let here = self.space_id();
             let known = &mut self.herdr.others.known;
             known.retain(|id, _| others.contains(id) || *id == here);
@@ -271,7 +271,7 @@ impl App {
         }
     }
 
-    /// Takes an answer about another session. Gives back what is not one.
+    /// Takes an answer about another room. Gives back what is not one.
     pub(crate) fn others_answered(
         &mut self,
         ctx: &Context,
@@ -279,18 +279,18 @@ impl App {
         result: Result<Reply, Failure>,
     ) -> Option<Result<Reply, Failure>> {
         let others = &mut self.herdr.others;
-        let Some((_, session)) = others.asked.take_if(|(asked, _)| *asked == id) else {
+        let Some((_, room)) = others.asked.take_if(|(asked, _)| *asked == id) else {
             return Some(result);
         };
         // The last known state stays, and the next round asks again.
         if let Ok(Reply::Status(status)) = result {
-            others.known.insert(session, Arc::new(status));
+            others.known.insert(room, Arc::new(status));
         }
         ctx.request_repaint();
         None
     }
 
-    /// Another session is shown, so what was asked before gets no answer.
+    /// Another room is shown, so what was asked before gets no answer.
     pub(crate) fn herdr_reconnected(&mut self) {
         self.herdr.feeds = Feeds::default();
         self.herdr.others.asked = None;

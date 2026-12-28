@@ -1,4 +1,4 @@
-//! What lets the Human steer agents, added to the sample session.
+//! What lets the Human steer agents, added to the sample room.
 
 use std::collections::BTreeMap;
 
@@ -7,7 +7,7 @@ use murmur_proto::{Event, Facts, Question, Reason, Status, Subagent, Update};
 
 use super::data::{MINUTE, event, label, now};
 
-/// Reasons, a question, an orchestrator, versions, subagents and a restart.
+/// Reasons, a question, a lead, versions, subagents and a restart.
 pub fn steering(status: &mut Status) {
     status.approvals[0].reason = Some(Reason {
         why: "The login test fails since its change to the token format".into(),
@@ -27,7 +27,7 @@ pub fn steering(status: &mut Status) {
         }),
     )];
     let agent = status.machines[0].agents[0].name.clone();
-    status.orchestrator = Some(Address {
+    status.lead = Some(Address {
         agent: agent.clone(),
         machine: status.machines[0].name.clone(),
     });

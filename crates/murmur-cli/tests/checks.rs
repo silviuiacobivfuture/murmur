@@ -191,7 +191,7 @@ async fn doctor_checks_every_layer() {
         "Incoming",
         "Daemon",
         "Autostart",
-        "Session",
+        "Room",
         "Machines",
     ] {
         assert!(names.contains(&name), "{names:?}");

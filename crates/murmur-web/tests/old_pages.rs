@@ -12,15 +12,16 @@ async fn a_page_from_before_can_still_choose_who_leads() {
     let setup = setup(0).await;
     let cookie = setup.pair().await;
     let agent = json!({"agent": {"agent": "docs", "machine": "laptop"}});
-    let path = "/api/orchestrator";
-    let answer = setup.post(path, &cookie, &agent.to_string()).await;
-    assert_eq!(answer.status, 204, "{}", answer.text());
-    let asked = serde_json::to_value(&setup.daemon.asked()[0]).unwrap();
-    let agent = json!({"agent": "docs", "machine": "laptop"});
-    assert_eq!(
-        asked,
-        json!({"request": "set_orchestrator", "agent": agent})
-    );
+    for (index, path) in ["/api/orchestrator", "/api/lead"].into_iter().enumerate() {
+        let answer = setup.post(path, &cookie, &agent.to_string()).await;
+        assert_eq!(answer.status, 204, "{}", answer.text());
+        let asked = serde_json::to_value(&setup.daemon.asked()[index]).unwrap();
+        let agent = json!({"agent": "docs", "machine": "laptop"});
+        assert_eq!(
+            asked,
+            json!({"request": "set_orchestrator", "agent": agent})
+        );
+    }
 }
 
 #[tokio::test]

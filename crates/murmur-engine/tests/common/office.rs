@@ -1,4 +1,4 @@
-//! A session with an invited Human.
+//! A room with an invited Human.
 
 use std::{collections::BTreeSet, path::Path};
 

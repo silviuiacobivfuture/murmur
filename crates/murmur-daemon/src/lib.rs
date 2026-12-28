@@ -21,6 +21,7 @@ mod hub;
 mod inbox;
 mod invite;
 mod join;
+mod lines;
 mod link;
 mod main_role;
 mod nets;

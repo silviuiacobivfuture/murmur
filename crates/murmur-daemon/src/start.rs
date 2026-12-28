@@ -1,4 +1,4 @@
-//! Notices that the orchestrator is gone, and starts a new one if the Human
+//! Notices that the lead is gone, and starts a new one if the Human
 //! wants that. `watch` tells how the present one is doing, `claude` runs Claude
 //! Code, `known` remembers which ones murmur started, `begin` starts one, and
 //! `asleep` wakes them.
@@ -37,10 +37,10 @@ use crate::{
 
 /// Whether this machine may start a Claude because another one asks. Not shared.
 const ALLOWED: &str = "start_allowed";
-/// Nobody wants an orchestrator any more that they asked for this long ago.
+/// Nobody wants a lead any more that they asked for this long ago.
 const ORDER_MILLIS: u64 = 10 * 60 * 1000;
 
-/// Does what was asked for, notices when the orchestrator goes or comes back,
+/// Does what was asked for, notices when the lead goes or comes back,
 /// and wakes the Claudes that murmur started.
 pub(crate) async fn run(house: Arc<House>) {
     let fleet = house.first().hub.fleet.clone();
@@ -59,7 +59,7 @@ pub(crate) async fn run(house: Arc<House>) {
         }
         let mut due = Instant::now() + house.timing.look;
         for room in house.rooms() {
-            if !room.hub.has_session() || room.hub.is_removed() {
+            if !room.hub.is_in_room() || room.hub.is_removed() {
                 continue;
             }
             if folders_due {
@@ -76,7 +76,7 @@ pub(crate) async fn run(house: Arc<House>) {
     }
 }
 
-/// How long the first session waits for the next one to agree.
+/// How long the first room waits for the next one to agree.
 const AGREED_FOR: Duration = Duration::from_secs(10 * 60);
 
 /// Asks `machine`, which can be this one, to start a Claude that leads.
@@ -112,7 +112,7 @@ pub(crate) fn start(
                 return Err(RoleError::Running.into());
             }
         }
-        Ok::<_, DaemonError>((is_here, engine.lead().map(|lead| lead.chosen)))
+        Ok::<_, DaemonError>((is_here, engine.last_lead().map(|lead| lead.chosen)))
     })?;
     if !is_here {
         let order = Order::Start { folder, replaces };
@@ -160,7 +160,7 @@ pub(crate) fn ordered(
 }
 
 pub(crate) fn wait(hub: &Hub) -> Result<(), DaemonError> {
-    hub.update(|engine| engine.wait_for_orchestrator(now()))
+    hub.update(|engine| engine.wait_for_lead(now()))
 }
 
 fn is_allowed(house: &House) -> bool {
@@ -173,38 +173,38 @@ fn is_allowed(house: &House) -> bool {
 }
 
 /// Whether other machines may start a Claude here. Applies to this machine, so
-/// all its sessions remember the same. The PIN of `hub` was given.
+/// all its rooms remember the same. The PIN of `hub` was given.
 ///
-/// A program can make a session of its own, so the PIN of one is not enough: each
-/// session that has one has to agree. Taking it back needs only one of them.
+/// A program can make a room of its own, so the PIN of one is not enough: each
+/// room that has one has to agree. Taking it back needs only one of them.
 pub(crate) fn allow(house: &House, hub: &Hub, allowed: bool) -> Result<(), DaemonError> {
     if allowed && house.starter.is_none() {
         return Err(RoleError::StartUnsupported.into());
     }
     let mut rooms = house.rooms();
-    rooms.retain(|room| room.hub.has_session());
-    let first = rooms.first().ok_or(DaemonError::NoSession)?;
+    rooms.retain(|room| room.hub.is_in_room());
+    let first = rooms.first().ok_or(DaemonError::NoRoom)?;
     let mut with_pin = Vec::new();
     for room in &rooms {
         if web::has_pin(&room.hub)? {
             with_pin.push(&room.hub);
         }
     }
-    let is_one = with_pin.iter().any(|room| room.key.id() == hub.key.id());
+    let is_one = with_pin.iter().any(|other| other.key.id() == hub.key.id());
     let missing = {
         let mut agreed = lock(&first.hub.fleet.starts.agreed);
         agreed.retain(|_, at| at.elapsed() < AGREED_FOR);
         if allowed && is_one {
             agreed.insert(hub.key.id(), Instant::now());
         }
-        let is_missing = |room: &&&Arc<Hub>| !agreed.contains_key(&room.key.id());
+        let is_missing = |other: &&&Arc<Hub>| !agreed.contains_key(&other.key.id());
         match allowed {
             true => with_pin.iter().find(is_missing),
             false => with_pin.first().filter(|_| !is_one),
         }
     };
     if let Some(missing) = missing {
-        let (_, name) = missing.session().ok_or(DaemonError::NoSession)?;
+        let (_, name) = missing.room().ok_or(DaemonError::NoRoom)?;
         return Err(RoleError::StartOtherPin(name).into());
     }
     lock(&first.hub.fleet.starts.agreed).clear();
@@ -220,7 +220,7 @@ pub(crate) fn allow(house: &House, hub: &Hub, allowed: bool) -> Result<(), Daemo
     Ok(())
 }
 
-/// Finds out where an orchestrator of this session can start.
+/// Finds out where a lead of this room can start.
 fn note_folders(house: &House, hub: &Hub) {
     let starts = &hub.fleet.starts;
     let mut found = Vec::new();
@@ -247,7 +247,7 @@ fn note_folders(house: &House, hub: &Hub) {
     }
 }
 
-/// Whether murmur started this Claude as an orchestrator, so that it has no
+/// Whether murmur started this Claude as a lead, so that it has no
 /// terminal where the Human could allow a tool.
 pub(crate) fn is_started(hub: &Hub, claude_session: &str) -> bool {
     let known = hub.with(|active| Ok::<_, DaemonError>(known::all(&active.engine)));

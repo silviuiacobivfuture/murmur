@@ -1,9 +1,9 @@
-//! Keeps the session on its own net, and switches this machine to another one.
+//! Keeps the room on its own net, and switches this machine to another one.
 //!
-//! Who accepts a connection is strict: this machine must be on the session's
+//! Who accepts a connection is strict: this machine must be on the room's
 //! net. Who dials may be on any trusted net. A machine that was off while the
-//! session moved can so reach one that knows, and learn of it. Two machines on
-//! a net that is not the session's never connect.
+//! room moved can so reach one that knows, and learn of it. Two machines on
+//! a net that is not the room's never connect.
 
 use std::{collections::BTreeMap, sync::Arc, time::Duration};
 
@@ -60,16 +60,16 @@ fn ask<T>(hub: &Hub, question: impl FnOnce(&Engine) -> Option<T>) -> Option<T> {
 
 /// Why this machine does not work with the others now, if that is so.
 pub(crate) fn problem(engine: &Engine, here: Option<&NetId>) -> Option<DaemonError> {
-    let session = engine.session_net()?;
-    if here != Some(session) {
-        let name = engine.net_name(session);
+    let room = engine.room_net()?;
+    if here != Some(room) {
+        let name = engine.net_name(room);
         return Some(DaemonError::OtherNet {
-            session: name.map_or_else(|| session.tailnet.clone(), Into::into),
+            room: name.map_or_else(|| room.tailnet.clone(), Into::into),
             here: here.map(|id| engine.net_name(id).map_or(id.tailnet.clone(), Into::into)),
         });
     }
     if !engine.may_connect(engine.id()) {
-        return Some(DaemonError::NotOnNet(engine.net_name(session)?));
+        return Some(DaemonError::NotOnNet(engine.net_name(room)?));
     }
     None
 }
@@ -78,8 +78,8 @@ pub(crate) fn problem(engine: &Engine, here: Option<&NetId>) -> Option<DaemonErr
 pub(crate) fn may_dial(hub: &Hub) -> bool {
     let here = lock(&hub.active_net).clone();
     let refused = ask(hub, |engine| {
-        let session = engine.session_net()?;
-        let trusted = here.is_some_and(|id| id == *session || engine.net_name(&id).is_some());
+        let room = engine.room_net()?;
+        let trusted = here.is_some_and(|id| id == *room || engine.net_name(&id).is_some());
         (!trusted).then_some(())
     });
     refused.is_none()
@@ -89,20 +89,20 @@ pub(crate) fn may_dial(hub: &Hub) -> bool {
 pub(crate) fn may_link(hub: &Hub, machine: MachineId, dialled: bool) -> bool {
     let here = lock(&hub.active_net).clone();
     let refused = ask(hub, |engine| {
-        let session = engine.session_net()?;
-        let right = dialled || here.as_ref() == Some(session);
+        let room = engine.room_net()?;
+        let right = dialled || here.as_ref() == Some(room);
         (!right || !engine.may_connect(machine)).then_some(())
     });
     refused.is_none()
 }
 
-/// Whether a connection may go on. After the session moved it still does, so
+/// Whether a connection may go on. After the room moved it still does, so
 /// that every machine that is online hears of it.
 pub(crate) fn may_stay(hub: &Hub, machine: MachineId) -> bool {
     ask(hub, |engine| (!engine.may_connect(machine)).then_some(())).is_none()
 }
 
-/// Whether this machine tells others about the session.
+/// Whether this machine tells others about the room.
 pub(crate) fn may_offer(hub: &Hub) -> bool {
     may_link(hub, hub.key.id(), false)
 }
@@ -136,7 +136,7 @@ pub(crate) async fn nets(hub: &Hub) -> Result<Nets, DaemonError> {
         };
         Ok::<_, DaemonError>(Nets {
             trusted: engine.nets(),
-            session: engine.session_net().and_then(|id| engine.net_name(id)),
+            room: engine.room_net().and_then(|id| engine.net_name(id)),
             found: profiles.iter().map(found).collect(),
             active: here.clone(),
         })
@@ -163,7 +163,7 @@ fn remember(
     Ok(known)
 }
 
-/// Carries out a change. Each one needs the session password.
+/// Carries out a change. Each one needs the room password.
 pub(crate) async fn change(
     hub: &Arc<Hub>,
     change: NetChange,
@@ -187,7 +187,7 @@ pub(crate) async fn change(
             machine,
             allowed,
         } => hub.update(|engine| engine.allow_on_net(&net, &machine, allowed, now()))?,
-        NetChange::Move { net } => hub.update(|engine| engine.move_session(&net, now()))?,
+        NetChange::Move { net } => hub.update(|engine| engine.move_room(&net, now()))?,
         NetChange::Use { net } => return switch(hub, &net).await,
     }
     hub.look.notify_one();
@@ -271,7 +271,7 @@ fn no_login(name: &Label, net: &NetId) -> DaemonError {
     }
 }
 
-/// What to call the network that a new session begins on.
+/// What to call the network that a new room begins on.
 pub(crate) fn suggested(net: &NetId) -> Option<Label> {
     if net.server == TAILSCALE_SERVER {
         return "tailscale".parse().ok();

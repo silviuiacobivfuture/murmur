@@ -222,7 +222,7 @@ impl Phones {
         })
     }
 
-    /// Takes over phones that were paired with this machine in another session.
+    /// Takes over phones that were paired with this machine in another room.
     /// Their cookies keep working. Blocks while saving.
     pub fn adopt(&self, others: Vec<Phone>) -> Result<(), WebError> {
         let _saving = lock(&self.saving);

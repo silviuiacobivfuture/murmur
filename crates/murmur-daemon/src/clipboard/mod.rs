@@ -1,6 +1,6 @@
 //! The clipboard that the Human's own machines share. It belongs to the Human
-//! and not to a session: what is copied reaches all of their machines, and a
-//! paste gets the newest from any session.
+//! and not to a room: what is copied reaches all of their machines, and a
+//! paste gets the newest from any room.
 
 mod error;
 mod paste;
@@ -22,11 +22,11 @@ use crate::{
 
 const PAGE: usize = 200;
 
-/// What was copied last on any of the Human's machines, and in which session.
+/// What was copied last on any of the Human's machines, and in which room.
 fn newest(house: &House) -> Result<Option<(Arc<Room>, Item)>, DaemonError> {
     let mut newest: Option<(Arc<Room>, Item)> = None;
     for room in house.rooms() {
-        if !room.hub.has_session() {
+        if !room.hub.is_in_room() {
             continue;
         }
         if let Some(item) = newest_in(&room)?

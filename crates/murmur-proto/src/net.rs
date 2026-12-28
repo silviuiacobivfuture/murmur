@@ -1,4 +1,4 @@
-//! Trusted nets: the Tailscale and Headscale networks a session may live on.
+//! Trusted nets: the Tailscale and Headscale networks a room may live on.
 
 use murmur_core::Label;
 use serde::{Deserialize, Serialize};
@@ -47,15 +47,16 @@ pub struct FoundNet {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Nets {
     pub trusted: Vec<NetInfo>,
-    /// The net the session belongs to. Sessions from before 0.1.4 have none.
-    pub session: Option<Label>,
+    /// The net the room belongs to. Rooms from before 0.1.4 have none.
+    #[serde(rename = "session")]
+    pub room: Option<Label>,
     /// The network this machine is on now.
     pub active: Option<NetId>,
     /// Empty if the client does not tell.
     pub found: Vec<FoundNet>,
 }
 
-/// What the Human may change, always with the session password.
+/// What the Human may change, always with the room password.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "change", rename_all = "snake_case")]
 pub enum NetChange {
@@ -76,7 +77,7 @@ pub enum NetChange {
         machine: Label,
         allowed: bool,
     },
-    /// Moves the whole session. Every machine then has to switch.
+    /// Moves the whole room. Every machine then has to switch.
     Move {
         net: Label,
     },

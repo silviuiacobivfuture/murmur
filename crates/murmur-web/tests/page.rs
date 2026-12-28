@@ -28,7 +28,7 @@ fn the_page_never_offers_somebody_who_cannot_be_reached() {
 }
 
 #[test]
-fn what_waits_in_another_session_is_answered_from_home() {
+fn what_waits_in_another_room_is_answered_from_home() {
     run("tests/home.mjs");
 }
 

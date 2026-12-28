@@ -71,7 +71,7 @@ fn model(text: &str) -> Model {
         holder_away: false,
     };
     let status = Status {
-        session: Some("home".parse().unwrap()),
+        room: Some("home".parse().unwrap()),
         machines: vec![machine("desk", 2), machine("laptop", 1)],
         approvals: vec![entry(1, Event::Message(message))],
         dialogs: vec![entry(2, Event::Dialog(Dialog { from, ask }))],

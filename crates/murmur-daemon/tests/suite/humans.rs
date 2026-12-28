@@ -1,4 +1,4 @@
-//! Another Human in the session.
+//! Another Human in the room.
 
 use std::time::Duration;
 
@@ -95,7 +95,7 @@ fn humans(status: &Status) -> Vec<(String, bool, Vec<String>)> {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn an_invited_human_is_in_the_session_with_their_own_machine() {
+async fn an_invited_human_is_in_the_room_with_their_own_machine() {
     let (a, _b, c) = office().await;
     let machines = |names: &[&str]| names.iter().map(ToString::to_string).collect::<Vec<_>>();
     for (machine, is_ann) in [(&a, true), (&c, false)] {
@@ -105,8 +105,8 @@ async fn an_invited_human_is_in_the_session_with_their_own_machine() {
             ("bo".into(), !is_ann, machines(&["gamma"])),
         ];
         assert_eq!(humans(&status), expected);
-        assert_eq!(status.sessions[0].is_own, is_ann);
-        assert_eq!(status.sessions[0].owner.as_ref().unwrap().as_str(), "ann");
+        assert_eq!(status.rooms[0].is_own, is_ann);
+        assert_eq!(status.rooms[0].owner.as_ref().unwrap().as_str(), "ann");
         for machine in &status.machines {
             let is_bos = machine.name.as_str() == "gamma";
             assert_eq!(machine.is_foreign, is_ann == is_bos);
@@ -222,7 +222,7 @@ async fn pins_and_the_password_are_not_shared() {
     let through = *a.addresses.lock().unwrap().get(2).unwrap();
     for password in [PASSWORD, "a wrong password"] {
         let refused = d.join_at(through, "delta", password).await.unwrap_err();
-        assert_eq!(refused.failure().code, "session.not_offered");
+        assert_eq!(refused.failure().code, "room.not_offered");
     }
 }
 
@@ -323,21 +323,21 @@ async fn an_invitation_works_once_and_only_as_long_as_it_is_open() {
     assert!(a.status().await.invitations.is_empty());
     let d = Machine::start(&a.addresses).await;
     assert_eq!(d.code(accept(&good, "delta")).await, "invite.gone");
-    assert_eq!(d.status().await.session, None);
+    assert_eq!(d.status().await.room, None);
 }
 
-/// Bo keeps a session of their own next to it, and nothing else of Ann's.
+/// Bo keeps a room of their own next to it, and nothing else of Ann's.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_removed_human_is_out_with_all_their_machines() {
     let (a, b, c) = office().await;
-    let own = Request::CreateSession {
-        session: "mine".parse().unwrap(),
+    let own = Request::CreateRoom {
+        room: "mine".parse().unwrap(),
         machine: "desk".parse().unwrap(),
         password: Secret(PASSWORD.into()),
         another: true,
     };
     c.ask(own).await.unwrap();
-    assert_eq!(c.status().await.sessions.len(), 2);
+    assert_eq!(c.status().await.rooms.len(), 2);
     let remove = |human: &str| Request::RemoveHuman {
         human: human.parse().unwrap(),
     };
@@ -350,11 +350,11 @@ async fn a_removed_human_is_out_with_all_their_machines() {
         status
             .problems
             .iter()
-            .any(|problem| problem.code == "session.removed")
+            .any(|problem| problem.code == "room.removed")
     })
     .await;
     let mine = Request::Select {
-        session: "mine".into(),
+        room: "mine".into(),
     };
     let mut client = c.client().await;
     client.request(&mine).await.unwrap();

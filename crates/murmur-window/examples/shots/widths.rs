@@ -9,10 +9,10 @@ use super::{
     support::{State, data},
 };
 
-/// Reasons, a question with offered answers, and the orchestrator.
+/// Reasons, a question with offered answers, and the lead.
 fn state() -> State {
     let mut state = data::busy();
-    state.status.orchestrator = Some("api-refactor@desk".parse().unwrap());
+    state.status.lead = Some("api-refactor@desk".parse().unwrap());
     state.status.approvals[0].reason = Some(Reason {
         why: "The login test fails since its change to the token format".into(),
         next: "I merge the branch once it confirms".into(),

@@ -1,4 +1,4 @@
-// What the page knows about the session, and what the Human has open.
+// What the page knows about the room, and what the Human has open.
 
 const VIEWS = [
   ['Home', 'HOUSE'],
@@ -48,7 +48,7 @@ function applyStatus(reply) {
   state.unlocked = reply.unlocked;
   const old = state.status;
   state.status = reply.status;
-  noteSession(reply.status);
+  noteRoom(reply.status);
   dropNotes(reply.status);
   for (const transfer of reply.status.transfers) moved(transfer);
   const rename = followNames(old, reply.status);
@@ -85,7 +85,7 @@ function moved(transfer) {
 // Keeps whatever the Human has open or written with an agent that has a new name.
 function renamed(rename) {
   renameTalk(rename);
-  for (const place of here.recent) if (place.session === here.id) place.who = rename(place.who);
+  for (const place of here.recent) if (place.room === here.id) place.who = rename(place.who);
   const follow = (action) => { if (action.kind === 'send') action.to = rename(action.to); };
   for (const action of pending.values()) follow(action);
   for (let overlay = state.overlay; overlay; overlay = overlay.under) {
@@ -123,11 +123,11 @@ const recipients = () => [...teams().map((team) => `@${team.name}`), ...allAgent
 // The agent's title, which is untrusted, or its name without one.
 const titleOfAgent = (agent) => oneLine(agent.title, 80) || agent.name;
 
-// The name to show for an agent or team. Titles are known only in the session that
+// The name to show for an agent or team. Titles are known only in the room that
 // is shown, and another one can have an agent with the same address.
-function titleOf(recipient, session = here.id) {
+function titleOf(recipient, room = here.id) {
   if (isTeam(recipient)) return recipient;
-  if (session !== here.id) return address(recipient).agent;
+  if (room !== here.id) return address(recipient).agent;
   const found = agentAt(recipient);
   return found ? titleOfAgent(found.agent) : address(recipient).agent;
 }

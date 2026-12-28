@@ -35,10 +35,10 @@ pub use crate::view::View;
 pub struct App {
     pub(crate) link: Link,
     /// The ID of the one that is shown, once it is known.
-    pub(crate) session: Option<String>,
-    /// A session that this machine has just joined, to be shown next.
+    pub(crate) room: Option<String>,
+    /// A room that this machine has just joined, to be shown next.
     pub(crate) entered: Option<String>,
-    /// What the Human has open and written in the other sessions.
+    /// What the Human has open and written in the other rooms.
     pub(crate) elsewhere: HashMap<String, Talk>,
     pub(crate) model: Model,
     pub(crate) pending: HashMap<u64, Pending>,
@@ -47,9 +47,9 @@ pub struct App {
     pub(crate) view: View,
     /// The views before this one, to go back to.
     pub(crate) trail: Vec<View>,
-    /// An agent to open as soon as the agents of the session are known.
+    /// An agent to open as soon as the agents of the room are known.
     pub(crate) opening: Option<Address>,
-    /// Whom the Human had open last, in any session.
+    /// Whom the Human had open last, in any room.
     pub(crate) recent: Vec<Spot>,
     pub(crate) inbox: Inbox,
     pub(crate) home: Home,
@@ -86,10 +86,10 @@ impl App {
         let mut elsewhere = kept.map(drafts::take).unwrap_or_default();
         let place = Place::load(kept);
         let talk = place.open(&mut elsewhere);
-        let session = place.session.clone();
+        let room = place.room.clone();
         Ok(Self {
-            link: Link::start(options.socket.clone(), session.clone(), ctx.clone())?,
-            session,
+            link: Link::start(options.socket.clone(), room.clone(), ctx.clone())?,
+            room,
             entered: None,
             elsewhere,
             model: Model::new(),
@@ -143,7 +143,7 @@ impl App {
                 continue;
             }
             if let Update::Gone(failure) = update {
-                self.session_gone(ctx, &failure);
+                self.room_gone(ctx, &failure);
                 continue;
             }
             let update = match self.apply(ctx, update) {
@@ -158,7 +158,7 @@ impl App {
                     .problem("A background task failed".into(), failure),
                 Follow::Renamed(renames) => self.renamed(&renames),
             }
-            self.note_session();
+            self.note_room();
             cards::settle(self);
         }
         self.guard_work();
@@ -175,13 +175,13 @@ impl App {
         }
     }
 
-    /// Takes what is about all sessions, and leaves what is about this one.
+    /// Takes what is about all rooms, and leaves what is about this one.
     fn apply(&mut self, ctx: &egui::Context, update: Update) -> Option<Update> {
         match update {
             Update::Inbox { mut items, more } => {
-                // The status names no session if there is only one.
-                if self.sessions().is_empty() {
-                    items.iter_mut().for_each(|entry| entry.session.clear());
+                // The status names no room if there is only one.
+                if self.rooms().is_empty() {
+                    items.iter_mut().for_each(|entry| entry.room.clear());
                 }
                 self.inbox.fill(items, more);
                 if let Some(open) = self.inbox.keys() {
@@ -208,7 +208,7 @@ impl App {
         self.talk.renamed(renames);
         self.work_renamed(renames);
         let here = self.here();
-        for spot in self.recent.iter_mut().filter(|spot| spot.session == here) {
+        for spot in self.recent.iter_mut().filter(|spot| spot.room == here) {
             spot.who = spot.who.as_ref().map(|who| renames.recipient(who));
         }
         if let Some(overlay) = &mut self.overlay {

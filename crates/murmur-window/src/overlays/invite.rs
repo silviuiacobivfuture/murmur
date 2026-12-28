@@ -1,5 +1,5 @@
 //! Invites another Human, or a further machine of one who was invited, and
-//! shows the code. The session password is held only while this is open.
+//! shows the code. The room password is held only while this is open.
 
 use eframe::egui::{Key, Label as Text, RichText, ScrollArea, Ui};
 use murmur_core::{Diagnostic, Label};
@@ -90,11 +90,11 @@ impl Invite {
     pub fn show(&mut self, app: &mut App, ui: &mut Ui) -> Next {
         if let Some(made) = &self.made {
             let status = app.model.status.as_ref();
-            let session = status.and_then(|status| status.session.as_ref());
-            return show_code(ui, made, session);
+            let room = status.and_then(|status| status.room.as_ref());
+            return show_code(ui, made, room);
         }
         let title = match self.is_human {
-            true => "Invite somebody to this session",
+            true => "Invite somebody to this room",
             false => "Invite another machine of yours",
         };
         if super::title(ui, title) {
@@ -116,13 +116,13 @@ impl Invite {
             if self.is_unnamed {
                 Field::new("own name", "Your name, as they will see it").show(ui, &mut self.own);
             }
-            let field = Field::new(("pin", "session"), "Session password").secret();
+            let field = Field::new(("pin", "room"), "Room password").secret();
             field.show(ui, &mut self.password);
         } else {
             kit::note(
                 ui,
-                "It takes part in this session as yours, and gets neither the session password \
-                 nor access to your other sessions.",
+                "It takes part in this room as yours, and gets neither the room password \
+                 nor access to your other rooms.",
             );
         }
         if let Some(failure) = &self.failure {
@@ -137,7 +137,7 @@ impl Invite {
             }
             Err(reason) => Some(reason.as_str()),
             Ok(_) if self.is_human && self.password.is_empty() => {
-                Some("Enter the session password first")
+                Some("Enter the room password first")
             }
             Ok(_) => None,
         };
@@ -166,7 +166,7 @@ impl Invite {
     }
 }
 
-fn show_code(ui: &mut Ui, made: &Made, session: Option<&Label>) -> Next {
+fn show_code(ui: &mut Ui, made: &Made, room: Option<&Label>) -> Next {
     if super::title(ui, &format!("Invitation for {}", made.whom)) {
         return Next::Close;
     }
@@ -193,12 +193,12 @@ fn show_code(ui: &mut Ui, made: &Made, session: Option<&Label>) -> Next {
         "On the other computer, connected to the same Tailscale or Headscale network, install \
          murmur and run `murmur accept`. It asks for this code. It is not shown again.",
     );
-    if let Some(session) = session {
+    if let Some(room) = room {
         kit::note(
             ui,
             format!(
                 "Then, in each Claude session there that should work here, type `/murmur in \
-                 {session}`. Those agents appear here, and the owner of the session can put them \
+                 {room}`. Those agents appear here, and the owner of the room can put them \
                  into teams."
             ),
         );

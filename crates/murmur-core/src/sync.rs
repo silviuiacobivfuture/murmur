@@ -16,7 +16,7 @@ pub struct Entry {
     pub author: MachineId,
     pub sequence: u64,
     pub timestamp: Timestamp,
-    /// Whether it shapes the session for good, such as a change of members. The
+    /// Whether it shapes the room for good, such as a change of members. The
     /// body of any other entry is deleted when it is old.
     pub lasting: bool,
     /// BLAKE3 hash of the body.

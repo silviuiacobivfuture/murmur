@@ -125,8 +125,8 @@ impl<'a> Waits<'a> {
 pub fn show(rows: &mut Rows, status: &Status) {
     let all = Waits::all(status);
     let is_leaderless = matches!(status.roles.leading, Leading::Away { .. });
-    let elsewhere = status.sessions.iter().filter(|session| !session.is_shown);
-    let elsewhere: Vec<_> = elsewhere.filter(|session| session.waiting > 0).collect();
+    let elsewhere = status.rooms.iter().filter(|room| !room.is_shown);
+    let elsewhere: Vec<_> = elsewhere.filter(|room| room.waiting > 0).collect();
     let total = all.len() + usize::from(is_leaderless);
     if total == 0 && elsewhere.is_empty() {
         rows.blank();
@@ -167,10 +167,7 @@ pub fn show(rows: &mut Rows, status: &Status) {
         failure,
     } = &status.roles.leading
     {
-        let gone = format!(
-            "The orchestrator {agent} is gone for {}",
-            rows.look.since(*since)
-        );
+        let gone = format!("The lead {agent} is gone for {}", rows.look.since(*since));
         let line = rows.line().put(Tone::Warn, "? ").put(Tone::Strong, &gone);
         rows.push(line, None);
         if let Some(failure) = failure {
@@ -186,15 +183,15 @@ pub fn show(rows: &mut Rows, status: &Status) {
             let restart = format!("`murmur agents restart {agent}` starts the same one again.");
             rows.text(Tone::Quiet, 2, &restart);
         }
-        let answer = "`murmur agents orchestrator <agent@machine>` chooses another one. With \
+        let answer = "`murmur lead <agent@machine>` chooses another one. With \
                       `--start <machine>` instead, a new one starts, and with `--wait` murmur \
                       stops asking.";
         rows.text(Tone::Quiet, 2, answer);
     }
-    for session in elsewhere {
+    for room in elsewhere {
         let text = format!(
-            "{} more in your session {}: `murmur status --session {}`",
-            session.waiting, session.name, session.name
+            "{} more in your room {}: `murmur status --room {}`",
+            room.waiting, room.name, room.name
         );
         rows.text(Tone::Plain, 2, &text);
     }

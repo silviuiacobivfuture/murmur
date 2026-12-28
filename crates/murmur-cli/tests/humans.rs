@@ -1,4 +1,4 @@
-//! Several sessions, and several Humans in one of them.
+//! Several rooms, and several Humans in one of them.
 #![cfg(unix)]
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
@@ -6,7 +6,7 @@ mod common;
 
 use common::*;
 use murmur_proto::{
-    HumanInfo, Invitation, InvitationInfo, Reply, Request, Secret, SessionInfo, Status, TeamInfo,
+    HumanInfo, Invitation, InvitationInfo, Reply, Request, RoomInfo, Secret, Status, TeamInfo,
 };
 
 fn human(name: Option<&str>, is_owner: bool, is_you: bool, machines: &[&str]) -> HumanInfo {
@@ -18,8 +18,8 @@ fn human(name: Option<&str>, is_owner: bool, is_you: bool, machines: &[&str]) ->
     }
 }
 
-fn session(name: &str, owner: Option<&str>, is_own: bool) -> SessionInfo {
-    SessionInfo {
+fn room(name: &str, owner: Option<&str>, is_own: bool) -> RoomInfo {
+    RoomInfo {
         id: "0123456789abcdef0123456789abcdef".into(),
         name: label(name),
         owner: owner.map(label),
@@ -40,7 +40,7 @@ fn alone() -> Status {
     }
 }
 
-/// In the session of Ann, as somebody she invited.
+/// In the room of Ann, as somebody she invited.
 fn invited() -> Status {
     let mut status = status();
     status.humans = vec![
@@ -50,17 +50,14 @@ fn invited() -> Status {
     status.machines[0].human = Some(label("bo"));
     status.machines[1].human = Some(label("ann"));
     status.machines[1].is_foreign = true;
-    status.sessions = vec![
-        session("mine", None, true),
-        session("home", Some("ann"), false),
-    ];
+    status.rooms = vec![room("mine", None, true), room("home", Some("ann"), false)];
     status
 }
 
 fn code() -> Secret {
     let invitation = Invitation {
         through: "100.64.0.7:47800".parse().unwrap(),
-        session: [1; 16],
+        room: [1; 16],
         id: [2; 8],
         secret: [3; 16],
         is_own: false,
@@ -121,7 +118,7 @@ async fn an_invitation_is_accepted_after_the_same_explanation() {
     let exit = world.run(&["accept"], daemon(invited(), vec![])).await;
     assert_eq!(exit, 0, "{}", world.err.text());
     assert!(world.err.text().contains("only with people you trust"));
-    assert!(world.out.text().contains("desk in session home"));
+    assert!(world.out.text().contains("desk in room home"));
     let accepted = Request::AcceptInvitation {
         code: code(),
         machine: label("desk"),
@@ -149,7 +146,7 @@ async fn it_is_always_clear_whose_something_is() {
     world.run(&["status"], daemon(invited(), vec![])).await;
     let shown = world.out.text();
     for part in [
-        "Session home of ann, not yours",
+        "Room home of ann, not yours",
         "HUMAN",
         "ann, not you",
         "1 for you",
@@ -194,23 +191,23 @@ async fn open_invitations_are_listed_and_cancelled() {
 }
 
 #[tokio::test]
-async fn a_command_goes_to_the_session_that_is_named() {
+async fn a_command_goes_to_the_room_that_is_named() {
     let mut world = World::new();
-    let line = ["--session", "home", "humans", "name", "bob"];
+    let line = ["--room", "home", "humans", "name", "bob"];
     assert_eq!(world.run(&line, daemon(invited(), vec![])).await, 0);
     let select = Request::Select {
-        session: "home".into(),
+        room: "home".into(),
     };
     let name = Request::NameHuman { name: label("bob") };
     assert_eq!(world.changes(), [select, name]);
 }
 
 #[tokio::test]
-async fn one_more_session_is_created_next_to_the_first() {
+async fn one_more_room_is_created_next_to_the_first() {
     let mut world = World::new();
     world.stdin("correct horse battery\n");
     let line = [
-        "session",
+        "room",
         "new",
         "work",
         "--machine",
@@ -218,25 +215,25 @@ async fn one_more_session_is_created_next_to_the_first() {
         "--password-stdin",
     ];
     assert_eq!(world.run(&line, daemon(invited(), vec![])).await, 0);
-    let create = Request::CreateSession {
-        session: label("work"),
+    let create = Request::CreateRoom {
+        room: label("work"),
         machine: label("desk"),
         password: Secret("correct horse battery".into()),
         another: true,
     };
     assert_eq!(world.changes(), [create]);
     let mut world = World::new();
-    world.run(&["session"], daemon(invited(), vec![])).await;
+    world.run(&["room"], daemon(invited(), vec![])).await;
     let shown = world.out.text();
     assert!(
-        shown.contains("mine") && shown.contains("--session <name>"),
+        shown.contains("mine") && shown.contains("--room <name>"),
         "{shown}"
     );
 }
 
 #[tokio::test]
 async fn whoever_shares_a_team_knows_with_whom_and_how() {
-    // In a session of one's own, to which Ann was invited.
+    // In a room of one's own, to which Ann was invited.
     let mut status = invited();
     status.humans[0].is_owner = false;
     status.humans[1].is_owner = true;

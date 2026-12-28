@@ -99,13 +99,13 @@ impl From<SetOrder> for Request {
 
 impl From<Start> for Request {
     fn from(Start { machine, folder }: Start) -> Self {
-        Self::StartOrchestrator { machine, folder }
+        Self::StartLead { machine, folder }
     }
 }
 
 impl From<Wait> for Request {
     fn from(Wait {}: Wait) -> Self {
-        Self::WaitForOrchestrator
+        Self::WaitForLead
     }
 }
 

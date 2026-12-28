@@ -7,9 +7,9 @@ function openGoto() {
   openOverlay({ kind: 'herdr-goto', view: gotoView, onkey: gotoKey, query: '', filter: '', chosen: null, focus: 'hd-goto-list' });
 }
 
-const gotoId = (one) => `${one.session} ${one.who}`;
+const gotoId = (one) => `${one.room} ${one.who}`;
 const gotoFound = ({ query, filter }) => everyAgent().filter((one) => (!filter || one.state === filter)
-  && contains(query, one.title, one.who, spaceName(allSpaces().find(({ id }) => id === one.session) || { name: '' })));
+  && contains(query, one.title, one.who, spaceName(allSpaces().find(({ id }) => id === one.room) || { name: '' })));
 
 function chosenOf(overlay, found) {
   return found.find((one) => gotoId(one) === overlay.chosen) || found.find(isInFocus) || found[0];
@@ -19,7 +19,7 @@ function gotoView(overlay) {
   const found = gotoFound(overlay);
   const chosen = chosenOf(overlay, found);
   overlay.submit = () => chosen && goFound(chosen);
-  const groups = allSpaces().map((session) => [session, found.filter((one) => one.session === session.id)]).filter(([, all]) => all.length);
+  const groups = allSpaces().map((room) => [room, found.filter((one) => one.room === room.id)]).filter(([, all]) => all.length);
   return [
     barTitle('Go to'),
     h('div', { key: 'search', class: 'line' }, grow(field('hd-goto', '/ search agents', overlay.query, (text) => {
@@ -29,8 +29,8 @@ function gotoView(overlay) {
       overlay.filter = value;
       draw();
     }, null, { class: overlay.filter === value ? 'on' : '', 'aria-pressed': String(overlay.filter === value) }))),
-    h('div', { key: 'list', id: 'hd-goto-list', class: 'scroll hd-goto', tabindex: 0, 'aria-label': 'Agents' }, groups.map(([session, all]) => h('section', { key: session.id },
-      h('h3', { class: 'line' }, mark(stateOfSpace(session)), bit('cut name', spaceName(session)), session.id === spaceId() && bit('accent', '◆')),
+    h('div', { key: 'list', id: 'hd-goto-list', class: 'scroll hd-goto', tabindex: 0, 'aria-label': 'Agents' }, groups.map(([room, all]) => h('section', { key: room.id },
+      h('h3', { class: 'line' }, mark(stateOfSpace(room)), bit('cut name', spaceName(room)), room.id === spaceId() && bit('accent', '◆')),
       all.map((one, index) => rowButton(one === chosen, { key: one.who, id: one === chosen ? 'hd-chosen' : null }, () => goFound(one), h('span', { class: 'dim', 'aria-hidden': 'true' }, index === all.length - 1 ? '└─' : '├─'), mark(one.state),
       bit('cut grow', one.title), bit('dim cut hd-where', one.who), stateWord(one.state))))),
     !found.length && h('p', { key: 'none', class: 'dim hd-pad' }, 'No matching agents')),
@@ -41,7 +41,7 @@ function gotoView(overlay) {
 
 function goFound(one) {
   closeOverlay();
-  showAgent(one.session, one.who);
+  showAgent(one.room, one.who);
 }
 
 // Returns whether the key was used.
@@ -73,9 +73,9 @@ function gotoKey(event) {
     return true;
   }
   if (name === 'arrowleft' || name === 'arrowright') {
-    const groups = [...new Set(found.map((one) => one.session))];
-    const next = groups[groups.indexOf((found[place] || {}).session) + (name === 'arrowright' ? 1 : -1)];
-    return next === undefined || pick(found.findIndex((one) => one.session === next));
+    const groups = [...new Set(found.map((one) => one.room))];
+    const next = groups[groups.indexOf((found[place] || {}).room) + (name === 'arrowright' ? 1 : -1)];
+    return next === undefined || pick(found.findIndex((one) => one.room === next));
   }
   if (name === '/') wantFocus('hd-goto');
   else {

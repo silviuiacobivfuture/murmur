@@ -1,5 +1,5 @@
 //! TLS checks for raw public keys. TLS proves a peer holds its key; whether
-//! that key belongs to the session is decided in `endpoint`.
+//! that key belongs to the room is decided in `endpoint`.
 
 use std::sync::Arc;
 

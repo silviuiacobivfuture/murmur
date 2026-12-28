@@ -1,27 +1,27 @@
-// Goes from one session to another. The page shows one at a time. What the
-// Human has written stays with its session.
+// Goes from one room to another. The page shows one at a time. What the
+// Human has written stays with its room.
 
 const BUSY = 'Wait until what you asked for is done';
 const REMEMBERED = 'murmur-place';
-// The daemon's code when this machine is not in the session any more.
-const GONE = 'session.unknown';
+// The daemon's code when this machine is not in the room any more.
+const GONE = 'room.unknown';
 
 const here = {
-  // The ID of the session that is shown. Every request names it, so nothing the
+  // The ID of the room that is shown. Every request names it, so nothing the
   // Human does can end up in another one. Null until the computer has said
   // which one it shows by itself.
   id: null,
-  // Counts the changes, to recognise answers that come from the session before.
+  // Counts the changes, to recognise answers that come from the room before.
   turn: 0,
   // One that was just joined, to be shown next.
   entered: null,
-  // What was written in the sessions that are not shown, by ID.
+  // What was written in the rooms that are not shown, by ID.
   elsewhere: new Map(),
-  // Whom the Human had open last, in any session: { session, view, who }.
+  // Whom the Human had open last, in any room: { room, view, who }.
   recent: [],
   // The view that was open when the page was closed, if it was with nobody.
   left: null,
-  // An agent to open as soon as the agents of the session are known.
+  // An agent to open as soon as the agents of the room are known.
   opening: null,
 };
 const MAX_RECENT = 3;
@@ -30,7 +30,7 @@ const MAX_RECENT = 3;
 const apiPath = (path, id = here.id) => (id && path !== 'pair' ? `/api/${id}/${path}` : `/api/${path}`);
 
 // What was on screen. Loading the page again in the same tab changes nothing, so
-// each tab has its own place and two tabs can show two sessions. A new one starts
+// each tab has its own place and two tabs can show two rooms. A new one starts
 // at Home, which offers to continue at the last place.
 let noted = '';
 
@@ -41,20 +41,21 @@ function openedWith() {
 }
 
 function noteRecent() {
-  const place = { session: here.id, view: state.view, who: openedWith() };
+  const place = { room: here.id, view: state.view, who: openedWith() };
   if (!place.who) return;
-  const isOther = ({ session, who }) => session !== place.session || who !== place.who;
+  const isOther = ({ room, who }) => room !== place.room || who !== place.who;
   here.recent = [place, ...here.recent.filter(isOther)].slice(0, MAX_RECENT);
 }
 
 function rememberPlace() {
   if (!here.id || !state.status) return;
   noteRecent();
-  const known = new Set(sessions().map(({ id }) => id));
+  const known = new Set(rooms().map(({ id }) => id));
   const talks = {};
   for (const [id, { selected }] of here.elsewhere) if (selected && known.has(id)) talks[id] = selected;
   if (talk.selected) talks[here.id] = talk.selected;
-  const recent = here.recent.filter(({ session }) => known.has(session));
+  // It is kept under the old name, for a page from before 0.4.0.
+  const recent = here.recent.filter(({ room }) => known.has(room)).map(({ room, ...rest }) => ({ session: room, ...rest }));
   const place = JSON.stringify({ view: state.view, session: here.id, talks, recent });
   if (place === noted) return;
   noted = place;
@@ -81,14 +82,14 @@ function forgetPlace() {
 function recallPlace() {
   try {
     const own = sessionStorage.getItem(REMEMBERED);
-    const place = JSON.parse(own || localStorage.getItem(REMEMBERED)) || {};
+    const place = JSON.parse(own || localStorage.getItem(REMEMBERED), inNewWords) || {};
     const isId = (id) => /^[0-9a-f]{32}$/.test(id);
     for (const [id, selected] of Object.entries(place.talks || {})) {
       if (isId(id) && typeof selected === 'string') here.elsewhere.set(id, { ...newTalk(), selected });
     }
-    here.recent = recentIn(place).filter(({ session, who }) => isId(session) && typeof who === 'string').slice(0, MAX_RECENT);
-    if (isId(place.session)) {
-      here.id = place.session;
+    here.recent = recentIn(place).filter(({ room, who }) => isId(room) && typeof who === 'string').slice(0, MAX_RECENT);
+    if (isId(place.room)) {
+      here.id = place.room;
       Object.assign(talk, here.elsewhere.get(here.id));
       here.elsewhere.delete(here.id);
     }
@@ -105,38 +106,38 @@ function recallPlace() {
   }
 }
 
-// Older versions remembered one conversation of each session, and not their order.
-function recentIn({ recent, talks, session }) {
-  if (Array.isArray(recent)) return recent.map(({ session: id, view, who }) => ({ session: id, view: view === 'Work' ? view : 'Messages', who }));
-  const all = Object.entries(talks || {}).map(([id, who]) => ({ session: id, view: 'Messages', who }));
-  return all.sort((a, b) => (b.session === session) - (a.session === session));
+// Older versions remembered one conversation of each room, and not their order.
+function recentIn({ recent, talks, room }) {
+  if (Array.isArray(recent)) return recent.map(({ room: id, view, who }) => ({ room: id, view: view === 'Work' ? view : 'Messages', who }));
+  const all = Object.entries(talks || {}).map(([id, who]) => ({ room: id, view: 'Messages', who }));
+  return all.sort((a, b) => (b.room === room) - (a.room === room));
 }
 
-// What waits for the Human in the sessions that are not shown.
-const waitingElsewhere = () => sessions().reduce((sum, { is_shown: shown, waiting }) => sum + (shown ? 0 : waiting), 0);
+// What waits for the Human in the rooms that are not shown.
+const waitingElsewhere = () => rooms().reduce((sum, { is_shown: shown, waiting }) => sum + (shown ? 0 : waiting), 0);
 
-// Why the page has to stay with its session now. An answer would otherwise
-// arrive in the wrong one, unless what was asked for names its session.
-const mustStay = () => (isPending(({ session }) => !session) ? BUSY : null);
+// Why the page has to stay with its room now. An answer would otherwise
+// arrive in the wrong one, unless what was asked for names its room.
+const mustStay = () => (isPending(({ room }) => !room) ? BUSY : null);
 
-// Whether this session's PIN protects the page as well.
-const isHome = () => !sessions().length || sessions()[0].is_shown;
+// Whether this room's PIN protects the page as well.
+const isHome = () => !rooms().length || rooms()[0].is_shown;
 
-function switchSession(id) {
-  if (!mustStay() && here.id !== id) showSession(id);
+function switchRoom(id) {
+  if (!mustStay() && here.id !== id) showRoom(id);
 }
 
-// Shows a session that was just joined, and what became of joining it.
+// Shows a room that was just joined, and what became of joining it.
 function showEntered() {
   if (!here.entered || mustStay()) return;
   const { done } = notices;
-  switchSession(here.entered);
+  switchRoom(here.entered);
   here.entered = null;
   notices.done = done;
 }
 
-// Learns which session the computer shows if none was chosen.
-function noteSession(status) {
+// Learns which room the computer shows if none was chosen.
+function noteRoom(status) {
   const shown = shownIn(status);
   if (!shown || here.id === shown.id) return;
   here.id = shown.id;
@@ -144,36 +145,36 @@ function noteSession(status) {
   here.elsewhere.delete(shown.id);
 }
 
-// The computer does not know the shown session any more, so this goes to the
+// The computer does not know the shown room any more, so this goes to the
 // usual one.
-function sessionGone(failure) {
-  const lost = [...pending].filter(([, { session }]) => !session || session === here.id);
+function roomGone(failure) {
+  const lost = [...pending].filter(([, { room }]) => !room || room === here.id);
   for (const [id] of lost) pending.delete(id);
   // Saving a file tells its own result.
   for (const [, action] of lost) if (action.kind !== 'save') refused(action, failure);
   // It ended while the page was closed, so nothing on screen changes.
   if (!state.status) {
-    showSession(null);
+    showRoom(null);
     return;
   }
-  const name = state.status.session || 'The session';
-  showSession(null);
+  const name = state.status.room || 'The room';
+  showRoom(null);
   addProblem(`${name} is not on this machine any more`, {
     code: failure.code,
-    message: 'the page shows another session now',
-    why: 'this machine left that session or was removed from it',
+    message: 'the page shows another room now',
+    why: 'this machine left that room or was removed from it',
     fix: 'to come back, join it again or ask its owner for an invitation',
   });
 }
 
-function showSession(id) {
+function showRoom(id) {
   disconnect();
   if (here.id) here.elsewhere.set(here.id, { ...talk });
   Object.assign(talk, newTalk(), here.elsewhere.get(id));
   here.elsewhere.delete(id);
   here.id = id;
   here.turn += 1;
-  forgetSession();
+  forgetRoom();
   Object.assign(state, { connection: 'connecting', offline: null });
   notices.done = null;
   delay = 1000;
@@ -188,8 +189,8 @@ function showSession(id) {
   draw();
 }
 
-// Everything that belongs to one session, except what was written in it.
-function forgetSession() {
+// Everything that belongs to one room, except what was written in it.
+function forgetRoom() {
   Object.assign(state, {
     status: null, transfers: [], overlay: null, menu: null, unlocked: false, storage: null, nets: null,
     drag: { active: false, target: null },

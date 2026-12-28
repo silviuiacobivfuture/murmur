@@ -100,7 +100,7 @@ fn spaces(kept: &Value) -> Spaces {
     if kept["sort"] == "priority" {
         spaces.sort = Sort::Priority;
     }
-    for (session, space) in kept["spaces"].as_object().into_iter().flatten() {
+    for (room, space) in kept["spaces"].as_object().into_iter().flatten() {
         let mut tabs = Vec::new();
         for tab in space["tabs"].as_array().into_iter().flatten() {
             if tabs.len() < MOST_TABS {
@@ -114,7 +114,7 @@ fn spaces(kept: &Value) -> Spaces {
             tabs,
             is_fresh: false,
         };
-        spaces.all.insert(session.clone(), space);
+        spaces.all.insert(room.clone(), space);
     }
     spaces
 }

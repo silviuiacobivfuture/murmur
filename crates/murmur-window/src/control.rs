@@ -132,12 +132,12 @@ impl Control {
     }
 }
 
-/// One for each session in which the Human answered something, since each has a
+/// One for each room in which the Human answered something, since each has a
 /// PIN of its own.
 pub struct Controls {
     socket: PathBuf,
     shown: Arc<Control>,
-    /// Of the sessions that are not shown, by ID.
+    /// Of the rooms that are not shown, by ID.
     others: Shared<HashMap<String, Arc<Control>>>,
     touched: Arc<AtomicU64>,
 }
@@ -152,17 +152,17 @@ impl Controls {
         }
     }
 
-    /// Without a session it is the one that is shown.
-    pub fn of(&self, session: Option<String>) -> Arc<Control> {
-        let Some(session) = session else {
+    /// Without a room it is the one that is shown.
+    pub fn of(&self, room: Option<String>) -> Arc<Control> {
+        let Some(room) = room else {
             return self.shown.clone();
         };
         let mut others = self.others.lock().unwrap_or_else(PoisonError::into_inner);
         let new = || {
-            let target = Target::new(self.socket.clone(), Some(session.clone()));
+            let target = Target::new(self.socket.clone(), Some(room.clone()));
             Arc::new(Control::new(Arc::new(target), self.touched.clone()))
         };
-        others.entry(session.clone()).or_insert_with(new).clone()
+        others.entry(room.clone()).or_insert_with(new).clone()
     }
 
     /// Those that are not shown, which are forgotten here.
@@ -177,7 +177,7 @@ impl Controls {
     }
 
     /// Forgets every connection after the daemon has gone. True if the shown
-    /// session was unlocked.
+    /// room was unlocked.
     pub fn lost(&self) -> bool {
         self.take_others();
         self.shown.lost()
@@ -210,7 +210,7 @@ fn is_controlled(request: &Request) -> bool {
             | Request::Preview { .. }
             | Request::Storage
             | Request::Nets
-            // Needs the session password instead, and can take a while.
+            // Needs the room password instead, and can take a while.
             | Request::ChangeNets { .. }
             | Request::CopyFiles { .. }
             | Request::Inbox

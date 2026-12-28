@@ -46,7 +46,7 @@ const shown = () => run("h('main', null, workView())");
 // The server answers from a list, and what it was asked is kept.
 const asked = [];
 let answers = [];
-context.serve = async (path, body, patience, session, stop) => {
+context.serve = async (path, body, patience, room, stop) => {
   asked.push({ path, body: body && JSON.parse(JSON.stringify(body)), stop });
   const answer = answers.shift();
   if (answer === undefined) return new Promise(() => {});
@@ -72,7 +72,7 @@ const machine = (n, name, more = {}) => ({ id: [n], name, online: true, is_this:
 const begin = (who, given, more = {}) => {
   context.given = {
     machines: [machine(1, 'desk'), machine(2, 'laptop'), machine(3, 'annpc', { is_foreign: true, human: 'Ann' })], teams: [], questions: [], approvals: [],
-    sessions: [{ id: 'one', is_shown: true, is_own: true }], pin_set: false, ...more,
+    rooms: [{ id: 'one', is_shown: true, is_own: true }], pin_set: false, ...more,
   };
   answers = given;
   asked.length = 0;
@@ -194,7 +194,7 @@ run('given.machines[1].agents[0].status = "idle"; tendWork()');
 await soon();
 assert.ok(shown().text.includes('Back'));
 
-// Nothing is kept once the page is locked, shows another session or is unpaired.
+// Nothing is kept once the page is locked, shows another room or is unpaired.
 const forgets = async (change) => {
   begin('api@desk', [page([entry('human', 'text', 'private')])]);
   await soon();
@@ -210,9 +210,9 @@ assert.equal(run('state.view'), 'Agents');
 run('work.turn = here.turn');
 await forgets("state.phase = 'unpaired'");
 
-// The connection of another session with a PIN is for everything, so waiting
+// The connection of another room with a PIN is for everything, so waiting
 // there would hold up the rest.
-begin('api@desk', [page([])], { pin_set: true, sessions: [{ id: 'one' }, { id: 'two', is_shown: true, is_own: true }] });
+begin('api@desk', [page([])], { pin_set: true, rooms: [{ id: 'one' }, { id: 'two', is_shown: true, is_own: true }] });
 run('state.unlocked = true; tendWork()');
 await soon(3100);
 assert.equal(asked.at(-1).body.wait_ms, 0);

@@ -1,4 +1,4 @@
-//! The sessions that this machine is in. Each has a hub of its own: with its own
+//! The rooms that this machine is in. Each has a hub of its own: with its own
 //! key, history, files, PIN and connections. They share the port, the local
 //! socket, the web page, and what is known about running Claude instances.
 
@@ -10,7 +10,7 @@ use std::{
 
 use murmur_core::{Label, MachineId};
 use murmur_net::{Members, Port};
-use murmur_proto::{Activity, Request, SessionInfo};
+use murmur_proto::{Activity, Request, RoomInfo};
 use tokio::{
     sync::{Mutex as AsyncMutex, MutexGuard, Notify},
     task::{JoinSet, block_in_place},
@@ -29,11 +29,12 @@ use crate::{
     start, takeover, upkeep, web,
 };
 
-/// Where all sessions but the first are kept, one folder for each.
-const SESSIONS: &str = "sessions";
+/// Where all rooms but the first are kept, one folder for each. The
+/// name is from when they were called sessions, see `profile`.
+const FURTHER: &str = "sessions";
 const CLOSE_TIMEOUT: Duration = Duration::from_millis(250);
 
-/// One session, or the place for the first one.
+/// One room, or the place for the first one.
 pub(crate) struct Room {
     pub(crate) hub: Arc<Hub>,
     pub(crate) net: Net,
@@ -48,16 +49,16 @@ pub(crate) struct House {
     pub(crate) network: crate::Network,
     fleet: Arc<Fleet>,
     pub(crate) port: Arc<Port>,
-    /// The first one is always there, even without a session.
+    /// The first one is always there, even without a room.
     rooms: Mutex<Vec<Arc<Room>>>,
-    /// Held while entering another session, so that two attempts cannot mix.
+    /// Held while entering another room, so that two attempts cannot mix.
     entering: AsyncMutex<()>,
     pub(crate) pastes: Pastes,
     pub(crate) timing: Timing,
     /// `None` where murmur cannot start a Claude.
     pub(crate) starter: Option<Starter>,
     pub(crate) main_role: main_role::State,
-    /// The session that has the page, see `web::room`.
+    /// The room that has the page, see `web::room`.
     pub(crate) page: web::Kept,
     pub(crate) takeover: takeover::State,
     pub(crate) dialogs: dialogs::State,
@@ -99,7 +100,7 @@ impl House {
         });
         house.open_room(&config.folder, true).await?;
         for folder in block_in_place(|| house.folders())? {
-            // One damaged session must not keep the others from working.
+            // One damaged room must not keep the others from working.
             if let Err(error) = house.open_room(&folder, false).await {
                 house.first().hub.problem(&error);
             }
@@ -114,10 +115,10 @@ impl House {
         Ok(house)
     }
 
-    /// The folders of further sessions in the order they were entered. Deletes
+    /// The folders of further rooms in the order they were entered. Deletes
     /// what is left of those that were never complete.
     fn folders(&self) -> Result<Vec<PathBuf>, DaemonError> {
-        let all = self.folder.join(SESSIONS);
+        let all = self.folder.join(FURTHER);
         if !all.try_exists()? {
             return Ok(Vec::new());
         }
@@ -146,7 +147,7 @@ impl House {
         )?;
         let members = Arc::new(Membership(Arc::downgrade(&hub)));
         let net = Arc::new(self.port.open(hub.key.clone(), members));
-        net.serve(hub.session_id().as_ref());
+        net.serve(hub.room_id().as_ref());
         let room = Arc::new(Room {
             hub: hub.clone(),
             net: net.clone(),
@@ -176,17 +177,17 @@ impl House {
         lock(&self.rooms)[0].clone()
     }
 
-    /// For those who do not say which session they mean.
+    /// For those who do not say which room they mean.
     pub(crate) fn usual(&self) -> Arc<Room> {
         let rooms = self.rooms();
         let is_used = |room: &&Arc<Room>| {
-            room.hub.has_session() && !room.hub.is_leaving.load(Ordering::Relaxed)
+            room.hub.is_in_room() && !room.hub.is_leaving.load(Ordering::Relaxed)
         };
         let used = rooms.iter().find(is_used);
         used.unwrap_or(&rooms[0]).clone()
     }
 
-    /// For what concerns the machine, whichever session a screen shows.
+    /// For what concerns the machine, whichever room a screen shows.
     pub(crate) fn tell_all(&self, activity: &Activity) {
         for room in self.rooms() {
             room.hub.tell(activity.clone());
@@ -198,7 +199,7 @@ impl House {
         rooms.find(|room| room.net.number() == endpoint)
     }
 
-    /// The session that a Claude instance takes part in. It can only be one.
+    /// The room that a Claude instance takes part in. It can only be one.
     pub(crate) fn room_with(&self, claude_session: &str) -> Option<Arc<Room>> {
         let is_here = |room: &Arc<Room>| {
             let found = room
@@ -209,12 +210,12 @@ impl House {
         self.rooms().into_iter().find(is_here)
     }
 
-    /// Finds a session by its name, or by the beginning of its ID.
+    /// Finds a room by its name, or by the beginning of its ID.
     pub(crate) fn find(&self, typed: &str) -> Result<Arc<Room>, DaemonError> {
         let all: Vec<_> = self
             .rooms()
             .into_iter()
-            .filter_map(|room| Some((room.hub.session()?, room)))
+            .filter_map(|room| Some((room.hub.room()?, room)))
             .collect();
         let named = all.iter().filter(|((_, name), _)| name.as_str() == typed);
         let mut found: Vec<_> = named.collect();
@@ -226,14 +227,14 @@ impl House {
             found = by_id.collect();
         }
         match found.as_slice() {
-            [] => Err(DaemonError::UnknownSession(typed.into())),
+            [] => Err(DaemonError::UnknownRoom(typed.into())),
             [(_, room)] => Ok(room.clone()),
-            _ => Err(DaemonError::AmbiguousSession(typed.into())),
+            _ => Err(DaemonError::AmbiguousRoom(typed.into())),
         }
     }
 
-    /// Every session, for display. `current` is the one that is being shown.
-    pub(crate) fn sessions(&self, current: &Hub) -> Vec<SessionInfo> {
+    /// Every room, for display. `current` is the one that is being shown.
+    pub(crate) fn room_infos(&self, current: &Hub) -> Vec<RoomInfo> {
         let page = web::room(self);
         let info = |room: Arc<Room>| {
             let hub = &room.hub;
@@ -241,11 +242,11 @@ impl House {
             let info = hub.with(|active| {
                 let engine = &active.engine;
                 let agents = engine.agents().into_iter().map(|agent| agent.name);
-                Ok::<_, DaemonError>(SessionInfo {
-                    id: hex(&active.enrolment.session),
+                Ok::<_, DaemonError>(RoomInfo {
+                    id: hex(&active.enrolment.room),
                     name: active.enrolment.name.clone(),
                     owner: engine.human_name(None),
-                    is_own: !engine.is_foreign_session(),
+                    is_own: !engine.is_foreign_room(),
                     is_shown: std::ptr::eq(Arc::as_ptr(hub), current),
                     has_page: Arc::ptr_eq(hub, &page.hub),
                     machines: engine.machines().len(),
@@ -259,8 +260,8 @@ impl House {
         self.rooms().into_iter().filter_map(info).collect()
     }
 
-    /// Runs `enter` in a room without a session, and removes the room again if
-    /// that fails. `another` says that the Human wants more than one session.
+    /// Runs `enter` in an empty place, and removes the place again if
+    /// that fails. `another` says that the Human wants more than one room.
     pub(crate) async fn enter<F: Future<Output = Result<(), DaemonError>>>(
         &self,
         another: bool,
@@ -268,32 +269,32 @@ impl House {
     ) -> Result<Arc<Room>, DaemonError> {
         let _entering: MutexGuard<'_, ()> = self.entering.lock().await;
         let rooms = self.rooms();
-        let known: Vec<_> = rooms.iter().filter_map(|room| room.hub.session()).collect();
+        let known: Vec<_> = rooms.iter().filter_map(|room| room.hub.room()).collect();
         if !known.is_empty() && !another {
-            return Err(DaemonError::AlreadyInSession);
+            return Err(DaemonError::AlreadyInRoom);
         }
-        let room = match rooms[0].hub.has_session() {
+        let room = match rooms[0].hub.is_in_room() {
             false => rooms[0].clone(),
             // Its name keeps them in order.
             true => {
-                let folder = self.folder.join(SESSIONS).join(format!("{:013}", now()));
+                let folder = self.folder.join(FURTHER).join(format!("{:013}", now()));
                 self.open_room(&folder, false).await?
             }
         };
         let entered = enter(room.clone(), known).await;
         if let Err(error) = entered {
             // The first one stays, and so does one that is only slow to begin.
-            if !room.is_first && !room.hub.has_session() {
+            if !room.is_first && !room.hub.is_in_room() {
                 self.close_room(&room).await?;
             }
             return Err(error);
         }
-        // Every screen lists the sessions.
+        // Every screen lists the rooms.
         self.tell_all(&Activity::StatusChanged);
         Ok(room)
     }
 
-    /// Leaves a session for good, and deletes what is kept of it.
+    /// Leaves a room for good, and deletes what is kept of it.
     pub(crate) async fn close_room(&self, room: &Arc<Room>) -> Result<(), DaemonError> {
         lock(&self.rooms).retain(|other| !Arc::ptr_eq(other, room) || other.is_first);
         room.net.serve(None);

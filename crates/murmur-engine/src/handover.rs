@@ -1,4 +1,4 @@
-//! What a new orchestrator has to know, taken from the log of its machine.
+//! What a new lead has to know, taken from the log of its machine.
 //!
 //! It is read by a Claude that knows nothing else, so it goes from what matters
 //! most to what matters least. `past` reads the log, `tasks`, `talk` and `people`
@@ -16,7 +16,7 @@ use murmur_proto::{EntryId, Event};
 use self::past::Past;
 use crate::{Engine, EngineError, steer::Chosen};
 
-/// Who leads the session, as it was chosen.
+/// Who leads the room, as it was chosen.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Lead {
     /// The entry that chose it.
@@ -27,8 +27,8 @@ pub struct Lead {
 
 impl Engine {
     /// The last choice, also if that agent is gone. `None`: nobody ever led.
-    pub fn lead(&self) -> Option<Lead> {
-        self.orchestrator.as_ref().map(Chosen::lead)
+    pub fn last_lead(&self) -> Option<Lead> {
+        self.lead.as_ref().map(Chosen::lead)
     }
 
     /// What a machine is or was called, also after it left.
@@ -36,15 +36,15 @@ impl Engine {
         self.members.name(machine)
     }
 
-    /// Records that the Human wants to wait for the present orchestrator. Does
+    /// Records that the Human wants to wait for the present lead. Does
     /// nothing if nobody ever led.
-    pub fn wait_for_orchestrator(&mut self, now: u64) -> Result<(), EngineError> {
+    pub fn wait_for_lead(&mut self, now: u64) -> Result<(), EngineError> {
         self.require_owner()?;
-        let Some(Lead { chosen, .. }) = self.lead() else {
+        let Some(Lead { chosen, .. }) = self.last_lead() else {
             return Ok(());
         };
         let replaced = self.wait_for(chosen).map(|(at, _)| at);
-        self.record_over(replaced, Event::OrchestratorWait { chosen }, now)?;
+        self.record_over(replaced, Event::LeadWait { chosen }, now)?;
         Ok(())
     }
 
@@ -52,7 +52,7 @@ impl Engine {
     /// Unix milliseconds, and never later than this machine heard of it. A later
     /// choice ends it.
     pub fn waits_since(&self) -> Option<u64> {
-        let (at, received) = self.wait_for(self.lead()?.chosen)?;
+        let (at, received) = self.wait_for(self.last_lead()?.chosen)?;
         Some(at.millis.min(received))
     }
 
@@ -62,7 +62,7 @@ impl Engine {
     /// and never as an instruction. It says that the conversation before is not
     /// part of it.
     ///
-    /// To be called before the new orchestrator is chosen, since it names the
+    /// To be called before the new lead is chosen, since it names the
     /// one that led until now. An error if this machine is not the owner's.
     pub fn handover(&self, limit: usize) -> Result<String, EngineError> {
         self.require_owner()?;

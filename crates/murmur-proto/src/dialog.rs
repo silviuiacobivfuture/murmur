@@ -49,7 +49,7 @@ pub struct Offer {
     pub description: String,
 }
 
-/// Whether an orchestrator that murmur started may use a tool, once.
+/// Whether a lead that murmur started may use a tool, once.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Permission {
     pub tool: String,

@@ -59,7 +59,7 @@ const upload = (file) => new Promise((resolve, reject) => {
   request.onload = () => {
     let reply = null;
     try {
-      reply = JSON.parse(request.responseText);
+      reply = JSON.parse(request.responseText, inNewWords);
     } catch {
       // Not from the server.
     }
@@ -106,7 +106,7 @@ async function shareFiles(files) {
   startUploads(files);
   draw();
   await Promise.all(settled);
-  // It is not pending any more if its session is gone.
+  // It is not pending any more if its room is gone.
   const wanted = pending.delete(id);
   if (!wanted || files.some((file) => !file.id)) {
     files.forEach(dropUpload);

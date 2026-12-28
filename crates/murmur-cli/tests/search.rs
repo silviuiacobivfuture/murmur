@@ -1,4 +1,4 @@
-//! Setup when another computer does not offer its session.
+//! Setup when another computer does not offer its room.
 #![cfg(unix)]
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
@@ -8,7 +8,7 @@ use std::sync::{Arc, Mutex};
 
 use common::{CONNECTED, World, daemon, empty, healthy, label, ran, status, tailscale};
 use murmur_cli::Host;
-use murmur_proto::{FoundSession, Reply, Request};
+use murmur_proto::{FoundRoom, Reply, Request};
 
 const FIREWALL: &str = "/usr/libexec/ApplicationFirewall/socketfilterfw";
 
@@ -29,33 +29,33 @@ fn with_others() -> World {
     world
 }
 
-/// Nobody offers a session until the search was repeated `after` times.
+/// Nobody offers a room until the search was repeated `after` times.
 fn offers(after: usize) -> impl FnMut(&Request) -> Reply + Send {
     let (mut searches, mut enrolled) = (0, false);
     move |request| match request {
         Request::Status if enrolled => Reply::Status(status()),
         Request::Status => Reply::Status(empty()),
-        Request::FindSessions => {
+        Request::FindRooms => {
             searches += 1;
             let address = "100.64.0.8:47800".parse().unwrap();
             if searches <= after {
-                return Reply::Sessions {
-                    sessions: vec![],
+                return Reply::Rooms {
+                    rooms: vec![],
                     silent: vec![address],
                 };
             }
-            let session = FoundSession {
+            let room = FoundRoom {
                 id: [1; 16],
                 name: label("main"),
                 machine: label("studio"),
                 address,
             };
-            Reply::Sessions {
-                sessions: vec![session],
+            Reply::Rooms {
+                rooms: vec![room],
                 silent: vec![],
             }
         }
-        Request::Join { .. } | Request::CreateSession { .. } => {
+        Request::Join { .. } | Request::CreateRoom { .. } => {
             enrolled = true;
             Reply::Done
         }

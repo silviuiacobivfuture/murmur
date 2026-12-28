@@ -1,4 +1,4 @@
-// What to do when the orchestrator is away, and where a new one may start.
+// What to do when the lead is away, and where a new one may start.
 
 const mayStart = (machine) => Boolean(roleFacts(machine) && roleFacts(machine).start_allowed);
 
@@ -11,33 +11,33 @@ function cannotStart(machine) {
 
 const isLeaderless = () => rolesNow().leading.state === 'away';
 
-function orchestratorCard({ leading }, session) {
+function leadCard({ leading }, room) {
   const { state: how, agent, since } = leading;
   if (how === 'starting') {
-    return card({ key: 'orchestrator', class: 'ask-card' },
-      cardTitle('HOURGLASS', 'accent', `A new orchestrator is starting on ${leading.machine}`, 'This takes up to 90 seconds'),
+    return card({ key: 'lead', class: 'ask-card' },
+      cardTitle('HOURGLASS', 'accent', `A new lead is starting on ${leading.machine}`, 'This takes up to 90 seconds'),
       note('It first reads what the old one was working on, and then leads your agents. You need not do anything.'));
   }
   if (how !== 'away' && how !== 'waiting') return null;
   const waits = how === 'waiting';
-  return card({ key: 'orchestrator', class: 'ask-card' },
-    cardTitle('CROWN', waits ? 'plain' : 'warn', waits ? 'You are waiting for the orchestrator' : 'The orchestrator is away',
+  return card({ key: 'lead', class: 'ask-card' },
+    cardTitle('CROWN', waits ? 'plain' : 'warn', waits ? 'You are waiting for the lead' : 'The lead is away',
       `${at(agent)}${since ? ` · for ${span(since)}` : ''}`),
-    note('It leads the work of this session: it splits up tasks and gathers the results. Your other agents go on with what they have, but nobody leads them. What to do is up to you.'),
+    note('It leads the work of this room: it splits up tasks and gathers the results. Your other agents go on with what they have, but nobody leads them. What to do is up to you.'),
     leading.failure && h('div', { key: 'failure', class: 'notice bad', role: 'alert' },
       h('h3', { class: 'strong' }, 'The last start did not work'), failureLines(leading.failure)),
-    leaderChoices(leading, waits, session));
+    leaderChoices(leading, waits, room));
 }
 
-function leaderChoices({ agent, restartable }, waits, session) {
-  const reason = blocked() || (isPending((action) => ['wait', 'start', 'restart', 'orchestrator'].includes(action.kind)) ? 'Already on its way' : null);
-  const wait = !waits && outcome(button('Wait for it', () => act({ kind: 'wait', path: 'wait', session, body: {} }), { icon: 'CLOCK', blocked: reason }),
+function leaderChoices({ agent, restartable }, waits, room) {
+  const reason = blocked() || (isPending((action) => ['wait', 'start', 'restart', 'lead'].includes(action.kind)) ? 'Already on its way' : null);
+  const wait = !waits && outcome(button('Wait for it', () => act({ kind: 'wait', path: 'wait', room, body: {} }), { icon: 'CLOCK', blocked: reason }),
     'murmur stops asking. As soon as it is back, it leads again. You can still choose something else later, under Settings.');
-  // The machines and agents of another session are not known here.
-  if (isElsewhere(session)) {
-    const other = sessions().find(({ id }) => id === session);
-    if (markOf(other)) return note(`This session belongs to ${ownerOf(other)}, who alone decides about it.`);
-    return h('div', { key: 'choices', class: 'outcomes' }, wait, outcome(button('Choose another', () => goTo({ session, view: 'Home' }), { icon: 'CROWN', look: 'primary', blocked: whyNotGo(session) }), `Goes to ${sessionCalled(session)}, where you can choose another agent or start a new one.`));
+  // The machines and agents of another room are not known here.
+  if (isElsewhere(room)) {
+    const other = rooms().find(({ id }) => id === room);
+    if (markOf(other)) return note(`This room belongs to ${ownerOf(other)}, who alone decides about it.`);
+    return h('div', { key: 'choices', class: 'outcomes' }, wait, outcome(button('Choose another', () => goTo({ room, view: 'Home' }), { icon: 'CROWN', look: 'primary', blocked: whyNotGo(room) }), `Goes to ${roomCalled(room)}, where you can choose another agent or start a new one.`));
   }
   const closed = guest();
   if (closed) return note(`${closed}.`);
@@ -51,8 +51,8 @@ function leaderChoices({ agent, restartable }, waits, session) {
     }), `The same one goes on where it stopped, on ${agent.machine}.`),
     wait,
     outcome(others.length
-      ? menuButton('new-leader', 'Choose another agent as orchestrator', 'Choose another', others, null, (to) => act({
-        kind: 'orchestrator', path: 'orchestrator', agent: to, body: { agent: address(to) },
+      ? menuButton('new-leader', 'Choose another agent as lead', 'Choose another', others, null, (to) => act({
+        kind: 'lead', path: 'lead', agent: to, body: { agent: address(to) },
       }))
       : button('Choose another', null, { icon: 'CROWN', blocked: 'No other agent of yours is running' }),
     others.length ? 'One of your running agents leads from now on, besides its own work.' : 'No other agent of yours is running now.'),
@@ -89,7 +89,7 @@ function beginView(gone, isMain, reason) {
   const asks = roleFacts(machine).asks_permission;
   return h('div', { key: 'begin', class: 'begin' }, title,
     pick('Machine', menuButton('begin-machine', `Machine: ${machine.name}`, machine.name, fit.map((other) => [other.name, other.name,
-      home && home.machine === other.name ? 'The home of this session' : 'Is on and allows it']), machine.name,
+      home && home.machine === other.name ? 'New leads start here' : 'Is on and allows it']), machine.name,
     (name) => set({ machine: name, folder: undefined }))),
     pick('Folder', menuButton('begin-folder', `Folder: ${folder || 'an empty one'}`, folder ? baseName(folder) : 'An empty one', [
       [null, 'An empty one', "A folder of murmur's own. Enough to lead others."],
@@ -103,7 +103,7 @@ function beginView(gone, isMain, reason) {
     others);
 }
 
-const START_MEANS = 'When the orchestrator is gone, you can then start a new Claude there from any screen, also from your phone. It uses your Claude plan. Nothing starts without you.';
+const START_MEANS = 'When the lead is gone, you can then start a new Claude there from any screen, also from your phone. It uses your Claude plan. Nothing starts without you.';
 
 const allowStart = (allowed) => act({ kind: 'allow', path: 'allow', allowed, body: { allowed } });
 
@@ -120,7 +120,7 @@ function startSettings() {
     note(START_MEANS),
     others.map((machine) => h('div', { key: `start ${machine.name}`, class: 'line top' }, icon('LAPTOP', 16),
       note(cannotStart(machine) || `${machine.name} allows it. To change that, use murmur's settings on ${machine.name}.`))),
-    rolesNow().leading.state === 'waiting' && orchestratorCard(rolesNow()));
+    rolesNow().leading.state === 'waiting' && leadCard(rolesNow()));
 }
 
 // What failed and what was done, by the kind of action.
@@ -129,10 +129,10 @@ const CARD_TEXTS = {
     ({ agent, reply }) => (reply.picks ? `Answered ${agent}` : `${reply.allow ? 'Allowed it for' : 'Denied it to'} ${agent}`)],
   role: [({ role, to }) => `${to} was not proposed as ${roleName(role)}`, () => 'Asked. Now accept it above, or nothing moves'],
   'role-answer': [({ request }) => `Your answer about ${request.to} did not count`,
-    ({ request, allow, session }) => `${allow ? 'Accepted' : 'Refused'}: ${request.to} as ${roleName(request.role, session)}`],
+    ({ request, allow, room }) => `${allow ? 'Accepted' : 'Refused'}: ${request.to} as ${roleName(request.role, room)}`],
   'role-cancel': [() => 'The request was not withdrawn', () => 'Request withdrawn. Nothing moves'],
   order: [() => 'The order is unchanged', () => 'Order changed'],
-  start: [({ machine }) => `No orchestrator was started on ${machine}`, ({ machine }) => `Starting a new orchestrator on ${machine}`],
-  wait: [() => 'murmur keeps asking about the orchestrator', () => 'Waiting for the orchestrator'],
+  start: [({ machine }) => `No lead was started on ${machine}`, ({ machine }) => `Starting a new lead on ${machine}`],
+  wait: [() => 'murmur keeps asking about the lead', () => 'Waiting for the lead'],
   allow: [() => 'Whether Claude may start here is unchanged', ({ allowed }) => (allowed ? `A Claude may start on ${thisMachine()}` : `No Claude starts on ${thisMachine()}`)],
 };

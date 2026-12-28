@@ -1,4 +1,4 @@
-//! What to do when the orchestrator is away.
+//! What to do when the lead is away.
 
 use eframe::egui::{CornerRadius, Frame, Margin, Ui};
 use murmur_core::Address;
@@ -18,7 +18,7 @@ use crate::{
 
 const WAIT: &str = "murmur stops asking. As soon as it is back, it leads again. You can still \
                     choose something else later, under Settings.";
-const LEADS: &str = "It leads the work of this session: it splits up tasks and gathers the \
+const LEADS: &str = "It leads the work of this room: it splits up tasks and gathers the \
                      results. Your other agents go on with what they have, but nobody leads them. \
                      What to do is up to you.";
 
@@ -35,7 +35,7 @@ pub fn card(app: &mut App, ui: &mut Ui, status: &Status) {
         Leading::None | Leading::Here => {}
         Leading::Starting { machine } => kit::card(ui, |ui| {
             ui.spacing_mut().item_spacing.y = 12.0;
-            let title = format!("A new orchestrator is starting on {machine}");
+            let title = format!("A new lead is starting on {machine}");
             let accent = Palette::of(ui).accent;
             let about = "This takes up to 90 seconds";
             cards::title(ui, icons::HOURGLASS, accent, &title, about);
@@ -77,37 +77,37 @@ fn gone_for(agent: &Address, since: u64) -> String {
     }
 }
 
-/// The card of a session that is not shown. Its machines and agents are not
+/// The card of a room that is not shown. Its machines and agents are not
 /// known here, so choosing one leads there.
-pub fn elsewhere(app: &mut App, ui: &mut Ui, session: &str, agent: &Address, since: u64) {
+pub fn elsewhere(app: &mut App, ui: &mut Ui, room: &str, agent: &Address, since: u64) {
     kit::card(ui, |ui| {
         ui.spacing_mut().item_spacing.y = 12.0;
         let color = Palette::of(ui).warn;
         let about = gone_for(agent, since);
-        cards::title(ui, icons::CROWN, color, "The orchestrator is away", &about);
+        cards::title(ui, icons::CROWN, color, "The lead is away", &about);
         kit::note(ui, LEADS);
-        let known = app.sessions().iter().find(|known| known.id == session);
+        let known = app.rooms().iter().find(|known| known.id == room);
         if let Some(owner) = known.and_then(people::owner) {
-            let owner = format!("This session belongs to {owner}, who alone decides about it.");
+            let owner = format!("This room belongs to {owner}, who alone decides about it.");
             kit::note(ui, owner);
             return;
         }
         ui.spacing_mut().item_spacing.y = 10.0;
-        let waits = app.is_pending_in(session, |action| matches!(action, Action::Wait));
+        let waits = app.is_pending_in(room, |action| matches!(action, Action::Wait));
         let sending = waits.then_some("Already on its way");
         let wait = Button::new("Wait for it").icon(icons::CLOCK);
         let wait = wait.blocked(app.model.blocked().or(sending));
         if cards::press(ui, wait, WAIT) && cards::is_steady(app) {
-            app.act_in(session, Action::Wait, Request::WaitForOrchestrator);
+            app.act_in(room, Action::Wait, Request::WaitForLead);
         }
         let another = Button::new("Choose another").icon(icons::CROWN).primary();
-        let name = app.session_called(session);
+        let name = app.room_called(room);
         let about =
             format!("Goes to {name}, where you can choose another agent or start a new one.");
-        let another = another.blocked(app.cannot_go(session));
+        let another = another.blocked(app.cannot_go(room));
         if cards::press(ui, another, &about) && cards::is_steady(app) {
             let spot = Spot {
-                session: session.to_owned(),
+                room: room.to_owned(),
                 view: View::Home,
                 who: None,
             };
@@ -124,12 +124,12 @@ fn missing(
     about: &str,
     failure: Option<&Failure>,
 ) {
-    ui.push_id("orchestrator", |ui| {
+    ui.push_id("lead", |ui| {
         kit::card(ui, |ui| {
             ui.spacing_mut().item_spacing.y = 12.0;
             let (title, tone) = match gone.waits {
-                true => ("You are waiting for the orchestrator", Tone::Plain),
-                false => ("The orchestrator is away", Tone::Warn),
+                true => ("You are waiting for the lead", Tone::Plain),
+                false => ("The lead is away", Tone::Warn),
             };
             let color = Palette::of(ui).tone(tone);
             cards::title(ui, icons::CROWN, color, title, about);
@@ -159,7 +159,7 @@ fn choices(app: &mut App, ui: &mut Ui, status: &Status, gone: &Gone) {
     let is_deciding = |action: &Action| {
         let restarts = matches!(action, Action::Restart(_));
         let starts = matches!(action, Action::Start(_));
-        restarts || starts || matches!(action, Action::Wait | Action::Orchestrator(_))
+        restarts || starts || matches!(action, Action::Wait | Action::Lead(_))
     };
     let deciding = app.is_pending(is_deciding).then_some("Already on its way");
     let blocked = app.model.blocked().or(deciding);
@@ -191,7 +191,7 @@ fn choices(app: &mut App, ui: &mut Ui, status: &Status, gone: &Gone) {
             .icon(icons::CLOCK)
             .blocked(blocked);
         if cards::press(ui, wait, WAIT) {
-            app.act(Action::Wait, Request::WaitForOrchestrator);
+            app.act(Action::Wait, Request::WaitForLead);
         }
     }
     another(app, ui, status, gone.agent, blocked);
@@ -225,7 +225,7 @@ fn another(app: &mut App, ui: &mut Ui, status: &Status, gone: &Address, blocked:
     let chosen = cards::outcome(ui, about, |ui| {
         let menu = Select {
             id: "new leader",
-            name: "Choose another agent as orchestrator",
+            name: "Choose another agent as lead",
             word: "Choose another",
             width: ui.available_width(),
             blocked,
@@ -233,9 +233,6 @@ fn another(app: &mut App, ui: &mut Ui, status: &Status, gone: &Address, blocked:
         menu.show(ui, &options, None)
     });
     if let Some(agent) = chosen.and_then(|index| agents.get(index)).cloned() {
-        app.act(
-            Action::Orchestrator(agent.clone()),
-            Request::SetOrchestrator { agent },
-        );
+        app.act(Action::Lead(agent.clone()), Request::SetLead { agent });
     }
 }

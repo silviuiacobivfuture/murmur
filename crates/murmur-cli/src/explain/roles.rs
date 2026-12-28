@@ -1,4 +1,4 @@
-//! Roles, the start of an orchestrator, dialogs, and the work of agents.
+//! Roles, the start of a lead, dialogs, and the work of agents.
 
 use super::{Explanation, entry};
 
@@ -10,7 +10,7 @@ pub const ENTRIES: &[Explanation] = &[
     ),
     entry(
         "dialog.expired",
-        "An orchestrator asked whether it may use a tool, and had no answer for 10 minutes.",
+        "A lead asked whether it may use a tool, and had no answer for 10 minutes.",
         &["Tell it to try again, and answer in murmur."],
     ),
     entry(
@@ -40,8 +40,8 @@ pub const ENTRIES: &[Explanation] = &[
         ],
     ),
     entry(
-        "main.not_in_session",
-        "The main machine serves the page, but it is not part of this session.",
+        "main.not_in_room",
+        "The main machine serves the page, but it is not part of this room.",
         &["Run `murmur join` on the main machine."],
     ),
     entry(
@@ -50,12 +50,12 @@ pub const ENTRIES: &[Explanation] = &[
         &["Nothing has to be done. When the main machine is back, it asks for the role."],
     ),
     entry(
-        "orchestrator.away",
-        "Nobody leads this session at the moment. murmur never chooses a new orchestrator without you.",
+        "lead.away",
+        "Nobody leads this room at the moment. murmur never chooses a new lead without you.",
         &[
-            "Choose another agent with `murmur agents orchestrator <agent@machine>`.",
-            "Start a new one with `murmur agents orchestrator --start <machine>`.",
-            "Run `murmur agents orchestrator --wait` if you know that it comes back.",
+            "Choose another agent with `murmur lead <agent@machine>`.",
+            "Start a new one with `murmur lead --start <machine>`.",
+            "Run `murmur lead --wait` if you know that it comes back.",
         ],
     ),
     entry(
@@ -175,7 +175,7 @@ pub const ENTRIES: &[Explanation] = &[
     ),
     entry(
         "start.folder",
-        "A new orchestrator can start only in a folder where an agent of this session worked before, or in murmur's own.",
+        "A new lead can start only in a folder where an agent of this room worked before, or in murmur's own.",
         &["Choose another folder, or none. `murmur agents allow-start` lists those that work."],
     ),
     entry(
@@ -192,17 +192,17 @@ pub const ENTRIES: &[Explanation] = &[
     ),
     entry(
         "start.other_pin",
-        "Whether other machines may start a Claude here applies to this whole machine. So every session on it that has a PIN has to agree, or a program could make a session of its own and allow it there.",
-        &["Choose the other session and do the same there within 10 minutes."],
+        "Whether other machines may start a Claude here applies to this whole machine. So every room on it that has a PIN has to agree, or a program could make a room of its own and allow it there.",
+        &["Choose the other room and do the same there within 10 minutes."],
     ),
     entry(
         "start.outdated",
-        "Another orchestrator was chosen in the meantime, so no new one was started.",
+        "Another lead was chosen in the meantime, so no new one was started.",
         &["Look at `murmur status` to see who leads."],
     ),
     entry(
         "start.pin_needed",
-        "The new orchestrator asks you in murmur before it uses a tool. Without a PIN, any program on your machines could answer for you.",
+        "The new lead asks you in murmur before it uses a tool. Without a PIN, any program on your machines could answer for you.",
         &["Run `murmur pin set` in a terminal, then start it again."],
     ),
     entry(
@@ -212,12 +212,12 @@ pub const ENTRIES: &[Explanation] = &[
     ),
     entry(
         "start.running",
-        "The machine is starting an orchestrator at this moment.",
+        "The machine is starting a lead at this moment.",
         &["Wait up to 90 seconds, then look at `murmur status`."],
     ),
     entry(
         "start.silent",
-        "A Claude was started but did not join the session in time.",
+        "A Claude was started but did not join the room in time.",
         &[
             "Try again.",
             "Run `murmur claude` in a terminal on that machine to see what it says.",
@@ -228,7 +228,7 @@ pub const ENTRIES: &[Explanation] = &[
         "murmur can start a Claude in the background only on Linux with systemd. Elsewhere this is not proven yet.",
         &[
             "Choose another machine.",
-            "Run `murmur claude` there yourself, then /murmur, and choose it as orchestrator.",
+            "Run `murmur claude` there yourself, then /murmur, and choose it as lead.",
         ],
     ),
     entry(
@@ -264,7 +264,7 @@ pub const ENTRIES: &[Explanation] = &[
     ),
     entry(
         "work.pin_needed",
-        "What an agent did can hold secrets, so other machines may read it only in a session with a PIN.",
+        "What an agent did can hold secrets, so other machines may read it only in a room with a PIN.",
         &[
             "Run `murmur pin set`, then try again.",
             "Without a PIN, look at it on the machine where the agent runs.",

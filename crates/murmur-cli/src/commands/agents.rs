@@ -3,7 +3,7 @@
 use murmur_core::{Address, Policy, PolicySource, Resolved};
 use murmur_proto::{AgentInfo, MachineInfo, Request, Status, Subagent};
 
-use super::{NO_SESSION, Outcome, finish, leading, when_back};
+use super::{NO_ROOM, Outcome, finish, leading, when_back};
 use crate::{
     Env,
     args::Agents,
@@ -23,8 +23,8 @@ pub async fn run(env: &mut Env, command: Option<Agents>) -> Outcome {
     let mut daemon = Daemon::connect(env).await?;
     let status = daemon.status().await?;
     let command = match command {
-        Some(Agents::Orchestrator(args)) => {
-            return leading::choose(env, &mut daemon, &status, args).await;
+        Some(Agents::Lead(args)) => {
+            return leading::run(env, args).await;
         }
         Some(Agents::AllowStart { allowed }) => {
             return leading::allow_start(env, &mut daemon, &status, allowed).await;
@@ -36,7 +36,7 @@ pub async fn run(env: &mut Env, command: Option<Agents>) -> Outcome {
         if !yes.yes {
             env.note("It gets no more messages until /murmur is run in that Claude session again.");
         }
-        env.confirm(&format!("Remove {agent} from the session?"), yes.yes)?;
+        env.confirm(&format!("Remove {agent} from the room?"), yes.yes)?;
         let done = format!("Removed {agent}.{}", when_back(&status, &agent.machine));
         let reply = daemon
             .perform(env, &Request::DismissAgent { agent })
@@ -59,8 +59,8 @@ pub async fn run(env: &mut Env, command: Option<Agents>) -> Outcome {
         return Ok(exit::OK);
     }
     let look = env.look();
-    let text = if status.session.is_none() {
-        NO_SESSION.into()
+    let text = if status.room.is_none() {
+        NO_ROOM.into()
     } else {
         view(&look, &status)
     };
@@ -78,7 +78,7 @@ fn list(status: &Status) -> serde_json::Value {
                     "address": format!("{}@{}", agent.name, machine.name),
                     "machine_online": machine.online || machine.is_this,
                     "state": agent_state(machine, agent).1,
-                    "orchestrator": is_orchestrator(status, machine, agent),
+                    "orchestrator": is_lead(status, machine, agent),
                     "subagents": subagents(machine, agent),
                     "agent": agent,
                 })
@@ -95,8 +95,8 @@ pub fn view(look: &Look, status: &Status) -> String {
         .flat_map(|machine| machine.agents.iter().map(move |agent| (machine, agent)))
         .map(|(machine, agent)| {
             let state = agent_state(machine, agent);
-            let role = if is_orchestrator(status, machine, agent) {
-                " (orchestrator)"
+            let role = if is_lead(status, machine, agent) {
+                " (lead)"
             } else {
                 ""
             };
@@ -152,8 +152,8 @@ pub fn doing(machine: &MachineInfo, agent: &AgentInfo) -> String {
     format!("[subagents: {}] {activity}", kinds.join(", "))
 }
 
-pub fn is_orchestrator(status: &Status, machine: &MachineInfo, agent: &AgentInfo) -> bool {
-    let chosen = status.orchestrator.as_ref();
+pub fn is_lead(status: &Status, machine: &MachineInfo, agent: &AgentInfo) -> bool {
+    let chosen = status.lead.as_ref();
     chosen.is_some_and(|it| it.agent == agent.name && it.machine == machine.name)
 }
 

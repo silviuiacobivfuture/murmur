@@ -2,7 +2,7 @@
 
 use std::{path::PathBuf, sync::Arc, time::Duration};
 
-use murmur_client::{Lines, Listener, Stream};
+use murmur_client::{Listener, Stream};
 use murmur_net::{Accepted, Handshake};
 use murmur_proto::{Failure, Reply, Request};
 use tokio::{
@@ -16,6 +16,7 @@ use crate::{
     fleet::Updater,
     host,
     house::House,
+    lines::Lines,
     link,
     slots::Slots,
 };

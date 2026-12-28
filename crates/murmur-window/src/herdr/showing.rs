@@ -1,4 +1,4 @@
-//! What the arrangement of the shown session has, and how an agent gets a place
+//! What the arrangement of the shown room has, and how an agent gets a place
 //! in it.
 
 use murmur_core::{Address, Recipient};
@@ -16,7 +16,7 @@ use crate::{
 };
 
 impl App {
-    /// The arrangement of the shown session.
+    /// The arrangement of the shown room.
     pub(crate) fn space(&mut self) -> &mut Space {
         let id = self.space_id();
         self.herdr.spaces.open(&id)
@@ -47,7 +47,7 @@ impl App {
             let agents = self.herdr.agents.clone();
             let first = sorted(&agents, Sort::Priority)
                 .into_iter()
-                .find(|agent| agent.session == id);
+                .find(|agent| agent.room == id);
             if let Some(first) = first {
                 let shown = first.shown.clone();
                 let space = self.space();
@@ -115,7 +115,7 @@ impl App {
         }
     }
 
-    /// Shows the agent for which another session had to open first.
+    /// Shows the agent for which another room had to open first.
     pub(crate) fn show_wanted(&mut self) {
         if self.model.status.is_none() {
             return;
@@ -145,9 +145,9 @@ impl App {
     }
 
     pub(crate) fn space_of(&self, entry: &InboxItem) -> String {
-        match self.is_here(&entry.session) {
+        match self.is_here(&entry.room) {
             true => self.space_id(),
-            false => entry.session.clone(),
+            false => entry.room.clone(),
         }
     }
 
@@ -157,7 +157,7 @@ impl App {
             _ => self.concerns(entry),
         };
         let is_known =
-            |who: &Address| !self.is_here(&entry.session) || self.model.agent(who).is_some();
+            |who: &Address| !self.is_here(&entry.room) || self.model.agent(who).is_some();
         match who.filter(is_known) {
             Some(who) => self.show_in_herdr(&self.space_of(entry), &who),
             None => self.open_dialog(Dialog::Card(key_of(entry))),
@@ -210,7 +210,7 @@ impl App {
         let mut all: Vec<_> = agents
             .iter()
             .enumerate()
-            .filter(|(_, agent)| agent.session == id)
+            .filter(|(_, agent)| agent.room == id)
             .map(|(index, agent)| {
                 let is_shown = space.place_of(&agent.shown).is_some();
                 (is_shown, std::cmp::Reverse(agent.state), index)

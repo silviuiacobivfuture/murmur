@@ -84,7 +84,7 @@ impl Diagnostic for NetError {
             Self::Unreachable => "it is offline, blocked, or not running murmur".into(),
             Self::WrongMachine => "its key does not match the enrolled machine".into(),
             Self::NotMember => {
-                "this one was probably removed from the session, unless the other has not \
+                "this one was probably removed from the room, unless the other has not \
                  heard of it yet"
                     .into()
             }

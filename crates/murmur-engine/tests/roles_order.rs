@@ -14,7 +14,7 @@ const FAR: u64 = 4_000_000_000_000;
 /// is removed at some point.
 fn write_anything(engine: &mut Engine, dice: &mut Dice) {
     let removal = 40 + dice.roll(80);
-    let chosen = engine.lead().unwrap().chosen;
+    let chosen = engine.last_lead().unwrap().chosen;
     let mut requests = vec![chosen];
     for step in 0..80 {
         // The guest writes less, since nothing of theirs counts.
@@ -33,7 +33,7 @@ fn write_anything(engine: &mut Engine, dice: &mut Dice) {
             sequence: engine.versions().seen(id(author)) + 1 + dice.roll(4),
         };
         let request = [known, known, known, ahead][dice.roll(4) as usize];
-        let role = [Role::Main, Role::Home][dice.roll(2) as usize];
+        let role = [Role::Main, Role::Lead][dice.roll(2) as usize];
         let ends = [RoleEnd::Withdrawn, RoleEnd::Done];
         let how = ends[dice.roll(2) as usize];
         let is = |dice: &mut Dice| dice.roll(2) == 0;
@@ -43,7 +43,7 @@ fn write_anything(engine: &mut Engine, dice: &mut Dice) {
                 main: one,
                 order: vec![one, other, one],
             },
-            1 => Event::SessionHome { machine: one },
+            1 => Event::LeadPlace { machine: one },
             2..=4 => Event::RoleAsked {
                 role,
                 holder: one,
@@ -51,8 +51,8 @@ fn write_anything(engine: &mut Engine, dice: &mut Dice) {
             },
             5..=9 => answer(request, is(dice), is(dice)),
             10 if dice.roll(4) == 0 => close(request, how),
-            10 => Event::OrchestratorWait { chosen },
-            _ => Event::Orchestrator {
+            10 => Event::LeadWait { chosen },
+            _ => Event::Lead {
                 machine: one,
                 agent: "one".parse().unwrap(),
             },

@@ -1,5 +1,5 @@
 //! What the Human can do with workspaces, tabs and panes. All of it only
-//! changes what is shown: agents and sessions go on, whatever is closed here.
+//! changes what is shown: agents and rooms go on, whatever is closed here.
 
 use super::{
     Mode,

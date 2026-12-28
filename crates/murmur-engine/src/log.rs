@@ -159,7 +159,7 @@ impl Engine {
                 signature: [0; 64],
                 body,
             };
-            let signed = signing_bytes(&engine.session.id, &entry);
+            let signed = signing_bytes(&engine.room.id, &entry);
             entry.signature = engine.key.sign(&signed)?;
             engine.versions.advance(author, sequence);
             engine.take(&entry, Some(&event), engine.time.present(now));
@@ -190,7 +190,7 @@ impl Engine {
             let is_wanted = |entry: &Entry| {
                 engine.versions.seen(entry.author) < entry.sequence && !is_withheld(entry)
             };
-            let verdicts = signed::check(&engine.session.id, &entries, is_wanted);
+            let verdicts = signed::check(&engine.room.id, &entries, is_wanted);
             for (entry, verdict) in entries.into_iter().zip(verdicts) {
                 let is_next = engine.versions.seen(entry.author) + 1 == entry.sequence;
                 if !is_next || !engine.members.is_vouched(entry.author) {
@@ -204,7 +204,7 @@ impl Engine {
                     });
                 let is_acceptable = || {
                     engine.is_intact(&entry, event.as_ref(), now)
-                        && verdict.unwrap_or_else(|| is_signed(&engine.session.id, &entry))
+                        && verdict.unwrap_or_else(|| is_signed(&engine.room.id, &entry))
                 };
                 if !is_withheld && !is_acceptable() {
                     continue;

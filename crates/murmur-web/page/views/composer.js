@@ -4,7 +4,7 @@ const TALLEST = 180;
 
 const draftFor = (to) => talk.drafts.get(to) || { text: '', files: [], reply: null, sending: false, askEach: false };
 const isEmptyDraft = (draft) => !draft.text.trim() && !draft.files.length;
-// In any session.
+// In any room.
 const unsentDrafts = () => [talk, ...here.elsewhere.values()]
   .flatMap(({ drafts, picks }) => [...[...drafts.values()].filter((draft) => !isEmptyDraft(draft)), ...[...picks.values()].filter(isTouched)]).length;
 

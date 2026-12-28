@@ -1,5 +1,5 @@
-// The networks this session may live on, as part of the settings. Every change
-// asks for the session password, which is held only while its dialog is open.
+// The networks this room may live on, as part of the settings. Every change
+// asks for the room password, which is held only while its dialog is open.
 
 let netsFailure = null;
 
@@ -26,7 +26,7 @@ function netSettings() {
   const reason = blocked() || guest();
   const isNew = active && !trusted.some((net) => sameNet(net.id, active));
   return card({ key: 'nets' },
-    !trusted.length && note('No net is trusted yet, so this session works on any network.'),
+    !trusted.length && note('No net is trusted yet, so this room works on any network.'),
     trusted.map((net) => [netLine(net, nets), netMachines(net), h('div', { key: `line ${net.name}`, class: 'divider' })]),
     isNew && h('div', { key: 'new', class: 'line wraps' },
       grow(word(oneLine(active.tailnet, 60), 'medium'), faint(`${thisMachine()} is on it now`)),
@@ -34,12 +34,12 @@ function netSettings() {
         icon: 'PLUS', blocked: reason,
       })),
     others.length > 0 && note(`Also logged in there: ${others.join(', ')}. Switch to one in Tailscale to trust it.`),
-    note(guest() || 'Every change asks for the session password. Machines on different nets cannot reach each other.'));
+    note(guest() || 'Every change asks for the room password. Machines on different nets cannot reach each other.'));
 }
 
-function netLine(net, { session, active }) {
+function netLine(net, { room, active }) {
   const { name } = net;
-  const isSession = session === name;
+  const isRoom = room === name;
   const reason = blocked() || guest();
   const isActive = sameNet(net.id, active);
   const edit = (what) => () => openOverlay(netEdit(what, { net: name, name: what === 'rename' ? name : '' }));
@@ -47,12 +47,12 @@ function netLine(net, { session, active }) {
     h('div', { key: name, class: 'line wraps' },
       grow(word(name, 'medium')),
       !isActive && button('Switch', edit('use'), { blocked: reason, 'aria-label': `Switch ${thisMachine()} to ${name}` }),
-      !isSession && button('Move session here', edit('move'), { blocked: reason, 'aria-label': `Move the session to ${name}` }),
+      !isRoom && button('Move room here', edit('move'), { blocked: reason, 'aria-label': `Move the room to ${name}` }),
       iconButton('PENCIL_SIMPLE', `Rename the net ${name}`, edit('rename'), { blocked: reason }),
-      !isSession && iconButton('TRASH', `Stop trusting ${name}`, edit('remove'), { blocked: reason })),
+      !isRoom && iconButton('TRASH', `Stop trusting ${name}`, edit('remove'), { blocked: reason })),
     // Their own line, so that a phone has room for the name.
     h('div', { key: `about ${name}`, class: 'line wraps' },
-      isSession && badge('CHECK_CIRCLE', 'Session', 'good'),
+      isRoom && badge('CHECK_CIRCLE', 'Room', 'good'),
       isActive && badge('DESKTOP', `Active on ${thisMachine()}`, 'accent'),
       faint(oneLine(net.id.server, 60))),
   ];
@@ -74,14 +74,14 @@ const netEdit = (what, about) => ({
 // Title, explanation and the button that does it.
 function netTexts({ what, net, machine, allowed, tailnet }) {
   switch (what) {
-    case 'add': return ['Trust this net', `${thisMachine()} is on ${tailnet}. The session can move to it once it is trusted.`, 'Trust'];
+    case 'add': return ['Trust this net', `${thisMachine()} is on ${tailnet}. The room can move to it once it is trusted.`, 'Trust'];
     case 'rename': return [`Rename the net ${net}`, '', 'Rename'];
-    case 'remove': return [`Stop trusting ${net}?`, 'The session can then not move there, and murmur forgets which machines may work on it. The login in Tailscale stays.', 'Stop trusting'];
-    case 'move': return [`Move the session to ${net}?`, 'Every machine then has to switch to that net itself. Machines on other nets cannot reach each other.', 'Move session'];
+    case 'remove': return [`Stop trusting ${net}?`, 'The room can then not move there, and murmur forgets which machines may work on it. The login in Tailscale stays.', 'Stop trusting'];
+    case 'move': return [`Move the room to ${net}?`, 'Every machine then has to switch to that net itself. Machines on other nets cannot reach each other.', 'Move room'];
     case 'use': return [`Switch ${thisMachine()} to ${net}?`, 'This page is cut off until this device is on that net too. So are SSH and remote desktop.', 'Switch'];
     default: return allowed
       ? [`Let ${machine} work on ${net}?`, 'The other machines then connect to it there.', 'Allow']
-      : [`Take ${machine} off ${net}?`, 'While the session is on that net, no machine connects to it.', 'Take off'];
+      : [`Take ${machine} off ${net}?`, 'While the room is on that net, no machine connects to it.', 'Take off'];
   }
 }
 
@@ -100,14 +100,14 @@ function netView(overlay) {
   let missing = null;
   if (overlay.waiting) missing = 'Working on it';
   else if (named && !overlay.name.trim()) missing = 'Enter a name first';
-  else if (!overlay.password) missing = 'Enter the session password first';
+  else if (!overlay.password) missing = 'Enter the room password first';
   const reason = blocked() || missing;
   overlay.submit = () => { if (!reason) submitNet(overlay); };
   return [
     overlayTitle(title),
     about && note(about),
     named && field('net-name', 'Name, such as home', overlay.name, (value) => { overlay.name = value; }),
-    field('net-password', 'Session password', overlay.password, (value) => { overlay.password = value; }, {
+    field('net-password', 'Room password', overlay.password, (value) => { overlay.password = value; }, {
       type: 'password', autocomplete: 'off',
     }),
     overlay.failure && h('div', { key: 'failure', role: 'alert' }, failureLines(overlay.failure)),
@@ -140,7 +140,7 @@ function netDone({ change, net, name, machine, allowed }) {
     case 'add': return `${name} is a trusted net now`;
     case 'rename': return `Renamed the net ${net} to ${name}`;
     case 'remove': return `${net} is no longer trusted`;
-    case 'move': return `The session belongs to ${net} now. Switch each machine to it`;
+    case 'move': return `The room belongs to ${net} now. Switch each machine to it`;
     case 'use': return `${thisMachine()} is on ${net} now`;
     default: return allowed ? `${machine} may work on ${net} now` : `Took ${machine} off ${net}`;
   }

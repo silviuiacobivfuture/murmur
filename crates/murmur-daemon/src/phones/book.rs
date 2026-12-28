@@ -1,4 +1,4 @@
-//! What a page asks about passes, answered from the log of its session.
+//! What a page asks about passes, answered from the log of its room.
 
 use std::sync::{Arc, OnceLock, Weak};
 
@@ -18,7 +18,7 @@ use crate::{
 /// Passes that were used on this machine, by their hash.
 const USED: &str = "passes_used";
 
-/// What the page asks about phones, answered from the log of its session.
+/// What the page asks about phones, answered from the log of its room.
 pub(crate) struct Known(pub(crate) Arc<OnceLock<Weak<Hub>>>);
 
 impl Known {
@@ -27,7 +27,7 @@ impl Known {
         action: impl FnOnce(&Hub) -> Result<T, DaemonError>,
     ) -> Result<T, DaemonError> {
         let hub = self.0.get().and_then(Weak::upgrade);
-        action(&*hub.ok_or(DaemonError::NoSession)?)
+        action(&*hub.ok_or(DaemonError::NoRoom)?)
     }
 }
 

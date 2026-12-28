@@ -1,4 +1,4 @@
-//! A session with an invited Human: who decides what, and who sees what.
+//! A room with an invited Human: who decides what, and who sees what.
 #![allow(clippy::unwrap_used, clippy::panic)]
 
 mod common;

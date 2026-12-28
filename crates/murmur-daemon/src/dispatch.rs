@@ -20,10 +20,10 @@ pub(crate) async fn handle(
         Request::AnswerRole { id, allow } => takeover::answer(house, hub, id, allow, is_page)?,
         Request::CancelRole { id } => takeover::cancel(house, hub, id)?,
         Request::SetMainOrder { order } => main_role::set_order(house, hub, &order)?,
-        Request::StartOrchestrator { machine, folder } => {
+        Request::StartLead { machine, folder } => {
             start::start(house, hub, &machine, folder)?;
         }
-        Request::WaitForOrchestrator => start::wait(hub)?,
+        Request::WaitForLead => start::wait(hub)?,
         Request::AllowStart { allowed } => start::allow(house, hub, allowed)?,
         Request::Handover {
             claude_session,

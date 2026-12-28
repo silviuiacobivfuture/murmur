@@ -1,4 +1,4 @@
-//! Everything in one look, for a person at a terminal: whose session it is, what
+//! Everything in one look, for a person at a terminal: whose room it is, what
 //! waits for the Human, the machines with their agents, and what is wrong. The
 //! live view shows the same rows and lets the Human choose one.
 
@@ -9,7 +9,7 @@ mod waiting;
 use murmur_core::{Address, Label};
 use murmur_proto::{EntryId, Failure, Holding, Leading, Status};
 
-use super::{files, sessions, status, welcome::foreign_owner};
+use super::{files, rooms, status, welcome::foreign_owner};
 use crate::{
     look::{Look, Tone},
     text::{clean, reflow, width, wrap},
@@ -134,9 +134,9 @@ pub fn rows(look: &Look, status: &Status, live: bool) -> Vec<Row> {
         rows.blank();
         rows.drawn(&status::paste_view(look, paste));
     }
-    if status.sessions.len() > 1 {
-        rows.heading(Tone::Title, "Your sessions", "");
-        rows.drawn(&sessions::view(look, status));
+    if status.rooms.len() > 1 {
+        rows.heading(Tone::Title, "Your rooms", "");
+        rows.drawn(&rooms::view(look, status));
     }
     rows.rows
 }
@@ -176,8 +176,8 @@ fn hints(look: &Look) -> String {
 const LABELS: usize = 14;
 
 fn head(rows: &mut Rows, status: &Status) {
-    let session = status.session.as_ref().map_or("none", Label::as_str);
-    let mut line = rows.label("Session").put(Tone::Title, session);
+    let room = status.room.as_ref().map_or("none", Label::as_str);
+    let mut line = rows.label("Room").put(Tone::Title, room);
     line = match foreign_owner(status) {
         Some(owner) => line.put(Tone::Guest, &format!("  belongs to {owner}, not to you")),
         None => line.put(Tone::Good, "  yours"),
@@ -214,23 +214,36 @@ fn head(rows: &mut Rows, status: &Status) {
             .put(Tone::Quiet, " shows murmur on your phone"),
     };
     rows.push(line, None);
-    let line = rows.label("Orchestrator");
-    let line = match (&status.orchestrator, &status.roles.leading) {
-        (_, Leading::Away { agent, .. }) => line
-            .put(Tone::Lead, &agent.to_string())
-            .put(Tone::Warn, "  is gone"),
-        (_, Leading::Waiting { agent }) => line
-            .put(Tone::Lead, &agent.to_string())
-            .put(Tone::Warn, "  is gone, and you wait for it"),
-        (_, Leading::Starting { machine }) => {
-            line.put(Tone::Warn, &format!("a new one starts on {machine}"))
-        }
-        (Some(agent), _) => line
-            .put(Tone::Lead, &agent.to_string())
-            .put(Tone::Quiet, "  leads the other agents"),
-        (None, _) => line.put(Tone::Quiet, "none yet. The first agent becomes it"),
-    };
+    let words = who_leads(status).into_iter();
+    let line = words.fold(rows.label("Lead"), |line, (tone, text)| {
+        line.put(tone, &text)
+    });
     rows.push(line, None);
+}
+
+/// The lead and how it is doing.
+pub fn who_leads(status: &Status) -> [(Tone, String); 2] {
+    let (agent, tone, about) = match (&status.lead, &status.roles.leading) {
+        (_, Leading::Away { agent, .. }) => (Some(agent), Tone::Warn, "  is gone".into()),
+        (_, Leading::Waiting { agent }) => {
+            let about = "  is gone, and you wait for it";
+            (Some(agent), Tone::Warn, about.into())
+        }
+        (_, Leading::Starting { machine }) => {
+            (None, Tone::Warn, format!("a new one starts on {machine}"))
+        }
+        (Some(agent), _) => (
+            Some(agent),
+            Tone::Quiet,
+            "  coordinates the other agents".into(),
+        ),
+        (None, _) => {
+            let about = "none yet. The first agent becomes it";
+            (None, Tone::Quiet, about.into())
+        }
+    };
+    let name = agent.map_or(String::new(), ToString::to_string);
+    [(Tone::Lead, name), (tone, about)]
 }
 
 /// How the main machine is doing, after its name.

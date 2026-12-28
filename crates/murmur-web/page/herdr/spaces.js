@@ -1,4 +1,4 @@
-// What is arranged: a workspace for each session, its tabs and their panes. It
+// What is arranged: a workspace for each room, its tabs and their panes. It
 // is kept in this browser. Closing any of it ends nothing.
 
 const KEPT = 'murmur-herdr';
@@ -18,7 +18,7 @@ const newPrefs = () => ({
 
 const ui = {
   ...newPrefs(),
-  // By session.
+  // By room.
   spaces: new Map(),
   // Which keys count: '', prefix, navigate, resize or copy.
   mode: '',
@@ -27,7 +27,7 @@ const ui = {
   menu: null,
   // Whether the sidebar covers a phone.
   drawer: false,
-  // An agent to show once its session is here: { session, who }.
+  // An agent to show once its room is here: { room, who }.
   want: null,
   // Whether the tabs need arrows.
   isOver: false,
@@ -48,10 +48,10 @@ function recallSpaces() {
     ui.share = inBounds(kept.share);
     if (kept.marks === 'symbols') ui.marks = kept.marks;
     if (kept.sort === 'priority') ui.sort = kept.sort;
-    for (const [session, space] of Object.entries(kept.spaces || {})) {
+    for (const [room, space] of Object.entries(kept.spaces || {})) {
       const tabs = (Array.isArray(space.tabs) ? space.tabs : []).slice(0, 40).map(checkedTab).filter(Boolean);
       const tab = Math.min(Math.max(Math.trunc(Number(space.tab)) || 0, 0), Math.max(tabs.length - 1, 0));
-      ui.spaces.set(session, { label: shortName(space.label), tab, tabs });
+      ui.spaces.set(room, { label: shortName(space.label), tab, tabs });
     }
   } catch {
     // Damaged, or storage is not allowed.
@@ -81,7 +81,7 @@ function checkedTab(tab) {
 }
 
 function keepSpaces() {
-  const known = new Set(sessions().map(({ id }) => id));
+  const known = new Set(rooms().map(({ id }) => id));
   for (const id of ui.spaces.keys()) if (known.size && !known.has(id)) ui.spaces.delete(id);
   const { width, hasSidebar, share, marks, sort } = ui;
   const text = JSON.stringify({ width, hasSidebar, share, marks, sort, spaces: Object.fromEntries(ui.spaces) });
@@ -94,17 +94,17 @@ function keepSpaces() {
   }
 }
 
-// The sessions. With only one the status names none.
+// The rooms. With only one the status names none.
 function allSpaces() {
-  if (sessions().length) return sessions();
-  return state.status && state.status.session ? [{ id: here.id || 'only', name: state.status.session, is_shown: true, is_own: true, waiting: 0 }] : [];
+  if (rooms().length) return rooms();
+  return state.status && state.status.room ? [{ id: here.id || 'only', name: state.status.room, is_shown: true, is_own: true, waiting: 0 }] : [];
 }
 const spaceId = () => here.id || 'only';
-const spaceName = (session) => (ui.spaces.get(session.id) || {}).label || session.name;
+const spaceName = (room) => (ui.spaces.get(room.id) || {}).label || room.name;
 
 const newTabOf = (pane = newPane()) => ({ name: '', root: pane, focus: pane.id, zoom: false });
 
-// The arrangement of the shown session. At first it has the agent that matters most.
+// The arrangement of the shown room. At first it has the agent that matters most.
 function space() {
   const id = spaceId();
   if (!ui.spaces.has(id)) ui.spaces.set(id, { label: '', tab: 0, tabs: [] });
@@ -127,7 +127,7 @@ const tabNow = () => {
 };
 const panesNow = () => panesOf(tabNow().root);
 const paneAt = (id) => paneIn(tabNow().root, id);
-const isInFocus = (one) => one.session === spaceId() && one.machine === paneNow().machine && one.name === paneNow().agent;
+const isInFocus = (one) => one.room === spaceId() && one.machine === paneNow().machine && one.name === paneNow().agent;
 const paneNow = () => paneAt(tabNow().focus) || panesNow()[0];
 const tabLabel = (tab, index) => tab.name || `${index + 1}`;
 // Those that can be seen: a phone, and a zoomed tab, show one.
@@ -151,9 +151,9 @@ function followAgents() {
 
 const paneTitle = (pane) => pane.name || (pane.agent ? titleOf(whoIn(pane)) : 'empty');
 
-// Where an agent of a session is shown: the tab and the pane, or null.
-function placeOfAgent(session, machine, agent) {
-  const { tabs = [], tab: now = 0 } = ui.spaces.get(session) || {};
+// Where an agent of a room is shown: the tab and the pane, or null.
+function placeOfAgent(room, machine, agent) {
+  const { tabs = [], tab: now = 0 } = ui.spaces.get(room) || {};
   const order = [now, ...tabs.keys()];
   for (const index of order) {
     const pane = tabs[index] && panesOf(tabs[index].root).find((one) => one.machine === machine && one.agent === agent);

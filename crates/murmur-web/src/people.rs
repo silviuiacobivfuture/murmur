@@ -1,4 +1,4 @@
-//! The other Humans: inviting them, removing them, and entering the session of
+//! The other Humans: inviting them, removing them, and entering the room of
 //! somebody else. This decides who has access, so it needs the PIN.
 
 use std::time::Duration;
@@ -67,7 +67,8 @@ struct Accept {
 
 #[derive(Serialize)]
 struct Entered {
-    session: String,
+    #[serde(rename = "session")]
+    room: String,
     name: Label,
 }
 
@@ -110,7 +111,7 @@ pub(crate) async fn invite(
     }
 }
 
-/// Enters another session and says which one it is.
+/// Enters another room and says which one it is.
 /// The daemon lets anybody at the computer do that, but a lost phone must not be
 /// able to.
 pub(crate) async fn accept(
@@ -131,13 +132,13 @@ pub(crate) async fn accept(
     };
     let mut client = connect(daemon).await?;
     ask(&mut client, &request, JOINING).await?;
-    // The daemon has put this connection into the new session.
+    // The daemon has put this connection into the new room.
     match ask(&mut client, &Request::Status, PATIENCE).await? {
         Reply::Status(status) => {
-            let shown = status.sessions.into_iter().find(|one| one.is_shown);
+            let shown = status.rooms.into_iter().find(|one| one.is_shown);
             let shown = shown.ok_or_else(unexpected)?;
             json(&Entered {
-                session: shown.id,
+                room: shown.id,
                 name: shown.name,
             })
         }

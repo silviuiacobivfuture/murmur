@@ -101,7 +101,7 @@ impl Verifier {
     pub fn check(&self, password: &str) -> Result<(), PairError> {
         let nobody = murmur_core::MachineId([0; 32]);
         let context = Context {
-            session: [0; 16],
+            room: [0; 16],
             joiner: nobody,
             responder: nobody,
             channel: [0; 32],

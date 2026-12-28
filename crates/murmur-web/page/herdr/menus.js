@@ -1,8 +1,8 @@
 // The menus of a right-click. The buttons ⋮ and "menu" open the same ones.
 // The open one is { x, y, label, items, from }, where an item is a name and what it does.
 
-const spaceMenu = (session) => ({ label: spaceName(session), items: [
-  ['Rename', () => renameSpace(session)], ['Close', () => closeSpace(session)]] });
+const spaceMenu = (room) => ({ label: spaceName(room), items: [
+  ['Rename', () => renameSpace(room)], ['Close', () => closeSpace(room)]] });
 
 const tabMenu = (index) => ({ label: `Tab ${tabLabel(space().tabs[index], index)}`, items: [
   ['New tab', () => addTab()], ['Rename', () => renameTab(index)], ['Close', () => closeTab(index)]] });

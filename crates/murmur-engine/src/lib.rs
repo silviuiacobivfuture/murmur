@@ -1,4 +1,4 @@
-//! Session state: membership, messages, agents and policy. No networking, and
+//! Room state: membership, messages, agents and policy. No networking, and
 //! the caller supplies the time, so every rule can be tested directly.
 
 mod agents;
@@ -32,7 +32,7 @@ mod teams;
 mod time;
 
 pub use clean::Storage;
-pub use engine::{Engine, MAX_FILES, Session};
+pub use engine::{Engine, MAX_FILES, RoomId};
 pub use error::{DialogError, EngineError};
 pub use handover::Lead;
 pub use history::Retention;

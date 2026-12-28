@@ -5,14 +5,14 @@ const openQuestions = () => (state.status ? state.status.questions : []).filter(
 const askerOf = (item) => currentAddress(hex(item.id.author),
   { agent: item.event.question.from, machine: item.machine });
 
-function answerQuestion(item, text, session) {
+function answerQuestion(item, text, room) {
   act({
-    kind: 'answer', path: 'send', session, key: idOf(item.id), agent: askerOf(item),
+    kind: 'answer', path: 'send', room, key: idOf(item.id), agent: askerOf(item),
     body: { to: askerOf(item), text, reply_to: item.id, files: [], together: false },
   });
 }
 
-function questionCard(item, session = here.id) {
+function questionCard(item, room = here.id) {
   const { text, why, options } = item.event.question;
   const key = idOf(item.id);
   const from = askerOf(item);
@@ -21,16 +21,16 @@ function questionCard(item, session = here.id) {
   const sending = isPending((action) => action.kind === 'answer' && action.key === key);
   const reason = blocked() || (sending ? 'It is being sent' : null) || (inbox.given.has(key) ? 'You answered it' : null);
   const send = () => {
-    if (written.trim() && !reason) answerQuestion(item, written.trim(), session);
+    if (written.trim() && !reason) answerQuestion(item, written.trim(), room);
   };
-  return card({ key, class: 'approval', 'aria-label': `${titleOf(from, session)} asks you` },
+  return card({ key, class: 'approval', 'aria-label': `${titleOf(from, room)} asks you` },
     h('div', { class: 'line' }, icon('BELL_RINGING', 20, 'warn'),
-      grow(word(`${titleOf(from, session)} asks you`, 'strong'), faint(from)),
+      grow(word(`${titleOf(from, room)} asks you`, 'strong'), faint(from)),
       h('span', { class: 'faint', 'data-tip': exact(time) }, when(time))),
     h('p', { class: 'text' }, text),
     reasonLine('Why', why),
     options.length > 0 && h('div', { key: 'options', class: 'states' }, options.map((option, index) =>
-      button(oneLine(option, 200), () => answerQuestion(item, option, session), { key: `option ${index}`, blocked: reason }))),
+      button(oneLine(option, 200), () => answerQuestion(item, option, room), { key: `option ${index}`, blocked: reason }))),
     h('div', { key: 'answer', class: 'line' },
       noteField(key, 'Write another answer', send),
       button('Answer', send, { look: 'primary', blocked: reason || (written.trim() ? null : 'Write an answer first') })));
@@ -48,7 +48,7 @@ const noteField = (key, hint, submit) => field(`note ${key}`, hint, talk.notes.g
   },
 });
 
-// Forgets what was written about something that is settled, in any session.
+// Forgets what was written about something that is settled, in any room.
 function dropNotes(status) {
   settleDialogs(status);
   if (!inbox.items) return;

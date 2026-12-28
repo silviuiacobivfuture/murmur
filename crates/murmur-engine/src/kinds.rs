@@ -3,7 +3,7 @@
 
 use murmur_proto::Event;
 
-/// Whether an event shapes the session for good. The body of any other is
+/// Whether an event shapes the room for good. The body of any other is
 /// deleted when it is old. This can never change for a kind, since machines
 /// refuse an entry that says something else about itself.
 pub(crate) fn is_lasting(event: &Event) -> bool {
@@ -16,16 +16,16 @@ pub(crate) fn is_lasting(event: &Event) -> bool {
         | Event::AgentDismissed { .. }
         | Event::NetNamed { .. }
         | Event::NetAllowed { .. }
-        | Event::SessionMoved { .. }
+        | Event::RoomMoved { .. }
         | Event::MachineOf { .. }
         | Event::HumanNamed { .. }
-        | Event::Orchestrator { .. }
+        | Event::Lead { .. }
         | Event::Main { .. }
-        | Event::SessionHome { .. }
+        | Event::LeadPlace { .. }
         | Event::RoleAsked { .. }
         | Event::RoleAnswered { .. }
         | Event::RoleClosed { .. }
-        | Event::OrchestratorWait { .. }
+        | Event::LeadWait { .. }
         | Event::Phone { .. }
         | Event::PhonePass { .. } => true,
         Event::Message(_)

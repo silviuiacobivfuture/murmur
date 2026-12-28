@@ -18,7 +18,7 @@ fn question(text: &str) -> Event {
     })
 }
 
-/// A session where something of everything is there.
+/// A room where something of everything is there.
 fn busy() -> Status {
     let mut status = status();
     let facts = Facts {
@@ -30,7 +30,7 @@ fn busy() -> Status {
     let long = "a-very-long-agent-name-that-says-what-it-does";
     let more = agent(long, "", AgentStatus::Idle, "Needs a permission");
     status.machines[0].agents.push(more);
-    status.orchestrator = Some("builder@desk".parse().unwrap());
+    status.lead = Some("builder@desk".parse().unwrap());
     status.web = Some("https://desk.example.ts.net:4781/".into());
     status.roles = Roles {
         main: Some(Holder {
@@ -114,10 +114,10 @@ async fn the_overview_shows_what_waits_first_and_how_to_answer_it() {
     let text = shown(&["status"], 100, false, busy()).await;
     let mut at = 0;
     for part in [
-        "Session       home  yours",
+        "Room          home  yours",
         "Main machine  desk  this one",
         "Page          https://desk.example.ts.net:4781/",
-        "Orchestrator  builder@desk",
+        "Lead          builder@desk",
         "Waits for you  4",
         "reviewer@laptop asks you 1 question in Claude Code",
         "reviewer@laptop wants to use Bash",
@@ -128,7 +128,7 @@ async fn the_overview_shows_what_waits_first_and_how_to_answer_it() {
         "Problems  1",
         "fix: switch it on",
         "Machines and their agents  1 of 2 online",
-        "builder  orchestrator",
+        "builder  lead",
         "a-very-long-agent-name",
         "Teams  1 team",
         "murmur status --live",
@@ -154,7 +154,7 @@ async fn the_overview_says_who_is_gone_and_does_not_flood() {
     holder.standing_in = Some(label("desk"));
     let text = shown(&["status"], 100, false, status).await;
     assert!(
-        text.contains("The orchestrator builder@desk is gone for 5m"),
+        text.contains("The lead builder@desk is gone for 5m"),
         "{text}"
     );
     assert!(text.contains("laptop  is gone. desk stands in for it"));
@@ -171,7 +171,7 @@ async fn a_pipe_gets_no_overview() {
     assert_eq!(world.run(&["status"], daemon(busy(), vec![])).await, 0);
     let text = world.out.text();
     assert!(
-        text.starts_with("Session home, this machine is desk\n"),
+        text.starts_with("Room home, this machine is desk\n"),
         "{text}"
     );
     assert!(!text.contains("murmur concepts"));
@@ -181,11 +181,11 @@ async fn a_pipe_gets_no_overview() {
 async fn concepts_use_the_own_names_or_an_example() {
     let text = shown(&["concepts"], 80, false, busy()).await;
     for part in [
-        "Session home",
+        "Room home",
         "Machine desk  this one, the main machine",
-        "Agent builder@desk  the orchestrator",
+        "Agent builder@desk  the lead",
         "Team @core  is builder@desk",
-        "Orchestrator",
+        "Lead",
         "PIN",
     ] {
         assert!(text.contains(part), "{part}: {text}");

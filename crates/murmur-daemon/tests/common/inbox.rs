@@ -38,7 +38,7 @@ pub fn id(waiting: &InboxItem) -> EntryId {
     item(waiting).1.id
 }
 
-/// The kind of each item, its session and its text.
+/// The kind of each item, its room and its text.
 pub fn told(items: &[InboxItem]) -> Vec<(&str, &str, &str)> {
     let mut all = Vec::new();
     for waiting in items {
@@ -49,7 +49,7 @@ pub fn told(items: &[InboxItem]) -> Vec<(&str, &str, &str)> {
             Event::Answer(answer) => &answer.text,
             other => panic!("unexpected {other:?}"),
         };
-        all.push((kind, waiting.session_name.as_str(), text.as_str()));
+        all.push((kind, waiting.room_name.as_str(), text.as_str()));
     }
     all
 }

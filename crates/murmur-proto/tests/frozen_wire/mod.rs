@@ -39,7 +39,7 @@ fn messages_between_machines_keep_their_bytes() {
         hash: [6; 32],
         offset: 9,
     };
-    let (session, name, founder) = (ID, label("home"), M);
+    let (room, name, founder) = (ID, label("home"), M);
     let mut lines = hex(&signing_bytes(&ID, &entry)) + "\n";
     lines += &all(
         "peer",
@@ -105,7 +105,7 @@ fn messages_between_machines_keep_their_bytes() {
         "host",
         &[
             HostMessage::Offer {
-                session,
+                room,
                 name: label("home"),
                 machine: label("desk"),
             },
@@ -119,14 +119,14 @@ fn messages_between_machines_keep_their_bytes() {
             HostMessage::Rejected,
             HostMessage::Nothing,
             HostMessage::Admitted {
-                session,
+                room,
                 name: label("home"),
                 founder,
             },
             HostMessage::Offers(vec![(ID, label("home"), label("desk"))]),
             HostMessage::NoInvitation,
             HostMessage::AdmittedAs {
-                session,
+                room,
                 name,
                 founder,
                 human: HumanId(M),

@@ -237,15 +237,15 @@ pub fn agent_row(
     let p = Palette::of(ui);
     let ch = look::ch(ui);
     let mut about = agent.who.machine.to_string();
-    if let Some(space) = spaces.iter().find(|space| space.id == agent.session) {
+    if let Some(space) = spaces.iter().find(|space| space.id == agent.room) {
         about = format!("{about} · {}", space.name);
     }
-    let kept = app.herdr.spaces.all.get(&agent.session);
+    let kept = app.herdr.spaces.all.get(&agent.room);
     let place = kept.and_then(|space| Some((space, space.place_of(&agent.shown)?.0)));
     if let Some((space, index)) = place {
         about = format!("{about} · {}", space.tabs[index].label(index));
     }
-    let is_here = agent.session == app.space_id();
+    let is_here = agent.room == app.space_id();
     let focused = app.pane_now().and_then(|pane| pane.shows);
     let is_now = is_here && focused.as_ref() == Some(&agent.shown);
     let word = agent.state.word();
@@ -274,7 +274,7 @@ pub fn agent_row(
     };
     write(ui, below, &[bit(about, color)]);
     if response.clicked() {
-        app.show_in_herdr(&agent.session, &agent.who);
+        app.show_in_herdr(&agent.room, &agent.who);
     }
     response.on_hover_ui(|ui| {
         ui.label(&agent.title);

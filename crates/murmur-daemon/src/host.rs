@@ -16,7 +16,7 @@ use crate::{
     shared::{self, PASSWORD},
 };
 
-/// Stands for the session in the password exchange when the joiner was not told
+/// Stands for the room in the password exchange when the joiner was not told
 /// which one it is. Real IDs are random, so none is all zero.
 pub(crate) const UNSEEN: [u8; 16] = [0; 16];
 
@@ -55,10 +55,10 @@ async fn answer(
             let offered = rooms.filter(|room| nets::may_offer(&room.hub));
             let offers = offered.filter_map(|room| match offer(&room.hub)? {
                 HostMessage::Offer {
-                    session,
+                    room,
                     name,
                     machine,
-                } => Some((session, name, machine)),
+                } => Some((room, name, machine)),
                 _ => None,
             });
             say(send, &HostMessage::Offers(offers.collect())).await
@@ -67,7 +67,7 @@ async fn answer(
             admit(hub, peer, guest, (&request, By::Password), send, receive).await
         }
         // Anyone may try the password, and learns only whether there is a
-        // session here. Its name and ID follow once the password is proved.
+        // room here. Its name and ID follow once the password is proved.
         JoinerMessage::JoinUnseen { request } => {
             admit(hub, peer, guest, (&request, By::Unseen), send, receive).await
         }
@@ -92,7 +92,7 @@ fn offer(hub: &Hub) -> Option<HostMessage> {
     let machine = hub.machine_name(hub.key.id())?;
     hub.with(|active| {
         Ok::<_, DaemonError>(HostMessage::Offer {
-            session: active.enrolment.session,
+            room: active.enrolment.room,
             name: active.enrolment.name.clone(),
             machine,
         })
@@ -104,7 +104,7 @@ fn offer(hub: &Hub) -> Option<HostMessage> {
 #[derive(Clone, Copy, PartialEq)]
 enum By {
     Password,
-    /// It was not told which session this is.
+    /// It was not told which room this is.
     Unseen,
     /// The secret of this invitation.
     Invitation([u8; 8]),
@@ -132,7 +132,7 @@ async fn admit(
     send: &mut SendStream,
     receive: &mut RecvStream,
 ) -> Result<(), DaemonError> {
-    if !hub.has_session() || !nets::may_offer(hub) {
+    if !hub.is_in_room() || !nets::may_offer(hub) {
         return say(send, &HostMessage::Nothing).await;
     }
     let attempt = hub.door.attempt(guest, now() / 1000);
@@ -147,9 +147,9 @@ async fn admit(
         return say(send, &answer).await;
     };
     let verifier = Verifier::from_bytes(&verifier)?;
-    let session = hub.session_id().ok_or(DaemonError::NoSession)?;
+    let room = hub.room_id().ok_or(DaemonError::NoRoom)?;
     let context = Context {
-        session: if by == By::Password { session } else { UNSEEN },
+        room: if by == By::Password { room } else { UNSEEN },
         joiner: peer.id,
         responder: hub.key.id(),
         channel: peer.channel_binding()?,
@@ -182,14 +182,14 @@ async fn admit(
         HostMessage::Welcome { founder }
     } else if let Some(human) = human.filter(|human| *human != HumanId(peer.id)) {
         HostMessage::AdmittedAs {
-            session,
+            room,
             name,
             founder,
             human,
         }
     } else {
         HostMessage::Admitted {
-            session,
+            room,
             name,
             founder,
         }

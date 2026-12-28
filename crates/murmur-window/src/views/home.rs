@@ -1,5 +1,5 @@
-//! The first screen: what waits for the Human in all sessions, the sessions, and
-//! where to go on. Nothing here changes the session that is shown, except going
+//! The first screen: what waits for the Human in all rooms, the rooms, and
+//! where to go on. Nothing here changes the room that is shown, except going
 //! to a place in another one.
 
 use std::collections::HashSet;
@@ -8,7 +8,7 @@ use eframe::egui::{Align, Layout, Role, Sense, Ui, UiBuilder, Vec2, WidgetInfo};
 use murmur_core::{Address, Recipient};
 use murmur_proto::{Event, InboxItem, Item, Leading, Waiting};
 
-use super::{approvals, dialogs, home_rows, orchestrator, overview, questions, waiting_line};
+use super::{approvals, dialogs, home_rows, lead, overview, questions, waiting_line};
 use crate::{
     app::{App, View},
     icons,
@@ -27,7 +27,7 @@ const BESIDE: f32 = 900.0;
 /// The width of the second one, and the space between them.
 const ASIDE: std::ops::RangeInclusive<f32> = 300.0..=400.0;
 const BETWEEN: f32 = 32.0;
-/// Cards and answers that are shown at first. On a small window the sessions
+/// Cards and answers that are shown at first. On a small window the rooms
 /// would otherwise be far below.
 const FIRST_CARDS: usize = 5;
 const FIRST_CARDS_SMALL: usize = 3;
@@ -66,7 +66,7 @@ pub fn show(app: &mut App, ui: &mut Ui) {
             home_rows::places(app, ui, open.len());
             waiting(app, ui, &open);
             new_answers(app, ui, &answers);
-            home_rows::sessions(app, ui);
+            home_rows::rooms(app, ui);
             return;
         }
         ui.horizontal_top(|ui| {
@@ -80,7 +80,7 @@ pub fn show(app: &mut App, ui: &mut Ui) {
             column(ui, aside, |ui| {
                 home_rows::places(app, ui, open.len());
                 home_rows::working(app, ui);
-                home_rows::sessions(app, ui);
+                home_rows::rooms(app, ui);
             });
         });
     });
@@ -121,7 +121,7 @@ fn waiting(app: &mut App, ui: &mut Ui, open: &[InboxItem]) {
     if let Some(status) = app.model.status.clone()
         && matches!(status.roles.leading, Leading::Starting { .. })
     {
-        orchestrator::card(app, ui, &status);
+        lead::card(app, ui, &status);
     }
     if open.is_empty() {
         nothing(app, ui);
@@ -155,7 +155,7 @@ fn waiting(app: &mut App, ui: &mut Ui, open: &[InboxItem]) {
     ui.add_space(AFTER);
 }
 
-/// Without the list, only what the shown session says is there.
+/// Without the list, only what the shown room says is there.
 fn failure(app: &App, ui: &mut Ui) {
     let Some(failure) = app.inbox.failure.as_ref() else {
         return;
@@ -166,7 +166,7 @@ fn failure(app: &App, ui: &mut Ui) {
     let message = text::clean(&failure.message);
     ui.horizontal_top(|ui| {
         kit::icon(ui, icons::WARNING, theme::ICON, Tone::Warn);
-        kit::note(ui, format!("Other sessions may have more: {message}"));
+        kit::note(ui, format!("Other rooms may have more: {message}"));
     });
     if ui.add(Button::new("Try again")).clicked() {
         app.link.look();
@@ -176,7 +176,7 @@ fn failure(app: &App, ui: &mut Ui) {
 fn nothing(app: &App, ui: &mut Ui) {
     kit::card(ui, |ui| {
         if !app.inbox.is_loaded() {
-            kit::faint(ui, "Looking in all sessions");
+            kit::faint(ui, "Looking in all rooms");
             return;
         }
         ui.horizontal(|ui| {
@@ -187,7 +187,7 @@ fn nothing(app: &App, ui: &mut Ui) {
         kit::note(
             ui,
             "Questions from your agents appear here, and messages between agents that need your \
-             approval, from every session.",
+             approval, from every room.",
         );
     });
 }
@@ -196,14 +196,14 @@ fn nothing(app: &App, ui: &mut Ui) {
 pub fn who_waits(app: &App, entry: &InboxItem) -> Option<Address> {
     match &entry.what {
         Waiting::Approval { item } | Waiting::Question { item } | Waiting::Dialog { item } => {
-            who_asks(app, &entry.session, item)
+            who_asks(app, &entry.room, item)
         }
         _ => None,
     }
 }
 
-pub fn who_asks(app: &App, session: &str, item: &Item) -> Option<Address> {
-    let names = app.names_in(session);
+pub fn who_asks(app: &App, room: &str, item: &Item) -> Option<Address> {
+    let names = app.names_in(room);
     match &item.event {
         Event::Question(question) => Some(names.asker(item, &question.from)),
         Event::Dialog(dialog) => Some(names.asker(item, &dialog.from)),
@@ -214,7 +214,7 @@ pub fn who_asks(app: &App, session: &str, item: &Item) -> Option<Address> {
 /// A card and whose it is. The keys act on it as a whole once it is marked.
 fn waits(app: &mut App, ui: &mut Ui, entry: &InboxItem, first: bool) {
     let id = keys::card_id(&key_of(entry));
-    let several = app.sessions().len() > 1;
+    let several = app.rooms().len() > 1;
     let drawn = ui.push_id(id, |ui| {
         if several {
             ui.spacing_mut().item_spacing.y = 6.0;
@@ -234,14 +234,14 @@ fn waits(app: &mut App, ui: &mut Ui, entry: &InboxItem, first: bool) {
 
 /// The way to what an agent did before it asked, at the right end of a line of
 /// its card.
-pub fn its_work(app: &mut App, ui: &mut Ui, session: &str, who: Option<Address>) {
+pub fn its_work(app: &mut App, ui: &mut Ui, room: &str, who: Option<Address>) {
     // There the work is beside the card.
     let Some(who) = who.filter(|_| !app.herdr.is_open) else {
         return;
     };
-    let name = format!("See the work of {}", app.title_in(session, &who));
+    let name = format!("See the work of {}", app.title_in(room, &who));
     let see = Button::new("See its work").named(&name).icon(icons::WRENCH);
-    let see = see.small().bare().tip("V").blocked(app.cannot_go(session));
+    let see = see.small().bare().tip("V").blocked(app.cannot_go(room));
     // Its word ends where the card does.
     let mut place = ui.available_rect_before_wrap();
     place.max.x += 8.0;
@@ -251,7 +251,7 @@ pub fn its_work(app: &mut App, ui: &mut Ui, session: &str, who: Option<Address>)
     ui.add_space(see.rect.width() - 8.0);
     if see.clicked() && !app.inbox.is_settling() {
         let spot = Spot {
-            session: session.to_owned(),
+            room: room.to_owned(),
             view: View::Work,
             who: Some(Recipient::Agent(who)),
         };
@@ -260,27 +260,27 @@ pub fn its_work(app: &mut App, ui: &mut Ui, session: &str, who: Option<Address>)
 }
 
 /// The same below everything else.
-pub fn its_work_below(app: &mut App, ui: &mut Ui, session: &str, who: Option<Address>) {
+pub fn its_work_below(app: &mut App, ui: &mut Ui, room: &str, who: Option<Address>) {
     if who.is_some() && !app.herdr.is_open {
         kit::small_controls(ui, |ui| {
-            kit::right(ui, |ui| its_work(app, ui, session, who));
+            kit::right(ui, |ui| its_work(app, ui, room, who));
         });
     }
 }
 
-/// Names the session of something, if there are several.
+/// Names the room of something, if there are several.
 pub fn whose(app: &App, ui: &mut Ui, entry: &InboxItem) {
-    if app.sessions().len() < 2 {
+    if app.rooms().len() < 2 {
         return;
     }
-    let session = app.sessions().iter().find(|s| s.id == entry.session);
-    let mark = session.and_then(people::mark);
+    let room = app.rooms().iter().find(|s| s.id == entry.room);
+    let mark = room.and_then(people::mark);
     let p = Palette::of(ui);
     ui.spacing_mut().item_spacing.x = 5.0;
     let color = if mark.is_some() { p.guest } else { p.soft };
     kit::icon_in(ui, icons::STACK, theme::ICON_SMALL, color);
     let font = theme::medium(theme::SMALL);
-    kit::text(ui, entry.session_name.as_str(), font.clone(), None);
+    kit::text(ui, entry.room_name.as_str(), font.clone(), None);
     if let Some(mark) = mark {
         kit::text_in(
             ui,
@@ -292,18 +292,18 @@ pub fn whose(app: &App, ui: &mut Ui, entry: &InboxItem) {
 }
 
 pub fn card(app: &mut App, ui: &mut Ui, entry: &InboxItem, first: bool) {
-    let session = &entry.session;
+    let room = &entry.room;
     match &entry.what {
-        Waiting::Approval { item } => approvals::card(app, ui, session, item, first),
-        Waiting::Question { item } => questions::card(app, ui, session, item),
-        Waiting::Dialog { item } => dialogs::card(app, ui, session, item),
-        // Of another session only this much is known.
-        Waiting::Leaderless { agent, since } if !app.is_here(session) => {
-            orchestrator::elsewhere(app, ui, session, agent, *since);
+        Waiting::Approval { item } => approvals::card(app, ui, room, item, first),
+        Waiting::Question { item } => questions::card(app, ui, room, item),
+        Waiting::Dialog { item } => dialogs::card(app, ui, room, item),
+        // Of another room only this much is known.
+        Waiting::Leaderless { agent, since } if !app.is_here(room) => {
+            lead::elsewhere(app, ui, room, agent, *since);
         }
         Waiting::Leaderless { .. } => {
             if let Some(status) = app.model.status.clone() {
-                orchestrator::card(app, ui, &status);
+                lead::card(app, ui, &status);
             }
         }
         Waiting::Role { .. } | Waiting::Answer { .. } => {}
@@ -333,7 +333,7 @@ fn new_answers(app: &mut App, ui: &mut Ui, all: &[InboxItem]) {
                     None => View::Work,
                 };
                 let spot = Spot {
-                    session: entry.session.clone(),
+                    room: entry.room.clone(),
                     view,
                     who: Some(team.unwrap_or(agent)),
                 };

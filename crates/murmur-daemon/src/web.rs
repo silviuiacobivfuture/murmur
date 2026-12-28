@@ -102,7 +102,7 @@ impl Web {
         phones.any(|known| known.id == Some(phone))
     }
 
-    /// Takes over the phones of another session, unless this one has a PIN:
+    /// Takes over the phones of another room, unless this one has a PIN:
     /// they did not show it.
     pub(crate) fn adopt(&self, other: &Self) -> Result<(), DaemonError> {
         let phones = other.phones.list();

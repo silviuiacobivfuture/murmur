@@ -201,12 +201,12 @@ pub(crate) fn devices(house: &House, hub: &Hub) -> Vec<Device> {
 }
 
 /// Whether a phone was let in by a machine that is not one of the Human's any
-/// more, or could have been. The page may have been that of another session at
+/// more, or could have been. The page may have been that of another room at
 /// that time, where the machines have other keys.
 fn is_over(house: &House, phone: PhoneId, given: GivenBy) -> Result<bool, DaemonError> {
     let mut is_known = false;
     for room in house.rooms() {
-        if !room.hub.has_session() {
+        if !room.hub.is_in_room() {
             continue;
         }
         let (is_member, is_doubtful) = room.hub.with(|active| {
@@ -253,7 +253,7 @@ pub(crate) async fn run(house: Arc<House>) {
     loop {
         changes.borrow_and_update();
         let hub = web::room(&house).hub.clone();
-        if hub.has_session() && !hub.is_removed() {
+        if hub.is_in_room() && !hub.is_removed() {
             // The next change tries again.
             let _ = tend(&house, &hub);
         }

@@ -17,11 +17,11 @@ use crate::{
     threads,
 };
 
-/// The oldest of what waits, in any session.
+/// The oldest of what waits, in any room.
 pub fn show(app: &mut App, ui: &mut Ui) {
     let open = app.inbox.open();
     let is_open = |entry: &&InboxItem| match &entry.what {
-        Waiting::Approval { item } => !is_answering(app, &entry.session, item),
+        Waiting::Approval { item } => !is_answering(app, &entry.room, item),
         _ => true,
     };
     let open: Vec<_> = open.iter().filter(is_open).collect();
@@ -29,8 +29,8 @@ pub fn show(app: &mut App, ui: &mut Ui) {
         return;
     };
     let mut line = title(app, first);
-    if app.sessions().len() > 1 {
-        line = format!("{line} · {}", first.session_name);
+    if app.rooms().len() > 1 {
+        line = format!("{line} · {}", first.room_name);
     }
     let count = app.inbox.at_least(open.len());
     let warn = Palette::of(ui).warn;
@@ -41,26 +41,26 @@ pub fn show(app: &mut App, ui: &mut Ui) {
 
 /// What waits, in a few words.
 pub fn title(app: &App, entry: &InboxItem) -> String {
-    let session = &entry.session;
+    let room = &entry.room;
     match &entry.what {
         Waiting::Approval { item } => threads::message(item).map_or_else(String::new, |message| {
-            let to = app.names_in(session).receiver(message);
-            let from = writer(app, session, item, message);
-            format!("Allow {from} to message {}?", app.title_in(session, &to))
+            let to = app.names_in(room).receiver(message);
+            let from = writer(app, room, item, message);
+            format!("Allow {from} to message {}?", app.title_in(room, &to))
         }),
         Waiting::Leaderless { agent, .. } => {
-            let agent = app.title_in(session, agent);
-            format!("The orchestrator {agent} is away")
+            let agent = app.title_in(room, agent);
+            format!("The lead {agent} is away")
         }
         Waiting::Question { item } => match &item.event {
             Event::Question(question) => {
-                let from = app.names_in(session).asker(item, &question.from);
-                format!("{} asks you", app.title_in(session, &from))
+                let from = app.names_in(room).asker(item, &question.from);
+                format!("{} asks you", app.title_in(room, &from))
             }
             _ => String::new(),
         },
         Waiting::Dialog { item } => match &item.event {
-            Event::Dialog(dialog) => dialogs::title(app, session, item, dialog),
+            Event::Dialog(dialog) => dialogs::title(app, room, item, dialog),
             _ => String::new(),
         },
         Waiting::Answer { .. } | Waiting::Role { .. } => String::new(),

@@ -1,7 +1,7 @@
 # The main machine
 
 One of your machines is the main one. It serves the page that you open on your phone or
-in a browser, for all of your sessions. Agents and messages do not need it: they work on
+in a browser, for all of your rooms. Agents and messages do not need it: they work on
 every machine, and go straight from one to the other.
 
 ```
@@ -12,7 +12,7 @@ Page          https://desk.example.ts.net:47801/
 If desk is away for 2 minutes, the first of these that is on takes over: laptop.
 ```
 
-The machine where you created your first session is the main one, until you choose
+The machine where you created your first room is the main one, until you choose
 another.
 
 ## When it is off
@@ -82,19 +82,20 @@ have no phone, `murmur ui --page` on that machine opens its page.
 
 If the old machine was lost or stolen, remove it as well: see `murmur docs security`.
 
-## A session's home
+## Where new leads start
 
-Each session also has a home: the machine where a new orchestrator starts if you name no
-other one. That can be another machine than the main one. Nothing else depends on it.
+In each room, a new lead starts on one of your machines if you name no other one. That
+need not be the main one, and nothing else depends on it. The first line shows which
+machine it is, and the second one asks to change it:
 
 ```
-murmur session home
-murmur session home laptop
+murmur lead
+murmur lead --on laptop
 ```
 
 You accept this in the same way, with `murmur requests` on both machines or once on the
-page. While the home is off, another machine of yours stands in for it, first of all the
-main one. In a session of somebody else, only they decide this.
+page. While that machine is off, another one of yours stands in for it, first of all the
+main one. In a room of somebody else, only they decide this.
 
 ## No page at all
 

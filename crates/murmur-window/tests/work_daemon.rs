@@ -84,8 +84,8 @@ fn line(kind: &str, content: Value) -> Value {
 #[test]
 fn a_real_transcript_is_shown_and_followed() {
     let mut real = Real::start();
-    real.ask(Request::CreateSession {
-        session: "home".parse().unwrap(),
+    real.ask(Request::CreateRoom {
+        room: "home".parse().unwrap(),
         machine: "desk".parse().unwrap(),
         password: Secret(PASSWORD.into()),
         another: false,

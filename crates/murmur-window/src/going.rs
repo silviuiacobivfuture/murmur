@@ -68,18 +68,18 @@ impl App {
         }
     }
 
-    /// Why a place in this session cannot be opened now.
-    pub(crate) fn cannot_go(&self, session: &str) -> Option<&'static str> {
-        self.must_stay().filter(|_| !self.is_here(session))
+    /// Why a place in this room cannot be opened now.
+    pub(crate) fn cannot_go(&self, room: &str) -> Option<&'static str> {
+        self.must_stay().filter(|_| !self.is_here(room))
     }
 
-    /// Opens a place in any session.
+    /// Opens a place in any room.
     pub(crate) fn go_to(&mut self, ctx: &Context, spot: Spot) {
-        if self.cannot_go(&spot.session).is_some() {
+        if self.cannot_go(&spot.room).is_some() {
             return;
         }
-        if !self.is_here(&spot.session) {
-            self.switch(ctx, &spot.session);
+        if !self.is_here(&spot.room) {
+            self.switch(ctx, &spot.room);
         }
         match (spot.view, spot.who) {
             (View::Work, Some(Recipient::Agent(agent))) => self.open_agent(agent),
@@ -132,7 +132,7 @@ impl App {
             return;
         };
         let spot = Spot {
-            session: self.here(),
+            room: self.here(),
             view: self.view,
             who: Some(who),
         };
@@ -140,7 +140,7 @@ impl App {
             return;
         }
         self.recent
-            .retain(|other| (&other.session, &other.who) != (&spot.session, &spot.who));
+            .retain(|other| (&other.room, &other.who) != (&spot.room, &spot.who));
         self.recent.insert(0, spot);
         self.recent.truncate(MAX_RECENT);
     }

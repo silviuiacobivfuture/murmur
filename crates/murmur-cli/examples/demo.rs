@@ -1,4 +1,4 @@
-//! Shows the real command line against a made-up session, for looking at the
+//! Shows the real command line against a made-up room, for looking at the
 //! layouts: `cargo run -p murmur-cli --example demo -- status`.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
@@ -46,7 +46,7 @@ mod demo {
             standing_in: None,
         };
         state.roles.main = Some(holder.clone());
-        state.roles.home = Some(holder);
+        state.roles.lead_on = Some(holder);
         state.roles.order = vec![common::label("laptop")];
         state.role_requests = vec![RoleRequest {
             id: EntryId {
@@ -162,12 +162,12 @@ mod demo {
                         Request::Status if !enrolled.load(Relaxed) => {
                             Reply::Status(common::empty())
                         }
-                        Request::CreateSession { .. } | Request::Join { .. } => {
+                        Request::CreateRoom { .. } | Request::Join { .. } => {
                             enrolled.store(true, Relaxed);
                             Reply::Done
                         }
-                        Request::FindSessions => Reply::Sessions {
-                            sessions: Vec::new(),
+                        Request::FindRooms => Reply::Rooms {
+                            rooms: Vec::new(),
                             silent: Vec::new(),
                         },
                         Request::PairPhone => Reply::PairCode {

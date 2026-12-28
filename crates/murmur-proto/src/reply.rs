@@ -7,8 +7,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::{
     BlockText, Delivery, Device, DialogReply, EntryId, Event, Facts, HumanInfo, InboxItem,
-    InvitationInfo, Nets, Pass, PasteInfo, Pasted, Picture, Reason, RoleRequest, Roles, Secret,
-    SessionInfo, Storage, Transfer, Visit, WorkPage,
+    InvitationInfo, Nets, Pass, PasteInfo, Pasted, Picture, Reason, RoleRequest, Roles, RoomInfo,
+    Secret, Storage, Transfer, Visit, WorkPage,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -24,13 +24,15 @@ pub enum Reply {
         expires: u64,
     },
     Activity(Activity),
-    Sessions {
-        sessions: Vec<FoundSession>,
+    #[serde(rename = "sessions")]
+    Rooms {
+        #[serde(rename = "sessions")]
+        rooms: Vec<FoundRoom>,
         /// Computers that were asked and did not answer at all.
         #[serde(default)]
         silent: Vec<SocketAddr>,
     },
-    /// Answers `Launch`: the session to continue, if it is known.
+    /// Answers `Launch`: the Claude session to continue, if it is known.
     Restart {
         claude_session: Option<String>,
     },
@@ -96,8 +98,9 @@ pub enum Reply {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Status {
     pub version: String,
-    /// `None` until this machine creates or joins a session.
-    pub session: Option<Label>,
+    /// `None` until this machine creates or joins a room.
+    #[serde(rename = "session")]
+    pub room: Option<Label>,
     pub machines: Vec<MachineInfo>,
     pub teams: Vec<TeamInfo>,
     /// Messages on any machine that need an answer.
@@ -106,8 +109,8 @@ pub struct Status {
     #[serde(default)]
     pub questions: Vec<Item>,
     /// The agent that coordinates the others, while there is one.
-    #[serde(default)]
-    pub orchestrator: Option<Address>,
+    #[serde(default, rename = "orchestrator")]
+    pub lead: Option<Address>,
     pub transfers: Vec<Transfer>,
     /// The web page's address, if it is on.
     pub web: Option<String>,
@@ -117,7 +120,7 @@ pub struct Status {
     pub devices: Vec<Device>,
     /// Whether the Human's own actions need a PIN.
     pub pin_set: bool,
-    /// Lasting problems with the session or another machine that only the Human
+    /// Lasting problems with the room or another machine that only the Human
     /// can solve, such as probably having been removed.
     #[serde(default)]
     pub problems: Vec<Failure>,
@@ -127,17 +130,17 @@ pub struct Status {
     /// Experimental: see `Request::SetFastSending`.
     #[serde(default)]
     pub fast_sending: bool,
-    /// The net the session belongs to.
+    /// The net the room belongs to.
     #[serde(default)]
     pub net: Option<Label>,
     /// Other devices that reached the web page since it was turned on, latest
     /// first. It tells a phone that cannot connect from one that is not paired.
     #[serde(default)]
     pub visits: Vec<Visit>,
-    /// Every session that this machine is in. All else here is about one.
-    #[serde(default)]
-    pub sessions: Vec<SessionInfo>,
-    /// The Humans in the session, its owner first.
+    /// Every room that this machine is in. All else here is about one.
+    #[serde(default, rename = "sessions")]
+    pub rooms: Vec<RoomInfo>,
+    /// The Humans in the room, its owner first.
     #[serde(default)]
     pub humans: Vec<HumanInfo>,
     /// Open invitations that this machine made.
@@ -177,9 +180,9 @@ pub enum Activity {
     Problem(Failure),
 }
 
-/// A session on another machine that can be joined.
+/// A room on another machine that can be joined.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct FoundSession {
+pub struct FoundRoom {
     pub id: [u8; 16],
     pub name: Label,
     pub machine: Label,
@@ -212,7 +215,7 @@ pub struct MachineInfo {
     /// `None` for a machine that never said, which means 0.1.1 or older.
     #[serde(default)]
     pub facts: Option<Facts>,
-    /// Whom it belongs to, in a session with several Humans.
+    /// Whom it belongs to, in a room with several Humans.
     #[serde(default)]
     pub human: Option<Label>,
     /// Belongs to another Human, who alone decides about it.

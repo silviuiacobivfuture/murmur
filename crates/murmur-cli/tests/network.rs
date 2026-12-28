@@ -29,7 +29,7 @@ async fn setup(world: &mut World, more: &[&str]) -> u8 {
     world.stdin("long password\n");
     let mut enrolled = false;
     let reply = move |request: &murmur_proto::Request| match request {
-        murmur_proto::Request::CreateSession { .. } => {
+        murmur_proto::Request::CreateRoom { .. } => {
             enrolled = true;
             murmur_proto::Reply::Done
         }

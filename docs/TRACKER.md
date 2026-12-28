@@ -23,12 +23,12 @@ something named in the notes.
 | 8 | Clear interfaces, concise errors, consistency | Done | One error form; `murmur explain` covers every code, enforced by a test |
 | 9 | Test thoroughly for silly mistakes | In progress | Trials between two real machines and with a real Claude. After 0.1.0, a rare fault was fixed that could stop an agent from hearing new messages. A nightly half-hour run on 2026-12-25 stopped on a request that was never answered. It has not happened again in repeated runs here; the nightly run now records where the daemon stands if it does |
 
-## Sessions, machines and agents
+## Rooms, machines and agents
 
 | # | Request | State | Notes |
 |---|---|---|---|
-| 10 | First machine creates a named session and password | Done | `murmur setup` |
-| 11 | Other machines detect the session and join | Done | `murmur setup` or `murmur join`; joining took 0.15 s |
+| 10 | First machine creates a named room and password | Done | `murmur setup` |
+| 11 | Other machines detect the room and join | Done | `murmur setup` or `murmur join`; joining took 0.15 s |
 | 12 | Enter the password once per machine | Done | The password is never stored |
 | 13 | Survive restarts, configurable autostart | Done | Tested across daemon restarts. Interrupted setup recovers, and a machine that restarts right after joining finds its way back |
 | 14 | Machines and agents kept separate | Done | |
@@ -67,7 +67,7 @@ something named in the notes.
 |---|---|---|---|
 | 33 | Linux, macOS and Windows | Done | All tests pass in CI on Linux (x86_64 and arm64), macOS and Windows |
 | 34 | Install with `curl` | Done | Version 0.1.0 installed from the published release on Linux, with its checksum and signature checked. The macOS and Windows installers are tested in CI, not yet with the published release |
-| 35 | `murmur update` | Done | Tested on Linux: a running 0.0.9 with a session updated to the published 0.1.0, kept its data, and went back |
+| 35 | `murmur update` | Done | Tested on Linux: a running 0.0.9 with a room updated to the published 0.1.0, kept its data, and went back |
 | 36 | Repository, CI and releases | Done | Version 0.1.0 is on GitHub Releases for five systems, signed, with a record of where it was built |
 | 37 | This tracker | Done | |
 | 38 | Agents named after their Claude session, following renames | Done | Tested live |
@@ -76,7 +76,7 @@ something named in the notes.
 | 41 | Installation checks requirements and explains problems | Done | `murmur doctor`, setup and the install scripts |
 | 42 | A barrier so agents cannot approve or act as me | Done | Optional PIN. Without one, any program running as you can act as you |
 | 43 | Clean up automatically, with a limit on messages per agent | Done | Keeps the newest 1,000 messages per agent and 1,000 clips, 1 GiB in all and 10 GiB of files. Nothing under 8 days old is deleted. `murmur storage` |
-| 44 | No memory leaks, low use, long sessions | In progress | Two daemons at rest take 0.1 % of a core and 190,000 requests added nothing. See 9 for the open problem |
+| 44 | No memory leaks, low use, long rooms | In progress | Two daemons at rest take 0.1 % of a core and 190,000 requests added nothing. See 9 for the open problem |
 | 45 | Every Claude knows its teammates and teams, and that it can work with them | Done | Tried with a real Claude: it named its teammate and asked it when only that one knew the answer |
 | 46 | Clearer CLI: titles, colours, and what is going on | Done | A terminal program cannot choose the font itself |
 | 47 | Pros, cons and a recommendation for every choice | Done | Every yes or no question in setup |
@@ -85,7 +85,7 @@ something named in the notes.
 | 50 | The window lists the hotkeys for use outside it separately | Done | Under Shortcuts |
 | 51 | A message that waits for approval cannot be missed | Done | Allow and Deny are on every page and on the message itself |
 | 52 | Share only answers to my messages, not what I type to an agent | Done | 0.1.0 also shared the start of each prompt and reply as the agent's activity |
-| 53 | The web page looks and works exactly like the window | Done | It is the window on macOS and Windows, where `murmur ui` opens it in the browser, on Linux without i3, and on phones. Compared side by side with the window and tried in Firefox at desktop and phone size. Left out for safety: creating, joining or leaving a session, its password, and resetting the PIN |
+| 53 | The web page looks and works exactly like the window | Done | It is the window on macOS and Windows, where `murmur ui` opens it in the browser, on Linux without i3, and on phones. Compared side by side with the window and tried in Firefox at desktop and phone size. Left out for safety: creating, joining or leaving a room, its password, and resetting the PIN |
 | 54 | Update every machine from any machine, and cope with different versions | Done | `murmur update --everywhere` and `--machine`, and in the window and the page, with each machine's version. Machines with 0.1.0 need `murmur update` by hand once |
 | 55 | Restart any connected agent | Done | For agents started with `murmur claude`, which takes the same options as `claude`. From the window, the page and `murmur agents restart`. Tried with a real Claude: back after 0.9 s, and it still knew the conversation |
 | 56 | See the subagents of each agent | Done | Their type and how long they run, in the window, the page and `murmur agents`. Tried with a real Claude |
@@ -94,7 +94,7 @@ something named in the notes.
 | 59 | Agents give the user what is needed to decide | Done | `send` needs a reason. Shown wherever the message waits |
 | 60 | Steer agents: deny with a reason, add instructions, answer their questions | Done | A note with Allow or Deny, and questions with suggested answers, in the window, the page and the command line |
 | 61 | Allow agents to work together on one request without asking, on by default when I write to an agent | Done | The switch next to Send in the window and the page, and `--ask-each` |
-| 62 | One orchestrator for each session: the first agent, movable from any machine and interface | Done | Window, page and `murmur agents orchestrator`. Tried with three real Claudes: the orchestrator handed out two parts, checked both and gave one result |
+| 62 | One lead for each room: the first agent, movable from any machine and interface | Done | Window, page and `murmur lead`. Tried with three real Claudes: the lead handed out two parts, checked both and gave one result |
 | 63 | Every command also works inside Claude Code | Done | `/murmur approvals`, `/murmur send …` and so on. Only what you type yourself runs, once. Commands that ask for a password or PIN stay in the terminal |
 | 64 | Security analysis of everything, with fixes | Done | Five problems fixed, the worst in `murmur paste` and in what `/murmur` commands show Claude. Open question below |
 | 65 | Analysis of what goes over the network, with fixes | Done | Fixed: every machine sent each entry to all others, both sides kept connections alive, and the page was loaded anew each time. 78 % less traffic with 5 machines. In 0.1.4 |
@@ -109,16 +109,16 @@ something named in the notes.
 | 74 | For a private one it asks for the Headscale address and whatever else is needed | Done | The address is checked before the login; http needs a warning and a yes. `--login-server` for scripts. In 0.1.4 |
 | 75 | Both ways are tested from start to end | Done | With a stand-in for Tailscale: login, refusal, timeout, Ctrl+C, way back. Not yet with a real login. In 0.1.4 |
 | 76 | All of this can be changed later in the settings | Done | `murmur net`, and Trusted nets in the settings of window and page. In 0.1.4 |
-| 77 | These settings are encrypted | Done | In the session's encrypted, signed log. In 0.1.4 |
-| 78 | Every change to them asks for the password again, in every interface, also for the user | Done | The session password, each time. No unlocking for a while. In 0.1.4 |
-| 79 | The session password is never shown anywhere, and hard to find, above all for agents | Done | Never stored, logged or taken from an argument, a pipe or Claude Code when changing nets. Checked in a trial: not in the data folder or the log. In 0.1.4 |
+| 77 | These settings are encrypted | Done | In the room's encrypted, signed log. In 0.1.4 |
+| 78 | Every change to them asks for the password again, in every interface, also for the user | Done | The room password, each time. No unlocking for a while. In 0.1.4 |
+| 79 | The room password is never shown anywhere, and hard to find, above all for agents | Done | Never stored, logged or taken from an argument, a pipe or Claude Code when changing nets. Checked in a trial: not in the data folder or the log. In 0.1.4 |
 | 80 | The password uses a standard, proven method, and this is checked | Done | OPAQUE (RFC 9807) with Argon2id, from the opaque-ke library; wrong attempts are limited across restarts. In 0.1.4 |
 | 81 | Trusted nets: register several Tailscale or Headscale connections | Done | `murmur net add`, or Trust this net. In 0.1.4 |
 | 82 | A machine can have several nets, with one active at a time | Done | One active at a time, as Tailscale does it. In 0.1.4 |
-| 83 | Registering a machine includes choosing the trusted nets it may work on | Done | The session's net on joining, others with `murmur net allow` or a click. In 0.1.4 |
-| 84 | Creating a session includes choosing its net | Done | The network chosen in setup. A session can be moved later with `murmur net move`. In 0.1.4 |
-| 85 | A session accepts only machines that are registered for its net | Done | Tested between daemons with a stand-in for Tailscale. In 0.1.4 |
-| 86 | Clear messages and instructions when a machine or session is on another net, and it works after switching | Done | `murmur docs nets`. Tested: wrong net, not registered, moved while off, then working after the switch. In 0.1.4 |
+| 83 | Registering a machine includes choosing the trusted nets it may work on | Done | The room's net on joining, others with `murmur net allow` or a click. In 0.1.4 |
+| 84 | Creating a room includes choosing its net | Done | The network chosen in setup. A room can be moved later with `murmur net move`. In 0.1.4 |
+| 85 | A room accepts only machines that are registered for its net | Done | Tested between daemons with a stand-in for Tailscale. In 0.1.4 |
+| 86 | Clear messages and instructions when a machine or room is on another net, and it works after switching | Done | `murmur docs nets`. Tested: wrong net, not registered, moved while off, then working after the switch. In 0.1.4 |
 | 87 | Switch the net directly from the window, the page, the command line and Claude Code | Done | Window, page and `murmur net use`. In Claude Code murmur says where to type the password, since text typed there stays in the conversation. In 0.1.4 |
 | 88 | Previews of pictures in the clipboard, messages and transfers, in the window, the page and on the phone | Done | Seen in the window and in Firefox, also at phone size. In 0.1.4 |
 | 89 | Own limits for each machine: the largest file that downloads by itself, and the space for files | Done | In the window, the page and `murmur storage keep`. In 0.1.4 |
@@ -126,30 +126,30 @@ something named in the notes.
 | 91 | `murmur version`, besides `murmur --version` | Done | In 0.1.4 |
 | 92 | Windows: murmur's commands refuse a background service that belongs to another account of the same computer | Done | Found by the security analysis. Passes on GitHub's Windows machines, where it refuses what another account owns. In 0.1.4; the user will try it on Windows |
 | 93 | Faster sending on poor connections (the BBR method of congestion control) as an experimental setting, off by default | Done | In the settings and as `murmur config set fast-sending on`. 8 MB took 0.8 instead of 24.5 seconds in a test that loses 1.5 % of the packets. In 0.1.4 |
-| 94 | The person who owns the session is called Human everywhere: for agents, on screens, in commands and in the documentation | Done | Asked on 2026-12-25. `user` still works, for older machines and saved history. In 0.1.4 |
-| 95 | Setup on a Mac: the background service could not read the Tailscale app, and setup went on to create a second session | Done | Reported from a real Mac on 2026-12-25. The app is now told to act as a command, and after a failed search setup asks first, with no as the default. Tested with a stand-in, not yet on a real Mac. In 0.1.5 |
+| 94 | The person who owns the room is called Human everywhere: for agents, on screens, in commands and in the documentation | Done | Asked on 2026-12-25. `user` still works, for older machines and saved history. In 0.1.4 |
+| 95 | Setup on a Mac: the background service could not read the Tailscale app, and setup went on to create a second room | Done | Reported from a real Mac on 2026-12-25. The app is now told to act as a command, and after a failed search setup asks first, with no as the default. Tested with a stand-in, not yet on a real Mac. In 0.1.5 |
 | 96 | A phone removed at the very start of its upload could leave an empty file on the computer until the next start | Done | Found by a macOS test on 2026-12-25. The phone lost its access all the same. In 0.1.5 |
 | 97 | Two Macs on one network do not find each other, and typing addresses is no solution | Done | Confirmed on two real Macs on 2026-12-28, with 0.2.1. Reported on 2026-12-25; the cause was never proven. In 0.1.6, setup and `murmur doctor` check the firewall of the Mac and offer to let murmur through. Setup names the computers that did not answer, can look again, and joins one that answers without an address. The search waits 5 instead of 3 seconds |
-| 98 | One guided command that repairs whatever is broken, and a guide with the exact commands, for people who are not technical | Done | `murmur fix` repairs one thing after the other, goes on with setup if needed, and lists what is left: which computer, and what to type. It notices two separate sessions made by mistake. Guide: `docs/guide/trouble.md` |
+| 98 | One guided command that repairs whatever is broken, and a guide with the exact commands, for people who are not technical | Done | `murmur fix` repairs one thing after the other, goes on with setup if needed, and lists what is left: which computer, and what to type. It notices two separate rooms made by mistake. Guide: `docs/guide/trouble.md` |
 
-## Several sessions, and other Humans in them
+## Several rooms, and other Humans in them
 
 Asked on 2026-12-26.
 
 | # | Request | State | Notes |
 |---|---|---|---|
-| 99 | A Human has machines and sessions, and a machine can be in several sessions at the same time | Done | Tested with whole daemons. On the `several-sessions` branch |
-| 100 | An agent belongs to one session at a time | Done | `/murmur in <session>` and `/murmur move <session>` |
-| 101 | Invite another Human into a session | Done | `murmur invite` and `murmur accept`. A code works once, for 24 hours. The window and the page are part of 108 |
-| 102 | An invited Human assigns agents to that session which are in no other, in the same way as in a session of their own | Done | `/murmur in <session>`, as in a session of their own |
-| 103 | A session of another Human is clearly marked as not yours | Done | Marked "of ann, not yours" in window, page, command line and for agents |
-| 104 | Sessions, machines and agents show which Human owns them, in every list and interface | Done | In window, page, command line, notifications and for agents |
-| 105 | Agents of an invited Human work under the orchestrator of the session they were invited to | Done | The orchestrator of the session leads them too, and approvals stay with their own Human |
+| 99 | A Human has machines and rooms, and a machine can be in several rooms at the same time | Done | Tested with whole daemons. On the `several-rooms` branch |
+| 100 | An agent belongs to one room at a time | Done | `/murmur in <room>` and `/murmur move <room>` |
+| 101 | Invite another Human into a room | Done | `murmur invite` and `murmur accept`. A code works once, for 24 hours. The window and the page are part of 108 |
+| 102 | An invited Human assigns agents to that room which are in no other, in the same way as in a room of their own | Done | `/murmur in <room>`, as in a room of their own |
+| 103 | A room of another Human is clearly marked as not yours | Done | Marked "of ann, not yours" in window, page, command line and for agents |
+| 104 | Rooms, machines and agents show which Human owns them, in every list and interface | Done | In window, page, command line, notifications and for agents |
+| 105 | Agents of an invited Human work under the lead of the room they were invited to | Done | The lead of the room leads them too, and approvals stay with their own Human |
 | 106 | PIN, password and approvals: each Human decides about their own machines and agents, with the same steps as today | Done | Tested: neither Human can decide for the other |
 | 107 | What a Human does not share stays private: clipboard, and conversations that the other one takes no part in | Done | The machines of the other Human never receive it. Tested |
-| 108 | README, guide, architecture, skills, window, page, command line and Claude Code all cover it | Done | `docs/guide/sessions.md`, or `murmur docs sessions` |
+| 108 | README, guide, architecture, skills, window, page, command line and Claude Code all cover it | Done | `docs/guide/rooms.md`, or `murmur docs rooms` |
 | 115 | Inviting is for people you trust, such as colleagues in an office. The invitation says so, and lists what the other Human can see and do | Done | In window, page and command line |
-| 109 | Copy and paste is a tool for the Human: only between machines of the same Human, and never with a question | Done | Copies reach all your machines in any session, and the newest one is pasted. Agents can no longer read or fill the clipboard |
+| 109 | Copy and paste is a tool for the Human: only between machines of the same Human, and never with a question | Done | Copies reach all your machines in any room, and the newest one is pasted. Agents can no longer read or fill the clipboard |
 | 110 | Files that agents send need the same approval as messages, also from an invited Human, who can choose to accept them without being asked | Done | The same approvals as for messages, also between Humans |
 | 111 | Copy and paste whole folders | Done | `murmur copy`, `murmur paste` and attachments of messages. An archive from another machine cannot write outside its folder; tested with hostile ones |
 | 112 | A second copy shortcut, with +, that adds files to what was already copied instead of replacing it | Done | `murmur copy --add` and Ctrl+Alt+Shift+Plus |
@@ -158,15 +158,15 @@ Asked on 2026-12-26.
 | 116 | Shortcuts on macOS and Windows for copy, add, paste and opening the page, set up by murmur itself | Done | In CI on both systems, murmur sets the keys up and says that it listens. Pressing them there needs a real computer |
 | 117 | The pane on macOS and Windows too: the same window as with i3, shown and hidden with the shortcut. The page stays for phones and as a fallback | Done | Started in CI on both systems. Without graphics the page opens instead. How it looks needs a real computer |
 | 118 | Pane, shortcuts and clipboard on every common Linux desktop: Ubuntu and Pop!_OS (GNOME, COSMIC), KDE and others, on X11 and Wayland | Done | Window, shortcuts and clipboard tested on X11. On Wayland the clipboard is tested; GNOME, COSMIC and KDE are not tried on a real desktop yet |
-| 119 | Agents on Linux, macOS and Windows work together in one session, also with several sessions and invited Humans | Done | Whole daemons work together in tests on each of the three systems in CI. 0.1.6 and 0.2 also work together. Different systems in one session need real computers |
+| 119 | Agents on Linux, macOS and Windows work together in one room, also with several rooms and invited Humans | Done | Whole daemons work together in tests on each of the three systems in CI. 0.1.6 and 0.2 also work together. Different systems in one room need real computers |
 | 120 | No agents yet must not be a dead end: say what to do, step by step, and never take the name of a machine for a team | Done | The steps, with copy buttons, in window and page. The name of a machine finds the machine |
 | 121 | The Claude Code plugin is offered however a machine joins, and `claude` is found wherever it is installed | Done | Was offered only by `murmur setup`. `murmur doctor` now also says when it is missing. The plugin starts murmur by its full path, and the installer offers to add murmur to the PATH |
-| 122 | A security analysis of sessions with other Humans, before they are released | Done | Two reviews found seven gaps, for example that somebody who was invited could have skipped your approval with a changed murmur. All are closed, and each attack is now a test |
+| 122 | A security analysis of rooms with other Humans, before they are released | Done | Two reviews found seven gaps, for example that somebody who was invited could have skipped your approval with a changed murmur. All are closed, and each attack is now a test |
 | 123 | A chosen receive policy of a machine must be shown. It said "Choose" whatever was picked | Done | It was applied, but a machine told others only the policies of its agents. It now tells its own too, and says when each agent has one that counts instead |
-| 124 | The window opens again at the last page, on every system | Done | The same session, page and conversation, also after a crash. The page in the browser does the same |
-| 125 | Teams with agents of other Humans: the rules enforced, and every step explained | Done | Each screen says what to type, and names the session if a machine is in several. Lists show whose an agent is. A guest who may not add an agent is told what to ask for |
+| 124 | The window opens again at the last page, on every system | Done | The same room, page and conversation, also after a crash. The page in the browser does the same |
+| 125 | Teams with agents of other Humans: the rules enforced, and every step explained | Done | Each screen says what to type, and names the room if a machine is in several. Lists show whose an agent is. A guest who may not add an agent is told what to ask for |
 | 126 | On Windows, murmur restarts while its window or a Claude session is connected, and clients that come together or leave at once stop nobody | Done | Found when the tests with whole daemons ran on Windows for the first time |
-| 127 | A session that was left never comes back, even if murmur stops right after | Done | Found by repeating the tests with whole daemons for 15 minutes on each system |
+| 127 | A room that was left never comes back, even if murmur stops right after | Done | Found by repeating the tests with whole daemons for 15 minutes on each system |
 | 128 | An agent that was offline before murmur started was shown as offline for 20,815 days | Done | murmur does not know since when, and now says only that it is offline |
 
 ## Asked on 2026-12-28
@@ -174,16 +174,16 @@ Asked on 2026-12-26.
 | # | Request | State | Notes |
 |---|---|---|---|
 | 129 | Claude's interactive questions, answered in murmur: several choices, notes, and an answer of one's own | Done | In window, page and terminal, also for permissions. See Dialogs in ARCHITECTURE.md. Tested with a stand-in for Claude |
-| 130 | A better layout for working across sessions, above all on phones | Done | Home lists what waits in all sessions. In window and page, from 390 to 1920 points wide |
+| 130 | A better layout for working across rooms, above all on phones | Done | Home lists what waits in all rooms. In window and page, from 390 to 1920 points wide |
 | 131 | The page can be installed as an app (PWA) | Not started | |
 | 132 | Push notifications on desktops and phones (VAPID) | Not started | Optional. First choice: the page as an app, with a certificate that murmur makes itself, so no domain. Has to be tried on a real iPhone. Only if nothing else works reliably: Novu, switched on by the Human, with the same short text (who and what kind) |
 | 133 | A cookbook with examples in the README | Done | Eight recipes. A test parses every command in them. For 0.3.0 |
-| 134 | Instructions for the window and the page. Only one machine of each Human, the main one, serves the page, however many sessions there are | Done | In the README, and in the guide as `murmur docs main` and `murmur docs screens`. For 0.3.0 |
+| 134 | Instructions for the window and the page. Only one machine of each Human, the main one, serves the page, however many rooms there are | Done | In the README, and in the guide as `murmur docs main` and `murmur docs screens`. For 0.3.0 |
 | 135 | A consistent look: better controls, past messages and tool calls that open, files, and every alignment fixed | Done | Window and page have one design, compared picture by picture |
-| 136 | Each session has its own orchestrator | Done | 62 is the start of it. Another agent no longer takes the role by itself. `murmur agents orchestrator --start` starts a new one, only on Linux. Tested with whole daemons and a stand-in for Claude |
-| 137 | A master orchestrator on the main machine, between the Human and the orchestrators and agents of all sessions | Not started | |
-| 138 | What happens when a machine drops out, comes back, or the main machine is gone, with a list of the properties of each concept | In progress | The properties and cases are listed in ARCHITECTURE.md under Roles. Built, with `murmur main`, `murmur session home` and `murmur requests`, and tested with whole daemons on one computer. Not yet tried between real machines |
-| 139 | Try out and finish sessions that Humans share | Not started | Built as 99 to 108, not yet tried by two real people |
+| 136 | Each room has its own lead | Done | 62 is the start of it. Another agent no longer takes the role by itself. `murmur lead --start` starts a new one, only on Linux. Tested with whole daemons and a stand-in for Claude |
+| 137 | A master lead on the main machine, between the Human and the leads and agents of all rooms | Not started | |
+| 138 | What happens when a machine drops out, comes back, or the main machine is gone, with a list of the properties of each concept | In progress | The properties and cases are listed in ARCHITECTURE.md under Roles. Built, with `murmur main`, `murmur lead --on` and `murmur requests`, and tested with whole daemons on one computer. Not yet tried between real machines |
+| 139 | Try out and finish rooms that Humans share | Not started | Built as 99 to 108, not yet tried by two real people |
 | 140 | murmur notices a new version by itself and asks whether to install it | Planned | For 0.4.0, decided on 2026-12-28. One question for all machines, in window, page and terminal. Nothing is installed without a yes, and it can be turned off |
 | 141 | On a Mac, setup breaks at the password when the installer starts it | Done | Reported on 2026-12-28. Since 0.2.0 the installer starts setup also when `tailscale` is not on the PATH, as usual on a Mac. Its input is then `/dev/tty`, which the library that reads the keys could not wait for on macOS. `murmur setup` typed by hand always worked. Released in 0.2.2 on 2026-12-28; the test that types a password on a terminal passes on a real Mac |
 | 142 | A herdr mode: a page that looks and works like herdr | Done | As a layout in window and page. A pane shows an agent's live work and a message box. It is not a terminal and runs no commands |
@@ -193,9 +193,9 @@ Asked on 2026-12-26.
 | 146 | Teams with a purpose, rules and settings, editable in the window, the page and the command line, also by agents | Planned | Decided on 2026-12-28. Changes of what needs the Human's approval always need that approval by hand |
 | 147 | Trust inside a team, set for each member, with settings that cascade | Planned | Off by default |
 | 148 | Roles in a team, tied to the life of a task | Planned | |
-| 149 | Tasks through Plane, Pro or self-hosted: projects, modules, assignees and statuses in step with reality, hooks that tell agents of their tasks, and the language of tasks as a setting | Planned | Off by default. Only the orchestrator creates and assigns tasks; only agents of a team get them. murmur uses an account of its own in Plane, and setting it up explains why, step by step, in window, page and terminal |
+| 149 | Tasks through Plane, Pro or self-hosted: projects, modules, assignees and statuses in step with reality, hooks that tell agents of their tasks, and the language of tasks as a setting | Planned | Off by default. Only the lead creates and assigns tasks; only agents of a team get them. murmur uses an account of its own in Plane, and setting it up explains why, step by step, in window, page and terminal |
 | 150 | Templates for teams | Planned | |
-| 151 | Session is renamed to room, and orchestrator to lead, everywhere | Not started | Decided on 2026-12-28. After the branches that are being built are merged, since it touches everything. Commands and data of older versions have to go on working |
+| 151 | "Session" is renamed to room, and "orchestrator" to lead, everywhere | Done | Commands, options, texts, error codes, page and guide. Old commands, programs, machines, open pages and data go on working, tried with 0.3.0 and 0.4.0 together |
 
 ## Waiting for a look on real machines
 

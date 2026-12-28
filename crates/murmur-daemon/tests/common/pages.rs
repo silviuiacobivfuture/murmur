@@ -32,7 +32,7 @@ pub async fn old_machines<const N: usize>() -> [Machine; N] {
     machines_with(quick(), false).await
 }
 
-/// Creates a session as an older version did, which turned on no page: as if the
+/// Creates a room as an older version did, which turned on no page: as if the
 /// Human wanted none, which is forgotten again.
 pub async fn as_before(machine: &Machine, create: impl Future<Output = ()>) {
     let file = machine.folder.path().join("data").join("page_off.json");

@@ -29,9 +29,9 @@ function answerMarked(allow) {
   if (!card) return markFirst('approval') || markFirst('permission');
   const entry = markedEntry();
   if (!entry || isSettling() || !isSteady() || Date.now() < restUntil || !isInSight(card)) return true;
-  const { session, what: { kind, item } } = entry;
+  const { room, what: { kind, item } } = entry;
   if (kind === 'approval') {
-    if (!blocked() && !isAnswering(item)) decide(item, allow, session);
+    if (!blocked() && !isAnswering(item)) decide(item, allow, room);
   } else if (isPermission(entry)) card.querySelector(`[data-answer="${allow ? 'yes' : 'no'}"]`).focus({ focusVisible: true });
   return true;
 }
@@ -67,7 +67,7 @@ function writeInMarked() {
 const LONG_LINES = 7;
 const isLong = (text) => text.split('\n', LONG_LINES + 1).reduce((sum, part) => sum + Math.max(1, Math.ceil(part.length / 45)), 0) > LONG_LINES;
 
-function approvalCard(item, first, session = here.id) {
+function approvalCard(item, first, room = here.id) {
   const message = messageOf(item);
   const to = receiverOf(message);
   const time = item.timestamp.millis;
@@ -75,16 +75,16 @@ function approvalCard(item, first, session = here.id) {
     h('span', { class: 'faint party-name' }, name), grow(word(title, 'strong'), about && faint(about), ...more));
   return card({ key: idOf(item.id), class: 'approval' },
     h('div', { class: 'line' },
-      party('From', writerOf(item, session), authorOf(item, message)),
+      party('From', writerOf(item, room), authorOf(item, message)),
       h('span', { class: 'faint', 'data-tip': exact(time) }, when(time))),
-    party('To', titleOf(to, session), to, message.team && faint(`through @${message.team}`)),
+    party('To', titleOf(to, room), to, message.team && faint(`through @${message.team}`)),
     message.hops >= MAX_HOPS && h('div', { class: 'line top' }, icon('WARNING', 16, 'warn'),
       note(`Agents have exchanged ${message.hops} messages without you. Allow it only if they are still making progress.`)),
     messageSaid(idOf(item.id), message.text),
     message.attachments.map((file, index) => h('div', { key: `file ${index}`, class: 'line' }, icon('PAPERCLIP'),
       word(attachmentLine(file)), faint(oneLine(file.media_type, 60)))),
     reasonLines(item),
-    approvalAnswer(item, message, first, session));
+    approvalAnswer(item, message, first, room));
 }
 
 function messageSaid(key, text) {
@@ -99,7 +99,7 @@ function messageSaid(key, text) {
   isLong(text) && h('div', { key: 'whole', class: 'line' }, button(isCut ? 'Show the whole message' : 'Show less', toggle, { small: true }))];
 }
 
-function approvalAnswer(item, message, first, session) {
+function approvalAnswer(item, message, first, room) {
   const given = givenAnswer(idOf(item.id));
   if (given) {
     const machine = machineById(hex(message.machine));
@@ -110,7 +110,7 @@ function approvalAnswer(item, message, first, session) {
   const reason = blocked() || (isAnswering(item) ? 'Your answer is on its way' : null);
   return [
     noteField(idOf(item.id), 'Add a note (optional): why not, or what to do instead'),
-    h('div', { key: 'answer', class: 'line' }, answerButtons((allow) => decide(item, allow, session), reason),
+    h('div', { key: 'answer', class: 'line' }, answerButtons((allow) => decide(item, allow, room), reason),
       first && prefs.letters && !isTouch.matches && !isPhone() && h('span', { class: 'line faint key-hint' }, keys('J'), 'marks it, then', keys('A'), 'allows and', keys('D'), 'denies')),
   ];
 }

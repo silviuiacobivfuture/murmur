@@ -15,16 +15,16 @@ use crate::{
     theme::{self, Palette, Tone},
 };
 
-pub fn card(app: &mut App, ui: &mut Ui, session: &str, item: &Item) {
+pub fn card(app: &mut App, ui: &mut Ui, room: &str, item: &Item) {
     let Event::Question(question) = &item.event else {
         return;
     };
-    let key = (session.to_owned(), Some(item.id));
+    let key = (room.to_owned(), Some(item.id));
     let mut written = app.inbox.notes.remove(&key).unwrap_or_default();
     let mut answer = None;
     kit::card(ui, |ui| {
         ui.push_id(item.id, |ui| {
-            answer = contents(app, ui, session, item, question, &mut written);
+            answer = contents(app, ui, room, item, question, &mut written);
         });
     });
     if !written.is_empty() {
@@ -32,19 +32,19 @@ pub fn card(app: &mut App, ui: &mut Ui, session: &str, item: &Item) {
     }
     // The card that was here before may have been meant.
     if let Some(answer) = answer.filter(|_| !app.inbox.is_settling()) {
-        send(app, session, item, question, answer);
+        send(app, room, item, question, answer);
     }
 }
 
 fn contents(
     app: &mut App,
     ui: &mut Ui,
-    session: &str,
+    room: &str,
     item: &Item,
     question: &Question,
     written: &mut String,
 ) -> Option<String> {
-    let from = app.names_in(session).asker(item, &question.from);
+    let from = app.names_in(room).asker(item, &question.from);
     let mut answer = None;
     kit::line(ui, 24.0, |ui| {
         kit::icon(ui, icons::BELL_RINGING, theme::ICON_CARD, Tone::Warn);
@@ -54,7 +54,7 @@ fn contents(
             ui.with_layout(
                 eframe::egui::Layout::left_to_right(eframe::egui::Align::Center),
                 |ui| {
-                    let title = format!("{} asks you", app.title_in(session, &from));
+                    let title = format!("{} asks you", app.title_in(room, &from));
                     kit::text(ui, title, theme::bold(theme::BODY), None);
                     kit::faint(ui, from.to_string());
                 },
@@ -67,9 +67,9 @@ fn contents(
     waiting::reason(ui, "Why", &question.why);
     let is_sent = |action: &Action| matches!(action, Action::Answer(id, _) if *id == item.id);
     let sending = app
-        .is_pending_in(session, is_sent)
+        .is_pending_in(room, is_sent)
         .then_some("It is being sent");
-    let given = waiting::given(app, session, item).map(|_| "You answered it");
+    let given = waiting::given(app, room, item).map(|_| "You answered it");
     // Not borrowed from the window, which the lines below change.
     let blocked: Option<&'static str> = app.model.blocked().or(sending).or(given);
     if !question.options.is_empty() {
@@ -83,7 +83,7 @@ fn contents(
             }
         });
     }
-    let pin = cards::needs_pin(app, session).trim();
+    let pin = cards::needs_pin(app, room).trim();
     if !pin.is_empty() {
         kit::faint(ui, pin);
     }
@@ -94,8 +94,8 @@ fn contents(
             let button = Button::new("Answer").primary().blocked(blocked.or(missing));
             let mut pressed = ui.add(button).clicked();
             let field =
-                Field::new(("answer", session, item.id), "Write another answer").show(ui, written);
-            if app.asked.takes_field(&(session.to_owned(), Some(item.id))) {
+                Field::new(("answer", room, item.id), "Write another answer").show(ui, written);
+            if app.asked.takes_field(&(room.to_owned(), Some(item.id))) {
                 field.request_focus();
             }
             pressed |= field.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter));
@@ -104,12 +104,12 @@ fn contents(
             }
         });
     });
-    home::its_work_below(app, ui, session, Some(from));
+    home::its_work_below(app, ui, room, Some(from));
     answer
 }
 
-fn send(app: &mut App, session: &str, item: &Item, question: &Question, text: String) {
-    let to = app.names_in(session).asker(item, &question.from);
+fn send(app: &mut App, room: &str, item: &Item, question: &Question, text: String) {
+    let to = app.names_in(room).asker(item, &question.from);
     let request = Request::Send {
         from: Sender::User,
         to: Recipient::Agent(to.clone()),
@@ -120,5 +120,5 @@ fn send(app: &mut App, session: &str, item: &Item, question: &Question, text: St
         next: String::new(),
         together: false,
     };
-    app.act_in(session, Action::Answer(item.id, to), request);
+    app.act_in(room, Action::Answer(item.id, to), request);
 }

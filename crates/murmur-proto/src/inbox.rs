@@ -1,4 +1,4 @@
-//! What waits for the Human in all sessions of a machine.
+//! What waits for the Human in all rooms of a machine.
 
 use murmur_core::{Address, Label};
 use serde::{Deserialize, Serialize};
@@ -11,10 +11,12 @@ pub const MAX_READ: usize = 200;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct InboxItem {
-    /// The ID that `Request::Select` takes. An answer goes to this session,
+    /// The ID that `Request::Select` takes. An answer goes to this room,
     /// whichever one a screen shows.
-    pub session: String,
-    pub session_name: Label,
+    #[serde(rename = "session")]
+    pub room: String,
+    #[serde(rename = "session_name")]
+    pub room_name: Label,
     pub what: Waiting,
 }
 
@@ -36,7 +38,7 @@ pub enum Waiting {
     Role {
         request: RoleRequest,
     },
-    /// The orchestrator is away.
+    /// The lead is away.
     Leaderless {
         agent: Address,
         since: u64,

@@ -10,7 +10,7 @@ const prefs = {
   layout: 'murmur',
   // Whether single letters do something. Some who dictate need them off.
   letters: true,
-  // By session: problems up to this time were dismissed.
+  // By room: problems up to this time were dismissed.
   seen: {},
 };
 
@@ -35,7 +35,7 @@ function savePrefs() {
   }
 }
 
-const seenUntil = (session = here.id) => Number(prefs.seen[session || '']) || 0;
+const seenUntil = (room = here.id) => Number(prefs.seen[room || '']) || 0;
 
 function applyTheme() {
   const system = wantsDark.matches ? 'dark' : 'light';

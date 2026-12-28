@@ -24,41 +24,44 @@ pub struct Cli {
     /// Print the result as JSON and never ask questions
     #[arg(long, global = true)]
     pub json: bool,
-    /// Use this session, if this machine is in several
+    /// Use this room, if this machine is in several
     #[arg(
-        long = "session",
-        id = "in_session",
+        long = "room",
+        alias = "session",
+        id = "in_room",
         global = true,
         value_name = "NAME"
     )]
-    pub in_session: Option<String>,
+    pub in_room: Option<String>,
     #[command(subcommand)]
     pub command: Command,
 }
 
 #[derive(Debug, Subcommand)]
 pub enum Command {
-    /// Set up this machine: create a session or join one
+    /// Set up this machine: create a room or join one
     Setup(Setup),
-    /// Join a session that another machine created
+    /// Join a room that another machine created
     Join(Join),
-    /// Leave the session and delete its data from this machine
+    /// Leave the room and delete its data from this machine
     Leave(Yes),
-    /// List your sessions, create another one, or change a password
-    Session {
+    /// List your rooms, create another one, or change a password
+    // The old name stays for good, for scripts and for habits. So do the others.
+    #[command(alias = "session")]
+    Room {
         #[command(subcommand)]
-        command: Option<Session>,
+        command: Option<Room>,
     },
-    /// Invite another Human into a session of yours
+    /// Invite another Human into a room of yours
     Invite(Invite),
-    /// Join the session of another Human, with their invitation
+    /// Join the room of another Human, with their invitation
     Accept(Accept),
-    /// List the Humans in the session, change your name, or remove somebody
+    /// List the Humans in the room, change your name, or remove somebody
     Humans {
         #[command(subcommand)]
         command: Option<Humans>,
     },
-    /// Show the session, its machines and what needs your attention
+    /// Show the room, its machines and what needs your attention
     Status {
         /// Keep it on the screen, move through it and answer what waits
         #[arg(long)]
@@ -71,11 +74,13 @@ pub enum Command {
         #[command(subcommand)]
         command: Option<Agents>,
     },
+    /// See who leads the other agents, choose another one, or start a new one
+    Lead(Lead),
     /// Send a message to an agent or a team
     Send(Send),
     /// Show messages for agents on this machine
     Inbox(Inbox),
-    /// Show recent messages, clips and changes in the session
+    /// Show recent messages, clips and changes in the room
     History(History),
     /// Share text and files through the clipboard history
     Clip {
@@ -99,7 +104,7 @@ pub enum Command {
         #[command(subcommand)]
         command: Option<Questions>,
     },
-    /// Answer requests to move the main machine or a session's home
+    /// Answer requests to move the main machine, or where new leads start
     #[command(after_help = REQUESTS)]
     Requests {
         #[command(subcommand)]
@@ -123,7 +128,7 @@ pub enum Command {
     },
     /// See which machine serves the page, move that, or choose who stands in
     Main(Main),
-    /// Choose the networks this session may use, and switch between them
+    /// Choose the networks this room may use, and switch between them
     Net {
         #[command(subcommand)]
         command: Option<Net>,
@@ -136,7 +141,7 @@ pub enum Command {
         #[command(subcommand)]
         command: Option<Web>,
     },
-    /// Follow the session live, the same as `status --live`
+    /// Follow the room live, the same as `status --live`
     Watch,
     /// Show how much this machine stores, or change how much it keeps
     Storage {
@@ -181,21 +186,21 @@ pub struct Yes {
 
 #[derive(Debug, Default, Args)]
 pub struct Entry {
-    /// This machine's name in the session [default: its tailnet name]
+    /// This machine's name in the room [default: its tailnet name]
     #[arg(long, value_name = "NAME")]
     pub machine: Option<String>,
-    /// Read the session password from the first line of standard input
+    /// Read the room password from the first line of standard input
     #[arg(long)]
     pub password_stdin: bool,
 }
 
 #[derive(Debug, Default, Args)]
 pub struct Setup {
-    /// Create a session with this name
-    #[arg(long, value_name = "SESSION", conflicts_with = "join")]
+    /// Create a room with this name
+    #[arg(long, value_name = "ROOM", conflicts_with = "join")]
     pub create: Option<String>,
-    /// Join the session with this name
-    #[arg(long, value_name = "SESSION")]
+    /// Join the room with this name
+    #[arg(long, value_name = "ROOM")]
     pub join: Option<String>,
     /// Join through this machine, or this tailnet address
     #[arg(long, value_name = "MACHINE", conflicts_with = "create")]
@@ -218,12 +223,12 @@ pub struct Setup {
 
 #[derive(Debug, Args)]
 pub struct Join {
-    /// The session's name; not needed if there is only one
-    pub session: Option<String>,
+    /// The room's name; not needed if there is only one
+    pub room: Option<String>,
     /// Join through this machine, or this tailnet address
     #[arg(long, value_name = "MACHINE")]
     pub through: Option<String>,
-    /// Do not ask whether to join one more, if this machine is in a session
+    /// Do not ask whether to join one more, if this machine is in a room
     #[arg(long)]
     pub another: bool,
     #[command(flatten)]
@@ -233,7 +238,7 @@ pub struct Join {
 #[derive(Debug, Args)]
 pub struct Invite {
     /// What to call them; leave it out for another machine of your own in a
-    /// session that you were invited to
+    /// room that you were invited to
     pub human: Option<String>,
     /// What they should call you
     #[arg(long = "as", value_name = "NAME", requires = "human")]
@@ -241,7 +246,7 @@ pub struct Invite {
     /// Make an invitation useless that nobody has used yet
     #[arg(long)]
     pub cancel: bool,
-    /// Read the session password from the first line of standard input
+    /// Read the room password from the first line of standard input
     #[arg(long)]
     pub password_stdin: bool,
     #[command(flatten)]
@@ -252,7 +257,7 @@ pub struct Invite {
 pub struct Accept {
     /// The invitation; leave it out to be asked for it
     pub code: Option<String>,
-    /// This machine's name in the session [default: its tailnet name]
+    /// This machine's name in the room [default: its tailnet name]
     #[arg(long, value_name = "NAME")]
     pub machine: Option<String>,
     #[command(flatten)]
@@ -261,7 +266,7 @@ pub struct Accept {
 
 #[derive(Debug, Subcommand)]
 pub enum Humans {
-    /// Show who is in the session, and with which machines
+    /// Show who is in the room, and with which machines
     List,
     /// Choose what the others call you
     Name { name: String },
@@ -274,21 +279,18 @@ pub enum Humans {
 }
 
 #[derive(Debug, Subcommand)]
-pub enum Session {
-    /// Show the sessions of this machine
+pub enum Room {
+    /// Show the rooms of this machine
     List,
-    /// Create one more session on this machine
+    /// Create one more room on this machine
     New {
         name: String,
         #[command(flatten)]
         entry: Entry,
     },
-    /// See where a new orchestrator of this session starts, or move that
-    #[command(after_help = HOME)]
-    Home {
-        /// Ask to make this machine the home; leave it out to see how things are
-        machine: Option<String>,
-    },
+    /// The old name of `murmur lead --on`
+    #[command(hide = true)]
+    Home { machine: Option<String> },
     /// Change the password that new machines need
     Password {
         /// Read the new password from the first line of standard input

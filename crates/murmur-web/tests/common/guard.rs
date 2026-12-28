@@ -11,7 +11,7 @@ fn refused(code: &str, message: &str) -> Reply {
     Reply::Failed(Failure {
         code: code.into(),
         message: message.into(),
-        why: "the session has a PIN".into(),
+        why: "the room has a PIN".into(),
         fix: "enter it".into(),
     })
 }
@@ -20,7 +20,7 @@ fn refused(code: &str, message: &str) -> Reply {
 pub fn guard(request: &Request, world: &mut World, is_first: bool, unlocked: &mut bool) -> Reply {
     let is_pin = |given: &Option<Secret>| given.as_ref().map(|pin| &pin.0) == world.pin.as_ref();
     match request {
-        // Pairing a phone needed the PIN of the first session only.
+        // Pairing a phone needed the PIN of the first room only.
         Request::Unlock { pin } if pin.0 == PASS => {
             *unlocked = is_first;
             Reply::Done
@@ -41,7 +41,7 @@ pub fn guard(request: &Request, world: &mut World, is_first: bool, unlocked: &mu
         | Request::Nets
         | Request::MarkRead { .. }
         | Request::SaveFile { .. } => answer(request, world),
-        // The daemon asks for the session password instead.
+        // The daemon asks for the room password instead.
         Request::ChangeNets { password, .. } if password.0 != nets::PASSWORD => {
             refused("pair.rejected", "that is not the password")
         }

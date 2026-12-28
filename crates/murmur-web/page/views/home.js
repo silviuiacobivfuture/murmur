@@ -1,10 +1,10 @@
-// The first screen: what waits for the Human in all sessions, the sessions, and
-// where to go on. Nothing here changes the session that is shown, except going
+// The first screen: what waits for the Human in all rooms, the rooms, and
+// where to go on. Nothing here changes the room that is shown, except going
 // to a place in another one.
 
 // From this width on there are two columns.
 const BESIDE = 900;
-// Cards and answers that are shown at first. On a phone the sessions would
+// Cards and answers that are shown at first. On a phone the rooms would
 // otherwise be far below.
 const firstCards = () => (isPhone() ? 3 : 5);
 const FIRST_ANSWERS = 3;
@@ -21,15 +21,15 @@ function homeView() {
     next: continuePart(open.length),
     waiting: waitingPart(open),
     answers: answersPart(answers),
-    sessions: sessionsPart(),
+    rooms: roomsPart(),
   };
   const isWide = viewWidth() >= BESIDE;
   return [
     header('Home', about.filter(Boolean).join(', '), newMessage(isPhone())),
     isWide
       ? column('home', null, h('div', { class: 'line top beside' },
-        h('div', { class: 'column grow' }, all.waiting, all.answers), h('div', { class: 'column aside' }, all.next, workingPart(), all.sessions)))
-      : column('home', WIDEST, all.next, all.waiting, all.answers, all.sessions),
+        h('div', { class: 'column grow' }, all.waiting, all.answers), h('div', { class: 'column aside' }, all.next, workingPart(), all.rooms)))
+      : column('home', WIDEST, all.next, all.waiting, all.answers, all.rooms),
   ];
 }
 
@@ -38,11 +38,11 @@ const homePart = (key, title, action, ...kids) => h('section', { key, class: 'ho
   h('div', { class: 'line part' }, grow(heading(title)), action), ...kids);
 const moreButton = (left, more) => left > 0 && button(`Show ${left} more`, more, { key: 'more' });
 
-// Names the session of something, if there are several.
-function whoseSession(id, name) {
-  if (sessions().length < 2) return null;
-  const mark = markOf(sessions().find((session) => session.id === id));
-  return h('p', { class: 'line in-session' }, icon('STACK', 14, mark ? 'guest' : 'plain'),
+// Names the room of something, if there are several.
+function whoseRoom(id, name) {
+  if (rooms().length < 2) return null;
+  const mark = markOf(rooms().find((room) => room.id === id));
+  return h('p', { class: 'line in-room' }, icon('STACK', 14, mark ? 'guest' : 'plain'),
     word(name, 'small medium'), mark && word(mark, 'small guest whose-mark'));
 }
 
@@ -56,15 +56,15 @@ function whoWaits({ kind, item }) {
 // A card, whose it is, and the way to what the agent did before it asked. The keys
 // act on the card that is marked.
 function waitsView(entry, first) {
-  const { session, session_name: name, what } = entry;
+  const { room, room_name: name, what } = entry;
   const who = whoWaits(what);
   const made = waitingCard(entry, first);
-  const whose = whoseSession(session, name);
+  const whose = whoseRoom(room, name);
   if (made && who) {
     // There is room beside the buttons of most cards.
     const isBeside = what.kind === 'approval' || (isPermission(entry) && !isPhone());
-    made.append(h('div', { key: 'its work', class: `its-work ${isBeside ? `up ${what.kind}` : ''}` }, button('See its work', () => goTo({ session, view: 'Work', who }), {
-      icon: 'WRENCH', look: 'bare', small: true, blocked: whyNotGo(session), 'aria-label': `See the work of ${titleOf(who, session)}`, tip: 'V',
+    made.append(h('div', { key: 'its work', class: `its-work ${isBeside ? `up ${what.kind}` : ''}` }, button('See its work', () => goTo({ room, view: 'Work', who }), {
+      icon: 'WRENCH', look: 'bare', small: true, blocked: whyNotGo(room), 'aria-label': `See the work of ${titleOf(who, room)}`, tip: 'V',
     })));
   }
   return h('div', {
@@ -77,8 +77,8 @@ function waitingPart(open) {
   const first = shown.find(({ what }) => what.kind === 'approval' && !isAnswering(what.item));
   return homePart('waiting', 'Waiting for you', null,
     inbox.failure && isOnline() && h('div', { key: 'failure', class: 'line wraps' }, icon('WARNING', 16, 'warn'),
-      grow(h('p', { class: 'note' }, `Other sessions may have more: ${clean(inbox.failure.message)}`)), button('Try again', loadInbox)),
-    rolesNow().leading.state === 'starting' && orchestratorCard(rolesNow()),
+      grow(h('p', { class: 'note' }, `Other rooms may have more: ${clean(inbox.failure.message)}`)), button('Try again', loadInbox)),
+    rolesNow().leading.state === 'starting' && leadCard(rolesNow()),
     !open.length && nothingWaits(),
     h('div', { key: 'cards', class: `home-cards ${isSettling() ? 'settling' : ''}` }, shown.map((entry) => waitsView(entry, first && first.what.item))),
     endedCards(),
@@ -91,27 +91,27 @@ function waitingPart(open) {
 }
 
 function nothingWaits() {
-  if (!inbox.items && !inbox.failure) return card({ key: 'none', class: 'awaited' }, faint('Looking in all sessions'));
+  if (!inbox.items && !inbox.failure) return card({ key: 'none', class: 'awaited' }, faint('Looking in all rooms'));
   return card({ key: 'none' }, line(icon('CHECK_CIRCLE', 20, 'good'), word('Nothing waits for you', 'medium')),
-    note('Questions from your agents appear here, and messages between agents that need your approval, from every session.'));
+    note('Questions from your agents appear here, and messages between agents that need your approval, from every room.'));
 }
 
-function waitingCard({ session, what }, first) {
+function waitingCard({ room, what }, first) {
   const { kind, item, agent, since } = what;
-  if (kind === 'approval') return approvalCard(item, item === first, session);
-  if (kind === 'question') return questionCard(item, session);
-  if (kind === 'dialog') return dialogCard(item, session);
-  // Of another session only this much is known.
-  return orchestratorCard(session === here.id ? rolesNow() : { leading: { state: 'away', agent, since } }, session);
+  if (kind === 'approval') return approvalCard(item, item === first, room);
+  if (kind === 'question') return questionCard(item, room);
+  if (kind === 'dialog') return dialogCard(item, room);
+  // Of another room only this much is known.
+  return leadCard(room === here.id ? rolesNow() : { leading: { state: 'away', agent, since } }, room);
 }
 
 // What waits, in a few words.
-function titleOfWaiting({ session, what: { kind, item, agent } }) {
+function titleOfWaiting({ room, what: { kind, item, agent } }) {
   switch (kind) {
-    case 'approval': return `Allow ${writerOf(item, session)} to message ${titleOf(receiverOf(messageOf(item)), session)}?`;
-    case 'question': return `${titleOf(askerOf(item), session)} asks you`;
-    case 'dialog': return `${dialogTitle(item, session)} ${dialogAsks(askOf(item))}`;
-    default: return `The orchestrator ${titleOf(at(agent), session)} is away`;
+    case 'approval': return `Allow ${writerOf(item, room)} to message ${titleOf(receiverOf(messageOf(item)), room)}?`;
+    case 'question': return `${titleOf(askerOf(item), room)} asks you`;
+    case 'dialog': return `${dialogTitle(item, room)} ${dialogAsks(askOf(item))}`;
+    default: return `The lead ${titleOf(at(agent), room)} is away`;
   }
 }
 
@@ -121,7 +121,7 @@ function waitingLine() {
   const open = blocking().filter(({ what }) => !(what.item && isAnswering(what.item)));
   if (!open.length) return null;
   const [first] = open;
-  const place = sessions().length > 1 ? ` · ${first.session_name}` : '';
+  const place = rooms().length > 1 ? ` · ${first.room_name}` : '';
   const text = `${titleOfWaiting(first)}${place}`;
   return noticeLine('waiting', 'BELL_RINGING', 'warn', text, atLeast(open.length), () => openView('Home'));
 }
@@ -143,22 +143,22 @@ function answersPart(all) {
 }
 
 function answerRow(entry) {
-  const { session, session_name: name, what: { item } } = entry;
+  const { room, room_name: name, what: { item } } = entry;
   const who = answererOf(entry);
   const { team, text } = item.event.answer;
-  const title = `${titleOf(who, session)} answered you`;
-  return homeRow(session, { key: keyOf(entry), name: `${title}, ${name}: ${oneLine(text, 200)}` }, () => {
+  const title = `${titleOf(who, room)} answered you`;
+  return homeRow(room, { key: keyOf(entry), name: `${title}, ${name}: ${oneLine(text, 200)}` }, () => {
     markRead([entry], true);
-    goTo({ session, view: team ? 'Messages' : 'Work', who: team ? `@${team}` : who });
+    goTo({ room, view: team ? 'Messages' : 'Work', who: team ? `@${team}` : who });
   }, icon('ROBOT', 18, 'agent'),
   h('span', { class: 'lines grow' },
     h('span', { class: 'line' }, word(title, 'medium grow'), h('span', { class: 'faint' }, when(item.timestamp.millis))),
-    h('span', { class: 'small soft two-lines' }, oneLine(text, 240)), whoseSession(session, name)));
+    h('span', { class: 'small soft two-lines' }, oneLine(text, 240)), whoseRoom(room, name)));
 }
 
-// A row that leads to a place in a session.
-function homeRow(session, options, open, ...kids) {
-  const reason = whyNotGo(session);
+// A row that leads to a place in a room.
+function homeRow(room, options, open, ...kids) {
+  const reason = whyNotGo(room);
   return row({
     height: null, bleed: true, ...options, tip: reason || options.tip,
     'aria-disabled': reason ? 'true' : null, 'data-why': reason ? '' : null,
@@ -167,29 +167,29 @@ function homeRow(session, options, open, ...kids) {
 
 // Where the Human was last. On a phone one line has to do while something waits.
 function continuePart(waiting) {
-  const known = here.recent.filter(({ session, who }) => (session === here.id
-    ? recipients().includes(who) || sorted.byName.has(who) : sessions().some(({ id }) => id === session)));
-  const places = here.left ? [{ session: here.id, view: here.left }, ...known] : known;
+  const known = here.recent.filter(({ room, who }) => (room === here.id
+    ? recipients().includes(who) || sorted.byName.has(who) : rooms().some(({ id }) => id === room)));
+  const places = here.left ? [{ room: here.id, view: here.left }, ...known] : known;
   if (!places.length) return null;
   return homePart('continue', 'Continue', null,
     card({ class: 'home-rows' }, places.slice(0, isPhone() && waiting ? 1 : MAX_RECENT).map(continueRow)));
 }
 
 function continueRow(place) {
-  const { session, view, who } = place;
-  const isShown = session === here.id;
-  const title = who ? titleOf(who, session) : view;
-  const { drafts } = isShown ? talk : here.elsewhere.get(session) || newTalk();
+  const { room, view, who } = place;
+  const isShown = room === here.id;
+  const title = who ? titleOf(who, room) : view;
+  const { drafts } = isShown ? talk : here.elsewhere.get(room) || newTalk();
   const about = [
     who && drafts.has(who) && !isEmptyDraft(drafts.get(who)) && 'Draft',
-    who && title !== who && who, sessions().length > 1 && sessionCalled(session),
+    who && title !== who && who, rooms().length > 1 && roomCalled(room),
   ].filter(Boolean).join(' · ');
   const [glyph, tone] = who ? isShown || isTeam(who) ? conversationIcon(who) : ['ROBOT', 'plain'] : [VIEWS.find(([name]) => name === view)[1], 'plain'];
-  return homeRow(session, { key: `${session} ${who || view}`, name: `Continue with ${title}, ${about}` },
+  return homeRow(room, { key: `${room} ${who || view}`, name: `Continue with ${title}, ${about}` },
     () => goTo(place), icon(glyph, 18, tone), word(title, 'medium'), faint(about));
 }
 
-// Beside what waits: who is at work now in the session that is shown.
+// Beside what waits: who is at work now in the room that is shown.
 function workingPart() {
   const all = machines().filter(({ online }) => online).flatMap((machine) => machine.agents.filter(({ status }) => status === 'working').map((agent) => ({ machine, agent })));
   if (!all.length) return null;
@@ -202,23 +202,23 @@ function workingPart() {
     })));
 }
 
-function sessionsPart() {
-  const all = sessions();
+function roomsPart() {
+  const all = rooms();
   if (!all.length) return null;
-  return homePart('sessions', all.length > 1 ? 'Sessions' : 'Session', null,
-    card({ class: 'home-rows' }, all.map(sessionRow)),
+  return homePart('rooms', all.length > 1 ? 'Rooms' : 'Room', null,
+    card({ class: 'home-rows' }, all.map(roomRow)),
     !allAgents().length && explainMissing({}));
 }
 
-// Leads to the agents of a session.
-function sessionRow(session) {
-  const { id, name, waiting, is_shown: isShown } = session;
-  const mark = markOf(session);
-  const answers = newAnswers().filter((entry) => entry.session === id).length;
-  const about = [onlineOf(session), answers && plural(answers, 'new answer', 'new answers')].filter(Boolean).join(' · ');
+// Leads to the agents of a room.
+function roomRow(room) {
+  const { id, name, waiting, is_shown: isShown } = room;
+  const mark = markOf(room);
+  const answers = newAnswers().filter((entry) => entry.room === id).length;
+  const about = [onlineOf(room), answers && plural(answers, 'new answer', 'new answers')].filter(Boolean).join(' · ');
   return homeRow(id, {
-    key: id, selected: isShown && sessions().length > 1, name: [name, mark, about, waiting && `${waiting} waiting`].filter(Boolean).join(', '),
-  }, () => goTo({ session: id, view: 'Agents' }),
+    key: id, selected: isShown && rooms().length > 1, name: [name, mark, about, waiting && `${waiting} waiting`].filter(Boolean).join(', '),
+  }, () => goTo({ room: id, view: 'Agents' }),
   icon('STACK', 18, mark ? 'guest' : 'plain'),
   h('span', { class: 'lines grow' },
     h('span', { class: 'line' }, word(name, 'medium'), mark && word(mark, 'small guest whose-mark')), faint(about)),

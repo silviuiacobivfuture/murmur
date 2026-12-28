@@ -5,6 +5,7 @@
 //! - `request`, `reply`: CLI, MCP server, hooks and window to the daemon, encoded as JSON.
 
 mod asked;
+mod codes;
 mod dialog;
 mod event;
 mod facts;
@@ -23,6 +24,7 @@ mod wire;
 mod work;
 
 pub use asked::{Asked, READS};
+pub use codes::Codes;
 pub use dialog::{
     Ask, Choice, Closed, Dialog, DialogReply, MAX_CHOICES, MAX_DETAIL, MAX_DIALOG, MAX_OFFERS,
     MAX_PICK, Offer, Permission, Pick,
@@ -36,10 +38,10 @@ pub use inbox::{INBOX_ITEMS, InboxItem, MAX_READ, Waiting};
 pub use invitation::{InvalidInvitation, Invitation};
 pub use net::{FoundNet, NetChange, NetId, NetInfo, Nets};
 pub use paste::{PasteInfo, PasteState, Pasted};
-pub use people::{HumanInfo, InvitationInfo, SessionInfo};
+pub use people::{HumanInfo, InvitationInfo, RoomInfo};
 pub use reply::{
-    Activity, AgentInfo, AgentStatus, Failure, FoundSession, Item, MachineInfo, Reply, Sent,
-    Status, TeamInfo,
+    Activity, AgentInfo, AgentStatus, Failure, FoundRoom, Item, MachineInfo, Reply, Sent, Status,
+    TeamInfo,
 };
 pub use request::Request;
 pub use roles::{

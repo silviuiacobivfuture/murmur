@@ -1,4 +1,4 @@
-//! Binds a pairing attempt to one session, two machines and one connection.
+//! Binds a pairing attempt to one room, two machines and one connection.
 
 use murmur_core::MachineId;
 
@@ -6,9 +6,9 @@ use murmur_core::MachineId;
 /// handshake being relayed to another machine or connection.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Context {
-    /// All zero if the joiner was not told which session this is. The keys and
+    /// All zero if the joiner was not told which room this is. The keys and
     /// the channel still bind the attempt to these two machines.
-    pub session: [u8; 16],
+    pub room: [u8; 16],
     pub joiner: MachineId,
     pub responder: MachineId,
     /// Keying material exported from the TLS connection.
@@ -20,7 +20,7 @@ impl Context {
     pub(crate) fn encode(&self) -> Vec<u8> {
         [
             b"murmur-pair-v1".as_slice(),
-            &self.session,
+            &self.room,
             &self.joiner.0,
             &self.responder.0,
             &self.channel,
@@ -38,7 +38,7 @@ mod tests {
     #[test]
     fn the_context_never_changes() {
         let context = Context {
-            session: [1; 16],
+            room: [1; 16],
             joiner: MachineId([2; 32]),
             responder: MachineId([3; 32]),
             channel: [4; 32],

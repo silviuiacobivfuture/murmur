@@ -35,7 +35,7 @@ use self::{
 pub(crate) use self::{
     around::{Reach, reach},
     claim::{Debt, report},
-    picture::home,
+    picture::lead_place,
     place::{is_chosen_there, met_others, nobody, place, serves_page},
 };
 use crate::{
@@ -51,7 +51,7 @@ const TOGETHER: Duration = Duration::from_millis(100);
 /// The page is tried again after this long, since the tailnet can come up after
 /// the daemon does.
 const RETRY: Duration = Duration::from_secs(10);
-/// Kept in the session with the page: the choice for which this machine stands
+/// Kept in the room with the page: the choice for which this machine stands
 /// in, so that a restart does not end that.
 const STANDS_IN: &str = "page_stands_in";
 /// Kept there as well: the page was here once, so a signpost belongs here.
@@ -91,7 +91,7 @@ pub(crate) async fn run(house: Arc<House>) {
 async fn look(house: &House, mind: &mut Mind) -> Result<(), DaemonError> {
     let room = web::room(house);
     let hub = &*room.hub;
-    if hub.has_session() {
+    if hub.is_in_room() {
         web::note(house, &room)?;
     }
     for other in house.rooms() {
@@ -99,7 +99,7 @@ async fn look(house: &House, mind: &mut Mind) -> Result<(), DaemonError> {
             web::stop(&other.hub).await;
         }
     }
-    if !hub.has_session() {
+    if !hub.is_in_room() {
         *mind = Mind::default();
         tell(house, RoleFacts::default(), Picture::default());
         return Ok(());
@@ -115,7 +115,7 @@ async fn look(house: &House, mind: &mut Mind) -> Result<(), DaemonError> {
     let mut facts = RoleFacts {
         wanted: mind.wanted,
         phones: hub.web.phones().len(),
-        sessions: house.rooms().iter().filter(|r| r.hub.has_session()).count(),
+        rooms: house.rooms().iter().filter(|r| r.hub.is_in_room()).count(),
         ..RoleFacts::default()
     };
     let mut around = Around::look(hub)?;
@@ -167,7 +167,7 @@ async fn look(house: &House, mind: &mut Mind) -> Result<(), DaemonError> {
     facts.able = mind.is_able;
     facts.page_url = mind.url.clone();
     picture.settle(&around, &facts, shown.is_ok());
-    picture.homes = mind.homes(house, &picture, instant);
+    picture.places = mind.places(house, &picture, instant);
     picture.met = mind.met();
     tell(house, facts, picture);
 
@@ -213,12 +213,12 @@ pub(crate) fn may_serve(facts: &RoleFacts) -> bool {
 }
 
 /// Who serves the page now, as seen from here: the main machine or the one that
-/// stands in, by its key in the session of `web::room`.
+/// stands in, by its key in the room of `web::room`.
 pub(crate) fn holder(house: &House) -> Option<MachineId> {
     lock(&house.main_role.picture).holder
 }
 
-/// Whether this machine serves the page with the sessions now. An answer given
+/// Whether this machine serves the page with the rooms now. An answer given
 /// on the page counts for both sides only then.
 pub(crate) fn is_serving(house: &House) -> bool {
     lock(&house.first().hub.fleet.roles).serving
@@ -248,10 +248,11 @@ pub(crate) async fn take_back(
     look(house, &mut mind).await
 }
 
-/// For screens: the main machine, the order, and the home, with how they are.
-/// The main machine is the same in all sessions, and may not be in this one.
+/// For screens: the main machine, the order, and where new leads start, with how
+/// each of them is doing.
+/// The main machine is the same in all rooms, and may not be in this one.
 pub(crate) fn roles(house: &House, _: &Hub, active: &Active) -> Roles {
-    lock(&house.main_role.picture).roles(&active.enrolment.session)
+    lock(&house.main_role.picture).roles(&active.enrolment.room)
 }
 
 /// Why something that needs the page cannot be done here.
@@ -265,7 +266,7 @@ pub(crate) fn page_elsewhere(house: &House) -> DaemonError {
 
 /// Turns the page on or off for all of the Human's machines. If there was none
 /// and no machine was chosen, the one where it is turned on becomes the main one.
-/// It can move to another session once it was turned off with the PIN of its own.
+/// It can move to another room once it was turned off with the PIN of its own.
 pub(crate) async fn set_page(house: &House, hub: &Hub, enabled: bool) -> Result<(), DaemonError> {
     if enabled && web::home(house, hub).is_err() && is_off(&web::room(house).hub)? {
         web::claim(house, hub)?;
@@ -300,16 +301,16 @@ fn is_off(hub: &Hub) -> Result<bool, DaemonError> {
     Ok(choice.is_some_and(|choice| !choice.page))
 }
 
-/// The first machine of a new session is the main one and serves the page at once.
+/// The first machine of a new room is the main one and serves the page at once.
 /// Not if the Human ever decided about a page on this machine, nor if it is in
-/// another session: that one would be seen on the page as well, and its PIN would
+/// another room: that one would be seen on the page as well, and its PIN would
 /// not protect it.
 pub(crate) async fn begin(house: &House, hub: &Hub) -> Result<(), DaemonError> {
     let rooms = house.rooms();
-    let sessions = rooms.iter().filter(|room| room.hub.has_session()).count();
+    let rooms = rooms.iter().filter(|room| room.hub.is_in_room()).count();
     let first = &house.first().hub.profile;
     let is_decided = first.load::<bool>(PAGE)?.is_some() || first.load(PAGE_OFF)? == Some(true);
-    if sessions != 1 || is_decided {
+    if rooms != 1 || is_decided {
         return Ok(());
     }
     let mut mind = house.main_role.mind.lock().await;
@@ -362,7 +363,7 @@ pub(crate) fn set_order(house: &House, hub: &Hub, order: &[Label]) -> Result<(),
     })
 }
 
-/// A setting of this machine in a session.
+/// A setting of this machine in a room.
 fn setting<T: serde::de::DeserializeOwned>(
     hub: &Hub,
     name: &str,

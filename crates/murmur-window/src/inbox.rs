@@ -1,5 +1,5 @@
-//! What waits for the Human, in all sessions of this machine. It does not depend
-//! on the session that is shown, so it stays when another one is.
+//! What waits for the Human, in all rooms of this machine. It does not depend
+//! on the room that is shown, so it stays when another one is.
 
 use std::{
     collections::{HashMap, HashSet},
@@ -21,14 +21,14 @@ use crate::{
 /// long after that, a second click does nothing.
 const REST: Duration = Duration::from_millis(450);
 
-/// The ID of a session, and what waits there. Only an orchestrator that is away
+/// The ID of a room, and what waits there. Only a lead that is away
 /// has no entry.
 pub type Key = (String, Option<EntryId>);
 
-/// Answers that the Human has read in one session.
+/// Answers that the Human has read in one room.
 #[derive(Default)]
 pub struct Mark {
-    pub session: String,
+    pub room: String,
     pub answers: Vec<EntryId>,
     /// The Human pressed a button for it, so a failure is worth telling.
     pub asked: bool,
@@ -47,20 +47,20 @@ pub struct Inbox {
     takeovers: Arc<[InboxItem]>,
     /// Answers of agents that the Human has not read.
     new: Arc<[InboxItem]>,
-    /// What was answered in sessions that are not shown, until it is gone there.
+    /// What was answered in rooms that are not shown, until it is gone there.
     given: HashMap<Key, bool>,
     /// Answers that were read here, before the daemon has noted it.
     read: HashSet<Key>,
     /// Those that were noted because they were on screen, once.
     tried: HashSet<Key>,
-    /// To be sent at the end of the frame, so that going to another session
+    /// To be sent at the end of the frame, so that going to another room
     /// does not lose them.
     marks: Vec<Mark>,
     /// When something last left the list.
     moved: Option<Instant>,
     /// What the Human adds to a decision, or answers to a question.
     pub notes: HashMap<Key, String>,
-    /// Only the names of the shown session are known, so this has none.
+    /// Only the names of the shown room are known, so this has none.
     nameless: Names,
 }
 
@@ -76,7 +76,7 @@ pub fn id_of(what: &Waiting) -> Option<EntryId> {
 }
 
 pub fn key_of(entry: &InboxItem) -> Key {
-    (entry.session.clone(), id_of(&entry.what))
+    (entry.room.clone(), id_of(&entry.what))
 }
 
 /// What the Human is asked for.
@@ -113,11 +113,11 @@ fn is_blocking(entry: &InboxItem) -> bool {
     !matches!(entry.what, Waiting::Answer { .. } | Waiting::Role { .. })
 }
 
-/// What the status of the shown session says, for as long as there is no list.
+/// What the status of the shown room says, for as long as there is no list.
 fn own(status: &Status) -> Vec<InboxItem> {
     let shown = people::shown(status);
-    let session = shown.map_or_else(String::new, |shown| shown.id.clone());
-    let Some(session_name) = status.session.clone() else {
+    let room = shown.map_or_else(String::new, |shown| shown.id.clone());
+    let Some(room_name) = status.room.clone() else {
         return Vec::new();
     };
     let copy = |items: &[Item], what: fn(Item) -> Waiting| -> Vec<_> {
@@ -131,14 +131,14 @@ fn own(status: &Status) -> Vec<InboxItem> {
         all.push(Waiting::Leaderless { agent, since });
     }
     let entry = |what| InboxItem {
-        session: session.clone(),
-        session_name: session_name.clone(),
+        room: room.clone(),
+        room_name: room_name.clone(),
         what,
     };
     all.into_iter().map(entry).collect()
 }
 
-/// Whether the status of the shown session, which can be newer than the list,
+/// Whether the status of the shown room, which can be newer than the list,
 /// does not have it any more.
 fn is_past(status: &Status, what: &Waiting) -> bool {
     match what {
@@ -203,7 +203,7 @@ impl Inbox {
     /// The answers were not noted, so they still count as new.
     pub fn not_read(&mut self, mark: &Mark) {
         for id in &mark.answers {
-            self.read.remove(&(mark.session.clone(), Some(*id)));
+            self.read.remove(&(mark.room.clone(), Some(*id)));
         }
     }
 
@@ -218,8 +218,8 @@ impl Inbox {
     /// The connection was replaced, so what was on its way may be lost.
     pub fn reconnected(&mut self) {
         let waiting = self.marks.iter().flat_map(|mark| {
-            let session = &mark.session;
-            let key = move |id: &EntryId| (session.clone(), Some(*id));
+            let room = &mark.room;
+            let key = move |id: &EntryId| (room.clone(), Some(*id));
             mark.answers.iter().map(key)
         });
         self.read = waiting.collect();
@@ -227,27 +227,27 @@ impl Inbox {
 }
 
 impl App {
-    /// Whether this is the session that is shown. The daemon names none if there
+    /// Whether this is the room that is shown. The daemon names none if there
     /// is only one.
-    pub(crate) fn is_here(&self, session: &str) -> bool {
-        self.sessions().is_empty() || self.session.as_deref() == Some(session)
+    pub(crate) fn is_here(&self, room: &str) -> bool {
+        self.rooms().is_empty() || self.room.as_deref() == Some(room)
     }
 
-    /// The ID of the shown session, if it has a name to be told from others by.
+    /// The ID of the shown room, if it has a name to be told from others by.
     pub(crate) fn here(&self) -> String {
-        self.session.clone().unwrap_or_default()
+        self.room.clone().unwrap_or_default()
     }
 
-    pub(crate) fn names_in(&self, session: &str) -> &Names {
-        match self.is_here(session) {
+    pub(crate) fn names_in(&self, room: &str) -> &Names {
+        match self.is_here(room) {
             true => &self.model.names,
             false => &self.inbox.nameless,
         }
     }
 
-    /// The title of an agent. Those of other sessions are known by name only.
-    pub(crate) fn title_in(&self, session: &str, address: &Address) -> String {
-        match self.is_here(session) {
+    /// The title of an agent. Those of other rooms are known by name only.
+    pub(crate) fn title_in(&self, room: &str, address: &Address) -> String {
+        match self.is_here(room) {
             true => self.model.title(address),
             false => address.agent.to_string(),
         }
@@ -259,7 +259,7 @@ impl App {
         let own = || status.as_deref().map(own).unwrap_or_default();
         let items = self.inbox.items.clone().unwrap_or_else(own);
         let is_open = |entry: &InboxItem| {
-            let shown = status.as_ref().filter(|_| self.is_here(&entry.session));
+            let shown = status.as_ref().filter(|_| self.is_here(&entry.room));
             is_blocking(entry) && !shown.is_some_and(|status| is_past(status, &entry.what))
         };
         // Permissions go first, because they are denied if nobody answers for
@@ -293,10 +293,10 @@ impl App {
             let Some(id) = key.1 else { continue };
             self.inbox.read.insert(key.clone());
             self.inbox.tried.insert(key);
-            match marks.iter_mut().find(|mark| mark.session == entry.session) {
+            match marks.iter_mut().find(|mark| mark.room == entry.room) {
                 Some(mark) => mark.answers.push(id),
                 None => marks.push(Mark {
-                    session: entry.session.clone(),
+                    room: entry.room.clone(),
                     answers: vec![id],
                     asked,
                 }),
@@ -326,7 +326,7 @@ impl App {
         }
         let new = self.inbox.new_answers();
         let is_shown = |entry: &&InboxItem| {
-            self.is_here(&entry.session)
+            self.is_here(&entry.room)
                 && !self.inbox.tried.contains(&key_of(entry))
                 && answerer(self, entry).is_some_and(|(agent, team)| {
                     shown.contains(&agent) || team.is_some_and(|team| shown.contains(&team))
@@ -347,7 +347,7 @@ pub fn answerer(app: &App, entry: &InboxItem) -> Option<(Recipient, Option<Recip
     let Event::Answer(answer) = &item.event else {
         return None;
     };
-    let agent = app.names_in(&entry.session).asker(item, &answer.from);
+    let agent = app.names_in(&entry.room).asker(item, &answer.from);
     let team = answer.team.clone().map(Recipient::Team);
     Some((Recipient::Agent(agent), team))
 }

@@ -10,13 +10,13 @@ pub mod talk;
 use std::path::Path;
 
 use murmur_core::{Entry, Policy, Timestamp};
-use murmur_engine::{Draft, Engine, Session};
+use murmur_engine::{Draft, Engine, RoomId};
 use murmur_net::MachineKey;
 use murmur_proto::{EntryId, Event, Item, Scope, Sender, encode, signing_bytes};
 use murmur_store::Store;
 use tempfile::TempDir;
 
-const SESSION: [u8; 16] = [7; 16];
+const ROOM: [u8; 16] = [7; 16];
 
 pub struct Machine {
     pub engine: Engine,
@@ -38,15 +38,7 @@ pub fn store(folder: &TempDir, seed: u8) -> Store {
 
 pub fn open_on(store: Store, seed: u8) -> Engine {
     let founder = key(1).id();
-    Engine::open(
-        store,
-        key(seed),
-        Session {
-            id: SESSION,
-            founder,
-        },
-    )
-    .unwrap()
+    Engine::open(store, key(seed), RoomId { id: ROOM, founder }).unwrap()
 }
 
 pub fn machine(seed: u8) -> Machine {
@@ -109,7 +101,7 @@ pub fn pair() -> (Machine, Machine) {
             1_000,
         )
         .unwrap();
-    // Beta knows by then who the orchestrator is, so it writes nothing.
+    // Beta knows by then who the lead is, so it writes nothing.
     sync(&mut a.engine, &mut b.engine);
     b.engine
         .enable_agent(
@@ -191,7 +183,7 @@ pub fn forge(seed: u8, sequence: u64, millis: u64, event: &Event) -> Entry {
 }
 
 pub fn sign(seed: u8, entry: &mut Entry) {
-    let signed = signing_bytes(&SESSION, entry);
+    let signed = signing_bytes(&ROOM, entry);
     entry.signature = key(seed).sign(&signed).unwrap();
 }
 

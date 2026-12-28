@@ -108,7 +108,7 @@ impl Home {
         }
     }
 
-    /// Creates a session, which turns the page on.
+    /// Creates a room, which turns the page on.
     fn set_up(&self) {
         let setup =
             "setup --create home --machine desk --password-stdin --no-autostart --no-pin --yes";
@@ -164,7 +164,7 @@ fn text(bytes: &[u8]) -> String {
 }
 
 #[test]
-fn a_session_works_from_setup_to_leaving() {
+fn a_room_works_from_setup_to_leaving() {
     let _page = PAGE.lock().unwrap_or_else(PoisonError::into_inner);
     let mut home = Home::new();
     let stopped = home.run(&["status"], "");
@@ -329,7 +329,7 @@ fn murmur_opens_in_the_browser() {
         let said = text(&output.stderr);
         assert!(said.contains(code), "{arguments:?}: {said}");
     };
-    refused(&home, &["ui", "--page"], "ui.no_session");
+    refused(&home, &["ui", "--page"], "ui.no_room");
     home.set_up();
     assert!(home.json(&["web", "--json"])["web"].is_string());
     home.ok(&["web", "disable"], "");

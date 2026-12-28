@@ -112,7 +112,7 @@ async fn agents_can_be_steered_from_the_page() {
     let asked = setup.daemon.asked();
     let docs = || "docs@laptop".parse().unwrap();
     assert!(matches!(&asked[0], Request::Decide { allow: false, note, .. } if note == "Use main"));
-    assert_eq!(asked[1], Request::SetOrchestrator { agent: docs() });
+    assert_eq!(asked[1], Request::SetLead { agent: docs() });
     assert_eq!(asked[2], Request::RestartAgent { agent: docs() });
     let machines = vec!["laptop".parse().unwrap()];
     assert_eq!(asked[3], Request::Update { machines });
@@ -140,7 +140,7 @@ async fn everything_else_is_refused_even_when_paired() {
         "leave",
         "remove_machine",
         "change_password",
-        "create_session",
+        "create_room",
         "join",
         "pair_phone",
         "revoke_phone",

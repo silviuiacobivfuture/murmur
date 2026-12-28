@@ -1,10 +1,10 @@
-//! Asks this user's other machines which sessions they offer.
+//! Asks this user's other machines which rooms they offer.
 
 use std::{net::SocketAddr, sync::Arc, time::Duration};
 
 use murmur_core::MachineId;
 use murmur_net::NetError;
-use murmur_proto::{FoundSession, HostMessage, JoinerMessage, Reply};
+use murmur_proto::{FoundRoom, HostMessage, JoinerMessage, Reply};
 use tokio::{task::JoinSet, time::timeout};
 
 use crate::{
@@ -26,31 +26,31 @@ pub(crate) async fn find(hub: &Arc<Hub>, net: &Net) -> Result<Reply, DaemonError
             let net = net.clone();
             probes.spawn(async move {
                 match timeout(SEARCH_TIMEOUT, describe(&net, address)).await {
-                    Ok(Ok(sessions)) => Ok(sessions),
+                    Ok(Ok(rooms)) => Ok(rooms),
                     Ok(Err(DaemonError::NotOffered)) => Ok(Vec::new()),
                     _ => Err(address),
                 }
             });
         }
     }
-    let (mut sessions, mut silent) = (Vec::new(), Vec::new());
+    let (mut rooms, mut silent) = (Vec::new(), Vec::new());
     for answer in probes.join_all().await {
         match answer {
-            Ok(session) => sessions.extend(session),
+            Ok(room) => rooms.extend(room),
             Err(address) => silent.push(address),
         }
     }
-    sessions.sort_by(|a, b| (&a.name, &a.machine).cmp(&(&b.name, &b.machine)));
+    rooms.sort_by(|a, b| (&a.name, &a.machine).cmp(&(&b.name, &b.machine)));
     silent.sort();
-    Ok(Reply::Sessions { sessions, silent })
+    Ok(Reply::Rooms { rooms, silent })
 }
 
-/// The sessions that a machine offers.
+/// The rooms that a machine offers.
 pub(crate) async fn describe(
     net: &Net,
     address: SocketAddr,
-) -> Result<Vec<FoundSession>, DaemonError> {
-    let found = |(id, name, machine)| FoundSession {
+) -> Result<Vec<FoundRoom>, DaemonError> {
+    let found = |(id, name, machine)| FoundRoom {
         id,
         name,
         machine,
@@ -61,16 +61,16 @@ pub(crate) async fn describe(
             return Ok(offers.into_iter().map(found).collect());
         }
         Ok(HostMessage::Offers(_)) => return Err(DaemonError::NotOffered),
-        // A version that knows of one session does not understand the question.
+        // A version that knows of one room does not understand the question.
         Err(error @ DaemonError::Net(NetError::Unreachable)) => return Err(error),
         _ => {}
     }
     match ask(net, address, &JoinerMessage::Describe).await? {
         HostMessage::Offer {
-            session,
+            room,
             name,
             machine,
-        } => Ok(vec![found((session, name, machine))]),
+        } => Ok(vec![found((room, name, machine))]),
         _ => Err(DaemonError::NotOffered),
     }
 }
@@ -88,13 +88,13 @@ async fn ask(
     answer
 }
 
-/// Finds out which machine is at an address, whether or not it has a session.
+/// Finds out which machine is at an address, whether or not it has a room.
 pub(crate) async fn identify(
     net: &Net,
     address: SocketAddr,
-    session: Option<&[u8; 16]>,
+    room: Option<&[u8; 16]>,
 ) -> Option<MachineId> {
-    let peer = timeout(PROBE_TIMEOUT, net.connect_to_pair(address, session)).await;
+    let peer = timeout(PROBE_TIMEOUT, net.connect_to_pair(address, room)).await;
     let peer = peer.ok()?.ok()?;
     peer.connection.close(0_u32.into(), b"");
     Some(peer.id)

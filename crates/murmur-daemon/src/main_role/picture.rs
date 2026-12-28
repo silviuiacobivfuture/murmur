@@ -17,12 +17,12 @@ use crate::{
 
 #[derive(Debug, Default, PartialEq)]
 pub(super) struct Picture {
-    /// This machine's key in the session that keeps the page.
+    /// This machine's key in the room that keeps the page.
     pub(super) own: Option<MachineId>,
     /// Since when it runs without a longer break and heard another machine.
     pub(super) met: Option<Instant>,
     /// The main machine and the one that serves the page, by their keys in the
-    /// session that keeps the page.
+    /// room that keeps the page.
     pub(super) main: Option<MachineId>,
     pub(super) holder: Option<MachineId>,
     /// Who serves the page, if it is not this machine.
@@ -30,8 +30,8 @@ pub(super) struct Picture {
     pub(super) shown: Option<Holder>,
     pub(super) page_url: Option<String>,
     order: Vec<Label>,
-    /// By the ID of the session.
-    pub(super) homes: BTreeMap<[u8; 16], Holder>,
+    /// By the ID of the room.
+    pub(super) places: BTreeMap<[u8; 16], Holder>,
 }
 
 impl Picture {
@@ -86,7 +86,7 @@ impl Picture {
             shown,
             page_url: at.as_ref().and_then(url),
             order: order.filter_map(|id| name(*id)).collect(),
-            homes: BTreeMap::new(),
+            places: BTreeMap::new(),
         }
     }
 
@@ -112,12 +112,12 @@ impl Picture {
         }
     }
 
-    pub(super) fn roles(&self, session: &[u8; 16]) -> Roles {
+    pub(super) fn roles(&self, room: &[u8; 16]) -> Roles {
         Roles {
             main: self.shown.clone(),
             page_url: self.page_url.clone(),
             order: self.order.clone(),
-            home: self.homes.get(session).cloned(),
+            lead_on: self.places.get(room).cloned(),
             ..Roles::default()
         }
     }
@@ -149,8 +149,8 @@ fn is_own_stand_in(view: &View<'_>, part: Part) -> bool {
     matches!(part, Part::Serve { under, .. } if under == view.choice)
 }
 
-/// The machine that is the usual place for a session's orchestrator.
-pub(super) struct Home {
+/// The machine that is the usual place for a room's lead.
+pub(super) struct Place {
     pub(super) id: MachineId,
     name: Label,
     is_chosen: bool,
@@ -158,43 +158,43 @@ pub(super) struct Home {
     others: Vec<Label>,
 }
 
-/// Which machine is the home of a session, and whether the Human chose it.
-pub(crate) fn home(active: &Active) -> Option<(MachineId, bool)> {
+/// On which machine new leads of a room start, and whether the Human chose it.
+pub(crate) fn lead_place(active: &Active) -> Option<(MachineId, bool)> {
     let engine = &active.engine;
     let names = machines(active);
     let founder = active.enrolment.founder;
     let founder = names.contains_key(&founder).then_some(founder);
-    let chosen = engine.home_choice();
-    let home = chosen.or(founder).or(names.keys().next().copied());
-    let home = home.filter(|_| engine.is_owners())?;
-    Some((home, chosen.is_some()))
+    let chosen = engine.lead_place();
+    let place = chosen.or(founder).or(names.keys().next().copied());
+    let place = place.filter(|_| engine.is_owners())?;
+    Some((place, chosen.is_some()))
 }
 
-/// With the ID of the session, and whether it can be reached. `None` in the
-/// sessions of others, who do not tell.
-pub(super) fn home_of(hub: &Hub) -> Option<([u8; 16], Home, bool)> {
+/// With the ID of the room, and whether it can be reached. `None` in the
+/// rooms of others, who do not tell.
+pub(super) fn place_of(hub: &Hub) -> Option<([u8; 16], Place, bool)> {
     let found = hub.with(|active| {
-        let (session, own) = (active.enrolment.session, active.engine.id());
+        let (room, own) = (active.enrolment.room, active.engine.id());
         let names = machines(active);
-        let home = home(active);
-        Ok::<_, DaemonError>(home.map(|(id, is_chosen)| (session, own, id, is_chosen, names)))
+        let place = lead_place(active);
+        Ok::<_, DaemonError>(place.map(|(id, is_chosen)| (room, own, id, is_chosen, names)))
     });
-    let (session, own, id, is_chosen, mut names) = found.ok()??;
+    let (room, own, id, is_chosen, mut names) = found.ok()??;
     let name = names.remove(&id)?;
     let is_there = |id: MachineId| id == own || reach(hub, id).is_there();
     let others = names.into_iter().filter(|(id, _)| is_there(*id));
-    let home = Home {
+    let place = Place {
         id,
         name,
         is_chosen,
         others: others.map(|(_, name)| name).collect(),
     };
-    Some((session, home, is_there(id)))
+    Some((room, place, is_there(id)))
 }
 
-impl Home {
-    /// The main machine stands in if it is in the session, else the next one. A
-    /// machine has another key in each session, so its name has to do.
+impl Place {
+    /// The main machine stands in if it is in the room, else the next one. A
+    /// machine has another key in each room, so its name has to do.
     pub(super) fn holder(self, is_here: bool, is_replaced: bool, picture: &Picture) -> Holder {
         let main = picture.shown.as_ref().map(|main| &main.machine);
         let main = self.others.iter().find(|name| Some(*name) == main);

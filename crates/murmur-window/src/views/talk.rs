@@ -1,4 +1,4 @@
-//! What the Human has open and written in one session.
+//! What the Human has open and written in one room.
 
 use std::{
     collections::{HashMap, HashSet},
@@ -35,7 +35,7 @@ pub struct Talk {
     pub selected: Option<Recipient>,
     pub filter: String,
     pub drafts: HashMap<Recipient, Draft>,
-    /// For the cards of what Claude Code asks and of the orchestrator.
+    /// For the cards of what Claude Code asks and of the lead.
     pub cards: Cards,
     pub expanded: HashSet<EntryId>,
     pub layout: messages::Heights,

@@ -73,7 +73,7 @@ function foundRow(overlay, target, selected, css) {
 function describeFound({ view, glyph, to, layout: other }) {
   if (other) return ['STACK', 'plain', `Layout: ${other}`, other === 'herdr' ? 'Several agents side by side' : 'The usual page'];
   if (view) return [glyph, 'plain', view, 'View'];
-  if (!to) return ['CLIPBOARD_TEXT', 'plain', 'Shared clipboard', 'Every machine in the session can then save them'];
+  if (!to) return ['CLIPBOARD_TEXT', 'plain', 'Shared clipboard', 'Every machine in the room can then save them'];
   if (isTeam(to)) {
     const team = teamOf(to);
     return ['USERS_THREE', 'plain', to, plural(team ? team.members.length : 0, 'agent', 'agents')];

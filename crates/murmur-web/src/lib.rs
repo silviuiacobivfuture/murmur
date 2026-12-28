@@ -13,11 +13,11 @@
 //! - `download`, `upload`: files, through private folders that are cleaned up.
 //! - `squeeze`: compression, and what a browser may keep.
 //! - `visits`: which devices got here, for those that cannot connect.
-//! - `hub`, `hubs`: one subscription to each session, shared by all open pages.
+//! - `hub`, `hubs`: one subscription to each room, shared by all open pages.
 //! - `passes`: how a phone gets from the page of one machine to another.
-//! - `people`: other Humans in a session.
+//! - `people`: other Humans in a room.
 //! - `roles`: roles, dialogs, the inbox, and what agents did.
-//! - `unlocked`: for which phone and session the PIN was given.
+//! - `unlocked`: for which phone and room the PIN was given.
 
 mod api;
 mod assets;

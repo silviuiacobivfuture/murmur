@@ -117,7 +117,7 @@ async fn a_question_is_answered_from_another_machine() {
 
 /// A note is written in the Human's name, so it needs the PIN as well.
 #[tokio::test(flavor = "multi_thread")]
-async fn a_pin_protects_notes_and_the_choice_of_the_orchestrator() {
+async fn a_pin_protects_notes_and_the_choice_of_the_lead() {
     let (a, _b) = agents().await;
     let pin = Request::SetPin {
         current: None,
@@ -132,7 +132,7 @@ async fn a_pin_protects_notes_and_the_choice_of_the_orchestrator() {
         allow: false,
         note: note.into(),
     };
-    let choose = Request::SetOrchestrator {
+    let choose = Request::SetLead {
         agent: "two@beta".parse().unwrap(),
     };
     for request in [deny("Do this instead"), choose] {
@@ -143,17 +143,14 @@ async fn a_pin_protects_notes_and_the_choice_of_the_orchestrator() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn both_machines_agree_on_the_orchestrator() {
+async fn both_machines_agree_on_the_lead() {
     let (a, b) = agents().await;
     for name in ["two@beta", "one@alpha"] {
         let agent = name.parse().unwrap();
-        b.ask(Request::SetOrchestrator { agent }).await.unwrap();
+        b.ask(Request::SetLead { agent }).await.unwrap();
         for machine in [&a, &b] {
-            let chosen = |s: &murmur_proto::Status| {
-                s.orchestrator
-                    .as_ref()
-                    .is_some_and(|o| o.to_string() == name)
-            };
+            let chosen =
+                |s: &murmur_proto::Status| s.lead.as_ref().is_some_and(|o| o.to_string() == name);
             machine.until(name, chosen).await;
         }
     }

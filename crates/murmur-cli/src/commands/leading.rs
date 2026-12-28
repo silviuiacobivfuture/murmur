@@ -1,14 +1,14 @@
-//! Choosing, starting or waiting for the orchestrator, and which machines may
-//! start one: parts of `murmur agents`.
+//! `murmur lead`: who leads, choosing, starting or waiting for one, and where
+//! new ones start. Also which machines may start one.
 
 use murmur_core::{Address, Label};
-use murmur_proto::{Holding, Leading, Request, RoleFacts, Status};
+use murmur_proto::{Holding, Leading, Request, Role, RoleFacts, Status};
 use serde_json::json;
 
-use super::{Outcome, finish};
+use super::{Outcome, finish, roles};
 use crate::{
     CliError, Env,
-    args::{Orchestrator, Switch},
+    args::{Lead, Switch},
     daemon::{Daemon, this_machine},
     error::exit,
     look::{Look, Tone},
@@ -16,16 +16,31 @@ use crate::{
     text::clean,
 };
 
-pub async fn choose(
-    env: &mut Env,
-    daemon: &mut Daemon,
-    status: &Status,
-    args: Orchestrator,
-) -> Outcome {
+pub async fn run(env: &mut Env, args: Lead) -> Outcome {
+    if args.on.is_some() {
+        return place(env, args.on).await;
+    }
+    if args.agent.is_none() && args.start.is_none() && !args.wait {
+        return place(env, None).await;
+    }
+    let mut daemon = Daemon::connect(env).await?;
+    let status = daemon.status().await?;
+    choose(env, &mut daemon, &status, args).await
+}
+
+/// Asks that new leads start on a machine, or shows where they do.
+pub async fn place(env: &mut Env, machine: Option<String>) -> Outcome {
+    match machine {
+        Some(machine) => roles::ask(env, Role::Lead, &machine).await,
+        None => roles::show(env, Role::Lead).await,
+    }
+}
+
+async fn choose(env: &mut Env, daemon: &mut Daemon, status: &Status, args: Lead) -> Outcome {
     if let Some(agent) = args.agent {
         let agent: Address = agent.parse()?;
-        let done = format!("{agent} is the orchestrator now. It coordinates the other agents.");
-        let request = Request::SetOrchestrator { agent };
+        let done = format!("{agent} is the lead of this room now.");
+        let request = Request::SetLead { agent };
         let reply = daemon.perform(env, &request).await?;
         return finish(env, &reply, &done);
     }
@@ -39,16 +54,16 @@ pub async fn choose(
     wait(env, daemon, status).await
 }
 
-/// The session's home, or whoever stands in for it.
+/// Where new leads start, or on the machine that stands in for that one.
 fn usual(status: &Status) -> Result<Label, CliError> {
-    let home = status.roles.home.as_ref();
-    let home = home.map(|home| match (home.state, &home.standing_in) {
+    let place = status.roles.lead_on.as_ref();
+    let place = place.map(|place| match (place.state, &place.standing_in) {
         (Holding::Replaced, Some(other)) => other.clone(),
-        _ => home.machine.clone(),
+        _ => place.machine.clone(),
     });
-    home.ok_or_else(|| CliError::Usage {
-        message: "this session has no home that is known here".into(),
-        fix: "name a machine, such as `murmur agents orchestrator --start desk`".into(),
+    place.ok_or_else(|| CliError::Usage {
+        message: "this machine does not know where new leads start".into(),
+        fix: "name a machine, such as `murmur lead --start desk`".into(),
     })
 }
 
@@ -59,11 +74,11 @@ async fn start(
     (machine, folder): (Label, Option<String>),
     yes: bool,
 ) -> Outcome {
-    if let (Leading::Here, Some(agent)) = (&status.roles.leading, &status.orchestrator) {
+    if let (Leading::Here, Some(agent)) = (&status.roles.leading, &status.lead) {
         let question = format!("{agent} leads now. Start a new one in its place?");
         env.confirm(&question, yes)?;
     }
-    let request = Request::StartOrchestrator {
+    let request = Request::StartLead {
         machine: machine.clone(),
         folder,
     };
@@ -76,14 +91,14 @@ async fn start(
 }
 
 async fn wait(env: &mut Env, daemon: &mut Daemon, status: &Status) -> Outcome {
-    let reply = daemon.perform(env, &Request::WaitForOrchestrator).await?;
+    let reply = daemon.perform(env, &Request::WaitForLead).await?;
     let done = match &status.roles.leading {
         Leading::Away { agent, .. } | Leading::Waiting { agent } => format!(
             "murmur asks no more about {agent} until it was back. As soon as it is, it leads \
              again."
         ),
-        Leading::Starting { machine } => format!("A new orchestrator is starting on {machine}."),
-        Leading::Here | Leading::None => "No orchestrator is gone at the moment.".into(),
+        Leading::Starting { machine } => format!("A new lead is starting on {machine}."),
+        Leading::Here | Leading::None => "The lead is not gone.".into(),
     };
     finish(env, &reply, &done)
 }
@@ -107,7 +122,7 @@ pub async fn allow_start(
     let this = this_machine(status).map_or("this machine", Label::as_str);
     let mut done = match allowed {
         true => format!(
-            "You can start a new orchestrator on {this} from any of your machines now, and from \
+            "You can start a new lead on {this} from any of your machines now, and from \
              your phone."
         ),
         false => format!("Your other machines cannot start a Claude on {this} any more."),
@@ -150,7 +165,7 @@ fn show(env: &mut Env, status: &Status) -> Outcome {
 }
 
 fn view(look: &Look, status: &Status) -> String {
-    let mut text = look.heading("Where you can start a new orchestrator");
+    let mut text = look.heading("Where you can start a new lead");
     for (name, is_there, roles) in machines(status) {
         let (tone, word) = match roles {
             Some(roles) if roles.start_allowed => (Tone::Good, "yes"),
@@ -168,6 +183,6 @@ fn view(look: &Look, status: &Status) -> String {
     text + "\n"
         + &look.hint(
             "`murmur agents allow-start on` allows it on the machine where you type it, and \
-             `off` ends that. `murmur agents orchestrator --start <machine>` starts one.",
+             `off` ends that. `murmur lead --start <machine>` starts one.",
         )
 }

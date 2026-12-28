@@ -119,6 +119,6 @@ async function visit(feed, isWanted) {
 function noteSeen() {
   if (document.hidden || !isOnline() || !state.status) return;
   const shown = visiblePanes().map(whoIn).filter(Boolean);
-  const seen = newAnswers().filter((entry) => entry.session === here.id && !inbox.tried.has(keyOf(entry)) && shown.includes(answererOf(entry)));
+  const seen = newAnswers().filter((entry) => entry.room === here.id && !inbox.tried.has(keyOf(entry)) && shown.includes(answererOf(entry)));
   if (seen.length) markRead(seen, false);
 }

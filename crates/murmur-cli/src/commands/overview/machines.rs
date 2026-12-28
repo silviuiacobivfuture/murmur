@@ -17,7 +17,7 @@ struct Places {
     doing: usize,
 }
 
-const ORCHESTRATOR: &str = "  orchestrator";
+const LEAD: &str = "  lead";
 
 pub fn show(rows: &mut Rows, status: &Status) {
     let is_online = |machine: &&MachineInfo| machine.online || machine.is_this;
@@ -28,8 +28,8 @@ pub fn show(rows: &mut Rows, status: &Status) {
     for machine in &status.machines {
         names.push(2 + width(machine.name.as_str()));
         names.extend(machine.agents.iter().map(|agent| {
-            let role = match agents::is_orchestrator(status, machine, agent) {
-                true => width(ORCHESTRATOR),
+            let role = match agents::is_lead(status, machine, agent) {
+                true => width(LEAD),
                 false => 0,
             };
             5 + width(agent.name.as_str()) + role
@@ -108,13 +108,13 @@ fn agent_row(
     places: &Places,
 ) {
     let (sign, word, tone) = agent_state(machine, agent);
-    let is_leading = agents::is_orchestrator(status, machine, agent);
+    let is_leading = agents::is_lead(status, machine, agent);
     let branch = if is_last { "  └─ " } else { "  ├─ " };
     let mut line = rows.line().put(Tone::Quiet, branch);
     line = match (is_leading, machine.is_foreign) {
         (true, _) => line
             .put(Tone::Lead, agent.name.as_str())
-            .put(Tone::Lead, ORCHESTRATOR),
+            .put(Tone::Lead, LEAD),
         (_, true) => line.put(Tone::Guest, agent.name.as_str()),
         _ => line.put(Tone::Agent, agent.name.as_str()),
     };

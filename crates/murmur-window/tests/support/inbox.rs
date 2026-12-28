@@ -1,4 +1,4 @@
-//! What waits in all sessions, as the real daemon lists it.
+//! What waits in all rooms, as the real daemon lists it.
 
 use murmur_core::Label;
 use murmur_proto::{Answer, EntryId, Event, InboxItem, Item, Leading, Question, Reply, Waiting};
@@ -17,13 +17,13 @@ pub fn list(state: &State) -> Reply {
     let others = state.elsewhere.iter().map(|(id, one)| (id.as_str(), one));
     for (id, one) in [(HOME, state)].into_iter().chain(others) {
         let status = &one.status;
-        let Some(name) = &status.session else {
+        let Some(name) = &status.room else {
             continue;
         };
         let entry = |since: u64, what| {
             let item = InboxItem {
-                session: id.into(),
-                session_name: name.clone(),
+                room: id.into(),
+                room_name: name.clone(),
                 what,
             };
             (since, item)

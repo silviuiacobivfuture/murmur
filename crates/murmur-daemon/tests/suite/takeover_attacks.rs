@@ -27,7 +27,7 @@ fn seize(main: MachineId) -> Event {
     }
 }
 
-/// `alpha` serves the page and is home, and `gamma` was replaced by a liar that
+/// `alpha` serves the page and is where new leads start, and `gamma` was replaced by a liar that
 /// says it serves the page.
 async fn with_liar() -> (Machine, Machine, Machine, Liar) {
     // A machine that stalls for longer than this has to doubt what it has, and
@@ -82,7 +82,7 @@ async fn a_machine_cannot_answer_for_others_or_claim_to_be_the_page() {
     let (a, b, c, mut liar) = with_liar().await;
     let page = page_of(&a).await;
     let (alpha, gamma) = (Raw::id_of(&a), Raw::id_of(&c));
-    for role in [Role::Main, Role::Home] {
+    for role in [Role::Main, Role::Lead] {
         let to = gamma;
         let holder = alpha;
         let request = liar.claim(Event::RoleAsked { role, holder, to }).await;
@@ -105,15 +105,15 @@ async fn a_machine_cannot_answer_for_others_or_claim_to_be_the_page() {
     }
 
     // About others, as a third machine.
-    b.ask(ask(Role::Home, "beta")).await.unwrap();
-    let request = shown(&a, Role::Home).await.id;
+    b.ask(ask(Role::Lead, "beta")).await.unwrap();
+    let request = shown(&a, Role::Lead).await.id;
     for page in [false, true] {
         liar.claim(says(request, page)).await;
     }
     let how = RoleEnd::Withdrawn;
     liar.claim(Event::RoleClosed { request, how }).await;
     a_while().await;
-    let open = shown(&a, Role::Home).await;
+    let open = shown(&a, Role::Lead).await;
     assert!(!open.receiver_accepted && !open.holder_accepted);
     nothing_moved(&a, &b, &page).await;
     // Nor can it stop what the Human accepts.
@@ -137,7 +137,7 @@ async fn a_request_that_names_a_wrong_holder_is_over_at_once() {
     let (a, b, c, mut liar) = with_liar().await;
     let page = page_of(&a).await;
     let (beta, gamma) = (Raw::id_of(&b), Raw::id_of(&c));
-    for role in [Role::Main, Role::Home] {
+    for role in [Role::Main, Role::Lead] {
         for (holder, to) in [(gamma, beta), (beta, gamma)] {
             let request = liar.claim(Event::RoleAsked { role, holder, to }).await;
             liar.claim(says(request, false)).await;
@@ -186,7 +186,7 @@ async fn a_role_that_was_just_taken_goes_back_at_once() {
     a_while().await;
     let page = page_of(&a).await;
     for machine in [gamma, beta] {
-        liar.claim(Event::SessionHome { machine }).await;
+        liar.claim(Event::LeadPlace { machine }).await;
         tokio::time::sleep(quick().look * 2).await;
         nothing_moved(&a, &b, &page).await;
     }
@@ -233,7 +233,7 @@ async fn an_agent_moves_nothing_from_one_machine_alone() {
     let [a, b] = with_page().await;
     let page = page_of(&a).await;
     for machine in [&a, &b] {
-        for role in [Role::Main, Role::Home] {
+        for role in [Role::Main, Role::Lead] {
             machine.ask(ask(role, "beta")).await.unwrap();
             let id = shown(machine, role).await.id;
             for _ in 0..3 {
@@ -299,7 +299,7 @@ async fn after_a_split(restarts: bool) -> (Machine, Machine) {
     b.until("beta is main", is("beta", Holding::Here, None))
         .await;
     phone.done("role", r#"{"role":"home","to":"beta"}"#).await;
-    let id = shown(&b, Role::Home).await.id;
+    let id = shown(&b, Role::Lead).await.id;
     assert_eq!(phone.answer(id, true).await.0, 204);
     b.until("beta is home", home("beta")).await;
     assert!(a.status().await.web.is_some());
@@ -348,8 +348,8 @@ async fn after_a_split_a_main_machine_that_was_off_follows_the_choice() {
 #[tokio::test(flavor = "multi_thread")]
 async fn while_the_main_machine_is_off_the_home_moves_only_if_it_agrees() {
     let (mut a, b, c, mut liar) = with_liar().await;
-    a.ask(ask(Role::Home, "beta")).await.unwrap();
-    let id = shown(&b, Role::Home).await.id;
+    a.ask(ask(Role::Lead, "beta")).await.unwrap();
+    let id = shown(&b, Role::Lead).await.id;
     a.ask(answer(id, true)).await.unwrap();
     b.ask(answer(id, true)).await.unwrap();
     b.until("beta is home", home("beta")).await;
@@ -362,12 +362,12 @@ async fn while_the_main_machine_is_off_the_home_moves_only_if_it_agrees() {
     // It is believed that it has the page.
     let acts = |s: &Status| main(s).2.as_deref() == Some("gamma");
     b.until("gamma stands in", acts).await;
-    let (role, holder, to) = (Role::Home, Raw::id_of(&b), Raw::id_of(&c));
+    let (role, holder, to) = (Role::Lead, Raw::id_of(&b), Raw::id_of(&c));
     let request = liar.claim(Event::RoleAsked { role, holder, to }).await;
     liar.claim(says(request, false)).await;
     liar.claim(says(request, true)).await;
     a_while().await;
-    let open = shown(&b, Role::Home).await;
+    let open = shown(&b, Role::Lead).await;
     assert!(open.receiver_accepted && !open.holder_accepted);
     assert!(home("beta")(&b.status().await));
     // The Human can still agree there.

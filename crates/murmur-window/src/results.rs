@@ -15,8 +15,8 @@ use crate::{
 /// An action that was sent and not answered yet.
 pub struct Pending {
     pub action: Action,
-    /// The ID of the session it is for, if that one is not shown.
-    pub session: Option<String>,
+    /// The ID of the room it is for, if that one is not shown.
+    pub room: Option<String>,
     /// Kept to carry the action out after unlocking. `None` for requests that
     /// hold a PIN or password, and for those that were already repeated once.
     repeat: Option<Request>,
@@ -28,16 +28,16 @@ impl App {
         self.act_for(None, action, request)
     }
 
-    /// The same in any session, which is given by its ID. That session's PIN
+    /// The same in any room, which is given by its ID. That room's PIN
     /// counts.
-    pub(crate) fn act_in(&mut self, session: &str, action: Action, request: Request) -> bool {
-        let session = (!self.is_here(session)).then(|| session.to_owned());
-        self.act_for(session, action, request)
+    pub(crate) fn act_in(&mut self, room: &str, action: Action, request: Request) -> bool {
+        let room = (!self.is_here(room)).then(|| room.to_owned());
+        self.act_for(room, action, request)
     }
 
     pub(crate) fn act_for(
         &mut self,
-        session: Option<String>,
+        room: Option<String>,
         action: Action,
         request: Request,
     ) -> bool {
@@ -52,46 +52,46 @@ impl App {
         let repeat = (!secret).then(|| request.clone());
         let pending = Pending {
             action,
-            session,
+            room,
             repeat,
         };
         self.start(pending, request)
     }
 
     /// Carries out an action again that was refused before unlocking.
-    pub(crate) fn act_again(&mut self, session: Option<String>, action: Action, request: Request) {
+    pub(crate) fn act_again(&mut self, room: Option<String>, action: Action, request: Request) {
         if let Action::Send(to) = &action {
             self.talk.sending(to);
         }
         let pending = Pending {
             action,
-            session,
+            room,
             repeat: None,
         };
         self.start(pending, request);
     }
 
     fn start(&mut self, pending: Pending, request: Request) -> bool {
-        let Some(id) = self.link.ask_in(pending.session.clone(), request) else {
+        let Some(id) = self.link.ask_in(pending.room.clone(), request) else {
             let failure = Failure {
                 code: "window.busy".into(),
                 message: "too many requests are waiting".into(),
                 why: "the murmur daemon is answering slowly".into(),
                 fix: "wait a moment and try again; if it repeats, run `murmur doctor`".into(),
             };
-            self.refused(pending.session.as_deref(), &pending.action, failure);
+            self.refused(pending.room.as_deref(), &pending.action, failure);
             return false;
         };
         self.pending.insert(id, pending);
         true
     }
 
-    /// The same for one session, since entries of two can have the same ID.
-    pub(crate) fn is_pending_in(&self, session: &str, matches: impl Fn(&Action) -> bool) -> bool {
+    /// The same for one room, since entries of two can have the same ID.
+    pub(crate) fn is_pending_in(&self, room: &str, matches: impl Fn(&Action) -> bool) -> bool {
         self.pending.values().any(|pending| {
-            let is_there = match &pending.session {
-                Some(other) => other == session,
-                None => self.is_here(session),
+            let is_there = match &pending.room {
+                Some(other) => other == room,
+                None => self.is_here(room),
             };
             is_there && matches(&pending.action)
         })
@@ -109,25 +109,25 @@ impl App {
         };
         let Pending {
             action,
-            session,
+            room,
             repeat,
         } = pending;
         match result {
             Err(failure) if failure.code == control::LOCKED && repeat.is_some() => {
-                if session.is_none() {
+                if room.is_none() {
                     self.model.unlocked = false;
                 }
                 if let Some(request) = repeat {
-                    pin::hold(&mut self.overlay, session, action, request);
+                    pin::hold(&mut self.overlay, room, action, request);
                 }
             }
-            Err(failure) => self.refused(session.as_deref(), &action, failure),
-            Ok(reply) => self.succeeded(session, action, reply),
+            Err(failure) => self.refused(room.as_deref(), &action, failure),
+            Ok(reply) => self.succeeded(room, action, reply),
         }
     }
 
     /// Shows why an action did not happen, where the Human is looking.
-    pub(crate) fn refused(&mut self, session: Option<&str>, action: &Action, failure: Failure) {
+    pub(crate) fn refused(&mut self, room: Option<&str>, action: &Action, failure: Failure) {
         match action {
             Action::Send(to) => self.talk.sent(to, false),
             Action::Pair => {
@@ -137,7 +137,7 @@ impl App {
                 return;
             }
             Action::Unlock | Action::SetPin(_) => {
-                if let Some(pin) = pin::of(&mut self.overlay, session) {
+                if let Some(pin) = pin::of(&mut self.overlay, room) {
                     pin.refused(failure);
                     return;
                 }
@@ -163,22 +163,22 @@ impl App {
             }
             _ => {}
         }
-        let place = self.place_of(session);
+        let place = self.place_of(room);
         self.notices
             .problem(format!("{}{place}", action.failed()), failure);
     }
 
-    /// Goes after a result, to say in which session it is if that one is not
+    /// Goes after a result, to say in which room it is if that one is not
     /// shown.
-    fn place_of(&self, session: Option<&str>) -> String {
-        session.map_or_else(String::new, |id| format!(" in {}", self.session_called(id)))
+    fn place_of(&self, room: Option<&str>) -> String {
+        room.map_or_else(String::new, |id| format!(" in {}", self.room_called(id)))
     }
 
-    fn succeeded(&mut self, session: Option<String>, action: Action, reply: Reply) {
-        let place = self.place_of(session.as_deref());
+    fn succeeded(&mut self, room: Option<String>, action: Action, reply: Reply) {
+        let place = self.place_of(room.as_deref());
         let mut done = format!("{}{place}", action.succeeded(&reply));
-        let is_here = session.is_none();
-        let key = |id| (session.clone().unwrap_or_else(|| self.here()), Some(id));
+        let is_here = room.is_none();
+        let key = |id| (room.clone().unwrap_or_else(|| self.here()), Some(id));
         let path = match &reply {
             Reply::Saved { path } => Some(path.clone()),
             _ => None,
@@ -197,7 +197,7 @@ impl App {
                 return;
             }
             Action::Unlock | Action::SetPin(_) => {
-                if let Some(pin) = pin::take(&mut self.overlay, session.as_deref()) {
+                if let Some(pin) = pin::take(&mut self.overlay, room.as_deref()) {
                     pin.accepted(self);
                 }
             }
@@ -236,8 +236,8 @@ impl App {
                 }
             }
             Action::Dialog { dialog, .. } => {
-                let session = session.unwrap_or_else(|| self.here());
-                cards::of(self, &session).answered(dialog);
+                let room = room.unwrap_or_else(|| self.here());
+                cards::of(self, &room).answered(dialog);
             }
             Action::Limits => self.loaded.want_storage(),
             Action::Net(_) => {

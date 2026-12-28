@@ -10,7 +10,7 @@ use super::{
 };
 use crate::text::bytes;
 
-/// The first version that tells murmur when a session is renamed.
+/// The first version that tells murmur when a Claude session is renamed.
 const CLAUDE_NEEDED: Version = [2, 1, 348];
 const SPACE_NEEDED: u64 = 500_000_000;
 

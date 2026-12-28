@@ -1,4 +1,4 @@
-//! Everybody in the session, as part of the settings.
+//! Everybody in the room, as part of the settings.
 
 use eframe::egui::{Align, Layout, Ui};
 use murmur_core::Label;
@@ -47,7 +47,7 @@ pub fn show(app: &mut App, ui: &mut Ui, status: &Status) {
     }
     kit::note(
         ui,
-        "Your machines in this session follow you alone. Inviting one needs your PIN, so that no \
+        "Your machines in this room follow you alone. Inviting one needs your PIN, so that no \
          agent can do it in your name.",
     );
 }
@@ -67,7 +67,7 @@ fn one(app: &mut App, ui: &mut Ui, human: &HumanInfo, is_owner: bool) {
                     app.overlay = Some(Overlay::Name(Name::new(human.name.as_ref())));
                 }
             } else if let Some(name) = human.name.as_ref().filter(|_| is_owner) {
-                let label = format!("Remove {name} from the session");
+                let label = format!("Remove {name} from the room");
                 let remove = Button::new("Remove").icon(icons::TRASH);
                 if ui.add(remove.named(&label).blocked(blocked)).clicked() {
                     app.overlay = Some(Overlay::Confirm(remove_human(name)));
@@ -114,12 +114,12 @@ pub fn invited(human: Option<&Label>) -> String {
 
 fn remove_human(name: &Label) -> Confirm {
     Confirm::act(
-        format!("Remove {name} from the session?"),
+        format!("Remove {name} from the room?"),
         format!(
-            "All machines of {name} leave the session. They keep what they already received, and \
+            "All machines of {name} leave the room. They keep what they already received, and \
              need a new invitation to come back."
         ),
-        "Remove from session",
+        "Remove from room",
         Action::RemoveHuman(name.clone()),
         Request::RemoveHuman {
             human: name.clone(),

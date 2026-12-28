@@ -240,7 +240,7 @@ fn line(
             icons::CLIPBOARD_TEXT,
             Tone::Plain,
             "Shared clipboard".to_owned(),
-            "Every machine in the session can then save them".into(),
+            "Every machine in the room can then save them".into(),
         ),
         Found::Recipient(to @ Recipient::Team(name)) => {
             let teams = app.model.status.iter().flat_map(|status| &status.teams);

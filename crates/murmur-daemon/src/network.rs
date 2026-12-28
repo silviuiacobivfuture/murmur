@@ -16,7 +16,7 @@ pub const PORT: u16 = 47_800;
 
 #[derive(Debug, Clone)]
 pub enum Network {
-    /// All machines of a session must use the same port.
+    /// All machines of a room must use the same port.
     Tailnet { client: Client, port: u16 },
     /// A fixed set of addresses, for tests.
     Fixed(Arc<Mutex<Vec<SocketAddr>>>),

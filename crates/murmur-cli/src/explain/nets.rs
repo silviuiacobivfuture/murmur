@@ -7,9 +7,9 @@ const LIST: &str = "Run `murmur net` to see the trusted nets and their machines.
 pub const ENTRIES: &[Explanation] = &[
     entry(
         "net.in_use",
-        "The session is on this net, so the change would cut it off.",
+        "The room is on this net, so the change would cut it off.",
         &[
-            "Move the session first with `murmur net move <net>`.",
+            "Move the room first with `murmur net move <net>`.",
             "To take off this machine itself, do it on another one.",
         ],
     ),
@@ -30,22 +30,22 @@ pub const ENTRIES: &[Explanation] = &[
         "net.not_registered",
         "Each machine works only on the nets it is registered for, and this one is not registered for this net.",
         &[
-            "On a machine that is in the session, run `murmur net allow <net> <machine>`.",
-            "If the session moved while this machine was off, run `murmur net move <net>` here, then `murmur net use <net>`.",
+            "On a machine that is in the room, run `murmur net allow <net> <machine>`.",
+            "If the room moved while this machine was off, run `murmur net move <net>` here, then `murmur net use <net>`.",
         ],
     ),
     entry(
         "net.other",
-        "A session belongs to one net, and this machine is on another. It neither connects nor answers until both match. Messages wait here.",
+        "A room belongs to one net, and this machine is on another. It neither connects nor answers until both match. Messages wait here.",
         &[
             LIST,
             "Switch this machine with `murmur net use <net>`.",
-            "To bring the whole session here instead, run `murmur net move <net>`.",
+            "To bring the whole room here instead, run `murmur net move <net>`.",
         ],
     ),
     entry(
         "net.too_many",
-        "A session can have 32 trusted nets.",
+        "A room can have 32 trusted nets.",
         &["Remove one with `murmur net remove <net>`."],
     ),
     entry(
@@ -58,8 +58,8 @@ pub const ENTRIES: &[Explanation] = &[
     ),
     entry("net.unknown", "No trusted net has this name.", &[LIST]),
     entry(
-        "session.password_needs_terminal",
-        "Changes to the trusted nets need the session password, typed by the Human. murmur never takes it from an option, a pipe or Claude Code, because an agent could use those too.",
+        "room.password_needs_terminal",
+        "Changes to the trusted nets need the room password, typed by the Human. murmur never takes it from an option, a pipe or Claude Code, because an agent could use those too.",
         &[
             "Run the command yourself in a terminal, outside Claude Code and without --json.",
             "Or use the settings in the window or on the page.",

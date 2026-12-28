@@ -38,7 +38,7 @@ pub fn command() -> Command {
         .arg(
             flag("everywhere")
                 .conflicts_with_all(["check", "rollback", "version", "machine"])
-                .help("Update every machine in the session"),
+                .help("Update every machine in the room"),
         )
         .arg(
             Arg::new("machine")

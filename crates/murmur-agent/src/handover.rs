@@ -1,5 +1,5 @@
 //! The start of a Claude that murmur had started to lead: it becomes the
-//! orchestrator, and gets what it has to know.
+//! lead, and gets what it has to know.
 
 use std::time::Duration;
 

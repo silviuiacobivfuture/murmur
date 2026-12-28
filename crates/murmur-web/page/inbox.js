@@ -1,7 +1,7 @@
-// What waits for the Human, in all sessions of the computer. It does not depend
-// on the session that is shown, so it stays when another one is.
+// What waits for the Human, in all rooms of the computer. It does not depend
+// on the room that is shown, so it stays when another one is.
 //
-// An entry is { session, session_name, what }, where `what` has a kind and, by
+// An entry is { room, room_name, what }, where `what` has a kind and, by
 // that, an `item`, a `request` or an `agent`.
 
 const newInbox = () => ({
@@ -9,7 +9,7 @@ const newInbox = () => ({
   items: null,
   more: false,
   failure: null,
-  // What the Human answered in sessions that are not shown, until it is gone.
+  // What the Human answered in rooms that are not shown, until it is gone.
   given: new Map(),
   // Answers that were read here, before the computer has noted it.
   read: new Set(),
@@ -25,8 +25,8 @@ function forgetInbox() {
   notes.clear();
 }
 
-const keyOf = ({ session, what }) => (what.item || what.request
-  ? idOf((what.item || what.request).id) : `${what.kind} ${session}`);
+const keyOf = ({ room, what }) => (what.item || what.request
+  ? idOf((what.item || what.request).id) : `${what.kind} ${room}`);
 
 async function loadInbox() {
   if (inbox.loading) {
@@ -66,12 +66,12 @@ function fillInbox(items, more) {
 const REST = 450;
 const isSettling = () => Date.now() - inbox.moved < REST;
 
-// What this session's status says, as long as the list was not loaded.
+// What this room's status says, as long as the list was not loaded.
 function ownItems() {
   if (!state.status) return [];
-  const { approvals, questions, session } = state.status;
+  const { approvals, questions, room } = state.status;
   const { leading } = rolesNow();
-  const entry = (what) => ({ session: here.id, session_name: session, what });
+  const entry = (what) => ({ room: here.id, room_name: room, what });
   return [
     ...approvals.map((item) => entry({ kind: 'approval', item })),
     ...questions.map((item) => entry({ kind: 'question', item })),
@@ -87,14 +87,14 @@ const isKnown = ({ what: { kind, item } }) => ({
   dialog: () => item.event.dialog, role: () => true, leaderless: () => true,
 }[kind] || (() => false))();
 
-// With a single session the status names none, so the page does not know its ID.
-const isOnlyOne = () => Boolean(state.status) && !sessions().length;
+// With a single room the status names none, so the page does not know its ID.
+const isOnlyOne = () => Boolean(state.status) && !rooms().length;
 const waitingItems = () => (inbox.items || ownItems()).filter(isKnown)
-  .map((entry) => (isOnlyOne() ? { ...entry, session: here.id } : entry));
+  .map((entry) => (isOnlyOne() ? { ...entry, room: here.id } : entry));
 
-// The status of the shown session can be newer than the list.
-function isPast({ session, what: { kind, item } }) {
-  if (session !== here.id || !state.status) return false;
+// The status of the shown room can be newer than the list.
+function isPast({ room, what: { kind, item } }) {
+  if (room !== here.id || !state.status) return false;
   if (kind === 'leaderless') return !isLeaderless();
   return kind === 'dialog' && !openDialogs().some((other) => idOf(other.id) === idOf(item.id));
 }
@@ -116,16 +116,16 @@ const givenAnswer = (key) => waitingAnswer(key) || inbox.given.get(key);
 const answererOf = ({ what: { item } }) => currentAddress(hex(item.id.author), { agent: item.event.answer.from, machine: item.machine });
 
 async function markRead(entries, isAsked) {
-  const bySession = new Map();
+  const byRoom = new Map();
   for (const entry of entries) {
-    bySession.set(entry.session, [...(bySession.get(entry.session) || []), entry]);
+    byRoom.set(entry.room, [...(byRoom.get(entry.room) || []), entry]);
     inbox.read.add(keyOf(entry));
     inbox.tried.add(keyOf(entry));
   }
   draw();
-  await Promise.all([...bySession].map(async ([session, list]) => {
+  await Promise.all([...byRoom].map(async ([room, list]) => {
     try {
-      await call('read', { answers: list.map(({ what }) => what.item.id) }, 25000, session);
+      await call('read', { answers: list.map(({ what }) => what.item.id) }, 25000, room);
     } catch (failure) {
       for (const entry of list) inbox.read.delete(keyOf(entry));
       if (isAsked) addProblem('The answers still count as new', failure);
@@ -138,7 +138,7 @@ async function markRead(entries, isAsked) {
 function noteRead() {
   const who = openedWith();
   if (!who || document.hidden || !isOnline() || !state.status || (state.view === 'Messages' && !log.loaded)) return;
-  const isShown = (entry) => entry.session === here.id && !inbox.tried.has(keyOf(entry))
+  const isShown = (entry) => entry.room === here.id && !inbox.tried.has(keyOf(entry))
     && [answererOf(entry), `@${entry.what.item.event.answer.team}`].includes(who);
   const seen = newAnswers().filter(isShown);
   if (seen.length) markRead(seen, false);

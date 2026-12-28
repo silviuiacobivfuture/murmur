@@ -1,7 +1,7 @@
 //! Where the page is, in notifications.
 
 use murmur_core::MachineId;
-use murmur_proto::{EntryId, Holder, Holding, Leading, Role, RoleRequest, Roles, SessionInfo};
+use murmur_proto::{EntryId, Holder, Holding, Leading, Role, RoleRequest, Roles, RoomInfo};
 
 use super::*;
 
@@ -26,20 +26,20 @@ fn with(main: &str, state: Holding, other: Option<&str>) -> Status {
 #[test]
 fn the_human_is_told_once_where_the_page_is() {
     let mut s = setup();
-    let mut told = |session: &str, status: Status| {
-        s.notifier.set_roles(session, Some(&status));
+    let mut told = |room: &str, status: Status| {
+        s.notifier.set_roles(room, Some(&status));
         let titles = std::mem::take(&mut s.fake.log().system).into_iter();
         titles.map(|notice| notice.title).collect::<Vec<_>>()
     };
     let desk = || with("desk", Holding::Here, None);
     let laptop = |state| with("desk", state, Some("laptop"));
-    for session in ["home", "work"] {
-        assert!(told(session, desk()).is_empty(), "nothing is unusual");
+    for room in ["home", "work"] {
+        assert!(told(room, desk()).is_empty(), "nothing is unusual");
     }
     assert!(told("home", with("desk", Holding::Missing, None)).is_empty());
     let on_laptop = ["The page is on laptop now"];
     assert_eq!(told("home", laptop(Holding::Replaced)), on_laptop);
-    // The other session is behind, then says the same.
+    // The other room is behind, then says the same.
     assert!(told("work", desk()).is_empty());
     assert!(told("work", laptop(Holding::Replaced)).is_empty());
     assert!(told("home", laptop(Holding::Returning)).is_empty());
@@ -91,15 +91,15 @@ fn away(since: u64, restartable: bool) -> Status {
 #[test]
 fn the_human_is_told_once_that_nobody_leads() {
     let mut s = setup();
-    let mut told = |session: &str, status: Status| {
-        s.notifier.set_roles(session, Some(&status));
+    let mut told = |room: &str, status: Status| {
+        s.notifier.set_roles(room, Some(&status));
         std::mem::take(&mut s.fake.log().system)
     };
     assert!(told("home", led(Leading::None)).is_empty());
     assert!(told("home", led(Leading::Here)).is_empty());
     let shown = told("home", away(5, true));
     assert_eq!(shown.len(), 1);
-    assert_eq!(shown[0].title, "The orchestrator lead@desk is away");
+    assert_eq!(shown[0].title, "The lead lead@desk is away");
     assert!(
         shown[0].body.contains("start it again"),
         "{}",
@@ -112,7 +112,7 @@ fn the_human_is_told_once_that_nobody_leads() {
     let machine = "desk".parse().unwrap();
     assert!(told("home", led(Leading::Starting { machine })).is_empty());
     assert!(told("home", away(5, true)).is_empty());
-    // Another session, and another time.
+    // Another room, and another time.
     assert_eq!(told("work", away(5, false)).len(), 1);
     assert!(told("home", led(Leading::Here)).is_empty());
     assert_eq!(told("home", away(9, true)).len(), 1);
@@ -143,7 +143,7 @@ fn asked(sequence: u64, role: Role, accepted: bool) -> RoleRequest {
 fn a_request_to_move_a_role_is_told_once() {
     let mut s = setup();
     let mut told = |requests: Vec<RoleRequest>| {
-        let session = |name: &str| SessionInfo {
+        let room = |name: &str| RoomInfo {
             id: name.into(),
             name: name.parse().unwrap(),
             owner: None,
@@ -156,8 +156,8 @@ fn a_request_to_move_a_role_is_told_once() {
             agents: Vec::new(),
         };
         let status = Status {
-            session: Some("office".parse().unwrap()),
-            sessions: vec![session("home"), session("office")],
+            room: Some("office".parse().unwrap()),
+            rooms: vec![room("home"), room("office")],
             role_requests: requests,
             ..status()
         };
@@ -167,12 +167,12 @@ fn a_request_to_move_a_role_is_told_once() {
     let shown = told(vec![asked(1, Role::Main, false)]);
     assert_eq!(shown.len(), 1);
     assert_eq!(shown[0].title, "Make laptop the main machine?");
-    assert!(shown[0].body.contains("Session: office"));
+    assert!(shown[0].body.contains("Room: office"));
     assert!(shown[0].approval.is_none());
-    let both = vec![asked(1, Role::Main, false), asked(2, Role::Home, false)];
+    let both = vec![asked(1, Role::Main, false), asked(2, Role::Lead, false)];
     let shown = told(both);
     assert_eq!(shown.len(), 1);
-    assert_eq!(shown[0].title, "Make laptop the home of this session?");
+    assert_eq!(shown[0].title, "Start new leads on laptop?");
     assert!(told(vec![asked(1, Role::Main, true)]).is_empty());
     assert!(told(Vec::new()).is_empty());
     assert!(

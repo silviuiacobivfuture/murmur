@@ -4,10 +4,10 @@ use std::time::Duration;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Timing {
-    /// Between two looks at the main machine, the home and the orchestrator.
+    /// Between two looks at the main machine, the lead and where new ones start.
     pub look: Duration,
-    /// The main machine is replaced after it was away this long, and an
-    /// orchestrator counts as gone.
+    /// The main machine is replaced after it was away this long, and a
+    /// lead counts as gone.
     pub missing: Duration,
     /// This machine must have been on the network this long to judge others.
     pub own_net: Duration,

@@ -14,7 +14,7 @@ use crate::{
 /// Why a search did not lead to an agent.
 #[derive(Debug, PartialEq, Eq)]
 pub enum Missing {
-    /// The session has no agents at all.
+    /// The room has no agents at all.
     Agents,
     /// Only machines have this name, and no agent has joined on them.
     On(String),
@@ -43,13 +43,13 @@ pub fn missing(model: &Model, query: &str, matched: &[Recipient]) -> Option<Miss
     matched.is_empty().then_some(Missing::Name)
 }
 
-/// What to type in Claude Code to join the session that is shown. The first
-/// session would get the agent if no other was named.
+/// What to type in Claude Code to join the room that is shown. The first
+/// room would get the agent if no other was named.
 pub fn command(model: &Model) -> String {
     let status = model.status.as_ref();
-    let shared = status.filter(|status| status.sessions.len() > 1);
-    match shared.and_then(|status| status.session.as_ref()) {
-        Some(session) => format!("/murmur in {session}"),
+    let shared = status.filter(|status| status.rooms.len() > 1);
+    match shared.and_then(|status| status.room.as_ref()) {
+        Some(room) => format!("/murmur in {room}"),
         None => "/murmur".into(),
     }
 }

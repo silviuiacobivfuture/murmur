@@ -19,7 +19,7 @@ use crate::{
 
 /// The Claude that is being started here, if there is one. In `Fleet`, since
 /// orders from other machines arrive without a `House`. This machine has another
-/// ID in each session, so that ID also names the session.
+/// ID in each room, so that ID also names the room.
 #[derive(Default)]
 pub(crate) struct State {
     pub(super) attempt: Mutex<Option<Attempt>>,
@@ -27,7 +27,7 @@ pub(crate) struct State {
     /// Something above changed, or a Claude may sleep.
     pub(super) look: Notify,
     pub(super) allowed: Mutex<bool>,
-    /// The sessions whose PIN was shown for allowing it, and when, while others are
+    /// The rooms whose PIN was shown for allowing it, and when, while others are
     /// missing.
     pub(super) agreed: Mutex<BTreeMap<MachineId, Instant>>,
     pub(super) folders: Mutex<BTreeMap<MachineId, Vec<String>>>,
@@ -60,7 +60,7 @@ pub(super) struct Wanted {
 }
 
 impl State {
-    /// What this machine tells about starting an orchestrator for this session.
+    /// What this machine tells about starting a lead for this room.
     pub(crate) fn describe(&self, engine: &Engine, facts: &mut RoleFacts) {
         facts.start_allowed = *lock(&self.allowed);
         facts.asks_permission = facts.start_allowed;
@@ -69,7 +69,7 @@ impl State {
             .cloned()
             .unwrap_or_default();
         let attempt = lock(&self.attempt);
-        let chosen = engine.lead().map(|lead| lead.chosen);
+        let chosen = engine.last_lead().map(|lead| lead.chosen);
         facts.start = attempt.as_ref().and_then(|attempt| match &attempt.stage {
             _ if attempt.machine != engine.id() => None,
             Stage::Running { since, .. } => Some(Start::Running(*since)),

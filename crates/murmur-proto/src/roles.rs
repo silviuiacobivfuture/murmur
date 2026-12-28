@@ -1,5 +1,5 @@
 //! Which machine and which agent has a part that only one can have: the main
-//! machine, a session's home, and the orchestrator.
+//! machine, the lead, and where new leads start.
 
 use murmur_core::{Address, Label, MachineId};
 use serde::{Deserialize, Serialize};
@@ -8,7 +8,7 @@ use crate::{EntryId, Failure, Secret};
 
 /// A request to move a role ends by itself after this long.
 pub const ROLE_REQUEST_MILLIS: u64 = 10 * 60 * 1000;
-/// The longest handover to a new orchestrator.
+/// The longest handover to a new lead.
 pub const MAX_HANDOVER: usize = 16 * 1024;
 /// The environment variable by which the hooks of a Claude know that murmur just
 /// started it to lead. It holds a random key that works once.
@@ -25,10 +25,11 @@ pub struct PhoneId(pub [u8; 16]);
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Role {
-    /// Serves the page for all of the Human's sessions.
+    /// Serves the page for all of the Human's rooms.
     Main,
-    /// The usual place for the orchestrator of one session.
-    Home,
+    /// The usual place for the lead of one room.
+    #[serde(rename = "home")]
+    Lead,
 }
 
 /// How a request to move a role ended.
@@ -70,7 +71,7 @@ pub struct RoleRequest {
     pub holder_away: bool,
 }
 
-/// How the main machine or a session's home is doing.
+/// How the main machine, or the one where new leads start, is doing.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Holding {
@@ -99,11 +100,11 @@ pub struct Holder {
     pub standing_in: Option<Label>,
 }
 
-/// How the orchestrator is doing. `Status::orchestrator` names the agent.
+/// How the lead is doing. `Status::lead` names the agent.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "state", rename_all = "snake_case")]
 pub enum Leading {
-    /// Nobody led this session yet, or this version does not say.
+    /// Nobody led this room yet, or this version does not say.
     #[default]
     None,
     Here,
@@ -137,7 +138,8 @@ pub struct Roles {
     pub page_url: Option<String>,
     /// The machines that stand in for the main one, first choice first.
     pub order: Vec<Label>,
-    pub home: Option<Holder>,
+    #[serde(rename = "home")]
+    pub lead_on: Option<Holder>,
     pub leading: Leading,
 }
 
@@ -148,7 +150,7 @@ pub struct Roles {
 pub struct RoleFacts {
     /// Where its page is, or would be if it served one.
     pub page_url: Option<String>,
-    /// Its page is on, with the sessions and not only a signpost.
+    /// Its page is on, with the rooms and not only a signpost.
     pub serving: bool,
     /// Its page can start. A main machine without this is replaced.
     pub able: bool,
@@ -158,24 +160,26 @@ pub struct RoleFacts {
     /// The Human turned the page on there before there were main machines, and
     /// nobody chose one since.
     pub wanted: bool,
-    /// The machine that it takes for the home of the session, if one was chosen.
-    /// So a new home shows that it knows.
-    pub home: Option<MachineId>,
+    /// Where it would start new leads of the room, if that was chosen. So the
+    /// one that was chosen shows that it knows.
+    #[serde(rename = "home")]
+    pub lead_on: Option<MachineId>,
     /// How many phones are paired there.
     pub phones: usize,
-    /// How many sessions its page shows.
-    pub sessions: usize,
+    /// How many rooms its page shows.
+    #[serde(rename = "sessions")]
+    pub rooms: usize,
     /// The Human allowed on this machine that others make it start a Claude.
     pub start_allowed: bool,
     pub start: Option<Start>,
-    /// Where a new orchestrator of this session can start there: folders that
+    /// Where a new lead of this room can start there: folders that
     /// Claude Code trusts, murmur's own among them.
     pub folders: Vec<String>,
-    /// An orchestrator started here asks for permissions in murmur.
+    /// A lead started here asks for permissions in murmur.
     pub asks_permission: bool,
 }
 
-/// The last attempt to start an orchestrator on a machine.
+/// The last attempt to start a lead on a machine.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Start {

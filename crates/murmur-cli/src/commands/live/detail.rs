@@ -247,8 +247,8 @@ fn agent_view(look: &Look, model: &Model, at: &Address) -> String {
     let state = look.paint(tone, &format!("{sign} {word}"));
     let teams = status.teams.iter().filter(|team| team.members.contains(at));
     let teams: Vec<_> = teams.map(|team| format!("@{}", team.name)).collect();
-    let role = match agents::is_orchestrator(status, machine, agent) {
-        true => "orchestrator, which leads the other agents",
+    let role = match agents::is_lead(status, machine, agent) {
+        true => "the lead of this room",
         false => "",
     };
     let mut text = facts(

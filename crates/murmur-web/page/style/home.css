@@ -2,13 +2,13 @@
 
 .home-part { display: flex; flex-direction: column; gap: 8px; min-width: 0; margin-bottom: 12px; }
 .home-cards { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
-/* Whose session it is must be readable, however long its name is. */
+/* Whose room it is must be readable, however long its name is. */
 .whose-mark { flex: 0 0 auto; max-width: 70%; }
 /* See `isSettling`. */
 .home-cards.settling { pointer-events: none; }
 .waits { min-width: 0; border-radius: 12px; scroll-margin: 12px; }
-.in-session { gap: 5px; }
-.waits > .in-session { margin-bottom: 6px; }
+.in-room { gap: 5px; }
+.waits > .in-room { margin-bottom: 6px; }
 .its-work { align-self: flex-end; margin: -4px -8px -8px 0; }
 .its-work.up { margin-top: -42px; margin-bottom: 0; }
 .its-work.dialog { margin-top: -35px; margin-bottom: -5px; }

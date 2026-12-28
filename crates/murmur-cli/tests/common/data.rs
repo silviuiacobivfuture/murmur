@@ -1,4 +1,4 @@
-//! A made-up session: desk is this machine, laptop is offline.
+//! A made-up room: desk is this machine, laptop is offline.
 
 use murmur_core::{Label, MachineId, Policy, PolicySource, Resolved, Timestamp};
 use murmur_proto::{
@@ -56,7 +56,7 @@ pub fn machine(name: &str, id: MachineId, online: bool, agents: Vec<AgentInfo>) 
 pub fn empty() -> Status {
     Status {
         version: env!("CARGO_PKG_VERSION").into(),
-        session: None,
+        room: None,
         machines: Vec::new(),
         teams: Vec::new(),
         approvals: Vec::new(),
@@ -66,13 +66,13 @@ pub fn empty() -> Status {
         devices: Vec::new(),
         pin_set: false,
         problems: Vec::new(),
-        orchestrator: None,
+        lead: None,
         questions: vec![],
         popups: Default::default(),
         fast_sending: false,
         net: None,
         visits: Vec::new(),
-        sessions: Vec::new(),
+        rooms: Vec::new(),
         humans: Vec::new(),
         invitations: Vec::new(),
         paste: None,
@@ -84,7 +84,7 @@ pub fn empty() -> Status {
 
 pub fn status() -> Status {
     Status {
-        session: Some(label("home")),
+        room: Some(label("home")),
         machines: vec![
             machine(
                 "desk",
@@ -135,7 +135,7 @@ pub fn with_roles() -> Status {
     state.web = Some("https://desk.example.ts.net:47801".into());
     state.roles = Roles {
         main: Some(holder("desk")),
-        home: Some(holder("desk")),
+        lead_on: Some(holder("desk")),
         order: vec![label("desk"), label("laptop")],
         ..Roles::default()
     };

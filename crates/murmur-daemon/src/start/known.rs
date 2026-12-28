@@ -16,7 +16,7 @@ pub(super) struct Started {
     pub(super) ended: bool,
 }
 
-/// Those that are still agents of this session.
+/// Those that are still agents of this room.
 pub(super) fn all(engine: &Engine) -> Vec<Started> {
     let stored = engine.setting(STARTED).ok().flatten();
     // If this is damaged, their terminals ask, as for any other Claude.

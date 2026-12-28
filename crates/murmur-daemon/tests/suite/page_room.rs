@@ -1,5 +1,5 @@
-//! The page shows all sessions of a machine, and the PIN of one of them protects
-//! it. Nobody can swap that session for another one.
+//! The page shows all rooms of a machine, and the PIN of one of them protects
+//! it. Nobody can swap that room for another one.
 
 use std::time::Duration;
 
@@ -7,7 +7,7 @@ use murmur_client::Client;
 use murmur_proto::*;
 
 use super::{
-    sessions::with,
+    rooms::with,
     takeover::{answer, ask, shown},
 };
 use crate::common::{claude::role_facts, pages::*, phone::Browser, *};
@@ -26,23 +26,23 @@ fn pin(current: Option<&str>, new: Option<&str>) -> Request {
     }
 }
 
-fn create(session: &str) -> Request {
-    Request::CreateSession {
-        session: session.parse().unwrap(),
+fn create(room: &str) -> Request {
+    Request::CreateRoom {
+        room: room.parse().unwrap(),
         machine: "desk".parse().unwrap(),
         password: password().unwrap(),
         another: true,
     }
 }
 
-/// `machine` enters the session of `there` as well.
+/// `machine` enters the room of `there` as well.
 async fn enter(machine: &Machine, there: &Machine) {
     let through = *there.addresses.lock().unwrap().last().unwrap();
     let join = Request::Join {
         through,
         machine: "alpha".parse().unwrap(),
         password: password().unwrap(),
-        session: None,
+        room: None,
         another: true,
     };
     machine.ask(join).await.unwrap();
@@ -68,7 +68,7 @@ async fn stranger_before(own: &str) -> Machine {
     loop {
         let machine = Machine::start_timed(&addresses, quick()).await;
         machine.ask(create("evil")).await.unwrap();
-        if machine.status().await.sessions[0].id.as_str() < own {
+        if machine.status().await.rooms[0].id.as_str() < own {
             return machine;
         }
         addresses.lock().unwrap().clear();
@@ -76,7 +76,7 @@ async fn stranger_before(own: &str) -> Machine {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn another_session_cannot_take_the_page_away() {
+async fn another_room_cannot_take_the_page_away() {
     let [mut a] = with_page().await;
     let page = page_of(&a).await;
     let on = |enabled| Request::SetWeb { enabled };
@@ -85,7 +85,7 @@ async fn another_session_cannot_take_the_page_away() {
     let unlock = Request::Unlock { pin: secret(PIN) };
     home.request(&unlock).await.unwrap();
     let phone = paired(&mut home, &page).await;
-    let own = a.status().await.sessions[0].id.clone();
+    let own = a.status().await.rooms[0].id.clone();
 
     // A program that knows no PIN has a murmur of its own with a page, and lets
     // the one of the Human join there.
@@ -119,14 +119,14 @@ async fn another_session_cannot_take_the_page_away() {
     tokio::time::sleep(Duration::from_secs(2)).await;
     assert_eq!(a.status().await.web, None);
     there.request(&on(true)).await.unwrap();
-    let sessions = a.status().await.sessions;
-    let with_page = sessions.iter().find(|one| one.has_page).unwrap();
+    let rooms = a.status().await.rooms;
+    let with_page = rooms.iter().find(|one| one.has_page).unwrap();
     assert_eq!(with_page.name.as_str(), "evil");
 }
 
-/// The page belongs to the session that this machine entered second.
+/// The page belongs to the room that this machine entered second.
 #[tokio::test(flavor = "multi_thread")]
-async fn a_lost_phone_needs_the_pin_of_the_session_with_the_page() {
+async fn a_lost_phone_needs_the_pin_of_the_room_with_the_page() {
     let addresses = Addresses::default();
     let a = Machine::start_timed(&addresses, quick()).await;
     as_before(&a, a.create("alpha")).await;
@@ -159,14 +159,14 @@ async fn a_lost_phone_needs_the_pin_of_the_session_with_the_page() {
 
     let status = a.status().await;
     let id_of = |name: &str| {
-        let mut sessions = status.sessions.iter();
-        let one = sessions.find(|one| one.name.as_str() == name).unwrap();
+        let mut rooms = status.rooms.iter();
+        let one = rooms.find(|one| one.name.as_str() == name).unwrap();
         one.id.clone()
     };
     let (home, office) = (id_of("home"), id_of("office"));
     let invitation = r#"{"code":"none","machine":"alpha-x","own":true}"#;
     let first = r#"{"current":null,"new":"6666","password":"a wrong password"}"#;
-    // Whoever found it cannot enter a session with this machine, nor choose a PIN.
+    // Whoever found it cannot enter a room with this machine, nor choose a PIN.
     for (path, body) in [
         (format!("/api/{office}/accept"), invitation),
         (format!("/api/{home}/accept"), invitation),
@@ -178,12 +178,12 @@ async fn a_lost_phone_needs_the_pin_of_the_session_with_the_page() {
         let locked = said.contains("control.locked") || said.contains("web.elsewhere");
         assert!(locked, "{path} {said}");
     }
-    // With the PIN that session does more, and the other one too.
+    // With the PIN that room does more, and the other one too.
     let body = format!(r#"{{"pin":"{PIN}"}}"#);
     let path = format!("/api/{office}/unlock");
     assert_eq!(lost.post(&path, &body).await.0, 204);
-    for session in [&office, &home] {
-        let path = format!("/api/{session}/accept");
+    for room in [&office, &home] {
+        let path = format!("/api/{room}/accept");
         let (_, said) = lost.post(&path, invitation).await;
         assert!(said.contains("invite.invalid"), "{said}");
     }

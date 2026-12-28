@@ -30,8 +30,8 @@ pub fn view(engine: &Engine) -> String {
     format!(
         "{:?} {:?} {asked:?} {:?} {:?}",
         engine.main_choice(),
-        engine.home_choice(),
-        engine.lead(),
+        engine.lead_place(),
+        engine.last_lead(),
         engine.waits_since().is_some()
     )
 }

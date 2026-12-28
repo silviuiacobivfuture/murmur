@@ -219,9 +219,9 @@ fn an_agent_that_left_keeps_its_pane_until_it_is_closed() {
 }
 
 #[test]
-fn without_a_session_or_a_daemon_there_is_a_way_back() {
+fn without_a_room_or_a_daemon_there_is_a_way_back() {
     let mut none = data::empty();
-    none.status.session = None;
+    none.status.room = None;
     for state in [None, Some(none)] {
         let mut stage = open(state, LARGE, "dark", |builder| builder);
         assert!(stage.panes().is_empty());

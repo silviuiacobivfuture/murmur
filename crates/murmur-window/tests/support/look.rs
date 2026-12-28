@@ -38,7 +38,7 @@ pub fn enabled(stage: &Stage, label: &str) -> bool {
     !node.accesskit_node().is_disabled()
 }
 
-/// What was asked in one of the sessions, without opening pictures and such.
+/// What was asked in one of the rooms, without opening pictures and such.
 pub fn seen_in(stage: &Stage, id: &str) -> Vec<Request> {
     let daemon = stage.daemon.as_ref().unwrap();
     let mut state = daemon.state.lock().unwrap();

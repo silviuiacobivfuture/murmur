@@ -78,11 +78,8 @@ pub fn summary(names: &Names, item: &Item) -> String {
         Event::Reason { message, .. } => {
             format!("{who} explained message {}", short(*message))
         }
-        Event::Orchestrator { machine, agent } => {
-            format!(
-                "{who} made {agent}@{} the orchestrator",
-                names.get(*machine)
-            )
+        Event::Lead { machine, agent } => {
+            format!("{who} made {agent}@{} the lead", names.get(*machine))
         }
         Event::NetNamed { net, name } => {
             let net = clean(&net.tailnet);
@@ -101,19 +98,19 @@ pub fn summary(names: &Names, item: &Item) -> String {
             let way = if *allowed { "on" } else { "off" };
             format!("{who} {verb} {machine} {way} the network {net}")
         }
-        Event::SessionMoved { net } => {
-            format!("{who} moved the session to {}", clean(&net.tailnet))
+        Event::RoomMoved { net } => {
+            format!("{who} moved the room to {}", clean(&net.tailnet))
         }
         Event::ClipText(_) => format!("{who} shared text"),
         Event::ClipFiles(files) => {
             format!("{who} shared {}", count(files.len(), "file", "files"))
         }
-        Event::MachineJoined { name, .. } => format!("{name} joined the session"),
+        Event::MachineJoined { name, .. } => format!("{name} joined the room"),
         Event::MachineOf { machine, .. } => {
             format!("{} belongs to an invited Human", names.get(*machine))
         }
-        Event::HumanNamed { human: None, name } => format!("this session belongs to {name}"),
-        Event::HumanNamed { name, .. } => format!("{name} was invited to this session"),
+        Event::HumanNamed { human: None, name } => format!("this room belongs to {name}"),
+        Event::HumanNamed { name, .. } => format!("{name} was invited to this room"),
         Event::MachineRemoved { machine, .. } => format!("{who} removed {}", names.get(*machine)),
         Event::MachineRenamed { machine, name } if names.get(*machine) == name.as_str() => {
             format!("{who} gave a machine the name {name}")
@@ -164,7 +161,7 @@ pub fn summary(names: &Names, item: &Item) -> String {
                 Order::Update => format!("{who} asked {machine} to update murmur"),
                 Order::Restart(agent) => format!("{who} asked to restart {agent}@{machine}"),
                 Order::Start { .. } => {
-                    format!("{who} asked {machine} to start an orchestrator")
+                    format!("{who} asked {machine} to start a lead")
                 }
             }
         }
@@ -172,11 +169,11 @@ pub fn summary(names: &Names, item: &Item) -> String {
             format!("{who} removed {agent}@{}", names.get(*machine))
         }
         Event::Main { .. }
-        | Event::SessionHome { .. }
+        | Event::LeadPlace { .. }
         | Event::RoleAsked { .. }
         | Event::RoleAnswered { .. }
         | Event::RoleClosed { .. }
-        | Event::OrchestratorWait { .. }
+        | Event::LeadWait { .. }
         | Event::Phone { .. }
         | Event::PhonePass { .. }
         | Event::Dialog(_)

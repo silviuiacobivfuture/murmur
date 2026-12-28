@@ -55,10 +55,10 @@ function rightClicked(event) {
   const { target } = event;
   // Where the browser's own menu is of use, it stays.
   if (target.closest('input, textarea, #hd-context') || String(getSelection())) return;
-  const [tab, session, pane] = ['tab', 'space', 'pane'].map((name) => target.closest(`[data-${name}]`));
+  const [tab, room, pane] = ['tab', 'space', 'pane'].map((name) => target.closest(`[data-${name}]`));
   let menu = null;
   if (tab) menu = tabMenu(Number(tab.getAttribute('data-tab')));
-  else if (session) menu = spaceMenu(allSpaces().find(({ id }) => id === session.getAttribute('data-space')));
+  else if (room) menu = spaceMenu(allSpaces().find(({ id }) => id === room.getAttribute('data-space')));
   // There a long press selects text, and the button ⋮ is for the menu.
   else if (pane && event.pointerType !== 'touch') menu = paneMenu(paneAt(pane.getAttribute('data-pane')));
   if (!menu) return;

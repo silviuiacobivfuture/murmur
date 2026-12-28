@@ -1,11 +1,11 @@
-//! Starts a new orchestrator, and says where that is allowed.
+//! Starts a new lead, and says where that is allowed.
 
 use eframe::egui::{Align, Layout, Ui, Vec2};
 use murmur_core::{Address, Label};
 use murmur_proto::{Leading, MachineInfo, Request, Status};
 
 use super::{
-    cards, orchestrator,
+    cards, lead,
     roles::{facts, own},
 };
 use crate::{
@@ -17,11 +17,11 @@ use crate::{
     theme::{self, Tone},
 };
 
-const MEANS: &str = "When the orchestrator is gone, you can then start a new Claude there from \
+const MEANS: &str = "When the lead is gone, you can then start a new Claude there from \
                      any screen, also from your phone. It uses your Claude plan. Nothing starts \
                      without you.";
 
-/// Where a new orchestrator is to start, as far as that was chosen.
+/// Where a new lead is to start, as far as that was chosen.
 #[derive(Default)]
 pub struct Begin {
     machine: Option<Label>,
@@ -67,10 +67,10 @@ pub fn show(
     kit::text(ui, "Start a new one", theme::medium(theme::BODY), None);
     let reasons: Vec<_> = own(status).filter_map(cannot_start).collect();
     let fit: Vec<_> = own(status).filter(|machine| may_start(machine)).collect();
-    let home = status.roles.home.as_ref().map(|home| &home.machine);
+    let usual = status.roles.lead_on.as_ref().map(|usual| &usual.machine);
     let named = |name: Option<&Label>| fit.iter().find(|machine| Some(&machine.name) == name);
     let chosen = named(app.talk.cards.begin.machine.as_ref())
-        .or_else(|| named(home))
+        .or_else(|| named(usual))
         .or(fit.first());
     let Some(machine) = chosen.copied() else {
         return nowhere(app, ui, status, &reasons, blocked);
@@ -78,8 +78,8 @@ pub fn show(
     let options: Vec<_> = fit
         .iter()
         .map(|other| {
-            let about = match Some(&other.name) == home {
-                true => "The home of this session",
+            let about = match Some(&other.name) == usual {
+                true => "New leads start here",
                 false => "Is on and allows it",
             };
             (other.name.to_string(), about.to_owned())
@@ -111,7 +111,7 @@ pub fn show(
     if cards::press(ui, start, &about) {
         let machine = machine.name.clone();
         let action = Action::Start(machine.clone());
-        app.act(action, Request::StartOrchestrator { machine, folder });
+        app.act(action, Request::StartLead { machine, folder });
     }
     if !reasons.is_empty() {
         kit::note(ui, reasons.join(" "));
@@ -257,6 +257,6 @@ pub fn settings(app: &mut App, ui: &mut Ui, status: &Status) {
         });
     }
     if matches!(status.roles.leading, Leading::Waiting { .. }) {
-        orchestrator::card(app, ui, status);
+        lead::card(app, ui, status);
     }
 }

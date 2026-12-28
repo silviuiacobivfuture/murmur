@@ -11,6 +11,8 @@ mod screens;
 mod tailnet;
 mod update;
 
+use murmur_proto::Codes;
+
 use crate::{
     CliError, Env,
     error::exit,
@@ -57,7 +59,10 @@ pub fn all() -> Vec<Explanation> {
     entries
 }
 
+/// Also under the name that a code had before 0.4.0, which scripts and older
+/// machines still show.
 pub fn find(code: &str) -> Option<Explanation> {
+    let code = Codes::New.name(code);
     all().into_iter().find(|entry| entry.code == code)
 }
 

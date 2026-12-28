@@ -1,4 +1,4 @@
-//! Controls that work from any machine in the session. A change to another
+//! Controls that work from any machine in the room. A change to another
 //! machine travels through the log, and that machine carries it out.
 
 use murmur_core::{Address, Label, Policy};

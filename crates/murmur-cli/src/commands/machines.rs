@@ -3,7 +3,7 @@
 use murmur_core::Label;
 use murmur_proto::{MachineInfo, Request, Status, Update};
 
-use super::{NO_SESSION, Outcome, finish};
+use super::{NO_ROOM, Outcome, finish};
 use crate::{
     Env,
     args::Machines,
@@ -23,8 +23,8 @@ pub async fn run(env: &mut Env, command: Option<Machines>) -> Outcome {
                 env.print_json(&serde_json::json!({ "machines": status.machines }))?;
                 return Ok(exit::OK);
             }
-            let text = if status.session.is_none() {
-                NO_SESSION.into()
+            let text = if status.room.is_none() {
+                NO_ROOM.into()
             } else {
                 view(&env.look(), &status)
             };
@@ -45,7 +45,7 @@ pub async fn run(env: &mut Env, command: Option<Machines>) -> Outcome {
                     "{machine} keeps what it already received, and must join again to come back."
                 ));
             }
-            env.confirm(&format!("Remove {machine} from the session?"), yes.yes)?;
+            env.confirm(&format!("Remove {machine} from the room?"), yes.yes)?;
             let request = Request::RemoveMachine {
                 machine: machine.clone(),
             };

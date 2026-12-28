@@ -29,7 +29,7 @@ const REPORT_AFTER: Duration = Duration::from_secs(1);
 pub(crate) struct Known {
     state: Mutex<State>,
     /// The members it is connected to. Apart from `state`, which is held while
-    /// the session is read, since whoever reads the session asks for this.
+    /// the room is read, since whoever reads the room asks for this.
     reaches: Mutex<BTreeSet<MachineId>>,
     pub(crate) greeted: Notify,
     /// Something arrived that may change what to send.

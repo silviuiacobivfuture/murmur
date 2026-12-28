@@ -60,8 +60,8 @@ fn tool(name: &str) -> (String, &'static str) {
 }
 
 /// Who asks for what.
-pub fn title(app: &App, session: &str, item: &Item, dialog: &Dialog) -> String {
-    let who = asker(app, session, item, dialog);
+pub fn title(app: &App, room: &str, item: &Item, dialog: &Dialog) -> String {
+    let who = asker(app, room, item, dialog);
     match &dialog.ask {
         Ask::Permission(permission) => format!("{who} {}", tool(&permission.tool).0),
         Ask::Questions(questions) if questions.len() == 1 => format!("{who} asks you a question"),
@@ -69,64 +69,64 @@ pub fn title(app: &App, session: &str, item: &Item, dialog: &Dialog) -> String {
     }
 }
 
-fn asker(app: &App, session: &str, item: &Item, dialog: &Dialog) -> String {
-    app.title_in(session, &app.names_in(session).asker(item, &dialog.from))
+fn asker(app: &App, room: &str, item: &Item, dialog: &Dialog) -> String {
+    app.title_in(room, &app.names_in(room).asker(item, &dialog.from))
 }
 
-fn origin(app: &App, session: &str, item: &Item, dialog: &Dialog) -> String {
-    let from = app.names_in(session).asker(item, &dialog.from);
+fn origin(app: &App, room: &str, item: &Item, dialog: &Dialog) -> String {
+    let from = app.names_in(room).asker(item, &dialog.from);
     let when = text::when(item.timestamp.millis, text::now());
     format!("{from} · {when}")
 }
 
 /// Why it cannot be answered now, if that is so.
-fn busy(app: &App, session: &str, dialog: EntryId) -> Option<&'static str> {
-    if cards::is_answered(app, session, dialog) {
+fn busy(app: &App, room: &str, dialog: EntryId) -> Option<&'static str> {
+    if cards::is_answered(app, room, dialog) {
         return Some("Your answer is on its way");
     }
-    let sending = cards::is_sending(app, session, dialog).then_some("It is being sent");
+    let sending = cards::is_sending(app, room, dialog).then_some("It is being sent");
     app.model.blocked().or(sending)
 }
 
-/// A dialog of any session. The answer goes there.
-pub fn card(app: &mut App, ui: &mut Ui, session: &str, item: &Item) {
+/// A dialog of any room. The answer goes there.
+pub fn card(app: &mut App, ui: &mut Ui, room: &str, item: &Item) {
     if let Event::Dialog(dialog) = &item.event {
         ui.push_id(item.id, |ui| {
-            kit::card(ui, |ui| contents(app, ui, session, item, dialog));
+            kit::card(ui, |ui| contents(app, ui, room, item, dialog));
         });
     }
 }
 
-fn contents(app: &mut App, ui: &mut Ui, session: &str, item: &Item, dialog: &Dialog) {
+fn contents(app: &mut App, ui: &mut Ui, room: &str, item: &Item, dialog: &Dialog) {
     ui.spacing_mut().item_spacing.y = 12.0;
     let glyph = match dialog.ask {
         Ask::Permission(_) => icons::SHIELD_CHECK,
         Ask::Questions(_) => icons::BELL_RINGING,
     };
-    let name = title(app, session, item, dialog);
-    let from = origin(app, session, item, dialog);
+    let name = title(app, room, item, dialog);
+    let from = origin(app, room, item, dialog);
     cards::title(ui, glyph, Palette::of(ui).warn, &name, &from);
-    let busy = busy(app, session, item.id);
+    let busy = busy(app, room, item.id);
     let reply = match &dialog.ask {
-        Ask::Permission(permission) => allow(app, ui, session, item, permission, busy),
+        Ask::Permission(permission) => allow(app, ui, room, item, permission, busy),
         Ask::Questions(questions) => {
-            let reply = choices::show(app, ui, session, item.id, questions, busy);
-            let who = home::who_asks(app, session, item);
-            home::its_work_below(app, ui, session, who);
+            let reply = choices::show(app, ui, room, item.id, questions, busy);
+            let who = home::who_asks(app, room, item);
+            home::its_work_below(app, ui, room, who);
             reply
         }
     };
     let Some(reply) = reply.filter(|_| cards::is_steady(app)) else {
         return;
     };
-    let agent = asker(app, session, item, dialog);
+    let agent = asker(app, room, item, dialog);
     let request = Request::AnswerDialog {
         dialog: item.id,
         reply: reply.clone(),
     };
     let dialog = item.id;
     app.act_in(
-        session,
+        room,
         Action::Dialog {
             dialog,
             agent,
@@ -141,7 +141,7 @@ fn contents(app: &mut App, ui: &mut Ui, session: &str, item: &Item, dialog: &Dia
 fn allow(
     app: &mut App,
     ui: &mut Ui,
-    session: &str,
+    room: &str,
     item: &Item,
     permission: &Permission,
     busy: Option<&str>,
@@ -191,7 +191,7 @@ fn allow(
         cards::caution(ui, &warning);
     }
     let mut answer = None;
-    let wanted = app.asked.takes_button(&(session.to_owned(), Some(item.id)));
+    let wanted = app.asked.takes_button(&(room.to_owned(), Some(item.id)));
     ui.scope(|ui| {
         ui.spacing_mut().item_spacing.y = cards::between(ui);
         // What is cut must not look like the obvious choice.
@@ -202,7 +202,7 @@ fn allow(
         let about = format!(
             "It happens now on {}, this one time. For the next one you are asked again.{}",
             item.machine,
-            cards::needs_pin(app, session)
+            cards::needs_pin(app, room)
         );
         let allow = cards::pressing(ui, allow.icon(icons::CHECK).blocked(busy), &about);
         if allow.clicked() {
@@ -220,14 +220,14 @@ fn allow(
         }
     });
     let end = "Without an answer it is denied 10 minutes after it was asked.";
-    let who = home::who_asks(app, session, item);
+    let who = home::who_asks(app, room, item);
     if theme::is_small(ui) || app.herdr.is_open {
         kit::details(ui, end);
-        home::its_work_below(app, ui, session, who);
+        home::its_work_below(app, ui, room, who);
     } else {
         kit::small_controls(ui, |ui| {
             kit::right(ui, |ui| {
-                home::its_work(app, ui, session, who);
+                home::its_work(app, ui, room, who);
                 ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
                     kit::faint(ui, end)
                 });

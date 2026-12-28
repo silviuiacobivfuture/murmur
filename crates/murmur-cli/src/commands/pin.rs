@@ -3,7 +3,7 @@
 use murmur_client::ClientError;
 use murmur_proto::{Reply, Request, Secret, Status};
 
-use super::{NO_SESSION, Outcome, finish};
+use super::{NO_ROOM, Outcome, finish};
 use crate::{CliError, Env, args::Pin, daemon::Daemon, prompt::Rule};
 
 /// Honest about its limit, so that nobody relies on it too much.
@@ -11,7 +11,7 @@ pub const PURPOSE: &str = "A PIN stops agents that can run commands from simply 
     for example by approving their own messages.\nIt is not complete protection: a program \
     running as your user can still read murmur's files.";
 
-/// Sets the first PIN of a session. `password` is that of the session, if it is not
+/// Sets the first PIN of a room. `password` is that of the room, if it is not
 /// one that the Human was invited to.
 pub async fn choose_first(
     env: &mut Env,
@@ -26,21 +26,17 @@ pub async fn choose_first(
     choose(env, daemon, Rule::New(LEAST), first).await
 }
 
-/// Asks for the session password, for the first PIN.
+/// Asks for the room password, for the first PIN.
 pub fn password_for_first(env: &mut Env, status: &Status) -> Result<Option<Secret>, CliError> {
-    if status
-        .sessions
-        .iter()
-        .any(|one| one.is_shown && !one.is_own)
-    {
+    if status.rooms.iter().any(|one| one.is_shown && !one.is_own) {
         return Ok(None);
     }
     env.note(WHY_PASSWORD);
-    ask(env, "Session password: ").map(Some)
+    ask(env, "Room password: ").map(Some)
 }
 
 const WHY_PASSWORD: &str =
-    "The first PIN needs the session password, which shows that you set it and not a program.";
+    "The first PIN needs the room password, which shows that you set it and not a program.";
 
 /// The daemon decides. This only tells while somebody types.
 const LEAST: usize = 4;
@@ -49,8 +45,8 @@ const TRIES: usize = 3;
 pub async fn run(env: &mut Env, command: Pin) -> Outcome {
     let mut daemon = Daemon::connect(env).await?;
     let status = daemon.status().await?;
-    if status.session.is_none() {
-        return finish(env, &Reply::Done, NO_SESSION);
+    if status.room.is_none() {
+        return finish(env, &Reply::Done, NO_ROOM);
     }
     match (command, status.pin_set) {
         (Pin::Set, true) => Err(CliError::PinAlreadySet),
@@ -58,7 +54,7 @@ pub async fn run(env: &mut Env, command: Pin) -> Outcome {
         (Pin::Set, false) => {
             let password = password_for_first(env, &status)?;
             choose_first(env, &mut daemon, password).await?;
-            let done = "The PIN is set for the whole session. murmur asks for it before you \
+            let done = "The PIN is set for the whole room. murmur asks for it before you \
                         send, approve or change who may do what.";
             finish(env, &Reply::Done, done)
         }
@@ -68,11 +64,7 @@ pub async fn run(env: &mut Env, command: Pin) -> Outcome {
                 set(Some(current.clone()), new)
             })
             .await?;
-            finish(
-                env,
-                &Reply::Done,
-                "The PIN is changed for the whole session.",
-            )
+            finish(env, &Reply::Done, "The PIN is changed for the whole room.")
         }
         (Pin::Remove, true) => {
             let current = Some(ask(env, "Current PIN: ")?);
@@ -92,11 +84,11 @@ pub async fn run(env: &mut Env, command: Pin) -> Outcome {
     }
 }
 
-/// The session password stands in for the forgotten PIN. Like the PIN, it is
+/// The room password stands in for the forgotten PIN. Like the PIN, it is
 /// taken only from a person at a terminal.
 async fn reset(env: &mut Env, daemon: &mut Daemon) -> Outcome {
-    env.note("The session password replaces the forgotten PIN here.");
-    let password = ask(env, "Session password: ")?;
+    env.note("The room password replaces the forgotten PIN here.");
+    let password = ask(env, "Room password: ")?;
     if password.0.is_empty() {
         return Err(CliError::PasswordMissing);
     }
@@ -113,7 +105,7 @@ async fn reset(env: &mut Env, daemon: &mut Daemon) -> Outcome {
         new: (!new.0.is_empty()).then_some(new),
     };
     choose(env, daemon, Rule::NewOrNone(LEAST), request).await?;
-    let done = "The PIN is reset for the whole session.";
+    let done = "The PIN is reset for the whole room.";
     finish(env, &reply, done)
 }
 

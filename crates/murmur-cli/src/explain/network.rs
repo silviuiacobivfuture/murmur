@@ -1,11 +1,11 @@
-//! Connections, sessions, machines, agents and messages.
+//! Connections, rooms, machines, agents and messages.
 
 use super::{Explanation, entry};
 
 const AGAIN: &str = "Try again.";
 const DOCTOR: &str = "Run `murmur doctor` on both machines.";
 const UPDATE: &str = "Run `murmur update` on both machines, then `murmur service restart`.";
-pub(super) const NEW_PASSWORD: &str = "If it is forgotten, set a new one with `murmur session password` on a machine in the session. That needs the PIN, if there is one.";
+pub(super) const NEW_PASSWORD: &str = "If it is forgotten, set a new one with `murmur room password` on a machine in the room. That needs the PIN, if there is one.";
 
 pub(super) const ENTRIES: &[Explanation] = &[
     entry(
@@ -28,7 +28,7 @@ pub(super) const ENTRIES: &[Explanation] = &[
         "The key that identifies this machine is damaged.",
         &[
             "Restore murmur's data folder from a backup.",
-            "Otherwise run `murmur leave` and join the session again.",
+            "Otherwise run `murmur leave` and join the room again.",
         ],
     ),
     entry(
@@ -41,10 +41,10 @@ pub(super) const ENTRIES: &[Explanation] = &[
     ),
     entry(
         "net.not_member",
-        "The other machine refused this one. Most likely this machine was removed from the session. It can also be that the other machine was offline when this one joined, and has not heard of it yet.",
+        "The other machine refused this one. Most likely this machine was removed from the room. It can also be that the other machine was offline when this one joined, and has not heard of it yet.",
         &[
             "If it was offline until now, wait a minute. It catches up by itself.",
-            "Otherwise run `murmur leave`, then `murmur join`. Leaving deletes the history on this machine, and joining brings back what the session has.",
+            "Otherwise run `murmur leave`, then `murmur join`. Leaving deletes the history on this machine, and joining brings back what the room has.",
         ],
     ),
     entry(
@@ -75,12 +75,12 @@ pub(super) const ENTRIES: &[Explanation] = &[
     ),
     entry(
         "pair.password_too_short",
-        "The session password is too short to be safe.",
+        "The room password is too short to be safe.",
         &["Use several unrelated words. You need to type it only once per machine."],
     ),
     entry(
         "pair.rejected",
-        "The password does not belong to this session. For safety, murmur cannot tell a wrong password from tampering.",
+        "The password does not belong to this room. For safety, murmur cannot tell a wrong password from tampering.",
         &[
             "Type it again, and check Caps Lock and the keyboard layout.",
             NEW_PASSWORD,
@@ -104,39 +104,39 @@ pub(super) const ENTRIES: &[Explanation] = &[
         "password.missing",
         "No password was entered.",
         &[
-            "Type the session password, or pipe it to --password-stdin.",
+            "Type the room password, or pipe it to --password-stdin.",
             NEW_PASSWORD,
         ],
     ),
     entry(
-        "session.already_joined",
-        "This machine is in a session already, or in this very one. More than one has to be asked for.",
+        "room.already_joined",
+        "This machine is in a room already, or in this very one. More than one has to be asked for.",
         &[
-            "Run `murmur status` to see the sessions of this machine.",
-            "To switch instead, run `murmur leave` first. It deletes the session's data from this machine.",
+            "Run `murmur status` to see the rooms of this machine.",
+            "To switch instead, run `murmur leave` first. It deletes the room's data from this machine.",
         ],
     ),
     entry(
-        "session.ambiguous",
-        "Several sessions fit, because names can repeat.",
+        "room.ambiguous",
+        "Several rooms fit, because names can repeat.",
         &[
-            "To join one, run `murmur join <session> --through <machine>`.",
+            "To join one, run `murmur join <room> --through <machine>`.",
             "For one that this machine is in, use the beginning of its ID. `murmur status` shows it.",
         ],
     ),
     entry(
-        "session.join_incomplete",
-        "The password was right, but then nothing more arrived from the session.",
+        "room.join_incomplete",
+        "The password was right, but then nothing more arrived from the room.",
         &["Keep both machines online. It continues by itself."],
     ),
     entry(
-        "session.none",
-        "This machine has not created or joined a session, so there is nobody to exchange with.",
+        "room.none",
+        "This machine has not created or joined a room, so there is nobody to exchange with.",
         &["Run `murmur setup`."],
     ),
     entry(
-        "session.none_found",
-        "None of your other machines offered a session. Only online machines of the same tailnet user are asked, never tagged ones.",
+        "room.none_found",
+        "None of your other machines offered a room. Only online machines of the same tailnet user are asked, never tagged ones.",
         &[
             "Check that murmur runs on the other machine: `murmur status` there.",
             DOCTOR,
@@ -144,26 +144,26 @@ pub(super) const ENTRIES: &[Explanation] = &[
         ],
     ),
     entry(
-        "session.not_found",
-        "Your other machines answered, but none has a session with that name.",
+        "room.not_found",
+        "Your other machines answered, but none has a room with that name.",
         &[
             "Run `murmur status` on the other machine to see the exact name.",
             "Name the machine directly: `murmur join --through <address>`.",
         ],
     ),
     entry(
-        "session.not_offered",
-        "The machine you named answered, but it has no session to join.",
-        &["Run `murmur status` there. If it has no session, run `murmur setup` there first."],
+        "room.not_offered",
+        "The machine you named answered, but it has no room to join.",
+        &["Run `murmur status` there. If it has no room, run `murmur setup` there first."],
     ),
     entry(
-        "session.removed",
-        "Another machine removed this one from the session. It no longer receives anything.",
+        "room.removed",
+        "Another machine removed this one from the room. It no longer receives anything.",
         &["Run `murmur leave`, then `murmur join` to come back with a new key."],
     ),
     entry(
         "name.invalid",
-        "Names of machines, agents, teams and sessions have 1 to 63 lowercase letters, digits or hyphens, and do not start or end with a hyphen.",
+        "Names of machines, agents, teams and rooms have 1 to 63 lowercase letters, digits or hyphens, and do not start or end with a hyphen.",
         &["Choose a name such as build-box."],
     ),
     entry(
@@ -173,22 +173,22 @@ pub(super) const ENTRIES: &[Explanation] = &[
     ),
     entry(
         "machine.alone",
-        "The session has only this machine.",
+        "The room has only this machine.",
         &["Run `murmur setup` on another machine and choose to join."],
     ),
     entry(
         "machine.is_this",
         "A machine cannot remove itself.",
-        &["Run `murmur leave` to leave the session."],
+        &["Run `murmur leave` to leave the room."],
     ),
     entry(
         "machine.name_taken",
-        "Another machine in the session already has that name.",
+        "Another machine in the room already has that name.",
         &["Choose another name, or rename the other one with `murmur machines rename`."],
     ),
     entry(
         "machine.unknown",
-        "No machine in the session has that name. It may have been renamed or removed.",
+        "No machine in the room has that name. It may have been renamed or removed.",
         &["Run `murmur machines` to see the current names."],
     ),
     entry(
@@ -340,11 +340,11 @@ pub(super) const ENTRIES: &[Explanation] = &[
         &["Run `murmur update` on the machine named in the error."],
     ),
     entry(
-        "session.clock",
+        "room.clock",
         "The clocks of two machines are more than a day apart, or the last change of the password or PIN lies in the future. The newest change wins, so with a wrong clock it is not clear which one that is, and murmur changes nothing.",
         &[
             "Set the date and time automatically on both machines, then try again.",
-            "If this machine is right and alone, turn on another machine of the session and try again.",
+            "If this machine is right and alone, turn on another machine of the room and try again.",
             "If one machine keeps showing a wrong time, remove it with `murmur machines remove <machine>`.",
         ],
     ),

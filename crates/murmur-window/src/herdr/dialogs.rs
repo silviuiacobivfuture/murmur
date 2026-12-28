@@ -46,7 +46,7 @@ pub struct Keys {
 enum Named {
     Tab(usize),
     Pane(PaneId),
-    /// With what the session itself is called.
+    /// With what the room itself is called.
     Space(String, String),
 }
 
@@ -241,7 +241,7 @@ impl Name {
             self.name.clear();
         }
         if let Named::Space(_, own) = &self.what {
-            let about = "Only in this window. The session itself is still called";
+            let about = "Only in this window. The room itself is still called";
             kit::note(ui, format!("{about} {own}."));
         }
         let mut next = Next::Stay;
@@ -287,7 +287,7 @@ impl Close {
         ui.add(Label::new(detail).wrap());
         kit::note(
             ui,
-            "This closes its tabs and panes here and starts with a new one. The session and its \
+            "This closes its tabs and panes here and starts with a new one. The room and its \
              agents go on.",
         );
         let mut next = Next::Stay;
@@ -308,7 +308,7 @@ impl Close {
     }
 }
 
-/// A workspace is a session, and those are made in a terminal or by an
+/// A workspace is a room, and those are made in a terminal or by an
 /// invitation.
 fn new_space(app: &mut App, ui: &mut Ui) -> Next {
     if title(ui, "new workspace") {
@@ -316,7 +316,7 @@ fn new_space(app: &mut App, ui: &mut Ui) -> Next {
     }
     kit::note(
         ui,
-        "A workspace is a session of murmur. Run `murmur setup` in a terminal to create one, or \
+        "A workspace is a room of murmur. Run `murmur setup` in a terminal to create one, or \
          accept an invitation here. It then appears in the list by itself.",
     );
     let mut next = Next::Stay;

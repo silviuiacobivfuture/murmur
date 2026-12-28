@@ -27,26 +27,26 @@ async fn a_new_machine_finds_joins_and_needs_the_password_once() {
     let addresses = Addresses::default();
     let a = Machine::start(&addresses).await;
     let mut b = Machine::start(&addresses).await;
-    assert_eq!(b.status().await.session, None);
+    assert_eq!(b.status().await.room, None);
     let nothing = Request::History {
         before: None,
         limit: 1,
         with: None,
     };
-    assert_eq!(b.code(nothing).await, "session.none");
-    let weak = Request::CreateSession {
-        session: "home".parse().unwrap(),
+    assert_eq!(b.code(nothing).await, "room.none");
+    let weak = Request::CreateRoom {
+        room: "home".parse().unwrap(),
         machine: "alpha".parse().unwrap(),
         password: Secret("short".into()),
         another: false,
     };
     assert_eq!(a.code(weak).await, "pair.password_too_short");
-    assert_eq!(a.status().await.session, None);
+    assert_eq!(a.status().await.room, None);
 
     a.create("alpha").await;
     let wrong = b.join("beta", "wrong horse battery").await.unwrap_err();
     assert_eq!(wrong.failure().code, "pair.rejected");
-    assert_eq!(b.status().await.session, None);
+    assert_eq!(b.status().await.room, None);
     b.join("beta", PASSWORD).await.unwrap();
     b.until("both online", all_online(2)).await;
 
@@ -54,7 +54,7 @@ async fn a_new_machine_finds_joins_and_needs_the_password_once() {
     a.until("beta offline", |s| !all_online(2)(s)).await;
     b.resume().await;
     a.until("beta back", all_online(2)).await;
-    assert_eq!(b.status().await.session.unwrap().as_str(), "home");
+    assert_eq!(b.status().await.room.unwrap().as_str(), "home");
     // Windows gives a file the rights of its folder, which is the user's own.
     #[cfg(unix)]
     for name in ["data/machine.key", "data/session.json", "data/murmur.db"] {
@@ -271,13 +271,13 @@ async fn removed_and_departed_machines_are_cut_off() {
         }
     };
     timeout(Duration::from_secs(5), refused).await.unwrap();
-    assert_eq!(b.code(copy()).await, "session.removed");
+    assert_eq!(b.code(copy()).await, "room.removed");
 
     // It can come back only by leaving and giving the password again.
     b.ask(Request::Leave).await.unwrap();
     let left = async {
         while b.client().await.request(&Request::Status).await.is_err()
-            || b.status().await.session.is_some()
+            || b.status().await.room.is_some()
         {
             tokio::time::sleep(Duration::from_millis(10)).await;
         }

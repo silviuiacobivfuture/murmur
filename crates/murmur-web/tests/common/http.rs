@@ -112,9 +112,8 @@ impl Setup {
         self.stream_at("/api/events", cookie).await
     }
 
-    pub async fn stream_of(&self, session: &str, cookie: &str) -> TcpStream {
-        self.stream_at(&format!("/api/{session}/events"), cookie)
-            .await
+    pub async fn stream_of(&self, room: &str, cookie: &str) -> TcpStream {
+        self.stream_at(&format!("/api/{room}/events"), cookie).await
     }
 
     async fn stream_at(&self, path: &str, cookie: &str) -> TcpStream {

@@ -1,4 +1,4 @@
-//! Several sessions on one page, and what concerns other Humans.
+//! Several rooms on one page, and what concerns other Humans.
 #![cfg(unix)]
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
@@ -27,8 +27,8 @@ fn parsed(answer: &Answer) -> Value {
 }
 
 impl Setup {
-    async fn status_of(&self, cookie: &str, session: &str) -> Value {
-        parsed(&self.get(&format!("/api/{session}/status"), cookie).await)
+    async fn status_of(&self, cookie: &str, room: &str) -> Value {
+        parsed(&self.get(&format!("/api/{room}/status"), cookie).await)
     }
 
     async fn ask(&self, cookie: &str, path: &str, body: Value) -> (u16, String) {
@@ -55,7 +55,7 @@ impl Setup {
 }
 
 #[tokio::test]
-async fn each_address_belongs_to_one_session() {
+async fn each_address_belongs_to_one_room() {
     let (setup, cookie) = shared().await;
     let usual = parsed(&setup.get("/api/status", &cookie).await);
     assert_eq!(usual["status"]["session"], "home");
@@ -94,11 +94,11 @@ async fn each_address_belongs_to_one_session() {
 }
 
 #[tokio::test]
-async fn live_updates_follow_the_chosen_session() {
+async fn live_updates_follow_the_chosen_room() {
     let (setup, cookie) = shared().await;
     let mut home = setup.stream_of(HOME, &cookie).await;
     let mut office = setup.stream_of(OFFICE, &cookie).await;
-    // One subscription for each session, however many pages there are.
+    // One subscription for each room, however many pages there are.
     let _second = setup.stream_of(OFFICE, &cookie).await;
     let subscribed = async {
         while setup.daemon.activity.receiver_count() < 2 {
@@ -107,14 +107,14 @@ async fn live_updates_follow_the_chosen_session() {
     };
     let limit = std::time::Duration::from_secs(5);
     tokio::time::timeout(limit, subscribed).await.unwrap();
-    let tell = |session: Option<&str>, code: &str| {
+    let tell = |room: Option<&str>, code: &str| {
         let failure = murmur_proto::Failure {
             code: code.into(),
             message: "m".into(),
             why: "w".into(),
             fix: "f".into(),
         };
-        let update = (session.map(str::to_owned), Activity::Problem(failure));
+        let update = (room.map(str::to_owned), Activity::Problem(failure));
         setup.daemon.activity.send(update).unwrap();
     };
     tell(Some(OFFICE), "in.office");
@@ -132,7 +132,7 @@ async fn live_updates_follow_the_chosen_session() {
 }
 
 #[tokio::test]
-async fn a_page_hears_that_its_session_is_gone() {
+async fn a_page_hears_that_its_room_is_gone() {
     let (mut setup, cookie) = shared().await;
     let mut office = setup.stream_of(OFFICE, &cookie).await;
     setup.daemon.world.lock().unwrap().elsewhere.clear();
@@ -143,16 +143,16 @@ async fn a_page_hears_that_its_session_is_gone() {
 }
 
 #[tokio::test]
-async fn each_session_asks_for_its_own_pin() {
+async fn each_room_asks_for_its_own_pin() {
     let (setup, cookie) = shared().await;
     setup.pins(Some("1111"), Some("2222"));
     let policy = json!({"scope": {"machine": "station"}, "policy": "auto"});
-    let ask = |session: &str, path: &str, body: Value| {
-        let path = format!("{session}/{path}");
+    let ask = |room: &str, path: &str, body: Value| {
+        let path = format!("{room}/{path}");
         let (setup, cookie) = (&setup, cookie.as_str());
         async move { setup.ask(cookie, &path, body).await }
     };
-    // Pairing the phone needed the PIN of the first session, and only that.
+    // Pairing the phone needed the PIN of the first room, and only that.
     assert_eq!(ask(HOME, "policy", policy.clone()).await.0, 204);
     let (status, text) = ask(OFFICE, "policy", policy.clone()).await;
     assert!(status == 409 && text.contains("control.locked"), "{text}");
@@ -214,7 +214,7 @@ async fn humans_are_invited_named_and_removed_with_the_pin() {
 }
 
 #[tokio::test]
-async fn accepting_an_invitation_shows_the_new_session() {
+async fn accepting_an_invitation_shows_the_new_room() {
     let (setup, cookie) = shared().await;
     let code = invitation().code();
     let body = json!({"code": code.0, "machine": "station"});
@@ -258,27 +258,27 @@ async fn accepting_an_invitation_shows_the_new_session() {
 }
 
 #[tokio::test]
-async fn home_lists_all_sessions_and_answers_go_where_they_belong() {
+async fn home_lists_all_rooms_and_answers_go_where_they_belong() {
     let (setup, cookie) = shared().await;
     setup.pins(None, Some("2222"));
     {
         let mut world = setup.daemon.world.lock().unwrap();
         assert!(inbox::play("answers", &mut world));
     }
-    // It is the same list, whichever session is asked for.
+    // It is the same list, whichever room is asked for.
     let list = parsed(&setup.get("/api/inbox", &cookie).await);
     let same = parsed(&setup.get(&format!("/api/{OFFICE}/inbox"), &cookie).await);
     assert_eq!(list, same);
-    let of = |list: &Value, session: &str, kind: &str| -> Vec<Value> {
+    let of = |list: &Value, room: &str, kind: &str| -> Vec<Value> {
         let items = list["items"].as_array().unwrap().iter();
-        let found = items.filter(|one| one["session"] == session && one["what"]["kind"] == kind);
+        let found = items.filter(|one| one["session"] == room && one["what"]["kind"] == kind);
         found.map(|one| one["what"]["item"]["id"].clone()).collect()
     };
     assert_eq!(of(&list, HOME, "approval").len(), 2);
     let waiting = of(&list, OFFICE, "approval");
     assert_eq!(waiting.len(), 1);
 
-    // The page shows home, whose pass is no use in the other session.
+    // The page shows home, whose pass is no use in the other room.
     let decide = json!({"message": waiting[0], "allow": false});
     let path = format!("{OFFICE}/decide");
     let (status, text) = setup.ask(&cookie, &path, decide.clone()).await;

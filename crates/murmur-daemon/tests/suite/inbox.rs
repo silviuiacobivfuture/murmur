@@ -1,4 +1,4 @@
-//! What waits in all sessions, and what was read on any machine.
+//! What waits in all rooms, and what was read on any machine.
 
 use std::time::Duration;
 
@@ -16,7 +16,7 @@ use crate::common::{
 };
 use crate::{
     humans::{office, send},
-    sessions::with,
+    rooms::with,
 };
 
 const PIN: &str = "4711";
@@ -94,17 +94,17 @@ fn ask(claude: &str, text: &str) -> Request {
 
 /// `alpha` is in `home` with agents `one` and `two`, and in `shop` with
 /// `three` and `four`. Only `shop` has a PIN.
-async fn two_sessions(a: &Machine) {
+async fn two_rooms(a: &Machine) {
     a.create("alpha").await;
-    let create = Request::CreateSession {
-        session: "shop".parse().unwrap(),
+    let create = Request::CreateRoom {
+        room: "shop".parse().unwrap(),
         machine: "alpha".parse().unwrap(),
         password: Secret(PASSWORD.into()),
         another: true,
     };
     a.ask(create).await.unwrap();
-    for (session, agents) in [("home", ["one", "two"]), ("shop", ["three", "four"])] {
-        let mut client = with(a, session).await;
+    for (room, agents) in [("home", ["one", "two"]), ("shop", ["three", "four"])] {
+        let mut client = with(a, room).await;
         for agent in agents {
             client.request(&enable(agent)).await.unwrap();
         }
@@ -112,11 +112,11 @@ async fn two_sessions(a: &Machine) {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn one_list_shows_what_waits_in_every_session() {
+async fn one_list_shows_what_waits_in_every_room() {
     let a = Machine::start(&Default::default()).await;
-    // Before there is a session, nothing waits.
+    // Before there is a room, nothing waits.
     assert!(inbox(&a).await.is_empty());
-    two_sessions(&a).await;
+    two_rooms(&a).await;
     assert!(inbox(&a).await.is_empty());
     let (mut home, mut shop) = (with(&a, "home").await, with(&a, "shop").await);
     let go = send(Sender::User, "one@alpha", "go");
@@ -124,7 +124,7 @@ async fn one_list_shows_what_waits_in_every_session() {
     answers(&a, "one", "went").await;
     let please = send(agent("three"), "four@alpha", "please");
     shop.request(&please).await.unwrap();
-    // Two sessions have no order within the same millisecond.
+    // Two rooms have no order within the same millisecond.
     tokio::time::sleep(std::time::Duration::from_millis(5)).await;
     a.ask(ask("two", "which?")).await.unwrap();
     // What blocks an agent comes first, also if it is newer.
@@ -136,8 +136,8 @@ async fn one_list_shows_what_waits_in_every_session() {
     ];
     assert_eq!(told(&items), expected);
 
-    // The ID leads to the session, where the answer goes.
-    let mut client = with(&a, &items[0].session).await;
+    // The ID leads to the room, where the answer goes.
+    let mut client = with(&a, &items[0].room).await;
     let allow = Request::Decide {
         message: id(&items[0]),
         allow: true,
@@ -145,20 +145,20 @@ async fn one_list_shows_what_waits_in_every_session() {
     };
     client.request(&allow).await.unwrap();
     assert_eq!(told(&inbox(&a).await), expected[1..]);
-    // The number next to a session does not count answers.
-    let sessions = a.status().await.sessions;
-    let waiting = sessions.iter().map(|s| (s.name.as_str(), s.waiting));
+    // The number next to a room does not count answers.
+    let rooms = a.status().await.rooms;
+    let waiting = rooms.iter().map(|s| (s.name.as_str(), s.waiting));
     let mut waiting: Vec<_> = waiting.collect();
     waiting.sort_unstable();
     assert_eq!(waiting, [("home", 1), ("shop", 0)]);
 }
 
-/// The inbox shows what anybody here sees of a session with a PIN, and opens
+/// The inbox shows what anybody here sees of a room with a PIN, and opens
 /// none of what that PIN protects.
 #[tokio::test(flavor = "multi_thread")]
-async fn a_pin_of_another_session_still_protects_what_it_did() {
+async fn a_pin_of_another_room_still_protects_what_it_did() {
     let a = Machine::start(&Default::default()).await;
-    two_sessions(&a).await;
+    two_rooms(&a).await;
     let mut shop = with(&a, "shop").await;
     let go = send(Sender::User, "three@alpha", "go");
     shop.request(&go).await.unwrap();
@@ -187,11 +187,11 @@ async fn a_pin_of_another_session_still_protects_what_it_did() {
         let (_, item) = item(waiting);
         assert!(open.contains(&item), "{item:?}");
     }
-    // Being allowed in one session, or to look, allows nothing in the other.
+    // Being allowed in one room, or to look, allows nothing in the other.
     let mut client = with(&a, "home").await;
     client.request(&Request::Inbox).await.unwrap();
-    let session = "shop".into();
-    client.request(&Request::Select { session }).await.unwrap();
+    let room = "shop".into();
+    client.request(&Request::Select { room }).await.unwrap();
     let allow = Request::Decide {
         message: id(&listed[0]),
         allow: true,
@@ -260,12 +260,12 @@ async fn what_was_read_on_one_machine_is_gone_on_the_other() {
     assert!(facts.map(|facts| facts.read.len()).eq([0, 0]));
 }
 
-/// Whoever looks at one session learns that an answer waits in another one, and
-/// that it was read. The number of a session does not tell that.
+/// Whoever looks at one room learns that an answer waits in another one, and
+/// that it was read. The number of a room does not tell that.
 #[tokio::test(flavor = "multi_thread")]
 async fn answers_elsewhere_are_told() {
     let a = Machine::start(&Default::default()).await;
-    two_sessions(&a).await;
+    two_rooms(&a).await;
     let mut shop = with(&a, "shop").await;
     let go = send(Sender::User, "three@alpha", "go");
     shop.request(&go).await.unwrap();

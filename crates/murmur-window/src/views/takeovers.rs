@@ -1,5 +1,5 @@
-//! Requests to move the main machine or a session's home. They are not
-//! approvals: they have a colour, an icon and a place of their own, and only the
+//! Requests to move the main machine, or where new leads start. They are
+//! not approvals: they have a colour, an icon and a place of their own, and only the
 //! Human can accept them. An answer given here counts for this machine alone.
 
 use eframe::egui::{Align, Label, Layout, Margin, RichText, ScrollArea, Stroke, Ui, Vec2};
@@ -21,34 +21,34 @@ const MINUTE: u64 = 60_000;
 /// Room for "If it fails".
 const NAME: f32 = 58.0;
 
-/// A request and the session it belongs to.
+/// A request and the room it belongs to.
 #[derive(Clone)]
 pub struct Takeover {
-    session: String,
-    session_name: String,
+    room: String,
+    room_name: String,
     request: RoleRequest,
 }
 
-/// Those of all sessions. What the status of the shown one says is newer.
+/// Those of all rooms. What the status of the shown one says is newer.
 fn all(app: &App) -> Vec<Takeover> {
     let status = app.model.status.iter();
     let own = status.flat_map(|status| {
-        let name = status.session.as_ref().map(ToString::to_string);
+        let name = status.room.as_ref().map(ToString::to_string);
         status.role_requests.iter().map(move |request| Takeover {
-            session: app.here(),
-            session_name: name.clone().unwrap_or_default(),
+            room: app.here(),
+            room_name: name.clone().unwrap_or_default(),
             request: request.clone(),
         })
     });
     let mut all: Vec<_> = own.collect();
     for entry in app.inbox.takeovers().iter() {
         if let Waiting::Role { request } = &entry.what
-            && !app.is_here(&entry.session)
+            && !app.is_here(&entry.room)
             && !all.iter().any(|known| known.request.id == request.id)
         {
             all.push(Takeover {
-                session: entry.session.clone(),
-                session_name: entry.session_name.to_string(),
+                room: entry.room.clone(),
+                room_name: entry.room_name.to_string(),
                 request: request.clone(),
             });
         }
@@ -58,12 +58,13 @@ fn all(app: &App) -> Vec<Takeover> {
 
 fn title(takeover: &Takeover) -> String {
     let Takeover {
-        request,
-        session_name,
-        ..
+        request, room_name, ..
     } = takeover;
-    let role = role_name(request.role, session_name);
-    format!("Make {} {role}?", request.to)
+    let to = &request.to;
+    match request.role {
+        Role::Main => format!("Make {to} the main machine?"),
+        Role::Lead => format!("Start new leads of the room {room_name} on {to}?"),
+    }
 }
 
 /// What moves, and what happens then.
@@ -72,19 +73,17 @@ fn moves(request: &RoleRequest) -> [String; 2] {
     match request.role {
         Role::Main => [
             format!(
-                "The page, for all of your sessions. From then on {to} serves it, and {holder} \
+                "The page, for all of your rooms. From then on {to} serves it, and {holder} \
                  does not."
             ),
             format!(
                 "The page stops for a moment and goes on at {to}. Your paired phones are taken \
-                 along. Agents, sessions and messages stay where they are."
+                 along. Agents, rooms and messages stay where they are."
             ),
         ],
-        Role::Home => [
-            format!(
-                "The usual place for a new orchestrator of this session, from {holder} to {to}."
-            ),
-            "The orchestrator that leads now stays where it runs. So do all other agents, files \
+        Role::Lead => [
+            format!("Where a new lead of this room starts: on {to}, and not on {holder}."),
+            "The agent that leads now stays where it runs. So do all other agents, files \
              and messages, and the page."
                 .into(),
         ],
@@ -207,9 +206,7 @@ fn fact(ui: &mut Ui, name: &str, about: &str) {
 }
 
 fn answer(app: &mut App, ui: &mut Ui, takeover: &Takeover) {
-    let Takeover {
-        session, request, ..
-    } = takeover;
+    let Takeover { room, request, .. } = takeover;
     let p = Palette::of(ui);
     let (id, holder, to) = (request.id, &request.holder, &request.to);
     let (given, taken) = (request.holder_accepted, request.receiver_accepted);
@@ -228,11 +225,11 @@ fn answer(app: &mut App, ui: &mut Ui, takeover: &Takeover) {
         _ => false,
     };
     let sending = app
-        .is_pending_in(session, is_sent)
+        .is_pending_in(room, is_sent)
         .then_some("Your answer is on its way");
     let blocked = app.model.blocked().or(sending);
-    let pin = cards::needs_pin(app, session);
-    // In another session this machine can have another name, which is not known.
+    let pin = cards::needs_pin(app, room);
+    // In another room this machine can have another name, which is not known.
     let status = app.model.status.clone();
     let own = status.iter().flat_map(|status| &status.machines);
     let own = own.filter(|machine| machine.is_this);
@@ -243,7 +240,7 @@ fn answer(app: &mut App, ui: &mut Ui, takeover: &Takeover) {
             ui,
             format!(
                 "Accept it in {}, which this machine belongs to.",
-                takeover.session_name
+                takeover.room_name
             ),
         );
         return;
@@ -253,7 +250,7 @@ fn answer(app: &mut App, ui: &mut Ui, takeover: &Takeover) {
         let withdraw = Button::new("Withdraw").icon(icons::X).blocked(blocked);
         let about = format!("Nothing changes, and the request ends.{pin}");
         if cards::press(ui, withdraw, &about) && cards::is_steady(app) {
-            app.act_in(session, Action::CancelRole(id), Request::CancelRole { id });
+            app.act_in(room, Action::CancelRole(id), Request::CancelRole { id });
         }
         return;
     };
@@ -293,10 +290,10 @@ fn answer(app: &mut App, ui: &mut Ui, takeover: &Takeover) {
         let action = Action::AnswerRole {
             id,
             to: to.clone(),
-            role: role_name(request.role, &takeover.session_name),
+            role: role_name(request.role, &takeover.room_name),
             allow,
         };
-        app.act_in(session, action, Request::AnswerRole { id, allow });
+        app.act_in(room, action, Request::AnswerRole { id, allow });
     }
 }
 

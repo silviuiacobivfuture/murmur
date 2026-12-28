@@ -65,10 +65,7 @@ pub fn all(shots: &Shots) {
         stage.key(Key::Escape);
         for (button, name) in [
             ("Rename", "dialog-rename"),
-            (
-                "Remove api-refactor@desk from the session",
-                "dialog-confirm",
-            ),
+            ("Remove api-refactor@desk from the room", "dialog-confirm"),
             ("Set a PIN", "dialog-pin"),
             ("Invite somebody", "dialog-invite"),
             ("Pair a phone", "dialog-pair"),

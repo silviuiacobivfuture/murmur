@@ -1,4 +1,4 @@
-//! Turns news from all sessions into notifications.
+//! Turns news from all rooms into notifications.
 
 use std::{
     collections::{HashMap, HashSet},
@@ -18,18 +18,18 @@ use super::{
 };
 use crate::settings::Settings;
 
-/// The session that each question is from.
-type Sessions = Arc<Mutex<HashMap<EntryId, String>>>;
+/// The room that each question is from.
+type Rooms = Arc<Mutex<HashMap<EntryId, String>>>;
 
 pub(super) fn show(incoming: &mpsc::Receiver<(String, News)>, runtime: &tokio::runtime::Handle) {
-    let sessions = Sessions::default();
-    let (runtime, known) = (runtime.clone(), sessions.clone());
+    let rooms = Rooms::default();
+    let (runtime, known) = (runtime.clone(), rooms.clone());
     let notifier = Notifier::new(options(), move |decision| {
         runtime.spawn(decide(decision, known.clone()));
     });
     let mut screen = Screen {
         notifier,
-        sessions,
+        rooms,
         statuses: HashMap::new(),
         paste: None,
     };
@@ -39,7 +39,7 @@ pub(super) fn show(incoming: &mpsc::Receiver<(String, News)>, runtime: &tokio::r
             None => incoming.recv().map_err(RecvTimeoutError::from),
         };
         match next {
-            Ok((session, news)) => screen.take(session, news),
+            Ok((room, news)) => screen.take(room, news),
             Err(RecvTimeoutError::Timeout) => {}
             Err(RecvTimeoutError::Disconnected) => return,
         }
@@ -48,46 +48,46 @@ pub(super) fn show(incoming: &mpsc::Receiver<(String, News)>, runtime: &tokio::r
 
 struct Screen {
     notifier: Notifier,
-    sessions: Sessions,
-    /// The latest of each session.
+    rooms: Rooms,
+    /// The latest of each room.
     statuses: HashMap<String, Status>,
     /// When the paste began that the Human was asked about.
     paste: Option<u64>,
 }
 
 impl Screen {
-    fn take(&mut self, session: String, news: News) {
+    fn take(&mut self, room: String, news: News) {
         match news {
             News::Status(status) => {
                 self.paste(&status);
                 let open = status.approvals.iter().chain(&status.questions);
                 let open = open.map(|item| item.id).collect();
-                self.withdraw(&session, &open);
-                self.notifier.set_dialogs(&session, Some(&status));
-                self.notifier.set_roles(&session, Some(&status));
-                self.statuses.insert(session, *status);
+                self.withdraw(&room, &open);
+                self.notifier.set_dialogs(&room, Some(&status));
+                self.notifier.set_roles(&room, Some(&status));
+                self.statuses.insert(room, *status);
             }
             News::Left => {
-                self.withdraw(&session, &HashSet::new());
-                self.notifier.set_dialogs(&session, None);
-                self.notifier.set_roles(&session, None);
-                self.statuses.remove(&session);
+                self.withdraw(&room, &HashSet::new());
+                self.notifier.set_dialogs(&room, None);
+                self.notifier.set_roles(&room, None);
+                self.statuses.remove(&room);
             }
             News::Answer(item) => {
-                self.look_at(&session);
+                self.look_at(&room);
                 let _ = self.notifier.answer(&item);
             }
             News::Activity(activity) => match *activity {
                 Activity::ContinuePaste => super::again(&["paste", "--continue", "--notify"]),
                 activity => {
                     if let Activity::ApprovalNeeded(item) = &activity {
-                        let before = lock(&self.sessions).insert(item.id, session.clone());
+                        let before = lock(&self.rooms).insert(item.id, room.clone());
                         // Told again after the connection was lost.
                         if before.is_some() {
                             return;
                         }
                     }
-                    self.look_at(&session);
+                    self.look_at(&room);
                     self.notifier.set_cursor(Settings::load().cursor);
                     // It falls back by itself; what is left is for `murmur doctor`.
                     let _ = self.notifier.notify(&activity);
@@ -96,18 +96,18 @@ impl Screen {
         }
     }
 
-    /// Names and settings differ between sessions.
-    fn look_at(&mut self, session: &str) {
-        if let Some(status) = self.statuses.get(session) {
+    /// Names and settings differ between rooms.
+    fn look_at(&mut self, room: &str) {
+        if let Some(status) = self.statuses.get(room) {
             self.notifier.set_status(status);
         }
     }
 
-    /// Takes back the questions of a session that are not open any more.
-    fn withdraw(&mut self, session: &str, open: &HashSet<EntryId>) {
+    /// Takes back the questions of a room that are not open any more.
+    fn withdraw(&mut self, room: &str, open: &HashSet<EntryId>) {
         let mut answered = Vec::new();
-        lock(&self.sessions).retain(|id, asked_in| {
-            let is_open = asked_in != session || open.contains(id);
+        lock(&self.rooms).retain(|id, asked_in| {
+            let is_open = asked_in != room || open.contains(id);
             if !is_open {
                 answered.push(*id);
             }
@@ -137,23 +137,23 @@ fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
 }
 
 /// Carries out the answer given in a notification.
-async fn decide(Decision { subject, allow }: Decision, sessions: Sessions) {
-    let (session, request) = match subject {
+async fn decide(Decision { subject, allow }: Decision, rooms: Rooms) {
+    let (room, request) = match subject {
         Subject::Message(message) => {
-            let session = lock(&sessions).get(&message).cloned();
+            let room = lock(&rooms).get(&message).cloned();
             let request = Request::Decide {
                 message,
                 allow,
                 note: String::new(),
             };
-            (session.unwrap_or_default(), request)
+            (room.unwrap_or_default(), request)
         }
         Subject::Paste if allow => (String::new(), Request::ContinuePaste),
         Subject::Paste => (String::new(), Request::ForgetPaste),
         // It has no buttons.
         Subject::Dialog(_) => return,
     };
-    let answer = async { connect(&session).await?.request(&request).await };
+    let answer = async { connect(&room).await?.request(&request).await };
     if let Err::<_, ClientError>(error) = answer.await {
         // With a PIN the notification cannot allow anything, and says so.
         tokio::task::spawn_blocking(move || show_problem(error.failure()));

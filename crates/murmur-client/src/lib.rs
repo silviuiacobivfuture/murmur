@@ -7,7 +7,7 @@ mod lines;
 mod owner;
 mod socket;
 
-use murmur_proto::{Asked, Reply, Request};
+use murmur_proto::{Asked, Codes, Reply, Request};
 
 pub use error::ClientError;
 pub use lines::Lines;
@@ -40,9 +40,14 @@ impl Client {
         Ok(reply)
     }
 
-    /// Waits for the next reply after `Request::Subscribe`.
+    /// Waits for the next reply after `Request::Subscribe`. The daemon may be
+    /// older than this program and use the old error codes.
     pub async fn next(&mut self) -> Result<Reply, ClientError> {
-        match self.lines.read().await? {
+        let mut reply: Option<Reply> = self.lines.read().await?;
+        if let Some(reply) = &mut reply {
+            reply.use_codes(Codes::New);
+        }
+        match reply {
             Some(Reply::Failed(failure)) => Err(ClientError::Refused(failure)),
             Some(reply) => Ok(reply),
             None => Err(ClientError::Disconnected),

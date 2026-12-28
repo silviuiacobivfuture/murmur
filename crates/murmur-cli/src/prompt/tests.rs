@@ -127,7 +127,7 @@ const WIDE: (usize, usize) = (80, 24);
 
 fn offers() -> Vec<Offer> {
     vec![
-        Offer::new("Look again", "Your session is on another machine."),
+        Offer::new("Look again", "Your room is on another machine."),
         Offer::new("Join by address", "You know it."),
         Offer::new("Create", ""),
     ]

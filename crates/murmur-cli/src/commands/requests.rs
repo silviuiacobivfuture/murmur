@@ -1,4 +1,5 @@
-//! `murmur requests`: requests to move the main machine or a session's home.
+//! `murmur requests`: requests to move the main machine, or where new
+//! leads start.
 //! Asking is not accepting, since agents can ask as well. What is accepted here
 //! counts for this machine only, and the daemon decides whether that is enough.
 
@@ -21,19 +22,19 @@ const LIST: &str = "murmur requests";
 pub const CARE: &str = "An agent could have asked for this as well. Accept it only if you want it \
                         yourself.";
 
-/// A request, and the session it belongs to if that is not the one shown.
+/// A request, and the room it belongs to if that is not the one shown.
 pub struct Open {
     /// Its ID and name.
-    session: Option<(String, Label)>,
+    room: Option<(String, Label)>,
     pub request: RoleRequest,
 }
 
 impl Open {
     pub fn is_here(&self) -> bool {
-        self.session.is_none()
+        self.room.is_none()
     }
 
-    /// This machine's name in that session, as far as it is known.
+    /// This machine's name in that room, as far as it is known.
     pub fn own<'a>(&self, status: &'a Status) -> Option<&'a Label> {
         this_machine(status).filter(|_| self.is_here())
     }
@@ -59,18 +60,18 @@ impl Can {
     }
 }
 
-/// Those of the session shown, and of all others if none was named.
+/// Those of the room shown, and of all others if none was named.
 pub async fn all(
     daemon: &mut Daemon,
     env: &mut Env,
     status: &Status,
 ) -> Result<Vec<Open>, CliError> {
     let here = status.role_requests.iter().map(|request| Open {
-        session: None,
+        room: None,
         request: request.clone(),
     });
     let mut all: Vec<_> = here.collect();
-    if env.session.is_some() || status.sessions.len() < 2 {
+    if env.room.is_some() || status.rooms.len() < 2 {
         return Ok(all);
     }
     let Reply::Inbox { items, .. } = daemon.request(env, &Request::Inbox).await? else {
@@ -81,7 +82,7 @@ pub async fn all(
             && !all.iter().any(|open| open.request.id == request.id)
         {
             all.push(Open {
-                session: Some((item.session, item.session_name)),
+                room: Some((item.room, item.room_name)),
                 request,
             });
         }
@@ -108,10 +109,10 @@ pub async fn run(env: &mut Env, command: Option<Requests>) -> Outcome {
             });
         }
     };
-    let Open { session, request } = open.swap_remove(place);
-    if let Some((session, _)) = session {
+    let Open { room, request } = open.swap_remove(place);
+    if let Some((room, _)) = room {
         // This machine can have another name there, and the PIN is that one's.
-        env.session = Some(session);
+        env.room = Some(room);
         daemon = Daemon::connect(env).await?;
         status = daemon.status().await?;
     }
@@ -199,19 +200,16 @@ pub fn accepted(request: &RoleRequest, own: Option<&Label>) -> String {
 fn see(role: Role) -> &'static str {
     match role {
         Role::Main => "murmur main",
-        Role::Home => "murmur session home",
+        Role::Lead => "murmur lead",
     }
 }
 
 pub fn title(request: &RoleRequest) -> String {
-    let role = match request.role {
-        Role::Main => "The role of the main machine",
-        Role::Home => "The home of this session",
-    };
-    format!(
-        "{role} is to move from {} to {}",
-        request.holder, request.to
-    )
+    let RoleRequest { holder, to, .. } = request;
+    match request.role {
+        Role::Main => format!("The role of the main machine is to move from {holder} to {to}"),
+        Role::Lead => format!("New leads are to start on {to}, and not on {holder} any more"),
+    }
 }
 
 /// What moves, and what happens then.
@@ -219,12 +217,12 @@ fn moves(request: &RoleRequest) -> String {
     let RoleRequest { holder, to, .. } = request;
     let moves = match request.role {
         Role::Main => format!(
-            "{to} then serves the page for all of your sessions, and {holder} does not. The page \
-             stops for a moment, and your paired phones are taken along. Agents, sessions and \
+            "{to} then serves the page for all of your rooms, and {holder} does not. The page \
+             stops for a moment, and your paired phones are taken along. Agents, rooms and \
              messages stay where they are."
         ),
-        Role::Home => format!(
-            "A new orchestrator of this session then starts on {to} if you name no other machine. \
+        Role::Lead => format!(
+            "A new lead of this room then starts on {to} if you name no other machine. \
              The one that leads now stays where it runs, and so does everything else."
         ),
     };
@@ -273,7 +271,7 @@ pub fn what_next(request: &RoleRequest, own: Option<&Label>) -> String {
 }
 
 /// All about one request, since the answer depends on it.
-pub fn card(look: &Look, request: &RoleRequest, session: Option<&Label>) -> String {
+pub fn card(look: &Look, request: &RoleRequest, room: Option<&Label>) -> String {
     let RoleRequest { holder, to, .. } = request;
     let end = request.at.saturating_add(ROLE_REQUEST_MILLIS);
     let left = match end.saturating_sub(look.now).div_ceil(60_000) {
@@ -287,14 +285,14 @@ pub fn card(look: &Look, request: &RoleRequest, session: Option<&Label>) -> Stri
         };
         format!("  {name}, which {about}: {}\n", look.paint(tone, word))
     };
-    let session = session.map_or(String::new(), |name| format!(", in your session {name}"));
+    let room = room.map_or(String::new(), |name| format!(", in your room {name}"));
     let title = look.paint(Tone::Move, &format!("? {}", title(request)));
     let mut text = format!(
         "{title}  {}\n",
         look.paint(Tone::Strong, &short(request.id))
     );
     text += &format!(
-        "  Asked for on {} at {}{session}, {left}\n",
+        "  Asked for on {} at {}{room}, {left}\n",
         request.from,
         look.time(request.at)
     );
@@ -305,10 +303,10 @@ pub fn card(look: &Look, request: &RoleRequest, session: Option<&Label>) -> Stri
 
 fn list(env: &mut Env, status: &Status, open: &[Open]) -> Outcome {
     if env.json {
-        let shown = status.session.as_ref();
+        let shown = status.room.as_ref();
         let one = |open: &Open| {
-            let session = open.session.as_ref().map(|(_, name)| name).or(shown);
-            serde_json::json!({ "session": session, "request": open.request })
+            let room = open.room.as_ref().map(|(_, name)| name).or(shown);
+            serde_json::json!({ "session": room, "request": open.request })
         };
         let all: Vec<_> = open.iter().map(one).collect();
         env.print_json(&serde_json::json!({ "requests": all }))?;
@@ -316,16 +314,17 @@ fn list(env: &mut Env, status: &Status, open: &[Open]) -> Outcome {
     }
     if open.is_empty() {
         env.print(
-            "No role is waiting to move. `murmur main` and `murmur session home` ask for that.",
+            "No role is waiting to move. `murmur main <machine>` and `murmur lead --on <machine>` ask \
+             for that.",
         )?;
         return Ok(exit::OK);
     }
     let look = env.look();
     let blocks = open.iter().map(|open| {
-        let session = open.session.as_ref().map(|(_, name)| name);
+        let room = open.room.as_ref().map(|(_, name)| name);
         let next = what_next(&open.request, open.own(status));
         let next = indent(&next, 2, look.width);
-        format!("{}\n{next}", card(&look, &open.request, session))
+        format!("{}\n{next}", card(&look, &open.request, room))
     });
     let blocks: Vec<_> = blocks.collect();
     let hint = format!(

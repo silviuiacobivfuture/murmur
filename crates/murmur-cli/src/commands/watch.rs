@@ -29,8 +29,8 @@ pub async fn run(env: &mut Env) -> Outcome {
 /// must not be cancelled in the middle of a line.
 pub async fn subscribe(env: &Env) -> Result<mpsc::Receiver<News>, CliError> {
     let mut client = Client::connect(&env.socket).await?;
-    if let Some(session) = env.session.clone() {
-        client.request(&Request::Select { session }).await?;
+    if let Some(room) = env.room.clone() {
+        client.request(&Request::Select { room }).await?;
     }
     let (sender, receiver) = mpsc::channel(BUFFER);
     tokio::spawn(async move {
@@ -60,7 +60,7 @@ async fn lines(env: &mut Env, daemon: &mut Daemon) -> Outcome {
         let items = daemon.history(None, RECENT).await?;
         let names = Names::new(&daemon.status().await?, &items);
         seen.history(&env.look(), &names, &items);
-        env.note("Following the session. Press Ctrl+C to stop.");
+        env.note("Following the room. Press Ctrl+C to stop.");
     }
     while let Some(event) = news.recv().await {
         let event = event?;

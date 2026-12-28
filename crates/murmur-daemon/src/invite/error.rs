@@ -52,25 +52,25 @@ impl InvitationError {
             Self::OwnMachine => (
                 "invite.own_machine",
                 "your own machines need no invitation",
-                "whoever owns the session has its password",
+                "whoever owns the room has its password",
                 "run `murmur join` on the other machine, or name the Human to invite",
             ),
             Self::NameNeeded => (
                 "invite.name_needed",
                 "the other Human would not know who you are",
-                "you have no name in this session yet",
+                "you have no name in this room yet",
                 "run `murmur invite <their name> --as <your name>`",
             ),
             Self::PasswordNeeded => (
                 "invite.password_needed",
-                "inviting another Human needs the session password",
+                "inviting another Human needs the room password",
                 "an agent must not be able to do it",
                 "run `murmur invite` in a terminal",
             ),
             Self::PinNeeded => (
                 "invite.pin_needed",
                 "adding a machine needs a PIN here",
-                "you have no session password, so nothing else shows that it is you",
+                "you have no room password, so nothing else shows that it is you",
                 "run `murmur pin set`, then try again",
             ),
         }

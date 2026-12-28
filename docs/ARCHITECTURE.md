@@ -5,10 +5,10 @@ agents and the people running them, over any Tailscale or Headscale tailnet.
 
 ## Model
 
-    session 1--* machine 1--* agent
+    room 1--* machine 1--* agent
 
-- **Session**: a trust domain. Identified by a random ID; the name is a label.
-- **Human**: the one person who owns a session with all its machines, and decides
+- **Room**: a trust domain. Identified by a random ID; the name is a label.
+- **Human**: the one person who owns a room with all its machines, and decides
   everything in it. There is no account: whoever can use one of the machines as its
   owner is the Human, and a PIN protects the important actions. Agents see
   `sender="human"`. Machines before 0.1.4 say `user` for the same.
@@ -34,7 +34,7 @@ One binary, `murmur`:
 - `murmur daemon`: owns all state, network connections and policy decisions.
 - `murmur desktop`: shows notifications and the cursor badge. It is separate
   because a background service may have no display. It runs once per desktop
-  session, started by i3 or by the daemon.
+  room, started by i3 or by the daemon.
 - Everything else (CLI, `murmur mcp`, hooks, UI) is a thin client of the daemon
   over a local socket (Unix socket, or named pipe on Windows). Only the current
   OS user can open the Unix socket. Programs there also refuse a socket or
@@ -58,7 +58,7 @@ No client reads the store or opens a peer connection itself.
 - History and blobs are encrypted at rest. Keys live in an owner-only file
   in the data folder. They are not in the OS keyring, so startup never waits
   for one to be unlocked.
-- Before joining, a machine reveals its session name and ID only to nodes owned
+- Before joining, a machine reveals its room name and ID only to nodes owned
   by the same tailnet user. Other machines, such as tagged ones, join with
   `murmur join --through <address>`, and learn the name only after proving the
   password.
@@ -66,14 +66,14 @@ No client reads the store or opens a peer connection itself.
   tool, changing policies, writing as the Human, removing machines, changing the
   password, pairing phones, and looking at the work of an agent. It also stands
   before asking to move a role, accepting or withdrawing that, the order of those
-  who stand in, and starting an orchestrator, waiting for one or allowing the start.
+  who stand in, and starting a lead, waiting for one or allowing the start.
   Denying and refusing need none. It applies on every machine and unlocks one connection at a
   time; a new PIN locks them all again. `murmur pin reset` replaces a forgotten
-  one, with the session password. It stops agents that use murmur's commands from
+  one, with the room password. It stops agents that use murmur's commands from
   acting as the Human, but a program can still pose as an agent of its own machine,
   because hooks cannot know the PIN. Nor can it stop a program running as the same
   user from reading murmur's files or controlling the screen.
-- The first PIN needs the session password, since whoever chooses it can act as the
+- The first PIN needs the room password, since whoever chooses it can act as the
   Human from then on. The daemon checks it against the verifier that it has anyway.
   Without a PIN, somebody who forgot the password can still replace it, for machines
   that join. The machine where that happened does not accept the new one for a PIN;
@@ -99,11 +99,11 @@ Resolved per agent, then per machine, then the built-in default.
 
 Policy controls delivery only. It never changes the receiving Claude instance's
 own permission mode. The receiving machine is the authority for an approval, and
-the first answer wins. Every control works from every machine in the session:
+the first answer wins. Every control works from every machine in the room:
 policies, approvals, teams, renaming and removal. Changes to another machine
 travel through the signed log, and wait if it is offline. Hop and rate limits apply under every policy.
 
-Messages written by the Human, on any machine in the session, skip `ask`: the
+Messages written by the Human, on any machine in the room, skip `ask`: the
 person who would approve them wrote them. `inbox` and `block` still apply.
 
 What the agent says at the end of a turn that such a message started is recorded
@@ -130,7 +130,7 @@ The Human decides with the reason in view, from any machine and interface.
   of the Human that allows it and that the sending machine was given it. Block and
   Inbox still apply, and so does the limit on long exchanges. The Human's next
   message begins a new task.
-- **Orchestrator.** One agent leads the work: the first that joins, until the Human
+- **Lead.** One agent leads the work: the first that joins, until the Human
   chooses another. The latest choice wins everywhere. It gives no extra rights.
 
 ## Roles
@@ -139,13 +139,13 @@ Some things can be done by only one machine or agent at a time.
 
 | Concept | What it is | Who changes it | Where it is kept |
 |---|---|---|---|
-| Human | name, machines, a PIN in each session | themselves; the owner can remove guests | log; the PIN goes only between their own machines |
-| Machine | a key for each session, name, version | its Human; the owner can remove it | log; its present state in `Facts` |
+| Human | name, machines, a PIN in each room | themselves; the owner can remove guests | log; the PIN goes only between their own machines |
+| Machine | a key for each room, name, version | its Human; the owner can remove it | log; its present state in `Facts` |
 | Main machine | the only one that serves the page, and who stands in for it | its Human | `Event::Main` |
-| Session | ID, name, owner, net, password | owner | log, `session.json` |
-| Session's home | the usual place for a new orchestrator; one of the owner's machines, not always the main one | owner | `Event::SessionHome` |
+| Room | ID, name, owner, net, password | owner | log, `session.json` |
+| Where new leads start | one of the owner's machines, not always the main one | owner | `Event::LeadPlace` |
 | Agent | name, folder, policy, state | its Human | its machine; live list to the others |
-| Orchestrator | the one agent that leads a session | owner | `Event::Orchestrator` |
+| Lead | the one agent that leads a room | owner | `Event::Lead` |
 | Team | members | owner; guests for their own agents | log |
 | Phone | ID, name, a cookie for each machine | its Human | ID and removal in the log; the hash of a cookie only on the machine that gave it |
 | Guest | another Human | themselves | their machines have a role only among their own |
@@ -170,7 +170,7 @@ they can serve are considered, so one with murmur 0.2.1 is never main.
 | Returning | asks for the role | it stayed for 5 minutes | the request, once |
 
 A machine that served the page before keeps a **signpost** at its address. It
-shows no session, only where the page is now, and lets paired phones through.
+shows no room, only where the page is now, and lets paired phones through.
 
 - **Each works it out alone** (`main_role/rule.rs`), from its connections and from
   what the others say: whether they can serve, whether they do, and for which
@@ -178,22 +178,22 @@ shows no session, only where the page is now, and lets paired phones through.
   stays where it was until the new machine has it.
 - **A machine that left** is still named by the last choice. So whoever reads
   `main_choice` also checks that it is a member.
-- **The page's session** is the one where the choice was made. Its PIN protects the
+- **The page's room** is the one where the choice was made. Its PIN protects the
   page. If there are several, own ones come first, then the lowest ID. The machine
-  notes which one it is (`web/room.rs`). Once that one has a PIN, no other session
+  notes which one it is (`web/room.rs`). Once that one has a PIN, no other room
   gets the page before it was turned off with this PIN and then turned on in the
-  other one. A session with a PIN that was never noted gets it only if none was. Two
-  machines can therefore have pages in different sessions, each with its own PIN.
-- **When the page is on.** The machine that creates a session becomes the main one
-  and serves the page at once. Not if it is in another session, which the page
+  other one. A room with a PIN that was never noted gets it only if none was. Two
+  machines can therefore have pages in different rooms, each with its own PIN.
+- **When the page is on.** The machine that creates a room becomes the main one
+  and serves the page at once. Not if it is in another room, which the page
   would show as well without its PIN. An update turns no page on: without a choice,
   only a machine where it was on before serves it. `murmur web enable` makes a
   choice: the main machine if there is one, else the machine where it was run.
 - **Off stays off.** `murmur web disable` is noted on each of the Human's machines
-  (`page_off.json`), also for sessions that they create later.
+  (`page_off.json`), also for rooms that they create later.
 - **After an update**, a machine that has the page on goes on at once. After 2
   minutes it notes itself as the main one. If several have it on, that is the one
-  with phones, then the one with more sessions. The others become signposts. One
+  with phones, then the one with more rooms. The others become signposts. One
   that was off at that time cannot be asked, and becomes a signpost later. While
   a connected machine is too old to say whether it has a page, nobody notes
   anything, and every page stays.
@@ -204,15 +204,15 @@ shows no session, only where the page is now, and lets paired phones through.
   comes first. If somebody stands in, it becomes a signpost. Its restart within 2
   minutes changes nothing.
 
-**A session's home** is only a place, so nothing has to be given back. While it is
-away, the main machine stands in if it is the owner's and in the session, else the
-owner's next one. If it leaves, the founder is home again, or the owner's machine
-with the lowest key.
+**Where new leads start** is only a place, so nothing has to be given back. While that
+machine is away, the main machine stands in if it is the owner's and in the room, else
+the owner's next one. If it leaves, the place is the founder again, or the owner's
+machine with the lowest key.
 
-**Orchestrator.** The first agent of a session becomes it, once. After that only
-the Human chooses. If it is gone, no other agent follows, and none gets its name.
+**Lead.** The first agent of a room becomes it, once. After that only the Human
+chooses. If it is gone, no other agent follows, and none gets its name.
 
-| Orchestrator | Becomes | When |
+| Lead | Becomes | When |
 |---|---|---|
 | Here | Away | it ended, was removed, or its machine is away for 2 minutes |
 | Away | Here | it is back. The question disappears |
@@ -231,12 +231,12 @@ choice it replaces, and never a command or text. The machine that gets it checks
 everything itself, and shows why it refuses:
 
 - It was allowed to start a Claude, which the Human does there, once. That is for the
-  whole machine, so each of its sessions that has a PIN has to agree within 10 minutes.
+  whole machine, so each of its rooms that has a PIN has to agree within 10 minutes.
   One of them is enough to take it back.
-- The session has a PIN. Without one, any program could allow what the new one
+- The room has a PIN. Without one, any program could allow what the new one
   asks for. If the PIN is removed later, nothing can be allowed any more.
 - Nobody else was chosen meanwhile, and the order is less than 10 minutes old.
-- The folder is one where an agent of this session worked, or murmur's own. Claude
+- The folder is one where an agent of this room worked, or murmur's own. Claude
   Code must trust it, which only the Human can tell it, in a terminal.
 
 It then runs `claude --bg` in a systemd scope of its own, or the Claude would end
@@ -250,7 +250,7 @@ The handover comes from the log of that machine and marks what agents wrote. It 
 made before the new one is chosen, as it tells what the old one was doing. Claude Code
 moves text of a hook with more than 10,000 characters to a file, so it has at most
 7,000 bytes. The old
-conversation stays where it was. The old orchestrator is told in the Human's name
+conversation stays where it was. The old lead is told in the Human's name
 that it does not lead any more, once it is there again.
 
 **What it may do.** It runs in Claude Code's normal mode, never with permissions
@@ -270,7 +270,7 @@ until the Human restarts it.
 So far this works only on Linux with systemd. Elsewhere murmur refuses, since it is
 not proven that such a Claude outlives the daemon and finds its login.
 
-A master orchestrator, which leads the orchestrators of all sessions, comes later.
+A master lead, which leads the leads of all rooms, comes later.
 It will run only on the main machine, and pause when that is unclear.
 
 ## When machines come and go
@@ -283,14 +283,14 @@ It will run only on the main machine, and pause when that is unclear.
 | Two choices during a split | The latest counts, unless a holder that was there all the time did not accept it (see Takeovers) |
 | Clocks are wrong | No waiting time compares the clocks of two machines. A choice is signed later than the one it replaces |
 | The main machine leaves | The next one in the order serves, and murmur asks for a new choice |
-| The last machine | is main and home |
-| The main machine is not in a session | Its page cannot show that one. Machines that are in it say so |
+| The last machine | is main, and new leads start there |
+| The main machine is not in a room | Its page cannot show that one. Machines that are in it say so |
 
 `Timing` holds all waiting times, so that tests can shorten them.
 
 ## Takeovers
 
-The main machine and a session's home move only if the Human accepts it by hand,
+The main machine, and where new leads start, move only if the Human accepts it by hand,
 whatever the receive policy says. Agents could ask as well, so **asking never
 counts as accepting**, also not when the holder gives a role away.
 
@@ -314,9 +314,9 @@ counts as accepting**, also not when the holder gives a role away.
   machine and for its own side. For an answer from the page, the holder checks
   that the machine that signed it serves the page. To move the main machine, that
   is the holder itself. If the main machine is back while another one stands in
-  and should stay, it is that one, so that a phone is enough here too. To move the
-  home, it is the holder or the main machine that the Human chose. While another one
-  stands in for that, the holder of the home has to accept as well, since any machine
+  and should stay, it is that one, so that a phone is enough here too. To move where
+  new leads start, it is the holder or the main machine that the Human chose. While
+  another one stands in for that, the holder has to accept as well, since any machine
   could say that it stands in.
 - **A no is final.** It also counts if the same side accepted before.
 - **When it is over.** Whatever ends a request wins over a late answer, and it
@@ -400,7 +400,7 @@ address of every machine that may stand in, to put on the home screen as well.
 
 ## Dialogs
 
-What Claude Code itself asks: questions with choices, and for an orchestrator that
+What Claude Code itself asks: questions with choices, and for a lead that
 murmur started, whether it may use a tool. Both are an `Ask` in the same
 mechanism.
 
@@ -416,7 +416,7 @@ mechanism.
   used, its author must still be one of the Human's machines. The same goes for messages
   that wait for approval.
 - **Limit.** A machine of the Human with a changed murmur can allow a permission without
-  the PIN as long as it is in the session, since only its own murmur asks for that.
+  the PIN as long as it is in the room, since only its own murmur asks for that.
 - It is closed as cancelled when the hook goes away: the turn, the Claude or its
   terminal ended. After a restart of the daemon, a hook has a minute to come back
   with its key.
@@ -436,13 +436,13 @@ mechanism.
 
 ## Inbox
 
-`Request::Inbox` lists what waits in **all** sessions of a machine, and every item
-names its session, so it can be answered without changing to that one.
+`Request::Inbox` lists what waits in **all** rooms of a machine, and every item
+names its room, so it can be answered without changing to that one.
 
 - What blocks an agent comes first, then answers that were not read. The list has
   at most 200 items or 8 MiB, and says if there are more.
-- **PIN.** It shows no more of a session than its status and history, which need no
-  PIN. An answer goes to that session, and needs the PIN of that one.
+- **PIN.** It shows no more of a room than its status and history, which need no
+  PIN. An answer goes to that room, and needs the PIN of that one.
 - **Answers.** Only the newest one of each agent waits, and reading it covers the
   earlier ones, so an agent that answers hundreds of times is one item. After 30
   days it does not wait any more. Answers to another Human are not listed.
@@ -463,7 +463,7 @@ into an error, an event or a log.
 - **Asking.** Protocol 4 lets a machine ask another for it, on a stream like those
   for files (`PeerAsk`). The question names an agent and never a path.
 - **Who.** Only the Human's own machines get an answer, for enabled agents, and
-  only if the session has a PIN. To all others the agent does not exist. This is
+  only if the room has a PIN. To all others the agent does not exist. This is
   checked before every reading, also while somebody waits.
 - **Which file.** Hooks tell where the transcript of their instance is. Each time
   it is opened, links are resolved first, and the result must be named after the
@@ -526,7 +526,7 @@ into an error, an event or a log.
 
 ## Startup and persistence
 
-- The password is entered once per machine, when creating or joining a session.
+- The password is entered once per machine, when creating or joining a room.
   It is not stored. The machine key is, so restarts, reboots and upgrades never
   prompt for it.
 - Autostart is on by default and set with `murmur service enable|disable`:
@@ -575,8 +575,8 @@ Every error has the same form in the CLI, MCP, UI and `--json`:
 
 - Codes are stable and documented. `murmur explain <code>` gives the full text.
 - `murmur fix` runs the repairs of `murmur doctor`, continues with setup if there is no
-  session, and lists what is left by computer. If this machine is alone, it looks for
-  other sessions, since two can be created by mistake.
+  room, and lists what is left by computer. If this machine is alone, it looks for
+  other rooms, since two can be created by mistake.
 - `murmur doctor` checks every layer (tailnet, firewall, daemon, keys, peers,
   hooks, hotkeys) and prints one fix per problem. It changes nothing unless
   run with `--fix`, which asks before each change.
@@ -630,7 +630,7 @@ Every machine cleans up by itself, at start and every hour, oldest first.
   most 1 GiB of history. `murmur storage keep` changes the counts. Open messages
   and everything from the last 8 days stay, so machines that were away miss nothing.
 - A deleted entry keeps its signed header of about 200 bytes, because the logs must
-  stay gapless. Entries that shape the session, such as names and teams, stay whole.
+  stay gapless. Entries that shape the room, such as names and teams, stay whole.
 - Received files use at most 10 GiB. A deleted one is fetched again on request, if
   another machine still has it. Partial downloads end after 7 days without progress.
 - When the disk runs low, files go first and then history. When it is almost full,
@@ -639,9 +639,9 @@ Every machine cleans up by itself, at start and every hour, oldest first.
 
 ## Clipboard
 
-The clipboard belongs to the Human, not to a session. A copy is recorded as a clip in
-as few sessions as reach all of their machines, and a paste takes the newest clip of any
-session. Clips are never sent to machines of other Humans, and agents have no tool for
+The clipboard belongs to the Human, not to a room. A copy is recorded as a clip in
+as few rooms as reach all of their machines, and a paste takes the newest clip of any
+room. Clips are never sent to machines of other Humans, and agents have no tool for
 them.
 
 - A folder travels as one tar archive, so it resumes and is checked like any file. While
@@ -665,9 +665,9 @@ in the browser.
   in the other as well.
 - Answers are compressed. A browser keeps the page's own files, so that they open while
   the machine is off. Each answer names the version of the page (`x-murmur-page`), and
-  an old page loads itself again. What belongs to the session is never kept. After a
+  an old page loads itself again. What belongs to the room is never kept. After a
   change the page loads the 20 newest entries, and more only if there is a gap.
-- On from the start in a new session, else `murmur web enable` or `murmur ui` turns
+- On from the start in a new room, else `murmur web enable` or `murmur ui` turns
   it on, once for all machines. The main machine starts it by itself. It listens only on
   the tailnet address. A click on a notification never turns it on.
 - Being on the tailnet grants nothing. Each device is paired once with a single-use
@@ -680,13 +680,13 @@ in the browser.
   other address last reached the page. `murmur web` combines that with what
   Tailscale says about the user's phones: none seen, offline, or online but never
   here. The window and the page show the last visit and point to that command.
-- Not offered: creating, joining or leaving a session, its password, and resetting
-  the PIN. They decide who belongs to the session.
+- Not offered: creating, joining or leaving a room, its password, and resetting
+  the PIN. They decide who belongs to the room.
 - If a PIN is set, the page asks for it before it removes machines or people, invites
   somebody, changes a name of the Human or the nets, pairs or removes devices, turns
   itself off or changes storage limits. The same goes for allowing a tool
-  (`/api/dialog`), the work of an agent (`/api/work`, `/api/block`), starting an
-  orchestrator or allowing that, and roles: asking to move one, accepting,
+  (`/api/dialog`), the work of an agent (`/api/work`, `/api/block`), starting a
+  lead or allowing that, and roles: asking to move one, accepting,
   withdrawing, and the order. Denying a tool and refusing a role need none.
   Everything else is what a paired device is for.
 
@@ -712,27 +712,27 @@ A *net* is one Tailscale or Headscale network that the Human has registered.
 
 - **Identity.** A net is the address of its control server plus the tailnet's name, both
   as the local Tailscale client reports them. Its label is only for people.
-- **One list for the session.** Every machine knows the trusted nets and which machines
-  may work on each. The list travels in the session's signed log and is encrypted on
+- **One list for the room.** Every machine knows the trusted nets and which machines
+  may work on each. The list travels in the room's signed log and is encrypted on
   disk like all of it. murmur finds the networks this machine's Tailscale client is
   logged in to and suggests them, but trusts none by itself: adding one needs the
   password.
 - **One net is active at a time** on a machine, since the client has one active profile.
   Logins and keys stay with Tailscale; murmur only remembers which profile is which net.
-- **A session belongs to one net,** chosen when it is created. The Human can move the
-  whole session to another trusted net. The other machines then say that it moved and
+- **A room belongs to one net,** chosen when it is created. The Human can move the
+  whole room to another trusted net. The other machines then say that it moved and
   how to follow; murmur never switches a machine's network without being told there. One
   that was off during the move is told with `murmur net move` and the password, or hears
   of it when it switches to the new net: a machine on any trusted net may dial, but only
-  one on the session's net answers.
-  Sessions from before this have no net and work as before until one is chosen.
+  one on the room's net answers.
+  Rooms from before this have no net and work as before until one is chosen.
 - **A machine works only on nets it is registered for.** Joining registers it for the
-  session's net. A machine that was taken off a net stays off when the session moves there.
+  room's net. A machine that was taken off a net stays off when the room moves there.
   Machines keep no connection to one that is not registered.
-- **On another net** the daemon does not answer machines of the session. It says
-  which net the session needs, which one is active, and how to switch.
+- **On another net** the daemon does not answer machines of the room. It says
+  which net the room needs, which one is active, and how to switch.
 - **Password.** Registering, changing, removing and switching nets, and other settings of
-  this kind, ask for the session password every time, in the window, the page and the
+  this kind, ask for the room password every time, in the window, the page and the
   terminal. There is no unlocking for a while, unlike with the PIN. The daemon checks it
   against the OPAQUE verifier, with the same limits on wrong attempts as for joining.
   Inside Claude Code nobody can type it: what is typed there stays in the conversation.
@@ -743,34 +743,52 @@ A *net* is one Tailscale or Headscale network that the Human has registered.
 - **Switching** cuts everything that uses the tailnet, such as remote desktops, SSH and
   the page on the phone. murmur says so first.
 
-## Several sessions and other Humans
+## Names from before 0.4.0
 
-    human 1--* session (owns)      human *--* session (invited)
-    machine *--* session           agent *--1 session
+A room was called a session, and the lead an orchestrator. Older programs, machines and
+pages go on working, so the old names stay wherever a program reads them:
 
-- **Several sessions on one machine.** Each has its own machine key, database, files,
+- **JSON** of events, requests, replies and `Facts` keeps its names, with
+  `#[serde(rename)]` at the new Rust names. `--json` has both until 1.0.
+- **Error codes** are new (`room.none`). A client says with `reads` whether it knows them,
+  and else gets the old ones (`murmur-proto/src/codes.rs`), as do other machines and the
+  page. `net.js` turns names and codes into the new ones where the page reads them.
+- **Files and the network** change nothing: `session.json`, `sessions/<id>`, the names in
+  the pairing and in TLS. The window and the page keep their files' names too, so going
+  back to an older version loses nothing.
+- **Commands** `session`, `session home` and `agents orchestrator`, the option `--session`
+  and `/api/orchestrator` are hidden and stay.
+
+The tests `frozen*`, `old_*` and `words` guard both sides.
+
+## Several rooms and other Humans
+
+    human 1--* room (owns)      human *--* room (invited)
+    machine *--* room        agent *--1 room
+
+- **Several rooms on one machine.** Each has its own machine key, database, files,
   PIN and connections, so nothing can pass from one to the other by accident. They share
   the daemon, its UDP port and its local socket. The first one stays in the data folder
-  itself; others are in `sessions/<id>`. The TLS server name says which session a
+  itself; others are in `sessions/<id>`. The TLS server name says which room a
   connection is for. A machine that names none gets the first, as older versions do.
-- **Local clients** choose a session for their connection. Without a choice it is the
-  default one. What a Claude instance asks goes to the session its agent is in.
-- **An agent is in one session.** Adding it to another one is refused until the Human
+- **Local clients** choose a room for their connection. Without a choice it is the
+  default one. What a Claude instance asks goes to the room its agent is in.
+- **An agent is in one room.** Adding it to another one is refused until the Human
   moves it, which ends its membership and open messages in the old one.
-- **Humans in a session.** The one who created it owns it. Machines that join with the
+- **Humans in a room.** The one who created it owns it. Machines that join with the
   password belong to the owner. An invitation names another Human; machines that join
   with it belong to them. Whoever admits a machine signs whose it is, before admitting it.
   A machine that uses an invitation says so itself first, in its very first entry. If it
-  is then admitted as somebody else's, it is not in the session at all, so an owner cannot
+  is then admitted as somebody else's, it is not in the room at all, so an owner cannot
   take over a machine they invited.
 - **Invitations.** A code that works once and ends after a day. It takes the place of the
   password in the same exchange, so it never crosses the network. An invited Human never
-  learns the session's password, and can add further machines of their own. Such a code
+  learns the room's password, and can add further machines of their own. Such a code
   makes a machine theirs, so it says so, and is refused until the Human confirms it.
 - **Each Human decides about their own.** Approvals, policies, restarts, updates, renaming
   and removal count only if a machine of the same Human signed them. The receiving
   machine checks this; the screens only follow. The owner can also remove any machine from
-  the session, and alone changes its password, its nets and its orchestrator. A message
+  the room, and alone changes its password, its nets and its lead. A message
   from a Human skips approval only for their own agents. For all others it is a message
   like any other, and so is a task that lets agents work together. A task reaches the
   agents of another Human only if one of its own Human's hands it to them.
@@ -780,13 +798,13 @@ A *net* is one Tailscale or Headscale network that the Human has registered.
   owner put one from that machine into it.
 - **Files** go to another Human only with a message to them. Naming a hash is not enough,
   since that would tell whether this machine has a file.
-- **PIN.** Each Human has their own in each session. Its hash, and the password's verifier,
+- **PIN.** Each Human has their own in each room. Its hash, and the password's verifier,
   are sent only to machines of the same Human. The page cannot set the first PIN in
-  somebody else's session, nor accept an invitation without the PIN of the session that
+  somebody else's room, nor accept an invitation without the PIN of the room that
   keeps the page. A lost phone could otherwise bring machines in. An invited Human has
   no password for their first PIN. It needs none while they have one machine there, and
   is refused while they have several.
-- **What others see.** Members, teams, the orchestrator, and names and activity of agents.
+- **What others see.** Members, teams, the lead, and names and activity of agents.
   A message, its reason and its progress go only to the Humans whose machines send or
   receive it. Clips, questions and answers stay with their Human, as do folders and titles
   of agents. In place of anything else a machine is told only that an entry exists,
@@ -796,7 +814,7 @@ A *net* is one Tailscale or Headscale network that the Human has registered.
   machines of one Human, never asks, and never reaches another Human. What agents send,
   files included, goes through the receive policy of the agent that gets it.
 - **Versions.** Older ones do not know whose machine is whose. An invitation needs every
-  machine of the session to be new enough, and afterwards older ones are turned away.
+  machine of the room to be new enough, and afterwards older ones are turned away.
 
 ## Cursor badge
 
@@ -833,7 +851,7 @@ Each machine has its own setting, under Settings or with
 
 - Views: overview (machines and their agents), conversations, clipboard history,
   transfers, approvals and settings.
-- The Human can write directly to any agent in the session. The sender is recorded as
+- The Human can write directly to any agent in the room. The sender is recorded as
   the Human on that machine, never as an agent.
 - Every action shows its result: queued, received, awaiting approval, delivered,
   rejected or expired. Nothing fails silently.

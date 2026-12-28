@@ -1,4 +1,4 @@
-//! Machines, agents and messages as they look in a real session.
+//! Machines, agents and messages as they look in a real room.
 
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -144,7 +144,7 @@ pub fn empty() -> State {
     State {
         status: Status {
             version: "0.1.0".into(),
-            session: Some("home".parse().unwrap()),
+            room: Some("home".parse().unwrap()),
             machines: vec![machine(DESK, "desk", true, vec![])],
             teams: vec![],
             approvals: vec![],
@@ -154,13 +154,13 @@ pub fn empty() -> State {
             devices: vec![],
             pin_set: false,
             problems: vec![],
-            orchestrator: None,
+            lead: None,
             questions: vec![],
             popups: Default::default(),
             fast_sending: false,
             net: None,
             visits: Vec::new(),
-            sessions: Vec::new(),
+            rooms: Vec::new(),
             humans: vec![],
             invitations: vec![],
             paste: None,
@@ -192,7 +192,7 @@ fn agents() -> Vec<MachineInfo> {
                     "API refactor",
                     Working,
                     (Policy::Ask, Default),
-                    "Splitting the session handler into smaller modules",
+                    "Splitting the room handler into smaller modules",
                     12,
                 ),
                 agent(
@@ -252,7 +252,7 @@ fn agents() -> Vec<MachineInfo> {
     ]
 }
 
-/// A session in the middle of a working day.
+/// A room in the middle of a working day.
 pub fn busy() -> State {
     let mut state = empty();
     state.status.machines = agents();
@@ -275,17 +275,14 @@ pub fn busy() -> State {
             on: "laptop",
             to: "api-refactor@desk",
             team: None,
-            text: "The settings page needs one more field in GET /v1/session: `expires_at`, as Unix \
+            text: "The settings page needs one more field in GET /v1/room: `expires_at`, as Unix \
                milliseconds.\n\nCould you add it next to `created_at`? I attached the failing \
                test and a screenshot of what the page shows without it.",
             state: Delivery::AwaitingApproval,
         },
     );
     if let Event::Message(message) = &mut first.event {
-        message.attachments = vec![
-            file("session.test.ts", 4_310),
-            file("settings.png", 184_000),
-        ];
+        message.attachments = vec![file("login.test.ts", 4_310), file("settings.png", 184_000)];
     }
     let mut second = letter(
         902,
@@ -349,7 +346,7 @@ pub fn storage() -> murmur_proto::Storage {
 
 pub const PASSWORD: &str = "correct horse battery";
 
-/// The session is on `home`, where this machine is not.
+/// The room is on `home`, where this machine is not.
 pub fn nets() -> murmur_proto::Nets {
     let net = |name: &str, machines: &[&str]| murmur_proto::NetInfo {
         name: name.parse().unwrap(),
@@ -361,7 +358,7 @@ pub fn nets() -> murmur_proto::Nets {
     };
     let trusted = vec![net("home", &["desk"]), net("work", &["desk"])];
     murmur_proto::Nets {
-        session: Some("home".parse().unwrap()),
+        room: Some("home".parse().unwrap()),
         active: Some(trusted[1].id.clone()),
         found: Vec::new(),
         trusted,

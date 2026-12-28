@@ -5,7 +5,7 @@ const PASSWORD: &str = "correct horse battery";
 
 fn context() -> Context {
     Context {
-        session: [1; 16],
+        room: [1; 16],
         joiner: MachineId([2; 32]),
         responder: MachineId([3; 32]),
         channel: [4; 32],

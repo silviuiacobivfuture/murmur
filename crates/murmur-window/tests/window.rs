@@ -107,7 +107,7 @@ fn the_window_connects_by_itself_once_the_daemon_runs() {
 }
 
 #[test]
-fn a_change_in_the_session_appears_by_itself() {
+fn a_change_in_the_room_appears_by_itself() {
     let mut stage = busy();
     stage.ctrl(Key::Num2);
     stage.daemon.as_ref().unwrap().change(|state| {

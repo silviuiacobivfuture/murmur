@@ -189,15 +189,10 @@ impl View<'_> {
 
 /// How good a place a machine is for the page, of those where it was on before
 /// there was a main one. The highest wins: first of all where a phone is paired
-/// and where the most sessions can be seen, so that no phone loses anything.
-pub(super) fn rank(
-    phones: usize,
-    sessions: usize,
-    is_founder: bool,
-    machine: MachineId,
-) -> impl Ord {
+/// and where the most rooms can be seen, so that no phone loses anything.
+pub(super) fn rank(phones: usize, rooms: usize, is_founder: bool, machine: MachineId) -> impl Ord {
     let key = std::cmp::Reverse(machine);
-    (phones > 0, sessions, phones, is_founder, key)
+    (phones > 0, rooms, phones, is_founder, key)
 }
 
 #[cfg(test)]

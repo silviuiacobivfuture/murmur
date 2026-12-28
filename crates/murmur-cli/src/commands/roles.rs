@@ -1,4 +1,4 @@
-//! `murmur main` and `murmur session home`: who has these roles, and asking to
+//! `murmur main`, and where new leads start: who has these roles, and asking to
 //! move them.
 
 use murmur_core::Label;
@@ -6,8 +6,8 @@ use murmur_proto::{Holder, Request, Role, Status};
 use serde_json::json;
 
 use super::{
-    NO_SESSION, Outcome, finish,
-    overview::holding,
+    NO_ROOM, Outcome, finish,
+    overview::{holding, who_leads},
     requests::{self, Open, what_next},
     welcome::foreign_owner,
 };
@@ -28,15 +28,8 @@ pub async fn main(env: &mut Env, args: Main) -> Outcome {
     }
 }
 
-pub async fn home(env: &mut Env, machine: Option<String>) -> Outcome {
-    match machine {
-        Some(machine) => ask(env, Role::Home, &machine).await,
-        None => show(env, Role::Home).await,
-    }
-}
-
 /// The request for a role that is open, wherever it is. The main machine is the
-/// same in all sessions, so its request can be in another one.
+/// same in all rooms, so its request can be in another one.
 async fn open(
     env: &mut Env,
     daemon: &mut Daemon,
@@ -44,17 +37,17 @@ async fn open(
     role: Role,
 ) -> Result<Option<Open>, CliError> {
     let named = match role {
-        Role::Main => env.session.take(),
-        Role::Home => None,
+        Role::Main => env.room.take(),
+        Role::Lead => None,
     };
     let all = requests::all(daemon, env, status).await;
-    env.session = env.session.take().or(named);
+    env.room = env.room.take().or(named);
     let is_here = |open: &Open| role == Role::Main || open.is_here();
     let mut all = all?.into_iter();
     Ok(all.find(|open| open.request.role == role && is_here(open)))
 }
 
-async fn ask(env: &mut Env, role: Role, machine: &str) -> Outcome {
+pub async fn ask(env: &mut Env, role: Role, machine: &str) -> Outcome {
     let to: Label = machine.parse()?;
     let mut daemon = Daemon::connect(env).await?;
     let request = Request::AskRole {
@@ -63,17 +56,15 @@ async fn ask(env: &mut Env, role: Role, machine: &str) -> Outcome {
     };
     let reply = daemon.perform(env, &request).await?;
     let what = match role {
-        Role::Main => "the main machine",
-        Role::Home => "the home of this session",
+        Role::Main => format!("Asked to make {to} the main machine"),
+        Role::Lead => format!("Asked that new leads start on {to}"),
     };
     let status = daemon.status().await?;
     let next = match open(env, &mut daemon, &status, role).await? {
         Some(open) => what_next(&open.request, open.own(&status)),
         None => "`murmur requests` shows where to accept it.".into(),
     };
-    let done = format!(
-        "Asked to make {to} {what}. Nothing moves until you accept that, within 10 minutes. {next}"
-    );
+    let done = format!("{what}. Nothing moves until you accept that, within 10 minutes. {next}");
     finish(env, &reply, &done)
 }
 
@@ -84,8 +75,8 @@ async fn order(env: &mut Env, machines: &[String]) -> Outcome {
         let order = &status.roles.order;
         if env.json {
             env.print_json(&json!({ "order": order }))?;
-        } else if status.session.is_none() {
-            env.print(NO_SESSION)?;
+        } else if status.room.is_none() {
+            env.print(NO_ROOM)?;
         } else {
             let hint = "`murmur main order <machine> <machine>` changes it.";
             let text = format!("{}\n{}", follows(&status, order), env.look().hint(hint));
@@ -126,7 +117,7 @@ fn follows(status: &Status, order: &[Label]) -> String {
     }
 }
 
-async fn show(env: &mut Env, role: Role) -> Outcome {
+pub async fn show(env: &mut Env, role: Role) -> Outcome {
     let mut daemon = Daemon::connect(env).await?;
     let status = daemon.status().await?;
     let open = open(env, &mut daemon, &status, role).await?;
@@ -138,12 +129,16 @@ async fn show(env: &mut Env, role: Role) -> Outcome {
             Role::Main => json!({
                 "main": roles.main, "page": page, "order": roles.order, "request": request,
             }),
-            Role::Home => json!({ "home": roles.home, "request": request }),
+            // `home` is what it was called before 0.4.0.
+            Role::Lead => json!({
+                "lead": status.lead, "starts_on": roles.lead_on, "home": roles.lead_on,
+                "request": request,
+            }),
         })?;
         return Ok(exit::OK);
     }
-    if status.session.is_none() {
-        env.print(NO_SESSION)?;
+    if status.room.is_none() {
+        env.print(NO_ROOM)?;
         return Ok(exit::OK);
     }
     let mut text = match role {
@@ -159,15 +154,19 @@ async fn show(env: &mut Env, role: Role) -> Outcome {
             );
             text
         }
-        Role::Home => match foreign_owner(&status) {
+        Role::Lead => match foreign_owner(&status) {
             Some(owner) => {
-                let text = format!(
-                    "This session belongs to {owner}, who alone decides where its home is."
-                );
+                let text =
+                    format!("This room belongs to {owner}, who alone decides who leads there.");
                 env.print(&text)?;
                 return Ok(exit::OK);
             }
-            None => holder(&look, &status, "Home", roles.home.as_ref()),
+            None => {
+                let words = who_leads(&status).map(|(tone, text)| look.paint(tone, &text));
+                let title = look.paint(Tone::Quiet, &format!("{:<14}", "Lead"));
+                let place = holder(&look, &status, "New leads on", roles.lead_on.as_ref());
+                format!("{title}{}\n{place}", words.concat())
+            }
         },
     };
     text += "\n";
@@ -178,12 +177,12 @@ async fn show(env: &mut Env, role: Role) -> Outcome {
             format!("{title}\n{next}\n")
         }
         (None, Role::Main) => look.hint(
-            "It serves the page for all of your sessions. `murmur main <machine>` asks to move \
+            "It serves the page for all of your rooms. `murmur main <machine>` asks to move \
              it, `murmur main order` shows who takes over, and `murmur docs main` explains it.",
         ),
-        (None, Role::Home) => look.hint(
-            "A new orchestrator starts there if you name no other machine. It need not be the \
-             main machine. `murmur session home <machine>` asks to move it.",
+        (None, Role::Lead) => look.hint(
+            "`murmur lead <agent@machine>` chooses another one, `murmur lead --start` starts a new \
+             one, and `murmur lead --on <machine>` asks that new ones start there.",
         ),
     };
     env.print(&text)?;

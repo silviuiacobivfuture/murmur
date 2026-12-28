@@ -17,7 +17,7 @@ use super::{
     around::{Around, Reach, Track},
     claim::{Claim, DEBT},
     is_page_on, keep,
-    picture::{Picture, home_of},
+    picture::{Picture, place_of},
     rule::{Part, Seen, Under},
     setting,
 };
@@ -31,7 +31,7 @@ use crate::{
 
 #[derive(Default)]
 pub(super) struct Mind {
-    /// The session all this is about.
+    /// The room all this is about.
     room: Weak<Room>,
     /// Since when this machine runs without a longer break.
     up: Option<Instant>,
@@ -46,7 +46,7 @@ pub(super) struct Mind {
     /// replaced it.
     met: Option<Instant>,
     tracks: BTreeMap<MachineId, Track>,
-    /// Homes of all sessions that are away, and since when.
+    /// Places of all rooms that are away, and since when.
     homes_away: BTreeMap<([u8; 16], MachineId), Instant>,
     pub(super) choice: Option<(EntryId, MainChoice)>,
     /// Whether the Human accepted the present one.
@@ -72,7 +72,7 @@ pub(super) struct Mind {
 }
 
 impl Mind {
-    /// Begins again if another session keeps the page now.
+    /// Begins again if another room keeps the page now.
     pub(super) fn enter(
         &mut self,
         house: &House,
@@ -87,7 +87,7 @@ impl Mind {
         let was_here = setting(hub, WAS_HERE)?.unwrap_or(false);
         let first = &house.first().hub;
         let wanted = is_page_on(first);
-        // An older version turned it off. Leaving the session deletes that.
+        // An older version turned it off. Leaving the room deletes that.
         if first.profile.load(PAGE)? == Some(false)
             && first.profile.load::<bool>(PAGE_OFF)?.is_none()
         {
@@ -317,29 +317,29 @@ impl Mind {
         Ok(())
     }
 
-    /// The home of each session that belongs to the Human, by its ID.
-    pub(super) fn homes(
+    /// Where new leads start in each room of the Human, by its ID.
+    pub(super) fn places(
         &mut self,
         house: &House,
         picture: &Picture,
         now: Instant,
     ) -> BTreeMap<[u8; 16], Holder> {
-        let mut homes = BTreeMap::new();
+        let mut places = BTreeMap::new();
         let mut away = BTreeMap::new();
         for room in house.rooms() {
-            let Some((session, home, is_here)) = home_of(&room.hub) else {
+            let Some((id, place, is_here)) = place_of(&room.hub) else {
                 continue;
             };
-            let key = (session, home.id);
+            let key = (id, place.id);
             let since = self.homes_away.get(&key).copied().unwrap_or(now);
             if !is_here {
                 away.insert(key, since);
             }
             let is_replaced = !is_here && now.duration_since(since) >= house.timing.missing;
-            homes.insert(session, home.holder(is_here, is_replaced, picture));
+            places.insert(id, place.holder(is_here, is_replaced, picture));
         }
         self.homes_away = away;
-        homes
+        places
     }
 }
 

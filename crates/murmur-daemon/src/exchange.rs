@@ -11,8 +11,8 @@ use murmur_core::{Entry, MachineId, VersionVector};
 use murmur_net::{NetError, Peer};
 use murmur_pair::Verifier;
 use murmur_proto::{
-    Activity, AgentInfo, Direction, Event, FACTS_PROTOCOL, Facts, Moving, PeerMessage, Transfer,
-    WireEntry, decode,
+    Activity, AgentInfo, Codes, Direction, Event, FACTS_PROTOCOL, Facts, Moving, PeerMessage,
+    Transfer, WireEntry, decode,
 };
 use quinn::{RecvStream, SendStream};
 use tokio::time::{sleep_until, timeout};
@@ -99,7 +99,10 @@ pub(crate) async fn send_changes(
             agents = Some(now.agents);
         }
         if protocol >= FACTS_PROTOCOL && facts.as_ref() != Some(&now.facts) {
-            let text = serde_json::to_string(&now.facts).map_err(|_| NetError::Incompatible)?;
+            // Machines of any version read these.
+            let mut told = now.facts.clone();
+            told.use_codes(Codes::Old);
+            let text = serde_json::to_string(&told).map_err(|_| NetError::Incompatible)?;
             say(&mut send, &PeerMessage::Facts(text)).await?;
             facts = Some(now.facts);
         }

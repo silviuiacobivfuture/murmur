@@ -56,7 +56,7 @@ impl<'a> Past<'a> {
         let mut open: Vec<_> = open
             .map(|(id, message, _)| (message.from != Sender::User, id))
             .collect();
-        // Somebody who floods the session must not hide what the Human wrote.
+        // Somebody who floods the room must not hide what the Human wrote.
         open.sort_unstable();
         open.truncate(OLDER);
         let older = engine.items(open.into_iter().map(|(_, id)| id).collect())?;
@@ -65,7 +65,7 @@ impl<'a> Past<'a> {
 
         let mut past = Self {
             engine,
-            lead: engine.lead(),
+            lead: engine.last_lead(),
             places: (0..).zip(&items).map(|(n, item)| (item.id, n)).collect(),
             items,
             wrote: BTreeMap::new(),
@@ -91,7 +91,7 @@ impl<'a> Past<'a> {
         let place = self.engine.own_name();
         let place = place.map_or(String::new(), |name| format!(" on {name}"));
         let mut out = format!(
-            "You take over as the orchestrator of this murmur session. murmur wrote this handover \
+            "You take over as the lead of this murmur room. murmur wrote this handover \
              from its log{place}. The log ends at {}.\n",
             utc(self.engine.time.present(0))
         );

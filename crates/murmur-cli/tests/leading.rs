@@ -1,4 +1,4 @@
-//! Choosing, starting and waiting for an orchestrator.
+//! Choosing, starting and waiting for a lead.
 #![cfg(unix)]
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
@@ -8,21 +8,21 @@ use common::*;
 use murmur_proto::{Facts, Failure, Holder, Holding, Leading, Request, RoleFacts};
 
 fn start(machine: &str, folder: Option<&str>) -> Request {
-    Request::StartOrchestrator {
+    Request::StartLead {
         machine: label(machine),
         folder: folder.map(Into::into),
     }
 }
 
 #[tokio::test]
-async fn an_orchestrator_starts_where_the_human_says_or_at_home() {
+async fn a_lead_starts_where_the_human_says_or_at_home() {
     let mut away = with_roles();
-    away.roles.home = Some(Holder {
+    away.roles.lead_on = Some(Holder {
         state: Holding::Replaced,
         standing_in: Some(label("laptop")),
         ..holder("desk")
     });
-    let base = ["agents", "orchestrator", "--start"];
+    let base = ["lead", "--start"];
     for (more, status, expected) in [
         (&[][..], with_roles(), start("desk", None)),
         (&[], away, start("laptop", None)),
@@ -43,7 +43,7 @@ async fn an_orchestrator_starts_where_the_human_says_or_at_home() {
     // One that works is not replaced by accident.
     let mut led = with_roles();
     led.roles.leading = Leading::Here;
-    led.orchestrator = Some("builder@desk".parse().unwrap());
+    led.lead = Some("builder@desk".parse().unwrap());
     let mut world = World::new();
     world.person(&["n"]);
     assert_ne!(world.run(&base, daemon(led.clone(), vec![])).await, 0);
@@ -74,15 +74,16 @@ async fn waiting_choosing_and_the_wrong_mix() {
         let code = world.run(line, daemon(state.clone(), vec![])).await;
         (code, world)
     };
-    let (code, world) = run(&["agents", "orchestrator", "--wait"]).await;
+    let (code, world) = run(&["lead", "--wait"]).await;
     assert_eq!(code, 0);
-    assert_eq!(world.changes(), [Request::WaitForOrchestrator]);
-    let (_, world) = run(&["agents", "orchestrator", "builder@desk"]).await;
-    assert_eq!(world.changes(), [Request::SetOrchestrator { agent }]);
+    assert_eq!(world.changes(), [Request::WaitForLead]);
+    let (_, world) = run(&["lead", "builder@desk"]).await;
+    assert_eq!(world.changes(), [Request::SetLead { agent }]);
     for wrong in [
-        &["agents", "orchestrator"][..],
-        &["agents", "orchestrator", "--wait", "--start"],
-        &["agents", "orchestrator", "--wait", "--folder", "/work"],
+        &["lead", "--wait", "--start"][..],
+        &["lead", "--wait", "--folder", "/work"],
+        &["lead", "--on", "laptop", "--start"],
+        &["lead", "--on", "laptop", "builder@desk"],
     ] {
         let (code, world) = run(wrong).await;
         assert_eq!((code, world.changes().len()), (2, 0), "{wrong:?}");

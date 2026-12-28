@@ -115,8 +115,8 @@ impl View {
     }
 
     fn list(&mut self, look: &Look, model: &Model, space: usize, lines: &mut Vec<String>) {
-        if model.status.session.is_none() {
-            lines.extend(look.hint(super::super::NO_SESSION).lines().map(Into::into));
+        if model.status.room.is_none() {
+            lines.extend(look.hint(super::super::NO_ROOM).lines().map(Into::into));
             return;
         }
         let rows = overview::rows(look, &model.status, true);

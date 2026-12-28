@@ -25,7 +25,7 @@ const SCRIPT: &str = concat!(
     include_str!("../page/look.js"),
     include_str!("../page/prefs.js"),
     include_str!("../page/people.js"),
-    include_str!("../page/sessions.js"),
+    include_str!("../page/rooms.js"),
     include_str!("../page/net.js"),
     include_str!("../page/passes.js"),
     include_str!("../page/model.js"),
@@ -64,7 +64,7 @@ const SCRIPT: &str = concat!(
     include_str!("../page/views/approvals.js"),
     include_str!("../page/views/dialogs.js"),
     include_str!("../page/views/takeovers.js"),
-    include_str!("../page/views/orchestrator.js"),
+    include_str!("../page/views/lead.js"),
     include_str!("../page/views/fleet.js"),
     include_str!("../page/views/settings.js"),
     include_str!("../page/views/humans.js"),
@@ -164,7 +164,7 @@ static INDEX: LazyLock<String> = LazyLock::new(|| {
 
 /// Browsers open the page from what they kept, without asking. So it opens while
 /// this machine is down, which is when the phone has to find another one. There
-/// is no other way without HTTPS. What it kept holds nothing of any session, and
+/// is no other way without HTTPS. What it kept holds nothing of any room, and
 /// an old version replaces itself (`checkVersion` in `net.js`).
 const KEPT: HeaderValue = HeaderValue::from_static("private, max-age=31536000");
 

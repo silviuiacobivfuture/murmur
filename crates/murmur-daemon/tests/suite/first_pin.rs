@@ -1,4 +1,4 @@
-//! Who chooses the first PIN of a session can then act as the Human on all of its
+//! Who chooses the first PIN of a room can then act as the Human on all of its
 //! machines. So a program that runs on one of them must not be able to.
 
 use murmur_proto::*;

@@ -1,4 +1,4 @@
-//! What is arranged: a workspace for each session, its tabs and their panes.
+//! What is arranged: a workspace for each room, its tabs and their panes.
 //! Closing any of it ends nothing.
 
 use std::collections::BTreeMap;
@@ -70,7 +70,7 @@ impl Tab {
     }
 }
 
-/// The arrangement of one session.
+/// The arrangement of one room.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Space {
     /// What the Human calls it here, or nothing.
@@ -99,7 +99,7 @@ pub struct Spaces {
     pub share: f32,
     pub marks: Marks,
     pub sort: Sort,
-    /// By session.
+    /// By room.
     pub all: BTreeMap<String, Space>,
     last: Id,
 }
@@ -132,11 +132,11 @@ impl Spaces {
         }
     }
 
-    /// Makes sure that a session has a tab, and returns its arrangement.
-    pub fn open(&mut self, session: &str) -> &mut Space {
-        let is_empty = self.all.get(session).is_none_or(|s| s.tabs.is_empty());
+    /// Makes sure that a room has a tab, and returns its arrangement.
+    pub fn open(&mut self, room: &str) -> &mut Space {
+        let is_empty = self.all.get(room).is_none_or(|s| s.tabs.is_empty());
         let tab = is_empty.then(|| Tab::new(self.pane(None)));
-        let space = self.all.entry(session.to_owned()).or_default();
+        let space = self.all.entry(room.to_owned()).or_default();
         if let Some(tab) = tab {
             space.tabs.push(tab);
             space.is_fresh = true;
@@ -146,9 +146,9 @@ impl Spaces {
     }
 
     /// Splits a pane, and returns the new one.
-    pub fn split(&mut self, session: &str, id: Id, cut: Cut) -> Id {
+    pub fn split(&mut self, room: &str, id: Id, cut: Cut) -> Id {
         let (split, fresh) = (self.next_id(), self.pane(None));
-        let space = self.open(session);
+        let space = self.open(room);
         let index = space.tab;
         if let Some(tab) = space.tabs.get_mut(index) {
             tab.root.split_at(id, cut, split, &fresh);

@@ -1,5 +1,5 @@
 //! The trusted nets, the machines that may work on each, and the one that the
-//! session belongs to.
+//! room belongs to.
 
 use std::collections::BTreeMap;
 
@@ -18,7 +18,7 @@ pub(crate) struct Nets {
     /// `None` once a net is no longer trusted.
     names: BTreeMap<NetId, (Moment, Option<Label>)>,
     allowed: BTreeMap<(NetId, MachineId), (Moment, bool)>,
-    session: Option<(Moment, NetId)>,
+    room: Option<(Moment, NetId)>,
 }
 
 fn replace<K: Ord, V>(map: &mut BTreeMap<K, (Moment, V)>, key: K, at: Moment, value: V) {
@@ -41,10 +41,10 @@ impl Nets {
             } if net.is_valid() => {
                 replace(&mut self.allowed, (net.clone(), *machine), at, *allowed);
             }
-            Event::SessionMoved { net }
-                if net.is_valid() && self.session.as_ref().is_none_or(|(old, _)| *old < at) =>
+            Event::RoomMoved { net }
+                if net.is_valid() && self.room.as_ref().is_none_or(|(old, _)| *old < at) =>
             {
-                self.session = Some((at, net.clone()));
+                self.room = Some((at, net.clone()));
             }
             _ => {}
         }
@@ -67,11 +67,11 @@ impl Nets {
         known.map(|(_, allowed)| *allowed)
     }
 
-    /// Nothing may be said yet about a machine on the session's net: it proved
+    /// Nothing may be said yet about a machine on the room's net: it proved
     /// the password to an older murmur, or that entry has not arrived.
     fn is_allowed(&self, net: &NetId, machine: MachineId) -> bool {
-        let is_session = self.session.as_ref().is_some_and(|(_, id)| id == net);
-        self.registered(net, machine).unwrap_or(is_session)
+        let is_room = self.room.as_ref().is_some_and(|(_, id)| id == net);
+        self.registered(net, machine).unwrap_or(is_room)
     }
 }
 
@@ -97,9 +97,9 @@ impl Engine {
         nets
     }
 
-    /// The net the session belongs to, unless it is from before there were any.
-    pub fn session_net(&self) -> Option<&NetId> {
-        self.nets.session.as_ref().map(|(_, net)| net)
+    /// The net the room belongs to, unless it is from before there were any.
+    pub fn room_net(&self) -> Option<&NetId> {
+        self.nets.room.as_ref().map(|(_, net)| net)
     }
 
     /// The name of a net, if it is trusted.
@@ -112,9 +112,9 @@ impl Engine {
         found.ok_or_else(|| EngineError::UnknownNet(name.clone()))
     }
 
-    /// Whether a machine is registered for the session's net.
+    /// Whether a machine is registered for the room's net.
     pub fn may_connect(&self, machine: MachineId) -> bool {
-        let net = self.session_net();
+        let net = self.room_net();
         net.is_none_or(|net| self.nets.is_allowed(net, machine))
     }
 
@@ -143,11 +143,11 @@ impl Engine {
         Ok(())
     }
 
-    /// No longer trusts a net. The session must not be on it.
+    /// No longer trusts a net. The room must not be on it.
     pub fn forget_net(&mut self, name: &Label, now: u64) -> Result<(), EngineError> {
         self.require_owner()?;
         let id = self.find_net(name)?;
-        if self.session_net() == Some(&id) {
+        if self.room_net() == Some(&id) {
             return Err(EngineError::NetInUse(name.clone()));
         }
         // Trusting it again later must not bring these back.
@@ -174,14 +174,14 @@ impl Engine {
         let id = self.find_net(name)?;
         let machine = self.require_machine(machine)?;
         // It could not take this back, since the others would not hear it.
-        if !allowed && machine == self.id() && self.session_net() == Some(&id) {
+        if !allowed && machine == self.id() && self.room_net() == Some(&id) {
             return Err(EngineError::NetInUse(name.clone()));
         }
         self.register(id, machine, allowed, now)
     }
 
-    /// Moves the session to a trusted net, and all of its machines with it.
-    pub fn move_session(&mut self, name: &Label, now: u64) -> Result<(), EngineError> {
+    /// Moves the room to a trusted net, and all of its machines with it.
+    pub fn move_room(&mut self, name: &Label, now: u64) -> Result<(), EngineError> {
         self.require_owner()?;
         let net = self.find_net(name)?;
         for (machine, _) in self.machines() {
@@ -191,9 +191,9 @@ impl Engine {
                 self.register(net.clone(), machine, true, now)?;
             }
         }
-        if self.session_net() != Some(&net) {
-            let replaced = self.nets.session.as_ref().map(|(at, _)| at.0);
-            self.record_over(replaced, Event::SessionMoved { net }, now)?;
+        if self.room_net() != Some(&net) {
+            let replaced = self.nets.room.as_ref().map(|(at, _)| at.0);
+            self.record_over(replaced, Event::RoomMoved { net }, now)?;
         }
         Ok(())
     }

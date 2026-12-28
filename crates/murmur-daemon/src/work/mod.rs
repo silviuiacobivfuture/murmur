@@ -167,7 +167,7 @@ async fn reply(hub: &Hub, agent: &Address, ask: PeerWork) -> Result<PeerWorkRepl
 }
 
 /// Answers another machine, whose question is `PeerWork` as JSON. Only for
-/// machines of this Human, and only if the session has a PIN.
+/// machines of this Human, and only if the room has a PIN.
 pub(crate) async fn answer(hub: &Hub, peer: &Peer, ask: &str) -> WorkAnswer {
     // Before anything else, so that nobody learns what a good question is.
     if let Err(refusal) = may_ask(hub, peer.id) {

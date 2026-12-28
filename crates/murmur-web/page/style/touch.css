@@ -29,10 +29,10 @@
   .views .row.selected::before { top: 0; bottom: auto; left: 28%; right: 28%; width: auto; height: 3px; }
   .views .count { top: 4px; right: auto; left: calc(50% + 5px); }
   .notice-row { min-height: 44px; }
-  /* Below the title is what it is about, with the session as a button. */
+  /* Below the title is what it is about, with the room as a button. */
   .head { gap: 4px; }
   .head > .lines { gap: 0; }
-  .session-name { display: inline-flex; align-items: center; gap: 4px; min-width: 0; min-height: 44px; margin: -13px 0; font-size: 12.5px; font-weight: 520; color: var(--soft); }
+  .room-name { display: inline-flex; align-items: center; gap: 4px; min-width: 0; min-height: 44px; margin: -13px 0; font-size: 12.5px; font-weight: 520; color: var(--soft); }
   .head > .lines > .line { gap: 6px; }
   /* It says what happened, over whatever is below, and goes away by itself. */
   #status {

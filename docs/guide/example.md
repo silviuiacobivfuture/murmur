@@ -17,7 +17,7 @@ is needed in both.
                        you
 ```
 
-## Let both sessions take part
+## Let both Claude sessions take part
 
 In Claude Code on desk type `/murmur api`, and on laptop `/murmur web`.
 
@@ -29,7 +29,7 @@ that, so it waits for you:
 ```
 $ murmur approvals
 13:50  web@laptop → api@desk  ? awaiting approval  3f9c2a-7
-  The login page needs one more field in GET /v1/session: expires_at, as Unix
+  The login page needs one more field in GET /v1/login: expires_at, as Unix
   milliseconds. Could you add it?
   + login-test.png  1.4 MB  8d01c44e
   why   The login test fails since the token format changed
@@ -50,7 +50,7 @@ When you write to an agent, it may involve the others without asking you about e
 message:
 
 ```
-murmur send api@desk "Add expires_at to the session. Agree on the format with web@laptop, then tell me when both sides work."
+murmur send api@desk "Add expires_at to the answer. Agree on the format with web@laptop, then tell me when both sides work."
 ```
 
 They sort it out between them, and `api` gives you one answer. Add `--ask-each` if

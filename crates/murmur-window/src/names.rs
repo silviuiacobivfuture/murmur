@@ -180,7 +180,7 @@ mod tests {
     fn status(agents: &[(&str, &str)]) -> Status {
         Status {
             version: String::new(),
-            session: None,
+            room: None,
             machines: vec![MachineInfo {
                 id: MachineId([1; 32]),
                 name: "desk".parse().unwrap(),
@@ -212,13 +212,13 @@ mod tests {
             devices: vec![],
             pin_set: false,
             problems: vec![],
-            orchestrator: None,
+            lead: None,
             questions: vec![],
             popups: Default::default(),
             fast_sending: false,
             net: None,
             visits: Vec::new(),
-            sessions: Vec::new(),
+            rooms: Vec::new(),
             humans: vec![],
             invitations: vec![],
             paste: None,

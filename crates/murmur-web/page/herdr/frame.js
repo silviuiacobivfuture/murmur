@@ -20,13 +20,13 @@ function sidebarView() {
 const placeRow = (key, isNow, kind, name, run, menu, ...kids) => h('div', { key, class: `hd-space ${isNow ? 'now' : ''}`, ...kind },
   rowButton(isNow, { 'aria-label': name }, run, ...kids), menuKeyFor(name, menu));
 
-function spaceRow(session, index) {
-  const { id, waiting } = session;
-  const name = spaceName(session);
-  const whose = markOf(session);
-  const about = whose || (session.machines ? onlineOf(session) : plural(machines().length, 'machine', 'machines'));
-  const current = stateOfSpace(session);
-  return placeRow(id, id === (ui.aim || spaceId()), { 'data-space': id }, `workspace ${index + 1}, ${name}, ${about}, ${current}`, () => goSpace(id), () => spaceMenu(session),
+function spaceRow(room, index) {
+  const { id, waiting } = room;
+  const name = spaceName(room);
+  const whose = markOf(room);
+  const about = whose || (room.machines ? onlineOf(room) : plural(machines().length, 'machine', 'machines'));
+  const current = stateOfSpace(room);
+  return placeRow(id, id === (ui.aim || spaceId()), { 'data-space': id }, `workspace ${index + 1}, ${name}, ${about}, ${current}`, () => goSpace(id), () => spaceMenu(room),
     dim(index + 1), bit('lines grow', bit('line', bit('cut name', name), mark(current), waiting > 0 && bit('blocked', waiting)), bit(`cut ${whose ? 'guest' : 'about'}`, about)));
 }
 
@@ -51,12 +51,12 @@ function agentsPart(css) {
 }
 
 function agentLine(one) {
-  const { session, who, title, state: current } = one;
-  const place = placeOfAgent(session, one.machine, one.name);
-  const about = [one.place, spaceName(allSpaces().find(({ id }) => id === session)), place && tabLabel(ui.spaces.get(session).tabs[place.index], place.index)].filter(Boolean).join(' · ');
+  const { room, who, title, state: current } = one;
+  const place = placeOfAgent(room, one.machine, one.name);
+  const about = [one.place, spaceName(allSpaces().find(({ id }) => id === room)), place && tabLabel(ui.spaces.get(room).tabs[place.index], place.index)].filter(Boolean).join(' · ');
   return rowButton(isInFocus(one), {
-    key: `${session} ${who}`, 'aria-label': `${title}, ${who}, ${current}, ${about}`, 'data-tip': `${title}\n${who}\n${oneLine(one.agent.activity, 200)}`,
-  }, () => showAgent(session, who), mark(current),
+    key: `${room} ${who}`, 'aria-label': `${title}, ${who}, ${current}, ${about}`, 'data-tip': `${title}\n${who}\n${oneLine(one.agent.activity, 200)}`,
+  }, () => showAgent(room, who), mark(current),
   bit('lines grow', bit('line', bit('cut name grow', title), stateWord(current)), bit(`cut ${one.human ? 'guest' : 'dim'}`, about)));
 }
 
@@ -78,13 +78,13 @@ function tabBar() {
 function phoneBar() {
   const agents = agentsOf(spaceId());
   const panes = panesNow();
-  const session = allSpaces().find(({ id }) => id === spaceId());
+  const room = allSpaces().find(({ id }) => id === spaceId());
   const count = (name) => agents.filter((one) => one.state === name).length;
   const about = ['blocked', 'done', 'working'].filter(count).map((name) => `${count(name)} ${name}`).join(' · ') || (agents.length ? 'all idle' : 'no agents');
   const step = (by, sign, name) => panes.length > 1 && wordKey(sign, () => cyclePane(by), name);
   const waiting = blocking().length;
   return h('header', { key: 'phone', class: 'hd-phone' },
-    bit('lines grow', bit('cut', mark(stateOfSpace(session)), ' ', h('b', null, spaceName(session)), dim(`  tab ${tabLabel(tabNow(), space().tab)} · ${panes.indexOf(paneNow()) + 1}/${panes.length}`)),
+    bit('lines grow', bit('cut', mark(stateOfSpace(room)), ' ', h('b', null, spaceName(room)), dim(`  tab ${tabLabel(tabNow(), space().tab)} · ${panes.indexOf(paneNow()) + 1}/${panes.length}`)),
       bit(`cut ${count('blocked') ? 'blocked' : 'dim'}`, about)),
     step(-1, '‹', 'Pane before'), step(1, '›', 'Next pane'),
     wordKey(waiting ? '● switch' : 'switch', toggleSidebar, `Switch workspace, tab or agent. ${waiting} waiting for you`, { class: waiting ? 'blocked' : '' }));

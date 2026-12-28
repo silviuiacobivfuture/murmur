@@ -27,9 +27,9 @@ pub async fn open(env: &mut Env, asked: bool) -> Outcome {
     let mut status = murmur_cli::status(env).await?;
     let Some(own) = status.machines.iter().find(|machine| machine.is_this) else {
         return Err(Failure {
-            code: "ui.no_session".into(),
+            code: "ui.no_room".into(),
             message: "there is nothing to show yet".into(),
-            why: "this machine is in no murmur session".into(),
+            why: "this machine is in no murmur room".into(),
             fix: "run `murmur setup` in a terminal".into(),
         });
     };

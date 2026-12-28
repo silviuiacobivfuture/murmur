@@ -1,4 +1,4 @@
-//! What happened in the session before now.
+//! What happened in the room before now.
 
 use murmur_proto::{Delivery, Direction, Event, Item, Moving, Transfer};
 

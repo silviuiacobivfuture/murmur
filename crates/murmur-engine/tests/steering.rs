@@ -285,9 +285,9 @@ fn an_answered_question_continues_the_task() {
 }
 
 #[test]
-fn there_is_one_orchestrator_and_any_machine_can_choose_it() {
+fn there_is_one_lead_and_any_machine_can_choose_it() {
     let (mut a, mut b) = pair();
-    let who = |engine: &Engine| engine.orchestrator().map(|address| address.to_string());
+    let who = |engine: &Engine| engine.lead().map(|address| address.to_string());
     // The first one became it without being asked for.
     sync(&mut a.engine, &mut b.engine);
     let agents = a.engine.agents();
@@ -299,16 +299,12 @@ fn there_is_one_orchestrator_and_any_machine_can_choose_it() {
     assert_eq!(who(&a.engine), who(&b.engine));
 
     for name in ["two@beta", "one@alpha"] {
-        b.engine
-            .set_orchestrator(&name.parse().unwrap(), 1_000)
-            .unwrap();
+        b.engine.set_lead(&name.parse().unwrap(), 1_000).unwrap();
         sync(&mut a.engine, &mut b.engine);
         assert_eq!(who(&a.engine).as_deref(), Some(name));
         assert_eq!(who(&b.engine).as_deref(), Some(name));
     }
-    let unknown = b
-        .engine
-        .set_orchestrator(&"x@alpha".parse().unwrap(), 1_000);
+    let unknown = b.engine.set_lead(&"x@alpha".parse().unwrap(), 1_000);
     assert!(matches!(unknown, Err(EngineError::UnknownAgent(_))));
 
     // It keeps the role under a new name, and gives it up when it leaves.
@@ -326,7 +322,7 @@ fn there_is_one_orchestrator_and_any_machine_can_choose_it() {
 
 /// Who leads is up to the Human, so nobody follows by being enabled next.
 #[test]
-fn when_the_orchestrator_is_gone_nobody_takes_its_place() {
+fn when_the_lead_is_gone_nobody_takes_its_place() {
     let enable = |engine: &mut Engine, session: &str, name: Option<&str>| {
         let name = name.map(|name| name.parse().unwrap());
         let folder = Path::new("/src/one");
@@ -334,7 +330,7 @@ fn when_the_orchestrator_is_gone_nobody_takes_its_place() {
     };
     let (mut a, mut b) = pair();
     sync(&mut a.engine, &mut b.engine);
-    assert_eq!(a.engine.orchestrator().unwrap().to_string(), "one@alpha");
+    assert_eq!(a.engine.lead().unwrap().to_string(), "one@alpha");
     a.engine.disable_agent("sa", 1_000).unwrap();
     enable(&mut a.engine, "sc", Some("three")).unwrap();
     enable(&mut b.engine, "sd", None).unwrap();
@@ -351,16 +347,16 @@ fn when_the_orchestrator_is_gone_nobody_takes_its_place() {
     let here = a.engine.agents();
     b.engine.set_remote_agents(a.engine.id(), here);
     for engine in [&a.engine, &b.engine] {
-        assert_eq!(engine.orchestrator(), None);
-        assert_eq!(engine.lead().unwrap().agent.as_str(), "one");
+        assert_eq!(engine.lead(), None);
+        assert_eq!(engine.last_lead().unwrap().agent.as_str(), "one");
     }
 
     // The same Claude is still the one that the Human chose.
     enable(&mut a.engine, "sa", Some("one")).unwrap();
-    assert_eq!(a.engine.orchestrator().unwrap().to_string(), "one@alpha");
+    assert_eq!(a.engine.lead().unwrap().to_string(), "one@alpha");
     a.engine.disable_agent("sa", 1_000).unwrap();
     let three = "three@alpha".parse().unwrap();
-    a.engine.set_orchestrator(&three, 1_000).unwrap();
+    a.engine.set_lead(&three, 1_000).unwrap();
     enable(&mut a.engine, "sf", Some("one")).unwrap();
-    assert_eq!(a.engine.orchestrator(), Some(three));
+    assert_eq!(a.engine.lead(), Some(three));
 }

@@ -1,5 +1,5 @@
 // The two layouts of the page: its own, and one that looks and works like herdr,
-// a program for many terminals. That one shows the same session. Its code is
+// a program for many terminals. That one shows the same room. Its code is
 // loaded when it is opened, and it has its own address.
 
 const HERDR = '/herdr';

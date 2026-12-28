@@ -1,11 +1,11 @@
 # Agents
 
-murmur calls you the *Human*: the one person who owns the session and its machines.
+murmur calls you the *Human*: the one person who owns the room and its machines.
 Agents see who wrote a message, the Human or another agent, and only the Human approves
 messages, changes policies and adds machines.
 
-An agent is a Claude Code session that takes part in murmur. A session never takes
-part by itself: you type `/murmur` in it first.
+An agent is a Claude Code session that takes part in murmur. A Claude session never
+takes part by itself: you type `/murmur` in it first.
 
 ## In Claude Code
 
@@ -28,17 +28,17 @@ shop. `murmur agents` lists them all:
 
 ```
 $ murmur agents
-AGENT   ADDRESS                  STATE      FOR  ACTIVITY        POLICY
-API     api@desk (orchestrator)  ● working  3m   Adding expire…  ask (default)
-Review  review@desk              ○ idle     3m   Reviewed 14 f…  auto
-Web     web@laptop               ● working  3m   Running the l…  ask (default)
+AGENT   ADDRESS          STATE      FOR  ACTIVITY        POLICY
+API     api@desk (lead)  ● working  3m   Adding expire…  ask (default)
+Review  review@desk      ○ idle     3m   Reviewed 14 f…  auto
+Web     web@laptop       ● working  3m   Running the l…  ask (default)
 ```
 
 Subagents that an agent started are listed with it while they run.
 
 ## What others see
 
-Other machines in the session see that an agent works, and what it reports itself. Your
+Other machines in the room see that an agent works, and what it reports itself. Your
 own machines also get its messages, and its answers to messages that you sent through
 murmur.
 
@@ -50,8 +50,8 @@ which results.
   only for agents that take part, and only while somebody looks.
 - **Where it stays:** on the machine where the agent runs. murmur makes no copy, and
   nothing of it gets into the history.
-- **Who can see it:** you. On another machine of yours only if the session has a PIN, and
-  after you typed it. Other people in the session never can, nor can their agents.
+- **Who can see it:** you. On another machine of yours only if the room has a PIN, and
+  after you typed it. Other people in the room never can, nor can their agents.
 - **Passwords and keys:** a result that looks like it holds one is hidden until you open it.
   murmur cannot recognise all of them, so take care when somebody looks over your shoulder.
 

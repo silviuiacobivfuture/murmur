@@ -1,12 +1,12 @@
-//! `murmur join`, `leave` and `session`, and the steps they share with setup.
+//! `murmur join`, `leave` and `room`, and the steps they share with setup.
 
 use std::net::SocketAddr;
 
 use murmur_client::ClientError;
 use murmur_core::Label;
-use murmur_proto::{Failure, FoundSession, Reply, Request, Secret};
+use murmur_proto::{Failure, FoundRoom, Reply, Request, Secret};
 
-use super::{NO_SESSION, Outcome, finish, welcome};
+use super::{NO_ROOM, Outcome, finish, welcome};
 use crate::{
     CliError, Env, args, daemon::Daemon, env::machine_name, prompt::Offer, talk::or_interrupted,
     text::clean,
@@ -14,7 +14,7 @@ use crate::{
 
 const TRIES: usize = 3;
 
-/// A session, with every machine it can be joined through.
+/// A room, with every machine it can be joined through.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Choice {
     pub name: String,
@@ -27,10 +27,10 @@ pub struct Choice {
 pub async fn join(env: &mut Env, args: args::Join) -> Outcome {
     let mut daemon = Daemon::connect(env).await?;
     let status = daemon.status().await?;
-    let is_another = status.session.is_some();
-    if let Some(name) = status.session {
+    let is_another = status.room.is_some();
+    if let Some(name) = status.room {
         env.note(&format!(
-            "This machine is in session {name}. It can be in several, and each agent works in \
+            "This machine is in room {name}. It can be in several, and each agent works in \
              one of them."
         ));
         if !args.another && !env.agree("Join another one?", false, "--another")? {
@@ -40,7 +40,7 @@ pub async fn join(env: &mut Env, args: args::Join) -> Outcome {
     let choice = find(
         env,
         &mut daemon,
-        args.session.as_deref(),
+        args.room.as_deref(),
         args.through.as_deref(),
     )
     .await?;
@@ -55,9 +55,9 @@ pub fn address(text: &str, port: u16) -> Option<SocketAddr> {
     text.parse().ok().or_else(without_port)
 }
 
-pub const SEARCHING: &str = "Looking for sessions on your other machines...";
+pub const SEARCHING: &str = "Looking for rooms on your other machines...";
 
-/// Finds the one session that was asked for.
+/// Finds the one room that was asked for.
 pub async fn find(
     env: &mut Env,
     daemon: &mut Daemon,
@@ -75,14 +75,14 @@ pub async fn find(
     let name = name.map(str::parse::<Label>).transpose()?;
     let through = through.map(str::parse::<Label>).transpose()?;
     env.busy(SEARCHING);
-    let own = daemon.status().await?.sessions;
+    let own = daemon.status().await?.rooms;
     // This machine is in some already, which other machines offer as well.
     let is_new = |choice: &Choice| {
         let id = choice.id.unwrap_or_default();
         let id: String = id.iter().map(|byte| format!("{byte:02x}")).collect();
-        own.iter().all(|session| session.id != id)
+        own.iter().all(|room| room.id != id)
     };
-    let choices: Vec<_> = group(search(env, daemon).await?.sessions, through.as_ref())
+    let choices: Vec<_> = group(search(env, daemon).await?.rooms, through.as_ref())
         .into_iter()
         .filter(is_new)
         .filter(|choice| {
@@ -92,24 +92,24 @@ pub async fn find(
         .collect();
     match (choices.as_slice(), name) {
         ([choice], _) => Ok(choice.clone()),
-        ([], Some(name)) => Err(CliError::UnknownSession {
+        ([], Some(name)) => Err(CliError::UnknownRoom {
             name: name.into(),
             why: seen(env).await,
         }),
-        ([], None) => Err(CliError::NoSessions(seen(env).await)),
+        ([], None) => Err(CliError::NoRooms(seen(env).await)),
         (many, _) if env.can_ask() => {
             let offers: Vec<_> = many.iter().map(|it| Offer::new(describe(it), "")).collect();
-            let index = env.choose("Which one?", &offers, "a session name")?;
+            let index = env.choose("Which one?", &offers, "a room name")?;
             Ok(many[index].clone())
         }
         (many, _) => {
             let names: Vec<_> = many.iter().map(describe).collect();
-            Err(CliError::AmbiguousSession(names.join(", ")))
+            Err(CliError::AmbiguousRoom(names.join(", ")))
         }
     }
 }
 
-/// Which of the Human's computers could have answered, but had no session.
+/// Which of the Human's computers could have answered, but had no room.
 pub async fn seen(env: &Env) -> String {
     let Ok(tailnet) = env.tailnet.status().await else {
         return "Tailscale does not say which computers there are".into();
@@ -130,7 +130,7 @@ pub async fn seen(env: &Env) -> String {
             };
             format!(
                 "murmur asked {names}{more}, but none offered it. It must be running there, in \
-                 a session, and reachable"
+                 a room, and reachable"
             )
         }
     }
@@ -138,21 +138,21 @@ pub async fn seen(env: &Env) -> String {
 
 /// What the other computers said.
 pub struct Search {
-    pub sessions: Vec<FoundSession>,
+    pub rooms: Vec<FoundRoom>,
     /// Those that did not answer.
     pub silent: Vec<SocketAddr>,
 }
 
 pub async fn search(env: &mut Env, daemon: &mut Daemon) -> Result<Search, CliError> {
-    match or_interrupted(daemon.request(env, &Request::FindSessions)).await? {
-        Reply::Sessions { sessions, silent } => Ok(Search { sessions, silent }),
+    match or_interrupted(daemon.request(env, &Request::FindRooms)).await? {
+        Reply::Rooms { rooms, silent } => Ok(Search { rooms, silent }),
         _ => Err(CliError::UnexpectedReply),
     }
 }
 
-/// Merges what several machines said about the same session. Sessions are the
+/// Merges what several machines said about the same room. Rooms are the
 /// same only if their IDs are, because anyone can reuse a name.
-pub fn group(found: Vec<FoundSession>, through: Option<&Label>) -> Vec<Choice> {
+pub fn group(found: Vec<FoundRoom>, through: Option<&Label>) -> Vec<Choice> {
     let mut groups: Vec<([u8; 16], Choice)> = Vec::new();
     for item in found {
         if through.is_some_and(|name| *name != item.machine) {
@@ -215,10 +215,10 @@ async fn suggestion(env: &Env, taken: &[Label]) -> Option<(Label, &'static str)>
     let free = (2..100)
         .filter_map(|number| format!("{base}-{number}").parse().ok())
         .find(|name| !taken.contains(name))?;
-    Some((free, "a name that is still free in this session"))
+    Some((free, "a name that is still free in this room"))
 }
 
-/// `taken` holds the names known to be in the session already.
+/// `taken` holds the names known to be in the room already.
 pub async fn choose_machine(
     env: &mut Env,
     given: Option<&str>,
@@ -259,7 +259,7 @@ pub async fn choose_machine(
         match taken.contains(&name) {
             true => Err(Failure {
                 code: "machine.name_taken".into(),
-                message: format!("another machine in this session is called {name}"),
+                message: format!("another machine in this room is called {name}"),
                 why: "murmur tells machines apart by their names".into(),
                 fix: "choose a different name".into(),
             }),
@@ -311,13 +311,13 @@ async fn join_any(
     (machine, password): (&Label, &Secret),
     another: bool,
 ) -> Result<(), CliError> {
-    let mut result = Err(CliError::NoSessions("no address is known for it".into()));
+    let mut result = Err(CliError::NoRooms("no address is known for it".into()));
     for &through in &choice.addresses {
         let request = Request::Join {
             through,
             machine: machine.clone(),
             password: password.clone(),
-            session: choice.id,
+            room: choice.id,
             another,
         };
         result = or_interrupted(daemon.perform(env, &request))
@@ -335,21 +335,21 @@ async fn join_any(
 pub async fn leave(env: &mut Env, yes: bool) -> Outcome {
     let mut daemon = Daemon::connect(env).await?;
     let status = daemon.status().await?;
-    let Some(session) = &status.session else {
-        return finish(env, &Reply::Done, NO_SESSION);
+    let Some(room) = &status.room else {
+        return finish(env, &Reply::Done, NO_ROOM);
     };
     if !yes {
         env.note(&format!(
-            "This deletes the history, files and keys of session {session} from this machine."
+            "This deletes the history, files and keys of room {room} from this machine."
         ));
-        if status.sessions.len() > 1 {
-            env.note("Your other sessions stay as they are.");
+        if status.rooms.len() > 1 {
+            env.note("Your other rooms stay as they are.");
         }
         if !status.machines.iter().any(|machine| !machine.is_this) {
-            env.note("No other machine is in it, so the session itself is lost too.");
+            env.note("No other machine is in it, so the room itself is lost too.");
         }
     }
-    env.confirm(&format!("Leave session {session}?"), yes)?;
+    env.confirm(&format!("Leave room {room}?"), yes)?;
     let reply = daemon.perform(env, &Request::Leave).await?;
-    finish(env, &reply, &format!("Left session {session}."))
+    finish(env, &reply, &format!("Left room {room}."))
 }

@@ -21,8 +21,8 @@ enum Purpose {
 
 pub struct PinPrompt {
     purpose: Purpose,
-    /// The ID of the session whose PIN it is, if that one is not shown.
-    session: Option<String>,
+    /// The ID of the room whose PIN it is, if that one is not shown.
+    room: Option<String>,
     /// The dialog that was open when the PIN was needed.
     under: Option<Box<Overlay>>,
     /// The dialog to open once the PIN was given.
@@ -30,7 +30,7 @@ pub struct PinPrompt {
     current: String,
     new: String,
     repeated: String,
-    /// The session password, for the first PIN.
+    /// The room password, for the first PIN.
     password: String,
     failure: Option<Failure>,
     waiting: bool,
@@ -38,33 +38,25 @@ pub struct PinPrompt {
 }
 
 /// Keeps an action until the PIN is given, and asks for it.
-pub fn hold(
-    overlay: &mut Option<Overlay>,
-    session: Option<String>,
-    action: Action,
-    request: Request,
-) {
-    if let Some(prompt) = of(overlay, session.as_deref())
+pub fn hold(overlay: &mut Option<Overlay>, room: Option<String>, action: Action, request: Request) {
+    if let Some(prompt) = of(overlay, room.as_deref())
         && let Purpose::Unlock(held) = &mut prompt.purpose
     {
         held.push((action, request));
         return;
     }
     let mut prompt = PinPrompt::new(Purpose::Unlock(vec![(action, request)]));
-    prompt.session = session;
+    prompt.room = room;
     prompt.under = overlay.take().map(Box::new);
     *overlay = Some(Overlay::Pin(prompt));
 }
 
-/// The open question for the PIN of a session. That of another one can be above
+/// The open question for the PIN of a room. That of another one can be above
 /// it.
-pub fn of<'a>(
-    overlay: &'a mut Option<Overlay>,
-    session: Option<&str>,
-) -> Option<&'a mut PinPrompt> {
+pub fn of<'a>(overlay: &'a mut Option<Overlay>, room: Option<&str>) -> Option<&'a mut PinPrompt> {
     let mut next = overlay.as_mut();
     while let Some(Overlay::Pin(prompt)) = next {
-        if prompt.session.as_deref() == session {
+        if prompt.room.as_deref() == room {
             return Some(prompt);
         }
         next = prompt.under.as_deref_mut();
@@ -73,17 +65,17 @@ pub fn of<'a>(
 }
 
 /// Takes that question away. What is above and below it stays.
-pub fn take(overlay: &mut Option<Overlay>, session: Option<&str>) -> Option<PinPrompt> {
+pub fn take(overlay: &mut Option<Overlay>, room: Option<&str>) -> Option<PinPrompt> {
     let Some(Overlay::Pin(mut prompt)) = overlay.take_if(|open| matches!(open, Overlay::Pin(_)))
     else {
         return None;
     };
     let mut under = prompt.under.take().map(|under| *under);
-    if prompt.session.as_deref() == session {
+    if prompt.room.as_deref() == room {
         *overlay = under;
         return Some(prompt);
     }
-    let found = take(&mut under, session);
+    let found = take(&mut under, room);
     prompt.under = under.map(Box::new);
     *overlay = Some(Overlay::Pin(prompt));
     found
@@ -104,7 +96,7 @@ impl PinPrompt {
     fn new(purpose: Purpose) -> Self {
         Self {
             purpose,
-            session: None,
+            room: None,
             under: None,
             then: None,
             current: String::new(),
@@ -153,7 +145,7 @@ impl PinPrompt {
         }
         if let Purpose::Unlock(held) = self.purpose {
             for (action, request) in held {
-                app.act_again(self.session.clone(), action, request);
+                app.act_again(self.room.clone(), action, request);
             }
         }
     }
@@ -164,12 +156,12 @@ impl PinPrompt {
         if let Purpose::Unlock(held) = self.purpose {
             for (action, _) in held {
                 app.refused(
-                    self.session.as_deref(),
+                    self.room.as_deref(),
                     &action,
                     Failure {
                         code: crate::control::LOCKED.into(),
                         message: "the PIN was not entered".into(),
-                        why: "this session asks for a PIN before you can act".into(),
+                        why: "this room asks for a PIN before you can act".into(),
                         fix: "try again and enter the PIN".into(),
                     },
                 );
@@ -186,18 +178,18 @@ impl PinPrompt {
             ),
             Purpose::Unlock(_) => (
                 "Enter your PIN",
-                "This session asks for it before you can act. What you asked for then happens.",
+                "This room asks for it before you can act. What you asked for then happens.",
                 "Continue",
             ),
             Purpose::Edit(PinChange::Set) => (
                 "Set a PIN",
-                "It applies to the whole session. The window never stores it, so keep it \
-                 somewhere safe. The session password shows that you set it and not a program.",
+                "It applies to the whole room. The window never stores it, so keep it \
+                 somewhere safe. The room password shows that you set it and not a program.",
                 "Set PIN",
             ),
             Purpose::Edit(PinChange::Change) => (
                 "Change the PIN",
-                "It applies to the whole session.",
+                "It applies to the whole room.",
                 "Change PIN",
             ),
             Purpose::Edit(PinChange::Remove) => (
@@ -206,11 +198,11 @@ impl PinPrompt {
                 "Remove PIN",
             ),
         };
-        // Each session has its own PIN, so it has to be clear which one is meant.
-        let other = self.session.as_deref();
+        // Each room has its own PIN, so it has to be clear which one is meant.
+        let other = self.room.as_deref();
         let title = other.map_or_else(
             || title.to_owned(),
-            |id| format!("Enter the PIN of {}", app.session_called(id)),
+            |id| format!("Enter the PIN of {}", app.room_called(id)),
         );
         if super::title(ui, &title) {
             return Next::Close;
@@ -224,10 +216,10 @@ impl PinPrompt {
             Purpose::Edit(PinChange::Change) => (true, true),
             Purpose::Edit(PinChange::Set) => (false, true),
         };
-        // Who was invited to this session has none.
-        let mut sessions = app.model.status.iter().flat_map(|status| &status.sessions);
+        // Who was invited to this room has none.
+        let mut rooms = app.model.status.iter().flat_map(|status| &status.rooms);
         let asks_password =
-            asks_new && !asks_current && !sessions.any(|one| one.is_shown && !one.is_own);
+            asks_new && !asks_current && !rooms.any(|one| one.is_shown && !one.is_own);
         for (shown, name, hint, value) in [
             (
                 asks_current,
@@ -238,7 +230,7 @@ impl PinPrompt {
             (
                 asks_password,
                 "password",
-                "Session password",
+                "Room password",
                 &mut self.password,
             ),
             (asks_new, "new", "New PIN", &mut self.new),
@@ -255,7 +247,7 @@ impl PinPrompt {
         let missing = if self.waiting {
             Some("Checking the PIN")
         } else if asks_password && self.password.is_empty() {
-            Some("Enter the session password first")
+            Some("Enter the room password first")
         } else if (asks_current && self.current.is_empty()) || (asks_new && self.new.is_empty()) {
             Some("Enter the PIN first")
         } else if asks_new && self.new != self.repeated {
@@ -302,14 +294,14 @@ impl PinPrompt {
                 (Action::SetPin(change), request)
             }
         };
-        self.waiting = app.act_for(self.session.clone(), action, request);
+        self.waiting = app.act_for(self.room.clone(), action, request);
     }
 }
 
 /// Text fields remember earlier text for undo, which must not include a PIN
 /// or a password.
 pub fn forget(ctx: &eframe::egui::Context) {
-    for name in ["current", "new", "repeated", "password", "session", "code"] {
+    for name in ["current", "new", "repeated", "password", "room", "code"] {
         let id = Id::unique(("field", ("pin", name)));
         if let Some(mut state) = TextEdit::load_state(ctx, id) {
             state.clear_undoer();

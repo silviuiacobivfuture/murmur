@@ -1,11 +1,11 @@
-//! The main machine, the home of the session, and requests to move them. Also
-//! whether the Human waits for the orchestrator.
+//! The main machine, the one where new leads start, and requests to move them. Also
+//! whether the Human waits for the lead.
 //!
 //! This is what the log says. What follows from which machines can be reached
 //! right now is up to the daemon (`main_role`, `takeover`).
 //!
 //! Entries are noted in whatever order they arrive, also an answer before its
-//! request. Whether a machine is still in the session is looked at when somebody
+//! request. Whether a machine is still in the room is looked at when somebody
 //! asks, since that can change later.
 
 mod choice;
@@ -21,11 +21,11 @@ use crate::{Engine, EngineError, members::Moment};
 #[derive(Debug, Default)]
 pub(crate) struct Roles {
     main: Option<(Moment, MainChoice)>,
-    home: Option<(Moment, MachineId)>,
+    lead_on: Option<(Moment, MachineId)>,
     requests: BTreeMap<EntryId, Known>,
     /// Requests that were closed by somebody who may do that.
     ended: BTreeSet<EntryId>,
-    /// By the choice of orchestrator that the Human waits for: when they last
+    /// By the choice of lead that the Human waits for: when they last
     /// said so, and when that arrived here.
     waits: BTreeMap<EntryId, (Moment, u64)>,
 }
@@ -52,10 +52,10 @@ struct Request {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MainChoice {
     pub page: bool,
-    /// It stays named here when it leaves the session, since the Human has to
+    /// It stays named here when it leaves the room, since the Human has to
     /// choose another one then. See `Engine::is_member`.
     pub main: MachineId,
-    /// Who stands in. Machines that left the session are not in it.
+    /// Who stands in. Machines that left the room are not in it.
     pub order: Vec<MachineId>,
 }
 
@@ -97,12 +97,12 @@ impl Roles {
     /// Notes an entry that counts. `is_own` says whether its author belongs to
     /// the Human of this machine; anything else has no effect here.
     ///
-    /// - `Main`, `SessionHome`: the latest `at` wins. A home machine belongs to
-    ///   the owner of the session, and so does whoever chooses it.
+    /// - `Main`, `LeadPlace`: the latest `at` wins. The latter belongs to
+    ///   the owner of the room, and so does whoever chooses it.
     /// - `RoleAnswered` without `page` counts only from the two machines named in
     ///   the request. If one of them says both, it refused: nothing may move that
     ///   the Human said no to.
-    /// - `OrchestratorWait` counts for the choice it names.
+    /// - `LeadWait` counts for the choice it names.
     /// - `RoleClosed` counts from the holder, and `Withdrawn` also from the
     ///   machine that asked.
     pub(crate) fn learn(&mut self, at: Moment, event: &Event, is_own: bool, received: u64) {
@@ -120,7 +120,7 @@ impl Roles {
                 };
                 latest(&mut self.main, at, choice);
             }
-            Event::SessionHome { machine } => latest(&mut self.home, at, *machine),
+            Event::LeadPlace { machine } => latest(&mut self.lead_on, at, *machine),
             Event::RoleAsked { role, holder, to } => {
                 let asked = Request {
                     at,
@@ -143,7 +143,7 @@ impl Roles {
             Event::RoleClosed { request, how } => self.about(*request, |known| {
                 known.closed_by.insert((author, *how == RoleEnd::Withdrawn));
             }),
-            Event::OrchestratorWait { chosen } => {
+            Event::LeadWait { chosen } => {
                 let wait = (at, received);
                 let held = self.waits.entry(*chosen).or_insert(wait);
                 if held.0 < at {
@@ -183,7 +183,7 @@ impl Engine {
         to: MachineId,
         now: u64,
     ) -> Result<EntryId, EngineError> {
-        if role == Role::Home {
+        if role == Role::Lead {
             self.require_owner()?;
         }
         self.require_own_member(holder)?;
@@ -239,7 +239,7 @@ impl Engine {
     fn moved_after(&self, asked: Request) -> Option<MachineId> {
         let choice = match asked.role {
             Role::Main => self.roles.main.as_ref().map(|(at, new)| (*at, new.main)),
-            Role::Home => self.roles.home,
+            Role::Lead => self.roles.lead_on,
         };
         // Another order of those who stand in moves nothing.
         choice
@@ -300,13 +300,13 @@ impl Engine {
         Ok(())
     }
 
-    /// When the Human wanted to wait for the orchestrator of `chosen`.
+    /// When the Human wanted to wait for the lead of `chosen`.
     pub(crate) fn wait_for(&self, chosen: EntryId) -> Option<(Timestamp, u64)> {
         let ((at, ..), received) = self.roles.waits.get(&chosen)?;
         Some((*at, *received))
     }
 
-    /// Whether a machine is in the session and belongs to this Human.
+    /// Whether a machine is in the room and belongs to this Human.
     pub fn is_own_member(&self, machine: MachineId) -> bool {
         self.members.contains(machine) && self.is_same_human(machine)
     }

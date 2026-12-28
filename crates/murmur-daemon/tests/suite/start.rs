@@ -1,4 +1,4 @@
-//! What happens when the orchestrator is gone, and starting a new one.
+//! What happens when the lead is gone, and starting a new one.
 
 use std::time::Duration;
 
@@ -58,14 +58,14 @@ async fn a_new_one_takes_over_on_another_machine() {
         let status = machine
             .until("it leads", |s| s.roles.leading == Leading::Here)
             .await;
-        let leads = status.orchestrator.unwrap().to_string();
-        assert_eq!(leads, "orchestrator@beta");
+        let leads = status.lead.unwrap().to_string();
+        assert_eq!(leads, "lead@beta");
     }
     // The old one is told, once it is there again.
     let told = |items: &[murmur_proto::Item]| {
         items.iter().any(|item| {
             matches!(&item.event, Event::Message(message)
-                if message.from == Sender::User && message.text.contains("orchestrator@beta is"))
+                if message.from == Sender::User && message.text.contains("lead@beta is"))
         })
     };
     let wait = async {
@@ -161,7 +161,7 @@ async fn each_reason_is_shown_and_nobody_else_leads() {
     assert!(
         a.status()
             .await
-            .orchestrator
+            .lead
             .is_some_and(|one| one.agent.as_str() == "one")
     );
 }
@@ -185,12 +185,12 @@ async fn a_later_choice_wins_over_one_that_starts() {
     a.enable("sb", "two").await;
     human(&a, start_on("beta", None)).await.unwrap();
     let key = claude.key().await;
-    let choose = Request::SetOrchestrator {
+    let choose = Request::SetLead {
         agent: "two@alpha".parse().unwrap(),
     };
     human(&a, choose).await.unwrap();
     let is_two = |s: &Status| {
-        let leads = s.orchestrator.as_ref();
+        let leads = s.lead.as_ref();
         leads.is_some_and(|one| one.agent.as_str() == "two")
     };
     b.until("the choice", is_two).await;
@@ -209,8 +209,8 @@ async fn a_later_choice_wins_over_one_that_starts() {
 #[tokio::test(flavor = "multi_thread")]
 async fn waiting_silences_everywhere_until_it_was_back() {
     let (a, b, _claude) = leaderless().await;
-    assert_eq!(b.code(Request::WaitForOrchestrator).await, "control.locked");
-    human(&b, Request::WaitForOrchestrator).await.unwrap();
+    assert_eq!(b.code(Request::WaitForLead).await, "control.locked");
+    human(&b, Request::WaitForLead).await.unwrap();
     let waits = |s: &Status| matches!(s.roles.leading, Leading::Waiting { .. });
     for machine in [&a, &b] {
         machine.until("the wish to wait", waits).await;
@@ -230,7 +230,7 @@ async fn waiting_silences_everywhere_until_it_was_back() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn a_machine_that_vanishes_takes_its_orchestrator_along() {
+async fn a_machine_that_vanishes_takes_its_lead_along() {
     let (mut a, b, _claude) = leaderless().await;
     a.ask(turn("sa", false)).await.unwrap();
     b.until("it is back", |s| s.roles.leading == Leading::Here)

@@ -52,7 +52,7 @@ pub struct Asked {
     pub button: Option<(inbox::Key, bool)>,
     /// The card in which something can be written.
     pub field: Option<inbox::Key>,
-    pub sessions: bool,
+    pub rooms: bool,
     search: bool,
     has_search: bool,
     /// The text field that had the focus.

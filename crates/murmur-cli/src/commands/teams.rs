@@ -3,7 +3,7 @@
 use murmur_core::{Address, Label};
 use murmur_proto::{Reply, Request, Status};
 
-use super::{NO_SESSION, Outcome, finish};
+use super::{NO_ROOM, Outcome, finish};
 use crate::{
     CliError, Env,
     args::Teams,
@@ -27,8 +27,8 @@ async fn list(env: &mut Env) -> Outcome {
         env.print_json(&serde_json::json!({ "teams": status.teams }))?;
         return Ok(exit::OK);
     }
-    let text = if status.session.is_none() {
-        NO_SESSION.into()
+    let text = if status.room.is_none() {
+        NO_ROOM.into()
     } else if status.teams.is_empty() {
         "No teams yet. Create one with `murmur teams add <team> <agent@machine>...`.".into()
     } else {

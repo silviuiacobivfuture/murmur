@@ -45,7 +45,7 @@ impl Reach {
     }
 }
 
-/// The Human's machines in the session that keeps the page.
+/// The Human's machines in the room that keeps the page.
 pub(super) struct Around {
     pub(super) own: MachineId,
     pub(super) names: BTreeMap<MachineId, Label>,
@@ -57,7 +57,7 @@ pub(super) struct Around {
     founder: MachineId,
 }
 
-/// The Human's machines in a session.
+/// The Human's machines in a room.
 pub(super) fn machines(active: &Active) -> BTreeMap<MachineId, Label> {
     let engine = &active.engine;
     let all = engine.machines().into_iter();
@@ -130,7 +130,7 @@ impl Around {
         self.choice.as_ref().map(|(id, _)| *id)
     }
 
-    /// The main machine if it was chosen and is still in the session.
+    /// The main machine if it was chosen and is still in the room.
     pub(super) fn chosen(&self) -> Option<MachineId> {
         let (_, choice) = self.choice.as_ref()?;
         self.names.contains_key(&choice.main).then_some(choice.main)
@@ -160,7 +160,7 @@ impl Around {
             .chain([(self.own, own)])
             .filter(|(_, facts)| facts.wanted);
         let best = wanted
-            .max_by_key(|(id, facts)| rank(facts.phones, facts.sessions, *id == self.founder, *id));
+            .max_by_key(|(id, facts)| rank(facts.phones, facts.rooms, *id == self.founder, *id));
         let founder = || {
             self.names
                 .contains_key(&self.founder)

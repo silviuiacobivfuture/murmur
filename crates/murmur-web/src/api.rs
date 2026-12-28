@@ -13,7 +13,7 @@ use crate::{
     daemon::{Daemon, unexpected},
     hub::{Hub, Problem},
     phones::Paired,
-    respond::{Response, done, json},
+    respond::{PAGE_CODES, Response, done, json},
     upload::{UploadId, Uploads},
 };
 
@@ -79,7 +79,7 @@ pub(crate) struct Dismiss {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub(crate) struct Orchestrate {
+pub(crate) struct Lead {
     agent: Address,
 }
 
@@ -138,9 +138,9 @@ impl From<SetSending> for Request {
     }
 }
 
-impl From<Orchestrate> for Request {
-    fn from(Orchestrate { agent }: Orchestrate) -> Self {
-        Self::SetOrchestrator { agent }
+impl From<Lead> for Request {
+    fn from(Lead { agent }: Lead) -> Self {
+        Self::SetLead { agent }
     }
 }
 
@@ -297,7 +297,8 @@ pub(crate) async fn status(
     hub: &Hub,
     paired: &Paired,
 ) -> Result<Response, WebError> {
-    let status = daemon.status().await?;
+    let mut status = daemon.status().await?;
+    status.use_codes(PAGE_CODES);
     json(&Overview {
         now: unix_millis(SystemTime::now()),
         status,

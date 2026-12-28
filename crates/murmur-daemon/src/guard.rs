@@ -1,5 +1,5 @@
 //! The optional PIN that keeps other programs from acting as the Human. It is
-//! the same for the whole session, so no machine is a way around it.
+//! the same for the whole room, so no machine is a way around it.
 //!
 //! Its limit: hooks and agents cannot know the PIN, so what they need stays
 //! open. That is sending as an agent of this machine, and `Turn`, which can
@@ -60,7 +60,7 @@ fn is_protected(request: &Request) -> bool {
         } | Request::Decide { allow: true, .. }
             | Request::SetPolicy { .. }
             | Request::SetTeam { .. }
-            | Request::SetOrchestrator { .. }
+            | Request::SetLead { .. }
             | Request::DismissAgent { .. }
             | Request::Update { .. }
             | Request::RestartAgent { .. }
@@ -82,8 +82,8 @@ fn is_protected(request: &Request) -> bool {
             | Request::AnswerRole { allow: true, .. }
             | Request::CancelRole { .. }
             | Request::SetMainOrder { .. }
-            | Request::StartOrchestrator { .. }
-            | Request::WaitForOrchestrator
+            | Request::StartLead { .. }
+            | Request::WaitForLead
             | Request::AllowStart { .. }
             // They can hold secrets.
             | Request::Work(_)
@@ -92,7 +92,7 @@ fn is_protected(request: &Request) -> bool {
 }
 
 pub(crate) fn check(hub: &Hub, unlocked: &Unlocked, request: &Request) -> Result<(), DaemonError> {
-    if !is_protected(request) || !hub.has_session() || matches!(unlocked, Unlocked::Page) {
+    if !is_protected(request) || !hub.is_in_room() || matches!(unlocked, Unlocked::Page) {
         return Ok(());
     }
     let current = hub.with(|active| stored_pin(&active.engine))?;
@@ -104,7 +104,7 @@ pub(crate) fn check(hub: &Hub, unlocked: &Unlocked, request: &Request) -> Result
 }
 
 /// Allows protected actions for the right PIN, and for the web page. `home` is
-/// the session that keeps the page. Pairing a phone needed the PIN of that one
+/// the room that keeps the page. Pairing a phone needed the PIN of that one
 /// only, so in the others the page has shown nothing yet.
 pub(crate) async fn unlock_client(
     hub: &Hub,
@@ -201,7 +201,7 @@ async fn set_pin(
 }
 
 /// Before the first PIN. Any program can ask for one, and could then do all that
-/// needs a PIN, on every machine of the session.
+/// needs a PIN, on every machine of the room.
 async fn prove_human(hub: &Hub, password: Option<Secret>) -> Result<(), DaemonError> {
     let (is_owner, is_alone) = hub.with(|active| {
         let engine = &active.engine;
@@ -210,7 +210,7 @@ async fn prove_human(hub: &Hub, password: Option<Secret>) -> Result<(), DaemonEr
         let is_owner = shared::load::<Vec<u8>>(engine, PASSWORD)?.is_some();
         Ok::<_, DaemonError>((is_owner, own.count() <= 1))
     })?;
-    // An invited Human knows no password of the session. With one machine there is
+    // An invited Human knows no password of the room. With one machine there is
     // no other one that the PIN would open.
     if !is_owner {
         return is_alone.then_some(()).ok_or(DaemonError::NothingToProve);
@@ -266,7 +266,7 @@ async fn change_password(
     })
 }
 
-/// For a forgotten PIN. The session password is a stronger secret, which only
+/// For a forgotten PIN. The room password is a stronger secret, which only
 /// the Human knows.
 async fn reset_pin(hub: &Hub, password: Secret, new: Option<Secret>) -> Result<(), DaemonError> {
     prove(hub, password).await?;
@@ -274,10 +274,10 @@ async fn reset_pin(hub: &Hub, password: Secret, new: Option<Secret>) -> Result<(
     store_new(hub, new).await
 }
 
-/// Whether this is the session password. Attempts are limited.
+/// Whether this is the room password. Attempts are limited.
 pub(crate) async fn check_password(hub: &Hub, password: Secret) -> Result<(), DaemonError> {
     let verifier = hub.with(|active| shared::load::<Vec<u8>>(&active.engine, PASSWORD))?;
-    let (_, verifier) = verifier.ok_or(DaemonError::NoSession)?;
+    let (_, verifier) = verifier.ok_or(DaemonError::NoRoom)?;
     attempt(hub, RESET_ATTEMPTS)?;
     blocking(move || Verifier::from_bytes(&verifier)?.check(&password.0)).await?;
     keep(hub, RESET_ATTEMPTS, &Attempts::default())

@@ -1,4 +1,4 @@
-//! The main machine, a session's home, and requests to move them.
+//! The main machine, a room's home, and requests to move them.
 #![cfg(unix)]
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
@@ -6,7 +6,7 @@ mod common;
 
 use common::*;
 use murmur_proto::{
-    EntryId, Holding, InboxItem, Reply, Request, Role, RoleRequest, SessionInfo, Status, Waiting,
+    EntryId, Holding, InboxItem, Reply, Request, Role, RoleRequest, RoomInfo, Status, Waiting,
 };
 
 const ID: EntryId = EntryId {
@@ -38,11 +38,11 @@ fn waiting(request: RoleRequest) -> Status {
     }
 }
 
-/// A person with two sessions, whose request is in the other one.
+/// A person with two rooms, whose request is in the other one.
 fn elsewhere() -> (Status, Vec<InboxItem>) {
     let mut status = with_roles();
     for name in ["home", "office"] {
-        status.sessions.push(SessionInfo {
+        status.rooms.push(RoomInfo {
             id: name.into(),
             name: label(name),
             owner: None,
@@ -56,8 +56,8 @@ fn elsewhere() -> (Status, Vec<InboxItem>) {
         });
     }
     let item = InboxItem {
-        session: "office".into(),
-        session_name: label("office"),
+        room: "office".into(),
+        room_name: label("office"),
         what: Waiting::Role { request: request() },
     };
     (status, vec![item])
@@ -110,7 +110,7 @@ async fn the_main_machine_and_the_order_are_shown() {
 async fn asking_moves_nothing_and_says_where_to_accept() {
     for (line, role) in [
         (&["main", "laptop"][..], Role::Main),
-        (&["session", "home", "laptop"], Role::Home),
+        (&["lead", "--on", "laptop"], Role::Lead),
     ] {
         let mut world = World::new();
         let request = RoleRequest { role, ..request() };
@@ -124,10 +124,8 @@ async fn asking_moves_nothing_and_says_where_to_accept() {
         assert!(text.contains("on laptop too"), "{text}");
     }
     let mut world = World::new();
-    world
-        .run(&["session", "home"], daemon(with_roles(), vec![]))
-        .await;
-    assert!(world.out.text().contains("Home          desk  this one"));
+    world.run(&["lead"], daemon(with_roles(), vec![])).await;
+    assert!(world.out.text().contains("New leads on  desk  this one"));
 }
 
 #[tokio::test]
@@ -243,7 +241,7 @@ async fn refusing_and_taking_back_need_no_question() {
 }
 
 #[tokio::test]
-async fn a_request_in_another_session_is_found_and_answered_there() {
+async fn a_request_in_another_room_is_found_and_answered_there() {
     let (status, items) = elsewhere();
     let mut world = World::new();
     let code = world
@@ -251,22 +249,22 @@ async fn a_request_in_another_session_is_found_and_answered_there() {
         .await;
     assert_eq!(code, 0, "{}", world.err.text());
     let text = world.out.text();
-    assert!(text.contains("in your session office"), "{text}");
+    assert!(text.contains("in your room office"), "{text}");
 
     let mut world = World::new();
     let line = ["requests", "deny", SHORT];
     world
         .run(&line, daemon(status.clone(), items.clone()))
         .await;
-    let session = "office".to_owned();
-    let expected = [Request::Inbox, Request::Select { session }, answer(false)];
+    let room = "office".to_owned();
+    let expected = [Request::Inbox, Request::Select { room }, answer(false)];
     assert_eq!(world.changes(), expected);
 
     let mut world = World::new();
     let line = ["requests", "--json"];
     world.run(&line, daemon(status, items)).await;
     let json = world.json();
-    assert_eq!(json["requests"][0]["session"], "office");
+    assert_eq!(json["requests"][0]["room"], "office");
     assert_eq!(json["requests"][0]["request"]["to"], "laptop");
 }
 

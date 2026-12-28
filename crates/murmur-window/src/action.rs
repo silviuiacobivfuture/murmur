@@ -15,8 +15,8 @@ pub enum Action {
     /// Of this machine, or of all.
     Update(Option<Label>),
     Restart(Address),
-    /// Who leads the work of the session.
-    Orchestrator(Address),
+    /// Who leads the work of the room.
+    Lead(Address),
     /// Something another machine may have to carry out.
     Change(Change),
     RenameMachine {
@@ -45,7 +45,7 @@ pub enum Action {
     /// Of another Human, or of a machine of this one.
     Invite(Option<Label>),
     CancelInvitation(Option<Label>),
-    /// Of somebody else, to their session.
+    /// Of somebody else, to their room.
     Accept,
     NameHuman(Label),
     RemoveHuman(Label),
@@ -70,9 +70,9 @@ pub enum Action {
     },
     CancelRole(EntryId),
     MainOrder,
-    /// A new orchestrator on this machine.
+    /// A new lead on this machine.
     Start(Label),
-    /// For the orchestrator to come back.
+    /// For the lead to come back.
     Wait,
     /// Whether a Claude may be started on this machine.
     AllowStart(Label, bool),
@@ -94,7 +94,7 @@ impl Action {
             Self::Update(Some(machine)) => format!("{machine} was not asked to update"),
             Self::Update(None) => "The machines were not asked to update".into(),
             Self::Restart(agent) => format!("{agent} was not restarted"),
-            Self::Orchestrator(agent) => format!("{agent} did not become the orchestrator"),
+            Self::Lead(agent) => format!("{agent} did not become the lead"),
             Self::Change(Change::Decide { from, .. }) => {
                 format!("The message from {from} was not answered")
             }
@@ -122,7 +122,7 @@ impl Action {
             Self::CancelInvitation(whom) => {
                 format!("The invitation for {} still works", invited(whom.as_ref()))
             }
-            Self::Accept => "This machine did not join the session".into(),
+            Self::Accept => "This machine did not join the room".into(),
             Self::NameHuman(_) => "Your name is unchanged".into(),
             Self::RemoveHuman(human) => format!("{human} was not removed"),
             Self::Unlock => "The window stays locked".into(),
@@ -132,8 +132,8 @@ impl Action {
             Self::AnswerRole { to, .. } => format!("Your answer about {to} did not count"),
             Self::CancelRole(_) => "The request was not withdrawn".into(),
             Self::MainOrder => "The order is unchanged".into(),
-            Self::Start(machine) => format!("No orchestrator was started on {machine}"),
-            Self::Wait => "murmur keeps asking about the orchestrator".into(),
+            Self::Start(machine) => format!("No lead was started on {machine}"),
+            Self::Wait => "murmur keeps asking about the lead".into(),
             Self::AllowStart(..) => "Whether Claude may start here is unchanged".into(),
         }
     }
@@ -145,7 +145,7 @@ impl Action {
             Self::Update(Some(machine)) => format!("Asked {machine} to update"),
             Self::Update(None) => "Asked every machine to update".into(),
             Self::Restart(agent) => format!("Restarting {agent}"),
-            Self::Orchestrator(agent) => format!("{agent} is the orchestrator now"),
+            Self::Lead(agent) => format!("{agent} is the lead now"),
             Self::Change(Change::Decide { from, allow, .. }) => match allow {
                 true => format!("Allowed the message from {from}"),
                 false => format!("Denied the message from {from}"),
@@ -155,7 +155,7 @@ impl Action {
                 format!("Policy of {whose}: {}", word.to_lowercase())
             }
             Self::Change(Change::Dismiss { agent, .. }) => {
-                format!("Removed {agent} from the session")
+                format!("Removed {agent} from the room")
             }
             Self::RenameMachine { from, to } => format!("Renamed {from} to {to}"),
             Self::Team {
@@ -183,7 +183,7 @@ impl Action {
             Self::Web(false) => "The web page is off".into(),
             Self::Pair => "Pairing code created".into(),
             Self::Revoke(phone) => format!("Removed the device {phone}"),
-            Self::RemoveMachine(machine) => format!("Removed {machine} from the session"),
+            Self::RemoveMachine(machine) => format!("Removed {machine} from the room"),
             Self::Invite(whom) => format!("Invited {}", invited(whom.as_ref())),
             Self::CancelInvitation(whom) => {
                 format!(
@@ -193,13 +193,12 @@ impl Action {
             }
             Self::Accept => match reply {
                 Reply::Status(murmur_proto::Status {
-                    session: Some(name),
-                    ..
-                }) => format!("This machine is in the session {name} now"),
-                _ => "This machine joined the session".into(),
+                    room: Some(name), ..
+                }) => format!("This machine is in the room {name} now"),
+                _ => "This machine joined the room".into(),
             },
-            Self::NameHuman(name) => format!("The others in this session see you as {name} now"),
-            Self::RemoveHuman(human) => format!("Removed {human} from the session"),
+            Self::NameHuman(name) => format!("The others in this room see you as {name} now"),
+            Self::RemoveHuman(human) => format!("Removed {human} from the room"),
             Self::Unlock => "Unlocked".into(),
             Self::SetPin(PinChange::Set) => "PIN set".into(),
             Self::SetPin(PinChange::Change) => "PIN changed".into(),
@@ -218,8 +217,8 @@ impl Action {
             }
             Self::CancelRole(_) => "Request withdrawn. Nothing moves".into(),
             Self::MainOrder => "Order changed".into(),
-            Self::Start(machine) => format!("Starting a new orchestrator on {machine}"),
-            Self::Wait => "Waiting for the orchestrator".into(),
+            Self::Start(machine) => format!("Starting a new lead on {machine}"),
+            Self::Wait => "Waiting for the lead".into(),
             Self::AllowStart(machine, true) => format!("A Claude may start on {machine}"),
             Self::AllowStart(machine, false) => format!("No Claude starts on {machine}"),
         }
@@ -238,7 +237,7 @@ fn net(change: &NetChange) -> String {
         } => format!("{machine} may work on {net} now"),
         NetChange::Allow { net, machine, .. } => format!("Took {machine} off {net}"),
         NetChange::Move { net } => {
-            format!("The session belongs to {net} now. Switch each machine to it")
+            format!("The room belongs to {net} now. Switch each machine to it")
         }
         NetChange::Use { net } => format!("This machine is on {net} now"),
     }

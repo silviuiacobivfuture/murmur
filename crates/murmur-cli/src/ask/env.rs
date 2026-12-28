@@ -218,7 +218,7 @@ impl Env {
                 .map_err(terminal_error)?
                 .ok_or(CliError::Interrupted),
             _ => Err(CliError::NeedsInput {
-                what: "the session password",
+                what: "the room password",
                 flag: "--password-stdin and pipe it in",
             }),
         }
@@ -255,7 +255,7 @@ impl Env {
         let password = if from_stdin {
             self.password_line()?
         } else {
-            self.secret("Session password: ", Rule::Known)?
+            self.secret("Room password: ", Rule::Known)?
         };
         if password.is_empty() {
             return Err(CliError::PasswordMissing);
@@ -269,7 +269,7 @@ impl Env {
             return self.password(true);
         }
         for _ in 0..TRIES {
-            let password = self.secret("New session password: ", Rule::New(LEAST_PASSWORD))?;
+            let password = self.secret("New room password: ", Rule::New(LEAST_PASSWORD))?;
             if password.is_empty() {
                 self.note("The password cannot be empty.");
                 continue;

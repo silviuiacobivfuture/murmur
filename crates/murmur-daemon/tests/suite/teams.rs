@@ -35,7 +35,7 @@ async fn the_owner_brings_agents_of_others_into_a_team() {
     }
     c.enable("sc", "three").await;
     a.until("three is known", knows("three")).await;
-    // Joining the session puts nobody into a team.
+    // Joining the room puts nobody into a team.
     c.until("the team is known", size(2)).await;
     assert_eq!(c.code(team("three@gamma", true)).await, "team.shared");
     assert_eq!(c.code(team("one@alpha", false)).await, "human.not_yours");

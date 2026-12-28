@@ -43,8 +43,8 @@ impl Notice {
 pub(super) struct Titles {
     titles: HashMap<Address, String>,
     machines: HashMap<MachineId, Label>,
-    /// The session it is about, if this machine is in several.
-    session: Option<String>,
+    /// The room it is about, if this machine is in several.
+    room: Option<String>,
 }
 
 impl Titles {
@@ -62,19 +62,19 @@ impl Titles {
         Self {
             titles: agents.filter(|(_, title)| !title.is_empty()).collect(),
             machines: machines.map(|m| (m.id, m.name.clone())).collect(),
-            session: status
-                .session
+            room: status
+                .room
                 .as_ref()
-                .filter(|_| status.sessions.len() > 1)
+                .filter(|_| status.rooms.len() > 1)
                 .map(ToString::to_string),
         }
     }
 
-    /// Says which session a notice is about, if that is not clear.
+    /// Says which room a notice is about, if that is not clear.
     pub fn place(&self, mut notice: Notice) -> Notice {
-        if let Some(session) = &self.session {
+        if let Some(room) = &self.room {
             let before = if notice.body.is_empty() { "" } else { "\n" };
-            notice.body.push_str(&format!("{before}Session: {session}"));
+            notice.body.push_str(&format!("{before}Room: {room}"));
         }
         notice
     }
@@ -87,7 +87,7 @@ impl Titles {
     }
 }
 
-/// Names the receiver as well, because every machine in the session is asked.
+/// Names the receiver as well, because every machine in the room is asked.
 /// `None` if the item is not a message.
 pub(super) fn approval(item: &Item, titles: &Titles, popups: Popups) -> Option<Notice> {
     let Event::Message(message) = &item.event else {

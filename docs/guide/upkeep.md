@@ -13,7 +13,7 @@ Only signed releases are installed. If the new version does not start, the old o
 comes back by itself. Start new Claude sessions after an update, because running ones
 keep the old plugin.
 
-`--everywhere` updates all machines of the session. A machine that is away updates when
+`--everywhere` updates all machines of the room. A machine that is away updates when
 it is back. Machines with 0.1.0 need `murmur update` typed on them once.
 
 ## Storage
@@ -63,7 +63,7 @@ murmur uninstall
 It stops murmur and removes its service, its hotkeys, the Claude Code plugin and the
 program. Then it asks whether to delete the data too: the history, received files,
 settings and keys. If you keep them, a later install continues where this one stopped,
-and the machine stays in the session. If you delete them, the machine leaves the session,
+and the machine stays in the room. If you delete them, the machine leaves the room,
 which cannot be undone.
 
 In a script, `murmur uninstall --yes` keeps the data, and

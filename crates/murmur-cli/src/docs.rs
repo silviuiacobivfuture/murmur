@@ -30,6 +30,15 @@ macro_rules! page {
     };
 }
 
+/// What pages were called before 0.4.0, and other words with one page.
+const ALSO: [(&str, &str); 5] = [
+    ("session", "rooms"),
+    ("sessions", "rooms"),
+    ("room", "rooms"),
+    ("orchestrator", "teams"),
+    ("lead", "teams"),
+];
+
 /// In the order to read them.
 pub const PAGES: &[Page] = &[
     page!(
@@ -48,11 +57,8 @@ pub const PAGES: &[Page] = &[
     page!("approvals", "Decide what agents may do, and answer them"),
     page!("teams", "Teams, and one agent that leads the others"),
     page!("clipboard", "Copy on one machine and paste on another"),
-    page!("nets", "Several networks, and which one the session is on"),
-    page!(
-        "sessions",
-        "Several sessions, and working with other people"
-    ),
+    page!("nets", "Several networks, and which one the room is on"),
+    page!("rooms", "Several rooms, and working with other people"),
     page!("screens", "The window, the page, your phone, notifications"),
     page!("main", "Which machine serves the page, and who stands in"),
     page!("security", "What is protected, the PIN, a lost machine"),
@@ -71,6 +77,11 @@ pub fn run(env: &mut Env, topic: Option<&str>) -> Result<u8, CliError> {
         return Ok(exit::OK);
     };
     let word = typed.trim().to_lowercase();
+    let is_also = |(old, _): &&(&str, &str)| *old == word;
+    let word = ALSO
+        .iter()
+        .find(is_also)
+        .map_or(word.as_str(), |(_, page)| page);
     if let Some(page) = PAGES.iter().find(|page| page.topic == word) {
         if env.json {
             env.print_json(page)?;
@@ -80,7 +91,7 @@ pub fn run(env: &mut Env, topic: Option<&str>) -> Result<u8, CliError> {
         return Ok(exit::OK);
     }
     // A word such as `pin` leads to the pages about it.
-    let about = |page: &&Page| !word.is_empty() && page.text.to_lowercase().contains(&word);
+    let about = |page: &&Page| !word.is_empty() && page.text.to_lowercase().contains(word);
     let found: Vec<Page> = PAGES.iter().filter(about).copied().collect();
     if found.is_empty() {
         return Err(CliError::UnknownTopic(typed.into()));

@@ -225,7 +225,7 @@ pub(crate) async fn protocol(hub: &Hub, peer: &Peer) -> Result<u16, DaemonError>
     agreed.ok_or_else(|| NetError::Unreachable.into())
 }
 
-/// Whether the other machine is too old for a session with invited Humans. It
+/// Whether the other machine is too old for a room with invited Humans. It
 /// would pass on everything to everyone.
 fn is_outgrown(hub: &Hub, protocol: u16) -> bool {
     let has_guests = hub.with(|active| Ok::<_, DaemonError>(active.engine.has_guests()));

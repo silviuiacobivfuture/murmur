@@ -1,4 +1,4 @@
-//! The first screen: what waits in every session is answered in place, and the
+//! The first screen: what waits in every room is answered in place, and the
 //! last places are there again.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
@@ -16,7 +16,7 @@ use support::{
 
 const PHONE: (f32, f32) = (390.0, 844.0);
 
-/// Nothing waits in the session that is shown, and `change` fills the other.
+/// Nothing waits in the room that is shown, and `change` fills the other.
 fn office(change: impl FnOnce(&mut State)) -> State {
     let mut state = shared();
     state.status.approvals.clear();
@@ -34,7 +34,7 @@ fn write_to_reviewer(stage: &mut Stage) {
 }
 
 #[test]
-fn a_message_of_another_session_is_allowed_in_place_with_the_pin_of_that_one() {
+fn a_message_of_another_room_is_allowed_in_place_with_the_pin_of_that_one() {
     let mut state = shared();
     state.status.approvals.clear();
     let other = &mut state.elsewhere[0].1;
@@ -59,13 +59,13 @@ fn a_message_of_another_session_is_allowed_in_place_with_the_pin_of_that_one() {
     assert_eq!(decided(&stage, OFFICE), 2);
     assert_eq!(seen_in(&stage, HOME), []);
     shows(&stage, &["in office"]);
-    // The window still shows its own session, which has no PIN.
+    // The window still shows its own room, which has no PIN.
     hides(&stage, &["Unlocked"]);
-    shows(&stage, &["Choose a session, 1 waiting in others"]);
+    shows(&stage, &["Choose a room, 1 waiting in others"]);
 }
 
 #[test]
-fn questions_of_another_session_are_answered_there() {
+fn questions_of_another_room_are_answered_there() {
     let text = "Should the report round the numbers?";
     let mut stage = listed(office(|other| {
         other.status.dialogs = vec![cards::question()];
@@ -98,39 +98,36 @@ fn leaderless(is_own: bool) -> State {
             failure: None,
         };
     });
-    state.status.sessions[1].is_own = is_own;
+    state.status.rooms[1].is_own = is_own;
     state
 }
 
 #[test]
-fn another_session_without_an_orchestrator_can_wait_or_be_opened() {
+fn another_room_without_an_lead_can_wait_or_be_opened() {
     let stage = listed(leaderless(false));
-    shows(
-        &stage,
-        &["The orchestrator is away", "who alone decides about it"],
-    );
+    shows(&stage, &["The lead is away", "who alone decides about it"]);
     hides(&stage, &["Wait for it", "Choose another"]);
 
     let mut stage = listed(leaderless(true));
     stage.click("Wait for it");
     stage.wait_for("Nothing waits for you");
-    assert_eq!(seen_in(&stage, OFFICE), [Request::WaitForOrchestrator]);
+    assert_eq!(seen_in(&stage, OFFICE), [Request::WaitForLead]);
 
     let mut stage = listed(leaderless(true));
     stage.click("Choose another");
-    stage.wait_for("Choose a session, 2 waiting in others");
-    shows(&stage, &["Waiting for you", "The orchestrator is away"]);
+    stage.wait_for("Choose a room, 2 waiting in others");
+    shows(&stage, &["Waiting for you", "The lead is away"]);
 }
 
 #[test]
-fn a_takeover_of_another_session_is_only_in_the_bar() {
-    let request = cards::takeover(Role::Home);
+fn a_takeover_of_another_room_is_only_in_the_bar() {
+    let request = cards::takeover(Role::Lead);
     let id = request.id;
     let mut stage = listed(office(|other| other.status.role_requests = vec![request]));
     shows(
         &stage,
         &[
-            "Make laptop the home of the session office?",
+            "Start new leads of the room office on laptop?",
             "Nothing waits for you",
         ],
     );
@@ -152,7 +149,7 @@ fn half_an_answer_is_there_again_until_its_question_has_ended() {
     assert!(enabled(&stage, "Send answer"));
     let kept = stage.folder.path().join("drafts.json");
     stage.reopen();
-    assert!(enabled(&stage, "Send answer"), "of the other session");
+    assert!(enabled(&stage, "Send answer"), "of the other room");
     shows(&stage, &["Still without an answer: questions 2, 3, 4"]);
     // They end while the window is closed.
     stage.close();
@@ -237,13 +234,13 @@ fn the_work_of_an_agent_is_opened_from_everywhere_and_left_to_there() {
 }
 
 #[test]
-fn the_work_in_another_session_opens_there() {
+fn the_work_in_another_room_opens_there() {
     let mut stage = listed(office(|other| {
         let text = "Should the report round the numbers?";
         other.status.questions = vec![inbox::question(303, "reports", text)];
     }));
     stage.click("See the work of reports");
-    stage.wait_for("Choose a session, 2 waiting in others");
+    stage.wait_for("Choose a room, 2 waiting in others");
     stage.wait_for("Write to Monthly reports");
     shows(&stage, &["With others"]);
 }
@@ -306,12 +303,12 @@ fn an_answer_of_an_agent_is_new_until_it_was_opened() {
 }
 
 #[test]
-fn without_the_list_the_shown_session_can_still_be_answered() {
+fn without_the_list_the_shown_room_can_still_be_answered() {
     let mut state = shared();
     let failure = data::failure(inbox::FAILS, "the list cannot be read", "", "");
     state.refuse = Some(failure);
     let mut stage = listed(state);
-    shows(&stage, &["Other sessions may have more", "Try again"]);
+    shows(&stage, &["Other rooms may have more", "Try again"]);
     stage.daemon.as_ref().unwrap().state.lock().unwrap().refuse = None;
     wait_until_steady(&mut stage);
     stage.click("Allow");

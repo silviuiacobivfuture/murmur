@@ -14,17 +14,17 @@ use crate::{
 };
 
 pub(crate) fn status(house: &House, hub: &Hub) -> Result<Status, DaemonError> {
-    // Shared by all sessions.
+    // Shared by all rooms.
     let page = web::room(house);
     let web = &page.hub.web;
     let mut status = Status {
         version: env!("CARGO_PKG_VERSION").into(),
-        session: None,
+        room: None,
         machines: Vec::new(),
         teams: Vec::new(),
         approvals: Vec::new(),
         questions: Vec::new(),
-        orchestrator: None,
+        lead: None,
         transfers: lock(&hub.transfers).values().cloned().collect(),
         web: web.address(),
         phones: phones::names(&page.hub),
@@ -35,7 +35,7 @@ pub(crate) fn status(house: &House, hub: &Hub) -> Result<Status, DaemonError> {
         fast_sending: upkeep::is_fast(house),
         net: None,
         visits: web.visits(),
-        sessions: house.sessions(hub),
+        rooms: house.room_infos(hub),
         humans: Vec::new(),
         invitations: Vec::new(),
         paste: clipboard::info(house),
@@ -43,7 +43,7 @@ pub(crate) fn status(house: &House, hub: &Hub) -> Result<Status, DaemonError> {
         role_requests: Vec::new(),
         dialogs: Vec::new(),
     };
-    if !hub.has_session() {
+    if !hub.is_in_room() {
         return Ok(status);
     }
     hub.with(|active| {
@@ -87,7 +87,7 @@ pub(crate) fn status(house: &House, hub: &Hub) -> Result<Status, DaemonError> {
                 }),
             }
         };
-        status.session = Some(active.enrolment.name.clone());
+        status.room = Some(active.enrolment.name.clone());
         status.machines = engine.machines().into_iter().map(machine).collect();
         status
             .machines
@@ -96,7 +96,7 @@ pub(crate) fn status(house: &House, hub: &Hub) -> Result<Status, DaemonError> {
         // Damage here must not hide everything else.
         let popups = shared::load(engine, POPUPS).ok().flatten();
         status.popups = popups.map_or_else(Popups::default, |(_, popups)| popups);
-        status.net = engine.session_net().and_then(|id| engine.net_name(id));
+        status.net = engine.room_net().and_then(|id| engine.net_name(id));
         drop(links);
         status.teams = engine.teams();
         status.approvals = engine.approvals();
@@ -116,7 +116,7 @@ pub(crate) fn status(house: &House, hub: &Hub) -> Result<Status, DaemonError> {
             })
             .collect();
         status.invitations = invite::list(active);
-        status.orchestrator = engine.orchestrator();
+        status.lead = engine.lead();
         status.problems = problems(hub, active).iter().map(Failure::from).collect();
         Ok::<_, DaemonError>(status)
     })

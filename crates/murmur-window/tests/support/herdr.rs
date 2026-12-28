@@ -1,4 +1,4 @@
-//! The layout herdr with two sessions, for tests and pictures.
+//! The layout herdr with two rooms, for tests and pictures.
 
 use eframe::egui::{Key, Modifiers};
 use egui_kittest::{

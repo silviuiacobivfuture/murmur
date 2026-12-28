@@ -4,18 +4,18 @@ use std::path::PathBuf;
 
 use clap::{ArgGroup, Args, Subcommand};
 
-use super::{ALLOW_START, Limit, Orchestrator, POLICIES, Switch, Yes};
+use super::{ALLOW_START, Lead, Limit, POLICIES, Switch, Yes};
 
 /// A PIN is always typed on a terminal, so none of these takes one.
 #[derive(Debug, Clone, Copy, Subcommand)]
 pub enum Pin {
-    /// Set a PIN for the whole session
+    /// Set a PIN for the whole room
     Set,
     /// Replace the PIN
     Change,
     /// Remove the PIN
     Remove,
-    /// Replace or remove a forgotten PIN, with the session password
+    /// Replace or remove a forgotten PIN, with the room password
     Reset,
 }
 
@@ -107,8 +107,9 @@ pub struct Target {
 pub enum Agents {
     /// Show agents and what they are working on
     List,
-    /// Choose the one agent that coordinates the others, or start a new one
-    Orchestrator(Orchestrator),
+    /// The old name of `murmur lead`
+    #[command(name = "orchestrator", hide = true)]
+    Lead(Lead),
     /// Whether your other machines may start a Claude on this one
     #[command(after_help = ALLOW_START)]
     AllowStart {
@@ -125,7 +126,7 @@ pub enum Agents {
         #[command(flatten)]
         yes: Yes,
     },
-    /// Remove an agent on any machine from the session
+    /// Remove an agent on any machine from the room
     Remove {
         #[arg(value_name = "AGENT@MACHINE")]
         agent: String,
@@ -173,11 +174,11 @@ pub enum Teams {
 
 #[derive(Debug, Subcommand)]
 pub enum Machines {
-    /// Show the machines in the session
+    /// Show the machines in the room
     List,
     /// Give a machine another name
     Rename { machine: String, name: String },
-    /// Remove a machine from the session for good
+    /// Remove a machine from the room for good
     Remove {
         machine: String,
         #[command(flatten)]
@@ -185,7 +186,7 @@ pub enum Machines {
     },
 }
 
-/// The session password is always typed on a terminal, so none of these takes
+/// The room password is always typed on a terminal, so none of these takes
 /// it.
 #[derive(Debug, Subcommand)]
 pub enum Net {
@@ -204,7 +205,7 @@ pub enum Net {
     Allow { net: String, machine: String },
     /// Take a machine off a net
     Deny { net: String, machine: String },
-    /// Move the whole session to another net
+    /// Move the whole room to another net
     Move {
         net: String,
         #[command(flatten)]

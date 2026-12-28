@@ -211,7 +211,7 @@ async fn session_start(input: &Input, context: &Context) -> Result<Output, Agent
     let me = &identity.address;
     let context = format!(
         "murmur: you are the agent {me}, one of the Claude agents working together \
-         in a session. The Human is your user. {} {} The Human may rename agents and change teams, so look addresses up with \
+         in a room. The Human is your user. {} {} The Human may rename agents and change teams, so look addresses up with \
          murmur's status tool when you need them.",
         overview::policy(&identity.status, me),
         overview::teammates(&identity.status, me),
@@ -224,7 +224,7 @@ async fn prompt(input: &Input, context: &Context) -> Result<Output, AgentError> 
     let by_user = is_from_user(&input.prompt);
     // What the Human types here stays here: other machines only see that it works.
     let activity = if by_user {
-        "Working in its own session"
+        "Working in its own Claude session"
     } else {
         "Handling a notification"
     };
@@ -350,7 +350,7 @@ mod tests {
         for prompt in [
             "<task-notification>\n<task-id>1</task-id>",
             " [agent] <cross-session-message from=\"x\">",
-            "[murmur] This session was asleep",
+            "[murmur] This Claude session was asleep",
             "Stop hook feedback: <murmur-message id=\"a-1\"",
         ] {
             assert!(!is_from_user(prompt), "{prompt:?}");

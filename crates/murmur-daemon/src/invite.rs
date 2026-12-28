@@ -1,5 +1,5 @@
-//! Lets another Human join a session, or a further machine of one who was
-//! invited. Neither gets the session password.
+//! Lets another Human join a room, or a further machine of one who was
+//! invited. Neither gets the room password.
 
 mod error;
 
@@ -62,7 +62,7 @@ pub(crate) fn list(active: &Active) -> Vec<InvitationInfo> {
 }
 
 /// Makes a code for `human`, or for another machine of this one. `owner` is what
-/// the owner of the session is called from now on.
+/// the owner of the room is called from now on.
 pub(crate) async fn create(
     room: &Room,
     human: Option<Label>,
@@ -112,7 +112,7 @@ pub(crate) async fn create(
     let bound = room.net.port().local_address()?;
     let invitation = Invitation {
         through: hub.network.own_address(bound).await?,
-        session: hub.session_id().ok_or(DaemonError::NoSession)?,
+        room: hub.room_id().ok_or(DaemonError::NoRoom)?,
         id: random()?,
         secret: random()?,
         is_own: human.is_none(),

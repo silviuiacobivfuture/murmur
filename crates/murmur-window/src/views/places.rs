@@ -1,10 +1,10 @@
-//! The sessions of this machine: the menu in the navigation, and the list in
+//! The rooms of this machine: the menu in the navigation, and the list in
 //! the settings.
 
 use eframe::egui::{
     Align, Label, Layout, Popup, Response, RichText, Role, Sense, Ui, Vec2, WidgetInfo, pos2,
 };
-use murmur_proto::{SessionInfo, Status};
+use murmur_proto::{RoomInfo, Status};
 
 use crate::{
     app::App,
@@ -17,15 +17,15 @@ use crate::{
     theme::{self, Palette, Tone},
 };
 
-/// Names the session at the top of the navigation. With several of them it is
+/// Names the room at the top of the navigation. With several of them it is
 /// a menu to choose from.
 pub fn title(app: &mut App, ui: &mut Ui) {
     let status = app.model.status.clone();
-    let name = status.as_ref().and_then(|s| s.session.as_ref());
+    let name = status.as_ref().and_then(|s| s.room.as_ref());
     let name = name.map_or("murmur", |name| name.as_str());
-    if app.sessions().len() < 2 {
+    if app.rooms().len() < 2 {
         kit::line(ui, 20.0, |ui| {
-            kit::text(ui, name, theme::bold(theme::NAME), None).on_hover_text("Your session");
+            kit::text(ui, name, theme::bold(theme::NAME), None).on_hover_text("Your room");
         });
     } else {
         let elsewhere = app.waiting_elsewhere();
@@ -46,14 +46,14 @@ pub fn title(app: &mut App, ui: &mut Ui) {
     }
     let elsewhere = app.waiting_elsewhere();
     if elsewhere > 0 {
-        let more = format!("{elsewhere} in other sessions");
+        let more = format!("{elsewhere} in other rooms");
         kit::badge(ui, icons::BELL_RINGING, &more, Tone::Warn);
     }
 }
 
 /// The same where only icons fit.
 pub fn small(app: &mut App, ui: &mut Ui) {
-    if app.sessions().len() < 2 {
+    if app.rooms().len() < 2 {
         return;
     }
     let elsewhere = app.waiting_elsewhere();
@@ -63,14 +63,14 @@ pub fn small(app: &mut App, ui: &mut Ui) {
     menu(app, ui, &open);
 }
 
-/// The session, whose it is, and what the view is about, below the title of a
+/// The room, whose it is, and what the view is about, below the title of a
 /// view on a small window.
 pub fn below(app: &mut App, ui: &mut Ui, about: &str) {
     let status = app.model.status.clone();
-    let name = status.as_ref().and_then(|s| s.session.as_ref());
+    let name = status.as_ref().and_then(|s| s.room.as_ref());
     let name = name.map_or("murmur", |name| name.as_str());
     ui.spacing_mut().item_spacing.x = 6.0;
-    if app.sessions().len() > 1 {
+    if app.rooms().len() > 1 {
         let label = format!("{name}. {}", open_name(app.waiting_elsewhere()));
         let open = name_button(ui, name, &label);
         menu(app, ui, &open);
@@ -108,13 +108,13 @@ fn name_button(ui: &mut Ui, name: &str, label: &str) -> Response {
     response
 }
 
-/// Says above a view whose session it is, where the navigation has no room.
+/// Says above a view whose room it is, where the navigation has no room.
 pub fn line(app: &App, ui: &mut Ui) {
     let status = app.model.status.as_deref();
     let Some((status, mark)) = status.and_then(|status| Some((status, mark(status)?))) else {
         return;
     };
-    let name = status.session.as_ref().map_or("", |name| name.as_str());
+    let name = status.room.as_ref().map_or("", |name| name.as_str());
     kit::guest_badge(ui, &format!("{name} {mark}"));
 }
 
@@ -124,23 +124,23 @@ fn mark(status: &Status) -> Option<String> {
 
 fn open_name(elsewhere: usize) -> String {
     match elsewhere {
-        0 => "Choose a session".into(),
-        count => format!("Choose a session, {count} waiting in others"),
+        0 => "Choose a room".into(),
+        count => format!("Choose a room, {count} waiting in others"),
     }
 }
 
 fn menu(app: &mut App, ui: &Ui, open: &Response) {
-    if std::mem::take(&mut app.asked.sessions) {
+    if std::mem::take(&mut app.asked.rooms) {
         Popup::open_id(ui.ctx(), Popup::default_response_id(open));
     }
     let mut chosen = None;
     Popup::menu(open).show(|ui| {
         kit::menu(ui);
         let free = app.must_stay().is_none();
-        for session in app.sessions() {
-            let (name, about) = (session.name.as_str(), people::summary(session));
-            if kit::choice(ui, session.is_shown, free, name, &about) {
-                chosen = Some(session.id.clone());
+        for room in app.rooms() {
+            let (name, about) = (room.name.as_str(), people::summary(room));
+            if kit::choice(ui, room.is_shown, free, name, &about) {
+                chosen = Some(room.id.clone());
             }
         }
         if let Some(reason) = app.must_stay() {
@@ -154,59 +154,56 @@ fn menu(app: &mut App, ui: &Ui, open: &Response) {
 
 pub fn show(app: &mut App, ui: &mut Ui, status: &Status) {
     let mut chosen = None;
-    for session in &status.sessions {
-        ui.push_id(&session.id, |ui| one(app, ui, session, &mut chosen));
+    for room in &status.rooms {
+        ui.push_id(&room.id, |ui| one(app, ui, room, &mut chosen));
         kit::divider(ui);
     }
     accept(app, ui);
     kit::note(
         ui,
-        "To create a session or join one of your own, run `murmur session` in a terminal. An \
-         agent moves to another session with `/murmur move` in its Claude Code session.",
+        "To create a room or join one of your own, run `murmur room` in a terminal. An \
+         agent moves to another room with `/murmur move` in its Claude Code session.",
     );
     if let Some(id) = chosen {
         app.switch(ui.ctx(), &id);
     }
 }
 
-fn one(app: &App, ui: &mut Ui, session: &SessionInfo, chosen: &mut Option<String>) {
+fn one(app: &App, ui: &mut Ui, room: &RoomInfo, chosen: &mut Option<String>) {
     // Both badges need more room than a small window has.
     let narrow = ui.available_width() < 460.0;
     kit::controls(ui, |ui| {
         kit::icon(ui, icons::STACK, theme::ICON_LIST, Tone::Plain);
         kit::right(ui, |ui| {
-            if session.is_shown {
+            if room.is_shown {
                 kit::badge(ui, icons::CHECK, "Shown", Tone::Good);
             } else {
-                let name = format!("Show the session {}", session.name);
+                let name = format!("Show the room {}", room.name);
                 let show = Button::new("Show").named(&name);
                 if ui.add(show.blocked(app.must_stay())).clicked() {
-                    *chosen = Some(session.id.clone());
+                    *chosen = Some(room.id.clone());
                 }
             }
-            if session.waiting > 0 && !session.is_shown && !narrow {
-                let waiting = format!("{} waiting", session.waiting);
+            if room.waiting > 0 && !room.is_shown && !narrow {
+                let waiting = format!("{} waiting", room.waiting);
                 kit::badge(ui, icons::BELL_RINGING, &waiting, Tone::Warn);
             }
             ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
-                kit::text(ui, session.name.as_str(), theme::medium(theme::BODY), None);
-                match people::mark(session) {
+                kit::text(ui, room.name.as_str(), theme::medium(theme::BODY), None);
+                match people::mark(room) {
                     Some(mark) => kit::guest_badge(ui, &mark),
                     None => kit::faint(ui, "yours"),
                 };
             });
         });
     });
-    let names: Vec<_> = session.agents.iter().map(|name| name.as_str()).collect();
+    let names: Vec<_> = room.agents.iter().map(|name| name.as_str()).collect();
     let agents = match names.is_empty() {
         true => "No agents of this machine take part".into(),
         false => format!("Agents here: {}", one_line(&names.join(", "), 200)),
     };
-    let machines = crate::text::plural(session.machines as u64, "machine", "machines");
-    kit::faint(
-        ui,
-        format!("{machines}, {} online · {agents}", session.online),
-    );
+    let machines = crate::text::plural(room.machines as u64, "machine", "machines");
+    kit::faint(ui, format!("{machines}, {} online · {agents}", room.online));
 }
 
 /// Opens the dialog that uses the code of an invitation.

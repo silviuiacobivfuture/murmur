@@ -1,4 +1,4 @@
-//! Who has the main machine and the home, and requests to move them.
+//! Which machine is the main one, where new leads start, and requests to move them.
 #![allow(clippy::unwrap_used, clippy::panic)]
 
 mod common;
@@ -32,23 +32,23 @@ fn only(engine: &Engine) -> Asked {
 fn the_latest_choice_counts_whatever_the_clocks_say() {
     let (mut a, _, mut c) = trio();
     assert_eq!(a.engine.main_choice(), None);
-    assert_eq!(a.engine.home_choice(), None);
+    assert_eq!(a.engine.lead_place(), None);
     a.engine.choose_main(main_on(1, &[3, 2]), FAR).unwrap();
-    a.engine.choose_home(id(1), FAR).unwrap();
+    a.engine.place_lead(id(1), FAR).unwrap();
     sync(&mut a.engine, &mut c.engine);
     let own_order = main_on(3, &[3, 2, 2, 1]);
     c.engine.choose_main(own_order, 2_000).unwrap();
-    c.engine.choose_home(id(2), 2_000).unwrap();
+    c.engine.place_lead(id(2), 2_000).unwrap();
     sync(&mut a.engine, &mut c.engine);
     let c = c.restart();
     for engine in [&a.engine, &c.engine] {
         assert_eq!(engine.main_choice(), Some(main_on(3, &[2, 1])));
-        assert_eq!(engine.home_choice(), Some(id(2)));
+        assert_eq!(engine.lead_place(), Some(id(2)));
     }
     // The same again writes nothing.
     let before = a.engine.versions().clone();
     a.engine.choose_main(main_on(3, &[2, 1]), 3_000).unwrap();
-    a.engine.choose_home(id(2), 3_000).unwrap();
+    a.engine.place_lead(id(2), 3_000).unwrap();
     assert_eq!(*a.engine.versions(), before);
     let chosen = a.engine.main_chosen().unwrap();
     assert_eq!(chosen.author, id(3));
@@ -59,9 +59,9 @@ fn the_latest_choice_counts_whatever_the_clocks_say() {
 fn a_machine_that_left_neither_stands_in_nor_is_home() {
     let (mut a, _, _) = trio();
     a.engine.choose_main(main_on(2, &[3, 1]), 1_000).unwrap();
-    a.engine.choose_home(id(2), 1_000).unwrap();
+    a.engine.place_lead(id(2), 1_000).unwrap();
     a.engine.ask_role(Role::Main, id(2), id(1), 1_000).unwrap();
-    a.engine.ask_role(Role::Home, id(1), id(3), 1_000).unwrap();
+    a.engine.ask_role(Role::Lead, id(1), id(3), 1_000).unwrap();
     assert_eq!(a.engine.roles_asked().len(), 2);
     a.engine.remove(&"gamma".parse().unwrap(), 2_000).unwrap();
     assert_eq!(a.engine.main_choice(), Some(main_on(2, &[1])));
@@ -69,7 +69,7 @@ fn a_machine_that_left_neither_stands_in_nor_is_home() {
     a.engine.remove(&"beta".parse().unwrap(), 2_000).unwrap();
     // The Human has to choose again, so it stays named.
     assert_eq!(a.engine.main_choice(), Some(main_on(2, &[1])));
-    assert_eq!(a.engine.home_choice(), None);
+    assert_eq!(a.engine.lead_place(), None);
     assert!(a.engine.roles_asked().is_empty());
     let gone = a.engine.choose_main(main_on(3, &[]), 2_000);
     let gamma = "gamma".parse().unwrap();
@@ -121,7 +121,7 @@ fn a_request_collects_the_answers_of_both_sides_until_it_is_closed() {
 #[test]
 fn a_refusal_stays_one() {
     let (mut a, _) = pair();
-    let request = a.engine.ask_role(Role::Home, id(1), id(2), 1_000).unwrap();
+    let request = a.engine.ask_role(Role::Lead, id(1), id(2), 1_000).unwrap();
     for allow in [true, false, true] {
         a.engine.answer_role(request, allow, false, 1_000).unwrap();
     }
@@ -193,10 +193,10 @@ fn a_requester_cannot_answer_or_decide_for_the_others() {
 fn a_guest_has_no_say_about_the_roles_of_others() {
     let (mut a, mut b, _) = office();
     a.engine.choose_main(main_on(1, &[3]), 1_000).unwrap();
-    a.engine.choose_home(id(1), 1_000).unwrap();
+    a.engine.place_lead(id(1), 1_000).unwrap();
     let request = a.engine.ask_role(Role::Main, id(1), id(3), 1_000).unwrap();
     let before = view(&a.engine);
-    let chosen = a.engine.lead().unwrap().chosen;
+    let chosen = a.engine.last_lead().unwrap().chosen;
     let ask = |role| Event::RoleAsked {
         role,
         holder: id(1),
@@ -204,13 +204,13 @@ fn a_guest_has_no_say_about_the_roles_of_others() {
     };
     for event in [
         event(main_on(2, &[])),
-        Event::SessionHome { machine: id(2) },
+        Event::LeadPlace { machine: id(2) },
         ask(Role::Main),
-        ask(Role::Home),
+        ask(Role::Lead),
         answer(request, true, false),
         answer(request, true, true),
         close(request, RoleEnd::Withdrawn),
-        Event::OrchestratorWait { chosen },
+        Event::LeadWait { chosen },
     ] {
         claim(&mut a.engine, 2, 2_000, &event);
     }
@@ -223,12 +223,12 @@ fn a_guest_has_no_say_about_the_roles_of_others() {
     let not_yours = b.engine.choose_main(main_on(1, &[]), 1_000);
     assert_eq!(not_yours, Err(EngineError::NotYours(alpha)));
     let owner = Err(EngineError::OwnerOnly);
-    assert_eq!(b.engine.choose_home(id(2), 1_000), owner);
-    assert_eq!(b.engine.wait_for_orchestrator(1_000), owner);
+    assert_eq!(b.engine.place_lead(id(2), 1_000), owner);
+    assert_eq!(b.engine.wait_for_lead(1_000), owner);
     let mut a = a;
     let beta: murmur_core::Label = "beta".parse().unwrap();
     let to_guest = Err(EngineError::NotYours(beta));
-    assert_eq!(a.engine.choose_home(id(2), 1_000), to_guest);
+    assert_eq!(a.engine.place_lead(id(2), 1_000), to_guest);
     let asked = a.engine.ask_role(Role::Main, id(1), id(2), 1_000);
     assert_eq!(asked.map(drop), to_guest);
 
@@ -236,7 +236,7 @@ fn a_guest_has_no_say_about_the_roles_of_others() {
     b.engine.choose_main(main_on(2, &[1]), 1_000).unwrap();
     talk(&mut a.engine, &mut b.engine);
     assert_eq!(b.engine.main_choice(), Some(main_on(2, &[])));
-    assert_eq!(b.engine.home_choice(), None);
+    assert_eq!(b.engine.lead_place(), None);
     assert!(b.engine.roles_asked().is_empty());
     assert_eq!(a.engine.main_choice(), Some(main_on(1, &[3])));
 }
@@ -248,7 +248,7 @@ fn a_removed_machine_has_no_say_any_more() {
     let request = a.engine.ask_role(Role::Main, id(1), id(2), 1_000).unwrap();
     claim(&mut a.engine, 3, 1_000, &answer(request, true, true));
     // As if it were chosen for all time.
-    c.engine.choose_home(id(3), FAR).unwrap();
+    c.engine.place_lead(id(3), FAR).unwrap();
     sync(&mut a.engine, &mut b.engine);
     a.engine.remove(&"gamma".parse().unwrap(), 2_000).unwrap();
     assert!(only(&a.engine).by_page.is_empty());
@@ -262,8 +262,8 @@ fn a_removed_machine_has_no_say_any_more() {
     for engine in [&mut a.engine, &mut b.engine] {
         assert_eq!(engine.main_choice(), Some(main_on(1, &[])));
         assert_eq!(only(engine).id, request);
-        engine.choose_home(id(2), 3_000).unwrap();
-        assert_eq!(engine.home_choice(), Some(id(2)));
+        engine.place_lead(id(2), 3_000).unwrap();
+        assert_eq!(engine.lead_place(), Some(id(2)));
     }
 }
 
@@ -272,27 +272,27 @@ fn waiting_ends_with_the_choice_it_is_about() {
     let (mut a, mut b) = pair();
     let mut nobody = machine(1);
     nobody.engine.found("alpha".parse().unwrap(), 1).unwrap();
-    nobody.engine.wait_for_orchestrator(1_000).unwrap();
+    nobody.engine.wait_for_lead(1_000).unwrap();
     assert_eq!(nobody.engine.waits_since(), None);
 
     sync(&mut a.engine, &mut b.engine);
-    b.engine.wait_for_orchestrator(5_000).unwrap();
+    b.engine.wait_for_lead(5_000).unwrap();
     sync_at(&mut a.engine, &mut b.engine, 6_000);
     let mut a = a.restart();
     assert_eq!(a.engine.waits_since(), Some(5_000));
     // It came back and left again, and the Human waits again.
-    a.engine.wait_for_orchestrator(9_000).unwrap();
+    a.engine.wait_for_lead(9_000).unwrap();
     sync_at(&mut a.engine, &mut b.engine, 9_000);
     assert_eq!(b.engine.waits_since(), Some(9_000));
     let two = "two@beta".parse().unwrap();
-    b.engine.set_orchestrator(&two, 9_500).unwrap();
+    b.engine.set_lead(&two, 9_500).unwrap();
     sync_at(&mut a.engine, &mut b.engine, 9_500);
     assert_eq!(a.engine.waits_since(), None);
 
     // A clock that is ahead must not make the wait seem to begin later.
     let (mut a, _) = pair();
-    let chosen = a.engine.lead().unwrap().chosen;
-    claim(&mut a.engine, 2, FAR, &Event::OrchestratorWait { chosen });
+    let chosen = a.engine.last_lead().unwrap().chosen;
+    claim(&mut a.engine, 2, FAR, &Event::LeadWait { chosen });
     assert_eq!(a.engine.waits_since(), Some(1_000));
 }
 
@@ -301,10 +301,10 @@ fn waiting_ends_with_the_choice_it_is_about() {
 fn what_an_older_version_could_not_read_counts_after_the_update() {
     let (mut a, mut b, _) = trio();
     a.engine.choose_main(main_on(1, &[2]), 1_000).unwrap();
-    a.engine.choose_home(id(2), 1_000).unwrap();
+    a.engine.place_lead(id(2), 1_000).unwrap();
     let request = a.engine.ask_role(Role::Main, id(1), id(2), 1_000).unwrap();
     a.engine.answer_role(request, true, false, 1_000).unwrap();
-    a.engine.wait_for_orchestrator(1_000).unwrap();
+    a.engine.wait_for_lead(1_000).unwrap();
     let entries = a.engine.missing_from(b.engine.versions(), 100).unwrap();
     assert!(entries.len() >= 5);
     let Machine { engine, folder, .. } = b;
@@ -326,9 +326,9 @@ fn what_an_older_version_could_not_read_counts_after_the_update() {
 fn a_request_is_later_than_the_choice_it_is_about() {
     let (mut a, mut b) = pair();
     a.engine.choose_main(main_on(1, &[]), FAR).unwrap();
-    a.engine.choose_home(id(1), FAR).unwrap();
+    a.engine.place_lead(id(1), FAR).unwrap();
     sync(&mut a.engine, &mut b.engine);
-    for role in [Role::Main, Role::Home] {
+    for role in [Role::Main, Role::Lead] {
         b.engine.ask_role(role, id(1), id(2), 1_000).unwrap();
     }
     let asked = b.engine.roles_asked();
@@ -344,10 +344,10 @@ fn a_choice_from_the_end_of_time_does_not_count() {
         &mut a.engine,
         2,
         u64::MAX,
-        &Event::SessionHome { machine: id(2) },
+        &Event::LeadPlace { machine: id(2) },
     );
     assert_eq!(a.engine.main_choice(), Some(main_on(1, &[])));
-    assert_eq!(a.engine.home_choice(), None);
+    assert_eq!(a.engine.lead_place(), None);
     // As late as it can be and still count, so it can be replaced for ever.
     claim(&mut a.engine, 2, u64::MAX - 1, &event(main_on(2, &[])));
     assert_eq!(a.engine.main_choice(), Some(main_on(2, &[])));

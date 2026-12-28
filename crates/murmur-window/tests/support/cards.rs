@@ -1,5 +1,5 @@
-//! What the cards are about, as on the page: dialogs, takeovers, and an
-//! orchestrator that is away.
+//! What the cards are about, as on the page: dialogs, takeovers, and a
+//! lead that is away.
 
 use murmur_core::Label;
 use murmur_proto::{
@@ -109,7 +109,7 @@ pub fn takeover(role: Role) -> RoleRequest {
     RoleRequest {
         id: EntryId {
             author: LAPTOP,
-            sequence: 600 + u64::from(role == Role::Home),
+            sequence: 600 + u64::from(role == Role::Lead),
         },
         role,
         from: label("laptop"),
@@ -125,7 +125,7 @@ pub fn takeover(role: Role) -> RoleRequest {
     }
 }
 
-/// Nothing waits. desk is main and home, and laptop may start a Claude.
+/// Nothing waits. desk is main and starts new leads, and laptop may start a Claude.
 pub fn quiet() -> State {
     let mut state = busy();
     state.status.approvals.clear();
@@ -139,7 +139,7 @@ pub fn quiet() -> State {
         main: Some(holder.clone()),
         page_url: None,
         order: vec![label("desk"), label("laptop"), label("build-box")],
-        home: Some(holder),
+        lead_on: Some(holder),
         leading: Leading::Here,
     };
     for machine in &mut state.status.machines {
@@ -226,8 +226,8 @@ pub fn protected(request: &Request) -> bool {
         Request::AskRole { .. }
         | Request::CancelRole { .. }
         | Request::SetMainOrder { .. }
-        | Request::StartOrchestrator { .. }
-        | Request::WaitForOrchestrator
+        | Request::StartLead { .. }
+        | Request::WaitForLead
         | Request::AllowStart { .. } => true,
         _ => false,
     }
@@ -248,11 +248,11 @@ pub fn answer(request: &Request, status: &mut Status) {
             requests.retain(|one| one.id != *id);
         }
         Request::SetMainOrder { order } => status.roles.order = order.clone(),
-        Request::StartOrchestrator { machine, .. } => {
+        Request::StartLead { machine, .. } => {
             let machine = machine.clone();
             status.roles.leading = Leading::Starting { machine };
         }
-        Request::WaitForOrchestrator => {
+        Request::WaitForLead => {
             if let Leading::Away { agent, .. } = &status.roles.leading {
                 let agent = agent.clone();
                 status.roles.leading = Leading::Waiting { agent };

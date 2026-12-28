@@ -21,9 +21,9 @@ pub enum RoleError {
     NotHere,
     MainStandingIn(Label),
     MainAway(Label),
-    MainNotInSession(Label),
+    MainNotInRoom(Label),
     MainElsewhere(Label),
-    OrchestratorAway(Address),
+    LeadAway(Address),
     StartNotAllowed(Label),
     StartOutdated,
     ClaudeMissing,
@@ -134,11 +134,11 @@ impl RoleError {
                 "it is off, asleep, or not on the network",
                 "wait a moment; another machine takes over",
             ),
-            Self::MainNotInSession(name) => (
-                "main.not_in_session",
-                format!("the main machine {name} is not in this session"),
-                "it can only show sessions that it is in",
-                "join this session there with `murmur join`",
+            Self::MainNotInRoom(name) => (
+                "main.not_in_room",
+                format!("the main machine {name} is not in this room"),
+                "it can only show rooms that it is in",
+                "join this room there with `murmur join`",
             ),
             Self::MainElsewhere(name) => (
                 "main.elsewhere",
@@ -146,9 +146,9 @@ impl RoleError {
                 "only the main machine does",
                 "open it there, or make this machine the main one",
             ),
-            Self::OrchestratorAway(name) => (
-                "orchestrator.away",
-                format!("the orchestrator {name} is away"),
+            Self::LeadAway(name) => (
+                "lead.away",
+                format!("the lead {name} is away"),
                 "it ended, or its machine cannot be reached",
                 "choose another one, start a new one, or wait",
             ),
@@ -160,7 +160,7 @@ impl RoleError {
             ),
             Self::StartOutdated => (
                 "start.outdated",
-                "there is a new orchestrator already".into(),
+                "there is a new lead already".into(),
                 "it was chosen after you asked for this one",
                 "nothing; look at who leads now",
             ),
@@ -185,7 +185,7 @@ impl RoleError {
             Self::Folder => (
                 "start.folder",
                 "this folder cannot be used".into(),
-                "it is gone, or no agent of this session worked in it",
+                "it is gone, or no agent of this room worked in it",
                 "choose another folder",
             ),
             Self::Silent => (
@@ -196,7 +196,7 @@ impl RoleError {
             ),
             Self::Running => (
                 "start.running",
-                "a new orchestrator is already starting".into(),
+                "a new lead is already starting".into(),
                 "there can be one at a time",
                 "wait a moment",
             ),
@@ -216,13 +216,13 @@ impl RoleError {
                 "start.pin_needed",
                 "set a PIN first".into(),
                 "without one, other programs could allow what the new Claude asks for",
-                "set a PIN for this session, then start it again",
+                "set a PIN for this room, then start it again",
             ),
-            Self::StartOtherPin(session) => (
+            Self::StartOtherPin(room) => (
                 "start.other_pin",
-                format!("this needs the PIN of the session {session} as well"),
-                "it applies to the whole machine, and each session there has its own PIN",
-                "do the same in that session too, within 10 minutes",
+                format!("this needs the PIN of the room {room} as well"),
+                "it applies to the whole machine, and each room there has its own PIN",
+                "do the same in that room too, within 10 minutes",
             ),
             Self::PairElsewhere(name) => (
                 "web.pair_there",

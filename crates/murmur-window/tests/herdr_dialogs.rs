@@ -134,7 +134,7 @@ fn workspaces_are_switched_renamed_and_closed_only_here() {
         stage.seen().iter().filter(|r| is_act(r)).count()
     };
     stage.after_with(SHIFT, Key::W);
-    assert!(stage.shows("The session itself is still called home."));
+    assert!(stage.shows("The room itself is still called home."));
     stage.ctrl(Key::A);
     stage.write("mine");
     stage.key(Key::Enter);

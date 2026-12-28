@@ -1,4 +1,4 @@
-//! Who is in the session, what they have to do, and what waits for the Human.
+//! Who is in the room, what they have to do, and what waits for the Human.
 
 use std::cmp::Reverse;
 

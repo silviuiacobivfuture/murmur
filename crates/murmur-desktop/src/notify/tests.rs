@@ -171,7 +171,7 @@ fn machine(id: u8, name: &str, agent: &str, title: &str) -> MachineInfo {
 fn status() -> Status {
     Status {
         version: "1".into(),
-        session: Some("home".parse().unwrap()),
+        room: Some("home".parse().unwrap()),
         machines: vec![
             machine(1, "laptop", "builder", "Fix\nlogin"),
             machine(2, "station", "reviewer", ""),
@@ -184,13 +184,13 @@ fn status() -> Status {
         devices: Vec::new(),
         pin_set: false,
         problems: Vec::new(),
-        orchestrator: None,
+        lead: None,
         questions: vec![],
         popups: Default::default(),
         fast_sending: false,
         net: None,
         visits: Vec::new(),
-        sessions: Vec::new(),
+        rooms: Vec::new(),
         humans: vec![],
         invitations: vec![],
         paste: None,
@@ -373,7 +373,7 @@ fn the_bar_shows_what_matters_first() {
         r##"{"full_text":"murmur 1 to approve · 1/1 online · ↓ laptop 40%","short_text":"1 to approve","color":"#e9be6e"}"##
     );
     assert_eq!(bar.text().lines().nth(1), Some("#e9be6e"));
-    status.session = None;
+    status.room = None;
     assert_eq!(show(Some(&status)).full_text, "murmur not set up");
     assert_eq!(show(None).full_text, "murmur stopped");
 }

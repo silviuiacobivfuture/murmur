@@ -1,19 +1,20 @@
-//! Serves local clients. Each is with one session at a time, and moves to
+//! Serves local clients. Each is with one room at a time, and moves to
 //! another one if it asks for it, or if its Claude instance is there.
 
 use std::sync::{Arc, atomic::Ordering};
 
-use murmur_client::{ClientError, Lines, Stream};
-use murmur_proto::{Activity, Asked, Failure, Reply, Request, SessionInfo};
+use murmur_client::{ClientError, Stream};
+use murmur_proto::{Activity, Asked, Failure, Reply, Request, RoomInfo};
 use tokio::sync::{OwnedSemaphorePermit, broadcast::error::RecvError};
 
 use crate::{
     DaemonError, dialogs, fleet,
     guard::{self, Unlocked},
-    handover::{Handed, next_request, wait, write},
+    handover::{Handed, next_request, wait},
     house::{House, Room, instance},
     hub::Hub,
     inbox::{self, Pile},
+    lines::Lines,
     requests::{After, handle},
     web,
 };
@@ -27,14 +28,12 @@ pub(crate) struct By {
 }
 
 pub(crate) struct Visitor {
-    lines: Lines<Stream>,
+    lines: Lines,
     unlocked: Unlocked,
-    /// It showed the pass of this machine's page, whichever session it is with
+    /// It showed the pass of this machine's page, whichever room it is with
     /// now. What the Human accepts there counts for both sides of a role.
     is_page: bool,
-    /// See `Asked`.
-    reads: u16,
-    /// It said which session it means.
+    /// It said which room it means.
     chose: bool,
     /// Its place among those served at once.
     _place: OwnedSemaphorePermit,
@@ -46,7 +45,6 @@ impl Visitor {
             lines: Lines::new(stream),
             unlocked: Unlocked::No,
             is_page: false,
-            reads: 0,
             chose: false,
             _place: place,
         }
@@ -80,7 +78,7 @@ async fn serve(
                 let asked = next_request(&mut visitor.lines, handed.take()).await;
                 asked.map(|asked| {
                     let Asked { reads, request } = asked?;
-                    visitor.reads = reads;
+                    visitor.lines.reads = reads;
                     Some(request)
                 })
             }
@@ -89,18 +87,18 @@ async fn serve(
             Ok(Some(request)) => request,
             Ok(None) => return,
             Err(error) => {
-                let _ = write(&mut visitor.lines, &Reply::Failed(error.failure())).await;
+                let _ = visitor.lines.write(&Reply::Failed(error.failure())).await;
                 return;
             }
         };
         match place_for(&house, &room, &visitor, &request) {
             Ok(None) => {}
             Ok(Some(other)) => {
-                // What it has shown counts only for the session it was in.
+                // What it has shown counts only for the room it was in.
                 visitor.unlocked = Unlocked::No;
                 if let Request::Select { .. } = request {
                     visitor.chose = true;
-                    if write(&mut visitor.lines, &Reply::Done).await.is_ok() {
+                    if visitor.lines.write(&Reply::Done).await.is_ok() {
                         attend(&house, other, visitor, None);
                     }
                 } else {
@@ -110,7 +108,7 @@ async fn serve(
             }
             Err(error) => {
                 let reply = Reply::Failed(Failure::from(&error));
-                if write(&mut visitor.lines, &reply).await.is_err() {
+                if visitor.lines.write(&reply).await.is_err() {
                     return;
                 }
                 continue;
@@ -121,7 +119,7 @@ async fn serve(
             Request::Received => Ok(None),
             Request::Select { .. } => {
                 visitor.chose = true;
-                write(lines, &Reply::Done).await.map(|()| None)
+                lines.write(&Reply::Done).await.map(|()| None)
             }
             Request::Subscribe => stream_activity(&house, hub, lines).await.map(|()| None),
             Request::Wait { claude_session } => wait(hub, lines, claude_session).await,
@@ -149,13 +147,13 @@ async fn serve(
                         Reply::Failed(Failure::from(&error))
                     }
                 };
-                write(lines, &reply).await.map(|()| None)
+                lines.write(&reply).await.map(|()| None)
             }
             request => {
                 dialogs::end_with(hub, &request);
                 let by = By {
                     is_page: visitor.is_page,
-                    reads: visitor.reads,
+                    reads: lines.reads,
                 };
                 let result = match guard::check(hub, &visitor.unlocked, &request) {
                     Ok(()) => handle(&house, &room, request, by).await,
@@ -169,7 +167,7 @@ async fn serve(
                 if matches!(after, After::Forget) {
                     hub.is_leaving.store(true, Ordering::Relaxed);
                 }
-                let written = write(lines, &reply).await;
+                let written = lines.write(&reply).await;
                 match act(&house, &room, after) {
                     Then::Stay(next) => written.map(|()| next),
                     Then::Move(other) => {
@@ -194,7 +192,7 @@ enum Then {
     Move(Arc<Room>),
 }
 
-/// Even if the client is gone, or the machine would have left the session
+/// Even if the client is gone, or the machine would have left the room
 /// without forgetting it.
 fn act(house: &Arc<House>, room: &Arc<Room>, after: After) -> Then {
     match after {
@@ -224,42 +222,38 @@ fn place_for(
     request: &Request,
 ) -> Result<Option<Arc<Room>>, DaemonError> {
     let other = match request {
-        Request::Select { session } => Some(house.find(session)?),
+        Request::Select { room } => Some(house.find(room)?),
         request => instance(request).and_then(|session| house.room_with(session)),
     };
     let Some(other) = other.filter(|other| !Arc::ptr_eq(other, room)) else {
         return Ok(None);
     };
     match request {
-        // It is to be in this session, and can be in only one.
+        // It is to be in this room, and can be in only one.
         Request::EnableAgent { switch: true, .. } if visitor.chose => Ok(None),
         Request::EnableAgent { .. } if visitor.chose => {
-            let (_, name) = other.hub.session().ok_or(DaemonError::NoSession)?;
+            let (_, name) = other.hub.room().ok_or(DaemonError::NoRoom)?;
             Err(DaemonError::AgentElsewhere(name))
         }
         _ => Ok(Some(other)),
     }
 }
 
-/// The sessions that are not shown, for example to see what waits there.
-fn others(house: &House, hub: &Hub) -> (Vec<SessionInfo>, Vec<Pile>) {
+/// The rooms that are not shown, for example to see what waits there.
+fn others(house: &House, hub: &Hub) -> (Vec<RoomInfo>, Vec<Pile>) {
     if house.rooms().len() < 2 {
         return Default::default();
     }
-    let mut all = house.sessions(hub);
-    all.retain(|session| !session.is_shown);
+    let mut all = house.room_infos(hub);
+    all.retain(|room| !room.is_shown);
     (all, inbox::elsewhere(house, hub))
 }
 
-async fn stream_activity(
-    house: &House,
-    hub: &Hub,
-    lines: &mut Lines<Stream>,
-) -> Result<(), ClientError> {
+async fn stream_activity(house: &House, hub: &Hub, lines: &mut Lines) -> Result<(), ClientError> {
     let mut activity = hub.activity.subscribe();
     let mut changes = hub.fleet.changes.subscribe();
     let mut known = others(house, hub);
-    write(lines, &Reply::Done).await?;
+    lines.write(&Reply::Done).await?;
     loop {
         let next = tokio::select! {
             next = activity.recv() => next,
@@ -275,11 +269,11 @@ async fn stream_activity(
             _ = lines.read::<Request>() => return Err(ClientError::Disconnected),
         };
         match next {
-            Ok(activity) => write(lines, &Reply::Activity(activity)).await?,
+            Ok(activity) => lines.write(&Reply::Activity(activity)).await?,
             // A slow client missed something, so it should look at everything.
             Err(RecvError::Lagged(_)) => {
                 for all in [Activity::StatusChanged, Activity::HistoryChanged] {
-                    write(lines, &Reply::Activity(all)).await?;
+                    lines.write(&Reply::Activity(all)).await?;
                 }
             }
             Err(RecvError::Closed) => return Err(ClientError::Disconnected),

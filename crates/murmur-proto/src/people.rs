@@ -1,11 +1,11 @@
-//! The sessions of a machine, and the Humans in one of them, for display.
+//! The rooms of a machine, and the Humans in one of them, for display.
 
 use murmur_core::Label;
 use serde::{Deserialize, Serialize};
 
-/// One of the sessions that a machine is in.
+/// One of the rooms that a machine is in.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct SessionInfo {
+pub struct RoomInfo {
     /// Tells apart two with the same name.
     pub id: String,
     pub name: Label,

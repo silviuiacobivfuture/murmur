@@ -1,5 +1,5 @@
 // What the Human can do with workspaces, tabs and panes. All of it only changes
-// what is shown: agents and sessions go on, whatever is closed here.
+// what is shown: agents and rooms go on, whatever is closed here.
 
 // After panes moved, a card can be under the finger that pressed something else.
 function shifted() {
@@ -122,7 +122,7 @@ function closeTab(index = space().tab) {
   const own = space();
   goesOn(panesOf(own.tabs[index].root));
   own.tabs.splice(index, 1);
-  // A workspace always has a tab, as its session goes on.
+  // A workspace always has a tab, as its room goes on.
   if (!own.tabs.length) own.tabs.push(newTabOf());
   goTab(Math.min(own.tab > index ? own.tab - 1 : own.tab, own.tabs.length - 1));
 }
@@ -134,17 +134,17 @@ function goSpace(id) {
       draw();
       return;
     }
-    switchSession(id);
+    switchRoom(id);
   }
   ui.drawer = false;
   shifted();
 }
 
 // Shows an agent: where it already is, in the pane that is empty, or in a new tab.
-function showAgent(session, who) {
-  if (session !== spaceId() && session !== here.id) {
-    if (!mustStay()) ui.want = { session, who };
-    goSpace(session);
+function showAgent(room, who) {
+  if (room !== spaceId() && room !== here.id) {
+    if (!mustStay()) ui.want = { room, who };
+    goSpace(room);
     return;
   }
   const found = agentAt(who);
@@ -166,9 +166,9 @@ function showAgent(session, who) {
 
 function showWanted() {
   const { want } = ui;
-  if (!want || !state.status || want.session !== here.id) return;
+  if (!want || !state.status || want.room !== here.id) return;
   ui.want = null;
-  showAgent(want.session, want.who);
+  showAgent(want.room, want.who);
 }
 
 function toggleSidebar() {
@@ -190,23 +190,23 @@ const renameTab = (index = space().tab) => {
   askName('rename tab', tab.name, (name) => { tab.name = name; });
 };
 const renamePane = (pane = paneNow()) => askName('rename pane', pane.name, (name) => { pane.name = name; });
-function renameSpace(session = allSpaces().find(({ id }) => id === spaceId())) {
-  if (!session) return;
-  askName('rename workspace', spaceName(session), (name) => {
-    if (!ui.spaces.has(session.id)) ui.spaces.set(session.id, { label: '', tab: 0, tabs: [] });
-    ui.spaces.get(session.id).label = name === session.name ? '' : name;
-  }, `Only in this browser. The session itself is still called ${session.name}.`);
+function renameSpace(room = allSpaces().find(({ id }) => id === spaceId())) {
+  if (!room) return;
+  askName('rename workspace', spaceName(room), (name) => {
+    if (!ui.spaces.has(room.id)) ui.spaces.set(room.id, { label: '', tab: 0, tabs: [] });
+    ui.spaces.get(room.id).label = name === room.name ? '' : name;
+  }, `Only in this browser. The room itself is still called ${room.name}.`);
 }
 
-function closeSpace(session = allSpaces().find(({ id }) => id === spaceId())) {
-  if (!session) return;
-  const { tabs = [] } = ui.spaces.get(session.id) || {};
+function closeSpace(room = allSpaces().find(({ id }) => id === spaceId())) {
+  if (!room) return;
+  const { tabs = [] } = ui.spaces.get(room.id) || {};
   const count = tabs.flatMap(({ root }) => panesOf(root)).length;
   openOverlay({
-    kind: 'herdr-ask', view: sureView, focus: 'hd-sure', title: 'Close workspace?', detail: `${spaceName(session)} — ${plural(count, 'pane', 'panes')}`,
-    note: 'This closes its tabs and panes here and starts with a new one. The session and its agents go on.',
+    kind: 'herdr-ask', view: sureView, focus: 'hd-sure', title: 'Close workspace?', detail: `${spaceName(room)} — ${plural(count, 'pane', 'panes')}`,
+    note: 'This closes its tabs and panes here and starts with a new one. The room and its agents go on.',
     submit: () => {
-      ui.spaces.delete(session.id);
+      ui.spaces.delete(room.id);
       closeOverlay();
       shifted();
     },

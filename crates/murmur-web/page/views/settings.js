@@ -10,12 +10,12 @@ function settingsView() {
   return [
     header('Settings', ''),
     column('settings', null,
-      settingsPart('Machines and agents', 'Changes work from any machine in the session.', updateAll(), machines().map(machinePart)),
-      settingsPart('Humans', 'Everybody who takes part in this session.', humanSettings(status)),
-      settingsPart('Sessions', `${thisMachine()} can be in several. Each agent is in one of them.`, placeSettings()),
-      settingsPart('Trusted nets', 'The networks this session may live on. It belongs to one at a time.', netSettings()),
+      settingsPart('Machines and agents', 'Changes work from any machine in the room.', updateAll(), machines().map(machinePart)),
+      settingsPart('Humans', 'Everybody who takes part in this room.', humanSettings(status)),
+      settingsPart('Rooms', `${thisMachine()} can be in several. Each agent is in one of them.`, placeSettings()),
+      settingsPart('Trusted nets', 'The networks this room may live on. It belongs to one at a time.', netSettings()),
       settingsPart('Web page', 'Check on your agents from a phone in the same tailnet.', mobileSettings(status)),
-      settingsPart('Main machine and home', 'What only one machine can do at a time.', mainSettings()),
+      settingsPart('Main machine and leads', 'What only one machine can do at a time.', mainSettings()),
       settingsPart('PIN', 'Stops agents with shell access from acting as you.', pinSettings(status.pin_set)),
       settingsPart('Notifications', `How ${thisMachine()} tells you that an agent needs you.`, popupSettings(status.popups)),
       settingsPart('Storage', `How much ${thisMachine()} keeps.`, storageSettings()),
@@ -32,7 +32,7 @@ function machinePart(machine) {
   const id = hex(machine.id);
   const busy = [...pending.values()].filter(({ kind }) => ['restart', 'policy', 'dismiss', 'update'].includes(kind)).length;
   const sign = [namesNow(), JSON.stringify([machine.online, machine.facts, machine.agents.map(({ name, policy }) => [name, policy])]), JSON.stringify(outbox),
-    blocked(), busy, guest(), JSON.stringify(state.status.orchestrator), state.menu && state.menu.id].join('|');
+    blocked(), busy, guest(), JSON.stringify(state.status.lead), state.menu && state.menu.id].join('|');
   return part('section', id, sign, () => machineSettings(machine));
 }
 
@@ -47,10 +47,10 @@ function machineSettings(machine) {
       grow(heading(machine.name), humanBadge(machine), faint(place), versionOf(machine)),
       !machine.is_foreign && [updateButton(machine),
         button('Rename', () => openOverlay(rename(machine)), { icon: 'PENCIL_SIMPLE', blocked: blocked() })],
-      // The owner of a session can send any machine away.
+      // The owner of a room can send any machine away.
       !(machine.is_foreign && guest()) && button('Remove', () => openOverlay(removeMachine(machine)), {
         icon: 'TRASH',
-        blocked: machine.is_this ? 'Remove this machine from another one, or leave the session in a terminal' : blocked(),
+        blocked: machine.is_this ? 'Remove this machine from another one, or leave the room in a terminal' : blocked(),
       })),
     divider(),
     machine.is_foreign ? theirAgents(machine) : [h('div', { key: 'policy', class: 'line wraps' }, grow(word('Receive policy', 'medium'), faint(policyReach(machine))),
@@ -64,7 +64,7 @@ const theirAgents = (machine) => [
   machine.agents.map((agent) => {
     const to = `${agent.name}@${machine.name}`;
     return h('div', { key: agent.name, class: 'line theirs' }, word(titleOfAgent(agent), 'medium'),
-      isOrchestrator(to) && orchestratorBadge(), faint(to));
+      isLead(to) && leadBadge(), faint(to));
   }),
 ];
 
@@ -78,12 +78,12 @@ function agentSettings(machine, agent) {
     h('div', { key: `line ${agent.name}`, class: 'divider' }),
     h('div', { key: agent.name, class: 'line member wraps' },
       grow(word(titleOfAgent(agent), 'medium'), faint(to)),
-      isOrchestrator(to) ? orchestratorBadge() : !leaving && !guest() && orchestratorButton(machine, agent.name),
+      isLead(to) ? leadBadge() : !leaving && !guest() && leadButton(machine, agent.name),
       leaving && badge('CLOCK', 'Removal waiting', 'warn'),
       policyWaiting(machine, agent.name),
       policyButton(machine, agent.name, own ? policy : null, own ? name : `Inherited (${name})`),
       restartButton(machine, agent.name),
-      iconButton('TRASH', `Remove ${to} from the session`, () => openOverlay(dismissAgent(machine, agent.name)), {
+      iconButton('TRASH', `Remove ${to} from the room`, () => openOverlay(dismissAgent(machine, agent.name)), {
         blocked: blocked() || (leaving ? 'It is removed when its machine is back' : null),
       })),
   ];
@@ -119,14 +119,14 @@ function policyButton(machine, agent, current, label) {
   return menuButton(`policy-${hex(machine.id)}-${agent || ''}`, `Receive policy for ${whose}: ${label}`, label, options, current, choose);
 }
 
-const dismissAgent = (machine, agent) => askFirst(`Remove ${agent}@${machine.name} from the session?`,
+const dismissAgent = (machine, agent) => askFirst(`Remove ${agent}@${machine.name} from the room?`,
   'It stops receiving messages and leaves its teams. The Claude session keeps running and can join again. Its messages stay in the history.',
   'Remove agent', {
     kind: 'dismiss', path: 'dismiss', body: { agent: { agent, machine: machine.name } },
     change: { change: 'dismiss', machine: hex(machine.id), agent },
   });
 
-const removeMachine = (machine) => askFirst(`Remove ${machine.name} from the session?`,
+const removeMachine = (machine) => askFirst(`Remove ${machine.name} from the room?`,
   'This cannot be undone. The machine must join again with the password. It keeps what it already received, but gets nothing new.',
   'Remove machine', { kind: 'remove', machine: machine.name, path: 'remove', body: { machine: machine.name } });
 
@@ -138,9 +138,9 @@ function pinSettings(set) {
     line(grow(mark), set
       ? [button('Change', edit('change'), { blocked: blocked() }),
         button('Remove', edit('remove'), { icon: 'TRASH', blocked: blocked() })]
-      : button('Set a PIN', edit('set'), { icon: 'LOCK', blocked: blocked() || (guest() && 'In a session of somebody else, run `murmur pin set` on the computer') })),
+      : button('Set a PIN', edit('set'), { icon: 'LOCK', blocked: blocked() || (guest() && 'In a room of somebody else, run `murmur pin set` on the computer') })),
     !set && note('Recommended only if your agents run commands without asking you: they could then use murmur to allow their own messages or write as you.'),
-    note(!isHome() ? 'With a PIN, this page asks for it once before you write messages or change anything in this session. It locks again 10 minutes after the last use.' : 'With a PIN, this page asks for it once before you remove machines, pair or remove devices, move the main machine or a home, start a Claude, let one run a command, turn the page off or change storage limits. It locks again 10 minutes after the last use. Paired devices write messages, answer approvals and change policies without it.'));
+    note(!isHome() ? 'With a PIN, this page asks for it once before you write messages or change anything in this room. It locks again 10 minutes after the last use.' : 'With a PIN, this page asks for it once before you remove machines, pair or remove devices, move the main machine or a home, start a Claude, let one run a command, turn the page off or change storage limits. It locks again 10 minutes after the last use. Paired devices write messages, answer approvals and change policies without it.'));
 }
 
 // As in murmur-core.

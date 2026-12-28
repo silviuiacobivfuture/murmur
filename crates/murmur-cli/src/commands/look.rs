@@ -1,4 +1,4 @@
-//! How setup looks for a session, until there is one to join or the Human wants
+//! How setup looks for a room, until there is one to join or the Human wants
 //! a new one.
 
 use std::net::SocketAddr;
@@ -6,7 +6,7 @@ use std::net::SocketAddr;
 use murmur_client::ClientError;
 use murmur_proto::Failure;
 
-use super::session::{self, Choice};
+use super::room::{self, Choice};
 use crate::{
     CliError, Env,
     daemon::Daemon,
@@ -18,28 +18,28 @@ use crate::{
 /// More would push the question off the screen.
 const SHOWN: usize = 8;
 
-/// One of the Human's computers that was asked and has no session to offer.
+/// One of the Human's computers that was asked and has no room to offer.
 struct Computer {
     name: String,
     address: SocketAddr,
     silent: bool,
 }
 
-/// What was chosen where no session was found.
+/// What was chosen where no room was found.
 enum Way {
     Again,
     Join(Choice),
     Create,
 }
 
-/// Returns the session to join, or `None` to create one.
+/// Returns the room to join, or `None` to create one.
 pub async fn choose(env: &mut Env, daemon: &mut Daemon) -> Result<Option<Choice>, CliError> {
     loop {
-        env.busy(session::SEARCHING);
+        env.busy(room::SEARCHING);
         let mut computers = Vec::new();
-        match session::search(env, daemon).await {
+        match room::search(env, daemon).await {
             Ok(found) => {
-                let choices = session::group(found.sessions, None);
+                let choices = room::group(found.rooms, None);
                 if !choices.is_empty() {
                     return one_of(env, choices);
                 }
@@ -64,16 +64,16 @@ const FLAG: &str = "--create or --join";
 
 fn one_of(env: &mut Env, mut choices: Vec<Choice>) -> Result<Option<Choice>, CliError> {
     env.note(match choices.len() {
-        1 => "\nFound your session. Join it, and this machine works with the others in it.",
-        _ => "\nFound your sessions. Join one, and this machine works with the others in it.",
+        1 => "\nFound your room. Join it, and this machine works with the others in it.",
+        _ => "\nFound your rooms. Join one, and this machine works with the others in it.",
     });
     let join = |choice: &Choice| {
         let about = "You need its password.";
-        Offer::new(format!("Join {}", session::describe(choice)), about)
+        Offer::new(format!("Join {}", room::describe(choice)), about)
     };
     let mut offers: Vec<_> = choices.iter().map(join).collect();
     offers.push(Offer::new(
-        "Create a new session",
+        "Create a new room",
         "A separate group. Its machines and agents do not see those above.",
     ));
     let index = env.choose("What would you like?", &offers, FLAG)?;
@@ -104,53 +104,53 @@ async fn computers(env: &Env, silent: &[SocketAddr]) -> Vec<Computer> {
 /// Says what each computer answered.
 async fn none_offered(env: &mut Env, computers: &[Computer]) {
     if computers.is_empty() {
-        let why = session::seen(env).await;
-        return env.note(&format!("\nNo session was found: {why}."));
+        let why = room::seen(env).await;
+        return env.note(&format!("\nNo room was found: {why}."));
     }
-    env.note("\nNo session was found. murmur asked your other computers:");
+    env.note("\nNo room was found. murmur asked your other computers:");
     let widest = computers.iter().map(|it| width(&it.name)).max();
     let look = env.err_look();
     for computer in computers {
         let gap = " ".repeat(widest.unwrap_or(0) - width(&computer.name) + 2);
         let said = match computer.silent {
             true => look.paint(Tone::Warn, "did not answer"),
-            false => "answered, but did not name a session".into(),
+            false => "answered, but did not name a room".into(),
         };
         env.note(&format!("  {}{gap}{said}", computer.name));
     }
     if computers.iter().any(|computer| computer.silent) {
         env.note(
-            "\nIf your session is on one that did not answer, run `murmur fix` there. It \
+            "\nIf your room is on one that did not answer, run `murmur fix` there. It \
              finds out whether murmur runs, and whether that computer's firewall blocks it. Then \
              look again.",
         );
     }
 }
 
-/// A second session by mistake is the most common trouble, so nothing is
+/// A second room by mistake is the most common trouble, so nothing is
 /// created unless that was chosen.
 async fn ways(env: &mut Env, computers: Vec<Computer>) -> Result<Way, CliError> {
     env.note(
-        "\nIf you use murmur on another machine already, this one should join the session there. \
-         If this is your first machine, create a session.",
+        "\nIf you use murmur on another machine already, this one should join the room there. \
+         If this is your first machine, create a room.",
     );
     let open: Vec<_> = computers.into_iter().filter(|it| !it.silent).collect();
     let mut offers = vec![Offer::new(
         "Look again",
-        "Your session is on another machine. Switch that one on first, and start murmur there.",
+        "Your room is on another machine. Switch that one on first, and start murmur there.",
     )];
     offers.extend(open.iter().map(|computer| {
-        let label = format!("Join the session on {}", computer.name);
-        Offer::new(label, "It answered. You need the password of its session.")
+        let label = format!("Join the room on {}", computer.name);
+        Offer::new(label, "It answered. You need the password of its room.")
     }));
     offers.push(Offer::new(
         "Join by address",
         "You know the name or address of the other machine in your network, such as 100.64.0.7.",
     ));
     offers.push(Offer::new(
-        "Create a new session",
+        "Create a new room",
         "This is your first machine, or you want a separate group. It will not see machines of \
-         another session.",
+         another room.",
     ));
     offers.push(Offer::new(
         "Stop, and fix the network first",
@@ -192,12 +192,12 @@ async fn by_address(env: &mut Env) -> Result<SocketAddr, CliError> {
     }
     let find = |text: &str| {
         let named = known.iter().find(|(name, _)| *name == text.to_lowercase());
-        session::address(text, port).or(named.map(|(_, address)| *address))
+        room::address(text, port).or(named.map(|(_, address)| *address))
     };
     let check = |text: &str| match find(text) {
         Some(_) => Ok(()),
         None => Err(Failure {
-            code: "session.not_found".into(),
+            code: "room.not_found".into(),
             message: format!("{:?} is no address and no computer of yours", clean(text)),
             why: "murmur needs an address in your network, or the name of a computer there".into(),
             fix: "run `tailscale ip -4` on the other machine to see it".into(),

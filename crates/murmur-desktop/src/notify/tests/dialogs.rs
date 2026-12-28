@@ -56,7 +56,7 @@ fn a_question_of_claude_is_told_after_a_while_and_withdrawn() {
     assert_eq!(shown[0].approval, Some(subject));
     assert_eq!(subject.labels(), None, "it has buttons");
 
-    // Only what was shown is withdrawn, and only by its own session.
+    // Only what was shown is withdrawn, and only by its own room.
     assert!(s.fake.log().closed.is_empty());
     s.notifier
         .set_dialogs_at("home", Some(&with(vec![])), at(16));

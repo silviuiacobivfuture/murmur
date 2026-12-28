@@ -35,12 +35,12 @@ fn machine_buttons(app: &mut App, ui: &mut Ui, machine: &MachineInfo, from_left:
 }
 
 fn remove_button(app: &mut App, ui: &mut Ui, machine: &MachineInfo) {
-    // The owner of a session can send any machine away.
+    // The owner of a room can send any machine away.
     if machine.is_foreign && app.model.guest().is_some() {
         return;
     }
     let remove = Button::new("Remove").icon(icons::TRASH);
-    let own = "Remove this machine from another one, or leave the session in a terminal";
+    let own = "Remove this machine from another one, or leave the room in a terminal";
     let refused = if machine.is_this {
         Some(own)
     } else {
@@ -173,8 +173,8 @@ fn agent_badges(app: &App, ui: &mut Ui, machine: &MachineInfo, agent: &AgentInfo
     if app.model.outbox.is_leaving(machine.id, &agent.name) {
         kit::badge(ui, icons::CLOCK, "Removal waiting", Tone::Warn);
     }
-    if app.model.is_orchestrator(&names::address(machine, agent)) {
-        super::fleet::orchestrator_badge(ui);
+    if app.model.is_lead(&names::address(machine, agent)) {
+        super::fleet::lead_badge(ui);
     }
 }
 
@@ -190,13 +190,13 @@ fn agent_buttons(
     let address = names::address(machine, agent);
     let blocked = app.model.blocked();
     let leaving = app.model.outbox.is_leaving(machine.id, &agent.name);
-    let name = format!("Remove {address} from the session");
+    let name = format!("Remove {address} from the room");
     let refused = blocked.or(leaving.then_some("It is removed when its machine is back"));
     if icon_button_if(ui, icons::TRASH, &name, refused).clicked() {
         app.overlay = Some(Overlay::Confirm(dismiss(machine, &agent.name)));
     }
     super::fleet::restart(app, ui, machine, &address);
-    let can_lead = !leaving && !app.model.is_orchestrator(&address) && app.model.guest().is_none();
+    let can_lead = !leaving && !app.model.is_lead(&address) && app.model.guest().is_none();
     let space = match (narrow, can_lead) {
         (false, _) => POLICY,
         (true, false) => ui.available_width(),
@@ -215,13 +215,10 @@ fn agent_buttons(
         agent_badges(app, ui, machine, agent);
     }
     if can_lead {
-        let name = format!("Make {address} the orchestrator");
+        let name = format!("Make {address} the lead");
         if icon_button_if(ui, icons::CROWN, &name, blocked).clicked() {
             let agent = address.clone();
-            app.act(
-                Action::Orchestrator(address),
-                Request::SetOrchestrator { agent },
-            );
+            app.act(Action::Lead(address), Request::SetLead { agent });
         }
     }
 }
@@ -232,8 +229,8 @@ fn theirs(app: &App, ui: &mut Ui, machine: &MachineInfo) {
         let address = names::address(machine, agent);
         kit::controls(ui, |ui| {
             kit::text(ui, model::title(agent), theme::medium(theme::BODY), None);
-            if app.model.is_orchestrator(&address) {
-                super::fleet::orchestrator_badge(ui);
+            if app.model.is_lead(&address) {
+                super::fleet::lead_badge(ui);
             }
             kit::faint(ui, address.to_string());
         });
@@ -329,7 +326,7 @@ fn dismiss(machine: &MachineInfo, agent: &Name) -> Confirm {
         machine: machine.name.clone(),
     };
     Confirm::act(
-        format!("Remove {address} from the session?"),
+        format!("Remove {address} from the room?"),
         "It stops receiving messages and leaves its teams. The Claude session keeps running and \
          can join again. Its messages stay in the history."
             .into(),
@@ -344,7 +341,7 @@ fn dismiss(machine: &MachineInfo, agent: &Name) -> Confirm {
 
 fn remove_machine(machine: &MachineInfo) -> Confirm {
     Confirm::act(
-        format!("Remove {} from the session?", machine.name),
+        format!("Remove {} from the room?", machine.name),
         "This cannot be undone. The machine must join again with the password. It keeps what it \
          already received, but gets nothing new."
             .into(),

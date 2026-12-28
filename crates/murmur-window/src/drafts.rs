@@ -12,12 +12,14 @@ use crate::views::{
     talk::{Draft, Talk},
 };
 
-/// The session is its ID.
+/// The room is its ID. The file keeps the word from before 0.4.0, so that an older
+/// version finds the drafts as well.
 #[derive(Serialize, Deserialize)]
 #[serde(untagged)]
 enum Kept {
     Message {
-        session: String,
+        #[serde(rename = "session")]
+        room: String,
         to: Recipient,
         text: String,
         files: Vec<PathBuf>,
@@ -25,7 +27,8 @@ enum Kept {
     },
     /// What was picked and written for the questions of a dialog.
     Answers {
-        session: String,
+        #[serde(rename = "session")]
+        room: String,
         dialog: EntryId,
         answers: Vec<choices::Draft>,
     },
@@ -39,11 +42,11 @@ fn beside(preferences: &Path) -> PathBuf {
 pub fn keep<'a>(preferences: &Path, talks: impl Iterator<Item = (&'a String, &'a Talk)>) {
     let path = beside(preferences);
     let kept: Vec<_> = talks
-        .flat_map(|(session, talk)| {
+        .flat_map(|(room, talk)| {
             let unsent = talk.drafts.iter();
             let unsent = unsent.filter(|(_, draft)| !draft.sending && !draft.is_empty());
             let messages = unsent.map(|(to, draft)| Kept::Message {
-                session: session.clone(),
+                room: room.clone(),
                 to: to.clone(),
                 text: draft.text.clone(),
                 files: draft.files.clone(),
@@ -52,7 +55,7 @@ pub fn keep<'a>(preferences: &Path, talks: impl Iterator<Item = (&'a String, &'a
             let begun = talk.cards.drafts.iter();
             let begun = begun.filter(|(_, answers)| answers.iter().any(choices::Draft::is_touched));
             messages.chain(begun.map(|(dialog, answers)| Kept::Answers {
-                session: session.clone(),
+                room: room.clone(),
                 dialog: *dialog,
                 answers: answers.clone(),
             }))
@@ -74,7 +77,7 @@ fn write(path: &Path, kept: &[Kept]) -> std::io::Result<()> {
     Ok(())
 }
 
-/// Takes what was kept, by session.
+/// Takes what was kept, by room.
 pub fn take(preferences: &Path) -> HashMap<String, Talk> {
     let path = beside(preferences);
     let kept = std::fs::read(&path).unwrap_or_default();
@@ -84,7 +87,7 @@ pub fn take(preferences: &Path) -> HashMap<String, Talk> {
     for kept in kept {
         match kept {
             Kept::Message {
-                session,
+                room,
                 to,
                 text,
                 files,
@@ -96,14 +99,14 @@ pub fn take(preferences: &Path) -> HashMap<String, Talk> {
                     ask_each,
                     ..Draft::default()
                 };
-                talks.entry(session).or_default().drafts.insert(to, draft);
+                talks.entry(room).or_default().drafts.insert(to, draft);
             }
             Kept::Answers {
-                session,
+                room,
                 dialog,
                 answers,
             } => {
-                let cards = &mut talks.entry(session).or_default().cards;
+                let cards = &mut talks.entry(room).or_default().cards;
                 cards.drafts.insert(dialog, answers);
             }
         }
@@ -138,12 +141,12 @@ mod tests {
         let mut talk = Talk::default();
         let draft = talk.drafts.entry(to.clone()).or_default();
         draft.text = "half a sent".into();
-        let session = "abc".to_owned();
-        keep(&path, [(&session, &talk)].into_iter());
+        let room = "abc".to_owned();
+        keep(&path, [(&room, &talk)].into_iter());
         let found = take(&path);
-        assert_eq!(found[&session].drafts[&to].text, "half a sent");
+        assert_eq!(found[&room].drafts[&to].text, "half a sent");
         assert!(take(&path).is_empty());
-        keep(&path, [(&session, &Talk::default())].into_iter());
+        keep(&path, [(&room, &Talk::default())].into_iter());
         assert!(!beside(&path).exists());
     }
 }

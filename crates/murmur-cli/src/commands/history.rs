@@ -4,7 +4,7 @@ use murmur_core::{Label, Timestamp};
 use murmur_proto::{Delivery, Event, Item, Reply};
 
 use super::{
-    NO_SESSION, Outcome,
+    NO_ROOM, Outcome,
     messages::{Names, block, is_visible},
 };
 use crate::{CliError, Env, args, daemon::Daemon, error::exit};
@@ -33,10 +33,10 @@ pub async fn run(env: &mut Env, args: args::History) -> Outcome {
         .collect();
     let mut text = joined(&blocks);
     if blocks.is_empty() && before.is_none() {
-        text = if status.session.is_none() {
-            NO_SESSION.into()
+        text = if status.room.is_none() {
+            NO_ROOM.into()
         } else {
-            "Nothing has happened in this session yet. Send a first message with \
+            "Nothing has happened in this room yet. Send a first message with \
              `murmur send <agent@machine> <text>`."
                 .into()
         };
@@ -115,8 +115,8 @@ pub async fn inbox(env: &mut Env, args: args::Inbox) -> Outcome {
         .map(|item| block(&look, &names, item, false))
         .collect();
     let mut text = joined(&blocks);
-    if status.session.is_none() {
-        text = NO_SESSION.into();
+    if status.room.is_none() {
+        text = NO_ROOM.into();
     } else if blocks.is_empty() {
         let who = agent.map_or("agents on this machine".into(), String::from);
         text = if args.all {

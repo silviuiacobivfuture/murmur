@@ -26,7 +26,7 @@ The installer needs no administrator rights. It starts `murmur setup`, which lea
 through a few steps, shows how far you are, and explains each new word:
 
 ```
-✓ ✓ ● ○ ○  Step 3 of 5  Your session
+✓ ✓ ● ○ ○  Step 3 of 5  Your room
 ```
 
 - **Answer** with the arrow keys and Enter, or type the number of a choice. For yes or
@@ -56,22 +56,22 @@ murmur setup --login-server https://headscale.example.com
 
 Without a terminal, setup never installs Tailscale. It says what to do instead.
 
-## 2. Create a session on the first machine
+## 2. Create a room on the first machine
 
-A session is the private group of your machines. Setup first looks for one on your other
+A room is the private group of your machines. Setup first looks for one on your other
 machines. If there is none, it asks what you would like:
 
-- **Look again:** your session is on another machine, which is off or does not run murmur.
+- **Look again:** your room is on another machine, which is off or does not run murmur.
 - **Join by address:** you know the name or address of that machine.
-- **Create a new session:** this is your first machine. Do not choose this if you have a
-  session already: the machines of two sessions do not see each other.
+- **Create a new room:** this is your first machine. Do not choose this if you have a
+  room already: the machines of two rooms do not see each other.
 - **Stop, and fix the network first:** nothing is created.
 
-For a new session it asks for a name, and for a password with at least 10 characters. You
+For a new room it asks for a name, and for a password with at least 10 characters. You
 type the password once on each machine that joins. murmur does not store it, so keep it
 somewhere safe.
 
-The session belongs to the network this machine is on. `murmur docs nets` explains how
+The room belongs to the network this machine is on. `murmur docs nets` explains how
 to use several.
 
 Setup also offers a PIN. Say no for now, unless your agents run commands without
@@ -79,17 +79,17 @@ asking you. `murmur docs security` explains it.
 
 ## 3. Join from the second machine
 
-Install murmur there in the same way. Setup finds the session by itself and asks for
+Install murmur there in the same way. Setup finds the room by itself and asks for
 the password. If it finds none, it says which computers did not answer, and offers the same
 choices as above. Then type `murmur`, or `murmur status`, to see how things are:
 
 ```
 $ murmur
-Session       home  yours
+Room          home  yours
 This machine  laptop
 Main machine  desk
 Page          https://desk.example.ts.net/
-Orchestrator  api@desk  leads the other agents
+Lead          api@desk  coordinates the other agents
 
 Waits for you  1  ──────────────────────────────────────────
 ? web@laptop writes to api@desk
@@ -100,7 +100,7 @@ Machines and their agents  2 of 2 online  ────────────�
 ● laptop                  this machine  murmur 0.3.0
   └─ web                  ○ idle         2m    Ran the login test
 ● desk                    online  main machine  murmur 0.3.0
-  └─ api  orchestrator    ● working      3m    Running tests
+  └─ api  lead            ● working      3m    Running tests
 ```
 
 `murmur status --live` keeps this on the screen. Move with the arrow keys, open something
@@ -120,8 +120,8 @@ Code with `claude`, and type in it:
 If Claude does not know /murmur, run `murmur plugin install` on that machine and start
 Claude Code again.
 
-This session is now the agent `api@desk`, if the machine is called desk. Without a
-name it is called after the Claude session. Do the same on the other machine, for
+This Claude session is now the agent `api@desk`, if the machine is called desk. Without a
+name, the agent is called after the Claude session. Do the same on the other machine, for
 example with `/murmur web`.
 
 ## 5. Say something

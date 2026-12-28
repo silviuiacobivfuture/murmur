@@ -23,10 +23,10 @@ mod policy;
 mod questions;
 mod requests;
 mod roles;
+mod room;
+mod rooms;
 mod send;
 mod service;
-mod session;
-mod sessions;
 mod setup;
 mod status;
 mod storage;
@@ -54,16 +54,16 @@ pub use machines::update as update_machines;
 pub use status::begin;
 pub use welcome::{Extras, join_command, last_page};
 
-const NO_SESSION: &str = "This machine is not in a session yet. Run `murmur setup` to create \
+const NO_ROOM: &str = "This machine is not in a room yet. Run `murmur setup` to create \
                           or join one.";
 
 pub async fn run(command: args::Command, env: &mut Env) -> Outcome {
     use args::Command;
     match command {
         Command::Setup(args) => setup::run(env, args).await,
-        Command::Join(args) => session::join(env, args).await,
-        Command::Leave(args) => session::leave(env, args.yes).await,
-        Command::Session { command } => sessions::run(env, command).await,
+        Command::Join(args) => room::join(env, args).await,
+        Command::Leave(args) => room::leave(env, args.yes).await,
+        Command::Room { command } => rooms::run(env, command).await,
         Command::Invite(args) => humans::invite(env, args).await,
         Command::Accept(args) => humans::accept(env, args).await,
         Command::Humans { command } => humans::run(env, command).await,
@@ -71,6 +71,7 @@ pub async fn run(command: args::Command, env: &mut Env) -> Outcome {
         Command::Status { live: false } => status::run(env).await,
         Command::Concepts => concepts::run(env).await,
         Command::Agents { command } => agents::run(env, command).await,
+        Command::Lead(args) => leading::run(env, args).await,
         Command::Send(args) => send::run(env, args).await,
         Command::Inbox(args) => history::inbox(env, args).await,
         Command::History(args) => history::run(env, args).await,

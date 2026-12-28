@@ -100,7 +100,7 @@ impl Diagnostic for StoreError {
     fn fix(&self) -> String {
         match self {
             Self::InUse => "run `murmur status` to use it, or `murmur service restart`",
-            Self::WrongKey => "restore the original key file, or join the session again",
+            Self::WrongKey => "restore the original key file, or join the room again",
             Self::OtherFormat => "run `murmur update`",
             Self::Damaged(_) => "run `murmur doctor`; other machines still hold shared history",
             Self::DiskFull => "free some space; murmur then continues by itself",

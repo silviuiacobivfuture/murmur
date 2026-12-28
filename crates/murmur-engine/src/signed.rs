@@ -1,5 +1,5 @@
 //! Checks the signatures of many entries at once, which is most of the work when
-//! a machine joins a session or was away for long.
+//! a machine joins a room or was away for long.
 
 use std::{
     num::NonZero,
@@ -14,15 +14,15 @@ use murmur_proto::signing_bytes;
 const PART: usize = 16;
 const MAX_THREADS: usize = 8;
 
-pub(crate) fn is_signed(session: &[u8; 16], entry: &Entry) -> bool {
-    let signed = signing_bytes(session, entry);
+pub(crate) fn is_signed(room: &[u8; 16], entry: &Entry) -> bool {
+    let signed = signing_bytes(room, entry);
     verify_signature(entry.author, &signed, &entry.signature)
 }
 
 /// Whether each entry is signed by its author. `None` for those that were not
 /// checked, because they are few or `is_wanted` says no.
 pub(crate) fn check(
-    session: &[u8; 16],
+    room: &[u8; 16],
     entries: &[Entry],
     is_wanted: impl Fn(&Entry) -> bool,
 ) -> Vec<Option<bool>> {
@@ -35,7 +35,7 @@ pub(crate) fn check(
         return vec![None; entries.len()];
     }
     let look = |part: &[Option<&Entry>]| -> Vec<Option<bool>> {
-        let looked = part.iter().map(|e| e.map(|e| is_signed(session, e)));
+        let looked = part.iter().map(|e| e.map(|e| is_signed(room, e)));
         looked.collect()
     };
     thread::scope(|scope| {
@@ -62,7 +62,7 @@ mod tests {
 
     use super::*;
 
-    const SESSION: [u8; 16] = [7; 16];
+    const ROOM: [u8; 16] = [7; 16];
 
     fn entries(count: u64) -> Vec<Entry> {
         let key = MachineKey::from_seed(&[1; 32]).unwrap();
@@ -76,7 +76,7 @@ mod tests {
                 signature: [0; 64],
                 body: Vec::new(),
             };
-            entry.signature = key.sign(&signing_bytes(&SESSION, &entry)).unwrap();
+            entry.signature = key.sign(&signing_bytes(&ROOM, &entry)).unwrap();
             entry
         };
         (1..=count).map(signed).collect()
@@ -88,7 +88,7 @@ mod tests {
         for index in [0, 37, 99] {
             entries[index].sequence += 1_000;
         }
-        let verdicts = check(&SESSION, &entries, |entry| entry.sequence != 50);
+        let verdicts = check(&ROOM, &entries, |entry| entry.sequence != 50);
         assert_eq!(verdicts.len(), entries.len());
         // A computer with few cores checks them one by one.
         if verdicts.iter().all(Option::is_none) {
@@ -103,7 +103,7 @@ mod tests {
     #[test]
     fn a_few_entries_start_no_thread() {
         let entries = entries(2 * PART as u64 - 1);
-        let verdicts = check(&SESSION, &entries, |_| true);
+        let verdicts = check(&ROOM, &entries, |_| true);
         assert!(verdicts.iter().all(Option::is_none));
     }
 }

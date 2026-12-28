@@ -171,7 +171,7 @@ async fn every_view_has_json_and_fits_a_narrow_terminal() {
 }
 
 #[tokio::test]
-async fn without_a_session_views_say_how_to_start() {
+async fn without_a_room_views_say_how_to_start() {
     for line in [
         "status", "agents", "machines", "teams", "policy", "history", "inbox",
     ] {

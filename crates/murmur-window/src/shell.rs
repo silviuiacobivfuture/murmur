@@ -168,7 +168,7 @@ fn status_line(app: &mut App, ui: &mut Ui) {
     });
 }
 
-/// Whether the Human's own actions need the PIN, for sessions that have one.
+/// Whether the Human's own actions need the PIN, for rooms that have one.
 pub fn lock(app: &mut App, ui: &mut Ui, icon_only: bool) {
     if !app
         .model

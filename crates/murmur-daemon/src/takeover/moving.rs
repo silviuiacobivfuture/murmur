@@ -28,7 +28,7 @@ pub(super) struct Moving {
 #[derive(Clone)]
 enum Before {
     Main(Option<MainChoice>),
-    Home(MachineId),
+    Place(MachineId),
 }
 
 /// Gives the role to the receiver. Under one lock with the log, so that no
@@ -50,9 +50,9 @@ pub(super) fn begin(house: &House, hub: &Hub, asked: &Asked) -> Result<(), Daemo
                 engine.give_main(asked.to, now())?;
                 Before::Main(before)
             }
-            Role::Home => {
-                engine.choose_home(asked.to, now())?;
-                Before::Home(asked.holder)
+            Role::Lead => {
+                engine.place_lead(asked.to, now())?;
+                Before::Place(asked.holder)
             }
         };
         Ok(Moving {
@@ -71,7 +71,7 @@ pub(super) fn begin(house: &House, hub: &Hub, asked: &Asked) -> Result<(), Daemo
 fn named(engine: &Engine, role: Role) -> Option<MachineId> {
     match role {
         Role::Main => engine.main_choice().map(|choice| choice.main),
-        Role::Home => engine.home_choice(),
+        Role::Lead => engine.lead_place(),
     }
 }
 
@@ -87,7 +87,7 @@ fn has_it(hub: &Hub, role: Role, to: MachineId, chosen: Option<EntryId>) -> bool
     };
     facts.is_some_and(|facts| match role {
         Role::Main => facts.serving && facts.under == chosen,
-        Role::Home => is_own || facts.home == Some(to),
+        Role::Lead => is_own || facts.lead_on == Some(to),
     })
 }
 
@@ -114,7 +114,7 @@ pub(super) async fn look(house: &House, hub: &Hub, role: Role) -> Result<(), Dae
         // It stays noted if this fails, and is tried again.
         match moving.before {
             Before::Main(before) => main_role::take_back(house, before).await?,
-            Before::Home(home) => hub.update(|engine| engine.choose_home(home, now()))?,
+            Before::Place(place) => hub.update(|engine| engine.place_lead(place, now()))?,
         }
         hub.problem(&RoleError::Failed.into());
     }

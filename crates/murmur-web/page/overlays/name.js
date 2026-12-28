@@ -1,4 +1,4 @@
-// What the other Humans in the session call this one.
+// What the other Humans in the room call this one.
 
 function nameView(overlay) {
   const name = overlay.name.trim();
@@ -10,7 +10,7 @@ function nameView(overlay) {
     act({ kind: 'name', name, path: 'name', body: { name } });
   };
   return [
-    overlayTitle('Your name in this session'),
+    overlayTitle('Your name in this room'),
     note('The other Humans see it, also next to your machines, agents and messages.'),
     field('your-name', 'Your name, such as ann', overlay.name, (value) => { overlay.name = value; }),
     wrong && name && h('p', { key: 'wrong', class: 'small warn', role: 'alert' }, wrong),

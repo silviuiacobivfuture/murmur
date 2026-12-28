@@ -1,5 +1,5 @@
-//! Connections on which the PIN of a session was given. The PIN itself is not
-//! kept. Each is for one phone and one session.
+//! Connections on which the PIN of a room was given. The PIN itself is not
+//! kept. Each is for one phone and one room.
 
 use std::{
     collections::HashMap,
@@ -60,14 +60,14 @@ impl Open {
     }
 }
 
-/// At most one for each phone and session.
+/// At most one for each phone and room.
 #[derive(Default)]
 pub(crate) struct Unlocked(Mutex<HashMap<Key, Arc<Open>>>);
 
 type Key = (Label, Option<String>);
 
 fn key(daemon: &Daemon, paired: &Paired) -> Key {
-    (paired.name.clone(), daemon.session.clone())
+    (paired.name.clone(), daemon.room.clone())
 }
 
 impl Unlocked {

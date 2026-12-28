@@ -5,7 +5,7 @@
 mod common;
 
 use common::{World, daemon, healthy, label, ran, status};
-use murmur_proto::{FoundSession, Reply, Request};
+use murmur_proto::{FoundRoom, Reply, Request};
 
 #[tokio::test]
 async fn it_adds_the_plugin_and_names_the_computer_that_is_away() {
@@ -40,26 +40,26 @@ async fn it_says_when_nothing_is_left() {
 }
 
 #[tokio::test]
-async fn two_sessions_made_by_mistake_are_explained() {
+async fn two_rooms_made_by_mistake_are_explained() {
     let mut state = status();
     state.machines.truncate(1);
     state.machines[0].agents.clear();
-    let other = FoundSession {
+    let other = FoundRoom {
         id: [9; 16],
         name: label("office"),
         machine: label("mini"),
         address: "100.64.0.9:47800".parse().unwrap(),
     };
-    for (sessions, says) in [
+    for (rooms, says) in [
         (vec![other], "murmur join office"),
-        (vec![], "this one is alone in its session"),
+        (vec![], "this one is alone in its room"),
     ] {
         let mut world = World::new();
         world.person(&[]);
         let state = state.clone();
         let answers = move |request: &Request| match request {
-            Request::FindSessions => Reply::Sessions {
-                sessions: sessions.clone(),
+            Request::FindRooms => Reply::Rooms {
+                rooms: rooms.clone(),
                 silent: vec![],
             },
             _ => Reply::Status(state.clone()),

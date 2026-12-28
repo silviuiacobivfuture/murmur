@@ -148,7 +148,7 @@ async fn a_pin_that_was_changed_elsewhere_locks_the_page() {
 }
 
 #[tokio::test]
-async fn nets_are_changed_with_the_session_password_and_nothing_else() {
+async fn nets_are_changed_with_the_room_password_and_nothing_else() {
     let setup = setup(0).await;
     let cookie = setup.pair().await;
     let nets = setup.get("/api/nets", &cookie).await;

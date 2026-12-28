@@ -225,7 +225,7 @@ fn an_answer_to_a_takeover_counts_for_this_machine_only() {
 
 #[test]
 fn a_takeover_is_refused_or_withdrawn_and_only_a_side_can_accept() {
-    let mut request = cards::takeover(Role::Home);
+    let mut request = cards::takeover(Role::Lead);
     request.receiver_accepted = true;
     let id = request.id;
     let mut stage = listed(cards::moving(vec![request.clone()]));
@@ -235,7 +235,7 @@ fn a_takeover_is_refused_or_withdrawn_and_only_a_side_can_accept() {
     shows(
         &stage,
         &[
-            "the home of the session",
+            "Start new leads of the room",
             "laptop accepted already, so it moves at once.",
         ],
     );
@@ -289,10 +289,6 @@ fn what_waits_is_above_every_other_view() {
     stage.click("Look at it, 2 more");
     shows(
         &stage,
-        &[
-            "asks you a question",
-            "The orchestrator is away",
-            "3 waiting",
-        ],
+        &["asks you a question", "The lead is away", "3 waiting"],
     );
 }

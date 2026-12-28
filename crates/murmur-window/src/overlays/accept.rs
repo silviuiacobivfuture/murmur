@@ -1,4 +1,4 @@
-//! Enters the session of another Human with the code of an invitation.
+//! Enters the room of another Human with the code of an invitation.
 
 use eframe::egui::{Key, ScrollArea, Ui};
 use murmur_core::{Diagnostic, Label};
@@ -89,7 +89,7 @@ impl Accept {
         let field = Field::new(("pin", "code"), "The invitation you received");
         let field = field.show(ui, &mut self.code);
         focus_once(&mut self.focused, &field);
-        Field::new("accept machine", "Name of this machine in that session")
+        Field::new("accept machine", "Name of this machine in that room")
             .show(ui, &mut self.machine);
         if let Some(failure) = &self.failure {
             super::failure_lines(ui, failure);
@@ -107,7 +107,7 @@ impl Accept {
         let blocked = app.model.blocked().or(waiting).or(missing);
         let join = match own {
             true => "I made it, join",
-            false => "Join this session",
+            false => "Join this room",
         };
         let (pressed, next) = super::buttons(ui, join, blocked);
         if (pressed || enter)

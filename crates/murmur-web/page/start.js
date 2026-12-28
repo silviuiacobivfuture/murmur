@@ -34,7 +34,7 @@ function drawPage() {
   const before = noteScroll();
   show(document.getElementById('side'), inside && navigation());
   show(document.getElementById('main'), inside
-    ? [!phone && isNarrow() && sessionLine(), problems(), waitingBar(), h('div', { key: state.view, class: 'view' }, currentView())]
+    ? [!phone && isNarrow() && roomLine(), problems(), waitingBar(), h('div', { key: state.view, class: 'view' }, currentView())]
     : welcomeView());
   show(document.getElementById('status'), inside && statusLine());
   fitComposer();
@@ -59,9 +59,9 @@ function currentView() {
         'Everything here comes from it. See above what to do; this page connects by itself as soon as murmur answers.')
       : waitFor('Connecting to the murmur daemon');
   }
-  if (!state.status.session) {
-    return empty('LAPTOP', 'This machine is not in a session yet',
-      'A session connects your machines and their agents. Run `murmur setup` in a terminal on it to create or join one. This page then fills in by itself.',
+  if (!state.status.room) {
+    return empty('LAPTOP', 'This machine is not in a room yet',
+      'A room connects your machines and their agents. Run `murmur setup` in a terminal on it to create or join one. This page then fills in by itself.',
       acceptButton());
   }
   return {

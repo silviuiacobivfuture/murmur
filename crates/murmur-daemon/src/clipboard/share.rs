@@ -14,9 +14,9 @@ use crate::{
     hub::now,
 };
 
-/// The sessions to copy into so that every machine of the Human gets it, with as
+/// The rooms to copy into so that every machine of the Human gets it, with as
 /// few as possible. `current` is always one of them. A machine has another key in
-/// each session, so its name has to do.
+/// each room, so its name has to do.
 fn places(house: &House, current: &Arc<Room>) -> Vec<Arc<Room>> {
     let own = |room: &Room| {
         let names = room.hub.with(|active| {
@@ -24,17 +24,17 @@ fn places(house: &House, current: &Arc<Room>) -> Vec<Arc<Room>> {
             let machines = engine.machines().into_iter();
             let others = machines.filter(|(id, _)| *id != engine.id() && engine.is_same_human(*id));
             let names: HashSet<Label> = others.map(|(_, name)| name).collect();
-            Ok::<_, DaemonError>((engine.is_foreign_session(), names))
+            Ok::<_, DaemonError>((engine.is_foreign_room(), names))
         });
         names.unwrap_or_default()
     };
     let mut reached = own(current).1;
     let others = house.rooms().into_iter();
     let mut others: Vec<_> = others
-        .filter(|room| !Arc::ptr_eq(room, current) && room.hub.has_session())
+        .filter(|room| !Arc::ptr_eq(room, current) && room.hub.is_in_room())
         .map(|room| (own(&room), room))
         .collect();
-    // The Human's own sessions first, and those with more machines before others.
+    // The Human's own rooms first, and those with more machines before others.
     others.sort_by_key(|((is_foreign, names), _)| (*is_foreign, usize::MAX - names.len()));
     let mut places = vec![current.clone()];
     for ((_, names), room) in others {
@@ -133,7 +133,7 @@ pub(crate) async fn add_files(
     Ok(count.into_inner())
 }
 
-/// Makes a file of one session known in another. Each keeps its own files.
+/// Makes a file of one room known in another. Each keeps its own files.
 async fn carry(from: &Arc<Room>, to: &Arc<Room>, file: &Attachment) -> Result<(), DaemonError> {
     if Arc::ptr_eq(from, to) {
         return Ok(());

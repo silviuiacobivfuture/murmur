@@ -171,7 +171,7 @@ impl Browser {
         http(&self.host, "POST", path, &self.headers(), body).await
     }
 
-    /// The status code of an answer that shows a session.
+    /// The status code of an answer that shows a room.
     pub async fn status(&self) -> u16 {
         let headers = self.headers();
         http(&self.host, "GET", "/api/status", &headers, "").await.0

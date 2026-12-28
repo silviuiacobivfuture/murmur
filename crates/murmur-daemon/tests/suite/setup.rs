@@ -12,15 +12,15 @@ use crate::common::{
 use murmur_proto::{Event, Reply, Request, Secret};
 
 fn create() -> Request {
-    Request::CreateSession {
-        session: "home".parse().unwrap(),
+    Request::CreateRoom {
+        room: "home".parse().unwrap(),
         machine: "alpha".parse().unwrap(),
         password: Secret(PASSWORD.into()),
         another: false,
     }
 }
 
-/// The session file is written last. Each case is what the folder can hold if
+/// The room file is written last. Each case is what the folder can hold if
 /// the computer loses power before that.
 #[tokio::test(flavor = "multi_thread")]
 async fn an_interrupted_setup_can_simply_be_repeated() {
@@ -28,7 +28,7 @@ async fn an_interrupted_setup_can_simply_be_repeated() {
     let data = a.folder.path().join("data");
     a.ask(create()).await.unwrap();
     let interruptions: [fn(&std::path::Path); 4] = [
-        // Everything but the session file.
+        // Everything but the room file.
         |_| {},
         |data| fs::remove_dir_all(data.join("files")).unwrap(),
         // A database that was only begun.
@@ -40,22 +40,22 @@ async fn an_interrupted_setup_can_simply_be_repeated() {
         fs::remove_file(data.join("session.json")).unwrap();
         interrupt(&data);
         a.resume().await;
-        assert_eq!(a.status().await.session, None);
+        assert_eq!(a.status().await.room, None);
         a.ask(create()).await.unwrap();
         a.stop().await;
         a.resume().await;
-        assert!(a.status().await.session.is_some());
+        assert!(a.status().await.room.is_some());
     }
 }
 
 /// The last step fails while the daemon keeps running.
 #[tokio::test(flavor = "multi_thread")]
-async fn a_failed_setup_leaves_no_half_session() {
+async fn a_failed_setup_leaves_no_half_room() {
     let a = Machine::start(&Addresses::default()).await;
     let obstacle = a.folder.path().join("data/session.new");
     fs::create_dir(&obstacle).unwrap();
     assert_eq!(a.code(create()).await, "daemon.storage");
-    assert_eq!(a.status().await.session, None);
+    assert_eq!(a.status().await.room, None);
     fs::remove_dir(&obstacle).unwrap();
     a.ask(create()).await.unwrap();
     assert_eq!(a.status().await.machines.len(), 1);
@@ -70,7 +70,7 @@ async fn an_interrupted_leave_is_finished_at_the_next_start() {
     let key = fs::read(data.join("machine.key")).unwrap();
     fs::rename(data.join("session.json"), data.join("leaving.json")).unwrap();
     b.resume().await;
-    assert_eq!(b.status().await.session, None);
+    assert_eq!(b.status().await.room, None);
     assert_ne!(fs::read(data.join("machine.key")).unwrap(), key);
     assert!(!data.join("murmur.db").exists() && !data.join("leaving.json").exists());
     b.join("beta-again", PASSWORD).await.unwrap();
@@ -111,14 +111,14 @@ async fn a_machine_nobody_can_find_joins_by_address_and_stays_reachable() {
         .await
         .unwrap();
     let mut c = Machine::start(&Addresses::default()).await;
-    let Reply::Sessions { sessions, silent } = c.ask(Request::FindSessions).await.unwrap() else {
+    let Reply::Rooms { rooms, silent } = c.ask(Request::FindRooms).await.unwrap() else {
         panic!("no answer");
     };
-    assert!(sessions.is_empty() && silent.is_empty());
+    assert!(rooms.is_empty() && silent.is_empty());
     let wrong = c.join_at(through, "gamma", "wrong horse battery").await;
     assert_eq!(wrong.unwrap_err().failure().code, "pair.rejected");
     c.join_at(through, "gamma", PASSWORD).await.unwrap();
-    assert_eq!(c.status().await.session.unwrap().as_str(), "home");
+    assert_eq!(c.status().await.room.unwrap().as_str(), "home");
     let history = Request::History {
         before: None,
         limit: 50,
@@ -155,7 +155,7 @@ async fn a_machine_that_restarts_right_after_joining_finds_the_way_back() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn a_stranger_is_told_nothing_about_the_session() {
+async fn a_stranger_is_told_nothing_about_the_room() {
     use crate::common::raw::{hear, say};
     use murmur_proto::{HostMessage, JoinerMessage};
 

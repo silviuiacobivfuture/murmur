@@ -1,9 +1,9 @@
-//! Whose a session, a machine or a message is, and what follows from it. Each
+//! Whose a room, a machine or a message is, and what follows from it. Each
 //! Human decides alone about their own machines and agents.
 
 use eframe::egui::{Response, Ui};
 use murmur_core::Label;
-use murmur_proto::{HumanInfo, Item, MachineInfo, SessionInfo, Status};
+use murmur_proto::{HumanInfo, Item, MachineInfo, RoomInfo, Status};
 
 use crate::{
     icons, kit,
@@ -13,18 +13,18 @@ use crate::{
 
 const UNNAMED: &str = "another Human";
 
-/// What it means to share a session. Holds in both directions.
-pub const TRUST: &str = "Share a session only with people you trust, such as colleagues in your \
+/// What it means to share a room. Holds in both directions.
+pub const TRUST: &str = "Share a room only with people you trust, such as colleagues in your \
     office. Messages from their agents can influence what yours do.";
 pub const SEEN: [&str; 2] = [
-    "The names of all Humans, machines, agents and teams in this session, and what each agent is \
+    "The names of all Humans, machines, agents and teams in this room, and what each agent is \
      working on at the moment.",
     "Messages and files between their agents and yours. These wait for your approval, unless you \
      chose otherwise for an agent.",
 ];
 pub const PRIVATE: [&str; 3] = [
     "What you copy and paste, and conversations that they take no part in.",
-    "Your other sessions, your PIN and the session password.",
+    "Your other rooms, your PIN and the room password.",
     "Approvals, settings, restarts and updates of your own machines and agents. Only you decide \
      about those.",
 ];
@@ -61,39 +61,39 @@ pub fn badge(ui: &mut Ui, machine: &MachineInfo) {
     }
 }
 
-pub fn shown(status: &Status) -> Option<&SessionInfo> {
-    status.sessions.iter().find(|session| session.is_shown)
+pub fn shown(status: &Status) -> Option<&RoomInfo> {
+    status.rooms.iter().find(|room| room.is_shown)
 }
 
-/// Whose a session is, if it is not this Human's.
-pub fn owner(session: &SessionInfo) -> Option<&str> {
-    let name = session.owner.as_ref().map_or(UNNAMED, Label::as_str);
-    (!session.is_own).then_some(name)
+/// Whose a room is, if it is not this Human's.
+pub fn owner(room: &RoomInfo) -> Option<&str> {
+    let name = room.owner.as_ref().map_or(UNNAMED, Label::as_str);
+    (!room.is_own).then_some(name)
 }
 
-/// Marks a session of another Human wherever it is named.
-pub fn mark(session: &SessionInfo) -> Option<String> {
-    owner(session).map(|name| format!("of {name}, not yours"))
+/// Marks a room of another Human wherever it is named.
+pub fn mark(room: &RoomInfo) -> Option<String> {
+    owner(room).map(|name| format!("of {name}, not yours"))
 }
 
-/// Why the session itself cannot be changed from here.
+/// Why the room itself cannot be changed from here.
 pub fn guest(status: &Status) -> Option<String> {
     let name = owner(shown(status)?)?;
     Some(format!(
-        "This session belongs to {name}, who alone decides about it"
+        "This room belongs to {name}, who alone decides about it"
     ))
 }
 
-/// Everything about a session in one line.
-pub fn summary(session: &SessionInfo) -> String {
-    let mut facts = vec![mark(session).unwrap_or_else(|| "yours".into())];
+/// Everything about a room in one line.
+pub fn summary(room: &RoomInfo) -> String {
+    let mut facts = vec![mark(room).unwrap_or_else(|| "yours".into())];
     facts.push(format!(
         "{}, {} online",
-        plural(session.machines as u64, "machine", "machines"),
-        session.online
+        plural(room.machines as u64, "machine", "machines"),
+        room.online
     ));
-    if session.waiting > 0 {
-        facts.push(format!("{} waiting for you", session.waiting));
+    if room.waiting > 0 {
+        facts.push(format!("{} waiting for you", room.waiting));
     }
     facts.join(" · ")
 }
@@ -110,11 +110,11 @@ pub fn called(human: &HumanInfo) -> String {
 
 /// Before a machine becomes one of whoever made the invitation.
 pub const OWN_MACHINE: &str = "This invitation makes this machine one of the person who made it. \
-                               They can then read its messages in that session, and approve for \
+                               They can then read its messages in that room, and approve for \
                                its agents. Go on only if you made it yourself, on another machine \
                                of yours.";
 
-/// What the Human should know before sharing a session.
+/// What the Human should know before sharing a room.
 pub fn trust(ui: &mut Ui) {
     kit::note(ui, TRUST);
     let lists = [

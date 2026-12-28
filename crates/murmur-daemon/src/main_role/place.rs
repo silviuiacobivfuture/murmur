@@ -9,7 +9,7 @@ use murmur_proto::{Holding, Role};
 use super::{
     around::{Reach, reach},
     is_serving,
-    picture::home,
+    picture::lead_place,
 };
 use crate::{
     DaemonError, RoleError,
@@ -18,9 +18,9 @@ use crate::{
     takeover::Place,
 };
 
-/// Whether a machine of the session of `hub` serves the page now, as far as this
+/// Whether a machine of the room of `hub` serves the page now, as far as this
 /// one can tell. It must say so itself, on a connection that is there, and be the
-/// one that this machine knows to have the page. In a session that is not the
+/// one that this machine knows to have the page. In a room that is not the
 /// page's it has another key there, but still the same address.
 pub(crate) fn serves_page(house: &House, hub: &Hub, machine: MachineId) -> bool {
     if machine == hub.key.id() {
@@ -64,7 +64,7 @@ pub(crate) fn met_others(house: &House) -> Option<Instant> {
     lock(&house.main_role.picture).met
 }
 
-/// Who has a role in the session of `active`. `None` while nobody can say, for
+/// Who has a role in the room of `active`. `None` while nobody can say, for
 /// example because the holder was lost only just now, or if there is no page.
 pub(crate) fn place(house: &House, hub: &Hub, active: &Active, role: Role) -> Option<Place> {
     let picture = lock(&house.main_role.picture);
@@ -86,9 +86,9 @@ pub(crate) fn place(house: &House, hub: &Hub, active: &Active, role: Role) -> Op
                 is_away: state == Holding::Replaced && is_gone(named),
             })
         }
-        Role::Home => {
-            let (named, _) = home(active)?;
-            let shown = picture.homes.get(&active.enrolment.session)?;
+        Role::Lead => {
+            let (named, _) = lead_place(active)?;
+            let shown = picture.places.get(&active.enrolment.room)?;
             let machines = active.engine.machines();
             let find = |name: &Label| machines.iter().find(|(_, known)| known == name);
             // Otherwise it was looked at before the latest choice.
@@ -112,8 +112,8 @@ pub(crate) fn place(house: &House, hub: &Hub, active: &Active, role: Role) -> Op
 
 /// Why nobody can be asked for a role now.
 pub(crate) fn nobody(house: &House, hub: &Hub, role: Role) -> DaemonError {
-    // Whoever has the session may be waiting for the picture.
-    let session = hub.session_id();
+    // Whoever has the room may be waiting for the picture.
+    let room = hub.room_id();
     let picture = lock(&house.main_role.picture);
     let known = match role {
         // One that is there but was lost a moment ago has an address.
@@ -127,7 +127,7 @@ pub(crate) fn nobody(house: &House, hub: &Hub, role: Role) -> DaemonError {
             return DaemonError::PageOff;
         }
         Role::Main => picture.shown.as_ref(),
-        Role::Home => session.and_then(|id| picture.homes.get(&id)),
+        Role::Lead => room.and_then(|id| picture.places.get(&id)),
     };
     match known {
         Some(holder) => RoleError::HolderAway(holder.machine.clone()).into(),

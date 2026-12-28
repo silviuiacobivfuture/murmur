@@ -1,4 +1,4 @@
-// Home and the navigation: what waits in all sessions, answered without going
+// Home and the navigation: what waits in all rooms, answered without going
 // there, and places that older versions remembered. The server is imitated.
 
 import assert from 'node:assert/strict';
@@ -29,15 +29,15 @@ const storage = () => {
 const HOME = 'a'.repeat(32);
 const OFFICE = 'b'.repeat(32);
 
-// What the server was asked, and what it says: by session, then by path.
+// What the server was asked, and what it says: by room, then by path.
 const asked = [];
 const answers = {};
 const later = () => new Promise((ok) => { setTimeout(ok, 5); });
 const fetch = async (path, { body }) => {
-  const [, session, name] = /^\/api\/(?:([0-9a-f]{32})\/)?(\w+)/.exec(path);
-  asked.push([session || '', name, body && JSON.parse(body)]);
+  const [, room, name] = /^\/api\/(?:([0-9a-f]{32})\/)?(\w+)/.exec(path);
+  asked.push([room || '', name, body && JSON.parse(body)]);
   await later();
-  const [status, reply] = await answers[name](session, body && JSON.parse(body));
+  const [status, reply] = await answers[name](room, body && JSON.parse(body));
   return { status, ok: status < 300, text: async () => (reply ? JSON.stringify(reply) : '') };
 };
 
@@ -68,7 +68,7 @@ const press = (view, label) => {
 };
 const settled = async () => { for (let i = 0; i < 12; i += 1) await later(); };
 
-// The same address in both sessions, but another agent with another title.
+// The same address in both rooms, but another agent with another title.
 const entry = (author, sequence, event) => ({
   id: { author: [author], sequence }, machine: 'lap', timestamp: { millis: sequence, counter: 0 }, event, state: null, reason: null, other_human: null,
 });
@@ -86,13 +86,13 @@ const world = {
 const statusOf = (id) => ({
   now: Date.now(), phone: 'phone', unlocked: world[id].open, problems: [],
   status: {
-    session: world[id].name, pin_set: Boolean(world[id].pin), transfers: [], phones: [], teams: [], questions: [],
+    room: world[id].name, pin_set: Boolean(world[id].pin), transfers: [], phones: [], teams: [], questions: [],
     approvals: world[id].waiting.filter(([kind]) => kind === 'approval').map(([, item]) => item),
     machines: [{
       id: [id === HOME ? 1 : 2], name: 'lap', online: true, is_this: true,
       agents: ['docs', 'web'].map((name) => ({ name, title: `${name} at ${world[id].name}`, status: 'idle', policy: { policy: 'ask', source: 'default' } })),
     }],
-    sessions: Object.keys(world).map((other) => ({
+    rooms: Object.keys(world).map((other) => ({
       id: other, name: world[other].name, is_shown: other === id, is_own: other === HOME, owner: 'ann', machines: 1, online: 1, agents: [],
       waiting: world[other].waiting.length,
     })),
@@ -103,8 +103,8 @@ const locked = [409, { code: 'control.locked', message: 'this needs the PIN', wh
 Object.assign(answers, {
   status: (id) => [200, statusOf(id || HOME)],
   history: () => [200, []],
-  inbox: () => [200, { items: Object.entries(world).flatMap(([session, { name, waiting }]) =>
-    waiting.map(([kind, item]) => ({ session, session_name: name, what: { kind, item } }))), more: false }],
+  inbox: () => [200, { items: Object.entries(world).flatMap(([room, { name, waiting }]) =>
+    waiting.map(([kind, item]) => ({ room, room_name: name, what: { kind, item } }))), more: false }],
   decide: (id, body) => {
     if (!world[id].open) return locked;
     settle(id, body.message);
@@ -127,7 +127,7 @@ Object.assign(answers, {
 });
 
 start();
-// The first screen has what waits in both sessions, and names them.
+// The first screen has what waits in both rooms, and names them.
 assert.equal(run('state.view'), 'Home');
 // The page has asked for all of it by itself.
 await settled();
@@ -136,12 +136,12 @@ const all = viewOf('homeView()').text;
 for (const part of ['3 waiting, 1 new answer', 'docs at home', 'of ann, not yours', 'Which blue?', 'docs answered you', 'It is done']) {
   assert.ok(all.includes(part), `${part} in ${all}`);
 }
-// Titles belong to one session, though the addresses are the same.
+// Titles belong to one room, though the addresses are the same.
 assert.ok(!all.includes('docs at office'), all);
 assert.equal(run('waitingIn("Approvals")'), 3);
 
-// Answering in the other session: a wrong PIN there, then the right one.
-const allowInOffice = () => run(`{ const [, one] = blocking(); decide(one.what.item, true, one.session); }`);
+// Answering in the other room: a wrong PIN there, then the right one.
+const allowInOffice = () => run(`{ const [, one] = blocking(); decide(one.what.item, true, one.room); }`);
 asked.length = 0;
 allowInOffice();
 assert.equal(run('mustStay()'), null);
@@ -159,39 +159,39 @@ await givePin('2222');
 assert.equal(run('state.overlay'), null);
 assert.equal(world[OFFICE].waiting.length, 2);
 assert.ok(run('notices.done.text').endsWith('in office'), run('notices.done.text'));
-// The page still shows the first session, and nothing was asked of that one.
+// The page still shows the first room, and nothing was asked of that one.
 assert.equal(run('here.id'), HOME);
 assert.equal(world[HOME].waiting.length, 1);
-assert.ok(asked.filter(([, name]) => ['decide', 'unlock'].includes(name)).every(([session]) => session === OFFICE));
+assert.ok(asked.filter(([, name]) => ['decide', 'unlock'].includes(name)).every(([room]) => room === OFFICE));
 assert.equal(run('notices.problems.length'), 0);
 
 // Without the PIN nothing happens, and it says where.
 world[OFFICE].open = false;
-run('{ const one = blocking()[1]; notes.set(idOf(one.what.item.id), "Dark blue"); answerQuestion(one.what.item, "Dark", one.session); }');
+run('{ const one = blocking()[1]; notes.set(idOf(one.what.item.id), "Dark blue"); answerQuestion(one.what.item, "Dark", one.room); }');
 await settled();
 run('closeOverlay()');
 assert.ok(run('notices.problems[0].title').endsWith('in office'));
 run('dismissProblem()');
-// What was written is kept, also after going to another session and back.
+// What was written is kept, also after going to another room and back.
 await run('load()');
 assert.equal(run('notes.size'), 1);
 
-// Two sessions can ask for their PIN at once, and each gets its own.
+// Two rooms can ask for their PIN at once, and each gets its own.
 world[HOME].pin = '1111';
 world[HOME].open = false;
-run('{ const [a, b] = blocking(); decide(a.what.item, false, a.session); answerQuestion(b.what.item, "Dark", b.session); }');
+run('{ const [a, b] = blocking(); decide(a.what.item, false, a.room); answerQuestion(b.what.item, "Dark", b.room); }');
 await settled();
-const [first, second] = [run('state.overlay.session'), run('state.overlay.under.session')];
+const [first, second] = [run('state.overlay.room'), run('state.overlay.under.room')];
 assert.deepEqual([first, second].sort(), [HOME, OFFICE]);
 await givePin(world[first].pin);
-assert.equal(run('state.overlay.session'), second);
+assert.equal(run('state.overlay.room'), second);
 await givePin(world[second].pin);
 assert.equal(run('state.overlay'), null);
 assert.deepEqual([world[HOME].waiting.length, world[OFFICE].waiting.length], [0, 1]);
 assert.equal(run('notes.size'), 0);
 assert.equal(run('waitingIn("Home")'), 0);
 
-// Opening an answer leads to the agent's work in its session, marks it as read, and back to Home.
+// Opening an answer leads to the agent's work in its room, marks it as read, and back to Home.
 context.innerWidth = 390;
 press(viewOf('homeView()'), 'answered you');
 await settled();
@@ -201,21 +201,21 @@ assert.equal(run('isAlone()'), true);
 run('rememberPlace(); goBack()');
 assert.equal(run('state.view'), 'Home');
 assert.ok(viewOf('homeView()').text.includes('Continue with docs at office'));
-// While a message is on its way, no place in another session opens.
-run("pending.set(99, { kind: 'send', to: 'docs@lap' }); goTo({ session: sessions()[0].id, view: 'Agents' }); pending.clear()");
+// While a message is on its way, no place in another room opens.
+run("pending.set(99, { kind: 'send', to: 'docs@lap' }); goTo({ room: rooms()[0].id, view: 'Agents' }); pending.clear()");
 assert.equal(run('here.id'), OFFICE);
 
 // One that is on screen counts as read by itself.
 world[HOME].waiting.push(['answer', entry(1, 20, { answer: { from: 'web', to: { author: [1], sequence: 1 }, team: null, text: 'Ready' } })]);
 await run('loadInbox()');
-run(`goTo({ session: '${HOME}', view: 'Messages', who: 'web@lap' })`);
+run(`goTo({ room: '${HOME}', view: 'Messages', who: 'web@lap' })`);
 await settled();
 await run('loadHistory()');
 run('noteRead()');
 await settled();
 assert.equal(world[HOME].waiting.length, 0);
 
-// If the list cannot be loaded, the shown session still has its own.
+// If the list cannot be loaded, the shown room still has its own.
 world[HOME].waiting.push(['approval', message(1, 21, 'line\n'.repeat(30))]);
 const { inbox } = answers;
 answers.inbox = () => [500, { code: 'murmur.unfinished', message: 'not built yet', why: 'w', fix: 'f' }];
@@ -223,12 +223,12 @@ run('forgetInbox()');
 await run('load()');
 await settled();
 const alone = viewOf('homeView()').text;
-assert.ok(alone.includes('Other sessions may have more: not built yet') && alone.includes('1 waiting'), alone);
+assert.ok(alone.includes('Other rooms may have more: not built yet') && alone.includes('1 waiting'), alone);
 // A long message says that it is cut.
 assert.ok(alone.includes('Show the whole message'));
 answers.inbox = inbox;
 
-// The cards of both sessions: a permission comes first, since it ends by itself,
+// The cards of both rooms: a permission comes first, since it ends by itself,
 // and a takeover is a bar on every view instead of one more approval.
 run('forgetInbox()');
 const dialog = (author, sequence, ask) => entry(author, sequence, { dialog: { from: 'docs', ask } });
@@ -240,7 +240,7 @@ const request = {
   holder_accepted: false, receiver_accepted: false, is_side: true, is_page: true,
 };
 const away = { agent: { agent: 'lead', machine: 'lap' }, since: Date.now() };
-const extra = [['role', { request }], ['leaderless', away]].map(([kind, more]) => ({ session: OFFICE, session_name: 'office', what: { kind, ...more } }));
+const extra = [['role', { request }], ['leaderless', away]].map(([kind, more]) => ({ room: OFFICE, room_name: 'office', what: { kind, ...more } }));
 answers.inbox = async () => {
   const [status, reply] = await inbox();
   return [status, { ...reply, items: [...reply.items, ...extra] }];
@@ -252,17 +252,17 @@ assert.deepEqual(JSON.parse(run('JSON.stringify(blocking().map(({ what }) => wha
 context.innerWidth = 1280;
 const cards = viewOf('homeView()').text;
 assert.ok(cards.indexOf('wants to run a command') < cards.indexOf('Which red?') && cards.includes('belongs to ann, who alone'), cards);
-assert.ok(!cards.includes('Make desk the home'), cards);
+assert.ok(!cards.includes('Start new leads'), cards);
 for (const [view, width] of [['Home', 390], ['Agents', 390], ['Agents', 1280]]) {
   context.innerWidth = width;
   run(`state.view = '${view}'`);
-  assert.ok(viewOf('waitingBar()').text.includes('Make desk the home of the session office?'), view);
+  assert.ok(viewOf('waitingBar()').text.includes('Start new leads of the room office on desk?'), view);
 }
 context.innerWidth = 390;
 const lines = viewOf('waitingBar()').text;
 assert.ok(lines.includes('docs wants to run a command · office, 4 waiting'), lines);
 context.innerWidth = 1280;
-// Each answer goes to its own session, though another one is shown.
+// Each answer goes to its own room, though another one is shown.
 answers.answer = () => [204];
 answers.dialog = (id, body) => {
   settle(id, body.dialog);
@@ -282,19 +282,19 @@ assert.ok(!viewOf('homeView()').text.includes('wants to run a command'));
 answers.inbox = inbox;
 world[OFFICE].waiting = [];
 
-// A computer with one session does not list it. What waits there is still its own.
+// A computer with one room does not list it. What waits there is still its own.
 const known = answers.status;
 answers.status = (id) => {
   const [code, reply] = known(id);
-  Object.assign(reply.status, { sessions: [], roles: { order: [], leading: { state: 'away', ...away } } });
+  Object.assign(reply.status, { rooms: [], roles: { order: [], leading: { state: 'away', ...away } } });
   return [code, reply];
 };
-answers.inbox = () => [200, { items: [{ session: HOME, session_name: 'home', what: { kind: 'leaderless', ...away } }], more: false }];
+answers.inbox = () => [200, { items: [{ room: HOME, room_name: 'home', what: { kind: 'leaderless', ...away } }], more: false }];
 run('here.id = null');
 await run('load()');
 await settled();
 const single = viewOf('homeView()').text;
-assert.ok(single.includes('Wait for it') && !single.includes('another session'), single);
+assert.ok(single.includes('Wait for it') && !single.includes('another room'), single);
 Object.assign(answers, { status: known, inbox });
 await run('load()');
 await settled();
@@ -331,7 +331,7 @@ const startWith = (kept, place) => {
   return [run('state.view'), run('here.id'), run('talk.selected'), run('here.left')];
 };
 const talks = { [OFFICE]: 'docs@lap', [HOME]: 'web@lap' };
-const old = (view) => ({ view, session: HOME, talks });
+const old = (view) => ({ view, room: HOME, talks });
 assert.deepEqual(startWith('sessionStorage', old('Overview')), ['Agents', HOME, 'web@lap', null]);
 assert.deepEqual(startWith('sessionStorage', old('Conversations')), ['Messages', HOME, 'web@lap', null]);
 assert.deepEqual(startWith('sessionStorage', old('Approvals')), ['Home', HOME, 'web@lap', null]);
@@ -343,7 +343,7 @@ await run('load()');
 press(viewOf('homeView()'), 'Continue with web at home');
 assert.deepEqual([run('state.view'), run('talk.selected')], ['Messages', 'web@lap']);
 // Nothing damaged gets in.
-startWith('localStorage', { view: 'constructor', session: '../x', talks: { y: 1 }, recent: [{ session: '../x', who: 'a@b' }, { session: HOME, who: 5 }] });
+startWith('localStorage', { view: 'constructor', room: '../x', talks: { y: 1 }, recent: [{ room: '../x', who: 'a@b' }, { room: HOME, who: 5 }] });
 assert.deepEqual([run('state.view'), run('here.id'), run('here.recent.length')], ['Home', null, 0]);
 
 // A pairing link is read as before.
@@ -351,7 +351,7 @@ context.location.hash = `#pair=${'7'.repeat(32)}&name=ann`;
 run('takeCode()');
 assert.deepEqual([run('welcome.code'), run('welcome.name')], ['7'.repeat(32), 'ann']);
 
-// Nothing of any session stays on a device that has no access any more.
+// Nothing of any room stays on a device that has no access any more.
 run('unpair()');
 assert.deepEqual([run('inbox.items'), run('here.recent.length'), context.localStorage.kept.size], [null, 0, 0]);
 process.exit(0);

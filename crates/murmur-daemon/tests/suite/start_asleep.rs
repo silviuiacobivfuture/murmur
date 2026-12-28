@@ -11,12 +11,12 @@ use crate::common::{
     claude::{Claude, NEW, human, is_away, led, offline, quick, status_of, turn},
 };
 
-const NAME: &str = "orchestrator";
+const NAME: &str = "lead";
 
 fn say(text: &str) -> Request {
     Request::Send {
         from: Sender::User,
-        to: Recipient::Agent("orchestrator@beta".parse().unwrap()),
+        to: Recipient::Agent("lead@beta".parse().unwrap()),
         text: text.into(),
         files: vec![],
         reply_to: None,
@@ -134,7 +134,7 @@ async fn one_that_was_ended_stays_so_until_the_human_wants_it_back() {
     assert_eq!(woken(&claude), 0);
 
     let restart = Request::RestartAgent {
-        agent: "orchestrator@beta".parse().unwrap(),
+        agent: "lead@beta".parse().unwrap(),
     };
     human(&a, restart).await.unwrap();
     claude

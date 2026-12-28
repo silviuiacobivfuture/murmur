@@ -1,4 +1,4 @@
-//! A believable session: four machines, one of them asleep.
+//! A believable room: four machines, one of them asleep.
 
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -342,7 +342,7 @@ pub fn world() -> World {
     World {
         status: Status {
             version: "0.1.0".into(),
-            session: Some(label("home")),
+            room: Some(label("home")),
             machines,
             teams: teams
                 .into_iter()
@@ -358,13 +358,13 @@ pub fn world() -> World {
             devices: Vec::new(),
             pin_set: false,
             problems: Vec::new(),
-            orchestrator: None,
+            lead: None,
             questions: vec![],
             popups: Default::default(),
             fast_sending: false,
             net: None,
             visits: Vec::new(),
-            sessions: Vec::new(),
+            rooms: Vec::new(),
             humans: vec![],
             invitations: vec![],
             paste: None,

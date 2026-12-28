@@ -26,13 +26,14 @@ const FOLDER: &str = "pasted";
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 struct Record {
-    session: [u8; 16],
+    #[serde(rename = "session")]
+    room: [u8; 16],
     entry: EntryId,
     started: u64,
 }
 
 pub(crate) struct Pastes {
-    /// The machine's folder, whichever session a paste is from.
+    /// The machine's folder, whichever room a paste is from.
     profile: Profile,
     state: Mutex<State>,
 }
@@ -120,10 +121,10 @@ impl Drop for Attempt<'_> {
 
 fn room_of(house: &House, record: &Record) -> Option<Arc<Room>> {
     let mut rooms = house.rooms().into_iter();
-    rooms.find(|room| room.hub.session_id() == Some(record.session))
+    rooms.find(|room| room.hub.room_id() == Some(record.room))
 }
 
-/// The interrupted paste, unless its clip or its session is gone.
+/// The interrupted paste, unless its clip or its room is gone.
 fn find(house: &House, record: &Record) -> Option<(Arc<Room>, Item, Vec<Attachment>)> {
     let room = room_of(house, record)?;
     let entry = room.hub.with(|active| active.engine.entry(record.entry));
@@ -188,7 +189,7 @@ pub(crate) async fn paste(house: &House, resume: bool) -> Result<Pasted, DaemonE
         (room, item, files)
     };
     let record = Record {
-        session: room.hub.session_id().ok_or(DaemonError::NoSession)?,
+        room: room.hub.room_id().ok_or(DaemonError::NoRoom)?,
         entry: item.id,
         started: now(),
     };

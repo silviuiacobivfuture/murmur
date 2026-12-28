@@ -45,8 +45,8 @@ pub struct Env {
     /// The terminal's width, or `None` when the output is not a terminal.
     pub width: Option<usize>,
     pub json: bool,
-    /// The session that was named, if this machine is in several.
-    pub session: Option<String>,
+    /// The room that was named, if this machine is in several.
+    pub room: Option<String>,
     /// Relative paths start here.
     pub folder: PathBuf,
     pub hostname: String,
@@ -74,7 +74,7 @@ pub struct Env {
     pub wayland: bool,
     /// Setup goes on after this command, which then says what to do next.
     pub more_follows: bool,
-    /// The session that this command led to, for what follows.
+    /// The room that this command led to, for what follows.
     pub entered: Option<murmur_proto::Status>,
     /// How long to wait for the daemon after starting it.
     pub start_timeout: Duration,
@@ -108,7 +108,7 @@ impl Env {
             can_draw,
             width: out_terminal.then(terminal_width),
             json: false,
-            session: None,
+            room: None,
             folder: env::current_dir().unwrap_or_default(),
             hostname,
             inside_claude: set("CLAUDECODE"),

@@ -4,7 +4,7 @@
 const SPLIT = 620;
 const CONVERSATION_HEIGHT = 58;
 
-// Of all sessions, since Home shows what waits in each of them.
+// Of all rooms, since Home shows what waits in each of them.
 const notes = new Map();
 
 const newTalk = () => ({

@@ -16,7 +16,7 @@ impl fmt::Debug for Secret {
     }
 }
 
-/// Which receive policy to change, on any machine in the session.
+/// Which receive policy to change, on any machine in the room.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Scope {

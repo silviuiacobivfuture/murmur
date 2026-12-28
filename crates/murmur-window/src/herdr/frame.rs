@@ -33,13 +33,13 @@ pub fn show(app: &mut App, ui: &mut Ui) {
     ui.painter().rect_filled(all, 0.0, p.page);
     let is_small = app.herdr.is_small;
     let status = app.model.status.clone();
-    let has_session = status.as_ref().is_some_and(|s| s.session.is_some());
+    let is_in_room = status.as_ref().is_some_and(|s| s.room.is_some());
     let is_connecting = status.is_none() && !matches!(app.model.connection, Connection::Offline(_));
-    if is_small && app.herdr.is_drawer && has_session {
+    if is_small && app.herdr.is_drawer && is_in_room {
         return drawer::show(app, ui, all);
     }
     let mut main = all;
-    if !is_small && (has_session || is_connecting) {
+    if !is_small && (is_in_room || is_connecting) {
         let letters = match app.herdr.spaces.has_sidebar {
             true => app.herdr.spaces.width,
             false => 6.0,
@@ -51,8 +51,8 @@ pub fn show(app: &mut App, ui: &mut Ui) {
     }
     let mut main = main.shrink2(vec2(4.0, 0.0));
     main.max.y -= 4.0;
-    if !has_session {
-        return without_session(app, ui, main);
+    if !is_in_room {
+        return without_room(app, ui, main);
     }
     let height = if is_small { PHONE_BAR } else { TAB_BAR };
     let (top, main) = main.split_top_bottom_at_y(main.top() + height);
@@ -76,9 +76,9 @@ pub fn show(app: &mut App, ui: &mut Ui) {
     menus::show(app, ui);
 }
 
-/// Before the daemon has answered, or without a session, there is nothing to
+/// Before the daemon has answered, or without a room, there is nothing to
 /// arrange.
-fn without_session(app: &mut App, ui: &mut Ui, place: Rect) {
+fn without_room(app: &mut App, ui: &mut Ui, place: Rect) {
     let mut ui = ui.new_child(UiBuilder::new().id_salt("herdr empty").max_rect(place));
     ui.add_space(4.0);
     shell::problems(app, &mut ui);

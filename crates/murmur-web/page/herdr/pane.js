@@ -155,7 +155,7 @@ function footView(pane, who, found) {
 
 // An empty pane asks which agent it shall show.
 function chooserView(pane) {
-  const isShown = ({ session, machine, name }) => (placeOfAgent(session, machine, name) ? 1 : 0);
+  const isShown = ({ room, machine, name }) => (placeOfAgent(room, machine, name) ? 1 : 0);
   const agents = byPriority(agentsOf(spaceId())).sort((a, b) => isShown(a) - isShown(b));
   return h('div', { key: 'choose', class: 'hd-feed scroll hd-choose', id: `choose-${pane.id}` },
     h('p', { class: 'ink-head' }, 'Which agent shall this pane show?'),

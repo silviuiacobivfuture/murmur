@@ -95,9 +95,9 @@ impl Context {
             return self.enter(from, &read(body, MAX_BODY).await?, had).await;
         }
         let paired = self.identify(from, token)?;
-        let (session, path) = session_of(path);
+        let (room, path) = room_of(path);
         let mut daemon = Daemon {
-            session,
+            room,
             ..self.daemon.clone()
         };
         daemon.open = self.owners.unlocked.find(&daemon, &paired);
@@ -159,7 +159,7 @@ impl Context {
             "/api/team" => api::forward::<api::SetTeam>(daemon, body).await,
             "/api/machine" => api::forward::<api::Rename>(daemon, body).await,
             "/api/dismiss" => api::forward::<api::Dismiss>(daemon, body).await,
-            "/api/orchestrator" => api::forward::<api::Orchestrate>(daemon, body).await,
+            "/api/lead" | "/api/orchestrator" => api::forward::<api::Lead>(daemon, body).await,
             "/api/restart" => api::forward::<api::Restart>(daemon, body).await,
             "/api/update" => api::forward::<api::Update>(daemon, body).await,
             "/api/sending" => api::forward::<api::SetSending>(daemon, body).await,
@@ -269,10 +269,10 @@ impl Context {
     }
 }
 
-/// Splits `/api/<session>/status` into the session's ID and `/api/status`. The
+/// Splits `/api/<room>/status` into the room's ID and `/api/status`. The
 /// ID is in the path because live updates, pictures and downloads cannot send
-/// headers. The daemon checks whether this machine is in that session.
-fn session_of(path: &str) -> (Option<String>, String) {
+/// headers. The daemon checks whether this machine is in that room.
+fn room_of(path: &str) -> (Option<String>, String) {
     let is_id = |text: &str| {
         let digit = |byte: u8| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte);
         text.len() == 32 && text.bytes().all(digit)
@@ -288,7 +288,7 @@ fn session_of(path: &str) -> (Option<String>, String) {
 
 /// Checked before the body is read.
 fn is_known(path: &str) -> bool {
-    const CHANGES: [&str; 42] = [
+    const CHANGES: [&str; 43] = [
         "decide",
         "policy",
         "team",
@@ -308,6 +308,7 @@ fn is_known(path: &str) -> bool {
         "limits",
         "space",
         "nets",
+        "lead",
         "orchestrator",
         "restart",
         "update",

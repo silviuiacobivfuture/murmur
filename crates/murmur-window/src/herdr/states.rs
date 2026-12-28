@@ -63,9 +63,9 @@ impl State {
     }
 }
 
-/// An agent of any session.
+/// An agent of any room.
 pub struct Agent {
-    pub session: String,
+    pub room: String,
     pub shown: Shown,
     pub who: Address,
     pub title: String,
@@ -76,10 +76,10 @@ pub struct Agent {
     pub human: Option<String>,
 }
 
-/// A session, as a workspace.
+/// A room, as a workspace.
 pub struct SpaceInfo {
     pub id: String,
-    /// What the session is called, and what the Human calls it here.
+    /// What the room is called, and what the Human calls it here.
     pub own: String,
     pub name: String,
     pub about: String,
@@ -87,15 +87,15 @@ pub struct SpaceInfo {
     pub waiting: usize,
 }
 
-/// If the daemon has only one session, it gives no ID for it.
+/// If the daemon has only one room, it gives no ID for it.
 const ONLY: &str = "only";
 
 impl App {
     pub(crate) fn space_id(&self) -> String {
-        self.session.clone().unwrap_or_else(|| ONLY.into())
+        self.room.clone().unwrap_or_else(|| ONLY.into())
     }
 
-    /// Every session. With only one the status lists none.
+    /// Every room. With only one the status lists none.
     pub(crate) fn all_spaces(&self) -> Vec<SpaceInfo> {
         let label = |id: &str, name: &str| {
             let space = self.herdr.spaces.all.get(id);
@@ -104,10 +104,10 @@ impl App {
             label.unwrap_or_else(|| name.to_owned())
         };
         let machines = |count: usize| plural(count as u64, "machine", "machines");
-        if self.sessions().is_empty() {
+        if self.rooms().is_empty() {
             let status = self.model.status.as_ref();
             let only = status.and_then(|status| {
-                let own = status.session.as_ref()?.to_string();
+                let own = status.room.as_ref()?.to_string();
                 let id = self.space_id();
                 Some(SpaceInfo {
                     name: label(&id, &own),
@@ -120,18 +120,18 @@ impl App {
             });
             return only.into_iter().collect();
         }
-        let infos = self.sessions().iter().map(|session| {
-            let whose = people::mark(session);
-            let own = session.name.to_string();
+        let infos = self.rooms().iter().map(|room| {
+            let whose = people::mark(room);
+            let own = room.name.to_string();
             SpaceInfo {
-                id: session.id.clone(),
-                name: label(&session.id, &own),
+                id: room.id.clone(),
+                name: label(&room.id, &own),
                 own,
                 is_guest: whose.is_some(),
                 about: whose.unwrap_or_else(|| {
-                    format!("{}, {} online", machines(session.machines), session.online)
+                    format!("{}, {} online", machines(room.machines), room.online)
                 }),
-                waiting: session.waiting,
+                waiting: room.waiting,
             }
         });
         infos.collect()
@@ -140,8 +140,8 @@ impl App {
     /// Whether something that waits belongs to this workspace.
     pub(crate) fn is_in_space(&self, entry: &InboxItem, space: &str) -> bool {
         match space == self.space_id() {
-            true => self.is_here(&entry.session),
-            false => entry.session == space,
+            true => self.is_here(&entry.room),
+            false => entry.room == space,
         }
     }
 
@@ -154,7 +154,7 @@ impl App {
         who_waits(self, entry).or_else(|| match &entry.what {
             Waiting::Approval { item } => {
                 let message = threads::message(item)?;
-                Some(self.names_in(&entry.session).receiver(message))
+                Some(self.names_in(&entry.room).receiver(message))
             }
             _ => None,
         })
@@ -171,11 +171,11 @@ impl App {
         open.iter().filter(is_its).cloned().collect()
     }
 
-    /// What waits in the shown session and belongs to no agent of it.
+    /// What waits in the shown room and belongs to no agent of it.
     pub(crate) fn strays(&self) -> Vec<InboxItem> {
         let open = self.inbox.open();
         let is_stray = |entry: &&InboxItem| {
-            self.is_here(&entry.session)
+            self.is_here(&entry.room)
                 && (matches!(entry.what, Waiting::Leaderless { .. })
                     || self
                         .concerns(entry)
@@ -187,9 +187,9 @@ impl App {
     /// Everybody in every workspace, in the order of the workspaces.
     pub(crate) fn every_agent(&self) -> Vec<Agent> {
         let here = self.space_id();
-        let place = |entry: &InboxItem| match self.is_here(&entry.session) {
+        let place = |entry: &InboxItem| match self.is_here(&entry.room) {
             true => here.clone(),
-            false => entry.session.clone(),
+            false => entry.room.clone(),
         };
         let open = self.inbox.open();
         let blocked: HashSet<_> = open
@@ -225,9 +225,9 @@ impl App {
                         _ if answered.contains(&key) => State::Done,
                         AgentStatus::Idle => State::Idle,
                     };
-                    let (session, who) = key;
+                    let (room, who) = key;
                     all.push(Agent {
-                        session,
+                        room,
                         shown: Shown {
                             machine: machine.id,
                             agent: agent.name.clone(),
@@ -255,7 +255,7 @@ impl App {
 
 /// The agents of a workspace.
 pub fn within<'a>(agents: &'a [Agent], space: &'a str) -> impl Iterator<Item = &'a Agent> {
-    agents.iter().filter(move |agent| agent.session == space)
+    agents.iter().filter(move |agent| agent.room == space)
 }
 
 /// The most urgent first, or in the order they came.

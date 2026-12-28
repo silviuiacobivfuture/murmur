@@ -5,7 +5,7 @@
 mod common;
 
 use common::*;
-use murmur_proto::{Delivery, EntryId, FoundSession, Reply, Request, Sent, Status};
+use murmur_proto::{Delivery, EntryId, FoundRoom, Reply, Request, Sent, Status};
 
 const ID: EntryId = EntryId {
     author: DESK,
@@ -137,8 +137,8 @@ async fn a_wrong_name_is_answered_with_the_right_one() {
 fn joining(request: &Request) -> Reply {
     match request {
         Request::Status => Reply::Status(empty()),
-        Request::FindSessions => Reply::Sessions {
-            sessions: vec![FoundSession {
+        Request::FindRooms => Reply::Rooms {
+            rooms: vec![FoundRoom {
                 id: [1; 16],
                 name: label("home"),
                 machine: label("laptop"),
@@ -162,10 +162,10 @@ async fn a_name_in_use_is_refused_before_the_password_is_asked() {
 }
 
 #[tokio::test]
-async fn a_missing_session_says_which_machines_were_asked() {
+async fn a_missing_room_says_which_machines_were_asked() {
     let nothing = |request: &Request| match request {
-        Request::FindSessions => Reply::Sessions {
-            sessions: vec![],
+        Request::FindRooms => Reply::Rooms {
+            rooms: vec![],
             silent: vec![],
         },
         _ => Reply::Status(empty()),
@@ -193,8 +193,8 @@ async fn a_missing_session_says_which_machines_were_asked() {
 async fn doctor_repeats_what_the_daemon_noticed() {
     let state = Status {
         problems: vec![murmur_proto::Failure {
-            code: "session.removed".into(),
-            message: "this machine was removed from the session".into(),
+            code: "room.removed".into(),
+            message: "this machine was removed from the room".into(),
             why: "another machine removed it".into(),
             fix: "run `murmur leave`".into(),
         }],
@@ -203,5 +203,5 @@ async fn doctor_repeats_what_the_daemon_noticed() {
     let mut world = World::new();
     assert_eq!(world.run(&["doctor"], daemon(state, vec![])).await, 1);
     let shown = world.out.text();
-    assert!(shown.contains("was removed from the session") && shown.contains("1 problem"));
+    assert!(shown.contains("was removed from the room") && shown.contains("1 problem"));
 }

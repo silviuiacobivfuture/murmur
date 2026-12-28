@@ -1,9 +1,9 @@
 # Trusted nets
 
-A *net* is one Tailscale or Headscale network. A session belongs to one net at a time.
+A *net* is one Tailscale or Headscale network. A room belongs to one net at a time.
 Machines take part only while they are on that net and registered for it.
 
-A new session starts on the network its first machine is on. If you use only that one,
+A new room starts on the network its first machine is on. If you use only that one,
 there is nothing to do here.
 
 ## See where you are
@@ -11,11 +11,11 @@ there is nothing to do here.
 ```
 $ murmur net
 NET        STATE                 MACHINES      SERVER
-home       session, active here  desk, laptop  https://headscale.example.com
+home       room, active here     desk, laptop  https://headscale.example.com
 tailscale                        desk          https://controlplane.tailscale.com
 ```
 
-`session` marks the net of the session, `active here` the one this machine is on.
+`room` marks the net of the room, `active here` the one this machine is on.
 Networks that Tailscale knows on this machine, but that you do not trust, are listed
 below.
 
@@ -27,7 +27,7 @@ below.
 3. Choose who may work there: `murmur net allow work laptop`. `murmur net deny`
    takes a machine off again.
 
-A machine that joins the session is registered for the session's net by itself.
+A machine that joins the room is registered for the room's net by itself.
 
 ## Switch this machine
 
@@ -41,7 +41,7 @@ on your phone. If the login there does not work, murmur goes back to the old net
 On Linux, only root and Tailscale's operator may switch. Make yourself the operator
 once in each network: `sudo tailscale set --operator=$USER`.
 
-## Move the session
+## Move the room
 
 ```
 murmur net move work
@@ -53,7 +53,7 @@ and refuses, run `murmur net move work` there too, before you switch it.
 
 ## The password
 
-Every change asks for the session's password, each time. murmur takes it only from you:
+Every change asks for the room's password, each time. murmur takes it only from you:
 in a terminal, in the window's settings, or on the page. It does not accept it as an
 option, through a pipe or inside Claude Code, so agents cannot change nets with murmur.
 
@@ -62,8 +62,8 @@ that this machine is on another net and stops there, but cannot prevent it.
 
 ## Messages you may see
 
-- *This session is on the net work, and this machine is not*: switch with
-  `murmur net use work`, or bring the session here with `murmur net move`.
+- *This room is on the net work, and this machine is not*: switch with
+  `murmur net use work`, or bring the room here with `murmur net move`.
 - *This machine may not work on the net work*: allow it on another machine with
   `murmur net allow work laptop`.
 - *This machine is not logged in to the net work*: log in with `tailscale login`,

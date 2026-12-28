@@ -121,7 +121,7 @@ impl Engine {
         Ok(members)
     }
 
-    /// Fails if the machine is not in the session, or is known not to have the
+    /// Fails if the machine is not in the room, or is known not to have the
     /// agent. Without a list from that machine yet, it decides on arrival.
     pub(crate) fn require_agent(&self, address: &Address) -> Result<(), EngineError> {
         let machine = self.require_machine(&address.machine)?;

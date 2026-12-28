@@ -39,7 +39,7 @@ pub(super) fn unanswered(past: &Past<'_>, tasks: &Tasks<'_>) -> Section {
         let from_lead = past
             .sender(item, message)
             .is_some_and(|from| past.is_lead(&from));
-        // What the last orchestrator wanted and nobody ever read is not done.
+        // What the last lead wanted and nobody ever read is not done.
         let is_lost = from_lead
             && matches!(item.state, Some(Delivery::Rejected | Delivery::Expired))
             && past.is_start(item, message);
@@ -60,7 +60,7 @@ pub(super) fn unanswered(past: &Past<'_>, tasks: &Tasks<'_>) -> Section {
 }
 
 /// The last answer of each agent to each message of the Human, and what others
-/// reported to the last orchestrator.
+/// reported to the last lead.
 pub(super) fn results(past: &Past<'_>, tasks: &Tasks<'_>) -> Section {
     let covered = tasks.covered();
     let mut seen = BTreeSet::new();

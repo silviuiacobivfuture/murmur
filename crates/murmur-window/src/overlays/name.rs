@@ -1,4 +1,4 @@
-//! What the other Humans in the session call this one.
+//! What the other Humans in the room call this one.
 
 use eframe::egui::{Key, Ui};
 use murmur_core::{Diagnostic, Label};
@@ -25,7 +25,7 @@ impl Name {
     }
 
     pub fn show(&mut self, app: &mut App, ui: &mut Ui) -> Next {
-        if super::title(ui, "Your name in this session") {
+        if super::title(ui, "Your name in this room") {
             return Next::Close;
         }
         kit::note(

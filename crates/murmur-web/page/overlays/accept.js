@@ -1,4 +1,4 @@
-// Enters the session of another Human with the code of an invitation.
+// Enters the room of another Human with the code of an invitation.
 
 // Suggests the name that this machine has already.
 const acceptEdit = () => {
@@ -57,11 +57,11 @@ function acceptView(overlay) {
     overlayTitle('Accept an invitation'),
     isOwn ? h('p', { key: 'own', class: 'warn', role: 'alert' }, OWN_MACHINE) : trustText(),
     typed('invitation', 'The invitation you received', 'code'),
-    typed('accept-machine', `Name of ${thisMachine()} in that session`, 'machine'),
+    typed('accept-machine', `Name of ${thisMachine()} in that room`, 'machine'),
     failure && h('div', { key: 'failure', role: 'alert' }, failureLines(failure)),
     waiting && faint('Joining. This can take half a minute'),
     !waiting && missing && code.trim() && h('p', { key: 'wrong', class: 'small warn', role: 'alert' }, missing),
-    overlayButtons(button(isOwn ? 'I made it, join' : 'Join this session', overlay.submit, { look: 'primary', blocked: reason })),
+    overlayButtons(button(isOwn ? 'I made it, join' : 'Join this room', overlay.submit, { look: 'primary', blocked: reason })),
   ];
 }
 

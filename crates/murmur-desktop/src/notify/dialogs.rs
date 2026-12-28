@@ -17,24 +17,24 @@ use crate::text::one_line;
 
 const DELAY: Duration = Duration::from_secs(10);
 
-/// Open dialogs of all sessions.
+/// Open dialogs of all rooms.
 #[derive(Default)]
 pub(super) struct Dialogs(HashMap<EntryId, Open>);
 
 struct Open {
-    session: String,
+    room: String,
     /// Not told yet, and when it is to be.
     waits: Option<(Instant, Notice, Popups)>,
 }
 
 impl Dialogs {
-    /// Notes which are open in a session now. Returns those that are not open any
+    /// Notes which are open in a room now. Returns those that are not open any
     /// more, but that the Human was told about.
-    fn note(&mut self, session: &str, status: Option<&Status>, now: Instant) -> Vec<EntryId> {
+    fn note(&mut self, room: &str, status: Option<&Status>, now: Instant) -> Vec<EntryId> {
         let items = status.map_or(&[][..], |status| &status.dialogs);
         let mut over = Vec::new();
         self.0.retain(|id, open| {
-            let stays = open.session != session || items.iter().any(|item| item.id == *id);
+            let stays = open.room != room || items.iter().any(|item| item.id == *id);
             if !stays && open.waits.is_none() {
                 over.push(*id);
             }
@@ -45,7 +45,7 @@ impl Dialogs {
                 let titles = Titles::new(status);
                 let notice = notice(item, &titles).map(|notice| titles.place(notice));
                 Open {
-                    session: session.to_owned(),
+                    room: room.to_owned(),
                     waits: notice.map(|notice| (now + DELAY, notice, status.popups)),
                 }
             });
@@ -103,15 +103,15 @@ fn notice(item: &Item, titles: &Titles) -> Option<Notice> {
 }
 
 impl Notifier {
-    /// Learns what Claude Code asks in a session, and withdraws what is over.
-    /// Call it whenever the status of that session changed, with `None` if this
+    /// Learns what Claude Code asks in a room, and withdraws what is over.
+    /// Call it whenever the status of that room changed, with `None` if this
     /// machine left it.
-    pub fn set_dialogs(&mut self, session: &str, status: Option<&Status>) {
-        self.set_dialogs_at(session, status, Instant::now());
+    pub fn set_dialogs(&mut self, room: &str, status: Option<&Status>) {
+        self.set_dialogs_at(room, status, Instant::now());
     }
 
-    pub(super) fn set_dialogs_at(&mut self, session: &str, status: Option<&Status>, now: Instant) {
-        for id in self.dialogs.note(session, status, now) {
+    pub(super) fn set_dialogs_at(&mut self, room: &str, status: Option<&Status>, now: Instant) {
+        for id in self.dialogs.note(room, status, now) {
             self.answered(Subject::Dialog(id));
         }
     }

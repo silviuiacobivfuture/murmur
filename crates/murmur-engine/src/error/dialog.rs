@@ -38,7 +38,7 @@ impl DialogError {
                 "dialog.expired",
                 "nobody allowed this in time",
                 "a tool waits for 10 minutes, and is then denied",
-                "tell the orchestrator to try again",
+                "tell the lead to try again",
             ),
         }
     }

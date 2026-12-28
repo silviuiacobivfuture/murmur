@@ -21,7 +21,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use murmur_core::MachineId;
 use murmur_proto::{EntryId, HumanId};
 
-/// The admitted machines. `None` is the owner of the session.
+/// The admitted machines. `None` is the owner of the room.
 pub(crate) type Humans = BTreeMap<MachineId, Option<HumanId>>;
 
 /// `last` is the last entry of a machine that counts.

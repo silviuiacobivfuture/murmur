@@ -1,4 +1,4 @@
-//! Moves the main machine or a session's home, if the Human accepts it.
+//! Moves the main machine, or where new leads start, if the Human accepts it.
 //!
 //! Asking is not accepting. The holder and the receiver each need an answer
 //! that was given there, in a window or terminal. One given on the page counts
@@ -8,10 +8,10 @@
 //! - `rule`: what becomes of a request, as a function of what is known.
 //! - `state`: what this machine knows about each open request.
 //! - `moving`: what follows once it was accepted.
-//! - `home`: that nobody else gives away the home that this machine is.
+//! - `place`: that nobody else takes from this machine that new leads start here.
 
-mod home;
 mod moving;
+mod place;
 mod rule;
 mod state;
 
@@ -39,7 +39,7 @@ use crate::{
 
 /// Several things often change at once.
 const TOGETHER: Duration = Duration::from_millis(50);
-const ROLES: [Role; 2] = [Role::Main, Role::Home];
+const ROLES: [Role; 2] = [Role::Main, Role::Lead];
 
 /// On the holder: ends requests that are refused, too old, or overtaken, moves
 /// the role once both sides are there, and closes the request as done when the
@@ -52,7 +52,7 @@ pub(crate) async fn run(house: Arc<House>) {
         let mut due = Instant::now() + house.timing.look;
         for room in house.rooms() {
             let hub = &room.hub;
-            if !hub.has_session() {
+            if !hub.is_in_room() {
                 continue;
             }
             if let Err(error) = look(&house, hub).await {
@@ -69,7 +69,7 @@ pub(crate) async fn run(house: Arc<House>) {
 }
 
 async fn look(house: &House, hub: &Hub) -> Result<(), DaemonError> {
-    home::look(house, hub)?;
+    place::look(house, hub)?;
     for role in ROLES {
         moving::look(house, hub, role).await?;
     }
@@ -170,7 +170,7 @@ fn check_receiver(
     let name = name.cloned().or_else(|| hub.machine_name(to));
     let name = name.ok_or(EngineError::Internal)?;
     check(hub, to, RoleError::ReceiverAway(name.clone()))?;
-    match role == Role::Home || is_able(hub, to) {
+    match role == Role::Lead || is_able(hub, to) {
         true => Ok(()),
         false => Err(RoleError::Unable(name).into()),
     }
@@ -226,11 +226,11 @@ pub(crate) fn requests(house: &House, hub: &Hub, active: &Active) -> Vec<RoleReq
 /// Records a request. All three machines must be connected and know of roles,
 /// unless the holder is away and was replaced.
 pub(crate) fn ask(house: &House, hub: &Hub, role: Role, to: &Label) -> Result<(), DaemonError> {
-    // The main machine is the same in all sessions, and belongs to the PIN of
+    // The main machine is the same in all rooms, and belongs to the PIN of
     // the one that keeps the page.
     let page = match role {
         Role::Main => Some(web::home(house, hub)?),
-        Role::Home => None,
+        Role::Lead => None,
     };
     let hub = page.as_deref().unwrap_or(hub);
     let (place, receiver, is_waiting) = hub.with(|active| {
@@ -238,7 +238,7 @@ pub(crate) fn ask(house: &House, hub: &Hub, role: Role, to: &Label) -> Result<()
         let machines = engine.machines();
         let found = machines.iter().find(|(_, known)| known == to);
         let (receiver, _) = found.ok_or_else(|| EngineError::UnknownMachine(to.clone()))?;
-        if !engine.is_same_human(*receiver) || role == Role::Home && !engine.is_owners() {
+        if !engine.is_same_human(*receiver) || role == Role::Lead && !engine.is_owners() {
             return Err(DaemonError::from(RoleError::NotYours));
         }
         let open = engine.roles_asked().into_iter();

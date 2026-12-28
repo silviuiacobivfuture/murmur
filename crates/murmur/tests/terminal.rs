@@ -136,7 +136,7 @@ fn setup_reads_a_password_when_its_input_is_the_controlling_terminal() {
     let (shown, code) = typed(
         home,
         setup,
-        "New session password=correct horse battery<enter>\n\
+        "New room password=correct horse battery<enter>\n\
          Repeat the password=correct horse battery<enter>",
     );
     assert_eq!(code, 0, "{shown}");
@@ -169,9 +169,9 @@ fn setup_can_be_walked_through_with_keys_and_stopped_at_any_time() {
     };
     let answers = "Continue with this network?=y\n\
          What would you like?=<down><down><enter>\n\
-         Name of the new session=<enter>\n\
+         Name of the new room=<enter>\n\
          Machine name=<ctrl-u>tower<enter>\n\
-         New session password=correct horse battery<enter>\n\
+         New room password=correct horse battery<enter>\n\
          Repeat the password=correct horse battery<enter>\n\
          Set a PIN now?=<enter>\n\
          Add murmur to Claude Code?=n";

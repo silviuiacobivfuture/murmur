@@ -7,10 +7,10 @@ use std::sync::{Arc, Mutex};
 
 use common::{World, daemon, empty, healthy, label, ran, refuse, serve, status, tailscale};
 use murmur_client::Listener;
-use murmur_proto::{FoundSession, Reply, Request, Secret};
+use murmur_proto::{FoundRoom, Reply, Request, Secret};
 
-fn found(id: u8, name: &str, machine: &str, port: u16) -> FoundSession {
-    FoundSession {
+fn found(id: u8, name: &str, machine: &str, port: u16) -> FoundRoom {
+    FoundRoom {
         id: [id; 16],
         name: label(name),
         machine: label(machine),
@@ -20,18 +20,18 @@ fn found(id: u8, name: &str, machine: &str, port: u16) -> FoundSession {
 
 /// A daemon that enrolls when asked to, and may refuse some attempts first.
 fn enrolling(
-    sessions: Vec<FoundSession>,
+    rooms: Vec<FoundRoom>,
     mut refusals: Vec<&'static str>,
 ) -> impl FnMut(&Request) -> Reply + Send {
     let mut enrolled = false;
     move |request| match request {
         Request::Status if enrolled => Reply::Status(status()),
         Request::Status => Reply::Status(empty()),
-        Request::FindSessions => Reply::Sessions {
-            sessions: sessions.clone(),
+        Request::FindRooms => Reply::Rooms {
+            rooms: rooms.clone(),
             silent: vec![],
         },
-        Request::CreateSession { .. } | Request::Join { .. } => match refusals.pop() {
+        Request::CreateRoom { .. } | Request::Join { .. } => match refusals.pop() {
             Some(code) => refuse(code),
             None => {
                 enrolled = true;
@@ -43,9 +43,9 @@ fn enrolling(
 }
 
 #[tokio::test]
-async fn a_first_machine_creates_a_session() {
+async fn a_first_machine_creates_a_room() {
     let mut world = World::new();
-    // The network, a new session, its name, the machine's name.
+    // The network, a new room, its name, the machine's name.
     world.person(&[
         "",
         "3",
@@ -60,8 +60,8 @@ async fn a_first_machine_creates_a_session() {
     assert_eq!(code, 0, "{}", world.err.text());
     assert_eq!(
         world.changes(),
-        [Request::CreateSession {
-            session: label("home"),
+        [Request::CreateRoom {
+            room: label("home"),
             machine: label("tower"),
             password: Secret("correct horse".into()),
             another: false
@@ -73,7 +73,7 @@ async fn a_first_machine_creates_a_session() {
             && shown.contains("Recommended: no")
             && shown.contains("name.invalid")
     );
-    assert!(shown.contains("in session home") && shown.contains("/murmur"));
+    assert!(shown.contains("in room home") && shown.contains("/murmur"));
     assert!(!shown.contains("correct horse"), "the password was shown");
     let prompts = world.prompts.lock().unwrap().join("|");
     assert!(prompts.contains("Machine name [hazel]"), "{prompts}");
@@ -81,12 +81,12 @@ async fn a_first_machine_creates_a_session() {
 
 /// The first machine serves the page by itself, which the Human should know.
 #[tokio::test]
-async fn a_failed_search_does_not_lead_into_a_second_session() {
+async fn a_failed_search_does_not_lead_into_a_second_room() {
     let mut world = World::new();
     world.person(&["", "4"]);
     let mut others = enrolling(vec![], vec![]);
     let reply = move |request: &Request| match request {
-        Request::FindSessions => refuse("tailnet.unreadable"),
+        Request::FindRooms => refuse("tailnet.unreadable"),
         _ => others(request),
     };
     let code = world.run(&["setup"], reply).await;
@@ -96,9 +96,9 @@ async fn a_failed_search_does_not_lead_into_a_second_session() {
     assert!(prompts.contains("What would you like? [1-4]"));
 }
 
-/// Somebody nearly made a second session because Enter was enough for it.
+/// Somebody nearly made a second room because Enter was enough for it.
 #[tokio::test]
-async fn without_a_session_nothing_is_created_unless_it_is_chosen() {
+async fn without_a_room_nothing_is_created_unless_it_is_chosen() {
     let mut world = World::new();
     world.person(&["", "", "1", "4"]);
     let code = world.run(&["setup"], enrolling(vec![], vec![])).await;
@@ -108,7 +108,7 @@ async fn without_a_session_nothing_is_created_unless_it_is_chosen() {
     for text in [
         "Look again",
         "Join by address",
-        "Create a new session",
+        "Create a new room",
         "Stop, and fix",
     ] {
         assert_eq!(shown.matches(text).count(), 2, "{text}: {shown}");
@@ -117,7 +117,7 @@ async fn without_a_session_nothing_is_created_unless_it_is_chosen() {
 }
 
 #[tokio::test]
-async fn a_session_that_is_not_found_can_be_joined_by_address() {
+async fn a_room_that_is_not_found_can_be_joined_by_address() {
     let mut world = World::new();
     world.env.port = 47_800;
     world.person(&["", "2", "somewhere", "100.64.0.7", "", "right one", "n"]);
@@ -132,8 +132,8 @@ async fn a_session_that_is_not_found_can_be_joined_by_address() {
 async fn a_second_machine_joins_and_can_retype_the_password() {
     let mut world = World::new();
     world.person(&["", "9", "1", "", "wrong", "right one", "n"]);
-    let sessions = vec![found(1, "home", "laptop", 1), found(1, "home", "tower", 2)];
-    let reply = enrolling(sessions, vec!["pair.rejected"]);
+    let rooms = vec![found(1, "home", "laptop", 1), found(1, "home", "tower", 2)];
+    let reply = enrolling(rooms, vec!["pair.rejected"]);
     assert_eq!(
         world.run(&["setup"], reply).await,
         0,
@@ -160,11 +160,11 @@ async fn a_second_machine_joins_and_can_retype_the_password() {
 }
 
 #[tokio::test]
-async fn an_unreachable_machine_is_replaced_by_another_with_the_session() {
+async fn an_unreachable_machine_is_replaced_by_another_with_the_room() {
     let mut world = World::new();
     world.stdin("right one\nnot this\n");
-    let sessions = vec![found(1, "home", "laptop", 1), found(1, "home", "tower", 2)];
-    let reply = enrolling(sessions, vec!["net.unreachable"]);
+    let rooms = vec![found(1, "home", "laptop", 1), found(1, "home", "tower", 2)];
+    let reply = enrolling(rooms, vec!["net.unreachable"]);
     let line = ["join", "home", "--password-stdin", "--machine", "desk"];
     assert_eq!(world.run(&line, reply).await, 0, "{}", world.err.text());
     let Request::Join {
@@ -177,21 +177,21 @@ async fn an_unreachable_machine_is_replaced_by_another_with_the_session() {
 }
 
 #[tokio::test]
-async fn sessions_with_the_same_name_are_never_confused() {
+async fn rooms_with_the_same_name_are_never_confused() {
     let mut world = World::new();
     world.stdin("right one\n");
-    let sessions = vec![
+    let rooms = vec![
         found(1, "home", "laptop", 1),
         found(2, "home", "stranger", 2),
     ];
     let line = ["join", "home", "--password-stdin"];
-    let code = world.run(&line, enrolling(sessions.clone(), vec![])).await;
+    let code = world.run(&line, enrolling(rooms.clone(), vec![])).await;
     assert_eq!(code, 1);
-    assert!(world.err.text().contains("session.ambiguous"));
+    assert!(world.err.text().contains("room.ambiguous"));
     assert_eq!(world.changes(), []);
 
     let line = ["join", "home", "--password-stdin", "--through", "laptop"];
-    assert_eq!(world.run(&line, enrolling(sessions, vec![])).await, 0);
+    assert_eq!(world.run(&line, enrolling(rooms, vec![])).await, 0);
 }
 
 #[tokio::test]
@@ -203,7 +203,7 @@ async fn interrupting_changes_nothing_and_rerunning_is_safe() {
 
     let mut world = World::new();
     assert_eq!(world.run(&["setup"], daemon(status(), vec![])).await, 0);
-    assert!(world.out.text().contains("desk in session home"));
+    assert!(world.out.text().contains("desk in room home"));
     let other = ["setup", "--create", "work"];
     assert_eq!(world.run(&other, daemon(status(), vec![])).await, 1);
     assert_eq!(world.changes(), []);
@@ -215,7 +215,7 @@ async fn different_passwords_are_asked_again() {
     world.pins(&["old"]);
     world.person(&["one", "two", "three", "three"]);
     let code = world
-        .run(&["session", "password"], daemon(status(), vec![]))
+        .run(&["room", "password"], daemon(status(), vec![]))
         .await;
     assert_eq!(code, 0);
     let change = Request::ChangePassword {
@@ -249,8 +249,8 @@ async fn passwords_are_never_accepted_or_repeated_as_arguments() {
         &["join", "home", "--password", "hunter2"][..],
         &["join", "home", "--password=hunter2"],
         &["setup", "--password", "hunter2"],
-        &["session", "password", "--password-stdin=hunter2"],
-        &["--json", "session", "password", "hunter2"],
+        &["room", "password", "--password-stdin=hunter2"],
+        &["--json", "room", "password", "hunter2"],
         &["join", "home", "hunter2"],
         &["pin", "set", "hunter2"],
     ] {
@@ -290,7 +290,7 @@ async fn setup_starts_the_daemon_after_asking() {
     assert!(world.env.service.folder.join("murmur.service").exists());
 }
 
-/// Somebody who runs setup again because murmur stopped keeps the session.
+/// Somebody who runs setup again because murmur stopped keeps the room.
 #[tokio::test]
 async fn setup_of_a_stopped_murmur_only_starts_it() {
     let mut world = World::new();
@@ -300,7 +300,7 @@ async fn setup_of_a_stopped_murmur_only_starts_it() {
     assert_eq!(code, 0, "{shown}");
     assert!(world.changes().is_empty());
     assert!(shown.contains("Step 4 of 4"), "{shown}");
-    assert!(shown.contains("This machine is desk in the session home."));
+    assert!(shown.contains("This machine is desk in the room home."));
 }
 
 #[tokio::test]
@@ -357,21 +357,21 @@ async fn failed_requirements_are_one_json_document() {
 }
 
 #[tokio::test]
-async fn the_suggested_name_avoids_names_in_the_session() {
-    // Known before joining, from the machines that offered the session.
+async fn the_suggested_name_avoids_names_in_the_room() {
+    // Known before joining, from the machines that offered the room.
     let mut world = World::new();
     world.stdin("right one\n");
-    let sessions = vec![found(1, "home", "hazel", 1)];
+    let rooms = vec![found(1, "home", "hazel", 1)];
     let line = ["join", "--password-stdin"];
-    assert_eq!(world.run(&line, enrolling(sessions, vec![])).await, 0);
+    assert_eq!(world.run(&line, enrolling(rooms, vec![])).await, 0);
     assert!(matches!(&world.changes()[0],
         Request::Join { machine, .. } if machine.as_str() == "hazel-2"));
 
     // Known only from the refusal: the password is not asked again.
     let mut world = World::new();
     world.person(&["", "right one", ""]);
-    let sessions = vec![found(1, "home", "laptop", 1)];
-    let reply = enrolling(sessions, vec!["machine.name_taken"]);
+    let rooms = vec![found(1, "home", "laptop", 1)];
+    let reply = enrolling(rooms, vec!["machine.name_taken"]);
     assert_eq!(world.run(&["join"], reply).await, 0, "{}", world.err.text());
     assert!(matches!(&world.changes()[1],
         Request::Join { machine, .. } if machine.as_str() == "hazel-2"));

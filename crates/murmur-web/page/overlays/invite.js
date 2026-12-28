@@ -1,5 +1,5 @@
 // Invites another Human, or a further machine of one who was invited, and shows
-// the code. The session password is held only while this is open.
+// the code. The room password is held only while this is open.
 
 // `isUnnamed`: the others do not know this Human by a name yet.
 const inviteHuman = (own) => ({
@@ -14,7 +14,7 @@ function whyNotInvite(overlay) {
   if (!name) return 'Enter their name first';
   if (overlay.isUnnamed && !own) return 'Enter your name first';
   if (!isLabel(name) || (overlay.isUnnamed && !isLabel(own))) return LABEL_RULE;
-  return overlay.password ? null : 'Enter the session password first';
+  return overlay.password ? null : 'Enter the room password first';
 }
 
 function inviteView(overlay) {
@@ -24,13 +24,13 @@ function inviteView(overlay) {
   overlay.submit = () => { if (!reason) submitInvite(overlay); };
   const typed = (id, hint, name, options) => field(id, hint, overlay[name], (value) => { overlay[name] = value; }, options);
   return [
-    overlayTitle(overlay.isHuman ? 'Invite somebody to this session' : 'Invite another machine of yours'),
+    overlayTitle(overlay.isHuman ? 'Invite somebody to this room' : 'Invite another machine of yours'),
     overlay.isHuman ? [
       trustText(),
       typed('human-name', 'Their name, such as ann', 'name'),
       overlay.isUnnamed && typed('own-name', 'Your name, as they will see it', 'own'),
-      typed('invite-password', 'Session password', 'password', { type: 'password', autocomplete: 'off' }),
-    ] : note('It takes part in this session as yours, and gets neither the session password nor access to your other sessions.'),
+      typed('invite-password', 'Room password', 'password', { type: 'password', autocomplete: 'off' }),
+    ] : note('It takes part in this room as yours, and gets neither the room password nor access to your other rooms.'),
     overlay.failure && h('div', { key: 'failure', role: 'alert' }, failureLines(overlay.failure)),
     missing === LABEL_RULE && h('p', { key: 'wrong', class: 'small warn', role: 'alert' }, missing),
     overlayButtons(button('Create invitation', overlay.submit, { look: 'primary', blocked: reason })),
@@ -65,5 +65,5 @@ const madeView = ({ whom, code, expires }) => [
   h('div', { key: 'code', class: 'well secret-code' }, h('pre', null, code)),
   line(button('Copy the invitation', () => copyText(code, 'Copied the invitation'), { id: 'copy-invitation', icon: 'COPY', look: 'primary' })),
   note('On the other computer, connected to the same Tailscale or Headscale network, install murmur and run `murmur accept`. It asks for this code. It is not shown again.'),
-  note(`Then, in each Claude session there that should work here, type \`/murmur in ${state.status.session}\`. Those agents appear here, and the owner of the session can put them into teams.`),
+  note(`Then, in each Claude session there that should work here, type \`/murmur in ${state.status.room}\`. Those agents appear here, and the owner of the room can put them into teams.`),
 ];

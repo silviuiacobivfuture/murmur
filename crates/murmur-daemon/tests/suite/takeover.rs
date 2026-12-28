@@ -1,4 +1,4 @@
-//! Moving the main machine and a session's home between whole daemons.
+//! Moving the main machine, and where new leads start, between whole daemons.
 
 use std::time::Duration;
 
@@ -43,7 +43,7 @@ pub async fn nothing_asked(machines: &[&Machine]) {
 
 pub fn home(name: &str) -> impl Fn(&Status) -> bool {
     move |status| {
-        let home = status.roles.home.as_ref();
+        let home = status.roles.lead_on.as_ref();
         home.is_some_and(|home| home.machine.as_str() == name)
     }
 }
@@ -108,11 +108,11 @@ async fn a_role_moves_once_both_sides_accepted_whatever_the_policy_says() {
     let page = until_signpost(&first, "beta").await;
     assert!(page.contains(&format!("href=\"http://{second}/\"")));
 
-    // The home, with the other side first.
-    b.ask(ask(Role::Home, "gamma")).await.unwrap();
-    let id = shown(&a, Role::Home).await.id;
+    // Where new leads start, with the other side first.
+    b.ask(ask(Role::Lead, "gamma")).await.unwrap();
+    let id = shown(&a, Role::Lead).await.id;
     a.ask(answer(id, true)).await.unwrap();
-    shown(&c, Role::Home).await;
+    shown(&c, Role::Lead).await;
     c.ask(answer(id, true)).await.unwrap();
     for machine in [&a, &b, &c] {
         machine.until("gamma is home", home("gamma")).await;
@@ -120,7 +120,7 @@ async fn a_role_moves_once_both_sides_accepted_whatever_the_policy_says() {
     nothing_asked(&[&a, &b, &c]).await;
     // That did not touch the page.
     assert_eq!(page_of(&b).await, second);
-    let held = b.code(ask(Role::Home, "gamma")).await;
+    let held = b.code(ask(Role::Lead, "gamma")).await;
     assert_eq!(held, "role.held");
 }
 
@@ -310,23 +310,23 @@ async fn a_guest_has_no_part_in_the_roles_of_the_owner() {
     b.until("the page is known", |s| s.roles.page_url.is_some())
         .await;
     for (machine, to) in [(&a, "gamma"), (&c, "alpha")] {
-        for role in [Role::Main, Role::Home] {
+        for role in [Role::Main, Role::Lead] {
             assert_eq!(machine.code(ask(role, to)).await, "role.not_yours");
         }
     }
-    assert_eq!(c.code(ask(Role::Home, "gamma")).await, "role.not_yours");
+    assert_eq!(c.code(ask(Role::Lead, "gamma")).await, "role.not_yours");
     // They do not hear of one, and cannot answer it.
-    b.ask(ask(Role::Home, "beta")).await.unwrap();
-    let id = shown(&a, Role::Home).await.id;
+    b.ask(ask(Role::Lead, "beta")).await.unwrap();
+    let id = shown(&a, Role::Lead).await.id;
     a_while().await;
     assert!(c.status().await.role_requests.is_empty());
     for allow in [true, false] {
         assert_eq!(c.code(answer(id, allow)).await, "role.unknown");
     }
-    shown(&a, Role::Home).await;
+    shown(&a, Role::Lead).await;
 }
 
-/// The founder of a session can be one that was never updated.
+/// The founder of a room can be one that was never updated.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_machine_with_an_old_version_can_neither_give_nor_get_a_role() {
     let [a, mut b] = with_page().await;
@@ -346,7 +346,7 @@ async fn a_machine_with_an_old_version_can_neither_give_nor_get_a_role() {
             a.until("its version", said).await;
         }
         a.until("both online", all_online(2)).await;
-        for role in [Role::Main, Role::Home] {
+        for role in [Role::Main, Role::Lead] {
             assert_eq!(a.code(ask(role, "beta")).await, "role.outdated", "{newest}");
         }
         assert!(a.status().await.role_requests.is_empty());

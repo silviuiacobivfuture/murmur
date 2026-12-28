@@ -258,8 +258,8 @@ pub(super) const ENTRIES: &[Explanation] = &[
         ],
     ),
     entry(
-        "ui.no_session",
-        "This machine has not created or joined a session, so there are no agents to show.",
+        "ui.no_room",
+        "This machine has not created or joined a room, so there are no agents to show.",
         &["Run `murmur setup`."],
     ),
     entry(

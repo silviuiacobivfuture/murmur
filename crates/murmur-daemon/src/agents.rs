@@ -1,4 +1,4 @@
-//! Lets a Claude instance take part in a session.
+//! Lets a Claude instance take part in a room.
 
 use std::{path::Path, sync::Arc};
 
@@ -24,7 +24,7 @@ pub(crate) fn enable(
     let address = hub.update(|engine| {
         engine.enable_agent(claude_session, name, title.as_deref(), folder, now())
     })?;
-    // The Human moved it here. It can be in one session only.
+    // The Human moved it here. It can be in one room only.
     if let Some(before) = before.filter(|before| !Arc::ptr_eq(&before.hub, hub)) {
         let gone = |engine: &mut Engine| engine.disable_agent(claude_session, now());
         before.hub.update(gone)?;

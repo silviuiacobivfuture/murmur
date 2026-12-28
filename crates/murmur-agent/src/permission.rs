@@ -1,4 +1,4 @@
-//! Whether an orchestrator that murmur started may use a tool. It has no
+//! Whether a lead that murmur started may use a tool. It has no
 //! terminal where somebody could answer, so the Human does it in murmur.
 //!
 //! The plugin does not have this hook, or a process would start for every
@@ -64,7 +64,7 @@ pub(crate) async fn ask(input: &Input, context: &Context) -> Result<Output, Agen
             Some(_) => decide(Some(DENIED)),
             None => decide(Some(EXPIRED)),
         },
-        // murmur did not start this one, or it left the session.
+        // murmur did not start this one, or it left the room.
         Err(ClientError::Refused(failure)) if failure.code == "agent.not_enabled" => {
             Output::default()
         }

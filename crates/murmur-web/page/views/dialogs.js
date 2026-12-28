@@ -9,7 +9,7 @@ const FAREWELL = MINUTE;
 // After the cards moved, a finger may land on another one than was meant.
 const SETTLE = 600;
 
-// What belongs to the cards of one session.
+// What belongs to the cards of one room.
 function newCards() {
   return {
     // By dialog: what was picked and written for each question.
@@ -19,7 +19,7 @@ function newCards() {
     listed: new Map(),
     // Those that ended elsewhere: { key, item, touched, at }.
     ended: [],
-    // Where a new orchestrator is to start.
+    // Where a new lead is to start.
     begin: {},
   };
 }
@@ -27,23 +27,23 @@ function newCards() {
 let cardsMoved = 0;
 const isSteady = () => Date.now() - cardsMoved > SETTLE;
 
-const isElsewhere = (session) => Boolean(session) && session !== here.id;
+const isElsewhere = (room) => Boolean(room) && room !== here.id;
 
-// Drafts stay with their session, also when it is answered from another one.
-function cardsOf(session) {
-  if (!isElsewhere(session)) return talk;
-  if (!here.elsewhere.has(session)) here.elsewhere.set(session, newTalk());
-  return here.elsewhere.get(session);
+// Drafts stay with their room, also when it is answered from another one.
+function cardsOf(room) {
+  if (!isElsewhere(room)) return talk;
+  if (!here.elsewhere.has(room)) here.elsewhere.set(room, newTalk());
+  return here.elsewhere.get(room);
 }
 
-// Whether another session has a PIN is only known once it asks for it.
-const needsPin = (session) => (!isElsewhere(session) && isLocked() ? ' Needs your PIN.' : '');
+// Whether another room has a PIN is only known once it asks for it.
+const needsPin = (room) => (!isElsewhere(room) && isLocked() ? ' Needs your PIN.' : '');
 
 const openDialogs = () => (state.status && state.status.dialogs) || [];
 const askOf = (item) => item.event.dialog.ask;
 const dialogFrom = (item) => currentAddress(hex(item.id.author), { agent: item.event.dialog.from, machine: item.machine });
-// An agent with the same address in the shown session is another one.
-const dialogTitle = (item, session) => (isElsewhere(session) ? item.event.dialog.from : titleOf(dialogFrom(item)));
+// An agent with the same address in the shown room is another one.
+const dialogTitle = (item, room) => (isElsewhere(room) ? item.event.dialog.from : titleOf(dialogFrom(item)));
 
 // The title of a card. It wraps, because the decision depends on it.
 const cardTitle = (glyph, tone, title, about, ...more) => h('div', { key: 'title', class: 'line top' }, icon(glyph, 20, tone),
@@ -66,39 +66,39 @@ function dialogAsks({ questions, permission }) {
   return questions.length === 1 ? 'asks you a question' : `asks you ${questions.length} questions`;
 }
 
-function answerDialog(item, reply, session) {
+function answerDialog(item, reply, room) {
   if (!isSteady()) return;
-  act({ kind: 'dialog', path: 'dialog', session, key: idOf(item.id), item, reply, agent: dialogTitle(item, session), body: { dialog: item.id, reply } });
+  act({ kind: 'dialog', path: 'dialog', room, key: idOf(item.id), item, reply, agent: dialogTitle(item, room), body: { dialog: item.id, reply } });
 }
 
-function dialogAnswered({ key, session }) {
-  const cards = cardsOf(session);
+function dialogAnswered({ key, room }) {
+  const cards = cardsOf(room);
   cards.answered.add(key);
   cards.picks.delete(key);
 }
 
 // Why it cannot be answered now, if that is so.
-function dialogBusy(key, session) {
-  if (cardsOf(session).answered.has(key)) return 'Your answer is on its way';
+function dialogBusy(key, room) {
+  if (cardsOf(room).answered.has(key)) return 'Your answer is on its way';
   return blocked() || (isPending((action) => action.kind === 'dialog' && action.key === key) ? 'It is being sent' : null);
 }
 
-function dialogCard(item, session) {
+function dialogCard(item, room) {
   const key = idOf(item.id);
   const ask = askOf(item);
   const time = item.timestamp.millis;
-  const title = `${dialogTitle(item, session)} ${dialogAsks(ask)}`;
+  const title = `${dialogTitle(item, room)} ${dialogAsks(ask)}`;
   return card({ key, class: 'ask-card', 'aria-label': title },
     cardTitle(ask.permission ? 'SHIELD_CHECK' : 'BELL_RINGING', 'warn', title, `${dialogFrom(item)} · ${when(time)}`),
-    ask.permission ? permissionBody(item, ask.permission, session) : questionsBody(item, ask.questions, session));
+    ask.permission ? permissionBody(item, ask.permission, room) : questionsBody(item, ask.questions, room));
 }
 
-function permissionBody(item, { tool, detail, is_cut: isCut }, session) {
+function permissionBody(item, { tool, detail, is_cut: isCut }, room) {
   const [, what] = toolText(tool);
-  const reason = dialogBusy(idOf(item.id), session);
+  const reason = dialogBusy(idOf(item.id), room);
   const shown = clean(detail);
   const lines = shown.split('\n').length;
-  const answer = (allow) => () => answerDialog(item, { allow }, session);
+  const answer = (allow) => () => answerDialog(item, { allow }, room);
   const warning = (key, text) => h('div', { key, class: 'line top caution' }, icon('WARNING', 16, 'warn'), h('p', { class: 'wrapped' }, text));
   return [
     h('p', { key: 'what', class: 'small soft' }, `${isCut ? 'Only a part of the' : 'The whole'} ${what}${lines > 12 ? `, ${lines} lines` : ''}:`),
@@ -107,7 +107,7 @@ function permissionBody(item, { tool, detail, is_cut: isCut }, session) {
     isCut && warning('cut', `You do not see everything: the ${what} is too long to show here. Allow it only if you know the rest. To be safe, deny it and ask the agent for smaller steps.`),
     h('div', { key: 'answers', class: 'outcomes' },
       outcome(button(isCut ? 'Allow anyway' : 'Allow once', answer(true), { icon: 'CHECK', look: isCut ? '' : 'primary', blocked: reason, 'data-answer': 'yes' }),
-        `It happens now on ${item.machine}, this one time. For the next one you are asked again.${needsPin(session)}`),
+        `It happens now on ${item.machine}, this one time. For the next one you are asked again.${needsPin(room)}`),
       outcome(button('Deny', answer(false), { icon: 'X', look: 'danger', blocked: reason, 'data-answer': 'no' }),
         'It does not happen. The agent is told so and carries on without it.')),
     h('p', { key: 'end', class: 'faint' }, 'Without an answer it is denied 10 minutes after it was asked.'),
@@ -118,16 +118,16 @@ const newPick = () => ({ options: [], own: false, other: '', noted: false, notes
 const isPicked = (pick) => (pick.own ? Boolean(pick.other.trim()) : pick.options.length > 0);
 const isTouched = (picks) => Boolean(picks) && picks.some((pick) => pick.options.length || pick.other.trim() || pick.notes.trim());
 
-function questionsBody(item, questions, session) {
+function questionsBody(item, questions, room) {
   const key = idOf(item.id);
-  const { picks: kept } = cardsOf(session);
+  const { picks: kept } = cardsOf(room);
   const picks = kept.get(key) || questions.map(newPick);
   const change = (index, changes) => {
     Object.assign(picks[index], changes);
     kept.set(key, picks);
     draw();
   };
-  const reason = dialogBusy(key, session);
+  const reason = dialogBusy(key, room);
   const missing = picks.flatMap((pick, index) => (isPicked(pick) ? [] : [index + 1]));
   const one = questions.length === 1;
   const left = one ? 'Choose or write an answer first'
@@ -136,7 +136,7 @@ function questionsBody(item, questions, session) {
     picks: picks.map((pick) => ({
       options: [...pick.options].sort((a, b) => a - b), other: pick.own ? pick.other.trim() : '', notes: pick.noted ? pick.notes.trim() : '',
     })),
-  }, session);
+  }, room);
   return [
     questions.map((choice, index) => choiceView(`${key} ${index}`, choice, picks[index],
       one ? null : `Question ${index + 1} of ${questions.length}`, (changes) => change(index, changes), reason)),

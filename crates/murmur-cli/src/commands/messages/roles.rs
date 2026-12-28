@@ -4,29 +4,24 @@ use murmur_proto::{Ask, Closed, DialogReply, Event, Item, Role, RoleEnd};
 
 use super::{Names, short};
 
-fn role(role: Role) -> &'static str {
-    match role {
-        Role::Main => "the main machine",
-        Role::Home => "the session's home",
-    }
-}
-
 /// Empty for any other event.
 pub(super) fn summary(names: &Names, item: &Item) -> String {
     let who = &item.machine;
     match &item.event {
         Event::Main { page: false, .. } => format!("{who} turned the page off"),
         Event::Main { main, .. } => format!("{} became the main machine", names.get(*main)),
-        Event::SessionHome { machine } => {
-            format!("{} became the session's home", names.get(*machine))
+        Event::LeadPlace { machine } => {
+            format!("new leads start on {}", names.get(*machine))
         }
         Event::RoleAsked {
             role: moved, to, ..
-        } => format!(
-            "{who} asked to make {} {}",
-            names.get(*to),
-            self::role(*moved)
-        ),
+        } => {
+            let to = names.get(*to);
+            match moved {
+                Role::Main => format!("{who} asked to make {to} the main machine"),
+                Role::Lead => format!("{who} asked that new leads start on {to}"),
+            }
+        }
         Event::RoleAnswered { request, allow, .. } => {
             let verb = if *allow { "accepted" } else { "refused" };
             format!("{who} {verb} request {}", short(*request))
@@ -41,8 +36,8 @@ pub(super) fn summary(names: &Names, item: &Item) -> String {
             };
             format!("request {} {how}", short(*request))
         }
-        Event::OrchestratorWait { .. } => {
-            format!("{who} waits for the orchestrator to come back")
+        Event::LeadWait { .. } => {
+            format!("{who} waits for the lead to come back")
         }
         Event::Phone { name: None, .. } => format!("{who} removed a phone"),
         Event::Phone {

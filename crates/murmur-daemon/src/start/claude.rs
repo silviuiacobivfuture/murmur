@@ -23,18 +23,19 @@ use crate::{
 };
 
 /// What Claude Code shows as the name of the session.
-pub(super) const NAME: &str = "Orchestrator";
+pub(super) const NAME: &str = "Lead";
 /// They begin with `OWN_PROMPT`, so that hooks do not take them for the Human's.
-const BEGIN: &str = "[murmur] The Human had murmur start this session to lead the work of the \
+const BEGIN: &str = "[murmur] The Human had murmur start this Claude session to lead the work of the \
     other agents. Read the summary that murmur gave to you. Do not repeat or start any work yet. \
     If something in it needs a decision of the Human now, ask with murmur's ask_human tool. \
     Otherwise say in one sentence that you are ready, and finish.";
-const WAKE: &str = "[murmur] This session was asleep and has to go on. If messages follow, they \
+const WAKE: &str = "[murmur] This Claude session was asleep and has to go on. If messages follow, they \
     are why. Otherwise finish what was open, or just finish.";
 /// The file with the settings of Claudes that murmur starts. It must stay, since
 /// Claude Code reads it again when it wakes one of them.
 const SETTINGS: &str = "start.json";
-/// A place for an orchestrator that belongs to no project.
+/// A place for a lead that belongs to no project.
+// Its name on disk is from before 0.4.0, since Claude Code trusts it by its path.
 const OWN_FOLDER: &str = "orchestrator";
 /// The longest that a permission may take, with time for the daemon to deny it.
 const PERMISSION_SECONDS: u64 = 660;
@@ -201,7 +202,8 @@ impl Runner {
         let mut claude = self.command(&self.program);
         claude.args(["agents", "--json", "--all"]);
         let said = run(claude).await?;
-        let unreadable = |_| RoleError::ClaudeFailed("its list of sessions is unreadable".into());
+        let unreadable =
+            |_| RoleError::ClaudeFailed("its list of Claude sessions is unreadable".into());
         Ok(serde_json::from_str(&said).map_err(unreadable)?)
     }
 
@@ -343,7 +345,7 @@ mod tests {
     fn the_id_is_found_in_what_claude_says() {
         for said in [
             "backgrounded · 1a2b3c4d",
-            "Note: x\nbackgrounded · 1a2b3c4d · Orchestrator\n  claude attach 1a2b3c4d\n",
+            "Note: x\nbackgrounded · 1a2b3c4d · Lead\n  claude attach 1a2b3c4d\n",
             "\u{1b}[2mbackgrounded\u{1b}[0m · 1a2b3c4d\u{1b}[0m",
         ] {
             assert_eq!(started_id(said).as_deref(), Some("1a2b3c4d"), "{said:?}");

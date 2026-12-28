@@ -5,16 +5,16 @@ use murmur_store::Store;
 use tempfile::TempDir;
 
 use super::*;
-use crate::{MainChoice, Session};
+use crate::{MainChoice, RoomId};
 
 fn engine(folder: &TempDir, seed: u8) -> Engine {
     let key = |seed: u8| MachineKey::from_seed(&[seed; 32]).unwrap();
     let store = Store::open(&folder.path().join(seed.to_string()), &[seed; 32]).unwrap();
-    let session = Session {
+    let room = RoomId {
         id: [7; 16],
         founder: key(1).id(),
     };
-    Engine::open(store, key(seed), session).unwrap()
+    Engine::open(store, key(seed), room).unwrap()
 }
 
 fn copy(engine: &mut Engine, count: u64) {

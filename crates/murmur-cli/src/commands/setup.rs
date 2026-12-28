@@ -5,7 +5,7 @@ use murmur_client::ClientError;
 use murmur_core::Label;
 use murmur_proto::{Request, Secret, Status};
 
-use super::{Outcome, background, doctor, look, network, pin, session, welcome};
+use super::{Outcome, background, doctor, look, network, pin, room, welcome};
 use crate::{
     CliError, Env, args,
     check::{self, Check, Level, Repair},
@@ -19,10 +19,10 @@ const TRIES: usize = 3;
 const STEPS: [&str; 4] = [
     "This machine",
     "Background service",
-    "Your session",
+    "Your room",
     "A PIN (optional)",
 ];
-/// The program itself does this one, after the session is there.
+/// The program itself does this one, after the room is there.
 const LAST_STEP: &str = "Claude Code and hotkeys";
 
 pub async fn run(env: &mut Env, args: args::Setup) -> Outcome {
@@ -55,7 +55,7 @@ async fn steps(env: &mut Env, args: args::Setup) -> Outcome {
     let mut daemon = background::ensure(env, &args).await?;
     env.finished("murmur runs in the background.");
     let mut status = daemon.status().await?;
-    match &status.session {
+    match &status.room {
         Some(name) => {
             check_same(&args, name)?;
             // murmur was set up before, and only did not run.
@@ -63,9 +63,7 @@ async fn steps(env: &mut Env, args: args::Setup) -> Outcome {
                 env.step();
                 entered(env, &status);
                 env.step();
-                env.finished(
-                    "Nothing to do: the PIN belongs to the session, which is there already.",
-                );
+                env.finished("Nothing to do: the PIN belongs to the room, which is there already.");
             }
         }
         None => {
@@ -74,7 +72,7 @@ async fn steps(env: &mut Env, args: args::Setup) -> Outcome {
             status = daemon.status().await?;
             if let Some(net) = &status.net {
                 env.note(&format!(
-                    "\nThe session is on the net {net}. Only machines that you let onto this net \
+                    "\nThe room is on the net {net}. Only machines that you let onto this net \
                      can take part. `murmur net` shows and changes that."
                 ));
             }
@@ -87,14 +85,14 @@ async fn steps(env: &mut Env, args: args::Setup) -> Outcome {
             }
             entered(env, &status);
             env.step();
-            // One PIN covers the session, so only its first machine asks.
+            // One PIN covers the room, so only its first machine asks.
             let wants = !status.pin_set && !args.no_pin && !args.yes.yes && env.can_ask();
             if let Some(password) = created.filter(|_| wants) {
                 offer_pin(env, &mut daemon, password).await?;
             } else if status.pin_set {
-                env.finished("Your session has a PIN already. It is the same on every machine.");
+                env.finished("Your room has a PIN already. It is the same on every machine.");
             } else {
-                env.finished("No PIN for now. `murmur pin set` sets one for the whole session.");
+                env.finished("No PIN for now. `murmur pin set` sets one for the whole room.");
             }
         }
     }
@@ -127,10 +125,8 @@ fn welcome(env: &mut Env, yes: bool) {
 }
 
 fn entered(env: &mut Env, status: &Status) {
-    if let (Some(session), Some(machine)) = (&status.session, this_machine(status)) {
-        env.finished(&format!(
-            "This machine is {machine} in the session {session}."
-        ));
+    if let (Some(room), Some(machine)) = (&status.room, this_machine(status)) {
+        env.finished(&format!("This machine is {machine} in the room {room}."));
     }
 }
 
@@ -139,7 +135,7 @@ async fn is_enrolled(env: &Env) -> bool {
     let Ok(mut daemon) = Daemon::connect(env).await else {
         return false;
     };
-    matches!(daemon.status().await, Ok(status) if status.session.is_some())
+    matches!(daemon.status().await, Ok(status) if status.room.is_some())
 }
 
 /// Checks the system before anything is changed, and offers to install and
@@ -175,7 +171,7 @@ async fn requirements(env: &mut Env, wanted: Option<&str>, yes: bool) -> Result<
     Err(CliError::Requirements)
 }
 
-/// Without this, other machines do not find the session on this one.
+/// Without this, other machines do not find the room on this one.
 async fn firewall(env: &mut Env) -> Result<(), CliError> {
     env.part(
         "This Mac's firewall",
@@ -222,7 +218,7 @@ async fn examine(env: &mut Env) -> Vec<Check> {
     checks
 }
 
-/// Rerunning setup is fine, but not to ask for a different session.
+/// Rerunning setup is fine, but not to ask for a different room.
 fn check_same(args: &args::Setup, current: &Label) -> Result<(), CliError> {
     match args.create.as_ref().or(args.join.as_ref()) {
         Some(asked) if asked != current.as_str() => {
@@ -232,7 +228,7 @@ fn check_same(args: &args::Setup, current: &Label) -> Result<(), CliError> {
     }
 }
 
-/// Returns the password if the session is a new one.
+/// Returns the password if the room is a new one.
 async fn enroll(
     env: &mut Env,
     daemon: &mut Daemon,
@@ -246,35 +242,35 @@ async fn enroll(
     }
     if args.join.is_some() || args.through.is_some() {
         let (name, through) = (args.join.as_deref(), args.through.as_deref());
-        let choice = session::find(env, daemon, name, through).await?;
-        session::enter(env, daemon, &choice, &args.entry, false).await?;
+        let choice = room::find(env, daemon, name, through).await?;
+        room::enter(env, daemon, &choice, &args.entry, false).await?;
         return Ok(None);
     }
     if !env.can_ask() {
         return Err(CliError::NeedsInput {
-            what: "a session to create or join",
+            what: "a room to create or join",
             flag: "--create <name> or --join <name>",
         });
     }
     env.concept(
-        "Session",
+        "Room",
         "the private group of your machines. The first machine creates it with a name and a \
          password, and the others join it with that password.",
     );
     if let Some(choice) = look::choose(env, daemon).await? {
-        session::enter(env, daemon, &choice, &args.entry, false).await?;
+        room::enter(env, daemon, &choice, &args.entry, false).await?;
         return Ok(None);
     }
     env.note(
-        "\nYou create a new session here. Your other machines join it later: install murmur \
+        "\nYou create a new room here. Your other machines join it later: install murmur \
          there, and setup finds it.",
     );
     let default = "home".parse().ok();
-    let name = session::ask_name(
+    let name = room::ask_name(
         env,
-        "Name of the new session",
+        "Name of the new room",
         default,
-        "a session name",
+        "a room name",
         "--create <name>",
     )?;
     create(env, daemon, &name, &args.entry, false)
@@ -289,11 +285,11 @@ pub async fn create(
     entry: &args::Entry,
     another: bool,
 ) -> Result<Secret, CliError> {
-    let machine = session::choose_machine(env, entry.machine.as_deref(), &[]).await?;
+    let machine = room::choose_machine(env, entry.machine.as_deref(), &[]).await?;
     let from_stdin = entry.password_stdin;
     if !from_stdin {
         env.note(
-            "\nChoose the session's password. You type it once on each machine that joins, and \
+            "\nChoose the room's password. You type it once on each machine that joins, and \
              murmur does not store it, so keep it somewhere safe. It needs at least 10 \
              characters; several unrelated words work well.",
         );
@@ -301,14 +297,14 @@ pub async fn create(
     let mut tries = TRIES;
     loop {
         let password = env.new_password(from_stdin)?;
-        let request = Request::CreateSession {
-            session: name.clone(),
+        let request = Request::CreateRoom {
+            room: name.clone(),
             machine: machine.clone(),
             password: password.clone(),
             another,
         };
         if env.draws() {
-            env.busy("Creating the session");
+            env.busy("Creating the room");
         }
         match or_interrupted(daemon.perform(env, &request)).await {
             Err(CliError::Client(ClientError::Refused(failure)))
@@ -322,14 +318,14 @@ pub async fn create(
     }
 }
 
-/// `password` is that of the session, which the Human chose a moment ago.
+/// `password` is that of the room, which the Human chose a moment ago.
 async fn offer_pin(env: &mut Env, daemon: &mut Daemon, password: Secret) -> Result<(), CliError> {
     env.concept("PIN", pin::PURPOSE.trim_start_matches("A PIN "));
     env.weigh(
         &[
             "Agents that run commands cannot use murmur to approve their own messages, write as \
              you or change settings.",
-            "One PIN covers every machine in the session.",
+            "One PIN covers every machine in the room.",
         ],
         &[
             "You type it for each such command in a terminal, and in the window again after 10 \
@@ -344,7 +340,7 @@ async fn offer_pin(env: &mut Env, daemon: &mut Daemon, password: Secret) -> Resu
     }
     // Setup itself has succeeded, so a problem is shown but not returned.
     match pin::choose_first(env, daemon, Some(password)).await {
-        Ok(()) => env.note("The PIN is set for the whole session."),
+        Ok(()) => env.note("The PIN is set for the whole room."),
         Err(CliError::Interrupted) => return Err(CliError::Interrupted),
         Err(error) => env.warn(&error.failure()),
     }

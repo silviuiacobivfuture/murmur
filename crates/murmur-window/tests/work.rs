@@ -239,11 +239,11 @@ fn a_pin_is_needed_and_everything_is_forgotten_once_locked() {
 }
 
 #[test]
-fn nothing_is_kept_once_this_machine_has_left_the_session() {
+fn nothing_is_kept_once_this_machine_has_left_the_room() {
     let mut stage = opened(with(vec![text(1)]));
     assert!(kept(&stage) > 0);
     let daemon = stage.daemon.as_ref().unwrap();
-    daemon.change(|state| state.status.session = None);
+    daemon.change(|state| state.status.room = None);
     stage.settle();
     assert_eq!(kept(&stage), 0);
 }
@@ -305,12 +305,12 @@ fn messages_and_prompts_are_one_list_in_order() {
 }
 
 #[test]
-fn another_session_gets_nothing_of_it() {
+fn another_room_gets_nothing_of_it() {
     let mut state = shared();
     state.work = with(vec![said(Actor::Human, "", "private")]).work;
     let mut stage = opened(state);
     assert!(stage.shows("private"));
-    stage.click("Choose a session, 1 waiting in others");
+    stage.click("Choose a room, 1 waiting in others");
     let role = Role::MenuItemRadio;
     stage.window.get_by_role_and_label(role, "office").click();
     stage.settle();

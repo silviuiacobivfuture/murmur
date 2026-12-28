@@ -1,4 +1,4 @@
-//! One subscription to a session, shared by all open pages. It also remembers
+//! One subscription to a room, shared by all open pages. It also remembers
 //! recent problems, because nobody may be looking when one happens.
 
 use std::{
@@ -15,6 +15,7 @@ use tokio::{sync::broadcast, time::Instant};
 use crate::{
     codes::unix_millis,
     daemon::{Daemon, is_gone},
+    respond::PAGE_CODES,
 };
 
 const MAX_PROBLEMS: usize = 20;
@@ -50,8 +51,8 @@ pub(crate) struct Problem {
 pub(crate) struct Hub {
     updates: broadcast::Sender<Update>,
     problems: Mutex<VecDeque<Problem>>,
-    /// The session that the daemon chose, if none was asked for.
-    session: Mutex<Option<String>>,
+    /// The room that the daemon chose, if none was asked for.
+    room: Mutex<Option<String>>,
 }
 
 impl Hub {
@@ -59,7 +60,7 @@ impl Hub {
         Self {
             updates: broadcast::Sender::new(BACKLOG),
             problems: Mutex::default(),
-            session: Mutex::default(),
+            room: Mutex::default(),
         }
     }
 
@@ -72,25 +73,27 @@ impl Hub {
         lock(&self.problems).iter().cloned().collect()
     }
 
-    pub fn session(&self) -> Option<String> {
-        lock(&self.session).clone()
+    pub fn room(&self) -> Option<String> {
+        lock(&self.room).clone()
     }
 
-    pub fn note_session(&self, status: &Status) {
-        if let Some(shown) = status.sessions.iter().find(|one| one.is_shown) {
-            *lock(&self.session) = Some(shown.id.clone());
+    pub fn note_room(&self, status: &Status) {
+        if let Some(shown) = status.rooms.iter().find(|one| one.is_shown) {
+            *lock(&self.room) = Some(shown.id.clone());
         }
     }
 
     /// Stays subscribed, reconnecting for as long as the server runs, or until
-    /// this machine is not in the session any more.
+    /// this machine is not in the room any more.
     pub async fn run(&self, daemon: Daemon) {
         let mut delay = Duration::from_millis(250);
         loop {
             let started = Instant::now();
             let error = self.subscribe(&daemon).await;
             let ends = is_gone(&error);
-            self.send(Update::Connection(Connection::DaemonLost(error.failure())));
+            let mut failure = error.failure();
+            failure.use_codes(PAGE_CODES);
+            self.send(Update::Connection(Connection::DaemonLost(failure)));
             if ends {
                 return;
             }
@@ -109,7 +112,7 @@ impl Hub {
             Err(error) => return error,
         };
         match client.request(&Request::Status).await {
-            Ok(Reply::Status(status)) => self.note_session(&status),
+            Ok(Reply::Status(status)) => self.note_room(&status),
             Ok(_) => return ClientError::Malformed,
             Err(error) => return error,
         }
@@ -128,7 +131,8 @@ impl Hub {
         }
     }
 
-    fn pass_on(&self, activity: Activity, progress: &mut HashMap<u64, Instant>) {
+    fn pass_on(&self, mut activity: Activity, progress: &mut HashMap<u64, Instant>) {
+        activity.use_codes(PAGE_CODES);
         match &activity {
             Activity::Moved(transfer) if !is_due(transfer, progress) => return,
             Activity::Problem(failure) => self.remember(failure.clone()),

@@ -1,4 +1,4 @@
-//! The main machine, who stands in for it, and the session's home, as part of
+//! The main machine, who stands in for it, and where new leads start, as part of
 //! the settings.
 
 use eframe::egui::{Align, Layout, Ui};
@@ -20,10 +20,10 @@ const MOVE: f32 = 150.0;
 /// Below this width the menu goes under the name.
 const NARROW: f32 = 480.0;
 
-pub fn role_name(role: Role, session: &str) -> String {
+pub fn role_name(role: Role, room: &str) -> String {
     match role {
         Role::Main => "the main machine".into(),
-        Role::Home => format!("the home of the session {session}"),
+        Role::Lead => format!("the place for new leads of the room {room}"),
     }
 }
 
@@ -96,15 +96,15 @@ pub fn stand_in(ui: &mut Ui, status: &Status) {
 
 pub fn settings(app: &mut App, ui: &mut Ui, status: &Status) {
     kit::card(ui, |ui| {
-        let about = "It serves the page for all of your sessions, to phones and browsers. Best is \
+        let about = "It serves the page for all of your rooms, to phones and browsers. Best is \
                      the one that is on the most.";
         role(app, ui, status, Role::Main, about);
         order(app, ui, status);
     });
     kit::card(ui, |ui| {
-        let about = "The usual place for a new orchestrator of this session. It need not be the \
+        let about = "Unless you choose another machine when you start one. It need not be the \
                      main machine.";
-        role(app, ui, status, Role::Home, about);
+        role(app, ui, status, Role::Lead, about);
     });
     kit::card(ui, |ui| begin::settings(app, ui, status));
 }
@@ -112,7 +112,7 @@ pub fn settings(app: &mut App, ui: &mut Ui, status: &Status) {
 fn role(app: &mut App, ui: &mut Ui, status: &Status, role: Role, about: &str) {
     let (name, holder) = match role {
         Role::Main => ("Main machine", &status.roles.main),
-        Role::Home => ("Home of this session", &status.roles.home),
+        Role::Lead => ("New leads start on", &status.roles.lead_on),
     };
     let holder = holder.as_ref();
     let request = status.role_requests.iter().find(|other| other.role == role);
@@ -127,7 +127,7 @@ fn role(app: &mut App, ui: &mut Ui, status: &Status, role: Role, about: &str) {
         .filter(|machine| cannot_take(machine, role).is_none())
         .map(|machine| &machine.name)
         .collect();
-    let closed = app.model.guest().filter(|_| role == Role::Home);
+    let closed = app.model.guest().filter(|_| role == Role::Lead);
     let offered = if closed.is_none() { &fit[..] } else { &[] };
     let narrow = ui.available_width() < NARROW;
     kit::controls(ui, |ui| {
@@ -164,7 +164,7 @@ fn role(app: &mut App, ui: &mut Ui, status: &Status, role: Role, about: &str) {
         Some(closed) => lines.push(format!("{closed}.")),
         None if !fit.is_empty() => {}
         None if why_not.is_empty() => {
-            lines.push("You have no other machine in this session.".into());
+            lines.push("You have no other machine in this room.".into());
         }
         None => lines.push(format!("It cannot move now: {}.", why_not.join(", "))),
     }
@@ -220,7 +220,10 @@ fn change(
         .collect();
     let menu = Select {
         id: name,
-        name: &format!("Move {} to another machine", name.to_lowercase()),
+        name: match role {
+            Role::Main => "Move the main machine to another one",
+            Role::Lead => "Start new leads on another machine",
+        },
         word: "Move to",
         width: MOVE,
         blocked: app.model.blocked(),
@@ -230,10 +233,10 @@ fn change(
         .and_then(|index| fit.get(index))
     {
         let to = Label::clone(to);
-        let session = status.session.as_ref().map_or("", |name| name.as_str());
+        let room = status.room.as_ref().map_or("", |name| name.as_str());
         let action = Action::Role {
             to: to.clone(),
-            role: role_name(role, session),
+            role: role_name(role, room),
         };
         app.act(action, Request::AskRole { role, to });
     }

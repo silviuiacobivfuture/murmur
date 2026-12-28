@@ -1,4 +1,4 @@
-//! The `/murmur` skill: puts this Claude instance in the session or takes it out.
+//! The `/murmur` skill: puts this Claude instance in the room or takes it out.
 
 use std::time::Duration;
 
@@ -20,9 +20,9 @@ const LIMIT: Duration = Duration::from_secs(10);
 #[derive(Debug, PartialEq, Eq)]
 enum Action {
     Enable(Option<Label>),
-    /// In this session. An agent that is in another one stays there.
+    /// In this room. An agent that is in another one stays there.
     In(String, Option<Label>),
-    /// To this session, out of the one it is in.
+    /// To this room, out of the one it is in.
     Move(String),
     Disable,
     Status,
@@ -34,11 +34,11 @@ fn parse(arguments: &str) -> Result<Action, AgentError> {
         [] | ["on" | "enable"] => Action::Enable(None),
         ["off" | "disable"] => Action::Disable,
         ["status"] => Action::Status,
-        // Without a session these would make an agent of that name.
+        // Without a room these would make an agent of that name.
         ["in" | "move"] => return Err(AgentError::UnknownSkillOption(arguments.trim().into())),
-        ["in", session] => Action::In((*session).into(), None),
-        ["in", session, name] => Action::In((*session).into(), Some(name.parse()?)),
-        ["move", session] => Action::Move((*session).into()),
+        ["in", room] => Action::In((*room).into(), None),
+        ["in", room, name] => Action::In((*room).into(), Some(name.parse()?)),
+        ["move", room] => Action::Move((*room).into()),
         ["on" | "enable", name] | [name] => Action::Enable(Some(name.parse()?)),
         _ => return Err(AgentError::UnknownSkillOption(arguments.trim().into())),
     })
@@ -101,9 +101,9 @@ async fn act(arguments: &str, context: &Context) -> Result<String, AgentError> {
     let mut client = Client::connect(&context.socket).await?;
     let title = title.as_deref();
     let is_moved = matches!(action, Action::Move(_));
-    if let Action::In(session, _) | Action::Move(session) = &action {
-        let session = session.clone();
-        client.request(&Request::Select { session }).await?;
+    if let Action::In(room, _) | Action::Move(room) = &action {
+        let room = room.clone();
+        client.request(&Request::Select { room }).await?;
     }
     let headline = match action {
         Action::Enable(name) | Action::In(_, name) => {
@@ -116,7 +116,7 @@ async fn act(arguments: &str, context: &Context) -> Result<String, AgentError> {
             };
             return match client.request(&request).await.map_err(AgentError::from) {
                 Ok(_) => Ok(
-                    "Disabled. This Claude instance left the murmur session and gets no more \
+                    "Disabled. This Claude instance left the murmur room and gets no more \
                              messages. Use /murmur to enable it again.\n"
                         .into(),
                 ),
@@ -138,8 +138,8 @@ async fn act(arguments: &str, context: &Context) -> Result<String, AgentError> {
         "{headline}\n\n{}",
         overview(&status, me.as_ref(), text::now())
     );
-    if status.sessions.len() > 1 {
-        text += &sessions(&status);
+    if status.rooms.len() > 1 {
+        text += &rooms(&status);
     }
     if let Some(me) = &me {
         text += &format!("\n{}\n", teammates(&status, me));
@@ -148,18 +148,18 @@ async fn act(arguments: &str, context: &Context) -> Result<String, AgentError> {
 }
 
 /// The others this machine is in, since an agent is in only one.
-fn sessions(status: &Status) -> String {
-    let mut out = String::from("\nSessions of this machine\n");
-    for session in &status.sessions {
-        let owner = match (session.is_own, &session.owner) {
+fn rooms(status: &Status) -> String {
+    let mut out = String::from("\nRooms of this machine\n");
+    for room in &status.rooms {
+        let owner = match (room.is_own, &room.owner) {
             (true, _) => "of your Human".into(),
             (false, Some(owner)) => format!("of {owner}, who invited your Human"),
             (false, None) => "of another Human".into(),
         };
-        let here = if session.is_shown { ", this one" } else { "" };
-        out += &format!("  {}: {owner}{here}\n", session.name);
+        let here = if room.is_shown { ", this one" } else { "" };
+        out += &format!("  {}: {owner}{here}\n", room.name);
     }
-    out + "The Human can type `/murmur move <session>` here to move this instance.\n"
+    out + "The Human can type `/murmur move <room>` here to move this instance.\n"
 }
 
 #[cfg(test)]

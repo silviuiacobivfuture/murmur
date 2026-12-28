@@ -37,7 +37,7 @@ pub struct World {
     pub taken: Vec<(String, Vec<u8>)>,
     /// Answers everything that takes files with this.
     pub refuse: Option<Failure>,
-    /// The other sessions of this machine, by their ID.
+    /// The other rooms of this machine, by their ID.
     pub elsewhere: Vec<(String, World)>,
     /// What agents did.
     pub work: work::Work,
@@ -45,7 +45,7 @@ pub struct World {
 
 pub struct Daemon {
     pub world: Arc<Mutex<World>>,
-    /// With the session it is about, where `None` is the first one.
+    /// With the room it is about, where `None` is the first one.
     pub activity: broadcast::Sender<(Option<String>, Activity)>,
     pub socket: PathBuf,
     task: Option<JoinHandle<()>>,
@@ -101,8 +101,8 @@ async fn client(
     while let Ok(Some(request)) = lines.read::<Request>().await {
         if request == Request::Subscribe {
             let mut updates = activity.subscribe();
-            while let Ok((session, update)) = updates.recv().await {
-                if session != place {
+            while let Ok((room, update)) = updates.recv().await {
+                if room != place {
                     continue;
                 }
                 if lines.write(&Reply::Activity(update)).await.is_err() {
@@ -237,7 +237,7 @@ fn answer(request: &Request, world: &mut World) -> Reply {
                 return Reply::Failed(Failure {
                     code: "machine.name_taken".into(),
                     message: format!("another machine is already called {name}"),
-                    why: "names must differ within a session".into(),
+                    why: "names must differ within a room".into(),
                     fix: "choose another name".into(),
                 });
             }
@@ -247,7 +247,7 @@ fn answer(request: &Request, world: &mut World) -> Reply {
         }
         Request::SetPopups { popups } => status.popups = *popups,
         Request::SetFastSending { enabled } => status.fast_sending = *enabled,
-        Request::SetOrchestrator { agent } => status.orchestrator = Some(agent.clone()),
+        Request::SetLead { agent } => status.lead = Some(agent.clone()),
         Request::RestartAgent { .. } | Request::Update { .. } | Request::ContinuePaste => {}
         Request::ForgetPaste => status.paste = None,
         Request::DismissAgent { agent } => {
@@ -318,8 +318,8 @@ fn answer(request: &Request, world: &mut World) -> Reply {
         | Request::AnswerRole { .. }
         | Request::CancelRole { .. }
         | Request::SetMainOrder { .. }
-        | Request::StartOrchestrator { .. }
-        | Request::WaitForOrchestrator
+        | Request::StartLead { .. }
+        | Request::WaitForLead
         | Request::AllowStart { .. }
         | Request::AnswerDialog { .. } => cards::answer(request, status),
         Request::MarkRead { .. } => {}

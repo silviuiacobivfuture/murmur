@@ -5,7 +5,7 @@ use murmur_core::Label;
 use murmur_proto::{MachineInfo, Status};
 use serde::Serialize;
 
-use super::{Outcome, agents::is_orchestrator, overview::Line, welcome::foreign_owner};
+use super::{Outcome, agents::is_lead, overview::Line, welcome::foreign_owner};
 use crate::{
     CliError, Env,
     daemon::Daemon,
@@ -69,17 +69,17 @@ fn concepts(status: &Status) -> Vec<Concept> {
     let main = status.roles.main.as_ref();
     let page = status.web.as_ref().or(status.roles.page_url.as_ref());
     let one = |name: Option<String>| name.into_iter().collect::<Vec<_>>();
-    let sessions: Vec<_> = match status.sessions.as_slice() {
-        [] => one(status.session.as_ref().map(Label::to_string)),
-        sessions => sessions.iter().map(|it| it.name.to_string()).collect(),
+    let rooms: Vec<_> = match status.rooms.as_slice() {
+        [] => one(status.room.as_ref().map(Label::to_string)),
+        rooms => rooms.iter().map(|it| it.name.to_string()).collect(),
     };
     let others = status.humans.iter().filter(|human| !human.is_you);
-    let is_set = status.session.is_some();
+    let is_set = status.room.is_some();
     vec![
         concept(
             "Human",
             Tone::Title,
-            "You. You own machines and sessions, and only you approve something. Other people can \
+            "You. You own machines and rooms, and only you approve something. Other people can \
              be invited, and then decide about their own agents.",
             others
                 .filter_map(|it| it.name.as_ref())
@@ -87,16 +87,16 @@ fn concepts(status: &Status) -> Vec<Concept> {
                 .collect(),
         ),
         concept(
-            "Session",
+            "Room",
             Tone::Title,
             "The private group of your machines and agents, with its own password, history and \
              teams. You can have several, and they do not see each other.",
-            sessions,
+            rooms,
         ),
         concept(
             "Machine",
             Tone::Strong,
-            "A computer that joined a session with its password. murmur runs there in the \
+            "A computer that joined a room with its password. murmur runs there in the \
              background.",
             names(true),
         ),
@@ -117,15 +117,15 @@ fn concepts(status: &Status) -> Vec<Concept> {
             "Agent",
             Tone::Agent,
             "A Claude Code session in which you typed /murmur. It is called name@machine, and is \
-             in one session.",
+             in one room.",
             agents,
         ),
         concept(
-            "Orchestrator",
+            "Lead",
             Tone::Lead,
-            "The one agent of a session that leads the others. It splits a task, checks the parts \
+            "The one agent of a room that coordinates the others. It splits a task, checks the parts \
              and reports to you. It cannot approve anything.",
-            one(status.orchestrator.as_ref().map(ToString::to_string)),
+            one(status.lead.as_ref().map(ToString::to_string)),
         ),
         concept(
             "Team",
@@ -157,7 +157,7 @@ fn concepts(status: &Status) -> Vec<Concept> {
 fn view(look: &Look, status: &Status, concepts: &[Concept]) -> String {
     let space = look.width.unwrap_or(WIDEST).clamp(20, WIDEST);
     let mut text = look.heading("How it belongs together");
-    text += &match status.session {
+    text += &match status.room {
         Some(_) => tree(look, status, space),
         None => example(look, space),
     };
@@ -223,12 +223,12 @@ fn tree(look: &Look, status: &Status, space: usize) -> String {
         space,
         text: String::new(),
     };
-    let session = status.session.as_ref().map_or("", Label::as_str);
+    let room = status.room.as_ref().map_or("", Label::as_str);
     match foreign_owner(status) {
-        Some(owner) => tree.add("", "Human", (Tone::Guest, &owner), "  owns the session"),
-        None => tree.add("", "Human", (Tone::Title, "you"), "  own the session"),
+        Some(owner) => tree.add("", "Human", (Tone::Guest, &owner), "  owns the room"),
+        None => tree.add("", "Human", (Tone::Title, "you"), "  own the room"),
     }
-    tree.add("└─ ", "Session", (Tone::Title, session), "");
+    tree.add("└─ ", "Room", (Tone::Title, room), "");
     let count = status.machines.len() + status.teams.len();
     let branch = |index: usize| {
         if index + 1 == count {
@@ -261,8 +261,8 @@ fn tree(look: &Look, status: &Status, space: usize) -> String {
             } else {
                 "├─ "
             };
-            let (tone, more) = match is_orchestrator(status, machine, agent) {
-                true => (Tone::Lead, "  the orchestrator, leads the others"),
+            let (tone, more) = match is_lead(status, machine, agent) {
+                true => (Tone::Lead, "  the lead of this room"),
                 false if machine.is_foreign => (Tone::Guest, ""),
                 false => (Tone::Agent, ""),
             };
@@ -312,11 +312,11 @@ fn example(look: &Look, space: usize) -> String {
         space,
         text: String::new(),
     };
-    tree.add("", "Human", (Tone::Title, "you"), "  own the session");
-    tree.add("└─ ", "Session", (Tone::Title, "home"), "");
+    tree.add("", "Human", (Tone::Title, "you"), "  own the room");
+    tree.add("└─ ", "Room", (Tone::Title, "home"), "");
     let main = "  the main machine";
     tree.add("   ├─ ", "Machine", (Tone::Strong, "desk"), main);
-    let leads = "  the orchestrator, leads the others";
+    let leads = "  the lead of this room";
     tree.add("   │  └─ ", "Agent", (Tone::Lead, "api@desk"), leads);
     tree.add("   ├─ ", "Machine", (Tone::Strong, "laptop"), "");
     tree.add("   │  └─ ", "Agent", (Tone::Agent, "web@laptop"), "");

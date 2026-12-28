@@ -13,14 +13,6 @@ Examples:
 Asking moves nothing yet. You accept it on both machines with `murmur requests`,
 or once on the page or your phone.";
 
-pub const HOME: &str = "\
-Examples:
-  murmur session home
-  murmur session home laptop
-
-Asking moves nothing yet. You accept it on both machines with `murmur requests`,
-or once on the page or your phone.";
-
 pub const REQUESTS: &str = "\
 Example:
   murmur requests accept 3f9c2a-7
@@ -29,18 +21,22 @@ Only you can accept, by hand in a terminal, in the window, or on the page or you
 phone. In a terminal it counts for this machine alone. A request ends by itself
 after 10 minutes.";
 
-const ORCHESTRATOR: &str = "\
+const LEAD: &str = "\
 Examples:
-  murmur agents orchestrator api@desk
-  murmur agents orchestrator --start laptop
-  murmur agents orchestrator --wait";
+  murmur lead                   Who leads, and where a new one starts
+  murmur lead api@desk          This agent leads from now on
+  murmur lead --start laptop    Start a new Claude that leads, on laptop
+  murmur lead --on laptop       Ask that new ones start on laptop from now on
+
+Asking with --on moves nothing yet. You accept it on both machines with `murmur
+requests`, or once on the page or your phone.";
 
 pub const ALLOW_START: &str = "\
 Example:
   murmur agents allow-start on
 
 It counts for the machine where you type it. A new Claude uses your Claude plan,
-needs a PIN in the session, and starts only when you ask for it.";
+needs a PIN in the room, and starts only when you ask for it.";
 
 #[derive(Debug, Args)]
 #[command(args_conflicts_with_subcommands = true, after_help = MAIN)]
@@ -78,24 +74,27 @@ pub enum Requests {
 
 #[derive(Debug, Args)]
 #[command(
-    after_help = ORCHESTRATOR,
-    group(ArgGroup::new("what").required(true).args(["agent", "start", "wait"]))
+    after_help = LEAD,
+    group(ArgGroup::new("what").args(["agent", "start", "wait", "on"]))
 )]
-pub struct Orchestrator {
+pub struct Lead {
     /// This agent leads from now on
     #[arg(value_name = "AGENT@MACHINE")]
     pub agent: Option<String>,
-    /// Start a new Claude that leads, on this machine [default: the session's
-    /// home]
+    /// Start a new Claude that leads, on this machine [default: where new
+    /// ones start]
     #[arg(long, value_name = "MACHINE", num_args = 0..=1, default_missing_value = "")]
     pub start: Option<String>,
     /// With --start: the full path of a folder that `murmur agents allow-start`
     /// lists [default: murmur's own]
-    #[arg(long, value_name = "FOLDER", conflicts_with_all = ["agent", "wait"], requires = "start")]
+    #[arg(long, value_name = "FOLDER", conflicts_with_all = ["agent", "wait", "on"], requires = "start")]
     pub folder: Option<String>,
     /// Ask no more about the one that is gone until it was back
     #[arg(long)]
     pub wait: bool,
+    /// Ask that new ones start on this machine if you name no other
+    #[arg(long, value_name = "MACHINE")]
+    pub on: Option<String>,
     #[command(flatten)]
     pub yes: Yes,
 }

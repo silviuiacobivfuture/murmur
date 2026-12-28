@@ -1,4 +1,4 @@
-//! Limits what machines outside the session can use up, separately for the
+//! Limits what machines outside the room can use up, separately for the
 //! user's own machines, so that a stranger cannot get in their way.
 
 use std::{

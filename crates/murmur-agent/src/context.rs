@@ -22,7 +22,7 @@ pub struct Context {
     pub folder: PathBuf,
     /// Set if `murmur claude` started the Claude instance.
     pub launcher: Option<String>,
-    /// Set if the daemon started the Claude instance as an orchestrator.
+    /// Set if the daemon started the Claude instance as a lead.
     pub start_key: Option<String>,
 }
 

@@ -288,7 +288,7 @@ fn retitle(agent: &mut AgentInfo, title: Option<String>) {
 fn not_enabled() -> Reply {
     Reply::Failed(Failure {
         code: "agent.not_enabled".into(),
-        message: "this Claude instance is not in the murmur session".into(),
+        message: "this Claude instance is not in the murmur room".into(),
         why: "agents take part only after they are enabled".into(),
         fix: "run /murmur in that Claude instance".into(),
     })
@@ -311,7 +311,7 @@ fn status(state: &State) -> Status {
     own.sort_by(|a, b| a.name.cmp(&b.name));
     Status {
         version: "0.1.0".into(),
-        session: Some("home".parse().unwrap()),
+        room: Some("home".parse().unwrap()),
         machines: vec![
             machine(DESK, "desk", own),
             machine(LAPTOP, "laptop", vec![agent("reviewer")]),
@@ -327,13 +327,13 @@ fn status(state: &State) -> Status {
         devices: vec![],
         pin_set: false,
         problems: Vec::new(),
-        orchestrator: None,
+        lead: None,
         questions: vec![],
         popups: Default::default(),
         fast_sending: false,
         net: None,
         visits: Vec::new(),
-        sessions: Vec::new(),
+        rooms: Vec::new(),
         humans: vec![],
         invitations: vec![],
         paste: None,

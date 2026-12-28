@@ -1,10 +1,10 @@
-//! `murmur net`: the networks this session may live on. Every change needs the
-//! session password, typed by the Human at a terminal.
+//! `murmur net`: the networks this room may live on. Every change needs the
+//! room password, typed by the Human at a terminal.
 
 use murmur_core::Label;
 use murmur_proto::{NetChange, Nets, Reply, Request};
 
-use super::{NO_SESSION, Outcome, finish};
+use super::{NO_ROOM, Outcome, finish};
 use crate::{
     CliError, Env,
     args::Net,
@@ -21,8 +21,8 @@ const CUTS: &str = "Everything that uses the current network is cut off here: SS
 
 pub async fn run(env: &mut Env, command: Option<Net>) -> Outcome {
     let mut daemon = Daemon::connect(env).await?;
-    if daemon.status().await?.session.is_none() {
-        return finish(env, &Reply::Done, NO_SESSION);
+    if daemon.status().await?.room.is_none() {
+        return finish(env, &Reply::Done, NO_ROOM);
     }
     let Reply::Nets(nets) = daemon.request(env, &Request::Nets).await? else {
         return Err(CliError::UnexpectedReply);
@@ -69,9 +69,9 @@ pub async fn run(env: &mut Env, command: Option<Net>) -> Outcome {
                      cannot reach each other.",
                 );
             }
-            env.confirm(&format!("Move the whole session to {net}?"), yes.yes)?;
+            env.confirm(&format!("Move the whole room to {net}?"), yes.yes)?;
             let done = format!(
-                "The session belongs to {net} now. Run `murmur net use {net}` on each machine."
+                "The room belongs to {net} now. Run `murmur net use {net}` on each machine."
             );
             (NetChange::Move { net }, done)
         }
@@ -85,7 +85,7 @@ pub async fn run(env: &mut Env, command: Option<Net>) -> Outcome {
             (NetChange::Use { net }, done)
         }
     };
-    let password = env.pin("Session password: ")?;
+    let password = env.pin("Room password: ")?;
     let password = password.ok_or(CliError::PasswordNeedsTerminal)?;
     if password.0.is_empty() {
         return Err(CliError::PasswordMissing);
@@ -113,12 +113,12 @@ fn allow(net: &str, machine: &str, allowed: bool) -> Result<(NetChange, String),
 fn view(look: &Look, nets: &Nets) -> String {
     let mut text = String::new();
     if nets.trusted.is_empty() {
-        text += "No net is trusted yet, so this session works on any network.\n";
+        text += "No net is trusted yet, so this room works on any network.\n";
     } else {
         let rows = nets.trusted.iter().map(|net| {
             let mut state = Vec::new();
-            if nets.session.as_ref() == Some(&net.name) {
-                state.push("session");
+            if nets.room.as_ref() == Some(&net.name) {
+                state.push("room");
             }
             if nets.active.as_ref() == Some(&net.id) {
                 state.push("active here");
@@ -160,7 +160,7 @@ fn view(look: &Look, nets: &Nets) -> String {
     text += &look.hint(if is_new {
         "Trust the network this machine is on with `murmur net add <name>`."
     } else {
-        "Switch this machine with `murmur net use <net>`, and move the session with \
+        "Switch this machine with `murmur net use <net>`, and move the room with \
          `murmur net move <net>`."
     });
     text

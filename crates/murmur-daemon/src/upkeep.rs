@@ -20,7 +20,7 @@ const EVERY: Duration = Duration::from_secs(60 * 60);
 /// Cleans up at the start and then every hour.
 pub(crate) async fn run(hub: Arc<Hub>) {
     loop {
-        if hub.has_session()
+        if hub.is_in_room()
             && let Err(error) = clean(&hub).await
         {
             hub.problem(&error);
@@ -83,7 +83,7 @@ fn fast_sending(engine: &Engine) -> bool {
     stored.is_some_and(|(_, fast)| fast)
 }
 
-/// All sessions share the port, so each remembers the same choice.
+/// All rooms share the port, so each remembers the same choice.
 pub(crate) fn is_fast(house: &House) -> bool {
     let is_fast = |active: &mut Active| Ok::<_, DaemonError>(fast_sending(&active.engine));
     let mut rooms = house.rooms().into_iter();
@@ -92,9 +92,9 @@ pub(crate) fn is_fast(house: &House) -> bool {
 
 pub(crate) fn set_fast_sending(house: &House, enabled: bool) -> Result<(), DaemonError> {
     let mut rooms = house.rooms();
-    rooms.retain(|room| room.hub.has_session());
+    rooms.retain(|room| room.hub.is_in_room());
     if rooms.is_empty() {
-        return Err(DaemonError::NoSession);
+        return Err(DaemonError::NoRoom);
     }
     for room in &rooms {
         let save = |active: &mut Active| shared::save_here(&active.engine, FAST_SENDING, &enabled);

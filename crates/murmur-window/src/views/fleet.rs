@@ -16,14 +16,14 @@ use crate::{
 };
 
 /// Only the crown on a small window, where the name needs the room.
-pub fn orchestrator_badge(ui: &mut Ui) {
-    let name = "Orchestrator";
+pub fn lead_badge(ui: &mut Ui) {
+    let name = "Lead";
     let word = if theme::is_small(ui) { "" } else { name };
     let badge = kit::badge(ui, icons::CROWN, word, Tone::Accent);
     badge.widget_info(|| WidgetInfo::labeled(Role::Label, true, name));
     let tip = match word {
-        "" => format!("{name}. {}", look::ORCHESTRATOR),
-        _ => look::ORCHESTRATOR.to_owned(),
+        "" => format!("{name}. {}", look::LEAD),
+        _ => look::LEAD.to_owned(),
     };
     badge.on_hover_text(tip);
 }
@@ -52,7 +52,7 @@ pub fn version(ui: &mut Ui, machine: &MachineInfo) {
     }
 }
 
-/// One button for the whole session.
+/// One button for the whole room.
 pub fn update_all(app: &mut App, ui: &mut Ui, status: &Status) {
     const ABOUT: &str = "Installs the newest signed release. Agents keep running.";
     let narrow = ui.available_width() < super::machines::NARROW;

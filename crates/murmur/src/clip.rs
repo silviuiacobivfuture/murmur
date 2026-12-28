@@ -1,5 +1,5 @@
 //! `murmur copy` and `murmur paste`: between this machine's clipboard and the
-//! one that the session shares.
+//! one that the room shares.
 
 use std::{
     io::{BufRead, BufReader, Read, Write},

@@ -12,7 +12,7 @@ use crate::{
     text::{clean, indent},
 };
 
-/// What is on this machine besides the session, for the last page of setup.
+/// What is on this machine besides the room, for the last page of setup.
 #[derive(Debug, Clone, Default)]
 pub struct Extras {
     /// Whether Claude Code knows /murmur here.
@@ -27,11 +27,11 @@ pub fn show(env: &mut Env, status: Status) -> Outcome {
         env.print_json(&Reply::Status(status))?;
         return Ok(exit::OK);
     }
-    let Some(session) = &status.session else {
+    let Some(room) = &status.room else {
         return Err(CliError::UnexpectedReply);
     };
     let machine = this_machine(&status).map_or("unnamed", Label::as_str);
-    let done = format!("This machine is {machine} in session {session}.");
+    let done = format!("This machine is {machine} in room {room}.");
     if env.more_follows && env.has_plan() {
         // Said already, and again on the last page.
         env.entered = Some(status);
@@ -46,11 +46,11 @@ pub fn show(env: &mut Env, status: Status) -> Outcome {
     Ok(exit::OK)
 }
 
-/// What to type in Claude Code to join the session that is shown. The first
-/// session would get the agent if no other was named.
+/// What to type in Claude Code to join the room that is shown. The first
+/// room would get the agent if no other was named.
 pub fn join_command(status: &Status) -> String {
-    match &status.session {
-        Some(session) if status.sessions.len() > 1 => format!("/murmur in {session}"),
+    match &status.room {
+        Some(room) if status.rooms.len() > 1 => format!("/murmur in {room}"),
         _ => "/murmur".into(),
     }
 }
@@ -88,7 +88,7 @@ pub fn next_steps(look: &Look, status: Option<&Status>) -> String {
     if let Some(owner) = owner {
         return text
             + &look.hint(&format!(
-                "This session belongs to {owner}. Only the Claude sessions where you type {join} \
+                "This room belongs to {owner}. Only the Claude sessions where you type {join} \
                  take part in it. {owner} can put those agents into teams, and you approve what \
                  reaches them. To add another machine of yours, run `murmur invite` here and \
                  `murmur accept` there."
@@ -96,7 +96,7 @@ pub fn next_steps(look: &Look, status: Option<&Status>) -> String {
     }
     text += &look.hint(
         "To add another machine, install murmur there and run `murmur setup`. It finds this \
-         session by itself and asks for the password. If something does not work, run \
+         room by itself and asks for the password. If something does not work, run \
          `murmur fix`.",
     );
     text
@@ -111,7 +111,7 @@ pub fn last_page(look: &Look, status: &Status, extras: &Extras) -> String {
         false => look.paint(Tone::Quiet, "-"),
     };
     let mut rows = vec![
-        (true, "Session", names.session()),
+        (true, "Room", names.room()),
         (true, "Machine", names.machine()),
         (names.page.is_some(), "Page", names.page()),
         (
@@ -165,7 +165,7 @@ pub fn last_page(look: &Look, status: &Status, extras: &Extras) -> String {
     }
     text += "\n";
     text + &look.hint(
-        "Later, with several agents: one of them is the orchestrator, which leads the others, and \
+        "Later, with several agents: one of them is the lead, which splits a task between the others, and \
          a team is one name for several of them. `murmur concepts` shows what is what, with your \
          own names.",
     )
@@ -188,8 +188,8 @@ impl<'a> Named<'a> {
         }
     }
 
-    fn session(&self) -> String {
-        let name = self.status.session.as_ref().map_or("", Label::as_str);
+    fn room(&self) -> String {
+        let name = self.status.room.as_ref().map_or("", Label::as_str);
         match foreign_owner(self.status) {
             Some(owner) => format!("{name}, which belongs to {owner}"),
             None => format!("{name}, and it is yours"),
@@ -220,13 +220,13 @@ impl<'a> Named<'a> {
     }
 
     fn next_machine(&self) -> String {
-        let name = self.status.session.as_ref().map_or("", Label::as_str);
+        let name = self.status.room.as_ref().map_or("", Label::as_str);
         match foreign_owner(self.status) {
             Some(_) => "For another machine of yours, run `murmur invite` here and `murmur \
                         accept` there."
                 .into(),
             None => format!(
-                "Install murmur on your other machine. Setup finds the session {name} there. \
+                "Install murmur on your other machine. Setup finds the room {name} there. \
                  Choose Join, and type its password."
             ),
         }

@@ -1,5 +1,5 @@
 //! How the first main machine is found: after an update, with other Humans, and
-//! with several sessions.
+//! with several rooms.
 
 use std::time::Duration;
 
@@ -12,13 +12,13 @@ use crate::common::{
     *,
 };
 
-/// The first machine of a new session has the page at once, and still lets nobody
+/// The first machine of a new room has the page at once, and still lets nobody
 /// in who was not paired.
 #[tokio::test(flavor = "multi_thread")]
-async fn a_new_session_has_a_page_from_the_start() {
+async fn a_new_room_has_a_page_from_the_start() {
     let addresses = Addresses::default();
     let a = Machine::start_timed(&addresses, quick()).await;
-    assert_eq!(a.status().await.web, None, "not before there is a session");
+    assert_eq!(a.status().await.web, None, "not before there is a room");
     a.create("alpha").await;
     // Setup tells it right after this.
     let status = a.status().await;
@@ -35,7 +35,7 @@ async fn a_new_session_has_a_page_from_the_start() {
     assert_eq!(b.status().await.web, None);
 }
 
-/// Whoever turned it off keeps it off, on every machine and in every session.
+/// Whoever turned it off keeps it off, on every machine and in every room.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_page_that_was_turned_off_never_comes_back_by_itself() {
     let [mut a, b] = with_page().await;
@@ -62,12 +62,12 @@ async fn a_page_that_was_turned_off_never_comes_back_by_itself() {
     page_of(&a).await;
 }
 
-/// The page would show the other session as well, whose PIN protects it.
+/// The page would show the other room as well, whose PIN protects it.
 #[tokio::test(flavor = "multi_thread")]
-async fn a_second_session_turns_no_page_on() {
+async fn a_second_room_turns_no_page_on() {
     let [a, _b] = old_machines().await;
-    let another = Request::CreateSession {
-        session: "office".parse().unwrap(),
+    let another = Request::CreateRoom {
+        room: "office".parse().unwrap(),
         machine: "alpha".parse().unwrap(),
         password: Secret("staple battery horse".into()),
         another: true,
@@ -75,7 +75,7 @@ async fn a_second_session_turns_no_page_on() {
     a.ask(another).await.unwrap();
     tokio::time::sleep(Duration::from_secs(1)).await;
     let status = a.status().await;
-    assert_eq!((status.sessions.len(), status.web), (2, None));
+    assert_eq!((status.rooms.len(), status.web), (2, None));
 }
 
 /// Nobody asked for a page, so there is none, whatever happens.
@@ -120,7 +120,7 @@ async fn an_update_keeps_the_page_where_it_is_on() {
     let chosen = |s: &Status| s.roles.main.as_ref().is_some_and(|main| main.is_chosen);
     for machine in [&a, &b] {
         let status = machine.until("beta is noted", chosen).await;
-        assert_eq!(main(&status).0, "beta", "alpha founded the session");
+        assert_eq!(main(&status).0, "beta", "alpha founded the room");
     }
     assert_eq!(a.status().await.web, None);
     assert_eq!(b.status().await.phones.len(), 1);
@@ -181,7 +181,7 @@ async fn the_page_of_a_guest_is_their_own() {
     let status = c.until("it has looked", |s| s.roles.main.is_some()).await;
     let main = status.roles.main.unwrap();
     assert_eq!((main.machine.as_str(), main.is_chosen), ("gamma", false));
-    assert_eq!((status.roles.page_url, status.roles.home), (None, None));
+    assert_eq!((status.roles.page_url, status.roles.lead_on), (None, None));
     let order = vec!["alpha".parse().unwrap()];
     let refused = c.code(Request::SetMainOrder { order }).await;
     assert_eq!(refused, "role.not_yours");
@@ -192,27 +192,27 @@ async fn the_page_of_a_guest_is_their_own() {
     assert_eq!(status.roles.order.len(), 1, "not the guest's machine");
 }
 
-/// One page for all of them, in the session where it was turned on.
+/// One page for all of them, in the room where it was turned on.
 #[tokio::test(flavor = "multi_thread")]
-async fn two_sessions_have_one_page() {
+async fn two_rooms_have_one_page() {
     let [mut a, b] = with_page().await;
-    let another = Request::CreateSession {
-        session: "office".parse().unwrap(),
+    let another = Request::CreateRoom {
+        room: "office".parse().unwrap(),
         machine: "beta".parse().unwrap(),
         password: Secret("staple battery horse".into()),
         another: true,
     };
     b.ask(another).await.unwrap();
     let mut office: Client = b.client().await;
-    let session = "office".into();
-    office.request(&Request::Select { session }).await.unwrap();
+    let room = "office".into();
+    office.request(&Request::Select { room }).await.unwrap();
     let seen = async |office: &mut Client| match office.request(&Request::Status).await {
         Ok(Reply::Status(status)) => status,
         other => panic!("unexpected {other:?}"),
     };
     let status = seen(&mut office).await;
     assert_eq!(status.roles.main.unwrap().machine.as_str(), "alpha");
-    let home = status.roles.home;
+    let home = status.roles.lead_on;
     assert!(home.is_none_or(|home| home.machine.as_str() == "beta"));
     // Turning it on there is about the same page.
     let on = Request::SetWeb { enabled: true };
@@ -225,17 +225,17 @@ async fn two_sessions_have_one_page() {
     let status = seen(&mut office).await;
     let main = status.roles.main.unwrap();
     assert_eq!(main.standing_in.unwrap().as_str(), "beta");
-    assert_eq!(status.roles.home.unwrap().machine.as_str(), "beta");
+    assert_eq!(status.roles.lead_on.unwrap().machine.as_str(), "beta");
 }
 
-/// The phone was paired in the session that `beta` was in first. The page is in
+/// The phone was paired in the room that `beta` was in first. The page is in
 /// the other one now, and the phone is known there as well.
 #[tokio::test(flavor = "multi_thread")]
-async fn phones_follow_the_page_into_another_session() {
+async fn phones_follow_the_page_into_another_room() {
     let addresses = Addresses::default();
     let b = Machine::start_timed(&addresses, quick()).await;
-    let first = Request::CreateSession {
-        session: "office".parse().unwrap(),
+    let first = Request::CreateRoom {
+        room: "office".parse().unwrap(),
         machine: "beta".parse().unwrap(),
         password: Secret("staple battery horse".into()),
         another: false,
@@ -255,14 +255,14 @@ async fn phones_follow_the_page_into_another_session() {
         through,
         machine: "beta".parse().unwrap(),
         password: Secret(PASSWORD.into()),
-        session: None,
+        room: None,
         another: true,
     };
     b.ask(join).await.unwrap();
     let status = b
         .until("alpha has the page", is("alpha", Holding::Here, None))
         .await;
-    assert_eq!(status.sessions.len(), 2);
+    assert_eq!(status.rooms.len(), 2);
     let status = b.until("no page here", |s| s.web.is_none()).await;
     assert_eq!(status.phones.len(), 1);
     let own = facts(&b, "beta").await;

@@ -1,4 +1,4 @@
-//! What a new orchestrator is told.
+//! What a new lead is told.
 #![allow(clippy::unwrap_used, clippy::panic)]
 
 mod common;

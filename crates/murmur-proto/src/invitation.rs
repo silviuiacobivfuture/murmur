@@ -1,4 +1,4 @@
-//! What another Human types to join a session: one line, made of letters and
+//! What another Human types to join a room: one line, made of letters and
 //! digits that cannot be mistaken for each other.
 
 use std::{
@@ -26,7 +26,8 @@ type Parts = (bool, bool, Vec<u8>, u16, [u8; 16], [u8; 8], [u8; 16]);
 pub struct Invitation {
     /// The machine that made it, which has to be online.
     pub through: SocketAddr,
-    pub session: [u8; 16],
+    #[serde(rename = "session")]
+    pub room: [u8; 16],
     /// Tells apart the open invitations of that machine.
     pub id: [u8; 8],
     pub secret: [u8; 16],
@@ -60,7 +61,7 @@ impl Invitation {
             is_v6,
             ip,
             port,
-            self.session,
+            self.room,
             self.id,
             self.secret,
         );
@@ -146,7 +147,7 @@ impl FromStr for Invitation {
             return Err(InvalidInvitation);
         }
         let parts: Parts = decode(&bytes).map_err(|_| InvalidInvitation)?;
-        let (is_own, is_v6, ip, port, session, id, secret) = parts;
+        let (is_own, is_v6, ip, port, room, id, secret) = parts;
         let ip: IpAddr = if is_v6 {
             let octets: [u8; 16] = ip.try_into().map_err(|_| InvalidInvitation)?;
             Ipv6Addr::from(octets).into()
@@ -156,7 +157,7 @@ impl FromStr for Invitation {
         };
         Ok(Self {
             through: (ip, port).into(),
-            session,
+            room,
             id,
             secret,
             is_own,
@@ -171,7 +172,7 @@ mod tests {
     fn invitation(through: &str) -> Invitation {
         Invitation {
             through: through.parse().unwrap(),
-            session: [7; 16],
+            room: [7; 16],
             id: [0xfe; 8],
             secret: std::array::from_fn(|n| n as u8 * 17),
             is_own: through.starts_with('['),

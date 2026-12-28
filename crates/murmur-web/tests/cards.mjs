@@ -1,4 +1,4 @@
-// Presses the buttons of the cards for dialogs, takeovers and the orchestrator,
+// Presses the buttons of the cards for dialogs, takeovers and the lead,
 // and checks what the page then asks the computer for. Only what these views
 // need of a browser is imitated.
 
@@ -65,9 +65,9 @@ const leading = (state, more) => ({ state, agent: { agent: 'lead', machine: 'des
 let status;
 const show = (changes = {}) => {
   status = {
-    session: 'office', pin_set: false, approvals: [], questions: [], teams: [], phones: [], transfers: [], dialogs: [], role_requests: [],
+    room: 'office', pin_set: false, approvals: [], questions: [], teams: [], phones: [], transfers: [], dialogs: [], role_requests: [],
     machines: [machine('desk', {}), machine('laptop', { start_allowed: true }), machine('nas', null)],
-    sessions: [{ id: 'a'.repeat(32), name: 'office', is_shown: true, is_own: true }, { id: 'b'.repeat(32), name: 'home', is_own: true }],
+    rooms: [{ id: 'a'.repeat(32), name: 'office', is_shown: true, is_own: true }, { id: 'b'.repeat(32), name: 'home', is_own: true }],
     roles: { main: holder('desk'), page_url: null, order: ['laptop', 'nas'], home: holder('desk'), leading: { state: 'here' } }, ...changes,
   };
   context.given = status;
@@ -141,11 +141,11 @@ run("dialogAnswered({ key: idOf(item.id) })");
 show({ dialogs: [] });
 assert.equal(cards().text, '');
 
-// Answered from another session, the draft stays with that one.
+// Answered from another room, the draft stays with that one.
 run("dialogCard(item, 'b'.repeat(32))").all((node) => node.tag === 'input')[1].onchange({ target: { checked: true } });
 assert.equal(run('talk.picks.size'), 0);
 assert.equal(run("here.elsewhere.get('b'.repeat(32)).picks.size"), 1);
-has(draw("waitingCard({ session: 'b'.repeat(32), what: { kind: 'dialog', item } })"), 'api asks you 3 questions');
+has(draw("waitingCard({ room: 'b'.repeat(32), what: { kind: 'dialog', item } })"), 'api asks you 3 questions');
 
 // A permission shows everything, and says so if it cannot.
 const permission = (detail, isCut, tool = 'Bash') => ask(2, { permission: { tool, detail, is_cut: isCut } });
@@ -193,7 +193,7 @@ context.innerWidth = 390;
 has(draw("takeoverView({ key: idOf(state.status.role_requests[0].id) })"), 'Accept for both machines');
 assert.ok(!run("takeoverView({ key: 'gone' })"));
 moving = takeover({ role: 'home', is_page: false });
-has(moving, 'Make laptop the home of the session office?', 'Accept for desk', 'until you accept it in murmur on laptop too');
+has(moving, 'Start new leads of the room office on laptop?', 'Accept for desk', 'until you accept it in murmur on laptop too');
 hasNot(moving, 'Accept for both');
 has(takeover({ is_page: false, receiver_accepted: true }), 'laptop accepted already');
 moving = takeover({ is_page: false, is_side: false, holder_accepted: true });
@@ -214,21 +214,21 @@ moving = takeover({ holder_accepted: true, receiver_accepted: true });
 has(moving, 'It is moving now');
 hasNot(moving, 'Accept for', 'Refuse');
 
-// The orchestrator is away: each way out, and only where it is possible.
+// The lead is away: each way out, and only where it is possible.
 const away = (more, changes) => {
   show({ roles: { ...status.roles, leading: leading('away', more) }, ...changes });
-  return draw('orchestratorCard(rolesNow())');
+  return draw('leadCard(rolesNow())');
 };
 let gone = away();
 assert.equal(run("waitingIn('Home')"), 1);
-has(gone, 'The orchestrator is away', 'lead@desk', 'Wait for it', 'Choose another', 'Start on laptop', 'It gets a summary', 'desk does not allow it yet', 'nas needs a newer murmur');
+has(gone, 'The lead is away', 'lead@desk', 'Wait for it', 'Choose another', 'Start on laptop', 'It gets a summary', 'desk does not allow it yet', 'nas needs a newer murmur');
 hasNot(gone, 'Start it again', 'Start on desk');
 press(gone, 'Wait for it');
 assert.deepEqual([last().path, last().body], ['wait', {}]);
 press(gone, 'Start on laptop');
 assert.deepEqual([last().path, last().body], ['start', { machine: 'laptop', folder: null }]);
 run("talk.begin = { machine: 'laptop', folder: '/home/ann/laptop' }");
-press(draw('orchestratorCard(rolesNow())'), 'Start on laptop');
+press(draw('leadCard(rolesNow())'), 'Start on laptop');
 assert.equal(last().body.folder, '/home/ann/laptop');
 press(away({ restartable: true }), 'Start it again');
 assert.deepEqual([last().path, last().body], ['restart', { agent: { agent: 'lead', machine: 'desk' } }]);
@@ -237,20 +237,20 @@ gone = away({}, { machines: [machine('desk', {}), machine('nas', null)] });
 has(gone, 'You have to allow that once');
 press(gone, 'Allow it on desk');
 assert.deepEqual([last().path, last().body], ['allow', { allowed: true }]);
-gone = draw("orchestratorCard(rolesNow(), 'b'.repeat(32))");
+gone = draw("leadCard(rolesNow(), 'b'.repeat(32))");
 has(gone, 'Wait for it', 'Goes to home');
 hasNot(gone, 'Start on');
-gone = away({}, { sessions: [{ id: 'a'.repeat(32), name: 'office', is_shown: true, is_own: false, owner: 'ann' }] });
+gone = away({}, { rooms: [{ id: 'a'.repeat(32), name: 'office', is_shown: true, is_own: false, owner: 'ann' }] });
 has(gone, 'belongs to ann');
 hasNot(gone, 'Wait for it', 'Start on');
 show({ roles: { ...status.roles, leading: { state: 'starting', machine: 'laptop' } } });
-has(draw('homeView()'), 'A new orchestrator is starting on laptop');
+has(draw('homeView()'), 'A new lead is starting on laptop');
 
 // Settings: who can have a role, the order, and what happens during a request.
 show({ roles: { ...status.roles, leading: leading('waiting') } });
 assert.equal(run("waitingIn('Home')"), 0);
 let settings = draw('mainSettings()');
-has(settings, 'Main machine desk', 'Home of this session', 'May start Claude on desk', 'You are waiting for the orchestrator', 'laptop allows it.');
+has(settings, 'Main machine desk', 'New leads start on', 'May start Claude on desk', 'You are waiting for the lead', 'laptop allows it.');
 press(settings, 'Move to');
 assert.deepEqual(plain(run('state.menu.options')).map(([name]) => name), ['laptop']);
 run("state.menu.choose('laptop')");

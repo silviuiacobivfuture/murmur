@@ -245,7 +245,7 @@ fn nothing_read(app: &mut App, ui: &mut Ui, who: &Address, name: &str) -> bool {
             "This needs a PIN".to_owned(),
             format!(
                 "{name} runs on {on}. What it did can hold secrets, so another machine shows it \
-                 only in a session with a PIN."
+                 only in a room with a PIN."
             ),
         ),
         "work.outdated" => (

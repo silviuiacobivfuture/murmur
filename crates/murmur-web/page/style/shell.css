@@ -12,12 +12,12 @@ body.outside #side, body.outside #status { display: none; }
   grid-area: side; display: flex; flex-direction: column; min-height: 0; overflow-y: auto; scrollbar-width: none;
   padding: 16px 10px 8px; background: var(--side); border-right: 1px solid var(--edge); user-select: none; -webkit-user-select: none;
 }
-.session { flex: none; padding: 0 2px 0 12px; margin-bottom: 20px; }
-.session > .line:first-child { min-height: 32px; }
-.session > .guest { margin-bottom: 4px; white-space: normal; }
-.session > .line + .line, .session > .guest + .line { margin: 4px 0; }
-.sessions { flex: none; position: relative; align-self: center; margin-bottom: 8px; }
-.sessions .count { position: absolute; top: -2px; right: -4px; min-width: 16px; height: 16px; padding: 0 3px; font-size: 10px; line-height: 16px; pointer-events: none; }
+.room { flex: none; padding: 0 2px 0 12px; margin-bottom: 20px; }
+.room > .line:first-child { min-height: 32px; }
+.room > .guest { margin-bottom: 4px; white-space: normal; }
+.room > .line + .line, .room > .guest + .line { margin: 4px 0; }
+.rooms { flex: none; position: relative; align-self: center; margin-bottom: 8px; }
+.rooms .count { position: absolute; top: -2px; right: -4px; min-width: 16px; height: 16px; padding: 0 3px; font-size: 10px; line-height: 16px; pointer-events: none; }
 .connection { display: flex; align-items: center; gap: 5px; font-size: 12.5px; color: var(--soft); }
 .connection.bad { color: var(--bad); }
 .views { flex: none; display: flex; flex-direction: column; gap: 2px; }

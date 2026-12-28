@@ -1,4 +1,4 @@
-//! What the cards for dialogs, takeovers and the orchestrator have in common.
+//! What the cards for dialogs, takeovers and the lead have in common.
 
 use std::{
     collections::{HashMap, HashSet},
@@ -30,7 +30,7 @@ const FOLLOWING: f32 = 13.0;
 pub const ACTION: f32 = 244.0;
 const BESIDE: f32 = 16.0;
 
-/// What belongs to the cards of one session.
+/// What belongs to the cards of one room.
 #[derive(Default)]
 pub struct Cards {
     /// What was picked and written for each question of a dialog.
@@ -43,7 +43,7 @@ pub struct Cards {
     /// Which cards were there before, from the top.
     places: Vec<Option<EntryId>>,
     moved: Option<Instant>,
-    /// Where a new orchestrator is to start.
+    /// Where a new lead is to start.
     pub begin: Begin,
 }
 
@@ -71,24 +71,24 @@ impl Cards {
     }
 }
 
-/// Drafts stay with their session, also when it is answered from another one.
-pub fn of<'a>(app: &'a mut App, session: &str) -> &'a mut Cards {
-    if app.is_here(session) {
+/// Drafts stay with their room, also when it is answered from another one.
+pub fn of<'a>(app: &'a mut App, room: &str) -> &'a mut Cards {
+    if app.is_here(room) {
         return &mut app.talk.cards;
     }
-    &mut app.elsewhere.entry(session.to_owned()).or_default().cards
+    &mut app.elsewhere.entry(room.to_owned()).or_default().cards
 }
 
 /// The same to look at.
-fn seen<'a>(app: &'a App, session: &str) -> Option<&'a Cards> {
-    if app.is_here(session) {
+fn seen<'a>(app: &'a App, room: &str) -> Option<&'a Cards> {
+    if app.is_here(room) {
         return Some(&app.talk.cards);
     }
-    app.elsewhere.get(session).map(|talk| &talk.cards)
+    app.elsewhere.get(room).map(|talk| &talk.cards)
 }
 
-pub fn is_answered(app: &App, session: &str, dialog: EntryId) -> bool {
-    seen(app, session).is_some_and(|cards| cards.answered.contains(&dialog))
+pub fn is_answered(app: &App, room: &str, dialog: EntryId) -> bool {
+    seen(app, room).is_some_and(|cards| cards.answered.contains(&dialog))
 }
 
 /// Whether a click is meant for what is under the pointer.
@@ -96,11 +96,11 @@ pub fn is_steady(app: &App) -> bool {
     app.talk.cards.is_steady() && !app.inbox.is_settling()
 }
 
-/// Forgets what was written in other sessions about dialogs that have ended.
+/// Forgets what was written in other rooms about dialogs that have ended.
 /// `open` has all that are open in them.
 pub fn settle_elsewhere(app: &mut App, open: &HashSet<Key>) {
-    for (session, talk) in &mut app.elsewhere {
-        let is_open = |id: &EntryId| open.contains(&(session.clone(), Some(*id)));
+    for (room, talk) in &mut app.elsewhere {
+        let is_open = |id: &EntryId| open.contains(&(room.clone(), Some(*id)));
         talk.cards.drafts.retain(|id, _| is_open(id));
         talk.cards.answered.retain(is_open);
     }
@@ -152,17 +152,17 @@ pub fn settle(app: &mut App) {
     cards.places = places;
 }
 
-pub fn is_sending(app: &App, session: &str, id: EntryId) -> bool {
+pub fn is_sending(app: &App, room: &str, id: EntryId) -> bool {
     app.is_pending_in(
-        session,
+        room,
         |action| matches!(action, Action::Dialog { dialog, .. } if *dialog == id),
     )
 }
 
 /// What a button needs if there is a PIN that was not given yet. Whether another
-/// session has one is only known once it asks for it.
-pub fn needs_pin(app: &App, session: &str) -> &'static str {
-    if app.is_here(session) && app.model.is_locked() {
+/// room has one is only known once it asks for it.
+pub fn needs_pin(app: &App, room: &str) -> &'static str {
+    if app.is_here(room) && app.model.is_locked() {
         " Needs your PIN."
     } else {
         ""

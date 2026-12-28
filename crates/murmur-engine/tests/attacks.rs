@@ -1,4 +1,4 @@
-//! What a changed murmur of another Human in the session could try.
+//! What a changed murmur of another Human in the room could try.
 #![allow(clippy::unwrap_used, clippy::panic)]
 
 mod common;
@@ -9,7 +9,7 @@ use murmur_proto::{Attachment, Delivery, EntryId, Event, Message, Sender};
 
 /// Otherwise the owner could decide about the agents of somebody they invited.
 #[test]
-fn an_invited_machine_is_its_own_humans_or_not_in_the_session() {
+fn an_invited_machine_is_its_own_humans_or_not_in_the_room() {
     let (mut a, mut b) = (machine(1), machine(2));
     a.engine.found("alpha".parse().unwrap(), 1_000).unwrap();
     b.engine.declare(bo(), 1_000).unwrap();

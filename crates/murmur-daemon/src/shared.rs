@@ -1,4 +1,4 @@
-//! The password verifier and the PIN: one value each for the whole session,
+//! The password verifier and the PIN: one value each for the whole room,
 //! where the newest change wins on every machine.
 
 use murmur_engine::Engine;

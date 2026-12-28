@@ -228,32 +228,32 @@ fn remove_files(folder: &Path) {
     }
 }
 
-/// `alpha` is in one session with `beta` and in another with `gamma`.
+/// `alpha` is in one room with `beta` and in another with `gamma`.
 #[tokio::test(flavor = "multi_thread")]
-async fn the_clipboard_reaches_every_machine_in_any_session() {
+async fn the_clipboard_reaches_every_machine_in_any_room() {
     let (a, b) = pair().await;
-    let create = Request::CreateSession {
-        session: "office".parse().unwrap(),
+    let create = Request::CreateRoom {
+        room: "office".parse().unwrap(),
         machine: "alpha".parse().unwrap(),
         password: Secret(PASSWORD.into()),
         another: true,
     };
     a.ask(create).await.unwrap();
     let c = Machine::start(&a.addresses).await;
-    let Reply::Sessions { sessions, .. } = c.ask(Request::FindSessions).await.unwrap() else {
-        panic!("no sessions");
+    let Reply::Rooms { rooms, .. } = c.ask(Request::FindRooms).await.unwrap() else {
+        panic!("no rooms");
     };
-    let office = sessions.iter().find(|s| s.name.as_str() == "office");
+    let office = rooms.iter().find(|s| s.name.as_str() == "office");
     let office = office.unwrap();
     let join = Request::Join {
         through: office.address,
         machine: "gamma".parse().unwrap(),
         password: Secret(PASSWORD.into()),
-        session: Some(office.id),
+        room: Some(office.id),
         another: false,
     };
     c.ask(join).await.unwrap();
-    a.until("both", |s| s.sessions.iter().all(|s| s.online == 2))
+    a.until("both", |s| s.rooms.iter().all(|s| s.online == 2))
         .await;
 
     copy(&a, vec![written(&a, "one", "1")]).await;
@@ -261,7 +261,7 @@ async fn the_clipboard_reaches_every_machine_in_any_session() {
         until_clip(machine, 1).await;
         assert_eq!(texts(&paste(machine, PASTE).await), ["1"]);
     }
-    // What gamma copies is the newest on alpha, though it shows another session.
+    // What gamma copies is the newest on alpha, though it shows another room.
     copy(&c, vec![written(&c, "two", "2")]).await;
     let pasted = async {
         while texts(&paste(&a, PASTE).await) != ["2"] {

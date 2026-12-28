@@ -331,14 +331,14 @@ async fn a_main_machine_that_leaves_is_followed_by_the_next() {
     c.ask(Request::Leave).await.unwrap();
     page_of(&b).await;
     let last = b.until("alone", is("beta", Holding::Here, None)).await;
-    assert_eq!(last.roles.home.unwrap().machine.as_str(), "beta");
+    assert_eq!(last.roles.lead_on.unwrap().machine.as_str(), "beta");
 }
 
 #[tokio::test(flavor = "multi_thread")]
 async fn while_the_home_is_away_the_main_machine_stands_in() {
     let [mut a, b, c] = with_page().await;
     let home = |s: &Status| {
-        let home = s.roles.home.clone().unwrap();
+        let home = s.roles.lead_on.clone().unwrap();
         let other = home.standing_in.map(|name| name.to_string());
         (home.machine.to_string(), home.state, other)
     };

@@ -41,10 +41,10 @@ async fn page(machine: &Machine) -> String {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn a_paired_phone_controls_the_session_until_revoked() {
+async fn a_paired_phone_controls_the_room_until_revoked() {
     let mut machine = Machine::start(&Addresses::default()).await;
     let turn_on = || Request::SetWeb { enabled: true };
-    assert_eq!(machine.code(turn_on()).await, "session.none");
+    assert_eq!(machine.code(turn_on()).await, "room.none");
     machine.create("alpha").await;
     machine.enable("sa", "One").await;
     // The first machine has it from the start.
@@ -124,21 +124,21 @@ async fn a_paired_phone_controls_the_session_until_revoked() {
     assert!(TcpStream::connect(&second).await.is_err());
 }
 
-/// Pairing a phone needed the PIN of the first session, and of no other.
+/// Pairing a phone needed the PIN of the first room, and of no other.
 #[tokio::test(flavor = "multi_thread")]
-async fn a_phone_sees_every_session_but_each_keeps_its_own_pin() {
+async fn a_phone_sees_every_room_but_each_keeps_its_own_pin() {
     let machine = Machine::start(&Addresses::default()).await;
     machine.create("alpha").await;
-    let another = Request::CreateSession {
-        session: "office".parse().unwrap(),
+    let another = Request::CreateRoom {
+        room: "office".parse().unwrap(),
         machine: "alpha".parse().unwrap(),
         password: Secret("staple battery horse".into()),
         another: true,
     };
     let mut office = machine.client().await;
     office.request(&another).await.unwrap();
-    let session = "office".into();
-    office.request(&Request::Select { session }).await.unwrap();
+    let room = "office".into();
+    office.request(&Request::Select { room }).await.unwrap();
     let new = Some(Secret("4071".into()));
     let pin = Request::SetPin {
         current: None,
@@ -163,13 +163,13 @@ async fn a_phone_sees_every_session_but_each_keeps_its_own_pin() {
         .and_then(|cookie| cookie.split(';').next())
         .unwrap()
         .to_owned();
-    let sessions = machine.status().await.sessions;
+    let rooms = machine.status().await.rooms;
     let id = |name: &str| {
-        let found = sessions.iter().find(|s| s.name.as_str() == name);
+        let found = rooms.iter().find(|s| s.name.as_str() == name);
         found.unwrap().id.clone()
     };
-    let post = async |session: &str, path: &str, body: &str| {
-        let path = format!("/api/{}/{path}", id(session));
+    let post = async |room: &str, path: &str, body: &str| {
+        let path = format!("/api/{}/{path}", id(room));
         http(&host, "POST", &path, &cookie, body).await
     };
     let auto = r#"{"scope":{"machine":"alpha"},"policy":"auto"}"#;

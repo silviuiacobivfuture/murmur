@@ -152,7 +152,7 @@ pub async fn human_code(machine: &Machine, request: Request) -> String {
 }
 
 pub fn start_on(name: &str, folder: Option<&Path>) -> Request {
-    Request::StartOrchestrator {
+    Request::StartLead {
         machine: name.parse().unwrap(),
         folder: folder.map(|folder| folder.to_string_lossy().into_owned()),
     }
@@ -229,8 +229,7 @@ pub async fn leaderless() -> (Machine, Machine, Claude) {
         password: super::password(),
     };
     a.ask(set).await.unwrap();
-    b.until("the PIN", |s| s.pin_set && s.orchestrator.is_some())
-        .await;
+    b.until("the PIN", |s| s.pin_set && s.lead.is_some()).await;
     human(&b, Request::AllowStart { allowed: true })
         .await
         .unwrap();

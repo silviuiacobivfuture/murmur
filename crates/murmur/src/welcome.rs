@@ -1,4 +1,4 @@
-//! What `murmur setup` offers after the session works: the Claude Code plugin
+//! What `murmur setup` offers after the room works: the Claude Code plugin
 //! and the hotkeys. Both can be done later with their own commands.
 
 use std::io::IsTerminal;
@@ -9,7 +9,7 @@ use murmur_proto::{Failure, Status};
 
 use crate::{hotkeys, install_plugin, settings::Settings};
 
-/// After every way to get into a session. Only for people: scripts pass options, and get no questions.
+/// After every way to get into a room. Only for people: scripts pass options, and get no questions.
 /// Without any command, murmur offers setup itself.
 pub fn wanted(arguments: &[String]) -> bool {
     let quiet = ["--yes", "-y", "--json", "--help", "-h", "--password-stdin"];
@@ -26,7 +26,7 @@ pub fn offer(env: &mut Env, status: &Status) {
     }
     if offers(env).is_err() {
         env.note(
-            "\nStopped. Your session is ready. The rest can follow at any time: `murmur plugin \
+            "\nStopped. Your room is ready. The rest can follow at any time: `murmur plugin \
              install` and `murmur hotkeys install`.",
         );
     }
@@ -86,7 +86,7 @@ fn offer_plugin(env: &mut Env) -> Result<(), CliError> {
     );
     env.weigh(
         &["Your Claude sessions can work together, also across machines."],
-        &["Every new session starts with a few more tools and a short note about murmur."],
+        &["Every new Claude session starts with a few more tools and a short note about murmur."],
         "yes, if you use Claude Code on this machine.",
     );
     if env.agree("Add murmur to Claude Code?", true, "a terminal")? {

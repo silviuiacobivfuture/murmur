@@ -100,10 +100,10 @@ pub async fn run_with(
     if let Some((name, inner)) = matches.subcommand()
         && let Some(extra) = extras.into_iter().find(|e| e.command.get_name() == name)
     {
-        if inner.get_one::<String>("in_session").is_some() && name != "ui" {
+        if inner.get_one::<String>("in_room").is_some() && name != "ui" {
             let error = CliError::Usage {
-                message: format!("`murmur {name}` is not about a single session"),
-                fix: "leave out --session".into(),
+                message: format!("`murmur {name}` is not about a single room"),
+                fix: "leave out --room".into(),
             };
             env.report(&error);
             return exit::USAGE;
@@ -112,7 +112,7 @@ pub async fn run_with(
     }
     let result = match args::Cli::from_arg_matches(&matches) {
         Ok(cli) => {
-            env.session = cli.in_session;
+            env.room = cli.in_room;
             commands::run(cli.command, env).await
         }
         Err(error) => return stopped(env, &error, secret),
@@ -139,7 +139,7 @@ fn handles_secrets(args: &[OsString]) -> bool {
     });
     matches!(
         command,
-        Some("setup" | "join" | "session" | "pin" | "invite" | "accept")
+        Some("setup" | "join" | "room" | "session" | "pin" | "invite" | "accept")
     )
 }
 

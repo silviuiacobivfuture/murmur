@@ -28,7 +28,7 @@ fn decision(output: &Output) -> Value {
 #[tokio::test]
 async fn only_an_answer_of_the_human_allows_something() {
     let fake = Fake::start().await;
-    fake.enable("s1", "orchestrator");
+    fake.enable("s1", "lead");
     fake.state().dialog_ends = Some(Some(DialogReply::Allow(true)));
     let output = hook(HookEvent::Permission, &fake, bash()).await;
     // Once, and as it was asked: nothing else is in it.
@@ -65,7 +65,7 @@ async fn a_claude_that_murmur_did_not_start_is_left_alone() {
     let output = hook(HookEvent::Permission, &fake, bash()).await;
     assert_eq!(output, Output::default());
     // Questions have a hook of their own.
-    fake.enable("s1", "orchestrator");
+    fake.enable("s1", "lead");
     let question = json!({ "tool_name": "AskUserQuestion", "tool_input": {} });
     let output = hook(HookEvent::Permission, &fake, question).await;
     assert_eq!(output, Output::default());
@@ -82,7 +82,7 @@ async fn without_murmur_it_is_denied() {
 async fn the_new_one_gets_its_handover_once_and_whole() {
     let mut fake = Fake::start().await;
     let input = || json!({ "source": "startup" });
-    fake.enable("s1", "orchestrator");
+    fake.enable("s1", "lead");
     let text = "x".repeat(6_990) + " the end";
     fake.state()
         .handover_by_key
@@ -99,7 +99,7 @@ async fn the_new_one_gets_its_handover_once_and_whole() {
             let context = json["hookSpecificOutput"]["additionalContext"].as_str();
             let context = context.unwrap();
             assert!(context.ends_with(&text));
-            assert!(context.contains("orchestrator@desk"), "{context}");
+            assert!(context.contains("lead@desk"), "{context}");
             assert!(context.len() < 10_000, "{}", context.len());
         }
     }
@@ -108,7 +108,7 @@ async fn the_new_one_gets_its_handover_once_and_whole() {
 #[tokio::test]
 async fn a_prompt_of_murmur_is_not_one_of_the_human() {
     let fake = Fake::start().await;
-    fake.enable("s1", "orchestrator");
+    fake.enable("s1", "lead");
     let prompt = json!({ "prompt": format!("{OWN_PROMPT} Go on.") });
     hook(HookEvent::UserPromptSubmit, &fake, prompt).await;
     let (working, by_user, ..) = fake.turns()[0].clone();

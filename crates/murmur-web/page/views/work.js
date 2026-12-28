@@ -1,7 +1,7 @@
 // What an agent did, newest at the end, with everything to open.
 //
 // Nothing of it is stored on this device. It is read while somebody looks, and
-// forgotten when the page is locked or shows another session.
+// forgotten when the page is locked or shows another room.
 
 const WORK_WAIT = 20000;
 // Lines that are added each time the start is reached.
@@ -107,7 +107,7 @@ const askWork = (track, at, wait = 0, stop = null) => call('work', {
   agent: address(workedBy(track.of)), subagent: track.id, at, wait_ms: wait,
 }, 45000, null, stop);
 
-// With a PIN, another session than the first has one connection for everything.
+// With a PIN, another room than the first has one connection for everything.
 // Waiting there would hold up all else.
 const workWait = () => (isHome() || !state.status.pin_set ? WORK_WAIT : 0);
 
@@ -373,7 +373,7 @@ function whyNoTrack(who, track = trackOf(null)) {
     draw();
   }, { blocked: blocked() });
   switch (failure.code) {
-    case 'work.pin_needed': return empty('LOCK', 'This needs a PIN', `${titleOf(who)} runs on ${machine.name}. What it did can hold secrets, so another machine shows it only in a session with a PIN.`,
+    case 'work.pin_needed': return empty('LOCK', 'This needs a PIN', `${titleOf(who)} runs on ${machine.name}. What it did can hold secrets, so another machine shows it only in a room with a PIN.`,
       state.status.pin_set ? again : button('Set a PIN', () => openOverlay(pinPrompt('set')), { icon: 'LOCK', look: 'primary', blocked: blocked() }));
     case 'work.outdated': return empty('DOWNLOAD_SIMPLE', `murmur on ${machine.name} is too old for this`, 'Update that machine to see what its agents do.', updateButton(machine), again);
     case 'work.missing': return empty('HOURGLASS', 'Nothing to show yet', 'It appears after the current turn of the agent. If it never does, start the agent again.', again);

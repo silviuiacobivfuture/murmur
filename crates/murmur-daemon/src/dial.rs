@@ -1,4 +1,4 @@
-//! Finds the session's other machines and connects to them.
+//! Finds the room's other machines and connects to them.
 
 use std::{
     collections::BTreeSet,
@@ -137,12 +137,12 @@ fn try_at(hub: &Arc<Hub>, net: &Net, id: MachineId, address: SocketAddr) {
     let Some(attempt) = Attempt::begin(hub, address) else {
         return;
     };
-    let Some(session) = hub.session_id() else {
+    let Some(room) = hub.room_id() else {
         return;
     };
     let (hub, net) = (hub.clone(), net.clone());
     hub.clone().spawn(async move {
-        let connect = net.connect(address, &session, id);
+        let connect = net.connect(address, &room, id);
         let result = tokio::time::timeout(DIAL_TIMEOUT, connect).await;
         drop(attempt);
         match result {
@@ -178,8 +178,8 @@ async fn locate(hub: &Arc<Hub>, net: &Net) {
         };
         let (hub, net) = (hub.clone(), net.clone());
         hub.clone().spawn(async move {
-            let session = hub.session_id();
-            let found = identify(&net, address, session.as_ref()).await;
+            let room = hub.room_id();
+            let found = identify(&net, address, room.as_ref()).await;
             drop(attempt);
             let Some(id) = found else { return };
             hub.found(id, address);

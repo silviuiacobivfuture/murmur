@@ -149,7 +149,7 @@ impl<'a> Tasks<'a> {
                 })
             })
             .collect();
-        // Nobody else looks after what the last orchestrator had.
+        // Nobody else looks after what the last lead had.
         tasks.sort_by_key(|task| {
             let is_leads = |(_, message): &(_, &Message)| past.is_lead(&past.receiver(message));
             let newest = task.messages.first().map(|(item, _)| item.timestamp);

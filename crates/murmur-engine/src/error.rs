@@ -34,7 +34,7 @@ pub enum EngineError {
     LastMachine,
     /// Another Human decides about this machine.
     NotYours(Label),
-    /// Only the Human who owns the session may do this.
+    /// Only the Human who owns the room may do this.
     OwnerOnly,
     /// A guest cannot put their agent into a team of the others.
     SharedTeam(Label, Address),
@@ -80,9 +80,9 @@ impl fmt::Display for EngineError {
             Self::UnknownTeam(name) => write!(f, "there is no one to reach in team {name}"),
             Self::UnknownNet(name) => write!(f, "there is no trusted net named {name}"),
             Self::NetNameTaken(name) => write!(f, "another net is already called {name}"),
-            Self::NetInUse(name) => write!(f, "the session is on the net {name}"),
+            Self::NetInUse(name) => write!(f, "the room is on the net {name}"),
             Self::TooManyNets => f.write_str("there are too many trusted nets"),
-            Self::NotEnabled => f.write_str("this Claude instance is not in the murmur session"),
+            Self::NotEnabled => f.write_str("this Claude instance is not in the murmur room"),
             Self::NameTaken(name) => write!(f, "another agent here is named {name}"),
             Self::MachineNameTaken(name) => write!(f, "another machine is named {name}"),
             Self::TextTooLong(size) => write!(f, "a text of {size} bytes is too long"),
@@ -93,13 +93,13 @@ impl fmt::Display for EngineError {
             Self::TooManyQuestions => f.write_str("this agent has too many open questions"),
             Self::LastMachine => f.write_str("a machine cannot remove itself"),
             Self::NotYours(name) => write!(f, "{name} belongs to another Human"),
-            Self::OwnerOnly => f.write_str("this session belongs to another Human"),
+            Self::OwnerOnly => f.write_str("this room belongs to another Human"),
             Self::SharedTeam(team, _) => write!(f, "@{team} has agents of other Humans"),
             Self::HumanNameTaken(name) => {
-                write!(f, "another Human in this session is called {name}")
+                write!(f, "another Human in this room is called {name}")
             }
             Self::UnknownHuman(name) => write!(f, "nobody called {name} was invited here"),
-            Self::TooManyHumans => f.write_str("there are too many Humans in this session"),
+            Self::TooManyHumans => f.write_str("there are too many Humans in this room"),
             Self::RequestEnded => f.write_str("this request is not open any more"),
             Self::NotInRequest => f.write_str("this machine has no part in this request"),
             Self::RoleHeld(name) => write!(f, "{name} already has this role"),
@@ -153,16 +153,16 @@ impl Diagnostic for EngineError {
             Self::Store(error) => return error.why(),
             Self::Net(error) => return error.why(),
             Self::Dialog(error) => return error.why(),
-            Self::UnknownMachine(_) => "it never joined this session, or it was removed",
+            Self::UnknownMachine(_) => "it never joined this room, or it was removed",
             Self::UnknownAgent(_) => "no Claude instance on that machine enabled that name",
             Self::UnknownTeam(_) => "it has no members other than the sender",
             Self::UnknownNet(_) => "it was never added, or it was removed or renamed",
-            Self::NetNameTaken(_) => "names must differ within a session",
-            Self::NetInUse(_) => "this would cut the session off",
-            Self::TooManyNets => "a session can have 32",
+            Self::NetNameTaken(_) => "names must differ within a room",
+            Self::NetInUse(_) => "this would cut the room off",
+            Self::TooManyNets => "a room can have 32",
             Self::NotEnabled => "agents take part only after they are enabled",
             Self::NameTaken(_) => "agent names are unique on each machine",
-            Self::MachineNameTaken(_) => "machine names are unique in a session",
+            Self::MachineNameTaken(_) => "machine names are unique in a room",
             Self::TextTooLong(_) => "the limit is 512 KiB",
             Self::TooManyFiles(_) => "the limit is 256 files in one message or clip",
             Self::EventTooLarge(_) => "its text and file names exceed what machines can exchange",
@@ -173,7 +173,7 @@ impl Diagnostic for EngineError {
             Self::NotYours(_) => "each Human decides about their own machines and agents",
             Self::OwnerOnly => "only the Human who owns it can change this",
             Self::SharedTeam(..) => {
-                "your agent would get what they write to it, so the owner of the session decides"
+                "your agent would get what they write to it, so the owner of the room decides"
             }
             Self::HumanNameTaken(_) => "names must differ, so that you can tell people apart",
             Self::TooManyHumans => "the limit is 64",
@@ -202,24 +202,24 @@ impl Diagnostic for EngineError {
             Self::UnknownTeam(_) => "run `murmur teams` to list teams, or add an agent to it",
             Self::UnknownNet(_) => "run `murmur net` to list them",
             Self::NetNameTaken(_) => "choose another name",
-            Self::NetInUse(_) => "move the session to another net first",
+            Self::NetInUse(_) => "move the room to another net first",
             Self::TooManyNets => "remove one that you no longer use",
             Self::NotEnabled => "run /murmur in that Claude instance",
             Self::NameTaken(_) | Self::MachineNameTaken(_) => "choose another name",
             Self::TextTooLong(_) => "send it as a file attachment",
             Self::TooManyFiles(_) => "send fewer files at once, or an archive of them",
             Self::EventTooLarge(_) => "send a shorter text, or fewer files at once",
-            Self::Overruled => "remove the machine that set it from the session, then try again",
+            Self::Overruled => "remove the machine that set it from the room, then try again",
             Self::AlreadyDecided => "run `murmur history` to see the outcome",
             Self::TooManyQuestions => "wait for the answers, which arrive as messages",
-            Self::LastMachine => "run `murmur leave` to leave the session",
+            Self::LastMachine => "run `murmur leave` to leave the room",
             Self::NotYours(_) | Self::OwnerOnly => "ask them to do it",
             Self::SharedTeam(team, agent) => {
                 return format!("ask the owner to run `murmur teams add {team} {agent}`");
             }
             Self::HumanNameTaken(_) => "choose another name",
-            Self::UnknownHuman(_) => "run `murmur humans` to see who is in the session",
-            Self::TooManyHumans => "create another session for the others",
+            Self::UnknownHuman(_) => "run `murmur humans` to see who is in the room",
+            Self::TooManyHumans => "create another room for the others",
             Self::RequestEnded => "ask again if the role still has to move",
             Self::NotInRequest => "answer it there, or on the page or phone",
             Self::RoleHeld(_) => "choose another machine",

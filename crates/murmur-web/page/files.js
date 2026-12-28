@@ -88,7 +88,7 @@ function watchDrag() {
     if (!hasFiles(event)) return;
     event.preventDefault();
     clearTimeout(leaving);
-    const able = state.phase === 'ready' && state.status && state.status.session && !state.overlay;
+    const able = state.phase === 'ready' && state.status && state.status.room && !state.overlay;
     event.dataTransfer.dropEffect = able ? 'copy' : 'none';
     const over = event.target.closest && event.target.closest('[data-drop]');
     const target = over ? over.getAttribute('data-drop') : null;

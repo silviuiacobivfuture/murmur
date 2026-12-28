@@ -27,9 +27,9 @@ pub(crate) enum After {
     Nothing,
     /// Find out whether the messages arrived.
     Handed(Handed),
-    /// It is with this session from now on.
+    /// It is with this room from now on.
     Entered(Arc<Room>),
-    /// This machine has left the session.
+    /// This machine has left the room.
     Forget,
     /// Open everything again, on another net.
     Reopen,
@@ -44,20 +44,20 @@ pub(crate) async fn handle(
     let Room { hub, net, .. } = &**room;
     let reply = match request {
         Request::Status => Reply::Status(status(house, hub)?),
-        Request::CreateSession {
-            session,
+        Request::CreateRoom {
+            room: name,
             machine,
             password,
             another,
         } => {
             let create = async |room: Arc<Room>, known: Vec<(_, Label)>| {
-                if known.iter().any(|(_, name)| *name == session) {
-                    return Err(DaemonError::SessionNameTaken(session));
+                if known.iter().any(|(_, known)| *known == name) {
+                    return Err(DaemonError::RoomNameTaken(name));
                 }
-                join::create(&room.hub, &room.net, session, machine, password).await
+                join::create(&room.hub, &room.net, name, machine, password).await
             };
             let entered = house.enter(another, create).await?;
-            // The session is there. If the page cannot start, the Human is told.
+            // The room is there. If the page cannot start, the Human is told.
             let _ = main_role::begin(house, &entered.hub).await;
             return Ok((Reply::Done, After::Entered(entered)));
         }
@@ -68,15 +68,15 @@ pub(crate) async fn handle(
             }
             Reply::Done
         }
-        Request::FindSessions => find::find(hub, net).await?,
+        Request::FindRooms => find::find(hub, net).await?,
         Request::Join {
             through,
             machine,
             password,
-            session,
+            room,
             another,
         } => {
-            let to = join::Destination { through, session };
+            let to = join::Destination { through, room };
             let join = async |room: Arc<Room>, known: Vec<([u8; 16], _)>| {
                 let known = known.into_iter().map(|(id, _)| id).collect();
                 join::join(&room.hub, &room.net, to, machine, password, known).await
@@ -138,8 +138,8 @@ pub(crate) async fn handle(
             Reply::Done
         }
         Request::Leave => {
-            if !hub.has_session() {
-                return Err(DaemonError::NoSession);
+            if !hub.is_in_room() {
+                return Err(DaemonError::NoRoom);
             }
             // Leaving must work even for a machine that was already removed.
             let _ = hub.with(|active| active.engine.leave(now()));
@@ -267,8 +267,8 @@ pub(crate) async fn handle(
             hub.tell(Activity::HistoryChanged);
             Reply::Asked { question }
         }
-        Request::SetOrchestrator { agent } => {
-            hub.update(|engine| engine.set_orchestrator(&agent, now()))?;
+        Request::SetLead { agent } => {
+            hub.update(|engine| engine.set_lead(&agent, now()))?;
             Reply::Done
         }
         Request::Decide {
@@ -369,8 +369,8 @@ pub(crate) async fn handle(
         | Request::AnswerRole { .. }
         | Request::CancelRole { .. }
         | Request::SetMainOrder { .. }
-        | Request::StartOrchestrator { .. }
-        | Request::WaitForOrchestrator
+        | Request::StartLead { .. }
+        | Request::WaitForLead
         | Request::AllowStart { .. }
         | Request::Handover { .. }
         | Request::PhonePasses { .. }

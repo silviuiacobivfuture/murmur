@@ -1,4 +1,4 @@
-//! What the window knows about the session, updated by the background thread.
+//! What the window knows about the room, updated by the background thread.
 
 use std::sync::Arc;
 
@@ -137,7 +137,7 @@ impl Model {
         }
     }
 
-    /// Why the session cannot be changed from here, if it is another Human's.
+    /// Why the room cannot be changed from here, if it is another Human's.
     pub fn guest(&self) -> Option<String> {
         crate::people::guest(self.status.as_ref()?)
     }
@@ -153,7 +153,7 @@ impl Model {
         Some((machine, agent))
     }
 
-    /// Every agent in the session, as addresses.
+    /// Every agent in the room, as addresses.
     pub fn agents(&self) -> impl Iterator<Item = Address> + '_ {
         self.status
             .iter()
@@ -164,7 +164,7 @@ impl Model {
             })
     }
 
-    /// The name to show for an agent: its session's title if it has one.
+    /// The name to show for an agent: the title of its Claude session if it has one.
     pub fn title(&self, address: &Address) -> String {
         self.agent(address)
             .map_or_else(|| address.agent.to_string(), |(_, agent)| title(agent))
@@ -185,9 +185,9 @@ impl Model {
             .collect()
     }
 
-    pub fn is_orchestrator(&self, agent: &Address) -> bool {
+    pub fn is_lead(&self, agent: &Address) -> bool {
         let status = self.status.as_ref();
-        status.is_some_and(|status| status.orchestrator.as_ref() == Some(agent))
+        status.is_some_and(|status| status.lead.as_ref() == Some(agent))
     }
 
     pub fn teams_of(&self, address: &Address) -> Vec<&Label> {

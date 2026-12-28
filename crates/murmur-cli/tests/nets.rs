@@ -28,7 +28,7 @@ fn nets(request: &Request) -> Reply {
     match request {
         Request::Nets => Reply::Nets(Nets {
             trusted: vec![net("home"), net("work")],
-            session: Some(name("work")),
+            room: Some(name("work")),
             active: Some(net("home").id),
             found: vec![FoundNet {
                 tailnet: "other.net".into(),
@@ -53,7 +53,7 @@ async fn nets_are_listed_with_what_was_found() {
     let mut world = World::new();
     assert_eq!(world.run(&["net"], nets).await, 0, "{}", world.err.text());
     let shown = world.out.text();
-    for part in ["home", "active here", "work", "session", "desk, laptop"] {
+    for part in ["home", "active here", "work", "room", "desk, laptop"] {
         assert!(shown.contains(part), "{part} in {shown}");
     }
     assert!(shown.contains("not trusted: club (other.net)"), "{shown}");
@@ -114,7 +114,7 @@ async fn every_change_takes_the_password_from_a_person() {
         world.env.inside_claude = true;
         assert_eq!(world.run(&line, nets).await, 2);
         let told = world.err.text();
-        assert!(told.contains("session.password_needs_terminal"), "{told}");
+        assert!(told.contains("room.password_needs_terminal"), "{told}");
         assert_eq!(asked(&world), []);
     }
 }

@@ -12,7 +12,7 @@ use std::{
 };
 
 use murmur_core::{Entry, Label, MachineId};
-use murmur_engine::{Engine, Session};
+use murmur_engine::{Engine, RoomId};
 use murmur_net::{Endpoint, MachineKey};
 use murmur_proto::{Activity, EntryId, Failure, Item, NetId, Transfer, decode};
 use murmur_store::{Blobs, Hash, Store};
@@ -45,7 +45,7 @@ pub(crate) struct Hub {
     pub(crate) profile: Profile,
     pub(crate) key: MachineKey,
     pub(crate) network: Network,
-    /// Shared by all sessions.
+    /// Shared by all rooms.
     pub(crate) fleet: Arc<Fleet>,
     /// Where local clients connect.
     pub(crate) socket: PathBuf,
@@ -85,7 +85,7 @@ pub(crate) struct Hub {
     /// Asks for a cleanup before the next one is due.
     pub(crate) tidy: Notify,
     ids: AtomicU64,
-    /// The session is being left, so nobody new should come here.
+    /// The room is being left, so nobody new should come here.
     pub(crate) is_leaving: AtomicBool,
 }
 
@@ -138,14 +138,14 @@ impl Hub {
         Ok(hub)
     }
 
-    /// Opens a session's data and makes it the current one.
+    /// Opens a room's data and makes it the current one.
     pub(crate) fn activate(&self, enrolment: Enrolment) -> Result<(), DaemonError> {
         let store = Store::open(&self.profile.path(DATABASE), &enrolment.storage_key)?;
-        let session = Session {
-            id: enrolment.session,
+        let room = RoomId {
+            id: enrolment.room,
             founder: enrolment.founder,
         };
-        let engine = Engine::open(store, self.key.clone(), session)?;
+        let engine = Engine::open(store, self.key.clone(), room)?;
         let blobs = Blobs::open(&self.profile.path(FILES), &enrolment.storage_key)?;
         blobs.set_limits(murmur_store::Limits {
             received: upkeep::stored_file_limits(&engine)?.space,
@@ -159,7 +159,7 @@ impl Hub {
         Ok(())
     }
 
-    /// Closes the session's files.
+    /// Closes the room's files.
     pub(crate) fn deactivate(&self) {
         *lock(&self.active) = None;
         *lock(&self.blobs) = None;
@@ -170,17 +170,17 @@ impl Hub {
         lock(&self.tasks).take().unwrap_or_default()
     }
 
-    pub(crate) fn session(&self) -> Option<([u8; 16], Label)> {
+    pub(crate) fn room(&self) -> Option<([u8; 16], Label)> {
         let active = lock(&self.active);
         let enrolment = &active.as_ref()?.enrolment;
-        Some((enrolment.session, enrolment.name.clone()))
+        Some((enrolment.room, enrolment.name.clone()))
     }
 
-    pub(crate) fn session_id(&self) -> Option<[u8; 16]> {
-        self.session().map(|(id, _)| id)
+    pub(crate) fn room_id(&self) -> Option<[u8; 16]> {
+        self.room().map(|(id, _)| id)
     }
 
-    pub(crate) fn has_session(&self) -> bool {
+    pub(crate) fn is_in_room(&self) -> bool {
         lock(&self.active).is_some()
     }
 
@@ -195,7 +195,7 @@ impl Hub {
     {
         tokio::task::block_in_place(|| {
             let mut active = lock(&self.active);
-            Ok(action(active.as_mut().ok_or(DaemonError::NoSession)?)?)
+            Ok(action(active.as_mut().ok_or(DaemonError::NoRoom)?)?)
         })
     }
 
@@ -214,7 +214,7 @@ impl Hub {
             },
             action,
         )?;
-        result.ok_or(DaemonError::NoSession)
+        result.ok_or(DaemonError::NoRoom)
     }
 
     /// As `update`, for something another machine said. Returns `None` without
@@ -301,7 +301,7 @@ impl Hub {
     }
 
     pub(crate) fn blobs(&self) -> Result<Arc<Blobs>, DaemonError> {
-        lock(&self.blobs).clone().ok_or(DaemonError::NoSession)
+        lock(&self.blobs).clone().ok_or(DaemonError::NoRoom)
     }
 
     pub(crate) fn changed(&self) {

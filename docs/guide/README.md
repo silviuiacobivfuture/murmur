@@ -7,11 +7,11 @@ The same pages are in the program: run `murmur docs`, or `murmur docs <topic>`.
 - [Agents](agents.md): `/murmur`, names, restarts
 - [Messages and files](messages.md): sending, and what the states mean
 - [Approvals](approvals.md): what agents may do on their own, and their questions
-- [Teams and the orchestrator](teams.md): work that needs several agents
+- [Teams and the lead](teams.md): work that needs several agents
 - [The shared clipboard](clipboard.md): copy here, paste there
 - [The window, the page and your phone](screens.md): and notifications
 - [The main machine](main.md): who serves the page, and what happens when it is off
-- [Several sessions, and working with other people](sessions.md)
+- [Several rooms, and working with other people](rooms.md)
 - [Trusted nets](nets.md): several Tailscale or Headscale networks
 - [Security](security.md): what is protected, the PIN, a lost machine
 - [Updates, storage and removal](upkeep.md)

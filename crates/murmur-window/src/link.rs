@@ -47,7 +47,7 @@ const WAITING_COMMANDS: usize = 64;
 
 pub enum Update {
     Offline(Failure),
-    /// This machine is not in the chosen session any more. Nothing follows.
+    /// This machine is not in the chosen room any more. Nothing follows.
     Gone(Failure),
     /// Also means that the daemon is connected.
     Status(Arc<Status>),
@@ -57,7 +57,7 @@ pub enum Update {
         items: Vec<Item>,
     },
     HistoryFailed(Failure),
-    /// What waits in all sessions, and whether there is more.
+    /// What waits in all rooms, and whether there is more.
     Inbox {
         items: Vec<InboxItem>,
         more: bool,
@@ -81,16 +81,16 @@ pub struct Link {
     updates: Receiver<Update>,
     retry: Arc<Notify>,
     touched: Arc<AtomicU64>,
-    /// Of the session that is shown.
+    /// Of the room that is shown.
     pub control: Arc<Control>,
     next: u64,
 }
 
 impl Link {
-    /// Without a session it stays with the one that the daemon shows by itself.
+    /// Without a room it stays with the one that the daemon shows by itself.
     pub fn start(
         socket: PathBuf,
-        session: Option<String>,
+        room: Option<String>,
         wake: egui::Context,
     ) -> Result<Self, WindowError> {
         let background = |error: std::io::Error| WindowError::Background(error.to_string());
@@ -102,7 +102,7 @@ impl Link {
         let (sender, updates) = sync_channel(WAITING_UPDATES);
         let retry = Arc::new(Notify::new());
         let touched = Arc::new(AtomicU64::new(text::now()));
-        let target = Arc::new(Target::new(socket.clone(), session));
+        let target = Arc::new(Target::new(socket.clone(), room));
         let control = Arc::new(Controls::new(socket, target.clone(), touched.clone()));
         let worker = Worker {
             control: control.clone(),
@@ -130,21 +130,21 @@ impl Link {
         self.ask_in(None, request)
     }
 
-    /// The same in a session that is not shown, by its ID.
-    pub fn ask_in(&mut self, session: Option<String>, request: Request) -> Option<u64> {
+    /// The same in a room that is not shown, by its ID.
+    pub fn ask_in(&mut self, room: Option<String>, request: Request) -> Option<u64> {
         self.next += 1;
         let id = self.next;
         self.commands
             .try_send(Command::Ask {
                 id,
-                session,
+                room,
                 request: Box::new(request),
             })
             .ok()
             .map(|()| id)
     }
 
-    /// Looks again at what waits in all sessions.
+    /// Looks again at what waits in all rooms.
     pub fn look(&self) -> bool {
         self.commands.try_send(Command::Look).is_ok()
     }
@@ -332,7 +332,7 @@ impl Worker {
             history: true,
         };
         loop {
-            // Both can change what waits, also in another session.
+            // Both can change what waits, also in another room.
             let look = stale.status || stale.history;
             if std::mem::take(&mut stale.status) {
                 let status = self.status().await?;

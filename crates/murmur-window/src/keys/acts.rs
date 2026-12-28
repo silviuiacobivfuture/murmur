@@ -108,7 +108,7 @@ pub fn other_side(app: &mut App, ctx: &Context) -> bool {
             return false;
         };
         let spot = Spot {
-            session: entry.session,
+            room: entry.room,
             view: View::Work,
             who: Some(Recipient::Agent(who)),
         };

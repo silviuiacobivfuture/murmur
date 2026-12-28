@@ -232,10 +232,10 @@ pub const KEYS: &[Binding] = &[
     key(
         Everywhere,
         "s",
-        "Choose a session",
-        |app| app.sessions().len() > 1,
+        "Choose a room",
+        |app| app.rooms().len() > 1,
         |app, _| {
-            app.asked.sessions = true;
+            app.asked.rooms = true;
             true
         },
     ),

@@ -51,7 +51,7 @@ const KEYS = [
   [EVERYWHERE, 'alt+pageup', 'The one before', null, () => turnView(-1)],
   [EVERYWHERE, 'ctrl+k', 'Go to a view, agent or team', null, () => openOverlay(finder('go'))],
   [EVERYWHERE, 'n alt+n', 'New message', null, () => openOverlay(finder('write'))],
-  [EVERYWHERE, 's', 'Choose a session', () => sessions().length > 1, () => chooseSession()],
+  [EVERYWHERE, 's', 'Choose a room', () => rooms().length > 1, () => chooseRoom()],
   // Without a use for them, these keep the browser's own meaning.
   [EVERYWHERE, 'ctrl+d', 'Dismiss the shown problem', () => notices.problems.length > 0, () => dismissProblem()],
   [EVERYWHERE, 'ctrl+l', 'Lock or unlock', () => Boolean(state.status && state.status.pin_set), () => toggleLock()],
@@ -145,16 +145,16 @@ function changeSide() {
   if (state.view === 'Home') {
     const entry = markedEntry();
     const who = entry && whoWaits(entry.what);
-    return who ? goTo({ session: entry.session, view: 'Work', who }) : false;
+    return who ? goTo({ room: entry.room, view: 'Work', who }) : false;
   }
   const who = withAgent();
   if (state.view === 'Work') return openConversation(who);
   return agentAt(who) ? openAgent(who) : false;
 }
 
-function chooseSession() {
-  if (!document.getElementById('sessions')) return false;
-  return toggleSessions();
+function chooseRoom() {
+  if (!document.getElementById('rooms')) return false;
+  return toggleRooms();
 }
 
 // The place of what was marked last. If it is gone, the next is in its place.

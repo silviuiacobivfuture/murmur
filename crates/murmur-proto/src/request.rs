@@ -15,17 +15,20 @@ use crate::{
 #[serde(tag = "request", rename_all = "snake_case")]
 pub enum Request {
     Status,
-    /// Which session this connection is about from now on: its name, or the
+    /// Which room this connection is about from now on: its name, or the
     /// beginning of its ID. Without this it is the first one, or the one that
     /// the Claude instance in a request is in.
     Select {
-        session: String,
+        #[serde(rename = "session")]
+        room: String,
     },
     /// Keeps the connection open and sends `Reply::Activity` as things happen.
     Subscribe,
-    /// Creates a session with this machine as its first member.
-    CreateSession {
-        session: Label,
+    /// Creates a room with this machine as its first member.
+    #[serde(rename = "create_session")]
+    CreateRoom {
+        #[serde(rename = "session")]
+        room: Label,
         machine: Label,
         password: Secret,
         /// Also if it is in one already. The connection is then about the new one.
@@ -34,22 +37,23 @@ pub enum Request {
     },
     /// The trusted nets, and the networks this machine could use.
     Nets,
-    /// Always needs the session password, whatever the connection has shown.
+    /// Always needs the room password, whatever the connection has shown.
     ChangeNets {
         change: NetChange,
         password: Secret,
     },
-    /// Looks for sessions on this user's other machines.
-    FindSessions,
-    /// Joins through an enrolled machine, as listed by `FindSessions`.
+    /// Looks for rooms on this user's other machines.
+    #[serde(rename = "find_sessions")]
+    FindRooms,
+    /// Joins through an enrolled machine, as listed by `FindRooms`.
     Join {
         through: SocketAddr,
         machine: Label,
         password: Secret,
-        /// Which of the sessions there. `None` is the first.
-        #[serde(default)]
-        session: Option<[u8; 16]>,
-        /// As in `CreateSession`.
+        /// Which of the rooms there. `None` is the first.
+        #[serde(default, rename = "session")]
+        room: Option<[u8; 16]>,
+        /// As in `CreateRoom`.
         #[serde(default)]
         another: bool,
     },
@@ -57,22 +61,20 @@ pub enum Request {
     Invite {
         /// What to call the Human. `None` is for a machine of the same one.
         human: Option<Label>,
-        /// What the owner of the session is called, if that is to change. Needed
-        /// the first time.
+        /// What to call the owner of the room, the first time or to change it.
         owner: Option<Label>,
-        /// The session password. Only the owner has it, and only they can
-        /// invite another Human.
+        /// Only the owner has it, and so only they can invite another Human.
         password: Option<Secret>,
     },
     /// Makes the open invitation for a Human useless.
     CancelInvitation {
         human: Option<Label>,
     },
-    /// Joins the session of another Human.
+    /// Joins the room of another Human.
     AcceptInvitation {
         code: Secret,
         machine: Label,
-        /// As in `CreateSession`.
+        /// As in `CreateRoom`.
         another: bool,
         /// The Human knows that this makes it a machine of whoever invited it.
         #[serde(default)]
@@ -93,7 +95,7 @@ pub enum Request {
         #[serde(default)]
         current: Option<Secret>,
     },
-    /// Sets, changes or removes the session's PIN, with the current one if any.
+    /// Sets, changes or removes the room's PIN, with the current one if any.
     SetPin {
         current: Option<Secret>,
         new: Option<Secret>,
@@ -117,11 +119,11 @@ pub enum Request {
         machine: Label,
         name: Label,
     },
-    /// Removes an agent on any machine from the session.
+    /// Removes an agent on any machine from the room.
     DismissAgent {
         agent: Address,
     },
-    /// Leaves the session and deletes its data from this machine.
+    /// Leaves the room and deletes its data from this machine.
     Leave,
     /// Opts a Claude instance in. Repeating it for the same instance is safe.
     EnableAgent {
@@ -131,7 +133,7 @@ pub enum Request {
         /// The Claude session's own name, if it has one.
         title: Option<String>,
         folder: PathBuf,
-        /// Takes it out of the session it is in, for the one selected.
+        /// Takes it out of the room it is in, for the one selected.
         #[serde(default)]
         switch: bool,
     },
@@ -152,14 +154,12 @@ pub enum Request {
         text: String,
         files: Vec<PathBuf>,
         reply_to: Option<EntryId>,
-        /// Why an agent sends it, and what happens then. Shown to the Human
-        /// when they decide about it.
+        /// Why, and what happens then. Shown to the Human who decides about it.
         #[serde(default)]
         why: String,
         #[serde(default)]
         next: String,
-        /// In a message from the Human: agents may write to each other about it
-        /// without asking.
+        /// From the Human: agents may write to each other about it without asking.
         #[serde(default)]
         together: bool,
     },
@@ -171,7 +171,8 @@ pub enum Request {
         options: Vec<String>,
     },
     /// Makes an agent on any machine the one that coordinates the others.
-    SetOrchestrator {
+    #[serde(rename = "set_orchestrator")]
+    SetLead {
         agent: Address,
     },
     /// Reported by hooks when a turn starts or ends.
@@ -209,8 +210,7 @@ pub enum Request {
     RestartAgent {
         agent: Address,
     },
-    /// From `murmur claude`: answers with `Reply::Restart` when its Claude
-    /// has to start again.
+    /// From `murmur claude`. Answered when its Claude has to start again.
     Launch {
         launcher: String,
     },
@@ -223,8 +223,7 @@ pub enum Request {
     Receive {
         claude_session: String,
     },
-    /// As `Receive`, but waits until there is one. A newer wait for the same
-    /// agent replaces it.
+    /// As `Receive`, but waits for one. A newer wait of the agent replaces it.
     Wait {
         claude_session: String,
     },
@@ -264,8 +263,7 @@ pub enum Request {
     Paste {
         resume: bool,
     },
-    /// Has this machine's desktop continue the interrupted paste, for screens
-    /// that cannot reach its clipboard.
+    /// Has the desktop here continue it, for screens without its clipboard.
     ContinuePaste,
     /// Gives up the interrupted paste.
     ForgetPaste,
@@ -338,14 +336,16 @@ pub enum Request {
     SetMainOrder {
         order: Vec<Label>,
     },
-    /// Starts a new Claude that takes over as orchestrator.
-    StartOrchestrator {
+    /// Starts a new Claude that takes over as lead.
+    #[serde(rename = "start_orchestrator")]
+    StartLead {
         machine: Label,
         /// See `Order::Start`.
         folder: Option<String>,
     },
-    /// Asks no more about the orchestrator until it was back.
-    WaitForOrchestrator,
+    /// Asks no more about the lead until it was back.
+    #[serde(rename = "wait_for_orchestrator")]
+    WaitForLead,
     /// Whether other machines may make this one start a Claude.
     AllowStart {
         allowed: bool,
@@ -383,7 +383,7 @@ pub enum Request {
         dialog: EntryId,
         reply: DialogReply,
     },
-    /// What waits in all sessions of this machine.
+    /// What waits in all rooms of this machine.
     Inbox,
     /// The Human read these answers.
     MarkRead {

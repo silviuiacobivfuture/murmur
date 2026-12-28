@@ -1,9 +1,9 @@
-//! `murmur session`.
+//! `murmur room`.
 
 use murmur_core::Label;
-use murmur_proto::{Request, SessionInfo, Status};
+use murmur_proto::{Request, RoomInfo, Status};
 
-use super::{NO_SESSION, Outcome, perform, roles, setup, welcome};
+use super::{NO_ROOM, Outcome, leading, perform, setup, welcome};
 use crate::{
     Env, args,
     daemon::Daemon,
@@ -12,35 +12,35 @@ use crate::{
     table::{Cell, cell, column, table},
 };
 
-pub async fn run(env: &mut Env, command: Option<args::Session>) -> Outcome {
-    match command.unwrap_or(args::Session::List) {
-        args::Session::List => {
+pub async fn run(env: &mut Env, command: Option<args::Room>) -> Outcome {
+    match command.unwrap_or(args::Room::List) {
+        args::Room::List => {
             let status = Daemon::connect(env).await?.status().await?;
             if env.json {
-                env.print_json(&serde_json::json!({ "sessions": status.sessions }))?;
+                env.print_json(&serde_json::json!({ "sessions": status.rooms }))?;
                 return Ok(exit::OK);
             }
-            let text = match status.sessions.is_empty() {
-                true => NO_SESSION.into(),
+            let text = match status.rooms.is_empty() {
+                true => NO_ROOM.into(),
                 false => view(&env.look(), &status),
             };
             env.print(&text)?;
             Ok(exit::OK)
         }
-        args::Session::New { name, entry } => {
+        args::Room::New { name, entry } => {
             let mut daemon = Daemon::connect(env).await?;
             setup::create(env, &mut daemon, &name.parse()?, &entry, true).await?;
             let status = daemon.status().await?;
             welcome::show(env, status)
         }
-        args::Session::Home { machine } => roles::home(env, machine).await,
-        args::Session::Password { password_stdin } => password(env, password_stdin).await,
+        args::Room::Home { machine } => leading::place(env, machine).await,
+        args::Room::Password { password_stdin } => password(env, password_stdin).await,
     }
 }
 
-/// Whose a session is, as a word in a list.
-fn owner(session: &SessionInfo) -> Cell {
-    match (session.is_own, &session.owner) {
+/// Whose a room is, as a word in a list.
+fn owner(room: &RoomInfo) -> Cell {
+    match (room.is_own, &room.owner) {
         (true, _) => cell(Tone::Good, "you"),
         (false, Some(owner)) => cell(Tone::Warn, format!("{owner}, not you")),
         (false, None) => cell(Tone::Warn, "somebody else"),
@@ -48,24 +48,24 @@ fn owner(session: &SessionInfo) -> Cell {
 }
 
 pub fn view(look: &Look, status: &Status) -> String {
-    let row = |session: &SessionInfo| {
-        let agents: Vec<_> = session.agents.iter().map(Label::as_str).collect();
-        let waiting = session.waiting;
+    let row = |room: &RoomInfo| {
+        let agents: Vec<_> = room.agents.iter().map(Label::as_str).collect();
+        let waiting = room.waiting;
         vec![
-            cell(Tone::Strong, session.name.as_str()),
-            owner(session),
-            format!("{} of {} online", session.online, session.machines).into(),
+            cell(Tone::Strong, room.name.as_str()),
+            owner(room),
+            format!("{} of {} online", room.online, room.machines).into(),
             agents.join(", ").into(),
             match waiting {
                 0 => "".into(),
                 _ => cell(Tone::Warn, format!("{waiting} for you")),
             },
-            cell(Tone::Quiet, session.id.chars().take(8).collect::<String>()),
+            cell(Tone::Quiet, room.id.chars().take(8).collect::<String>()),
         ]
     };
-    let rows: Vec<_> = status.sessions.iter().map(row).collect();
+    let rows: Vec<_> = status.rooms.iter().map(row).collect();
     let columns = [
-        column("SESSION"),
+        column("ROOM"),
         column("OWNER"),
         column("MACHINES").optional(3),
         column("AGENTS HERE").optional(2),
@@ -73,8 +73,8 @@ pub fn view(look: &Look, status: &Status) -> String {
         column("ID").optional(4),
     ];
     let mut text = table(look, &columns, &rows);
-    if status.sessions.len() > 1 {
-        text += &look.hint("Add `--session <name>` to any command to choose one.");
+    if status.rooms.len() > 1 {
+        text += &look.hint("Add `--room <name>` to any command to choose one.");
     }
     text
 }
@@ -84,13 +84,13 @@ async fn password(env: &mut Env, from_stdin: bool) -> Outcome {
     let status = Daemon::connect(env).await?.status().await?;
     // The PIN shows it as well, and is asked for later.
     let mut current = None;
-    if !from_stdin && status.session.is_some() && !status.pin_set {
+    if !from_stdin && status.room.is_some() && !status.pin_set {
         env.note(
             "Enter the current password first. If you forgot it, press Enter: machines can then \
              join with the new one, but this machine cannot set or reset a PIN with it.",
         );
         current = env
-            .pin("Current session password: ")?
+            .pin("Current room password: ")?
             .filter(|password| !password.0.is_empty());
     }
     if !from_stdin {
@@ -100,7 +100,7 @@ async fn password(env: &mut Env, from_stdin: bool) -> Outcome {
     perform(
         env,
         &Request::ChangePassword { password, current },
-        "The password is changed. Machines already in the session stay in it.",
+        "The password is changed. Machines already in the room stay in it.",
     )
     .await
 }
