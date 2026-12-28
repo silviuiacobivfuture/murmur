@@ -3,7 +3,7 @@
 // An open dialog is an object with its kind, what was typed in it, and for a
 // question about the PIN the dialog that was open before.
 
-const OVERLAY_WIDTHS = { help: 880, confirm: 420, pair: 420, pin: 420, rename: 420, limits: 420, net: 420, space: 420, name: 420, takeover: 600 };
+const OVERLAY_WIDTHS = { help: 820, confirm: 420, pair: 420, pin: 420, rename: 420, limits: 420, net: 420, space: 420, name: 420, takeover: 600 };
 
 function openOverlay(overlay) {
   state.overlay = overlay;
@@ -13,7 +13,7 @@ function openOverlay(overlay) {
 }
 
 const OVERLAY_FOCUS = {
-  help: () => null,
+  help: () => 'shortcuts',
   finder: () => 'finder',
   team: (overlay) => (overlay.team ? 'team-filter' : 'team-name'),
   rename: () => 'machine-name',
@@ -81,7 +81,8 @@ function drawOverlay() {
   if (shownOverlay !== overlay) body.replaceChildren();
   shownOverlay = overlay;
   // The width is that of the contents, as in the window.
-  dialog.style.width = `calc(min(${OVERLAY_WIDTHS[overlay.kind] || 540}px, 100vw - 56px) + 34px)`;
+  dialog.className = overlay.kind === 'finder' ? 'finds' : '';
+  dialog.style.width = `calc(min(${OVERLAY_WIDTHS[overlay.kind] || 540}px, 100vw - 64px) + 42px)`;
   show(body, view);
   if (!dialog.open) {
     focusBefore = document.activeElement;
@@ -102,7 +103,7 @@ const overlayButtons = (...buttons) => h('div', { class: 'line ends' },
 function overlayKey(event) {
   const { overlay } = state;
   if (overlay.onkey && overlay.onkey(event)) return true;
-  if (event.key === 'Escape') {
+  if (event.key === 'Escape' || (overlay.kind === 'help' && event.key === '?')) {
     closeOverlay();
     return true;
   }
@@ -112,6 +113,10 @@ function overlayKey(event) {
   }
   if (overlay.kind === 'finder' && isPlain(event) && /^Arrow(Up|Down)$/.test(event.key)) {
     stepFinder(overlay, event.key === 'ArrowDown' ? 1 : -1);
+    return true;
+  }
+  if (overlay.kind === 'help' && isPlain(event) && /^[jk]$/.test(event.key)) {
+    document.getElementById('shortcuts').scrollBy({ top: event.key === 'j' ? 60 : -60 });
     return true;
   }
   // The browser would otherwise reload or leave the page behind the dialog.

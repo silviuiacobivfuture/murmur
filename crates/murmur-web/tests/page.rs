@@ -36,3 +36,8 @@ fn what_waits_in_another_session_is_answered_from_home() {
 fn a_phone_finds_the_machine_that_took_over() {
     run("tests/passes.mjs");
 }
+
+#[test]
+fn a_key_never_answers_what_was_not_marked() {
+    run("tests/keys.mjs");
+}

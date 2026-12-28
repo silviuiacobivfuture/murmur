@@ -16,6 +16,7 @@ class Node {
     this.attributes[name] = value;
   }
   addEventListener() {}
+  cloneNode() { return this; }
   get text() { return this.data ?? this.kids.map((kid) => kid.text).join(' ').replace(/\s+/g, ' ').trim(); }
   all(test) { return [...(test(this) ? [this] : []), ...this.kids.flatMap((kid) => kid.all(test))]; }
 }

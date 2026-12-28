@@ -1,49 +1,23 @@
-// The list of keyboard shortcuts. Browsers keep some of the window's keys for
-// themselves, so those are different here.
+// The list of keys that do something now. `KEYS` in keys.js says when that is.
 
-const SHORTCUTS = [
-  ['On this page', [
-    [`${COMMAND}+1 to ${COMMAND}+${TABS.length}`, 'Open a view'],
-    ['Alt+Page Down', 'Next view, with Page Up the previous one'],
-    [`${COMMAND}+K`, 'Go to a view, agent or team'],
-    ['Alt+N', 'New message'],
-    [`${COMMAND}+F`, 'Search in this view'],
-    ['Tab, arrow keys', 'Move between controls'],
-    ['Enter or Space', 'Use the marked control'],
-    [`${COMMAND}+D`, 'Dismiss the shown problem'],
-    [`${COMMAND}+R`, 'Reconnect now'],
-    [`${COMMAND}+L`, 'Lock or unlock, if a PIN is set'],
-    [`${COMMAND}+Plus, ${COMMAND}+Minus`, 'Larger or smaller'],
-    ['F1 or ?', 'This list'],
-    ['Escape', 'Close a dialog'],
-  ]],
-  ['Messages', [
-    ['Alt+Up, Alt+Down', 'Previous or next conversation'],
-    ['Enter', 'Send'],
-    ['Shift+Enter', 'New line'],
-    [`${COMMAND}+O`, 'Attach files'],
-  ]],
-  ['Clipboard', [
-    ['Up, Down', 'Choose an item'],
-    [`${COMMAND}+C`, 'Copy it'],
-  ]],
-  ['Home', [
-    ['A', 'Allow the first message that waits'],
-    ['D', 'Deny it'],
-  ]],
-];
+const KEY_NAMES = {
+  arrowdown: '↓', arrowup: '↑', ctrl: COMMAND, alt: 'Alt', shift: 'Shift', enter: 'Enter', escape: 'Esc', pagedown: 'Page Down', pageup: 'Page Up', f1: 'F1',
+};
+const labelOfKey = (key) => KEY_NAMES[key] || (key.startsWith('1') ? key : key.toUpperCase());
+// `ctrl++` is Ctrl with +.
+const partsOfPress = (press) => press.split(/\+(?!$)/).map(labelOfKey);
+
+const worksNow = ([, pressed, , when]) => (!when || Boolean(when())) && (prefs.letters || pressed.split(' ').some((press) => press.length > 1 || press === '?'));
 
 function helpView() {
-  const [general, ...others] = SHORTCUTS;
+  const groups = [[HERE, `Here, in ${state.view}`], [EVERYWHERE, EVERYWHERE], [WRITING, WRITING]];
   return [
     overlayTitle('Keyboard shortcuts'),
-    h('div', { class: 'scroll shortcuts', tabindex: 0 },
-      h('div', null, shortcutList(general)),
-      h('div', null, others.map(shortcutList))),
+    h('div', { class: 'scroll shortcuts', tabindex: 0, id: 'shortcuts' }, groups.map(([group, title]) => h('section', { key: group },
+      h('h3', { class: 'heading' }, title),
+      h('dl', null, KEYS.filter((one) => one[0] === group && worksNow(one)).map(([, pressed, what]) => h('div', null,
+        h('dt', { class: 'line' }, pressed.split(' ').filter((press) => prefs.letters || press.length > 1 || press === '?').map((press) => keys(...partsOfPress(press)))),
+        h('dd', null, what))))))),
+    !prefs.letters && note('Single letters are off. Turn them on under Settings, This page.'),
   ];
 }
-
-const shortcutList = ([title, keys]) => h('section', { key: title },
-  h('h3', { class: 'heading' }, title),
-  h('dl', null, keys.map(([key, what]) =>
-    h('div', null, h('dt', null, h('kbd', null, key)), h('dd', null, what)))));

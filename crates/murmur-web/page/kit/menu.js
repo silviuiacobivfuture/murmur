@@ -60,12 +60,13 @@ function drawMenu() {
 
 const menuBox = document.getElementById('menu');
 menuBox.addEventListener('keydown', (event) => {
-  const by = { ArrowDown: 1, ArrowUp: -1 }[event.key];
+  const by = isPlain(event) && { ArrowDown: 1, ArrowUp: -1, j: 1, k: -1 }[event.key];
   if (event.key === 'Tab') closeMenu();
-  if (!by) return;
-  event.preventDefault();
   const items = [...menuBox.querySelectorAll('button')];
-  items[(items.indexOf(document.activeElement) + by + items.length) % items.length].focus();
+  const place = { Home: 0, End: items.length - 1 }[event.key] ?? (by && (items.indexOf(document.activeElement) + by + items.length) % items.length);
+  if (!items[place]) return;
+  event.preventDefault();
+  items[place].focus();
 });
 // Drawing again keeps the menu at its button.
 document.addEventListener('scroll', (event) => {

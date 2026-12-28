@@ -16,6 +16,7 @@ class Node {
   getAttribute(name) { return this.attributes[name] ?? null; }
   hasAttribute(name) { return name in this.attributes; }
   addEventListener() {}
+  cloneNode() { return this; }
   closest() { return null; }
   focus() { context.document.activeElement = this; }
   querySelectorAll() { return []; }
