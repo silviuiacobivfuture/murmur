@@ -20,7 +20,7 @@ const source = listed.map((path) => fs.readFileSync(path, 'utf8')).join('\n');
 
 const DESK = 'http://100.64.0.1:47801/';
 const LAPTOP = 'http://100.64.0.2:47801/';
-const [CODE, MARK] = ['c'.repeat(64), `${'1'.repeat(32)}${'2'.repeat(32)}`];
+const [CODE, MARK, SEAL] = ['c'.repeat(64), `${'1'.repeat(32)}${'2'.repeat(32)}`, '6'.repeat(64)];
 const wait = (ms) => new Promise((ok) => { setTimeout(ok, ms); });
 
 // By address: what a machine says, or nothing while it is down.
@@ -79,7 +79,7 @@ const statusOf = (name) => ({
     teams: [], approvals: [], questions: [], transfers: [], phones: ['pixel'], sessions: [], humans: [], visits: [], roles: {}, web: DESK,
   },
 });
-const pass = { machine: 'laptop', url: LAPTOP, code: CODE, mark: MARK };
+const pass = { machine: 'laptop', url: LAPTOP, code: CODE, mark: MARK, seal: SEAL };
 const serves = (name, passes = [], more = {}) => (url, body) => {
   const path = url.pathname;
   if (path in more) return more[path](url, body);
@@ -87,7 +87,7 @@ const serves = (name, passes = [], more = {}) => (url, body) => {
   if (path === '/api/passes') return [200, passes];
   return [200, { items: [], more: false }];
 };
-const answersPass = { '/api/here': (url) => (url.search === `?pass=${MARK.slice(0, 32)}` ? [200, { seal: MARK.slice(32), good: true }] : [404, {}]) };
+const answersPass = { '/api/here': (url) => (url.search === `?pass=${MARK.slice(0, 32)}` ? [200, { seal: SEAL, good: true }] : [404, {}]) };
 
 // While the page is open, the phone gets a pass and keeps it.
 net.set(new URL(DESK).origin, serves('desk', [pass]));
@@ -113,8 +113,9 @@ assert.ok(!phone.notice().includes('has taken over'));
 assert.ok(phone.notice().includes('Open laptop'));
 assert.equal(phone.went, null);
 
-// Somebody else has the address of laptop now: no code is sent there.
-net.set(new URL(LAPTOP).origin, () => [200, { seal: '3'.repeat(32), good: true }]);
+// Somebody else has the address of laptop now, and knows what the real one would
+// say at another address: no code is sent there.
+net.set(new URL(LAPTOP).origin, () => [200, { seal: MARK.slice(32), good: true }]);
 await phone.run('seek()');
 await wait(60);
 assert.equal(phone.went, null);
@@ -152,16 +153,16 @@ assert.equal(entered, 1);
 
 // The old address leads there again later. The phone has a cookie by then, so it
 // goes without a code.
-net.set(new URL(LAPTOP).origin, serves('laptop', [], { '/api/here': () => [200, { seal: MARK.slice(32), good: false }] }));
+net.set(new URL(LAPTOP).origin, serves('laptop', [], { '/api/here': () => [200, { seal: SEAL, good: false }] }));
 phone = open(DESK);
 await wait(80);
 assert.equal(phone.went, `${LAPTOP}#away=desk`);
 
 // desk is back, and only leads to laptop. It gives a new pass for the used one.
-const other = { ...pass, code: 'd'.repeat(64), mark: '4'.repeat(64) };
+const other = { ...pass, code: 'd'.repeat(64), mark: '4'.repeat(64), seal: '5'.repeat(64) };
 const moved = { code: 'main.elsewhere', message: 'laptop serves the page', why: 'x', fix: 'y', machine: 'laptop', url: LAPTOP };
 net.set(new URL(DESK).origin, (url) => (url.pathname === '/api/passes' ? [200, [other]] : [409, moved]));
-net.set(new URL(LAPTOP).origin, serves('laptop', [], { '/api/here': () => [200, { seal: '4'.repeat(32), good: true }] }));
+net.set(new URL(LAPTOP).origin, serves('laptop', [], { '/api/here': () => [200, { seal: '5'.repeat(64), good: true }] }));
 phone = open(DESK);
 await wait(20);
 assert.match(phone.notice(), /The page is on laptop now/);

@@ -11,8 +11,7 @@ use crate::common::{
     claude::{NEW, human, led},
     liar::Liar,
     pages::*,
-    phone::Browser,
-    phone::until_known,
+    phone::*,
     raw::Raw,
     *,
 };
@@ -85,12 +84,7 @@ async fn let_in(liar: &mut Liar, there: &Machine, page: &str) -> Browser {
     };
     liar.claim(Event::Phone { phone, name }).await;
     liar.claim(pass).await;
-    let pass = Pass {
-        machine: "alpha".parse().unwrap(),
-        url: format!("http://{page}/"),
-        code: Secret(code),
-        mark: blake3::Hash::from_bytes(hash).to_hex().to_string(),
-    };
+    let pass = pass_to(page, &code);
     until_known(&pass).await;
     Browser::enter(&pass).await.unwrap()
 }

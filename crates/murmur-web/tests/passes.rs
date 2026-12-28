@@ -9,7 +9,7 @@ use std::sync::{Arc, Mutex};
 use common::{Setup, http::*, setup_with};
 use murmur_core::{Label, MachineId, Timestamp};
 use murmur_proto::{PhoneId, Request};
-use murmur_web::{Book, Found, Given, Ticket, hash_of, mark_of, new_code};
+use murmur_web::{Book, Found, Given, Ticket, hash_of, mark_of, new_code, seal_of};
 
 const PIXEL: PhoneId = PhoneId([1; 16]);
 const GIVEN: Given = Given {
@@ -144,8 +144,19 @@ async fn other_pages_learn_where_the_page_is_only_with_a_pass() {
     let found = ask(&format!("?pass={}", &mark[..32])).await;
     assert_eq!(found.status, 200);
     assert_eq!(found.header("access-control-allow-origin"), Some("*"));
-    let expected = format!(r#"{{"seal":"{}","good":true}}"#, &mark[32..]);
+    let expected = format!(
+        r#"{{"seal":"{}","good":true}}"#,
+        seal_of(log.hash, &setup.host)
+    );
     assert_eq!(found.text(), expected);
+    // It is of no use to somebody who has another address and passes this on.
+    let other = seal_of(log.hash, "http://100.64.0.9:47801/");
+    assert_ne!(other, seal_of(log.hash, &setup.host));
+    assert_eq!(other, seal_of(log.hash, "100.64.0.9:47801"));
+    assert_eq!(
+        seal_of(log.hash, "http://Desk:80/"),
+        seal_of(log.hash, "desk")
+    );
     setup.post("/api/enter", "", &pass(&code)).await;
     let spent = ask(&format!("?pass={}", &mark[..32])).await;
     assert!(spent.text().contains(r#""good":false"#));

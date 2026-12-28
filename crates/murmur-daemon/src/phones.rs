@@ -14,7 +14,9 @@ use std::{
 use murmur_core::{Label, MachineId};
 use murmur_engine::{Engine, KnownPass};
 use murmur_proto::{Device, Pass, PhoneId, Reply, Secret};
-use murmur_web::{Book, Found, Given as GivenBy, Ticket, WebError, hash_of, mark_of, new_code};
+use murmur_web::{
+    Book, Found, Given as GivenBy, Ticket, WebError, hash_of, mark_of, new_code, seal_of,
+};
 use tokio::task::block_in_place;
 
 use crate::{
@@ -134,6 +136,7 @@ pub(crate) fn passes(
             };
             passes.push(Pass {
                 machine,
+                seal: seal_of(hash, &url),
                 url,
                 code,
                 mark: mark_of(hash),

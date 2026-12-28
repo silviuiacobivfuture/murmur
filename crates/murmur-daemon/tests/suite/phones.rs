@@ -2,7 +2,11 @@
 
 use std::time::Duration;
 
-use murmur_proto::{Holding, Pass, PhoneId, Reply, Request, Secret, Status};
+use murmur_proto::{Holding, Pass, PhoneId, Reply, Request, Status};
+use tokio::{
+    io::{AsyncReadExt, AsyncWriteExt},
+    net::{TcpListener, TcpStream},
+};
 
 use crate::common::{pages::*, phone::*, *};
 
@@ -80,6 +84,40 @@ async fn a_phone_gets_into_the_stand_in_and_back_without_a_new_code() {
     assert!(Browser::enter_with(&back, &post).await.unwrap().is_none());
     assert_eq!(post.status().await, 200);
     assert_eq!(a.status().await.phones.len(), 1);
+}
+
+/// Somebody has the old address of `beta`, and asks the real one what to say.
+#[tokio::test(flavor = "multi_thread")]
+async fn the_code_goes_to_nobody_who_only_passes_the_question_on() {
+    let [mut a, b] = with_page().await;
+    let first = Browser::pair(&a, PIXEL).await;
+    let pass = first.until_pass_for("beta").await;
+    arrived().await;
+    a.stop().await;
+    let real = page_of(&b).await;
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let old = listener.local_addr().unwrap().to_string();
+    let (to, own) = (real.clone(), old.clone());
+    tokio::spawn(async move {
+        loop {
+            let (mut from, _) = listener.accept().await.unwrap();
+            let mut asked = vec![0; 8192];
+            let length = from.read(&mut asked).await.unwrap();
+            let asked = String::from_utf8_lossy(&asked[..length]).replace(&own, &to);
+            let mut there = TcpStream::connect(&to).await.unwrap();
+            there.write_all(asked.as_bytes()).await.unwrap();
+            tokio::io::copy(&mut there, &mut from).await.unwrap();
+        }
+    });
+    // The pass is from the time when `beta` was there.
+    let before = Pass {
+        seal: murmur_web::seal_of(murmur_web::hash_of(&pass.mark).unwrap(), &old),
+        url: format!("http://{old}/"),
+        ..pass.clone()
+    };
+    assert_eq!(is_serving(&before).await, None);
+    // At its own address it is believed.
+    assert_eq!(is_serving(&pass).await, Some(true));
 }
 
 /// A pass opens one page only, and nothing else that a phone shows does.
@@ -222,12 +260,7 @@ async fn any_machine_can_make_a_code_for_the_one_with_the_page() {
     assert_eq!(host(url.split('#').next().unwrap()), page);
     let code = url.split_once("#pair=").unwrap().1;
     // It is no pass, which would need no confirmation.
-    let pass = Pass {
-        machine: "alpha".parse().unwrap(),
-        url: format!("http://{page}/"),
-        code: Secret(code.into()),
-        mark: blake3::hash(code.as_bytes()).to_hex().to_string(),
-    };
+    let pass = pass_to(&page, code);
     until_known(&pass).await;
     assert_eq!(Browser::enter(&pass).await.unwrap_err(), "web.bad_pass");
     let phone = Browser::redeem(&page, code, PIXEL).await.unwrap();

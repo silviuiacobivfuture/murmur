@@ -359,8 +359,11 @@ whether they serve it, goes to the one that does, and says so. Whoever is writin
 goes only when they want to.
 
 1. `GET /api/here` names the pass by the first half of its hash. The machine
-   answers with the other half. An address may belong to somebody else by now, and
-   they cannot do that, so they never get the code.
+   answers with a seal: a hash of the address that the phone asked for, with the whole
+   hash of the pass as the key. The phone got that seal together with the pass. An
+   address may belong to somebody else by now. They cannot make the seal, and the
+   machine makes it only for an address of its own, so passing the question on to it
+   does not help. They never get the code.
 2. The page opens the address with the code behind `#`, which browsers send to
    nobody. The page there removes it at once and sends it in a `POST` that other
    sites cannot make. It gets a cookie for it.

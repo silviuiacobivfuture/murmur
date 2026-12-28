@@ -207,6 +207,7 @@ pub fn passes() -> murmur_proto::Reply {
         url: "http://100.64.0.2:47801/".into(),
         code: murmur_proto::Secret("c".repeat(64)),
         mark: "d".repeat(64),
+        seal: "e".repeat(64),
     };
     murmur_proto::Reply::Passes { passes: vec![pass] }
 }
