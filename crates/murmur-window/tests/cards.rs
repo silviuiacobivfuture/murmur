@@ -156,8 +156,18 @@ fn a_permission_shows_everything_or_warns_before_the_button() {
     stage.key(Key::Enter);
     // It is unlocked first and asked again then, which can take a moment.
     stage.wait_for("Allowed it for Frontend: settings page");
-    let allowed = DialogReply::Allow(true);
-    assert!(matches!(last(&stage), Some(Request::AnswerDialog { reply, .. }) if reply == allowed));
+    // The window reads again once it is unlocked, so this may not be the last.
+    let seen = stage.seen();
+    let answers = seen.iter().filter_map(|request| match request {
+        Request::AnswerDialog { reply, .. } => Some(reply),
+        _ => None,
+    });
+    let answers: Vec<_> = answers.collect();
+    let allowed = |reply: &&DialogReply| **reply == DialogReply::Allow(true);
+    assert!(
+        !answers.is_empty() && answers.iter().all(allowed),
+        "{seen:?}"
+    );
 }
 
 #[test]
