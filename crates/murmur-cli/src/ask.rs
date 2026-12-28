@@ -191,6 +191,10 @@ fn input(error: io::Error) -> CliError {
     CliError::Input(error.to_string())
 }
 
+fn terminal_error(error: io::Error) -> CliError {
+    CliError::Terminal(error.to_string())
+}
+
 impl Env {
     pub fn can_ask(&self) -> bool {
         self.ask.is_some() && !self.json
@@ -206,7 +210,7 @@ impl Env {
         match &mut self.ask {
             Some(ask) if !self.json => ask
                 .line(prompt)
-                .map_err(input)?
+                .map_err(terminal_error)?
                 .ok_or(CliError::Interrupted),
             _ => Err(CliError::NeedsInput { what, flag }),
         }
@@ -245,7 +249,7 @@ impl Env {
         match &mut self.ask {
             Some(ask) if !self.json => ask
                 .secret(prompt)
-                .map_err(input)?
+                .map_err(terminal_error)?
                 .ok_or(CliError::Interrupted),
             _ => Err(CliError::NeedsInput {
                 what: "the session password",
@@ -263,7 +267,7 @@ impl Env {
         if self.json || self.inside_claude {
             return Ok(None);
         }
-        let pin = terminal.secret(prompt).map_err(input)?;
+        let pin = terminal.secret(prompt).map_err(terminal_error)?;
         pin.map(|pin| Some(Secret(pin)))
             .ok_or(CliError::Interrupted)
     }

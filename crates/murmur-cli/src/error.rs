@@ -47,6 +47,8 @@ pub enum CliError {
         detail: String,
     },
     Input(String),
+    /// The terminal cannot be used to ask.
+    Terminal(String),
     UnknownItem {
         id: String,
         list: &'static str,
@@ -177,6 +179,7 @@ impl fmt::Display for CliError {
             Self::UnnamedAgent => f.write_str("the sending agent is not named"),
             Self::File { path, .. } => write!(f, "{} cannot be used", path.display()),
             Self::Input(_) => f.write_str("the input could not be read"),
+            Self::Terminal(_) => f.write_str("murmur cannot read what you type here"),
             Self::UnknownItem { id, .. } => write!(f, "there is no item {id:?}"),
             Self::AmbiguousItem(id) => write!(f, "{id:?} matches more than one item"),
             Self::NoFiles(id) => write!(f, "{id} has no files to save"),
@@ -236,6 +239,7 @@ impl Diagnostic for CliError {
             Self::UnnamedAgent => "agent.unnamed",
             Self::File { .. } => "file.unusable",
             Self::Input(_) => "cli.input",
+            Self::Terminal(_) => "cli.terminal",
             Self::UnknownItem { .. } => "item.unknown",
             Self::AmbiguousItem(_) => "item.ambiguous",
             Self::NoFiles(_) => "item.no_files",
@@ -270,6 +274,7 @@ impl Diagnostic for CliError {
             Self::Reported(error) | Self::Meant { error, .. } => return error.why(),
             Self::File { detail, .. }
             | Self::Input(detail)
+            | Self::Terminal(detail)
             | Self::ServiceUnsupported(detail)
             | Self::ServiceFailed(detail)
             | Self::SettingFailed(detail)
@@ -343,6 +348,9 @@ impl Diagnostic for CliError {
             Self::UnnamedAgent => "add --as <name> with this agent's murmur name",
             Self::File { .. } => "check the path and its permissions",
             Self::Input(_) => "send data that is not plain text with --file",
+            Self::Terminal(_) => {
+                "open a new terminal window and type the command there; for setup: murmur setup"
+            }
             Self::AmbiguousItem(_) => "use the full ID, which --json prints",
             Self::UnknownCode(_) => "run `murmur explain` to list all codes",
             Self::UnknownTopic(_) => "run `murmur docs` to list the pages",
