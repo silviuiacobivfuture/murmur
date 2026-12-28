@@ -117,6 +117,7 @@ async fn main() {
                 status.session = None;
                 status.machines.clear();
             }
+            inbox if common::inbox::play(inbox, &mut world.lock().unwrap()) => {}
             other => eprintln!("unknown command {other}"),
         }
         setup.daemon.tell(activity);

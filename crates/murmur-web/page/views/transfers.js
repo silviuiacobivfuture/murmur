@@ -10,6 +10,7 @@ function transfersView() {
     heading(title), card(null, list.map((transfer, index) => transferLine(transfer, index))));
   return [
     header('Transfers', active.length ? `${active.length} in progress` : 'Nothing is moving now'),
+    parts('Clipboard'),
     state.transfers.length
       ? column('transfers', WIDEST, group('In progress', active), group('Finished', over))
       : empty('ARROWS_DOWN_UP', 'No transfers yet',

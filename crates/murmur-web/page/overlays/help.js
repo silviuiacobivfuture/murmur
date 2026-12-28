@@ -3,7 +3,7 @@
 
 const SHORTCUTS = [
   ['On this page', [
-    [`${COMMAND}+1 to ${COMMAND}+7`, 'Open a view'],
+    [`${COMMAND}+1 to ${COMMAND}+${TABS.length}`, 'Open a view'],
     ['Alt+Page Down', 'Next view, with Page Up the previous one'],
     [`${COMMAND}+K`, 'Go to a view, agent or team'],
     ['Alt+N', 'New message'],
@@ -17,7 +17,7 @@ const SHORTCUTS = [
     ['F1 or ?', 'This list'],
     ['Escape', 'Close a dialog'],
   ]],
-  ['Conversations', [
+  ['Messages', [
     ['Alt+Up, Alt+Down', 'Previous or next conversation'],
     ['Enter', 'Send'],
     ['Shift+Enter', 'New line'],
@@ -27,8 +27,8 @@ const SHORTCUTS = [
     ['Up, Down', 'Choose an item'],
     [`${COMMAND}+C`, 'Copy it'],
   ]],
-  ['Approvals', [
-    ['A', 'Allow the marked message'],
+  ['Home', [
+    ['A', 'Allow the first message that waits'],
     ['D', 'Deny it'],
   ]],
 ];

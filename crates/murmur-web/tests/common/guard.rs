@@ -39,6 +39,7 @@ pub fn guard(request: &Request, world: &mut World, is_first: bool, unlocked: &mu
         | Request::History { .. }
         | Request::Storage
         | Request::Nets
+        | Request::MarkRead { .. }
         | Request::SaveFile { .. } => answer(request, world),
         // The daemon asks for the session password instead.
         Request::ChangeNets { password, .. } if password.0 != nets::PASSWORD => {

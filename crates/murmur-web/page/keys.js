@@ -28,16 +28,16 @@ function pageKey(event) {
   if (event.key === 'F1' || (event.key === '?' && !isTyping())) openOverlay({ kind: 'help' });
   else if (event.key === 'Escape') return leaveField();
   else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') return arrow(event);
-  else if (state.view === 'Approvals' && !isTyping() && !event.shiftKey) return approvalKey(event.key);
+  else if (state.view === 'Home' && !isTyping() && !event.shiftKey) return approvalKey(event.key);
   else return false;
   return true;
 }
 
 function commandKey(event) {
-  const view = VIEWS[Number(event.key) - 1];
-  if (/^[1-7]$/.test(event.key) && view) {
+  const view = TABS[Number(event.key) - 1];
+  if (/^[1-9]$/.test(event.key) && view) {
     openView(view[0]);
-    if (view[0] === 'Conversations') wantFocus('composer');
+    if (view[0] === 'Messages') wantFocus('composer');
     return true;
   }
   switch (event.key.toLowerCase()) {
@@ -53,14 +53,14 @@ function commandKey(event) {
       toggleLock();
       return true;
     case 'f': {
-      const search = document.getElementById({ Conversations: 'conversation-filter', Clipboard: 'clip-search' }[state.view]);
+      const search = document.getElementById({ Messages: 'conversation-filter', Clipboard: 'clip-search' }[state.view]);
       if (!search) return false;
       search.focus();
       search.select();
       return true;
     }
     case 'o':
-      if (state.view !== 'Conversations' || !talk.selected) return false;
+      if (state.view !== 'Messages' || !talk.selected) return false;
       attachTo(talk.selected);
       return true;
     case 'c':
@@ -74,10 +74,10 @@ function altKey(event) {
   // On a Mac, Alt with a letter types another character.
   if (event.code === 'KeyN') openOverlay(finder('write'));
   else if (event.key === 'PageDown' || event.key === 'PageUp') {
-    const place = VIEWS.findIndex(([view]) => view === state.view);
+    const place = VIEWS.findIndex(([view]) => view === (state.view === 'Work' ? 'Agents' : state.view));
     const by = event.key === 'PageDown' ? 1 : -1;
     openView(VIEWS[(place + by + VIEWS.length) % VIEWS.length][0]);
-  } else if (state.view === 'Conversations' && /^Arrow(Up|Down)$/.test(event.key)) {
+  } else if (state.view === 'Messages' && /^Arrow(Up|Down)$/.test(event.key)) {
     stepConversation(event.key === 'ArrowDown' ? 1 : -1);
   } else return false;
   return true;
@@ -100,8 +100,10 @@ function arrow(event) {
   }
   if (isTyping() || active.getAttribute('role') === 'radio') return false;
   if (active === document.body || active.id === 'main') {
-    const place = VIEWS.findIndex(([view]) => view === state.view);
-    document.getElementById(`view-${place}`).focus();
+    const tab = document.getElementById(`view-${TABS.findIndex(([view]) => view === tabOf(state.view))}`);
+    // A phone hides the navigation beside an open conversation.
+    if (!tab) return false;
+    tab.focus();
     return true;
   }
   const area = active.closest('#side, .scroll');

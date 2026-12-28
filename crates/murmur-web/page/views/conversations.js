@@ -4,13 +4,18 @@
 const SPLIT = 620;
 const CONVERSATION_HEIGHT = 58;
 
+// Of all sessions, since Home shows what waits in each of them.
+const notes = new Map();
+
 const newTalk = () => ({
   selected: null,
+  // Whether the conversation was opened from another view, to go back there.
+  direct: false,
   filter: '',
   // By recipient: { text, files, reply, sending, askEach }.
   drafts: new Map(),
   // By message or question: what the Human adds to the answer.
-  notes: new Map(),
+  notes,
   // Messages that are shown in full.
   expanded: new Set(),
   // How many of the latest messages can be scrolled to.
@@ -30,7 +35,8 @@ function selectConversation(who) {
 }
 
 function openConversation(who) {
-  openView('Conversations');
+  talk.direct = state.view !== 'Messages';
+  openView('Messages');
   state.overlay = null;
   selectConversation(who);
   // The keyboard of a phone would cover what one wants to read.
@@ -91,7 +97,8 @@ function conversationList() {
   const missing = whatIsMissing(talk.filter, all);
   return [
     // Beside the messages there is no room for the word.
-    header('Conversations', '', newMessage(isSplit())),
+    header('Messages', '', newMessage(isSplit())),
+    parts('Messages'),
     field('conversation-filter', 'Find by name', talk.filter, (value) => { talk.filter = value; }, { icon: 'MAGNIFYING_GLASS' }),
     missing && explainMissing(missing),
     all.length > 0 && longList('conversations', CONVERSATION_HEIGHT, all, conversationRow),
@@ -136,10 +143,7 @@ function conversation(who, alone) {
   const title = titleOf(who);
   return h('div', { key: `with ${who}`, class: 'fills' },
     h('header', { class: 'line head' },
-      alone && iconButton('ARROW_LEFT', 'All conversations', () => {
-        talk.selected = null;
-        draw();
-      }),
+      alone && iconButton('ARROW_LEFT', 'Back', goBack),
       grow(h('h1', { class: 'cut title', 'data-tip': title }, title), title !== who && !alone && word(who, 'small soft')),
       conversationAbout(who)),
     whereIs(who, alone),

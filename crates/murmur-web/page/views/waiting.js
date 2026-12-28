@@ -1,11 +1,11 @@
 // The question whether a message may be delivered. It is on every page, since
 // agents stand still until it is answered.
 
-function decide(item, allow) {
+function decide(item, allow, session = here.id) {
   const message = messageOf(item);
   act({
-    kind: 'decide', path: 'decide', body: { message: item.id, allow, note: (talk.notes.get(idOf(item.id)) || '').trim() },
-    change: { change: 'decide', message: idOf(item.id), machine: hex(message.machine), allow, from: writerOf(item) },
+    kind: 'decide', path: 'decide', session, body: { message: item.id, allow, note: (talk.notes.get(idOf(item.id)) || '').trim() },
+    change: { change: 'decide', message: idOf(item.id), machine: hex(message.machine), allow, from: writerOf(item, session) },
   });
 }
 
@@ -18,21 +18,22 @@ const reasonLine = (name, said) => (clean(said).trim()
 
 function isAnswering(item) {
   const key = idOf(item.id);
-  return Boolean(waitingAnswer(key))
+  return Boolean(givenAnswer(key))
     || isPending((action) => action.kind === 'decide' && action.change.message === key);
 }
 
-function writerOf(item) {
+function writerOf(item, session) {
   const author = authorOf(item, messageOf(item));
   const human = otherAuthor(item);
-  return author ? `${titleOf(author)}${ofHuman(human)}` : human || `the Human on ${item.machine}`;
+  return author ? `${titleOf(author, session)}${ofHuman(human)}` : human || `the Human on ${item.machine}`;
 }
 
 const asks = (title) => h('div', { class: 'line top' }, icon('BELL_RINGING', 18, 'warn'), h('h2', { class: 'strong' }, title));
 
-// The oldest open question, above every page but the one that lists them all.
+// The oldest open question in the session that is shown, above every page but the
+// one that lists them all. A phone has only a line for it, see `waitingLine`.
 function waitingBar() {
-  if (state.view === 'Approvals') return null;
+  if (state.view === 'Home') return null;
   const [item, ...more] = openApprovals().filter((other) => !isAnswering(other));
   if (!item) return questionBar();
   const message = messageOf(item);
@@ -45,7 +46,7 @@ function waitingBar() {
     reasonLines(item),
     h('div', { class: 'line' }, answerButtons((allow) => decide(item, allow)),
       grow(faint('Not delivered until you answer')),
-      button(more.length ? `${more.length} more` : 'Details', () => openView('Approvals'), { look: 'bare' })));
+      button(more.length ? `${more.length} more` : 'Details', () => openView('Home'), { look: 'bare' })));
 }
 
 // The oldest question of an agent, once no message waits.
@@ -56,7 +57,7 @@ function questionBar() {
   return h('section', { key: `asked ${idOf(item.id)}`, class: 'notice warn', 'aria-label': 'Question' },
     asks(`${from}@${item.machine} asks you`),
     note(oneLine(text, 300)),
-    line(button(more.length ? `Answer, ${more.length} more` : 'Answer', () => openView('Approvals'), { look: 'primary' })));
+    line(button(more.length ? `Answer, ${more.length} more` : 'Answer', () => openView('Home'), { look: 'primary' })));
 }
 
 const answerButtons = (answer, reason = blocked()) => [

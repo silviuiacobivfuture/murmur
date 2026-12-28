@@ -12,7 +12,7 @@ function overviewView() {
   const working = agents.filter(({ machine, agent }) => machine.online && agent.status === 'working').length;
   const about = `${plural(agents.length, 'agent', 'agents')} on ${plural(machines().length, 'machine', 'machines')}, ${working} working`;
   return [
-    header('Overview', about, newMessage()),
+    header('Agents', about, newMessage()),
     column('overview', null, pasteCard(), machineColumns(), machines().length === 1 && note(ALONE)),
   ];
 }
@@ -73,10 +73,10 @@ function agentRow(machine, agent) {
     activity,
     ...running.map((one) => `Subagent: ${oneLine(one.kind, 40)} for ${span(one.since)}`),
     ...placeOf(to, agent),
-    'Press Enter or click to write to it',
+    'Press Enter or click to open it',
   ].filter(Boolean).join('\n');
   return row({ key: to, height: running.length ? 90 : 72, bleed: true, name: `${title}, ${to}${whose}, ${mark.word}${isOrchestrator(to) ? ', orchestrator' : ''}`, tip, drop: to },
-    () => openConversation(to),
+    () => openAgent(to),
     icon(mark.icon, 18, mark.tone, mark.word),
     h('span', { class: 'lines grow' },
       word(title, 'medium'), faint(`${to}${whose}`),

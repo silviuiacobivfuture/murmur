@@ -3,14 +3,19 @@
 // Below this width the navigation shows only icons.
 const NARROW = 820;
 const isNarrow = () => innerWidth < NARROW;
+// Below this one it is at the bottom, with names. The style has the same limit.
+const PHONE = 600;
+const isPhone = () => innerWidth < PHONE;
 // The width that a view has.
-const viewWidth = () => innerWidth - (isNarrow() ? 56 : 196) - (innerWidth > 600 ? 26 : 18);
+const viewWidth = () => innerWidth - (isPhone() ? 18 : (isNarrow() ? 56 : 196) + 26);
 
-function openView(view) {
+function openView(name) {
+  const view = viewCalled(name);
   if (state.view !== view) trail.push(state.view);
   trail.splice(0, trail.length - 20);
   state.view = view;
   state.menu = null;
+  here.left = null;
   if (view === 'Settings') {
     loadStorage();
     loadNets();
@@ -18,17 +23,82 @@ function openView(view) {
   draw();
 }
 
-function waitingIn(view) {
-  if (view === 'Approvals') return state.status ? state.status.approvals.length + state.status.questions.length : 0;
-  if (view === 'Transfers') return state.transfers.filter((transfer) => !isOver(transfer)).length;
-  return 0;
+// A tap in the navigation. Where only one conversation fits, this leads to the
+// list of them; Home has the last ones.
+function openTab(view) {
+  if (view === 'Messages' && !isSplit()) talk.selected = null;
+  openView(view);
 }
+
+// Opens an agent: its work, or the messages with it if there is no such view or
+// it has left.
+function openAgent(who) {
+  if (!state.status) {
+    openView('Agents');
+    here.opening = who;
+    return;
+  }
+  state.overlay = null;
+  if (typeof openWork === 'function' && agentAt(who)) openWork(who);
+  else openConversation(who);
+}
+
+// Opens the agent that had to wait for the status.
+function openWaited() {
+  const who = here.opening;
+  if (!who) return;
+  here.opening = null;
+  // Going back skips the view that was shown meanwhile.
+  state.view = trail.pop() || 'Agents';
+  openAgent(who);
+}
+
+// Why a place in this session cannot be opened now.
+const whyNotGo = (session) => (session === here.id ? null : mustStay());
+
+// Opens a place in any session: a view, or with `who` an agent or team.
+function goTo({ session, view, who }) {
+  if (whyNotGo(session)) return;
+  switchSession(session);
+  if (!who) openView(view);
+  else if (view === 'Work') openAgent(who);
+  else openConversation(who);
+}
+
+// Whether one conversation or agent fills the view, so that it needs a way back.
+const isAlone = () => state.view === 'Work' || (state.view === 'Messages' && !isSplit() && Boolean(talk.selected));
+
+function goBack() {
+  if (state.view === 'Messages' && isAlone()) {
+    talk.selected = null;
+    // It goes back to the list only if it was chosen there.
+    if (talk.direct && trail.length) state.view = trail.pop();
+  } else state.view = trail.pop() || tabOf(state.view);
+  draw();
+}
+
+function waitingIn(name) {
+  const view = viewCalled(name);
+  if (view === 'Home') return blocking().length;
+  return view === 'Clipboard' ? state.transfers.filter((transfer) => !isOver(transfer)).length : 0;
+}
+
+// How much a view has for the Human, what that is, and its colour.
+function countOf(view) {
+  const waiting = waitingIn(view);
+  if (view !== 'Home') return [waiting, 'moving', 'news'];
+  return waiting ? [waiting, 'waiting', 'urgent'] : [newAnswers().length, 'new', 'news'];
+}
+
+// Chooses between the views that share a place in the navigation.
+const parts = (tab) => segmented(tab, VIEWS.filter(([view]) => tabOf(view) === tab).map(([view, glyph]) => [view, glyph, view]), state.view, openView);
 
 function navigation() {
   const narrow = isNarrow();
+  if (isPhone()) return h('div', { class: 'views' }, TABS.map(([view, glyph], index) => navigationRow(view, glyph, index)));
   return [
     narrow ? smallSessions() : sessionTitle(),
-    h('div', { class: 'views' }, VIEWS.map(([view, glyph], index) => navigationRow(view, glyph, index, narrow))),
+    h('div', { class: 'views' }, TABS.map(([view, glyph], index) => navigationRow(view, glyph, index))),
     h('div', { class: 'grow' }),
     h('div', { class: 'tools' }, narrow
       ? [
@@ -42,19 +112,30 @@ function navigation() {
   ];
 }
 
-function navigationRow(view, glyph, index, narrow) {
-  const count = waitingIn(view);
-  const label = count ? `${view}, ${count} waiting` : view;
-  const selected = state.view === view;
-  const urgent = view === 'Approvals';
+function navigationRow(view, glyph, index) {
+  const isSmall = isNarrow();
+  const [count, what, tone] = countOf(view);
+  const label = count ? `${view}, ${count} ${what}` : view;
+  const selected = tabOf(state.view) === view;
   return row({
     key: view, id: `view-${index}`, height: null, selected, name: label,
     tip: `${label} (${COMMAND}+${index + 1})`,
-  }, () => openView(view),
-  icon(glyph, 18, selected ? 'accent' : 'plain'),
-  !narrow && word(view, `medium ${selected ? '' : 'soft'}`),
-  !narrow && h('span', { class: 'grow' }),
-  count > 0 && h('span', { class: `count ${narrow || urgent ? 'urgent' : ''}` }, narrow ? Math.min(count, 99) : count));
+  }, () => openTab(view),
+  icon(glyph, isPhone() ? 20 : 18, selected ? 'accent' : 'plain'),
+  (!isSmall || isPhone()) && word(view, `medium ${selected ? '' : 'soft'}`),
+  !isSmall && h('span', { class: 'grow' }),
+  count > 0 && h('span', { class: `count ${tone}` }, isSmall ? Math.min(count, 99) : count));
+}
+
+// What the navigation holds elsewhere, at the top of a phone.
+function topLine() {
+  const name = (state.status && state.status.session) || 'murmur';
+  const mark = markOf(shownIn(state.status));
+  return h('div', { key: 'top', class: 'line top-line' },
+    sessions().length < 2 ? word(name, 'medium grow') : grow(sessionButton(name)),
+    mark && word(mark, 'small medium guest whose-mark'),
+    state.status && state.status.pin_set && lockButton(true),
+    iconButton('MAGNIFYING_GLASS', 'Go to', () => openOverlay(finder('go'))));
 }
 
 function connection() {
@@ -100,8 +181,13 @@ function problemBox(title, failure, extra, action) {
       h('div', null, h('dt', null, name), h('dd', null, detail)))));
 }
 
-// One quiet line with the last result and anything still going on.
+// One quiet line with the last result and anything still going on. A phone shows
+// only a result, and only for a moment.
 function statusLine() {
+  if (isPhone()) {
+    const { done } = notices;
+    return done && now() - done.at < SHOWN_DONE && [icon('CHECK', 16, 'good'), h('p', { class: 'medium' }, done.text)];
+  }
   const moving = state.transfers.find((transfer) => !isOver(transfer));
   const uploading = uploadingNow();
   const percent = (share) => `${Math.floor(share * 100)}%`;
@@ -122,15 +208,15 @@ function lastResult() {
 }
 
 // Whether changes to who has access need the PIN, for sessions that have one.
-function lockButton() {
+function lockButton(bareIcon = false) {
   if (!state.status || !state.status.pin_set) return null;
   return isLocked()
     ? button('Locked', toggleLock, {
-      icon: 'LOCK', look: 'bare', small: true,
+      icon: 'LOCK', look: 'bare', small: true, bareIcon,
       tip: `${isHome() ? 'Changing who has access needs the PIN' : 'What you do in this session needs its PIN'}. Click to unlock (${COMMAND}+L)`,
     })
     : button('Unlocked', toggleLock, {
-      icon: 'LOCK_OPEN', look: 'bare', small: true,
+      icon: 'LOCK_OPEN', look: 'bare', small: true, bareIcon,
       tip: `Locks 10 minutes after the last use. Click to lock (${COMMAND}+L)`,
     });
 }

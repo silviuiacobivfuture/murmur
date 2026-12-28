@@ -1,8 +1,9 @@
 // Asks for the PIN, and sets, changes or removes it. The PIN is held
 // only while this is open.
 
-const pinPrompt = (purpose, held = []) => ({
-  kind: 'pin', purpose, held, under: null, then: null, current: '', fresh: '', repeated: '', failure: null, waiting: false,
+// `session` is set if it is for one that is not shown.
+const pinPrompt = (purpose, held = [], session = undefined) => ({
+  kind: 'pin', purpose, held, session, under: null, then: null, current: '', fresh: '', repeated: '', failure: null, waiting: false,
 });
 
 // Opens a dialog for something that needs the PIN, after asking for it.
@@ -13,15 +14,22 @@ function openWithPin(dialog) {
 
 // Keeps an action until the PIN is given, and asks for it.
 function holdForPin(action) {
-  const { overlay } = state;
-  if (overlay && overlay.kind === 'pin' && overlay.purpose === 'unlock') {
-    overlay.held.push(action);
+  const asked = pinFor(action.session);
+  if (asked && asked.purpose === 'unlock') {
+    asked.held.push(action);
     draw();
     return;
   }
-  const prompt = pinPrompt('unlock', [action]);
-  prompt.under = overlay;
+  const prompt = pinPrompt('unlock', [action], action.session);
+  prompt.under = state.overlay;
   openOverlay(prompt);
+}
+
+// The open question for the PIN of a session. That of another one may be above it.
+function pinFor(session = here.id) {
+  let { overlay } = state;
+  while (overlay && !(overlay.kind === 'pin' && (overlay.session || here.id) === session)) overlay = overlay.under;
+  return overlay || null;
 }
 
 function refusePin(overlay, failure) {
@@ -30,10 +38,15 @@ function refusePin(overlay, failure) {
 }
 
 // Carries out what was waiting, once.
-function acceptPin() {
-  const { overlay } = state;
-  if (!overlay || overlay.kind !== 'pin') return;
-  state.overlay = overlay.under;
+function acceptPin(session) {
+  const overlay = pinFor(session);
+  if (!overlay) return;
+  let above = state.overlay;
+  if (above === overlay) state.overlay = overlay.under;
+  else {
+    while (above.under !== overlay) above = above.under;
+    above.under = overlay.under;
+  }
   if (overlay.then) openOverlay(overlay.then);
   for (const action of overlay.held) act(action, true);
 }
@@ -61,7 +74,9 @@ const PIN_TEXTS = {
 
 function pinView(overlay) {
   const { purpose, failure } = overlay;
-  const [title, about, label] = PIN_TEXTS[overlay.held.length ? 'held' : purpose];
+  const [name, about, label] = PIN_TEXTS[overlay.held.length ? 'held' : purpose];
+  // Each session has its own PIN, so it has to be clear which one is meant.
+  const title = isAway(overlay) ? `Enter the PIN of ${sessionCalled(overlay.session)}` : name;
   const asksCurrent = purpose !== 'set';
   const asksNew = purpose === 'set' || purpose === 'change';
   const differ = asksNew && overlay.fresh !== overlay.repeated;
@@ -90,7 +105,7 @@ function submitPin(overlay) {
   const { purpose, current, fresh } = overlay;
   Object.assign(overlay, { current: '', fresh: '', repeated: '', failure: null, waiting: true });
   act(purpose === 'unlock'
-    ? { kind: 'unlock', path: 'unlock', body: { pin: current } }
+    ? { kind: 'unlock', path: 'unlock', body: { pin: current }, session: overlay.session }
     : {
       kind: 'pin', pin: purpose, path: 'pin',
       body: { current: purpose === 'set' ? null : current, new: purpose === 'remove' ? null : fresh },

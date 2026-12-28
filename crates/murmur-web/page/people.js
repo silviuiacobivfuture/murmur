@@ -27,6 +27,7 @@ const humanBadge = (machine) => machine.is_foreign && badge('USER', otherOf(mach
 
 const sessions = () => (state.status && state.status.sessions) || [];
 const shownIn = (status) => ((status && status.sessions) || []).find((session) => session.is_shown);
+const sessionCalled = (id) => (sessions().find((session) => session.id === id) || { name: 'another session' }).name;
 // Whose a session is, if it is not this Human's.
 const ownerOf = (session) => (session.is_own ? null : session.owner || UNNAMED);
 // Marks a session of another Human wherever it is named.

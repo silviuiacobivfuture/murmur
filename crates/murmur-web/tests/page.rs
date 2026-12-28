@@ -3,11 +3,10 @@
 
 use std::process::Command;
 
-#[test]
-fn the_page_never_offers_somebody_who_cannot_be_reached() {
+fn run(script: &str) {
     let folder = env!("CARGO_MANIFEST_DIR");
     let run = Command::new("node")
-        .arg("tests/page.mjs")
+        .arg(script)
         .current_dir(folder)
         .output();
     let output = match run {
@@ -21,4 +20,14 @@ fn the_page_never_offers_somebody_who_cannot_be_reached() {
     };
     let said = String::from_utf8_lossy(&output.stderr);
     assert!(output.status.success(), "{said}");
+}
+
+#[test]
+fn the_page_never_offers_somebody_who_cannot_be_reached() {
+    run("tests/page.mjs");
+}
+
+#[test]
+fn what_waits_in_another_session_is_answered_from_home() {
+    run("tests/home.mjs");
 }

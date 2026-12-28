@@ -5,6 +5,7 @@
 pub mod data;
 mod guard;
 pub mod http;
+pub mod inbox;
 pub mod nets;
 pub mod people;
 pub mod steering;
@@ -113,6 +114,7 @@ async fn client(
                     unlocked = false;
                     reply
                 }
+                None if request == Request::Inbox => inbox::list(&world),
                 None => {
                     let is_first = place.is_none();
                     guard::guard(&request, world.at(&place), is_first, &mut unlocked)
@@ -302,12 +304,6 @@ fn answer(request: &Request, world: &mut World) -> Reply {
         | Request::CancelInvitation { .. }
         | Request::NameHuman { .. }
         | Request::RemoveHuman { .. } => return people::answer(request, status),
-        Request::Inbox => {
-            return Reply::Inbox {
-                items: Vec::new(),
-                more: false,
-            };
-        }
         Request::Work(_) => return Reply::Work(WorkPage::default()),
         Request::Block(_) => return Reply::Block(BlockText::default()),
         Request::AskRole { .. }

@@ -3,12 +3,15 @@
 // An action has a kind, what its texts need, and the request: a path and a body.
 
 const MAX_PROBLEMS = 20;
+const SHOWN_DONE = 4000;
 
 // The last result, and every error until it is dismissed.
 const notices = { done: null, problems: [] };
 
 function addDone(text) {
   notices.done = { text, at: now() };
+  // A phone shows it only for a moment.
+  setTimeout(draw, SHOWN_DONE + 50);
   say(text);
 }
 

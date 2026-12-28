@@ -11,14 +11,18 @@ function draw() {
 }
 
 function render() {
+  state.view = viewCalled(state.view);
   const inside = state.phase !== 'unpaired' && !welcome.code;
-  const waiting = inside ? waitingIn('Approvals') : 0;
+  const waiting = inside ? waitingIn('Home') : 0;
+  const phone = isPhone();
+  // An open conversation needs the whole height of a phone, and has a way back.
+  const alone = phone && isAlone();
   document.title = waiting ? `(${waiting}) murmur` : 'murmur';
-  document.body.className = inside ? '' : 'outside';
+  document.body.className = inside ? (alone ? 'alone' : '') : 'outside';
   const before = noteScroll();
   show(document.getElementById('side'), inside && navigation());
   show(document.getElementById('main'), inside
-    ? [isNarrow() && sessionLine(), problems(), waitingBar(), h('div', { key: state.view, class: 'view' }, currentView())]
+    ? [phone ? !alone && topLine() : isNarrow() && sessionLine(), problems(), phone ? waitingLine() : waitingBar(), h('div', { key: state.view, class: 'view' }, currentView())]
     : welcomeView());
   show(document.getElementById('status'), inside && statusLine());
   fitComposer();
@@ -30,7 +34,10 @@ function render() {
   giveFocus();
   if (tip.over && !tip.over.isConnected) hideTip();
   guardBack();
-  if (inside) rememberPlace();
+  if (inside) {
+    rememberPlace();
+    noteRead();
+  }
 }
 
 function currentView() {
@@ -46,12 +53,13 @@ function currentView() {
       acceptButton());
   }
   return {
-    Overview: overviewView,
-    Conversations: conversationsView,
+    Home: homeView,
+    Agents: overviewView,
+    Work: () => workView(),
+    Messages: conversationsView,
+    Teams: teamsView,
     Clipboard: clipboardView,
     Transfers: transfersView,
-    Teams: teamsView,
-    Approvals: approvalsView,
     Settings: settingsView,
   }[state.view]();
 }
@@ -60,7 +68,6 @@ function currentView() {
 // has one extra entry for it, as long as there is something to go back from.
 const trail = [];
 let guarded = Boolean(history.state && history.state.guard);
-const isAlone = () => state.view === 'Conversations' && !isSplit() && talk.selected;
 const canGoBack = () => state.phase === 'ready' && Boolean(state.overlay || state.menu || isAlone() || trail.length);
 
 function guardBack() {
@@ -80,9 +87,7 @@ window.addEventListener('popstate', (event) => {
   }
   if (state.overlay) closeOverlay();
   else if (state.menu) closeMenu();
-  else if (isAlone()) talk.selected = null;
-  else state.view = trail.pop();
-  draw();
+  else goBack();
 });
 
 window.addEventListener('hashchange', () => {

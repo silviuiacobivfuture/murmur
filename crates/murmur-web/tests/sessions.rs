@@ -7,6 +7,7 @@ mod common;
 use common::{
     Setup,
     http::{Answer, read_until},
+    inbox,
     nets::PASSWORD,
     people::{self, HOME, OFFICE, invitation},
     setup,
@@ -254,4 +255,54 @@ async fn accepting_an_invitation_shows_the_new_session() {
         setup.ask(&cookie, &format!("{HOME}/accept"), body).await.0,
         200
     );
+}
+
+#[tokio::test]
+async fn home_lists_all_sessions_and_answers_go_where_they_belong() {
+    let (setup, cookie) = shared().await;
+    setup.pins(None, Some("2222"));
+    {
+        let mut world = setup.daemon.world.lock().unwrap();
+        assert!(inbox::play("answers", &mut world));
+    }
+    // It is the same list, whichever session is asked for.
+    let list = parsed(&setup.get("/api/inbox", &cookie).await);
+    let same = parsed(&setup.get(&format!("/api/{OFFICE}/inbox"), &cookie).await);
+    assert_eq!(list, same);
+    let of = |list: &Value, session: &str, kind: &str| -> Vec<Value> {
+        let items = list["items"].as_array().unwrap().iter();
+        let found = items.filter(|one| one["session"] == session && one["what"]["kind"] == kind);
+        found.map(|one| one["what"]["item"]["id"].clone()).collect()
+    };
+    assert_eq!(of(&list, HOME, "approval").len(), 2);
+    let waiting = of(&list, OFFICE, "approval");
+    assert_eq!(waiting.len(), 1);
+
+    // The page shows home, whose pass is no use in the other session.
+    let decide = json!({"message": waiting[0], "allow": false});
+    let path = format!("{OFFICE}/decide");
+    let (status, text) = setup.ask(&cookie, &path, decide.clone()).await;
+    assert!(status == 409 && text.contains("control.locked"), "{text}");
+    let unlock = format!("{OFFICE}/unlock");
+    let (_, text) = setup.ask(&cookie, &unlock, json!({"pin": "1111"})).await;
+    assert!(text.contains("control.wrong_pin"), "{text}");
+    assert!(setup.asked_in_office().is_empty());
+    let (status, _) = setup.ask(&cookie, &unlock, json!({"pin": "2222"})).await;
+    assert_eq!(status, 204);
+    assert_eq!(setup.ask(&cookie, &path, decide).await.0, 204);
+    assert!(matches!(
+        setup.asked_in_office()[..],
+        [Request::Decide { allow: false, .. }]
+    ));
+    assert!(setup.daemon.asked().is_empty());
+
+    // What was read is not new any more.
+    let read = json!({"answers": of(&list, HOME, "answer")});
+    assert_eq!(
+        setup.ask(&cookie, &format!("{HOME}/read"), read).await.0,
+        204
+    );
+    let list = parsed(&setup.get("/api/inbox", &cookie).await);
+    assert!(of(&list, HOME, "answer").is_empty());
+    assert_eq!(of(&list, OFFICE, "answer").len(), 1);
 }

@@ -6,6 +6,10 @@ let nextAction = 1;
 
 const LOCKED = 'control.locked';
 const isPending = (matches) => [...pending.values()].some(matches);
+// Whether an action is about a session that is not shown.
+const isAway = ({ session }) => Boolean(session) && session !== here.id;
+// Says so where the result is told.
+const whereDone = (action) => (isAway(action) ? ` in ${sessionCalled(action.session)}` : '');
 
 // Carries out an action. Its result is shown when it arrives. `again` is for
 // one that was refused before unlocking and is not repeated a second time.
@@ -16,7 +20,7 @@ async function act(action, again) {
   if (again && action.kind === 'send') markSending(action.to, true);
   draw();
   try {
-    const reply = await call(action.path, action.body, action.patience);
+    const reply = await call(action.path, action.body, action.patience, action.session);
     pending.delete(id);
     succeeded(action, reply);
   } catch (failure) {
@@ -24,7 +28,7 @@ async function act(action, again) {
     // A secret is never kept to be sent again.
     const repeat = !again && !['unlock', 'pin', 'net', 'invite', 'accept'].includes(action.kind);
     if (failure.code === LOCKED && repeat) {
-      state.unlocked = false;
+      if (!isAway(action)) state.unlocked = false;
       holdForPin(action);
     } else refused(action, failure);
   }
@@ -66,11 +70,12 @@ function refused(action, failure) {
     refuseAccept(overlay, failure);
     return;
   }
-  if (['unlock', 'pin'].includes(action.kind) && overlay && overlay.kind === 'pin') {
-    refusePin(overlay, failure);
+  const asked = ['unlock', 'pin'].includes(action.kind) && pinFor(action.session);
+  if (asked) {
+    refusePin(asked, failure);
     return;
   }
-  addProblem(failedText(action), failure);
+  addProblem(`${failedText(action)}${whereDone(action)}`, failure);
 }
 
 function succeeded(action, reply) {
@@ -81,13 +86,13 @@ function succeeded(action, reply) {
     return;
   }
   if (action.kind === 'page') state.turnedOff = !action.on;
-  let done = doneText(action, reply);
+  let done = `${doneText(action, reply)}${whereDone(action)}`;
   if (action.kind === 'send') talk.drafts.delete(action.to);
   if (action.kind === 'answer') talk.notes.delete(action.key);
   if (action.kind === 'decide') talk.notes.delete(change.message);
   if (action.kind === 'unlock' || action.kind === 'pin') {
-    state.unlocked = action.pin !== 'remove';
-    acceptPin();
+    if (!isAway(action)) state.unlocked = action.pin !== 'remove';
+    acceptPin(action.session);
   }
   if (action.kind === 'invite') showInvitation(action.human, reply);
   if (action.kind === 'accept') {
@@ -99,7 +104,10 @@ function succeeded(action, reply) {
     if (state.overlay && state.overlay.kind === 'net') state.overlay = null;
     loadNets();
   }
-  if (change) {
+  if (action.kind === 'answer') inbox.given.set(action.key, action);
+  if (isAway(action)) {
+    if (action.kind === 'decide') inbox.given.set(change.message, change);
+  } else if (change) {
     const machine = machineById(change.machine);
     const absent = machine && !machine.online;
     if (absent) done += `. It takes effect when ${machine.name} is back`;

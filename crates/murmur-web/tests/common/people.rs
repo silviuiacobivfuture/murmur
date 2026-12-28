@@ -96,6 +96,8 @@ fn office() -> World {
     status.machines[0].agents[0].title = "Monthly reports".into();
     status.teams.truncate(1);
     status.approvals.truncate(1);
+    // An entry is in one session only.
+    status.approvals[0].id.sequence = 4100;
     status.humans = vec![
         human("ann", true, &["build-box", "laptop", "studio"]),
         human("dan", false, &["station"]),
