@@ -232,6 +232,14 @@ impl Stage {
         });
     }
 
+    /// Clicks the first widget whose name has this in it.
+    pub fn click_on(&mut self, part: &str) {
+        let mut all = self.window.get_all_by_label_contains(part);
+        all.next().unwrap().click();
+        drop(all);
+        self.settle();
+    }
+
     /// Clicks the first widget with exactly this name.
     pub fn click(&mut self, label: &str) {
         self.window.get_all_by_label(label).next().unwrap().click();

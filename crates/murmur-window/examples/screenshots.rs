@@ -102,7 +102,7 @@ fn joining(shots: &Shots) {
         stage.write("@desk");
         shots.save(&mut stage, &format!("{name}-machine"));
         stage.key(Key::Escape);
-        stage.click("@crew, @crew");
+        stage.click_on("@crew");
         shots.save(&mut stage, &format!("{name}-team"));
     }
 }
@@ -112,7 +112,7 @@ fn sessions(shots: &Shots) {
     for (size, name) in [(LARGE, "sessions"), (SMALL, "sessions-small")] {
         let mut stage = open(Some(people::shared()), size);
         shots.save(&mut stage, &format!("{name}-own"));
-        stage.click("Choose a session, 1 waiting in others");
+        stage.click_on("Choose a session, 1 waiting in others");
         shots.save(&mut stage, &format!("{name}-menu"));
         choose(&mut stage, "office");
         stage.wait_for("not yours");
@@ -149,7 +149,7 @@ fn sessions(shots: &Shots) {
     stage.key(Key::Enter);
     shots.save(&mut stage, "sessions-code");
     stage.key(Key::Escape);
-    stage.click("Choose a session, 1 waiting in others");
+    stage.click_on("Choose a session, 1 waiting in others");
     choose(&mut stage, "office");
     stage.wait_for("not yours");
     shots.save(&mut stage, "sessions-of-ann-settings");
@@ -338,7 +338,7 @@ fn small(shots: &Shots) {
         stage.view(key);
         shots.save(&mut stage, &format!("{}-small-{name}", 50 + index));
     }
-    stage.ctrl(Key::K);
+    stage.ctrl(Key::N);
     stage.write("frontend@");
     stage.key(Key::Enter);
     shots.save(&mut stage, "57-small-conversation");

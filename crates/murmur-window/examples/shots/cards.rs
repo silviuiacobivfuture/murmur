@@ -96,7 +96,11 @@ fn takeovers(series: &Series) {
     let state = cards::moving(vec![home]);
     series.one(state, 844.0, LIST, "takeover-other-accepted");
     let mut stage = series.stage(cards::moving(vec![main.clone()]), 844.0, OTHER);
-    stage.click("Look at it");
+    // A small window has only a line for it, which is pressed as a whole.
+    match stage.shows("Look at it") {
+        true => stage.click("Look at it"),
+        false => stage.click_on("Make laptop"),
+    }
     series.save(&mut stage, "takeover-overlay");
     stage.click("Accept for desk");
     series.save(&mut stage, "takeover-one-side");

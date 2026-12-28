@@ -27,14 +27,6 @@ fn office(change: impl FnOnce(&mut State)) -> State {
     state
 }
 
-/// The first widget whose name has this in it.
-fn click_on(stage: &mut Stage, part: &str) {
-    let mut all = stage.window.get_all_by_label_contains(part);
-    all.next().unwrap().click();
-    drop(all);
-    stage.settle();
-}
-
 fn write_to_reviewer(stage: &mut Stage) {
     stage.ctrl(Key::N);
     stage.write("reviewer@desk");
@@ -205,7 +197,7 @@ fn the_last_places_are_one_click_away_and_open_again_after_closing() {
     assert!(stage.holds("Half a thought"));
     stage.ctrl(Key::Num1);
     shows(&stage, &["Continue with Code reviewer, Draft"]);
-    click_on(&mut stage, "Continue with Code reviewer");
+    stage.click_on("Continue with Code reviewer");
     shows(&stage, &["Write to Code reviewer"]);
     // The work of an agent as well.
     stage.ctrl(Key::K);
@@ -232,7 +224,7 @@ fn the_work_of_an_agent_is_opened_from_everywhere_and_left_to_there() {
     shows(&stage, &["Waiting for you", "Continue with Code reviewer"]);
     // From the row of an agent, and from its conversation.
     stage.ctrl(Key::Num2);
-    click_on(&mut stage, "API refactor, api-refactor@desk");
+    stage.click_on("API refactor, api-refactor@desk");
     shows(&stage, &["With others", "Write to API refactor"]);
     stage.click("Back");
     shows(&stage, &["Rename this machine"]);
@@ -286,7 +278,7 @@ fn a_phone_wide_window_has_the_tabs_below_and_one_line_for_what_waits() {
     }
     hides(&stage, &["· home, 3 waiting"]);
     stage.ctrl(Key::Num2);
-    click_on(&mut stage, " · home, 3 waiting");
+    stage.click_on(" · home, 3 waiting");
     shows(&stage, &["Waiting for you"]);
 }
 
@@ -304,7 +296,7 @@ fn an_answer_of_an_agent_is_new_until_it_was_opened() {
     };
     let mut stage = listed(state);
     shows(&stage, &["New answers", "2 new answers"]);
-    click_on(&mut stage, "Code reviewer answered you");
+    stage.click_on("Code reviewer answered you");
     assert_eq!((read(&stage, HOME), read(&stage, OFFICE)), (1, 0));
     stage.ctrl(Key::Num1);
     shows(&stage, &["1 new answer", "November is done."]);

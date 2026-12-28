@@ -83,6 +83,8 @@ pub fn all(shots: &Shots) {
             }
             one.ctrl(Key::Num3);
             save(&mut one, "messages");
+            one.open_work("api-refactor@desk");
+            save(&mut one, "work");
             let mut one = stage(full(), 3_000.0);
             visit(&mut one);
             one.view("Home");
