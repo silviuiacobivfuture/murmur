@@ -32,6 +32,8 @@ mod start_asleep;
 mod steering;
 mod storage;
 mod takeover;
+mod takeover_attacks;
+mod takeover_page;
 mod teams;
 #[cfg(unix)]
 mod unread;

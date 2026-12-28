@@ -259,7 +259,7 @@ It will run only on the main machine, and pause when that is unclear.
 | A machine sleeps or restarts | Waiting times use its steady clock and begin again, so it takes over nothing at once |
 | Its own network is down | It judges nobody |
 | The network splits | Each side may have a page. That does no harm, since every action is an entry in the log. Once healed, the first in the order keeps it and the other stops after half a minute. Nobody is asked, since the first never gave it up |
-| Two choices during a split | The latest counts |
+| Two choices during a split | The latest counts, unless a holder that was there all the time did not accept it (see Takeovers) |
 | Clocks are wrong | No waiting time compares the clocks of two machines. A choice is signed later than the one it replaces |
 | The main machine leaves | The next one in the order serves, and murmur asks for a new choice |
 | The last machine | is main and home |
@@ -289,13 +289,38 @@ counts as accepting**, also not when the holder gives a role away.
 
 - **Whose answer counts.** The holder's and the receiver's, each signed by that
   machine and for its own side. For an answer from the page, the holder checks
-  that the machine that signed it serves the page.
+  that the machine that signed it serves the page. To move the main machine, that
+  is the holder itself. If the main machine is back while another one stands in
+  and should stay, it is that one, so that a phone is enough here too.
+- **When it is over.** Whatever ends a request wins over a late answer, and it
+  stays over. This includes those that were open when the holder started or
+  slept, and those that arrive a day after they were signed.
 - **What the page is.** The daemon knows it from the pass that it gave to its
   page. A request cannot claim it.
 - **PIN.** Needed to ask, accept and cancel, and not to refuse. Nothing inside
   Claude Code may accept.
 - **One at a time** for each role. A holder that is away cannot be asked; the 2
   minutes above apply.
+
+**The holder is gone for good.** Once another machine stands in, that one can get
+the role without the holder. Then nobody else is left to ask, so only an answer
+on the page of the stand-in counts, also from a phone. An answer in its window or
+terminal does not, since a program there could give it. If the holder is back
+before the answer, the request ends, and the holder is asked by a new one. If it
+is back later, it finds the new choice, keeps no role, and its old page leads to
+the new one. A third machine gets the role from the stand-in as usual.
+
+**A machine that does not ask.** The log cannot refuse a choice that one of the
+Human's own machines signs. So a holder that was there all the time, and did not
+sign the choice, writes its own again and tells the Human who tried
+(`role.taken`). Two that both insist would never end. So a new one insists only
+after 2 minutes, and until the former one agrees it yields to that one. A stand-in
+that insists names the same main machine again, which gives nothing back: only an
+accepted request does that.
+
+**What this does not stop.** Without a PIN, a program on the machine with the page
+can pair itself as a phone. A machine of the Human with a changed murmur can take
+the role while the holder is off, or has had it for less than 2 minutes.
 
 ## Phones on several machines
 

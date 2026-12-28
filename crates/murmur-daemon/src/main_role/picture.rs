@@ -1,6 +1,6 @@
 //! How the roles look from this machine, for screens.
 
-use std::collections::BTreeMap;
+use std::{collections::BTreeMap, time::Instant};
 
 use murmur_core::{Label, MachineId};
 use murmur_proto::{Holder, Holding, RoleFacts, Roles};
@@ -10,18 +10,25 @@ use super::{
     around::{Around, Reach, machines, reach},
     rule::{Part, View},
 };
-use crate::{DaemonError, Timing, hub::Hub};
+use crate::{
+    DaemonError, Timing,
+    hub::{Active, Hub},
+};
 
 #[derive(Debug, Default, PartialEq)]
 pub(super) struct Picture {
+    /// This machine's key in the session that keeps the page.
+    pub(super) own: Option<MachineId>,
+    /// Since when it runs without a longer break and heard another machine.
+    pub(super) met: Option<Instant>,
     /// The main machine and the one that serves the page, by their keys in the
     /// session that keeps the page.
     pub(super) main: Option<MachineId>,
     pub(super) holder: Option<MachineId>,
     /// Who serves the page, if it is not this machine.
     pub(super) elsewhere: Option<Label>,
-    shown: Option<Holder>,
-    page_url: Option<String>,
+    pub(super) shown: Option<Holder>,
+    pub(super) page_url: Option<String>,
     order: Vec<Label>,
     /// By the ID of the session.
     pub(super) homes: BTreeMap<[u8; 16], Holder>,
@@ -71,6 +78,8 @@ impl Picture {
         let is_wanted = part != Part::Off && (around.choice.is_some() || holder.is_some());
         let at = holder.or(main).filter(|_| is_wanted);
         Self {
+            own: Some(around.own),
+            met: None,
             main,
             holder,
             elsewhere,
@@ -149,19 +158,26 @@ pub(super) struct Home {
     others: Vec<Label>,
 }
 
+/// Which machine is the home of a session, and whether the Human chose it.
+pub(crate) fn home(active: &Active) -> Option<(MachineId, bool)> {
+    let engine = &active.engine;
+    let names = machines(active);
+    let founder = active.enrolment.founder;
+    let founder = names.contains_key(&founder).then_some(founder);
+    let chosen = engine.home_choice();
+    let home = chosen.or(founder).or(names.keys().next().copied());
+    let home = home.filter(|_| engine.is_owners())?;
+    Some((home, chosen.is_some()))
+}
+
 /// With the ID of the session, and whether it can be reached. `None` in the
 /// sessions of others, who do not tell.
 pub(super) fn home_of(hub: &Hub, timing: &Timing) -> Option<([u8; 16], Home, bool)> {
     let found = hub.with(|active| {
-        let engine = &active.engine;
+        let (session, own) = (active.enrolment.session, active.engine.id());
         let names = machines(active);
-        let founder = active.enrolment.founder;
-        let founder = names.contains_key(&founder).then_some(founder);
-        let chosen = engine.home_choice();
-        let home = chosen.or(founder).or(names.keys().next().copied());
-        let home = home.filter(|_| engine.is_owners());
-        let session = active.enrolment.session;
-        Ok::<_, DaemonError>(home.map(|id| (session, engine.id(), id, chosen.is_some(), names)))
+        let home = home(active);
+        Ok::<_, DaemonError>(home.map(|(id, is_chosen)| (session, own, id, is_chosen, names)))
     });
     let (session, own, id, is_chosen, mut names) = found.ok()??;
     let name = names.remove(&id)?;

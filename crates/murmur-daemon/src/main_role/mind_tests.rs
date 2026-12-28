@@ -87,21 +87,31 @@ fn around(sequence: u64, main: u8, order: &[u8], other: Reach) -> Around {
 }
 
 #[test]
-fn another_order_is_the_same_choice_but_the_same_choice_again_is_not() {
+fn only_what_the_human_accepted_ends_that_somebody_stands_in() {
+    const NONE: [u64; 0] = [];
     let mut mind = Mind {
         asked: true,
         ..Mind::default()
     };
-    let gone = || Reach::Gone;
-    mind.learn(&around(1, 1, &[], gone()));
-    mind.learn(&around(2, 1, &[2], gone()));
-    mind.learn(&around(3, 1, &[], gone()));
-    assert_eq!(mind.same, BTreeSet::from([choice(1), choice(2)]));
-    mind.learn(&around(4, 1, &[], gone()));
-    assert!(mind.same.is_empty(), "the role was given back");
-    mind.learn(&around(5, 1, &[2], gone()));
-    mind.learn(&around(6, 2, &[2], gone()));
-    assert!(mind.same.is_empty(), "it is another machine");
+    let learn = |mind: &mut Mind, sequence, main, order: &[u8], is_given| {
+        let mut around = around(sequence, main, order, Reach::Gone);
+        around.is_given = is_given;
+        mind.learn(&around);
+        mind.same.iter().map(|id| id.sequence).collect::<Vec<_>>()
+    };
+    assert_eq!(learn(&mut mind, 1, 1, &[], false), NONE);
+    assert_eq!(learn(&mut mind, 2, 1, &[2], false), [1], "another order");
+    assert_eq!(learn(&mut mind, 3, 1, &[2], false), [1, 2], "said again");
+    // Somebody took it, and whoever stands in insisted.
+    assert_eq!(learn(&mut mind, 4, 2, &[], false), NONE);
+    assert_eq!(learn(&mut mind, 5, 1, &[2], false), [1, 2, 3]);
+    assert!(mind.asked);
+    // The role was given back, though the request arrives only then.
+    assert_eq!(learn(&mut mind, 6, 1, &[2], false), [1, 2, 3, 5]);
+    assert_eq!(learn(&mut mind, 6, 1, &[2], true), NONE);
+    assert!(!mind.asked);
+    assert_eq!(learn(&mut mind, 6, 1, &[2], false), NONE, "it was closed");
+    assert_eq!(learn(&mut mind, 7, 1, &[], false), [6]);
 }
 
 #[test]
