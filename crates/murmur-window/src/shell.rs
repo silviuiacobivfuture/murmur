@@ -111,7 +111,7 @@ fn result(app: &App, ctx: &egui::Context) {
     ctx.request_repaint_after(Duration::from_millis(left + 20));
     egui::Area::new(Id::unique("result"))
         .order(egui::Order::Foreground)
-        .fixed_pos([8.0, 8.0])
+        .fixed_pos(ctx.content_rect().min + egui::vec2(8.0, 8.0))
         .interactable(false)
         .show(ctx, |ui| {
             let p = Palette::of(ui);

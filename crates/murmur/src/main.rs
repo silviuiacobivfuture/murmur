@@ -101,6 +101,13 @@ fn extras() -> Vec<Extra> {
             command("ui", "Open murmur's window, or its page in your browser")
                 .arg(flag("page").help("Open the page in your browser instead of the window"))
                 .arg(flag("toggle").help("Hide the window if it is in front, as the hotkey does"))
+                .arg(
+                    Arg::new("at")
+                        .long("at")
+                        .value_parser(["middle", "edge"])
+                        .conflicts_with_all(["page", "toggle"])
+                        .help("Open the window in the middle or at the right edge, from now on"),
+                )
                 .arg(on_error),
             window,
         ),
@@ -210,6 +217,20 @@ async fn window(matches: ArgMatches) -> Outcome {
         preferences: Some(murmur_cli::data_folder().join("window.json")),
         downloads: home.join("Downloads"),
         hotkeys: hotkeys::for_window(),
+    };
+    let wish = match matches.get_one::<String>("at").map(String::as_str) {
+        None => wish,
+        Some(at) => {
+            let at = match at {
+                "middle" => murmur_window::At::Middle,
+                _ => murmur_window::At::Edge,
+            };
+            murmur_window::remember(at, &options).map_err(|error| failure(&error))?;
+            if murmur_window::i3_is_running() {
+                Env::real().note("Saved, but i3 decides itself where the window is.");
+            }
+            murmur_window::Wish::Anew
+        }
     };
     match murmur_window::run(options, wish) {
         Ok(_) => Ok(exit::OK),

@@ -25,15 +25,34 @@ impl From<Look> for ThemePreference {
     }
 }
 
+/// Where the window opens. i3 decides about that itself.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum At {
+    /// It floats in the middle of the screen, without a title bar.
+    Middle,
+    /// A pane at the right edge of the screen.
+    Edge,
+}
+
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Prefs {
     pub theme: Look,
     /// Where files are saved, if not the default.
     pub folder: Option<PathBuf>,
+    /// Where the window opens, if the Human chose.
+    pub at: Option<At>,
 }
 
 impl Prefs {
+    pub fn at(&self) -> At {
+        self.at.unwrap_or(match cfg!(target_os = "macos") {
+            true => At::Middle,
+            false => At::Edge,
+        })
+    }
+
     pub fn load(path: Option<&Path>) -> Self {
         path.and_then(|path| std::fs::read(path).ok())
             .and_then(|bytes| serde_json::from_slice(&bytes).ok())
@@ -62,6 +81,7 @@ mod tests {
         let prefs = Prefs {
             theme: Look::Light,
             folder: Some("/tmp/x".into()),
+            at: Some(At::Middle),
         };
         prefs.save(&path).unwrap();
         assert_eq!(Prefs::load(Some(&path)), prefs);
