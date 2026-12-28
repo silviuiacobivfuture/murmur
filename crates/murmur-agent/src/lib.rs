@@ -30,6 +30,7 @@ pub use locate::{find_claude, is_plugin_installed};
 pub use mcp::{serve_mcp, serve_mcp_on};
 pub use plugin::{Claude, InstalledClaude, install_plugin, uninstall_plugin, write_plugin};
 pub use skill::{is_about_instance, run_skill};
-pub use text::disarm;
 pub use typed::take_typed;
 pub use wait::WAIT_LIMIT;
+// For what the program itself shows in Claude Code.
+pub use murmur_core::quote::disarm;
