@@ -8,9 +8,9 @@ use crate::{
     DaemonError, changes, clipboard, guard,
     house::House,
     hub::{Active, Hub, is_removed, lock},
-    invite, main_role, nets, phones, plane,
+    invite, main_role, nets, news, phones, plane,
     shared::{self, MAX_AHEAD, POPUPS},
-    start, takeover, tasks, upkeep, web,
+    start, takeover, tasks, upkeep, versions, web,
 };
 
 pub(crate) fn status(house: &House, hub: &Hub) -> Result<Status, DaemonError> {
@@ -18,7 +18,7 @@ pub(crate) fn status(house: &House, hub: &Hub) -> Result<Status, DaemonError> {
     let page = web::room(house);
     let web = &page.hub.web;
     let mut status = Status {
-        version: env!("CARGO_PKG_VERSION").into(),
+        version: hub.fleet.version().into(),
         room: None,
         machines: Vec::new(),
         teams: Vec::new(),
@@ -42,6 +42,7 @@ pub(crate) fn status(house: &House, hub: &Hub) -> Result<Status, DaemonError> {
         roles: Roles::default(),
         role_requests: Vec::new(),
         dialogs: Vec::new(),
+        update_check_off: hub.fleet.news.is_off(),
         plane: plane::info(hub),
         // What else is new in 0.4.0 is not there yet.
         ..Status::default()
@@ -120,6 +121,8 @@ pub(crate) fn status(house: &House, hub: &Hub) -> Result<Status, DaemonError> {
             .collect();
         status.invitations = invite::list(active);
         status.lead = engine.lead();
+        status.versions = versions::table(hub, engine);
+        status.update = news::notice(hub, engine);
         status.changes = changes::list(hub, engine)?;
         status.removed_talks = engine.removed_conversations();
         status.tasks = tasks::open(hub, active);

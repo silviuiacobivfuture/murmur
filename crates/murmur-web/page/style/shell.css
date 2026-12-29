@@ -28,6 +28,7 @@ body.outside #side, body.outside #status { display: none; }
 }
 .count.urgent { background: var(--warn); color: var(--side); }
 .count.news { background: var(--accent); color: var(--on-accent); }
+.count.versions { background: var(--update); color: var(--side); }
 .count.takeover { background: var(--takeover); color: var(--card); }
 .tools { flex: none; display: flex; flex-direction: column; gap: 2px; margin-top: 8px; }
 .tools .button { justify-content: flex-start; gap: 10px; padding: 0 12px; }

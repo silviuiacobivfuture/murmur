@@ -15,7 +15,7 @@ use crate::{
     DaemonError, WorkError,
     host::{hear, say},
     hub::{Hub, lock},
-    link,
+    link, versions,
 };
 
 /// Longer than the other machine may wait for something new, and shorter than
@@ -28,6 +28,7 @@ pub(super) async fn ask(
     agent: &Address,
     ask: &PeerWork,
 ) -> Result<PeerWorkReply, DaemonError> {
+    versions::require_same(hub, machine)?;
     let away = || DaemonError::from(WorkError::Away(agent.machine.clone()));
     let peer = lock(&hub.links).get(&machine).map(|link| link.peer.clone());
     let peer = peer.ok_or_else(away)?;

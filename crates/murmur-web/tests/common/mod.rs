@@ -2,6 +2,7 @@
 //! pieces needed to run the page against it.
 #![allow(dead_code)]
 
+pub mod board;
 pub mod cards;
 pub mod data;
 mod guard;
@@ -248,7 +249,10 @@ fn answer(request: &Request, world: &mut World) -> Reply {
         Request::SetPopups { popups } => status.popups = *popups,
         Request::SetFastSending { enabled } => status.fast_sending = *enabled,
         Request::SetLead { agent } => status.lead = Some(agent.clone()),
-        Request::RestartAgent { .. } | Request::Update { .. } | Request::ContinuePaste => {}
+        Request::RestartAgent { .. } | Request::ContinuePaste => {}
+        Request::Update { .. } | Request::Task(_) | Request::Plane(_) | Request::Updates(_) => {
+            return board::answer(status, request);
+        }
         Request::ForgetPaste => status.paste = None,
         Request::DismissAgent { agent } => {
             if online(status, &agent.machine) {

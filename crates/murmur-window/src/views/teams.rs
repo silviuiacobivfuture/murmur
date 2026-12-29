@@ -108,7 +108,7 @@ fn card(app: &mut App, ui: &mut Ui, team: &TeamInfo, blocked: Option<&str>) {
                 .map(|(machine, agent)| look::agent(agent.status, machine.online));
             let (glyph, word, tone) = match state {
                 Some(look) => (look.icon, look.word, look.tone),
-                None => (icons::WARNING, "Not enabled now", Tone::Warn),
+                None => (icons::WARNING, "Not enabled now".into(), Tone::Warn),
             };
             kit::icon(ui, glyph, theme::ICON_LIST, tone);
             let found = app.model.agent(member);

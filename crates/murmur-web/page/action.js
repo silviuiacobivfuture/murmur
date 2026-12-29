@@ -76,7 +76,7 @@ const PIN_DONE = { set: 'PIN set', change: 'PIN changed', remove: 'PIN removed' 
 
 function doneText(action, reply) {
   const { change } = action;
-  if (Object.hasOwn(CARD_TEXTS, action.kind)) return CARD_TEXTS[action.kind][1](action);
+  if (Object.hasOwn(CARD_TEXTS, action.kind)) return CARD_TEXTS[action.kind][1](action, reply);
   switch (action.kind) {
     case 'send': return sentText(action.to, reply);
     case 'decide': return `${change.allow ? 'Allowed' : 'Denied'} the message from ${change.from}`;

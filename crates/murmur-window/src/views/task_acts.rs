@@ -1,0 +1,374 @@
+//! What can be done to a task, with the words for it. Who may do what is in
+//! `TaskAct::allowed`.
+
+use murmur_core::Address;
+use murmur_proto::{
+    Finisher, Mark, NamedAct, Sender, TaskAct, TaskAsk, TaskInfo, TaskPart, TaskState,
+};
+
+use crate::icons;
+
+/// What the Human can press.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Act {
+    Allow,
+    Accept,
+    GiveBack,
+    Give,
+    ToDo,
+    Unclear,
+    Wait,
+    Review,
+    Stop,
+    Later,
+    Cancel,
+}
+
+/// The field that an act needs.
+pub struct Words {
+    pub label: &'static str,
+    /// What becomes of what is written there.
+    pub help: &'static str,
+    pub is_optional: bool,
+}
+
+const fn words(label: &'static str, help: &'static str) -> Option<Words> {
+    Some(Words {
+        label,
+        help,
+        is_optional: false,
+    })
+}
+
+impl Act {
+    pub const ALL: [Self; 11] = [
+        Self::Allow,
+        Self::Accept,
+        Self::GiveBack,
+        Self::Give,
+        Self::ToDo,
+        Self::Unclear,
+        Self::Wait,
+        Self::Review,
+        Self::Stop,
+        Self::Later,
+        Self::Cancel,
+    ];
+
+    pub fn icon(self) -> &'static str {
+        match self {
+            Self::Allow | Self::Accept => icons::CHECK,
+            Self::GiveBack => icons::ARROW_BEND_UP_LEFT,
+            Self::Give => icons::PAPER_PLANE_RIGHT,
+            Self::ToDo => icons::ARROW_UP,
+            Self::Unclear => icons::CHAT_TEXT,
+            Self::Wait | Self::Later => icons::CLOCK,
+            Self::Review => icons::USER,
+            Self::Stop => icons::ARROW_DOWN,
+            Self::Cancel => icons::X,
+        }
+    }
+
+    pub fn word(self, state: TaskState) -> &'static str {
+        match self {
+            Self::Allow => "Allow",
+            Self::Accept => "Finish",
+            Self::GiveBack => "Give back",
+            Self::Give => "Give to an agent",
+            Self::ToDo if !state.is_open() => "Open again",
+            Self::ToDo => "Move to To do",
+            Self::Unclear => "Not clear to me",
+            Self::Wait => "Say what it waits for",
+            Self::Review => "Choose who reviews it",
+            Self::Stop => "Take it back",
+            Self::Later => "Move to Later",
+            Self::Cancel => "Cancel the task",
+        }
+    }
+
+    /// What is said afterwards, before the name of the task.
+    pub fn done(self) -> &'static str {
+        match self {
+            Self::Allow => "Your agents may begin",
+            Self::Accept => "Finished",
+            Self::GiveBack => "Gave back",
+            Self::Give => "Gave",
+            Self::ToDo => "Moved to To do",
+            Self::Unclear => "Told the lead about",
+            Self::Wait => "Noted for",
+            Self::Review => "Named the reviewer of",
+            Self::Stop => "Took back",
+            Self::Later => "Moved to Later",
+            Self::Cancel => "Cancelled",
+        }
+    }
+
+    pub fn words(self) -> Option<Words> {
+        match self {
+            Self::Allow | Self::Accept | Self::Review => None,
+            Self::GiveBack => words(
+                "What is missing?",
+                "Its agent reads this and goes on with the task.",
+            ),
+            Self::Give => Some(Words {
+                label: "Anything to add?",
+                help: "The agent gets the task with this message.",
+                is_optional: true,
+            }),
+            Self::ToDo => words("Why?", "The lead reads this and gives it to an agent."),
+            Self::Unclear => words(
+                "What is not clear?",
+                "The lead writes the task again in simpler words.",
+            ),
+            Self::Wait => words(
+                "What has to happen first?",
+                "It keeps its state, and everybody sees why it does not go on.",
+            ),
+            Self::Stop => words("Why?", "It goes back to To do, and its agent stops."),
+            Self::Later => words("Why?", "Nobody begins it until it is moved back."),
+            Self::Cancel => words(
+                "Why?",
+                "Nobody works on it any more. You can open it again.",
+            ),
+        }
+    }
+
+    /// Under its name in the menu.
+    pub fn about(self) -> &'static str {
+        match self.words() {
+            Some(words) => words.help,
+            None => "Somebody who did not work on it looks at the result.",
+        }
+    }
+
+    pub fn needs_agent(self) -> bool {
+        matches!(self, Self::Give | Self::Review)
+    }
+
+    /// `None` if it needs an agent and has none.
+    pub fn ask(self, task: &str, text: &str, who: Option<&Address>, sure: bool) -> Option<TaskAsk> {
+        let (task, text) = (task.to_owned(), text.trim().to_owned());
+        let to = |state, why| TaskAct::Move {
+            task: task.clone(),
+            to: state,
+            why,
+        };
+        let act: NamedAct = match self {
+            Self::Allow => TaskAct::Allow { task },
+            Self::Accept => TaskAct::Accept { task },
+            Self::GiveBack => TaskAct::GiveBack {
+                task,
+                missing: text,
+            },
+            Self::Give => TaskAct::Give {
+                task,
+                to: who?.clone(),
+                note: text,
+            },
+            Self::ToDo => to(TaskState::ToDo, text),
+            Self::Later => to(TaskState::Later, text),
+            Self::Unclear => TaskAct::Unclear { task, what: text },
+            Self::Wait => TaskAct::Wait { task, what: text },
+            Self::Review => TaskAct::Review {
+                task,
+                by: who?.clone(),
+            },
+            Self::Stop => TaskAct::Stop { task, why: text },
+            Self::Cancel => TaskAct::Cancel { task, why: text },
+        };
+        Some(TaskAsk::Act {
+            from: Sender::User,
+            act,
+            sure,
+        })
+    }
+
+    fn is_possible(self, state: TaskState) -> bool {
+        let nobody = nobody();
+        let Some(TaskAsk::Act { act, .. }) = self.ask("", "", nobody.as_ref(), false) else {
+            return false;
+        };
+        may(&act, state, TaskPart::Human)
+    }
+}
+
+/// Only to ask what is possible, which does not depend on the agent.
+fn nobody() -> Option<Address> {
+    "a@b".parse().ok()
+}
+
+fn may(act: &NamedAct, state: TaskState, part: TaskPart) -> bool {
+    act.allowed(state)
+        .is_some_and(|(parts, _)| parts.contains(&part))
+}
+
+/// What the Human can do with a task now, the two that fit best first.
+pub fn acts_of(task: &TaskInfo) -> Vec<Act> {
+    let is_foreign = task.marks.contains(&Mark::Foreign);
+    let first: &[Act] = match task.state {
+        _ if is_foreign => &[Act::Allow, Act::Cancel],
+        TaskState::Later => &[Act::ToDo, Act::Accept],
+        TaskState::ToDo => &[Act::Give, Act::Accept],
+        TaskState::InWork => &[Act::Accept, Act::Stop],
+        TaskState::Review => &[Act::Accept, Act::GiveBack],
+        TaskState::Done | TaskState::Cancelled => &[Act::ToDo],
+    };
+    let makes_sense = |act: &Act| match act {
+        Act::Allow => is_foreign,
+        Act::Give => !is_foreign,
+        Act::Stop => task.worker.is_some(),
+        _ => true,
+    };
+    let rest = Act::ALL.into_iter().filter(|act| !first.contains(act));
+    first
+        .iter()
+        .copied()
+        .chain(rest)
+        .filter(|act| act.is_possible(task.state) && makes_sense(act))
+        .collect()
+}
+
+/// What somebody else can do with a task in this state, in words.
+pub fn others_can(state: TaskState, part: TaskPart, finisher: Finisher) -> String {
+    let (task, text) = (String::new, String::new);
+    let Some(who) = nobody() else {
+        return String::new();
+    };
+    let to = |state| TaskAct::Move {
+        task: task(),
+        to: state,
+        why: text(),
+    };
+    let all: [(&str, NamedAct); 10] = [
+        (
+            "send it to review",
+            TaskAct::Finish {
+                task: task(),
+                result: text(),
+                checked: text(),
+            },
+        ),
+        ("finish it", TaskAct::Accept { task: task() }),
+        (
+            "give it back",
+            TaskAct::GiveBack {
+                task: task(),
+                missing: text(),
+            },
+        ),
+        (
+            "say what it waits for",
+            TaskAct::Wait {
+                task: task(),
+                what: text(),
+            },
+        ),
+        (
+            "stop",
+            TaskAct::Stop {
+                task: task(),
+                why: text(),
+            },
+        ),
+        (
+            "give it to an agent",
+            TaskAct::Give {
+                task: task(),
+                to: who.clone(),
+                note: text(),
+            },
+        ),
+        (
+            "name who reviews it",
+            TaskAct::Review {
+                task: task(),
+                by: who,
+            },
+        ),
+        ("move it to To do", to(TaskState::ToDo)),
+        ("move it to Later", to(TaskState::Later)),
+        (
+            "write it again",
+            TaskAct::Edit {
+                task: task(),
+                draft: murmur_proto::TaskDraft {
+                    title: text(),
+                    why: text(),
+                    done_when: text(),
+                    not: text(),
+                },
+            },
+        ),
+    ];
+    let is_theirs = |act: &NamedAct| {
+        !(matches!(act, TaskAct::Accept { .. }) && finisher == Finisher::Human)
+            && may(act, state, part)
+    };
+    let can: Vec<_> = all
+        .iter()
+        .filter(|(_, act)| is_theirs(act))
+        .map(|(words, _)| *words)
+        .collect();
+    match can.as_slice() {
+        [] => String::new(),
+        [one] => (*one).to_owned(),
+        [first @ .., last] => format!("{} or {last}", first.join(", ")),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn task(state: TaskState, marks: Vec<Mark>) -> TaskInfo {
+        TaskInfo {
+            key: "SHOP-1".into(),
+            title: "Customers can pay by card".into(),
+            team: "shop".parse().unwrap(),
+            state,
+            marks,
+            worker: None,
+            reviewer: None,
+            since: 0,
+            sent: true,
+        }
+    }
+
+    #[test]
+    fn only_what_is_possible_is_offered() {
+        let foreign = acts_of(&task(TaskState::ToDo, vec![Mark::Foreign]));
+        assert_eq!(foreign[..2], [Act::Allow, Act::Cancel]);
+        assert!(!foreign.contains(&Act::Give));
+        let to_do = acts_of(&task(TaskState::ToDo, vec![]));
+        assert_eq!(to_do[..2], [Act::Give, Act::Accept]);
+        assert!(!to_do.contains(&Act::Allow) && !to_do.contains(&Act::Stop));
+        assert_eq!(acts_of(&task(TaskState::Done, vec![])), [Act::ToDo]);
+        assert_eq!(Act::ToDo.word(TaskState::Done), "Open again");
+    }
+
+    #[test]
+    fn a_reviewer_cannot_finish_what_only_the_human_may() {
+        let can = |finisher| others_can(TaskState::Review, TaskPart::Reviewer, finisher);
+        assert_eq!(
+            can(Finisher::Reviewer),
+            "finish it, give it back or say what it waits for"
+        );
+        assert_eq!(
+            can(Finisher::Human),
+            "give it back or say what it waits for"
+        );
+    }
+
+    /// The page and the window name everything the same.
+    #[test]
+    fn the_page_has_the_same_words() {
+        let page = include_str!("../../../murmur-web/page/views/task.js");
+        for act in Act::ALL {
+            let mut all = vec![act.word(TaskState::ToDo), act.done(), act.about()];
+            all.extend(act.words().map(|words| words.label));
+            for words in all {
+                assert!(page.contains(&format!("'{words}'")), "{words}");
+            }
+        }
+    }
+}

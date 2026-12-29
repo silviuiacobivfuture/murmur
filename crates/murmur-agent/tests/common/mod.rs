@@ -16,7 +16,7 @@ use murmur_client::{Lines, Listener, Stream};
 use murmur_core::{Address, MachineId, Policy, PolicySource, Resolved, Timestamp};
 use murmur_proto::{
     AgentInfo, AgentStatus, Attachment, Delivery, DialogReply, EntryId, Event, Failure, Item,
-    MachineInfo, Message, Reply, Request, Sender, Sent, Status,
+    MachineInfo, Message, Reply, Request, Sender, Sent, Status, Versions,
 };
 use tokio::{sync::Notify, task::JoinHandle};
 
@@ -35,6 +35,8 @@ pub struct State {
     /// How dialogs end. They stay open until it is set.
     pub dialog_ends: Option<Option<DialogReply>>,
     pub handover_by_key: HashMap<String, String>,
+    /// Laptop has another version of murmur, so what is sent to it waits.
+    pub versions: Option<Versions>,
     pub work: work::Work,
 }
 
@@ -270,7 +272,10 @@ fn answer(state: &mut State, request: Request) -> Reply {
             messages: vec![Sent {
                 id: id(DESK, 7),
                 to: "reviewer@laptop".parse().unwrap(),
-                state: Delivery::AwaitingApproval,
+                state: match state.versions {
+                    Some(_) => Delivery::Queued,
+                    None => Delivery::AwaitingApproval,
+                },
             }],
         },
         Request::History { limit, .. } => Reply::Items {
@@ -325,8 +330,6 @@ fn status(state: &State) -> Status {
         tasks: state.work.tasks.clone(),
         approvals: state.approvals.clone(),
         web: None,
-        phones: vec![],
-        devices: vec![],
         pin_set: false,
         problems: Vec::new(),
         lead: state.work.lead.clone(),
@@ -334,9 +337,8 @@ fn status(state: &State) -> Status {
         fast_sending: false,
         net: None,
         visits: Vec::new(),
-        paste: None,
         roles: murmur_proto::Roles::default(),
-        role_requests: Vec::new(),
+        versions: state.versions.clone(),
         ..Status::default()
     }
 }

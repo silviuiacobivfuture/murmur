@@ -19,8 +19,9 @@ function homeView() {
   const about = [open.length && `${atLeast(open.length)} waiting`, answers.length && plural(answers.length, 'new answer', 'new answers')];
   const all = {
     next: continuePart(open.length),
-    waiting: waitingPart(open),
-    answers: answersPart(answers),
+    waiting: [runningPart(), waitingPart(open)],
+    answers: [updatesPart(), answersPart(answers)],
+    tasks: tasksPart(),
     rooms: roomsPart(),
   };
   const isWide = viewWidth() >= BESIDE;
@@ -28,8 +29,8 @@ function homeView() {
     header('Home', about.filter(Boolean).join(', '), newMessage(isPhone())),
     isWide
       ? column('home', null, h('div', { class: 'line top beside' },
-        h('div', { class: 'column grow' }, all.waiting, all.answers), h('div', { class: 'column aside' }, all.next, workingPart(), all.rooms)))
-      : column('home', WIDEST, all.next, all.waiting, all.answers, all.rooms),
+        h('div', { class: 'column grow' }, all.waiting, all.answers, all.tasks), h('div', { class: 'column aside' }, all.next, workingPart(), all.rooms)))
+      : column('home', WIDEST, all.next, all.waiting, all.answers, all.tasks, all.rooms),
   ];
 }
 
@@ -101,16 +102,21 @@ function waitingCard({ room, what }, first) {
   if (kind === 'approval') return approvalCard(item, item === first, room);
   if (kind === 'question') return questionCard(item, room);
   if (kind === 'dialog') return dialogCard(item, room);
+  if (kind === 'task') return taskCard(what, room);
+  if (kind === 'versions') return versionsCard(what.versions, room);
   // Of another room only this much is known.
   return leadCard(room === here.id ? rolesNow() : { leading: { state: 'away', agent, since } }, room);
 }
 
 // What waits, in a few words.
-function titleOfWaiting({ room, what: { kind, item, agent } }) {
+function titleOfWaiting({ room, what }) {
+  const { kind, item, agent } = what;
   switch (kind) {
     case 'approval': return `Allow ${writerIn(item, room)} to message ${nameIn(receiverOf(messageOf(item)), room)}?`;
     case 'question': return `${nameIn(askerOf(item), room)} asks you`;
     case 'dialog': return `${nameIn(dialogFrom(item), room)} ${dialogAsks(askOf(item))}`;
+    case 'task': return taskTitle(what);
+    case 'versions': return versionsTitle(what.versions);
     default: return `The lead ${nameIn(at(agent), room)} is away`;
   }
 }
@@ -123,13 +129,16 @@ function waitingLine() {
   const [first] = open;
   const place = rooms().length > 1 ? ` · ${first.room_name}` : '';
   const text = `${titleOfWaiting(first)}${place}`;
-  return noticeLine('waiting', 'BELL_RINGING', 'warn', text, atLeast(open.length), () => openView('Home'));
+  const [glyph, tone] = first.what.kind === 'versions' ? ['ARROWS_CLOCKWISE', 'update'] : ['BELL_RINGING', 'warn'];
+  return noticeLine('waiting', glyph, tone, text, atLeast(open.length), () => openView('Home'));
 }
 
 // A notice on one line that can be pressed as a whole.
+// The kinds of a line are named after what it is about.
+const KINDS_OF_TONE = { update: ['versions', 'versions'], warn: ['warn', 'urgent'] };
 const noticeLine = (key, glyph, tone, text, count, open) => h('button', {
-  key, type: 'button', class: `notice ${tone} notice-row`, 'aria-label': count ? `${text}, ${count} waiting` : text, onclick: open,
-}, icon(glyph, 18, tone), word(text, 'medium grow'), Boolean(count) && h('span', { class: `count ${tone === 'warn' ? 'urgent' : tone}` }, count));
+  key, type: 'button', class: `notice ${(KINDS_OF_TONE[tone] || [tone])[0]} notice-row`, 'aria-label': count ? `${text}, ${count} waiting` : text, onclick: open,
+}, icon(glyph, 18, tone), word(text, 'medium grow'), Boolean(count) && h('span', { class: `count ${(KINDS_OF_TONE[tone] || [0, tone])[1]}` }, count));
 
 function answersPart(all) {
   if (!all.length) return null;

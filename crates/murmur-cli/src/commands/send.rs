@@ -3,7 +3,7 @@
 use std::{fs, path::PathBuf, time::Duration};
 
 use murmur_core::{Label, Recipient};
-use murmur_proto::{Delivery, EntryId, Hold, Reply, Request, Sender, Sent};
+use murmur_proto::{Delivery, EntryId, Hold, MachineInfo, Reply, Request, Sender, Sent};
 use tokio::time::{Instant, sleep};
 
 use super::{Outcome, show_state};
@@ -77,7 +77,11 @@ pub async fn run(env: &mut Env, args: args::Send) -> Outcome {
                 let status = status.as_ref();
                 match status.and_then(|status| status.hold(&sent.to, sent.state)) {
                     Some(hold) => held(env, sent, hold),
-                    None => line(env, sent, away.contains(&sent.to.machine)),
+                    None => {
+                        let is_away = away.contains(&sent.to.machine);
+                        let until = status.and_then(|s| s.waits_for_version(&sent.to.machine));
+                        line(env, sent, is_away, until)
+                    }
                 }
             })
             .collect();
@@ -95,7 +99,8 @@ pub async fn run(env: &mut Env, args: args::Send) -> Outcome {
 }
 
 /// Waits a moment for machines that are online to confirm, so that what is shown
-/// is what happened. Returns the machines that are offline.
+/// is what happened. Returns the machines that are offline, or have another version
+/// and confirm nothing until that changed.
 async fn settle(daemon: &mut Daemon, messages: &mut [Sent]) -> Vec<Label> {
     let is_queued = |sent: &Sent| sent.state == Delivery::Queued;
     if !messages.iter().any(is_queued) {
@@ -104,9 +109,11 @@ async fn settle(daemon: &mut Daemon, messages: &mut [Sent]) -> Vec<Label> {
     let Ok(status) = daemon.status().await else {
         return Vec::new();
     };
-    let machines = status.machines.into_iter();
-    let away = machines.filter(|machine| !machine.online && !machine.is_this);
-    let away: Vec<_> = away.map(|machine| machine.name).collect();
+    let is_away = |machine: &&MachineInfo| {
+        !machine.is_this && (!machine.online || status.waits_for_version(&machine.name).is_some())
+    };
+    let away = status.machines.iter().filter(is_away);
+    let away: Vec<_> = away.map(|machine| machine.name.clone()).collect();
     let deadline = Instant::now() + CONFIRMED_WITHIN;
     let mut pause = FIRST_PAUSE;
     while Instant::now() < deadline
@@ -138,9 +145,13 @@ fn held(env: &Env, sent: &Sent, hold: Hold) -> String {
     format!("{state}  {}: {meaning}", sent.to)
 }
 
-fn line(env: &Env, sent: &Sent, away: bool) -> String {
+fn line(env: &Env, sent: &Sent, away: bool, until: Option<String>) -> String {
     let machine = &sent.to.machine;
     let meaning = match sent.state {
+        Delivery::Queued if until.is_some() => format!(
+            "it waits {}; see `murmur machines`",
+            until.unwrap_or_default()
+        ),
         Delivery::Queued if away => {
             format!("{machine} is offline, and gets it when it is back")
         }

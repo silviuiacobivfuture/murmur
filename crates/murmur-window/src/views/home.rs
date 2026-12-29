@@ -8,7 +8,10 @@ use eframe::egui::{Align, Layout, Role, Sense, Ui, UiBuilder, Vec2, WidgetInfo};
 use murmur_core::{Address, Recipient};
 use murmur_proto::{Event, InboxItem, Item, Leading, Waiting};
 
-use super::{approvals, dialogs, home_rows, lead, overview, questions, waiting_line};
+use super::{
+    approvals, dialogs, home_rows, lead, overview, questions, task_card, tasks, updates,
+    waiting_line,
+};
 use crate::{
     app::{App, View},
     icons,
@@ -64,8 +67,11 @@ pub fn show(app: &mut App, ui: &mut Ui) {
         ui.spacing_mut().item_spacing.y = 8.0;
         if !wide {
             home_rows::places(app, ui, open.len());
+            updates::running(app, ui);
             waiting(app, ui, &open);
+            updates::part(app, ui);
             new_answers(app, ui, &answers);
+            tasks::part(app, ui);
             home_rows::rooms(app, ui);
             return;
         }
@@ -74,8 +80,11 @@ pub fn show(app: &mut App, ui: &mut Ui) {
             let all = ui.available_width();
             let aside = (all * 0.3).clamp(*ASIDE.start(), *ASIDE.end());
             column(ui, all - aside - BETWEEN, |ui| {
+                updates::running(app, ui);
                 waiting(app, ui, &open);
+                updates::part(app, ui);
                 new_answers(app, ui, &answers);
+                tasks::part(app, ui);
             });
             column(ui, aside, |ui| {
                 home_rows::places(app, ui, open.len());
@@ -306,14 +315,13 @@ pub fn card(app: &mut App, ui: &mut Ui, entry: &InboxItem, first: bool) {
                 lead::card(app, ui, &status);
             }
         }
-        // Until they have cards of their own.
-        Waiting::Change { .. }
-        | Waiting::Task { .. }
-        | Waiting::Versions { .. }
-        | Waiting::Update { .. } => {
+        Waiting::Task { task, wish } => task_card::show(app, ui, room, task, *wish),
+        Waiting::Versions { versions } => updates::versions(app, ui, room, versions),
+        // Until it has a card of its own.
+        Waiting::Change { .. } => {
             ui.label(waiting_line::title(app, entry));
         }
-        Waiting::Role { .. } | Waiting::Answer { .. } => {}
+        Waiting::Role { .. } | Waiting::Answer { .. } | Waiting::Update { .. } => {}
     }
 }
 

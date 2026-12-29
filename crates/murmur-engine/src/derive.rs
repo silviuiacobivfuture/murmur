@@ -23,6 +23,7 @@ use crate::{
     phones::Phones,
     roles::Roles,
     team_log::Teams,
+    versions::inside,
 };
 
 const READ_ENTRIES: usize = 256;
@@ -53,6 +54,11 @@ impl Engine {
             size: entry.body.len(),
         };
         let counts = self.members.counts(id);
+        if let (Some(Event::Later { since, .. }), true) = (event, self.read.is_some()) {
+            self.recall_release(id.author, since);
+        }
+        let opened = event.and_then(inside);
+        let event = opened.as_ref().or(event);
         if !entry.lasting {
             match event {
                 Some(event) if counts => self.keep(id, event, weight),
@@ -63,6 +69,10 @@ impl Engine {
         if let Some(event) = event.filter(|_| counts) {
             let removed = self.members.removed_at(entry.author);
             let at = removed.map_or(entry.timestamp, |at| at.min(entry.timestamp));
+            if self.is_held(id, event) {
+                self.hold(id, at, event);
+                return;
+            }
             self.apply(id, at, event, received);
         }
     }
@@ -323,6 +333,7 @@ impl Engine {
         self.talks = Talks::default();
         self.answers = Answers::default();
         self.arranged = Arranged::default();
+        self.releases.begin();
         self.board.clear();
         self.read = Some(VersionVector::default());
         let mut count = 0;

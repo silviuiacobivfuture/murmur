@@ -312,7 +312,7 @@ pub(super) fn note(hub: &Hub) -> Result<(), DaemonError> {
 /// costs the Human something.
 fn may_wake(hub: &Hub, session: &str) -> bool {
     let woken = lock(&hub.board.woken).get(session).copied();
-    woken.is_none_or(|at| at.elapsed() >= hub.board.timing().news)
+    woken.is_none_or(|at| at.elapsed() >= hub.board.timing().task_news)
 }
 
 pub(crate) fn has_news(hub: &Hub, active: &Active, session: &str) -> bool {

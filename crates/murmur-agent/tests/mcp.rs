@@ -4,7 +4,7 @@
 mod common;
 
 use common::{DESK, Fake, file, from_agent, item, mcp::Client};
-use murmur_proto::{Delivery, Event, Request, Sender};
+use murmur_proto::{Delivery, Event, MachineVersion, Request, Sender, Versions};
 use serde_json::{Value, json};
 use tokio::io::{BufReader, split};
 
@@ -94,6 +94,40 @@ async fn older_clients_are_served_after_initialize() {
     client.input = None;
     client.output = BufReader::new(split(tokio::io::duplex(1).0).0);
     client.server.await.unwrap().unwrap();
+}
+
+/// An agent that waits for an answer, or tries again, helps nobody.
+#[tokio::test]
+async fn an_agent_is_told_that_a_teammate_waits_for_an_update() {
+    let fake = Fake::start().await;
+    fake.enable("s1", "builder");
+    let machine = |name: &str, version: &str| MachineVersion {
+        machine: name.parse().unwrap(),
+        version: Some(version.into()),
+        is_newest: version == "0.4.0",
+        online: true,
+        since: 0,
+        waiting: 0,
+        human: None,
+        update: None,
+        went_back: false,
+    };
+    fake.state().versions = Some(Versions {
+        target: "0.4.0".into(),
+        machines: vec![machine("desk", "0.4.0"), machine("laptop", "0.3.1")],
+        later: false,
+        running: false,
+    });
+    let mut client = Client::start(&fake.context);
+    let arguments = json!({"to": "reviewer@laptop", "text": "Look", "why": "It blocks me"});
+    let (text, failed) = client.call("send", arguments).await;
+    assert!(!failed, "{text}");
+    for part in ["until laptop has 0.4.0", "do not send it again"] {
+        assert!(text.contains(part), "{text}");
+    }
+    let (text, _) = client.call("status", json!({})).await;
+    let waits = "What you send to it waits until laptop has 0.4.0";
+    assert!(text.contains(waits), "{text}");
 }
 
 #[tokio::test]

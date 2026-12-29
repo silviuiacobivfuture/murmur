@@ -4,7 +4,7 @@
 use eframe::egui::{Align, Color32, Label, Layout, Ui, UiBuilder, text::LayoutJob};
 use murmur_proto::{Ask, Dialog, Event, Item, Message, Request, Status};
 
-use super::{cards, dialogs, roles, takeovers, waiting_line};
+use super::{cards, dialogs, roles, takeovers, updates, waiting_line};
 use crate::{
     action::Action,
     app::{App, View},
@@ -91,6 +91,9 @@ pub fn bar(app: &mut App, ui: &mut Ui) {
     }
     if theme::is_narrow(ui.ctx()) {
         return waiting_line::show(app, ui);
+    }
+    if updates::bar(app, ui) {
+        return;
     }
     // First, because it is denied if nobody answers for 10 minutes.
     let is_permission = |dialog: &Dialog| matches!(dialog.ask, Ask::Permission(_));

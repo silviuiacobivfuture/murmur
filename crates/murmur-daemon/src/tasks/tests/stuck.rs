@@ -99,7 +99,7 @@ async fn tasks_are_looked_after_while_the_machine_of_the_lead_is_off() {
 #[tokio::test(flavor = "multi_thread")]
 async fn an_agent_is_not_woken_for_every_piece_of_news() {
     let calm = Timing {
-        news: LONG,
+        task_news: LONG,
         ..timing()
     };
     let (a, _b, plane) = shop(calm).await;

@@ -6,7 +6,7 @@
 use murmur_core::Label;
 use murmur_proto::{ROLE_REQUEST_MILLIS, Reply, Request, Role, RoleRequest, Status, Waiting};
 
-use super::{Outcome, finish};
+use super::{Outcome, finish, versions};
 use crate::{
     CliError, Env,
     args::Requests,
@@ -309,7 +309,16 @@ fn list(env: &mut Env, status: &Status, open: &[Open]) -> Outcome {
             serde_json::json!({ "session": room, "request": open.request })
         };
         let all: Vec<_> = open.iter().map(one).collect();
-        env.print_json(&serde_json::json!({ "requests": all }))?;
+        env.print_json(&serde_json::json!({ "requests": all,
+            "versions": status.versions,
+            "update": versions::open_notice(status),
+        }))?;
+        return Ok(exit::OK);
+    }
+    let look = env.look();
+    let updates = versions::blocks(&look, status);
+    if open.is_empty() && !updates.is_empty() {
+        env.print(&updates.join("\n"))?;
         return Ok(exit::OK);
     }
     if open.is_empty() {
@@ -319,14 +328,13 @@ fn list(env: &mut Env, status: &Status, open: &[Open]) -> Outcome {
         )?;
         return Ok(exit::OK);
     }
-    let look = env.look();
     let blocks = open.iter().map(|open| {
         let room = open.room.as_ref().map(|(_, name)| name);
         let next = what_next(&open.request, open.own(status));
         let next = indent(&next, 2, look.width);
         format!("{}\n{next}", card(&look, &open.request, room))
     });
-    let blocks: Vec<_> = blocks.collect();
+    let blocks: Vec<_> = updates.into_iter().chain(blocks).collect();
     let hint = format!(
         "{CARE} `murmur requests deny <id>` refuses it, and `murmur requests withdraw <id>` takes \
          it back."

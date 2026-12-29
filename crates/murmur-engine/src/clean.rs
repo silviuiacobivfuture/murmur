@@ -6,7 +6,7 @@ use murmur_core::VersionVector;
 use murmur_proto::{Attachment, Delivery};
 use murmur_store::{Hash, StoreError, nearly_full, spare};
 
-use crate::{Engine, EngineError, Retention, engine::RETENTION};
+use crate::{Engine, EngineError, Retention, engine::RETENTION, messages::MESSAGE_LIFETIME_MILLIS};
 
 /// What the history uses, for display.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -35,10 +35,11 @@ impl Engine {
             let (messages, dialogs) = (&engine.messages, &engine.dialogs);
             // Nobody closes those of a machine that left.
             let members = &engine.members;
-            let history = &engine.history;
+            let (history, releases) = (&engine.history, &engine.releases);
             let tasks = engine.board.kept(now, |id| history.is_old(id, now));
             let mut excess = history.excess(engine.retention, short_of, now, |id| {
                 messages.is_open(id)
+                    || releases.is_needed(id)
                     || tasks.needed.contains(&id)
                     || (dialogs.is_open(id) && members.contains(id.author))
             });
@@ -69,13 +70,21 @@ impl Engine {
         if !self.members.contains(own) {
             return Ok(());
         }
+        self.date_release(now)?;
         let mut overdue = self.messages.overdue(own, now);
         // A task waits for its agent, however long that takes.
-        overdue.retain(|id| {
+        overdue.retain(|(id, _, _)| {
             let message = self.messages.open_message(*id);
             !message.is_some_and(|message| self.brings_task(message))
         });
-        for id in overdue {
+        for (id, receiver, since) in overdue {
+            // It gets its time again once the versions are the same.
+            let counts = self.delivers_since(id, receiver);
+            if counts.is_none_or(|counts| {
+                now.saturating_sub(counts.max(since)) < MESSAGE_LIFETIME_MILLIS
+            }) {
+                continue;
+            }
             self.progress(id, Delivery::Expired, now)?;
         }
         Ok(())

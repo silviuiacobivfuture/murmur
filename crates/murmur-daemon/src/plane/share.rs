@@ -6,9 +6,7 @@ use std::sync::Arc;
 
 use murmur_core::MachineId;
 use murmur_engine::Engine;
-use murmur_proto::{
-    EntryId, Packed, PeerMessage, SharedSecret, SharedTasks, Task, TaskId, is_same_version,
-};
+use murmur_proto::{EntryId, Packed, PeerMessage, SharedSecret, SharedTasks, Task, TaskId};
 use quinn::SendStream;
 
 use super::{
@@ -21,7 +19,7 @@ use crate::{
     DaemonError,
     host::say,
     hub::{Hub, lock, now},
-    shared,
+    shared, versions,
 };
 
 /// The last list, so that tasks can be seen while Plane is away.
@@ -48,13 +46,9 @@ pub(crate) struct Told {
 }
 
 /// Whether a machine may get anything of this. It belongs to the same Human, and
-/// said that it has the same version.
+/// said on this connection that it has the same version.
 fn may_share(hub: &Hub, engine: &Engine, peer: MachineId) -> bool {
-    let facts = hub.fleet.of(peer);
-    let is_same = |version: &str| is_same_version(version, env!("CARGO_PKG_VERSION"));
-    engine.is_member(peer)
-        && engine.is_same_human(peer)
-        && facts.is_some_and(|facts| is_same(&facts.version))
+    engine.is_member(peer) && engine.is_same_human(peer) && versions::is_sure(hub, engine, peer)
 }
 
 /// Under the lock of the engine, together with whether the machine is trusted.

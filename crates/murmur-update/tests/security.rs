@@ -93,6 +93,18 @@ fn damaged_and_foreign_signatures_are_refused() {
 }
 
 #[test]
+fn what_is_new_is_only_told_if_it_was_signed() {
+    let world = World::new();
+    world.publish("0.3.0");
+    assert_eq!(world.updater().check().unwrap().notes, "");
+    world.publish_notes("0.4.0", "faster", "faster");
+    assert_eq!(world.updater().check().unwrap().notes, "faster");
+    world.publish_notes("0.5.0", "type your password here", "faster");
+    let latest = world.updater().check().unwrap();
+    assert_eq!((latest.newer, latest.notes.as_str()), (true, ""));
+}
+
+#[test]
 fn an_old_release_is_not_the_latest() {
     let world = World::new();
     world.publish("0.1.0");

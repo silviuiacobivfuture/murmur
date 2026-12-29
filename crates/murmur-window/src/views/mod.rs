@@ -22,6 +22,9 @@ pub mod nets;
 pub mod overview;
 pub mod pasting;
 pub mod places;
+pub mod plane;
+pub mod plane_now;
+pub mod plane_steps;
 pub mod popups;
 pub mod questions;
 pub mod roles;
@@ -30,8 +33,13 @@ pub mod settings;
 pub mod storage;
 pub mod takeovers;
 pub mod talk;
+pub mod task;
+pub mod task_acts;
+pub mod task_card;
+pub mod tasks;
 pub mod teams;
 pub mod transfers;
+pub mod updates;
 pub mod waiting;
 pub mod waiting_line;
 pub mod work;
@@ -85,6 +93,9 @@ pub fn show(app: &mut App, ui: &mut Ui) {
             View::Transfers => transfers::show(app, ui),
             View::Settings => settings::show(app, ui),
             View::Work => work::show(app, ui),
+            View::Tasks => tasks::show(app, ui),
+            View::Task => task::show(app, ui),
+            View::Plane => plane::show(app, ui),
         },
     });
 }

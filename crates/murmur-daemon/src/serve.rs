@@ -18,6 +18,7 @@ use crate::{
     house::House,
     lines::Lines,
     link,
+    news::Checker,
     slots::Slots,
 };
 
@@ -46,6 +47,10 @@ pub struct Config {
     /// `None` where murmur cannot start a Claude.
     pub starter: Option<Starter>,
     pub timing: Timing,
+    /// Which murmur this is: `VERSION`, except in tests.
+    pub version: String,
+    /// Looks for a new version. `None` where nobody can.
+    pub news: Option<Checker>,
 }
 
 /// Runs the daemon until `shutdown` completes. Needs a multi-threaded runtime.

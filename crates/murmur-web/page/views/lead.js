@@ -133,6 +133,12 @@ const CARD_TEXTS = {
   'role-cancel': [() => 'The request was not withdrawn', () => 'Request withdrawn. Nothing moves'],
   order: [() => 'The order is unchanged', () => 'Order changed'],
   start: [({ machine }) => `No lead was started on ${machine}`, ({ machine }) => `Starting a new lead on ${machine}`],
+  task: [({ key }) => (key ? `${key} is unchanged` : 'The task was not created'), ({ said, key }) => (key ? `${said} ${key}` : said)],
+  refresh: [() => 'murmur did not look in Plane', () => 'Looking in Plane'],
+  'plane-off': [() => 'Plane is still connected', () => 'Plane is disconnected'],
+  'update-answer': [() => 'murmur keeps asking about the new version', ({ answer, version, isNew }) => (answer === 'skip' ? `Skipped ${version}` : isNew ? 'murmur asks again tomorrow' : 'Not now. It stays on Home')],
+  'update-look': [() => 'Looking for new versions is unchanged', ({ enabled }) => (enabled ? 'murmur looks once a day' : 'murmur does not look any more')],
+  'update-check': [() => 'murmur could not look for a new version', (_, reply) => (reply && reply.release ? `murmur ${oneLine(reply.release.version, 40)} is there. See Home` : 'There is nothing newer')],
   wait: [() => 'murmur keeps asking about the lead', () => 'Waiting for the lead'],
   allow: [() => 'Whether Claude may start here is unchanged', ({ allowed }) => (allowed ? `A Claude may start on ${thisMachine()}` : `No Claude starts on ${thisMachine()}`)],
 };

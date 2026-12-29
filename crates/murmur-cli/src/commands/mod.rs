@@ -31,6 +31,7 @@ mod setup;
 mod status;
 mod storage;
 mod teams;
+mod versions;
 mod watch;
 mod watch_log;
 mod web;
@@ -52,6 +53,7 @@ type Outcome = Result<u8, CliError>;
 
 pub use machines::update as update_machines;
 pub use status::begin;
+pub use versions::answer as answer_update;
 pub use welcome::{Extras, join_command, last_page};
 
 const NO_ROOM: &str = "This machine is not in a room yet. Run `murmur setup` to create \

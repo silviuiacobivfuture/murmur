@@ -6,7 +6,7 @@ use clap::{Arg, ArgMatches, Command};
 use murmur_cli::{Env, exit};
 use murmur_core::Popups;
 use murmur_desktop::{hotkeys::Hotkeys, notify::CursorMode};
-use murmur_proto::{Failure, Request};
+use murmur_proto::{Failure, Request, UpdateAsk};
 use serde::{Deserialize, Serialize};
 
 use crate::Outcome;
@@ -65,6 +65,7 @@ fn failed(error: &std::io::Error) -> Failure {
 const UNKNOWN: &str = "unknown, the daemon does not answer";
 /// Experimental.
 const SENDING: &str = "fast-sending";
+const CHECK: &str = "update-check";
 const CURSOR: &str = "off, files, clips or all";
 
 fn wrong(name: &str, value: &str, values: &str) -> Failure {
@@ -95,6 +96,27 @@ async fn set_sending(value: &str) -> Outcome {
     Ok(exit::OK)
 }
 
+async fn set_check(value: &str) -> Outcome {
+    let enabled = match value {
+        "on" => true,
+        "off" => false,
+        _ => return Err(wrong(CHECK, value, "on or off")),
+    };
+    let look = Request::Updates(UpdateAsk::Look { enabled });
+    murmur_cli::ask(&mut Env::real(), &look).await?;
+    println!(
+        "Saved. {}",
+        match enabled {
+            true => {
+                "This machine looks once a day for a new version, and asks you before anything is \
+                 installed. It sends nothing about you."
+            }
+            false => "This machine does not look for new versions any more. The others may.",
+        }
+    );
+    Ok(exit::OK)
+}
+
 pub fn command() -> Command {
     Command::new("config")
         .about("Show or change this machine's own settings")
@@ -104,11 +126,12 @@ pub fn command() -> Command {
                 .arg(
                     Arg::new("name")
                         .required(true)
-                        .value_parser(["cursor", "notifications", SENDING])
+                        .value_parser(["cursor", "notifications", SENDING, CHECK])
                         .help(
                             "cursor: what the badge beside the pointer shows (off, files, clips, \
                              all). notifications: simple, buttons or off. fast-sending \
-                             (experimental): on or off",
+                             (experimental): on or off. update-check: on or off, whether this \
+                             machine looks for a new murmur once a day",
                         ),
                 )
                 .arg(
@@ -130,6 +153,9 @@ pub async fn run(matches: ArgMatches) -> Outcome {
         if word("name") == SENDING {
             return set_sending(value).await;
         }
+        if word("name") == CHECK {
+            return set_check(value).await;
+        }
         settings.cursor = value.parse().map_err(|_| wrong("cursor", value, CURSOR))?;
         settings.save()?;
         println!("Saved. It applies from the next event on.");
@@ -138,12 +164,14 @@ pub async fn run(matches: ArgMatches) -> Outcome {
     // The daemon keeps this one, and may not be running.
     let status = murmur_cli::status(&Env::real()).await.ok();
     let fast = status.as_ref().map(|status| status.fast_sending);
+    let looks = status.as_ref().map(|status| !status.update_check_off);
     let popups = status.map(|status| status.popups);
     if matches!(matches.try_get_one::<bool>("json"), Ok(Some(true))) {
         let mut json = serde_json::to_value(&settings).unwrap_or_default();
         if let Some(settings) = json.as_object_mut() {
             settings.insert("notifications".into(), serde_json::json!(popups));
             settings.insert("fast_sending".into(), serde_json::json!(fast));
+            settings.insert("update_check".into(), serde_json::json!(looks));
         }
         println!(
             "{}",
@@ -152,13 +180,14 @@ pub async fn run(matches: ArgMatches) -> Outcome {
     } else {
         let cursor = format!("{:?}", settings.cursor).to_lowercase();
         let shown = popups.map_or(UNKNOWN, Popups::as_str);
-        let fast = match fast {
+        let word = |on| match on {
             Some(true) => "on",
             Some(false) => "off",
             None => UNKNOWN,
         };
+        let (fast, looks) = (word(fast), word(looks));
         println!(
-            "cursor         {cursor}\nnotifications  {shown}\nfast-sending   {fast} (experimental)\n\nHotkeys: murmur hotkeys"
+            "cursor         {cursor}\nnotifications  {shown}\nfast-sending   {fast} (experimental)\nupdate-check   {looks}\n\nHotkeys: murmur hotkeys"
         );
     }
     Ok(exit::OK)

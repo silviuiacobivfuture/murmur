@@ -10,7 +10,7 @@
 use murmur_core::Label;
 use serde::{Deserialize, Serialize};
 
-use crate::{Event, Order, PeerAsk, PeerMessage, Update};
+use crate::{DialogReply, Event, Order, PeerAsk, PeerMessage, Update};
 
 /// What happens to something between two machines with different versions.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -64,6 +64,13 @@ impl Event {
             | Self::LeadWait { .. }
             | Self::RoleClosed { .. }
             | Self::DialogClosed { .. }
+            // The Human can always say no.
+            | Self::Decision { allow: false, .. }
+            | Self::DialogAnswer {
+                reply: DialogReply::Allow(false),
+                ..
+            }
+            | Self::RoleAnswered { allow: false, .. }
             // It says for itself from when on it counts.
             | Self::Later { .. } => Passage::Passes,
             Self::Order { order, .. } => match order {
@@ -129,7 +136,8 @@ pub struct Versions {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct MachineVersion {
     pub machine: Label,
-    /// `None` for one that never said, which means 0.1.1 or older.
+    /// `None` for one that does not say, which means 0.1.1 or older. "?" for one
+    /// that was away since this machine wants to know.
     pub version: Option<String>,
     pub is_newest: bool,
     pub online: bool,
@@ -144,4 +152,81 @@ pub struct MachineVersion {
     pub human: Option<Label>,
     #[serde(default)]
     pub update: Option<Update>,
+    /// It had a newer one before, so somebody may have wanted that.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub went_back: bool,
+}
+
+impl Versions {
+    /// What has to happen before work passes between two machines, such as
+    /// "until laptop has 0.4.0". `None` if nothing keeps it.
+    pub fn until(&self, one: &Label, other: &Label) -> Option<String> {
+        let find = |name: &Label| self.machines.iter().find(|m| m.machine == *name);
+        let (one, other) = (find(one)?, find(other)?);
+        // What a machine that was not heard yet has shows once it is back.
+        let is_unknown = |machine: &MachineVersion| machine.version.as_deref() == Some("?");
+        if one.version == other.version || is_unknown(one) || is_unknown(other) {
+            return None;
+        }
+        let behind = [one, other].into_iter().filter(|m| !m.is_newest);
+        let behind: Vec<_> = behind.map(|m| m.machine.as_str()).collect();
+        let have = if behind.len() > 1 { "have" } else { "has" };
+        Some(format!(
+            "until {} {have} {}",
+            behind.join(" and "),
+            self.target
+        ))
+    }
+}
+
+impl crate::Status {
+    /// Why something from this machine waits for another one, if that is because
+    /// of their versions. See `Versions::until`.
+    pub fn waits_for_version(&self, machine: &Label) -> Option<String> {
+        let own = self.machines.iter().find(|machine| machine.is_this)?;
+        self.versions.as_ref()?.until(&own.name, machine)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn it_says_who_has_to_be_updated() {
+        let machine = |name: &str, version: &str| MachineVersion {
+            machine: name.parse().unwrap(),
+            version: Some(version.into()),
+            is_newest: version == "0.4.0",
+            online: true,
+            since: 0,
+            waiting: 0,
+            human: None,
+            update: None,
+            went_back: false,
+        };
+        let versions = Versions {
+            target: "0.4.0".into(),
+            machines: vec![
+                machine("desk", "0.4.0"),
+                machine("nas", "0.4.0"),
+                machine("laptop", "0.3.1"),
+                machine("old", "0.2.2"),
+                machine("away", "?"),
+            ],
+            later: false,
+            running: false,
+        };
+        let until =
+            |one: &str, other: &str| versions.until(&one.parse().unwrap(), &other.parse().unwrap());
+        assert_eq!(until("desk", "nas"), None);
+        assert_eq!(until("desk", "away"), None);
+        for (one, other) in [("desk", "laptop"), ("laptop", "desk")] {
+            assert_eq!(until(one, other).unwrap(), "until laptop has 0.4.0");
+        }
+        assert_eq!(
+            until("laptop", "old").unwrap(),
+            "until laptop and old have 0.4.0"
+        );
+    }
 }

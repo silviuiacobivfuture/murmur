@@ -2,10 +2,10 @@ accept_invitation: proof passes manages
 add_files: nothing passes
 agent_offline: nothing passes
 allow_start: pin passes
-answer_dialog  reply={"allow":false}: nothing waits
+answer_dialog  reply={"allow":false}: nothing passes
 answer_dialog  reply={"allow":true}: pin waits
 answer_dialog  reply={"picks":[{"notes":"n","options":[1],"other":"o"}]}: pin waits
-answer_role  allow=false: nothing refused
+answer_role  allow=false: nothing passes
 answer_role  allow=true: pin refused
 arrange remove_conversation: pin passes
 arrange rename_agent: pin waits
@@ -25,8 +25,8 @@ continue_paste: nothing passes
 copy_files: nothing passes
 copy_text: nothing passes
 create_session: proof passes manages
-decide  allow=false note=" ": nothing waits
-decide  allow=false note="no": pin waits
+decide  allow=false note=" ": nothing passes
+decide  allow=false note="no": pin passes
 decide  allow=true note="n": pin waits
 decide  allow=true: pin waits
 dialog_done: nothing passes

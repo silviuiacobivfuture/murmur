@@ -56,23 +56,34 @@ fn timing() -> Timing {
         own_net: Duration::ZERO,
         give_back: LONG,
         silent: LONG,
-        news: Duration::ZERO,
+        task_news: Duration::ZERO,
         ..Timing::default()
     }
 }
 
 impl Machine {
     async fn start(addresses: &Addresses, timing: Timing) -> Self {
-        Self::on(tempfile::tempdir().unwrap(), addresses, timing).await
+        Self::on(
+            tempfile::tempdir().unwrap(),
+            addresses,
+            timing,
+            crate::VERSION,
+        )
+        .await
     }
 
     /// The same machine again, after `stop`.
     async fn resume(self, addresses: &Addresses, timing: Timing) -> Self {
-        assert!(self.stop.is_none(), "it still runs");
-        Self::on(self.folder, addresses, timing).await
+        self.resume_as(addresses, timing, crate::VERSION).await
     }
 
-    async fn on(folder: TempDir, addresses: &Addresses, timing: Timing) -> Self {
+    /// With another version of murmur.
+    async fn resume_as(self, addresses: &Addresses, timing: Timing, version: &str) -> Self {
+        assert!(self.stop.is_none(), "it still runs");
+        Self::on(self.folder, addresses, timing, version).await
+    }
+
+    async fn on(folder: TempDir, addresses: &Addresses, timing: Timing, version: &str) -> Self {
         let config = Config {
             folder: folder.path().join("data"),
             socket: socket(&folder),
@@ -80,6 +91,8 @@ impl Machine {
             updater: None,
             starter: None,
             timing,
+            version: version.into(),
+            news: None,
         };
         let (stop, stopped) = oneshot::channel::<()>();
         let (show, shown) = oneshot::channel();

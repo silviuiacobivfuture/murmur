@@ -13,6 +13,7 @@ function overviewView() {
   const about = `${plural(agents.length, 'agent', 'agents')} on ${plural(machines().length, 'machine', 'machines')}, ${working} working`;
   return [
     header('Agents', about, newMessage(isPhone())),
+    plane() && parts('Agents'),
     column('overview', null, pasteCard(), machineColumns(), machines().length === 1 && note(ALONE)),
   ];
 }

@@ -1,0 +1,96 @@
+//! A task that only the Human can let go on, on Home, and what starts when its
+//! buttons are pressed.
+
+use eframe::egui::{Label, RichText, Ui};
+use murmur_proto::{Request, TaskInfo, TaskWish};
+
+use super::{task_acts::Act, tasks::title};
+use crate::{
+    action::Action,
+    app::App,
+    icons,
+    kit::{self, Button},
+    overlays::{Overlay, task::TaskSheet},
+    text,
+    theme::{self, Tone},
+};
+
+/// Why nothing can be done to a task now.
+pub fn blocked(app: &App, room: &str, key: &str) -> Option<&'static str> {
+    let is_busy = app.is_pending_in(
+        room,
+        |action| matches!(action, Action::Task { key: Some(busy), .. } if busy == key),
+    );
+    let busy = is_busy.then_some("Your answer is on its way");
+    app.model.blocked().or(busy)
+}
+
+/// Does it at once, or asks first for what it needs.
+pub fn start(app: &mut App, room: &str, task: &TaskInfo, act: Act) {
+    if act.words().is_some() || act.needs_agent() {
+        app.overlay = Some(Overlay::Task(Box::new(TaskSheet::about(act, task, room))));
+    } else if let Some(ask) = act.ask(&task.key, "", None, false) {
+        let action = Action::Task {
+            key: Some(task.key.clone()),
+            said: act.done(),
+        };
+        app.act_in(room, action, Request::Task(ask));
+    }
+}
+
+/// A task that only the Human can let go on.
+pub fn show(app: &mut App, ui: &mut Ui, room: &str, task: &TaskInfo, wish: TaskWish) {
+    let is_allow = wish == TaskWish::Allow;
+    let (yes, no) = match is_allow {
+        true => (Act::Allow, Act::Cancel),
+        false => (Act::Accept, Act::GiveBack),
+    };
+    kit::card(ui, |ui| {
+        ui.spacing_mut().item_spacing.y = 12.0;
+        ui.horizontal_top(|ui| {
+            ui.spacing_mut().item_spacing.x = 10.0;
+            kit::icon(ui, icons::CHECK_SQUARE, theme::ICON_CARD, Tone::Warn);
+            ui.vertical(|ui| {
+                ui.spacing_mut().item_spacing.y = 2.0;
+                let words = RichText::new(title(task, wish)).font(theme::bold(theme::BODY));
+                ui.add(Label::new(words).wrap());
+                let time = text::when(task.since, text::now());
+                kit::faint(ui, format!("{} · @{} · {time}", task.key, task.team));
+            });
+        });
+        kit::note(
+            ui,
+            match is_allow {
+                true => {
+                    "Somebody else wrote this task in Plane. Read it first: your agents do what \
+                     it says."
+                }
+                false => {
+                    "The work is done. Look at the result, and finish it or say what is missing."
+                }
+            },
+        );
+        if let Some(worker) = &task.worker {
+            kit::line(ui, 20.0, |ui| {
+                kit::faint(ui, if is_allow { "For" } else { "Done by" });
+                let named = app.named_in(room, worker);
+                kit::agent_name(ui, &named, theme::regular(theme::BODY), "");
+            });
+        }
+        let blocked = blocked(app, room, &task.key);
+        let refusal = if is_allow { "Cancel it" } else { "Give back" };
+        kit::controls(ui, |ui| {
+            let look = Button::new("Look at it").primary();
+            if ui.add(look.blocked(app.cannot_go(room))).clicked() {
+                app.open_task(ui.ctx(), room, &task.key);
+            }
+            for (act, word) in [(yes, yes.word(task.state)), (no, refusal)] {
+                let button = Button::new(word).icon(act.icon()).blocked(blocked);
+                // The card that was here before may have been meant.
+                if ui.add(button).clicked() && !app.inbox.is_settling() {
+                    start(app, room, task, act);
+                }
+            }
+        });
+    });
+}

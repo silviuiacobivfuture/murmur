@@ -233,7 +233,7 @@ fn outdated(hub: &Hub, engine: &Engine, change: &NamedChange) -> Vec<String> {
         .unwrap_or_default();
     let is_old = |(id, name): &(MachineId, Label)| {
         let facts = hub.fleet.of(*id);
-        facts.is_some_and(|facts| is_older(&facts.version, env!("CARGO_PKG_VERSION")))
+        facts.is_some_and(|facts| is_older(&facts.version, hub.fleet.version()))
             && members.iter().any(|member| member.agent.machine == *name)
     };
     let old = engine.machines().into_iter().filter(is_old);

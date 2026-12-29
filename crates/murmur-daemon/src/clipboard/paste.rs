@@ -17,8 +17,9 @@ use super::{ClipboardError, newest, pasted};
 use crate::{
     DaemonError, files,
     house::{House, Room},
-    hub::{lock, now},
+    hub::{Active, lock, now},
     profile::Profile,
+    versions,
 };
 
 const RECORD: &str = "paste.json";
@@ -180,7 +181,18 @@ pub(crate) async fn paste(house: &House, resume: bool) -> Result<Pasted, DaemonE
         };
         found
     } else {
-        let (room, item) = newest(house)?.ok_or(ClipboardError::NothingShared)?;
+        let newest = newest(house)?;
+        // Else the Human would paste something old without noticing.
+        let known = newest.as_ref().map(|(_, item)| item.timestamp);
+        for room in house.rooms().into_iter().filter(|r| r.hub.is_in_room()) {
+            let held = |active: &mut Active| Ok::<_, DaemonError>(active.engine.held_clip());
+            if let Some((at, machine)) = room.hub.with(held)?
+                && known.is_none_or(|known| known < at)
+            {
+                versions::require_same(&room.hub, machine)?;
+            }
+        }
+        let (room, item) = newest.ok_or(ClipboardError::NothingShared)?;
         let files = match &item.event {
             Event::ClipText(text) => return Ok(Pasted::Text(text.clone())),
             Event::ClipFiles(files) => files.clone(),

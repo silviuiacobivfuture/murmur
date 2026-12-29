@@ -31,6 +31,8 @@ pub struct Timing {
     /// After its turn ended, a worker has this long to say how its task stands.
     pub silent: Duration,
     /// Between two times that an agent is woken only for news about tasks.
+    pub task_news: Duration,
+    /// Between two looks for a new version of murmur.
     pub news: Duration,
     pub plane: PlaneTiming,
 }
@@ -87,7 +89,8 @@ impl Default for Timing {
             permission: Duration::from_secs(600),
             give_back: Duration::from_millis(murmur_engine::BACK_MILLIS),
             silent: Duration::from_millis(murmur_engine::SILENT_MILLIS),
-            news: Duration::from_secs(120),
+            task_news: Duration::from_secs(120),
+            news: Duration::from_millis(murmur_proto::UPDATE_CHECK_MILLIS),
             plane: PlaneTiming::USUAL,
         }
     }

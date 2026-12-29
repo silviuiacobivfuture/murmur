@@ -15,7 +15,8 @@ const TIMING: Timing = Timing {
     permission: secs(600),
     give_back: secs(1_800),
     silent: secs(60),
-    news: secs(120),
+    task_news: secs(120),
+    news: secs(600),
     plane: crate::PlaneTiming::USUAL,
 };
 

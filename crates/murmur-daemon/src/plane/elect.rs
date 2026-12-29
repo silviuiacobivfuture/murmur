@@ -41,8 +41,7 @@ pub(super) fn elect(
 pub(super) fn is_there(hub: &Hub, machine: MachineId) -> bool {
     let facts = hub.fleet.of(machine);
     // One with another version gets neither the key nor the tasks.
-    let is_same =
-        facts.is_none_or(|facts| is_same_version(&facts.version, env!("CARGO_PKG_VERSION")));
+    let is_same = facts.is_none_or(|facts| is_same_version(&facts.version, hub.fleet.version()));
     is_same && reach(hub, machine).is_there()
 }
 
