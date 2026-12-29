@@ -4,7 +4,7 @@
 //! - `watch`: what time and absence mean for tasks. It notes marks and takes tasks
 //!   back.
 //! - `around`: who is there, for that.
-//! - `tell`: what happened to tasks, for the agents here.
+//! - `tell`: what happened to tasks, for the agents here, and `lead` for the lead.
 //! - `unmet`: what Plane did not take, for whoever did it.
 //! - `turns`: how the last turn of agents ended.
 //! - `chosen`: whom somebody chose for a task in Plane.
@@ -15,6 +15,7 @@
 mod around;
 pub(crate) mod chosen;
 mod give;
+mod lead;
 mod tell;
 pub(crate) mod turns;
 mod unmet;
