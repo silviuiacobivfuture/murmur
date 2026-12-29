@@ -57,8 +57,10 @@ pub(super) struct Fold {
     pub(super) rounds: u8,
     pub(super) result: String,
     pub(super) waits: Option<String>,
-    /// The Human let the lead begin what somebody else wrote.
-    pub(super) allowed: bool,
+    /// The text it has now, as `text_mark` tells it.
+    pub(super) seen: String,
+    /// The Human let agents work by these texts, whoever wrote them.
+    pub(super) allowed: BTreeSet<String>,
     /// An agent created it, and may change its text and cancel it.
     pub(super) by_agent: bool,
     /// The last `Give`, which its message replies to.
@@ -79,6 +81,21 @@ pub fn task_text(draft: &TaskDraft) -> String {
         .map(|(head, text)| format!("{head}{}", text.trim()))
         .collect();
     parts.join("\n\n")
+}
+
+/// Tells one text of a task from another, as people read it: how lines are broken
+/// is no difference, since Plane does that anew.
+pub fn text_mark(title: &str, text: &str) -> String {
+    let mut hasher = blake3::Hasher::new();
+    for part in [title, text] {
+        for word in part.split_whitespace() {
+            hasher.update(word.as_bytes());
+            hasher.update(b" ");
+        }
+        hasher.update(b"\n");
+    }
+    let hash = hasher.finalize().to_hex();
+    hash[..32].to_owned()
 }
 
 impl Fold {
@@ -249,7 +266,7 @@ impl Fold {
                 }
                 self.worker = Some(worker);
                 self.given = Some(id);
-                self.allowed |= is_human;
+                self.allow(entry, is_human);
             }
             TaskAct::Begin { .. } => {
                 self.worked.extend(self.worker.clone());
@@ -286,7 +303,7 @@ impl Fold {
             TaskAct::Unclear { what, .. } => {
                 self.waits = Some(format!("a clearer text: {}", what.trim()));
             }
-            TaskAct::Allow { .. } => self.allowed = true,
+            TaskAct::Allow { .. } => self.allow(entry, true),
             TaskAct::Accept { .. } | TaskAct::Cancel { .. } | TaskAct::Carried { .. } => {}
         }
     }
@@ -294,6 +311,17 @@ impl Fold {
     fn write(&mut self, draft: &TaskDraft) {
         draft.title.trim().clone_into(&mut self.title);
         self.text = task_text(draft);
+        self.seen = text_mark(&self.title, &self.text);
+    }
+
+    /// An entry that does not say for which text allows none.
+    fn allow(&mut self, entry: &TaskEntry, is_human: bool) {
+        self.allowed.extend(entry.text.clone().filter(|_| is_human));
+    }
+
+    /// The Human allowed another text than it has now.
+    pub(super) fn is_rewritten(&self) -> bool {
+        !self.allowed.is_empty() && !self.allowed.contains(&self.seen)
     }
 
     /// A task that was closed begins anew. What was before may be deleted by now
@@ -304,6 +332,7 @@ impl Fold {
             last: self.last,
             title: std::mem::take(&mut self.title),
             text: std::mem::take(&mut self.text),
+            seen: std::mem::take(&mut self.seen),
             team: self.team.take(),
             project: self.project.take(),
             counted: std::mem::take(&mut self.counted),
@@ -345,6 +374,11 @@ impl Fold {
         }
         self.title.clone_from(&plane.info.title);
         self.text.clone_from(&plane.text);
+        // A long text is cut here, but not for whoever asked Plane.
+        self.seen = match plane.info.seen.as_str() {
+            "" => text_mark(&self.title, &self.text),
+            seen => seen.to_owned(),
+        };
         self.team = Some(plane.info.team.clone());
     }
 }

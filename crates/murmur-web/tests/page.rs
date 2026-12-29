@@ -151,7 +151,13 @@ fn acts() -> Vec<(&'static str, NamedAct)> {
                 what: text(),
             },
         ),
-        ("allow", TaskAct::Allow { task: task() }),
+        (
+            "allow",
+            TaskAct::Allow {
+                task: task(),
+                text: None,
+            },
+        ),
     ]
 }
 

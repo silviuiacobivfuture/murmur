@@ -43,6 +43,7 @@ fn entry(by: Author, act: TaskAct) -> TaskEntry {
         sure: false,
         after: None,
         murmur: false,
+        text: None,
         act,
     }
 }
@@ -132,7 +133,10 @@ fn acts() -> Vec<TaskAct> {
             task: task(),
             what: text(),
         },
-        TaskAct::Allow { task: task() },
+        TaskAct::Allow {
+            task: task(),
+            text: None,
+        },
     ]
 }
 
@@ -206,6 +210,7 @@ fn to_say_that_it_was_murmur_allows_nothing_more() {
                             sequence: 1,
                         });
                         let mut entry = entry(author.clone(), act.clone());
+                        entry.text = Some("a text".into());
                         (entry.murmur, entry.saw) = (murmur, saw);
                         fold.take(at(machine, 9), &entry, Fate::Unsent, &people);
                         fold
@@ -215,7 +220,7 @@ fn to_say_that_it_was_murmur_allows_nothing_more() {
                     assert!(claimed.counted.is_subset(&plain.counted), "{what}");
                     if !claimed.counted.is_empty() {
                         assert_eq!(claimed.state, plain.state, "{what}");
-                        assert!(plain.allowed || !claimed.allowed, "{what}");
+                        assert!(claimed.allowed.is_subset(&plain.allowed), "{what}");
                         assert!(plain.by_agent || !claimed.by_agent, "{what}");
                     }
                 }
@@ -276,6 +281,7 @@ fn task(state: TaskState) -> Task {
             reviewer: None,
             since: 0,
             sent: true,
+            seen: String::new(),
         },
         text: String::new(),
         written_by: String::new(),

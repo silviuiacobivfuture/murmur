@@ -81,6 +81,7 @@ impl Engine {
                 | TaskAct::GiveBack { .. }
                 | TaskAct::Finish { .. }
                 | TaskAct::Review { .. }
+                | TaskAct::Allow { .. }
         );
         let Some(task) = subject(id, act).filter(|_| is_step) else {
             return Place::Now;
@@ -90,7 +91,11 @@ impl Engine {
         let Some(view) = views.iter().find(|view| view.id == task) else {
             return Place::Over;
         };
+        // The Human sees it first, and then the agent.
+        let is_open = matches!(act, TaskAct::Give { .. } | TaskAct::Allow { .. });
+        let must_wait = is_open && self.is_foreign_task(view, &self.task_teams());
         let is_current = match act {
+            TaskAct::Allow { .. } => view.state.is_open(),
             TaskAct::Give { .. } => {
                 view.fold.given == Some(id)
                     && matches!(view.state, TaskState::ToDo | TaskState::InWork)
@@ -105,6 +110,7 @@ impl Engine {
         };
         match is_current {
             false => Place::Over,
+            true if must_wait => Place::Later,
             true if view.state == TaskState::ToDo && views.iter().any(is_busy) => Place::Later,
             true => Place::Now,
         }
@@ -154,7 +160,8 @@ impl Engine {
             let Some(task) = subject(*act, &entry.act) else {
                 continue;
             };
-            if !matches!(entry.act, TaskAct::Give { .. }) {
+            // A yes to another text comes only to the one that has the task.
+            if !matches!(entry.act, TaskAct::Give { .. } | TaskAct::Allow { .. }) {
                 continue;
             }
             let by = Author::Agent(agent.clone());

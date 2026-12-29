@@ -243,6 +243,7 @@ fn changes_and_tasks_can_be_opened_and_answered() {
         reviewer: None,
         since: 0,
         sent: true,
+        seen: String::new(),
     };
     model.status.changes.push(change);
     model.status.tasks.push(task);

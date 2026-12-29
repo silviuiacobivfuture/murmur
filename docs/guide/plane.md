@@ -74,6 +74,12 @@ murmur sends the old key neither there nor anywhere else: it stops asking, says
 `plane.other`, and goes on once you connect the room again with a key for the new
 Plane. What agents did meanwhile waits.
 
+A task that somebody else wrote waits for your yes as well, and your yes is for the text
+that you saw. If somebody else changes that in Plane afterwards, the task waits again and
+says so. An agent that works on it stops, and keeps what it did. What you change there
+yourself needs no new yes. Plane tells murmur only who changed a task last: if you touch a
+task within the half minute after somebody rewrote it, that passes for yours.
+
 ## What murmur does in Plane
 
 - It makes tasks, and moves them between the states.

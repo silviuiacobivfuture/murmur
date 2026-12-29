@@ -193,7 +193,11 @@ async fn allow(env: &mut Env, daemon: &mut Daemon, key: String) -> Result<String
     env.note("Your agents do what it says.");
     let question = show::question(&task, TaskWish::Allow);
     env.confirm_with(&question, false)?;
-    let act = TaskAct::Allow { task: task.key };
+    // The daemon refuses it if that is not what it says any more.
+    let act = TaskAct::Allow {
+        task: task.key,
+        text: Some(task.seen),
+    };
     send(env, daemon, act, |key| {
         format!("Allowed {key}. Your agents may begin.")
     })

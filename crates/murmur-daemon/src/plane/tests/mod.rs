@@ -105,6 +105,7 @@ fn act(saw: Option<TaskState>, act: TaskAct) -> TaskEntry {
         sure: false,
         after: None,
         murmur: false,
+        text: None,
         act,
     }
 }

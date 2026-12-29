@@ -1,11 +1,11 @@
 //! The list for all machines, put together from what the desk read.
 
-use murmur_proto::{EntryId, Failure, PlaneInfo, PlaneKey, PlanePerson, SharedTasks, Task};
+use murmur_proto::{EntryId, Failure, PlaneInfo, PlaneKey, PlanePerson, SharedTasks, Task, TaskId};
 
 use super::{desk::Desk, keep, news, port, share, shelf};
 use crate::{
     DaemonError,
-    hub::{Hub, lock},
+    hub::{Hub, lock, now},
 };
 
 /// How the connection looks, from the key or the last list.
@@ -36,6 +36,9 @@ pub(super) fn publish(
     desk: Option<&mut Desk>,
     problem: Option<Failure>,
 ) -> Result<(), DaemonError> {
+    if let Some(desk) = &desk {
+        note_human(hub, desk)?;
+    }
     let is_new = hub.with(|active| {
         let engine = &mut active.engine;
         let (_, kept) = keep::read(engine)?;
@@ -76,6 +79,28 @@ pub(super) fn publish(
         hub.changed();
     }
     Ok(())
+}
+
+/// What the Human changes in Plane needs no yes of theirs. It is written down before
+/// anybody has the new list, or their agents would stop for a moment.
+fn note_human(hub: &Hub, desk: &Desk) -> Result<(), DaemonError> {
+    let changed = hub.with(|active| {
+        let engine = &mut active.engine;
+        let mut live = lock(&hub.plane.live);
+        share::load(engine, &mut live);
+        let known = live.list.as_ref();
+        let is_new = |(id, text): &(TaskId, String)| {
+            let mut tasks = known.iter().flat_map(|known| &known.list.tasks);
+            tasks.any(|task| task.id.as_ref() == Some(id) && task.info.seen != *text)
+        };
+        let mut changed = desk.by_human();
+        changed.retain(is_new);
+        Ok::<_, DaemonError>(changed)
+    })?;
+    if changed.is_empty() {
+        return Ok(());
+    }
+    hub.update(|engine| engine.rewritten_by_human(&changed, now()))
 }
 
 type Contents = (Vec<Task>, Vec<EntryId>, Vec<Task>, Vec<news::News>);

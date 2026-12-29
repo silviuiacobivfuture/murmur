@@ -92,6 +92,7 @@ pub fn task(key: &str, state: TaskState, worker: Option<&str>) -> TaskInfo {
         reviewer: None,
         since: 0,
         sent: true,
+        seen: String::new(),
     }
 }
 

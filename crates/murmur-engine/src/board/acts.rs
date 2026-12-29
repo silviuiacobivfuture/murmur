@@ -54,6 +54,7 @@ impl Engine {
             sure,
             after: None,
             murmur: false,
+            text: None,
             act,
         };
         self.write_act(entry, tell, now)
@@ -74,9 +75,49 @@ impl Engine {
             sure: false,
             after: None,
             murmur: true,
+            text: None,
             act,
         };
         self.write_act(entry, tell, now)
+    }
+
+    /// The Human wrote these tasks anew in Plane, before that is in the list. If
+    /// they had allowed what was there, they need not do so again. If somebody else
+    /// had changed it meanwhile, they may not have seen that, and are asked.
+    pub fn rewritten_by_human(
+        &mut self,
+        tasks: &[(TaskId, String)],
+        now: u64,
+    ) -> Result<(), EngineError> {
+        for (task, text) in tasks {
+            let views = self.board.views();
+            let view = views.iter().find(|view| view.id == *task);
+            let is_kept = view.is_some_and(|view| {
+                let fold = &view.fold;
+                fold.allowed.contains(&fold.seen) && !fold.allowed.contains(text)
+            });
+            if !is_kept {
+                continue;
+            }
+            let entry = TaskEntry {
+                by: Author::Human,
+                saw: None,
+                sure: false,
+                after: None,
+                murmur: true,
+                text: Some(text.clone()),
+                act: TaskAct::Allow {
+                    task: task.clone(),
+                    text: None,
+                },
+            };
+            match self.write_act(entry, Vec::new(), now) {
+                // It went on in the meantime.
+                Ok(_) | Err(EngineError::Refused(_)) => {}
+                Err(error) => return Err(error),
+            }
+        }
+        Ok(())
     }
 
     fn write_act(
@@ -109,6 +150,10 @@ impl Engine {
             entry.saw = Some(view.state);
             entry.after = view.fold.last;
             self.check_act(view, &entry, &views)?;
+            let is_yes = matches!(entry.act, TaskAct::Allow { .. } | TaskAct::Give { .. });
+            if is_yes && !entry.murmur && !matches!(entry.by, Author::Agent(_)) {
+                entry.text = Some(view.fold.seen.clone());
+            }
             // The last word is the same fold that every machine makes of it.
             let mut tried: Fold = view.fold.clone();
             tried.take(last_moment(own), &entry, Fate::Unsent, &self.board.people);

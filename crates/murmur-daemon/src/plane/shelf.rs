@@ -2,6 +2,7 @@
 
 use std::{collections::BTreeMap, time::Instant};
 
+use murmur_engine::text_mark;
 use murmur_plane::{Id, Lists, StateGroup, WorkItem};
 use murmur_proto::{
     EntryId, Failure, MAX_TASK_TEXT, Mark, PlaneId, Task, TaskId, TaskInfo, TaskState,
@@ -187,6 +188,8 @@ impl Shelf {
                 reviewer: None,
                 since: u64::try_from(item.updated.micros() / 1000).unwrap_or(0),
                 sent: true,
+                // Of the whole text, and not only of what fits below.
+                seen: text_mark(&item.title, &item.description.text),
             },
             text,
             written_by: person.map_or_else(String::new, |one| one.user.name.clone()),

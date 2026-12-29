@@ -970,6 +970,10 @@ entries of one task in the order of their time, so every machine comes to the sa
   allows anything. Only the machine of a worker can write that this worker began.
 - The machine that asks Plane answers each act with `Carried`. `Engine::unsent` lists what
   is left. A refused act never happened.
+- A yes to a task of somebody else is for a text: `TaskEntry::text` of an `Allow` is
+  `text_mark` of the title and text that the Human saw. With another text the task has
+  `Mark::Rewritten` and waits, in every open state, and its messages wait too. If Plane says
+  that the Human's account made the change, murmur writes the next `Allow` itself.
 - What Plane says counts for state, title and text. `SharedTasks::seen` tells which acts
   that list includes. Later ones are put on top, so nothing jumps back.
 - Entries about a task are deleted together, a month after it was closed and is in Plane.

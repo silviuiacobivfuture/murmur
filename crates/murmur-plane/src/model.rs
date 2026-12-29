@@ -175,6 +175,8 @@ pub struct WorkItem {
     pub external: Option<External>,
     pub is_archived: bool,
     pub created_by: Option<Id>,
+    /// Who changed anything of it last.
+    pub updated_by: Option<Id>,
     pub created: Moment,
     /// Also moves when somebody comments, relates it to another or takes it out of
     /// a module. It does not when it is put into one, nor when a label that it has

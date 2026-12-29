@@ -40,7 +40,10 @@ async fn what_plane_says_is_not_the_word_of_the_human_who_hands_it_on() {
         .await;
     a.until("it is known", |s| s.tasks.iter().any(|t| t.key == key))
         .await;
-    let allow = TaskAct::Allow { task: key.clone() };
+    let allow = TaskAct::Allow {
+        task: key.clone(),
+        text: None,
+    };
     a.act(Sender::User, allow).await.unwrap();
     a.act(Sender::User, give(&key)).await.unwrap();
     is_clear(&b.woken("s-api").await, Some("Use the test shop."));

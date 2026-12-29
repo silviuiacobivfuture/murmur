@@ -151,6 +151,7 @@ async fn tasks_are_answered_in_requests() {
             vec!["y"],
             TaskAct::Allow {
                 task: "SHOP-2".into(),
+                text: Some("mark".into()),
             },
         ),
         (

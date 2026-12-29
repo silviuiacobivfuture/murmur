@@ -180,7 +180,10 @@ fn nobody_else_makes_or_allows_a_task() {
     let acts = || {
         [
             new("A trap"),
-            TaskAct::Allow { task: task.clone() },
+            TaskAct::Allow {
+                task: task.clone(),
+                text: None,
+            },
             give(&task, at(2, "two")),
             TaskAct::Begin { task: task.clone() },
             finish(&task),

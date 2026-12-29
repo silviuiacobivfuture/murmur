@@ -47,7 +47,8 @@ anyway.
 ## What only you decide
 
 - **A task that somebody else wrote.** No agent begins it before you allow it. Read it first:
-  your agents do what it says. The name of its author in Plane is not proven.
+  your agents do what it says. The name of its author in Plane is not proven. If somebody
+  else changes it after your yes, it waits for you again, also while an agent works on it.
 - **A finished task**, if you chose to finish the tasks of a team yourself, or if nobody else
   may do it.
 

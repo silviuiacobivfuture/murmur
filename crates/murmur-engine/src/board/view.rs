@@ -207,12 +207,18 @@ impl Engine {
             marks.extend(waits.map(|what| Mark::Waits { what }));
             if self.is_foreign_task(view, teams) {
                 marks.push(Mark::Foreign);
+                if fold.is_rewritten() {
+                    marks.push(Mark::Rewritten);
+                }
             }
             if self.needs_yes(fold) {
                 marks.push(Mark::NeedsYes);
             }
         }
         let plane = view.plane;
+        // It waits since then, and not since the Human allowed it.
+        let is_rewritten = marks.contains(&Mark::Rewritten);
+        let changed = plane.filter(|_| is_rewritten).map(|task| task.info.since);
         Some(Task {
             info: TaskInfo {
                 key: view.key(),
@@ -222,8 +228,9 @@ impl Engine {
                 marks,
                 worker: address(&fold.worker),
                 reviewer: address(&fold.reviewer),
-                since: fold.since,
+                since: fold.since.max(changed.unwrap_or(0)),
                 sent: view.unsent.is_empty(),
+                seen: fold.seen.clone(),
             },
             text: fold.text.clone(),
             written_by: plane.map_or_else(String::new, |task| task.written_by.clone()),
@@ -237,12 +244,16 @@ impl Engine {
     }
 
     /// Whether somebody else than the Human wrote it in Plane, and nobody allowed
-    /// it yet. What Plane says about authors is no proof, so in doubt it is.
+    /// it yet as it is now. What Plane says about authors is no proof, so in doubt
+    /// it is. Work that the Human never had to allow goes on, and work by a text
+    /// that they allowed waits if somebody changed that.
     pub(super) fn is_foreign_task(&self, view: &View<'_>, teams: &[TeamInfo]) -> bool {
         let Some(task) = view.plane.filter(|_| !view.is_ours) else {
             return false;
         };
-        if view.fold.allowed || !matches!(view.state, TaskState::Later | TaskState::ToDo) {
+        let is_new = matches!(view.state, TaskState::Later | TaskState::ToDo);
+        let fold = &view.fold;
+        if fold.allowed.contains(&fold.seen) || !(is_new || fold.is_rewritten()) {
             return false;
         }
         let team = teams.iter().find(|team| team.name == task.info.team);

@@ -179,7 +179,8 @@ fn a_foreign_task_waits_on_home_for_a_yes() {
     stage.wait_for("Your agents may begin SHOP-21");
     hides(&stage, &["May your agents do"]);
     let task = "SHOP-21".to_owned();
-    assert_eq!(acts(&stage), [TaskAct::Allow { task }]);
+    let text = Some(String::new());
+    assert_eq!(acts(&stage), [TaskAct::Allow { task, text }]);
 }
 
 #[test]

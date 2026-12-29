@@ -56,6 +56,7 @@ pub fn task(key: &str, title: &str, state: TaskState, marks: Vec<Mark>) -> TaskI
         reviewer: Some("reviewer@laptop".parse().unwrap()),
         since: NOW - 3_600_000,
         sent: true,
+        seen: "mark".into(),
     }
 }
 

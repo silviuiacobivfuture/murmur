@@ -12,7 +12,13 @@ pub fn possible(task: &TaskInfo) -> String {
     let (to, text) = (String::new, String::new);
     let is_foreign = show::wish(task) == Some(TaskWish::Allow);
     let acts: [(&str, NamedAct); 9] = [
-        ("allow", TaskAct::Allow { task: to() }),
+        (
+            "allow",
+            TaskAct::Allow {
+                task: to(),
+                text: None,
+            },
+        ),
         ("finish", TaskAct::Accept { task: to() }),
         (
             "give-back",

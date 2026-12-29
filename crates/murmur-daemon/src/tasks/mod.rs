@@ -116,6 +116,7 @@ pub(crate) fn open(hub: &Hub, active: &Active) -> Vec<TaskInfo> {
 pub(crate) fn waiting(hub: &Hub, active: &Active) -> Vec<(u64, Waiting)> {
     let wish = |task: TaskInfo| {
         let wish = match task.state {
+            _ if task.marks.contains(&Mark::Rewritten) => TaskWish::Allow,
             TaskState::Review if task.marks.contains(&Mark::NeedsFinish) => TaskWish::Finish,
             TaskState::ToDo if task.marks.contains(&Mark::Foreign) => TaskWish::Allow,
             _ => return None,

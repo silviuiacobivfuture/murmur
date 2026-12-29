@@ -82,6 +82,9 @@ pub enum Mark {
     NeedsYes,
     /// Somebody else wrote it, and the lead may not begin without the Human.
     Foreign,
+    /// Besides `Foreign`: the Human allowed it, and somebody else changed what it
+    /// says since. It waits in whatever state it is.
+    Rewritten,
     AgentAway,
     /// Its agent ended a turn and said nothing about it.
     Silent,
@@ -186,6 +189,9 @@ pub enum TaskAct<A = AgentRef, T = TaskId> {
     /// The Human allows the lead to begin what somebody else wrote.
     Allow {
         task: T,
+        /// `TaskInfo::seen` of the text that they saw. The yes is for no other.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        text: Option<String>,
     },
     /// By the machine that asks Plane: what became of an act there.
     Carried {
@@ -220,6 +226,9 @@ pub struct TaskEntry {
     /// By the daemon itself, by the rules for tasks, and by nobody in particular.
     #[serde(default, skip_serializing_if = "is_false")]
     pub murmur: bool,
+    /// Which text the Human let agents work by, see `TaskInfo::seen`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub text: Option<String>,
     pub act: TaskAct,
 }
 
@@ -266,7 +275,7 @@ impl<A, T> TaskAct<A, T> {
             // The lead only what an agent created. The engine knows which.
             (Self::Cancel { .. }, Later | ToDo | InWork | Review) => (LEADS, Cancelled),
             (Self::Unclear { .. }, Later | ToDo | InWork | Review) => (&[Human], from),
-            (Self::Allow { .. }, Later | ToDo) => (&[Human], from),
+            (Self::Allow { .. }, Later | ToDo | InWork | Review) => (&[Human], from),
             (Self::Carried { .. }, _) => (&[Murmur], from),
             _ => return None,
         })
@@ -292,6 +301,9 @@ pub struct TaskInfo {
     pub since: u64,
     /// The last change of it is in Plane.
     pub sent: bool,
+    /// Tells its title and text from any other. `Allow` repeats it.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub seen: String,
 }
 
 /// A task in full. What it says comes from Plane, where others can write.

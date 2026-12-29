@@ -67,6 +67,7 @@ fn the_newest_kinds_keep_their_numbers() {
         sure: false,
         after: None,
         murmur: false,
+        text: None,
         act: TaskAct::Accept {
             task: TaskId::New(id),
         },

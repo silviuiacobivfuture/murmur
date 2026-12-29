@@ -36,6 +36,9 @@ fn mark(mark: &Mark) -> String {
         Mark::AsksYou => "waits for an answer of the Human".into(),
         Mark::NeedsYes => "waits for the Human's yes".into(),
         Mark::Foreign => "somebody else wrote it, so the Human has to allow it first".into(),
+        Mark::Rewritten => {
+            "somebody else changed it after the Human allowed it, so nobody works on it now".into()
+        }
         Mark::AgentAway => "its agent is away".into(),
         Mark::Silent => "its agent stopped and said nothing about it".into(),
         Mark::Error { kind } => format!("its agent was stopped by {}", text::quoted(kind, 40)),
@@ -151,6 +154,7 @@ mod tests {
                 reviewer: "web@laptop".parse().ok(),
                 since: 0,
                 sent: true,
+                seen: String::new(),
             },
             text: ATTACK.into(),
             written_by: ATTACK.into(),
