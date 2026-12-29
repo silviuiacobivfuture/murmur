@@ -106,7 +106,7 @@ impl Context {
             return match path {
                 "/api/status" => {
                     let hub = self.hubs.of(daemon).await?;
-                    api::status(daemon, &hub, &paired).await
+                    api::status(daemon, &hub, &paired, self.gate.is_here(from)).await
                 }
                 "/api/history" => history::page(daemon, parts.uri.query()).await,
                 "/api/item" => history::whole(daemon, parts.uri.query()).await,

@@ -22,6 +22,7 @@ use crate::{
     clipboard::Pastes,
     dial, dialogs,
     fleet::Fleet,
+    guard,
     hub::{Hub, Net, lock, now},
     inbox, main_role, nets,
     news::{self, Checker},
@@ -264,6 +265,7 @@ impl House {
                     online: links + 1,
                     waiting: inbox::waiting(self, hub, active),
                     agents: agents.collect(),
+                    pin_set: Some(guard::stored_pin(engine)?.1.is_some()),
                 })
             });
             info.ok()

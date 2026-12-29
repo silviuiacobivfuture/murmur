@@ -4,7 +4,7 @@
 use eframe::egui::{Align, Color32, Label, Layout, Ui, UiBuilder, text::LayoutJob};
 use murmur_proto::{Ask, Dialog, Event, Item, Message, Request, Status};
 
-use super::{cards, dialogs, roles, takeovers, updates, waiting_line};
+use super::{cards, changes, dialogs, roles, takeovers, updates, waiting_line};
 use crate::{
     action::Action,
     app::{App, View},
@@ -252,6 +252,10 @@ fn asked(app: &mut App, ui: &mut Ui, status: &Status) {
     }
     if let Some((item, dialog)) = open_dialogs(status).next() {
         return dialog_bar(app, ui, item, dialog);
+    }
+    if let Some(change) = status.changes.first() {
+        let name = changes::wisher_in(app, &app.here(), change);
+        return ask_bar(app, ui, (name, &change.why, "Look at it"), others(app));
     }
     if cards::is_leaderless(status) {
         let about = "Nobody leads your agents. You decide whether to wait, choose another or \

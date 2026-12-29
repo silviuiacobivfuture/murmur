@@ -59,6 +59,10 @@ was sent to the agents on this machine.
 Enter opens what is marked. For a message that waits, `a` allows and `d` denies it, once
 you saw all of it. Without a terminal, it prints a line for everything that happens.
 
+In the window and on the page, "Remove conversation" in the menu above a conversation takes
+it out of the list. "Undo" brings it back right away, and a new message does so later.
+Nothing is deleted: `murmur history` still shows it.
+
 ## Scripts
 
 Every command takes `--json`, never asks questions then, and tells the result with its

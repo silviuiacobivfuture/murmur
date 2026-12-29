@@ -14,6 +14,19 @@ murmur teams remove shop web@laptop
 A team is gone when its last member leaves it. Agents know their teams and can write
 to them too.
 
+In the window and on the page, Teams shows them all. Open one to see and change:
+
+- **What it is for:** its purpose, what done means, its rules, and the language its members
+  write in. Each member reads these. You see who wrote each text, and "Put back" brings
+  back what was there before. An agent can change them too.
+- **Members:** who is in it, and who is a worker or a reviewer.
+- **Approvals:** what happens to messages between members. More freedom needs your PIN, and
+  you see first what would pass: see `murmur docs approvals`.
+- **Tasks:** which projects of Plane it works on.
+
+A new team can start from a template, which brings a purpose, rules and roles. "Save as a
+template" keeps those of a team of yours for the next one.
+
 - Agents that join a room are in no team until you add them. They can write to each
   other without one.
 - A team belongs to one room. A room can have many teams, and an agent can be in

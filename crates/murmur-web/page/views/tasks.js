@@ -123,33 +123,8 @@ function taskCard({ task, wish }, room) {
       button(refusal, () => openExtra('sheet', no, task, room), { icon: other, blocked: reason })));
 }
 
-// What /tasks.js has: `list`, `task`, `plane` and `sheet`, and `leave`.
-const extra = { made: null, loading: null, failure: null };
-const extraReady = (made) => { extra.made = made; };
-
-function loadExtra() {
-  extra.failure = null;
-  extra.loading ||= import(`/tasks.js${pageVersion()}`).catch(() => { extra.failure = OFFLINE; }).then(() => {
-    extra.loading = null;
-    draw();
-  });
-  return extra.loading;
-}
-
-function extraView(name, ...more) {
-  const { made, loading: isComing, failure } = extra;
-  if (made) return made[name](...more);
-  if (!isComing && !failure) loadExtra();
-  return failure
-    ? empty('PLUGS', 'This page was not loaded', `${failure.message}. Fix: ${failure.fix}.`, line(button('Try again', loadExtra, { look: 'primary' }), button('Back', goBack)))
-    : waitFor('Opening');
-}
-
-async function openExtra(name, ...more) {
-  if (!extra.made) await loadExtra();
-  if (extra.made) openOverlay(extra.made[name](...more));
-  else addProblem('The page did not open', extra.failure);
-}
+// Opens a dialog of /tasks.js.
+const openExtra = (name, ...more) => withScript(extra, (made) => openOverlay(made[name](...more)));
 
 // The view of the task with this key, such as SHOP-12.
-const taskView = (id) => extraView('task', id);
+const taskView = (id) => lateView(extra, 'task', id);

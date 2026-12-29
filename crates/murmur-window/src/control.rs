@@ -24,6 +24,8 @@ use crate::{
 
 /// The code of the answer to an action that needs the PIN first.
 pub const LOCKED: &str = "control.locked";
+/// It would let more pass without the Human, and the room has no PIN yet.
+pub const NEEDS_PIN: &str = "change.needs_pin";
 /// Without input for this long, the window locks itself.
 pub const IDLE_MILLIS: u64 = 10 * 60 * 1000;
 
@@ -59,7 +61,9 @@ impl Control {
             Request::SetPin { current, new, .. } => {
                 self.set_pin(request, current.as_ref(), new.as_ref()).await
             }
-            Request::AcceptInvitation { .. } => (self.target.enter(request).await, None),
+            Request::AcceptInvitation { .. }
+            | Request::CreateRoom { .. }
+            | Request::Join { .. } => (self.target.enter(request).await, None),
             Request::Work(_) | Request::Block(_) => (self.work.ask(request).await, None),
             _ if !is_controlled(request) => (self.target.send(request).await, None),
             _ => {

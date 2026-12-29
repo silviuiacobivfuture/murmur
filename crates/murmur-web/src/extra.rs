@@ -1,6 +1,6 @@
 //! The list of tasks, the page of one, and that of Plane, compiled into the binary. Few people
-//! open them, so the page loads them only then, see `extraView` in
-//! `page/views/tasks.js`.
+//! open them, so the page loads them only then, see `lateView` in
+//! `page/shell.js`.
 
 use std::sync::LazyLock;
 

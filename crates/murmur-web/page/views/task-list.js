@@ -1,5 +1,5 @@
 // The list of tasks, with its filters. It is loaded once somebody opens it, see
-// `extraView`.
+// `lateView`.
 
 const newTaskButton = (options) => button('New task', () => openExtra('sheet', 'new', null), { look: 'primary', blocked: blocked(), ...options });
 

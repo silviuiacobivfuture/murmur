@@ -27,7 +27,12 @@ pub fn select_all(ctx: &Context, id: Id, length: usize) {
 
 /// Escape has nothing to leave but the window.
 pub fn is_free(app: &App) -> bool {
-    !app.is_alone()
+    !has_way_back(app)
+}
+
+/// One conversation, agent, team or room fills the view.
+pub fn has_way_back(app: &App) -> bool {
+    app.is_alone() || app.managing.is_open()
 }
 
 pub fn search(app: &mut App, _: &Context) -> bool {

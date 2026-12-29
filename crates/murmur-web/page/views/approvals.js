@@ -85,7 +85,7 @@ function approvalCard(item, first, room = here.id) {
     message.attachments.map((file, index) => h('div', { key: `file ${index}`, class: 'line' }, icon('PAPERCLIP'),
       word(attachmentLine(file)), faint(oneLine(file.media_type, 60)))),
     reasonLines(item),
-    approvalAnswer(item, message, first, room));
+    approvalAnswer(item, message, first, room), whyItWaits(item, room));
 }
 
 function messageSaid(key, text) {

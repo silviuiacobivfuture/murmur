@@ -16,7 +16,8 @@ const OVERLAY_FOCUS = {
   help: () => 'shortcuts',
   finder: () => 'finder',
   team: (overlay) => (overlay.team ? 'team-filter' : 'team-name'),
-  rename: () => 'machine-name',
+  rename: () => 'new-name',
+  room: ({ what }) => ({ create: 'room-edit-name', join: 'room-edit-address', password: state.status.pin_set ? 'room-edit-password' : 'room-edit-current' }[what]),
   pair: () => null,
   limits: () => 'limit-messages',
   space: () => 'limit-space',
@@ -42,7 +43,6 @@ function overlayView(overlay) {
   switch (overlay.kind) {
     case 'help': return helpView();
     case 'finder': return finderView(overlay);
-    case 'team': return teamView(overlay);
     case 'rename': return renameView(overlay);
     case 'pair': return pairView(overlay);
     case 'pin': return pinView(overlay);

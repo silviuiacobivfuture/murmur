@@ -16,7 +16,7 @@ pub struct Part<'a> {
 }
 
 /// How wide the buttons are beside the page.
-const BESIDE: f32 = 168.0;
+const BESIDE: f32 = 180.0;
 /// Below this width of the window they are above it.
 const TWO_COLUMNS: f32 = 900.0;
 /// How far below the upper edge a part may begin to be the one that is read.

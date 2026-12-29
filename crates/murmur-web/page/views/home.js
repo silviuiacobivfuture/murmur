@@ -48,7 +48,8 @@ function whoseRoom(id, name) {
 }
 
 // The agent that waits, or null if it is the Human's own message.
-function whoWaits({ kind, item }) {
+function whoWaits({ kind, item, change }) {
+  if (kind === 'change') return wisherOf(change);
   if (kind === 'approval') return authorOf(item, messageOf(item));
   if (kind === 'question') return askerOf(item);
   return kind === 'dialog' ? dialogFrom(item) : null;
@@ -102,6 +103,7 @@ function waitingCard({ room, what }, first) {
   if (kind === 'approval') return approvalCard(item, item === first, room);
   if (kind === 'question') return questionCard(item, room);
   if (kind === 'dialog') return dialogCard(item, room);
+  if (kind === 'change') return changeCard(what.change, room);
   if (kind === 'task') return taskCard(what, room);
   if (kind === 'versions') return versionsCard(what.versions, room);
   // Of another room only this much is known.
@@ -115,6 +117,7 @@ function titleOfWaiting({ room, what }) {
     case 'approval': return `Allow ${writerIn(item, room)} to message ${nameIn(receiverOf(messageOf(item)), room)}?`;
     case 'question': return `${nameIn(askerOf(item), room)} asks you`;
     case 'dialog': return `${nameIn(dialogFrom(item), room)} ${dialogAsks(askOf(item))}`;
+    case 'change': return wisherIn(what.change, room);
     case 'task': return taskTitle(what);
     case 'versions': return versionsTitle(what.versions);
     default: return `The lead ${nameIn(at(agent), room)} is away`;

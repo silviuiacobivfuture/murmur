@@ -62,7 +62,7 @@ Single letters work while you are not typing. Escape leaves a field:
 | `v` | change between an agent's work and its messages |
 | `/` | search here. Ctrl+K finds a view, agent or team from anywhere |
 | `n`, or Alt+N | new message |
-| `s` | choose a room |
+| `s` | choose a room, or open yours if there is only one |
 | Escape | back. In the window, when there is nothing to go back to: close it |
 
 `a` and `d` only answer the message that has the frame around it and that you can see. If

@@ -36,7 +36,7 @@ function drawPage() {
   const before = noteScroll();
   show(document.getElementById('side'), inside && navigation());
   show(document.getElementById('main'), inside
-    ? [!phone && isNarrow() && roomLine(), problems(), waitingBar(), h('div', { key: state.view, class: 'view' }, currentView())]
+    ? [!phone && isNarrow() && roomLine(), problems(), waitingBar(), h('div', { key: state.view, class: 'view' }, currentView()), undoLine()]
     : welcomeView());
   show(document.getElementById('status'), inside && statusLine());
   fitComposer();
@@ -63,7 +63,8 @@ function currentView() {
   }
   if (!state.status.room) {
     return empty('LAPTOP', 'This machine is not in a room yet',
-      'A room connects your machines and their agents. Run `murmur setup` in a terminal on it to create or join one. This page then fills in by itself.',
+      'A room connects your machines and their agents. Create one, or join the one of another machine.',
+      line(button('Create a room', () => withScript(lazy, ({ roomEdit }) => openOverlay(roomEdit('create'))), { look: 'primary', blocked: whyNotManage() }), button('Join a room', () => withScript(lazy, ({ roomEdit }) => openOverlay(roomEdit('join'))), { blocked: whyNotManage() })),
       acceptButton());
   }
   return {
@@ -71,14 +72,15 @@ function currentView() {
     Agents: overviewView,
     // Opened by `openAgent`, and not in the navigation.
     Work: () => workView(),
-    Tasks: () => extraView('list'),
+    Tasks: () => lateView(extra, 'list'),
     Task: () => taskView(),
-    Plane: () => extraView('plane'),
+    Plane: () => lateView(extra, 'plane'),
     Messages: conversationsView,
-    Teams: teamsView,
+    Teams: () => lateView(lazy, 'teamsView'),
     Clipboard: clipboardView,
     Transfers: transfersView,
     Settings: settingsView,
+    Rooms: () => lateView(lazy, 'roomsView'),
   }[state.view]();
 }
 
@@ -156,8 +158,5 @@ startLayout();
 draw();
 if (!welcome.code) {
   reconnect();
-  if (state.view === 'Settings') {
-    loadStorage();
-    loadNets();
-  }
+  loadFor(state.view);
 }
