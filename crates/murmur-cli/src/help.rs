@@ -28,6 +28,7 @@ const GROUPS: [(&str, &[&str]); 5] = [
             "watch",
             "agents",
             "lead",
+            "tasks",
             "inbox",
             "history",
             "transfers",
@@ -49,8 +50,8 @@ const GROUPS: [(&str, &[&str]); 5] = [
     (
         "Manage",
         &[
-            "policy", "teams", "machines", "main", "net", "room", "invite", "humans", "web", "pin",
-            "config", "hotkeys", "leave",
+            "policy", "teams", "plane", "machines", "main", "net", "room", "invite", "humans",
+            "web", "pin", "config", "hotkeys", "leave",
         ],
     ),
     (
@@ -73,6 +74,9 @@ const EXIT_CODES: &str = "  0    Done
   3    The murmur daemon cannot be reached
   4    Nothing was changed because you answered no
   130  Interrupted with Ctrl+C";
+
+/// How keys of Plane begin.
+pub const PLANE_KEY: &str = "plane_api_";
 
 const TITLE: Style = AnsiColor::Cyan.on_default().bold();
 const COMMAND: Style = AnsiColor::Cyan.on_default();
@@ -137,10 +141,11 @@ pub fn usage_error(error: &clap::Error, secret: bool) -> CliError {
         ErrorKind::UnknownArgument => !argument.starts_with('-'),
         _ => false,
     };
-    if secret && stray {
+    // Whatever is wrong with the line, a key of Plane is never repeated.
+    if (secret && stray) || error.to_string().contains(PLANE_KEY) {
         return CliError::Usage {
             message: "there is a value that this command does not take".into(),
-            fix: "leave it out; murmur asks for the password or PIN without showing it".into(),
+            fix: "leave it out; murmur asks for the password, PIN or key without showing it".into(),
         };
     }
     let text = error.to_string();

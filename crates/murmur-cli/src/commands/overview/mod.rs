@@ -28,6 +28,8 @@ const SHOWN: usize = 5;
 pub enum Target {
     /// Something that waits for the Human.
     Waits(EntryId),
+    /// A task that waits for them, by its key.
+    Task(String),
     Machine(Label),
     Agent(Address),
     Team(Label),

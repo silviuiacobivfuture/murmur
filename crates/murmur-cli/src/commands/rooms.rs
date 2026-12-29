@@ -1,11 +1,12 @@
 //! `murmur room`.
 
 use murmur_core::{Label, Named, check_name};
-use murmur_proto::{Request, RoomInfo, Status};
+use murmur_proto::{ArrangeAsk, Change, Request, RoomInfo, Status};
 
-use super::{NO_ROOM, Outcome, leading, perform, setup, welcome};
+use super::{NO_ROOM, Outcome, changes, finish, leading, perform, setup, welcome};
 use crate::{
-    Env, args,
+    Env,
+    args::{self, Asker},
     daemon::Daemon,
     error::exit,
     look::{Look, Tone},
@@ -40,9 +41,29 @@ pub async fn run(env: &mut Env, command: Option<args::Room>) -> Outcome {
             let status = daemon.status().await?;
             welcome::show(env, status)
         }
+        args::Room::Rename { room, name, asker } => rename(env, room, &name, &asker).await,
         args::Room::Home { machine } => leading::place(env, machine).await,
         args::Room::Password { password_stdin } => password(env, password_stdin).await,
     }
+}
+
+async fn rename(env: &mut Env, room: String, name: &str, asker: &Asker) -> Outcome {
+    let name = check_name(Named::Room, name)?;
+    env.room = Some(room);
+    let mut daemon = Daemon::connect(env).await?;
+    let status = daemon.status().await?;
+    let done = format!(
+        "The room is called {name} now. Everything in it stays. Machines that join from now on \
+         use the new name."
+    );
+    // Everybody but the Human at a terminal can only ask for it.
+    if asker.by.is_some() || !changes::is_by_hand(env) {
+        let change = Change::RenameRoom { name };
+        return changes::propose(env, &mut daemon, &status, change, asker, &done).await;
+    }
+    let request = Request::Arrange(ArrangeAsk::RenameRoom { name });
+    let reply = daemon.perform(env, &request).await?;
+    finish(env, &reply, &done)
 }
 
 /// Whose a room is, as a word in a list.

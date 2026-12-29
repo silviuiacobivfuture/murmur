@@ -1,5 +1,7 @@
 //! What the live view shows: the list, or one thing of it.
 
+use murmur_proto::TaskWish;
+
 use super::{Model, detail, places};
 use crate::{
     commands::{
@@ -172,6 +174,8 @@ fn keys_for(model: &Model, at: &Target, more: bool) -> String {
             Can::Withdraw => "d withdraws it   ",
             Can::Wait => "",
         },
+        Some(Waits::Task(_, TaskWish::Finish)) => "a finishes it   d gives it back   ",
+        Some(Waits::Task(_, TaskWish::Allow)) => "a allows   d cancels it   ",
         Some(waits) if waits.is_yes_or_no() => "a allows   d denies   ",
         Some(_) => "Enter answers   ",
     };

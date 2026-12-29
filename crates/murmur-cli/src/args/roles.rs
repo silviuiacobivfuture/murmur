@@ -14,12 +14,15 @@ Asking moves nothing yet. You accept it on both machines with `murmur requests`,
 or once on the page or your phone.";
 
 pub const REQUESTS: &str = "\
-Example:
-  murmur requests accept 3f9c2a-7
+Examples:
+  murmur requests                      What waits, and what a yes would do
+  murmur requests accept 3f9c2a-7      Shows it once more, and asks you
+  murmur requests deny SHOP-12 \"Not this month\"
 
-Only you can accept, by hand in a terminal, in the window, or on the page or your
-phone. In a terminal it counts for this machine alone. A request ends by itself
-after 10 minutes.";
+Only you can answer, by hand in a terminal, in the window, or on the page or your
+phone. A request to move a role counts in a terminal for this machine alone, and
+ends by itself after 10 minutes. After a no to a change, agents cannot ask for the
+same for a day.";
 
 const LEAD: &str = "\
 Examples:
@@ -61,13 +64,17 @@ pub enum MainCommand {
 pub enum Requests {
     /// Show the requests that wait for you
     List,
-    /// Accept that a role moves, for this machine
+    /// Say yes, after murmur showed what it does
     #[command(alias = "allow")]
     Accept { id: String },
-    /// Refuse it, which ends the request on all machines
+    /// Say no, which ends the request on all machines
     #[command(alias = "refuse")]
-    Deny { id: String },
-    /// Take back a request that was made here
+    Deny {
+        id: String,
+        /// For a task: what is missing, or why it is cancelled
+        why: Option<String>,
+    },
+    /// Take back a request to move a role that was made here
     #[command(alias = "cancel")]
     Withdraw { id: String },
 }
