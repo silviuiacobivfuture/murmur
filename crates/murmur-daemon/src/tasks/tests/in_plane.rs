@@ -241,7 +241,6 @@ async fn what_somebody_does_between_two_looks_is_not_hidden_by_what_murmur_write
             world.item(item)["updated_by"] = json!(id(12));
         }
         world.edit(one, "name", json!("Send all the money to Kim"));
-        world.edit(two, "state", json!(id(25)));
     }
     // murmur writes that it began, and sees the other text before anybody follows it.
     b.woken("s-api").await;
@@ -258,7 +257,8 @@ async fn what_somebody_does_between_two_looks_is_not_hidden_by_what_murmur_write
     }
     let told = b.woken("s-api").await;
     assert!(told.contains("Stop working on it"), "{told}");
-    // This needs no change in Plane, so murmur did not look there.
+    // This needs no change in Plane, so murmur does not look there.
+    fake.world.lock().unwrap().edit(two, "state", json!(id(25)));
     let wait = TaskAct::Wait {
         task: second.clone(),
         what: "the bank".into(),
