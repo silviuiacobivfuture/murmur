@@ -1,5 +1,7 @@
 //! One icon, word and tone for every state, used everywhere it is shown.
 
+use std::borrow::Cow;
+
 use murmur_core::{Policy, PolicySource, Resolved};
 use murmur_proto::{AgentStatus, Attachment, Delivery, Hold};
 
@@ -10,12 +12,16 @@ use crate::{
 
 pub struct Look {
     pub icon: &'static str,
-    pub word: &'static str,
+    pub word: Cow<'static, str>,
     pub tone: Tone,
 }
 
 const fn look(icon: &'static str, word: &'static str, tone: Tone) -> Look {
-    Look { icon, word, tone }
+    Look {
+        icon,
+        word: Cow::Borrowed(word),
+        tone,
+    }
 }
 
 pub fn delivery(state: Delivery) -> Look {
@@ -46,6 +52,19 @@ pub fn hold(hold: Hold) -> (Look, &'static str) {
             "Its machine cannot be reached now. The agent gets this when it is back",
         ),
     }
+}
+
+/// Machines with different versions do not work together.
+pub fn versions(machine: &str, target: &str) -> (Look, &'static str) {
+    (
+        Look {
+            icon: icons::ARROWS_CLOCKWISE,
+            word: format!("Waits until {machine} has {target}").into(),
+            tone: Tone::Update,
+        },
+        "Machines with different versions of murmur do not work together. It goes out after the \
+         update",
+    )
 }
 
 /// The icon of somebody who wrote or did something.

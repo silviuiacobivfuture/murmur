@@ -43,6 +43,8 @@ pub fn turn_view(app: &mut App, by: isize) -> bool {
     // The work of an agent belongs to the agents.
     let now = match app.view {
         View::Work => View::Agents,
+        View::Task => View::Tasks,
+        View::Plane => View::Settings,
         view => view,
     };
     let count = View::ALL.len();

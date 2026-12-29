@@ -4,7 +4,7 @@
 // A machine is { name, isThis, human, version, away (since when, null if it is
 // online), waits (what waits for it), update }. `update` is null, or one of
 //   { is: 'later' }                 it does it when it is back
-//   { is: 'running', share, said }  how far it is
+//   { is: 'running', share, said }  how far it is, without `share` if that is not known
 //   { is: 'failed', failure }       with its way out
 //   { is: 'asked' }                 its Human was asked
 // `choose` gets 'all', 'later', or 'one' or 'ask' with the machine.
@@ -33,7 +33,7 @@ function versionRow(machine, newest, choose, reason) {
     versionEnd(machine, newest, choose, reason),
     (waits || update) && h('div', { class: 'lines version-about' },
       waits && h('p', { class: 'small soft' }, `${waits} until ${name} has ${newest}`),
-      update && update.is === 'running' && [h('p', { class: 'small' }, update.said), progress(update.share, `Update of ${name}`)],
+      update && update.is === 'running' && [h('p', { class: 'small' }, update.said), update.share !== undefined && progress(update.share, `Update of ${name}`)],
       update && update.is === 'failed' && failureLines(update.failure)));
 }
 

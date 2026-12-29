@@ -1,7 +1,7 @@
 //! Machines with different versions: one entry for all, in a colour that neither
 //! approvals nor problems have, with an icon and words.
 
-use eframe::egui::{Align, Color32, Layout, Sense, Ui, vec2};
+use eframe::egui::{Align, Color32, Label, Layout, RichText, Sense, Ui, vec2};
 use murmur_proto::Failure;
 
 use super::{
@@ -18,7 +18,8 @@ pub enum Updating<'a> {
     /// It does it when it is back.
     Later,
     Running {
-        share: f32,
+        /// `None` if that is not known.
+        share: Option<f32>,
         said: &'a str,
     },
     /// With its way out.
@@ -165,8 +166,10 @@ impl Versioned<'_> {
         }
         match &self.update {
             Some(Updating::Running { share, said }) => {
-                text(ui, *said, small, None);
-                progress(ui, *share, Tone::Accent);
+                ui.add(Label::new(RichText::new(*said).font(small)).wrap());
+                if let Some(share) = share {
+                    progress(ui, *share, Tone::Accent);
+                }
                 ui.add_space(4.0);
             }
             Some(Updating::Failed(failure)) => {

@@ -3,11 +3,19 @@
 
 use std::process::Command;
 
+use murmur_core::Address;
+use murmur_proto::{NamedAct, TaskAct, TaskDraft, TaskPart, TaskState};
+
 fn run(script: &str) {
+    run_with(script, &[]);
+}
+
+fn run_with(script: &str, given: &[(&str, String)]) {
     let folder = env!("CARGO_MANIFEST_DIR");
     let run = Command::new("node")
         .arg(script)
         .current_dir(folder)
+        .envs(given.iter().map(|(name, value)| (name, value)))
         .output();
     let output = match run {
         Ok(output) => output,
@@ -55,4 +63,116 @@ fn an_agent_is_never_named_without_its_machine() {
 #[test]
 fn the_shared_controls_do_what_they_say() {
     run("tests/gallery.mjs");
+}
+
+/// Every act that is about a task, as the page names it.
+fn acts() -> Vec<(&'static str, NamedAct)> {
+    let task = || "SHOP-1".to_owned();
+    let text = String::new;
+    let agent = || "api@desk".parse::<Address>().unwrap();
+    let draft = TaskDraft {
+        title: text(),
+        why: text(),
+        done_when: text(),
+        not: text(),
+    };
+    let to = |state| TaskAct::Move {
+        task: task(),
+        to: state,
+        why: text(),
+    };
+    vec![
+        (
+            "edit",
+            TaskAct::Edit {
+                task: task(),
+                draft,
+            },
+        ),
+        (
+            "give",
+            TaskAct::Give {
+                task: task(),
+                to: agent(),
+                note: text(),
+            },
+        ),
+        ("begin", TaskAct::Begin { task: task() }),
+        (
+            "finish",
+            TaskAct::Finish {
+                task: task(),
+                result: text(),
+                checked: text(),
+            },
+        ),
+        (
+            "give_back",
+            TaskAct::GiveBack {
+                task: task(),
+                missing: text(),
+            },
+        ),
+        ("accept", TaskAct::Accept { task: task() }),
+        (
+            "wait",
+            TaskAct::Wait {
+                task: task(),
+                what: text(),
+            },
+        ),
+        (
+            "stop",
+            TaskAct::Stop {
+                task: task(),
+                why: text(),
+            },
+        ),
+        (
+            "review",
+            TaskAct::Review {
+                task: task(),
+                by: agent(),
+            },
+        ),
+        ("to_do", to(TaskState::ToDo)),
+        ("later", to(TaskState::Later)),
+        (
+            "cancel",
+            TaskAct::Cancel {
+                task: task(),
+                why: text(),
+            },
+        ),
+        (
+            "unclear",
+            TaskAct::Unclear {
+                task: task(),
+                what: text(),
+            },
+        ),
+        ("allow", TaskAct::Allow { task: task() }),
+    ]
+}
+
+#[test]
+fn tasks_and_plane_offer_what_is_possible_and_keep_no_key() {
+    let letter = |part: &TaskPart| match part {
+        TaskPart::Human => 'h',
+        TaskPart::Lead => 'l',
+        TaskPart::Worker => 'w',
+        TaskPart::Reviewer => 'r',
+        TaskPart::Murmur => 'm',
+    };
+    let mut rules = String::new();
+    for (name, act) in acts() {
+        for state in TaskState::ALL {
+            let who = act.allowed(state).map_or(String::new(), |(parts, _)| {
+                parts.iter().map(letter).collect::<String>()
+            });
+            let state = serde_json::to_value(state).unwrap();
+            rules += &format!("{name} {} {who}\n", state.as_str().unwrap());
+        }
+    }
+    run_with("tests/tasks.mjs", &[("TASK_RULES", rules)]);
 }

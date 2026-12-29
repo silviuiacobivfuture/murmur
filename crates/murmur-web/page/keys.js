@@ -16,7 +16,7 @@ const withAgent = () => ['Work', 'Messages'].includes(state.view) && openedWith(
 const searchField = () => document.getElementById({ Messages: 'conversation-filter', Clipboard: 'clip-search' }[state.view]);
 const asksHere = (kinds) => () => state.view === 'Home' && blocking().some((entry) => kinds.includes(isPermission(entry) ? 'permission' : entry.what.kind));
 const turnView = (by) => {
-  const place = VIEWS.findIndex(([view]) => view === (state.view === 'Work' ? 'Agents' : state.view));
+  const place = VIEWS.findIndex(([view]) => view === (['Work', 'Task', 'Plane'].includes(state.view) ? tabOf(state.view) : state.view));
   openView(VIEWS[(place + by + VIEWS.length) % VIEWS.length][0]);
 };
 

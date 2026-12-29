@@ -88,6 +88,8 @@ pub enum Tone {
     Good,
     Warn,
     Bad,
+    /// Only for machines with different versions.
+    Update,
 }
 
 /// Who did something. Not the same as a tone, which says how it is going. The
@@ -183,6 +185,7 @@ impl Palette {
             Tone::Good => self.good,
             Tone::Warn => self.warn,
             Tone::Bad => self.bad,
+            Tone::Update => self.update,
         }
     }
 

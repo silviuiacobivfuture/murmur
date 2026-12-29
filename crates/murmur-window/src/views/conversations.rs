@@ -376,7 +376,7 @@ pub fn about(app: &mut App, ui: &mut Ui, with: &Recipient) {
         Recipient::Agent(address) => {
             if let Some((machine, agent)) = app.model.agent(address) {
                 let look = look::agent(agent.status, machine.online);
-                kit::badge(ui, look.icon, look.word, look.tone);
+                kit::badge(ui, look.icon, &look.word, look.tone);
                 people::badge(ui, machine);
             } else {
                 kit::badge(ui, icons::WARNING, "Not enabled now", Tone::Warn);

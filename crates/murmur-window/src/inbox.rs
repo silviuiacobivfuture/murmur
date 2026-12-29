@@ -8,13 +8,14 @@ use std::{
 };
 
 use eframe::egui::Context;
-use murmur_core::{Address, Recipient};
+use murmur_core::{Address, MachineId, Recipient};
 use murmur_proto::{Ask, EntryId, Event, Failure, InboxItem, Item, Leading, Status, Waiting};
 
 use crate::{
     app::{App, View},
     names::Names,
     people,
+    views::updates,
 };
 
 /// The next card comes under the pointer that answered the last one. So for this
@@ -45,6 +46,8 @@ pub struct Inbox {
     open: Arc<[InboxItem]>,
     /// Requests to move a role to another machine.
     takeovers: Arc<[InboxItem]>,
+    /// See `updates::is_quiet`.
+    quiet: Arc<[InboxItem]>,
     /// Answers of agents that the Human has not read.
     new: Arc<[InboxItem]>,
     /// What was answered in rooms that are not shown, until it is gone there.
@@ -72,10 +75,23 @@ pub fn id_of(what: &Waiting) -> Option<EntryId> {
         | Waiting::Answer { item } => Some(item.id),
         Waiting::Role { request } => Some(request.id),
         Waiting::Change { change } => Some(change.id),
-        Waiting::Leaderless { .. }
-        | Waiting::Task { .. }
-        | Waiting::Versions { .. }
-        | Waiting::Update { .. } => None,
+        // Not an entry, but it tells the tasks of a room apart.
+        Waiting::Task { task, .. } => Some(made_up(&task.key)),
+        Waiting::Versions { .. } => Some(made_up("versions")),
+        Waiting::Update { .. } => Some(made_up("update")),
+        Waiting::Leaderless { .. } => None,
+    }
+}
+
+/// An ID for what has none. No entry has this number.
+fn made_up(name: &str) -> EntryId {
+    let mut author = [0; 32];
+    for (index, byte) in name.bytes().enumerate() {
+        author[index % 32] ^= byte;
+    }
+    EntryId {
+        author: MachineId(author),
+        sequence: u64::MAX,
     }
 }
 
@@ -114,7 +130,8 @@ fn is_permission(entry: &InboxItem) -> bool {
 
 /// Takeovers are not among them, since they have a place of their own.
 fn is_blocking(entry: &InboxItem) -> bool {
-    !matches!(entry.what, Waiting::Answer { .. } | Waiting::Role { .. })
+    !updates::is_quiet(&entry.what)
+        && !matches!(entry.what, Waiting::Answer { .. } | Waiting::Role { .. })
 }
 
 /// What the status of the shown room says, for as long as there is no list.
@@ -148,6 +165,9 @@ fn is_past(status: &Status, what: &Waiting) -> bool {
     match what {
         Waiting::Leaderless { .. } => !matches!(status.roles.leading, Leading::Away { .. }),
         Waiting::Dialog { item } => !status.dialogs.iter().any(|open| open.id == item.id),
+        Waiting::Task { task, .. } => !status.tasks.iter().any(|open| open.key == task.key),
+        Waiting::Versions { .. } => status.versions.is_none(),
+        Waiting::Update { .. } => status.update.is_none(),
         _ => false,
     }
 }
@@ -170,6 +190,10 @@ impl Inbox {
 
     pub fn takeovers(&self) -> Arc<[InboxItem]> {
         self.takeovers.clone()
+    }
+
+    pub fn quiet(&self) -> Arc<[InboxItem]> {
+        self.quiet.clone()
     }
 
     pub fn new_answers(&self) -> Arc<[InboxItem]> {
@@ -262,30 +286,41 @@ impl App {
         let status = self.model.status.clone();
         let own = || status.as_deref().map(own).unwrap_or_default();
         let items = self.inbox.items.clone().unwrap_or_else(own);
-        let is_open = |entry: &InboxItem| {
+        let is_there = |entry: &InboxItem| {
             let shown = status.as_ref().filter(|_| self.is_here(&entry.room));
-            is_blocking(entry) && !shown.is_some_and(|status| is_past(status, &entry.what))
+            !shown.is_some_and(|status| is_past(status, &entry.what))
         };
-        // Permissions go first, because they are denied if nobody answers for
-        // 10 minutes. All others are in the order in which they came.
+        let is_open = |entry: &InboxItem| is_blocking(entry) && is_there(entry);
+        // After different versions, permissions go first, because they are
+        // denied if nobody answers for 10 minutes. All others are in the order
+        // in which they came.
         let (first, rest): (Vec<_>, Vec<_>) = items
             .iter()
             .filter(|entry| is_open(entry))
             .cloned()
-            .partition(is_permission);
-        let open: Arc<[_]> = first.into_iter().chain(rest).collect();
+            .partition(|entry| updates::is_first(&entry.what) || is_permission(entry));
+        let (versions, first): (Vec<_>, Vec<_>) = first
+            .into_iter()
+            .partition(|entry| updates::is_first(&entry.what));
+        let open = versions.into_iter().chain(first).chain(rest);
+        let open: Arc<[_]> = open.collect();
         let is_new = |entry: &&InboxItem| {
             matches!(entry.what, Waiting::Answer { .. })
                 && !self.inbox.read.contains(&key_of(entry))
         };
         let new: Arc<[_]> = items.iter().filter(is_new).cloned().collect();
         let keys: HashSet<_> = open.iter().map(key_of).collect();
+        let quiet = items
+            .iter()
+            .filter(|entry| updates::is_quiet(&entry.what) && is_there(entry));
+        let quiet: Arc<[_]> = quiet.cloned().collect();
         let before = std::mem::replace(&mut self.inbox.open, open);
         if before.iter().any(|entry| !keys.contains(&key_of(entry))) {
             self.inbox.moved = Some(Instant::now());
             ctx.request_repaint_after(REST);
         }
         self.inbox.new = new;
+        self.inbox.quiet = quiet;
         let is_takeover = |entry: &&InboxItem| matches!(entry.what, Waiting::Role { .. });
         self.inbox.takeovers = items.iter().filter(is_takeover).cloned().collect();
     }

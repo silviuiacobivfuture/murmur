@@ -45,6 +45,9 @@ pub fn list(world: &World) -> Reply {
             let (agent, since) = (agent.clone(), *since);
             blocking.push(entry(since, Waiting::Leaderless { agent, since }));
         }
+        for (since, what) in super::board::waiting(status) {
+            blocking.push(entry(since, what));
+        }
         for item in one.history.iter().filter(|item| is_unread(one, item)) {
             answers.push(entry(time(item), Waiting::Answer { item: item.clone() }));
         }
