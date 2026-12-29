@@ -3,38 +3,78 @@
 use std::collections::BTreeMap;
 
 use murmur_core::{Label, Resolved};
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize, de::DeserializeOwned};
+use serde_json::Value;
 
 use crate::{EntryId, Failure, Release, RoleFacts, TaskId, TurnEnd};
 
-/// What a machine tells about itself. Fields may be added at any time.
+/// What a machine tells about itself. Fields may be added at any time, and kinds to
+/// the enums in them. A part that cannot be read is no news about that part only.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Facts {
     /// The version of murmur that runs there.
     pub version: String,
+    #[serde(deserialize_with = "readable")]
     pub update: Option<Update>,
     /// Running subagents of each agent, oldest first.
+    #[serde(deserialize_with = "readable_values")]
     pub subagents: BTreeMap<Label, Vec<Subagent>>,
     /// Agents that were started with `murmur claude`, so murmur can restart
     /// them.
     pub restartable: Vec<Label>,
     /// The receive policy for agents without their own. `None` for a machine
     /// that never said, which means 0.1.6 or older.
+    #[serde(deserialize_with = "readable")]
     pub policy: Option<Resolved>,
     /// `None` for a machine with 0.2.1 or older, which can have no role.
+    #[serde(deserialize_with = "readable")]
     pub roles: Option<RoleFacts>,
     /// Answers that the Human read on that machine, at most `MAX_READ`.
     pub read: Vec<EntryId>,
     /// The newest version that this machine heard of.
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(skip_serializing_if = "Option::is_none", deserialize_with = "readable")]
     pub release: Option<Release>,
     /// How the last turn of agents ended, if there was more to say about it.
-    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    #[serde(
+        skip_serializing_if = "BTreeMap::is_empty",
+        deserialize_with = "readable_values"
+    )]
     pub turns: BTreeMap<Label, LastTurn>,
     /// Agents that somebody chose for tasks in Plane. Only the lead gives them out.
-    #[serde(skip_serializing_if = "Vec::is_empty")]
+    #[serde(
+        skip_serializing_if = "Vec::is_empty",
+        deserialize_with = "readable_items"
+    )]
     pub chosen: Vec<ChosenAgent>,
+}
+
+/// Nothing instead of what this version cannot read.
+pub(crate) fn readable<'de, D: Deserializer<'de>, T: DeserializeOwned + Default>(
+    from: D,
+) -> Result<T, D::Error> {
+    let value = Value::deserialize(from)?;
+    Ok(serde_json::from_value(value).unwrap_or_default())
+}
+
+/// Leaves out the agents for which this version cannot read it.
+fn readable_values<'de, D: Deserializer<'de>, T: DeserializeOwned>(
+    from: D,
+) -> Result<BTreeMap<Label, T>, D::Error> {
+    let all = BTreeMap::<String, Value>::deserialize(from)?.into_iter();
+    let read = |(name, value): (String, Value)| {
+        Some((name.parse().ok()?, serde_json::from_value(value).ok()?))
+    };
+    Ok(all.filter_map(read).collect())
+}
+
+fn readable_items<'de, D: Deserializer<'de>, T: DeserializeOwned>(
+    from: D,
+) -> Result<Vec<T>, D::Error> {
+    let all = Vec::<Value>::deserialize(from)?.into_iter();
+    Ok(all
+        .filter_map(|one| serde_json::from_value(one).ok())
+        .collect())
 }
 
 /// How a turn ended, and when.
@@ -70,4 +110,50 @@ pub struct Subagent {
     pub kind: String,
     /// In Unix milliseconds.
     pub since: u64,
+}
+
+#[cfg(test)]
+mod tests {
+    #![allow(clippy::unwrap_used)]
+    use super::*;
+
+    /// Kinds that no version has yet, and shapes that nobody expects.
+    #[test]
+    fn a_kind_from_a_later_version_costs_only_its_own_part() {
+        let said = r#"{"version":"9.0.0",
+            "update":"on_the_moon",
+            "subagents":{"api":[],"web":"many"},
+            "restartable":["api"],
+            "policy":{"policy":"whenever","source":"agent"},
+            "roles":{"serving":true,"phones":2,"start":{"dreaming":1}},
+            "read":[],
+            "release":7,
+            "turns":{
+                "api":{"end":{"dreaming":{"of":"sheep"}},"at":1},
+                "web":{"end":"asleep","at":2},
+                "eye":{"end":"later","at":3},
+                "No Name":{"end":"later","at":4}},
+            "chosen":[
+                {"task":{"elsewhere":1},"agent":"api"},
+                {"task":{"plane":{"project":"p","item":"i"}},"agent":"web"}],
+            "weather":"rain"}"#;
+        let facts: Facts = serde_json::from_str(said).unwrap();
+        assert_eq!(facts.version, "9.0.0");
+        assert_eq!(
+            (&facts.update, &facts.policy, &facts.release),
+            (&None, &None, &None)
+        );
+        assert_eq!(facts.subagents.len(), 1);
+        assert_eq!(facts.restartable.len(), 1);
+        let roles = facts.roles.unwrap();
+        assert!(roles.serving && roles.phones == 2 && roles.start.is_none());
+        let turns: Vec<_> = facts.turns.iter().collect();
+        assert_eq!(turns.len(), 1, "{turns:?}");
+        assert_eq!(
+            (turns[0].0.as_str(), &turns[0].1.end),
+            ("eye", &TurnEnd::Later)
+        );
+        let chosen: Vec<_> = facts.chosen.iter().map(|one| one.agent.as_str()).collect();
+        assert_eq!(chosen, ["web"]);
+    }
 }

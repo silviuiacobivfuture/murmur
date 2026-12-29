@@ -171,6 +171,7 @@ pub struct RoleFacts {
     pub rooms: usize,
     /// The Human allowed on this machine that others make it start a Claude.
     pub start_allowed: bool,
+    #[serde(deserialize_with = "crate::facts::readable")]
     pub start: Option<Start>,
     /// Where a new lead of this room can start there: folders that
     /// Claude Code trusts, murmur's own among them.
