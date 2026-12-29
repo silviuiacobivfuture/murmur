@@ -48,6 +48,9 @@ impl App {
                 | Request::ChangeNets { .. }
                 | Request::Invite { .. }
                 | Request::AcceptInvitation { .. }
+                | Request::CreateRoom { .. }
+                | Request::Join { .. }
+                | Request::ChangePassword { .. }
         );
         let repeat = (!secret).then(|| request.clone());
         let pending = Pending {
@@ -121,13 +124,23 @@ impl App {
                     pin::hold(&mut self.overlay, room, action, request);
                 }
             }
+            Err(failure)
+                if failure.code == control::NEEDS_PIN
+                    && room.is_none()
+                    && self.model.guest().is_none()
+                    && repeat.is_some() =>
+            {
+                if let Some(request) = repeat {
+                    pin::set_first(&mut self.overlay, action, request);
+                }
+            }
             Err(failure) => self.refused(room.as_deref(), &action, failure),
             Ok(reply) => self.succeeded(room, action, reply),
         }
     }
 
     /// Shows why an action did not happen, where the Human is looking.
-    pub(crate) fn refused(&mut self, room: Option<&str>, action: &Action, failure: Failure) {
+    pub(crate) fn refused(&mut self, room: Option<&str>, action: &Action, mut failure: Failure) {
         match action {
             Action::Send(to) => self.talk.sent(to, false),
             Action::Pair => {
@@ -161,6 +174,12 @@ impl App {
                     return;
                 }
             }
+            Action::Manage(manage) => {
+                let Some(rest) = self.manage_refused(room, manage, failure) else {
+                    return;
+                };
+                failure = rest;
+            }
             _ => {}
         }
         let place = self.place_of(room);
@@ -175,6 +194,9 @@ impl App {
     }
 
     fn succeeded(&mut self, room: Option<String>, action: Action, reply: Reply) {
+        if let Reply::ChangeWaits { change } = reply {
+            return self.change_waits(&action, change);
+        }
         let place = self.place_of(room.as_deref());
         let mut done = format!("{}{place}", action.succeeded(&self.model, &reply));
         let is_here = room.is_none();
@@ -238,6 +260,11 @@ impl App {
             Action::Dialog { dialog, .. } => {
                 let room = room.unwrap_or_else(|| self.here());
                 cards::of(self, &room).answered(dialog);
+            }
+            Action::Manage(manage) => {
+                if !self.managed(room, *manage, reply) {
+                    return;
+                }
             }
             Action::Limits => self.loaded.want_storage(),
             Action::Net(_) => {

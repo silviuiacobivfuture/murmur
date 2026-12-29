@@ -7,9 +7,12 @@ pub mod data;
 pub mod herdr;
 pub mod inbox;
 pub mod look;
+#[path = "../../../murmur-web/tests/common/managed.rs"]
+pub mod managed;
 pub mod past;
 pub mod people;
 pub mod reading;
+pub mod real;
 pub mod sending;
 pub mod stage;
 pub mod talks;
@@ -25,7 +28,8 @@ use std::{
 use murmur_client::{Lines, Listener, Stream};
 use murmur_core::{Policy, PolicySource, Resolved};
 use murmur_proto::{
-    Activity, Attachment, EntryId, Failure, Item, Reply, Request, Scope, Sender, Status, TeamInfo,
+    Activity, Attachment, ChangeAsk, EntryId, Failure, Item, Reply, Request, Scope, Sender, Status,
+    TeamInfo,
 };
 use tokio::sync::{broadcast, oneshot};
 
@@ -233,6 +237,14 @@ impl State {
                 "run the command in a terminal, or use the window or your phone",
             );
         }
+        if self.pin.is_none() && frees(request) {
+            return failure(
+                "change.needs_pin",
+                "this needs a PIN first",
+                "any program could allow it",
+                "set one",
+            );
+        }
         if let Some(failure) = &self.refuse {
             return Reply::Failed(failure.clone());
         }
@@ -321,7 +333,12 @@ impl State {
                     expires: data::now() + 119_500,
                 };
             }
-            _ => cards::answer(request, &mut self.status),
+            _ => {
+                if let Some(reply) = managed::answer(request, &mut self.status) {
+                    return reply;
+                }
+                cards::answer(request, &mut self.status);
+            }
         }
         Reply::Done
     }
@@ -345,6 +362,17 @@ impl State {
     }
 }
 
+/// What a room without a PIN refuses.
+fn frees(request: &Request) -> bool {
+    matches!(
+        request,
+        Request::SetPolicy {
+            policy: Some(Policy::Auto),
+            ..
+        } | Request::Change(ChangeAsk::Answer { allow: true, .. })
+    )
+}
+
 fn protected(request: &Request) -> bool {
     matches!(
         request,
@@ -361,6 +389,9 @@ fn protected(request: &Request) -> bool {
             | Request::SetPin { .. }
             | Request::Work(_)
             | Request::Block(_)
+            | Request::Change(ChangeAsk::Answer { allow: true, .. })
+            | Request::CreateRoom { .. }
+            | Request::Leave
     ) || cards::protected(request)
 }
 

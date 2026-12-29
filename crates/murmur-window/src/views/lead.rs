@@ -17,7 +17,7 @@ use crate::{
 };
 
 const WAIT: &str = "murmur stops asking. As soon as it is back, it leads again. You can still \
-                    choose something else later, under Settings.";
+                    choose something else later, under Rooms.";
 const LEADS: &str = "It leads the work of this room: it splits up tasks and gathers the \
                      results. Your other agents go on with what they have, but nobody leads them. \
                      What to do is up to you.";

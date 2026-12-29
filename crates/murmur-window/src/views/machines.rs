@@ -40,7 +40,7 @@ fn remove_button(app: &mut App, ui: &mut Ui, machine: &MachineInfo) {
         return;
     }
     let remove = Button::new("Remove").icon(icons::TRASH);
-    let own = "Remove this machine from another one, or leave the room in a terminal";
+    let own = "Remove this machine from another one, or leave the room under Rooms";
     let refused = if machine.is_this {
         Some(own)
     } else {
@@ -197,6 +197,7 @@ fn agent_buttons(
         app.overlay = Some(Overlay::Confirm(dismiss(machine, &agent.name)));
     }
     super::fleet::restart(app, ui, machine, &address);
+    super::overview::pencil(app, ui, machine, agent);
     let can_lead = !leaving && !app.model.is_lead(&address) && app.model.guest().is_none();
     let space = match (narrow, can_lead) {
         (false, _) => POLICY,

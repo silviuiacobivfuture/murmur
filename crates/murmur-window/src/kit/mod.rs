@@ -4,11 +4,13 @@ mod area;
 mod ask;
 mod badge;
 mod button;
+mod card_row;
 mod edits;
 mod field;
 pub mod marks;
 mod menu;
 mod offer;
+mod refused;
 mod row;
 mod sections;
 mod segments;
@@ -33,10 +35,12 @@ pub use badge::{badge, count, guest_badge, key_size, key_word, keys, takeover_ba
 pub use button::{Button, icon_button, icon_button_if};
 #[cfg(test)]
 pub(crate) use button::{HOVERED, INK_HOVERED, INK_PRESSED, PRESSED};
-pub use edits::{Checked, Edited, Refused, ValueRow};
+pub use card_row::CardRow;
+pub use edits::{Checked, Edited, ValueRow};
 pub use field::Field;
-pub use menu::{Select, choice, menu};
+pub use menu::{Select, choice, entry_of_menu, menu};
 pub use offer::{Area, Offer, check};
+pub use refused::Refused;
 pub use row::{PADDING, Row, row};
 pub use sections::{Part, sections};
 pub use segments::{segmented, segmented_wide};

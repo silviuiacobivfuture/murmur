@@ -1,19 +1,20 @@
-//! The rooms of this machine: the menu in the navigation, and the list in
-//! the settings.
+//! The rooms of this machine: the name and menu in the navigation, and the list
+//! in the settings.
 
 use eframe::egui::{
     Align, Label, Layout, Popup, Response, RichText, Role, Sense, Ui, Vec2, WidgetInfo, pos2,
 };
-use murmur_proto::{RoomInfo, Status};
+use murmur_proto::Status;
+
+use super::all_rooms;
 
 use crate::{
-    app::App,
+    app::{App, View},
     icons,
     kit::{self, Button, icon_button},
     navigation,
     overlays::{Overlay, accept::Accept},
     people,
-    text::one_line,
     theme::{self, Palette, Tone},
 };
 
@@ -24,16 +25,14 @@ pub fn title(app: &mut App, ui: &mut Ui) {
     let name = status.as_ref().and_then(|s| s.room.as_ref());
     let name = name.map_or("murmur", |name| name.as_str());
     if app.rooms().len() < 2 {
-        kit::line(ui, 20.0, |ui| {
-            kit::text(ui, name, theme::bold(theme::NAME), None).on_hover_text("Your room");
-        });
+        ui.horizontal(|ui| opener(app, ui, name));
     } else {
         let elsewhere = app.waiting_elsewhere();
         ui.horizontal(|ui| {
             kit::right(ui, |ui| {
                 let open = icon_button(ui, icons::CARET_UP_DOWN, &open_name(elsewhere));
                 ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
-                    kit::text(ui, name, theme::bold(theme::NAME), None).on_hover_text(name);
+                    opener(app, ui, name);
                 });
                 menu(app, ui, &open);
             });
@@ -51,9 +50,26 @@ pub fn title(app: &mut App, ui: &mut Ui) {
     }
 }
 
+/// The name of the room, which leads to all of them.
+fn opener(app: &mut App, ui: &mut Ui, name: &str) {
+    let words = RichText::new(name).font(theme::bold(theme::NAME));
+    let tip = format!("{name}: all rooms and their settings");
+    let label = Label::new(words).truncate().sense(Sense::click());
+    let response = ui.add(label).on_hover_text(tip);
+    response.widget_info(|| WidgetInfo::labeled(Role::Button, true, format!("{name}. All rooms")));
+    kit::focus_ring(ui, &response, theme::RADIUS);
+    let response = response.on_hover_cursor(eframe::egui::CursorIcon::PointingHand);
+    if response.clicked() {
+        app.go(View::Rooms);
+    }
+}
+
 /// The same where only icons fit.
 pub fn small(app: &mut App, ui: &mut Ui) {
     if app.rooms().len() < 2 {
+        if icon_button(ui, icons::STACK, "Rooms").clicked() {
+            app.go(View::Rooms);
+        }
         return;
     }
     let elsewhere = app.waiting_elsewhere();
@@ -72,10 +88,10 @@ pub fn below(app: &mut App, ui: &mut Ui, about: &str) {
     ui.spacing_mut().item_spacing.x = 6.0;
     if app.rooms().len() > 1 {
         let label = format!("{name}. {}", open_name(app.waiting_elsewhere()));
-        let open = name_button(ui, name, &label);
+        let open = name_button(ui, name, &label, Some(icons::CARET_UP_DOWN));
         menu(app, ui, &open);
-    } else {
-        kit::faint(ui, name);
+    } else if name_button(ui, name, &format!("{name}. Open its settings"), None).clicked() {
+        app.go(View::Rooms);
     }
     crate::shell::this_machine(app, ui, "");
     if let Some(mark) = status.as_deref().and_then(mark) {
@@ -88,20 +104,21 @@ pub fn below(app: &mut App, ui: &mut Ui, about: &str) {
 }
 
 /// As small as the text around it, but not for a finger.
-fn name_button(ui: &mut Ui, name: &str, label: &str) -> Response {
+fn name_button(ui: &mut Ui, name: &str, label: &str, glyph: Option<&str>) -> Response {
     let color = Palette::of(ui).soft;
     let painter = ui.painter();
-    let icon = icons::CARET_UP_DOWN.to_owned();
+    let icon = glyph.unwrap_or_default().to_owned();
     let icon = painter.layout_no_wrap(icon, theme::icon(theme::ICON_SMALL), color);
+    let gap = if glyph.is_some() { 4.0 } else { 0.0 };
     let word = painter.layout_no_wrap(name.into(), theme::medium(theme::SMALL), color);
-    let width = icon.size().x + 4.0 + word.size().x;
+    let width = icon.size().x + gap + word.size().x;
     let (id, place) = ui.allocate_space(Vec2::new(width.min(ui.available_width()), 20.0));
     let touched = place.expand2(Vec2::new(4.0, 12.0));
     let response = ui.interact(touched, id, Sense::click());
     response.widget_info(|| WidgetInfo::labeled(Role::Button, true, label));
     let at = |size: Vec2| place.center().y - size.y / 2.0;
     let (left, top) = (place.left(), at(icon.size()));
-    let next = pos2(left + icon.size().x + 4.0, at(word.size()));
+    let next = pos2(left + icon.size().x + gap, at(word.size()));
     let painter = ui.painter().with_clip_rect(place.intersect(ui.clip_rect()));
     painter.galley(pos2(left, top), icon, color);
     painter.galley(next, word, color);
@@ -135,6 +152,7 @@ fn menu(app: &mut App, ui: &Ui, open: &Response) {
         Popup::open_id(ui.ctx(), Popup::default_response_id(open));
     }
     let mut chosen = None;
+    let mut is_all = false;
     Popup::menu(open).show(|ui| {
         kit::menu(ui);
         let free = app.must_stay().is_none();
@@ -147,7 +165,12 @@ fn menu(app: &mut App, ui: &Ui, open: &Response) {
         if let Some(reason) = app.must_stay() {
             kit::note(ui, reason);
         }
+        let about = "Create, join or change one";
+        is_all = kit::entry_of_menu(ui, icons::STACK, "All rooms", about);
     });
+    if is_all {
+        app.go(View::Rooms);
+    }
     if let Some(id) = chosen {
         app.switch(ui.ctx(), &id);
     }
@@ -156,55 +179,38 @@ fn menu(app: &mut App, ui: &Ui, open: &Response) {
 pub fn show(app: &mut App, ui: &mut Ui, status: &Status) {
     let mut chosen = None;
     for room in &status.rooms {
-        ui.push_id(&room.id, |ui| one(app, ui, room, &mut chosen));
-        kit::divider(ui);
-    }
-    accept(app, ui);
-    kit::note(
-        ui,
-        "To create a room or join one of your own, run `murmur room` in a terminal. An \
-         agent moves to another room with `/murmur move` in its Claude Code session.",
-    );
-    if let Some(id) = chosen {
-        app.switch(ui.ctx(), &id);
-    }
-}
-
-fn one(app: &App, ui: &mut Ui, room: &RoomInfo, chosen: &mut Option<String>) {
-    // Both badges need more room than a small window has.
-    let narrow = ui.available_width() < 460.0;
-    kit::controls(ui, |ui| {
-        kit::icon(ui, icons::STACK, theme::ICON_LIST, Tone::Plain);
-        kit::right(ui, |ui| {
-            if room.is_shown {
-                kit::badge(ui, icons::CHECK, "Shown", Tone::Good);
-            } else {
-                let name = format!("Show the room {}", room.name);
-                let show = Button::new("Show").named(&name);
-                if ui.add(show.blocked(app.must_stay())).clicked() {
-                    *chosen = Some(room.id.clone());
+        kit::controls(ui, |ui| {
+            kit::icon(ui, icons::STACK, theme::ICON_LIST, Tone::Plain);
+            kit::right(ui, |ui| {
+                let name = format!("Open the room {}", room.name);
+                let open = Button::new("Open").named(&name);
+                if ui.add(open.blocked(app.cannot_go(&room.id))).clicked() {
+                    chosen = Some(room.id.clone());
                 }
-            }
-            if room.waiting > 0 && !room.is_shown && !narrow {
-                let waiting = format!("{} waiting", room.waiting);
-                kit::badge(ui, icons::BELL_RINGING, &waiting, Tone::Warn);
-            }
-            ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
-                kit::text(ui, room.name.as_str(), theme::medium(theme::BODY), None);
-                match people::mark(room) {
-                    Some(mark) => kit::guest_badge(ui, &mark),
-                    None => kit::faint(ui, "yours"),
-                };
+                ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
+                    kit::text(ui, room.name.as_str(), theme::medium(theme::BODY), None);
+                    if let Some(mark) = people::mark(room) {
+                        let guest = Palette::of(ui).guest;
+                        kit::text_in(ui, mark, theme::medium(theme::SMALL), guest);
+                    }
+                    kit::faint(ui, all_rooms::online(room));
+                });
             });
         });
-    });
-    let names: Vec<_> = room.agents.iter().map(|name| name.as_str()).collect();
-    let agents = match names.is_empty() {
-        true => "No agents of this machine take part".into(),
-        false => format!("Agents here: {}", one_line(&names.join(", "), 200)),
-    };
-    let machines = crate::text::plural(room.machines as u64, "machine", "machines");
-    kit::faint(ui, format!("{machines}, {} online · {agents}", room.online));
+    }
+    if ui
+        .add(Button::new("All rooms").icon(icons::STACK))
+        .clicked()
+    {
+        app.go(View::Rooms);
+    }
+    kit::note(
+        ui,
+        "An agent moves to another room with `/murmur move` in its Claude Code session.",
+    );
+    if let Some(id) = chosen {
+        app.open_room(ui.ctx(), &id);
+    }
 }
 
 /// Opens the dialog that uses the code of an invitation.

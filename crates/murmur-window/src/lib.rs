@@ -22,6 +22,7 @@ mod kit;
 mod link;
 mod loaded;
 mod look;
+mod manage;
 mod model;
 mod names;
 mod native;

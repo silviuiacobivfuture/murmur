@@ -9,6 +9,9 @@ use murmur_proto::{Failure, InboxItem, Item, Reply, Request};
 use super::{Out, PAGE, Update};
 use crate::{control::Controls, inbox::Mark, target::Target};
 
+/// The code of the daemon when this machine is in no room.
+const NO_ROOM: &str = "room.none";
+
 pub enum Command {
     Ask {
         id: u64,
@@ -97,8 +100,11 @@ pub async fn history(target: &Target, before: Option<Timestamp>) -> Result<Vec<I
         limit: PAGE,
         with: None,
     };
-    match target.send(&ask).await? {
-        Reply::Items { items } => Ok(items),
-        _ => Err(ClientError::Malformed),
+    match target.send(&ask).await {
+        Ok(Reply::Items { items }) => Ok(items),
+        Ok(_) => Err(ClientError::Malformed),
+        // In no room yet. One can be created here, so this is no lost connection.
+        Err(error) if error.failure().code == NO_ROOM => Ok(Vec::new()),
+        Err(error) => Err(error),
     }
 }

@@ -8,7 +8,7 @@ use eframe::egui::{Align, Layout, Role, Sense, Ui, UiBuilder, Vec2, WidgetInfo};
 use murmur_core::{Address, Recipient};
 use murmur_proto::{Event, InboxItem, Item, Leading, Waiting};
 
-use super::{approvals, dialogs, home_rows, lead, overview, questions, waiting_line};
+use super::{approvals, changes, dialogs, home_rows, lead, overview, questions, waiting_line};
 use crate::{
     app::{App, View},
     icons,
@@ -198,6 +198,7 @@ pub fn who_waits(app: &App, entry: &InboxItem) -> Option<Address> {
         Waiting::Approval { item } | Waiting::Question { item } | Waiting::Dialog { item } => {
             who_asks(app, &entry.room, item)
         }
+        Waiting::Change { change } => changes::wisher_of(change),
         _ => None,
     }
 }
@@ -306,11 +307,9 @@ pub fn card(app: &mut App, ui: &mut Ui, entry: &InboxItem, first: bool) {
                 lead::card(app, ui, &status);
             }
         }
+        Waiting::Change { change } => changes::card(app, ui, room, change),
         // Until they have cards of their own.
-        Waiting::Change { .. }
-        | Waiting::Task { .. }
-        | Waiting::Versions { .. }
-        | Waiting::Update { .. } => {
+        Waiting::Task { .. } | Waiting::Versions { .. } | Waiting::Update { .. } => {
             ui.label(waiting_line::title(app, entry));
         }
         Waiting::Role { .. } | Waiting::Answer { .. } => {}

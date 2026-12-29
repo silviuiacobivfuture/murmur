@@ -24,14 +24,14 @@ pub fn change() -> Ask<'static> {
         }],
         why: Some("We ask you about 40 messages a day."),
         is_agent: true,
-        effects: Some((
+        effects: &[(
             "From then on, without asking you:",
             &[
                 "api, web → review",
                 "api, review, the lead → web",
                 "web, review, the lead → api",
             ],
-        )),
+        )],
         rest: Some("everybody outside @shop."),
         on: Some("desk"),
         yes: "Yes, change it",
@@ -43,10 +43,10 @@ pub fn change() -> Ask<'static> {
 pub fn leaving() -> Ask<'static> {
     Ask {
         title: "Leave the room shop?",
-        effects: Some((
+        effects: &[(
             "This is its last machine, so all of it is lost:",
             &["3 agents and their messages", "12 files on the clipboard"],
-        )),
+        )],
         typed: Some(("shop", "the room")),
         on: Some("desk"),
         yes: "Leave the room",

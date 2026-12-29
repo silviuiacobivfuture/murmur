@@ -2,12 +2,13 @@
 //! only while this is open.
 
 use eframe::egui::{Id, Key, TextEdit, Ui};
-use murmur_proto::{Failure, Request, Secret};
+use murmur_proto::{EntryId, Failure, NamedChange, Request, Secret};
 
 use super::{Next, Overlay, focus_once};
 use crate::{
     action::{Action, PinChange},
     app::App,
+    control,
     kit::{self, Button, Field},
     names::Renames,
     theme::{self, Tone},
@@ -16,6 +17,8 @@ use crate::{
 enum Purpose {
     /// Holds the actions that wait for it.
     Unlock(Vec<(Action, Request)>),
+    /// Sets the first one, for actions that need it.
+    First(Vec<(Action, Request)>),
     Edit(PinChange),
 }
 
@@ -26,7 +29,7 @@ pub struct PinPrompt {
     /// The dialog that was open when the PIN was needed.
     under: Option<Box<Overlay>>,
     /// The dialog to open once the PIN was given.
-    then: Option<Box<Overlay>>,
+    then: Option<Then>,
     current: String,
     new: String,
     repeated: String,
@@ -35,6 +38,27 @@ pub struct PinPrompt {
     failure: Option<Failure>,
     waiting: bool,
     focused: bool,
+}
+
+/// What goes on once the PIN was given or set.
+pub enum Then {
+    Open(Box<Overlay>),
+    /// Shows again what a change would do, which has to be worked out anew.
+    Propose(NamedChange),
+    /// The same for one that waits, in the room with this ID.
+    Look(EntryId, String),
+}
+
+/// Asks for the first PIN of the shown room, without which this cannot be done.
+pub fn set_first(overlay: &mut Option<Overlay>, action: Action, request: Request) {
+    if let Some(Overlay::Pin(prompt)) = overlay
+        && let Purpose::First(held) = &mut prompt.purpose
+    {
+        held.push((action, request));
+        return;
+    }
+    let prompt = PinPrompt::new(Purpose::First(vec![(action, request)]));
+    *overlay = Some(Overlay::Pin(prompt));
 }
 
 /// Keeps an action until the PIN is given, and asks for it.
@@ -85,7 +109,7 @@ pub fn take(overlay: &mut Option<Overlay>, room: Option<&str>) -> Option<PinProm
 pub fn before(app: &mut App, dialog: Overlay) {
     app.overlay = Some(if app.model.is_locked() {
         let mut prompt = PinPrompt::unlock();
-        prompt.then = Some(Box::new(dialog));
+        prompt.then = Some(Then::Open(Box::new(dialog)));
         Overlay::Pin(prompt)
     } else {
         dialog
@@ -117,6 +141,14 @@ impl PinPrompt {
         Self::new(Purpose::Edit(change))
     }
 
+    /// Sets the first one, and then goes on.
+    pub fn set_then(then: Then) -> Self {
+        Self {
+            then: Some(then),
+            ..Self::edit(PinChange::Set)
+        }
+    }
+
     pub fn renamed(&mut self, renames: &Renames) {
         if let Purpose::Unlock(held) = &mut self.purpose {
             for (action, _) in held {
@@ -140,10 +172,13 @@ impl PinPrompt {
 
     /// Carries out what was waiting, once.
     pub fn accepted(self, app: &mut App) {
-        if let Some(then) = self.then {
-            app.overlay = Some(*then);
+        match self.then {
+            Some(Then::Open(dialog)) => app.overlay = Some(*dialog),
+            Some(Then::Propose(change)) => app.propose(change),
+            Some(Then::Look(id, room)) => app.look_at_change(id, room, false),
+            None => {}
         }
-        if let Purpose::Unlock(held) = self.purpose {
+        if let Purpose::Unlock(held) | Purpose::First(held) = self.purpose {
             for (action, request) in held {
                 app.act_again(self.room.clone(), action, request);
             }
@@ -153,19 +188,30 @@ impl PinPrompt {
     /// Nothing that was waiting happens.
     pub fn cancelled(self, app: &mut App) {
         app.overlay = self.under.map(|under| *under);
-        if let Purpose::Unlock(held) = self.purpose {
-            for (action, _) in held {
-                app.refused(
-                    self.room.as_deref(),
-                    &action,
-                    Failure {
-                        code: crate::control::LOCKED.into(),
-                        message: "the PIN was not entered".into(),
-                        why: "this room asks for a PIN before you can act".into(),
-                        fix: "try again and enter the PIN".into(),
-                    },
-                );
-            }
+        let (held, failure) = match self.purpose {
+            Purpose::Unlock(held) => (
+                held,
+                Failure {
+                    code: control::LOCKED.into(),
+                    message: "the PIN was not entered".into(),
+                    why: "this room asks for a PIN before you can act".into(),
+                    fix: "try again and enter the PIN".into(),
+                },
+            ),
+            Purpose::First(held) => (
+                held,
+                Failure {
+                    code: control::NEEDS_PIN.into(),
+                    message: "no PIN was set".into(),
+                    why: "more would pass without you, and any program here could then allow it"
+                        .into(),
+                    fix: "try again and set a PIN".into(),
+                },
+            ),
+            Purpose::Edit(_) => return,
+        };
+        for (action, _) in held {
+            app.refused(self.room.as_deref(), &action, failure.clone());
         }
     }
 
@@ -180,6 +226,13 @@ impl PinPrompt {
                 "Enter your PIN",
                 "This room asks for it before you can act. What you asked for then happens.",
                 "Continue",
+            ),
+            Purpose::First(_) => (
+                "This needs a PIN first",
+                "More would pass without asking you. Without a PIN, any program that runs on your \
+                 machines could allow that too. Set one, and what you asked for then happens. The \
+                 room password shows that it is you.",
+                "Set PIN and go on",
             ),
             Purpose::Edit(PinChange::Set) => (
                 "Set a PIN",
@@ -214,7 +267,7 @@ impl PinPrompt {
         let (asks_current, asks_new) = match self.purpose {
             Purpose::Unlock(_) | Purpose::Edit(PinChange::Remove) => (true, false),
             Purpose::Edit(PinChange::Change) => (true, true),
-            Purpose::Edit(PinChange::Set) => (false, true),
+            Purpose::First(_) | Purpose::Edit(PinChange::Set) => (false, true),
         };
         // Who was invited to this room has none.
         let mut rooms = app.model.status.iter().flat_map(|status| &status.rooms);
@@ -285,7 +338,11 @@ impl PinPrompt {
         self.failure = None;
         let (action, request) = match self.purpose {
             Purpose::Unlock(_) => (Action::Unlock, Request::Unlock { pin: current }),
-            Purpose::Edit(change) => {
+            Purpose::First(_) | Purpose::Edit(_) => {
+                let change = match self.purpose {
+                    Purpose::Edit(change) => change,
+                    _ => PinChange::Set,
+                };
                 let request = Request::SetPin {
                     current: (change != PinChange::Set).then_some(current),
                     new: (change != PinChange::Remove).then_some(new),
@@ -301,8 +358,9 @@ impl PinPrompt {
 /// Text fields remember earlier text for undo, which must not include a PIN
 /// or a password.
 pub fn forget(ctx: &eframe::egui::Context) {
-    for name in ["current", "new", "repeated", "password", "room", "code"] {
-        let id = Id::unique(("field", ("pin", name)));
+    let fields = ["current", "new", "repeated", "password", "room", "code"];
+    let ids = fields.map(|name| Id::unique(("field", ("pin", name))));
+    for id in ids.into_iter().chain(super::room::secrets()) {
         if let Some(mut state) = TextEdit::load_state(ctx, id) {
             state.clear_undoer();
             TextEdit::store_state(ctx, id, state);

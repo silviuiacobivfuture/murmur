@@ -193,6 +193,15 @@ impl Model {
         status.is_some_and(|status| status.is_gone(with)) && self.sorted.thread(with).is_some()
     }
 
+    /// Whether the Human removed this conversation, and nothing was written in it
+    /// since.
+    pub fn is_taken_away(&self, with: &Recipient) -> bool {
+        let status = self.status.iter().flat_map(|status| &status.removed_talks);
+        let mut removed = status.filter(|one| one.with == *with);
+        let last = self.sorted.thread(with).and_then(|t| t.entries.last());
+        removed.any(|one| last.is_none_or(|last| last.item.timestamp <= one.at))
+    }
+
     pub fn recipients(&self) -> Vec<Recipient> {
         let teams = self.status.iter().flat_map(|status| &status.teams);
         teams

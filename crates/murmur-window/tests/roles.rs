@@ -9,7 +9,7 @@ use egui_kittest::kittest::Queryable;
 use murmur_proto::{Request, Role};
 use support::{
     cards,
-    look::{SIZE, choose, hides, last, listed, shows, stage},
+    look::{SIZE, choose, hides, last, listed, shows},
     stage::Stage,
 };
 
@@ -23,7 +23,7 @@ fn each_way_on_without_an_lead_is_offered_where_it_is_possible() {
             "docs@desk · for 7 min",
             "The last start did not work",
             "Claude Code is not logged in [start.not_logged_in]",
-            "desk does not allow it yet. Allow it once in the settings of this window.",
+            "desk does not allow it yet. Allow it once in this room, under Rooms.",
             "build-box is offline.",
             "Before it runs a command, it asks you here.",
         ],
@@ -55,7 +55,7 @@ fn starting_must_be_allowed_once_and_waiting_ends_the_question() {
     stage.click("Wait for it");
     assert_eq!(last(&stage), Some(Request::WaitForLead));
     shows(&stage, &["Nothing waits for you"]);
-    stage.ctrl(Key::Num5);
+    stage.room("home");
     let last = stage.window.get_by_label("You are waiting for the lead");
     last.scroll_to_me();
     stage.settle();
@@ -86,9 +86,9 @@ fn only_the_owner_of_a_room_chooses_another_lead() {
 
 #[test]
 fn the_settings_ask_for_a_move_and_change_the_order() {
-    let mut stage = stage(cards::quiet(), Key::Num5);
-    stage.window.get_by_label("Set a PIN").scroll_to_me();
-    stage.settle();
+    let mut stage = listed(cards::quiet());
+    stage.room("home");
+    stage.reach("Lead");
     shows(
         &stage,
         &[

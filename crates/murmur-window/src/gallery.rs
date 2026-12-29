@@ -271,7 +271,7 @@ impl Gallery {
                 (Some(Answer::Yes), Sheet::Change) => Some("yes"),
                 (Some(Answer::Yes), Sheet::Leave) => Some("left"),
                 (Some(Answer::No), _) => Some("no"),
-                (Some(Answer::Later) | None, _) => None,
+                (Some(Answer::Later | Answer::Offer) | None, _) => None,
             };
             if answer.is_some() || is_left {
                 self.sheet = None;

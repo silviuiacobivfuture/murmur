@@ -120,8 +120,9 @@ fn others_are_named_and_only_their_own_human_controls_their_machines() {
     assert!(stage.shows("Make reviewer@desk the lead"));
 
     to_office(&mut stage);
-    assert!(stage.shows("This room belongs to ann"));
     assert!(!stage.shows("Make reports@desk the lead"));
+    stage.room("office");
+    assert!(stage.shows("This room belongs to ann"));
     assert!(!stage.shows("Invite somebody"));
 }
 
@@ -130,7 +131,7 @@ fn inviting_asks_for_names_and_password_and_shows_the_code_once() {
     let mut state = shared();
     state.status.humans[0].name = None;
     let mut stage = Stage::new(Some(state), TALL);
-    stage.ctrl(Key::Num5);
+    stage.room("home");
     stage.click("Invite somebody");
     assert!(stage.shows("Share a room only with people you trust"));
     stage.write("carol");
@@ -167,14 +168,16 @@ fn an_invitation_leads_into_the_room_it_is_for() {
     let mut state = shared();
     state.status.rooms.truncate(1);
     let mut stage = Stage::new(Some(state), TALL);
-    stage.ctrl(Key::Num5);
-    stage.click("Accept an invitation");
+    stage.view("Rooms");
+    stage.click("Join a room");
+    stage.click("I have an invitation");
     stage.write("not a code");
     stage.key(Key::Enter);
     assert!(stage.shows("This is not a whole invitation"));
     assert!(seen(&stage, HOME).is_empty());
     stage.key(Key::Escape);
-    stage.click("Accept an invitation");
+    stage.click("Join a room");
+    stage.click("I have an invitation");
     stage.write(&invitation().code().0);
     stage.key(Key::Enter);
     stage.wait_for("of ann, not yours");
@@ -190,7 +193,7 @@ fn a_guest_needs_a_pin_to_invite_a_machine() {
     state.elsewhere[0].1.status.pin_set = true;
     let mut stage = Stage::new(Some(state), TALL);
     to_office(&mut stage);
-    stage.ctrl(Key::Num5);
+    stage.room("office");
     stage.click("Invite another machine of yours");
     assert!(stage.shows("Unlock") && !stage.shows("Create invitation"));
     stage.write("4711");
@@ -205,7 +208,7 @@ fn a_guest_needs_a_pin_to_invite_a_machine() {
 #[test]
 fn humans_and_invitations_can_be_taken_away() {
     let mut stage = Stage::new(Some(shared()), TALL);
-    stage.ctrl(Key::Num5);
+    stage.room("home");
     stage.click("Cancel the invitation for carol");
     stage.click("Remove bob from the room");
     stage.click("Remove from room");
@@ -267,7 +270,7 @@ fn a_new_team_says_how_agents_of_others_get_into_it() {
 fn a_new_pin_is_typed_twice_and_only_then_set() {
     let mut stage = Stage::new(Some(data::busy()), TALL);
     let is_set = |request: &Request| matches!(request, Request::SetPin { .. });
-    stage.ctrl(Key::Num5);
+    stage.room("home");
     stage.click("Set a PIN");
     assert!(stage.shows("shows that you set it and not a program"));
     stage.write(data::PASSWORD);

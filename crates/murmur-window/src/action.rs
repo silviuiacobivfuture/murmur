@@ -5,7 +5,7 @@ use std::path::PathBuf;
 use murmur_core::{Address, Label, Popups, Recipient};
 use murmur_proto::{DialogReply, EntryId, Failure, NetChange, Reply};
 
-use crate::{look, model::Model, outbox::Change, text, views::humans::invited};
+use crate::{look, manage::Manage, model::Model, outbox::Change, text, views::humans::invited};
 
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum Action {
@@ -76,6 +76,8 @@ pub enum Action {
     Wait,
     /// Whether a Claude may be started on this machine.
     AllowStart(Label, bool),
+    /// Rooms, teams, names and what waits for a yes.
+    Manage(Box<Manage>),
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -135,6 +137,7 @@ impl Action {
             Self::Start(machine) => format!("No lead was started on {machine}"),
             Self::Wait => "murmur keeps asking about the lead".into(),
             Self::AllowStart(..) => "Whether Claude may start here is unchanged".into(),
+            Self::Manage(manage) => manage.failed(),
         }
     }
 
@@ -221,6 +224,7 @@ impl Action {
             Self::Wait => "Waiting for the lead".into(),
             Self::AllowStart(machine, true) => format!("A Claude may start on {machine}"),
             Self::AllowStart(machine, false) => format!("No Claude starts on {machine}"),
+            Self::Manage(manage) => manage.succeeded(reply),
         }
     }
 }

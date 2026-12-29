@@ -20,6 +20,7 @@ impl App {
             let surplus = self.trail.len().saturating_sub(MAX_TRAIL);
             self.trail.drain(..surplus);
         }
+        self.managing.close();
         self.view = view;
     }
 
@@ -110,6 +111,11 @@ impl App {
             if self.talk.direct
                 && let Some(before) = self.trail.pop()
             {
+                self.view = before;
+            }
+        } else if let Some(is_direct) = self.managing.close() {
+            // It goes back to the list only if it was chosen there.
+            if is_direct && let Some(before) = self.trail.pop() {
                 self.view = before;
             }
         } else {

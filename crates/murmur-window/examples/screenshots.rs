@@ -1,6 +1,6 @@
 //! Draws every view and state off-screen and writes them as images:
 //!
-//!     cargo run -p murmur-window --example screenshots -- <folder> [cards | dialogs | gallery | herdr | home | readme | twins | widths | work]
+//!     cargo run -p murmur-window --example screenshots -- <folder> [cards | dialogs | gallery | herdr | home | managing | readme | twins | widths | work]
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 #[path = "shots/dialogs.rs"]
@@ -13,6 +13,8 @@ mod gallery;
 mod herdr;
 #[path = "shots/home.rs"]
 mod home;
+#[path = "shots/managing.rs"]
+mod managing;
 #[path = "shots/readme.rs"]
 mod readme;
 #[path = "../tests/support/mod.rs"]
@@ -76,6 +78,7 @@ fn main() {
         Some("gallery") => return gallery::all(&shots),
         Some("herdr") => return herdr::all(&shots),
         Some("home") => return home::all(&shots),
+        Some("managing") => return managing::all(&shots),
         Some("readme") => return readme::all(&shots),
         Some("twins") => return twins::all(&shots),
         Some("widths") => return widths::all(&shots),
@@ -86,6 +89,7 @@ fn main() {
     gallery::all(&shots);
     herdr::all(&shots);
     home::all(&shots);
+    managing::all(&shots);
     work::all(&shots);
     twins::all(&shots);
     widths::all(&shots);
@@ -323,25 +327,7 @@ fn states(shots: &Shots) {
     stage.window.hover_at(pos2(500.0, 215.0));
     shots.save(&mut stage, "41-dragging-files");
 
-    long_names(shots);
-}
-
-fn long_names(shots: &Shots) {
-    let mut state = data::busy();
-    let long = "a-very-long-agent-name-that-goes-on-and-on-until-the-limit-ends";
-    let title = "A title that somebody made far too long, to see whether the layout still holds up";
-    state.status.machines[1].name = format!("{}-x", "long-machine-name".repeat(3))
-        .parse()
-        .unwrap();
-    for agent in &mut state.status.machines[1].agents {
-        agent.title = title.into();
-        agent.activity = "Doing many things at the same time. ".repeat(8);
-    }
-    state.status.machines[1].agents[0].name = long.parse().unwrap();
-    let mut stage = open(Some(state), LARGE);
-    shots.save(&mut stage, "42-long-names");
-    stage.ctrl(Key::Num5);
-    shots.save(&mut stage, "43-long-names-settings");
+    widths::long_names(shots);
 }
 
 fn small(shots: &Shots) {
