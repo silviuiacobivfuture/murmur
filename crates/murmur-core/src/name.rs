@@ -3,12 +3,14 @@
 //! types, and the page has the same function in `naming.js`. `tests/names.txt`
 //! holds the cases that both have to pass.
 
+mod kept;
+
 use std::fmt;
+
+pub use kept::{RESERVED, is_humans, is_murmurs, is_reserved};
 
 use crate::{Diagnostic, Label, is_hidden};
 
-/// The names that only the lead of a room can have.
-pub const RESERVED: [&str; 2] = ["lead", "orchestrator"];
 /// The longest name, in characters.
 pub const MAX_NAME: usize = 63;
 
@@ -67,6 +69,7 @@ pub enum NameProblem {
     Reserved,
     /// What murmur says itself is shown under this name.
     Murmurs,
+    Humans,
     /// By whom, if that is known and says more than the name.
     Taken(Option<String>),
     /// Another Human decides about it.
@@ -178,6 +181,9 @@ impl<'a> NameCheck<'a> {
         if self.is_for_murmur(name.as_str()) {
             return refuse(NameProblem::Murmurs);
         }
+        if self.is_for_human(name.as_str()) {
+            return refuse(NameProblem::Humans);
+        }
         if self.taken.contains(&name) {
             return refuse(NameProblem::Taken(None));
         }
@@ -194,40 +200,26 @@ impl<'a> NameCheck<'a> {
         !self.is_old && matches!(self.what, Agent | Machine | Team | Human) && is_murmurs(name)
     }
 
+    /// A person can be called that, but nothing that works for them.
+    fn is_for_human(&self, name: &str) -> bool {
+        use Named::{Agent, Machine, Team};
+        !self.is_old && matches!(self.what, Agent | Machine | Team) && is_humans(name)
+    }
+
     /// A name that is free, and as close as possible to what was typed.
     pub fn propose(&self, typed: &str) -> Option<Label> {
         let mut base = slug(typed);
-        if base.is_empty() || self.is_for_lead(&base) || self.is_for_murmur(&base) {
+        if base.is_empty()
+            || self.is_for_lead(&base)
+            || self.is_for_murmur(&base)
+            || self.is_for_human(&base)
+        {
             base = self.what.example().into();
         }
         free_name(&base, |name| {
             self.taken.contains(name) || self.now == Some(name)
         })
     }
-}
-
-/// Whether a name is one of [`RESERVED`] or looks like it, such as `1ead`.
-pub fn is_reserved(name: &str) -> bool {
-    RESERVED.contains(&plain(name).as_str())
-}
-
-/// Whether a name is murmur's own or looks like it, such as `rnurrnur`.
-pub fn is_murmurs(name: &str) -> bool {
-    plain(name).replace("rn", "m") == "murmur"
-}
-
-/// A name as it is read at a glance.
-fn plain(name: &str) -> String {
-    name.chars()
-        .filter(|c| *c != '-')
-        .map(|c| match c {
-            '0' => 'o',
-            '1' => 'l',
-            '3' => 'e',
-            '4' => 'a',
-            c => c.to_ascii_lowercase(),
-        })
-        .collect()
 }
 
 /// What of a text can be in a name. May be empty.
@@ -320,6 +312,7 @@ impl fmt::Display for NameError {
             NameProblem::Hyphen => f.write_str("A name cannot start or end with a hyphen"),
             NameProblem::Reserved => f.write_str("Only the lead of a room can be called lead"),
             NameProblem::Murmurs => f.write_str("Only murmur itself can be called murmur"),
+            NameProblem::Humans => f.write_str("Only the Human can be called human"),
             NameProblem::Taken(Some(by)) => write!(f, "{by} is already called {typed}"),
             NameProblem::Taken(None) => write!(f, "Another {word} is already called {typed}"),
             NameProblem::NotYours => write!(f, "{typed} belongs to another Human"),
@@ -338,7 +331,7 @@ impl Diagnostic for NameError {
             NameProblem::Character(_) => "name.character",
             NameProblem::Hyphen => "name.hyphen",
             NameProblem::Reserved => "agent.name_reserved",
-            NameProblem::Murmurs => "name.reserved",
+            NameProblem::Murmurs | NameProblem::Humans => "name.reserved",
             NameProblem::NotYours => "name.not_yours",
             NameProblem::Same => "name.same",
             NameProblem::Taken(_) => match self.what {
@@ -368,6 +361,9 @@ impl Diagnostic for NameError {
             }
             NameProblem::Murmurs => {
                 "otherwise nobody could tell what murmur says from what an agent or a person says"
+            }
+            NameProblem::Humans => {
+                "otherwise nobody could tell what the Human says from what an agent says"
             }
             NameProblem::Taken(_) => match self.what {
                 Named::Agent => "agent names are unique on each machine",

@@ -52,3 +52,8 @@
 {"what":"agent","typed":"murmur","now":"murmur","code":"name.same","name":"api","says":"This is its name already"}
 {"what":"agent","typed":"murmur-2","name":"murmur-2"}
 {"what":"room","typed":"murmur","name":"murmur"}
+{"what":"agent","typed":"human","code":"name.reserved","name":"api","says":"Only the Human can be called human"}
+{"what":"machine","typed":"hu-man","code":"name.reserved","name":"desk","says":"Only the Human can be called human"}
+{"what":"team","typed":"@hurnan","code":"name.reserved","name":"shop","says":"Only the Human can be called human"}
+{"what":"Human","typed":"human","name":"human"}
+{"what":"agent","typed":"humans","name":"humans"}

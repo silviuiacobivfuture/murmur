@@ -54,10 +54,10 @@ pub(super) const ENTRIES: &[Explanation] = &[
     ),
     entry(
         "name.reserved",
-        "Only murmur itself can be called murmur, so that you and your agents can tell what it says from what an agent, a machine, a team or a person says. Names that look the same, such as rnurmur, count too.",
+        "Only murmur itself can be called murmur, so that you and your agents can tell what it says from what an agent, a machine, a team or a person says. Names that look the same, such as rnurmur, count too. For the same reason no agent, machine or team can be called human.",
         &[
             "Choose another name, such as the one that the message proposes.",
-            "Something can have this name from before version 0.4.0. It goes on working. Give it another one: an agent with `/murmur <name>` in its Claude, a machine with `murmur machines rename`, a team in its settings.",
+            "Something can have such a name from before version 0.4.0. It goes on working. Give it another one: an agent with `/murmur <name>` in its Claude, a machine with `murmur machines rename`, a team in its settings.",
         ],
     ),
     entry(

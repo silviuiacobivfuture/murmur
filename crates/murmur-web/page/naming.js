@@ -18,6 +18,7 @@ const NAME_EXAMPLES = {
 const plainName = (name) => name.replaceAll('-', '').replace(/[0134]/g, (digit) => ({ 0: 'o', 1: 'l', 3: 'e', 4: 'a' })[digit]);
 const isReserved = (name) => ['lead', 'orchestrator'].includes(plainName(name));
 const isMurmurs = (name) => plainName(name).replaceAll('rn', 'm') === 'murmur';
+const isHumans = (name) => plainName(name).replaceAll('rn', 'm') === 'human';
 
 function freeName(base, isTaken) {
   let name = base;
@@ -41,9 +42,10 @@ function checkName(what, text, { taken = [], now = null, leads = false } = {}) {
   if (what === 'team') typed = typed.replace(/^@/, '');
   const isForLead = (name) => what === 'agent' && !leads && isReserved(name);
   const isForMurmur = (name) => ['agent', 'machine', 'team', 'Human'].includes(what) && isMurmurs(name);
+  const isForHuman = (name) => ['agent', 'machine', 'team'].includes(what) && isHumans(name);
   const refuse = (code, says) => {
     const base = toLabel(typed);
-    const start = !base || isForLead(base) || isForMurmur(base) ? NAME_EXAMPLES[what] : base;
+    const start = !base || isForLead(base) || isForMurmur(base) || isForHuman(base) ? NAME_EXAMPLES[what] : base;
     return { code, says, free: freeName(start, (name) => taken.includes(name) || name === now) };
   };
   if (!typed) return refuse('name.empty', 'Type a name');
@@ -58,6 +60,7 @@ function checkName(what, text, { taken = [], now = null, leads = false } = {}) {
   if (typed === now) return refuse('name.same', 'This is its name already');
   if (isForLead(typed)) return refuse('agent.name_reserved', 'Only the lead of a room can be called lead');
   if (isForMurmur(typed)) return refuse('name.reserved', 'Only murmur itself can be called murmur');
+  if (isForHuman(typed)) return refuse('name.reserved', 'Only the Human can be called human');
   if (taken.includes(typed)) {
     const group = what === 'device' ? 'phone' : what.toLowerCase();
     return refuse(`${group}.name_taken`, `Another ${what} is already called ${typed}`);
