@@ -239,7 +239,7 @@ pub fn its_work(app: &mut App, ui: &mut Ui, room: &str, who: Option<Address>) {
     let Some(who) = who.filter(|_| !app.herdr.is_open) else {
         return;
     };
-    let name = format!("See the work of {}", app.title_in(room, &who));
+    let name = format!("See the work of {}", app.words_in(room, &who));
     let see = Button::new("See its work").named(&name).icon(icons::WRENCH);
     let see = see.small().bare().tip("V").blocked(app.cannot_go(room));
     // Its word ends where the card does.

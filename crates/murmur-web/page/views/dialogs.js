@@ -42,8 +42,6 @@ const needsPin = (room) => (!isElsewhere(room) && isLocked() ? ' Needs your PIN.
 const openDialogs = () => (state.status && state.status.dialogs) || [];
 const askOf = (item) => item.event.dialog.ask;
 const dialogFrom = (item) => currentAddress(hex(item.id.author), { agent: item.event.dialog.from, machine: item.machine });
-// An agent with the same address in the shown room is another one.
-const dialogTitle = (item, room) => (isElsewhere(room) ? item.event.dialog.from : titleOf(dialogFrom(item)));
 
 // The title of a card. It wraps, because the decision depends on it.
 const cardTitle = (glyph, tone, title, about, ...more) => h('div', { key: 'title', class: 'line top' }, icon(glyph, 20, tone),
@@ -68,7 +66,7 @@ function dialogAsks({ questions, permission }) {
 
 function answerDialog(item, reply, room) {
   if (!isSteady()) return;
-  act({ kind: 'dialog', path: 'dialog', room, key: idOf(item.id), item, reply, agent: dialogTitle(item, room), body: { dialog: item.id, reply } });
+  act({ kind: 'dialog', path: 'dialog', room, key: idOf(item.id), item, reply, agent: nameIn(dialogFrom(item), room), body: { dialog: item.id, reply } });
 }
 
 function dialogAnswered({ key, room }) {
@@ -87,7 +85,7 @@ function dialogCard(item, room) {
   const key = idOf(item.id);
   const ask = askOf(item);
   const time = item.timestamp.millis;
-  const title = `${dialogTitle(item, room)} ${dialogAsks(ask)}`;
+  const title = `${nameIn(dialogFrom(item), room)} ${dialogAsks(ask)}`;
   return card({ key, class: 'ask-card', 'aria-label': title },
     cardTitle(ask.permission ? 'SHIELD_CHECK' : 'BELL_RINGING', 'warn', title, `${dialogFrom(item)} · ${when(time)}`),
     ask.permission ? permissionBody(item, ask.permission, room) : questionsBody(item, ask.questions, room));
@@ -194,7 +192,7 @@ function settleDialogs(status) {
     const isOwn = talk.answered.has(key) || isPending((action) => action.kind === 'dialog' && action.key === key);
     if (isOwn || !(touched || isWatched)) continue;
     talk.ended = [...talk.ended, { key, item, touched, at: Date.now() }].slice(-5);
-    say(`${dialogTitle(item)}: this was settled elsewhere`);
+    say(`${nameIn(dialogFrom(item))}: this was settled elsewhere`);
   }
   talk.listed = open;
   for (const cards of [talk.picks, talk.answered]) for (const key of cards.keys()) if (!open.has(key)) cards.delete(key);
@@ -220,7 +218,7 @@ function endedCard({ key, item, touched }) {
     draw();
   };
   return card({ key, class: 'ask-card' },
-    cardTitle('CHECK_CIRCLE', 'plain', `Settled: ${dialogTitle(item)} ${dialogAsks(askOf(item))}`, `${dialogFrom(item)} · ${when(item.timestamp.millis)}`),
+    cardTitle('CHECK_CIRCLE', 'plain', `Settled: ${nameIn(dialogFrom(item))} ${dialogAsks(askOf(item))}`, `${dialogFrom(item)} · ${when(item.timestamp.millis)}`),
     note(`${text}${touched ? ' What you chose here was not sent.' : ''}`),
     line(button('OK', leave)));
 }

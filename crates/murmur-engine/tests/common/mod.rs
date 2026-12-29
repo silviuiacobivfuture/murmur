@@ -7,6 +7,7 @@ pub mod office;
 pub mod roles;
 pub mod shop;
 pub mod talk;
+pub mod teams;
 
 use std::path::Path;
 

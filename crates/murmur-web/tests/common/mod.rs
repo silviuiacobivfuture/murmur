@@ -10,6 +10,7 @@ pub mod inbox;
 pub mod nets;
 pub mod people;
 pub mod steering;
+pub mod twins;
 pub mod work;
 
 use std::{
@@ -39,7 +40,6 @@ pub struct World {
     pub refuse: Option<Failure>,
     /// The other rooms of this machine, by their ID.
     pub elsewhere: Vec<(String, World)>,
-    /// What agents did.
     pub work: work::Work,
 }
 

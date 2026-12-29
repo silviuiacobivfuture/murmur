@@ -77,6 +77,10 @@ async fn main() {
             cards if common::cards::play(cards, &mut world.lock().unwrap()) => {
                 setup.daemon.tell(Activity::HistoryChanged);
             }
+            "twins" => {
+                common::twins::twins(&mut world.lock().unwrap());
+                activity = Activity::HistoryChanged;
+            }
             "steering" => common::steering::steering(&mut world.lock().unwrap().status),
             "work" => {
                 let mut world = world.lock().unwrap();

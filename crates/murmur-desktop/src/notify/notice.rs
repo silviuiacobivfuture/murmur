@@ -1,6 +1,6 @@
 //! What a notification says. Text from other machines is cleaned here.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use murmur_core::{Address, Label, MachineId, Popups};
 use murmur_proto::{Direction, Event, Failure, Item, Moving, PasteInfo, Sender, Status, Transfer};
@@ -43,6 +43,8 @@ impl Notice {
 pub(super) struct Titles {
     titles: HashMap<Address, String>,
     machines: HashMap<MachineId, Label>,
+    /// Names that agents of several machines have.
+    twins: HashSet<Label>,
     /// The room it is about, if this machine is in several.
     room: Option<String>,
 }
@@ -58,8 +60,15 @@ impl Titles {
                 (address, one_line(&agent.title, MAX_NAME))
             })
         });
+        let (mut names, mut twins) = (HashSet::new(), HashSet::new());
+        for agent in status.machines.iter().flat_map(|machine| &machine.agents) {
+            if !names.insert(&agent.name) {
+                twins.insert(agent.name.clone());
+            }
+        }
         let machines = status.machines.iter();
         Self {
+            twins,
             titles: agents.filter(|(_, title)| !title.is_empty()).collect(),
             machines: machines.map(|m| (m.id, m.name.clone())).collect(),
             room: status
@@ -79,11 +88,20 @@ impl Titles {
         notice
     }
 
-    /// The title, or the name if there is none.
-    pub fn of<'a>(&'a self, address: &'a Address) -> &'a str {
-        self.titles
-            .get(address)
-            .map_or(address.agent.as_str(), String::as_str)
+    /// The title, or else the name, with the machine. It is always there, since a
+    /// title can claim to be anyone. Where the name is on two machines, the whole
+    /// address is there.
+    pub fn of(&self, address: &Address) -> String {
+        let title = self.titles.get(address);
+        let title = title.filter(|title| *title != address.agent.as_str());
+        match (title, self.twins.contains(&address.agent)) {
+            (None, true) => address.to_string(),
+            (Some(title), true) => format!("{title} ({address})"),
+            (title, false) => {
+                let title = title.map_or(address.agent.as_str(), String::as_str);
+                format!("{title} on {}", address.machine)
+            }
+        }
     }
 }
 
@@ -93,7 +111,6 @@ pub(super) fn approval(item: &Item, titles: &Titles, popups: Popups) -> Option<N
     let Event::Message(message) = &item.event else {
         return None;
     };
-    // The machine is always named, since a title can claim to be anyone.
     let sender = match &message.from {
         Sender::User => {
             let who = item.other_human.as_deref().unwrap_or("You");
@@ -106,7 +123,7 @@ pub(super) fn approval(item: &Item, titles: &Titles, popups: Popups) -> Option<N
             };
             let of = item.other_human.as_ref();
             let of = of.map_or(String::new(), |other| format!(", of {other}"));
-            format!("{} on {}{of}", titles.of(&address), item.machine)
+            format!("{}{of}", titles.of(&address))
         }
     };
     // It may have been renamed since the message was written.
@@ -133,11 +150,7 @@ pub(super) fn approval(item: &Item, titles: &Titles, popups: Popups) -> Option<N
     }
     body.push_str(how_to_answer(popups));
     Some(Notice {
-        title: format!(
-            "Allow {sender} to message {} on {}?",
-            titles.of(&to),
-            to.machine
-        ),
+        title: format!("Allow {sender} to message {}?", titles.of(&to)),
         body: body.trim_start().to_owned(),
         approval: Some(Subject::Message(item.id)),
         asks: true,
@@ -154,7 +167,7 @@ pub(super) fn question(item: &Item, titles: &Titles) -> Option<Notice> {
         machine: item.machine.clone(),
     };
     Some(Notice {
-        title: format!("{} on {} asks you", titles.of(&from), item.machine),
+        title: format!("{} asks you", titles.of(&from)),
         body: one_line(&question.text, MAX_PREVIEW),
         approval: None,
         asks: true,
@@ -171,7 +184,7 @@ pub(super) fn answer(item: &Item, titles: &Titles) -> Option<Notice> {
         machine: item.machine.clone(),
     };
     Some(Notice {
-        title: format!("{} on {} answered you", titles.of(&from), item.machine),
+        title: format!("{} answered you", titles.of(&from)),
         body: one_line(&answer.text, MAX_PREVIEW),
         approval: None,
         asks: false,

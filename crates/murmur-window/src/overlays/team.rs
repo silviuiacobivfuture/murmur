@@ -216,8 +216,11 @@ impl TeamEdit {
                         None => (icons::SQUARE, Tone::Plain),
                     };
                     kit::icon(ui, glyph, theme::ICON_LIST, tone);
-                    kit::text(ui, title, theme::medium(theme::BODY), None);
-                    kit::faint(ui, about);
+                    let named = app.model.named_fully(&address);
+                    kit::agent_name(ui, &named, theme::medium(theme::BODY), "");
+                    if let Some(of) = owner(&address) {
+                        kit::faint(ui, format!("of {of}"));
+                    }
                 });
                 if response.clicked() {
                     match place {

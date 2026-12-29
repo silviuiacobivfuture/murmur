@@ -36,7 +36,7 @@ function paneView(pane, box, isFramed) {
     'aria-label': `Pane: ${paneTitle(pane)}${isFocused ? ', has the focus' : ''}`,
     css: { left: percent(box.x), top: percent(box.y), width: percent(box.w), height: percent(box.h) },
   }, h('div', { class: 'hd-inside' },
-    isFramed && h('h2', { key: 'title', class: 'hd-pane-title cut' }, paneTitle(pane)),
+    isFramed && h('h2', { key: 'title', class: 'hd-pane-title' }, paneHead(pane)),
     who ? [
       feedView(pane, who, found),
       askedView(pane, who),
@@ -66,7 +66,7 @@ function feedView(pane, who, found) {
   const runs = Boolean(found) && found.machine.online && found.agent.status === 'working';
   return h('div', { key: 'feed', class: 'hd-feed-box' },
     h('div', {
-      id, class: 'hd-feed scroll work', tabindex: 0, 'aria-label': `What ${titleOf(who)} did`,
+      id, class: 'hd-feed scroll work', tabindex: 0, 'aria-label': `What ${nameIn(who)} did`,
       onscroll: (event) => scrolled(feed, event.target),
     }, reason || [
       trackView({ at: '', track, name: titleOf(who) }, runs, feed.shown),
@@ -135,7 +135,7 @@ function askedView(pane, who) {
   const ended = talk.ended.filter(({ item, touched, at: since }) => dialogFrom(item) === who && (touched || Date.now() - since < FAREWELL));
   if (!open.length && !ended.length) return null;
   return h('div', {
-    key: 'asked', id: `asked-${pane.id}`, class: `hd-asked scroll ${isSettling() || !isSteady() ? 'settling' : ''}`, role: 'group', 'aria-label': `${titleOf(who)} waits for you`,
+    key: 'asked', id: `asked-${pane.id}`, class: `hd-asked scroll ${isSettling() || !isSteady() ? 'settling' : ''}`, role: 'group', 'aria-label': `${nameIn(who)} waits for you`,
   }, open.map((entry) => h('div', { key: keyOf(entry) }, waitingCard(entry, null))), ended.map(endedCard));
 }
 
@@ -149,8 +149,8 @@ function footView(pane, who, found) {
     ['who', who], one && [one.state, one.state], one && one.human && ['guest', `of ${one.human}`],
     policy && ['dim', policy],
   ].filter(Boolean);
-  return h('div', { key: 'foot', class: 'hd-foot' }, bit('cut grow', parts.map(([kind, text], index) => [
-    index > 0 && dim(' › '), bit(kind, text)])), more);
+  return h('div', { key: 'foot', class: 'hd-foot' }, bit('line grow', parts.map(([kind, text], index) => [
+    index > 0 && dim('›'), bit(`cut ${kind}`, text)])), more);
 }
 
 // An empty pane asks which agent it shall show.
@@ -162,7 +162,7 @@ function chooserView(pane) {
     h('p', { class: 'dim' }, agents.length ? '↑↓ move · enter show · esc back' : 'No agent is enabled in this workspace yet.'),
     agents.map((one, index) => rowButton(false, {
       key: one.who, id: `choose-${pane.id}-${index}`, 'aria-label': `${one.title}, ${one.who}, ${one.state}`,
-    }, () => fillPane(pane.id, one), mark(one.state), bit('cut grow', h('b', null, one.title), dim(`  ${one.who}`)), stateWord(one.state))),
+    }, () => fillPane(pane.id, one), mark(one.state), agentName(one.who, { kind: 'strong', full: true, grow: true }), stateWord(one.state))),
     !agents.length && explainMissing({}));
 }
 

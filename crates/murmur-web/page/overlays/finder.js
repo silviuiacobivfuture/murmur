@@ -65,8 +65,8 @@ function find({ purpose, query }) {
 function foundRow(overlay, target, selected, css) {
   const [glyph, tone, name, about] = describeFound(target);
   return row({
-    key: `${target.view || target.to || target.layout || 'clipboard'}`, height: FOUND_HEIGHT - 2, selected, name: `${name}, ${about}`, css,
-  }, () => choose(overlay, target), icon(glyph, 18, tone), word(name, 'medium'), faint(about),
+    key: `${target.view || target.to || target.layout || 'clipboard'}`, height: FOUND_HEIGHT - 2, selected, name: [name, target.to, about].filter((text, index, all) => text && all.indexOf(text) === index).join(', '), css,
+  }, () => choose(overlay, target), icon(glyph, 18, tone), target.to && agentAt(target.to) ? agentName(target.to, { full: true }) : word(name, 'medium'), faint(about),
   selected && !isTouch.matches && [h('span', { class: 'grow' }), keys('Enter')]);
 }
 
@@ -81,7 +81,7 @@ function describeFound({ view, glyph, to, layout: other }) {
   const found = agentAt(to);
   if (!found) return ['ROBOT', 'plain', to, 'Not in the list of agents'];
   const mark = agentLook(found.machine, found.agent);
-  return [mark.icon, mark.tone, titleOf(to), `${to}${ofHuman(otherOf(found.machine))} · ${mark.word}`];
+  return [mark.icon, mark.tone, titleOf(to), [ofHuman(otherOf(found.machine)).trim(), mark.word].filter(Boolean).join(' · ')];
 }
 
 function choose(overlay, { view, to, layout: other }) {

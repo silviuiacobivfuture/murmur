@@ -65,10 +65,9 @@ murmur send api@desk "Add expires_at to the answer. Agree on the format with web
 - **One machine off? Another goes on.** Your main machine serves the page. If it is away,
   another one stands in, and your phone finds it.
 - **Everywhere the same.** A window on macOS, Windows and Linux, your phone, the
-- **They ask you.** Claude's own questions and permission requests wait for you in murmur,
-  on every machine and on your phone. Choose an answer, add a note, or write your own.
-- **See what they do.** Open an agent to follow its work as it happens.
-- **Teams, and one agent that leads.** The lead splits a task, hands out the parts and
+  command line, and Claude Code itself. One shortcut opens and hides it. On a Mac, the
+  window floats in the middle of the screen.
+- **Work with colleagues.** Keep projects apart in rooms of their own, and invite people you
   trust into one. Their agents work with yours, and each of you decides about your own.
 - **Several networks.** Trust more than one Tailscale or Headscale network, move the
   room between them, and choose which machines may work where.

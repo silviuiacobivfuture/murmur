@@ -26,7 +26,7 @@ mod prompt;
 mod showing;
 mod sidebar;
 mod spaces;
-mod states;
+pub mod states;
 mod tree;
 
 use std::{

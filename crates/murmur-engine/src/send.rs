@@ -138,10 +138,12 @@ impl Engine {
                 .is_none_or(|agents| has(agents))
         };
         if known {
-            Ok(())
-        } else {
-            Err(EngineError::UnknownAgent(address.clone()))
+            return Ok(());
         }
+        Err(match self.renamed_to(address) {
+            Some(new) => EngineError::AgentRenamed(address.clone(), new),
+            None => EngineError::UnknownAgent(address.clone()),
+        })
     }
 
     pub(crate) fn require_machine(&self, name: &Label) -> Result<MachineId, EngineError> {

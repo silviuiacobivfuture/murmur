@@ -15,10 +15,11 @@ use crate::{
     icons,
     inbox::{answerer, key_of},
     kit::{self, Button, Row},
-    model, names, people,
+    names, people,
     place::{MAX_RECENT, Spot},
     text::{self, one_line, plural},
     theme::{self, Actor, Palette, Tone},
+    whose::Named,
 };
 
 const LEAST: f32 = 48.0;
@@ -120,11 +121,12 @@ pub fn places(app: &mut App, ui: &mut Ui, waiting: usize) {
 
 fn place(app: &App, ui: &mut Ui, spot: &Spot) -> bool {
     let is_here = app.is_here(&spot.room);
-    let title = match &spot.who {
-        Some(Recipient::Agent(agent)) => app.title_in(&spot.room, agent),
-        Some(team) => team.to_string(),
-        None => spot.view.name().to_owned(),
+    let named = match &spot.who {
+        Some(Recipient::Agent(agent)) => app.named_in(&spot.room, agent),
+        Some(team) => only(team.to_string()),
+        None => only(spot.view.name().to_owned()),
     };
+    let title = named.words();
     let talk = match is_here {
         true => Some(&app.talk),
         false => app.elsewhere.get(&spot.room),
@@ -134,9 +136,6 @@ fn place(app: &App, ui: &mut Ui, spot: &Spot) -> bool {
         let draft = talk.and_then(|talk| talk.drafts.get(who));
         if draft.is_some_and(|draft| !draft.is_empty()) {
             about.push("Draft".to_owned());
-        }
-        if title != who.to_string() {
-            about.push(who.to_string());
         }
     }
     if app.rooms().len() > 1 {
@@ -157,9 +156,14 @@ fn place(app: &App, ui: &mut Ui, spot: &Spot) -> bool {
     };
     row(app, ui, &spot.room, &line, |ui| {
         kit::icon(ui, glyph, theme::ICON_LIST, tone);
-        kit::text(ui, title, theme::medium(theme::BODY), None);
+        kit::agent_name(ui, &named, theme::medium(theme::BODY), "");
         kit::faint(ui, about);
     })
+}
+
+/// What is not on a machine.
+fn only(title: String) -> Named {
+    Named { title, place: None }
 }
 
 /// What an agent answered. Returns whether it was chosen.
@@ -172,7 +176,8 @@ pub fn answer(app: &App, ui: &mut Ui, entry: &InboxItem) -> bool {
     let Event::Answer(answer) = &item.event else {
         return false;
     };
-    let title = format!("{} answered you", app.title_in(&entry.room, &who));
+    let named = app.named_in(&entry.room, &who);
+    let title = format!("{} answered you", named.words());
     let (said, name) = (one_line(&answer.text, 240), &entry.room_name);
     let several = app.rooms().len() > 1;
     let p = Palette::of(ui);
@@ -196,7 +201,8 @@ pub fn answer(app: &App, ui: &mut Ui, entry: &InboxItem) -> bool {
                     let time = item.timestamp.millis;
                     kit::faint(ui, text::when(time, text::now()));
                     ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
-                        kit::text(ui, &title, theme::medium(theme::BODY), None);
+                        let font = theme::medium(theme::BODY);
+                        kit::agent_name(ui, &named, font, "answered you");
                     });
                 });
             });
@@ -234,7 +240,7 @@ pub fn working(app: &mut App, ui: &mut Ui) {
     list(ui, |ui| {
         for (machine, agent) in all.iter().take(MAX_WORKING) {
             let address = names::address(machine, agent);
-            if works(ui, &address, agent) {
+            if works(app, ui, &address, agent) {
                 chosen = Some(address);
             }
         }
@@ -247,8 +253,8 @@ pub fn working(app: &mut App, ui: &mut Ui) {
     }
 }
 
-fn works(ui: &mut Ui, address: &Address, agent: &AgentInfo) -> bool {
-    let title = model::title(agent);
+fn works(app: &App, ui: &mut Ui, address: &Address, agent: &AgentInfo) -> bool {
+    let named = app.model.named(address);
     let about = match one_line(&agent.activity, 160) {
         activity if activity.is_empty() => "Working".into(),
         activity => activity,
@@ -263,7 +269,7 @@ fn works(ui: &mut Ui, address: &Address, agent: &AgentInfo) -> bool {
         height: (LINE + 2.0 + SMALL_LINE + 2.0 * PADDING).max(least),
         selected: false,
         bleed: kit::PADDING,
-        name: &format!("{title}, {address}, {about}"),
+        name: &format!("{}, {address}, {about}", named.title),
     };
     let response = kit::row(ui, &line, |ui| {
         kit::icon(ui, icons::LIGHTNING, theme::ICON_LIST, Tone::Accent);
@@ -271,7 +277,7 @@ fn works(ui: &mut Ui, address: &Address, agent: &AgentInfo) -> bool {
             ui.spacing_mut().item_spacing.y = 2.0;
             ui.add_space((ui.available_height() - LINE - SMALL_LINE - 2.0) / 2.0);
             kit::line(ui, LINE, |ui| {
-                kit::text(ui, title, theme::medium(theme::BODY), None);
+                kit::agent_name(ui, &named, theme::medium(theme::BODY), "");
             });
             let small = theme::regular(theme::SMALL);
             kit::text(ui, about, small, Some(Tone::Plain));

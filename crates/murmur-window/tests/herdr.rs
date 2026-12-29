@@ -108,8 +108,8 @@ fn it_is_chosen_in_settings_or_go_to_and_there_is_always_a_way_back() {
 #[test]
 fn a_split_asks_which_agent_to_show_and_the_keys_move_the_focus() {
     let mut stage = opened(state());
-    assert!(stage.shows("API refactor, api-refactor@desk, working, desk · home"));
-    assert!(stage.shows("docs, docs@desk, unknown, desk · home"));
+    assert!(stage.shows("API refactor, api-refactor@desk, working, home"));
+    assert!(stage.shows("docs, docs@desk, unknown, home"));
     assert!(stage.shows("workspace 1, home, 3 machines"));
     assert!(stage.shows("workspace 2, office, of ann, not yours"));
 

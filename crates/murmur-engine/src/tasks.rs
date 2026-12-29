@@ -45,17 +45,11 @@ impl Engine {
                 && task.is_some_and(|task| new.contains(&task))
                 && self.is_part_of_task(id, message)
             {
-                late.push((id, message.to.agent.clone()));
+                // Under any other policy it waits for a reason that still holds.
+                late.extend((self.policy_for(id, message) == Some(Policy::Ask)).then_some(id));
             }
         }
-        let machine_policy = self.agents.machine_policy;
-        late.retain(|(_, name)| {
-            // Under any other policy it waits for a reason that still holds.
-            self.agents.addressed(name).is_some_and(|agent| {
-                Policy::resolve(agent.policy, machine_policy).policy == Policy::Ask
-            })
-        });
-        late.into_iter().map(|(id, _)| id).collect()
+        late
     }
 
     /// What an agent works on after it was given `message`.

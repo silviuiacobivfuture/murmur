@@ -33,7 +33,7 @@ function memberLine(team, member) {
   return [
     h('div', { key: `line ${member}`, class: 'divider' }),
     h('div', { key: member, class: 'line member' }, icon(mark.icon, 18, mark.tone),
-      grow(word(titleOf(member), 'medium'), faint(`${member}${whose}`)),
+      grow(agentName(member, { full: true }), whose && word(whose.trim(), 'small guest')),
       h('span', { class: `small ${mark.tone === 'warn' ? 'warn' : 'soft'}` }, mark.word),
       iconButton('TRASH', `Remove ${member} from this team`, () => removeMember(team, member), { blocked: blocked() || fixed })),
   ];

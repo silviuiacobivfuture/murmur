@@ -19,6 +19,7 @@
 .fills.conversations { flex: 0 0 clamp(240px, 30%, 340px); }
 .conversations > .long { margin-right: -14px; padding-right: calc(14px - var(--bar)); scrollbar-gutter: stable; }
 .conversations .lines .faint { flex: none; }
+.conversations .lines .preview > .faint { flex: 0 1 auto; }
 .conversations > .segments { align-self: stretch; }
 .conversations > .segments > * { flex: 1; justify-content: center; }
 .fills:not(.conversations) > :is(.head, .about, .segments, .composer) { margin-right: var(--pad); }

@@ -54,9 +54,8 @@ fn contents(
             ui.with_layout(
                 eframe::egui::Layout::left_to_right(eframe::egui::Align::Center),
                 |ui| {
-                    let title = format!("{} asks you", app.title_in(room, &from));
-                    kit::text(ui, title, theme::bold(theme::BODY), None);
-                    kit::faint(ui, from.to_string());
+                    let named = app.named_in(room, &from);
+                    kit::agent_name(ui, &named, theme::bold(theme::BODY), "asks you");
                 },
             );
         });

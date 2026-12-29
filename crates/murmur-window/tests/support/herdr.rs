@@ -86,9 +86,18 @@ impl Stage {
         self.settle();
     }
 
-    /// The names of the visible panes. The one with the focus says so.
+    /// The names of the visible panes, without their machines. The one with the
+    /// focus says so.
     pub fn panes(&self) -> Vec<String> {
-        self.names("Pane: ")
+        let short = |name: String| {
+            let (title, focus) = match name.strip_suffix(", has the focus") {
+                Some(title) => (title, ", has the focus"),
+                None => (name.as_str(), ""),
+            };
+            let title = title.rsplit_once(" on ").map_or(title, |(title, _)| title);
+            format!("{title}{focus}")
+        };
+        self.names("Pane: ").into_iter().map(short).collect()
     }
 
     /// How often a text can be seen.

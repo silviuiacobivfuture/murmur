@@ -10,7 +10,7 @@ function messageList(who) {
   const more = all.length > entries.length || hasOlder();
   return h('div', {
     key: `messages ${who}`, id: 'messages', class: 'scroll edge messages', 'data-with': who, tabindex: 0,
-    'aria-label': `Messages with ${titleOf(who)}`,
+    'aria-label': `Messages with ${nameIn(who)}`,
     onscroll: () => { if (more) moreMessages(); },
   },
   more && h('p', { key: 'more', class: 'earlier' }, log.failure
@@ -43,7 +43,7 @@ function noMessages(who) {
     loadOlder();
     return waitFor('Looking for earlier messages');
   }
-  return empty('CHAT_TEXT', `No messages with ${titleOf(who)} yet`, whyNobody(who)
+  return empty('CHAT_TEXT', `No messages with ${nameIn(who)} yet`, whyNobody(who)
     ? 'You can write to it once an agent is in this team. Add one in Teams.'
     : "Write below. Your own messages are delivered without approval, unless the agent's policy is Inbox or Block.");
 }

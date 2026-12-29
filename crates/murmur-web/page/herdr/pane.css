@@ -58,7 +58,7 @@
 .hd-asked .said { max-height: none; margin: 0; padding: 4px 1ch; }
 .hd-asked .outcome { grid-template-columns: minmax(0, 1fr); }
 .hd-asked .party > .grow { flex-wrap: wrap; gap: 0 1ch; }
-.hd-asked .party .cut { white-space: normal; overflow-wrap: anywhere; }
+.hd-asked .party > .grow > .cut { white-space: normal; overflow-wrap: anywhere; }
 .hd-asked .line:has(> .field) { flex-wrap: wrap; }
 .hd-asked .line > .field { flex: 1 1 20ch; }
 
@@ -77,14 +77,18 @@
 .hd-pane .composer .actions > .grow { grid-column: 2 / -1; }
 .hd-pane .composer:has(textarea:placeholder-shown):not(:has(.states)) :is(.permission, .actions > .grow, .actions > .button:last-child) { display: none; }
 .hd-foot { flex: none; display: flex; align-items: center; padding: 0 0 0 1ch; color: var(--faint); }
-.folder { color: var(--purple); }
+.hd-foot > .line { gap: 1ch; overflow: hidden; }
+.hd-foot .line > * { flex: none; max-width: 100%; }
+.hd-foot .line > .folder { flex: 0 1 auto; color: var(--purple); }
 .who { color: var(--accent); }
 .hd-choose .hd-row { min-height: 24px; align-items: center; }
 .hd-choose .hd-row:focus { background: var(--chosen); outline: 1px solid var(--accent); }
 .hd-choose { gap: 2px; }
+.hd-choose .agent-name { flex-wrap: wrap; }
+.hd-choose .agent-name > .at { max-width: 100%; }
 
 @container (max-width: 420px) {
-  .hd-feed .fold-line > .faint, .folder, .folder + .dim { display: none; }
+  .hd-feed .fold-line > .faint, .hd-choose .state, .folder, .folder + .dim { display: none; }
   .hd-pane textarea::placeholder { white-space: nowrap; }
 }
 @media (pointer: coarse), (max-width: 599.98px) {

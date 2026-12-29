@@ -289,7 +289,7 @@ function workView(who = workedBy()) {
   const tabs = segmented('work-tab', [['work', 'WRENCH', 'Work'], ['with', 'CHAT_TEXT', 'With others']], work.tab, choose);
   return h('div', { key: `work ${who}`, class: 'fills work' },
     h('header', { class: 'line head' }, iconButton('ARROW_LEFT', 'Back', goBack, { tip: 'Back (Esc)' }),
-      grow(h('h1', { class: 'cut title', 'data-tip': title }, title)), conversationAbout(who), !isNarrow() && tabs),
+      agentName(who, { kind: 'title', tag: 'h1', grow: true }), conversationAbout(who), !isNarrow() && tabs),
     whereIs(who, true),
     isNarrow() && tabs,
     work.tab === 'work' ? workList(who, title) : talksList(who),
@@ -366,7 +366,7 @@ function whyNoWork(who) {
 function whyNoTrack(who, track = trackOf(null)) {
   const { machine } = agentAt(who);
   const { failure } = track;
-  if (!track.loaded && !failure) return waitFor(`Reading what ${titleOf(who)} did`);
+  if (!track.loaded && !failure) return waitFor(`Reading what ${nameIn(who)} did`);
   if (!failure || track.entries.size) return null;
   const again = button('Try again', () => {
     track.failure = null;

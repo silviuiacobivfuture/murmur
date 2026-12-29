@@ -39,7 +39,7 @@ function messageTitle(who, entry, author, actor) {
   const human = otherAuthor(item);
   return h('div', { class: 'line message-title' },
     icon(ACTORS[actor], 16, actor),
-    grow(h('h2', { class: 'cut strong', 'data-tip': author }, author ? titleOf(author) : human || 'You'),
+    grow(h('h2', { class: 'cut strong', 'data-tip': author }, author ? titleOf(author) : human || 'You'), authorPlace(author, who),
       author && human && badge('USER', `of ${human}`, 'guest'), route && faint(route)),
     button('Reply', () => replyTo(who, entry), { icon: 'ARROW_BEND_UP_LEFT', look: 'bare', small: true, bareIcon: isTouch.matches, tip: 'Reply (R)' }),
     h('span', { class: 'faint', 'data-tip': exact(time) }, when(time)));
@@ -66,7 +66,7 @@ function messageRoute(who, item, message, author) {
   // An answer to the Human is not addressed to the team.
   if (author && message.team && author === to) return null;
   if (message.team && !isTeam(who)) return `to @${message.team}`;
-  if (author && !message.team && !isTeam(who) && who !== to) return `to ${titleOf(to)}`;
+  if (author && !message.team && !isTeam(who) && who !== to) return `to ${nameIn(to)}`;
   return author ? null : `on ${item.machine}`;
 }
 
@@ -101,7 +101,7 @@ function messageStates({ key, copies }) {
   const states = each
     ? copies.filter((copy) => copy.state).map((copy) => {
       const mark = look('delivery', deliveryOf(copy));
-      return badge(mark.icon, copies.length === 1 ? mark.word : `${titleOf(copy.to)}: ${mark.word}`, mark.tone, `${copy.to}. ${mark.about}`);
+      return badge(mark.icon, copies.length === 1 ? mark.word : `${nameIn(copy.to)}: ${mark.word}`, mark.tone, `${copy.to}. ${mark.about}`);
     })
     : countBy(copies.filter((copy) => copy.state).map(deliveryOf)).map(([name, count]) => {
       const mark = look('delivery', name);

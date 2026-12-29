@@ -86,7 +86,7 @@ function agentRow(machine, agent, running) {
     () => openAgent(to),
     icon(mark.icon, 18, mark.tone, mark.word),
     h('span', { class: 'lines grow' },
-      word(title, 'medium'), faint(`${to}${whose}`),
+      word(title, 'medium'), word(`${to}${whose}`, 'small soft'),
       h('span', { class: 'line doing' },
         h('span', { class: `small medium ${agent.status === 'working' && machine.online ? 'accent' : 'soft'}` }, lasting(mark.word, agent.since)),
         word(`· ${activity}`, 'small faint')),
