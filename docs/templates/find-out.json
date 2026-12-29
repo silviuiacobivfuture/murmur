@@ -1,0 +1,24 @@
+{
+  "murmur_template": 1,
+  "name": "find-out",
+  "about": "Answers questions, with sources",
+  "purpose": "Find out what is true, and answer so that the Human can decide.",
+  "done": "The answer comes first, in a few sentences.\nEach claim names its source, and the reviewer has opened it.\nWhat is not known, or not certain, is named.",
+  "rules": "Look at the source itself, and not at what others say about it.\nWrite down when a source was written, if that matters.\nLook for what speaks against the answer as well.\nKeep what you found apart from what you think.\nChange no files, unless you were asked to.",
+  "roles": [
+    {
+      "role": "worker",
+      "count": 2,
+      "hint": "Each follows other sources, and does not copy from the other one."
+    },
+    {
+      "role": "reviewer",
+      "count": 1,
+      "hint": "Opens the sources and checks that they say what is claimed."
+    }
+  ],
+  "wishes": {
+    "approval": "ask",
+    "tasks": false
+  }
+}

@@ -946,6 +946,12 @@ named by labels. All of them share one account of murmur's own, not one for each
 
 - The key is never in the log, a status, an error or a tool. It goes only between
   machines that ask Plane (`PeerMessage::Secret`).
+- Which Plane it is (`Change::Plane`), who the Human is there (`Change::You`) and the
+  projects of teams are in the log, and count with the Human's yes. `plane::connect`
+  writes the first two itself, since a key that was typed with the PIN is that yes. A
+  key is used only if its own address and workspace are those of the log
+  (`plane/port.rs`, `usable`). Every use of a kept key goes through that, on every
+  machine, so neither a yes nor a machine that lies can send a key elsewhere.
 - `murmur_plane::Board` is all that murmur does in Plane. It has a list of the projects
   of the teams, checked in one place before anything is sent. It cannot delete, and
   writes only if the work item still is as it was seen.
@@ -1022,7 +1028,10 @@ of what only the Human or murmur does, such as allowing a task, exist there.
 - A removed conversation is left out of lists on all machines of the Human, and comes
   back with a newer message. Nothing is deleted.
 - `Template { body: None }` deletes one. A template only wishes for settings that need
-  the Human.
+  the Human: `Engine::use_template` writes the texts of a new team and asks for the rest
+  with `ask_change`, also if the Human uses it.
+- Three templates are part of the program (`docs/templates`). A body in the log is checked
+  like a file from elsewhere (`Template::read`), and left out if that refuses it.
 - One answer about a new version counts for all machines. "Later" asks again after a day.
 
 ## Several rooms and other Humans

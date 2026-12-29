@@ -1,5 +1,7 @@
 //! State shared by all of the daemon's tasks.
 
+mod active;
+
 use std::{
     collections::{BTreeMap, HashMap, HashSet},
     net::SocketAddr,
@@ -21,6 +23,7 @@ use tokio::{
     task::JoinSet,
 };
 
+pub(crate) use self::active::Active;
 use crate::{
     DaemonError, Network,
     door::Door,
@@ -36,20 +39,6 @@ use crate::{
 const ACTIVITY_BACKLOG: usize = 256;
 /// Where each member was last reached.
 pub(crate) const ADDRESSES: &str = "addresses";
-
-pub(crate) struct Active {
-    pub(crate) enrolment: Enrolment,
-    pub(crate) engine: Engine,
-}
-
-impl Active {
-    /// What the room is called now. The enrolment has the name that it had when
-    /// this machine joined.
-    pub(crate) fn room_name(&self) -> Label {
-        let renamed = self.engine.room_name();
-        renamed.unwrap_or_else(|| self.enrolment.name.clone())
-    }
-}
 
 pub(crate) struct Hub {
     pub(crate) profile: Profile,
@@ -170,7 +159,11 @@ impl Hub {
         let known: Option<Places> = known.and_then(|bytes| decode(&bytes).ok());
         lock(&self.addresses).extend(known.unwrap_or_default());
         *lock(&self.blobs) = Some(Arc::new(blobs));
-        *lock(&self.active) = Some(Active { enrolment, engine });
+        *lock(&self.active) = Some(Active {
+            enrolment,
+            engine,
+            freed: Vec::new(),
+        });
         self.changed();
         Ok(())
     }

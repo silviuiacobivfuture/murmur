@@ -13,7 +13,9 @@
 //! - `setup`: looking at a key, connecting and disconnecting.
 //! - `port`: what comes from the engine.
 //!
-//! The key is never in the log, a status, an error or an event.
+//! The key is never in the log, a status, an error or an event. Which Plane it is,
+//! who the Human is there, and which projects teams have, is in the log, with the
+//! Human's yes. A key that was typed for another Plane is not used.
 
 mod asker;
 mod change;
@@ -48,7 +50,7 @@ pub(crate) use self::news::{Happened, News};
 pub use self::problem::PlaneProblem;
 use self::{elect::Elected, keep::What, share::Shared};
 pub(crate) use self::{
-    setup::{check, connect, disconnect, projects},
+    setup::{check, connect, disconnect, projects, typed},
     share::{ForPeer, Told, for_peer, may_share, take_list, take_secret, tell},
 };
 use crate::{
@@ -141,6 +143,12 @@ pub(crate) fn info(hub: &Hub) -> Option<PlaneInfo> {
             Elected::Nobody => info.problem = Some(Failure::from(&Refused::PlaneNoKey)),
         }
         info.at = info.at.max(live.at);
+        info.you = engine.you_in_plane().cloned();
+        // Every machine sees it from the log, also one without the key.
+        if !port::is_allowed(engine, &info.address, &info.workspace) {
+            let other = PlaneProblem::Other(info.address.clone());
+            info.problem = Some(Failure::from(&other));
+        }
         info.unsent = port::unsent(engine).len();
         let lost = keep::lost(engine, &kept);
         if kept.what.key().is_some() && !lost.is_empty() {

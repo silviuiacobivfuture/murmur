@@ -39,8 +39,24 @@ murmur pin set
 `block` work as they did. New is only that the next step to `auto` or `inbox` asks for a
 PIN first. Without one, murmur cannot tell whether you or a program chose it.
 
-An agent's own setting comes before the one of its machine. Your own messages do not
-need approval.
+Your own messages do not need approval.
+
+## Which setting counts
+
+The first of these that is set:
+
+1. what you set for the receiver as a member of a team that both are in
+2. what you set for the receiver
+3. what you set for a team that both are in
+4. what you set for the receiver's machine
+5. `ask`
+
+- If both are in several teams, the strictest one counts.
+- The settings of a team count only between your own agents. Messages to an agent of
+  somebody else are always theirs to decide.
+- The lead counts as a member of every team.
+- A setting of a team counts for the members that you saw when you said yes. Somebody who
+  joins later needs another yes.
 
 Which one? Keep `ask` until you trust how your agents work together. `auto` suits an
 agent that only reads, such as a reviewer. It saves you clicks, but one agent can then
@@ -67,17 +83,22 @@ decides about it, and leads you there.
 ## Changes that need your yes
 
 Agents can write the purpose, rules and roles of a team themselves. What gives them more
-freedom waits for you: you find it on Home as "asks for a change". "See what it does" shows
-who could then write to whom without asking you, what still asks you, and what stays as it
-is.
+freedom waits for you: another approval setting, another lead, a new member of a team, a move
+to another room, or another Plane. You find it on Home as "asks for a change". "See what it
+does" shows who could then write to whom without asking you, what still asks you, and what
+stays as it is.
 
-Your yes counts for exactly what you saw. If something changed meanwhile, murmur shows it
-again and asks once more. The reason was perhaps written by an agent, so go by the effects
-and not by the reason.
+Your yes counts for exactly what you saw, on any of your machines. If something changed
+meanwhile, murmur shows it again and asks once more. The reason was perhaps written by an
+agent, so go by the effects and not by the reason.
 
-- A yes needs a PIN. Without one, any program on your machines could say yes for you. If the
-  room has none, you can set it right there.
-- "No" and "Not now" need no PIN. "Not now" leaves the change waiting.
+- A yes that gives more freedom needs a PIN. Without one, any program on your machines could
+  say yes for you. If the room has none, you can set it right there.
+- "No" and "Not now" need no PIN. "Not now" leaves the change waiting. After a "No", an agent
+  that asks for the same is refused for a day.
+- What makes something stricter needs no PIN in a room without one.
+- `/murmur move` in a room with a PIN waits for your yes as well, and the agent moves by
+  itself afterwards.
 
 In a terminal, `murmur requests` lists them:
 
@@ -90,7 +111,8 @@ murmur requests deny 3f9c2a-7
 `accept` shows the same first, and asks you. It works only by hand in a terminal outside
 Claude Code, never with `--json` and never in a script.
 
-The same is shown when you change such a setting of a team yourself.
+The same is shown when you change such a setting of a team yourself. If you type such a
+command in Claude Code, where nobody can ask for your PIN, it becomes a request too.
 
 ## One task without further questions
 

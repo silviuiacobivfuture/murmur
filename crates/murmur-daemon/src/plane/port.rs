@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 use murmur_core::Label;
 use murmur_engine::Engine;
 use murmur_plane::Id;
-use murmur_proto::{AgentRef, Author, EntryId, Task, TaskAct, TaskEntry, TaskId};
+use murmur_proto::{AgentRef, Author, EntryId, PlaneKey, Task, TaskAct, TaskEntry, TaskId};
 
 use crate::{DaemonError, hub::now};
 
@@ -19,6 +19,19 @@ pub(super) struct Given {
     pub(super) team: Label,
     /// The state that stands for Review, by its ID or name. `None` if a label does.
     pub(super) review: Option<String>,
+}
+
+/// The key as it may be used now: only for the Plane that the Human allowed for this
+/// room, wherever the key came from, and with whom they say they are there.
+pub(super) fn usable(engine: &Engine, key: &PlaneKey) -> Option<PlaneKey> {
+    is_allowed(engine, &key.address, &key.workspace).then(|| PlaneKey {
+        you: engine.you_in_plane().cloned(),
+        ..key.clone()
+    })
+}
+
+pub(super) fn is_allowed(engine: &Engine, address: &str, workspace: &str) -> bool {
+    engine.allowed_plane() == Some((address, workspace))
 }
 
 /// The projects of all teams that work with tasks. Nothing else is ever asked for.

@@ -58,7 +58,9 @@ async fn new_requests_have_an_answer_from_the_start() {
     };
     assert_eq!(tasks.problem.unwrap().code, "task.off");
     let templates = a.ask(Request::Team(TeamAsk::Templates)).await.unwrap();
-    assert!(matches!(templates, Reply::Templates { templates } if templates.is_empty()));
+    assert!(
+        matches!(templates, Reply::Templates { templates } if templates.len() == 3 && templates.iter().all(|one| one.built_in))
+    );
 
     // Every machine of the room hears of its new name.
     a.ask(rename("garden")).await.unwrap();

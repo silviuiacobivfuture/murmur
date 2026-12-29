@@ -1,0 +1,24 @@
+{
+  "murmur_template": 1,
+  "name": "build",
+  "about": "Builds features and checks them",
+  "purpose": "Build features that customers use, from the first idea to something they can try.",
+  "done": "It works when somebody tries it by hand, the way a customer would.\nAll checks and tests pass.\nThe reviewer has tried it and agrees.\nThe result says what is different for the customer, in one or two sentences.",
+  "rules": "Agree on what the two sides expect from each other before both start, such as the fields of an answer.\nOne agent changes a file at a time. Say which part you take.\nKeep each change small enough to be read in one go.\nDo not make something bigger than it was asked for. Write further ideas down instead.\nIf you are stuck for long, say what you tried and ask.",
+  "roles": [
+    {
+      "role": "worker",
+      "count": 2,
+      "hint": "Each builds one part, such as the server and the pages."
+    },
+    {
+      "role": "reviewer",
+      "count": 1,
+      "hint": "Tries the result like a customer, then reads the changes."
+    }
+  ],
+  "wishes": {
+    "approval": "auto",
+    "tasks": true
+  }
+}

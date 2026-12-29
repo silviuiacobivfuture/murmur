@@ -23,6 +23,7 @@ use crate::{
     phones::Phones,
     roles::Roles,
     team_log::Teams,
+    templates::Templates,
     versions::inside,
 };
 
@@ -230,8 +231,13 @@ impl Engine {
                     self.board.learn(moment, entry);
                 }
             }
-            // Kept, and without effect until the packages of 0.4.0 are in.
-            Event::Template { .. } | Event::Later { .. } => {}
+            Event::Template { name, body } => {
+                if self.is_own_word(id.author) {
+                    self.templates.learn(moment, name, body.as_ref());
+                }
+            }
+            // Kept for the version that understands it.
+            Event::Later { .. } => {}
             Event::ClipText(_)
             | Event::ClipFiles(_)
             | Event::MachineRemoved { .. }
@@ -333,6 +339,7 @@ impl Engine {
         self.talks = Talks::default();
         self.answers = Answers::default();
         self.arranged = Arranged::default();
+        self.templates = Templates::default();
         self.releases.begin();
         self.board.clear();
         self.read = Some(VersionVector::default());

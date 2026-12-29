@@ -1,0 +1,24 @@
+{
+  "murmur_template": 1,
+  "name": "keep-running",
+  "about": "Finds faults and mends them",
+  "purpose": "Keep what exists working, and mend it if something breaks.",
+  "done": "The fault was seen before the change and is gone after it.\nThere is a check that fails if it comes back.\nThe result says what was wrong and who noticed it.",
+  "rules": "First make the fault happen, then mend it.\nLook for the cause, and do not hide what it leads to.\nChange as little as possible.\nBefore you touch something that is in use, say how it can be undone.\nDelete no data without asking the Human.",
+  "roles": [
+    {
+      "role": "worker",
+      "count": 1,
+      "hint": "Finds the cause and mends it."
+    },
+    {
+      "role": "reviewer",
+      "count": 1,
+      "hint": "Makes the fault happen without the change, and tries it with the change."
+    }
+  ],
+  "wishes": {
+    "approval": "ask",
+    "tasks": true
+  }
+}

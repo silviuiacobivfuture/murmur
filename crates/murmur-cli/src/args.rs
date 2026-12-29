@@ -6,6 +6,7 @@ mod plane;
 mod roles;
 mod tasks;
 mod teams;
+mod templates;
 
 use std::path::PathBuf;
 
@@ -16,6 +17,7 @@ pub use plane::*;
 pub use roles::*;
 pub use tasks::*;
 pub use teams::*;
+pub use templates::*;
 
 #[derive(Debug, Parser)]
 #[command(

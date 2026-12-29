@@ -58,6 +58,22 @@ Then give a project to a team, in the settings of the team or with
 `murmur teams project shop add SHOP`. murmur asks Plane for
 nothing outside the projects of teams.
 
+Typing the key is your yes to that address, so it needs your PIN if the room has one.
+Every machine writes down which Plane the room has and who you are there, but not the
+key.
+
+## What needs your yes
+
+Agents can ask for another Plane, for another person who counts as you in Plane, and for
+a project for their team. Nothing of it happens before you say yes, with your PIN, on
+any of your machines. What you allowed then holds for whichever machine asks Plane, also
+after the main machine changed.
+
+A key belongs to the address that you typed it for. If you say yes to another address,
+murmur sends the old key neither there nor anywhere else: it stops asking, says
+`plane.other`, and goes on once you connect the room again with a key for the new
+Plane. What agents did meanwhile waits.
+
 ## What murmur does in Plane
 
 - It makes tasks, and moves them between the states.

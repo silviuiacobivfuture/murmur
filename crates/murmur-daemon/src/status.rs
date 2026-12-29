@@ -7,7 +7,7 @@ use murmur_proto::{AgentStatus, Facts, Failure, HumanInfo, MachineInfo, Refused,
 use crate::{
     DaemonError, changes, clipboard, guard,
     house::House,
-    hub::{Active, Hub, is_removed, lock},
+    hub::{Active, Hub, is_removed, lock, now},
     invite, main_role, nets, news, phones, plane,
     shared::{self, MAX_AHEAD, POPUPS},
     start, takeover, tasks, upkeep, versions, web,
@@ -51,6 +51,7 @@ pub(crate) fn status(house: &House, hub: &Hub) -> Result<Status, DaemonError> {
         return Ok(status);
     }
     hub.with(|active| {
+        note_freed(active, now());
         let engine = &active.engine;
         let links = lock(&hub.links);
         let has_guests = engine.has_guests();
@@ -131,6 +132,18 @@ pub(crate) fn status(house: &House, hub: &Hub) -> Result<Status, DaemonError> {
     })
 }
 
+/// Long enough for somebody who looks at murmur once a day.
+const TELL_FREED_MILLIS: u64 = 24 * 60 * 60 * 1000;
+
+/// An agent that was called lead without leading got another name, for example after
+/// the update from 0.3. The Human typed the old one, so they are told.
+fn note_freed(active: &mut Active, now: u64) {
+    let new = active.engine.take_freed_names().into_iter();
+    active.freed.extend(new.map(|(old, new)| (now, old, new)));
+    let is_recent = |at: u64| now.saturating_sub(at) < TELL_FREED_MILLIS;
+    active.freed.retain(|(at, ..)| is_recent(*at));
+}
+
 /// What only the Human can solve.
 fn problems(hub: &Hub, active: &Active) -> Vec<DaemonError> {
     if is_removed(&active.engine) {
@@ -159,6 +172,10 @@ fn problems(hub: &Hub, active: &Active) -> Vec<DaemonError> {
         let apart = link.skew()? > MAX_AHEAD;
         apart.then(|| DaemonError::Clock(name(*id)))
     });
+    let freed = active.freed.iter().map(|(_, old, new)| {
+        let (old, new) = (old.to_string(), new.to_string());
+        Refused::NameFreed { old, new }.into()
+    });
     let old = active
         .engine
         .called_murmur()
@@ -167,5 +184,5 @@ fn problems(hub: &Hub, active: &Active) -> Vec<DaemonError> {
             let what = what.word();
             Refused::CalledMurmur { what, name }.into()
         });
-    failed.chain(clocks).chain(old).collect()
+    failed.chain(clocks).chain(freed).chain(old).collect()
 }

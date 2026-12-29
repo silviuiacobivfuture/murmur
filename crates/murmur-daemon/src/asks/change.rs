@@ -12,10 +12,10 @@ pub(super) async fn handle(
 ) -> Result<Reply, DaemonError> {
     match ask {
         ChangeAsk::Ask { from, change, why } => {
-            let change = changes::with_room(house, change)?;
+            let change = changes::typed(house, change)?;
             changes::ask(house, hub, changes::sender(from, by), change, &why)
         }
-        ChangeAsk::Preview { change } => changes::preview(hub, changes::with_room(house, change)?),
+        ChangeAsk::Preview { change } => changes::preview(hub, changes::typed(house, change)?),
         ChangeAsk::Answer { id, allow, seen } => {
             changes::answer(house, hub, by, (id, allow), &seen)
         }

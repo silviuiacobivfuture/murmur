@@ -34,6 +34,7 @@ mod status;
 mod storage;
 mod tasks;
 mod teams;
+mod templates;
 mod versions;
 mod watch;
 mod watch_log;

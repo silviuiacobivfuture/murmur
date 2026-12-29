@@ -50,6 +50,7 @@ mod takeover;
 mod takeover_attacks;
 mod takeover_page;
 mod teams;
+mod templates;
 #[cfg(unix)]
 mod unread;
 mod versions;

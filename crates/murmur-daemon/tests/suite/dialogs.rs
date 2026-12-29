@@ -300,6 +300,14 @@ async fn nothing_changes_for_a_claude_that_is_not_enabled() {
     let (a, b) = agents().await;
     let mut screen: Client = a.client().await;
     screen.request(&Request::Subscribe).await.unwrap();
+    // What beta writes when it joins can still be on its way, and is told as well.
+    let rest = async {
+        while timeout(Duration::from_millis(500), screen.next())
+            .await
+            .is_ok()
+        {}
+    };
+    timeout(PATIENCE, rest).await.expect("no rest");
     let before = ends(&a).await.len();
     for request in [opening("stranger", "k"), opening("", "k")] {
         assert_eq!(a.code(request).await, "agent.not_enabled");

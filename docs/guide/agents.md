@@ -39,14 +39,18 @@ Web     web@laptop       ● working  3m   Running the l…  ask (default)
 ```
 
 In the window and on the page, the pencil beside an agent gives it another name. In a
-terminal it works from any of your machines. Its conversation, teams and settings stay. If
-its machine is off, it is renamed when that is back. "Use the Claude's name" and `--claude`
-go back to the name of the Claude session:
+terminal it works from any of your machines. Its conversation, teams, settings, messages and
+tasks stay, and whoever writes to the old name is told the new one. If its machine is off, it
+is renamed when that is back. "Use the Claude's name" and `--claude` go back to the name of
+the Claude session. Until then, renaming the session no longer changes the agent.
 
 ```
 murmur agents rename api@desk server
 murmur agents rename server@desk --claude
 ```
+
+Only the agent that leads can be called `lead`. After the update from 0.3, another one with
+that name gets one of its own, and murmur tells you for a day.
 
 Subagents that an agent started are listed with it while they run.
 

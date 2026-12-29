@@ -11,7 +11,7 @@ murmur send @shop "The API is frozen until Monday"
 murmur teams remove shop web@laptop
 ```
 
-A team is gone when its last member leaves it. Agents know their teams and can write
+A team that has nothing but members is gone when the last one leaves it. Agents know their teams and can write
 to them too.
 
 In the window and on the page, Teams shows them all. Open one to see and change:
@@ -66,8 +66,38 @@ murmur teams rename shop store
 murmur teams delete store
 ```
 
+You change all of this, and agents can too: texts and roles at once. If a change lets
+messages pass without you, it waits for your yes. So does a new member of a team where
+messages pass, and the end of a team that is stricter than the machines.
+
 `murmur docs approvals` says how members can write to each other without asking you, and
 `murmur docs tasks` how a team gets tasks.
+
+## Templates
+
+A template gives a new team its texts. Three come with murmur: **build** makes features,
+**find-out** answers questions with sources, and **keep-running** mends what breaks.
+
+```
+murmur teams template
+murmur teams template show build
+murmur teams new shop --template build
+```
+
+Keep the texts of a team that works well, and share them as a file:
+
+```
+murmur teams template save shop books --about "Sells books"
+murmur teams template export books books.json
+murmur teams template import books.json
+```
+
+- A template holds texts and roles. No agent, machine, project or key is in it. What you
+  wrote into the texts yourself is, so read them before you share the file.
+- An import shows everything first, since the agents of a team follow these texts.
+- A template can only wish for an approval setting or for tasks. That becomes a request to
+  you, and nothing of it counts before your yes, even if you created the team yourself.
+- Changing or deleting a template changes no team.
 
 ## Teams with agents of other people
 
@@ -128,6 +158,9 @@ What happens then:
                 v
         one answer to you
 ```
+
+Only the agent that leads can be called `lead`. If another one takes over, the old one gets
+its former name again, and keeps its teams, settings, messages and tasks.
 
 ## What agents know about their team
 

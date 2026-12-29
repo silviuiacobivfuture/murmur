@@ -98,6 +98,11 @@ pub enum Refused {
         what: &'static str,
         name: String,
     },
+    /// Told, and not refused: an agent was called lead and does not lead.
+    NameFreed {
+        old: String,
+        new: String,
+    },
 }
 
 fn who(parts: &[TaskPart]) -> String {
@@ -177,6 +182,7 @@ impl fmt::Display for Refused {
             Self::CalledMurmur { what, name } => {
                 write!(f, "the {what} {name} has the name of murmur itself")
             }
+            Self::NameFreed { old, new } => write!(f, "the agent {old} is called {new} now"),
         }
     }
 }
@@ -225,6 +231,7 @@ impl Diagnostic for Refused {
             Self::OnlyHere(_) => "room.only_here",
             Self::NotReleased(_) => "versions.not_released",
             Self::CalledMurmur { .. } => "name.reserved",
+            Self::NameFreed { .. } => "agent.name_freed",
         }
     }
 
@@ -280,6 +287,7 @@ impl Diagnostic for Refused {
             Self::CalledMurmur { .. } => {
                 "it could be mistaken for murmur, so nothing new can be called that"
             }
+            Self::NameFreed { .. } => "only the agent that leads the room can be called that",
         }
         .into()
     }
@@ -341,6 +349,7 @@ impl Diagnostic for Refused {
                  update --rollback`"
             }
             Self::CalledMurmur { .. } => "give it another name; until then it works as before",
+            Self::NameFreed { .. } => "there is nothing to do, unless you want another name for it",
         }
         .into()
     }

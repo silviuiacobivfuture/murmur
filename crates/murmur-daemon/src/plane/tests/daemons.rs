@@ -73,7 +73,7 @@ pub(super) fn asks(name: &'static str) -> impl Fn(&Status) -> bool {
     }
 }
 
-fn has_problem(code: &'static str) -> impl Fn(&Status) -> bool {
+pub(super) fn has_problem(code: &'static str) -> impl Fn(&Status) -> bool {
     move |status| {
         let problem = status
             .plane
