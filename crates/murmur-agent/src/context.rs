@@ -2,7 +2,7 @@
 
 use std::{future::Future, path::PathBuf, process::ExitCode, time::Duration};
 
-use murmur_client::Client;
+use murmur_client::{Client, instances::parent};
 use murmur_proto::{Reply, Request, START_KEY, Status};
 
 use crate::AgentError;
@@ -33,10 +33,10 @@ impl Context {
             socket,
             claude_session: text("CLAUDE_CODE_SESSION_ID"),
             // Claude Code sets CLAUDE_PID for hooks and shell commands, but not
-            // for MCP servers, which it starts directly. On Windows, nothing else tells it.
+            // for MCP servers, which it starts directly.
             claude_pid: text("CLAUDE_PID")
                 .and_then(|pid| pid.parse().ok())
-                .or_else(parent),
+                .or_else(shell_or_claude),
             folder: std::env::var_os("CLAUDE_PROJECT_DIR")
                 .filter(|folder| !folder.is_empty())
                 .map(PathBuf::from)
@@ -48,14 +48,11 @@ impl Context {
     }
 }
 
-#[cfg(unix)]
-pub(crate) fn parent() -> Option<u32> {
-    Some(std::os::unix::process::parent_id())
-}
-
-#[cfg(not(unix))]
-pub(crate) fn parent() -> Option<u32> {
-    None
+/// What started this process, if an older Claude Code does not say who it is.
+/// On Windows that can be a shell that ends right away, and the daemon would take
+/// its Claude for closed.
+fn shell_or_claude() -> Option<u32> {
+    parent().filter(|_| cfg!(unix))
 }
 
 /// What a command prints, and its exit code.

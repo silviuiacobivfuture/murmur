@@ -146,6 +146,29 @@ fn ask_ps(pid: u32) -> Found {
     }
 }
 
+/// The process that started this one, if it still runs.
+#[cfg(unix)]
+pub fn parent() -> Option<u32> {
+    Some(std::os::unix::process::parent_id())
+}
+
+/// The process that started this one, if it still runs. The system does not say
+/// when that ended, so its number may belong to a later one by now.
+#[cfg(windows)]
+pub fn parent() -> Option<u32> {
+    use winsafe::{HPROCESSLIST, co};
+
+    let own = std::process::id();
+    let mut all = HPROCESSLIST::CreateToolhelp32Snapshot(co::TH32CS::SNAPPROCESS, None).ok()?;
+    // Ends at this one, since winsafe forgets to close a list read to its end.
+    let parent = all.iter_processes().find_map(|process| {
+        let process = process.ok()?;
+        (process.th32ProcessID == own).then_some(process.th32ParentProcessID)
+    })?;
+    let began = |pid| -> Option<u64> { started(pid)?.split_once(' ')?.1.parse().ok() };
+    (began(parent)? <= began(own)?).then_some(parent)
+}
+
 #[cfg(windows)]
 fn own_place() -> Option<String> {
     Some("windows".into())
@@ -216,6 +239,22 @@ mod tests {
         assert!(took.as_secs() < 2, "{took:?}");
         // The process called System.
         assert_ne!(has_ended(4), Some(true));
+    }
+
+    /// Runs in a process of its own, which the next test starts.
+    #[test]
+    #[ignore = "it is part of the next one"]
+    fn tell_the_parent() {
+        println!("parent {}", parent().unwrap());
+    }
+
+    #[test]
+    fn a_process_knows_which_one_started_it() {
+        let mut child = Command::new(std::env::current_exe().unwrap());
+        child.args(["--ignored", "--nocapture", "tell_the_parent"]);
+        let said = String::from_utf8(child.output().unwrap().stdout).unwrap();
+        let own = format!("parent {}", std::process::id());
+        assert!(said.lines().any(|line| line.ends_with(&own)), "{said}");
     }
 
     #[test]
