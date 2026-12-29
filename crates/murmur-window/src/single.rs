@@ -10,11 +10,16 @@ use std::{
 use eframe::egui::{self, ViewportCommand};
 use murmur_client::{ClientError, Lines, Listener};
 use serde::{Deserialize, Serialize};
-use tokio::{sync::oneshot, time::timeout};
+use tokio::{
+    sync::oneshot,
+    time::{sleep, timeout},
+};
 
 /// How long the window may take to answer. It draws no frames while it is
 /// covered on some desktops.
 const PATIENCE: Duration = Duration::from_secs(1);
+/// Between two attempts to listen, at first and at most.
+const RETRY: (Duration, Duration) = (Duration::from_millis(50), Duration::from_secs(5));
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Wish {
@@ -77,7 +82,7 @@ impl Wishes {
         let address = address(socket);
         std::thread::spawn(move || {
             let Ok(runtime) = runtime() else { return };
-            let _ = runtime.block_on(serve(&address, &send, &ctx));
+            runtime.block_on(serve(&address, &send, &ctx));
         });
         Self(receive)
     }
@@ -111,12 +116,31 @@ fn decide(wish: Wish, in_front: bool, can_raise: bool) -> Reply {
     }
 }
 
+/// Returns once the window is gone. The one before may still have the address for a
+/// moment after it closed, and a window that gave up then would never answer.
 async fn serve(
     address: &Path,
     wishes: &mpsc::Sender<(Wish, oneshot::Sender<Reply>)>,
     ctx: &egui::Context,
+) {
+    let mut pause = RETRY.0;
+    loop {
+        if let Ok(listener) = Listener::bind(address).await {
+            pause = RETRY.0;
+            if answer(listener, wishes, ctx).await.is_ok() {
+                return;
+            }
+        }
+        sleep(pause).await;
+        pause = (2 * pause).min(RETRY.1);
+    }
+}
+
+async fn answer(
+    mut listener: Listener,
+    wishes: &mpsc::Sender<(Wish, oneshot::Sender<Reply>)>,
+    ctx: &egui::Context,
 ) -> Result<(), ClientError> {
-    let mut listener = Listener::bind(address).await?;
     loop {
         let mut lines = Lines::new(listener.accept().await?);
         let Ok(Ok(Some(wish))) = timeout(PATIENCE, lines.read::<Wish>()).await else {
@@ -151,17 +175,16 @@ mod tests {
         assert_eq!(decide(Wish::Anew, true, true), Reply::OpenAnother);
     }
 
-    #[test]
-    fn a_second_launch_reaches_the_open_window() {
-        let folder = tempfile::tempdir().unwrap();
-        let socket = if cfg!(windows) {
-            PathBuf::from(format!(r"\\.\pipe\murmur-test-{}", std::process::id()))
-        } else {
-            folder.path().join("run/daemon.sock")
-        };
-        assert_eq!(ask(&socket, Wish::Show), None);
-        let ctx = egui::Context::default();
-        let wishes = Wishes::listen(&socket, ctx.clone());
+    fn socket(of: &str, folder: &Path) -> PathBuf {
+        match cfg!(windows) {
+            true => format!(r"\\.\pipe\murmur-test-{of}-{}", std::process::id()).into(),
+            false => folder.join("run/daemon.sock"),
+        }
+    }
+
+    /// What somebody gets who asks this window until it answers.
+    fn asked(socket: &Path, wishes: &Wishes, ctx: &egui::Context) -> Option<Reply> {
+        let socket = socket.to_owned();
         let asking = std::thread::spawn(move || {
             // The other thread may not listen yet.
             (0..100).find_map(|_| {
@@ -170,9 +193,32 @@ mod tests {
             })
         });
         while !asking.is_finished() {
-            wishes.grant(&ctx, true);
+            wishes.grant(ctx, true);
             std::thread::sleep(Duration::from_millis(5));
         }
-        assert_eq!(asking.join().unwrap(), Some(Reply::Shown));
+        asking.join().unwrap()
+    }
+
+    #[test]
+    fn a_second_launch_reaches_the_open_window() {
+        let folder = tempfile::tempdir().unwrap();
+        let socket = socket("second", folder.path());
+        assert_eq!(ask(&socket, Wish::Show), None);
+        let ctx = egui::Context::default();
+        let wishes = Wishes::listen(&socket, ctx.clone());
+        assert_eq!(asked(&socket, &wishes, &ctx), Some(Reply::Shown));
+    }
+
+    #[test]
+    fn a_window_answers_also_if_the_one_before_was_slow_to_go() {
+        let folder = tempfile::tempdir().unwrap();
+        let socket = socket("slow", folder.path());
+        let runtime = runtime().unwrap();
+        let before = runtime.block_on(Listener::bind(&address(&socket))).unwrap();
+        let ctx = egui::Context::default();
+        let wishes = Wishes::listen(&socket, ctx.clone());
+        std::thread::sleep(Duration::from_millis(300));
+        drop((before, runtime));
+        assert_eq!(asked(&socket, &wishes, &ctx), Some(Reply::Shown));
     }
 }

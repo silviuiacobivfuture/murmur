@@ -129,7 +129,9 @@ impl Screen {
         let number = number + std::process::id() % 400;
         let display = format!(":{number}");
         let server = Command::new("Xvfb")
-            .args([&display, "-nolisten", "tcp"])
+            // Else it starts anew whenever the last window closes, and turns away one
+            // that opens then.
+            .args([&display, "-nolisten", "tcp", "-noreset"])
             .stderr(Stdio::null())
             .spawn();
         let Ok(server) = server else {

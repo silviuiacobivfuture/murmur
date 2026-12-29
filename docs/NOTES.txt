@@ -22,6 +22,7 @@ Fixed
 - A message is never counted as delivered before Claude got it.
 - A machine that was removed always learns of it.
 - A new lead starts also while murmur wakes another Claude.
+- A window that takes over from another one always answers the shortcut.
 - On Windows too, a Claude that was killed is shown as closed. This needs Claude Code 2.1.214 or newer.
 - An invitation still works if the connection broke while somebody accepted it.
 
