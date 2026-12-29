@@ -281,6 +281,14 @@ fn finish(task: &str) -> NamedAct {
 
 /// The lead makes a task. Returns its key in Plane, once it is there.
 async fn made(a: &Machine, title: &str) -> String {
+    // The first list of Plane may still be on its way.
+    let has_plane = |active: &mut crate::hub::Active| Ok(active.engine.plane().is_some());
+    let connected = async {
+        while !a.hub.with::<_, DaemonError>(has_plane).unwrap() {
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    };
+    timeout(PATIENCE, connected).await.expect("no Plane");
     let made = a.act(agent("one"), new(title)).await.unwrap();
     assert!(matches!(made, Reply::Task(_)), "{made:?}");
     let is_it = |task: &TaskInfo| task.title == title && task.key.starts_with("SHOP-");
