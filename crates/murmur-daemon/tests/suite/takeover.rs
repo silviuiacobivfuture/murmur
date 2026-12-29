@@ -342,7 +342,12 @@ async fn a_machine_with_an_old_version_can_neither_give_nor_get_a_role() {
         let (mut send, _receive) = hello_as(&peer, Greeting { oldest: 1, newest }).await;
         if newest >= FACTS_PROTOCOL {
             say_old_facts(&mut send).await;
-            let said = |s: &Status| s.machines.iter().any(|m| !m.is_this && m.facts.is_some());
+            // Not what the real beta said before.
+            let is_old = |facts: &murmur_proto::Facts| facts.version == "0.2.1";
+            let said = |s: &Status| {
+                let mut all = s.machines.iter().filter_map(|m| m.facts.as_ref());
+                all.any(is_old)
+            };
             a.until("its version", said).await;
         }
         a.until("both online", all_online(2)).await;
