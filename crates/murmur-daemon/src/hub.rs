@@ -27,6 +27,7 @@ use crate::{
     fleet::{self, Fleet},
     hold::Hold,
     link::Link,
+    plane,
     profile::{DATABASE, Enrolment, FILES, Profile},
     upkeep,
     web::Web,
@@ -59,6 +60,7 @@ pub(crate) struct Hub {
     /// Where local clients connect.
     pub(crate) socket: PathBuf,
     pub(crate) web: Web,
+    pub(crate) plane: plane::State,
     active: Mutex<Option<Active>>,
     blobs: Mutex<Option<Arc<Blobs>>>,
     pub(crate) links: Mutex<BTreeMap<MachineId, Link>>,
@@ -111,6 +113,7 @@ impl Hub {
         let enrolment = profile.enrolment()?;
         let hub = Arc::new(Self {
             web: Web::open(&profile, activity.clone(), fleet.clone())?,
+            plane: plane::State::default(),
             socket,
             profile,
             key,

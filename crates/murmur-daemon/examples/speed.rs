@@ -161,8 +161,21 @@ async fn fill(folder: &Path, machines: usize, agents: usize, messages: usize) {
         let all_online = |s: &Status| s.machines.iter().filter(|m| m.online).count() == machines;
         until(client, all_online).await;
     }
+    // Only with a PIN can messages pass without asking.
+    let pin = || Secret("4711".into());
+    let set = Request::SetPin {
+        current: None,
+        new: Some(pin()),
+        password: Some(Secret(PASSWORD.into())),
+    };
+    clients[0].request(&set).await.unwrap();
     for (index, client) in clients.iter_mut().enumerate() {
         let machine = index + 1;
+        until(client, |status: &Status| status.pin_set).await;
+        client
+            .request(&Request::Unlock { pin: pin() })
+            .await
+            .unwrap();
         let policy = Request::SetPolicy {
             scope: Scope::Machine(name(machine).parse().unwrap()),
             policy: Some(Policy::Auto),
@@ -248,6 +261,7 @@ async fn probe(folder: &Path, rounds: usize) {
         activity: Some("Working".into()),
         title: None,
         answer: None,
+        end: None,
     };
     measure("status", rounds, |_| ask(Request::Status)).await;
     measure("inbox", rounds, |_| ask(Request::Inbox)).await;

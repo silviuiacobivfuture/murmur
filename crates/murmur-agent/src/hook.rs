@@ -1,12 +1,15 @@
 //! Claude Code hooks. They must never block or break Claude, so every failure
 //! ends in silence, and every wait for the daemon is short.
 
+mod input;
+
 use std::{io::Read, str::FromStr, time::Duration};
 
 use murmur_client::Client;
-use murmur_proto::{OWN_PROMPT, Reply, Request};
-use serde::Deserialize;
+use murmur_proto::{OWN_PROMPT, Reply, Request, TurnEnd};
 use serde_json::json;
+
+pub(crate) use input::Input;
 
 use crate::{
     AgentError, Context, Output,
@@ -14,10 +17,11 @@ use crate::{
     frame, handover,
     identity::identify,
     instances::{self, Note},
-    overview, permission, question, transcript, typed, wait,
+    overview, permission, question, task_hook, text, told, transcript, typed, wait,
 };
 
 const LIMIT: Duration = Duration::from_secs(2);
+const NEWS_LIMIT: Duration = Duration::from_secs(1);
 /// Claude Code gives hooks little time while it exits.
 const END_LIMIT: Duration = Duration::from_millis(500);
 const MAX_INPUT: u64 = 32 * 1024 * 1024;
@@ -70,55 +74,6 @@ impl FromStr for HookEvent {
     }
 }
 
-/// The fields murmur uses. Any event may carry a title, though Claude Code
-/// documents it only for `SessionStart` and `UserPromptSubmit`.
-#[derive(Debug, Default, Deserialize)]
-#[serde(default)]
-pub(crate) struct Input {
-    pub(crate) session_id: String,
-    pub(crate) session_title: Option<String>,
-    source: String,
-    pub(crate) cwd: String,
-    reason: String,
-    prompt: String,
-    last_assistant_message: Option<String>,
-    agent_id: String,
-    agent_type: String,
-    pub(crate) tool_name: String,
-    pub(crate) tool_input: serde_json::Value,
-    pub(crate) tool_response: serde_json::Value,
-    pub(crate) transcript_path: Option<String>,
-}
-
-impl Input {
-    pub(crate) fn title(&self) -> Option<&str> {
-        self.session_title
-            .as_deref()
-            .filter(|title| !title.trim().is_empty())
-    }
-
-    pub(crate) fn turn(&self, working: bool, by_user: bool, activity: Option<String>) -> Request {
-        Request::Turn {
-            claude_session: self.session_id.clone(),
-            working,
-            by_user,
-            activity,
-            title: self.title().map(Into::into),
-            answer: None,
-        }
-    }
-
-    /// The end of a turn, with what Claude said last. The daemon passes that on
-    /// only if the turn answers a message the Human sent through murmur.
-    pub(crate) fn ended(&self) -> Request {
-        let mut turn = self.turn(false, false, Some(String::new()));
-        if let Request::Turn { answer, .. } = &mut turn {
-            answer.clone_from(&self.last_assistant_message);
-        }
-        turn
-    }
-}
-
 /// `murmur hook <event>`: reads the hook's input from stdin. An unknown event,
 /// as a newer plugin might send, does nothing.
 pub async fn run_hook(event: &str, context: &Context) -> Output {
@@ -150,13 +105,15 @@ pub async fn handle_hook(event: HookEvent, input: &[u8], context: &Context) -> O
     let done = match event {
         HookEvent::SessionStart => session_start(&input, context).await,
         HookEvent::UserPromptSubmit => prompt(&input, context).await,
-        HookEvent::Stop => report(input.ended(), &input, context).await,
+        HookEvent::Stop => task_hook::stop(&input, context).await,
         HookEvent::StopFailure => {
-            let turn = input.turn(false, false, Some("Stopped by an error".into()));
+            let kind = input.error.as_str().unwrap_or("unknown");
+            let kind = text::line(kind, 40);
+            let turn = input.broken("Stopped by an error", TurnEnd::Error { kind });
             report(turn, &input, context).await
         }
         HookEvent::Interrupt => {
-            let turn = input.turn(false, false, Some("Interrupted by the Human".into()));
+            let turn = input.broken("Interrupted by the Human", TurnEnd::Interrupted);
             report(turn, &input, context).await
         }
         HookEvent::SubagentStart | HookEvent::SubagentStop => {
@@ -172,10 +129,15 @@ pub async fn handle_hook(event: HookEvent, input: &[u8], context: &Context) -> O
         HookEvent::Answered => question::answered(&input, context).await,
         HookEvent::Permission => permission::ask(&input, context).await,
         HookEvent::Handover => handover::take(&input, context).await,
+        // Its next `Stop` waits instead.
+        HookEvent::Wait if input.hook_event_name == "SessionStart" && !context.has_terminal => {
+            Ok(Output::default())
+        }
         HookEvent::Wait => Ok(wait::wait(&input, context).await),
         HookEvent::SessionEnd => {
             if !matches!(input.reason.as_str(), "clear" | "resume") {
                 instances::remove(context);
+                told::forget(context);
             }
             ended(&input, context).await
         }
@@ -210,14 +172,21 @@ async fn session_start(input: &Input, context: &Context) -> Result<Output, Agent
     let (identity, mut client) = found?;
     transcript::tell(&mut client, input).await;
     let me = &identity.address;
-    let context = format!(
+    let work = told::all(context, &input.session_id, &identity.status, me);
+    let mut greeting = format!(
         "murmur: you are the agent {me}, one of the Claude agents working together \
          in a room. The Human is your user. {} {} The Human may rename agents and change teams, so look addresses up with \
          murmur's status tool when you need them.",
         overview::policy(&identity.status, me),
         overview::teammates(&identity.status, me),
     );
-    Ok(add_context("SessionStart", &context))
+    // Only with the longest names in all places.
+    let space = frame::HOOK_BUDGET.saturating_sub(work.len() + 2);
+    greeting.truncate(greeting.floor_char_boundary(space));
+    if !work.is_empty() {
+        greeting = greeting + "\n\n" + &work;
+    }
+    Ok(add_context("SessionStart", &greeting))
 }
 
 async fn prompt(input: &Input, context: &Context) -> Result<Output, AgentError> {
@@ -247,13 +216,27 @@ async fn prompt(input: &Input, context: &Context) -> Result<Output, AgentError> 
     .await;
     note(input, context, received.is_ok());
     let (items, mut client) = received?;
+    let news = news(&mut client, input, context).await;
     transcript::tell(&mut client, input).await;
-    let messages = frame::messages(&items, frame::HOOK_BUDGET);
-    if messages.is_empty() {
+    let messages = frame::messages(&items, frame::HOOK_BUDGET.saturating_sub(news.len()));
+    let mut said = news;
+    if !messages.is_empty() {
+        said += "New murmur messages, separate from the Human's prompt:\n";
+        said += &messages;
+    }
+    if said.is_empty() {
         return Ok(Output::default());
     }
-    let context = format!("New murmur messages, separate from the Human's prompt:\n{messages}");
-    Ok(add_context("UserPromptSubmit", &context))
+    Ok(add_context("UserPromptSubmit", &said))
+}
+
+/// What changed for this agent in its room, teams, roles and tasks. Empty if that
+/// cannot be told now: then it is on the next turn, and messages never wait for it.
+pub(crate) async fn news(client: &mut Client, input: &Input, context: &Context) -> String {
+    let found = within(NEWS_LIMIT, identify(client, &input.session_id)).await;
+    found.map_or(String::new(), |me| {
+        told::news(context, &input.session_id, &me.status, &me.address)
+    })
 }
 
 /// Lets the daemon find the `murmur claude` that can restart this instance.

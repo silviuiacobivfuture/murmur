@@ -181,6 +181,14 @@ impl Model {
     /// How far a message to an agent got, and what that means.
     pub fn delivery(&self, state: Delivery, to: &Address) -> (Look, &'static str) {
         let status = self.status.as_ref();
+        if let Some((machine, target)) = status.and_then(|status| versions_apart(status, to))
+            && matches!(
+                state,
+                Delivery::Queued | Delivery::Ready | Delivery::Received
+            )
+        {
+            return look::versions(machine, target);
+        }
         match status.and_then(|status| status.hold(to, state)) {
             Some(hold) => look::hold(hold),
             None => (look::delivery(state), look::explain_delivery(state)),
@@ -227,6 +235,19 @@ impl Model {
     pub fn active_transfers(&self) -> usize {
         self.transfers.iter().filter(|t| !is_over(t)).count()
     }
+}
+
+/// The machine that has to be updated before anything reaches this agent, and to
+/// which version.
+fn versions_apart<'a>(status: &'a Status, to: &Address) -> Option<(&'a str, &'a str)> {
+    let versions = status.versions.as_ref()?;
+    let of = |name: &Label| versions.machines.iter().find(|one| one.machine == *name);
+    let own = status.machines.iter().find(|machine| machine.is_this)?;
+    let (own, other) = (of(&own.name)?, of(&to.machine)?);
+    let is_apart = own.machine != other.machine && own.version != other.version;
+    let late = [other, own].into_iter().find(|one| !one.is_newest);
+    late.filter(|_| is_apart)
+        .map(|late| (late.machine.as_str(), versions.target.as_str()))
 }
 
 /// The policy of a machine. One with 0.1.6 or older does not say, but an agent

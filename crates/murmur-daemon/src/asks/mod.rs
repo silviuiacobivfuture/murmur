@@ -8,7 +8,7 @@ mod task;
 mod team;
 mod updates;
 
-pub(crate) use arrange::room_name;
+pub(crate) use arrange::{check_room_name, room_name};
 use murmur_engine::EngineError;
 use murmur_proto::{Reply, Request};
 

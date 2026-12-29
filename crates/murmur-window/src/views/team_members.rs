@@ -42,7 +42,7 @@ fn one(app: &mut App, ui: &mut Ui, team: &TeamInfo, now: &TeamSettings, member: 
             let look = look::agent(agent.status, machine.online);
             (look.icon, look.word, look.tone)
         }
-        None => (icons::WARNING, "Not enabled now", Tone::Warn),
+        None => (icons::WARNING, "Not enabled now".into(), Tone::Warn),
     };
     let machine = found.map(|(machine, _)| machine);
     let of = people::of(machine.and_then(people::other));

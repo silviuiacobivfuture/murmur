@@ -290,7 +290,7 @@ fn states(app: &App, ui: &mut Ui, entry: &Entry, wish: &mut Option<Wish>) {
                 let Some(state) = copy.state else { continue };
                 let (look, about) = app.model.delivery(state, &copy.to);
                 let word = match entry.copies.len() {
-                    1 => look.word.to_owned(),
+                    1 => look.word.into_owned(),
                     _ => format!("{}: {}", app.model.words(&copy.to), look.word),
                 };
                 let tip = format!("{}. {about}", copy.to);

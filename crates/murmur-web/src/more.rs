@@ -1,5 +1,5 @@
 //! The screens for rooms and teams, compiled into the binary. The page loads
-//! them once one of them is opened, see `withMore` in `page/shell.js`.
+//! them once one of them is opened, see `lateView` in `page/shell.js`.
 
 use std::sync::LazyLock;
 

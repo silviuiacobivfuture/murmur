@@ -37,7 +37,7 @@ pub use button::{Button, icon_button, icon_button_if};
 pub(crate) use button::{HOVERED, INK_HOVERED, INK_PRESSED, PRESSED};
 pub use card_row::CardRow;
 pub use edits::{Checked, Edited, ValueRow};
-pub use field::Field;
+pub use field::{Field, lines_field};
 pub use menu::{Select, choice, entry_of_menu, menu};
 pub use offer::{Area, Offer, check};
 pub use refused::Refused;

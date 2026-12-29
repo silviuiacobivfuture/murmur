@@ -45,38 +45,42 @@ function loadFor(view) {
   if (view === 'Rooms') {
     loadStorage();
     loadNets();
-    withMore(draw);
   }
-  if (view === 'Teams') withMore(() => lazy.loadTemplates());
+  if (view === 'Teams') withScript(lazy, ({ loadTemplates }) => loadTemplates());
 }
 
-// Rooms and Teams have a script of their own, see `more.rs`. Few open them on a
-// phone, so it is loaded once somebody does.
-// Its parts are here afterwards, by their names.
-const lazy = { isReady: false, failure: null };
+// Scripts of their own, which are loaded once somebody opens what is in them:
+// Rooms and Teams, see `more.rs`, and tasks and Plane, see `extra.rs`. Each
+// puts its parts into `made`, by their names.
+const laterScript = (path) => ({ path, made: null, loading: null, failure: null });
+const lazy = laterScript('/more.js');
+const extra = laterScript('/tasks.js');
 
-async function withMore(then) {
-  if (!lazy.isReady) {
-    lazy.failure = null;
-    try {
-      // It calls `moreReady`.
-      await import(`/more.js${pageVersion()}`);
-    } catch {
-      lazy.failure = OFFLINE;
-      draw();
-      return;
-    }
-  }
-  then();
+function loadScript(script) {
+  script.failure = null;
+  script.loading ||= import(`${script.path}${pageVersion()}`).catch(() => { script.failure = OFFLINE; }).then(() => {
+    script.loading = null;
+    draw();
+  });
+  return script.loading;
 }
 
-const moreReady = (parts) => Object.assign(lazy, parts, { isReady: true });
+// Does something with the parts of a script, or tells that it did not come.
+async function withScript(script, then) {
+  if (!script.made) await loadScript(script);
+  if (script.made) then(script.made);
+  else addProblem('The page did not open', script.failure);
+}
 
-const moreView = (name) => () => {
-  if (lazy.isReady) return lazy[name]();
-  return lazy.failure ? empty('PLUGS', 'This part was not loaded', `${lazy.failure.message}. Fix: ${lazy.failure.fix}.`,
-    button('Try again', () => { loadFor(state.view); draw(); }, { look: 'primary' })) : waitFor('Opening it');
-};
+// A view of a script, and until it is there, what there is to say.
+function lateView(script, name, ...more) {
+  const { made, loading: isComing, failure } = script;
+  if (made) return made[name](...more);
+  if (!isComing && !failure) loadScript(script);
+  return failure
+    ? empty('PLUGS', 'This page was not loaded', `${failure.message}. Fix: ${failure.fix}.`, line(button('Try again', () => loadScript(script), { look: 'primary' }), button('Back', goBack)))
+    : waitFor('Opening');
+}
 
 // A tap in the navigation. Where only one conversation fits, this leads to the
 // list of them; Home has the last ones.
@@ -121,7 +125,7 @@ function goTo({ room, view, who }) {
 }
 
 // Whether one conversation or agent fills the view, so that it needs a way back.
-const isAlone = () => state.view === 'Work' || (state.view === 'Messages' && !isSplit() && Boolean(talk.selected));
+const isAlone = () => ['Work', 'Task', 'Plane'].includes(state.view) || (state.view === 'Messages' && !isSplit() && Boolean(talk.selected));
 
 function goBack() {
   if (state.view === 'Messages' && isAlone()) {

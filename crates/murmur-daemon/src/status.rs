@@ -5,10 +5,10 @@ use murmur_net::NetError;
 use murmur_proto::{AgentStatus, Facts, Failure, HumanInfo, MachineInfo, Roles, Status};
 
 use crate::{
-    DaemonError, clipboard, guard,
+    DaemonError, changes, clipboard, guard,
     house::House,
     hub::{Active, Hub, is_removed, lock},
-    invite, main_role, nets, phones,
+    invite, main_role, nets, phones, plane,
     shared::{self, MAX_AHEAD, POPUPS},
     start, takeover, upkeep, web,
 };
@@ -42,7 +42,8 @@ pub(crate) fn status(house: &House, hub: &Hub) -> Result<Status, DaemonError> {
         roles: Roles::default(),
         role_requests: Vec::new(),
         dialogs: Vec::new(),
-        // What is new in 0.4.0 is not there yet.
+        plane: plane::info(hub),
+        // What else is new in 0.4.0 is not there yet.
         ..Status::default()
     };
     if !hub.is_in_room() {
@@ -119,6 +120,7 @@ pub(crate) fn status(house: &House, hub: &Hub) -> Result<Status, DaemonError> {
             .collect();
         status.invitations = invite::list(active);
         status.lead = engine.lead();
+        status.changes = changes::list(hub, engine)?;
         status.removed_talks = engine.removed_conversations();
         status.problems = problems(hub, active).iter().map(Failure::from).collect();
         Ok::<_, DaemonError>(status)

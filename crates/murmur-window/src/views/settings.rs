@@ -38,7 +38,7 @@ pub fn show(app: &mut App, ui: &mut Ui) {
 type Contents = fn(&mut App, &mut Ui, &Arc<Status>);
 
 /// What it is about, and beside or below it what can be set.
-const PARTS: [(&str, &str, Contents); 6] = [
+const PARTS: [(&str, &str, Contents); 8] = [
     (
         "Machines and agents",
         "Changes work from any machine in the room.",
@@ -63,9 +63,19 @@ const PARTS: [(&str, &str, Contents); 6] = [
         |app, ui, status| kit::card(ui, |ui| super::mobile::show(app, ui, status)),
     ),
     (
+        "Tasks and Plane",
+        "What your agents work on, in a list that you see too.",
+        |app, ui, status| kit::card(ui, |ui| super::updates::plane(app, ui, status)),
+    ),
+    (
         "Notifications",
         "How this machine tells you that an agent needs you.",
         |app, ui, status| kit::card(ui, |ui| super::popups::show(app, ui, status.popups)),
+    ),
+    (
+        "New versions",
+        "murmur tells you when there is one.",
+        |app, ui, status| kit::card(ui, |ui| super::updates::settings(app, ui, status)),
     ),
     (
         "Experimental",

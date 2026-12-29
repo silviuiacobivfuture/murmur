@@ -24,12 +24,12 @@ pub fn choice(ui: &mut Ui, selected: bool, enabled: bool, name: &str, about: &st
     entry(ui, role, selected, enabled, glyph, [name, about])
 }
 
-/// One line of a menu, with its icon, its name and what it means.
 /// Something else to do in a menu of choices.
 pub fn entry_of_menu(ui: &mut Ui, glyph: &str, name: &str, about: &str) -> bool {
     entry(ui, Role::MenuItem, false, true, Some(glyph), [name, about])
 }
 
+/// One line of a menu, with its icon, its name and what it means.
 pub(super) fn entry(
     ui: &mut Ui,
     role: Role,

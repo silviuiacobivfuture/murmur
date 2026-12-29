@@ -81,9 +81,7 @@ pub fn finisher(finisher: Finisher) -> &'static str {
 }
 
 fn word(policy: Option<Policy>, none: &str) -> String {
-    policy
-        .map_or(none, |policy| look::policy(policy).word)
-        .into()
+    policy.map_or_else(|| none.into(), |policy| look::policy(policy).word.into())
 }
 
 fn on_off(is_on: bool) -> &'static str {

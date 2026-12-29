@@ -9,7 +9,7 @@ use super::{
     team_page::{SELECT, setting},
 };
 use crate::{
-    app::App,
+    app::{App, View},
     icons,
     kit::{self, Button, Select, icon_button_if},
     text,
@@ -20,9 +20,14 @@ pub fn show(app: &mut App, ui: &mut Ui, status: &Status, team: &TeamInfo, now: &
     if status.plane.is_none() {
         kit::note(
             ui,
-            "Tasks come from Plane, which is not connected. Connect it under Settings. Then this \
-             team can work on projects of yours.",
+            "Tasks come from Plane, which is not connected. Once it is, this team can work on \
+             projects of yours.",
         );
+        kit::controls(ui, |ui| {
+            if ui.add(Button::new("Connect Plane")).clicked() {
+                app.go(View::Plane);
+            }
+        });
         return;
     }
     let blocked = app.model.blocked();

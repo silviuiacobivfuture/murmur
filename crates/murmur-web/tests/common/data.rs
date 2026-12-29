@@ -378,7 +378,7 @@ pub fn world() -> World {
         history,
         asked: Vec::new(),
         pin: None,
-        storage: super::storage(),
+        storage: super::nets::storage(),
         taken: Vec::new(),
         refuse: None,
         elsewhere: Vec::new(),

@@ -3,7 +3,11 @@
 //! Every line of a message starts with `| ` and everything else is written by
 //! murmur, so nothing in a message can pass for text outside it.
 
+mod task;
+
 use murmur_proto::{Attachment, Delivery, Event, Item, Message, Sender};
+
+pub(crate) use task::{key, task, task_lines};
 
 use crate::{ids, text};
 

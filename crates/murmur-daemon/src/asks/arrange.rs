@@ -21,6 +21,18 @@ pub(crate) fn room_name(
     Ok(check.check(name.as_str())?)
 }
 
+/// Another name for the room of `hub`.
+pub(crate) fn check_room_name(
+    house: &House,
+    hub: &Hub,
+    name: &Label,
+) -> Result<Label, EngineError> {
+    let own = hub.room_id();
+    let others = house.rooms().into_iter().filter_map(|room| room.hub.room());
+    let others = others.filter(|(id, _)| Some(*id) != own);
+    room_name(name, others.map(|(_, name)| name))
+}
+
 pub(super) async fn handle(
     house: &House,
     hub: &Hub,
@@ -29,10 +41,7 @@ pub(super) async fn handle(
 ) -> Result<Reply, DaemonError> {
     match ask {
         ArrangeAsk::RenameRoom { name } => {
-            let own = hub.room_id();
-            let others = house.rooms().into_iter().filter_map(|room| room.hub.room());
-            let others = others.filter(|(id, _)| Some(*id) != own);
-            let name = room_name(&name, others.map(|(_, name)| name))?;
+            let name = check_room_name(house, hub, &name)?;
             hub.update(|engine| match engine.is_owners() {
                 true => engine.rename_room(name, now()),
                 false => Err(Refused::NotRoomOwner.into()),
@@ -41,7 +50,9 @@ pub(super) async fn handle(
         ArrangeAsk::RemoveConversation { with, undo } => {
             hub.update(|engine| engine.remove_conversation(&with, !undo, now()))?;
         }
-        ArrangeAsk::RenameAgent { .. } => return Err(Refused::NotBuilt.into()),
+        ArrangeAsk::RenameAgent { agent, name } => {
+            hub.update(|engine| engine.rename_agent(&agent, name, now()))?;
+        }
     }
     Ok(Reply::Done)
 }

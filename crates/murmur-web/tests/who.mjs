@@ -82,7 +82,7 @@ says('homeView()', 'api@laptop', 'Websitedesk', 'to message Website on desk');
 says('waitingCard(blocking()[0])', 'api@laptop');
 says("composer('api@laptop')", 'Write to api@laptop');
 says("conversation('api@laptop')", 'api@laptop');
-says('lazy.teamsView()', 'api@desk', 'api@laptop');
+says('lazy.made.teamsView()', 'api@desk', 'api@laptop');
 says('statusLine()', 'Served by desk');
 
 // One machine has nothing to tell apart.

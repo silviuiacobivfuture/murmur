@@ -23,6 +23,8 @@ function drawPage() {
   state.view = viewCalled(state.view);
   lockUnattended();
   tendWork();
+  // Nothing secret stays once Plane's page is left.
+  if (extra.made && (state.view !== 'Plane' || isUnattended())) extra.made.leave();
   const inside = state.phase !== 'unpaired' && !welcome.code;
   const waiting = inside ? waitingIn('Home') : 0;
   const phone = isPhone();
@@ -62,7 +64,7 @@ function currentView() {
   if (!state.status.room) {
     return empty('LAPTOP', 'This machine is not in a room yet',
       'A room connects your machines and their agents. Create one, or join the one of another machine.',
-      line(button('Create a room', () => withMore(() => openOverlay(lazy.roomEdit('create'))), { look: 'primary', blocked: whyNotManage() }), button('Join a room', () => withMore(() => openOverlay(lazy.roomEdit('join'))), { blocked: whyNotManage() })),
+      line(button('Create a room', () => withScript(lazy, ({ roomEdit }) => openOverlay(roomEdit('create'))), { look: 'primary', blocked: whyNotManage() }), button('Join a room', () => withScript(lazy, ({ roomEdit }) => openOverlay(roomEdit('join'))), { blocked: whyNotManage() })),
       acceptButton());
   }
   return {
@@ -70,12 +72,15 @@ function currentView() {
     Agents: overviewView,
     // Opened by `openAgent`, and not in the navigation.
     Work: () => workView(),
+    Tasks: () => lateView(extra, 'list'),
+    Task: () => taskView(),
+    Plane: () => lateView(extra, 'plane'),
     Messages: conversationsView,
-    Teams: moreView('teamsView'),
+    Teams: () => lateView(lazy, 'teamsView'),
     Clipboard: clipboardView,
     Transfers: transfersView,
     Settings: settingsView,
-    Rooms: moreView('roomsView'),
+    Rooms: () => lateView(lazy, 'roomsView'),
   }[state.view]();
 }
 

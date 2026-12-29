@@ -41,12 +41,15 @@ function actorOf(who, item, author) {
 const UNKNOWN = ['CIRCLE_DASHED', 'Unknown', 'plain', 'This page does not know this state yet'];
 
 function look(kind, name) {
-  const [icon, word, tone, about] = LOOKS[kind][name] || UNKNOWN;
+  const [icon, word, tone, about] = LOOKS[kind][name] || (String(name).startsWith('until ')
+    ? ['ARROWS_CLOCKWISE', `Waits ${name}`, 'update', 'Machines with different versions of murmur do not work together. It goes out after the update'] : UNKNOWN);
   return { icon, word, tone, about };
 }
 
 // What keeps a message from its agent, or else how far it got.
 function deliveryOf({ state: got, to }) {
+  const until = ['queued', 'ready', 'received'].includes(got) && versionWait(to);
+  if (until) return until;
   const found = ['ready', 'received'].includes(got) && agentAt(to);
   if (!found) return got;
   if (!found.machine.online) return 'away';

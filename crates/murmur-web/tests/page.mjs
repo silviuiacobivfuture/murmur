@@ -40,7 +40,7 @@ vm.runInContext(listed.map((path) => fs.readFileSync(path, 'utf8')).join('\n'), 
 const run = (code) => vm.runInContext(code, context);
 // The screens that are loaded later, as the module they are.
 run(`(() => { ${[...fs.readFileSync('src/more.rs', 'utf8').matchAll(/"\.\.\/(page\/[^"]+\.js)"/g)].map(([, path]) => fs.readFileSync(path, 'utf8')).join('\n')} })()`);
-const newTeam = "((one) => one.view(one))(Object.assign(lazy.teamEdit(null), CHANGE))";
+const newTeam = "((one) => one.view(one))(Object.assign(lazy.made.teamEdit(null), CHANGE))";
 // The files share one scope, where the later of two with one name would win.
 const functions = listed.flatMap((path) => [...fs.readFileSync(path, 'utf8').matchAll(/^(?:async )?function (\w+)/gm)].map(([, name]) => name));
 assert.deepEqual(functions.filter((name, index) => functions.indexOf(name) !== index), []);

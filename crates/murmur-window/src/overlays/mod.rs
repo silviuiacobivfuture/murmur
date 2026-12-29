@@ -16,6 +16,8 @@ pub mod pair;
 pub mod pin;
 pub mod rename;
 pub mod room;
+pub mod task;
+mod task_fields;
 pub mod team;
 
 use eframe::egui::{
@@ -32,7 +34,7 @@ use crate::{
     names::Renames,
     text,
     theme::{self, Palette},
-    views::takeovers,
+    views::{plane_now, takeovers},
 };
 
 pub enum Overlay {
@@ -40,6 +42,9 @@ pub enum Overlay {
     Finder(finder::Finder),
     Files(files::FilePicker),
     Team(team::TeamEdit),
+    Task(Box<task::TaskSheet>),
+    /// Plane, with what the sheet keeps.
+    Disconnect(kit::Asking),
     Rename(rename::Rename),
     Room(Box<room::RoomEdit>),
     Change(Box<change::Sheet>),
@@ -88,7 +93,14 @@ impl Overlay {
 
     /// Has the whole of a small window.
     fn is_whole(&self) -> bool {
-        matches!(self, Self::Room(_) | Self::Change(_) | Self::AskFirst(_))
+        matches!(
+            self,
+            Self::Room(_)
+                | Self::Change(_)
+                | Self::AskFirst(_)
+                | Self::Task(_)
+                | Self::Disconnect(_)
+        )
     }
 
     fn width(&self) -> f32 {
@@ -210,6 +222,8 @@ fn contents(overlay: &mut Overlay, app: &mut App, ui: &mut Ui) -> Next {
         Overlay::Finder(finder) => finder.show(app, ui),
         Overlay::Files(picker) => picker.show(app, ui),
         Overlay::Team(edit) => edit.show(app, ui),
+        Overlay::Task(sheet) => sheet.show(app, ui),
+        Overlay::Disconnect(asking) => plane_now::disconnect(app, ui, asking),
         Overlay::Rename(rename) => rename.show(app, ui),
         Overlay::Room(edit) => edit.show(app, ui),
         Overlay::Change(sheet) => sheet.show(app, ui),

@@ -1,0 +1,190 @@
+//! What is known of one project, and what of it other machines get.
+
+use std::{collections::BTreeMap, time::Instant};
+
+use murmur_plane::{Id, Lists, StateGroup, WorkItem};
+use murmur_proto::{
+    EntryId, Failure, MAX_TASK_TEXT, Mark, PlaneId, Task, TaskId, TaskInfo, TaskState,
+};
+
+use super::{labels, port::Given};
+
+/// Tasks that ended are kept for this long, so that it can be told how they ended.
+const ENDED: i64 = 7 * 24 * 60 * 60 * 1_000_000;
+
+/// All that is read of a project before anything is said about it.
+#[derive(Debug, Default)]
+pub(super) struct Shelf {
+    /// `None` until it was read once.
+    pub(super) lists: Option<Lists>,
+    pub(super) watch: murmur_plane::Watch,
+    pub(super) items: BTreeMap<Id, WorkItem>,
+    /// In which module a work item is, by the last full look.
+    pub(super) modules: BTreeMap<Id, Id>,
+    /// A full look that is under way.
+    pub(super) reading: Option<Reading>,
+    pub(super) looked: Option<Instant>,
+    pub(super) full: Option<Instant>,
+    /// What the log had just before the last look.
+    pub(super) seen: Vec<EntryId>,
+    /// Why nothing can be done here until somebody changes something in Plane.
+    pub(super) trouble: Option<Failure>,
+    /// How long to wait then before looking again.
+    pub(super) pause: std::time::Duration,
+}
+
+#[derive(Debug, Default)]
+pub(super) struct Reading {
+    pub(super) watch: murmur_plane::Watch,
+    pub(super) items: BTreeMap<Id, WorkItem>,
+    pub(super) seen: Vec<EntryId>,
+}
+
+/// Whom Plane calls the Human, and murmur.
+#[derive(Debug, Clone, Copy, Default)]
+pub(super) struct Known {
+    pub(super) you: Option<Id>,
+    pub(super) account: Option<Id>,
+}
+
+pub(super) fn plane_id(id: Id) -> PlaneId {
+    PlaneId(id.to_string())
+}
+
+pub(super) fn task_id(project: Id, item: Id) -> TaskId {
+    TaskId::Plane {
+        project: plane_id(project),
+        item: plane_id(item),
+    }
+}
+
+/// Which state stands for Review, if one does.
+fn review(given: &Given, lists: &Lists) -> Option<Id> {
+    let wanted = given.review.as_ref()?;
+    let mut states = lists.states.iter();
+    let found = states.find(|state| state.id.to_string() == *wanted || state.name == *wanted);
+    found.map(|state| state.id)
+}
+
+pub(super) fn state_of(given: &Given, lists: &Lists, item: &WorkItem) -> TaskState {
+    let state = item
+        .state
+        .and_then(|id| lists.states.iter().find(|state| state.id == id));
+    let has_label =
+        || labels::find(lists, labels::REVIEW).is_some_and(|review| item.labels.contains(&review));
+    match state.map(|state| (state.group, Some(state.id) == review(given, lists))) {
+        Some((_, true)) => TaskState::Review,
+        Some((StateGroup::Started, _)) if review(given, lists).is_none() && has_label() => {
+            TaskState::Review
+        }
+        Some((StateGroup::Started, _)) => TaskState::InWork,
+        Some((StateGroup::Completed, _)) => TaskState::Done,
+        Some((StateGroup::Cancelled, _)) => TaskState::Cancelled,
+        Some((StateGroup::Backlog | StateGroup::Other, _)) => TaskState::Later,
+        Some((StateGroup::Unstarted, _)) | None => TaskState::ToDo,
+    }
+}
+
+/// The state in Plane for one of murmur's, and whether it takes the label for
+/// Review as well. `None` if the project has none like it.
+pub(super) fn state_for(given: &Given, lists: &Lists, wanted: TaskState) -> Option<(Id, bool)> {
+    let review = review(given, lists);
+    let of = |group: StateGroup| {
+        let states = lists
+            .states
+            .iter()
+            .filter(move |state| state.group == group);
+        let mut states: Vec<_> = states.filter(|state| Some(state.id) != review).collect();
+        // The one that Plane itself takes for new ones, then by their order.
+        states.sort_by(|a, b| {
+            let order = a.order.total_cmp(&b.order);
+            b.is_default.cmp(&a.is_default).then(order)
+        });
+        states.first().map(|state| state.id)
+    };
+    let plain = |id: Option<Id>| id.map(|id| (id, false));
+    match wanted {
+        TaskState::Later => plain(of(StateGroup::Backlog)),
+        TaskState::ToDo => plain(of(StateGroup::Unstarted)),
+        TaskState::InWork => plain(of(StateGroup::Started)),
+        TaskState::Review => match review {
+            Some(id) => Some((id, false)),
+            None => of(StateGroup::Started).map(|id| (id, true)),
+        },
+        TaskState::Done => plain(of(StateGroup::Completed)),
+        TaskState::Cancelled => plain(of(StateGroup::Cancelled)),
+    }
+}
+
+impl Shelf {
+    pub(super) fn is_ready(&self) -> bool {
+        self.lists.is_some() && self.full.is_some() && self.trouble.is_none()
+    }
+
+    /// Whether a work item is worth keeping: it is open, or ended lately. Those that
+    /// ended are only of use if murmur had to do with them.
+    pub(super) fn is_kept(given: &Given, lists: &Lists, item: &WorkItem, now: u64) -> bool {
+        if state_of(given, lists, item).is_open() {
+            return !item.is_archived;
+        }
+        let now = i64::try_from(now).unwrap_or(i64::MAX / 1000) * 1000;
+        let is_ours = item
+            .external
+            .as_ref()
+            .is_some_and(|one| one.source == "murmur")
+            || labels::of_agents(lists, item).next().is_some();
+        is_ours && item.updated.micros() > now - ENDED
+    }
+
+    pub(super) fn tasks(&self, given: &Given, known: Known, root: &str) -> Vec<Task> {
+        let Some(lists) = &self.lists else {
+            return Vec::new();
+        };
+        let items = self.items.values();
+        let task = |item| self.task(given, lists, item, known, root);
+        items.map(task).collect()
+    }
+
+    /// Who works on it and reviews it is not in Plane, but in the log.
+    pub(super) fn task(
+        &self,
+        given: &Given,
+        lists: &Lists,
+        item: &WorkItem,
+        known: Known,
+        root: &str,
+    ) -> Task {
+        let author = item.created_by;
+        // By the ID: anybody can take any name.
+        let is_own = author.is_some() && (author == known.you || author == known.account);
+        let person = author.and_then(|id| lists.members.iter().find(|one| one.user.id == id));
+        let module = self.modules.get(&item.id);
+        let module = module.and_then(|id| lists.modules.iter().find(|one| one.id == *id));
+        let mut text = item.description.text.clone();
+        text.truncate(text.floor_char_boundary(MAX_TASK_TEXT));
+        Task {
+            info: TaskInfo {
+                key: format!("{}-{}", given.key, item.number),
+                title: item.title.clone(),
+                team: given.team.clone(),
+                state: state_of(given, lists, item),
+                marks: match is_own {
+                    true => Vec::new(),
+                    false => vec![Mark::Foreign],
+                },
+                worker: None,
+                reviewer: None,
+                since: u64::try_from(item.updated.micros() / 1000).unwrap_or(0),
+                sent: true,
+            },
+            text,
+            written_by: person.map_or_else(String::new, |one| one.user.name.clone()),
+            module: module.map(|one| one.name.clone()),
+            url: Some(format!("{root}/projects/{}/issues/{}", given.id, item.id)),
+            result: String::new(),
+            rounds: 0,
+            steps: Vec::new(),
+            id: Some(task_id(given.id, item.id)),
+        }
+    }
+}

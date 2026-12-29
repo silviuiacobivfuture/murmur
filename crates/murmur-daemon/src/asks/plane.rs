@@ -1,17 +1,43 @@
 //! The connection to Plane.
 
-use murmur_proto::{PlaneAsk, Refused, Reply};
+use murmur_proto::{PlaneAsk, Reply};
 
-use crate::{DaemonError, clients::By, house::House, hub::Hub};
+use crate::{DaemonError, clients::By, house::House, hub::Hub, plane};
 
 pub(super) async fn handle(
-    _house: &House,
-    _hub: &Hub,
+    house: &House,
+    hub: &Hub,
     ask: PlaneAsk,
     _by: &By,
 ) -> Result<Reply, DaemonError> {
     match ask {
-        PlaneAsk::Check { .. } | PlaneAsk::Connect { .. } => Err(Refused::NotBuilt.into()),
-        PlaneAsk::Disconnect | PlaneAsk::Projects => Err(Refused::PlaneNotConnected.into()),
+        PlaneAsk::Check {
+            address,
+            key,
+            workspace,
+        } => {
+            let human = hub.with(|active| {
+                let name = active.engine.human_name(None);
+                Ok::<_, DaemonError>(name.map(|name| name.to_string()))
+            })?;
+            let found = plane::check(house, address, key, workspace, human).await?;
+            Ok(Reply::PlaneCheck(found))
+        }
+        PlaneAsk::Connect {
+            address,
+            workspace,
+            key,
+            you,
+            own_account,
+        } => {
+            let typed = (address, workspace, key);
+            plane::connect(house, hub, typed, you, own_account).await?;
+            Ok(Reply::Done)
+        }
+        PlaneAsk::Disconnect => plane::disconnect(hub).await.map(|()| Reply::Done),
+        PlaneAsk::Projects => {
+            let projects = plane::projects(house, hub).await?;
+            Ok(Reply::PlaneProjects { projects })
+        }
     }
 }

@@ -7,7 +7,7 @@ use eframe::egui::{
 use murmur_proto::{Event, InboxItem, Waiting};
 
 use super::{
-    changes, dialogs,
+    changes, dialogs, tasks, updates,
     waiting::{is_answering, writer},
 };
 use crate::{
@@ -33,8 +33,12 @@ pub fn show(app: &mut App, ui: &mut Ui) {
         line = format!("{line} · {}", first.room_name);
     }
     let count = app.inbox.at_least(open.len());
-    let warn = Palette::of(ui).warn;
-    if row(ui, icons::BELL_RINGING, warn, &line, Some(&count)) {
+    let p = Palette::of(ui);
+    let (glyph, color) = match &first.what {
+        Waiting::Versions { .. } => (icons::ARROWS_CLOCKWISE, p.update),
+        _ => (icons::BELL_RINGING, p.warn),
+    };
+    if row(ui, glyph, color, &line, Some(&count)) {
         app.go(View::Home);
     }
 }
@@ -64,8 +68,8 @@ pub fn title(app: &App, entry: &InboxItem) -> String {
             _ => String::new(),
         },
         Waiting::Change { change } => changes::wisher_in(app, room, change),
-        Waiting::Task { task, .. } => format!("{}: {}", task.key, task.title),
-        Waiting::Versions { .. } => "Different versions".into(),
+        Waiting::Task { task, wish } => tasks::title(task, *wish),
+        Waiting::Versions { versions } => updates::title(versions),
         Waiting::Update { notice } => format!("murmur {} is there", notice.release.version),
         Waiting::Answer { .. } | Waiting::Role { .. } => String::new(),
     }

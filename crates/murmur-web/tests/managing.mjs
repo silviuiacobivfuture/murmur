@@ -136,7 +136,7 @@ assert.equal(run('state.overlay.name'), 'work');
 
 // Joining: a room that was found, or an address with or without its port.
 answers.find = () => [200, { rooms: [{ id: Array(16).fill(9), name: 'workshop', machine: 'attic', address: '100.64.0.9:47800' }], silent: [] }];
-run("openOverlay(lazy.roomEdit('join'))");
+run("openOverlay(lazy.made.roomEdit('join'))");
 await settled();
 has(overlay(), 'workshop', 'on attic');
 run("state.overlay.password = 'the password'");
@@ -164,11 +164,11 @@ assert.deepEqual(last('asks/arrange'), { ask: 'rename_room', name: 'barn' });
 await settled();
 
 // Leaving needs the name only if everything is lost with it.
-view = draw("askView(lazy.leaving())");
+view = draw("askView(lazy.made.leaving())");
 has(view, 'What is deleted on desk', 'the other machines keep the room');
 hasNot(view, 'Type home');
 show({ machines: status.machines.slice(0, 1) });
-run('openOverlay(lazy.leaving())');
+run('openOverlay(lazy.made.leaving())');
 has(overlay(), 'all of it is lost', 'Type home');
 assert.equal(buttonIn(overlay(), 'Leave the room').attributes['aria-disabled'], 'true');
 run("state.overlay.entered = 'home'");

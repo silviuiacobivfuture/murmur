@@ -43,6 +43,10 @@ pub fn show(app: &mut App, ui: &mut Ui) {
     super::header(app, ui, "Agents", &about, |app, ui| {
         new_message(app, ui, small);
     });
+    // Who never used tasks finds them in the settings.
+    if status.plane.is_some() {
+        super::parts(app, ui, false);
+    }
     kit::column(ui, "overview", f32::INFINITY, |ui| {
         super::pasting::show(app, ui);
         machines(app, ui, &status);
@@ -216,7 +220,7 @@ fn agent_row(app: &mut App, ui: &mut Ui, machine: &MachineInfo, agent: &AgentInf
         bleed: kit::PADDING,
         name: &name,
     };
-    let doing = text::lasting(state.word, agent.since, text::now());
+    let doing = text::lasting(&state.word, agent.since, text::now());
     let activity = match text::one_line(&agent.activity, 200) {
         activity if activity.is_empty() => match agent.status {
             AgentStatus::Working => "Working".to_owned(),
@@ -232,7 +236,7 @@ fn agent_row(app: &mut App, ui: &mut Ui, machine: &MachineInfo, agent: &AgentInf
                 look::explain_policy(agent.policy.policy),
                 format_args!("This is {}.", look::source(agent.policy))
             );
-            kit::badge(ui, policy.icon, policy.word, policy.tone).on_hover_text(about);
+            kit::badge(ui, policy.icon, &policy.word, policy.tone).on_hover_text(about);
             if app.model.is_lead(&address) {
                 fleet::lead_badge(ui);
             }

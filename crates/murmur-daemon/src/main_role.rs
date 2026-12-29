@@ -8,6 +8,7 @@
 //! - `claim`: that nobody else gives away what this machine has.
 //! - `mind`: what this machine keeps in mind between two looks.
 //! - `picture`: how all that is told to screens.
+//! - `stands`: who would serve, whether there is a page or not.
 
 mod around;
 mod claim;
@@ -15,6 +16,7 @@ mod mind;
 mod picture;
 mod place;
 mod rule;
+mod stands;
 
 use std::{
     collections::BTreeMap,
@@ -37,6 +39,7 @@ pub(crate) use self::{
     claim::{Debt, report},
     picture::lead_place,
     place::{is_chosen_there, met_others, nobody, place, serves_page},
+    stands::keepers,
 };
 use crate::{
     DaemonError, RoleError,
@@ -268,11 +271,12 @@ pub(crate) fn page_elsewhere(house: &House) -> DaemonError {
 /// and no machine was chosen, the one where it is turned on becomes the main one.
 /// It can move to another room once it was turned off with the PIN of its own.
 pub(crate) async fn set_page(house: &House, hub: &Hub, enabled: bool) -> Result<(), DaemonError> {
+    // First, or a look that began before could note the room it found then.
+    let mut mind = house.main_role.mind.lock().await;
     if enabled && web::home(house, hub).is_err() && is_off(&web::room(house).hub)? {
         web::claim(house, hub)?;
     }
     let home = web::home(house, hub)?;
-    let mut mind = house.main_role.mind.lock().await;
     let main = {
         let picture = lock(&house.main_role.picture);
         picture

@@ -26,6 +26,7 @@ mod codes;
 mod daemon;
 mod download;
 mod error;
+mod extra;
 mod gate;
 mod herdr;
 mod history;

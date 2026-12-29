@@ -2,8 +2,11 @@
 //! never touches anything outside its socket.
 #![allow(dead_code)]
 
+#[path = "../../../murmur-web/tests/common/board.rs"]
+pub mod board;
 pub mod cards;
 pub mod data;
+mod guard;
 pub mod herdr;
 pub mod inbox;
 pub mod look;
@@ -28,8 +31,7 @@ use std::{
 use murmur_client::{Lines, Listener, Stream};
 use murmur_core::{Policy, PolicySource, Resolved};
 use murmur_proto::{
-    Activity, Attachment, ChangeAsk, EntryId, Failure, Item, Reply, Request, Scope, Sender, Status,
-    TeamInfo,
+    Activity, Attachment, EntryId, Failure, Item, Reply, Request, Scope, Status, TaskAsk, TeamInfo,
 };
 use tokio::sync::{broadcast, oneshot};
 
@@ -181,6 +183,7 @@ impl Server {
                     | Request::Select { .. }
                     | Request::Work(_)
                     | Request::Block(_)
+                    | Request::Task(TaskAsk::List { .. } | TaskAsk::Show { .. })
             );
             if !reads {
                 let _ = self.activity.send(Activity::StatusChanged);
@@ -229,7 +232,7 @@ impl State {
                 )
             };
         }
-        if self.pin.is_some() && !*unlocked && protected(request) {
+        if self.pin.is_some() && !*unlocked && guard::protected(request) {
             return failure(
                 "control.locked",
                 "this action needs your PIN",
@@ -237,7 +240,7 @@ impl State {
                 "run the command in a terminal, or use the window or your phone",
             );
         }
-        if self.pin.is_none() && frees(request) {
+        if self.pin.is_none() && guard::frees(request) {
             return failure(
                 "change.needs_pin",
                 "this needs a PIN first",
@@ -253,6 +256,9 @@ impl State {
 
     fn apply(&mut self, request: &Request) -> Reply {
         match request {
+            Request::Task(_) | Request::Plane(_) | Request::Updates(_) | Request::Update { .. } => {
+                return board::answer(&mut self.status, request);
+            }
             Request::SetPin { new, .. } => {
                 self.pin = new.as_ref().map(|pin| pin.0.clone());
                 self.status.pin_set = self.pin.is_some();
@@ -360,39 +366,6 @@ impl State {
         }
         teams.retain(|team| !team.members.is_empty());
     }
-}
-
-/// What a room without a PIN refuses.
-fn frees(request: &Request) -> bool {
-    matches!(
-        request,
-        Request::SetPolicy {
-            policy: Some(Policy::Auto),
-            ..
-        } | Request::Change(ChangeAsk::Answer { allow: true, .. })
-    )
-}
-
-fn protected(request: &Request) -> bool {
-    matches!(
-        request,
-        Request::Send {
-            from: Sender::User,
-            ..
-        } | Request::Decide { allow: true, .. }
-            | Request::SetPolicy { .. }
-            | Request::RemoveMachine { .. }
-            | Request::ChangePassword { .. }
-            | Request::SetWeb { .. }
-            | Request::PairPhone
-            | Request::RevokePhone { .. }
-            | Request::SetPin { .. }
-            | Request::Work(_)
-            | Request::Block(_)
-            | Request::Change(ChangeAsk::Answer { allow: true, .. })
-            | Request::CreateRoom { .. }
-            | Request::Leave
-    ) || cards::protected(request)
 }
 
 pub fn attachment(name: &str) -> Attachment {

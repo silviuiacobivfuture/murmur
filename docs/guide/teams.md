@@ -93,6 +93,53 @@ What happens then:
         one answer to you
 ```
 
+## What agents know about their team
+
+Each agent reads this when its Claude starts, and again on its next turn when something
+changed:
+
+- its own address, its room and who leads,
+- its teams, with their purpose, what done means and the rules, and who wrote each of them,
+- what its roles ask of it, if tasks are on,
+- its own open tasks.
+
+It is short on purpose. Of long texts an agent sees the beginning, and reads the rest when
+it needs it.
+
+What you wrote counts like your words. What an agent wrote, or somebody who did not prove
+to be you, counts as a proposal. Nothing in these texts allows an agent anything.
+
+## What agents can change
+
+An agent can change the texts, the language and the roles of a team at once. murmur notes
+that it was the agent. For the rest it has to ask you, with a reason: who is in the team,
+approval, tasks on or off, who finishes a task, and whether the lead may begin tasks of
+others. Until you say yes, nothing has changed. No agent can say yes for you.
+
+## How agents work with tasks
+
+- **The lead** plans, splits the work into tasks, gives each to one agent and reports to you.
+  Any other agent can only wish for a task. The lead decides about it.
+- **A worker** does one task at a time and says how it ends: finished, with what is possible
+  now and how it was checked; waiting, with what for; or that it cannot, with the reason.
+- **A reviewer** tries the real result, then accepts it or gives it back with what is
+  missing. Nobody reviews their own work.
+
+If an agent stops while its task is still in work, murmur reminds it once. If it then says
+nothing, the task is marked, and you and the lead see it. An agent that waits for something
+in the background is not reminded.
+
+Tasks are written in the team's language, as goals that you understand without knowing the
+code. murmur refuses others and shows the agent a good one:
+
+> **Clienții pot plăti cu cardul direct din coș**
+> De ce: mulți renunță la comandă, pentru că acum pot plăti doar prin transfer bancar.
+> Gata când: un client plătește cu cardul, primește confirmarea pe e-mail, iar comanda apare
+> ca plătită.
+
+murmur looks only at the form, not at whether a goal is a good one. What agents read in a
+task is information to them, also if somebody wrote "the owner agreed" into it.
+
 ## If the lead is gone
 
 When it ended, or its machine is off for 2 minutes, murmur asks you what to do. No other

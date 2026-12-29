@@ -25,8 +25,10 @@ function forgetInbox() {
   notes.clear();
 }
 
-const keyOf = ({ room, what }) => (what.item || what.request || what.change
-  ? idOf((what.item || what.request || what.change).id) : `${what.kind} ${room}`);
+const keyOf = ({ room, what }) => {
+  const it = what.item || what.request || what.change;
+  return it ? idOf(it.id) : `${what.kind} ${room}${what.task ? ` ${what.task.key}` : ''}`;
+};
 
 async function loadInbox() {
   if (inbox.loading) {
@@ -86,6 +88,7 @@ function ownItems() {
 const isKnown = ({ what: { kind, item } }) => ({
   approval: () => messageOf(item), question: () => item.event.question, answer: () => item.event.answer,
   dialog: () => item.event.dialog, role: () => true, change: () => true, leaderless: () => true,
+  task: () => true, versions: () => true, update: () => true,
 }[kind] || (() => false))();
 
 // With a single room the status names none, so the page does not know its ID.
@@ -94,21 +97,26 @@ const waitingItems = () => (inbox.items || ownItems()).filter(isKnown)
   .map((entry) => (isOnlyOne() ? { ...entry, room: here.id } : entry));
 
 // The status of the shown room can be newer than the list.
-function isPast({ room, what: { kind, item, change } }) {
+function isPast({ room, what: { kind, item, change, task } }) {
   if (room !== here.id || !state.status) return false;
   if (kind === 'leaderless') return !isLeaderless();
   if (kind === 'change') return inbox.given.has(idOf(change.id));
+  if (kind === 'task') return !openTasks().some(({ key }) => key === task.key);
+  if (kind === 'versions') return !versionsNow();
   return kind === 'dialog' && !openDialogs().some((other) => idOf(other.id) === idOf(item.id));
 }
 
 const isPermission = ({ what }) => what.kind === 'dialog' && Boolean(askOf(what.item).permission);
 
 // What stands still until the Human answers, oldest first. Permissions are before
-// all others, because they are denied if nobody answers for 10 minutes. Takeovers
-// are not among them, see `takeoverBar`.
+// all others, because they are denied if nobody answers for 10 minutes, and
+// different versions before those, because they hold up the rest. Takeovers are
+// not among them, see `takeoverBar`, nor is what can wait, see `updatesPart`.
 function blocking() {
-  const open = waitingItems().filter((entry) => !['answer', 'role'].includes(entry.what.kind) && !isPast(entry));
-  return [...open.filter(isPermission), ...open.filter((entry) => !isPermission(entry))];
+  const open = waitingItems().filter((entry) => !['answer', 'role', 'update'].includes(entry.what.kind) && !isPast(entry));
+  const versions = open.filter(({ what }) => what.kind === 'versions' && isOpenVersions(what.versions));
+  const others = open.filter(({ what }) => what.kind !== 'versions');
+  return [...versions, ...others.filter(isPermission), ...others.filter((entry) => !isPermission(entry))];
 }
 const newAnswers = () => waitingItems().filter((entry) => entry.what.kind === 'answer' && !inbox.read.has(keyOf(entry)));
 

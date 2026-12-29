@@ -123,7 +123,8 @@ function memberLine(team, now, member) {
 // Without Plane there is nothing to turn on.
 function teamTasks(team, now) {
   const { plane } = state.status;
-  if (!plane) return card(null, note('Tasks come from Plane, which is not connected. Connect it under Settings. Then this team can work on projects of yours.'));
+  if (!plane) return card(null, note('Tasks come from Plane, which is not connected. Once it is, this team can work on projects of yours.'),
+    line(button('Connect Plane', () => openView('Plane'))));
   return card(null,
     setting('Work on tasks', now.tasks ? 'On: members take tasks from the projects below' : 'Off',
       button(now.tasks ? 'Turn off' : 'Turn on', () => propose({ change: 'tasks', team, on: !now.tasks }), { blocked: blocked() })),

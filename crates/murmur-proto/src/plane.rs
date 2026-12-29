@@ -2,7 +2,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::{EntryId, Failure, Secret, Task};
+use crate::{EntryId, Failure, Secret, Task, team::is_false};
 
 /// The ID that Plane gives to everything. `murmur-plane` checks its form.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
@@ -53,6 +53,14 @@ pub struct SharedSecret {
     /// `None` once Plane is disconnected, or for a machine that no longer
     /// stands in: it deletes the key.
     pub plane: Option<PlaneKey>,
+    /// Plane was disconnected. Without this, a machine that never had the key
+    /// could not tell that from a new key, which is not for it either.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub off: bool,
+    /// When somebody last pressed "Refresh" on the machine that sends this, in Unix
+    /// milliseconds. The one that asks Plane then looks at once.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub refresh: Option<u64>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -61,6 +69,12 @@ pub struct PlaneKey {
     pub address: String,
     pub workspace: String,
     pub key: Secret,
+    /// Whose key it is.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub account: Option<PlanePerson>,
+    /// Who counts as the Human.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub you: Option<PlanePerson>,
 }
 
 /// See `PeerMessage::Tasks`.

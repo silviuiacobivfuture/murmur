@@ -224,7 +224,7 @@ impl Gallery {
             fix: "Check its connection, then try again.".into(),
         };
         let running = Updating::Running {
-            share: 0.6,
+            share: Some(0.6),
             said: "Loading, 19 of 31 MB",
         };
         let list = [

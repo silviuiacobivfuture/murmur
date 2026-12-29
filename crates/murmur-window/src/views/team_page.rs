@@ -214,13 +214,14 @@ pub fn approval_menu(
         None => (none.0.to_owned(), none.1.to_owned()),
         Some(policy) => {
             let about = look::explain_policy(policy);
-            (look::policy(policy).word.to_owned(), about.to_owned())
+            (look::policy(policy).word.into(), about.to_owned())
         }
     });
+    let word = current.map(|policy| look::policy(policy).word);
     let select = Select {
         id: "approval",
         name,
-        word: current.map_or(none.0, |policy| look::policy(policy).word),
+        word: word.as_deref().unwrap_or(none.0),
         width,
         blocked: app.model.blocked(),
     };

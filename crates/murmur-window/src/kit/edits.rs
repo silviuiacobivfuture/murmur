@@ -1,10 +1,7 @@
 //! Values that are changed where they are shown, and fields that check what is
 //! typed while it is typed.
 
-use eframe::egui::{
-    Align, Frame, Id, Key, Layout, Margin, Modifiers, Response, RichText, Role, TextEdit, Ui,
-    WidgetInfo, accesskit, vec2,
-};
+use eframe::egui::{Align, Id, Key, Layout, Modifiers, Response, RichText, Ui, accesskit, vec2};
 
 use super::{Button, Field, Refused, details, faint, icon, line, right, text};
 use crate::{
@@ -343,22 +340,7 @@ impl<'a> ValueRow<'a> {
         // Before the field makes a new line of it.
         let is_saved =
             focused && ui.input_mut(|input| input.consume_key(Modifiers::COMMAND, Key::Enter));
-        let field = super::entry(ui, focused)
-            .inner_margin(Margin::symmetric(10, 8))
-            .show(ui, |ui| {
-                ui.add(
-                    TextEdit::multiline(typed)
-                        .id(id)
-                        .frame(Frame::NONE)
-                        .margin(Margin::ZERO)
-                        .font(theme::regular(theme::written(ui)))
-                        .desired_width(f32::INFINITY)
-                        .desired_rows(4),
-                )
-            })
-            .inner;
-        let name = self.name;
-        field.widget_info(|| WidgetInfo::labeled(Role::MultilineTextInput, true, name));
+        let field = super::lines_field(ui, id, self.name, typed, 4);
         if let Some(refused) = refused {
             about(ui, &refused.what, Some(Tone::Bad));
         } else if let Some(help) = self.help {

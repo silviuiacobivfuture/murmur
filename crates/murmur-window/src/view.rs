@@ -23,13 +23,19 @@ pub enum View {
     Rooms,
     /// What one agent did. Reached through the agent, not in the navigation.
     Work,
+    Tasks,
+    /// One of them, reached through the list.
+    Task,
+    /// Where they are kept, reached through the settings.
+    Plane,
 }
 
 impl View {
     /// All that can be opened by themselves.
-    pub const ALL: [Self; 8] = [
+    pub const ALL: [Self; 9] = [
         Self::Home,
         Self::Agents,
+        Self::Tasks,
         Self::Messages,
         Self::Teams,
         Self::Clipboard,
@@ -57,6 +63,9 @@ impl View {
             Self::Settings => "Settings",
             Self::Rooms => "Rooms",
             Self::Work => "Work",
+            Self::Tasks => "Tasks",
+            Self::Task => "Task",
+            Self::Plane => "Plane",
         }
     }
 
@@ -78,10 +87,10 @@ impl View {
     /// The place in the navigation that leads to it.
     pub fn tab(self) -> Self {
         match self {
-            Self::Work => Self::Agents,
+            Self::Work | Self::Tasks | Self::Task => Self::Agents,
             Self::Teams => Self::Messages,
             Self::Transfers => Self::Clipboard,
-            Self::Rooms => Self::Settings,
+            Self::Plane | Self::Rooms => Self::Settings,
             other => other,
         }
     }
@@ -97,6 +106,7 @@ impl View {
             Self::Settings => icons::GEAR,
             Self::Rooms => icons::STACK,
             Self::Work => icons::WRENCH,
+            Self::Tasks | Self::Task | Self::Plane => icons::CHECK_SQUARE,
         }
     }
 }

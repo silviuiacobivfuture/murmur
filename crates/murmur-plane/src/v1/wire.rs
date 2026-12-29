@@ -15,8 +15,7 @@ pub(super) const ITEM: &str = "id,project,sequence_id,name,description_html,stat
     created_by,created_at,updated_at,completed_at";
 pub(super) const COMMENT: &str =
     "id,issue,comment_html,actor,external_source,external_id,created_at,updated_at";
-pub(super) const PROJECT: &str =
-    "id,name,identifier,description,is_member,archived_at,module_view,cycle_view";
+pub(super) const PROJECT: &str = "id,name,identifier,description,is_member,member_role,network,archived_at,module_view,cycle_view";
 
 fn name(text: &str) -> String {
     line(text, NAME)
@@ -78,15 +77,19 @@ pub(super) fn role_number(role: Role) -> u16 {
     }
 }
 
+fn role(number: u16) -> Role {
+    match number {
+        20.. => Role::Admin,
+        15..20 => Role::Member,
+        _ => Role::Guest,
+    }
+}
+
 impl From<WireMember> for Member {
     fn from(wire: WireMember) -> Self {
         Self {
             user: wire.user.into(),
-            role: match wire.role {
-                20.. => Role::Admin,
-                15..20 => Role::Member,
-                _ => Role::Guest,
-            },
+            role: role(wire.role),
             is_active: wire.is_active,
             is_bot: wire.is_bot,
         }
@@ -100,6 +103,8 @@ pub(super) struct WireProject {
     identifier: String,
     description: Option<String>,
     is_member: Option<bool>,
+    member_role: Option<u16>,
+    network: Option<u16>,
     archived_at: Option<String>,
     #[serde(default)]
     module_view: bool,
@@ -115,6 +120,8 @@ impl From<WireProject> for Project {
             key: name(&wire.identifier),
             description: long(wire.description),
             is_member: wire.is_member.unwrap_or_default(),
+            role: wire.member_role.map(role),
+            is_public: wire.network == Some(2),
             is_archived: wire.archived_at.is_some(),
             has_modules: wire.module_view,
             has_cycles: wire.cycle_view,

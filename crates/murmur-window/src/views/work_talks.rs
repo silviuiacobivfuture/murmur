@@ -161,7 +161,7 @@ fn state(app: &App, ui: &mut Ui, talk: &Talk) {
         && let Some(state) = copy.state.filter(|state| *state != Delivery::Delivered)
     {
         let (look, about) = app.model.delivery(state, &copy.to);
-        kit::badge(ui, look.icon, look.word, look.tone).on_hover_text(about);
+        kit::badge(ui, look.icon, &look.word, look.tone).on_hover_text(about);
     }
 }
 

@@ -149,6 +149,7 @@ async fn main() {
                 status.room = None;
                 status.machines.clear();
             }
+            board if common::board::play(board, &mut world.lock().unwrap().status) => {}
             inbox if common::inbox::play(inbox, &mut world.lock().unwrap()) => {}
             other => eprintln!("unknown command {other}"),
         }
