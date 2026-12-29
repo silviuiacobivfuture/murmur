@@ -2,6 +2,9 @@
 //! Claude Code, and the real program does what its hooks do.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
+#[cfg(target_os = "linux")]
+#[path = "closed/lead.rs"]
+mod lead;
 #[cfg(unix)]
 #[path = "closed/steps.rs"]
 mod steps;

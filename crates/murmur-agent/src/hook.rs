@@ -112,7 +112,7 @@ pub async fn answer_hook(event: HookEvent, input: &[u8], context: &Context) -> A
         return Answer::default();
     }
     let done = match event {
-        // These two hand messages over.
+        // These hand something over.
         HookEvent::UserPromptSubmit => {
             return prompt(&input, context).await.unwrap_or_default();
         }
@@ -121,6 +121,9 @@ pub async fn answer_hook(event: HookEvent, input: &[u8], context: &Context) -> A
             Ok(Output::default())
         }
         HookEvent::Wait => return wait::wait(&input, context).await,
+        HookEvent::Handover => {
+            return handover::take(&input, context).await.unwrap_or_default();
+        }
         HookEvent::SessionStart => session_start(&input, context).await,
         HookEvent::Stop => task_hook::stop(&input, context).await,
         HookEvent::StopFailure => {
@@ -145,7 +148,6 @@ pub async fn answer_hook(event: HookEvent, input: &[u8], context: &Context) -> A
         HookEvent::Question => question::ask(&input, context).await,
         HookEvent::Answered => question::answered(&input, context).await,
         HookEvent::Permission => permission::ask(&input, context).await,
-        HookEvent::Handover => handover::take(&input, context).await,
         HookEvent::SessionEnd => {
             if !matches!(input.reason.as_str(), "clear" | "resume") {
                 instances::remove(context);
@@ -211,6 +213,11 @@ async fn prompt(input: &Input, context: &Context) -> Result<Answer, AgentError> 
         "Handling a notification"
     };
     let turn = input.turn(true, by_user, Some(activity.into()));
+    // Messages come after the turn then, as there is no room for both.
+    if let Some(answer) = handover::missed(input, context).await {
+        let _ = report(turn, input, context).await;
+        return Ok(answer);
+    }
     let request = Request::Receive {
         claude_session: input.session_id.clone(),
     };
