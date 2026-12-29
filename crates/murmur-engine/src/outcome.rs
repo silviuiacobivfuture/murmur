@@ -329,6 +329,18 @@ impl Engine {
                 };
                 loosens(held.unwrap_or_default(), *policy)
             }
+            // What is set for its machine counts then. The settings of a team hold only
+            // for those that they name, so they are all in the flows.
+            Change::Approval {
+                of: ApprovalOf::Agent(agent),
+                policy: None,
+            } => match (before.agent(agent), before.machine(agent.machine)) {
+                (Some(held), Some(machine)) => loosens(
+                    held.or(machine).unwrap_or_default(),
+                    machine.unwrap_or_default(),
+                ),
+                _ => true,
+            },
             Change::StartLead { .. } | Change::Plane { .. } | Change::MoveAgent { .. } => true,
             Change::You { person } => person.is_some(),
             Change::Tasks { on, .. } | Change::Project { on, .. } => *on,

@@ -120,9 +120,11 @@ impl Folded {
                 member,
                 by_owner,
             } => {
-                state.set_member(team, agent, *member);
                 if *by_owner {
+                    state.set_member(team, agent, *member);
                     state.let_in(team, agent.machine, *member);
+                } else {
+                    state.wish_member(team, agent, *member);
                 }
             }
             Step::Set { team, by, patch } => {
