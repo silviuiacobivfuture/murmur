@@ -83,7 +83,10 @@ async fn rename(
     let taken = machine.map_or(Vec::new(), |machine| {
         machine.agents.iter().map(|one| one.name.clone()).collect()
     });
-    let check = NameCheck::new(Named::Agent).taken(&taken).now(&agent.agent);
+    let check = NameCheck::new(Named::Agent)
+        .taken(&taken)
+        .now(&agent.agent)
+        .leads(status.lead.as_ref() == Some(&agent));
     let name = name.map(|name| check.check(&name)).transpose()?;
     let mut done = match &name {
         Some(name) => format!("{agent} is called {name}@{} now.", agent.machine),

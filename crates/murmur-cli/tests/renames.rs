@@ -38,6 +38,20 @@ async fn the_human_renames_rooms_and_agents() {
 }
 
 #[tokio::test]
+async fn only_the_lead_can_be_renamed_to_lead() {
+    for (leads, name) in [(true, Some(label("lead"))), (false, None)] {
+        let mut state = with_tasks();
+        state.lead = leads.then(|| "builder@desk".parse().unwrap());
+        let mut world = World::new();
+        let line = ["agents", "rename", "builder@desk", "lead"];
+        assert_eq!(world.run(&line, careful(state)).await == 0, leads);
+        let agent = "builder@desk".parse().unwrap();
+        let expected = Request::Arrange(ArrangeAsk::RenameAgent { agent, name });
+        assert_eq!(world.changes().contains(&expected), leads);
+    }
+}
+
+#[tokio::test]
 async fn policies_of_teams_are_listed_and_explained() {
     let mut state = with_tasks();
     let settings = state.teams[0].settings.as_mut().unwrap();
