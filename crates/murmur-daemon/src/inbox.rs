@@ -10,7 +10,7 @@ use murmur_proto::{
 };
 
 use crate::{
-    DaemonError,
+    DaemonError, changes,
     house::{House, hex},
     hub::{Active, Hub, is_removed, now},
     start, takeover, tasks,
@@ -47,6 +47,9 @@ fn open(house: &House, hub: &Hub, active: &Active) -> Vec<Since> {
         .chain(tasks::waiting(hub, active))
         .chain(leaderless(start::leading(house, hub, active)))
         .collect();
+    // One room with damage must not hide the others.
+    let changes = changes::list(hub, engine).unwrap_or_default().into_iter();
+    open.extend(changes.map(|change| (change.at, Waiting::Change { change })));
     open.sort_by_key(|(since, _)| *since);
     open
 }

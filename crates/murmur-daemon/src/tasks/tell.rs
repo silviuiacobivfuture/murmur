@@ -321,6 +321,9 @@ pub(crate) fn has_news(hub: &Hub, active: &Active, session: &str) -> bool {
 
 /// News for an agent, as one message from murmur. It is not in the log.
 pub(crate) fn news(hub: &Hub, active: &Active, session: &str, waking: bool) -> Option<News> {
+    if !hub.board.is_loaded() {
+        return None;
+    }
     let engine = &active.engine;
     let told = load(engine).ok()?.remove(session).unwrap_or_default();
     if !engine.has_tasks() && told == Told::default() || waking && !may_wake(hub, session) {

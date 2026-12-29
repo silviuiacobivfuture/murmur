@@ -18,12 +18,11 @@ const ROUNDS: usize = 200;
 async fn a_message_reaches_a_waiting_agent_quickly() {
     let (a, b) = pair().await;
     b.enable("sb", "Two").await;
-    b.ask(Request::SetPolicy {
+    let auto = Request::SetPolicy {
         scope: Scope::Machine("beta".parse().unwrap()),
         policy: Some(Policy::Auto),
-    })
-    .await
-    .unwrap();
+    };
+    a.loosen(&[&b], &[auto]).await;
     a.until("beta's agent", |s| {
         s.machines.iter().any(|m| !m.agents.is_empty())
     })

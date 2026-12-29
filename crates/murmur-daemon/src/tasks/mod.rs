@@ -20,7 +20,10 @@ mod watch;
 
 use std::{
     collections::{BTreeMap, HashMap},
-    sync::{Mutex, OnceLock},
+    sync::{
+        Mutex, OnceLock,
+        atomic::{AtomicBool, Ordering},
+    },
     time::{Duration, Instant},
 };
 
@@ -41,6 +44,9 @@ use crate::{
 #[derive(Default)]
 pub(crate) struct State {
     timing: OnceLock<Timing>,
+    /// Plane's list from before the start is there. Until then every task that is
+    /// only in Plane seems to be deleted.
+    is_loaded: AtomicBool,
     /// What only time and absence show, since that is no entry in the log.
     marks: Mutex<BTreeMap<TaskId, Vec<Mark>>>,
     /// Since when other machines cannot be reached, in Unix milliseconds.
@@ -57,6 +63,10 @@ pub(crate) struct State {
 impl State {
     fn timing(&self) -> Timing {
         self.timing.get().copied().unwrap_or_default()
+    }
+
+    fn is_loaded(&self) -> bool {
+        self.is_loaded.load(Ordering::Relaxed)
     }
 
     /// How often to look again if nothing changes.

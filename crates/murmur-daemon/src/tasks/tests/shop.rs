@@ -108,8 +108,8 @@ pub(super) async fn room(addresses: &Addresses, timing: Timing) -> (Machine, Mac
         agents.sum::<usize>() == 3
     })
     .await;
-    a.policy("alpha", Policy::Auto).await;
-    b.policy("beta", Policy::Auto).await;
+    a.policy("alpha", Policy::Auto);
+    b.policy("beta", Policy::Auto);
     (a, b)
 }
 

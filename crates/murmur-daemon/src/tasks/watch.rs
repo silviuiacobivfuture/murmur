@@ -1,7 +1,10 @@
 //! Looks at open tasks whenever something changed, and every now and then: marks
 //! those that do not go on, and does what follows from the rules.
 
-use std::{collections::BTreeMap, sync::Arc};
+use std::{
+    collections::BTreeMap,
+    sync::{Arc, atomic::Ordering},
+};
 
 use murmur_core::{Address, Label};
 use murmur_engine::{AgentSeen, Due, Engine, EngineError, Look, Seats, Seen, Telling, due};
@@ -13,6 +16,7 @@ use crate::{
     DaemonError,
     house::House,
     hub::{Hub, now},
+    plane,
 };
 
 pub(crate) async fn run(house: Arc<House>) {
@@ -43,6 +47,13 @@ struct Step {
 }
 
 fn look(hub: &Hub) -> Result<(), DaemonError> {
+    if !hub.board.is_loaded() {
+        // This reads the list that was kept.
+        plane::info(hub);
+        hub.board.is_loaded.store(true, Ordering::Relaxed);
+        // Whoever waits for news was told that there is none.
+        hub.changed();
+    }
     let has_tasks = hub.with(|active| {
         let engine = &active.engine;
         Ok::<_, DaemonError>(engine.has_tasks() || !engine.tasks().is_empty())

@@ -276,7 +276,7 @@ impl Diagnostic for Refused {
             }
             Self::ChangesFull(_) => "wait until the Human answered some of them",
             Self::ChangeRepeated => "do not ask again; the Human can change it themselves",
-            Self::ChangeNeedsPin => "set one with `murmur pin set`, then answer again",
+            Self::ChangeNeedsPin => "set one with `murmur pin set`, then try again",
             Self::ChangeByHand => {
                 "answer in murmur's window, on its page, or with `murmur requests` in a terminal"
             }

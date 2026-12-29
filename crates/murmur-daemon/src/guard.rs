@@ -9,7 +9,7 @@
 
 use murmur_engine::{Engine, EngineError};
 use murmur_pair::{Attempts, PairError, Verifier, check_pin, hash_pin};
-use murmur_proto::{Needs, Request, Secret, decode, encode};
+use murmur_proto::{Needs, Request, Secret, TeamAsk, decode, encode};
 
 use crate::{
     DaemonError,
@@ -44,15 +44,23 @@ pub(crate) enum Unlocked {
 
 /// Whether only the Human may ask for this, by the table in `murmur_proto`.
 fn is_protected(request: &Request) -> bool {
-    // Its settings end with the move, so that needs a yes. Until a change can wait
-    // for one, the hook of a Claude would be refused with no way to go on.
-    if matches!(request, Request::EnableAgent { .. }) {
-        return false;
-    }
     match request.rule().needs {
         Needs::Nothing | Needs::Proof => false,
-        Needs::Pin | Needs::Human | Needs::Outcome => true,
+        Needs::Human | Needs::Outcome => !can_wait(request),
+        Needs::Pin => true,
     }
+}
+
+/// Those that say who asks, or can only come from a hook. If they need a yes,
+/// `changes` leaves a request to the Human. All others are what the Human does
+/// themselves, so their clients ask for the PIN, and whoever has none uses
+/// `ChangeAsk::Ask`.
+fn can_wait(request: &Request) -> bool {
+    matches!(
+        request,
+        Request::EnableAgent { switch: true, .. }
+            | Request::Team(TeamAsk::Change { .. } | TeamAsk::FromTemplate { .. })
+    )
 }
 
 /// Whether a client showed that the Human sits there. See `By::is_proven`.

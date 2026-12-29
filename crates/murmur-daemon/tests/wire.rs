@@ -43,9 +43,8 @@ async fn agent(machine: &Machine, name: &str) {
     let scope = Scope::Machine(name.parse().unwrap());
     let policy = Some(Policy::Auto);
     machine
-        .ask(Request::SetPolicy { scope, policy })
-        .await
-        .unwrap();
+        .loosen(&[], &[Request::SetPolicy { scope, policy }])
+        .await;
 }
 
 async fn sees_agent(machine: &Machine) {

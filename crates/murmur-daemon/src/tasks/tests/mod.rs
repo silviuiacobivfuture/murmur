@@ -158,12 +158,11 @@ impl Machine {
         self.ask(request).await.unwrap();
     }
 
-    async fn policy(&self, name: &str, policy: Policy) {
-        let request = Request::SetPolicy {
-            scope: Scope::Machine(name.parse().unwrap()),
-            policy: Some(policy),
-        };
-        self.ask(request).await.unwrap();
+    /// What the Human allowed here. How they do that is tested in `changes`.
+    fn policy(&self, name: &str, policy: Policy) {
+        let scope = Scope::Machine(name.parse().unwrap());
+        let set = |engine: &mut Engine| engine.set_policy(&scope, Some(policy), now());
+        self.hub.update(set).unwrap();
     }
 
     async fn act(&self, from: Sender, act: NamedAct) -> Result<Reply, ClientError> {

@@ -7,6 +7,7 @@ use murmur_proto::{
 };
 
 use super::*;
+use crate::clients::By;
 
 fn code(refused: Result<Reply, ClientError>) -> String {
     refused.unwrap_err().failure().code
@@ -86,7 +87,7 @@ async fn a_busy_worker_gets_the_next_task_after_the_first_and_one_that_is_off_at
 #[tokio::test(flavor = "multi_thread")]
 async fn under_ask_the_human_sees_the_task_first() {
     let (a, b, _plane) = shop(timing()).await;
-    b.policy("beta", Policy::Ask).await;
+    b.policy("beta", Policy::Ask);
     let key = made(&a, "Customers can pay by card").await;
     a.act(agent("one"), give(&key)).await.unwrap();
     let status = b.until("a question", |s| !s.approvals.is_empty()).await;
@@ -235,4 +236,39 @@ async fn without_tasks_or_without_plane_a_list_says_why_it_is_empty() {
             set_team(&a, &[("one@alpha", &[])]);
         }
     }
+}
+
+/// With a PIN, only who shows it does something to a task as the Human. The check
+/// is made with the act, for a PIN that was set after the client was let in.
+#[tokio::test(flavor = "multi_thread")]
+async fn with_a_pin_nobody_acts_as_the_human_without_it() {
+    let (a, b, _plane) = shop(timing()).await;
+    let key = begun(&a, &b).await;
+    b.act(agent("api"), finish(&key)).await.unwrap();
+    a.until_task(TaskState::Review).await;
+    let set = Request::SetPin {
+        current: None,
+        new: Some(Secret("4711".into())),
+        password: Some(Secret(PASSWORD.into())),
+    };
+    a.ask(set).await.unwrap();
+    let accept = || TaskAct::Accept { task: key.clone() };
+    assert_eq!(code(a.act(Sender::User, accept()).await), "control.locked");
+    let by = |is_proven| By {
+        is_page: false,
+        is_proven,
+        reads: 0,
+    };
+    let cancel = TaskAct::Cancel {
+        task: key.clone(),
+        why: "We do not need it.".into(),
+    };
+    for act in [accept(), cancel] {
+        let refused = super::super::act(&a.hub, Sender::User, act, false, &by(false));
+        assert!(matches!(refused, Err(DaemonError::Locked)), "{refused:?}");
+    }
+    // To say that one is the lead gives no more than the lead may do.
+    let refused = super::super::act(&a.hub, agent("one"), accept(), false, &by(false));
+    assert!(refused.is_err());
+    super::super::act(&a.hub, Sender::User, accept(), false, &by(true)).unwrap();
 }

@@ -15,6 +15,17 @@ murmur policy set ask laptop
 murmur policy clear review@desk
 ```
 
+`auto` and `inbox` let messages pass without you, so choosing them needs a PIN in the
+room. Set one first:
+
+```
+murmur pin set
+```
+
+**Coming from 0.3 without a PIN?** What you chose before still counts, and `ask` and
+`block` work as they did. New is only that the next step to `auto` or `inbox` asks for a
+PIN first. Without one, murmur cannot tell whether you or a program chose it.
+
 An agent's own setting comes before the one of its machine. Your own messages do not
 need approval.
 

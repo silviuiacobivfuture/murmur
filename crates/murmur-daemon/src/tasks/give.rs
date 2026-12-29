@@ -9,6 +9,7 @@ use murmur_proto::{
 use crate::{
     DaemonError,
     clients::By,
+    guard,
     hub::{Hub, now},
     plane,
 };
@@ -117,8 +118,13 @@ pub(crate) fn act(
     };
     let is_connected = plane::info(hub).is_some();
     let done = hub.update(|engine| {
+        // `guard` asked before, but a PIN may have been set since. `from` is only
+        // what the client says.
+        if from == Sender::User && !by.is_proven && guard::stored_pin(engine)?.1.is_some() {
+            return Err(DaemonError::Locked);
+        }
         if !engine.has_tasks() {
-            return Err(EngineError::from(Refused::TasksOff));
+            return Err(Refused::TasksOff.into());
         }
         if !is_connected && engine.plane().is_none() {
             return Err(Refused::PlaneNotConnected.into());
@@ -130,7 +136,8 @@ pub(crate) fn act(
                 .as_ref()
                 .is_some_and(|lead| lead.agent == *agent && own.as_ref() == Some(&lead.machine));
             if let Some(lead) = lead.filter(|_| !is_lead) {
-                return wish(engine, &from, lead, &act).map(|()| None);
+                wish(engine, &from, lead, &act)?;
+                return Ok(None);
             }
         }
         let act = resolve(engine, act)?;
@@ -155,7 +162,7 @@ pub(crate) fn act(
             let begin = TaskAct::Begin { task: task.clone() };
             match engine.act_alone(author.clone(), begin, Vec::new(), now()) {
                 Ok(_) | Err(EngineError::Refused(_)) => {}
-                Err(error) => return Err(error),
+                Err(error) => return Err(error.into()),
             }
         }
         Ok(Some(id_of(&act).unwrap_or(TaskId::New(entry))))
