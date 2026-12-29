@@ -113,7 +113,7 @@ fn hold_back(reason: &str) -> Output {
 /// Whether nobody knows yet why a task does not go on.
 fn is_unexplained(task: &TaskInfo) -> bool {
     task.marks.iter().all(|mark| match mark {
-        Mark::AgentAway | Mark::Error { .. } => true,
+        Mark::AgentAway | Mark::Error { .. } | Mark::Refused { .. } => true,
         Mark::Waits { .. }
         | Mark::AsksYou
         | Mark::NeedsYes

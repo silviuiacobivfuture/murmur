@@ -155,6 +155,7 @@ fn notice(app: &mut App, ui: &mut Ui, task: &TaskInfo, mark: &board::Marked) {
                 | Mark::Rewritten
                 | Mark::Waits { .. }
                 | Mark::AgentAway
+                | Mark::Refused { .. }
         )
     );
     let answers = matches!(main, Some(Mark::AsksYou | Mark::NeedsYes));

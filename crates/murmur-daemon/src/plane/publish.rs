@@ -1,6 +1,8 @@
 //! The list for all machines, put together from what the desk read.
 
-use murmur_proto::{EntryId, Failure, PlaneInfo, PlaneKey, PlanePerson, SharedTasks, Task, TaskId};
+use murmur_proto::{
+    EntryId, Failure, PlaneInfo, PlaneKey, PlaneLack, PlanePerson, SharedTasks, Task, TaskId,
+};
 
 use super::{desk::Desk, keep, news, port, share, shelf};
 use crate::{
@@ -51,6 +53,7 @@ pub(super) fn publish(
         let mut live = lock(&hub.plane.live);
         let old = live.list.clone();
         let old = old.as_ref().map(|list| &list.list);
+        let lacks = lacks(desk.as_deref(), old, &given);
         let (tasks, seen, own, wishes) = contents(desk, old, &given);
         let own_name = engine.machines().into_iter();
         let mut own_name = own_name.filter(|(id, _)| *id == engine.id());
@@ -68,6 +71,7 @@ pub(super) fn publish(
             plane,
             tasks,
             seen: if seen.is_empty() { vec![nothing] } else { seen },
+            lacks,
         };
         news::add(&mut live.news, wishes);
         let Some(text) = news::fit(&mut list) else {
@@ -101,6 +105,20 @@ fn note_human(hub: &Hub, desk: &Desk) -> Result<(), DaemonError> {
         return Ok(());
     }
     hub.update(|engine| engine.rewritten_by_human(&changed, now()))
+}
+
+/// What the projects lack, for those that were not read now as it was known.
+fn lacks(desk: Option<&Desk>, old: Option<&SharedTasks>, given: &[port::Given]) -> Vec<PlaneLack> {
+    let lack = |one: &port::Given| {
+        let shelf = desk.and_then(|desk| desk.shelves.get(&one.id));
+        if let Some(shelf) = shelf.filter(|shelf| shelf.lists.is_some()) {
+            return shelf.lack(one);
+        }
+        let id = shelf::plane_id(one.id);
+        let mut known = old.iter().flat_map(|list| &list.lacks);
+        known.find(|lack| lack.project == id).cloned()
+    };
+    given.iter().filter_map(lack).collect()
 }
 
 type Contents = (Vec<Task>, Vec<EntryId>, Vec<Task>, Vec<news::News>);

@@ -5,7 +5,7 @@ use murmur_proto::{
     TaskInfo, TaskState, TaskStep, TeamInfo,
 };
 
-use super::{Acts, Board, id_at, state::Fate, state::Fold};
+use super::{Acts, Board, id_at, refusals::Refusal, state::Fate, state::Fold};
 use crate::{Engine, handover::short};
 
 /// Acts on a closed task are kept for this long. A machine that was away for
@@ -21,6 +21,10 @@ pub(super) struct View<'a> {
     pub(super) plane: Option<&'a Task>,
     /// Acts that count and are not in Plane, in order.
     pub(super) unsent: Vec<EntryId>,
+    /// What Plane did not take of it, see `Board::refusals`.
+    pub(super) refusals: Vec<Refusal>,
+    /// Plane did not take the task itself.
+    pub(super) is_unmade: bool,
     /// Somebody made it with murmur, and not in Plane.
     is_ours: bool,
 }
@@ -47,6 +51,18 @@ impl View<'_> {
 impl Board {
     /// `None` if nothing about it counts here, or Plane does not have it any more.
     pub(super) fn view<'a>(&'a self, id: &TaskId, acts: &Acts<'_>) -> Option<View<'a>> {
+        if let Some(unmade) = self.unmade(acts) {
+            return unmade.map(|(fold, refusal)| View {
+                id: id.clone(),
+                fold,
+                state: TaskState::Cancelled,
+                plane: None,
+                unsent: Vec::new(),
+                refusals: vec![refusal],
+                is_unmade: true,
+                is_ours: true,
+            });
+        }
         let list = self.plane.as_ref();
         let plane = list.and_then(|list| {
             let mut tasks = list.tasks.iter();
@@ -81,6 +97,8 @@ impl Board {
             state,
             plane,
             unsent,
+            refusals: self.refusals(acts, &fold, state),
+            is_unmade: false,
             is_ours: acts
                 .iter()
                 .any(|(_, entry, _)| matches!(entry.act, TaskAct::New { .. })),
@@ -215,6 +233,7 @@ impl Engine {
                 marks.push(Mark::NeedsYes);
             }
         }
+        marks.extend(view.marks(|agent| self.address_of(agent)));
         let plane = view.plane;
         // It waits since then, and not since the Human allowed it.
         let is_rewritten = marks.contains(&Mark::Rewritten);

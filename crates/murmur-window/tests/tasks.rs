@@ -6,7 +6,7 @@ mod support;
 use eframe::egui::{Key, accesskit::Role as Kind};
 use egui_kittest::kittest::{NodeT, Queryable};
 use murmur_proto::{
-    Finisher, NamedAct, PlaneAsk, Request, Sender, TaskAct, TaskAsk, UpdateAnswer, UpdateAsk,
+    Finisher, Mark, NamedAct, PlaneAsk, Request, Sender, TaskAct, TaskAsk, UpdateAnswer, UpdateAsk,
 };
 use support::{
     State, board, data,
@@ -181,6 +181,35 @@ fn a_foreign_task_waits_on_home_for_a_yes() {
     let task = "SHOP-21".to_owned();
     let text = Some(String::new());
     assert_eq!(acts(&stage), [TaskAct::Allow { task, text }]);
+}
+
+#[test]
+fn what_plane_refused_waits_on_home_until_it_is_put_away() {
+    let mut state = state(&["tasks"]);
+    let mut tasks = state.status.tasks.iter_mut();
+    let task = tasks.find(|task| task.key == "SHOP-22").unwrap();
+    task.marks = vec![Mark::Refused {
+        what: "It could not be cancelled in Plane, since the server said no.".into(),
+        by: None,
+        yours: true,
+        unmade: false,
+    }];
+    state.status.tasks.retain(|task| task.key == "SHOP-22");
+    let mut stage = Stage::new(Some(state), SIZE);
+    shows(
+        &stage,
+        &["Plane did not take your change of", "the server said no"],
+    );
+    std::thread::sleep(std::time::Duration::from_millis(650));
+    stage.settle();
+    stage.click("Put it away");
+    stage.wait_for("Put away SHOP-22");
+    let (task, acts_away) = ("SHOP-22".to_owned(), vec![]);
+    let expected = TaskAct::PutAway {
+        task,
+        acts: acts_away,
+    };
+    assert_eq!(acts(&stage), [expected]);
 }
 
 #[test]

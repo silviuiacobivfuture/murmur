@@ -96,6 +96,10 @@ fn resolve(engine: &Engine, act: NamedAct) -> Result<TaskAct, EngineError> {
             task: id(task)?,
             text,
         },
+        TaskAct::PutAway { task, .. } => TaskAct::PutAway {
+            task: id(task)?,
+            acts: Vec::new(),
+        },
         // Only murmur itself knows when these happened.
         TaskAct::Begin { .. } | TaskAct::Carried { .. } => {
             return Err(Refused::TaskNotAllowed {
@@ -186,7 +190,7 @@ pub(crate) fn act(
             .find(|task| task.id.as_ref() == Some(&id));
         Ok::<_, DaemonError>(task)
     })?;
-    // One that the Human cancelled may be gone at once.
+    // Nothing is left of one that Plane never took and that was put away.
     Ok(task.map_or(Reply::Done, Reply::Task))
 }
 
@@ -206,6 +210,7 @@ fn id_of(act: &TaskAct) -> Option<TaskId> {
         | TaskAct::Move { task, .. }
         | TaskAct::Cancel { task, .. }
         | TaskAct::Unclear { task, .. }
+        | TaskAct::PutAway { task, .. }
         | TaskAct::Allow { task, .. } => Some(task.clone()),
     }
 }

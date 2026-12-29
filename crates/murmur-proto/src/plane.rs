@@ -2,7 +2,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::{EntryId, Failure, Secret, Task, team::is_false};
+use crate::{EntryId, Failure, Secret, Task, TaskState, team::is_false};
 use murmur_core::MachineId;
 
 /// The ID that Plane gives to everything. `murmur-plane` checks its form.
@@ -92,6 +92,18 @@ pub struct SharedTasks {
     /// that were carried out later are not in `tasks` yet. Empty: all are.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub seen: Vec<EntryId>,
+    /// Projects that have no place for some states, so that nobody is told that a
+    /// task moved to one of them.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub lacks: Vec<PlaneLack>,
+}
+
+/// What a project in Plane lacks.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PlaneLack {
+    pub project: PlaneId,
+    pub name: String,
+    pub states: Vec<TaskState>,
 }
 
 /// Answers `CheckPlane`: what a key opens, before anything is kept.

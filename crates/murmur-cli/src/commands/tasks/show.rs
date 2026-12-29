@@ -17,10 +17,14 @@ pub struct Reason {
     pub is_yours: bool,
 }
 
+const REFUSED: &str = "Refused by Plane";
+const REFUSED_HOW: &str = "Try it again, or put this away.";
+
 fn reason(mark: &Mark) -> Reason {
     let (rank, word, about) = match mark {
+        Mark::Refused { yours: true, .. } => (0, REFUSED, REFUSED_HOW),
         Mark::NeedsFinish => (
-            0,
+            1,
             "Ready for you",
             "The work is done. Only you can finish it now.",
         ),
@@ -31,52 +35,54 @@ fn reason(mark: &Mark) -> Reason {
              before you allow it again.",
         ),
         Mark::Foreign => (
-            1,
+            2,
             "Written by somebody else",
             "Somebody else wrote this in Plane. No agent begins it before you allow it.",
         ),
         Mark::AsksYou => (
-            2,
+            3,
             "Asks you",
             "Its agent asked you something and waits for your answer.",
         ),
         Mark::NeedsYes => (
-            3,
+            4,
             "Needs your yes",
             "The message with this task waits until you allow it.",
         ),
         Mark::Error { .. } => (
-            4,
+            5,
             "Stopped by an error",
             "Claude stopped with an error. Write to its agent to go on.",
         ),
         Mark::Interrupted => (
-            5,
+            6,
             "Interrupted",
             "Its agent was interrupted. Write to it to go on.",
         ),
         Mark::Silent => (
-            6,
+            7,
             "No news",
             "Its agent stopped working and said nothing about this task. Ask it how far it is.",
         ),
         Mark::AgentAway => (
-            7,
+            8,
             "Agent away",
             "Its agent cannot be reached now. It goes on when that is back.",
         ),
-        Mark::Waits { .. } => (8, "Waits", "Something else has to happen first."),
+        Mark::Waits { .. } => (9, "Waits", "Something else has to happen first."),
+        Mark::Refused { .. } => (10, REFUSED, REFUSED_HOW),
     };
     let (word, about) = match mark {
         Mark::Waits { what } => (format!("Waits: {}", clean(what)), about.into()),
         Mark::Error { kind } => (word.into(), format!("{about} {}", clean(kind))),
+        Mark::Refused { what, .. } => (word.into(), format!("{} {about}", clean(what))),
         _ => (word.into(), about.into()),
     };
     Reason {
         rank,
         word,
         about,
-        is_yours: rank < 4,
+        is_yours: rank < 5,
     }
 }
 
@@ -88,6 +94,10 @@ pub fn why_not(task: &TaskInfo) -> Option<Reason> {
 
 /// What the Human is asked about a task, if they are.
 pub fn wish(task: &TaskInfo) -> Option<TaskWish> {
+    let is_refused = |mark: &Mark| matches!(mark, Mark::Refused { yours: true, .. });
+    if task.marks.iter().any(is_refused) {
+        return Some(TaskWish::Refused);
+    }
     if task.marks.contains(&Mark::NeedsFinish) {
         return Some(TaskWish::Finish);
     }
@@ -268,6 +278,7 @@ pub fn question(task: &TaskInfo, wish: TaskWish) -> String {
     match wish {
         TaskWish::Allow => format!("May your agents do “{title}”?"),
         TaskWish::Finish => format!("Is “{title}” finished?"),
+        TaskWish::Refused => format!("Plane did not take your change of “{title}”"),
     }
 }
 
@@ -284,6 +295,7 @@ pub fn card(look: &Look, task: &TaskInfo, wish: TaskWish) -> String {
         about += &match wish {
             TaskWish::Allow => format!(", for {worker}"),
             TaskWish::Finish => format!(", done by {worker}"),
+            TaskWish::Refused => format!(", its agent is {worker}"),
         };
     }
     text += &indent(&about, 2, look.width);
@@ -291,15 +303,18 @@ pub fn card(look: &Look, task: &TaskInfo, wish: TaskWish) -> String {
         TaskWish::Allow if task.marks.contains(&Mark::Rewritten) => {
             "Somebody else changed this task in Plane after you allowed it. Read it again: your \
              agents do what it says."
+                .to_owned()
         }
         TaskWish::Allow => {
             "Somebody else wrote this task in Plane. Read it first: your agents do what it says."
+                .to_owned()
         }
         TaskWish::Finish => {
-            "The work is done. Look at the result, and finish it or say what is missing."
+            "The work is done. Look at the result, and finish it or say what is missing.".to_owned()
         }
+        TaskWish::Refused => why_not(task).map_or_else(String::new, |reason| reason.about),
     };
-    text += &indent(words, 2, look.width);
+    text += &indent(&words, 2, look.width);
     let how = match wish {
         TaskWish::Allow => format!(
             "`murmur tasks show {key}` shows it, `murmur tasks allow {key}` allows it, and \
@@ -308,6 +323,9 @@ pub fn card(look: &Look, task: &TaskInfo, wish: TaskWish) -> String {
         TaskWish::Finish => format!(
             "`murmur tasks show {key}` shows the result, `murmur tasks finish {key}` finishes \
              it, and `murmur tasks give-back {key}` says what is missing."
+        ),
+        TaskWish::Refused => format!(
+            "`murmur tasks show {key}` shows it, and `murmur tasks put-away {key}` puts this away."
         ),
     };
     text + &indent(&how, 2, look.width)

@@ -5,7 +5,7 @@ use murmur_engine::task_text;
 use murmur_plane::{
     Board, BoardError, Id, Lists, PlaneError, WorkItem, WorkItemChange, text_to_html,
 };
-use murmur_proto::{AgentRef, EntryId, TaskAct, TaskEntry, TaskState};
+use murmur_proto::{AgentRef, EntryId, Refused, TaskAct, TaskEntry, TaskState};
 
 use super::{
     desk::{Desk, Orders},
@@ -60,8 +60,9 @@ impl Desk {
         let found = state_for(&given, &lists, target);
         if is_now != target {
             let (state, _) = found.ok_or_else(|| {
-                let word = target.word();
-                Stop::Refused(format!("the project has no state for \"{word}\""))
+                let project = given.name.clone();
+                let state = target;
+                Stop::Refused(Refused::PlaneState { project, state }.to_string())
             })?;
             change.state = Some(state).filter(|id| Some(*id) != item.state);
         }

@@ -29,7 +29,9 @@ murmur tasks refresh
 ```
 
 What needs you comes first, then what does not go on, then the rest by its state: Review, In
-work, To do and Later. `--all` also shows what is done or cancelled.
+work, To do and Later. `--all` also shows what was done or cancelled within the last 14 days,
+up to 100 of each project, so that you can open it again. One that
+somebody else wrote then needs your yes again, since its text may be another one by now.
 
 ## Write one
 
@@ -51,6 +53,9 @@ anyway.
   else changes it after your yes, it waits for you again, also while an agent works on it.
 - **A finished task**, if you chose to finish the tasks of a team yourself, or if nobody else
   may do it.
+- **A change that Plane refused.** What you did to a task then did not happen. murmur shows
+  the reason on the task and in `murmur requests`, on all your machines, until you try it
+  again or put it away with `murmur tasks put-away SHOP-12`. An agent hears of its own.
 
 ```
 murmur requests

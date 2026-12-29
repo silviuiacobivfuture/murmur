@@ -209,6 +209,7 @@ pub fn listed(tasks: Vec<Task>, seen: Vec<EntryId>, at: u64) -> SharedTasks {
         },
         tasks,
         seen,
+        lacks: vec![],
     }
 }
 

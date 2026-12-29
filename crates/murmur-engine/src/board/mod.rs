@@ -7,11 +7,12 @@
 //!
 //! `state` folds the acts of one task, `people` knows who led when, `view` puts
 //! tasks together for display, `checks` and `acts` write a new act, `telling` looks
-//! after messages about tasks, and `review` says what follows as time goes by.
+//! after messages about tasks, `refusals` knows what Plane did not take, and `review` says what follows as time goes by.
 
 mod acts;
 mod checks;
 mod people;
+mod refusals;
 mod review;
 mod seats;
 mod state;
@@ -25,6 +26,7 @@ use murmur_proto::{EntryId, PlaneInfo, SharedTasks, TaskAct, TaskEntry, TaskId, 
 
 use self::{people::People, state::Fate, view::KEEP_MILLIS};
 pub use self::{
+    refusals::Unmet,
     review::{AgentSeen, BACK_MILLIS, Due, Look, SILENT_MILLIS, Seen, due, may_review},
     seats::Seats,
     state::{task_text, text_mark},
@@ -73,6 +75,7 @@ fn subject(id: EntryId, act: &TaskAct) -> Option<TaskId> {
         | TaskAct::Move { task, .. }
         | TaskAct::Cancel { task, .. }
         | TaskAct::Unclear { task, .. }
+        | TaskAct::PutAway { task, .. }
         | TaskAct::Allow { task, .. } => Some(task.clone()),
         TaskAct::Carried { .. } => None,
     }
@@ -93,6 +96,7 @@ fn subject_mut(act: &mut TaskAct) -> Option<&mut TaskId> {
         | TaskAct::Move { task, .. }
         | TaskAct::Cancel { task, .. }
         | TaskAct::Unclear { task, .. }
+        | TaskAct::PutAway { task, .. }
         | TaskAct::Allow { task, .. } => Some(task),
         TaskAct::New { .. } | TaskAct::Carried { .. } => None,
     }

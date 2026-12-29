@@ -175,6 +175,7 @@ fn keys_for(model: &Model, at: &Target, more: bool) -> String {
             Can::Wait => "",
         },
         Some(Waits::Task(_, TaskWish::Finish)) => "a finishes it   d gives it back   ",
+        Some(Waits::Task(_, TaskWish::Refused)) => "a puts it away   ",
         Some(Waits::Task(_, TaskWish::Allow)) => "a allows   d cancels it   ",
         Some(waits) if waits.is_yes_or_no() => "a allows   d denies   ",
         Some(_) => "Enter answers   ",

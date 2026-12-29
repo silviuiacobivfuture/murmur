@@ -8,7 +8,7 @@ use super::{task_acts::Act, tasks::title};
 use crate::{
     action::Action,
     app::App,
-    icons,
+    board, icons,
     kit::{self, Button},
     overlays::{Overlay, task::TaskSheet},
     text,
@@ -48,11 +48,12 @@ pub fn start(app: &mut App, room: &str, task: &TaskInfo, act: Act) {
 
 /// A task that only the Human can let go on.
 pub fn show(app: &mut App, ui: &mut Ui, room: &str, task: &TaskInfo, wish: TaskWish) {
-    let is_allow = wish == TaskWish::Allow;
-    let (yes, no) = match is_allow {
-        true => (Act::Allow, Act::Cancel),
-        false => (Act::Accept, Act::GiveBack),
+    let (yes, no) = match wish {
+        TaskWish::Allow => (Act::Allow, Some((Act::Cancel, "Cancel it"))),
+        TaskWish::Finish => (Act::Accept, Some((Act::GiveBack, "Give back"))),
+        TaskWish::Refused => (Act::PutAway, None),
     };
+    let about = board::marked(task).map(|mark| mark.about);
     kit::card(ui, |ui| {
         ui.spacing_mut().item_spacing.y = 12.0;
         ui.horizontal_top(|ui| {
@@ -68,35 +69,43 @@ pub fn show(app: &mut App, ui: &mut Ui, room: &str, task: &TaskInfo, wish: TaskW
         });
         kit::note(
             ui,
-            match is_allow {
-                true if task.marks.contains(&Mark::Rewritten) => {
+            match wish {
+                TaskWish::Refused => about.as_deref().unwrap_or_default(),
+                TaskWish::Allow if task.marks.contains(&Mark::Rewritten) => {
                     "Somebody else changed this task in Plane after you allowed it. Read it \
                      again: your agents do what it says."
                 }
-                true => {
+                TaskWish::Allow => {
                     "Somebody else wrote this task in Plane. Read it first: your agents do what \
                      it says."
                 }
-                false => {
+                TaskWish::Finish => {
                     "The work is done. Look at the result, and finish it or say what is missing."
                 }
             },
         );
         if let Some(worker) = &task.worker {
             kit::line(ui, 20.0, |ui| {
-                kit::faint(ui, if is_allow { "For" } else { "Done by" });
+                let word = match wish {
+                    TaskWish::Allow => "For",
+                    TaskWish::Finish => "Done by",
+                    TaskWish::Refused => "Its agent is",
+                };
+                kit::faint(ui, word);
                 let named = app.named_in(room, worker);
                 kit::agent_name(ui, &named, theme::regular(theme::BODY), "");
             });
         }
         let blocked = blocked(app, room, &task.key);
-        let refusal = if is_allow { "Cancel it" } else { "Give back" };
         kit::controls(ui, |ui| {
             let look = Button::new("Look at it").primary();
             if ui.add(look.blocked(app.cannot_go(room))).clicked() {
                 app.open_task(ui.ctx(), room, &task.key);
             }
-            for (act, word) in [(yes, yes.word(task.state)), (no, refusal)] {
+            for (act, word) in [Some((yes, yes.word(task.state))), no]
+                .into_iter()
+                .flatten()
+            {
                 let button = Button::new(word).icon(act.icon()).blocked(blocked);
                 // The card that was here before may have been meant.
                 if ui.add(button).clicked() && !app.inbox.is_settling() {

@@ -21,6 +21,7 @@ const MAY = {
   cancel: inAll('hl'),
   unclear: inAll('h'),
   allow: inAll('h'),
+  put_away: inAll('h', [...OPEN_STATES, 'done', 'cancelled']),
 };
 
 // What the Human can press: an icon, a word, what is said afterwards, and for
@@ -36,6 +37,7 @@ const TASK_ACTS = {
   review: ['USER', 'Choose who reviews it', 'Named the reviewer of'],
   stop: ['ARROW_DOWN', 'Take it back', 'Took back', 'why', 'Why?', 'It goes back to To do, and its agent stops.'],
   later: ['CLOCK', 'Move to Later', 'Moved to Later', 'why', 'Why?', 'Nobody begins it until it is moved back.'],
+  put_away: ['CHECK', 'Put it away', 'Put away', '', '', 'The task stays as it is. You only see no longer what Plane refused.'],
   cancel: ['X', 'Cancel the task', 'Cancelled', 'why', 'Why?', 'Nobody works on it any more. You can open it again.'],
 };
 // These may stay empty.
@@ -49,8 +51,12 @@ const isForeign = ({ marks }) => marks.some(({ mark }) => mark === 'foreign');
 // What the Human can do with a task now, the two that fit best first.
 function actsOf(task) {
   const { state: how, worker } = task;
-  const first = isForeign(task) ? ['allow', 'cancel'] : FIRST_ACTS[how] || [];
-  const makesSense = (what) => ({ allow: isForeign(task), give: !isForeign(task), stop: Boolean(worker) }[what] ?? true);
+  const refused = task.marks.filter(({ mark }) => mark === 'refused');
+  // Plane never took the task itself, so nothing else can be done to it.
+  if (refused.some(({ unmade }) => unmade)) return ['put_away'];
+  const fitting = isForeign(task) ? ['allow', 'cancel'] : FIRST_ACTS[how] || [];
+  const first = refused.some(({ yours }) => yours) ? ['put_away', ...fitting] : fitting;
+  const makesSense = (what) => ({ put_away: refused.length > 0, allow: isForeign(task), give: !isForeign(task), stop: Boolean(worker) }[what] ?? true);
   return [...first, ...Object.keys(TASK_ACTS).filter((what) => !first.includes(what))].filter((what) => mayDo(what, how, 'h') && makesSense(what));
 }
 
@@ -126,7 +132,7 @@ const whoOf = ({ worker, reviewer }) => [
 
 function markNotice({ name, glyph, word: title, about, isYours }, { worker }) {
   const [label, go] = ['asks_you', 'needs_yes'].includes(name) ? ['Answer', () => openView('Home')] : ['Write to it', () => openConversation(at(worker))];
-  const isAbout = ['needs_finish', 'rewritten', 'foreign', 'waits', 'agent_away'].includes(name) || !worker;
+  const isAbout = ['needs_finish', 'rewritten', 'foreign', 'waits', 'agent_away', 'refused', 'refused_you'].includes(name) || !worker;
   return h('section', { key: 'mark', class: `notice ${isYours ? 'warn' : 'plain'}`, 'aria-label': title },
     h('div', { class: 'line wraps' }, icon(glyph, 18, isYours ? 'warn' : 'plain'), h('div', { class: 'lines grow' }, h('h2', { class: 'strong' }, title.startsWith('Waits') ? 'It waits' : title), note(about)),
       !isAbout && button(label, go)));

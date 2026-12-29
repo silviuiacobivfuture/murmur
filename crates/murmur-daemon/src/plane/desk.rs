@@ -22,7 +22,7 @@ use super::{
     news::{Happened, News},
     port::Given,
     problem::PlaneProblem,
-    shelf::{Known, Shelf, task_id},
+    shelf::{self, Known, Shelf, task_id},
 };
 use crate::{PlaneTiming, hub::now};
 
@@ -141,9 +141,15 @@ impl Desk {
     pub(super) fn step(&mut self, orders: &Orders) -> Result<Step, PlaneError> {
         self.follow(&orders.given);
         if orders.at_once {
-            for shelf in self.shelves.values_mut() {
+            for (id, shelf) in &mut self.shelves {
                 shelf.looked = None;
                 shelf.trouble = None;
+                // Somebody may have added what the project lacks. Plane does not tell
+                // that by itself.
+                let given = self.given.iter().find(|given| given.id == *id);
+                if given.is_some_and(|given| shelf.lack(given).is_some()) {
+                    shelf.full = None;
+                }
             }
         }
         if let Some(done) = self.carry_next(orders)? {
@@ -310,7 +316,7 @@ impl Desk {
                     _ => false,
                 };
                 // A task that ended keeps what it had. Nobody works on it.
-                let is_open = super::shelf::state_of(given, lists, item).is_open();
+                let is_open = shelf::state_of(given, lists, item).is_open();
                 let tried = self.repairs.get(&id).map_or(0, |(_, count)| *count);
                 if is_right || !is_open || tried >= REPAIRS {
                     continue;
@@ -369,6 +375,7 @@ impl Desk {
             if !Shelf::is_kept(given, lists, item, now()) {
                 shelf.items.remove(&id);
             }
+            shelf::trim(given, lists, &mut shelf.items);
         }
     }
 }

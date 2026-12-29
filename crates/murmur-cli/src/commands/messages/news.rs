@@ -84,7 +84,11 @@ fn task(act: &TaskAct) -> String {
         TaskAct::Cancel { .. } => "cancelled a task",
         TaskAct::Unclear { .. } => "did not understand a task",
         TaskAct::Allow { .. } => "allowed a task of somebody else",
+        TaskAct::Carried {
+            refused: Some(_), ..
+        } => "could not bring a change of a task to Plane",
         TaskAct::Carried { .. } => "brought a task to Plane",
+        TaskAct::PutAway { .. } => "put away what Plane refused",
     };
     did.into()
 }

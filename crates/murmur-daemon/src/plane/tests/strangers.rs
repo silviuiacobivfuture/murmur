@@ -113,6 +113,7 @@ async fn strange_words_of_another_machine_change_nothing() {
         plane: info,
         tasks: Vec::new(),
         seen: Vec::new(),
+        lacks: vec![],
     };
     let packed = murmur_proto::Packed::new(&list).unwrap();
     say(&mut send, &PeerMessage::Tasks(packed)).await;

@@ -49,7 +49,14 @@ const fn kind(
 }
 
 /// By what matters most, as on the page.
-const MARKS: [Kind; 10] = [
+const MARKS: [Kind; 12] = [
+    kind(
+        |mark| matches!(mark, Mark::Refused { yours: true, .. }),
+        icons::WARNING,
+        "Refused by Plane",
+        "Try it again, or put this away.",
+        true,
+    ),
     kind(
         |mark| matches!(mark, Mark::NeedsFinish),
         icons::BELL_RINGING,
@@ -121,6 +128,13 @@ const MARKS: [Kind; 10] = [
         "Something else has to happen first.",
         false,
     ),
+    kind(
+        |mark| matches!(mark, Mark::Refused { .. }),
+        icons::WARNING,
+        "Refused by Plane",
+        "Try it again, or put this away.",
+        false,
+    ),
 ];
 
 /// The mark of a task that counts most.
@@ -138,12 +152,15 @@ pub fn marked(task: &TaskInfo) -> Option<Marked> {
         Mark::Error { kind: error } => (kind.word.to_owned(), error.trim()),
         _ => (kind.word.to_owned(), ""),
     };
+    let about = match mark {
+        // It comes as sentences, and what to do follows them.
+        Mark::Refused { what, .. } => format!("{} {}", text::clean(what), kind.about),
+        _ => format!("{} {}", kind.about, text::clean(more)),
+    };
     Some(Marked {
         glyph: kind.glyph,
         word,
-        about: format!("{} {}", kind.about, text::clean(more))
-            .trim()
-            .to_owned(),
+        about: about.trim().to_owned(),
         is_yours: kind.is_yours,
     })
 }

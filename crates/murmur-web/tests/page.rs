@@ -158,6 +158,13 @@ fn acts() -> Vec<(&'static str, NamedAct)> {
                 text: None,
             },
         ),
+        (
+            "put_away",
+            TaskAct::PutAway {
+                task: task(),
+                acts: vec![],
+            },
+        ),
     ]
 }
 

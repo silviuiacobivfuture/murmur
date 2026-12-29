@@ -61,8 +61,8 @@ pub use packed::{NotUnderstood, Packed};
 pub use paste::{PasteInfo, PasteState, Pasted};
 pub use people::{HumanInfo, InvitationInfo, RoomInfo};
 pub use plane::{
-    PlaneCheck, PlaneId, PlaneInfo, PlaneKey, PlanePerson, PlaneProject, PlaneState, SharedSecret,
-    SharedTasks,
+    PlaneCheck, PlaneId, PlaneInfo, PlaneKey, PlaneLack, PlanePerson, PlaneProject, PlaneState,
+    SharedSecret, SharedTasks,
 };
 pub use refused::Refused;
 pub use reply::{

@@ -213,6 +213,25 @@ press(cards, 'Allow');
 assert.deepEqual(sent()[0][1].act, { act: 'allow', task: 'S-4', text: 'new' });
 await settled();
 
+// What Plane refused says so everywhere, until it is put away.
+const refused = (yours, more = {}) => ({ mark: 'refused', what: 'It could not be cancelled in Plane, since the project Shop has no state for "Cancelled".', by: yours ? null : web, yours, ...more });
+show({ tasks: [task('S-1', 'in_work', [refused(false)], { worker: web }), task('S-7', 'to_do', [refused(true), 'foreign']), task('S-8', 'cancelled', [refused(true, { unmade: true })])] });
+const [agents, yours, never] = status.tasks;
+assert.match(drawn('extra.made.list()').text, /Needs you \(2\).*S-7.*Refused by Plane.*Does not go on \(1\).*S-1.*Refused by Plane/);
+assert.deepEqual([...inside.actsOf(yours)].slice(0, 2), ['put_away', 'allow']);
+assert.deepEqual([...inside.actsOf(never)], ['put_away']);
+assert.ok(inside.actsOf(agents).includes('put_away') && inside.actsOf(agents)[0] !== 'put_away' && !inside.actsOf(all[0]).includes('put_away'));
+assert.match((await page('S-7')).text, /Refused by Plane.*no state for "Cancelled"\. Try it again, or put this away/);
+context.items = [{ room: HERE, room_name: 'home', what: { kind: 'task', task: yours, wish: 'refused' } }];
+run('inbox.items = items');
+const told = drawn('waitingPart(blocking())');
+assert.match(told.text, /Plane did not take your change of “People can use S-7”.*no state for "Cancelled"/);
+assert.deepEqual(buttons(told).filter((name) => /away|back|Cancel/.test(name)), ['Put it away']);
+press(told, 'Put it away');
+assert.deepEqual(sent()[0][1].act, { act: 'put_away', task: 'S-7' });
+await settled();
+show({ tasks: all });
+
 // The address of any page of Plane is enough.
 const read = (typed) => JSON.parse(JSON.stringify(inside.readPlane(typed)));
 assert.deepEqual(read(' plane.example.com/shop/projects/1/issues '), { address: 'https://plane.example.com', workspace: 'shop' });

@@ -5,13 +5,16 @@ use std::{collections::BTreeMap, time::Instant};
 use murmur_engine::text_mark;
 use murmur_plane::{Id, Lists, StateGroup, WorkItem};
 use murmur_proto::{
-    EntryId, Failure, MAX_TASK_TEXT, Mark, PlaneId, Task, TaskId, TaskInfo, TaskState,
+    EntryId, Failure, MAX_TASK_TEXT, Mark, PlaneId, PlaneLack, Task, TaskId, TaskInfo, TaskState,
 };
 
 use super::{labels, port::Given};
 
-/// Tasks that ended are kept for this long, so that it can be told how they ended.
-const ENDED: i64 = 7 * 24 * 60 * 60 * 1_000_000;
+/// Tasks that ended are kept for this long, so that everybody can see how, and the
+/// Human can open them again.
+const ENDED: i64 = 14 * 24 * 60 * 60 * 1_000_000;
+/// Of each project, the newest.
+const MAX_ENDED: usize = 100;
 
 /// All that is read of a project before anything is said about it.
 #[derive(Debug, Default)]
@@ -128,24 +131,45 @@ pub(super) fn state_for(given: &Given, lists: &Lists, wanted: TaskState) -> Opti
     }
 }
 
+/// Leaves out the oldest of those that ended, if there are too many.
+pub(super) fn trim(given: &Given, lists: &Lists, items: &mut BTreeMap<Id, WorkItem>) {
+    if items.len() <= MAX_ENDED {
+        return;
+    }
+    let ended = items
+        .values()
+        .filter(|item| !state_of(given, lists, item).is_open());
+    let mut ended: Vec<_> = ended.map(|item| (item.updated.micros(), item.id)).collect();
+    ended.sort_unstable_by(|a, b| b.cmp(a));
+    for (_, id) in ended.iter().skip(MAX_ENDED) {
+        items.remove(id);
+    }
+}
+
 impl Shelf {
     pub(super) fn is_ready(&self) -> bool {
         self.lists.is_some() && self.full.is_some() && self.trouble.is_none()
     }
 
-    /// Whether a work item is worth keeping: it is open, or ended lately. Those that
-    /// ended are only of use if murmur had to do with them.
+    /// The states of murmur that the project has no place for.
+    pub(super) fn lack(&self, given: &Given) -> Option<PlaneLack> {
+        let lists = self.lists.as_ref()?;
+        let missing = |state: &TaskState| state_for(given, lists, *state).is_none();
+        let states: Vec<_> = TaskState::ALL.into_iter().filter(missing).collect();
+        (!states.is_empty()).then(|| PlaneLack {
+            project: plane_id(given.id),
+            name: given.name.clone(),
+            states,
+        })
+    }
+
+    /// Whether a work item is worth keeping: it is open, or ended lately.
     pub(super) fn is_kept(given: &Given, lists: &Lists, item: &WorkItem, now: u64) -> bool {
         if state_of(given, lists, item).is_open() {
             return !item.is_archived;
         }
         let now = i64::try_from(now).unwrap_or(i64::MAX / 1000) * 1000;
-        let is_ours = item
-            .external
-            .as_ref()
-            .is_some_and(|one| one.source == "murmur")
-            || labels::of_agents(lists, item).next().is_some();
-        is_ours && item.updated.micros() > now - ENDED
+        !item.is_archived && item.updated.micros() > now - ENDED
     }
 
     pub(super) fn tasks(&self, given: &Given, known: Known, root: &str) -> Vec<Task> {

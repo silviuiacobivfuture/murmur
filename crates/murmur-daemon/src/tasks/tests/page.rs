@@ -208,6 +208,12 @@ fn the_page_knows_every_state_and_every_mark() {
         Mark::Error { kind: text() },
         Mark::Interrupted,
         Mark::NeedsFinish,
+        Mark::Refused {
+            what: text(),
+            by: None,
+            yours: true,
+            unmade: false,
+        },
     ];
     let marks = marks.map(|mark| serde_json::to_value(mark).unwrap()["mark"].clone());
     let states = TaskState::ALL.map(|state| serde_json::to_value(state).unwrap());

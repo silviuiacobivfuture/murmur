@@ -86,6 +86,7 @@ pub(super) fn subject(act: &TaskAct) -> Option<&TaskId> {
         | TaskAct::Move { task, .. }
         | TaskAct::Cancel { task, .. }
         | TaskAct::Unclear { task, .. }
+        | TaskAct::PutAway { task, .. }
         | TaskAct::Allow { task, .. } => Some(task),
         TaskAct::New { .. } | TaskAct::Carried { .. } => None,
     }

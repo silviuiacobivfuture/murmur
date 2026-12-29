@@ -21,6 +21,7 @@ pub enum Act {
     Review,
     Stop,
     Later,
+    PutAway,
     Cancel,
 }
 
@@ -41,7 +42,7 @@ const fn words(label: &'static str, help: &'static str) -> Option<Words> {
 }
 
 impl Act {
-    pub const ALL: [Self; 11] = [
+    pub const ALL: [Self; 12] = [
         Self::Allow,
         Self::Accept,
         Self::GiveBack,
@@ -52,12 +53,13 @@ impl Act {
         Self::Review,
         Self::Stop,
         Self::Later,
+        Self::PutAway,
         Self::Cancel,
     ];
 
     pub fn icon(self) -> &'static str {
         match self {
-            Self::Allow | Self::Accept => icons::CHECK,
+            Self::Allow | Self::Accept | Self::PutAway => icons::CHECK,
             Self::GiveBack => icons::ARROW_BEND_UP_LEFT,
             Self::Give => icons::PAPER_PLANE_RIGHT,
             Self::ToDo => icons::ARROW_UP,
@@ -82,6 +84,7 @@ impl Act {
             Self::Review => "Choose who reviews it",
             Self::Stop => "Take it back",
             Self::Later => "Move to Later",
+            Self::PutAway => "Put it away",
             Self::Cancel => "Cancel the task",
         }
     }
@@ -99,13 +102,14 @@ impl Act {
             Self::Review => "Named the reviewer of",
             Self::Stop => "Took back",
             Self::Later => "Moved to Later",
+            Self::PutAway => "Put away",
             Self::Cancel => "Cancelled",
         }
     }
 
     pub fn words(self) -> Option<Words> {
         match self {
-            Self::Allow | Self::Accept | Self::Review => None,
+            Self::Allow | Self::Accept | Self::Review | Self::PutAway => None,
             Self::GiveBack => words(
                 "What is missing?",
                 "Its agent reads this and goes on with the task.",
@@ -138,6 +142,9 @@ impl Act {
     /// Under its name in the menu.
     pub fn about(self) -> &'static str {
         match self.words() {
+            _ if self == Self::PutAway => {
+                "The task stays as it is. You only see no longer what Plane refused."
+            }
             Some(words) => words.help,
             None => "Somebody who did not work on it looks at the result.",
         }
@@ -176,6 +183,10 @@ impl Act {
                 by: who?.clone(),
             },
             Self::Stop => TaskAct::Stop { task, why: text },
+            Self::PutAway => TaskAct::PutAway {
+                task,
+                acts: Vec::new(),
+            },
             Self::Cancel => TaskAct::Cancel { task, why: text },
         };
         Some(TaskAsk::Act {
@@ -206,8 +217,15 @@ fn may(act: &NamedAct, state: TaskState, part: TaskPart) -> bool {
 
 /// What the Human can do with a task now, the two that fit best first.
 pub fn acts_of(task: &TaskInfo) -> Vec<Act> {
+    let has = |fits: fn(&Mark) -> bool| task.marks.iter().any(fits);
+    // Plane never took the task itself, so nothing else can be done to it.
+    if has(|mark| matches!(mark, Mark::Refused { unmade: true, .. })) {
+        return vec![Act::PutAway];
+    }
+    let is_refused = has(|mark| matches!(mark, Mark::Refused { .. }));
+    let is_yours = has(|mark| matches!(mark, Mark::Refused { yours: true, .. }));
     let is_foreign = task.marks.contains(&Mark::Foreign);
-    let first: &[Act] = match task.state {
+    let fitting: &[Act] = match task.state {
         _ if is_foreign => &[Act::Allow, Act::Cancel],
         TaskState::Later => &[Act::ToDo, Act::Accept],
         TaskState::ToDo => &[Act::Give, Act::Accept],
@@ -215,16 +233,18 @@ pub fn acts_of(task: &TaskInfo) -> Vec<Act> {
         TaskState::Review => &[Act::Accept, Act::GiveBack],
         TaskState::Done | TaskState::Cancelled => &[Act::ToDo],
     };
+    let first: Vec<_> = is_yours.then_some(Act::PutAway).into_iter().collect();
+    let first = [first.as_slice(), fitting].concat();
     let makes_sense = |act: &Act| match act {
+        Act::PutAway => is_refused,
         Act::Allow => is_foreign,
         Act::Give => !is_foreign,
         Act::Stop => task.worker.is_some(),
         _ => true,
     };
     let rest = Act::ALL.into_iter().filter(|act| !first.contains(act));
+    let first = first.iter().copied();
     first
-        .iter()
-        .copied()
         .chain(rest)
         .filter(|act| act.is_possible(task.state) && makes_sense(act))
         .collect()

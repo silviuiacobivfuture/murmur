@@ -44,7 +44,7 @@ mod versions;
 mod why;
 
 pub use board::{
-    AgentSeen, BACK_MILLIS, Due, Look, SILENT_MILLIS, Seats, Seen, Telling, due, may_review,
+    AgentSeen, BACK_MILLIS, Due, Look, SILENT_MILLIS, Seats, Seen, Telling, Unmet, due, may_review,
     task_text, text_mark,
 };
 pub use clean::Storage;

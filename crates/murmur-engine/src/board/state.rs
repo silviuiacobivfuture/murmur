@@ -99,9 +99,31 @@ pub fn text_mark(title: &str, text: &str) -> String {
 }
 
 impl Fold {
+    /// A task that Plane never took. It says what whoever made it wrote.
+    pub(super) fn unmade(at: Moment, entry: &TaskEntry) -> Self {
+        let mut fold = Self {
+            state: Some(TaskState::Cancelled),
+            since: at.0.millis,
+            by_agent: matches!(entry.by, Author::Agent(_)),
+            ..Self::default()
+        };
+        if let TaskAct::New {
+            team,
+            project,
+            draft,
+            ..
+        } = &entry.act
+        {
+            fold.write(draft);
+            fold.team = Some(team.clone());
+            fold.project.clone_from(project);
+        }
+        fold
+    }
+
     /// Takes the next act in order. One that does not fit changes nothing.
     pub(super) fn take(&mut self, at: Moment, entry: &TaskEntry, fate: Fate, people: &People) {
-        if fate == Fate::Refused {
+        if fate == Fate::Refused || matches!(entry.act, TaskAct::PutAway { .. }) {
             return;
         }
         let id = EntryId {
@@ -304,7 +326,10 @@ impl Fold {
                 self.waits = Some(format!("a clearer text: {}", what.trim()));
             }
             TaskAct::Allow { .. } => self.allow(entry, true),
-            TaskAct::Accept { .. } | TaskAct::Cancel { .. } | TaskAct::Carried { .. } => {}
+            TaskAct::Accept { .. }
+            | TaskAct::Cancel { .. }
+            | TaskAct::Carried { .. }
+            | TaskAct::PutAway { .. } => {}
         }
     }
 

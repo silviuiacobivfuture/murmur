@@ -375,5 +375,6 @@ pub fn title(task: &TaskInfo, wish: TaskWish) -> String {
     match wish {
         TaskWish::Allow => format!("May your agents do “{title}”?"),
         TaskWish::Finish => format!("Is “{title}” finished?"),
+        TaskWish::Refused => format!("Plane did not take your change of “{title}”"),
     }
 }

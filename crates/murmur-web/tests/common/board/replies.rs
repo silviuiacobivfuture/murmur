@@ -64,6 +64,7 @@ fn ask_task(status: &mut Status, ask: &TaskAsk) -> Reply {
     }
     let key = match act {
         TaskAct::Accept { task }
+        | TaskAct::PutAway { task, .. }
         | TaskAct::Allow { task, .. }
         | TaskAct::GiveBack { task, .. }
         | TaskAct::Give { task, .. }

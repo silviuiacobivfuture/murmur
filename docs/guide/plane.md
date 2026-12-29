@@ -90,6 +90,10 @@ task within the half minute after somebody rewrote it, that passes for yours.
 - It writes comments, such as the result of a task.
 - It changes the text only of tasks that murmur made.
 
+A project needs a state in each group that your agents use: Unstarted for To do, Started for
+In work, Completed for Done, Cancelled for Cancelled, and Backlog for Later. If one is missing,
+murmur says so before anything changes. Add it in Plane, then run `murmur tasks refresh`.
+
 It cannot delete anything, and it does not touch members, states or settings.
 
 If you change a task in Plane while an agent works on it, your change counts. The agent
