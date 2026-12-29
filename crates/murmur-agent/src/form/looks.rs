@@ -127,7 +127,8 @@ fn is_file(lower: &str) -> bool {
         name.chars().any(char::is_alphanumeric) && FILE_ENDINGS.contains(&ending)
     });
     // `.md` is also the end of web addresses in Moldova.
-    has_ending || matches!(lower, "readme.md" | "claude.md" | "changelog.md")
+    let note = lower.strip_suffix(".md");
+    has_ending || matches!(note, Some("readme" | "claude" | "changelog"))
 }
 
 /// A commit, such as `3f9ac21`. Numbers alone are orders or phones.

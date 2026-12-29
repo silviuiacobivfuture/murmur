@@ -4,7 +4,7 @@ use std::{collections::BTreeMap, time::Instant};
 
 use murmur_core::{Address, Label, MachineId};
 use murmur_engine::{AgentSeen, Engine, Look};
-use murmur_proto::{AgentInfo, AgentStatus, Event, TurnEnd};
+use murmur_proto::{AgentInfo, AgentStatus, Event, LastTurn, TurnEnd};
 
 use super::turns;
 use crate::{
@@ -16,7 +16,7 @@ use crate::{
 /// What is known of a machine of the Human.
 enum There {
     /// With what it says about its agents.
-    Here(Vec<AgentInfo>, BTreeMap<Label, TurnEnd>),
+    Here(Vec<AgentInfo>, BTreeMap<Label, LastTurn>),
     /// It is connected, and did not tell yet.
     Silent,
     /// Since when, in Unix milliseconds.
@@ -88,22 +88,28 @@ impl Around {
     pub(super) fn agent(&self, agent: &Address, fits: bool) -> Option<AgentSeen> {
         let seen = |look, since| Some(AgentSeen { look, since, fits });
         let (_, there) = self.machines.get(&agent.machine)?;
-        let (agents, end) = match there {
+        let (agents, last) = match there {
             There::Gone(since) => return seen(Look::Away, *since),
             // Nothing is wrong as long as nobody says so.
             There::Silent => return seen(Look::Working, now()),
             There::Here(agents, turns) => (agents, turns.get(&agent.agent)),
         };
         let info = agents.iter().find(|info| info.name == agent.agent)?;
+        let end = last.map(|last| &last.end);
+        if let Some(last) = last.filter(|last| last.end == TurnEnd::Silent)
+            && info.status != AgentStatus::Offline
+            && !self.asking.contains(agent)
+        {
+            return seen(Look::Silent, last.at);
+        }
         let look = match info.status {
             AgentStatus::Offline => Look::Away,
             _ if self.asking.contains(agent) => Look::Asks,
             AgentStatus::Working => Look::Working,
             AgentStatus::Idle => match end {
-                None => Look::Idle,
+                None | Some(TurnEnd::Silent) => Look::Idle,
                 // It wakes by itself.
                 Some(TurnEnd::Later) => Look::Working,
-                Some(TurnEnd::Silent) => Look::Silent,
                 Some(TurnEnd::Error { kind }) => Look::Failed(kind.clone()),
                 Some(TurnEnd::Interrupted) => Look::Interrupted,
             },

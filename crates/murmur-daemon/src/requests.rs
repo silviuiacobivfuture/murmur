@@ -163,7 +163,7 @@ pub(crate) async fn handle(
             address: hub.with(|active| active.engine.address(&claude_session))?,
         },
         Request::AgentOffline { claude_session } => {
-            hub.update(|engine| turns::claude_ended(engine, &claude_session, now()))?;
+            hub.update(|engine| turns::claude_ended(engine, &claude_session))?;
             start::ended(hub, &claude_session);
             Reply::Done
         }

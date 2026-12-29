@@ -129,6 +129,10 @@ pub async fn handle_hook(event: HookEvent, input: &[u8], context: &Context) -> O
         HookEvent::Answered => question::answered(&input, context).await,
         HookEvent::Permission => permission::ask(&input, context).await,
         HookEvent::Handover => handover::take(&input, context).await,
+        // Its next `Stop` waits instead.
+        HookEvent::Wait if input.hook_event_name == "SessionStart" && !context.has_terminal => {
+            Ok(Output::default())
+        }
         HookEvent::Wait => Ok(wait::wait(&input, context).await),
         HookEvent::SessionEnd => {
             if !matches!(input.reason.as_str(), "clear" | "resume") {

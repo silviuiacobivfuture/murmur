@@ -52,7 +52,7 @@ pub use event::{
     Answer, Attachment, Delivery, EntryId, Event, HumanId, MAX_HOPS, Message, Order, Question,
     Reason, Sender,
 };
-pub use facts::{ChosenAgent, Facts, Subagent, Update};
+pub use facts::{ChosenAgent, Facts, LastTurn, Subagent, Update};
 pub use holds::Hold;
 pub use inbox::{INBOX_ITEMS, InboxItem, MAX_READ, Waiting};
 pub use invitation::{InvalidInvitation, Invitation};

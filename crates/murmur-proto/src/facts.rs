@@ -31,10 +31,18 @@ pub struct Facts {
     pub release: Option<Release>,
     /// How the last turn of agents ended, if there was more to say about it.
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
-    pub turns: BTreeMap<Label, TurnEnd>,
+    pub turns: BTreeMap<Label, LastTurn>,
     /// Agents that somebody chose for tasks in Plane. Only the lead gives them out.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub chosen: Vec<ChosenAgent>,
+}
+
+/// How a turn ended, and when.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LastTurn {
+    pub end: TurnEnd,
+    /// In Unix milliseconds.
+    pub at: u64,
 }
 
 /// Somebody set the label of an agent on a task in Plane.

@@ -14,7 +14,8 @@ pub const SILENT_MILLIS: u64 = 60 * 1000;
 pub enum Look {
     Working,
     Idle,
-    /// It ended its turn without a word, although it was reminded.
+    /// It ended its turn without a word, although it was reminded. `since` is when,
+    /// and it lasts until the agent acts on a task.
     Silent,
     /// Its Claude ended, or its machine cannot be reached.
     Away,
@@ -136,7 +137,8 @@ fn in_work(task: &Task, now: u64, seen: &Seen) -> Vec<Due> {
                 false => return Vec::new(),
             }
         }
-        Look::Silent if !has_said => Mark::Silent,
+        // Another task may have come since.
+        Look::Silent if !has_said && worker.since >= task.info.since => Mark::Silent,
         Look::Idle | Look::Silent | Look::Away | Look::Working => return Vec::new(),
     };
     vec![Due::Mark(mark)]

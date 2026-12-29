@@ -6,6 +6,7 @@ use murmur_proto::{
     AgentRef, Author, NamedAct, Refused, Reply, Sender, Task, TaskAct, TaskId, TaskPart, TaskState,
 };
 
+use super::turns;
 use crate::{
     DaemonError,
     clients::By,
@@ -154,6 +155,9 @@ pub(crate) fn act(
             tell.unwrap_or_default(),
             now(),
         )?;
+        if let Author::Agent(agent) = &author {
+            turns::acted(engine, agent)?;
+        }
         // Whoever gives itself a task needs no message to begin.
         if let (TaskAct::Give { task, to, .. }, Author::Agent(agent)) = (&act, &author)
             && to.agent == *agent

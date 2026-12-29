@@ -65,6 +65,7 @@ impl Fake {
                 folder: PathBuf::from("/work/app"),
                 launcher: None,
                 start_key: None,
+                has_terminal: true,
             },
             task: None,
             _folder: folder,

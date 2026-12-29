@@ -137,7 +137,6 @@ async fn how_a_turn_ended_shows_in_the_marks() {
             }],
         ),
         (TurnEnd::Interrupted, vec![Mark::Interrupted]),
-        (TurnEnd::Silent, vec![Mark::Silent]),
     ];
     for (end, marks) in ends {
         b.reports("s-api", false, Some(end)).await;
@@ -182,4 +181,33 @@ async fn a_reviewer_that_stops_without_a_word_is_noticed() {
     a.until("the mark", is_marked(Mark::Silent)).await;
     let told = a.woken("s-one").await;
     assert!(told.contains("the reviewer stopped"), "{told}");
+}
+
+/// Else it would be reminded in every turn.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_silent_agent_stays_so_until_it_acts_on_its_task() {
+    let (a, b, _plane) = shop(timing()).await;
+    let key = begun(&a, &b).await;
+    let is_working = |status: &Status| {
+        let mut agents = status.machines.iter().flat_map(|machine| &machine.agents);
+        agents.any(|one| one.name.as_str() == "api" && one.status == AgentStatus::Working)
+    };
+    b.reports("s-api", false, Some(TurnEnd::Silent)).await;
+    a.until("it is silent", is_marked(Mark::Silent)).await;
+    b.works("s-api", true).await;
+    a.until("it works", is_working).await;
+    assert_eq!(a.status().await.tasks[0].marks, [Mark::Silent]);
+    let wait = TaskAct::Wait {
+        task: key.clone(),
+        what: "the test account".into(),
+    };
+    b.act(agent("api"), wait).await.unwrap();
+    a.until("it said so", |s| {
+        matches!(s.tasks[0].marks[..], [Mark::Waits { .. }])
+    })
+    .await;
+    // The next time it is as if nothing had been.
+    b.act(agent("api"), finish(&key)).await.unwrap();
+    a.until("nothing is wrong", |s| s.tasks[0].marks.is_empty())
+        .await;
 }

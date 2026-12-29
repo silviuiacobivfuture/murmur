@@ -4,7 +4,7 @@
 
 use std::{
     fs,
-    io::Write,
+    io::{BufRead, BufReader, Write},
     net::UdpSocket,
     path::{Path, PathBuf},
     process::{Child, Command, Output, Stdio},
@@ -32,6 +32,10 @@ struct Desk {
     folder: TempDir,
     port: u16,
     daemon: Option<Process>,
+    /// The part of murmur that shows notifications. On macOS and Windows it
+    /// would start with the daemon, take shortcuts there, and outlive the test,
+    /// so this keeps its place.
+    _desktop: fs::File,
 }
 
 impl Desk {
@@ -48,10 +52,16 @@ impl Desk {
         let free = UdpSocket::bind("0.0.0.0:0").unwrap();
         let port = free.local_addr().unwrap().port();
         drop(free);
+        let beside = if cfg!(windows) { "data/murmur" } else { "run" };
+        let beside = folder.path().join(beside);
+        fs::create_dir_all(&beside).unwrap();
+        let desktop = fs::File::create(beside.join("desktop.lock")).unwrap();
+        desktop.try_lock().unwrap();
         let mut desk = Self {
             folder,
             port,
             daemon: None,
+            _desktop: desktop,
         };
         desk.start();
         let setup = "setup --create home --machine desk --password-stdin --no-autostart \
@@ -309,4 +319,58 @@ fn a_hook_that_waits_ends_with_its_claude_even_without_a_daemon() {
         assert!(killed.elapsed() < PATIENCE, "it waits for nobody");
         std::thread::sleep(Duration::from_millis(100));
     }
+}
+
+/// The server keeps the session that it was started with. Only the process that
+/// started it, which is this test here, leads to the one that its Claude is in.
+#[test]
+fn the_tools_follow_claude_to_another_session() {
+    let desk = Desk::new();
+    let run = |arguments: &[&str], session: &str, input: &str| {
+        let mut command = desk.command(arguments);
+        command.env("CLAUDE_PID", std::process::id().to_string());
+        command.env("CLAUDE_CODE_SESSION_ID", session);
+        let output = desk.run(command, input);
+        assert!(output.status.success(), "{output:?}");
+    };
+    for (session, name) in [("s1", "builder"), ("s2", "docs")] {
+        run(&["skill", name], session, "");
+    }
+    let start = |session: &str, source: &str| {
+        let input = json!({"session_id": session, "source": source}).to_string();
+        run(&["hook", "session-start"], session, &input);
+    };
+    start("s1", "startup");
+    let mut server = desk.command(&["mcp"]);
+    // Of another Claude, from which this one was started.
+    server.env("CLAUDE_PID", "1");
+    server.env("CLAUDE_CODE_SESSION_ID", "s1");
+    let mut server = Process(server.spawn().unwrap());
+    let mut input = server.0.stdin.take().unwrap();
+    let output = BufReader::new(server.0.stdout.take().unwrap());
+    let (lines, answers) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        output
+            .lines()
+            .try_for_each(|line| lines.send(line.unwrap()))
+    });
+    let mut ask = |id: u32, method: &str, params: Value| {
+        let request = json!({"jsonrpc": "2.0", "id": id, "method": method, "params": params});
+        writeln!(input, "{request}").unwrap();
+        let answer = answers.recv_timeout(PATIENCE).unwrap();
+        if id == 0 {
+            let method = "notifications/initialized";
+            writeln!(input, "{}", json!({"jsonrpc": "2.0", "method": method})).unwrap();
+        }
+        answer
+    };
+    let client = json!({"name": "test", "version": "1"});
+    let hello = json!({"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": client});
+    ask(0, "initialize", hello);
+    let status = json!({"name": "status", "arguments": {}});
+    let before = ask(1, "tools/call", status.clone());
+    assert!(before.contains("You are builder@desk"), "{before}");
+    start("s2", "resume");
+    let after = ask(2, "tools/call", status);
+    assert!(after.contains("You are docs@desk"), "{after}");
 }

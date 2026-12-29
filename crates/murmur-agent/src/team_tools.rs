@@ -153,7 +153,7 @@ fn changes(asked: &TeamChangeArguments, team: &Label) -> Result<Vec<NamedChange>
                 team: team.clone(),
                 agent: agent(name)?,
                 member,
-                // The daemon finds them, and shows them to the Human.
+                // The daemon knows them.
                 settings: Vec::new(),
             });
         }

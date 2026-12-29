@@ -520,10 +520,14 @@ into an error, an event or a log.
 - An agent is offline when its Claude instance ends or its machine cannot be
   reached. Its messages wait for it, and every screen says so.
 - A Claude that is killed says nothing. Hooks therefore note its process next to the
-  daemon's socket (on Windows in `%LOCALAPPDATA%\murmur\instances`), and the daemon looks every few seconds whether it still runs.
+  daemon's socket (on Windows in `%LOCALAPPDATA%\murmur\instances`), and the daemon looks
+  every few seconds whether it still runs.
   An agent goes offline if two looks in a row do not find it, and is idle again if its
   process is there without a waiting hook, for example after the daemon restarted.
   What cannot be told, as in a container, changes nothing.
+- The hook that waits for messages also begins when Claude starts, but only with a
+  terminal. Without one, Claude Code takes no prompt until every hook of its start has
+  ended, `asyncRewake` or not. This was tried with a real Claude.
 - Wake from sleep triggers an immediate reconnect. Otherwise a missing machine is
   tried again after 1 to 60 seconds.
 - Peer addresses are stored and shared between members, so machines still find
@@ -945,7 +949,8 @@ state of a task to be the same everywhere.
 - `plane::take_news` is only used for `Happened::Wish`, since a label that murmur took away
   shows nowhere else. It is kept in `tasks_chosen` and goes to the others in `Facts::chosen`.
 - `TurnEnd` is kept too, and goes in `Facts::turns`. Without it an agent counts as silent a
-  minute after its turn ended.
+  minute after its turn ended. `Silent` stays until the agent acts on a task, or gets
+  another one. All others end with its next turn.
 
 ### What agents know, and the end of a turn
 
@@ -970,6 +975,8 @@ Claude Code starts the two `Stop` hooks at the same time and waits only for the 
 - Nobody is reminded when `stop_hook_active` is true, when something runs in the background
   or is scheduled, or when Claude Code does not say whether it does. If the task is still
   open after a reminder, the turn ends with `TurnEnd::Silent`, and nothing more is said.
+- Tried with a real Claude: both hooks run at once, the waiting one is not among what runs in
+  the background, and `stop_hook_active` is true after a reminder.
 
 The tools for teams and tasks send only requests that need nothing, or `TeamAsk::Change`,
 where the daemon decides by the change itself. A test holds them to that. Not even the names
@@ -1003,10 +1010,12 @@ of what only the Human or murmur does, such as allowing a task, exist there.
   A machine that uses an invitation says so itself first, in its very first entry. If it
   is then admitted as somebody else's, it is not in the room at all, so an owner cannot
   take over a machine they invited.
-- **Invitations.** A code that works once and ends after a day. It takes the place of the
-  password in the same exchange, so it never crosses the network. An invited Human never
-  learns the room's password, and can add further machines of their own. Such a code
-  makes a machine theirs, so it says so, and is refused until the Human confirms it.
+- **Invitations.** A code that lets one machine in and ends after a day. If the answer is
+  lost, that machine can use it again as long as nobody removed it; no other one can. It
+  takes the place of the password in the same exchange, so it never crosses the network.
+  An invited Human never learns the room's password, and can add further machines of their
+  own. Such a code makes a machine theirs, so it says so, and is refused until the Human
+  confirms it.
 - **Each Human decides about their own.** Approvals, policies, restarts, updates, renaming
   and removal count only if a machine of the same Human signed them. The receiving
   machine checks this; the screens only follow. The owner can also remove any machine from

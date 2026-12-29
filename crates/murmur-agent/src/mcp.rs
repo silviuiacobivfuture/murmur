@@ -42,7 +42,7 @@ pub async fn serve_mcp(mut context: Context) -> Result<(), AgentError> {
     // Claude Code starts servers directly and does not set CLAUDE_PID for them.
     // A value found there belongs to another instance, from which this one was
     // started, and would make this server act as that agent.
-    context.claude_pid = crate::context::parent();
+    context.claude_pid = murmur_client::instances::parent();
     let (input, output) = rmcp::transport::stdio();
     serve_mcp_on(context, input, output).await
 }
