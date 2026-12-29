@@ -22,6 +22,8 @@ pub const WAIT_LIMIT: Duration = Duration::from_secs(86_400 - 60);
 /// Claude Code shows stderr to Claude and starts a turn on this exit code.
 const WAKE: u8 = 2;
 const STOP_REPORTED: Duration = Duration::from_millis(50);
+/// The first hook has to look up the tasks of the agent before it reports.
+const STOP_LOOKED_UP: Duration = Duration::from_millis(1_500);
 const FIRST_PAUSE: Duration = Duration::from_millis(250);
 const LONGEST_PAUSE: Duration = Duration::from_secs(30);
 /// Connections that break this quickly, this often, will not get better.
@@ -43,14 +45,19 @@ pub(crate) async fn wait(input: &Input, context: &Context) -> Output {
         return Output::default();
     }
     // The first Stop hook runs at the same time and must not report last.
-    sleep_until(started + STOP_REPORTED).await;
+    let reported = match input.stop_hook_active == serde_json::Value::Bool(true) {
+        true => STOP_LOOKED_UP,
+        false => STOP_REPORTED,
+    };
+    sleep_until(started + reported).await;
     let news = start_turn(input, context, &items).await;
     let shown = frame::messages(&items, frame::HOOK_BUDGET.saturating_sub(news.len()));
     Output {
         stderr: format!(
             "murmur woke you because a message arrived.\n{shown}\
              To answer, call murmur's send tool with the sender as `to` and the id as \
-             `reply_to`. If no answer is needed, just finish.\n{news}"
+             `reply_to`. If it needs no answer, go on with your open work, \
+             or finish.\n{news}"
         ),
         code: WAKE,
         ..Output::default()

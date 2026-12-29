@@ -23,9 +23,9 @@ use crate::{
     transcript,
 };
 
-/// For each of its two talks with the daemon. Together with the start of the
-/// process they have to fit into the 5 seconds of hooks.json.
-const LIMIT: Duration = Duration::from_millis(1_500);
+/// For each of its up to three talks with the daemon. Together with the start of
+/// the process they have to fit into the 5 seconds of hooks.json.
+const LIMIT: Duration = Duration::from_millis(1_200);
 
 /// What Claude Code says about the end of a turn.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -58,8 +58,9 @@ fn end(input: &Input) -> End {
 
 pub(crate) async fn stop(input: &Input, context: &Context) -> Result<Output, AgentError> {
     let end = end(input);
-    // Reported at once, before anything is looked up: the hook that waits may
-    // get a message, and what it reports has to come after this.
+    // The hook that waits may get a message, and what it reports has to come after
+    // this. So this is reported before anything is looked up, except by an agent
+    // that was held back: then the other one gives it time, see `wait`.
     let first = match end {
         End::Later => input.ended(Some(TurnEnd::Later)),
         End::Again => {
@@ -77,13 +78,15 @@ pub(crate) async fn stop(input: &Input, context: &Context) -> Result<Output, Age
         Ok(client)
     })
     .await?;
-    let reminder = match end {
-        End::Plain => open_task(input, context).await?,
+    let mut reminder = match end {
+        End::Plain => open_task(input, context).await.unwrap_or_default(),
         _ => None,
     };
     if reminder.is_some() {
         let works = input.turn(true, false, None);
-        within(LIMIT, async { Ok(client.request(&works).await?) }).await?;
+        let told = within(LIMIT, async { Ok(client.request(&works).await?) }).await;
+        // Then it would work while all see it at rest.
+        reminder = reminder.filter(|_| told.is_ok());
     }
     transcript::tell(&mut client, input).await;
     Ok(reminder.map_or_else(Output::default, |reason| hold_back(&reason)))

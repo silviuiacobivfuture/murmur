@@ -335,3 +335,28 @@ async fn an_agent_that_joins_later_is_told_with_its_next_turn() {
     let folder = fake.context.socket.parent().unwrap().join("instances");
     assert_eq!(std::fs::read_dir(folder).unwrap().count(), 0);
 }
+
+/// The first hook looks up the tasks before it reports, so the one with the
+/// message has to be later than that.
+#[tokio::test]
+async fn a_message_after_a_reminder_leaves_the_agent_working() {
+    let fake = working().await;
+    fake.arrive(from_agent(1, "Quick"));
+    let mut again = ends();
+    again["stop_hook_active"] = true.into();
+    let (stop, wait) = tokio::join!(
+        async {
+            // As a machine under load is.
+            tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+            hook(HookEvent::Stop, &fake, again.clone()).await
+        },
+        hook(HookEvent::Wait, &fake, again.clone()),
+    );
+    assert_eq!((stop.code, wait.code), (0, 2));
+    let turns = turns(&fake);
+    assert_eq!(
+        turns,
+        [(false, Some(TurnEnd::Silent)), (true, None)],
+        "the agent works, and all would see it at rest"
+    );
+}
