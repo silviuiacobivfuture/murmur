@@ -3,7 +3,7 @@
 use murmur_core::{Address, Label, Named, check_name};
 use murmur_proto::{Reply, Request, Status};
 
-use super::{NO_ROOM, Outcome, finish};
+use super::{NO_ROOM, Outcome, finish, templates};
 use crate::{
     CliError, Env,
     args::Teams,
@@ -16,6 +16,8 @@ use crate::{
 pub async fn run(env: &mut Env, command: Option<Teams>) -> Outcome {
     match command.unwrap_or(Teams::List) {
         Teams::List => list(env).await,
+        Teams::New { team, template } => templates::new_team(env, &team, template.as_deref()).await,
+        Teams::Template { command } => templates::run(env, command).await,
         Teams::Add { team, agents } => change(env, &team, &agents, true).await,
         Teams::Remove { team, agents } => change(env, &team, &agents, false).await,
     }

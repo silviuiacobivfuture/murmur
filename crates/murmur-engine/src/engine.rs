@@ -54,6 +54,7 @@ pub struct Engine {
     pub(crate) talks: Talks,
     pub(crate) answers: Answers,
     pub(crate) arranged: Arranged,
+    pub(crate) templates: crate::templates::Templates,
     pub(crate) board: Board,
     /// See `answers`. Those of other machines can name answers that did not
     /// arrive here yet.
@@ -110,6 +111,7 @@ impl Engine {
             talks: Talks::default(),
             answers: Answers::default(),
             arranged: Arranged::default(),
+            templates: crate::templates::Templates::default(),
             board: Board::default(),
             marks,
             orders: Vec::new(),

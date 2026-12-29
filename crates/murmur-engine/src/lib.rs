@@ -37,6 +37,7 @@ mod tasks;
 mod team_log;
 mod team_state;
 mod teams;
+mod templates;
 mod time;
 mod why;
 

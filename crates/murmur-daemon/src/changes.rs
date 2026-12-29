@@ -189,7 +189,7 @@ pub(crate) fn answer(
     Ok(Reply::Done)
 }
 
-fn info(hub: &Hub, engine: &Engine, id: EntryId) -> Result<ChangeInfo, DaemonError> {
+pub(crate) fn info(hub: &Hub, engine: &Engine, id: EntryId) -> Result<ChangeInfo, DaemonError> {
     let mut all = list(hub, engine)?.into_iter();
     let found = all.find(|change| change.id == id);
     found.ok_or_else(|| Refused::ChangeUnknown.into())

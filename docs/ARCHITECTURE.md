@@ -937,7 +937,10 @@ entries of one task in the order of their time, so every machine comes to the sa
 - A removed conversation is left out of lists on all machines of the Human, and comes
   back with a newer message. Nothing is deleted.
 - `Template { body: None }` deletes one. A template only wishes for settings that need
-  the Human.
+  the Human: `Engine::use_template` writes the texts of a new team and asks for the rest
+  with `ask_change`, also if the Human uses it.
+- Three templates are part of the program (`docs/templates`). A body in the log is checked
+  like a file from elsewhere (`Template::read`), and left out if that refuses it.
 - One answer about a new version counts for all machines. "Later" asks again after a day.
 
 ## Several rooms and other Humans

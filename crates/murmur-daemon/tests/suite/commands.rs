@@ -44,15 +44,15 @@ impl Ask for Person {
 
 /// Who types a command.
 #[derive(Clone, Copy)]
-enum By<'a> {
+pub enum By<'a> {
     /// With these answers, and this PIN.
     Human(&'a [&'a str], &'a [&'a str]),
     /// Claude's own shell, on a machine with a terminal.
     Agent,
 }
 
-const YES: By = By::Human(&["y"], &[]);
-const NOBODY: By = By::Human(&[], &[]);
+pub const YES: By = By::Human(&["y"], &[]);
+pub const NOBODY: By = By::Human(&[], &[]);
 
 /// Its exit code, and all that it said.
 async fn murmur(machine: &Machine, by: By<'_>, line: &str) -> (u8, String) {
@@ -86,13 +86,13 @@ async fn murmur(machine: &Machine, by: By<'_>, line: &str) -> (u8, String) {
     (code, said)
 }
 
-async fn done(machine: &Machine, by: By<'_>, line: &str) -> String {
+pub async fn done(machine: &Machine, by: By<'_>, line: &str) -> String {
     let (code, said) = murmur(machine, by, line).await;
     assert_eq!(code, 0, "{line}: {said}");
     said
 }
 
-async fn refused(machine: &Machine, by: By<'_>, line: &str, code: &str) {
+pub async fn refused(machine: &Machine, by: By<'_>, line: &str, code: &str) {
     let (exit, said) = murmur(machine, by, line).await;
     assert_ne!(exit, 0, "{line}: {said}");
     assert!(said.contains(code), "{line}: {said}");

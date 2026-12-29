@@ -3,6 +3,7 @@
 
 mod groups;
 mod roles;
+mod templates;
 
 use std::path::PathBuf;
 
@@ -10,6 +11,7 @@ use clap::{Args, Parser, Subcommand};
 
 pub use groups::*;
 pub use roles::*;
+pub use templates::*;
 
 #[derive(Debug, Parser)]
 #[command(

@@ -158,6 +158,17 @@ pub enum Policy {
 pub enum Teams {
     /// Show teams and their members
     List,
+    /// Create a team, also with the texts of a template
+    New {
+        team: String,
+        #[arg(long, value_name = "NAME")]
+        template: Option<String>,
+    },
+    /// Texts for new teams: use them, keep your own, share them
+    Template {
+        #[command(subcommand)]
+        command: Option<super::Templates>,
+    },
     /// Add agents to a team, which creates it if needed
     Add {
         team: String,

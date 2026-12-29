@@ -1,8 +1,13 @@
 //! Teams: their texts, templates, and which approval setting counts.
 
-use murmur_proto::{Change, Refused, Reply, TeamAsk};
+use murmur_proto::{Change, Reply, TeamAsk, TemplateFrom};
 
-use crate::{DaemonError, changes, clients::By, house::House, hub::Hub};
+use crate::{
+    DaemonError, changes,
+    clients::By,
+    house::House,
+    hub::{Hub, now},
+};
 
 pub(super) async fn handle(
     house: &House,
@@ -16,7 +21,7 @@ pub(super) async fn handle(
             Ok(Reply::Why(verdict))
         }
         TeamAsk::Templates => Ok(Reply::Templates {
-            templates: Vec::new(),
+            templates: hub.with(|active| Ok::<_, DaemonError>(active.engine.templates()))?,
         }),
         TeamAsk::Change {
             from,
@@ -27,8 +32,35 @@ pub(super) async fn handle(
             let change = Change::Team { team, patch };
             changes::ask(house, hub, changes::sender(from, by), change, &why)
         }
-        TeamAsk::FromTemplate { .. }
-        | TeamAsk::SaveTemplate { .. }
-        | TeamAsk::DeleteTemplate { .. } => Err(Refused::NotBuilt.into()),
+        TeamAsk::FromTemplate {
+            from,
+            team,
+            template,
+        } => {
+            let by = changes::sender(from, by);
+            let wishes = hub.update(|engine| {
+                let ids = engine.use_template(by, team, &template, now())?;
+                // They come together. The first one stands for all.
+                let first = ids.first().map(|id| changes::info(hub, engine, *id));
+                first.transpose()
+            })?;
+            Ok(wishes.map_or(Reply::Done, |change| Reply::ChangeWaits { change }))
+        }
+        TeamAsk::SaveTemplate { from, replace } => {
+            hub.update(|engine| {
+                let template = match from {
+                    TemplateFrom::File(template) => template,
+                    TemplateFrom::Team { team, name, about } => {
+                        engine.template_of(&team, name, about)?
+                    }
+                };
+                engine.save_template(template, replace, now())
+            })?;
+            Ok(Reply::Done)
+        }
+        TeamAsk::DeleteTemplate { name } => {
+            hub.update(|engine| engine.delete_template(&name, now()))?;
+            Ok(Reply::Done)
+        }
     }
 }
