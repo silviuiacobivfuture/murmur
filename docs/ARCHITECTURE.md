@@ -55,6 +55,9 @@ No client reads the store or opens a peer connection itself.
   because otherwise a stolen one could win. A removed machine keeps what it already received, and
   still knows the password, so change the password after removing a machine
   that may be in someone else's hands.
+- Machines that know of a removal neither listen to the removed machine nor tell it
+  anything but that. One that has not heard of it yet still talks to it. What the
+  removed machine wrote after its removal counts nowhere once they have heard.
 - History and blobs are encrypted at rest. Keys live in an owner-only file
   in the data folder. They are not in the OS keyring, so startup never waits
   for one to be unlocked.
@@ -510,9 +513,10 @@ into an error, an event or a log.
   only if nothing arrives. Machines tell each other which ones they are connected
   to, and once a second at most what is new in their store.
 - Delivery is at least once on the wire and once to the agent, by deduplicating
-  on message ID. Readers confirm what they read. A message is handed out again if its
-  reader ended before that, so one that dies in the middle can leave a message
-  to be read twice.
+  on message ID. Hooks and tools confirm messages right after they passed them on to
+  Claude Code, and only that counts, however long it takes. A message is handed out
+  again if its reader ended before that, so one that dies in the middle can leave a
+  message to be read twice, but not lose it.
 - Ordering for display uses a hybrid logical clock, so clock skew cannot reorder
   a conversation.
 - Messages for offline machines stay queued on the sender until acknowledged or

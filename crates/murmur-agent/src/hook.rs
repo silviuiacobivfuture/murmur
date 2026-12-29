@@ -7,10 +7,11 @@ use murmur_client::Client;
 use murmur_proto::{OWN_PROMPT, Reply, Request};
 use serde::Deserialize;
 use serde_json::json;
+use tokio::time::Instant;
 
 use crate::{
     AgentError, Context, Output,
-    context::within,
+    context::{Answer, within},
     frame, handover,
     identity::identify,
     instances::{self, Note},
@@ -121,35 +122,48 @@ impl Input {
 
 /// `murmur hook <event>`: reads the hook's input from stdin. An unknown event,
 /// as a newer plugin might send, does nothing.
-pub async fn run_hook(event: &str, context: &Context) -> Output {
+pub async fn run_hook(event: &str, context: &Context) -> Answer {
     let stdin = std::io::stdin();
     if std::io::IsTerminal::is_terminal(&stdin) {
-        return Output {
-            stderr: "`murmur hook` is run by Claude Code. Install the plugin to use it.\n".into(),
+        let stderr = "`murmur hook` is run by Claude Code. Install the plugin to use it.\n";
+        return Answer::from(Output {
+            stderr: stderr.into(),
             ..Output::default()
-        };
+        });
     }
     let mut input = Vec::new();
     match (
         event.parse(),
         stdin.lock().take(MAX_INPUT).read_to_end(&mut input),
     ) {
-        (Ok(event), Ok(_)) => handle_hook(event, &input, context).await,
-        _ => Output::default(),
+        (Ok(event), Ok(_)) => answer_hook(event, &input, context).await,
+        _ => Answer::default(),
     }
 }
 
-/// As `run_hook`, with the input given.
+/// As `run_hook`, with the input given, for something that surely gets the output.
 pub async fn handle_hook(event: HookEvent, input: &[u8], context: &Context) -> Output {
+    let answer = answer_hook(event, input, context).await;
+    let output = answer.output.clone();
+    answer.printed().await;
+    output
+}
+
+/// As `run_hook`, with the input given.
+pub async fn answer_hook(event: HookEvent, input: &[u8], context: &Context) -> Answer {
     let Ok(input) = serde_json::from_slice::<Input>(input) else {
-        return Output::default();
+        return Answer::default();
     };
     if input.session_id.is_empty() {
-        return Output::default();
+        return Answer::default();
     }
     let done = match event {
+        // These two hand messages over.
+        HookEvent::UserPromptSubmit => {
+            return prompt(&input, context).await.unwrap_or_default();
+        }
+        HookEvent::Wait => return wait::wait(&input, context).await,
         HookEvent::SessionStart => session_start(&input, context).await,
-        HookEvent::UserPromptSubmit => prompt(&input, context).await,
         HookEvent::Stop => report(input.ended(), &input, context).await,
         HookEvent::StopFailure => {
             let turn = input.turn(false, false, Some("Stopped by an error".into()));
@@ -172,7 +186,6 @@ pub async fn handle_hook(event: HookEvent, input: &[u8], context: &Context) -> O
         HookEvent::Answered => question::answered(&input, context).await,
         HookEvent::Permission => permission::ask(&input, context).await,
         HookEvent::Handover => handover::take(&input, context).await,
-        HookEvent::Wait => Ok(wait::wait(&input, context).await),
         HookEvent::SessionEnd => {
             if !matches!(input.reason.as_str(), "clear" | "resume") {
                 instances::remove(context);
@@ -180,7 +193,7 @@ pub async fn handle_hook(event: HookEvent, input: &[u8], context: &Context) -> O
             ended(&input, context).await
         }
     };
-    done.unwrap_or_default()
+    done.unwrap_or_default().into()
 }
 
 async fn ended(input: &Input, context: &Context) -> Result<Output, AgentError> {
@@ -220,7 +233,7 @@ async fn session_start(input: &Input, context: &Context) -> Result<Output, Agent
     Ok(add_context("SessionStart", &context))
 }
 
-async fn prompt(input: &Input, context: &Context) -> Result<Output, AgentError> {
+async fn prompt(input: &Input, context: &Context) -> Result<Answer, AgentError> {
     typed::note(context, &input.session_id, &input.prompt);
     let by_user = is_from_user(&input.prompt);
     // What the Human types here stays here: other machines only see that it works.
@@ -230,30 +243,40 @@ async fn prompt(input: &Input, context: &Context) -> Result<Output, AgentError> 
         "Handling a notification"
     };
     let turn = input.turn(true, by_user, Some(activity.into()));
-    let received = within(LIMIT, async {
+    let limit = Instant::now() + LIMIT;
+    let known = within(LIMIT, async {
         let mut client = Client::connect(&context.socket).await?;
         launched(&mut client, input, context).await?;
         client.request(&turn).await?;
-        match client
-            .request(&Request::Receive {
-                claude_session: input.session_id.clone(),
-            })
-            .await?
-        {
+        Ok(client)
+    })
+    .await;
+    note(input, context, known.is_ok());
+    transcript::tell(&mut known?, input).await;
+    // Last, so that nothing comes between the messages and Claude. On a
+    // connection of its own, since `tell` can end the other one.
+    let request = Request::Receive {
+        claude_session: input.session_id.clone(),
+    };
+    let (items, client) = within(limit.duration_since(Instant::now()), async {
+        let mut client = Client::connect(&context.socket).await?;
+        match client.take(&request).await? {
             Reply::Items { items } => Ok((items, client)),
             _ => Err(AgentError::UnexpectedReply),
         }
     })
-    .await;
-    note(input, context, received.is_ok());
-    let (items, mut client) = received?;
-    transcript::tell(&mut client, input).await;
-    let messages = frame::messages(&items, frame::HOOK_BUDGET);
-    if messages.is_empty() {
-        return Ok(Output::default());
+    .await?;
+    if items.is_empty() {
+        return Ok(Answer::default());
     }
-    let context = format!("New murmur messages, separate from the Human's prompt:\n{messages}");
-    Ok(add_context("UserPromptSubmit", &context))
+    let messages = frame::messages(&items, frame::HOOK_BUDGET);
+    let output = if messages.is_empty() {
+        Output::default()
+    } else {
+        let context = format!("New murmur messages, separate from the Human's prompt:\n{messages}");
+        add_context("UserPromptSubmit", &context)
+    };
+    Ok(Answer::with_messages(output, client))
 }
 
 /// Lets the daemon find the `murmur claude` that can restart this instance.

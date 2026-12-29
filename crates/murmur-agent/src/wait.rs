@@ -6,7 +6,13 @@ use murmur_client::{Client, ClientError};
 use murmur_proto::{Event, Item, Reply, Request};
 use tokio::time::{Instant, sleep, sleep_until};
 
-use crate::{Context, Output, context::within, frame, hook::Input, instances};
+use crate::{
+    Context, Output,
+    context::{Answer, within},
+    frame,
+    hook::Input,
+    instances,
+};
 
 /// How long one hook waits. It ends just before the timeout in hooks.json, so
 /// that Claude Code never stops it while it is taking a message. Messages that
@@ -22,7 +28,7 @@ const LONGEST_PAUSE: Duration = Duration::from_secs(30);
 const SHORT_WAIT: Duration = Duration::from_secs(10);
 const MAX_SHORT_WAITS: u32 = 20;
 
-pub(crate) async fn wait(input: &Input, context: &Context) -> Output {
+pub(crate) async fn wait(input: &Input, context: &Context) -> Answer {
     let started = Instant::now();
     let messages = tokio::select! {
         messages = next_messages(input, context) => messages,
@@ -30,17 +36,17 @@ pub(crate) async fn wait(input: &Input, context: &Context) -> Output {
         // Otherwise it would take messages that no one reads.
         () = instances::claude_ended(context) => None,
     };
-    let Some(items) = messages else {
-        return Output::default();
+    let Some((items, client)) = messages else {
+        return Answer::default();
     };
     let shown = frame::messages(&items, frame::HOOK_BUDGET);
     if shown.is_empty() {
-        return Output::default();
+        return Answer::with_messages(Output::default(), client);
     }
     // The first Stop hook runs at the same time and must not report last.
     sleep_until(started + STOP_REPORTED).await;
     start_turn(input, context, &items).await;
-    Output {
+    let output = Output {
         stderr: format!(
             "murmur woke you because a message arrived.\n{shown}\
              To answer, call murmur's send tool with the sender as `to` and the id as \
@@ -48,18 +54,19 @@ pub(crate) async fn wait(input: &Input, context: &Context) -> Output {
         ),
         code: WAKE,
         ..Output::default()
-    }
+    };
+    Answer::with_messages(output, client)
 }
 
 /// `None` means there is nothing more to wait for: a newer hook took over, or
 /// this instance is not enabled.
-async fn next_messages(input: &Input, context: &Context) -> Option<Vec<Item>> {
+async fn next_messages(input: &Input, context: &Context) -> Option<(Vec<Item>, Client)> {
     let request = Request::Wait {
         claude_session: input.session_id.clone(),
     };
     let again = input.turn(false, false, Some(String::new()));
-    match through_restarts(context, &request, &again).await? {
-        Reply::Items { items } if !items.is_empty() => Some(items),
+    match keep_asking(context, &request, &again).await.ok()? {
+        (Reply::Items { items }, client) if !items.is_empty() => Some((items, client)),
         _ => None,
     }
 }
@@ -82,13 +89,23 @@ pub(crate) async fn insist(
     request: &Request,
     again: &Request,
 ) -> Result<Reply, ClientError> {
+    let answered = keep_asking(context, request, again).await;
+    answered.map(|(reply, _)| reply)
+}
+
+/// As `insist`, with the connection on which to confirm messages.
+async fn keep_asking(
+    context: &Context,
+    request: &Request,
+    again: &Request,
+) -> Result<(Reply, Client), ClientError> {
     let mut was_connected = false;
     let mut short_waits = 0;
     let mut pause = FIRST_PAUSE;
     loop {
         let started = Instant::now();
         match attempt(context, request, again, &mut was_connected).await {
-            Ok(reply) => return Ok(reply),
+            Ok(answered) => return Ok(answered),
             Err(error @ ClientError::Refused(_)) => return Err(error),
             Err(error) if !was_connected => return Err(error),
             Err(ClientError::NotRunning) => {}
@@ -111,12 +128,12 @@ async fn attempt(
     request: &Request,
     again: &Request,
     was_connected: &mut bool,
-) -> Result<Reply, ClientError> {
+) -> Result<(Reply, Client), ClientError> {
     let mut client = Client::connect(&context.socket).await?;
     if std::mem::replace(was_connected, true) {
         client.request(again).await?;
     }
-    client.request(request).await
+    Ok((client.take(request).await?, client))
 }
 
 /// Being woken is not a prompt, so no other hook reports this turn.

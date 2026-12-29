@@ -1,5 +1,7 @@
 //! A small daemon that follows the engine's rules for agents.
-#![allow(dead_code)]
+#![allow(dead_code, unused_imports)]
+
+mod items;
 
 use std::{
     collections::HashMap,
@@ -10,12 +12,14 @@ use std::{
 
 use murmur_agent::Context;
 use murmur_client::{Lines, Listener, Stream};
-use murmur_core::{Address, MachineId, Policy, PolicySource, Resolved, Timestamp};
+use murmur_core::{Address, MachineId, Policy, PolicySource, Resolved};
 use murmur_proto::{
-    AgentInfo, AgentStatus, Attachment, Delivery, DialogReply, EntryId, Event, Failure, Item,
-    MachineInfo, Message, Reply, Request, Sender, Sent, Status, TeamInfo,
+    AgentInfo, AgentStatus, Delivery, DialogReply, Failure, Item, MachineInfo, Reply, Request,
+    Sent, Status, TeamInfo,
 };
 use tokio::{sync::Notify, task::JoinHandle};
+
+pub use items::{file, from_agent, id, item};
 
 pub const DESK: MachineId = MachineId([0xd0; 32]);
 pub const LAPTOP: MachineId = MachineId([0x1a; 32]);
@@ -129,20 +133,35 @@ impl Fake {
 
 async fn serve(stream: Stream, state: Arc<Mutex<State>>, changed: Arc<Notify>) {
     let mut lines = Lines::new(stream);
-    while let Ok(Some(request)) = lines.read::<Request>().await {
+    let mut handed = Vec::new();
+    loop {
+        let Ok(Some(request)) = lines.read::<Request>().await else {
+            // Nobody has these, so they stay ready.
+            let mut state = state.lock().unwrap();
+            handed.append(&mut state.ready);
+            state.ready = handed;
+            changed.notify_waiters();
+            return;
+        };
+        handed.clear();
         // The only one without a reply.
         if request == Request::Received {
             continue;
         }
+        let is_for_agent = matches!(request, Request::Receive { .. } | Request::Wait { .. });
         state.lock().unwrap().requests.push(request.clone());
         let reply = match request {
             Request::Wait { claude_session } => wait(&claude_session, &state, &changed).await,
             Request::OpenDialog { claude_session, .. } => dialog(&claude_session, &state).await,
             request => answer(&mut state.lock().unwrap(), request),
         };
-        if lines.write(&reply).await.is_err() {
-            return;
+        if let Reply::Items { items } = &reply
+            && is_for_agent
+        {
+            handed.clone_from(items);
         }
+        // If this fails, so does the next read.
+        let _ = lines.write(&reply).await;
     }
 }
 
@@ -351,46 +370,5 @@ pub fn agent(name: &str) -> AgentInfo {
         folder: "/work".into(),
         activity: "Earlier work".into(),
         since: 0,
-    }
-}
-
-pub fn id(author: MachineId, sequence: u64) -> EntryId {
-    EntryId { author, sequence }
-}
-
-pub fn item(sequence: u64, from: Sender, text: &str) -> Item {
-    Item {
-        id: id(LAPTOP, sequence),
-        machine: "laptop".parse().unwrap(),
-        timestamp: Timestamp {
-            millis: 1_798_061_999_000 + sequence,
-            counter: 0,
-        },
-        event: Event::Message(Message {
-            from,
-            to: "builder@desk".parse().unwrap(),
-            machine: DESK,
-            team: None,
-            text: text.into(),
-            attachments: vec![],
-            reply_to: None,
-            hops: 0,
-        }),
-        state: Some(Delivery::Delivered),
-        reason: None,
-        other_human: None,
-    }
-}
-
-pub fn from_agent(sequence: u64, text: &str) -> Item {
-    item(sequence, Sender::Agent("reviewer".parse().unwrap()), text)
-}
-
-pub fn file(name: &str) -> Attachment {
-    Attachment {
-        hash: [0xab; 32],
-        size: 1536,
-        name: name.into(),
-        media_type: "text/plain".into(),
     }
 }

@@ -22,7 +22,7 @@ use std::{
 };
 
 use clap::{Arg, ArgAction, ArgMatches, Command};
-use murmur_agent::{Context, InstalledClaude, Output};
+use murmur_agent::{Answer, Context, InstalledClaude};
 use murmur_cli::{Env, Extra, exit};
 use murmur_core::Diagnostic;
 use murmur_proto::Failure;
@@ -47,7 +47,7 @@ fn main() -> ExitCode {
     runtime.block_on(async {
         match for_claude(&arguments) {
             Some(ForClaude::Hook(event)) => {
-                ExitCode::from(finish(&murmur_agent::run_hook(event, &context()).await))
+                ExitCode::from(finish(murmur_agent::run_hook(event, &context()).await).await)
             }
             Some(ForClaude::Mcp) => ExitCode::from(ended(mcp().await)),
             None => command(&arguments).await,
@@ -187,13 +187,13 @@ fn extras() -> Vec<Extra> {
         ),
         Extra::new(hidden("hook").arg(words.clone()), |matches| async move {
             let event = arguments(&matches).join(" ");
-            finish(&murmur_agent::run_hook(&event, &context()).await)
+            finish(murmur_agent::run_hook(&event, &context()).await).await
         }),
         Extra::new(
             hidden("skill").arg(words.allow_hyphen_values(true)),
             |matches| async move {
                 let given = arguments(&matches);
-                finish(&typed::run(&given).await)
+                finish(typed::run(&given).await.into()).await
             },
         ),
     ]
@@ -237,10 +237,20 @@ fn context() -> Context {
 }
 
 /// Hooks tell Claude Code what to do through these exact bytes and codes.
-fn finish(output: &Output) -> u8 {
-    let _ = std::io::stdout().write_all(output.stdout.as_bytes());
-    let _ = std::io::stderr().write_all(output.stderr.as_bytes());
-    output.code
+async fn finish(answer: Answer) -> u8 {
+    let output = &answer.output;
+    let code = output.code;
+    let print = || {
+        let mut stdout = std::io::stdout();
+        stdout.write_all(output.stdout.as_bytes())?;
+        stdout.flush()?;
+        std::io::stderr().write_all(output.stderr.as_bytes())
+    };
+    // If Claude Code is gone, nobody read the messages in it.
+    if print().is_ok() {
+        answer.printed().await;
+    }
+    code
 }
 
 async fn mcp() -> Outcome {

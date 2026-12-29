@@ -142,6 +142,20 @@ async fn prompts_report_the_turn_and_bring_messages() {
     assert_eq!(fake.turns(), [turn]);
 }
 
+/// What a prompt shows of waiting messages. On a busy machine a hook gives up
+/// before it has read this much, and then the next one shows them.
+async fn prompted(fake: &Fake) -> Output {
+    let started = Instant::now();
+    loop {
+        let input = json!({"prompt": "x"});
+        let output = hook(HookEvent::UserPromptSubmit, &fake.context, input).await;
+        if output != Output::default() {
+            return output;
+        }
+        assert!(started.elapsed() < Duration::from_secs(60), "never shown");
+    }
+}
+
 #[tokio::test]
 async fn many_long_messages_stay_below_the_limit_of_claude_code() {
     let fake = Fake::start().await;
@@ -153,12 +167,7 @@ async fn many_long_messages_stay_below_the_limit_of_claude_code() {
         }
         fake.arrive(item);
     }
-    let output = hook(
-        HookEvent::UserPromptSubmit,
-        &fake.context,
-        json!({"prompt": "x"}),
-    )
-    .await;
+    let output = prompted(&fake).await;
     let context = context_of(&output);
     assert!(context.encode_utf16().count() < 10_000);
     assert!(context.contains("more messages arrived"));
@@ -166,12 +175,7 @@ async fn many_long_messages_stay_below_the_limit_of_claude_code() {
     assert!(opened >= 1);
     assert_eq!(opened, context.matches("\n</murmur-message>").count());
     fake.arrive(from_agent(99, &"word ".repeat(9_000)));
-    let output = hook(
-        HookEvent::UserPromptSubmit,
-        &fake.context,
-        json!({"prompt": "x"}),
-    )
-    .await;
+    let output = prompted(&fake).await;
     let context = context_of(&output);
     assert!(
         context.contains("before \"1798061999099.1\" and limit 1"),

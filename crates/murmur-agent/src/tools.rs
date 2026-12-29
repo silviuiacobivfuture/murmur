@@ -90,11 +90,12 @@ pub(crate) struct ActivityArguments {
     activity: String,
 }
 
+/// The answer, and the connection on which to confirm the messages in it.
 pub(crate) async fn call(
     context: &Context,
     name: &str,
     arguments: Map<String, Value>,
-) -> Result<String, AgentError> {
+) -> Result<(String, Option<Client>), AgentError> {
     let session = instances::current_session(context).ok_or(AgentError::NoInstance);
     let limit = match name {
         "send" | "save_file" => FILE_LIMIT,
@@ -106,7 +107,7 @@ pub(crate) async fn call(
             context,
             session: session?,
         };
-        match name {
+        let answer = match name {
             "status" => {
                 let NoArguments {} = parse(arguments)?;
                 caller.status().await
@@ -116,13 +117,15 @@ pub(crate) async fn call(
             "ask_human" | "ask_user" => caller.ask_human(parse(arguments)?).await,
             "inbox" => {
                 let NoArguments {} = parse(arguments)?;
-                caller.inbox().await
+                let answer = caller.inbox().await?;
+                return Ok((answer, Some(caller.client)));
             }
             "history" => caller.history(parse(arguments)?).await,
             "save_file" => caller.save_file(parse(arguments)?).await,
             "activity" => caller.activity(parse(arguments)?).await,
             _ => Err(AgentError::UnknownTool(name.into())),
-        }
+        };
+        Ok((answer?, None))
     })
     .await
 }
@@ -231,7 +234,9 @@ impl Caller<'_> {
         let request = Request::Receive {
             claude_session: self.session.clone(),
         };
-        let items = self.items(&request).await?;
+        let Reply::Items { items } = self.client.take(&request).await? else {
+            return Err(AgentError::UnexpectedReply);
+        };
         let messages = frame::messages(&items, frame::TOOL_BUDGET);
         Ok(if messages.is_empty() {
             "No new messages. They are shown to you when they arrive, so there is no need to \

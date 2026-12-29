@@ -40,6 +40,8 @@ async fn messages_nobody_read_are_handed_out_again() {
                 .await
                 .unwrap();
         }
+        // On a busy machine it can stand still in between for any time.
+        tokio::time::sleep(Duration::from_secs(1)).await;
     }
     let received = async {
         loop {

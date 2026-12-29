@@ -28,17 +28,28 @@ impl Client {
     }
 
     /// Sends a request and waits for its reply. A failure reported by the
-    /// daemon is returned as an error. Messages for an agent are confirmed, or
-    /// the daemon would hand them out again.
+    /// daemon is returned as an error. Messages for an agent are confirmed at
+    /// once. Whoever passes them on needs `take` instead.
     pub async fn request(&mut self, request: &Request) -> Result<Reply, ClientError> {
-        self.lines.write(&Asked::new(request)).await?;
-        let reply = self.next().await?;
+        let reply = self.take(request).await?;
         let is_for_agent = matches!(request, Request::Receive { .. } | Request::Wait { .. });
         if is_for_agent && matches!(&reply, Reply::Items { items } if !items.is_empty()) {
-            // They are here in any case. At worst they come once more.
-            let _ = self.lines.write(&Asked::new(Request::Received)).await;
+            self.received().await;
         }
         Ok(reply)
+    }
+
+    /// As `request`, but messages for an agent stay unconfirmed. Unless
+    /// `received` follows, the daemon hands them out again when this ends.
+    pub async fn take(&mut self, request: &Request) -> Result<Reply, ClientError> {
+        self.lines.write(&Asked::new(request)).await?;
+        self.next().await
+    }
+
+    /// Says that the messages from `take` are where they belong.
+    pub async fn received(&mut self) {
+        // If this fails, they come once more, which is better than never.
+        let _ = self.lines.write(&Asked::new(Request::Received)).await;
     }
 
     /// Waits for the next reply after `Request::Subscribe`. The daemon may be

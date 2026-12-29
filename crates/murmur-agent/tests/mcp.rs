@@ -21,7 +21,12 @@ struct Client {
 
 impl Client {
     fn start(context: &Context) -> Self {
-        let (near, far) = tokio::io::duplex(1 << 20);
+        Self::with_space(context, 1 << 20)
+    }
+
+    /// As `start`. No more than this much can be written before it is read.
+    fn with_space(context: &Context, bytes: usize) -> Self {
+        let (near, far) = tokio::io::duplex(bytes);
         let (far_in, far_out) = split(far);
         let (output, input) = split(near);
         Self {
@@ -60,10 +65,7 @@ impl Client {
     }
 
     async fn modern(&mut self, method: &str, mut params: Value) -> Value {
-        params["_meta"] = json!({
-            "io.modelcontextprotocol/protocolVersion": "2026-07-28",
-            "io.modelcontextprotocol/clientCapabilities": {},
-        });
+        params["_meta"] = meta();
         self.raw(method, params).await
     }
 
@@ -75,6 +77,13 @@ impl Client {
         let text = result["content"][0]["text"].as_str().unwrap().to_owned();
         (text, result["isError"] == true)
     }
+}
+
+fn meta() -> Value {
+    json!({
+        "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+        "io.modelcontextprotocol/clientCapabilities": {},
+    })
 }
 
 const TOOLS: [&str; 7] = [
@@ -319,6 +328,39 @@ async fn the_other_tools_do_what_they_say() {
         .call("activity", json!({"activity": "Testing"}))
         .await;
     assert_eq!(fake.state().agents["s1"].activity, "Testing");
+}
+
+/// Claude Code stopped reading before it had the whole answer.
+#[tokio::test]
+async fn messages_that_claude_did_not_get_from_a_tool_come_again() {
+    let fake = Fake::start().await;
+    fake.enable("s1", "builder");
+    fake.state().ready = vec![from_agent(1, "do not lose this")];
+    let mut client = Client::with_space(&fake.context, 300);
+    let call = json!({
+        "jsonrpc": "2.0", "id": 1, "method": "tools/call",
+        "params": {"name": "inbox", "arguments": {}, "_meta": meta()},
+    });
+    client.call("status", json!({})).await;
+    client.write(&call).await;
+    let is_asked = |state: &common::State| {
+        let mut requests = state.requests.iter();
+        requests.any(|request| matches!(request, Request::Receive { .. }))
+    };
+    let started = std::time::Instant::now();
+    while !is_asked(&fake.state()) {
+        assert!(started.elapsed().as_secs() < 30, "never asked");
+        tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+    }
+    // Long enough for the answer to be on its way.
+    tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+    drop(client);
+    let mut client = Client::start(&fake.context);
+    let mut text = String::new();
+    while !text.contains("| do not lose this") {
+        assert!(started.elapsed().as_secs() < 30, "lost: {text}");
+        text = client.call("inbox", json!({})).await.0;
+    }
 }
 
 #[tokio::test]

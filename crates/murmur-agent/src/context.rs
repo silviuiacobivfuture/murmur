@@ -73,6 +73,41 @@ impl Output {
     }
 }
 
+/// What a hook prints, and the messages in it, which count as handed over only
+/// once it is printed. Until then a hook can end in many ways, for example
+/// because the Human interrupts Claude, and they must come again.
+#[derive(Default)]
+#[must_use = "messages that are not confirmed are shown again"]
+pub struct Answer {
+    pub output: Output,
+    unconfirmed: Option<Client>,
+}
+
+impl Answer {
+    pub(crate) fn with_messages(output: Output, client: Client) -> Self {
+        Self {
+            output,
+            unconfirmed: Some(client),
+        }
+    }
+
+    /// Call it right after printing. The less time until the end, the better.
+    pub async fn printed(self) {
+        if let Some(mut client) = self.unconfirmed {
+            client.received().await;
+        }
+    }
+}
+
+impl From<Output> for Answer {
+    fn from(output: Output) -> Self {
+        Self {
+            output,
+            unconfirmed: None,
+        }
+    }
+}
+
 /// Runs a request to the daemon that must not hang.
 pub(crate) async fn within<T>(
     limit: Duration,

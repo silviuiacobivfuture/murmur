@@ -3,12 +3,10 @@
 use std::{
     collections::HashMap,
     sync::{Arc, Mutex},
-    time::Duration,
 };
 
 use murmur_client::ClientError;
 use murmur_proto::{Asked, EntryId, Failure, Item, Reply, Request};
-use tokio::time::timeout;
 
 use crate::{
     DaemonError,
@@ -16,9 +14,6 @@ use crate::{
     lines::Lines,
     presence, start,
 };
-
-/// A client that stays connected and silent for this long has its messages.
-const GRACE: Duration = Duration::from_millis(500);
 
 /// Messages written to a client that may not have read them yet. Until this is
 /// dropped, no other client gets them.
@@ -76,25 +71,18 @@ pub(crate) fn take(
 }
 
 /// Reads the next request. It also shows what became of `handed`: any request
-/// means that the client read its messages, usually `Received`. If it ends
-/// without one, they stay ready.
+/// means that the client has its messages, usually `Received`, which every
+/// version sends. If it ends without one, they stay ready. How long it is
+/// silent says nothing, since it can be slow, or stopped before it shows them.
 pub(crate) async fn next_request(
     lines: &mut Lines,
     handed: Option<Handed>,
 ) -> Result<Option<Asked>, ClientError> {
-    let read = lines.read();
-    tokio::pin!(read);
-    if let Some(handed) = handed {
-        match timeout(GRACE, &mut read).await {
-            Ok(Ok(Some(request))) => {
-                handed.confirm();
-                return Ok(Some(request));
-            }
-            Ok(ended) => return ended,
-            Err(_) => handed.confirm(),
-        }
+    let asked = lines.read().await?;
+    if let Some(handed) = handed.filter(|_| asked.is_some()) {
+        handed.confirm();
     }
-    read.await
+    Ok(asked)
 }
 
 /// Marks the newest wait of an agent, or of a hook with a dialog, until it ends.

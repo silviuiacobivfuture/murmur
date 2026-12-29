@@ -2,6 +2,10 @@
 //! Claude Code, and the real program does what its hooks do.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
+#[cfg(unix)]
+#[path = "closed/steps.rs"]
+mod steps;
+
 use std::{
     fs,
     io::{BufRead, BufReader, Write},

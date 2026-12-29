@@ -12,10 +12,15 @@ use rmcp::{
         Tool, ToolAnnotations,
     },
     service::{RequestContext, ServerInitializeError},
+    transport::async_rw::AsyncRwTransport,
 };
 use tokio::io::{AsyncRead, AsyncWrite};
 
-use crate::{AgentError, Context, tools};
+use crate::{
+    AgentError, Context,
+    shown::{Unwritten, Watched},
+    tools,
+};
 
 /// The tools only change with the binary, which means a new process.
 const TOOLS_TTL_MILLIS: u64 = 60 * 60 * 1000;
@@ -30,6 +35,7 @@ or with the murmur command.";
 
 struct Server {
     context: Context,
+    unwritten: Unwritten,
 }
 
 /// Serves MCP on stdin and stdout until stdin closes.
@@ -49,7 +55,12 @@ pub async fn serve_mcp_on(
     output: impl AsyncWrite + Send + Unpin + 'static,
 ) -> Result<(), AgentError> {
     let failed = |error: &dyn std::fmt::Display| AgentError::Mcp(error.to_string());
-    match (Server { context }).serve((input, output)).await {
+    let unwritten = Unwritten::default();
+    let transport = Watched {
+        transport: AsyncRwTransport::new(input, output),
+        unwritten: unwritten.clone(),
+    };
+    match (Server { context, unwritten }).serve(transport).await {
         Ok(running) => {
             running.waiting().await.map_err(|error| failed(&error))?;
             Ok(())
@@ -80,11 +91,16 @@ impl ServerHandler for Server {
     async fn call_tool(
         &self,
         request: CallToolRequestParams,
-        _: RequestContext<RoleServer>,
+        call: RequestContext<RoleServer>,
     ) -> Result<CallToolResponse, ErrorData> {
         let arguments = request.arguments.unwrap_or_default();
         let result = match tools::call(&self.context, &request.name, arguments).await {
-            Ok(text) => CallToolResult::success(vec![ContentBlock::text(text)]),
+            Ok((text, unconfirmed)) => {
+                if let Some(client) = unconfirmed {
+                    self.unwritten.expect(&call, client);
+                }
+                CallToolResult::success(vec![ContentBlock::text(text)])
+            }
             Err(error @ AgentError::UnknownTool(_)) => {
                 return Err(ErrorData::invalid_params(error.failure().to_string(), None));
             }
