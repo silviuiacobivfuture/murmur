@@ -2,7 +2,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::{Failure, Secret, Task};
+use crate::{EntryId, Failure, Secret, Task};
 
 /// The ID that Plane gives to everything. `murmur-plane` checks its form.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
@@ -69,6 +69,10 @@ pub struct SharedTasks {
     pub plane: PlaneInfo,
     /// At most `MAX_TASKS`.
     pub tasks: Vec<Task>,
+    /// The last entry of each machine that the asker had when it read them. Acts
+    /// that were carried out later are not in `tasks` yet. Empty: all are.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub seen: Vec<EntryId>,
 }
 
 /// Answers `CheckPlane`: what a key opens, before anything is kept.
