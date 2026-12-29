@@ -8,7 +8,7 @@ use std::{
 
 use murmur_core::MachineId;
 use murmur_engine::Engine;
-use murmur_proto::{AgentRef, EntryId, TaskEntry, TaskId, TeamInfo};
+use murmur_proto::{AgentRef, EntryId, TaskEntry, TaskId};
 
 use super::super::port::Given;
 use crate::hub::lock;
@@ -20,9 +20,8 @@ pub(in crate::plane) struct Log {
     pub(in crate::plane) given: Vec<Given>,
     pub(in crate::plane) acts: Vec<(EntryId, TaskEntry)>,
     pub(in crate::plane) workers: Option<BTreeMap<TaskId, AgentRef>>,
-    /// The engines have their own log, and only the settings of teams are made up.
+    /// Nothing is made up: the engines have their own log.
     pub(in crate::plane) is_real: bool,
-    pub(in crate::plane) teams: Vec<TeamInfo>,
     pub(in crate::plane) todo: Vec<(MachineId, Todo)>,
     /// What was reported, in order.
     pub(in crate::plane) carried: Vec<(EntryId, Option<TaskId>, Option<String>)>,
@@ -54,24 +53,16 @@ fn made_up<T>(engine: &Engine, read: impl FnOnce(&mut Log) -> T) -> Option<T> {
 /// something, which others have to hear of.
 pub(in crate::plane) fn prepare(engine: &mut Engine) -> bool {
     let own = engine.id();
-    let found = of(engine, |log| {
+    let todo = of(engine, |log| {
         let mine = log.todo.iter().position(|(id, _)| *id == own);
-        (
-            log.teams.clone(),
-            mine.map(|index| log.todo.remove(index).1),
-        )
+        mine.map(|index| log.todo.remove(index).1)
     });
-    let Some((teams, todo)) = found else {
-        return false;
-    };
-    if !teams.is_empty() {
-        engine.pretend_teams(teams);
-    }
+    let todo = todo.flatten();
     todo.map(|todo| todo(engine)).is_some()
 }
 
 pub(in crate::plane) fn given(engine: &Engine) -> Option<Vec<Given>> {
-    of(engine, |log| log.given.clone())
+    made_up(engine, |log| log.given.clone())
 }
 
 pub(in crate::plane) fn unsent(engine: &Engine) -> Option<Vec<(EntryId, TaskEntry)>> {

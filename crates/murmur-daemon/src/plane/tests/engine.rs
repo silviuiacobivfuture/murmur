@@ -4,9 +4,7 @@
 use std::sync::{Arc, Mutex};
 
 use murmur_engine::Engine;
-use murmur_proto::{
-    MemberInfo, ProjectInfo, Request, Status, Task, TeamInfo, TeamRole, TeamSettings,
-};
+use murmur_proto::{Change, MemberRoles, NamedChange, Request, Status, Task, TeamPatch, TeamRole};
 use tokio::{sync::oneshot, time::timeout};
 
 use super::{
@@ -17,34 +15,57 @@ use super::{
 };
 use crate::hub::lock;
 
-fn team() -> TeamInfo {
-    let member = |agent: &str, roles: &[TeamRole]| MemberInfo {
-        agent: agent.parse().unwrap(),
-        roles: roles.to_vec(),
-        approval: None,
-        counts: true,
-    };
-    let members = vec![
-        member("api@alpha", &[TeamRole::Reviewer]),
-        member("web@beta", &[TeamRole::Worker]),
-    ];
+/// What the Human does in the settings of a team, with their yes.
+fn yes(engine: &mut Engine, change: NamedChange) {
+    let now = crate::hub::now();
+    let change = engine.meant(change).unwrap();
+    let id = engine.ask_change(Author::Human, change, "", now).unwrap();
+    let shown = engine.change_asked(id).unwrap();
+    let seen = engine.outcome(&shown).unwrap().seen;
+    engine.answer_change(id, true, &seen, now).unwrap();
+}
+
+fn project(on: bool) -> NamedChange {
     let given = given();
-    TeamInfo {
-        name: given.team,
-        members: members.iter().map(|one| one.agent.clone()).collect(),
-        settings: Some(TeamSettings {
-            members,
-            tasks: true,
-            projects: vec![ProjectInfo {
-                id: plane_id(given.id),
-                key: given.key,
-                name: given.name,
-                review: given.review,
-                open: 0,
-            }],
-            ..TeamSettings::default()
-        }),
+    Change::Project {
+        team: given.team,
+        project: plane_id(given.id),
+        key: given.key,
+        on,
+        review: Some(plane_id(id(24))),
     }
+}
+
+/// `api` reviews in the team, and `web` works.
+fn make_team(engine: &mut Engine) {
+    let now = crate::hub::now();
+    let team = given().team;
+    let mut roles = Vec::new();
+    for (name, machine, role) in [
+        ("api", "alpha", TeamRole::Reviewer),
+        ("web", "beta", TeamRole::Worker),
+    ] {
+        let address = format!("{name}@{machine}").parse().unwrap();
+        engine.set_team(team.clone(), address, true, now).unwrap();
+        let machines = engine.machines().into_iter();
+        let mut found = machines.filter(|(_, name)| name.as_str() == machine);
+        roles.push(MemberRoles {
+            agent: AgentRef {
+                machine: found.next().unwrap().0,
+                agent: name.parse().unwrap(),
+            },
+            roles: vec![role],
+        });
+    }
+    let patch = TeamPatch {
+        roles,
+        ..TeamPatch::default()
+    };
+    engine
+        .set_team_fields(Author::Human, team.clone(), patch, now)
+        .unwrap();
+    yes(engine, project(true));
+    yes(engine, Change::Tasks { team, on: true });
 }
 
 /// Does something with the engine of a machine.
@@ -117,11 +138,8 @@ async fn a_task_goes_from_the_log_to_plane_and_back() {
         agents.sum::<usize>() == 2 && leads(s)
     })
     .await;
-    {
-        let mut log = lock(&log);
-        log.is_real = true;
-        log.teams = vec![team()];
-    }
+    lock(&log).is_real = true;
+    on(&log, &a, make_team).await;
     ask(&a, connect(&fake)).await.unwrap();
     b.until("alpha asks", asks("alpha")).await;
 
@@ -193,6 +211,19 @@ async fn a_task_goes_from_the_log_to_plane_and_back() {
     assert!(is_refused);
     assert_eq!(fake.world.lock().unwrap().items.len(), 1);
     assert_eq!(fake.world.lock().unwrap().comments.len(), 1);
+
+    // The Human takes the project from the team, so nobody asks for it any more.
+    on(&log, &a, |engine| yes(engine, project(false))).await;
+    let is_quiet = async {
+        loop {
+            fake.seen();
+            tokio::time::sleep(Duration::from_millis(600)).await;
+            if fake.seen().is_empty() {
+                return;
+            }
+        }
+    };
+    timeout(PATIENCE, is_quiet).await.expect("it still asks");
 
     // Without Plane there are no tasks from there.
     ask(&a, murmur_proto::PlaneAsk::Disconnect).await.unwrap();
