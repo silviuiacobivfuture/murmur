@@ -13,21 +13,23 @@ mod acts;
 mod checks;
 mod people;
 mod review;
+mod seats;
 mod state;
 mod telling;
 mod view;
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use murmur_proto::{EntryId, SharedTasks, TaskAct, TaskEntry, TaskId, TeamInfo};
+use murmur_core::VersionVector;
+use murmur_proto::{EntryId, PlaneInfo, SharedTasks, TaskAct, TaskEntry, TaskId, TeamInfo};
 
+use self::{people::People, state::Fate, view::KEEP_MILLIS};
 pub use self::{
-    checks::Seats,
     review::{AgentSeen, BACK_MILLIS, Due, Look, SILENT_MILLIS, Seen, due, may_review},
+    seats::Seats,
     state::task_text,
     telling::Telling,
 };
-use self::{people::People, state::Fate, view::KEEP_MILLIS};
 use crate::{Engine, members::Moment};
 
 /// What the machine that asks Plane said about an act: the task it made, and why
@@ -41,6 +43,8 @@ pub(crate) struct Board {
     pub(crate) people: People,
     /// The last list from Plane. It is not in the log.
     plane: Option<SharedTasks>,
+    /// A newer one, for which entries are still on their way.
+    coming: Option<SharedTasks>,
     /// In place of the real settings, in tests.
     teams: Option<Vec<TeamInfo>>,
 }
@@ -196,6 +200,18 @@ impl Board {
         kept
     }
 
+    /// A list can overtake the entries that it was made from. A task would then
+    /// show up twice, or go back for a moment. So it waits for them.
+    pub(crate) fn turn_over(&mut self, versions: &VersionVector) {
+        let has_all = |list: &mut SharedTasks| {
+            let mut seen = list.seen.iter();
+            seen.all(|seen| versions.seen(seen.author) >= seen.sequence)
+        };
+        if let Some(list) = self.coming.take_if(has_all) {
+            self.plane = Some(list);
+        }
+    }
+
     pub(crate) fn forget(&mut self, id: EntryId) {
         self.acts.remove(&id);
         self.carried.retain(|_, said| {
@@ -215,10 +231,25 @@ impl Engine {
     /// The list of the machine that asks Plane, on that one and on the others.
     /// `None` once the room is not connected any more.
     pub fn set_plane(&mut self, plane: Option<SharedTasks>) {
-        self.board.plane = plane;
+        if plane.is_none() {
+            self.board.plane = None;
+        }
+        self.board.coming = plane;
+        self.board.turn_over(&self.versions);
     }
 
-    /// Settings of teams for tests of what follows from them.
+    /// What the last list said about the connection. `None` without one.
+    pub fn plane(&self) -> Option<&PlaneInfo> {
+        let list = self.board.coming.as_ref().or(self.board.plane.as_ref());
+        list.map(|list| &list.plane)
+    }
+
+    /// Whether any team works with tasks.
+    pub fn has_tasks(&self) -> bool {
+        !self.task_teams().is_empty()
+    }
+
+    /// Settings of teams for tests that have no room with agents.
     #[cfg(any(test, feature = "stand-in-teams"))]
     pub fn pretend_teams(&mut self, teams: Vec<TeamInfo>) {
         self.board.teams = Some(teams);

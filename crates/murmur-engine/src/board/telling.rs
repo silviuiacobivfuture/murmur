@@ -110,14 +110,25 @@ impl Engine {
         }
     }
 
+    fn outdated(&self) -> Vec<EntryId> {
+        let own = self.id();
+        let open = self.messages.open().filter(|(_, message, state)| {
+            message.machine == own
+                && *state != Delivery::Queued
+                && self.place(message) == Place::Over
+        });
+        open.map(|(id, ..)| id).collect()
+    }
+
+    /// Whether `close_outdated` has something to do.
+    pub fn has_outdated(&self) -> bool {
+        !self.outdated().is_empty()
+    }
+
     /// Closes messages for agents here that bring a task which went on without
     /// them. Returns how many.
     pub fn close_outdated(&mut self, now: u64) -> Result<usize, EngineError> {
-        let own = self.id();
-        let open = self.messages.open().filter(|(_, message, state)| {
-            message.machine == own && *state != Delivery::Queued && !self.is_still_true(message)
-        });
-        let over: Vec<_> = open.map(|(id, ..)| id).collect();
+        let over = self.outdated();
         let count = over.len();
         if count > 0 {
             self.transact(now, |engine| {
@@ -126,10 +137,6 @@ impl Engine {
             })?;
         }
         Ok(count)
-    }
-
-    fn is_still_true(&self, message: &Message) -> bool {
-        self.place(message) != Place::Over
     }
 
     /// A worker here was given these messages. What they bring is in work now.

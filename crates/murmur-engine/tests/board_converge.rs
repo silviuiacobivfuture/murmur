@@ -137,11 +137,9 @@ fn any_order_of_entries_leads_to_the_same_tasks() {
                     c.receive(vec![entry], 10_000).unwrap();
                 }
             }
-            c.pretend_teams(vec![team()]);
             assert_eq!(c.tasks(), agreed, "seed {seed}");
         }
-        let mut again = a.restart();
-        again.engine.pretend_teams(vec![team()]);
+        let again = a.restart();
         assert_eq!(again.engine.tasks(), agreed, "seed {seed}");
     }
     assert!(states.len() >= 4, "{states:?}");
@@ -172,7 +170,6 @@ fn old_acts_go_together_and_those_of_open_tasks_stay() {
         // One that joins and hears only from the cleaned machine sees the same.
         let mut c = Memory::new().engine(3);
         sync_at(b, &mut c, 60 * DAY);
-        c.pretend_teams(vec![team()]);
         assert_eq!(c.tasks(), needed, "seed {seed}");
         // What the other machine still has does not bring anything back.
         sync_at(a, b, 60 * DAY);

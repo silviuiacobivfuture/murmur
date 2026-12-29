@@ -28,7 +28,7 @@ use crate::{
     hold::Hold,
     link::Link,
     profile::{DATABASE, Enrolment, FILES, Profile},
-    upkeep,
+    tasks, upkeep,
     web::Web,
 };
 
@@ -59,6 +59,8 @@ pub(crate) struct Hub {
     /// Where local clients connect.
     pub(crate) socket: PathBuf,
     pub(crate) web: Web,
+    /// About tasks of teams.
+    pub(crate) board: tasks::State,
     active: Mutex<Option<Active>>,
     blobs: Mutex<Option<Arc<Blobs>>>,
     pub(crate) links: Mutex<BTreeMap<MachineId, Link>>,
@@ -116,6 +118,7 @@ impl Hub {
             key,
             network,
             fleet,
+            board: tasks::State::default(),
             active: Mutex::default(),
             blobs: Mutex::default(),
             links: Mutex::default(),

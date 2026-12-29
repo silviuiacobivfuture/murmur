@@ -7,7 +7,7 @@ use common::{shop::*, *};
 use murmur_engine::Telling;
 use murmur_proto::{
     Author, Delivery, Event, Finisher, Mark, Packed, Refused, Sender, TaskAct, TaskId, TaskPart,
-    TaskState,
+    TaskState, TeamRole,
 };
 
 const HUMAN: Author = Author::Human;
@@ -72,25 +72,18 @@ fn only_agents_of_a_team_with_that_project_and_that_role_get_tasks() {
     let (mut a, _b) = shop();
     let a = &mut a.engine;
     let task = TaskId::New(act(a, by("one"), new("Customers can pay by card")));
-    let mut other = team();
-    other.members.remove(1);
-    a.pretend_teams(vec![other]);
+    change(a, member(agent(2, "two"), false));
     let refusal = refused(a, by("one"), give(&task, agent(2, "two")));
     assert!(matches!(&refusal, Refused::TaskWrongAgent { why, .. } if why.contains("no team")));
-    let mut other = team();
-    other.settings.as_mut().unwrap().members[1].roles.clear();
-    a.pretend_teams(vec![other]);
+    change(a, member(agent(2, "two"), true));
+    change(a, roles(agent(2, "two"), &[TeamRole::Reviewer]));
     // Not even the Human, who can change the role first.
     let refusal = refused(a, HUMAN, give(&task, agent(2, "two")));
     assert!(matches!(&refusal, Refused::TaskWrongAgent { why, .. } if why.contains("worker")));
-    let mut off = team();
-    off.settings.as_mut().unwrap().tasks = false;
-    a.pretend_teams(vec![off]);
+    change(a, tasks(false));
     assert_eq!(refused(a, HUMAN, new("Another thing")), Refused::TasksOff);
-    assert_eq!(
-        refused(a, HUMAN, give(&task, agent(2, "two"))),
-        Refused::TasksOff
-    );
+    let refusal = refused(a, HUMAN, give(&task, agent(2, "two")));
+    assert_eq!(refusal, Refused::TasksOff);
 }
 
 #[test]
@@ -112,6 +105,8 @@ fn nobody_finishes_their_own_work_even_under_another_name() {
     b.enable_agent("sb", name, None, "/b".as_ref(), 1_000)
         .unwrap();
     sync(a, b);
+    change(a, member(agent(2, "eye"), true));
+    change(a, roles(agent(2, "eye"), &[TeamRole::Reviewer]));
     act(a, by("one"), review("eye"));
     sync(a, b);
     let accept = TaskAct::Accept { task: task.clone() };
@@ -139,11 +134,9 @@ fn the_fourth_round_and_a_setting_of_the_team_need_the_human() {
         who: &[TaskPart::Human],
     };
     act(b, by("two"), finish(&task));
-    let mut humans = team();
-    humans.settings.as_mut().unwrap().finisher = Finisher::Human;
-    b.pretend_teams(vec![humans]);
+    change(b, finisher(Finisher::Human));
     assert_eq!(refused(b, by("eye"), accept.clone()), only_human);
-    b.pretend_teams(vec![team()]);
+    change(b, finisher(Finisher::Reviewer));
     for _ in 0..3 {
         act(b, by("eye"), give_back(&task));
         act(b, by("two"), finish(&task));
@@ -170,11 +163,9 @@ fn a_task_of_somebody_else_waits_for_the_human_and_their_own_does_not() {
     let state = TaskState::ToDo;
     assert_eq!(refusal, Refused::TaskNotAllowed { state, who });
     // A team can leave that to its lead.
-    let mut trusting = team();
-    trusting.settings.as_mut().unwrap().lead_begins = true;
-    a.pretend_teams(vec![trusting]);
+    change(a, lead_begins(true));
     assert!(a.tasks().iter().all(|task| task.info.marks.is_empty()));
-    a.pretend_teams(vec![team()]);
+    change(a, lead_begins(false));
     act(a, HUMAN, TaskAct::Allow { task: in_plane(2) });
     act(a, by("one"), give(&in_plane(2), agent(2, "two")));
 }
@@ -221,6 +212,21 @@ fn what_is_done_in_plane_counts_and_what_was_not_there_yet_stays() {
     // And deletes it.
     a.set_plane(Some(listed(vec![], seen(a), 1_300)));
     assert!(a.tasks().is_empty());
+}
+
+#[test]
+fn a_list_that_is_ahead_of_its_entries_waits_for_them() {
+    let (mut a, mut b) = shop();
+    let (a, b) = (&mut a.engine, &mut b.engine);
+    let task = act(a, by("one"), new("Customers can pay by card"));
+    sync(a, b);
+    carry(a, task, Some(in_plane(7)), 1_100);
+    b.set_plane(Some(listed(vec![], vec![], 1_000)));
+    let list = listed(vec![item(7, TaskState::ToDo, "murmur")], seen(a), 1_200);
+    b.set_plane(Some(list));
+    assert!(only(b).info.key != "SHOP-7");
+    sync(a, b);
+    assert_eq!(only(b).info.key, "SHOP-7");
 }
 
 #[test]
@@ -334,14 +340,9 @@ fn an_agent_with_a_new_name_keeps_its_task() {
     let (mut a, mut b) = shop();
     let (a, b) = (&mut a.engine, &mut b.engine);
     let task = begun(a, b);
-    let renamed = Event::AgentRenamed {
-        from: "two".parse().unwrap(),
-        to: "web".parse().unwrap(),
-        chosen: true,
-    };
-    let sequence = b.versions().seen(b.id()) + 1;
-    a.receive(vec![forge(2, sequence, 5_000, &renamed)], 5_000)
+    b.rename_agent(&"two@beta".parse().unwrap(), "web".parse().ok(), 1_000)
         .unwrap();
+    sync(a, b);
     assert_eq!(only(a).info.worker.unwrap().to_string(), "web@beta");
     assert_eq!(a.task_id(&only(a).info.key), Some(task));
 }

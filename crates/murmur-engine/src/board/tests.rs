@@ -296,7 +296,10 @@ fn seen(look: Look, since: u64) -> Seen {
         reviewers: vec!["api@laptop".parse().unwrap(), "eye@laptop".parse().unwrap()],
         finisher: Finisher::Reviewer,
         is_sure: true,
+        refused: false,
         missing: 120_000,
+        back: BACK_MILLIS,
+        silent: SILENT_MILLIS,
     }
 }
 

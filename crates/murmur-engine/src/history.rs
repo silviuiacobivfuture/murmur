@@ -310,6 +310,10 @@ impl History {
             && about.into_iter().all(|(_, weight)| weight.is_old(now))
     }
 
+    pub(crate) fn replies(&self, to: EntryId) -> impl Iterator<Item = EntryId> + '_ {
+        self.replies.get(&to).into_iter().flatten().copied()
+    }
+
     /// Whether an entry that was added as useless may go by its age.
     pub(crate) fn is_old(&self, id: EntryId, now: u64) -> bool {
         let own = self.about.get(&id).into_iter().flatten();

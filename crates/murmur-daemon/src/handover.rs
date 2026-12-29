@@ -8,13 +8,13 @@ use std::{
 
 use murmur_client::ClientError;
 use murmur_proto::{Asked, EntryId, Failure, Item, Reply, Request};
-use tokio::time::timeout;
+use tokio::time::{sleep, timeout};
 
 use crate::{
     DaemonError,
     hub::{Hub, lock, now},
     lines::Lines,
-    presence, start,
+    presence, start, tasks,
 };
 
 /// A client that stays connected and silent for this long has its messages.
@@ -26,14 +26,18 @@ pub(crate) struct Handed {
     hub: Arc<Hub>,
     claude_session: String,
     ids: Vec<EntryId>,
+    /// About tasks, which is in no entry.
+    news: Option<Box<tasks::News>>,
 }
 
 impl Handed {
-    fn confirm(self) {
+    fn confirm(mut self) {
         let delivered = |engine: &mut murmur_engine::Engine| {
             engine.delivered(&self.claude_session, &self.ids, now())
         };
-        if let Err(error) = self.hub.update(delivered) {
+        let news = self.news.take();
+        let told = news.map_or(Ok(()), |news| news.confirm(&self.hub));
+        if let Err(error) = self.hub.update(delivered).and(told) {
             self.hub.problem(&error);
         }
     }
@@ -61,16 +65,20 @@ pub(crate) fn take(
 ) -> Result<(Vec<Item>, Handed), DaemonError> {
     // Under the engine's lock, or a message confirmed in between would be
     // handed over twice.
-    let items = hub.with(|active| {
+    let (items, news) = hub.with(|active| {
         let mut items = active.engine.ready(claude_session, waking)?;
+        let mut news = tasks::news(hub, active, claude_session, waking);
+        items.extend(news.as_ref().map(|news| news.item.clone()));
         let mut handing = lock(&hub.handing);
         items.retain(|item| handing.insert(item.id));
-        Ok::<_, DaemonError>(items)
+        news = news.filter(|news| items.iter().any(|item| item.id == news.item.id));
+        Ok::<_, DaemonError>((items, news))
     })?;
     let handed = Handed {
         hub: hub.clone(),
         claude_session: claude_session.to_owned(),
         ids: items.iter().map(|item| item.id).collect(),
+        news: news.map(Box::new),
     };
     Ok((items, handed))
 }
@@ -162,6 +170,8 @@ pub(crate) async fn wait(
         }
         tokio::select! {
             _ = changes.changed() => {}
+            // News about tasks can wait for their time, see `tasks::has_news`.
+            () = sleep(hub.board.look()) => {}
             // The waiting hook ended, usually with its Claude instance.
             _ = lines.read::<Request>() => {
                 // Claude Code puts one without a terminal to sleep, which is not

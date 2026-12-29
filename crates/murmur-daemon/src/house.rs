@@ -26,7 +26,7 @@ use crate::{
     inbox, main_role, nets, phones, presence,
     profile::Profile,
     serve::Config,
-    start, takeover, upkeep, web,
+    start, takeover, tasks, upkeep, web,
 };
 
 /// Where all rooms but the first are kept, one folder for each. The
@@ -113,6 +113,7 @@ impl House {
         house.spawn(presence::run(house.clone()));
         house.spawn(dialogs::run(house.clone()));
         house.spawn(phones::run(house.clone()));
+        house.spawn(tasks::run(house.clone()));
         Ok(house)
     }
 

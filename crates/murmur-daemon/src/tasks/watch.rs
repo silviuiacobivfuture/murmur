@@ -1,0 +1,185 @@
+//! Looks at open tasks whenever something changed, and every now and then: marks
+//! those that do not go on, and does what follows from the rules.
+
+use std::{collections::BTreeMap, sync::Arc};
+
+use murmur_core::{Address, Label};
+use murmur_engine::{AgentSeen, Due, Engine, EngineError, Look, Seats, Seen, Telling, due};
+use murmur_proto::{Author, Sender, Task, TaskAct, TaskPart, TaskState};
+use tokio::time::sleep;
+
+use super::{around::Around, give};
+use crate::{
+    DaemonError,
+    house::House,
+    hub::{Hub, now},
+};
+
+pub(crate) async fn run(house: Arc<House>) {
+    let mut changes = house.first().hub.fleet.changes.subscribe();
+    loop {
+        changes.borrow_and_update();
+        for room in house.rooms() {
+            let _ = room.hub.board.timing.set(house.timing);
+            if room.hub.is_in_room()
+                && !room.hub.is_removed()
+                && let Err(error) = look(&room.hub)
+            {
+                room.hub.problem(&error);
+            }
+        }
+        tokio::select! {
+            changed = changes.changed() => if changed.is_err() { return },
+            () = sleep(house.timing.look) => {}
+        }
+    }
+}
+
+/// What murmur does by itself.
+struct Step {
+    act: TaskAct,
+    by: Author,
+    tell: Vec<Telling>,
+}
+
+fn look(hub: &Hub) -> Result<(), DaemonError> {
+    let has_tasks = hub.with(|active| {
+        let engine = &active.engine;
+        Ok::<_, DaemonError>(engine.has_tasks() || !engine.tasks().is_empty())
+    })?;
+    if !has_tasks {
+        return Ok(());
+    }
+    let around = Around::look(hub)?;
+    let (marks, steps, is_outdated) = hub.with(|active| {
+        let engine = &active.engine;
+        let (mut marks, mut steps) = (BTreeMap::new(), Vec::new());
+        let acts = around.acts(engine);
+        for (task, seats) in engine.open_tasks() {
+            let seen = seen(hub, engine, &around, &task, seats);
+            for due in due(&task, now(), &seen) {
+                match due {
+                    Due::Mark(mark) => {
+                        let id = task.id.clone();
+                        marks.extend(id.map(|id| (id, vec![mark])));
+                    }
+                    due if acts => steps.extend(step(engine, &task, due)),
+                    _ => {}
+                }
+            }
+            if acts && is_back(&task, &seen) {
+                steps.extend(give_again(engine, &task));
+            }
+        }
+        Ok::<_, DaemonError>((marks, steps, engine.has_outdated()))
+    })?;
+    let mut changed = false;
+    {
+        let mut known = crate::hub::lock(&hub.board.marks);
+        if *known != marks {
+            *known = marks;
+            changed = true;
+        }
+    }
+    if is_outdated {
+        hub.update(|engine| engine.close_outdated(now()))?;
+    }
+    for Step { act, by, tell } in steps {
+        match hub.update(|engine| engine.act_alone(by, act, tell, now())) {
+            // It went on in the meantime, or somebody left.
+            Ok(_)
+            | Err(DaemonError::Engine(EngineError::Refused(_) | EngineError::UnknownAgent(_))) => {}
+            Err(error) => return Err(error),
+        }
+    }
+    if changed {
+        hub.changed();
+    }
+    super::tell::note(hub)
+}
+
+fn seen(hub: &Hub, engine: &Engine, around: &Around, task: &Task, seats: Seats) -> Seen {
+    let timing = hub.board.timing();
+    let agent = |agent: &Option<Address>, fits| -> Option<AgentSeen> {
+        agent.as_ref().and_then(|agent| around.agent(agent, fits))
+    };
+    let lead = engine.lead();
+    let mut reviewers: Vec<_> = seats.reviewers.into_iter().chain(lead.clone()).collect();
+    // Those that are free first, and the lead only if there is nobody else.
+    let rank = |one: &Address| match around.agent(one, true).map(|seen| seen.look) {
+        None | Some(Look::Away) => None,
+        Some(Look::Idle) => Some((Some(one) == lead.as_ref(), 0)),
+        Some(_) => Some((Some(one) == lead.as_ref(), 1)),
+    };
+    reviewers.retain(|one| rank(one).is_some());
+    reviewers.sort_by_key(rank);
+    Seen {
+        worker: agent(&task.info.worker, seats.worker),
+        reviewer: agent(&task.info.reviewer, seats.reviewer),
+        reviewers,
+        finisher: seats.finisher,
+        is_sure: around.is_sure,
+        refused: seats.refused,
+        missing: timing.missing.as_millis() as u64,
+        back: timing.give_back.as_millis() as u64,
+        silent: timing.silent.as_millis() as u64,
+    }
+}
+
+/// The lead, if it is an agent here. Only then can murmur write for it.
+fn own_lead(engine: &Engine) -> Option<Label> {
+    let lead = engine.lead()?;
+    let is_own = engine.last_name(engine.id()).as_ref() == Some(&lead.machine);
+    is_own.then_some(lead.agent)
+}
+
+fn step(engine: &Engine, task: &Task, due: Due) -> Option<Step> {
+    let id = task.id.clone()?;
+    let lead = own_lead(engine);
+    // Any machine of the Human can take a task back.
+    let by = || lead.clone().map_or(Author::Somebody, Author::Agent);
+    Some(match due {
+        Due::Back(why) | Due::Free(why) => Step {
+            act: TaskAct::Stop { task: id, why },
+            by: by(),
+            tell: Vec::new(),
+        },
+        Due::Review(reviewer) => {
+            let lead = lead.clone()?;
+            let act = TaskAct::Review {
+                task: id,
+                by: give::agent_ref(engine, &reviewer).ok()?,
+            };
+            Step {
+                tell: give::telling(engine, &Sender::Agent(lead.clone()), &act, task),
+                act,
+                by: Author::Agent(lead),
+            }
+        }
+        Due::Mark(_) => return None,
+    })
+}
+
+/// Whether murmur took a task from an agent only because that was away, and it
+/// is there again.
+fn is_back(task: &Task, seen: &Seen) -> bool {
+    let was_away = task.steps.last().is_some_and(|step| {
+        step.part == TaskPart::Murmur && step.state == TaskState::ToDo && !step.note.is_empty()
+    });
+    let is_there = |worker: &AgentSeen| worker.fits && worker.look != Look::Away;
+    task.info.state == TaskState::ToDo && was_away && seen.worker.as_ref().is_some_and(is_there)
+}
+
+fn give_again(engine: &Engine, task: &Task) -> Option<Step> {
+    let lead = own_lead(engine)?;
+    let act = TaskAct::Give {
+        task: task.id.clone()?,
+        to: give::agent_ref(engine, task.info.worker.as_ref()?).ok()?,
+        note: "You had this before you were away. Look how far it is, and go on.".into(),
+    };
+    Some(Step {
+        tell: give::telling(engine, &Sender::Agent(lead.clone()), &act, task),
+        act,
+        by: Author::Agent(lead),
+    })
+}

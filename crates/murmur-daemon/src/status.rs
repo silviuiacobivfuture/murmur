@@ -10,7 +10,7 @@ use crate::{
     hub::{Active, Hub, is_removed, lock},
     invite, main_role, nets, phones,
     shared::{self, MAX_AHEAD, POPUPS},
-    start, takeover, upkeep, web,
+    start, takeover, tasks, upkeep, web,
 };
 
 pub(crate) fn status(house: &House, hub: &Hub) -> Result<Status, DaemonError> {
@@ -120,6 +120,7 @@ pub(crate) fn status(house: &House, hub: &Hub) -> Result<Status, DaemonError> {
         status.invitations = invite::list(active);
         status.lead = engine.lead();
         status.removed_talks = engine.removed_conversations();
+        status.tasks = tasks::open(hub, active);
         status.problems = problems(hub, active).iter().map(Failure::from).collect();
         Ok::<_, DaemonError>(status)
     })

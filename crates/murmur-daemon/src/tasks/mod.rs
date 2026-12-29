@@ -1,0 +1,107 @@
+//! Tasks go from the lead to a worker, a reviewer and back by themselves.
+//!
+//! - `give`: what somebody does to a task, and the messages that go with it.
+//! - `watch`: what time and absence mean for tasks. It notes marks and takes tasks
+//!   back.
+//! - `around`: who is there, for that.
+//! - `tell`: what happened to tasks, for the agents here.
+//!
+//! The engine decides what counts, so nothing here has to be right for the state
+//! of a task to be the same everywhere.
+
+mod around;
+mod give;
+mod tell;
+mod watch;
+
+use std::{
+    collections::{BTreeMap, HashMap},
+    sync::{Mutex, OnceLock},
+    time::{Duration, Instant},
+};
+
+use murmur_core::MachineId;
+use murmur_proto::{Mark, Task, TaskId, TaskInfo, TaskState, TaskWish, Waiting};
+
+pub(crate) use self::{
+    give::act,
+    tell::{News, has_news, news},
+    watch::run,
+};
+use crate::{
+    Timing,
+    hub::{Active, Hub, lock},
+};
+
+/// Part of each room. Everything in here is found out again after a start.
+#[derive(Default)]
+pub(crate) struct State {
+    timing: OnceLock<Timing>,
+    /// What only time and absence show, since that is no entry in the log.
+    marks: Mutex<BTreeMap<TaskId, Vec<Mark>>>,
+    /// Since when other machines cannot be reached, in Unix milliseconds.
+    gone: Mutex<BTreeMap<MachineId, u64>>,
+    /// Since when this machine is on its network.
+    on_net: Mutex<Option<Instant>>,
+    /// When each agent here was last woken only for news.
+    woken: Mutex<HashMap<String, Instant>>,
+}
+
+impl State {
+    fn timing(&self) -> Timing {
+        self.timing.get().copied().unwrap_or_default()
+    }
+
+    /// How often to look again if nothing changes.
+    pub(crate) fn look(&self) -> Duration {
+        self.timing().look
+    }
+
+    /// Adds what time shows.
+    fn mark(&self, task: &mut Task) {
+        let Some(id) = &task.id else { return };
+        if let Some(marks) = lock(&self.marks).get(id) {
+            // It may have gone on since somebody looked at the clock.
+            let still = marks.iter().filter(|mark| {
+                matches!(
+                    (mark, task.info.state),
+                    (Mark::NeedsFinish, TaskState::Review)
+                        | (Mark::AgentAway, _)
+                        | (_, TaskState::InWork)
+                )
+            });
+            task.info.marks.extend(still.cloned());
+        }
+    }
+}
+
+/// All tasks that are known, as they are shown.
+pub(crate) fn all(hub: &Hub, active: &Active) -> Vec<Task> {
+    let mut tasks = active.engine.tasks();
+    for task in tasks.iter_mut().filter(|task| task.info.state.is_open()) {
+        hub.board.mark(task);
+    }
+    tasks
+}
+
+/// For `Status::tasks`.
+pub(crate) fn open(hub: &Hub, active: &Active) -> Vec<TaskInfo> {
+    let tasks = all(hub, active).into_iter().map(|task| task.info);
+    tasks.filter(|info| info.state.is_open()).collect()
+}
+
+/// What only the Human can say about tasks, and since when it waits.
+pub(crate) fn waiting(hub: &Hub, active: &Active) -> Vec<(u64, Waiting)> {
+    let wish = |task: TaskInfo| {
+        let wish = match task.state {
+            TaskState::Review if task.marks.contains(&Mark::NeedsFinish) => TaskWish::Finish,
+            TaskState::ToDo if task.marks.contains(&Mark::Foreign) => TaskWish::Allow,
+            _ => return None,
+        };
+        Some((task.since, Waiting::Task { task, wish }))
+    };
+    open(hub, active).into_iter().filter_map(wish).collect()
+}
+
+#[cfg(test)]
+mod tests;
