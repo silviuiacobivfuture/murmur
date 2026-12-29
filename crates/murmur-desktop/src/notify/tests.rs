@@ -11,6 +11,7 @@ use crate::bar::Bar;
 
 mod dialogs;
 mod roles;
+mod twins;
 
 /// What the test channels were told, and whether they work.
 #[derive(Default)]
