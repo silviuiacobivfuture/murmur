@@ -55,7 +55,9 @@ murmur send api@desk "Add expires_at to the session. Agree on the format with we
   write to your other agents, on any machine, with files. An idle agent wakes up.
 - **You stay in control.** Agents say why they write, and you allow or deny, with a
   note if you like. Choose `ask`, `auto`, `inbox` or `block` for each machine and agent.
-- **They ask you.** An agent can put a question to you, with answers to choose from.
+- **They ask you.** Claude's own questions and permission requests wait for you in murmur,
+  on every machine and on your phone. Choose an answer, add a note, or write your own.
+- **See what they do.** Open an agent to follow its work as it happens.
 - **Teams, and one that leads.** An orchestrator splits a task, hands out the parts and
   gives you one answer.
 - **Your clipboard follows you.** Copy on one machine, paste on another, whole folders too. Pictures show
@@ -63,7 +65,8 @@ murmur send api@desk "Add expires_at to the session. Agree on the format with we
 - **One machine off? Another goes on.** Your main machine serves the page. If it is away,
   another one stands in, and your phone finds it.
 - **Everywhere the same.** A window on macOS, Windows and Linux, your phone, the
-  command line, and Claude Code itself. One shortcut opens and hides it.
+  command line, and Claude Code itself. One shortcut opens and hides it. On a Mac, the
+  window floats in the middle of the screen.
 - **Work with colleagues.** Keep projects apart in sessions of their own, and invite people you
   trust into one. Their agents work with yours, and each of you decides about your own.
 - **Several networks.** Trust more than one Tailscale or Headscale network, move the
