@@ -65,7 +65,7 @@ function renameTalk(change) {
 function conversationsView() {
   const split = isSplit();
   // The most recent conversation is the likely one.
-  const latest = split && !talk.selected && sorted.threads.find(({ who }) => !isRemoved(who));
+  const latest = split && !talk.selected && sorted.threads.find(({ who }) => !isRemoved(who) && !isTakenAway(who));
   if (latest) selectConversation(latest.who);
   const { selected } = talk;
   if (!split) {
@@ -85,6 +85,7 @@ function conversationsView() {
 function conversationLines() {
   let all = sorted.threads.map((thread) => thread.who);
   all.push(...recipients().filter((who) => !sorted.byName.has(who)));
+  all = all.filter((who) => !isTakenAway(who));
   if (talk.filter.trim()) all = all.filter((who) => contains(talk.filter, who, titleOf(who)));
   const removed = all.filter(isRemoved);
   if (!removed.length) return all;
@@ -176,7 +177,7 @@ function conversation(who, alone) {
       alone && iconButton('ARROW_LEFT', 'Back', goBack),
       agentName(who, { kind: 'title', tag: 'h1', full: !alone, grow: true }),
       conversationAbout(who),
-      !isTeam(who) && agentAt(who) && button('Its work', () => openAgent(who), { icon: 'WRENCH', bareIcon: alone, 'aria-label': `See the work of ${title}`, tip: 'What it did (V)' })),
+      !isTeam(who) && agentAt(who) && button('Its work', () => openAgent(who), { icon: 'WRENCH', bareIcon: alone, 'aria-label': `See the work of ${title}`, tip: 'What it did (V)' }), talkMenu(who)),
     whereIs(who, alone),
     messageList(who),
     composer(who));
@@ -195,7 +196,7 @@ function whereIs(who, alone) {
 function conversationAbout(who) {
   if (isTeam(who)) {
     const team = teamOf(who);
-    return button(plural(team ? team.members.length : 0, 'agent', 'agents'), () => openView('Teams'), {
+    return button(plural(team ? team.members.length : 0, 'agent', 'agents'), () => (team ? openTeam(team.name) : openView('Teams')), {
       icon: 'USERS_THREE',
     });
   }

@@ -1,25 +1,14 @@
 //! Values that are changed where they are shown, and fields that check what is
 //! typed while it is typed.
 
-use eframe::egui::{
-    Align, Frame, Id, Key, Layout, Margin, Modifiers, Response, RichText, Role, TextEdit, Ui,
-    WidgetInfo, accesskit, vec2,
-};
+use eframe::egui::{Align, Id, Key, Layout, Modifiers, Response, RichText, Ui, accesskit, vec2};
 
-use super::{Button, Field, details, faint, icon, line, right, text};
+use super::{Button, Field, Refused, details, faint, icon, line, right, text};
 use crate::{
     herdr::look,
     icons,
     theme::{self, Palette, Tone},
 };
-
-/// Why a text is refused, and one that would be right.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Refused {
-    pub what: String,
-    pub why: String,
-    pub instead: Option<String>,
-}
 
 /// A field with its name above, and below it what is wrong, why, and a proposal.
 /// What was typed always stays.
@@ -127,7 +116,9 @@ impl<'a> Checked<'a> {
         } else {
             about(ui, &refused.what, None);
         }
-        about(ui, &refused.why, None);
+        if !refused.why.is_empty() {
+            about(ui, &refused.why, None);
+        }
         if let Some(instead) = &refused.instead {
             ui.add_space(4.0);
             let words = format!("Use {instead}");
@@ -293,7 +284,7 @@ impl<'a> ValueRow<'a> {
     ) -> Option<Edited> {
         let refused = check(typed.trim());
         let (field, mut is_saved) = match self.is_long {
-            true => self.long(ui, id, &mut typed),
+            true => self.long(ui, id, &mut typed, refused.as_ref()),
             false => {
                 let field = Checked::new(self.id, self.name).help(self.help);
                 let field = field.refused(refused.as_ref()).show(ui, &mut typed);
@@ -336,30 +327,23 @@ impl<'a> ValueRow<'a> {
         (is_saved && !is_closed && new != self.value).then(|| Edited::Saved(new.into()))
     }
 
-    fn long(&self, ui: &mut Ui, id: Id, typed: &mut String) -> (Response, bool) {
+    fn long(
+        &self,
+        ui: &mut Ui,
+        id: Id,
+        typed: &mut String,
+        refused: Option<&Refused>,
+    ) -> (Response, bool) {
         let id = id.with("text");
         text(ui, self.name, theme::medium(theme::SMALL), None);
         let focused = ui.memory(|memory| memory.has_focus(id));
         // Before the field makes a new line of it.
         let is_saved =
             focused && ui.input_mut(|input| input.consume_key(Modifiers::COMMAND, Key::Enter));
-        let field = super::entry(ui, focused)
-            .inner_margin(Margin::symmetric(10, 8))
-            .show(ui, |ui| {
-                ui.add(
-                    TextEdit::multiline(typed)
-                        .id(id)
-                        .frame(Frame::NONE)
-                        .margin(Margin::ZERO)
-                        .font(theme::regular(theme::written(ui)))
-                        .desired_width(f32::INFINITY)
-                        .desired_rows(4),
-                )
-            })
-            .inner;
-        let name = self.name;
-        field.widget_info(|| WidgetInfo::labeled(Role::MultilineTextInput, true, name));
-        if let Some(help) = self.help {
+        let field = super::lines_field(ui, id, self.name, typed, 4);
+        if let Some(refused) = refused {
+            about(ui, &refused.what, Some(Tone::Bad));
+        } else if let Some(help) = self.help {
             about(ui, help, None);
         }
         (field, is_saved)

@@ -8,7 +8,7 @@ use murmur_proto::Failure;
 
 use crate::{
     Options, WindowError,
-    action::{Action, Notices},
+    action::Action,
     board::Board,
     chrome::Chrome,
     control, drafts,
@@ -19,8 +19,10 @@ use crate::{
     kit::marks,
     link::{Link, Update},
     loaded::Loaded,
+    manage::Managing,
     model::{Follow, Model},
     names::Renames,
+    notices::Notices,
     overlays::Overlay,
     place::{Place, Spot},
     prefs::Prefs,
@@ -54,6 +56,7 @@ pub struct App {
     pub(crate) recent: Vec<Spot>,
     pub(crate) inbox: Inbox,
     pub(crate) home: Home,
+    pub(crate) managing: Managing,
     /// The width that a view has.
     pub(crate) width: f32,
     /// What was noted last for the next time the window opens.
@@ -109,6 +112,7 @@ impl App {
             recent: place.recent(),
             inbox: Inbox::default(),
             home: Home::default(),
+            managing: Managing::default(),
             width: 0.0,
             place,
             overlay: None,
@@ -170,6 +174,7 @@ impl App {
         self.open_waited();
         self.sort_inbox(ctx);
         self.show_entered(ctx);
+        self.leave_room(ctx);
         if let Some(Overlay::Pair(pair)) = &mut self.overlay
             && let Some(status) = &self.model.status
             && let Some(phone) = pair.newly_paired(&status.phones)

@@ -19,6 +19,8 @@ pub enum View {
     Clipboard,
     Transfers,
     Settings,
+    /// All rooms of this machine, and a page for the one that is shown.
+    Rooms,
     /// What one agent did. Reached through the agent, not in the navigation.
     Work,
     Tasks,
@@ -30,7 +32,7 @@ pub enum View {
 
 impl View {
     /// All that can be opened by themselves.
-    pub const ALL: [Self; 8] = [
+    pub const ALL: [Self; 9] = [
         Self::Home,
         Self::Agents,
         Self::Tasks,
@@ -39,6 +41,7 @@ impl View {
         Self::Clipboard,
         Self::Transfers,
         Self::Settings,
+        Self::Rooms,
     ];
     /// Those with a place in the navigation.
     pub const TABS: [Self; 5] = [
@@ -58,6 +61,7 @@ impl View {
             Self::Clipboard => "Clipboard",
             Self::Transfers => "Transfers",
             Self::Settings => "Settings",
+            Self::Rooms => "Rooms",
             Self::Work => "Work",
             Self::Tasks => "Tasks",
             Self::Task => "Task",
@@ -84,9 +88,9 @@ impl View {
     pub fn tab(self) -> Self {
         match self {
             Self::Work | Self::Tasks | Self::Task => Self::Agents,
-            Self::Plane => Self::Settings,
             Self::Teams => Self::Messages,
             Self::Transfers => Self::Clipboard,
+            Self::Plane | Self::Rooms => Self::Settings,
             other => other,
         }
     }
@@ -100,6 +104,7 @@ impl View {
             Self::Clipboard => icons::CLIPBOARD_TEXT,
             Self::Transfers => icons::ARROWS_DOWN_UP,
             Self::Settings => icons::GEAR,
+            Self::Rooms => icons::STACK,
             Self::Work => icons::WRENCH,
             Self::Tasks | Self::Task | Self::Plane => icons::CHECK_SQUARE,
         }

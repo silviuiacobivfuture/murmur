@@ -47,7 +47,8 @@ function acceptPin(room) {
     while (above.under !== overlay) above = above.under;
     above.under = overlay.under;
   }
-  if (overlay.then) openOverlay(overlay.then);
+  if (typeof overlay.then === 'function') overlay.then();
+  else if (overlay.then) openOverlay(overlay.then);
   for (const action of overlay.held) act(action, true);
 }
 
@@ -57,9 +58,9 @@ function cancelPin(overlay) {
   for (const action of overlay.held) {
     refused(action, {
       code: LOCKED,
-      message: 'the PIN was not entered',
-      why: 'this room asks for a PIN before you can do this',
-      fix: 'try again and enter the PIN',
+      ...(overlay.purpose === 'set' ? {
+        code: NEEDS_PIN, message: 'no PIN was set', why: 'more would pass without you, and any program here could then allow it', fix: 'try again and set a PIN',
+      } : { message: 'the PIN was not entered', why: 'this room asks for a PIN before you can do this', fix: 'try again and enter the PIN' }),
     });
   }
 }
@@ -67,6 +68,7 @@ function cancelPin(overlay) {
 const PIN_TEXTS = {
   unlock: ['Unlock', 'What needs the PIN then works until the page locks again.', 'Unlock'],
   held: ['Enter your PIN', 'This room asks for it before you can do this. What you asked for then happens.', 'Continue'],
+  first: ['This needs a PIN first', 'More would pass without asking you. Without a PIN, any program that runs on your machines could allow that too. Set one, and what you asked for then happens. The room password shows that it is you.', 'Set PIN and go on'],
   set: ['Set a PIN', 'It applies to the whole room. This page never stores it, so keep it somewhere safe. The room password shows that you set it and not a program.', 'Set PIN'],
   change: ['Change the PIN', 'It applies to the whole room.', 'Change PIN'],
   remove: ['Remove the PIN', 'Anything that can run commands on your machines can then act as you.', 'Remove PIN'],
@@ -74,7 +76,7 @@ const PIN_TEXTS = {
 
 function pinView(overlay) {
   const { purpose, failure } = overlay;
-  const [name, about, label] = PIN_TEXTS[overlay.held.length ? 'held' : purpose];
+  const [name, about, label] = PIN_TEXTS[overlay.held.length ? (purpose === 'set' ? 'first' : 'held') : purpose];
   // Each room has its own PIN, so it has to be clear which one is meant.
   const title = isAway(overlay) ? `Enter the PIN of ${roomCalled(overlay.room)}` : name;
   const asksCurrent = purpose !== 'set';

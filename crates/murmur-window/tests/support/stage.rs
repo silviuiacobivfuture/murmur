@@ -200,6 +200,12 @@ impl Stage {
 
     /// Opens a view by its name, as the navigation leads there.
     pub fn view(&mut self, name: &str) {
+        if name == "Rooms" {
+            self.ctrl(Key::Num5);
+            self.window.get_by_label("All rooms").scroll_to_me();
+            self.settle();
+            return self.click("All rooms");
+        }
         let (key, is_part) = match name {
             "Home" => (Key::Num1, false),
             "Agents" => (Key::Num2, false),
@@ -216,6 +222,12 @@ impl Stage {
             self.window.get_by_role_and_label(part, name).click();
             self.settle();
         }
+    }
+
+    /// Opens the page of the shown room.
+    pub fn room(&mut self, name: &str) {
+        self.view("Rooms");
+        self.reach(&format!("Open {name}, "));
     }
 
     pub fn write(&mut self, text: &str) {
@@ -280,6 +292,32 @@ impl Stage {
         let mut all = self.window.get_all_by_label_contains(part);
         all.next().unwrap().click();
         drop(all);
+        self.settle();
+    }
+
+    /// Brings the first widget whose name begins like this into view, and clicks it.
+    pub fn reach(&mut self, name: &str) {
+        for is_click in [false, true] {
+            let widget = By::new().predicate(|node| {
+                let is_named = node.label().is_some_and(|label| label.starts_with(name));
+                is_named && node.role() != Role::Label
+            });
+            let mut found = self.window.query_all(widget);
+            let first = found.next().expect(name);
+            match is_click {
+                true => first.click(),
+                false => first.scroll_to_me(),
+            }
+            drop(found);
+            self.settle();
+        }
+    }
+
+    /// Chooses in the first menu whose name begins like this.
+    pub fn pick(&mut self, menu: &str, option: &str) {
+        self.reach(menu);
+        let role = Role::MenuItemRadio;
+        self.window.get_by_role_and_label(role, option).click();
         self.settle();
     }
 

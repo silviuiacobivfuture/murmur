@@ -32,6 +32,9 @@ pub fn list(world: &World) -> Reply {
         for item in status.approvals.iter().cloned() {
             blocking.push(entry(time(&item), Waiting::Approval { item }));
         }
+        for change in status.changes.iter().cloned() {
+            blocking.push(entry(change.at, Waiting::Change { change }));
+        }
         for item in status.questions.iter().cloned() {
             blocking.push(entry(time(&item), Waiting::Question { item }));
         }

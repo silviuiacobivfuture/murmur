@@ -1,20 +1,21 @@
-// The rooms of this machine: the menu in the navigation, and the list in the
-// settings.
+// The rooms of this machine: the name and menu in the navigation, and the list
+// in the settings.
 
 const elsewhereName = (count) => (count ? `Choose a room, ${count} waiting in others` : 'Choose a room');
 
+const ALL_ROOMS = 'all';
 const toggleRooms = () => toggleMenu({
-  id: 'rooms', label: 'Rooms', options: rooms().map((room) => [room.id, room.name, summaryOf(room)]),
-  current: here.id, choose: switchRoom, why: mustStay,
+  id: 'rooms', label: 'Rooms', options: [...rooms().map((room) => [room.id, room.name, summaryOf(room), null, whyNotGo(room.id)]), [ALL_ROOMS, 'All rooms', 'Create, join or change one', 'STACK']],
+  current: here.id, choose: (id) => (id === ALL_ROOMS ? openView('Rooms') : switchRoom(id)),
 });
 const opensRooms = () => ({ id: 'rooms', 'aria-haspopup': 'menu', 'aria-expanded': String(isMenuOpen('rooms')) });
 
 const roomMenu = (glyph, count) => iconButton(glyph, elsewhereName(count), toggleRooms, opensRooms());
 
 // On a phone the name of the room itself opens the menu.
-const roomButton = (name) => button(name, toggleRooms, {
-  icon: 'CARET_UP_DOWN', class: 'room-name', ...opensRooms(), 'aria-label': `${name}. ${elsewhereName(waitingElsewhere())}`,
-});
+const roomButton = (name) => (rooms().length < 2
+  ? button(name, () => openView('Rooms'), { class: 'room-name', 'aria-label': `${name}. Open its settings` })
+  : button(name, toggleRooms, { icon: 'CARET_UP_DOWN', class: 'room-name', ...opensRooms(), 'aria-label': `${name}. ${elsewhereName(waitingElsewhere())}` }));
 
 // Names the room at the top of the navigation. With several of them it is a
 // menu to choose from.
@@ -23,9 +24,8 @@ function roomTitle() {
   const mark = markOf(shownIn(state.status));
   const count = waitingElsewhere();
   return h('div', { class: 'room' },
-    rooms().length < 2
-      ? h('p', { class: 'cut name', 'data-tip': 'Your room' }, name)
-      : line(h('p', { class: 'cut name grow', 'data-tip': name }, name), roomMenu('CARET_UP_DOWN', count)),
+    line(button(name, () => openView('Rooms'), { look: 'bare', class: 'name room-open', tip: `${name}: all rooms and their settings`, 'aria-label': `${name}. All rooms` }),
+      rooms().length > 1 && roomMenu('CARET_UP_DOWN', count)),
     mark && h('p', { key: 'mark', class: 'small medium guest', 'data-tip': mark }, mark),
     count > 0 && h('div', { key: 'elsewhere', class: 'line' }, badge('BELL_RINGING', `${count} in other rooms`, 'warn')),
     connection());
@@ -33,8 +33,8 @@ function roomTitle() {
 
 // The same where only icons fit.
 function smallRooms() {
-  if (rooms().length < 2) return null;
   const count = waitingElsewhere();
+  if (rooms().length < 2) return h('div', { class: 'rooms' }, iconButton('STACK', 'Rooms', () => openView('Rooms')));
   return h('div', { class: 'rooms' }, roomMenu('STACK', count),
     count > 0 && h('span', { class: 'count urgent' }, Math.min(count, 99)));
 }
@@ -45,27 +45,21 @@ function roomLine() {
   return mark && h('div', { key: 'whose', class: 'line whose' }, badge('USER', `${state.status.room} ${mark}`, 'guest'));
 }
 
-const placeSettings = () => card({ key: 'rooms' },
-  rooms().map((room) => [placeLine(room), h('div', { key: `line ${room.id}`, class: 'divider' })]),
-  line(acceptButton()),
-  note('To create a room or join one of your own, run `murmur room` in a terminal. An agent moves to another room with `/murmur move` in its Claude Code session.'));
-
-function placeLine(room) {
-  const mark = markOf(room);
-  const agents = room.agents.length ? `Agents here: ${oneLine(room.agents.join(', '), 200)}` : 'No agents of this machine take part';
-  return h('div', { key: room.id, class: 'lines place' },
-    h('div', { class: 'line' }, icon('STACK', 18),
-      grow(word(room.name, 'medium'), mark ? badge('USER', mark, 'guest') : faint('yours')),
-      room.waiting > 0 && !room.is_shown && h('span', { class: 'roomy' }, badge('BELL_RINGING', `${room.waiting} waiting`, 'warn')),
-      room.is_shown
-        ? badge('CHECK', 'Shown', 'good')
-        : button('Show', () => switchRoom(room.id), {
-          'aria-label': `Show the room ${room.name}`, blocked: mustStay(),
-        })),
-    faint(`${onlineOf(room)} · ${agents}`));
-}
+const placeSettings = () => card({ key: 'rooms' }, rooms().map((room) => h('div', { key: room.id, class: 'line' }, icon('STACK', 18),
+  grow(word(room.name, 'medium'), markOf(room) && word(markOf(room), 'small guest'), faint(onlineOf(room))),
+  button('Open', () => openRoom(room.id), { 'aria-label': `Open the room ${room.name}`, blocked: whyNotGo(room.id) }))),
+line(button('All rooms', () => openView('Rooms'), { icon: 'STACK' })),
+note('An agent moves to another room with `/murmur move` in its Claude Code session.'));
 
 // Opens the dialog that uses the code of an invitation.
 const acceptButton = () => button('Accept an invitation', () => openWithPin(acceptEdit()), {
   icon: 'SIGN_IN', blocked: blocked(),
 });
+
+// Why rooms cannot be managed from here, and where they can. As in `rooms.rs`.
+function whyNotManage() {
+  const page = rooms().find((room) => room.has_page);
+  const isSafe = page && !page.is_shown && page.pin_set !== undefined ? page.pin_set : state.status.pin_set;
+  return blocked() || (isSafe || state.isHere ? null
+    : `Only on ${thisMachine()} itself, as long as ${page ? page.name : 'this room'} has no PIN`);
+}

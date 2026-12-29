@@ -82,7 +82,8 @@ function oldestBar() {
 function questionBar() {
   const [item, ...more] = openQuestions();
   if (!item) {
-    return dialogBar(openDialogs()[0]) || (isLeaderless() ? askBar('leaderless', 'Lead', 'The lead is away',
+    const [change] = state.status.changes || [];
+    return dialogBar(openDialogs()[0]) || (change && askBar(`change ${idOf(change.id)}`, 'Change', wisherIn(change), change.why, 'Look at it')) || (isLeaderless() ? askBar('leaderless', 'Lead', 'The lead is away',
       'Nobody leads your agents. You decide whether to wait, choose another or start a new one.', 'Choose') : null);
   }
   const { from, text } = item.event.question;

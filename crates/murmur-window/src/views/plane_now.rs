@@ -276,7 +276,7 @@ pub fn disconnect(app: &mut App, ui: &mut Ui, asking: &mut Asking) -> Next {
     );
     let ask = Ask {
         title: "Disconnect Plane?",
-        effects: Some(("From then on:", &lines)),
+        effects: &[("From then on:", &lines)],
         rest: Some(&rest),
         on: own.as_deref(),
         yes: "Disconnect",

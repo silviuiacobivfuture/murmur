@@ -119,7 +119,7 @@ function openInLayout(who) {
 
 const layoutKey = (event) => Boolean(layout.mode) && layout.mode.key(event);
 // Whether the back button has something to close or to leave, and that.
-const isDeeper = () => (layout.isOpen ? Boolean(layout.mode) && layout.mode.canGoBack() : isAlone() || trail.length > 0);
+const isDeeper = () => (layout.isOpen ? Boolean(layout.mode) && layout.mode.canGoBack() : isAlone() || Boolean(state.opened) || trail.length > 0);
 const goHigher = () => (layout.isOpen ? layout.mode.goBack() : goBack());
 
 const layoutChoice = () => h('div', { key: 'layout', class: 'line wraps' }, word('Layout', 'medium'),

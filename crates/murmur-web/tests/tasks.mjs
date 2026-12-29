@@ -86,7 +86,7 @@ answers.inbox = () => [200, { items: run('inbox.items') || [], more: false }];
 answers.history = () => [200, []];
 
 // The screens that few people open come later.
-assert.match(drawn("extraView('plane')").text, /Opening|not loaded/);
+assert.match(drawn("lateView(extra, 'plane')").text, /Opening|not loaded/);
 vm.runInContext(`(() => {\n${text(listed('src/extra.rs'))}\n;globalThis.inside = { MAY, readPlane, setup, planePage, actsOf, TASK_ACTS }; })()`, context);
 const { inside } = context;
 

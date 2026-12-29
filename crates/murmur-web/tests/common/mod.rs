@@ -8,6 +8,7 @@ pub mod data;
 mod guard;
 pub mod http;
 pub mod inbox;
+pub mod managed;
 pub mod nets;
 pub mod people;
 pub mod steering;
@@ -22,8 +23,7 @@ use std::{
 use murmur_client::{Lines, Listener, Stream};
 use murmur_core::{Address, PolicySource, Resolved};
 use murmur_proto::{
-    Activity, Delivery, EntryId, Failure, Limits, Reply, Request, Scope, Secret, Sent, Status,
-    Storage,
+    Activity, Delivery, EntryId, Failure, Reply, Request, Scope, Secret, Sent, Status, Storage,
 };
 use murmur_web::{Book, Config, Phone, PhoneStore, Phones, Server};
 use tokio::{sync::broadcast, task::JoinHandle};
@@ -324,25 +324,11 @@ fn answer(request: &Request, world: &mut World) -> Reply {
         | Request::AnswerDialog { .. } => cards::answer(request, status),
         Request::MarkRead { .. } => {}
         Request::PhonePasses { .. } => return people::passes(),
-        other => return people::answer(other, status),
+        other => {
+            return managed::answer(other, status).unwrap_or_else(|| people::answer(other, status));
+        }
     }
     Reply::Done
-}
-
-pub fn storage() -> Storage {
-    Storage {
-        kept: 1_204,
-        bytes: 3_400_000,
-        disk_free: 212_000_000_000,
-        disk_total: 512_000_000_000,
-        limits: Limits {
-            messages: Some(1_000),
-            clips: Some(500),
-            bytes: Some(1_000_000_000),
-        },
-        received: 2_300_000_000,
-        files: murmur_proto::FileLimits::default(),
-    }
 }
 
 #[derive(Default, Clone)]

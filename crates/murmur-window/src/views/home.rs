@@ -9,7 +9,7 @@ use murmur_core::{Address, Recipient};
 use murmur_proto::{Event, InboxItem, Item, Leading, Waiting};
 
 use super::{
-    approvals, dialogs, home_rows, lead, overview, questions, task_card, tasks, updates,
+    approvals, changes, dialogs, home_rows, lead, overview, questions, task_card, tasks, updates,
     waiting_line,
 };
 use crate::{
@@ -207,6 +207,7 @@ pub fn who_waits(app: &App, entry: &InboxItem) -> Option<Address> {
         Waiting::Approval { item } | Waiting::Question { item } | Waiting::Dialog { item } => {
             who_asks(app, &entry.room, item)
         }
+        Waiting::Change { change } => changes::wisher_of(change),
         _ => None,
     }
 }
@@ -315,12 +316,9 @@ pub fn card(app: &mut App, ui: &mut Ui, entry: &InboxItem, first: bool) {
                 lead::card(app, ui, &status);
             }
         }
+        Waiting::Change { change } => changes::card(app, ui, room, change),
         Waiting::Task { task, wish } => task_card::show(app, ui, room, task, *wish),
         Waiting::Versions { versions } => updates::versions(app, ui, room, versions),
-        // Until it has a card of its own.
-        Waiting::Change { .. } => {
-            ui.label(waiting_line::title(app, entry));
-        }
         Waiting::Role { .. } | Waiting::Answer { .. } | Waiting::Update { .. } => {}
     }
 }

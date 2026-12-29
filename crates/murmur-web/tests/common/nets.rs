@@ -1,4 +1,6 @@
-//! Two trusted nets.
+//! Two trusted nets, and what a machine keeps.
+
+use murmur_proto::{Limits, Storage};
 
 pub const PASSWORD: &str = "correct horse battery";
 
@@ -18,5 +20,21 @@ pub fn nets() -> murmur_proto::Nets {
         active: Some(trusted[1].id.clone()),
         found: Vec::new(),
         trusted,
+    }
+}
+
+pub fn storage() -> Storage {
+    Storage {
+        kept: 1_204,
+        bytes: 3_400_000,
+        disk_free: 212_000_000_000,
+        disk_total: 512_000_000_000,
+        limits: Limits {
+            messages: Some(1_000),
+            clips: Some(500),
+            bytes: Some(1_000_000_000),
+        },
+        received: 2_300_000_000,
+        files: murmur_proto::FileLimits::default(),
     }
 }

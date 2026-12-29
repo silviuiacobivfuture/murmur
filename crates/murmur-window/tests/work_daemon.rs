@@ -4,68 +4,12 @@
 
 mod support;
 
-use std::{fs, io::Write, path::Path, sync::Arc, time::Duration};
+use std::{fs, io::Write, path::Path, time::Duration};
 
 use eframe::egui::Key;
-use murmur_client::Client;
-use murmur_daemon::{Config, Network, Timing, run};
-use murmur_proto::{Reply, Request, Secret};
+use murmur_proto::{Request, Secret};
 use serde_json::{Value, json};
-use support::stage::Stage;
-use tokio::{runtime::Runtime, sync::oneshot};
-
-const PASSWORD: &str = "correct horse battery";
-
-const SIZE: (f32, f32) = (1120.0, 740.0);
-
-struct Real {
-    runtime: Runtime,
-    stage: Stage,
-    _stop: oneshot::Sender<()>,
-}
-
-impl Real {
-    fn start() -> Self {
-        let stage = Stage::new(None, SIZE);
-        let runtime = tokio::runtime::Builder::new_multi_thread()
-            .worker_threads(2)
-            .enable_all()
-            .build()
-            .unwrap();
-        let (stop, stopped) = oneshot::channel::<()>();
-        let config = Config {
-            folder: stage.folder.path().join("data"),
-            socket: stage.socket(),
-            network: Network::Fixed(Arc::default()),
-            updater: None,
-            starter: None,
-            timing: Timing::default(),
-            version: murmur_daemon::VERSION.into(),
-            news: None,
-        };
-        runtime.spawn(run(config, async {
-            let _ = stopped.await;
-        }));
-        Self {
-            runtime,
-            stage,
-            _stop: stop,
-        }
-    }
-
-    fn ask(&self, request: Request) -> Reply {
-        let socket = self.stage.socket();
-        self.runtime.block_on(async {
-            for _ in 0..1_000 {
-                if let Ok(mut client) = Client::connect(&socket).await {
-                    return client.request(&request).await.unwrap();
-                }
-                tokio::time::sleep(Duration::from_millis(10)).await;
-            }
-            panic!("the daemon did not start");
-        })
-    }
-}
+use support::real::{PASSWORD, Real};
 
 fn append(path: &Path, lines: &[Value]) {
     let mut file = fs::OpenOptions::new()

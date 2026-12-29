@@ -1,12 +1,13 @@
 //! Things the Human asked for, and how their results are described.
 
-use std::{borrow::Cow, path::PathBuf};
+use std::borrow::Cow;
 
 use murmur_core::{Address, Label, Popups, Recipient};
-use murmur_proto::{DialogReply, EntryId, Failure, NetChange, Reply, UpdateAnswer};
+use murmur_proto::{DialogReply, EntryId, NetChange, Reply, UpdateAnswer};
 
 use crate::{
     look,
+    manage::Manage,
     model::Model,
     outbox::Change,
     text,
@@ -96,6 +97,8 @@ pub enum Action {
     Wait,
     /// Whether a Claude may be started on this machine.
     AllowStart(Label, bool),
+    /// Rooms, teams, names and what waits for a yes.
+    Manage(Box<Manage>),
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -162,6 +165,7 @@ impl Action {
             Self::Start(machine) => format!("No lead was started on {machine}"),
             Self::Wait => "murmur keeps asking about the lead".into(),
             Self::AllowStart(..) => "Whether Claude may start here is unchanged".into(),
+            Self::Manage(manage) => manage.failed(),
         }
     }
 
@@ -263,6 +267,7 @@ impl Action {
             Self::Wait => "Waiting for the lead".into(),
             Self::AllowStart(machine, true) => format!("A Claude may start on {machine}"),
             Self::AllowStart(machine, false) => format!("No Claude starts on {machine}"),
+            Self::Manage(manage) => manage.succeeded(reply),
         }
     }
 }
@@ -318,47 +323,6 @@ pub fn show_path(path: &std::path::Path) -> String {
     text::one_line(&path.display().to_string(), 200)
 }
 
-/// The result of an action or a problem in the background.
-#[derive(Clone)]
-pub struct Problem {
-    pub title: String,
-    pub failure: Failure,
-}
-
-/// The last result, and every error until it is dismissed.
-#[derive(Default)]
-pub struct Notices {
-    pub done: Option<Done>,
-    pub problems: Vec<Problem>,
-}
-
-pub struct Done {
-    pub text: String,
-    pub at: u64,
-    /// A saved file, so that its path can be copied.
-    pub path: Option<PathBuf>,
-}
-
-const MAX_PROBLEMS: usize = 20;
-
-impl Notices {
-    pub fn done(&mut self, text: String, path: Option<PathBuf>) {
-        self.done = Some(Done {
-            text,
-            at: text::now(),
-            path,
-        });
-    }
-
-    pub fn problem(&mut self, title: String, failure: Failure) {
-        // The same problem again says nothing new.
-        self.problems
-            .retain(|known| known.failure != failure || known.title != title);
-        self.problems.insert(0, Problem { title, failure });
-        self.problems.truncate(MAX_PROBLEMS);
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -381,20 +345,5 @@ mod tests {
         let text = Action::Send("@web".parse().unwrap())
             .succeeded(&Model::new(), &Reply::Sent { messages });
         assert_eq!(text, "To @web: 2 delivered, 1 queued");
-    }
-
-    #[test]
-    fn repeated_problems_are_listed_once() {
-        let failure = Failure {
-            code: "a.b".into(),
-            message: "m".into(),
-            why: "w".into(),
-            fix: "f".into(),
-        };
-        let mut notices = Notices::default();
-        notices.problem("one".into(), failure.clone());
-        notices.problem("one".into(), failure.clone());
-        notices.problem("two".into(), failure);
-        assert_eq!(notices.problems.len(), 2);
     }
 }

@@ -24,6 +24,9 @@ pub struct RoomInfo {
     pub waiting: usize,
     /// The agents here that take part in it.
     pub agents: Vec<Label>,
+    /// Whether this Human has a PIN there. `None` from a daemon with 0.3.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pin_set: Option<bool>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

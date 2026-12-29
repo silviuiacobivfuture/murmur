@@ -75,3 +75,21 @@ pub fn all(shots: &Shots) {
         }
     }
 }
+
+pub fn long_names(shots: &Shots) {
+    let mut state = data::busy();
+    let long = "a-very-long-agent-name-that-goes-on-and-on-until-the-limit-ends";
+    let title = "A title that somebody made far too long, to see whether the layout still holds up";
+    state.status.machines[1].name = format!("{}-x", "long-machine-name".repeat(3))
+        .parse()
+        .unwrap();
+    for agent in &mut state.status.machines[1].agents {
+        agent.title = title.into();
+        agent.activity = "Doing many things at the same time. ".repeat(8);
+    }
+    state.status.machines[1].agents[0].name = long.parse().unwrap();
+    let mut stage = open(Some(state), LARGE);
+    shots.save(&mut stage, "42-long-names");
+    stage.ctrl(Key::Num5);
+    shots.save(&mut stage, "43-long-names-settings");
+}

@@ -7,7 +7,7 @@ use eframe::egui::{
 use murmur_proto::{Event, InboxItem, Waiting};
 
 use super::{
-    dialogs, tasks, updates,
+    changes, dialogs, tasks, updates,
     waiting::{is_answering, writer},
 };
 use crate::{
@@ -67,7 +67,7 @@ pub fn title(app: &App, entry: &InboxItem) -> String {
             Event::Dialog(dialog) => dialogs::title(app, room, item, dialog),
             _ => String::new(),
         },
-        Waiting::Change { .. } => "Something needs your yes".into(),
+        Waiting::Change { change } => changes::wisher_in(app, room, change),
         Waiting::Task { task, wish } => tasks::title(task, *wish),
         Waiting::Versions { versions } => updates::title(versions),
         Waiting::Update { notice } => format!("murmur {} is there", notice.release.version),

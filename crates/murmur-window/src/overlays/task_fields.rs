@@ -1,6 +1,6 @@
 //! The fields of the sheet of a task.
 
-use eframe::egui::{Frame, Id, Label, Margin, Response, RichText, Role, TextEdit, Ui, WidgetInfo};
+use eframe::egui::{Id, Label, Response, RichText, Ui};
 
 use crate::{
     kit::{self, Select},
@@ -49,22 +49,7 @@ pub fn long(
             }
         });
         let id = Id::unique(("task field", label));
-        let focused = ui.memory(|memory| memory.has_focus(id));
-        let field = kit::entry(ui, focused)
-            .inner_margin(Margin::symmetric(10, 8))
-            .show(ui, |ui| {
-                ui.add(
-                    TextEdit::multiline(typed)
-                        .id(id)
-                        .frame(Frame::NONE)
-                        .margin(Margin::ZERO)
-                        .font(theme::regular(theme::written(ui)))
-                        .desired_width(f32::INFINITY)
-                        .desired_rows(3),
-                )
-            })
-            .inner;
-        field.widget_info(|| WidgetInfo::labeled(Role::MultilineTextInput, true, label));
+        let field = kit::lines_field(ui, id, label, typed, 3);
         if let Some(help) = help {
             let color = Palette::of(ui).soft;
             let help = RichText::new(help).font(theme::regular(theme::SMALL));

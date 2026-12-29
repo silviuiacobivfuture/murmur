@@ -261,6 +261,7 @@ fn request(
             }
             kit::right(ui, |ui| home::its_work(app, ui, room, who));
         });
+        super::why::show(app, ui, room, item);
     });
     answer
 }

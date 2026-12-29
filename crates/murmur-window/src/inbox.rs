@@ -147,6 +147,8 @@ fn own(status: &Status) -> Vec<InboxItem> {
     let mut all = copy(&status.approvals, |item| Waiting::Approval { item });
     all.extend(copy(&status.questions, |item| Waiting::Question { item }));
     all.extend(copy(&status.dialogs, |item| Waiting::Dialog { item }));
+    let changes = status.changes.iter().cloned();
+    all.extend(changes.map(|change| Waiting::Change { change }));
     if let Leading::Away { agent, since, .. } = &status.roles.leading {
         let (agent, since) = (agent.clone(), *since);
         all.push(Waiting::Leaderless { agent, since });
@@ -165,6 +167,7 @@ fn is_past(status: &Status, what: &Waiting) -> bool {
     match what {
         Waiting::Leaderless { .. } => !matches!(status.roles.leading, Leading::Away { .. }),
         Waiting::Dialog { item } => !status.dialogs.iter().any(|open| open.id == item.id),
+        Waiting::Change { change } => !status.changes.iter().any(|open| open.id == change.id),
         Waiting::Task { task, .. } => !status.tasks.iter().any(|open| open.key == task.key),
         Waiting::Versions { .. } => status.versions.is_none(),
         Waiting::Update { .. } => status.update.is_none(),
@@ -288,7 +291,10 @@ impl App {
         let items = self.inbox.items.clone().unwrap_or_else(own);
         let is_there = |entry: &InboxItem| {
             let shown = status.as_ref().filter(|_| self.is_here(&entry.room));
-            !shown.is_some_and(|status| is_past(status, &entry.what))
+            // An answered change stays in the list until that is loaded again.
+            let is_answered = matches!(entry.what, Waiting::Change { .. })
+                && self.inbox.given(&key_of(entry)).is_some();
+            !is_answered && !shown.is_some_and(|status| is_past(status, &entry.what))
         };
         let is_open = |entry: &InboxItem| is_blocking(entry) && is_there(entry);
         // After different versions, permissions go first, because they are

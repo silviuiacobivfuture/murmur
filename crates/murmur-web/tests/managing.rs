@@ -170,6 +170,10 @@ async fn without_a_pin_only_the_machine_itself_manages_rooms() {
         }
     }
     assert_eq!(setup.asked(), []);
+    // The page knows it before anybody tries, also on the machine itself.
+    let path = format!("/api/{HOME}/status");
+    let near: Value = serde_json::from_slice(&setup.get(&path, &cookie).await.body).unwrap();
+    assert_eq!(near["here"], true);
     // What manages nothing is still possible from there.
     let answer = from_afar(HOME, "asks/team", json!({"ask": "templates"})).await;
     assert_eq!(answer.status, 200, "{}", answer.text());
@@ -205,7 +209,11 @@ async fn the_page_always_speaks_for_the_human() {
         "ask": "ask", "from": {"agent": "api-review"},
         "change": {"change": "rename_room", "name": "garden"},
     });
-    setup.ask(&cookie, HOME, "asks/change", &ask).await;
+    // It says what now waits, so that the yes can be for exactly that.
+    let answer = setup.ask(&cookie, HOME, "asks/change", &ask).await;
+    let waits: Value = serde_json::from_slice(&answer.body).unwrap();
+    assert_eq!(waits["reply"], "change_waits", "{waits}");
+    assert_eq!(waits["change"]["outcome"]["seen"], common::managed::SEEN);
     let rename = json!({"ask": "rename_room", "name": "garden"});
     let answer = setup.ask(&cookie, HOME, "asks/arrange", &rename).await;
     assert_eq!(answer.status, 204, "{}", answer.text());

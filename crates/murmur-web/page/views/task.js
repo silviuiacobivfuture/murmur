@@ -1,5 +1,5 @@
 // One task: what it says, who works on it, what happened, and what can be done.
-// It is loaded once somebody opens it, see `extraView`.
+// It is loaded once somebody opens it, see `lateView`.
 
 // Who may do what in which state: Human, lead, worker, reviewer or murmur, by
 // their first letters. The same as `TaskAct::allowed` in murmur-proto, which a
@@ -261,4 +261,4 @@ function newTaskBody({ text, project, ...overlay }) {
 }
 
 OVERLAY_FOCUS.task = ({ what }) => (what === 'new' ? 'task-title' : TASK_ACTS[what][3] && what !== 'give' ? `task-${TASK_ACTS[what][3]}` : null);
-extraReady({ list: tasksView, task: oneTask, sheet: taskSheet, plane: planeView, leave: leavePlane });
+extra.made = { list: tasksView, task: oneTask, sheet: taskSheet, plane: planeView, leave: leavePlane };

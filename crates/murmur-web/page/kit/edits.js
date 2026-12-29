@@ -80,7 +80,7 @@ function valueRow(id, name, value, options) {
       ? h('label', { class: 'checked' }, h('span', { class: 'small medium' }, name),
         h('span', { class: 'well field long-field' }, h('textarea', {
           id: `${id}-field`, rows: 4, value: typed, placeholder: hint, oninput: (event) => change(event.target.value), onkeydown,
-        })), help && h('span', { class: 'small soft' }, help))
+        })), h('span', { class: `small ${wrong ? 'bad' : 'soft'}`, 'aria-live': 'polite' }, wrong ? wrong.what : help))
       : checkedField(`${id}-field`, name, typed, change, { wrong, help, hint, onkeydown }),
     h('div', { class: 'line ends' }, button('Cancel', () => endEdit(id)),
       button('Save', finish, { look: 'primary', blocked: reason || (wrong && wrong.what), tip: isLong ? 'Save (Ctrl+Enter)' : 'Save (Enter)' })));

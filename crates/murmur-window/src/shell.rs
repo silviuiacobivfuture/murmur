@@ -10,7 +10,7 @@ pub use self::notices::problems;
 use crate::{
     app::App,
     icons,
-    kit::{self, Button},
+    kit::{self, Button, Undone},
     model::is_over,
     navigation, text,
     theme::{self, Palette, Tone},
@@ -24,6 +24,7 @@ pub const SHOWN_DONE: u64 = 4_000;
 /// The navigation is at the side, and at the bottom of a window that is as small
 /// as a phone. There it leaves when one conversation or agent fills the view.
 pub fn show(app: &mut App, ui: &mut Ui) {
+    undo(app, ui.ctx());
     if app.herdr.is_open {
         return crate::herdr::show(app, ui);
     }
@@ -65,6 +66,24 @@ pub fn show(app: &mut App, ui: &mut Ui) {
     if small {
         result(app, ui.ctx());
     }
+}
+
+/// What was just done and can be taken back, above every view.
+fn undo(app: &mut App, ctx: &egui::Context) {
+    let Some((undo, with)) = &mut app.managing.undo else {
+        return;
+    };
+    let Some(undone) = undo.show(ctx) else {
+        return;
+    };
+    let with = with.clone();
+    app.managing.undo = None;
+    if undone == Undone::Back {
+        app.remove_talk(with, true);
+    }
+    // The button that had it is gone.
+    let search = Id::unique(("field", "conversation filter"));
+    ctx.memory_mut(|memory| memory.request_focus(search));
 }
 
 fn at_side(app: &mut App, ui: &mut Ui, width: f32, narrow: bool) {

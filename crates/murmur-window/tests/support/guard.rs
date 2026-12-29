@@ -1,0 +1,41 @@
+//! What needs the PIN, as with the real daemon.
+
+use murmur_core::Policy;
+use murmur_proto::{ChangeAsk, Request, Sender, TaskAsk, UpdateAsk};
+
+/// What a room without a PIN refuses.
+pub fn frees(request: &Request) -> bool {
+    matches!(
+        request,
+        Request::SetPolicy {
+            policy: Some(Policy::Auto),
+            ..
+        } | Request::Change(ChangeAsk::Answer { allow: true, .. })
+    )
+}
+
+pub fn protected(request: &Request) -> bool {
+    matches!(
+        request,
+        Request::Send {
+            from: Sender::User,
+            ..
+        } | Request::Decide { allow: true, .. }
+            | Request::SetPolicy { .. }
+            | Request::RemoveMachine { .. }
+            | Request::ChangePassword { .. }
+            | Request::SetWeb { .. }
+            | Request::PairPhone
+            | Request::RevokePhone { .. }
+            | Request::SetPin { .. }
+            | Request::Work(_)
+            | Request::Block(_)
+            | Request::Change(ChangeAsk::Answer { allow: true, .. })
+            | Request::CreateRoom { .. }
+            | Request::Leave
+            | Request::Update { .. }
+            | Request::Plane(_)
+            | Request::Task(TaskAsk::Act { .. })
+            | Request::Updates(UpdateAsk::Answer { .. } | UpdateAsk::Look { .. })
+    ) || super::cards::protected(request)
+}
