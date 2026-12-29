@@ -13,6 +13,8 @@ Changed
 
 - A session is now called a room, and the orchestrator is the lead. The old commands go on working. Only the agent that leads can be called lead.
 - Letting more pass without asking you now needs a PIN. Set one with: murmur pin set
+- Only you start updates. An agent can look whether there is one, and no more.
+- No agent, machine or team can be called murmur or human.
 - Machines with different versions no longer work together. You get one entry with the version of every machine and "Update all". Messages wait, and arrive after the update.
 
 Fixed
