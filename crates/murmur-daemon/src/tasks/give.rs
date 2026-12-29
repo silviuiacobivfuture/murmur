@@ -10,6 +10,7 @@ use crate::{
     DaemonError,
     clients::By,
     hub::{Hub, now},
+    plane,
 };
 
 pub(super) fn agent_ref(engine: &Engine, agent: &Address) -> Result<AgentRef, EngineError> {
@@ -114,11 +115,12 @@ pub(crate) fn act(
         Sender::User if by.is_proven => Author::Human,
         Sender::User => Author::Somebody,
     };
+    let is_connected = plane::info(hub).is_some();
     let done = hub.update(|engine| {
         if !engine.has_tasks() {
             return Err(EngineError::from(Refused::TasksOff));
         }
-        if engine.plane().is_none() {
+        if !is_connected && engine.plane().is_none() {
             return Err(Refused::PlaneNotConnected.into());
         }
         if let (Sender::Agent(agent), TaskAct::New { .. }) = (&from, &act) {

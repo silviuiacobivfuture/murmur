@@ -27,6 +27,7 @@ use crate::{
     fleet::{self, Fleet},
     hold::Hold,
     link::Link,
+    plane,
     profile::{DATABASE, Enrolment, FILES, Profile},
     tasks, upkeep,
     web::Web,
@@ -61,6 +62,7 @@ pub(crate) struct Hub {
     pub(crate) web: Web,
     /// About tasks of teams.
     pub(crate) board: tasks::State,
+    pub(crate) plane: plane::State,
     active: Mutex<Option<Active>>,
     blobs: Mutex<Option<Arc<Blobs>>>,
     pub(crate) links: Mutex<BTreeMap<MachineId, Link>>,
@@ -113,6 +115,7 @@ impl Hub {
         let enrolment = profile.enrolment()?;
         let hub = Arc::new(Self {
             web: Web::open(&profile, activity.clone(), fleet.clone())?,
+            plane: plane::State::default(),
             socket,
             profile,
             key,

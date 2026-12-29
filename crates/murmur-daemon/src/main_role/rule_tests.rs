@@ -16,6 +16,7 @@ const TIMING: Timing = Timing {
     give_back: secs(1_800),
     silent: secs(60),
     news: secs(120),
+    plane: crate::PlaneTiming::USUAL,
 };
 
 const fn secs(secs: u64) -> Duration {

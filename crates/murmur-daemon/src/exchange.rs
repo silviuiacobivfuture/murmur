@@ -12,7 +12,7 @@ use murmur_net::{NetError, Peer};
 use murmur_pair::Verifier;
 use murmur_proto::{
     Activity, AgentInfo, Codes, Direction, Event, FACTS_PROTOCOL, Facts, Moving, PeerMessage,
-    Transfer, WireEntry, decode,
+    TASKS_PROTOCOL, Transfer, WireEntry, decode,
 };
 use quinn::{RecvStream, SendStream};
 use tokio::time::{sleep_until, timeout};
@@ -24,6 +24,7 @@ use crate::{
     hub::{Hub, lock, now, trusted},
     inbox,
     link::GOODBYE,
+    plane,
     relay::{Known, next_batch},
     shared::{self, MAX_AHEAD, PASSWORD, PIN, Stamped, Verdict},
 };
@@ -37,6 +38,7 @@ struct Shown {
     password: Option<Stamped<Vec<u8>>>,
     pin: StoredPin,
     facts: Facts,
+    plane: plane::ForPeer,
 }
 
 /// Follows the greeting at once, which saves a round trip. Protocols that
@@ -72,6 +74,7 @@ pub(crate) async fn send_changes(
     let mut password = None;
     let mut pin = StoredPin::default();
     let mut addresses = Vec::new();
+    let mut told = plane::Told::default();
     loop {
         changes.borrow_and_update();
         // First, because it tells the other machine what it need not send.
@@ -117,6 +120,9 @@ pub(crate) async fn send_changes(
             say(&mut send, &PeerMessage::Pin { changed, hash }).await?;
             pin = now.pin;
         }
+        if protocol >= TASKS_PROTOCOL {
+            plane::tell(hub, peer.id, &mut send, now.plane, &mut told).await?;
+        }
         let due = async {
             match known.due() {
                 Some(due) => sleep_until(due.into()).await,
@@ -151,6 +157,7 @@ fn shown(hub: &Hub, peer: MachineId) -> Result<Option<Shown>, DaemonError> {
             agents: engine.agents_for(peer),
             password: secrets.0,
             pin: secrets.1,
+            plane: plane::for_peer(hub, engine, peer)?,
             facts: match (is_own, hub.fleet.own(engine)) {
                 (true, facts) => facts,
                 // What runs here in detail is this Human's business.
@@ -230,9 +237,8 @@ pub(crate) async fn receive_changes(
                 inbox::heard(hub, peer.id);
                 hub.changed();
             }
-            // Of tasks. Only machines with the same version send them, see
-            // `murmur_proto::Passage`. Nothing here keeps them yet.
-            PeerMessage::Secret(_) | PeerMessage::Tasks(_) => {}
+            PeerMessage::Secret(secret) => plane::take_secret(hub, peer.id, &secret)?,
+            PeerMessage::Tasks(tasks) => plane::take_list(hub, peer.id, &tasks)?,
             PeerMessage::Hello { .. } => return Err(NetError::Incompatible.into()),
         }
         if hub.with(|active| Ok::<_, DaemonError>(active.engine.is_foreign(peer.id)))? {

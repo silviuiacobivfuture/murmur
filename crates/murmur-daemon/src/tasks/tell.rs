@@ -112,6 +112,9 @@ fn for_lead(task: &Task, lead: &Address) -> Option<String> {
         Mark::Waits { what } if !is_own => Some(what),
         _ => None,
     });
+    if has(&Mark::Foreign) {
+        return None;
+    }
     if let Some(what) = waits {
         return Some(format!("waits for {what}"));
     }
@@ -121,7 +124,6 @@ fn for_lead(task: &Task, lead: &Address) -> Option<String> {
     });
     match info.state {
         TaskState::Later => None,
-        TaskState::ToDo if has(&Mark::Foreign) => None,
         TaskState::ToDo if info.worker.is_some() => {
             let what = format!("was given to {worker}, which is not running");
             has(&Mark::AgentAway).then_some(what)
