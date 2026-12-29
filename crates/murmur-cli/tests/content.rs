@@ -106,7 +106,7 @@ async fn a_version_that_is_none_does_nothing_to_the_terminal() {
     let events = [
         Event::Later {
             since: version(),
-            event: vec![0; 4].into(),
+            event: vec![0; 4],
         },
         Event::UpdateAnswered {
             version: version(),
