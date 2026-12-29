@@ -29,7 +29,7 @@ Agents run as you. An agent that runs commands without asking could therefore al
 
 - For it: agents cannot approve, write as you or change settings with murmur. One PIN
   covers all machines.
-- Against it: you type it for such commands, and in the window again after 10 minutes.
+- Against it: you type it for such commands, and in the window and on the page again after 10 minutes without you.
 - It also protects: allowing a tool, looking at an agent's work, moving the main machine
   or where new leads start, and starting a lead.
 - It is not needed to say no: you can always deny or refuse.
