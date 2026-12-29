@@ -57,6 +57,24 @@ async fn a_worker_that_is_away_gives_its_task_back_and_gets_it_again() {
     a.until_task(TaskState::InWork).await;
 }
 
+/// What it waits for may be long there, and nobody would open it again.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_worker_that_waits_and_is_closed_is_away_too() {
+    let away = Timing {
+        missing: SHORT,
+        ..timing()
+    };
+    let (a, b, _plane) = shop(away).await;
+    let task = begun(&a, &b).await;
+    let what = "the test account".into();
+    b.act(agent("api"), TaskAct::Wait { task, what })
+        .await
+        .unwrap();
+    b.ends("s-api").await;
+    a.until("the mark", is_marked(Mark::AgentAway)).await;
+    b.until("the mark there", is_marked(Mark::AgentAway)).await;
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn a_worker_that_leaves_loses_its_task_and_the_lead_hears_why() {
     let (a, b, _plane) = shop(timing()).await;
