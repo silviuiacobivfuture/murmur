@@ -3,7 +3,7 @@
 use std::{
     fs::{File, OpenOptions, TryLockError},
     path::{Path, PathBuf},
-    time::Duration,
+    time::{Duration, Instant},
 };
 
 use eframe::egui::{
@@ -25,8 +25,8 @@ use crate::{
 pub const CLASS: &str = "murmur";
 
 /// How often to look for a window that another launch is still opening, or
-/// that is closing.
-const PATIENCE: u32 = 30;
+/// that is closing. The first window can take long on a slow or busy computer.
+const PATIENCE: Duration = Duration::from_secs(15);
 const PAUSE: Duration = Duration::from_millis(100);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -70,7 +70,7 @@ pub fn run(options: Options, wish: Wish) -> Result<Outcome, WindowError> {
     }
     // Held until the window closes. The system releases it after a crash too.
     let path = lock_file(&options);
-    let mut waited = 0;
+    let since = Instant::now();
     let _lock = loop {
         if let Some(lock) = lock(&path)? {
             break lock;
@@ -84,8 +84,7 @@ pub fn run(options: Options, wish: Wish) -> Result<Outcome, WindowError> {
             Some(Reply::Hidden) => return Ok(Outcome::Hidden),
             Some(Reply::OpenAnother) | None => {}
         }
-        waited += 1;
-        if waited > PATIENCE {
+        if since.elapsed() > PATIENCE {
             return Err(WindowError::AlreadyOpen);
         }
         std::thread::sleep(PAUSE);
