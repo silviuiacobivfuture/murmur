@@ -194,7 +194,8 @@ murmur send api@desk "Commit and push what you have on your branch. Then tell we
 ### Let a second agent review
 
 Start Claude in a second copy of the project and type `/murmur review`. It only reads, so
-let messages reach it without asking you. Then give the task to the one who writes:
+let messages reach it without asking you. That needs your PIN, which `murmur pin set` sets
+once. Then give the task to the one who writes:
 
 ```
 murmur policy set auto review@desk
