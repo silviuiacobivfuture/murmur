@@ -38,6 +38,8 @@ pub static SYSTEM_FONTS: AtomicBool = AtomicBool::new(false);
 pub struct Wishes {
     pub close: bool,
     pub copied: Vec<String>,
+    /// In the browser.
+    pub opened: Vec<String>,
 }
 
 /// Windows has pipes with names instead of files.
@@ -90,8 +92,10 @@ impl Stage {
                     .viewport(|v| v.commands.contains(&ViewportCommand::Close));
                 ui.ctx().output(|output| {
                     for command in &output.commands {
-                        if let OutputCommand::CopyText(text) = command {
-                            wishes.copied.push(text.clone());
+                        match command {
+                            OutputCommand::CopyText(text) => wishes.copied.push(text.clone()),
+                            OutputCommand::OpenUrl(link) => wishes.opened.push(link.url.clone()),
+                            _ => {}
                         }
                     }
                 });
@@ -199,6 +203,7 @@ impl Stage {
         let (key, is_part) = match name {
             "Home" => (Key::Num1, false),
             "Agents" => (Key::Num2, false),
+            "Tasks" => (Key::Num2, true),
             "Teams" => (Key::Num3, true),
             "Messages" => (Key::Num3, true),
             "Clipboard" => (Key::Num4, true),
@@ -222,6 +227,23 @@ impl Stage {
     pub fn open_work(&mut self, who: &str) {
         let app = self.window.state_mut().as_mut().unwrap();
         app.open_work(who.parse().unwrap());
+        self.settle();
+    }
+
+    /// Shows Plane, which the settings lead to.
+    pub fn open_plane(&mut self) {
+        self.view("Settings");
+        let word = match self.shows("Connect Plane") {
+            true => "Connect Plane",
+            false => "Plane",
+        };
+        self.window
+            .get_by_role_and_label(Role::Button, word)
+            .scroll_to_me();
+        self.settle();
+        self.window
+            .get_by_role_and_label(Role::Button, word)
+            .click();
         self.settle();
     }
 

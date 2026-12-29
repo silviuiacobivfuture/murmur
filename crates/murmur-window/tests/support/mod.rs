@@ -2,6 +2,8 @@
 //! never touches anything outside its socket.
 #![allow(dead_code)]
 
+#[path = "../../../murmur-web/tests/common/board.rs"]
+pub mod board;
 pub mod cards;
 pub mod data;
 pub mod herdr;
@@ -25,7 +27,8 @@ use std::{
 use murmur_client::{Lines, Listener, Stream};
 use murmur_core::{Policy, PolicySource, Resolved};
 use murmur_proto::{
-    Activity, Attachment, EntryId, Failure, Item, Reply, Request, Scope, Sender, Status, TeamInfo,
+    Activity, Attachment, EntryId, Failure, Item, Reply, Request, Scope, Sender, Status, TaskAsk,
+    TeamInfo, UpdateAsk,
 };
 use tokio::sync::{broadcast, oneshot};
 
@@ -177,6 +180,7 @@ impl Server {
                     | Request::Select { .. }
                     | Request::Work(_)
                     | Request::Block(_)
+                    | Request::Task(TaskAsk::List { .. } | TaskAsk::Show { .. })
             );
             if !reads {
                 let _ = self.activity.send(Activity::StatusChanged);
@@ -241,6 +245,9 @@ impl State {
 
     fn apply(&mut self, request: &Request) -> Reply {
         match request {
+            Request::Task(_) | Request::Plane(_) | Request::Updates(_) | Request::Update { .. } => {
+                return board::answer(&mut self.status, request);
+            }
             Request::SetPin { new, .. } => {
                 self.pin = new.as_ref().map(|pin| pin.0.clone());
                 self.status.pin_set = self.pin.is_some();
@@ -361,6 +368,10 @@ fn protected(request: &Request) -> bool {
             | Request::SetPin { .. }
             | Request::Work(_)
             | Request::Block(_)
+            | Request::Update { .. }
+            | Request::Plane(_)
+            | Request::Task(TaskAsk::Act { .. })
+            | Request::Updates(UpdateAsk::Answer { .. } | UpdateAsk::Look { .. })
     ) || cards::protected(request)
 }
 

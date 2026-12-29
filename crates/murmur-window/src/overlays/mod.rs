@@ -12,6 +12,8 @@ pub mod net;
 pub mod pair;
 pub mod pin;
 pub mod rename;
+pub mod task;
+mod task_fields;
 pub mod team;
 
 use eframe::egui::{
@@ -28,7 +30,7 @@ use crate::{
     names::Renames,
     text,
     theme::{self, Palette},
-    views::takeovers,
+    views::{plane_now, takeovers},
 };
 
 pub enum Overlay {
@@ -36,6 +38,9 @@ pub enum Overlay {
     Finder(finder::Finder),
     Files(files::FilePicker),
     Team(team::TeamEdit),
+    Task(Box<task::TaskSheet>),
+    /// Plane, with what the sheet keeps.
+    Disconnect(kit::Asking),
     Rename(rename::Rename),
     Limits(limits::LimitsEdit),
     Net(net::NetEdit),
@@ -113,7 +118,9 @@ pub fn show(app: &mut App, ctx: &egui::Context) {
         }
         _ => Modal::default_area(id),
     };
-    let modal = above(ctx, id, area, overlay.width(), false, |ui| {
+    // Sheets, which ask for more than a word.
+    let is_whole = matches!(overlay, Overlay::Task(_) | Overlay::Disconnect(_));
+    let modal = above(ctx, id, area, overlay.width(), is_whole, |ui| {
         contents(&mut overlay, app, ui)
     });
     let escaped = !popup && ctx.input(|input| input.key_pressed(Key::Escape));
@@ -197,6 +204,8 @@ fn contents(overlay: &mut Overlay, app: &mut App, ui: &mut Ui) -> Next {
         Overlay::Finder(finder) => finder.show(app, ui),
         Overlay::Files(picker) => picker.show(app, ui),
         Overlay::Team(edit) => edit.show(app, ui),
+        Overlay::Task(sheet) => sheet.show(app, ui),
+        Overlay::Disconnect(asking) => plane_now::disconnect(app, ui, asking),
         Overlay::Rename(rename) => rename.show(app, ui),
         Overlay::Limits(edit) => edit.show(app, ui),
         Overlay::Net(edit) => edit.show(app, ui),

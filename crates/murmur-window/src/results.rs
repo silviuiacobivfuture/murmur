@@ -1,6 +1,6 @@
 //! Starts actions and shows what came of them.
 
-use murmur_proto::{Failure, Reply, Request};
+use murmur_proto::{Failure, PlaneAsk, Reply, Request};
 
 use crate::{
     action::Action,
@@ -48,6 +48,7 @@ impl App {
                 | Request::ChangeNets { .. }
                 | Request::Invite { .. }
                 | Request::AcceptInvitation { .. }
+                | Request::Plane(PlaneAsk::Check { .. } | PlaneAsk::Connect { .. })
         );
         let repeat = (!secret).then(|| request.clone());
         let pending = Pending {
@@ -155,6 +156,14 @@ impl App {
                     return;
                 }
             }
+            Action::Task { key, .. } => {
+                if let Some(Overlay::Task(sheet)) = &mut self.overlay
+                    && sheet.is_for(key.as_deref())
+                {
+                    sheet.refused(failure);
+                    return;
+                }
+            }
             Action::Accept => {
                 if let Some(Overlay::Accept(accept)) = &mut self.overlay {
                     accept.refused(failure);
@@ -240,6 +249,10 @@ impl App {
                 cards::of(self, &room).answered(dialog);
             }
             Action::Limits => self.loaded.want_storage(),
+            Action::Task { key, .. } => {
+                let is_done = |open: &mut Overlay| matches!(open, Overlay::Task(sheet) if sheet.is_for(key.as_deref()));
+                self.overlay.take_if(is_done);
+            }
             Action::Net(_) => {
                 self.overlay.take_if(|open| matches!(open, Overlay::Net(_)));
                 self.loaded.want_nets();

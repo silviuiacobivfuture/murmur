@@ -1,11 +1,17 @@
 //! Things the Human asked for, and how their results are described.
 
-use std::path::PathBuf;
+use std::{borrow::Cow, path::PathBuf};
 
 use murmur_core::{Address, Label, Popups, Recipient};
-use murmur_proto::{DialogReply, EntryId, Failure, NetChange, Reply};
+use murmur_proto::{DialogReply, EntryId, Failure, NetChange, Reply, UpdateAnswer};
 
-use crate::{look, model::Model, outbox::Change, text, views::humans::invited};
+use crate::{
+    look,
+    model::Model,
+    outbox::Change,
+    text,
+    views::{humans::invited, updates},
+};
 
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum Action {
@@ -38,6 +44,20 @@ pub enum Action {
     FastSending(bool),
     /// Of what this machine keeps.
     Limits,
+    /// What the Human does to a task. `None` for a new one.
+    Task {
+        key: Option<String>,
+        said: &'static str,
+    },
+    RefreshTasks,
+    PlaneOff,
+    AnswerUpdate {
+        version: String,
+        answer: UpdateAnswer,
+        is_new: bool,
+    },
+    LookForUpdates(bool),
+    CheckUpdates,
     Net(NetChange),
     Pair,
     Revoke(Label),
@@ -111,6 +131,13 @@ impl Action {
             Self::Popups(_) => "The notifications are unchanged".into(),
             Self::FastSending(_) => "The way of sending is unchanged".into(),
             Self::Limits => "The storage limits are unchanged".into(),
+            Self::Task { key: Some(key), .. } => format!("{key} is unchanged"),
+            Self::Task { .. } => "The task was not created".into(),
+            Self::RefreshTasks => "murmur did not look in Plane".into(),
+            Self::PlaneOff => "Plane is still connected".into(),
+            Self::AnswerUpdate { .. } => "murmur keeps asking about the new version".into(),
+            Self::LookForUpdates(_) => "Looking for new versions is unchanged".into(),
+            Self::CheckUpdates => "murmur could not look for a new version".into(),
             Self::Net(NetChange::Use { net }) => format!("This machine did not switch to {net}"),
             Self::Net(_) => "The trusted nets are unchanged".into(),
             Self::Web(true) => "The web page was not turned on".into(),
@@ -151,7 +178,7 @@ impl Action {
                 false => format!("Denied the message from {from}"),
             },
             Self::Change(Change::Policy { whose, policy, .. }) => {
-                let word = policy.map_or("inherited", |policy| look::policy(policy).word);
+                let word = policy.map_or("inherited".into(), |policy| look::policy(policy).word);
                 format!("Policy of {whose}: {}", word.to_lowercase())
             }
             Self::Change(Change::Dismiss { agent, .. }) => {
@@ -178,6 +205,21 @@ impl Action {
             Self::FastSending(true) => "Faster sending is on".into(),
             Self::FastSending(false) => "Faster sending is off".into(),
             Self::Limits => "Storage limits changed".into(),
+            Self::Task {
+                key: Some(key),
+                said,
+            } => format!("{said} {key}"),
+            Self::Task { said, .. } => (*said).into(),
+            Self::RefreshTasks => "Looking in Plane".into(),
+            Self::PlaneOff => "Plane is disconnected".into(),
+            Self::AnswerUpdate {
+                version,
+                answer,
+                is_new,
+            } => updates::answered(version, *answer, *is_new),
+            Self::LookForUpdates(true) => "murmur looks once a day".into(),
+            Self::LookForUpdates(false) => "murmur does not look any more".into(),
+            Self::CheckUpdates => updates::checked(reply),
             Self::Net(change) => net(change),
             Self::Web(true) => "The web page is on".into(),
             Self::Web(false) => "The web page is off".into(),
@@ -255,7 +297,7 @@ fn sent(model: &Model, to: &Recipient, reply: &Reply) -> String {
             model.delivery(one.state, &one.to).0.word.to_lowercase()
         ),
         many => {
-            let mut counts: Vec<(&str, u64)> = Vec::new();
+            let mut counts: Vec<(Cow<'static, str>, u64)> = Vec::new();
             for message in many {
                 let word = model.delivery(message.state, &message.to).0.word;
                 match counts.iter_mut().find(|(known, _)| *known == word) {
