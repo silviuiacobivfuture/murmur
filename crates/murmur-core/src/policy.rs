@@ -49,6 +49,14 @@ impl Policy {
     pub fn is_looser_than(self, other: Self) -> bool {
         self.strictness() > other.strictness()
     }
+
+    /// The one with which less passes without the Human.
+    pub fn stricter(self, other: Self) -> Self {
+        match self.is_looser_than(other) {
+            true => other,
+            false => self,
+        }
+    }
 }
 
 /// Which setting decided the policy, so interfaces can explain it. Machines of

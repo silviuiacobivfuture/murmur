@@ -12,6 +12,11 @@ pub(super) const ENTRIES: &[Explanation] = &[
         ],
     ),
     entry(
+        "agent.renamed",
+        "The agent has another name now. Its teams, settings and messages went with it.",
+        &["Use the new name, which the message gives."],
+    ),
+    entry(
         "name.character",
         "The name has a character that no name can have. The message says which one. Some look like normal letters, or cannot be seen at all, for example after pasting.",
         &[

@@ -5,7 +5,9 @@ pub mod forged;
 pub mod memory;
 pub mod office;
 pub mod roles;
+pub mod shop;
 pub mod talk;
+pub mod teams;
 
 use std::path::Path;
 
@@ -153,7 +155,7 @@ pub fn members(engine: &Engine, team: &str) -> Vec<String> {
 pub fn forge(seed: u8, sequence: u64, millis: u64, event: &Event) -> Entry {
     use Event::{
         ClipFiles, ClipText, Decision, Dialog, DialogAnswer, DialogClosed, Message, Progress,
-        Reason,
+        Reason, Task,
     };
     let key = key(seed);
     let body = encode(event).unwrap();
@@ -168,6 +170,7 @@ pub fn forge(seed: u8, sequence: u64, millis: u64, event: &Event) -> Entry {
             | Dialog(_)
             | DialogAnswer { .. }
             | DialogClosed { .. }
+            | Task(_)
     );
     let mut entry = Entry {
         author: key.id(),

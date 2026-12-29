@@ -49,6 +49,11 @@ pub enum Change<A = AgentRef, M = MachineId> {
         team: Label,
         agent: A,
         member: bool,
+        /// The approval settings that the Human saw with it, by their requests. The
+        /// engine writes them: a setting that was made elsewhere at the same time
+        /// does not count for this member.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        settings: Vec<EntryId>,
     },
     /// As `Member`: a rename or the end of a team.
     Team {
@@ -194,10 +199,12 @@ impl<A, M> Change<A, M> {
                 team,
                 agent: one,
                 member,
+                settings,
             } => Change::Member {
                 team,
                 agent: agent(one)?,
                 member,
+                settings,
             },
             Self::Team { team, patch } => Change::Team {
                 team,

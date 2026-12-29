@@ -126,6 +126,7 @@ impl Engine {
                 let text = format!("I did not allow your message to {to}. {note}");
                 (sender, text)
             };
+            let to = engine.renamed_to(&to).unwrap_or(to);
             let draft = Draft {
                 text,
                 reply_to: Some(message),
@@ -171,10 +172,18 @@ impl Engine {
         Ok(())
     }
 
-    fn choose(&mut self, machine: MachineId, agent: Label, now: u64) -> Result<(), EngineError> {
+    pub(crate) fn choose(
+        &mut self,
+        machine: MachineId,
+        agent: Label,
+        now: u64,
+    ) -> Result<(), EngineError> {
         let replaced = self.lead.as_ref().map(|chosen| chosen.at.0);
-        self.record_over(replaced, Event::Lead { machine, agent }, now)?;
-        Ok(())
+        self.transact(now, |engine| {
+            engine.record_over(replaced, Event::Lead { machine, agent }, now)?;
+            // The name goes with the role.
+            engine.free_lead_names(now)
+        })
     }
 
     /// Follows an agent here that was enabled or has a new name. The first one

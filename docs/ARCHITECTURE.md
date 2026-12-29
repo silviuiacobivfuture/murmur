@@ -820,6 +820,28 @@ inbox, auto. Lines 1 and 3 are only for agents of one Human. The answer depends 
 writes, so it is a `Verdict` of its own. `Resolved` and `PolicySource` stay as they are
 and still say what applies without a team, so older programs read every status.
 
+What a setting is about, and for whom it counts, is worked out from the log alone:
+
+- **All about teams is read again in order of time** (`team_log.rs`): members, texts, names
+  of agents and teams, requests and answers. So whatever arrives first, every machine of
+  one Human ends with the same teams. `team_state.rs` has what each entry does.
+- **A setting counts only between members that the Human saw** when they said yes. The
+  answer names them. Somebody who joins needs a yes too, which names the settings that
+  were shown (`Change::Member::settings`). Until then, or if two machines were apart, the
+  new member and the others are to each other as without the team.
+- Between two members the last setting that names both counts, or a stricter one that came
+  later. So nothing gets looser because two machines set something at the same time.
+- A setting goes with an agent or a team that gets another name. It ends when they leave.
+  An agent that is turned off and on again in the same Claude keeps the strictest one
+  that it had.
+- The outcome of a change (`outcome.rs`) is found by making it on a copy and comparing the
+  answers for each pair of agents. What is set on a machine that has not been there since
+  the start is not known. Such a change counts as one that loosens.
+- An answer that is older than its request does not count, or a machine could say yes in
+  advance before it is removed.
+- The entries of 0.3 (`PolicySet`, `TeamChanged`, `Lead`) count as before. `TeamChanged` is
+  also written after a team or an agent got another name, for machines with 0.3.
+
 ### Names
 
 `murmur_core::NameCheck` checks every name, in engine, command, window and tools. The
@@ -834,6 +856,10 @@ run.
 - Names in lists that came from older versions stay valid.
 - `AgentRenamed` is by the machine of the agent, as everything about an agent is.
   Another machine asks for it with `AgentNamed`.
+- An agent that loses the role of the lead gives the name back at once, on its own machine:
+  it gets its former name. The same happens to one that was called lead before 0.4.0. Who
+  leads is always said by the role, never by the name.
+- A name that the Human chose stays when the title of the Claude changes.
 
 ### Machines with different versions
 
@@ -880,6 +906,24 @@ named by labels. All of them share one account of murmur's own, not one for each
   of the teams, checked in one place before anything is sent. It cannot delete, and
   writes only if the work item still is as it was seen.
 - `FalseBoard` (feature `false-board`) is the same in memory, for tests.
+
+Each thing done to a task is an entry (`Event::Task`). `murmur-engine/src/board` folds the
+entries of one task in the order of their time, so every machine comes to the same state.
+
+- An act says which state its author saw and which act came before it (`after`). If both
+  fit, it counts. If only the state differs, Plane was changed in between, and what was
+  seen counts. If somebody else acted at the same time, the Human wins, and any other act
+  has no effect.
+- The machine that writes checks roles, projects, texts and limits, since those change
+  later. All machines check again who led, worked and reviewed at that moment.
+- `TaskEntry::murmur` is a claim by whoever wrote the entry. It chooses words and never
+  allows anything. Only the machine of a worker can write that this worker began.
+- The machine that asks Plane answers each act with `Carried`. `Engine::unsent` lists what
+  is left. A refused act never happened.
+- What Plane says counts for state, title and text. `SharedTasks::seen` tells which acts
+  that list includes. Later ones are put on top, so nothing jumps back.
+- Entries about a task are deleted together, a month after it was closed and is in Plane.
+- `due` is a pure function: what time, absence and lost roles mean for a task.
 
 ### Removed conversations, templates and updates
 

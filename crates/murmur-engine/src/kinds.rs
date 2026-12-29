@@ -59,6 +59,9 @@ pub(crate) fn is_lasting(event: &Event) -> bool {
 pub(crate) fn is_request(event: &Event) -> bool {
     matches!(
         event,
-        Event::PolicySet { .. } | Event::AgentDismissed { .. } | Event::Order { .. }
+        Event::PolicySet { .. }
+            | Event::AgentDismissed { .. }
+            | Event::Order { .. }
+            | Event::AgentNamed { .. }
     )
 }
