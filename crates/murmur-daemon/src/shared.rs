@@ -52,7 +52,11 @@ pub(crate) fn save_here<T: Serialize>(
     save(engine, name, &(now(), value))
 }
 
-fn save<T: Serialize>(engine: &Engine, name: &str, value: &Stamped<T>) -> Result<(), DaemonError> {
+pub(crate) fn save<T: Serialize>(
+    engine: &Engine,
+    name: &str,
+    value: &Stamped<T>,
+) -> Result<(), DaemonError> {
     let bytes = encode(value).map_err(|_| PairError::Internal)?;
     Ok(engine.set_setting(name, &bytes)?)
 }

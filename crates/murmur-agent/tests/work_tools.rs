@@ -146,7 +146,8 @@ async fn a_change_that_waits_is_not_taken_for_done() {
                 NamedChange::Member {
                     team,
                     agent,
-                    member
+                    member,
+                    settings: Vec::new(),
                 }
             );
         }

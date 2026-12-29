@@ -8,7 +8,7 @@ use std::{
 use super::{Allowed, Board, BoardError, Lists, check_new, differs};
 use crate::{
     Change, Changes, Comment, Created, External, Id, Label, Moment, NewWorkItem, PlaneError,
-    RichText, Watch, WorkItem, WorkItemChange, Written,
+    Project, RichText, Role, Watch, WorkItem, WorkItemChange, Written,
 };
 
 #[derive(Default)]
@@ -291,5 +291,27 @@ impl Board for FalseBoard {
         world.writes += 1;
         world.modules.push((module, item));
         Ok(())
+    }
+
+    fn about(&self, project: Id) -> Result<Project, BoardError> {
+        drop(self.at(project)?);
+        Ok(Project {
+            id: project,
+            name: "Test".into(),
+            key: "TEST".into(),
+            description: String::new(),
+            is_member: true,
+            role: Some(Role::Member),
+            is_public: false,
+            is_archived: false,
+            has_modules: true,
+            has_cycles: false,
+        })
+    }
+
+    fn module_items(&self, project: Id, module: Id) -> Result<Vec<Id>, BoardError> {
+        let world = self.at(project)?;
+        let of_module = world.modules.iter().filter(|(at, _)| *at == module);
+        Ok(of_module.map(|(_, item)| *item).collect())
     }
 }

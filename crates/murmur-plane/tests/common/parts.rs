@@ -35,7 +35,14 @@ impl World {
                 (200, self.labels[at].clone())
             }
             ("DELETE", Some(at)) => {
-                self.labels.remove(at);
+                let gone = self.labels.remove(at)["id"].clone();
+                // It vanishes from the work items, whose time does not move.
+                for item in &mut self.items {
+                    item["labels"]
+                        .as_array_mut()
+                        .unwrap()
+                        .retain(|one| *one != gone);
+                }
                 (204, Value::Null)
             }
             _ => missing(),
@@ -57,8 +64,10 @@ impl World {
                 (200, entries.collect())
             }
             "DELETE" => {
-                self.in_module
-                    .retain(|item| Some(item.as_str()) != path.first().copied());
+                let item = path.first().copied().unwrap_or_default();
+                self.in_module.retain(|one| one != item);
+                // Only this moves the time, and putting it there does not.
+                self.edit(item.parse().unwrap(), "x", Value::Null);
                 (204, Value::Null)
             }
             _ => {
