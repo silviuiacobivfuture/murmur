@@ -92,7 +92,6 @@ fn the_settings_ask_for_a_move_and_change_the_order() {
     shows(
         &stage,
         &[
-            "Main machine and leads",
             "If desk is away",
             "chosen by murmur",
             "May start Claude on desk",

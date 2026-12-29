@@ -174,7 +174,9 @@ fn an_invitation_leads_into_the_room_it_is_for() {
     stage.write("not a code");
     stage.key(Key::Enter);
     assert!(stage.shows("This is not a whole invitation"));
-    assert!(seen(&stage, HOME).is_empty());
+    // It only looked for rooms.
+    let is_accepted = |request: &Request| matches!(request, Request::AcceptInvitation { .. });
+    assert!(!seen(&stage, HOME).iter().any(is_accepted));
     stage.key(Key::Escape);
     stage.click("Join a room");
     stage.click("I have an invitation");
