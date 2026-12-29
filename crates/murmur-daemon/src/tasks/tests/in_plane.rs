@@ -267,11 +267,13 @@ async fn what_somebody_does_between_two_looks_is_not_hidden_by_what_murmur_write
     a.until("it is noted", |s| s.tasks.iter().all(|task| task.sent))
         .await;
     a.ask(Request::Task(TaskAsk::Refresh)).await.unwrap();
+    // A look that was still due may have come before the act. Then Plane refuses it,
+    // and the cancelled task stays in the list to say so.
+    let is_over =
+        |task: &murmur_proto::TaskInfo| task.key != second || task.state == TaskState::Cancelled;
     for machine in [&a, &b] {
         machine
-            .until("it was cancelled", |s| {
-                s.tasks.iter().all(|task| task.key != second)
-            })
+            .until("it was cancelled", |s| s.tasks.iter().all(is_over))
             .await;
     }
 }
