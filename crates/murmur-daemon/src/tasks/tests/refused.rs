@@ -70,8 +70,17 @@ async fn an_agent_hears_once_what_plane_refused() {
     shop::make_team(&a, &b, project()).await;
     let plane = FalsePlane::start(&a, &b);
     begun(&a, &b).await;
+    // Else it is the beginning that Plane refuses.
+    for machine in [&a, &b] {
+        machine
+            .until("Plane has all of it", |status| {
+                let mut tasks = status.tasks.iter();
+                tasks.any(|task| task.state == TaskState::InWork && task.sent)
+            })
+            .await;
+    }
     plane.refuse(NO);
-    let key = a.until_task(TaskState::InWork).await.key;
+    let key = a.status().await.tasks[0].key.clone();
     b.act(agent("api"), finish(&key)).await.unwrap();
     b.until("it is known", is_refused).await;
     assert_eq!(
