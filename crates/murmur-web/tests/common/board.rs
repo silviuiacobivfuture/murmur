@@ -84,7 +84,8 @@ fn team(status: &Status, name: &str, first: usize, project: Option<ProjectInfo>)
         agent: agent.clone(),
         roles: vec![role],
         approval: None,
-        counts: false,
+        // One of them, to show how that looks.
+        counts: role == TeamRole::Worker,
     });
     TeamInfo {
         name: label(name),

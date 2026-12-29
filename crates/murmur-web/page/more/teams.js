@@ -114,7 +114,7 @@ function memberLine(team, now, member) {
       h('span', { class: `small ${mark.tone === 'warn' ? 'warn' : 'soft'}` }, mark.word),
       // The owner of the room decides about all of its teams.
       iconButton('TRASH', `Remove ${member} from this team`, () => removeMember(team, member), { blocked: blocked() || (found && guest() ? theirs(found.machine) : null) })),
-    !counts && badge('CLOCK', 'Waits for your yes on Home', 'warn'),
+    !counts && line(badge('CLOCK', 'Waits for your yes on Home', 'warn')),
     h('div', { class: 'line wraps' }, roleChoice(`role-${member}`, member, ROLES, roles, (role, isOn) => patchTeam(team.name, {
       roles: [{ agent: address(member), roles: ROLES.filter((one) => (one === role ? isOn : roles.includes(one))) }],
     })), approvalButton(`approval-${member}`, `Approvals for ${member} in this team`, approval, ['As the team', 'What is set for the whole team.'], { member: { team: team.name, agent: address(member) } })));
