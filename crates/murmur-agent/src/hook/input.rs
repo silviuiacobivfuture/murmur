@@ -15,7 +15,7 @@ pub(crate) struct Input {
     pub(super) source: String,
     pub(crate) cwd: String,
     pub(super) reason: String,
-    pub(super) prompt: String,
+    pub(crate) prompt: String,
     pub(super) last_assistant_message: Option<String>,
     pub(super) agent_id: String,
     pub(super) agent_type: String,

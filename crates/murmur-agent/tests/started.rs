@@ -105,6 +105,30 @@ async fn the_new_one_gets_its_handover_once_and_whole() {
     }
 }
 
+/// Its first hook was stopped before it could show anything.
+#[tokio::test]
+async fn the_first_prompt_brings_a_handover_that_is_still_missing() {
+    let mut fake = Fake::start().await;
+    fake.enable("s1", "lead");
+    let text = "What the one before did.";
+    fake.state()
+        .handover_by_key
+        .insert("k1".into(), text.into());
+    fake.context.start_key = Some("k1".into());
+    let prompt = json!({ "prompt": format!("{OWN_PROMPT} Go on.") });
+    for is_first in [true, false] {
+        let output = hook(HookEvent::UserPromptSubmit, &fake, prompt.clone()).await;
+        assert_eq!(output.stdout.contains(text), is_first, "{output:?}");
+        if is_first {
+            let json: Value = serde_json::from_str(&output.stdout).unwrap();
+            let event = &json["hookSpecificOutput"]["hookEventName"];
+            assert_eq!(event, "UserPromptSubmit");
+        }
+    }
+    assert!(fake.turns().iter().all(|(working, ..)| *working));
+    assert_eq!(fake.turns().len(), 2);
+}
+
 #[tokio::test]
 async fn a_prompt_of_murmur_is_not_one_of_the_human() {
     let fake = Fake::start().await;

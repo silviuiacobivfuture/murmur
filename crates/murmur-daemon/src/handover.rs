@@ -11,7 +11,7 @@ use tokio::time::sleep;
 
 use crate::{
     DaemonError,
-    hub::{Hub, lock, now},
+    hub::{Active, Hub, lock, now},
     lines::Lines,
     presence, start, tasks,
 };
@@ -24,10 +24,35 @@ pub(crate) struct Handed {
     ids: Vec<EntryId>,
     /// About tasks, which is in no entry.
     news: Option<Box<tasks::News>>,
+    /// What a new lead has to know, instead of messages.
+    is_summary: bool,
 }
 
 impl Handed {
-    fn confirm(mut self) {
+    pub(crate) fn summary(hub: &Arc<Hub>, claude_session: &str) -> Self {
+        Self {
+            hub: hub.clone(),
+            claude_session: claude_session.to_owned(),
+            ids: vec![],
+            news: None,
+            is_summary: true,
+        }
+    }
+
+    fn confirm(mut self, next: &Request) {
+        if self.is_summary {
+            // Hooks before 0.4.0 never say that they have it, and ask for other
+            // things before they show it. It is better if they get it again.
+            if *next == Request::Received {
+                let confirm = |active: &mut Active| {
+                    start::summary::confirm(&active.engine, &self.claude_session)
+                };
+                if let Err(error) = self.hub.with(confirm) {
+                    self.hub.problem(&error);
+                }
+            }
+            return;
+        }
         let delivered = |engine: &mut murmur_engine::Engine| {
             engine.delivered(&self.claude_session, &self.ids, now())
         };
@@ -75,21 +100,23 @@ pub(crate) fn take(
         claude_session: claude_session.to_owned(),
         ids: items.iter().map(|item| item.id).collect(),
         news: news.map(Box::new),
+        is_summary: false,
     };
     Ok((items, handed))
 }
 
 /// Reads the next request. It also shows what became of `handed`: any request
 /// means that the client has its messages, usually `Received`, which every
-/// version sends. If it ends without one, they stay ready. How long it is
-/// silent says nothing, since it can be slow, or stopped before it shows them.
+/// version sends. For a summary only that counts. If it ends without one, they
+/// stay ready. How long it is silent says nothing, since it can be slow, or stopped
+/// before it shows them.
 pub(crate) async fn next_request(
     lines: &mut Lines,
     handed: Option<Handed>,
 ) -> Result<Option<Asked>, ClientError> {
-    let asked = lines.read().await?;
-    if let Some(handed) = handed.filter(|_| asked.is_some()) {
-        handed.confirm();
+    let asked: Option<Asked> = lines.read().await?;
+    if let (Some(handed), Some(asked)) = (handed, &asked) {
+        handed.confirm(&asked.request);
     }
     Ok(asked)
 }

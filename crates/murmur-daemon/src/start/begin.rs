@@ -15,11 +15,13 @@ use super::{
     is_allowed,
     known::{self, Started},
     state::{Attempt, Stage, State, Wanted},
+    summary,
 };
 use crate::{
     DaemonError, RoleError, guard,
+    handover::Handed,
     house::House,
-    hub::{Hub, lock, now},
+    hub::{Active, Hub, lock, now},
 };
 
 /// Claude Code moves longer text from hooks to a file. The hook adds who the new
@@ -142,12 +144,21 @@ async fn attempt(house: &House, hub: &Hub, folder: &Path, key: &str) -> Result<(
 }
 
 /// What a Claude that starts has to know. Empty unless murmur started it here
-/// to lead, which its key shows. It becomes the lead with this.
+/// to lead, which its key shows. It becomes the lead with this. Until it confirms
+/// that it has it, it can ask again, also without the key, but only while it leads.
 pub(crate) fn handover(
     house: &House,
     claude_session: &str,
     key: &str,
-) -> Result<String, DaemonError> {
+) -> Result<(String, Option<Handed>), DaemonError> {
+    if let Some(room) = house.room_with(claude_session)
+        && !room.hub.is_removed()
+    {
+        let unread = |active: &mut Active| summary::unread(&mut active.engine, claude_session);
+        if let Some(text) = room.hub.with(unread)? {
+            return Ok((text, Some(Handed::summary(&room.hub, claude_session))));
+        }
+    }
     let starts = &house.first().hub.fleet.starts;
     let machine = match &*lock(&starts.attempt) {
         Some(Attempt {
@@ -155,12 +166,12 @@ pub(crate) fn handover(
             stage: Stage::Running { key: expected, .. },
             ..
         }) if expected == key => *machine,
-        _ => return Ok(String::new()),
+        _ => return Ok(Default::default()),
     };
     let mut rooms = house.rooms().into_iter();
     let room = rooms.find(|room| room.hub.key.id() == machine);
     let Some(room) = room.filter(|_| claude::is_id(claude_session)) else {
-        return Ok(String::new());
+        return Ok(Default::default());
     };
     let taken = room
         .hub
@@ -169,7 +180,10 @@ pub(crate) fn handover(
         starts.fail(key, error);
         room.hub.changed();
     }
-    taken
+    taken.map(|text| match text.is_empty() {
+        true => (text, None),
+        false => (text, Some(Handed::summary(&room.hub, claude_session))),
+    })
 }
 
 /// Without a handover nobody becomes the lead.
@@ -199,6 +213,7 @@ fn take_over(
         return Err(RoleError::StartOutdated.into());
     }
     let text = engine.handover(HANDOVER)?;
+    summary::save(engine, claude_session, &text)?;
     let old = engine.lead();
     let new = engine.enable_lead(claude_session, claude::NAME, &folder, now())?;
     let one = Started {
