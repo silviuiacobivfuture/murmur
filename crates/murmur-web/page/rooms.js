@@ -192,7 +192,7 @@ function showRoom(id) {
 // Everything that belongs to one room, except what was written in it.
 function forgetRoom() {
   Object.assign(state, {
-    status: null, transfers: [], overlay: null, menu: null, unlocked: false, storage: null, nets: null,
+    status: null, transfers: [], overlay: null, menu: null, undo: null, unlocked: false, storage: null, nets: null,
     drag: { active: false, target: null },
   });
   Object.assign(clips, { query: '', selected: null, found: [], foundFor: '' });

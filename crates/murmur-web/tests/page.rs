@@ -46,3 +46,8 @@ fn a_key_never_answers_what_was_not_marked() {
 fn an_agent_is_never_named_without_its_machine() {
     run("tests/who.mjs");
 }
+
+#[test]
+fn the_shared_controls_do_what_they_say() {
+    run("tests/gallery.mjs");
+}

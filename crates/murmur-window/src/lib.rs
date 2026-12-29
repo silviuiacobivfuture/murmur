@@ -9,6 +9,8 @@ mod control;
 mod drafts;
 mod dropping;
 mod error;
+#[doc(hidden)]
+pub mod gallery;
 mod going;
 mod herdr;
 mod history;

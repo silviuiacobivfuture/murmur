@@ -108,6 +108,20 @@ fn takeovers_are_readable_and_look_like_nothing_else() {
 }
 
 #[test]
+fn different_versions_are_readable_and_look_like_nothing_else() {
+    for p in [DARK, LIGHT] {
+        let (notice, _) = p.notice(p.update);
+        for text in [p.text, p.soft, p.faint, p.update, p.good, p.bad] {
+            let ratio = contrast(text, notice);
+            assert!(ratio >= 4.5, "{text:?} on different versions: {ratio}");
+        }
+        for other in [p.accent, p.good, p.warn, p.bad, p.takeover] {
+            assert_ne!(p.update, other);
+        }
+    }
+}
+
+#[test]
 fn everybody_has_a_readable_colour_of_their_own() {
     for p in [DARK, LIGHT] {
         for actor in ACTORS {

@@ -43,6 +43,12 @@ const SCRIPT: &str = concat!(
     include_str!("../page/kit/controls.js"),
     include_str!("../page/kit/menu.js"),
     include_str!("../page/kit/tip.js"),
+    include_str!("../page/kit/sections.js"),
+    include_str!("../page/kit/edits.js"),
+    include_str!("../page/kit/ask.js"),
+    include_str!("../page/kit/versions.js"),
+    include_str!("../page/kit/steps.js"),
+    include_str!("../page/kit/undo.js"),
     include_str!("../page/keys.js"),
     include_str!("../page/layout.js"),
     include_str!("../page/shell.js"),
@@ -95,6 +101,7 @@ const STYLE: &str = concat!(
     include_str!("../page/style/home.css"),
     include_str!("../page/style/work.css"),
     include_str!("../page/style/cards.css"),
+    include_str!("../page/style/parts.css"),
     include_str!("../page/style/touch.css"),
 );
 /// The window's font, made smaller by `tools/assets.py`.

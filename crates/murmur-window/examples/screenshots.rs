@@ -1,12 +1,14 @@
 //! Draws every view and state off-screen and writes them as images:
 //!
-//!     cargo run -p murmur-window --example screenshots -- <folder> [cards | dialogs | herdr | home | readme | twins | widths | work]
+//!     cargo run -p murmur-window --example screenshots -- <folder> [cards | dialogs | gallery | herdr | home | readme | twins | widths | work]
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 #[path = "shots/dialogs.rs"]
 mod boxes;
 #[path = "shots/cards.rs"]
 mod cards;
+#[path = "shots/gallery.rs"]
+mod gallery;
 #[path = "shots/herdr.rs"]
 mod herdr;
 #[path = "shots/home.rs"]
@@ -71,6 +73,7 @@ fn main() {
     match std::env::args().nth(2).as_deref() {
         Some("cards") => return cards::all(&shots),
         Some("dialogs") => return boxes::all(&shots),
+        Some("gallery") => return gallery::all(&shots),
         Some("herdr") => return herdr::all(&shots),
         Some("home") => return home::all(&shots),
         Some("readme") => return readme::all(&shots),
@@ -80,6 +83,7 @@ fn main() {
         _ => {}
     }
     cards::all(&shots);
+    gallery::all(&shots);
     herdr::all(&shots);
     home::all(&shots);
     work::all(&shots);
