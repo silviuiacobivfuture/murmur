@@ -237,6 +237,8 @@ murmur teams tasks shop on
 
 From then on, tell the lead what you want. `murmur tasks` shows what needs you first.
 
+<img src="docs/images/tasks.png" width="525" alt="The tasks of a team. What needs you is on top: one that is ready for you, one that somebody else wrote, and a question">
+
 ### Take files and the clipboard along
 
 Copy something as usual, also whole folders, and run the first line. Run the second one on
