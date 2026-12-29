@@ -366,6 +366,10 @@ pub struct TaskStep {
     pub state: TaskState,
     #[serde(default)]
     pub note: String,
+    /// What was done, in words, where it left the state as it was, such as "Given to
+    /// api@desk". Empty where the state says it.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub what: String,
 }
 
 /// Answers `Tasks`.

@@ -33,6 +33,11 @@ work, To do and Later. `--all` also shows what was done or cancelled within the 
 up to 100 of each project, so that you can open it again. One that
 somebody else wrote then needs your yes again, since its text may be another one by now.
 
+A task that waits for "the lead's machine" was finished while that machine is off. The lead
+gives it to a reviewer, and no other machine does that in its name: who gets a message from
+the lead depends on what you allowed the lead. It goes on by itself once that machine is back,
+or you finish it yourself.
+
 ## Write one
 
 murmur asks for the goal, the reason, and how anybody can tell that it is done:
@@ -55,7 +60,8 @@ anyway.
   may do it.
 - **A change that Plane refused.** What you did to a task then did not happen. murmur shows
   the reason on the task and in `murmur requests`, on all your machines, until you try it
-  again or put it away with `murmur tasks put-away SHOP-12`. An agent hears of its own.
+  again or put it away with `murmur tasks put-away SHOP-12`. An agent hears of its own. If
+  somebody else also changed the task, it still waits for your yes after that.
 
 ```
 murmur requests

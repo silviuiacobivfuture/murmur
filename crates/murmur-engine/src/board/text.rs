@@ -1,7 +1,8 @@
 //! What a task says: its text, how one text is told from another, and what is
 //! left of what somebody said about it.
 
-use murmur_proto::{TaskAct, TaskDraft};
+use murmur_core::Address;
+use murmur_proto::{AgentRef, TaskAct, TaskDraft};
 
 /// A task's text, as it is shown and as Plane gets it.
 pub fn task_text(draft: &TaskDraft) -> String {
@@ -43,4 +44,43 @@ pub(super) fn note(act: &TaskAct) -> String {
     }
     .trim()
     .to_owned()
+}
+
+/// What a step did, where its state does not say it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) enum Did {
+    /// The state says it.
+    Moved,
+    Given(AgentRef),
+    ToReviewer(AgentRef),
+    Other(&'static str),
+}
+
+impl Did {
+    pub(super) fn of(act: &TaskAct) -> Self {
+        match act {
+            TaskAct::Give { to, .. } => Self::Given(to.clone()),
+            TaskAct::Review { by, .. } => Self::ToReviewer(by.clone()),
+            TaskAct::Edit { .. } => Self::Other("Written again"),
+            TaskAct::Allow { .. } => Self::Other("Allowed"),
+            TaskAct::Unclear { .. } => Self::Other("Not clear"),
+            TaskAct::Wait { what, .. } if what.trim().is_empty() => Self::Other("Goes on"),
+            TaskAct::Wait { .. } => Self::Other("Waits"),
+            _ => Self::Moved,
+        }
+    }
+
+    /// In words, with the names that agents have now.
+    pub(super) fn words(&self, address: impl Fn(&AgentRef) -> Option<Address>) -> String {
+        let name = |agent| {
+            let known = address(agent).map(|agent| agent.to_string());
+            known.unwrap_or_else(|| "an agent that left".into())
+        };
+        match self {
+            Self::Moved => String::new(),
+            Self::Given(agent) => format!("Given to {}", name(agent)),
+            Self::ToReviewer(agent) => format!("Given to {} for review", name(agent)),
+            Self::Other(words) => (*words).into(),
+        }
+    }
 }

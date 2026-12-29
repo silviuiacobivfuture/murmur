@@ -39,8 +39,10 @@ pub struct Unmet {
     /// The act that was refused.
     pub act: EntryId,
     pub task: TaskInfo,
-    /// What was refused and why, as sentences.
+    /// What did not happen, as a sentence of murmur.
     pub what: String,
+    /// Why, as Plane said it. It is no word of murmur's.
+    pub why: String,
     /// The agent that did it. `None` for the Human, and for one that left.
     pub by: Option<Address>,
     /// murmur did it by itself.
@@ -73,6 +75,11 @@ fn participle(act: &TaskAct) -> &'static str {
 impl Refusal {
     fn id(&self) -> EntryId {
         id_at(self.at)
+    }
+
+    /// The same without the reason, for whoever must be able to tell whose it is.
+    fn short(&self) -> String {
+        format!("It could not be {} in Plane.", participle(&self.act))
     }
 
     fn what(&self) -> String {
@@ -247,7 +254,8 @@ impl Engine {
                 Unmet {
                     act: one.id(),
                     task: task.info.clone(),
-                    what: one.what(),
+                    what: one.short(),
+                    why: one.why.clone(),
                     by: one
                         .agent()
                         .and_then(|agent| self.present_address(&agent, one.at)),

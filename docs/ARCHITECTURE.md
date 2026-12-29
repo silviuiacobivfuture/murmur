@@ -981,7 +981,8 @@ entries of one task in the order of their time, so every machine comes to the sa
   is left. A refused act never happened. Whoever did it learns that: `Engine::unmet` finds
   in the log what was refused and neither tried again nor put away (`PutAway`, which names
   the acts). So all machines know it, also after a start or with another main machine. The
-  Human sees it on the task and on Home, and an agent hears it once from murmur.
+  Human sees it on the task and on Home, and an agent hears it once from murmur. The reason
+  is Plane's word, so agents get it only as a quote.
 - `SharedTasks::lacks` tells which states a project has no place for. An act that would
   need one is refused before it is written.
 - A yes to a task of somebody else is for a text: `TaskEntry::text` of an `Allow` is
@@ -989,7 +990,10 @@ entries of one task in the order of their time, so every machine comes to the sa
   `Mark::Rewritten` and waits, in every open state, and its messages wait too. If Plane says
   that the Human's account made the change, murmur writes the next `Allow` itself.
 - What Plane says counts for state, title and text. `SharedTasks::seen` tells which acts
-  that list includes. Later ones are put on top, so nothing jumps back.
+  that list includes. Later ones are put on top, so nothing jumps back. An act counts as
+  included only with its `Carried`, so one that is not written yet is never taken for
+  written. What murmur writes while a project is read is in that list too, and
+  `Desk::has_written` says so.
 - Entries about a task are deleted together, a month after it was closed and is in Plane.
 - `due` is a pure function: what time, absence and lost roles mean for a task.
 
@@ -997,7 +1001,9 @@ The daemon does the rest, in `murmur-daemon/src/tasks`. Nothing there has to be 
 state of a task to be the same everywhere.
 
 - One machine acts for all: that of the lead, or without it the one with the lowest ID that
-  is there. Two that act at once do no harm, since only the first act fits.
+  is there. Two that act at once do no harm, since only the first act fits. A message with
+  a task is the lead's, though, and only its own machine writes that: whoever gets it has a
+  receive policy for the lead. Until then the task has `Waits` with "the lead's machine".
 - What the next agent needs is a message in the log, written in one step with the act. The
   worker has begun once its Claude has that message.
 - All else is news, as one message that is in no log. Each machine keeps what its agents were

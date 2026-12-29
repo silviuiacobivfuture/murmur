@@ -8,7 +8,7 @@ use std::{
 
 use murmur_core::{Address, Label};
 use murmur_engine::{AgentSeen, Due, Engine, EngineError, Look, Seats, Seen, Telling, due};
-use murmur_proto::{Author, Sender, Task, TaskAct, TaskPart, TaskState};
+use murmur_proto::{Author, Mark, Sender, Task, TaskAct, TaskPart, TaskState};
 use tokio::time::sleep;
 
 use super::{around::Around, chosen, give};
@@ -39,6 +39,12 @@ pub(crate) async fn run(house: Arc<House>) {
     }
 }
 
+/// Whom a task waits for if somebody has to get it now. The message with it is the
+/// lead's, and the receive policy of whoever gets it is about the lead. So no other
+/// machine writes it: it would pass a policy that is not meant for it, and the two
+/// halves of a divided network could each choose somebody else.
+const LEAD: &str = "the lead's machine";
+
 /// What murmur does by itself.
 struct Step {
     act: TaskAct,
@@ -67,9 +73,19 @@ fn look(hub: &Hub) -> Result<(), DaemonError> {
         let engine = &active.engine;
         let (mut marks, mut steps) = (BTreeMap::new(), Vec::new());
         let acts = around.acts(engine);
+        let missing = hub.board.timing().missing.as_millis() as u64;
+        let lead = engine.last_lead().map(|lead| lead.machine);
+        let has_no_lead = lead.is_some_and(|lead| around.is_gone(lead, missing));
         for (task, seats) in engine.open_tasks() {
             let seen = seen(hub, engine, &around, &task, seats);
-            for due in due(&task, now(), &seen) {
+            let all = due(&task, now(), &seen);
+            let is_back = is_back(&task, &seen);
+            let needs_lead = is_back || all.iter().any(|due| matches!(due, Due::Review(_)));
+            if needs_lead && has_no_lead {
+                let mark = Mark::Waits { what: LEAD.into() };
+                marks.extend(task.id.clone().map(|id| (id, vec![mark])));
+            }
+            for due in all {
                 match due {
                     Due::Mark(mark) => {
                         let id = task.id.clone();
@@ -79,7 +95,7 @@ fn look(hub: &Hub) -> Result<(), DaemonError> {
                     _ => {}
                 }
             }
-            if acts && is_back(&task, &seen) {
+            if acts && is_back {
                 steps.extend(give_again(engine, &task));
             }
         }

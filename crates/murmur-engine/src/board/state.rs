@@ -15,7 +15,7 @@ use murmur_proto::{
 
 use super::{
     people::People,
-    text::{note, task_text, text_mark},
+    text::{Did, note, task_text, text_mark},
 };
 use crate::members::Moment;
 
@@ -38,6 +38,7 @@ pub(super) struct Step {
     pub(super) part: TaskPart,
     pub(super) state: TaskState,
     pub(super) note: String,
+    pub(super) did: Did,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -152,6 +153,7 @@ impl Fold {
             part: if entry.murmur { TaskPart::Murmur } else { part },
             state: to,
             note: note(&entry.act),
+            did: Did::of(&entry.act),
         });
     }
 
@@ -357,6 +359,7 @@ impl Fold {
             part: TaskPart::Human,
             state: to,
             note: "In Plane".into(),
+            did: Did::Moved,
         });
     }
 

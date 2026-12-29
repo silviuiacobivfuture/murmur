@@ -218,6 +218,7 @@ pub fn task(status: &Status, key: &str) -> Option<Task> {
         part,
         state,
         note: note.into(),
+        what: String::new(),
     };
     let lead = agent(status, 1);
     let mut steps = vec![step(
@@ -229,13 +230,10 @@ pub fn task(status: &Status, key: &str) -> Option<Task> {
     )];
     if let Some(worker) = &info.worker {
         let given = "Begin with the page for orders. The texts are in the folder of the shop.";
-        steps.push(step(
-            300,
-            Some(lead),
-            TaskPart::Lead,
-            TaskState::ToDo,
-            given,
-        ));
+        steps.push(TaskStep {
+            what: format!("Given to {worker}"),
+            ..step(300, Some(lead), TaskPart::Lead, TaskState::ToDo, given)
+        });
         steps.push(step(290, None, TaskPart::Murmur, TaskState::InWork, ""));
         if info.state == TaskState::Review {
             let note = "It works for orders of the last 30 days.";

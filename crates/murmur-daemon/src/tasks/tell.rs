@@ -30,8 +30,6 @@ const TOLD: &str = "tasks_told";
 const MAX_LINES: usize = 10;
 /// Of what an agent wrote, in characters. The tools show all of it.
 const MAX_SAID: usize = 300;
-/// In characters.
-pub(super) const MAX_LINE: usize = 500;
 
 /// What one agent knows, with a hash of what it was told about each task.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -87,15 +85,6 @@ pub(super) fn hash(text: &str) -> u64 {
 /// What others wrote. The rest of a line is murmur's word, so it has to end somewhere.
 pub(super) fn said(text: &str) -> String {
     quote::quoted(text, MAX_SAID)
-}
-
-pub(super) fn line(text: &str, limit: usize) -> String {
-    let words: Vec<_> = text.split_whitespace().collect();
-    let text = words.join(" ");
-    match text.char_indices().nth(limit) {
-        Some((end, _)) => format!("{}…", &text[..end]),
-        None => text,
-    }
 }
 
 /// Whether the last thing that happened to a task was done by this agent.

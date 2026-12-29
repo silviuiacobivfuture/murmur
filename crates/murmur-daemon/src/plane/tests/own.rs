@@ -96,7 +96,7 @@ fn a_change_since_the_last_look_is_seen_when_murmur_writes() {
 fn a_failure_says_how_long_to_wait() {
     for seconds in [1, 42] {
         let failure = Failure::from(&PlaneError::RateLimit { seconds });
-        assert_eq!(failure.wait(), Some(u64::from(seconds)), "{failure}");
+        assert_eq!(failure.wait(), Some(seconds), "{failure}");
     }
     assert_eq!(Failure::from(&PlaneError::WrongKey).wait(), None);
 }

@@ -179,13 +179,24 @@ pub fn careful(status: Status) -> impl FnMut(&Request) -> Reply + Send {
             url: Some(format!("https://plane.example.com/shop/browse/{key}")),
             result: "Cards work".into(),
             rounds: 1,
-            steps: vec![TaskStep {
-                at: NOW - 60_000,
-                by: None,
-                part: TaskPart::Human,
-                state: info.state,
-                note: "In Plane".into(),
-            }],
+            steps: vec![
+                TaskStep {
+                    at: NOW - 60_000,
+                    by: None,
+                    part: TaskPart::Human,
+                    state: info.state,
+                    note: "In Plane".into(),
+                    what: String::new(),
+                },
+                TaskStep {
+                    at: NOW - 50_000,
+                    by: None,
+                    part: TaskPart::Human,
+                    state: info.state,
+                    note: "Take care".into(),
+                    what: "Given to builder@desk".into(),
+                },
+            ],
             id: None,
         }
     };

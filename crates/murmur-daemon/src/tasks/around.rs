@@ -117,6 +117,17 @@ impl Around {
         seen(look, info.since)
     }
 
+    /// Whether a machine cannot be reached for at least so long, in milliseconds.
+    pub(super) fn is_gone(&self, id: MachineId, limit: u64) -> bool {
+        let is_gone = |(one, there): &(MachineId, There)| {
+            let There::Gone(since) = there else {
+                return false;
+            };
+            *one == id && since.saturating_add(limit) <= now()
+        };
+        self.is_sure && self.machines.values().any(is_gone)
+    }
+
     /// Whether this machine acts for all. Two that do so at the same time do no
     /// harm, since only the first act fits.
     pub(super) fn acts(&self, engine: &Engine) -> bool {

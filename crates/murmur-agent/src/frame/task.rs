@@ -171,6 +171,7 @@ mod tests {
                 part: TaskPart::Reviewer,
                 state: TaskState::InWork,
                 note: ATTACK.into(),
+                what: String::new(),
             }],
         }
     }

@@ -16,8 +16,8 @@ const taskState = (name) => TASK_STATES[name] || UNKNOWN;
 // whether only the Human can do something about it.
 const MARKS = {
   refused_you: ['WARNING', 'Refused by Plane', 'Try it again, or put this away.', true],
-  needs_finish: ['BELL_RINGING', 'Ready for you', 'The work is done. Only you can finish it now.', true],
   rewritten: ['BELL_RINGING', 'Changed after your yes', 'Somebody else changed this in Plane after you allowed it. No agent goes on with it before you allow it again.', true],
+  needs_finish: ['BELL_RINGING', 'Ready for you', 'The work is done. Only you can finish it now.', true],
   foreign: ['BELL_RINGING', 'Written by somebody else', 'Somebody else wrote this in Plane. No agent begins it before you allow it.', true],
   asks_you: ['BELL_RINGING', 'Asks you', 'Its agent asked you something and waits for your answer.', true],
   needs_yes: ['BELL_RINGING', 'Needs your yes', 'The message with this task waits until you allow it.', true],
@@ -30,15 +30,28 @@ const MARKS = {
 };
 const markName = ({ mark, yours }) => (mark === 'refused' && yours ? 'refused_you' : mark);
 
-// The mark of a task that counts most, or null.
-function markOfTask({ marks }) {
-  const name = Object.keys(MARKS).find((one) => marks.some((mark) => markName(mark) === one));
-  if (!name) return null;
-  const { what, kind } = marks.find((mark) => markName(mark) === name);
+function readMark(found) {
+  const { what, kind } = found;
+  const name = markName(found);
   const [glyph, word, about, isYours] = MARKS[name];
   // What was refused comes as sentences.
   if (name.startsWith('refused')) return { name, glyph, word, about: `${clean(what)} ${about}`, isYours };
   return { name, glyph, word: what ? `Waits: ${oneLine(what, 80)}` : word, about: [about, what || kind].filter(Boolean).join(' '), isYours };
+}
+// The mark of a task that counts most, and all others that only the Human can do
+// something about: none of them may hide another.
+function marksOf({ marks }) {
+  const isRewritten = marks.some(({ mark }) => mark === 'rewritten');
+  // Whoever changed it is somebody else as well.
+  const left = marks.filter(({ mark }) => !(isRewritten && mark === 'foreign'));
+  const all = Object.keys(MARKS).flatMap((name) => left.filter((mark) => markName(mark) === name)).map(readMark);
+  return all.filter(({ isYours }, index) => !index || isYours);
+}
+const markOfTask = (task) => marksOf(task)[0] || null;
+// What the card about a refusal says. Something else may wait behind it.
+function refusalText(task) {
+  const [first, ...more] = marksOf(task);
+  return [first && first.about, ...more.filter(({ name }) => !name.startsWith('refused')).map(({ word }) => `It also needs you: ${word}.`)].filter(Boolean).join(' ');
 }
 
 const TASK_GROUPS = { yours: 'Needs you', stuck: 'Does not go on', review: 'Review', in_work: 'In work', to_do: 'To do', later: 'Later', done: 'Done', cancelled: 'Cancelled' };
@@ -106,7 +119,7 @@ const WISHES = {
 };
 const wishText = (wish, task) => ({
   allow: () => `Somebody else ${task.marks.some(({ mark }) => mark === 'rewritten') ? 'changed this task in Plane after you allowed it. Read it again' : 'wrote this task in Plane. Read it first'}: your agents do what it says.`,
-  refused: () => (markOfTask(task) || {}).about,
+  refused: () => refusalText(task),
 }[wish] || (() => 'The work is done. Look at the result, and finish it or say what is missing.'))();
 const isBusyTask = (key) => isPending((action) => action.kind === 'task' && action.key === key);
 const whyNoAct = (key) => blocked() || (isBusyTask(key) ? 'Your answer is on its way' : null);

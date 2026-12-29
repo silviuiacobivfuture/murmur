@@ -218,6 +218,7 @@ impl Engine {
             part: step.part,
             state: step.state,
             note: step.note.clone(),
+            what: step.did.words(|agent| self.address_of(agent)),
         });
         let mut marks = Vec::new();
         if view.state.is_open() {

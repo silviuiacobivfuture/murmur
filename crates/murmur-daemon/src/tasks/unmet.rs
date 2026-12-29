@@ -5,7 +5,7 @@ use murmur_core::Address;
 use murmur_engine::{Engine, Unmet};
 use murmur_proto::EntryId;
 
-use super::tell::{MAX_LINE, line};
+use super::tell;
 
 /// What this agent does not know yet, and all that it knows then.
 pub(super) fn news(
@@ -25,7 +25,9 @@ pub(super) fn news(
 }
 
 fn said(one: &Unmet) -> String {
-    let (key, what) = (&one.task.key, line(&one.what, MAX_LINE));
+    let (key, what) = (&one.task.key, &one.what);
+    // It can hold what Plane answered, which anybody may have written.
+    let why = tell::said(&one.why);
     let next = match (one.is_unmade, one.is_murmurs) {
         (true, _) => "It is in no list. Create it again, or tell the Human.".to_owned(),
         (false, true) => format!(
@@ -38,5 +40,5 @@ fn said(one: &Unmet) -> String {
             one.task.state.word()
         ),
     };
-    format!("{key}: {what} {next}")
+    format!("{key}: {what} The reason: {why}. {next}")
 }
