@@ -50,12 +50,12 @@ struct Track {
 impl Inner {
     /// Whoever sleeps is away, like one that is off. The steady clock may stand
     /// still meanwhile, so an old answer would seem to be in time.
-    pub(super) fn wake(&mut self, missing: Duration) {
+    pub(super) fn wake(&mut self, asleep: Duration) {
         let (instant, wall) = (Instant::now(), now());
         let before = self.last.replace((instant, wall));
         let has_slept = before.is_some_and(|(at, then)| {
             let slept = Duration::from_millis(wall.saturating_sub(then));
-            slept.max(instant.duration_since(at)) >= missing
+            slept.max(instant.duration_since(at)) >= asleep
         });
         if has_slept {
             self.tracks.values_mut().for_each(|track| {
@@ -191,4 +191,31 @@ pub(super) fn is_able(hub: &Hub, machine: MachineId) -> bool {
     }
     let facts = hub.fleet.of(machine).and_then(|facts| facts.roles);
     facts.is_some_and(|facts| main_role::may_serve(&facts))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_a_machine_that_slept_leaves_its_requests() {
+        const LIMIT: Duration = Duration::from_secs(120);
+        // The steady clock stands still during sleep on some systems, so only
+        // the other one tells.
+        for (minutes, is_left) in [(1, false), (3, true)] {
+            let id = EntryId {
+                author: MachineId([1; 32]),
+                sequence: 1,
+            };
+            let mut inner = Inner {
+                tracks: HashMap::from([((id.author, id), Track::new(false))]),
+                last: Some((Instant::now(), now() - minutes * 60_000)),
+                ..Inner::default()
+            };
+            inner.wake(LIMIT);
+            assert!(inner.tracks.values().all(|track| track.is_left == is_left));
+            inner.wake(LIMIT);
+            assert!(inner.tracks.values().all(|track| track.is_left == is_left));
+        }
+    }
 }

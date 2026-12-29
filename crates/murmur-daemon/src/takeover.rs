@@ -48,7 +48,7 @@ pub(crate) async fn run(house: Arc<House>) {
     let mut changes = house.first().hub.fleet.changes.subscribe();
     loop {
         changes.borrow_and_update();
-        lock(&house.takeover.0).wake(house.timing.missing);
+        lock(&house.takeover.0).wake(house.timing.asleep);
         let mut due = Instant::now() + house.timing.look;
         for room in house.rooms() {
             let hub = &room.hub;
