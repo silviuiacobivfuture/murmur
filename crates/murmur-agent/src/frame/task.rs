@@ -133,6 +133,7 @@ mod tests {
 
     fn attacked() -> Task {
         Task {
+            id: None,
             info: TaskInfo {
                 key: format!("SHOP-1{ATTACK}"),
                 title: ATTACK.into(),
