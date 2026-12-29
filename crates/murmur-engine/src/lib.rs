@@ -23,6 +23,7 @@ mod nets;
 mod people;
 mod phones;
 mod privacy;
+mod resend;
 mod roles;
 mod send;
 mod signed;
@@ -31,6 +32,7 @@ mod subagents;
 mod tasks;
 mod teams;
 mod time;
+mod versions;
 mod why;
 
 pub use clean::Storage;

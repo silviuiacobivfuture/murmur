@@ -293,7 +293,9 @@ impl Engine {
                 continue;
             }
             match state {
-                Delivery::Queued => arrived.push((id, message.clone())),
+                Delivery::Queued if self.may_route(id.author) => {
+                    arrived.push((id, message.clone()))
+                }
                 Delivery::AwaitingApproval => {
                     answered.extend(self.decision(id).map(|allow| (id, allow)));
                 }

@@ -187,6 +187,8 @@ fn another_human_sees_only_what_concerns_their_agents() {
     assert_eq!(a.engine.receive(entries.clone(), 1_000).unwrap(), count);
     talk(&mut a.engine, &mut b.engine);
     talk(&mut a.engine, &mut c.engine);
+    // The third machine reports about the message that is for it.
+    talk(&mut a.engine, &mut b.engine);
     assert_eq!(a.engine.versions(), b.engine.versions());
     let nothing = VersionVector::default();
     let theirs = b.engine.missing_from(&nothing, 10_000).unwrap();

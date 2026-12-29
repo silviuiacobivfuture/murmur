@@ -6,7 +6,7 @@ use murmur_core::VersionVector;
 use murmur_proto::{Attachment, Delivery};
 use murmur_store::{Hash, StoreError, nearly_full, spare};
 
-use crate::{Engine, EngineError, Retention, engine::RETENTION};
+use crate::{Engine, EngineError, Retention, engine::RETENTION, messages::MESSAGE_LIFETIME_MILLIS};
 
 /// What the history uses, for display.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -60,7 +60,15 @@ impl Engine {
         if !self.members.contains(own) {
             return Ok(());
         }
-        for id in self.messages.overdue(own, now) {
+        self.date_release(now)?;
+        for (id, receiver, since) in self.messages.overdue(own, now) {
+            // It gets its time again once the versions are the same.
+            let counts = self.delivers_since(id, receiver);
+            if counts.is_none_or(|counts| {
+                now.saturating_sub(counts.max(since)) < MESSAGE_LIFETIME_MILLIS
+            }) {
+                continue;
+            }
             self.progress(id, Delivery::Expired, now)?;
         }
         Ok(())

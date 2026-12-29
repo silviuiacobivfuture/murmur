@@ -10,7 +10,7 @@
 use murmur_core::Label;
 use serde::{Deserialize, Serialize};
 
-use crate::{Event, Order, PeerAsk, PeerMessage, Update};
+use crate::{DialogReply, Event, Order, PeerAsk, PeerMessage, Update};
 
 /// What happens to something between two machines with different versions.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -64,6 +64,13 @@ impl Event {
             | Self::LeadWait { .. }
             | Self::RoleClosed { .. }
             | Self::DialogClosed { .. }
+            // The Human can always say no.
+            | Self::Decision { allow: false, .. }
+            | Self::DialogAnswer {
+                reply: DialogReply::Allow(false),
+                ..
+            }
+            | Self::RoleAnswered { allow: false, .. }
             // It says for itself from when on it counts.
             | Self::Later { .. } => Passage::Passes,
             Self::Order { order, .. } => match order {

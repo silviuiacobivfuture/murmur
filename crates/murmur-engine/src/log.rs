@@ -102,6 +102,7 @@ impl Engine {
         agents.resume(&self.agents);
         self.agents = agents;
         self.retention = self.load(RETENTION)?;
+        self.load_releases()?;
         self.rebuild()?;
         self.broken = false;
         Ok(())
@@ -139,7 +140,9 @@ impl Engine {
         now: u64,
     ) -> Result<EntryId, EngineError> {
         self.transact(now, |engine| {
-            let body = encode(&event).map_err(|_| EngineError::Internal)?;
+            let later = engine.written(&event)?;
+            let body =
+                encode(later.as_ref().unwrap_or(&event)).map_err(|_| EngineError::Internal)?;
             // An entry that cannot be sent would hold up all later ones.
             if body.len() > MAX_BODY {
                 return Err(EngineError::EventTooLarge(body.len()));
@@ -209,6 +212,10 @@ impl Engine {
                 if !is_withheld && !is_acceptable() {
                     continue;
                 }
+                if sender == Some(entry.author) {
+                    engine.note_sender(entry.author);
+                }
+                engine.note_release(entry.author, event.as_ref(), now)?;
                 engine.versions.advance(entry.author, entry.sequence);
                 engine.time.observe(entry.timestamp, now);
                 engine.take(&entry, event.as_ref(), engine.time.present(now));
@@ -240,7 +247,11 @@ impl Engine {
         self.refresh(now)?;
         for (id, event) in requests {
             let is_own = self.is_same_human(id.author);
-            if id.author != self.id() && is_own && self.members.counts(id) {
+            if id.author != self.id()
+                && is_own
+                && self.members.counts(id)
+                && self.may_order(&event, id.author)
+            {
                 self.obey(id, &event, now)?;
             }
         }

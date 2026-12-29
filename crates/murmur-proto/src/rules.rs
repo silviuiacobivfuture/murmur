@@ -126,15 +126,17 @@ impl Request {
             Self::Send { .. } => OPEN.waits(),
             // Saying no is always possible. A note is a message in the Human's
             // name, also when it goes with a no.
-            Self::Decide { allow, note, .. } => match *allow || !note.trim().is_empty() {
-                true => PIN.waits(),
-                false => OPEN.waits(),
+            // That note waits, and the no does not.
+            Self::Decide { allow, note, .. } => match (allow, note.trim().is_empty()) {
+                (true, _) => PIN.waits(),
+                (false, false) => PIN,
+                (false, true) => OPEN,
             },
             Self::AnswerDialog { reply, .. } => match reply {
-                DialogReply::Allow(false) => OPEN.waits(),
+                DialogReply::Allow(false) => OPEN,
                 _ => PIN.waits(),
             },
-            Self::AnswerRole { allow: false, .. } => OPEN.refused(),
+            Self::AnswerRole { allow: false, .. } => OPEN,
             Self::AnswerRole { .. } | Self::AskRole { .. } | Self::RestartAgent { .. } => {
                 PIN.refused()
             }
