@@ -91,7 +91,10 @@ pub(super) const ENTRIES: &[Explanation] = &[
     entry(
         "plane.not_connected",
         "This room is not connected to Plane.",
-        &["Connect it in the settings of the room. It explains each step."],
+        &[
+            "Run `murmur plane connect` in a terminal, or connect it in the settings of the room.",
+            "Both explain each step.",
+        ],
     ),
     entry(
         "plane.not_found",

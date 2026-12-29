@@ -123,7 +123,7 @@ pub(super) const ENTRIES: &[Explanation] = &[
         "Tasks are off in this room. They need a connection to Plane, a team with tasks turned on, and a project for that team.",
         &[
             "Agents: go on without tasks, and tell the Human if you need them.",
-            "The Human turns them on in the settings of the team.",
+            "The Human turns them on in the settings of the team, or with `murmur teams tasks <team> on`.",
         ],
     ),
     entry(

@@ -38,9 +38,15 @@ Review  review@desk      ○ idle     3m   Reviewed 14 f…  auto
 Web     web@laptop       ● working  3m   Running the l…  ask (default)
 ```
 
-In the window and on the page, the pencil beside an agent gives it another name. Its
-conversation, teams and settings stay. If its machine is off, it is renamed when that is
-back. "Use the Claude's name" goes back to the name of the Claude session.
+In the window and on the page, the pencil beside an agent gives it another name. In a
+terminal it works from any of your machines. Its conversation, teams and settings stay. If
+its machine is off, it is renamed when that is back. "Use the Claude's name" and `--claude`
+go back to the name of the Claude session:
+
+```
+murmur agents rename api@desk server
+murmur agents rename server@desk --claude
+```
 
 Subagents that an agent started are listed with it while they run.
 

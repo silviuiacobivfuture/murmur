@@ -40,7 +40,7 @@ async fn open(
         Role::Main => env.room.take(),
         Role::Lead => None,
     };
-    let all = requests::all(daemon, env, status).await;
+    let all = requests::roles(daemon, env, status).await;
     env.room = env.room.take().or(named);
     let is_here = |open: &Open| role == Role::Main || open.is_here();
     let mut all = all?.into_iter();

@@ -3,6 +3,7 @@
 mod agents;
 mod approvals;
 mod background;
+mod changes;
 mod clip;
 mod concepts;
 mod doctor;
@@ -19,6 +20,7 @@ mod nets;
 mod network;
 mod overview;
 mod pin;
+mod plane;
 mod policy;
 mod questions;
 mod requests;
@@ -30,6 +32,7 @@ mod service;
 mod setup;
 mod status;
 mod storage;
+mod tasks;
 mod teams;
 mod versions;
 mod watch;
@@ -86,6 +89,8 @@ pub async fn run(command: args::Command, env: &mut Env) -> Outcome {
         Command::Main(args) => roles::main(env, args).await,
         Command::Policy { command } => policy::run(env, command).await,
         Command::Teams { command } => teams::run(env, command).await,
+        Command::Tasks { command } => tasks::run(env, command).await,
+        Command::Plane { command } => plane::run(env, command).await,
         Command::Machines { command } => machines::run(env, command).await,
         Command::Net { command } => nets::run(env, command).await,
         Command::Pin(command) => pin::run(env, command).await,

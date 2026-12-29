@@ -39,7 +39,23 @@ key. Only the owner of a room can do that. murmur looks at the key first and say
   and join them in Plane's own pages. Make those private that agents have no business
   in.
 
-Then give a project to a team, in the settings of the team. murmur asks Plane for
+In a terminal, one command leads you through all of this:
+
+```
+murmur plane connect
+murmur plane connect https://plane.example.com/shop --key-file key.txt
+murmur plane
+murmur plane look
+murmur plane disconnect
+```
+
+The key is typed without being shown, or read from the first line of a file. It cannot be
+given on the command line, since other programs could read it there. Delete the file
+afterwards. `murmur plane` shows the connection, and `look` what the key opens now. Only you
+can connect or disconnect, by hand and not inside Claude Code.
+
+Then give a project to a team, in the settings of the team or with
+`murmur teams project shop add SHOP`. murmur asks Plane for
 nothing outside the projects of teams.
 
 ## What murmur does in Plane
@@ -85,6 +101,6 @@ connect again.
 
 murmur looks for changes every half minute while agents work, and every two minutes when
 none did for a while. A task that you only put into another module can take an hour to show it, unless
-you look again by hand.
+you look again by hand, with `murmur tasks refresh` or the button beside the list.
 
 `murmur explain plane.key`, or any other code, says what to do about a message.

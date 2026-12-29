@@ -5,8 +5,8 @@ use murmur_core::Label;
 use murmur_proto::{PasteInfo, PasteState, Reply, Status};
 
 use super::{
-    NO_ROOM, Outcome, agents, approvals, files, machines, overview, questions, requests, rooms,
-    setup, versions,
+    NO_ROOM, Outcome, agents, approvals, changes, files, machines, overview, questions, requests,
+    rooms, setup, tasks, versions,
 };
 use crate::{
     CliError, Env, args,
@@ -115,6 +115,18 @@ pub fn paste_view(look: &Look, paste: &PasteInfo) -> String {
     text
 }
 
+/// Changes and tasks that need the Human's yes, one line each.
+fn asked(look: &Look, status: &Status) -> String {
+    let changes = status.changes.iter();
+    let changes = changes.map(|change| changes::title(change, Some(status)));
+    let tasks = status.tasks.iter();
+    let tasks = tasks.filter_map(|task| Some(tasks::question(task, tasks::wish(task)?)));
+    let lines = changes.chain(tasks);
+    lines
+        .map(|title| look.paint(Tone::Warn, &format!("? {title}")) + "\n")
+        .collect()
+}
+
 fn view(look: &Look, status: &Status) -> String {
     let mut text = title(look, status);
     for problem in &status.problems {
@@ -140,6 +152,11 @@ fn view(look: &Look, status: &Status) -> String {
         text += &format!("\n{}", look.heading(&format!("? {open} for you")));
         text += &questions::view(look, &status.questions);
     }
+    let asked = asked(look, status);
+    if !asked.is_empty() {
+        text += &format!("\n{asked}");
+        text += &look.hint("Look at it with `murmur requests`, then say yes or no.");
+    }
     if !status.role_requests.is_empty() {
         text += "\n";
         for request in &status.role_requests {
@@ -147,6 +164,9 @@ fn view(look: &Look, status: &Status) -> String {
             text += &format!("{}\n", look.paint(Tone::Move, &title));
         }
         text += &look.hint("Look at it with `murmur requests`, then accept or refuse it.");
+    }
+    if status.plane.is_some() && !status.tasks.is_empty() {
+        text += &format!("\nTasks: {}\n", tasks::summary(&status.tasks));
     }
     text += "\n";
     text += &machines::view(look, status);

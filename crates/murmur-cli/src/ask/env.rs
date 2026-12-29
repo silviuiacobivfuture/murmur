@@ -250,6 +250,12 @@ impl Env {
             .ok_or(CliError::Interrupted)
     }
 
+    /// Asks for a key of Plane. It is never shown.
+    pub fn plane_key(&mut self) -> Result<Secret, CliError> {
+        let key = self.secret("Paste the key here, it is not shown: ", Rule::Known)?;
+        Ok(Secret(key.trim().into()))
+    }
+
     /// Reads an existing password.
     pub fn password(&mut self, from_stdin: bool) -> Result<Secret, CliError> {
         let password = if from_stdin {

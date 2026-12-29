@@ -1,10 +1,12 @@
 //! What waits for the Human.
 
-use murmur_proto::{Ask, Event, Item, Leading, RoleRequest, Status};
+use murmur_proto::{
+    Ask, ChangeInfo, Event, Item, Leading, RoleRequest, Status, TaskInfo, TaskWish,
+};
 
 use super::{Rows, SHOWN, Target};
 use crate::{
-    commands::{messages, requests, versions},
+    commands::{changes, messages, requests, tasks, versions},
     daemon::this_machine,
     ids::short,
     look::Tone,
@@ -22,6 +24,10 @@ pub enum Waits<'a> {
     Dialog(&'a Item),
     /// A role that is to move to another machine.
     Role(&'a RoleRequest),
+    /// What somebody wants to change.
+    Change(&'a ChangeInfo, &'a Status),
+    /// A task that only the Human can let go on.
+    Task(&'a TaskInfo, TaskWish),
 }
 
 impl<'a> Waits<'a> {
@@ -30,10 +36,15 @@ impl<'a> Waits<'a> {
         let dialogs = status.dialogs.iter().map(Self::Dialog);
         let questions = status.questions.iter().map(Self::Question);
         let approvals = status.approvals.iter().map(Self::Approval);
+        let changes = status.changes.iter().map(|it| Self::Change(it, status));
+        let tasks = status.tasks.iter();
+        let tasks = tasks.filter_map(|task| Some(Self::Task(task, tasks::wish(task)?)));
         roles
+            .chain(changes)
             .chain(dialogs)
             .chain(questions)
             .chain(approvals)
+            .chain(tasks)
             .collect()
     }
 
@@ -41,6 +52,8 @@ impl<'a> Waits<'a> {
         Target::Waits(match self {
             Self::Approval(item) | Self::Question(item) | Self::Dialog(item) => item.id,
             Self::Role(request) => request.id,
+            Self::Change(change, _) => change.id,
+            Self::Task(task, _) => return Target::Task(task.key.clone()),
         })
     }
 
@@ -51,6 +64,7 @@ impl<'a> Waits<'a> {
             Self::Question(_) => false,
             // Not everywhere, see `requests::Can`.
             Self::Role(_) => true,
+            Self::Change(..) | Self::Task(..) => true,
             Self::Dialog(item) => matches!(&item.event,
                 Event::Dialog(dialog) if matches!(dialog.ask, Ask::Permission(_))),
         }
@@ -84,6 +98,8 @@ impl<'a> Waits<'a> {
                 _ => String::new(),
             },
             Self::Role(request) => requests::title(request),
+            Self::Change(change, status) => changes::title(change, Some(status)),
+            Self::Task(task, wish) => tasks::question(task, wish),
         }
     }
 
@@ -101,6 +117,8 @@ impl<'a> Waits<'a> {
                 _ => String::new(),
             },
             Self::Role(request) => format!("{} asked for it", request.from),
+            Self::Change(change, _) => clean(&change.why),
+            Self::Task(task, _) => format!("{}, @{}", clean(&task.key), task.team),
         }
     }
 
@@ -118,6 +136,14 @@ impl<'a> Waits<'a> {
                 "`murmur status --live`, `murmur ui`, or the terminal of that Claude".into()
             }
             Self::Role(request) => requests::what_next(request, this_machine(status)),
+            Self::Change(change, _) => {
+                let id = short(change.id);
+                format!("`murmur requests accept {id}` or `murmur requests deny {id}`")
+            }
+            Self::Task(task, _) => {
+                let key = clean(&task.key);
+                format!("`murmur requests accept {key}` or `murmur requests deny {key}`")
+            }
         }
     }
 }
@@ -150,10 +176,11 @@ pub fn show(rows: &mut Rows, status: &Status) {
             .put(tone, "? ")
             .put(Tone::Strong, &waits.title());
         rows.push(line, Some(waits.target()));
-        let line = rows
-            .line()
-            .put(Tone::Plain, &format!("  {}", waits.preview()));
-        rows.push(line, None);
+        let preview = waits.preview();
+        if !preview.trim().is_empty() {
+            let line = rows.line().put(Tone::Plain, &format!("  {preview}"));
+            rows.push(line, None);
+        }
         if !rows.live {
             rows.text(Tone::Quiet, 2, &waits.answer(status));
         }

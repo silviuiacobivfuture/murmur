@@ -2,14 +2,20 @@
 //! in `commands`, its line in `commands::run` and its name in `help::GROUPS`.
 
 mod groups;
+mod plane;
 mod roles;
+mod tasks;
+mod teams;
 
 use std::path::PathBuf;
 
 use clap::{Args, Parser, Subcommand};
 
 pub use groups::*;
+pub use plane::*;
 pub use roles::*;
+pub use tasks::*;
+pub use teams::*;
 
 #[derive(Debug, Parser)]
 #[command(
@@ -45,7 +51,7 @@ pub enum Command {
     Join(Join),
     /// Leave the room and delete its data from this machine
     Leave(Yes),
-    /// List your rooms, create another one, or change a password
+    /// List your rooms, create or rename one, or change a password
     // The old name stays for good, for scripts and for habits. So do the others.
     #[command(alias = "session")]
     Room {
@@ -69,7 +75,7 @@ pub enum Command {
     },
     /// Show what is what in murmur, with your own names
     Concepts,
-    /// List agents and what they are working on, or remove one
+    /// List agents and what they are working on, rename or remove one
     Agents {
         #[command(subcommand)]
         command: Option<Agents>,
@@ -104,7 +110,7 @@ pub enum Command {
         #[command(subcommand)]
         command: Option<Questions>,
     },
-    /// Answer requests to move the main machine, or where new leads start
+    /// Answer what needs your yes: changes, tasks, and roles that move
     #[command(after_help = REQUESTS)]
     Requests {
         #[command(subcommand)]
@@ -116,10 +122,21 @@ pub enum Command {
         #[command(subcommand)]
         command: Option<Policy>,
     },
-    /// Group agents, so that one message reaches all of them
+    /// Group agents, and choose what a team is for and how it works
     Teams {
         #[command(subcommand)]
         command: Option<Teams>,
+    },
+    /// See the tasks of your teams, and decide about them
+    #[command(after_help = TASKS)]
+    Tasks {
+        #[command(subcommand)]
+        command: Option<Tasks>,
+    },
+    /// Connect this room to Plane, where the tasks are kept
+    Plane {
+        #[command(subcommand)]
+        command: Option<Plane>,
     },
     /// List, rename or remove machines
     Machines {
@@ -287,6 +304,13 @@ pub enum Room {
         name: String,
         #[command(flatten)]
         entry: Entry,
+    },
+    /// Give a room another name. Everything in it stays
+    Rename {
+        room: String,
+        name: String,
+        #[command(flatten)]
+        asker: Asker,
     },
     /// The old name of `murmur lead --on`
     #[command(hide = true)]

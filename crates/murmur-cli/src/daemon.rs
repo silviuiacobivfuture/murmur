@@ -21,6 +21,8 @@ const MAX_PAGES: usize = 25;
 
 pub struct Daemon {
     client: Client,
+    /// The PIN was given over this connection.
+    is_unlocked: bool,
 }
 
 pub struct Found {
@@ -43,7 +45,10 @@ impl Daemon {
         let client = timeout(QUICK, Client::connect(socket))
             .await
             .map_err(|_| CliError::DaemonTimeout)??;
-        Ok(Self { client })
+        Ok(Self {
+            client,
+            is_unlocked: false,
+        })
     }
 
     /// Sends a request. If only the Human may do this, asks for the PIN once.
@@ -68,7 +73,19 @@ impl Daemon {
         };
         // This unlocks only the current connection, so it ends with the command.
         self.send(&Request::Unlock { pin }).await?;
+        self.is_unlocked = true;
         self.send(request).await
+    }
+
+    /// Shows that the Human is here, if the room has a PIN. What follows then counts
+    /// as written by them.
+    pub async fn unlock(&mut self, env: &mut Env, status: &Status) -> Result<(), CliError> {
+        if status.pin_set && !self.is_unlocked {
+            let pin = env.pin("PIN: ")?.ok_or(CliError::PinNeedsTerminal)?;
+            self.send(&Request::Unlock { pin }).await?;
+            self.is_unlocked = true;
+        }
+        Ok(())
     }
 
     async fn send(&mut self, request: &Request) -> Result<Reply, CliError> {

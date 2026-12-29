@@ -9,8 +9,9 @@ use super::{Model, detail, told};
 use crate::{
     CliError, Env,
     commands::{
+        changes,
         overview::{Target, Waits},
-        questions, requests, when_back,
+        questions, requests, tasks, when_back,
     },
     daemon::{Daemon, this_machine},
     prompt::Offer,
@@ -29,7 +30,15 @@ pub async fn ask(
     if env.inside_claude {
         return Some("Only you can answer this, in a terminal outside Claude Code.".into());
     }
-    let result = match request(env, waits, allow) {
+    // Shows all of the task first, since only its title is known here.
+    if let Waits::Task(task, wish) = waits {
+        let answered = tasks::answer(env, daemon, (task, wish), allow, None).await;
+        return Some(match answered {
+            Ok(done) => format!("✓ {done}"),
+            Err(error) => failed(error),
+        });
+    }
+    let result = match request(env, model, waits, allow) {
         Ok(request) => {
             let sent = daemon.perform(env, &request).await;
             sent.map(|_| ())
@@ -39,7 +48,7 @@ pub async fn ask(
     let done = match (waits, allow) {
         (Waits::Role(_), true) => "Accepted",
         (Waits::Role(request), false) if !request.is_side => "Withdrawn",
-        (Waits::Role(_), false) => "Refused",
+        (Waits::Role(_) | Waits::Change(..), false) => "Refused",
         (Waits::Question(_) | Waits::Dialog(_), true) if !waits.is_yes_or_no() => "Answered",
         (_, true) => "Allowed",
         (_, false) => "Denied",
@@ -59,20 +68,24 @@ pub async fn ask(
                     let own = this_machine(&model.status);
                     return Some(format!("✓ {}", requests::accepted(request, own)));
                 }
-                Waits::Role(_) => String::new(),
+                Waits::Role(_) | Waits::Change(..) | Waits::Task(..) => String::new(),
             };
             format!("✓ {done}: {}.{later}", waits.title())
         }
-        Err(CliError::Interrupted | CliError::Declined) => {
-            "Nothing was sent. It still waits.".into()
-        }
-        Err(CliError::Client(ClientError::Refused(failure))) => format!("✗ {}", told(&failure)),
-        Err(error) => format!("✗ {}", told(&error.failure())),
+        Err(error) => failed(error),
     })
 }
 
+fn failed(error: CliError) -> String {
+    match error {
+        CliError::Interrupted | CliError::Declined => "Nothing was sent. It still waits.".into(),
+        CliError::Client(ClientError::Refused(failure)) => format!("✗ {}", told(&failure)),
+        error => format!("✗ {}", told(&error.failure())),
+    }
+}
+
 /// Shows it once more in short, and asks for the rest.
-fn request(env: &mut Env, waits: Waits, allow: bool) -> Result<Request, CliError> {
+fn request(env: &mut Env, model: &Model, waits: Waits, allow: bool) -> Result<Request, CliError> {
     env.note(&format!("{}\n", waits.title()));
     match waits {
         Waits::Approval(item) => {
@@ -98,6 +111,20 @@ fn request(env: &mut Env, waits: Waits, allow: bool) -> Result<Request, CliError
             }
             Ok(Request::AnswerRole { id, allow })
         }
+        Waits::Change(change, _) => {
+            changes::by_hand(env)?;
+            if allow {
+                let text = detail::waiting(&env.err_look(), &model.status, waits);
+                env.note(&text);
+                if let Some(blocked) = &change.blocked {
+                    return Err(CliError::Client(ClientError::Refused(blocked.clone())));
+                }
+                env.confirm_with("Change this?", false)?;
+            }
+            Ok(changes::answer(change, allow))
+        }
+        // Answered before this.
+        Waits::Task(..) => Err(CliError::UnexpectedReply),
     }
 }
 

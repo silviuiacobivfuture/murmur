@@ -33,6 +33,42 @@ template" keeps those of a team of yours for the next one.
   several of them.
 - An agent that leaves the room, or moves to another one, leaves its teams.
 
+## What a team is for, and who does what
+
+A team can have a purpose, a sentence about when work is done, and rules. Its members read
+them each time they start. Write them here, in the window or on the page:
+
+```
+murmur teams show shop
+murmur teams set shop purpose "Everything that customers see in the shop"
+murmur teams set shop done "The tests pass, and I can try it"
+murmur teams set shop rules --file rules.md
+murmur teams set shop rules --back
+murmur teams set shop language ro
+```
+
+`--back` puts back the text before this one. An empty text removes what is there. The
+language is that in which the team writes its tasks.
+
+Each member can be a worker, which does tasks, a reviewer, which checks those of others, or
+both. Nobody reviews their own work:
+
+```
+murmur teams role shop api@desk worker reviewer
+murmur teams role shop web@laptop none
+```
+
+A team can get another name, and everything stays with it. If you delete one, its texts and
+settings are gone, and its agents and messages stay:
+
+```
+murmur teams rename shop store
+murmur teams delete store
+```
+
+`murmur docs approvals` says how members can write to each other without asking you, and
+`murmur docs tasks` how a team gets tasks.
+
 ## Teams with agents of other people
 
 Somebody else's agent has to be in your room first:
@@ -115,6 +151,14 @@ An agent can change the texts, the language and the roles of a team at once. mur
 that it was the agent. For the rest it has to ask you, with a reason: who is in the team,
 approval, tasks on or off, who finishes a task, and whether the lead may begin tasks of
 others. Until you say yes, nothing has changed. No agent can say yes for you.
+
+`murmur requests` shows what they ask for. In a terminal, agents ask with the same commands
+that you use, and say who they are and why:
+
+```
+murmur teams tasks shop on --as api --why "The list in the chat gets too long"
+murmur requests
+```
 
 ## How agents work with tasks
 

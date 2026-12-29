@@ -6,19 +6,20 @@ use murmur_proto::{Ask, Event, Item, MachineInfo, Permission, Sender, Status, Up
 use super::{Model, told};
 use crate::{
     commands::{
-        agents,
+        agents, changes,
         messages::{self, Names, block},
         overview::{Line, Target, Waits},
-        requests,
+        requests, tasks,
     },
     daemon::this_machine,
+    ids::short,
     look::{Look, Tone, agent_state, machine_state},
     text::{clean, clean_lines, count, indent, reflow},
 };
 
 pub fn name(at: &Target, model: &Model) -> String {
     match at {
-        Target::Waits(_) => model.waits(at).map_or(String::new(), Waits::title),
+        Target::Waits(_) | Target::Task(_) => model.waits(at).map_or(String::new(), Waits::title),
         Target::Machine(name) => format!("machine {name}"),
         Target::Agent(agent) => format!("agent {agent}"),
         Target::Team(team) => format!("team @{team}"),
@@ -28,7 +29,7 @@ pub fn name(at: &Target, model: &Model) -> String {
 pub fn view(look: &Look, model: &Model, at: &Target) -> Vec<String> {
     let status = &model.status;
     let text = match at {
-        Target::Waits(_) => model
+        Target::Waits(_) | Target::Task(_) => model
             .waits(at)
             .map_or(String::new(), |waits| waiting(look, status, waits)),
         Target::Machine(name) => {
@@ -65,6 +66,12 @@ pub fn waiting(look: &Look, status: &Status, waits: Waits) -> String {
             requests::what_next(request, this_machine(status)),
             requests::CARE
         ),
+        Waits::Change(change, status) => format!(
+            "{}\n{}\n",
+            changes::card(look, change, Some(status), &short(change.id)),
+            changes::CARE
+        ),
+        Waits::Task(task, wish) => tasks::card(look, task, wish),
     }
 }
 

@@ -1,7 +1,7 @@
 //! `murmur doctor`: every layer from the system to the other machines.
 
 use murmur_client::ClientError;
-use murmur_proto::{Failure, Status};
+use murmur_proto::{Failure, PlaneInfo, Status};
 
 use super::{Outcome, background, network, success, versions};
 use crate::{
@@ -11,7 +11,7 @@ use crate::{
     error::exit,
     explain,
     service::Action,
-    text::count,
+    text::{clean, count},
 };
 
 pub async fn run(env: &mut Env, args: args::Doctor) -> Outcome {
@@ -79,6 +79,7 @@ pub async fn examine(env: &mut Env) -> Vec<Check> {
             checks.push(versions::check(status));
             checks.push(pin(status));
             checks.push(web(status));
+            checks.extend(status.plane.as_ref().map(|it| plane(status, it)));
         }
     } else {
         for name in ["Room", "Machines"] {
@@ -243,6 +244,17 @@ fn web(status: &Status) -> Check {
         "off; `murmur web pair` turns it on and connects a phone"
     };
     Check::ok("Web page", false, found)
+}
+
+/// Only if it is connected, since most rooms have none.
+fn plane(status: &Status, plane: &PlaneInfo) -> Check {
+    let address = clean(&plane.address);
+    // What the daemon reports itself is listed already.
+    let is_listed = |problem: &&Failure| !status.problems.contains(problem);
+    match plane.problem.as_ref().filter(is_listed) {
+        Some(problem) => reported(problem),
+        None => Check::ok("Plane", false, format!("connected to {address}")),
+    }
 }
 
 /// Offers each change once. Returns whether anything was changed.

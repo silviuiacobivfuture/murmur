@@ -1,7 +1,7 @@
 //! `murmur agents`.
 
-use murmur_core::{Address, Policy, PolicySource, Resolved};
-use murmur_proto::{AgentInfo, MachineInfo, Request, Status, Subagent};
+use murmur_core::{Address, NameCheck, Named, Policy, PolicySource, Resolved};
+use murmur_proto::{AgentInfo, ArrangeAsk, MachineInfo, Request, Status, Subagent};
 
 use super::{NO_ROOM, Outcome, finish, leading, when_back};
 use crate::{
@@ -43,6 +43,9 @@ pub async fn run(env: &mut Env, command: Option<Agents>) -> Outcome {
             .await?;
         return finish(env, &reply, &done);
     }
+    if let Some(Agents::Rename { agent, name, .. }) = command {
+        return rename(env, &mut daemon, &status, &agent, name).await;
+    }
     if let Some(Agents::Restart { agent, yes }) = command {
         let agent: Address = agent.parse()?;
         if !yes.yes {
@@ -66,6 +69,31 @@ pub async fn run(env: &mut Env, command: Option<Agents>) -> Outcome {
     };
     env.print(&text)?;
     Ok(exit::OK)
+}
+
+async fn rename(
+    env: &mut Env,
+    daemon: &mut Daemon,
+    status: &Status,
+    agent: &str,
+    name: Option<String>,
+) -> Outcome {
+    let agent: Address = agent.parse()?;
+    let machine = status.machines.iter().find(|one| one.name == agent.machine);
+    let taken = machine.map_or(Vec::new(), |machine| {
+        machine.agents.iter().map(|one| one.name.clone()).collect()
+    });
+    let check = NameCheck::new(Named::Agent).taken(&taken).now(&agent.agent);
+    let name = name.map(|name| check.check(&name)).transpose()?;
+    let mut done = match &name {
+        Some(name) => format!("{agent} is called {name}@{} now.", agent.machine),
+        None => format!("{agent} has the name of its Claude again."),
+    };
+    done += " Its teams, settings and messages stay.";
+    done += &when_back(status, &agent.machine);
+    let request = Request::Arrange(ArrangeAsk::RenameAgent { agent, name });
+    let reply = daemon.perform(env, &request).await?;
+    finish(env, &reply, &done)
 }
 
 fn list(status: &Status) -> serde_json::Value {

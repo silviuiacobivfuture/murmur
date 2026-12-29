@@ -3,9 +3,11 @@
 
 mod data;
 mod tailnet;
+mod work;
 
 pub use data::*;
 pub use tailnet::*;
+pub use work::*;
 
 use std::{
     collections::VecDeque,

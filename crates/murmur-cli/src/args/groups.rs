@@ -4,7 +4,7 @@ use std::path::PathBuf;
 
 use clap::{ArgGroup, Args, Subcommand};
 
-use super::{ALLOW_START, Lead, Limit, POLICIES, Switch, Yes};
+use super::{ALLOW_START, Asker, Lead, Limit, POLICIES, Switch, TeamWork, Yes};
 
 /// A PIN is always typed on a terminal, so none of these takes one.
 #[derive(Debug, Clone, Copy, Subcommand)]
@@ -99,8 +99,12 @@ pub enum Questions {
 
 #[derive(Debug, Args)]
 pub struct Target {
-    /// A machine, or one agent as agent@machine [default: this machine]
+    /// A machine, one agent as agent@machine, or the members of a @team
+    /// among each other [default: this machine]
     pub target: Option<String>,
+    /// Only for this agent as a member of this team
+    #[arg(long = "in", value_name = "TEAM", requires = "target")]
+    pub team: Option<String>,
 }
 
 #[derive(Debug, Subcommand)]
@@ -126,6 +130,16 @@ pub enum Agents {
         #[command(flatten)]
         yes: Yes,
     },
+    /// Give an agent on any of your machines another name
+    Rename {
+        #[arg(value_name = "AGENT@MACHINE")]
+        agent: String,
+        #[arg(required_unless_present = "claude")]
+        name: Option<String>,
+        /// Use the name of its Claude again, and follow that
+        #[arg(long, conflicts_with = "name")]
+        claude: bool,
+    },
     /// Remove an agent on any machine from the room
     Remove {
         #[arg(value_name = "AGENT@MACHINE")]
@@ -137,7 +151,7 @@ pub enum Agents {
 
 #[derive(Debug, Subcommand)]
 pub enum Policy {
-    /// Show the policy of each agent
+    /// Show the policy of each agent, and those of teams
     List,
     /// Set the policy
     #[command(after_help = POLICIES)]
@@ -146,11 +160,23 @@ pub enum Policy {
         policy: String,
         #[command(flatten)]
         target: Target,
+        #[command(flatten)]
+        asker: Asker,
     },
-    /// Return to the machine's policy, or to the default for a machine
+    /// Return to what counts otherwise: the team's, the machine's or the default
     Clear {
         #[command(flatten)]
         target: Target,
+        #[command(flatten)]
+        asker: Asker,
+    },
+    /// Show which setting decides about messages to an agent
+    Why {
+        #[arg(value_name = "AGENT@MACHINE")]
+        agent: String,
+        /// The agent that writes
+        #[arg(long, value_name = "AGENT@MACHINE")]
+        from: String,
     },
 }
 
@@ -170,6 +196,8 @@ pub enum Teams {
         #[arg(required = true, value_name = "AGENT@MACHINE")]
         agents: Vec<String>,
     },
+    #[command(flatten)]
+    Work(TeamWork),
 }
 
 #[derive(Debug, Subcommand)]

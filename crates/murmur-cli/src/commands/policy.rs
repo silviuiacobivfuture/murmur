@@ -1,30 +1,119 @@
 //! `murmur policy`: for agents and machines anywhere in the room.
 
-use murmur_core::{Policy, PolicySource};
-use murmur_proto::{AgentInfo, MachineInfo, Request, Scope, Status};
+use murmur_core::{Address, Line, Policy, PolicySource, Verdict};
+use murmur_proto::{
+    AgentInfo, ApprovalOf, Change, MachineInfo, Reply, Request, Scope, Status, TeamAsk, TeamInfo,
+};
 
 use super::{
     NO_ROOM, Outcome,
     agents::{no_agents, policy_name, title},
-    finish, when_back,
+    changes, finish, teams, when_back,
 };
 use crate::{
     CliError, Env,
-    args::{self, Target},
+    args::{self, Asker, Target},
     daemon::{Daemon, this_machine},
     error::exit,
     look::{Look, Tone},
     table::{cell, column, table},
+    text::indent,
 };
 
 pub async fn run(env: &mut Env, command: Option<args::Policy>) -> Outcome {
     match command.unwrap_or(args::Policy::List) {
         args::Policy::List => list(env).await,
-        args::Policy::Set { policy, target } => change(env, &target, Some(policy.parse()?)).await,
-        args::Policy::Clear { target } => change(env, &target, None).await,
+        args::Policy::Set {
+            policy,
+            target,
+            asker,
+        } => set(env, &target, Some(policy.parse()?), &asker).await,
+        args::Policy::Clear { target, asker } => set(env, &target, None, &asker).await,
+        args::Policy::Why { agent, from } => why(env, &agent, &from).await,
     }
 }
 
+async fn set(env: &mut Env, target: &Target, policy: Option<Policy>, asker: &Asker) -> Outcome {
+    let given = target.target.as_deref();
+    let is_team = given.is_some_and(|given| given.starts_with('@'));
+    if !is_team && target.team.is_none() && asker.by.is_none() {
+        return change(env, target, policy).await;
+    }
+    let mut daemon = Daemon::connect(env).await?;
+    let status = daemon.status().await?;
+    let of = match (given, &target.team) {
+        (Some(_), Some(_)) if is_team => {
+            return Err(CliError::Usage {
+                message: "--in needs one agent, not a whole team".into(),
+                fix: "leave out --in, or name the agent as agent@machine".into(),
+            });
+        }
+        (Some(given), Some(team)) => ApprovalOf::Member {
+            team: teams::find(&status, team)?.name.clone(),
+            agent: given.parse()?,
+        },
+        (Some(given), None) if is_team => {
+            ApprovalOf::Team(teams::find(&status, given)?.name.clone())
+        }
+        (Some(given), None) => match scope(given)? {
+            Scope::Agent(agent) => ApprovalOf::Agent(agent),
+            Scope::Machine(machine) => ApprovalOf::Machine(machine),
+        },
+        (None, _) => match this_machine(&status) {
+            Some(machine) => ApprovalOf::Machine(machine.clone()),
+            None => return finish(env, &Reply::Done, NO_ROOM),
+        },
+    };
+    let whom = match &of {
+        ApprovalOf::Machine(machine) => format!("for agents on {machine}"),
+        ApprovalOf::Agent(agent) => format!("for {agent}"),
+        ApprovalOf::Team(team) => format!("among the members of @{team}"),
+        ApprovalOf::Member { team, agent } => format!("from @{team} for {agent}"),
+    };
+    let done = match policy {
+        Some(policy) => format!(
+            "Messages {whom} are now set to {}: {}.",
+            policy_name(policy),
+            effect(policy)
+        ),
+        None => format!("Messages {whom} have no setting of their own any more."),
+    };
+    let change = Change::Approval { of, policy };
+    changes::propose(env, &mut daemon, &status, change, asker, &done).await
+}
+
+async fn why(env: &mut Env, agent: &str, from: &str) -> Outcome {
+    let (from, to): (Address, Address) = (from.parse()?, agent.parse()?);
+    let mut daemon = Daemon::connect(env).await?;
+    let request = Request::Team(TeamAsk::Why {
+        from: from.clone(),
+        to: to.clone(),
+    });
+    let Reply::Why(verdict) = daemon.request(env, &request).await? else {
+        return Err(CliError::UnexpectedReply);
+    };
+    if env.json {
+        env.print_json(&serde_json::json!({ "from": from, "to": to, "why": verdict }))?;
+        return Ok(exit::OK);
+    }
+    let Verdict { policy, because } = verdict;
+    let source = match because {
+        Line::Member { team } => format!("{to} has a setting of its own in @{team}"),
+        Line::Agent => format!("{to} has a setting of its own"),
+        Line::Team { team } => format!("both are in @{team}, which has a setting"),
+        Line::Machine => format!("{} has a setting for all of its agents", to.machine),
+        Line::Default => "nothing is set, so murmur asks you".into(),
+    };
+    let text = format!(
+        "Messages from {from} to {to}: {}, so {}.\nThis counts because {source}.",
+        policy_name(policy),
+        effect(policy)
+    );
+    env.print(&text)?;
+    Ok(exit::OK)
+}
+
+/// For a machine or an agent, with or without a team.
 async fn change(env: &mut Env, target: &Target, policy: Option<Policy>) -> Outcome {
     let given = target.target.as_deref().map(scope).transpose()?;
     let mut daemon = Daemon::connect(env).await?;
@@ -90,7 +179,8 @@ async fn list(env: &mut Env) -> Outcome {
                     "policy": agent.policy })
             })
             .collect();
-        env.print_json(&serde_json::json!({ "policies": policies }))?;
+        let teams: Vec<_> = status.teams.iter().filter_map(team_json).collect();
+        env.print_json(&serde_json::json!({ "policies": policies, "teams": teams }))?;
         return Ok(exit::OK);
     }
     let look = env.look();
@@ -136,6 +226,52 @@ fn view(look: &Look, status: &Status) -> String {
         column("SET FOR").optional(3),
         column("MESSAGES ARE").flexible().optional(2),
     ];
-    table(look, &columns, &rows)
-        + &look.hint("Change it with `murmur policy set <policy> <machine or agent@machine>`.")
+    let mut text = table(look, &columns, &rows);
+    let lines = team_lines(status);
+    if !lines.is_empty() {
+        text += &format!("\n{}", look.heading("In teams"));
+        for line in lines {
+            text += &indent(&line, 2, look.width);
+        }
+    }
+    text + &look.hint(
+        "Change it with `murmur policy set <policy> <machine, agent@machine or @team>`. \
+         `murmur policy why <agent@machine> --from <agent@machine>` shows which one counts.",
+    )
+}
+
+fn team_json(team: &TeamInfo) -> Option<serde_json::Value> {
+    let settings = team.settings.as_ref()?;
+    let members = settings.members.iter().filter(|one| one.approval.is_some());
+    let members: Vec<_> = members
+        .map(|one| {
+            serde_json::json!({ "agent": one.agent, "policy": one.approval,
+                "counts": one.counts })
+        })
+        .collect();
+    let is_set = settings.approval.is_some() || !members.is_empty();
+    is_set.then(|| {
+        serde_json::json!({ "team": team.name, "policy": settings.approval,
+            "members": members })
+    })
+}
+
+fn team_lines(status: &Status) -> Vec<String> {
+    let mut lines = Vec::new();
+    for team in &status.teams {
+        let Some(settings) = &team.settings else {
+            continue;
+        };
+        if let Some(policy) = settings.approval {
+            let name = policy_name(policy);
+            lines.push(format!("@{}, among its members: {name}", team.name));
+        }
+        for one in &settings.members {
+            if let Some(policy) = one.approval {
+                let name = policy_name(policy);
+                lines.push(format!("{} in @{}: {name}", one.agent, team.name));
+            }
+        }
+    }
+    lines
 }
