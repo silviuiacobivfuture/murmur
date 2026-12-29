@@ -307,4 +307,40 @@ show({ plane, tasks: all });
 for (const code of ['extra.made.list()', 'tasksPart()', 'extra.made.plane()', "extra.made.task('S-3')", 'planeSettings()']) {
   for (const node of drawn(code).all.filter(({ nodeName }) => ['button', 'input', 'textarea', 'a'].includes(nodeName))) assert.ok(nameOf(node).trim(), code);
 }
+
+// Every act that the page offers, in every state, as it sends it. The daemon gets
+// the same lines in its own tests, see `page.rs` there. After a change on purpose:
+// `UPDATE=1 node tests/tasks.mjs`.
+const [worker, reviewer] = [{ agent: 'api', machine: 'beta' }, { agent: 'eye', machine: 'beta' }];
+const members = [{ agent: worker, roles: ['worker'] }, { agent: reviewer, roles: ['reviewer'] }];
+show({ plane, tasks: [], teams: [{ name: 'shop', members: [worker, reviewer], settings: { tasks: true, finisher: 'reviewer', members, projects: [{ id: 'p1', key: 'SHOP', name: 'Shop', open: 3 }] } }] });
+await settled();
+sent();
+const offered = [];
+for (const [how, foreign, has] of [
+  ['later', false, false], ['later', true, false], ['to_do', false, false], ['to_do', true, false], ['to_do', false, true],
+  ['in_work', false, true], ['review', false, true], ['done', false, false], ['cancelled', false, false],
+]) {
+  context.one = task('SHOP-1', how, foreign ? ['foreign'] : [], { worker: has ? worker : null });
+  for (const act of run('inside.actsOf(one)')) {
+    answers['asks/task'] = () => [200, { reply: 'task', ...context.one }];
+    const [, , , field] = inside.TASK_ACTS[act];
+    if (field || act === 'review') {
+      run(`openOverlay(extra.made.sheet('${act}', one))`);
+      if (field) write(sheet(), `task-${field}`, 'Ann wants it so.');
+      if (['give', 'review'].includes(act)) sheet().all.find((node) => node.nodeName === 'button' && /@beta/.test(nameOf(node))).onclick();
+      sheet();
+      run('state.overlay.submit(true)');
+    } else run(`doTask('${act}', one, undefined, 'Done')`);
+    await settled();
+    const [[path, body] = [], ...others] = sent();
+    assert.equal(path, 'asks/task', act);
+    assert.deepEqual(others, []);
+    assert.equal(run('state.overlay'), null, `${act} in ${how} was not accepted`);
+    offered.push(JSON.stringify({ state: how, foreign, worker: has, act, body }));
+  }
+}
+const ACTS = 'tests/common/task_acts.txt';
+if (process.env.UPDATE) fs.writeFileSync(ACTS, `${offered.join('\n')}\n`);
+assert.deepEqual(offered, fs.readFileSync(ACTS, 'utf8').trim().split('\n'));
 process.exit(0);

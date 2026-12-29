@@ -120,10 +120,12 @@ impl Act {
                 "What is not clear?",
                 "The lead writes the task again in simpler words.",
             ),
-            Self::Wait => words(
-                "What has to happen first?",
-                "It keeps its state, and everybody sees why it does not go on.",
-            ),
+            Self::Wait => Some(Words {
+                label: "What has to happen first?",
+                help: "It keeps its state, and everybody sees why it does not go on. Leave it \
+                       empty once it waits for nothing.",
+                is_optional: true,
+            }),
             Self::Stop => words("Why?", "It goes back to To do, and its agent stops."),
             Self::Later => words("Why?", "Nobody begins it until it is moved back."),
             Self::Cancel => words(

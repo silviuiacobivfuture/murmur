@@ -22,8 +22,8 @@ use crate::{
     views::task_acts::Act,
 };
 
-/// The codes of what the Human can still want.
-const DOUBTS: [&str; 2] = ["task.form", "task.alike"];
+/// What the Human can still want. All else is refused again, however sure they are.
+const DOUBT: &str = "task.alike";
 
 pub struct TaskSheet {
     /// `None` for a new task.
@@ -108,7 +108,7 @@ impl TaskSheet {
             });
         let lacks = self.lacks(app);
         let blocked = app.model.blocked().or(lacks.as_deref());
-        let is_doubt = matches!(&self.failure, Some(one) if DOUBTS.contains(&one.code.as_str()));
+        let is_doubt = matches!(&self.failure, Some(one) if one.code == DOUBT);
         let is_danger = matches!(self.about, Some((Act::Cancel, _)));
         let mut next = Next::Stay;
         let mut send = submit && blocked.is_none();
