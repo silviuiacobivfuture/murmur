@@ -54,20 +54,25 @@ impl Plane {
     /// One workspace, by the name it has in Plane's addresses. Version 1 of the API
     /// cannot list them, so the Human has to enter it.
     pub fn workspace(&self, slug: &str) -> Result<InWorkspace, PlaneError> {
-        let slug = slug.trim().trim_matches('/');
-        let is_valid = (1..=100).contains(&slug.len())
-            && slug
-                .bytes()
-                .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_'));
-        if !is_valid {
-            return Err(PlaneError::Input(
-                "a workspace is named as in Plane's address, in letters, digits, - and _",
-            ));
-        }
         Ok(InWorkspace {
             http: self.http.clone(),
-            slug: slug.into(),
+            slug: workspace_name(slug)?.into(),
         })
+    }
+}
+
+/// Reads the name of a workspace, as it is in Plane's addresses.
+pub fn workspace_name(typed: &str) -> Result<&str, PlaneError> {
+    let slug = typed.trim().trim_matches('/');
+    let is_valid = (1..=100).contains(&slug.len())
+        && slug
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_'));
+    match is_valid {
+        true => Ok(slug),
+        false => Err(PlaneError::Input(
+            "a workspace is named as in Plane's address, in letters, digits, - and _",
+        )),
     }
 }
 

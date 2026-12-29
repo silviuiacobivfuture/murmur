@@ -358,6 +358,14 @@ impl Engine {
                  for its machine there counts."
                     .into(),
             ),
+            // With the old address, so that a yes is outdated once that is another.
+            Change::Plane { .. } => notes
+                .extend(self.allowed_plane().map(|(address, workspace)| {
+                format!(
+                    "The key for {address}, workspace {workspace}, is not used for another Plane. \
+                     Tasks wait until you connect the room again, with a key for the new one."
+                )
+            })),
             Change::Leave { machine } => notes.extend(
                 name(machine).map(|name| format!("{name} deletes what it has of this room.")),
             ),

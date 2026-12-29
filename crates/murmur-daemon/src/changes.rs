@@ -23,7 +23,7 @@ use crate::{
     guard,
     house::{House, Room, hex},
     hub::{Hub, now},
-    start,
+    plane, start,
 };
 
 /// The first version that knows settings of teams.
@@ -59,6 +59,18 @@ fn check_yes(engine: &Engine, by: &By, outcome: &Outcome) -> Result<(), DaemonEr
         true => Err(DaemonError::Locked),
         false if outcome.loosens => Err(Refused::ChangeNeedsPin.into()),
         false => Ok(()),
+    }
+}
+
+/// For what the Human typed together with a key that only they have, so it does
+/// without a PIN in a room that has none. It leaves the same trace as a yes.
+pub(crate) fn make_typed(engine: &mut Engine, by: &By, change: Change) -> Result<(), DaemonError> {
+    if !by.is_proven && has_pin(engine)? {
+        return Err(DaemonError::Locked);
+    }
+    match engine.preview(&change) {
+        Err(EngineError::Refused(Refused::ChangeNothing)) => Ok(()),
+        _ => Ok(engine.make_change(author(by), change, now())?),
     }
 }
 
@@ -300,11 +312,17 @@ pub(crate) fn move_here(
     }
 }
 
-/// The room that an agent is to move to, by its ID. An agent of another machine can
+/// What somebody typed, in its one form: the room that an agent is to move to by its
+/// ID, and a Plane as `plane::connect` writes it. An agent of another machine can
 /// move to a room that is not here.
-pub(crate) fn with_room(house: &House, change: NamedChange) -> Result<NamedChange, DaemonError> {
-    let Change::MoveAgent { agent, room } = change else {
-        return Ok(change);
+pub(crate) fn typed(house: &House, change: NamedChange) -> Result<NamedChange, DaemonError> {
+    let (agent, room) = match change {
+        Change::MoveAgent { agent, room } => (agent, room),
+        Change::Plane { address, workspace } => {
+            let (address, workspace) = plane::typed(&address, &workspace)?;
+            return Ok(Change::Plane { address, workspace });
+        }
+        change => return Ok(change),
     };
     let is_id = room.len() == 32 && room.bytes().all(|byte| byte.is_ascii_hexdigit());
     let room = match house.find(&room) {

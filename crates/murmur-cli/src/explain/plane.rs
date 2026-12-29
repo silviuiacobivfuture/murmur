@@ -117,6 +117,11 @@ pub(super) const ENTRIES: &[Explanation] = &[
         &["Make projects that agents have no business in private, in their settings in Plane."],
     ),
     entry(
+        "plane.other",
+        "The key was typed for another Plane than the one that this room has now. murmur never sends a key to an address that it was not typed for, so it asks nobody.",
+        &["Connect the room again, with a key for its Plane."],
+    ),
+    entry(
         "plane.own_account",
         "The key belongs to your own account, or to one that can manage the workspace. What agents do would look as if you did it, and they could reach all that you can.",
         &[

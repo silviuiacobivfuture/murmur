@@ -69,7 +69,7 @@ fn make_team(engine: &mut Engine) {
 }
 
 /// Does something with the engine of a machine.
-async fn on<T: Send + 'static>(
+pub(super) async fn on<T: Send + 'static>(
     log: &Arc<Mutex<Log>>,
     machine: &Machine,
     work: impl FnOnce(&mut Engine) -> T + Send + 'static,
@@ -109,7 +109,7 @@ fn by(name: &str) -> Author {
     Author::Agent(name.parse().unwrap())
 }
 
-async fn enable(machine: &Machine, name: &str) {
+pub(super) async fn enable(machine: &Machine, name: &str) {
     let enable = Request::EnableAgent {
         claude_session: format!("claude-{name}"),
         name: Some(name.parse().unwrap()),

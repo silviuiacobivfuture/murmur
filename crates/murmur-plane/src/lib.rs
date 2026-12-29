@@ -55,7 +55,7 @@ pub use model::{
     Api, Comment, Cycle, External, Label, Member, Module, Priority, Project, Relation,
     RelationKind, Role, Server, State, StateGroup, User, WorkItem,
 };
-pub use plane::{InWorkspace, Plane};
+pub use plane::{InWorkspace, Plane, workspace_name};
 pub use project::{InProject, Membership};
 pub use survey::{Survey, Surveyed};
 pub use time::{Date, Moment};

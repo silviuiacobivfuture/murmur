@@ -3,8 +3,8 @@
 
 use murmur_plane::{Id, Role, Survey, Surveyed};
 use murmur_proto::{
-    Failure, MAX_PROJECTS, PlaneCheck, PlaneKey, PlanePerson, PlaneProject, PlaneState, Refused,
-    Secret,
+    Change, Failure, MAX_PROJECTS, PlaneCheck, PlaneKey, PlanePerson, PlaneProject, PlaneState,
+    Refused, Secret,
 };
 
 use super::{
@@ -16,7 +16,8 @@ use super::{
     share, shelf,
 };
 use crate::{
-    DaemonError, PlaneTiming,
+    DaemonError, PlaneTiming, changes,
+    clients::By,
     house::House,
     hub::{Hub, lock},
     main_role,
@@ -144,37 +145,60 @@ fn project(one: &Surveyed, used: &[Id]) -> PlaneProject {
     }
 }
 
+/// Address and workspace in the one form in which they are kept and compared.
+pub(crate) fn typed(address: &str, workspace: &str) -> Result<(String, String), DaemonError> {
+    let address = murmur_plane::Address::parse(address)?.to_string();
+    Ok((address, murmur_plane::workspace_name(workspace)?.into()))
+}
+
 /// Keeps a key for the room, or a new one for the same Plane. It is looked at again,
-/// since whoever asks may have skipped that.
+/// since whoever asks may have skipped that. The Human typed it for this address, which
+/// is their yes to that, and is written down as such. `you`: `None` leaves it as it is.
 pub(crate) async fn connect(
     house: &House,
     hub: &Hub,
+    by: &By,
     (address, workspace, key): (String, String, Secret),
     you: Option<PlanePerson>,
     own_account: bool,
 ) -> Result<(), DaemonError> {
-    let human = hub.with(|active| {
+    let (address, workspace) = typed(&address, &workspace)?;
+    let (human, known) = hub.with(|active| {
         let engine = &active.engine;
         // Tasks of a room are its owner's.
-        match engine.is_owners() {
-            true => Ok(engine.human_name(None).map(|name| name.to_string())),
-            false => Err(DaemonError::from(Refused::NotRoomOwner)),
+        if !engine.is_owners() {
+            return Err(DaemonError::from(Refused::NotRoomOwner));
         }
+        let is_same = port::is_allowed(engine, &address, &workspace);
+        let known = engine.you_in_plane().filter(|_| is_same).cloned();
+        Ok((engine.human_name(None).map(|name| name.to_string()), known))
     })?;
     let mut kept = PlaneKey {
-        address: murmur_plane::Address::parse(&address)?.to_string(),
-        workspace: workspace.trim().trim_matches('/').into(),
+        address: address.clone(),
+        workspace: workspace.clone(),
         key: Secret(key.0.trim().into()),
         account: None,
-        you,
+        // That is in the log, where the Human can change it without the key.
+        you: None,
     };
     let survey = survey(&house.timing.plane, &kept, true, Vec::new()).await?;
     let account = person(&survey.server.me);
-    let is_you = kept.you.as_ref().is_some_and(|you| you.id == account.id);
+    let is_you = you
+        .as_ref()
+        .or(known.as_ref())
+        .is_some_and(|you| you.id == account.id);
     if !own_account && (is_you || is_admin(&survey) || is_own(&survey, human.as_deref())) {
         return Err(Refused::PlaneOwnAccount(account.name).into());
     }
     kept.account = Some(account);
+    // Before the key is kept: without this it is not used.
+    hub.update(|engine| {
+        changes::make_typed(engine, by, Change::Plane { address, workspace })?;
+        match you {
+            Some(_) => changes::make_typed(engine, by, Change::You { person: you }),
+            None => Ok(()),
+        }
+    })?;
     // Whoever should not have a new key must not get it in the last moment.
     let keepers = main_role::keepers(house, hub);
     lock(&hub.plane.live).keepers = keepers;
@@ -200,15 +224,17 @@ fn has_key(hub: &Hub) -> Result<bool, DaemonError> {
 
 /// What the kept key opens. Only a machine that has the key can tell.
 pub(crate) async fn projects(house: &House, hub: &Hub) -> Result<Vec<PlaneProject>, DaemonError> {
-    let (kept, given) = hub.with(|active| {
+    let (key, given) = hub.with(|active| {
         let engine = &active.engine;
-        Ok::<_, DaemonError>((keep::read(engine)?.1, port::given(engine)))
+        let key = match keep::read(engine)?.1.what {
+            What::Here(key) => key,
+            What::Elsewhere => return Err(Refused::PlaneNoKey.into()),
+            What::Nothing | What::Off => return Err(Refused::PlaneNotConnected.into()),
+        };
+        let usable = port::usable(engine, &key);
+        let key = usable.ok_or(PlaneProblem::Other(key.address))?;
+        Ok::<_, DaemonError>((key, port::given(engine)))
     })?;
-    let key = match kept.what {
-        What::Here(key) => key,
-        What::Elsewhere => return Err(Refused::PlaneNoKey.into()),
-        What::Nothing | What::Off => return Err(Refused::PlaneNotConnected.into()),
-    };
     let used: Vec<_> = given.iter().map(|one| one.id).collect();
     let survey = survey(&house.timing.plane, &key, true, used.clone()).await?;
     let all = survey.projects.iter();

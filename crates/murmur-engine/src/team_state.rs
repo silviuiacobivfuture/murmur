@@ -175,7 +175,12 @@ impl State {
     pub(crate) fn grant(&mut self, id: EntryId, change: &Change, members: &[AgentRef]) {
         match change {
             Change::Plane { address, workspace } => {
-                self.plane = Some((address.clone(), workspace.clone()));
+                let plane = Some((address.clone(), workspace.clone()));
+                if self.plane != plane {
+                    // Somebody from the old one is nobody there.
+                    self.you = None;
+                }
+                self.plane = plane;
                 return;
             }
             Change::You { person } => {

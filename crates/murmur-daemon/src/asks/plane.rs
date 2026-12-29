@@ -8,7 +8,7 @@ pub(super) async fn handle(
     house: &House,
     hub: &Hub,
     ask: PlaneAsk,
-    _by: &By,
+    by: &By,
 ) -> Result<Reply, DaemonError> {
     match ask {
         PlaneAsk::Check {
@@ -31,7 +31,7 @@ pub(super) async fn handle(
             own_account,
         } => {
             let typed = (address, workspace, key);
-            plane::connect(house, hub, typed, you, own_account).await?;
+            plane::connect(house, hub, by, typed, you, own_account).await?;
             Ok(Reply::Done)
         }
         PlaneAsk::Disconnect => plane::disconnect(hub).await.map(|()| Reply::Done),

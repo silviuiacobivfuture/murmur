@@ -44,8 +44,8 @@ const SIGN_OF_LIFE: u64 = 5 * 60 * 1000;
 struct Asker {
     /// Since when each machine is away.
     gone: BTreeMap<MachineId, Instant>,
-    /// With the stamp of the key that it uses.
-    desk: Option<(u64, Desk)>,
+    /// With what it was made for.
+    desk: Option<(Used, Desk)>,
     /// This key is of no use until somebody did something.
     halted: Option<u64>,
     failures: u32,
@@ -56,9 +56,13 @@ struct Asker {
     worked: Option<Instant>,
 }
 
+/// A key with its stamp.
+type Used = (u64, PlaneKey);
+
 /// What a round needs from the engine.
 struct Facts {
     stamp: u64,
+    /// `None`: it is not here, or not for the Plane that the Human allowed.
     key: Option<PlaneKey>,
     orders: Orders,
     is_busy: bool,
@@ -170,7 +174,7 @@ impl Asker {
             }
             let facts = Facts {
                 stamp,
-                key: kept.what.key().cloned(),
+                key: kept.what.key().and_then(|key| port::usable(engine, key)),
                 orders: orders(engine),
                 is_busy: is_busy(engine),
             };
@@ -201,7 +205,7 @@ impl Asker {
         &mut self,
         hub: &Hub,
         timing: &Timing,
-        (stamp, key): (u64, PlaneKey),
+        used: Used,
         mut orders: Orders,
         at_once: bool,
     ) -> Result<Duration, DaemonError> {
@@ -209,15 +213,16 @@ impl Asker {
         if orders.pause.is_zero() {
             orders.pause = timing.plane.poll;
         }
-        let known = self.desk.take().filter(|(used, _)| *used == stamp);
+        let (stamp, key) = &used;
+        let known = self.desk.take().filter(|(old, _)| *old == used);
         if known.is_none() {
             (self.failures, self.failing, self.is_alarmed) = (0, None, false);
         }
         let mut desk = match known {
             Some((_, desk)) => desk,
-            None => match Desk::new(&key, timing.plane) {
+            None => match Desk::new(key, timing.plane) {
                 Ok(desk) => desk,
-                Err(error) => return self.fail(hub, timing, stamp, &key, error, None),
+                Err(error) => return self.fail(hub, timing, *stamp, key, error, None),
             },
         };
         let asked = orders.clone();
@@ -229,13 +234,13 @@ impl Asker {
         match worked {
             Ok(step) => {
                 let next = step.next;
-                let desk = self.note(hub, &key, desk, step)?;
-                self.desk = Some((stamp, desk));
+                let desk = self.note(hub, key, desk, step)?;
+                self.desk = Some((used, desk));
                 Ok(next)
             }
             Err(error) => {
-                let pause = self.fail(hub, timing, stamp, &key, error, Some(&desk));
-                self.desk = Some((stamp, desk));
+                let pause = self.fail(hub, timing, *stamp, key, error, Some(&desk));
+                self.desk = Some((used, desk));
                 pause
             }
         }

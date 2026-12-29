@@ -39,8 +39,9 @@ pub(super) fn publish(
     let is_new = hub.with(|active| {
         let engine = &mut active.engine;
         let (_, kept) = keep::read(engine)?;
-        // Disconnected, or the key was changed while Plane was asked.
-        if kept.what.key() != Some(key) {
+        // Disconnected, or something was changed while Plane was asked.
+        let usable = kept.what.key().and_then(|kept| port::usable(engine, kept));
+        if usable.as_ref() != Some(key) {
             return Ok(false);
         }
         let given = port::given(engine);

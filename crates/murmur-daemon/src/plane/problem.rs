@@ -20,6 +20,8 @@ pub enum PlaneProblem {
     Wide(Vec<String>),
     /// Projects that everybody in the workspace sees.
     Open(Vec<String>),
+    /// The key is for this Plane, and the Human allowed another one, or none.
+    Other(String),
     /// Machines that had the key and were removed from the room.
     Lost(Vec<String>),
 }
@@ -44,6 +46,10 @@ impl fmt::Display for PlaneProblem {
             Self::NoProjects => f.write_str("this key opens no project where murmur could work"),
             Self::Wide(names) => write!(f, "the key also opens {}", some(names)),
             Self::Open(names) => write!(f, "everybody in the workspace sees {}", some(names)),
+            Self::Other(address) => write!(
+                f,
+                "the key is for {address}, and this room has another Plane"
+            ),
             Self::Lost(names) => write!(f, "{} had the key of Plane", some(names)),
         }
     }
@@ -61,6 +67,7 @@ impl Diagnostic for PlaneProblem {
             Self::NoProjects => "plane.no_projects",
             Self::Wide(_) => "plane.wide",
             Self::Open(_) => "plane.open_projects",
+            Self::Other(_) => "plane.other",
             Self::Lost(_) => "plane.key_lost",
         }
     }
@@ -79,6 +86,10 @@ impl Diagnostic for PlaneProblem {
             Self::Open(_) => {
                 "these projects are public there; murmur's account can see that they exist, and \
                  join them in Plane's own pages"
+            }
+            Self::Other(_) => {
+                "you allowed another Plane for this room since the key was typed, and murmur \
+                 never sends a key to an address that it was not typed for"
             }
             Self::Lost(_) => "it was removed from the room, and may still have it",
         }
@@ -102,6 +113,7 @@ impl Diagnostic for PlaneProblem {
             Self::Open(_) => {
                 "make projects that agents have no business in private, in their settings in Plane"
             }
+            Self::Other(_) => "connect the room again, with a key for its Plane",
             Self::Lost(_) => {
                 "make a new key in Plane, delete the old one there, and connect again with the new \
                  one"

@@ -4,7 +4,7 @@
 use murmur_core::{Address, Label};
 use murmur_proto::{
     AgentRef, ApprovalOf, Author, Change, ChangeInfo, EntryId, Event, MAX_OPEN_CHANGES,
-    MAX_ROOM_CHANGES, MAX_WHY, NamedChange, Outcome, Packed, REFUSED_MILLIS, Refused,
+    MAX_ROOM_CHANGES, MAX_WHY, NamedChange, Outcome, Packed, PlanePerson, REFUSED_MILLIS, Refused,
 };
 
 use crate::{Engine, EngineError, team_log::Asked};
@@ -310,6 +310,17 @@ impl Engine {
             // The rest is in `State::grant`, or for the daemon.
             _ => Ok(()),
         }
+    }
+
+    /// The Plane that the Human allowed for this room: address and workspace.
+    pub fn allowed_plane(&self) -> Option<(&str, &str)> {
+        let plane = self.team_state().plane.as_ref();
+        plane.map(|(address, workspace)| (address.as_str(), workspace.as_str()))
+    }
+
+    /// Who the Human is in that Plane.
+    pub fn you_in_plane(&self) -> Option<&PlanePerson> {
+        self.team_state().you.as_ref()
     }
 
     /// What waits for the Human, oldest first. `blocked` is for the daemon.
