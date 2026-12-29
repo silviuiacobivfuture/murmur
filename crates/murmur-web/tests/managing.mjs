@@ -284,7 +284,7 @@ const agent = { agent: 'api', machine: 'desk' };
 for (const one of [{ change: 'lead', agent }, { change: 'start_lead', machine: 'desk', folder: null }, { change: 'member', team: 'shop', agent, member: true }, { change: 'team', team: 'shop', patch: { deleted: true } },
   { change: 'team', team: 'shop', patch: { name: 'store' } }, { change: 'tasks', team: 'shop', on: true }, { change: 'project', team: 'shop', project: 'p', key: 'SHOP', on: true, review: null }, { change: 'finisher', team: 'shop', finisher: 'human' },
   { change: 'lead_begins', team: 'shop', allowed: true }, { change: 'plane', address: 'https://plane.example.com', workspace: 'w' }, { change: 'you', person: null }, { change: 'move_agent', agent, room: OFFICE },
-  { change: 'rename_room', name: 'barn' }, { change: 'leave', machine: 'desk' }, { change: 'approval', of: { machine: 'desk' }, policy: 'auto' }, { change: 'approval', of: { agent }, policy: null },
+  { change: 'plane_key', machine: 'laptop' }, { change: 'rename_room', name: 'barn' }, { change: 'leave', machine: 'desk' }, { change: 'approval', of: { machine: 'desk' }, policy: 'auto' }, { change: 'approval', of: { agent }, policy: null },
   { change: 'approval', of: { member: { team: 'shop', agent } }, policy: null }, { change: 'later' }]) {
   context.one = one;
   for (const room of [HOME, OFFICE]) {
@@ -292,6 +292,7 @@ for (const one of [{ change: 'lead', agent }, { change: 'start_lead', machine: '
     assert.ok(facts.what && facts.after && !/undefined|null|\[object/.test(JSON.stringify(Object.values(plain(facts)).filter((text) => typeof text === 'string'))), JSON.stringify(facts));
   }
 }
+assert.match(run("changeFacts({ change: 'plane_key', machine: 'laptop' })").means, /^laptop can then do in Plane/);
 
 // Renaming an agent follows the rules for names, and keeps what was typed.
 run("openOverlay(renameAgent(machines()[0], 'docs')); state.overlay.name = 'lead'");

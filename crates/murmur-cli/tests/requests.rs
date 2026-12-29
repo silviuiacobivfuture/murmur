@@ -77,6 +77,28 @@ async fn requests_show_changes_and_tasks() {
     assert_eq!(json["requests"].as_array().unwrap().len(), 0);
 }
 
+/// It is no entry of the room, so its number is 0.
+#[tokio::test]
+async fn the_key_of_plane_goes_to_another_machine_after_a_yes() {
+    let mut status = with_change(true);
+    let mut change = wanted(
+        Change::PlaneKey {
+            machine: label("laptop"),
+        },
+        "one",
+    );
+    change.id.sequence = 0;
+    status.changes = vec![change];
+    let mut world = World::new();
+    world.person(&["y"]);
+    let line = ["requests", "accept", "aaaaaa-0"];
+    assert_eq!(world.run(&line, careful(status)).await, 0);
+    let shown = world.err.text();
+    assert!(shown.contains("The key of Plane"), "{shown}");
+    assert!(shown.contains("laptop"), "{shown}");
+    assert_eq!(answers(&world), [(true, "one".into())]);
+}
+
 /// Whoever asks writes the reason. It stays one paragraph of its own.
 #[tokio::test]
 async fn a_reason_has_no_lines_that_look_like_those_of_murmur() {

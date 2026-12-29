@@ -75,6 +75,7 @@
 {"change_asked":{"by":"somebody","why":"w","change":"{\"change\":\"move_agent\",\"agent\":{\"machine\":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],\"agent\":\"api\"},\"room\":\"07\"}"}}
 {"change_asked":{"by":"somebody","why":"w","change":"{\"change\":\"rename_room\",\"name\":\"home\"}"}}
 {"change_asked":{"by":"somebody","why":"w","change":"{\"change\":\"leave\",\"machine\":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1]}"}}
+{"change_asked":{"by":"somebody","why":"w","change":"{\"change\":\"plane_key\",\"machine\":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1]}"}}
 {"change_answered":{"request":{"author":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],"sequence":3},"allow":true,"members":[{"machine":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],"agent":"api"}]}}
 {"template":{"name":"build","body":"{\"murmur_template\":1,\"name\":\"build\",\"about\":\"a\",\"purpose\":\"p\",\"done\":\"d\",\"rules\":\"r\",\"roles\":[{\"role\":\"worker\",\"count\":2,\"hint\":\"h\"}],\"wishes\":{\"approval\":\"auto\",\"tasks\":true}}"}}
 {"template":{"name":"build","body":null}}
@@ -92,6 +93,7 @@
 {"task":"{\"by\":{\"agent\":\"api\"},\"saw\":\"in_work\",\"sure\":true,\"act\":{\"act\":\"cancel\",\"task\":{\"plane\":{\"project\":\"p1\",\"item\":\"i1\"}},\"why\":\"w\"}}"}
 {"task":"{\"by\":{\"agent\":\"api\"},\"saw\":\"in_work\",\"sure\":true,\"act\":{\"act\":\"unclear\",\"task\":{\"plane\":{\"project\":\"p1\",\"item\":\"i1\"}},\"what\":\"w\"}}"}
 {"task":"{\"by\":{\"agent\":\"api\"},\"saw\":\"in_work\",\"sure\":true,\"act\":{\"act\":\"allow\",\"task\":{\"plane\":{\"project\":\"p1\",\"item\":\"i1\"}}}}"}
+{"task":"{\"by\":{\"agent\":\"api\"},\"saw\":\"in_work\",\"sure\":true,\"act\":{\"act\":\"allow\",\"task\":{\"plane\":{\"project\":\"p1\",\"item\":\"i1\"}},\"text\":\"ab12\"}}"}
 {"task":"{\"by\":{\"agent\":\"api\"},\"saw\":\"in_work\",\"sure\":true,\"act\":{\"act\":\"carried\",\"entry\":{\"author\":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],\"sequence\":3},\"task\":{\"plane\":{\"project\":\"p1\",\"item\":\"i1\"}},\"refused\":\"r\"}}"}
 {"task":"{\"by\":\"human\",\"saw\":null,\"act\":{\"act\":\"accept\",\"task\":{\"new\":{\"author\":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],\"sequence\":3}}}}"}
 {"room_renamed":{"name":"home"}}
