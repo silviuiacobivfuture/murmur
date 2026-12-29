@@ -5,7 +5,7 @@
 mod common;
 
 use common::*;
-use murmur_proto::{Change, NamedAct, Request, Sender, Status, TaskAct, TaskAsk, TaskState};
+use murmur_proto::{Change, NamedAct, Reply, Request, Sender, Status, TaskAct, TaskAsk, TaskState};
 
 /// What was done to tasks, and whether it was repeated in spite of the form.
 fn acts(world: &World) -> Vec<(NamedAct, bool)> {
@@ -233,6 +233,31 @@ async fn a_new_task_is_asked_for_and_repeated_only_if_wanted() {
     assert_eq!(*team, label("core"));
     assert_eq!(draft.title, title);
     assert_eq!(draft.done_when, "A card works");
+}
+
+/// Plane can still refuse it, so it must not sound as if it was done there.
+#[tokio::test]
+async fn what_plane_has_not_taken_yet_is_said() {
+    for is_sent in [true, false] {
+        let mut others = careful(with_tasks());
+        let daemon = move |request: &Request| {
+            let mut reply = others(request);
+            if let Reply::Task(task) = &mut reply {
+                task.info.sent = is_sent;
+            }
+            reply
+        };
+        let mut world = World::new();
+        world.person(&["y"]);
+        let line = ["tasks", "cancel", "SHOP-3", "Because"];
+        assert_eq!(world.run(&line, daemon).await, 0);
+        let text = world.out.text() + &world.err.text();
+        assert_eq!(
+            text.contains("Plane has not taken it yet"),
+            !is_sent,
+            "{text}"
+        );
+    }
 }
 
 /// Everything that only the Human decides, for whoever is not at a terminal.

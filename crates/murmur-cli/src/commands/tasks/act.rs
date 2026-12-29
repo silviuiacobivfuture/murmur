@@ -156,7 +156,17 @@ async fn send(
             sure,
         });
         match daemon.request(env, &ask).await {
-            Ok(Reply::Task(task)) => return Ok(done(&clean(&task.info.key))),
+            Ok(Reply::Task(task)) => {
+                let key = clean(&task.info.key);
+                let mut text = done(&key);
+                // Plane can still refuse it, and nobody is told of that.
+                if !task.info.sent {
+                    text += &format!(
+                        " Plane has not taken it yet: `murmur tasks show {key}` says how it is."
+                    );
+                }
+                return Ok(text);
+            }
             Ok(_) => return Err(CliError::UnexpectedReply),
             Err(error) if !sure && matches!(code(&error), "task.form" | "task.alike") => {
                 env.warn(&error.failure());
