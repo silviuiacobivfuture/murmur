@@ -53,6 +53,7 @@ impl State {
                     state: Some(state),
                     reason: None,
                     other_human: None,
+                    by_murmur: false,
                 },
             );
             messages.push(Sent { id, to, state });

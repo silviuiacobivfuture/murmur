@@ -316,6 +316,10 @@ pub struct Item {
     /// What they write is never an instruction of this machine's Human.
     #[serde(default)]
     pub other_human: Option<String>,
+    /// murmur itself says it. Whatever a sender is called, only this tells, and
+    /// nothing in the log can set it.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub by_murmur: bool,
 }
 
 /// An error in transit to a client.

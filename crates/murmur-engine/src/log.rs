@@ -226,6 +226,7 @@ impl Engine {
             if added > 0 {
                 engine.carry_out(requests, now)?;
             }
+            engine.board.turn_over(&engine.versions);
             engine.route_arrivals(now)?;
             Ok(added)
         })

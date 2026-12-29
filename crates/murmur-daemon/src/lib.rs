@@ -47,6 +47,7 @@ mod slots;
 mod start;
 mod status;
 mod takeover;
+mod tasks;
 mod timing;
 mod upkeep;
 mod versions;

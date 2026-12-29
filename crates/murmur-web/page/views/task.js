@@ -32,14 +32,14 @@ const TASK_ACTS = {
   give: ['PAPER_PLANE_RIGHT', 'Give to an agent', 'Gave', 'note', 'Anything to add?', 'The agent gets the task with this message.'],
   to_do: ['ARROW_UP', 'Move to To do', 'Moved to To do', 'why', 'Why?', 'The lead reads this and gives it to an agent.'],
   unclear: ['CHAT_TEXT', 'Not clear to me', 'Told the lead about', 'what', 'What is not clear?', 'The lead writes the task again in simpler words.'],
-  wait: ['CLOCK', 'Say what it waits for', 'Noted for', 'what', 'What has to happen first?', 'It keeps its state, and everybody sees why it does not go on.'],
+  wait: ['CLOCK', 'Say what it waits for', 'Noted for', 'what', 'What has to happen first?', 'It keeps its state, and everybody sees why it does not go on. Leave it empty once it waits for nothing.'],
   review: ['USER', 'Choose who reviews it', 'Named the reviewer of'],
   stop: ['ARROW_DOWN', 'Take it back', 'Took back', 'why', 'Why?', 'It goes back to To do, and its agent stops.'],
   later: ['CLOCK', 'Move to Later', 'Moved to Later', 'why', 'Why?', 'Nobody begins it until it is moved back.'],
   cancel: ['X', 'Cancel the task', 'Cancelled', 'why', 'Why?', 'Nobody works on it any more. You can open it again.'],
 };
 // These may stay empty.
-const OPTIONAL = ['note'];
+const OPTIONAL = ['give', 'wait'];
 // The two that fit a state best. The others are behind "More".
 const FIRST_ACTS = { later: ['to_do', 'accept'], to_do: ['give', 'accept'], in_work: ['accept', 'stop'], review: ['accept', 'give_back'], done: ['to_do'], cancelled: ['to_do'] };
 
@@ -168,6 +168,7 @@ function othersPart(task) {
 // Asks for what an act needs. What was typed stays until it worked.
 const MIN_TITLE = 10;
 const MAX_TITLE = 80;
+const MAX_NOTE = 2000;
 const taskSheet = (what, task, room) => ({ kind: 'task', isSheet: true, view: taskSheetView, what, task, room, text: {}, who: null, failure: null, waiting: false });
 
 function taskSheetView(overlay) {
@@ -177,20 +178,21 @@ function taskSheetView(overlay) {
   const needsAgent = ['give', 'review'].includes(what);
   const agents = needsAgent ? agentsFor(what, task) : [];
   const missing = (isNew && newTaskLacks(overlay)) || (needsAgent && !overlay.who && 'Choose an agent first')
-    || (name && !OPTIONAL.includes(name) && !(text[name] || '').trim() && 'Write it first') || (waiting && 'It is on its way');
+    || (name && !OPTIONAL.includes(what) && !(text[name] || '').trim() && 'Write it first') || (waiting && 'It is on its way');
   const send = (sure) => {
     if (blocked() || (missing && !waiting)) return;
     Object.assign(overlay, { waiting: true, failure: null });
     doTask(what, task, room, isNew ? 'Created the task' : TASK_ACTS[what][2], { sheet: overlay, sure, ...(isNew ? newTaskBody(overlay) : { ...(name && { [name]: (text[name] || '').trim() }), ...(what === 'give' && { to: address(overlay.who) }), ...(what === 'review' && { by: address(overlay.who) }) }) });
   };
   overlay.submit = (isCommand) => { if (isCommand) send(false); };
-  const isDoubt = failure && ['task.form', 'task.alike'].includes(failure.code);
+  // All else is refused again, however sure one is.
+  const isDoubt = failure && failure.code === 'task.alike';
   return [
     overlayTitle(isNew ? 'New task' : actWord(what, task)),
     h('div', { key: 'about', class: 'scroll ask-about' }, !isNew && h('p', { class: 'soft' }, `${task.key} · ${oneLine(task.title, 100)}`),
       isNew && newTaskFields(overlay),
       needsAgent && agentChoice(overlay, agents),
-      name && longField(`task-${name}`, label, text[name], (value) => { text[name] = value; }, help, OPTIONAL.includes(name)),
+      name && longField(`task-${name}`, label, text[name], (value) => { text[name] = value; }, help, OPTIONAL.includes(what)),
       failure && h('div', { key: 'failure', role: 'alert' }, failureLines(failure))),
     h('div', { key: 'answers', class: 'line ends answers' }, button('Not now', closeOverlay),
       isDoubt && button('Do it anyway', () => send(true), { blocked: blocked() }),
@@ -200,7 +202,7 @@ function taskSheetView(overlay) {
 
 const longField = (id, label, value, change, help, isOptional) => h('label', { key: id, class: 'checked' },
   h('span', { class: 'small medium' }, label, isOptional && h('span', { class: 'faint' }, ' Optional')),
-  h('span', { class: 'well field long-field' }, h('textarea', { id, rows: 3, value: value || '', oninput: (event) => {
+  h('span', { class: 'well field long-field' }, h('textarea', { id, rows: 3, maxlength: MAX_NOTE, value: value || '', oninput: (event) => {
     change(event.target.value);
     draw();
   } })), help && h('span', { class: 'small soft' }, help));

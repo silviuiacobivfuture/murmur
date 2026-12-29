@@ -28,7 +28,7 @@ use crate::{
     plane,
     relay::{Known, next_batch},
     shared::{self, MAX_AHEAD, PASSWORD, PIN, Stamped, Verdict},
-    versions,
+    tasks, versions,
 };
 
 const MAX_HINTS: usize = 256;
@@ -161,7 +161,8 @@ fn shown(hub: &Hub, peer: MachineId) -> Result<Option<Shown>, DaemonError> {
             pin: secrets.1,
             plane: plane::for_peer(hub, engine, peer)?,
             facts: match (is_own, hub.fleet.own(engine)) {
-                (true, facts) => facts,
+                (true, facts) if plane::may_share(hub, engine, peer) => facts,
+                (true, facts) => tasks::left_out(facts),
                 // What runs here in detail is this Human's business.
                 (false, facts) => Facts {
                     version: facts.version,

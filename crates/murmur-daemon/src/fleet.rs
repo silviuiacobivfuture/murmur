@@ -16,7 +16,7 @@ use crate::{
     DaemonError,
     hub::{Hub, lock, now},
     lines::Lines,
-    news, start,
+    news, start, tasks,
     versions::{self, compare},
     work,
 };
@@ -142,6 +142,8 @@ impl Fleet {
             policy: Some(engine.machine_policy()),
             roles: Some(roles),
             read: engine.read_answers(),
+            turns: tasks::turns::own(engine),
+            chosen: tasks::chosen::load(engine),
             release: self.news.found(),
         }
     }

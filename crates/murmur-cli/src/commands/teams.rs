@@ -3,7 +3,7 @@
 mod show;
 mod work;
 
-use murmur_core::{Address, Label, Named, check_name};
+use murmur_core::{Address, Label, Named, known_name};
 use murmur_proto::{Change, Reply, Request, Status};
 pub use show::tasks;
 pub use work::find;
@@ -98,7 +98,7 @@ fn view(look: &Look, status: &Status) -> String {
 
 async fn change(env: &mut Env, team: &str, agents: &[String], member: bool) -> Outcome {
     // `@team` is how teams are written everywhere else.
-    let team = check_name(Named::Team, team)?;
+    let team = known_name(Named::Team, team)?;
     let agents = agents
         .iter()
         .map(|agent| agent.parse())

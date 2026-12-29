@@ -3,7 +3,7 @@
 
 use std::path::Path;
 
-use murmur_core::{Address, Label, NameCheck, Named, check_name};
+use murmur_core::{Address, Label, NameCheck, Named, known_name};
 use murmur_proto::{
     Change, Finisher, Language, MemberRoles, PlaneAsk, PlaneId, PlaneProject, Reply, Request,
     Status, TeamAsk, TeamInfo, TeamPatch, Written,
@@ -178,7 +178,7 @@ pub async fn run(env: &mut Env, work: TeamWork) -> Outcome {
 /// A change to a team that does not exist would create it, so a name with a
 /// mistake in it has to stop here.
 pub fn find<'a>(status: &'a Status, typed: &str) -> Result<&'a TeamInfo, CliError> {
-    let name = check_name(Named::Team, typed)?;
+    let name = known_name(Named::Team, typed)?;
     let mut teams = status.teams.iter();
     let found = teams.find(|team| team.name == name);
     found.ok_or_else(|| Refused::UnknownTeam(name).into())

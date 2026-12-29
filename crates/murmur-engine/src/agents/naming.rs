@@ -2,7 +2,7 @@
 
 use std::path::Path;
 
-use murmur_core::{Label, NameCheck, NameProblem, Named, is_reserved, slug};
+use murmur_core::{Label, NameCheck, NameProblem, Named, is_murmurs, is_reserved, slug};
 
 use super::{Agent, Agents, one_line};
 use crate::EngineError;
@@ -11,12 +11,12 @@ const TITLE_CHARS: usize = 80;
 const NAME_CHARS: usize = 40;
 
 /// Turns free text into something usable in an address, if any of it is. Only
-/// the lead gets the name of its role.
+/// the lead gets the name of its role, and nobody that of murmur.
 pub(super) fn usable(text: &str, leads: bool) -> Option<String> {
     let mut name = slug(text);
     name.truncate(NAME_CHARS);
     name.truncate(name.trim_end_matches('-').len());
-    let is_usable = !name.is_empty() && (leads || !is_reserved(&name));
+    let is_usable = !name.is_empty() && !is_murmurs(&name) && (leads || !is_reserved(&name));
     is_usable.then_some(name)
 }
 
@@ -96,6 +96,12 @@ impl Agents {
         let Err(mut error) = check.check(name.as_str()) else {
             return Ok(());
         };
+        // From before that was murmur's own name. The Human is asked to change it.
+        let has_it = |agent: &Agent| agent.name == *name;
+        if error.problem == NameProblem::Murmurs && self.by_session.get(session).is_some_and(has_it)
+        {
+            return Ok(());
+        }
         if let NameProblem::Taken(by) = &mut error.problem {
             let mut holder = others.filter(|(_, agent)| agent.name == *name);
             let folder = holder.next().map(|(_, agent)| agent.folder.as_str());

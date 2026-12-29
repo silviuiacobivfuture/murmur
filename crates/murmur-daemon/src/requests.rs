@@ -17,6 +17,7 @@ use crate::{
     shared::{self, POPUPS},
     start,
     status::status,
+    tasks::turns,
     upkeep, web,
 };
 
@@ -162,7 +163,7 @@ pub(crate) async fn handle(
             address: hub.with(|active| active.engine.address(&claude_session))?,
         },
         Request::AgentOffline { claude_session } => {
-            hub.update(|engine| engine.agent_offline(&claude_session, now()))?;
+            hub.update(|engine| turns::claude_ended(engine, &claude_session))?;
             start::ended(hub, &claude_session);
             Reply::Done
         }
@@ -173,8 +174,7 @@ pub(crate) async fn handle(
             activity,
             title,
             answer,
-            // For the tasks, which are not built here yet.
-            end: _,
+            end,
         } => {
             let answered = hub.update(|engine| {
                 let answered = match answer.filter(|_| !working) {
@@ -189,7 +189,7 @@ pub(crate) async fn handle(
                     title.as_deref(),
                     now(),
                 )?;
-                Ok::<_, murmur_engine::EngineError>(answered)
+                turns::note(engine, &claude_session, working, end).map(|()| answered)
             })?;
             if answered {
                 hub.tell(Activity::HistoryChanged);
@@ -258,9 +258,7 @@ pub(crate) async fn handle(
             why,
             options,
         } => {
-            let ask = |engine: &mut Engine| {
-                engine.ask_human(&claude_session, &text, &why, options, now())
-            };
+            let ask = |e: &mut Engine| e.ask_human(&claude_session, &text, &why, options, now());
             let question = hub.update(ask)?;
             hub.tell(Activity::HistoryChanged);
             Reply::Asked { question }
@@ -321,8 +319,8 @@ pub(crate) async fn handle(
                 let engine = &active.engine;
                 engine.history_for(by.reads, with.as_ref(), before, limit)
             };
-            let items = hub.with(page);
-            Reply::Items { items: items? }
+            let items = hub.with(page)?;
+            Reply::Items { items }
         }
         Request::Storage => Reply::Storage(upkeep::storage(hub)?),
         Request::SetLimits { limits } => {

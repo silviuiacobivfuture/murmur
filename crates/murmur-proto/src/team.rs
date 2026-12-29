@@ -1,6 +1,6 @@
 //! What a team is for, who does what in it, and its limits.
 
-use murmur_core::{Address, Label, MachineId, NameError, Named, Policy, check_name};
+use murmur_core::{Address, Label, MachineId, NameError, Named, Policy, known_name};
 use serde::{Deserialize, Serialize};
 
 use crate::{PlaneId, Refused};
@@ -192,9 +192,9 @@ impl<A> TeamPatch<A> {
     }
 }
 
-/// A new team's name, as somebody typed it.
+/// A team's name, as somebody typed it. The engine checks those of new ones again.
 pub fn team_name(typed: &str) -> Result<Label, NameError> {
-    check_name(Named::Team, typed)
+    known_name(Named::Team, typed)
 }
 
 /// All about a team, for display. `Status::teams` has it for each one, if the

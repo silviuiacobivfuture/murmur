@@ -45,9 +45,9 @@ pub(crate) struct Told {
     list: Option<Arc<Shared>>,
 }
 
-/// Whether a machine may get anything of this. It belongs to the same Human, and
+/// Whether a machine may get anything of this, or of tasks at all. It belongs to the same Human, and
 /// said on this connection that it has the same version.
-fn may_share(hub: &Hub, engine: &Engine, peer: MachineId) -> bool {
+pub(crate) fn may_share(hub: &Hub, engine: &Engine, peer: MachineId) -> bool {
     engine.is_member(peer) && engine.is_same_human(peer) && versions::is_sure(hub, engine, peer)
 }
 

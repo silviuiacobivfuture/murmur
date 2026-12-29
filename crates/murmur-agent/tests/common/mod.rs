@@ -29,8 +29,7 @@ pub struct State {
     pub ready: Vec<Item>,
     pub history: Vec<Item>,
     pub requests: Vec<Request>,
-    /// Counts waits, so that a newer one replaces an older one.
-    pub waits: u32,
+    pub waits: u32, // Counted, so that a newer one replaces an older one.
     pub approvals: Vec<Item>,
     /// How dialogs end. They stay open until it is set.
     pub dialog_ends: Option<Option<DialogReply>>,
@@ -383,6 +382,7 @@ pub fn item(sequence: u64, from: Sender, text: &str) -> Item {
         state: Some(Delivery::Delivered),
         reason: None,
         other_human: None,
+        by_murmur: false,
     }
 }
 

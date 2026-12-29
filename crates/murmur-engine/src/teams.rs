@@ -110,7 +110,10 @@ impl Engine {
                     false => Ok(()),
                 }
             }
-            None => self.require_room_for_team(),
+            None => {
+                NameCheck::new(Named::Team).check(name.as_str())?;
+                self.require_room_for_team()
+            }
         }
     }
 

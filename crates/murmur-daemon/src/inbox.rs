@@ -15,7 +15,7 @@ use crate::{
     DaemonError, changes,
     house::{House, hex},
     hub::{Active, Hub, is_removed, now},
-    news, start, takeover, versions,
+    news, start, takeover, tasks, versions,
 };
 
 /// The rest of an answer is in the history. What the Human decides about is
@@ -46,6 +46,7 @@ fn open(house: &House, hub: &Hub, active: &Active) -> Vec<Since> {
         .chain(items(engine.questions(), |item| Waiting::Question { item }))
         .chain(items(engine.dialogs(), |item| Waiting::Dialog { item }))
         .chain(takeover::requests(house, hub, active).into_iter().map(role))
+        .chain(tasks::waiting(hub, active))
         .chain(leaderless(start::leading(house, hub, active)))
         .chain(updates(hub, engine))
         .collect();

@@ -6,8 +6,8 @@ use std::collections::BTreeSet;
 use murmur_core::Address;
 use murmur_proto::{
     AgentRef, Author, Finisher, MAX_TASK_NOTE, MAX_TASK_TEXT, MAX_TITLE, PlaneId, REVIEW_ROUNDS,
-    Refused, TASKS_PER_HOUR, Task, TaskAct, TaskDraft, TaskEntry, TaskId, TaskPart, TaskState,
-    TeamInfo, TeamRole, TeamSettings,
+    Refused, TASKS_PER_HOUR, TaskAct, TaskDraft, TaskEntry, TaskId, TaskPart, TaskState, TeamInfo,
+    TeamRole, TeamSettings,
 };
 
 use super::{
@@ -101,14 +101,13 @@ impl Engine {
     }
 
     /// The teams that have tasks and work in the project of this one.
-    fn teams_for(&self, view: &View<'_>) -> Vec<TeamInfo> {
+    pub(super) fn teams_for(&self, view: &View<'_>, teams: &[TeamInfo]) -> Vec<TeamInfo> {
         let project = match &view.id {
             TaskId::Plane { project, .. } => Some(project),
             TaskId::New(_) => view.fold.project.as_ref(),
         };
-        let mut teams = self.task_teams();
-        teams.retain(|team| project.is_some_and(|project| works_in(team, project)));
-        teams
+        let has = |team: &&TeamInfo| project.is_some_and(|project| works_in(team, project));
+        teams.iter().filter(has).cloned().collect()
     }
 
     pub(super) fn check_act(
@@ -117,7 +116,7 @@ impl Engine {
         entry: &TaskEntry,
         all: &[View<'_>],
     ) -> Result<(), EngineError> {
-        let teams = self.teams_for(view);
+        let teams = self.teams_for(view, &self.task_teams());
         if teams.is_empty() {
             return Err(Refused::TasksOff.into());
         }
@@ -136,7 +135,7 @@ impl Engine {
                 if entry.act.allowed(view.state).is_none() {
                     return Err(not_allowed(view, &entry.act).into());
                 }
-                if actor.is_some() && self.is_foreign_task(view) {
+                if actor.is_some() && self.is_foreign_task(view, &teams) {
                     return Err(only_human.into());
                 }
                 self.check_role(to, &teams, TeamRole::Worker)?;
@@ -198,7 +197,7 @@ impl Engine {
         role: TeamRole,
     ) -> Result<(), EngineError> {
         let address = self
-            .full_name(agent)
+            .address_of(agent)
             .ok_or_else(|| Refused::TaskUnknown(agent.agent.to_string()))?;
         let wrong = |why: &str| {
             let agent = address.to_string();
@@ -221,62 +220,8 @@ impl Engine {
     }
 }
 
-/// Who has to do with a task, by the settings of its teams.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct Seats {
-    /// Its teams still have tasks turned on, and its project.
-    pub is_on: bool,
-    /// Its worker still has that role.
-    pub worker: bool,
-    /// Its reviewer still has that role, or leads.
-    pub reviewer: bool,
-    /// Who could review it, in no order. Without anybody else it is the lead.
-    pub reviewers: Vec<Address>,
-    pub lead: Option<Address>,
-    pub finisher: Finisher,
-}
-
-impl Engine {
-    pub fn seats(&self, task: &Task) -> Seats {
-        let views = self.board.views();
-        let view = views.iter().find(|view| Some(&view.id) == task.id.as_ref());
-        let Some(view) = view else {
-            return Seats::default();
-        };
-        let teams = self.teams_for(view);
-        let is_ours = |agent: &Address| {
-            let machine = self.members.find(&agent.machine);
-            machine.is_some_and(|machine| self.is_same_human(machine))
-        };
-        let lead = self.lead();
-        let has = |agent: &Option<Address>, role| {
-            let is_it = |agent: &Address| {
-                is_ours(agent) && self.require_agent(agent).is_ok() && has_role(agent, &teams, role)
-            };
-            agent.as_ref().is_some_and(is_it)
-        };
-        let members = teams.iter().flat_map(|team| &team.members);
-        let mut reviewers: Vec<_> = members
-            .filter(|agent| has(&Some((*agent).clone()), TeamRole::Reviewer))
-            .cloned()
-            .collect();
-        reviewers.sort_by_key(ToString::to_string);
-        reviewers.dedup();
-        let settings = settings_of(&teams, view);
-        Seats {
-            is_on: !teams.is_empty(),
-            worker: has(&task.info.worker, TeamRole::Worker),
-            reviewer: has(&task.info.reviewer, TeamRole::Reviewer)
-                || (task.info.reviewer.is_some() && task.info.reviewer == lead),
-            reviewers,
-            lead,
-            finisher: settings.map_or(Finisher::Reviewer, |settings| settings.finisher),
-        }
-    }
-}
-
 /// Those of the team that the task is for.
-fn settings_of<'a>(teams: &'a [TeamInfo], view: &View<'_>) -> Option<&'a TeamSettings> {
+pub(super) fn settings_of<'a>(teams: &'a [TeamInfo], view: &View<'_>) -> Option<&'a TeamSettings> {
     let team = teams
         .iter()
         .find(|team| Some(&team.name) == view.fold.team.as_ref());

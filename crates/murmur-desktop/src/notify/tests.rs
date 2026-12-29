@@ -143,6 +143,7 @@ fn item() -> Item {
         state: None,
         reason: None,
         other_human: None,
+        by_murmur: false,
     }
 }
 

@@ -24,6 +24,8 @@ use crate::{Engine, EngineError, kinds::is_lasting};
 const RELEASES: &str = "releases";
 /// Longer than any version of murmur.
 pub(crate) const MAX_VERSION: usize = 64;
+/// How much of the work of another Human's machine is kept until it counts.
+const MAX_FOREIGN: u32 = 1_000;
 
 /// What this machine heard from another one itself.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -310,10 +312,13 @@ impl Engine {
         // Another Human's machine must not fill the disk of this one.
         let is_own = self.is_same_human(id.author);
         let held = &mut self.releases.held;
-        *held.count.entry(id.author).or_default() += 1;
+        let count = held.count.entry(id.author).or_default();
+        *count += 1;
+        // Without one act, a task would be another one here for ever.
+        let is_task = matches!(event, Event::Task(_)) && *count <= MAX_FOREIGN;
         if matches!(event, Event::ClipText(_) | Event::ClipFiles(_)) {
             held.clip = held.clip.max(Some((at, id.author)));
-        } else if is_own {
+        } else if is_own || is_task {
             held.needed.insert(id);
         }
     }

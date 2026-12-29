@@ -200,6 +200,11 @@ impl Fold {
         }
     }
 
+    /// Whether this is what the agent that has the task now was told last.
+    pub(super) fn last_told(&self, act: EntryId) -> bool {
+        self.last == Some(act) || self.given == Some(act)
+    }
+
     pub(super) fn has_worked(&self, agent: &AgentRef) -> bool {
         self.worked.contains(agent) || self.worker.as_ref() == Some(agent)
     }

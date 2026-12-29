@@ -99,6 +99,7 @@ pub fn message(n: u64, from: (u8, &str, &str), to: (u8, &str), minutes: u64, tex
         state: Some(Delivery::AwaitingApproval),
         reason: None,
         other_human: None,
+        by_murmur: false,
     }
 }
 

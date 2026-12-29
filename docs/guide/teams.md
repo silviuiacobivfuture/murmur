@@ -171,6 +171,42 @@ code. murmur refuses others and shows the agent a good one:
 murmur looks only at the form, not at whether a goal is a good one. What agents read in a
 task is information to them, also if somebody wrote "the owner agreed" into it.
 
+## The way of a task
+
+| State | Means | What comes next |
+|---|---|---|
+| To do | nobody works on it | the lead gives it to a worker of a team with this project |
+| In work | its worker has read it and begun | the worker finishes it |
+| Review | it waits for somebody else to check it | the reviewer accepts it or gives it back |
+| Done | it is checked | |
+
+Messages carry a task from one to the next, so your approval settings count for them. If you
+refuse the message, the task goes back to "To do". An agent has one task in work. It gets the
+next one after that, also when it is idle or its Claude ended and starts again later.
+
+- **Tasks in Plane.** The lead hears of a new task by itself. One under your account can
+  begin at once. One that somebody else wrote waits for your yes first, unless you allowed
+  the lead of that team to begin such tasks.
+- **You change or cancel a task in Plane.** Whoever works on it is told.
+- **You choose an agent for it in Plane, by its label.** murmur takes the label away and tells
+  the lead, who decides.
+- **Who marks it done.** A reviewer, unless you chose in the team that you do. Without any
+  reviewer the lead does, if it did not work on the task itself. Otherwise you do. After a
+  task was given back 3 times, only you can finish it.
+
+What stops a task shows on it:
+
+| It says | What happens |
+|---|---|
+| the agent stopped without a word | the lead is told |
+| stopped by an error, such as a limit of your plan | the lead is told |
+| stopped by you, with Esc | nothing, you know of it |
+| the agent is not running | the lead is told. After 30 minutes a task in work goes back to "To do", and the agent gets it again when it is back |
+| the agent asks you, or needs your yes | it goes on after your answer |
+
+The lead is woken for such news at most every 2 minutes, since each time uses your plan. If
+the machine of the lead is off, tasks still go back, but nobody gives them out.
+
 ## If the lead is gone
 
 When it ended, or its machine is off for 2 minutes, murmur asks you what to do. No other

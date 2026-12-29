@@ -22,6 +22,7 @@ fn entry(sequence: u64, event: Event) -> Item {
         state: Some(Delivery::AwaitingApproval),
         reason: None,
         other_human: None,
+        by_murmur: false,
     }
 }
 

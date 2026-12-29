@@ -5,7 +5,7 @@ mod possible;
 mod show;
 mod write;
 
-use murmur_core::{Label, Named, check_name};
+use murmur_core::{Label, Named, known_name};
 use murmur_proto::{Reply, Request, Status, Task, TaskAsk, TaskInfo, TaskList, TeamInfo};
 
 pub use act::answer;
@@ -166,5 +166,5 @@ pub fn summary(tasks: &[TaskInfo]) -> String {
 
 /// The team that is named, or the only one that has tasks.
 fn named_team(typed: &str) -> Result<Label, CliError> {
-    Ok(check_name(Named::Team, typed)?)
+    Ok(known_name(Named::Team, typed)?)
 }

@@ -10,7 +10,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use murmur_core::Diagnostic;
+use murmur_core::{Diagnostic, Label};
 use murmur_plane::{
     Address, ApiKey, Board, BoardError, Id, InWorkspace, Limits, Plane, PlaneBoard, PlaneError,
 };
@@ -72,6 +72,8 @@ pub(super) struct Desk {
     /// Tasks as murmur itself left them, which is no news.
     pub(super) own: BTreeMap<TaskId, Task>,
     pub(super) wishes: Vec<News>,
+    /// Those that this machine will not forget. Only then their labels go.
+    kept: BTreeMap<TaskId, Vec<Label>>,
     /// How often the label of a task was put right within the hour. Another program
     /// may insist on its own.
     repairs: BTreeMap<TaskId, (Instant, u32)>,
@@ -113,6 +115,7 @@ impl Desk {
             made: BTreeMap::new(),
             own: BTreeMap::new(),
             wishes: Vec::new(),
+            kept: BTreeMap::new(),
             repairs: BTreeMap::new(),
         })
     }
@@ -262,7 +265,8 @@ impl Desk {
     }
 
     /// Puts one label right, if one is wrong: whoever works on a task by the log has
-    /// theirs there, and nobody else.
+    /// theirs there, and nobody else. One that somebody set is a wish, and is only
+    /// taken away once that is stored: it is nowhere else.
     fn repair_next(&mut self, orders: &Orders) -> Result<bool, PlaneError> {
         let Some(workers) = &orders.workers else {
             return Ok(false);
@@ -295,23 +299,40 @@ impl Desk {
                 }
                 let asked = has.iter().filter(|one| Some(&one.name) != wanted);
                 let asked: Vec<_> = asked.filter_map(|one| labels::wish(one)).collect();
-                let key = format!("{}-{}", given.key, item.number);
-                wrong = Some((given.id, item.id, id, key, wanted.cloned(), asked));
+                if !asked.is_empty() && self.kept.get(&id) != Some(&asked) {
+                    if self.wishes.iter().any(|wish| wish.task == id) {
+                        continue;
+                    }
+                    self.wishes.push(News {
+                        task: id,
+                        key: format!("{}-{}", given.key, item.number),
+                        what: asked.into_iter().map(Happened::Wish).collect(),
+                    });
+                    return Ok(true);
+                }
+                wrong = Some((given.id, item.id, id, wanted.cloned()));
                 break;
             }
         }
-        let Some((project, item, id, key, wanted, asked)) = wrong else {
+        let Some((project, item, id, wanted)) = wrong else {
             return Ok(false);
         };
         self.repairs.entry(id.clone()).or_insert((now, 0)).1 += 1;
-        if self.set_label(project, item, wanted.as_deref())? && !asked.is_empty() {
-            self.wishes.push(News {
-                task: id,
-                key,
-                what: asked.into_iter().map(Happened::Wish).collect(),
-            });
-        }
+        self.set_label(project, item, wanted.as_deref())?;
+        // Whoever sets the same one again wishes it again.
+        self.kept.remove(&id);
         Ok(true)
+    }
+
+    /// Says that wishes are stored, so that their labels can go.
+    pub(super) fn keep(&mut self, wishes: &[News]) {
+        for wish in wishes {
+            let agents = wish.what.iter().filter_map(|happened| match happened {
+                Happened::Wish(agent) => Some(agent.clone()),
+                _ => None,
+            });
+            self.kept.insert(wish.task.clone(), agents.collect());
+        }
     }
 
     /// Remembers what murmur wrote, so that it is no news.
