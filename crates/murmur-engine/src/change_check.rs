@@ -1,13 +1,43 @@
 //! Whether a change makes sense: what it is about is there, belongs to this Human,
 //! and is not so already.
 
-use murmur_core::{MachineId, NameError, Named};
+use murmur_core::{MachineId, NameError, Named, is_hidden};
 use murmur_proto::{AgentRef, ApprovalOf, Change, MAX_PROJECTS, Refused, TeamPatch};
 
 use crate::{
     Engine, EngineError,
     team_state::{Team, present, team_of},
 };
+
+/// Whether the Human sees a character as what it is.
+pub(crate) fn is_shown(c: char) -> bool {
+    !c.is_control() && !is_hidden(c)
+}
+
+/// Without characters that would show the Human something else than what they allow.
+/// All other texts in a change are names, which have none.
+pub(crate) fn tidy(mut change: Change) -> Change {
+    let tidy = |text: &mut String| text.retain(is_shown);
+    match &mut change {
+        Change::Plane { address, workspace } => {
+            tidy(address);
+            tidy(workspace);
+        }
+        Change::Project { project, key, .. } => {
+            tidy(&mut project.0);
+            tidy(key);
+        }
+        Change::You {
+            person: Some(person),
+        } => tidy(&mut person.name),
+        Change::StartLead {
+            folder: Some(folder),
+            ..
+        } => tidy(folder),
+        _ => {}
+    }
+    change
+}
 
 impl Engine {
     fn require_ref(&self, agent: &AgentRef) -> Result<(), EngineError> {

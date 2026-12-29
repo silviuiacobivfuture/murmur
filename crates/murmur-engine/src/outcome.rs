@@ -365,6 +365,24 @@ impl Engine {
                 "Every program on the machines of these agents can then write to them without you."
                     .into(),
             ),
+            Change::StartLead {
+                folder: Some(folder),
+                ..
+            } => notes.push(format!("It starts in the folder {folder}.")),
+            // The key is only what whoever asks calls it.
+            Change::Project {
+                project,
+                key,
+                on: true,
+                ..
+            } => {
+                let teams = self.team_state().teams.values();
+                let mut all = teams.flat_map(|team| &team.projects);
+                if all.any(|one| one.key == *key && one.id != *project) {
+                    notes.push(format!("Another project here is called {key} too."));
+                }
+                notes.push(format!("The ID of this project in Plane is {}.", project.0));
+            }
             Change::MoveAgent { .. } => notes.push(
                 "It leaves its teams here, and its settings end. In the other room, what is set \
                  for its machine there counts."

@@ -7,7 +7,11 @@ use murmur_proto::{
     MAX_ROOM_CHANGES, MAX_WHY, NamedChange, Outcome, Packed, REFUSED_MILLIS, Refused,
 };
 
-use crate::{Engine, EngineError, team_log::Asked};
+use crate::{
+    Engine, EngineError,
+    change_check::{is_shown, tidy},
+    team_log::Asked,
+};
 
 /// What was allowed is carried out by the machine concerned, within this time.
 const CARRY_OUT_MILLIS: u64 = 7 * 24 * 60 * 60 * 1000;
@@ -139,7 +143,7 @@ impl Engine {
         now: u64,
     ) -> Result<EntryId, EngineError> {
         self.require_author(&by)?;
-        let change = self.as_of_now(change);
+        let change = self.as_of_now(tidy(change));
         self.check_change(&change)?;
         if self.is_nothing(&change) {
             return Err(Refused::ChangeNothing.into());
@@ -173,7 +177,8 @@ impl Engine {
                 return Err(Refused::ChangeRepeated.into());
             }
         }
-        let why: String = why.trim().chars().take(MAX_WHY).collect();
+        let why = why.trim().chars().filter(|c| *c == '\n' || is_shown(*c));
+        let why: String = why.take(MAX_WHY).collect();
         self.record_ask(by, why, &change, now)
     }
 

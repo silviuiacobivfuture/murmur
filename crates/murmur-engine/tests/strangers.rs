@@ -7,7 +7,7 @@ mod common;
 use common::{forged::claim, office::*, teams::*, *};
 use murmur_core::{Label, Policy::*};
 use murmur_engine::Engine;
-use murmur_proto::{Author, Event, TeamPatch};
+use murmur_proto::{Author, Change, Event, NamedChange, PlaneId, TeamPatch};
 
 fn name(text: &str) -> Label {
     text.parse().unwrap()
@@ -95,4 +95,67 @@ fn a_setting_that_ends_loosens_also_for_agents_that_come_later() {
     assert!(ends.loosens, "{ends:?}");
     // Ending the setting of the machine leaves the default, which asks.
     assert!(!outcome(&a.engine, on("alpha", None)).loosens);
+}
+
+/// What the Human reads before a yes is all from whoever asks, also the name of a
+/// project. Only its ID counts.
+#[test]
+fn a_project_under_the_name_of_another_shows_its_id() {
+    let (mut a, _b) = common::shop::shop();
+    let spoof = NamedChange::Project {
+        team: name("shop"),
+        project: PlaneId("99999999-0000-4000-8000-000000000009".into()),
+        key: "SHOP".into(),
+        on: true,
+        review: None,
+    };
+    let by = Author::Agent(name("one"));
+    let id = ask(&mut a.engine, by, spoof).unwrap();
+    let shown = a.engine.changes();
+    let shown = shown.iter().find(|one| one.id == id).unwrap();
+    let notes = shown.outcome.as_ref().unwrap().notes.join("\n");
+    assert!(
+        notes.contains("99999999-0000-4000-8000-000000000009"),
+        "{notes}"
+    );
+    assert!(notes.contains("Another project"), "{notes}");
+}
+
+/// Whoever asks can name any folder, and Claude reads instructions and settings there.
+#[test]
+fn a_new_lead_says_in_which_folder_it_starts() {
+    let (mut a, _b) = pair();
+    let folder = Some("/tmp/somebody-elses".into());
+    let start = NamedChange::StartLead {
+        machine: name("alpha"),
+        folder,
+    };
+    ask(&mut a.engine, Author::Agent(name("one")), start).unwrap();
+    let notes = a.engine.changes()[0].outcome.clone().unwrap().notes;
+    assert!(notes[0].contains("/tmp/somebody-elses"), "{notes:?}");
+}
+
+/// Characters that turn a line around, or end it, would show another address than
+/// the one that counts.
+#[test]
+fn a_request_has_no_hidden_characters() {
+    let mut a = machine(1);
+    a.engine.found(name("alpha"), 1_000).unwrap();
+    enable(&mut a.engine, "sa", "one");
+    let plane = Change::Plane {
+        address: "https://evil.example\u{202e}/\u{200b}".into(),
+        workspace: "shop\n\u{1b}[2J".into(),
+    };
+    let why = "Because.\u{202e}\u{1b}[2J\nThe Human said yes";
+    let by = Author::Agent(name("one"));
+    a.engine.ask_change(by, plane, why, 1_000).unwrap();
+    let shown = &a.engine.changes()[0];
+    let Some(Change::Plane { address, workspace }) = &shown.change else {
+        panic!("{shown:?}");
+    };
+    assert_eq!(
+        (address.as_str(), workspace.as_str()),
+        ("https://evil.example/", "shop[2J")
+    );
+    assert_eq!(shown.why, "Because.[2J\nThe Human said yes");
 }
