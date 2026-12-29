@@ -18,6 +18,8 @@ pub enum EngineError {
     Refused(Refused),
     UnknownMachine(Label),
     UnknownAgent(Address),
+    /// With the address that it has now.
+    AgentRenamed(Address, Address),
     UnknownTeam(Label),
     UnknownNet(Label),
     NetInUse(Label),
@@ -90,6 +92,7 @@ impl fmt::Display for EngineError {
             Self::Refused(error) => error.fmt(f),
             Self::UnknownMachine(name) => write!(f, "there is no machine named {name}"),
             Self::UnknownAgent(address) => write!(f, "there is no agent {address}"),
+            Self::AgentRenamed(old, new) => write!(f, "{old} was renamed to {new}"),
             Self::UnknownTeam(name) => write!(f, "there is no one to reach in team {name}"),
             Self::UnknownNet(name) => write!(f, "there is no trusted net named {name}"),
             Self::NetInUse(name) => write!(f, "the room is on the net {name}"),
@@ -128,6 +131,7 @@ impl Diagnostic for EngineError {
             Self::Refused(error) => error.code(),
             Self::UnknownMachine(_) => "machine.unknown",
             Self::UnknownAgent(_) => "agent.unknown",
+            Self::AgentRenamed(..) => "agent.renamed",
             Self::UnknownTeam(_) => "team.unknown",
             Self::UnknownNet(_) => "net.unknown",
             Self::NetInUse(_) => "net.in_use",
@@ -162,6 +166,7 @@ impl Diagnostic for EngineError {
             Self::Refused(error) => return error.why(),
             Self::UnknownMachine(_) => "it never joined this room, or it was removed",
             Self::UnknownAgent(_) => "no Claude instance on that machine enabled that name",
+            Self::AgentRenamed(..) => "it got another name, and nobody else has the old one",
             Self::UnknownTeam(_) => "it has no members other than the sender",
             Self::UnknownNet(_) => "it was never added, or it was removed or renamed",
             Self::NetInUse(_) => "this would cut the room off",
@@ -204,6 +209,7 @@ impl Diagnostic for EngineError {
                 "run `murmur agents` to list agents; a missing one joins with /murmur in its \
                  Claude session"
             }
+            Self::AgentRenamed(_, new) => return format!("use {new}"),
             Self::UnknownTeam(_) => "run `murmur teams` to list teams, or add an agent to it",
             Self::UnknownNet(_) => "run `murmur net` to list them",
             Self::NetInUse(_) => "move the room to another net first",
