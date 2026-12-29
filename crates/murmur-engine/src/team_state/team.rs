@@ -59,6 +59,8 @@ pub(crate) struct Team {
     pub(crate) lead_begins: bool,
     /// Somebody set something, so it stays until it is deleted.
     pub(crate) is_made: bool,
+    /// The owner put somebody in, so it is more than a wish of another Human.
+    pub(crate) is_owners: bool,
 }
 
 /// The policy that the last setting is about.

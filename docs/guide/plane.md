@@ -87,6 +87,8 @@ the room get neither the key nor the tasks.
 - If you remove a machine that had it, murmur tells you to make a new key.
 - Programs that run as you on such a machine can read it, as they can read your other
   files. An account of its own keeps small what they would reach.
+- Somebody who took over one of your machines can get it there, also if that machine is
+  not in the order. Then remove the machine and make a new key in Plane.
 
 `murmur docs main` shows how to name machines that stand in.
 

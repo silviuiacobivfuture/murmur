@@ -257,6 +257,7 @@ async fn with_a_pin_nobody_acts_as_the_human_without_it() {
     let by = |is_proven| By {
         is_page: false,
         is_proven,
+        gave_pin: is_proven,
         reads: 0,
     };
     let cancel = TaskAct::Cancel {

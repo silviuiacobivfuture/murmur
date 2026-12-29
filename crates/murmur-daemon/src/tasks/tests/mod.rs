@@ -8,6 +8,7 @@ mod page;
 mod plane;
 mod shop;
 mod stuck;
+mod words;
 
 use std::{
     net::SocketAddr,

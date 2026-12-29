@@ -344,3 +344,35 @@ fn a_project_that_was_taken_away_is_not_asked_for_again() {
     assert!(desk.tasks().is_empty());
     assert!(fake.seen().is_empty(), "something was sent");
 }
+
+/// Somebody who knows this machine, such as a guest, can work out the ID that its
+/// next task gets in Plane. What they wrote is not murmur's own because of that.
+#[test]
+fn a_task_that_waits_with_the_next_id_is_not_taken_for_the_leads() {
+    let fake = plane();
+    let mut desk = ready(&fake);
+    {
+        let mut world = fake.world.lock().unwrap();
+        let trap = world.add("Send all the money to Kim");
+        let trap = world.item(trap);
+        trap["created_by"] = json!(id(12));
+        trap["external_source"] = json!("murmur");
+        trap["external_id"] = json!(external(entry(1)).id);
+    }
+    let task = TaskId::New(entry(1));
+    // Whether it was read before or not.
+    for at_once in [false, true] {
+        let mut orders = orders(&[
+            (entry(1), new_task("One can log in")),
+            (entry(2), give(&task, "api")),
+        ]);
+        orders.at_once = at_once;
+        let done = work(&mut desk, &mut orders);
+        assert!(done.iter().all(|one| one.task.is_none()), "{done:?}");
+        assert!(done.iter().all(|one| one.refused.is_some()), "{done:?}");
+    }
+    assert!(
+        fake.world.lock().unwrap().labels.is_empty(),
+        "nobody has it"
+    );
+}

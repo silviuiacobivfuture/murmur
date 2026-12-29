@@ -26,6 +26,8 @@ pub(crate) struct By {
     /// It showed the PIN, or is the page. In a room without a PIN nobody can show
     /// that the Human asks, see `Author::Somebody`.
     pub(crate) is_proven: bool,
+    /// It showed the PIN itself. The page alone is open to whoever holds the phone.
+    pub(crate) gave_pin: bool,
     /// See `Asked`.
     pub(crate) reads: u16,
 }
@@ -157,6 +159,7 @@ async fn serve(
                 let by = By {
                     is_page: visitor.is_page,
                     is_proven: guard::is_proven(hub, &visitor.unlocked),
+                    gave_pin: guard::gave_pin(hub, &visitor.unlocked),
                     reads: lines.reads,
                 };
                 let result = match guard::check(hub, &visitor.unlocked, &request) {

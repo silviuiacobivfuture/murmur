@@ -75,6 +75,17 @@ impl State {
         }
     }
 
+    /// What another Human says about their own agents. It founds no team of the owner
+    /// and takes no name from one, whatever time their machine claims.
+    pub(crate) fn wish_member(&mut self, team: &Label, agent: &AgentRef, member: bool) {
+        let team = self.team_name(team);
+        let is_owners = self.teams.get(&team).is_some_and(|team| team.is_owners);
+        self.set_member(&team, agent, member);
+        if let Some(team) = self.teams.get_mut(&team) {
+            team.is_owners = is_owners;
+        }
+    }
+
     pub(crate) fn set_member(&mut self, team: &Label, agent: &AgentRef, member: bool) {
         if !member {
             if let Some(known) = self.teams.get_mut(team) {
@@ -84,6 +95,7 @@ impl State {
         }
         self.moved.remove(team);
         let team = self.teams.entry(team.clone()).or_default();
+        team.is_owners = true;
         let roles = team.members.entry(agent.clone());
         roles.or_insert_with(|| vec![TeamRole::Worker]);
     }
@@ -154,12 +166,18 @@ impl State {
 
     /// Two machines that were apart can choose the same name. The first keeps it.
     fn rename_team(&mut self, from: &Label, to: &Label) {
-        if self.teams.contains_key(to) {
+        let is_owners = |team: &Team| team.is_owners || team.is_made;
+        if self.teams.get(to).is_some_and(is_owners) {
             return;
         }
-        let Some(team) = self.teams.remove(from) else {
+        let Some(mut team) = self.teams.remove(from) else {
             return;
         };
+        if let Some(wished) = self.teams.remove(to) {
+            for (agent, roles) in wished.members {
+                team.members.entry(agent).or_insert(roles);
+            }
+        }
         self.teams.insert(to.clone(), team);
         self.moved.remove(to);
         self.moved.insert(from.clone(), to.clone());
