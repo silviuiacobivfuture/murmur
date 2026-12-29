@@ -56,6 +56,10 @@ pub const PAGES: &[Page] = &[
     ),
     page!("approvals", "Decide what agents may do, and answer them"),
     page!("teams", "Teams, and one agent that leads the others"),
+    page!(
+        "plane",
+        "An account for murmur in Plane, and where its key is"
+    ),
     page!("clipboard", "Copy on one machine and paste on another"),
     page!("nets", "Several networks, and which one the room is on"),
     page!("rooms", "Several rooms, and working with other people"),

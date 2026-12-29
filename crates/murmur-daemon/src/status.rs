@@ -8,7 +8,7 @@ use crate::{
     DaemonError, changes, clipboard, guard,
     house::House,
     hub::{Active, Hub, is_removed, lock, now},
-    invite, main_role, nets, phones,
+    invite, main_role, nets, phones, plane,
     shared::{self, MAX_AHEAD, POPUPS},
     start, takeover, upkeep, web,
 };
@@ -42,7 +42,8 @@ pub(crate) fn status(house: &House, hub: &Hub) -> Result<Status, DaemonError> {
         roles: Roles::default(),
         role_requests: Vec::new(),
         dialogs: Vec::new(),
-        // What is new in 0.4.0 is not there yet.
+        plane: plane::info(hub),
+        // What else is new in 0.4.0 is not there yet.
         ..Status::default()
     };
     if !hub.is_in_room() {

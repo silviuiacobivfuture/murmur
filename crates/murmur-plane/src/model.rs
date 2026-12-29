@@ -71,6 +71,10 @@ pub struct Project {
     /// Whether the owner of the key is a member. Public projects are listed for
     /// everybody, but only members see what is in them.
     pub is_member: bool,
+    /// What they may do in it, if they are a member and the server tells it.
+    pub role: Option<Role>,
+    /// Whether everybody in the workspace sees that it exists, and can join it.
+    pub is_public: bool,
     pub is_archived: bool,
     pub has_modules: bool,
     pub has_cycles: bool,
@@ -172,7 +176,9 @@ pub struct WorkItem {
     pub is_archived: bool,
     pub created_by: Option<Id>,
     pub created: Moment,
-    /// Also moves when somebody comments or relates it to another.
+    /// Also moves when somebody comments, relates it to another or takes it out of
+    /// a module. It does not when it is put into one, nor when a label that it has
+    /// is renamed or deleted (seen with 1.4.1).
     pub updated: Moment,
     pub completed: Option<Moment>,
 }

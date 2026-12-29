@@ -1,0 +1,111 @@
+//! The list for all machines, put together from what the desk read.
+
+use murmur_proto::{EntryId, Failure, PlaneInfo, PlaneKey, PlanePerson, SharedTasks, Task};
+
+use super::{desk::Desk, keep, news, port, share, shelf};
+use crate::{
+    DaemonError,
+    hub::{Hub, lock},
+};
+
+/// How the connection looks, from the key or the last list.
+pub(super) fn described(key: &PlaneKey, list: Option<&PlaneInfo>) -> PlaneInfo {
+    let unknown = || PlanePerson {
+        id: murmur_proto::PlaneId(String::new()),
+        name: String::new(),
+    };
+    let account = key.account.clone();
+    PlaneInfo {
+        address: key.address.clone(),
+        workspace: key.workspace.clone(),
+        account: account.unwrap_or_else(unknown),
+        you: key.you.clone(),
+        asker: None,
+        keepers: Vec::new(),
+        at: list.and_then(|list| list.at),
+        unsent: 0,
+        problem: list.and_then(|list| list.problem.clone()),
+    }
+}
+
+/// Gives the list to all machines. Without a desk only what is said about the
+/// connection is new.
+pub(super) fn publish(
+    hub: &Hub,
+    key: &PlaneKey,
+    desk: Option<&mut Desk>,
+    problem: Option<Failure>,
+) -> Result<(), DaemonError> {
+    let is_new = hub.with(|active| {
+        let engine = &mut active.engine;
+        let (_, kept) = keep::read(engine)?;
+        // Disconnected, or the key was changed while Plane was asked.
+        if kept.what.key() != Some(key) {
+            return Ok(false);
+        }
+        let given = port::given(engine);
+        let mut live = lock(&hub.plane.live);
+        let old = live.list.clone();
+        let old = old.as_ref().map(|list| &list.list);
+        let (tasks, seen, own, wishes) = contents(desk, old, &given);
+        let own_name = engine.machines().into_iter();
+        let mut own_name = own_name.filter(|(id, _)| *id == engine.id());
+        let mut plane = described(key, None);
+        plane.asker = own_name.next().map(|(_, name)| name.to_string());
+        plane.keepers = keep::holders(engine, &kept, &live.keepers);
+        plane.at = live.at;
+        plane.problem = problem;
+        // Empty would mean that everything is in the list.
+        let nothing = EntryId {
+            author: engine.id(),
+            sequence: 0,
+        };
+        let mut list = SharedTasks {
+            plane,
+            tasks,
+            seen: if seen.is_empty() { vec![nothing] } else { seen },
+        };
+        let Some(text) = news::fit(&mut list) else {
+            return Ok(false);
+        };
+        news::add(&mut live.news, wishes);
+        share::adopt(engine, &mut live, list, text, &own)
+    })?;
+    if is_new {
+        hub.changed();
+    }
+    Ok(())
+}
+
+type Contents = (Vec<Task>, Vec<EntryId>, Vec<Task>, Vec<news::News>);
+
+/// What the desk has, and for projects that it could not read what was known.
+fn contents(desk: Option<&mut Desk>, old: Option<&SharedTasks>, given: &[port::Given]) -> Contents {
+    let old_tasks = old.map(|list| list.tasks.as_slice()).unwrap_or_default();
+    let old_seen = old.map(|list| list.seen.as_slice()).unwrap_or_default();
+    let Some(desk) = desk else {
+        return (
+            old_tasks.to_vec(),
+            old_seen.to_vec(),
+            Vec::new(),
+            Vec::new(),
+        );
+    };
+    let mut tasks = desk.tasks();
+    let mut seen = desk.seen();
+    let is_unread = |one: &&port::Given| {
+        let shelf = desk.shelves.get(&one.id);
+        shelf.is_none_or(|shelf| shelf.full.is_none())
+    };
+    let unread: Vec<_> = given.iter().filter(is_unread).collect();
+    for one in &unread {
+        let id = shelf::plane_id(one.id).0;
+        let of_it = old_tasks.iter().filter(|task| share::is_of(task, &id));
+        tasks.extend(of_it.cloned());
+    }
+    if !unread.is_empty() {
+        seen = share::least(&seen, old_seen);
+    }
+    let own = std::mem::take(&mut desk.own).into_values().collect();
+    (tasks, seen, own, std::mem::take(&mut desk.wishes))
+}

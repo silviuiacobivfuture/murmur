@@ -68,9 +68,25 @@ pub(super) const ENTRIES: &[Explanation] = &[
         ],
     ),
     entry(
+        "plane.key_lost",
+        "A machine that had the key of Plane was removed from the room. It may still have the key.",
+        &[
+            "Make a new key in Plane and delete the old one there.",
+            "Connect again in the settings of the room, with the new key.",
+        ],
+    ),
+    entry(
         "plane.no_key",
         "No machine that is switched on has the key of Plane. Only the main machine has it, and those that stand in for it.",
         &["Switch the main machine on. What waits is sent then."],
+    ),
+    entry(
+        "plane.no_projects",
+        "The key opens no project where murmur could work. Its account is in none, or only a guest.",
+        &[
+            "In Plane, open the settings of the project, then Members.",
+            "Add murmur's account there as Member.",
+        ],
     ),
     entry(
         "plane.not_connected",
@@ -96,6 +112,11 @@ pub(super) const ENTRIES: &[Explanation] = &[
         &["Run `murmur update`."],
     ),
     entry(
+        "plane.open_projects",
+        "Some projects are public in the workspace. murmur's account can see that they exist, and join them in Plane's own pages.",
+        &["Make projects that agents have no business in private, in their settings in Plane."],
+    ),
+    entry(
         "plane.own_account",
         "The key belongs to your own account, or to one that can manage the workspace. What agents do would look as if you did it, and they could reach all that you can.",
         &[
@@ -107,6 +128,35 @@ pub(super) const ENTRIES: &[Explanation] = &[
         "plane.project",
         "No team of this room works in this project. Agents only reach projects that you gave to their team.",
         &["Give the project to a team in its settings."],
+    ),
+    entry(
+        "plane.project_archived",
+        "A project of a team is in Plane's archive, where nobody can change its tasks. What agents did there waits.",
+        &["Restore it in Plane, or take it from the team."],
+    ),
+    entry(
+        "plane.project_gone",
+        "Plane has no such project for murmur any more. It was deleted, or it is private and murmur's account was taken out of it.",
+        &[
+            "If it still exists, add murmur's account to it in Plane.",
+            "Else take it from the team.",
+        ],
+    ),
+    entry(
+        "plane.project_guest",
+        "murmur's account is only a guest in the project, and guests cannot change tasks.",
+        &[
+            "In Plane, open the settings of the project, then Members.",
+            "Make the account a Member.",
+        ],
+    ),
+    entry(
+        "plane.project_left",
+        "murmur's account is not in the project, so it cannot see the tasks there.",
+        &[
+            "In Plane, open the settings of the project, then Members.",
+            "Add murmur's account as Member.",
+        ],
     ),
     entry(
         "plane.rate_limit",
@@ -173,6 +223,14 @@ pub(super) const ENTRIES: &[Explanation] = &[
         &[
             "The name stands in the address of Plane, after the server.",
             "Add the account to the workspace.",
+        ],
+    ),
+    entry(
+        "plane.wide",
+        "The key opens more projects than the teams use. Agents do not reach those, but whoever gets hold of the key does.",
+        &[
+            "Take murmur's account out of the projects that agents do not need.",
+            "Or use an account of its own for murmur. `murmur docs plane` shows how.",
         ],
     ),
 ];
