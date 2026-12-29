@@ -12,8 +12,7 @@ fn asked(machines: Vec<MachineInfo>) -> String {
     s.notifier
         .notify(&Activity::ApprovalNeeded(item()))
         .unwrap();
-    let title = s.fake.log().system[0].title.clone();
-    title
+    s.fake.log().system[0].title.clone()
 }
 
 #[test]

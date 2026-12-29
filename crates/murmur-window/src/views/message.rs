@@ -155,13 +155,13 @@ fn title(
     let elsewhere = author
         .as_ref()
         .filter(|author| !matches!(with, Recipient::Agent(here) if here == *author));
-    let named = elsewhere.map_or_else(
-        || Named {
+    let named = match elsewhere {
+        Some(author) => app.model.named(author),
+        None => Named {
             title: name,
             place: None,
         },
-        |author| app.model.named(author),
-    );
+    };
     let to = app.model.names.receiver(message);
     let route = match (&author, &message.team, with) {
         // An answer to the Human is not addressed to the team.

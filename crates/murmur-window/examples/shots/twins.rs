@@ -14,7 +14,7 @@ pub fn all(shots: &Shots) {
         for (look, theme) in [("dark", Theme::Dark), ("light", Theme::Light)] {
             let mut stage = open(Some(twins()), size);
             stage.window.ctx.set_theme(theme);
-            let mut save = |stage: &mut _, name: &str| {
+            let save = |stage: &mut _, name: &str| {
                 shots.save(stage, &format!("twins-{name}-{}-{look}", size.0));
             };
             save(&mut stage, "home");
@@ -45,7 +45,7 @@ fn in_herdr(shots: &Shots, size: (f32, f32), look: &str) {
     let twins = twins();
     state.status = twins.status;
     let mut stage = herdr::open(Some(state), size, look, |builder| builder.wgpu());
-    let mut save = |stage: &mut _, name: &str| {
+    let save = |stage: &mut _, name: &str| {
         shots.save(stage, &format!("twins-herdr-{name}-{}-{look}", size.0));
     };
     save(&mut stage, "one");
