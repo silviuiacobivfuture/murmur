@@ -87,8 +87,12 @@ async fn begin(desk: &Desk) -> String {
     let key = desk.folder.path().join("key");
     let started = Instant::now();
     while !key.exists() {
-        assert!(started.elapsed() < PATIENCE, "no Claude was started");
-        std::thread::sleep(Duration::from_millis(20));
+        if started.elapsed() > PATIENCE {
+            let mut client = Client::connect(&desk.socket()).await.unwrap();
+            let status = client.request(&Request::Status).await;
+            panic!("no Claude was started: {status:#?}");
+        }
+        tokio::time::sleep(Duration::from_millis(20)).await;
     }
     let found = fs::read_to_string(&key).unwrap();
     fs::remove_file(&key).unwrap();

@@ -5,6 +5,7 @@ use std::{
     fs::{self, OpenOptions},
     io::{ErrorKind, Write},
     path::{Path, PathBuf},
+    sync::Mutex,
 };
 
 use murmur_core::{Label, MachineId};
@@ -12,7 +13,7 @@ use murmur_net::MachineKey;
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use zeroize::Zeroizing;
 
-use crate::DaemonError;
+use crate::{DaemonError, hub::lock};
 
 const KEY: &str = "machine.key";
 /// Files keep the names from when a room was called a session, or going back to an
@@ -193,6 +194,9 @@ impl Profile {
 
     /// Replaces a file completely or not at all.
     fn write(&self, name: &str, contents: &[u8]) -> Result<(), DaemonError> {
+        // Two at once would share the new file, and one would find it gone.
+        static WRITING: Mutex<()> = Mutex::new(());
+        let _alone = lock(&WRITING);
         let new = self.path(name).with_extension("new");
         let mut options = OpenOptions::new();
         options.write(true).create(true).truncate(true);
@@ -240,6 +244,23 @@ mod tests {
             fs::write(profile.path(name).join("a"), "x").unwrap();
         }
         (folder, profile)
+    }
+
+    #[test]
+    fn the_same_file_can_be_saved_by_several_at_once() {
+        let folder = tempfile::tempdir().unwrap();
+        std::thread::scope(|scope| {
+            for writer in 0..8 {
+                let profile = Profile::open(folder.path()).unwrap();
+                scope.spawn(move || {
+                    for _ in 0..20 {
+                        profile.save("some.json", &writer).unwrap();
+                    }
+                });
+            }
+        });
+        let profile = Profile::open(folder.path()).unwrap();
+        assert_eq!(names(&profile), ["some.json"]);
     }
 
     #[test]
