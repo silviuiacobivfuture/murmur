@@ -57,7 +57,10 @@
   .member.wraps .menu-button { flex: 1; }
   /* Who asks, and for whom, must be readable before it is allowed. */
   .party > .grow { flex-wrap: wrap; gap: 0 8px; }
-  .party .cut { white-space: normal; overflow-wrap: anywhere; }
+  .party > .grow > .cut { white-space: normal; overflow-wrap: anywhere; }
+  /* What does not fit beside the title goes below it. */
+  .agent-name, .said-by > .grow, .message-title > .grow { flex-wrap: wrap; row-gap: 0; }
+  .agent-name > .at { max-width: 100%; }
   #main { padding-top: 8px; }
   .view { gap: 8px; }
   .notice { padding: 8px 10px; }

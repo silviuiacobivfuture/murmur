@@ -9,7 +9,7 @@ use super::{
     look::{self, LINE},
     menus,
     parts::{bit, right_clicked, row, word_at, word_width, write},
-    sidebar::{HEADING, agent_row, agents_heading, heading, keys_line, space_row},
+    sidebar::{HEADING, agent_row, agents_heading, heading, keys_line, space_row, this_machine},
     states::sorted,
 };
 use crate::{
@@ -70,7 +70,10 @@ pub fn show(app: &mut App, ui: &mut Ui, all: Rect) {
                 let below = area.with_min_y(area.top() + 8.0);
                 let row = area.with_max_y(area.bottom() - 2.0);
                 match part {
-                    Part::Spaces => heading(ui, below, "spaces"),
+                    Part::Spaces => {
+                        heading(ui, below, "spaces");
+                        this_machine(app, ui, below);
+                    }
                     Part::Tabs => heading(ui, below, "tabs"),
                     Part::Agents => agents_heading(app, ui, below),
                     Part::Keys => keys_line(app, ui, area),

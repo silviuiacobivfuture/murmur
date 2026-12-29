@@ -240,6 +240,7 @@ pub(crate) async fn handle(
                 why,
                 next,
                 together,
+                ..Draft::default()
             };
             let messages = hub.update(|engine| engine.send(from, &to, draft, now()))?;
             hub.tell(Activity::HistoryChanged);

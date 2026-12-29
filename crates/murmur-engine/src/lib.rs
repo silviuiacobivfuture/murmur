@@ -4,6 +4,7 @@
 mod agents;
 mod answers;
 mod arrange;
+mod board;
 mod change_check;
 mod changes;
 mod clean;
@@ -39,6 +40,10 @@ mod teams;
 mod time;
 mod why;
 
+pub use board::{
+    AgentSeen, BACK_MILLIS, Due, Look, SILENT_MILLIS, Seats, Seen, Telling, due, may_review,
+    task_text,
+};
 pub use clean::Storage;
 pub use engine::{Engine, MAX_FILES, RoomId};
 pub use error::{DialogError, EngineError};

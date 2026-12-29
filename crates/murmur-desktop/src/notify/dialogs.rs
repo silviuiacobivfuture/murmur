@@ -95,7 +95,7 @@ fn notice(item: &Item, titles: &Titles) -> Option<Notice> {
         }
     };
     Some(Notice {
-        title: format!("{} on {} {asks}", titles.of(&from), item.machine),
+        title: format!("{} {asks}", titles.of(&from)),
         body,
         approval: Some(Subject::Dialog(item.id)),
         asks: true,

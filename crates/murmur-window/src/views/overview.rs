@@ -99,11 +99,7 @@ fn machines(app: &mut App, ui: &mut Ui, status: &Arc<Status>) {
 fn card(app: &mut App, ui: &mut Ui, machine: &MachineInfo) {
     ui.spacing_mut().item_spacing.y = 0.0;
     kit::controls(ui, |ui| {
-        let glyph = if machine.is_this {
-            icons::DESKTOP
-        } else {
-            icons::LAPTOP
-        };
+        let glyph = kit::machine_icon(machine.is_this);
         kit::icon(ui, glyph, theme::ICON_CARD, Tone::Plain);
         kit::right(ui, |ui| {
             match machine.online {
@@ -209,7 +205,8 @@ fn agent_row(app: &mut App, ui: &mut Ui, machine: &MachineInfo, agent: &AgentInf
                 ui.spacing_mut().item_spacing.y = 1.0;
                 ui.add_space(9.0);
                 kit::text(ui, title, theme::medium(theme::BODY), None);
-                kit::faint(ui, format!("{address}{of}"));
+                let small = theme::medium(theme::SMALL);
+                kit::text(ui, format!("{address}{of}"), small, Some(Tone::Plain));
                 ui.horizontal(|ui| {
                     ui.spacing_mut().item_spacing.x = 5.0;
                     let small = theme::regular(theme::SMALL);

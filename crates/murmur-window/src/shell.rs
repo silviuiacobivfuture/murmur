@@ -15,6 +15,7 @@ use crate::{
     navigation, text,
     theme::{self, Palette, Tone},
     views,
+    whose::Place,
 };
 
 /// How long a small window shows a result, in milliseconds.
@@ -159,6 +160,7 @@ fn status_line(app: &mut App, ui: &mut Ui) {
         }
         kit::right(ui, |ui| {
             lock(app, ui, false);
+            this_machine(app, ui, "This is ");
             if let Some(moving) = app.model.transfers.iter().find(|t| !is_over(t)) {
                 let share = moving.done as f64 / moving.total.max(1) as f64 * 100.0;
                 let name = views::transfers::title(moving);
@@ -166,6 +168,21 @@ fn status_line(app: &mut App, ui: &mut Ui) {
             }
         });
     });
+}
+
+/// Which machine the window belongs to. What is done here is done by it.
+pub fn this_machine(app: &App, ui: &mut Ui, before: &str) {
+    let status = app.model.status.as_ref();
+    let own = status.and_then(|status| status.machines.iter().find(|m| m.is_this));
+    if let Some(own) = own {
+        let place = Place {
+            agent: None,
+            machine: format!("{before}{}", own.name),
+            is_this: true,
+        };
+        let tip = "The machine that this window belongs to. It does what you do here";
+        kit::place_mark(ui, &place).on_hover_text(tip);
+    }
 }
 
 /// Whether the Human's own actions need the PIN, for rooms that have one.

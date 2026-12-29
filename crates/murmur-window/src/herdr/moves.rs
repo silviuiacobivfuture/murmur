@@ -103,7 +103,7 @@ impl App {
         let who = panes.iter().filter_map(|pane| self.who_in(pane));
         let names: Vec<_> = who
             .filter(|who| self.model.agent(who).is_some())
-            .map(|who| self.model.title(&who))
+            .map(|who| self.model.words(&who))
             .collect();
         let who = match &names[..] {
             [] => return,

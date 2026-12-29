@@ -209,7 +209,7 @@ fn menus_have_what_the_keys_do() {
     stage.settle();
     assert_eq!(stage.names("Tab ").len(), 2);
     stage.key(Key::Enter);
-    stage.click("Menu of the pane Frontend: settings page");
+    stage.click("Menu of the pane Frontend: settings page on laptop");
     for item in [
         "Rename pane",
         "Show another agent",
@@ -230,7 +230,7 @@ fn menus_have_what_the_keys_do() {
     assert!(!stage.shows("Rename pane"));
     stage.key(Key::Enter);
 
-    right_click(&mut stage, "What API refactor did");
+    right_click(&mut stage, "What API refactor on desk did");
     assert!(stage.shows("Zoom") && stage.shows("Resize"));
     stage.key(Key::Escape);
     assert!(!stage.shows("Rename pane") && !stage.wishes.lock().unwrap().close);

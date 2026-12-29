@@ -113,7 +113,10 @@ fn copy_mode_scrolls_with_the_keys() {
 fn what_an_agent_asks_is_in_its_pane_and_no_key_allows_it() {
     let mut stage = opened(asking());
     assert_eq!(stage.panes(), ["Frontend: settings page, has the focus"]);
-    assert!(stage.shows("rm -r build") && stage.shows("Frontend: settings page waits for you"));
+    assert!(
+        stage.shows("rm -r build")
+            && stage.shows("Frontend: settings page on laptop waits for you")
+    );
     stage.key(Key::Escape);
     for key in [Key::A, Key::Y, Key::Num1] {
         stage.key(key);

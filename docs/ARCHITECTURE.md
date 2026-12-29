@@ -520,10 +520,10 @@ into an error, an event or a log.
 - An agent is offline when its Claude instance ends or its machine cannot be
   reached. Its messages wait for it, and every screen says so.
 - A Claude that is killed says nothing. Hooks therefore note its process next to the
-  daemon's socket, and the daemon looks every few seconds whether it still runs.
+  daemon's socket (on Windows in `%LOCALAPPDATA%\murmur\instances`), and the daemon looks every few seconds whether it still runs.
   An agent goes offline if two looks in a row do not find it, and is idle again if its
   process is there without a waiting hook, for example after the daemon restarted.
-  What cannot be told, as in a container or on Windows, changes nothing.
+  What cannot be told, as in a container, changes nothing.
 - Wake from sleep triggers an immediate reconnect. Otherwise a missing machine is
   tried again after 1 to 60 seconds.
 - Peer addresses are stored and shared between members, so machines still find
@@ -913,6 +913,24 @@ named by labels. All of them share one account of murmur's own, not one for each
   of the teams, checked in one place before anything is sent. It cannot delete, and
   writes only if the work item still is as it was seen.
 - `FalseBoard` (feature `false-board`) is the same in memory, for tests.
+
+Each thing done to a task is an entry (`Event::Task`). `murmur-engine/src/board` folds the
+entries of one task in the order of their time, so every machine comes to the same state.
+
+- An act says which state its author saw and which act came before it (`after`). If both
+  fit, it counts. If only the state differs, Plane was changed in between, and what was
+  seen counts. If somebody else acted at the same time, the Human wins, and any other act
+  has no effect.
+- The machine that writes checks roles, projects, texts and limits, since those change
+  later. All machines check again who led, worked and reviewed at that moment.
+- `TaskEntry::murmur` is a claim by whoever wrote the entry. It chooses words and never
+  allows anything. Only the machine of a worker can write that this worker began.
+- The machine that asks Plane answers each act with `Carried`. `Engine::unsent` lists what
+  is left. A refused act never happened.
+- What Plane says counts for state, title and text. `SharedTasks::seen` tells which acts
+  that list includes. Later ones are put on top, so nothing jumps back.
+- Entries about a task are deleted together, a month after it was closed and is in Plane.
+- `due` is a pure function: what time, absence and lost roles mean for a task.
 
 ### Removed conversations, templates and updates
 

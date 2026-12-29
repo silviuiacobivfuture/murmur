@@ -212,6 +212,14 @@ pub struct TaskEntry {
     /// The form or a similar task spoke against it, and it was repeated.
     #[serde(default, skip_serializing_if = "is_false")]
     pub sure: bool,
+    /// The last act on this task that whoever did this knew. If `saw` is not the
+    /// state that it led to, somebody moved the task in Plane since. Without this,
+    /// two acts at the same time could not be told from that.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub after: Option<EntryId>,
+    /// By the daemon itself, by the rules for tasks, and by nobody in particular.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub murmur: bool,
     pub act: TaskAct,
 }
 
@@ -307,6 +315,9 @@ pub struct Task {
     /// Oldest first.
     #[serde(default)]
     pub steps: Vec<TaskStep>,
+    /// What entries call it. `None` only from a machine that does not say.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub id: Option<TaskId>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

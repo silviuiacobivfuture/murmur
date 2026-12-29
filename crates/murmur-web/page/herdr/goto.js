@@ -32,7 +32,7 @@ function gotoView(overlay) {
     h('div', { key: 'list', id: 'hd-goto-list', class: 'scroll hd-goto', tabindex: 0, 'aria-label': 'Agents' }, groups.map(([room, all]) => h('section', { key: room.id },
       h('h3', { class: 'line' }, mark(stateOfSpace(room)), bit('cut name', spaceName(room)), room.id === spaceId() && bit('accent', '◆')),
       all.map((one, index) => rowButton(one === chosen, { key: one.who, id: one === chosen ? 'hd-chosen' : null }, () => goFound(one), h('span', { class: 'dim', 'aria-hidden': 'true' }, index === all.length - 1 ? '└─' : '├─'), mark(one.state),
-      bit('cut grow', one.title), bit('dim cut hd-where', one.who), stateWord(one.state))))),
+      agentName(one.who, { room: entryRoom(one.room), full: true, grow: true }), stateWord(one.state))))),
     !found.length && h('p', { key: 'none', class: 'dim hd-pad' }, 'No matching agents')),
     chosen && h('div', { key: 'about', class: 'hd-about' }, h('p', { class: 'cut' }, oneLine(chosen.agent.activity, 200) || chosen.state), h('p', { class: 'cut dim' }, `${chosen.who} · ${oneLine(chosen.agent.folder, 200) || 'no folder'}`)),
     h('p', { key: 'keys', class: 'dim hd-hint' }, '↑↓/j/k rows · ←→ workspace · / search · a/b/w/i/d filter · enter open · esc close'),

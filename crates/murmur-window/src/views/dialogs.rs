@@ -70,7 +70,7 @@ pub fn title(app: &App, room: &str, item: &Item, dialog: &Dialog) -> String {
 }
 
 fn asker(app: &App, room: &str, item: &Item, dialog: &Dialog) -> String {
-    app.title_in(room, &app.names_in(room).asker(item, &dialog.from))
+    app.words_in(room, &app.names_in(room).asker(item, &dialog.from))
 }
 
 fn origin(app: &App, room: &str, item: &Item, dialog: &Dialog) -> String {

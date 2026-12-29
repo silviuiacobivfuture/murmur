@@ -147,7 +147,7 @@ function phoneHeader(title, about, actions) {
   const whose = markOf(shownIn(state.status));
   return h('header', { class: 'line head' },
     h('div', { class: 'lines grow' }, h('h1', { class: 'cut title' }, title),
-      h('div', { class: 'line' }, rooms().length < 2 ? faint(room) : roomButton(room),
+      h('div', { class: 'line' }, rooms().length < 2 ? faint(room) : roomButton(room), servedBy(true),
         whose && word(whose, 'small medium guest whose-mark'), about && faint(`· ${about}`))),
     pinSet && lockButton(true),
     iconButton('MAGNIFYING_GLASS', 'Go to', () => openOverlay(finder('go'))), actions);
@@ -218,6 +218,7 @@ function statusLine() {
     h('div', { class: 'line grow' }, lastResult()),
     uploadText() ? faint(uploadText())
       : moving && faint(`${transferTitle(moving)}: ${percent(moving.done / Math.max(moving.total, 1))}`),
+    servedBy(),
     lockButton(),
   ];
 }

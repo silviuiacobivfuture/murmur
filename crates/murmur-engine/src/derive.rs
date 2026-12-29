@@ -159,7 +159,12 @@ impl Engine {
             | Event::AgentRenamed { .. }
             | Event::AgentDismissed { .. }
             | Event::ChangeAsked { .. }
-            | Event::ChangeAnswered { .. } => self.learn_of_teams(moment, received, event),
+            | Event::ChangeAnswered { .. } => {
+                if let Event::AgentRenamed { from, to, .. } = event {
+                    self.board.people.renamed(moment, from, to);
+                }
+                self.learn_of_teams(moment, received, event);
+            }
             Event::Reason { message, reason } => {
                 if message.author == id.author && !self.is_gone(*message) {
                     self.messages.explain(*message, id, reason);
@@ -170,6 +175,7 @@ impl Engine {
             Event::Lead { machine, agent } => {
                 self.note_unsure(*machine);
                 if self.members.is_owners(id.author) && self.members.is_owners(*machine) {
+                    self.board.people.led(moment, *machine, agent);
                     self.note_lead(moment, *machine, agent);
                 }
             }
@@ -207,8 +213,15 @@ impl Engine {
                 let is_owners = self.members.is_owners(id.author);
                 self.arranged.learn(moment, event, is_own, is_owners);
             }
+            Event::Task(entry) => {
+                if self.is_own_word(id.author)
+                    && let Ok(entry) = entry.read()
+                {
+                    self.board.learn(moment, entry);
+                }
+            }
             // Kept, and without effect until the packages of 0.4.0 are in.
-            Event::Template { .. } | Event::Task(_) | Event::Later { .. } => {}
+            Event::Template { .. } | Event::Later { .. } => {}
             Event::ClipText(_)
             | Event::ClipFiles(_)
             | Event::MachineRemoved { .. }
@@ -310,6 +323,7 @@ impl Engine {
         self.talks = Talks::default();
         self.answers = Answers::default();
         self.arranged = Arranged::default();
+        self.board.clear();
         self.read = Some(VersionVector::default());
         let mut count = 0;
         let nothing = VersionVector::default();

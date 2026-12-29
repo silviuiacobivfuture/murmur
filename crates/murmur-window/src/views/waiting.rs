@@ -66,12 +66,13 @@ pub fn is_answering(app: &App, room: &str, item: &Item) -> bool {
     given(app, room, item).is_some() || app.is_pending_in(room, pending)
 }
 
+/// Who wrote it, in a sentence.
 pub fn writer(app: &App, room: &str, item: &Item, message: &Message) -> String {
     let human = people::author(item);
     match app.names_in(room).author(item, message) {
         Some(address) => {
-            let title = app.title_in(room, &address);
-            format!("{title}{}", people::of(human.as_deref()))
+            let named = app.words_in(room, &address);
+            format!("{named}{}", people::of(human.as_deref()))
         }
         None => human.unwrap_or_else(|| format!("the Human on {}", item.machine)),
     }
@@ -106,11 +107,9 @@ pub fn bar(app: &mut App, ui: &mut Ui) {
     let more = open.count();
     let to = app.model.names.receiver(message);
     let question = format!(
-        "Allow {} on {} to message {} on {}?",
+        "Allow {} to message {}?",
         writer(app, &here, item, message),
-        item.machine,
-        app.model.title(&to),
-        to.machine
+        app.model.words(&to)
     );
     let said = match text::one_line(&message.text, 300) {
         said if said.trim().is_empty() => "(no text)".into(),

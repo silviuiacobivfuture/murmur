@@ -9,6 +9,9 @@ pub struct Timing {
     /// The main machine is replaced after it was away this long, and a
     /// lead counts as gone.
     pub missing: Duration,
+    /// A machine that stood still this long was asleep: others may have replaced
+    /// it, and an answer from before counts no more.
+    pub asleep: Duration,
     /// This machine must have been on the network this long to judge others.
     pub own_net: Duration,
     /// A main machine that came back asks for the role once it stayed this long.
@@ -30,6 +33,7 @@ impl Default for Timing {
         Self {
             look: Duration::from_secs(30),
             missing: Duration::from_secs(120),
+            asleep: Duration::from_secs(120),
             own_net: Duration::from_secs(60),
             calm: Duration::from_secs(300),
             role_request: Duration::from_millis(murmur_proto::ROLE_REQUEST_MILLIS),

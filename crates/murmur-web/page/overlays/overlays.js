@@ -28,6 +28,7 @@ const OVERLAY_FOCUS = {
   takeover: () => null,
   // The safe choice has the focus, so Enter loses nothing.
   confirm: () => 'confirm-cancel',
+  ask: () => 'ask-later',
 };
 
 function closeOverlay() {
@@ -52,7 +53,7 @@ function overlayView(overlay) {
     case 'accept': return acceptView(overlay);
     case 'name': return nameView(overlay);
     case 'takeover': return takeoverView(overlay);
-    // The layout herdr brings its own.
+    // Sheets and the layout herdr bring their own.
     default: return overlay.view ? overlay.view(overlay) : confirmView(overlay);
   }
 }
@@ -81,7 +82,7 @@ function drawOverlay() {
   if (shownOverlay !== overlay) body.replaceChildren();
   shownOverlay = overlay;
   // The width is that of the contents, as in the window.
-  dialog.className = overlay.kind === 'finder' ? 'finds' : '';
+  dialog.className = overlay.kind === 'finder' ? 'finds' : (overlay.isSheet ? 'sheet' : '');
   dialog.style.width = `calc(min(${OVERLAY_WIDTHS[overlay.kind] || 540}px, 100vw - 64px) + 42px)`;
   show(body, view);
   if (!dialog.open) {

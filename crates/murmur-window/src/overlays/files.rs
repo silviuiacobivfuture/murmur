@@ -110,7 +110,7 @@ impl FilePicker {
         }
         let (title, hint) = match &self.purpose {
             Purpose::Attach(to) => (
-                format!("Attach files for {}", app.model.title_of(to)),
+                format!("Attach files for {}", app.model.words_of(to)),
                 "Type a name, or a path that starts with / or ~",
             ),
             Purpose::Share => (

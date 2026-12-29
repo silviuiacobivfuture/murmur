@@ -1,14 +1,21 @@
 //! The building blocks every view is made of.
 
 mod area;
+mod ask;
 mod badge;
 mod button;
+mod edits;
 mod field;
 pub mod marks;
 mod menu;
 mod offer;
 mod row;
+mod sections;
 mod segments;
+mod steps;
+mod undo;
+mod versions;
+mod whose;
 
 use eframe::egui::{
     self, Align, Color32, CornerRadius, FontId, Frame, Label, Layout, Margin, Rect, Response,
@@ -21,15 +28,22 @@ use crate::{
 };
 
 pub use area::{column, lazily, rows, space_beside, to_edge};
+pub use ask::{Answer, Ask, Asking, Change};
 pub use badge::{badge, count, guest_badge, key_size, key_word, keys, takeover_badge};
 pub use button::{Button, icon_button, icon_button_if};
 #[cfg(test)]
 pub(crate) use button::{HOVERED, INK_HOVERED, INK_PRESSED, PRESSED};
+pub use edits::{Checked, Edited, Refused, ValueRow};
 pub use field::Field;
 pub use menu::{Select, choice, menu};
 pub use offer::{Area, Offer, check};
 pub use row::{PADDING, Row, row};
+pub use sections::{Part, sections};
 pub use segments::{segmented, segmented_wide};
+pub use steps::{Step, Went, role_chips, role_choice, steps};
+pub use undo::{Entry, Undo, Undone, action_menu};
+pub use versions::{Chosen, Updating, Versioned, versions};
+pub use whose::{agent_name, is_tight, machine_icon, place_mark};
 
 pub fn text(ui: &mut Ui, text: impl Into<String>, font: FontId, tone: Option<Tone>) -> Response {
     let p = Palette::of(ui);
@@ -309,11 +323,17 @@ pub fn well(ui: &Ui) -> Frame {
 
 /// A frame around something to write in.
 pub fn entry(ui: &Ui, focused: bool) -> Frame {
+    entry_if(ui, focused, false)
+}
+
+/// The same, if what is written there may be refused.
+fn entry_if(ui: &Ui, focused: bool, is_wrong: bool) -> Frame {
     let p = Palette::of(ui);
-    let stroke = if focused {
-        Stroke::new(2.0, p.accent)
-    } else {
-        Stroke::new(1.0, p.border)
+    let stroke = match (focused, is_wrong) {
+        (true, false) => Stroke::new(2.0, p.accent),
+        (true, true) => Stroke::new(2.0, p.bad),
+        (false, true) => Stroke::new(1.0, p.bad),
+        (false, false) => Stroke::new(1.0, p.border),
     };
     framed(ui, stroke)
 }

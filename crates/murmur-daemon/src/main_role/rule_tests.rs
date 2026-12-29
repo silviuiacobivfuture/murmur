@@ -5,6 +5,7 @@ use super::*;
 const TIMING: Timing = Timing {
     look: secs(30),
     missing: secs(120),
+    asleep: secs(120),
     own_net: secs(60),
     calm: secs(300),
     role_request: secs(600),
