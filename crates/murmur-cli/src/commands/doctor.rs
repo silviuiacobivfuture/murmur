@@ -3,7 +3,7 @@
 use murmur_client::ClientError;
 use murmur_proto::{Failure, Status};
 
-use super::{Outcome, background, network, success};
+use super::{Outcome, background, network, success, versions};
 use crate::{
     CliError, Env, args,
     check::{self, Check, Level, Repair},
@@ -76,6 +76,7 @@ pub async fn examine(env: &mut Env) -> Vec<Check> {
         checks.extend(status.problems.iter().map(reported));
         if status.room.is_some() {
             checks.push(peers(status));
+            checks.push(versions::check(status));
             checks.push(pin(status));
             checks.push(web(status));
         }

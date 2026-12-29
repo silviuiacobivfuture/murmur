@@ -77,6 +77,23 @@ Both offer to install Tailscale and to log in.
 - `tailnet.unreadable` on a Mac: murmur up to 0.1.4 could not use the Tailscale app from
   the background. Run `murmur update`.
 
+## A message waits until a machine has another version
+
+The machines run different versions of murmur. `murmur machines` shows which one has
+what, and `murmur update --everywhere` updates all of yours. If that does not end it:
+
+- **A machine is away:** it updates when it is back. If it never will be, remove it:
+  `murmur machines remove <machine>`.
+- **An update failed:** `murmur machines` says why. The old version goes on running
+  there. Run `murmur update` on it by hand.
+- **You went back to an older version on one machine:** go back on the others as well,
+  with `murmur update --version <version>` on each, or update that one again.
+- **"was never released":** one machine runs a version that you built yourself. Install
+  the same one on the others, or a released one on that machine.
+- **The machine belongs to somebody else:** ask them to run `murmur update`.
+
+What waits is kept all the time, also when murmur restarts.
+
 ## The page does not open on my phone
 
 ```

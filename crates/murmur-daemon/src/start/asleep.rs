@@ -18,6 +18,7 @@ use crate::{
     DaemonError, RoleError,
     house::House,
     hub::{Hub, lock, now},
+    tasks,
 };
 
 /// A hook begins to wait only a moment after the turn ended.
@@ -73,9 +74,9 @@ pub(super) fn look(house: &Arc<House>, hub: &Arc<Hub>) -> Instant {
         return next;
     }
     let known = hub.with(|active| {
-        let engine = &mut active.engine;
         let mut found = Vec::new();
-        for mut one in known::all(engine) {
+        for mut one in known::all(&active.engine) {
+            let engine = &mut active.engine;
             let session = one.claude_session.clone();
             let names = engine.agents_where(|id| id == session);
             let Some(agent) = engine
@@ -90,6 +91,7 @@ pub(super) fn look(house: &Arc<House>, hub: &Arc<Hub>) -> Instant {
                 one.ended = false;
             }
             let has_message = !engine.ready(&session, true)?.is_empty();
+            let has_message = has_message || tasks::has_news(hub, active, &session);
             found.push((one, agent, has_message));
         }
         Ok::<_, DaemonError>(found)

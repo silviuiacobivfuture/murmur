@@ -62,7 +62,9 @@ Plane. What agents did meanwhile waits.
 
 - It makes tasks, and moves them between the states.
 - It sets one label for each task that has been given to an agent, such as `murmur/api`.
-  Set these labels in murmur, not in Plane: murmur puts them right again.
+  Set these labels in murmur, not in Plane: murmur puts them right again. A label that
+  somebody sets there is a wish: murmur notes it first, then takes the label away, and the
+  lead hears whom they chose.
 - It writes comments, such as the result of a task.
 - It changes the text only of tasks that murmur made.
 

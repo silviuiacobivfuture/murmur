@@ -98,6 +98,10 @@ impl App {
     /// The daemon does not know the shown room any more, so this goes to the
     /// usual one.
     pub(crate) fn room_gone(&mut self, ctx: &Context, failure: &Failure) {
+        // The answer to leaving it can come later than this.
+        if self.note_left() {
+            return self.leave_room(ctx);
+        }
         for (_, pending) in std::mem::take(&mut self.pending) {
             self.refused(pending.room.as_deref(), &pending.action, failure.clone());
         }
@@ -119,7 +123,7 @@ impl App {
         );
     }
 
-    fn show_room(&mut self, ctx: &Context, to: Option<String>) {
+    pub(crate) fn show_room(&mut self, ctx: &Context, to: Option<String>) {
         let link = Link::start(self.options.socket.clone(), to.clone(), ctx.clone());
         match link {
             Ok(link) => self.link = link,
@@ -141,6 +145,7 @@ impl App {
         self.drag = Drag::default();
         self.overlay = None;
         self.opening = None;
+        self.managing.close();
         self.inbox.reconnected();
         self.notices.done = None;
         ctx.request_repaint();

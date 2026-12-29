@@ -28,6 +28,7 @@ mod people;
 mod phones;
 mod privacy;
 mod renames;
+mod resend;
 mod roles;
 mod send;
 mod signed;
@@ -39,6 +40,7 @@ mod team_state;
 mod teams;
 mod templates;
 mod time;
+mod versions;
 mod why;
 
 pub use board::{
@@ -54,3 +56,4 @@ pub use messages::MESSAGE_LIFETIME_MILLIS;
 pub use phones::KnownPass;
 pub use roles::{Asked, MainChoice};
 pub use send::Draft;
+pub use versions::read_event;

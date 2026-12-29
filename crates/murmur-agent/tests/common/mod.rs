@@ -1,6 +1,9 @@
 //! A small daemon that follows the engine's rules for agents.
 #![allow(dead_code)]
 
+pub mod mcp;
+pub mod work;
+
 use std::{
     collections::HashMap,
     path::PathBuf,
@@ -13,7 +16,7 @@ use murmur_client::{Lines, Listener, Stream};
 use murmur_core::{Address, MachineId, Policy, PolicySource, Resolved, Timestamp};
 use murmur_proto::{
     AgentInfo, AgentStatus, Attachment, Delivery, DialogReply, EntryId, Event, Failure, Item,
-    MachineInfo, Message, Reply, Request, Sender, Sent, Status, TeamInfo,
+    MachineInfo, Message, Reply, Request, Sender, Sent, Status, Versions,
 };
 use tokio::{sync::Notify, task::JoinHandle};
 
@@ -26,12 +29,14 @@ pub struct State {
     pub ready: Vec<Item>,
     pub history: Vec<Item>,
     pub requests: Vec<Request>,
-    /// Counts waits, so that a newer one replaces an older one.
-    pub waits: u32,
+    pub waits: u32, // Counted, so that a newer one replaces an older one.
     pub approvals: Vec<Item>,
     /// How dialogs end. They stay open until it is set.
     pub dialog_ends: Option<Option<DialogReply>>,
     pub handover_by_key: HashMap<String, String>,
+    /// Laptop has another version of murmur, so what is sent to it waits.
+    pub versions: Option<Versions>,
+    pub work: work::Work,
 }
 
 pub struct Fake {
@@ -61,6 +66,7 @@ impl Fake {
                 folder: PathBuf::from("/work/app"),
                 launcher: None,
                 start_key: None,
+                has_terminal: true,
             },
             task: None,
             _folder: folder,
@@ -265,7 +271,10 @@ fn answer(state: &mut State, request: Request) -> Reply {
             messages: vec![Sent {
                 id: id(DESK, 7),
                 to: "reviewer@laptop".parse().unwrap(),
-                state: Delivery::AwaitingApproval,
+                state: match state.versions {
+                    Some(_) => Delivery::Queued,
+                    None => Delivery::AwaitingApproval,
+                },
             }],
         },
         Request::History { limit, .. } => Reply::Items {
@@ -274,7 +283,7 @@ fn answer(state: &mut State, request: Request) -> Reply {
         Request::SaveFile { folder, .. } => Reply::Saved {
             path: folder.join("a.txt"),
         },
-        _ => Reply::Done,
+        request => state.work.answer(&request),
     }
 }
 
@@ -316,25 +325,19 @@ fn status(state: &State) -> Status {
             machine(DESK, "desk", own),
             machine(LAPTOP, "laptop", vec![agent("reviewer")]),
         ],
-        teams: vec![TeamInfo {
-            name: "frontend".parse().unwrap(),
-            members: vec!["reviewer@laptop".parse().unwrap()],
-            settings: None,
-        }],
+        teams: state.work.teams(),
+        tasks: state.work.tasks.clone(),
         approvals: state.approvals.clone(),
         web: None,
-        phones: vec![],
-        devices: vec![],
         pin_set: false,
         problems: Vec::new(),
-        lead: None,
+        lead: state.work.lead.clone(),
         popups: Default::default(),
         fast_sending: false,
         net: None,
         visits: Vec::new(),
-        paste: None,
         roles: murmur_proto::Roles::default(),
-        role_requests: Vec::new(),
+        versions: state.versions.clone(),
         ..Status::default()
     }
 }
@@ -379,6 +382,7 @@ pub fn item(sequence: u64, from: Sender, text: &str) -> Item {
         state: Some(Delivery::Delivered),
         reason: None,
         other_human: None,
+        by_murmur: false,
     }
 }
 

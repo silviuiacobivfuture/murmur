@@ -3,81 +3,12 @@
 
 mod common;
 
-use common::{DESK, Fake, file, from_agent, item};
-use murmur_agent::{Context, serve_mcp_on};
-use murmur_proto::{Delivery, Event, Request, Sender};
+use common::{DESK, Fake, file, from_agent, item, mcp::Client};
+use murmur_proto::{Delivery, Event, MachineVersion, Request, Sender, Versions};
 use serde_json::{Value, json};
-use tokio::{
-    io::{AsyncBufReadExt, AsyncWriteExt, BufReader, DuplexStream, ReadHalf, WriteHalf, split},
-    task::JoinHandle,
-};
+use tokio::io::{BufReader, split};
 
-struct Client {
-    output: BufReader<ReadHalf<DuplexStream>>,
-    input: Option<WriteHalf<DuplexStream>>,
-    server: JoinHandle<Result<(), murmur_agent::AgentError>>,
-    next: u32,
-}
-
-impl Client {
-    fn start(context: &Context) -> Self {
-        let (near, far) = tokio::io::duplex(1 << 20);
-        let (far_in, far_out) = split(far);
-        let (output, input) = split(near);
-        Self {
-            output: BufReader::new(output),
-            input: Some(input),
-            server: tokio::spawn(serve_mcp_on(context.clone(), far_in, far_out)),
-            next: 0,
-        }
-    }
-
-    async fn write(&mut self, message: &Value) {
-        let line = format!("{message}\n");
-        self.input
-            .as_mut()
-            .unwrap()
-            .write_all(line.as_bytes())
-            .await
-            .unwrap();
-    }
-
-    async fn read(&mut self) -> Value {
-        let mut line = String::new();
-        self.output.read_line(&mut line).await.unwrap();
-        serde_json::from_str(&line).unwrap()
-    }
-
-    /// Sends a request and checks that the answer belongs to it.
-    async fn raw(&mut self, method: &str, params: Value) -> Value {
-        self.next += 1;
-        let id = self.next;
-        self.write(&json!({"jsonrpc": "2.0", "id": id, "method": method, "params": params}))
-            .await;
-        let answer = self.read().await;
-        assert_eq!(answer["id"], id);
-        answer
-    }
-
-    async fn modern(&mut self, method: &str, mut params: Value) -> Value {
-        params["_meta"] = json!({
-            "io.modelcontextprotocol/protocolVersion": "2026-07-28",
-            "io.modelcontextprotocol/clientCapabilities": {},
-        });
-        self.raw(method, params).await
-    }
-
-    /// Calls a tool and returns its text and whether it failed.
-    async fn call(&mut self, name: &str, arguments: Value) -> (String, bool) {
-        let params = json!({"name": name, "arguments": arguments});
-        let result = &self.modern("tools/call", params).await["result"];
-        assert_eq!(result["resultType"], "complete");
-        let text = result["content"][0]["text"].as_str().unwrap().to_owned();
-        (text, result["isError"] == true)
-    }
-}
-
-const TOOLS: [&str; 7] = [
+const TOOLS: [&str; 13] = [
     "status",
     "send",
     "ask_human",
@@ -85,6 +16,12 @@ const TOOLS: [&str; 7] = [
     "history",
     "save_file",
     "activity",
+    "team",
+    "team_change",
+    "tasks",
+    "task_new",
+    "task_give",
+    "task_move",
 ];
 
 #[tokio::test]
@@ -157,6 +94,40 @@ async fn older_clients_are_served_after_initialize() {
     client.input = None;
     client.output = BufReader::new(split(tokio::io::duplex(1).0).0);
     client.server.await.unwrap().unwrap();
+}
+
+/// An agent that waits for an answer, or tries again, helps nobody.
+#[tokio::test]
+async fn an_agent_is_told_that_a_teammate_waits_for_an_update() {
+    let fake = Fake::start().await;
+    fake.enable("s1", "builder");
+    let machine = |name: &str, version: &str| MachineVersion {
+        machine: name.parse().unwrap(),
+        version: Some(version.into()),
+        is_newest: version == "0.4.0",
+        online: true,
+        since: 0,
+        waiting: 0,
+        human: None,
+        update: None,
+        went_back: false,
+    };
+    fake.state().versions = Some(Versions {
+        target: "0.4.0".into(),
+        machines: vec![machine("desk", "0.4.0"), machine("laptop", "0.3.1")],
+        later: false,
+        running: false,
+    });
+    let mut client = Client::start(&fake.context);
+    let arguments = json!({"to": "reviewer@laptop", "text": "Look", "why": "It blocks me"});
+    let (text, failed) = client.call("send", arguments).await;
+    assert!(!failed, "{text}");
+    for part in ["until laptop has 0.4.0", "do not send it again"] {
+        assert!(text.contains(part), "{text}");
+    }
+    let (text, _) = client.call("status", json!({})).await;
+    let waits = "What you send to it waits until laptop has 0.4.0";
+    assert!(text.contains(waits), "{text}");
 }
 
 #[tokio::test]
@@ -235,6 +206,14 @@ async fn an_instance_that_is_not_enabled_can_only_look() {
         ("history", json!({})),
         ("save_file", json!({"hash": "ab", "folder": "."})),
         ("activity", json!({"activity": "x"})),
+        ("team", json!({})),
+        (
+            "team_change",
+            json!({"team": "shop", "why": "y", "tasks": true}),
+        ),
+        ("tasks", json!({})),
+        ("task_give", json!({"task": "SHOP-1", "to": "api@desk"})),
+        ("task_move", json!({"task": "SHOP-1", "to": "accept"})),
     ] {
         let (text, failed) = client.call(tool, arguments).await;
         assert!(

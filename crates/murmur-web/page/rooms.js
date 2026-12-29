@@ -167,6 +167,14 @@ function roomGone(failure) {
   });
 }
 
+// The Human took this machine out of the room that was shown.
+function leftRoom() {
+  const { done } = notices;
+  showRoom(null);
+  openView('Rooms');
+  notices.done = done;
+}
+
 function showRoom(id) {
   disconnect();
   if (here.id) here.elsewhere.set(here.id, { ...talk });
@@ -178,10 +186,7 @@ function showRoom(id) {
   Object.assign(state, { connection: 'connecting', offline: null });
   notices.done = null;
   delay = 1000;
-  if (state.view === 'Settings') {
-    loadStorage();
-    loadNets();
-  }
+  loadFor(state.view);
   const { turn } = here;
   reconnect().then(() => {
     if (turn === here.turn && state.view === 'Messages' && mayFocus()) wantFocus('composer');
@@ -192,11 +197,13 @@ function showRoom(id) {
 // Everything that belongs to one room, except what was written in it.
 function forgetRoom() {
   Object.assign(state, {
-    status: null, transfers: [], overlay: null, menu: null, undo: null, unlocked: false, storage: null, nets: null,
+    status: null, templates: null, transfers: [], overlay: null, menu: null, undo: null, unlocked: false, storage: null, nets: null,
     drag: { active: false, target: null },
   });
   Object.assign(clips, { query: '', selected: null, found: [], foundFor: '' });
   outbox = [];
+  verdicts.clear();
+  edits.clear();
   here.opening = null;
   names.machines.clear();
   names.agents.clear();

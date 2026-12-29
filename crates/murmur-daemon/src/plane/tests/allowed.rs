@@ -6,7 +6,7 @@ use std::sync::{Arc, Mutex};
 use murmur_core::VersionVector;
 use murmur_proto::{
     Change, ChangeAsk, ChangeInfo, Event, Facts, Failure, NamedChange, Packed, PeerMessage,
-    PlaneAsk, Reply, Request, Sender, SharedSecret, Status, decode,
+    PlaneAsk, Reply, Request, Sender, SharedSecret, Status,
 };
 use tokio::time::timeout;
 
@@ -105,7 +105,7 @@ async fn typing_the_key_with_the_pin_is_the_yes_and_is_written_down() {
         let events = on(&log, machine, |engine| {
             let all = engine.missing_from(&VersionVector::default(), 10_000);
             let all = all.unwrap().into_iter();
-            all.map(|entry| decode::<Event>(&entry.body).unwrap())
+            all.map(|entry| murmur_engine::read_event(&entry.body).unwrap())
                 .collect::<Vec<_>>()
         })
         .await;

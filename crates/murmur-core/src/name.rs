@@ -65,6 +65,8 @@ pub enum NameProblem {
     Hyphen,
     /// Only the lead can have it.
     Reserved,
+    /// What murmur says itself is shown under this name.
+    Murmurs,
     /// By whom, if that is known and says more than the name.
     Taken(Option<String>),
     /// Another Human decides about it.
@@ -89,6 +91,13 @@ pub struct NameCheck<'a> {
     taken: &'a [Label],
     now: Option<&'a Label>,
     leads: bool,
+    is_old: bool,
+}
+
+/// The name of something that may be there already. It can have a name from before
+/// that nothing new can get.
+pub fn known_name(what: Named, typed: &str) -> Result<Label, NameError> {
+    NameCheck::new(what).old().check(typed)
 }
 
 /// Checks only the name itself. Whether it is taken needs a [`NameCheck`].
@@ -103,6 +112,7 @@ impl<'a> NameCheck<'a> {
             taken: &[],
             now: None,
             leads: false,
+            is_old: false,
         }
     }
 
@@ -115,6 +125,14 @@ impl<'a> NameCheck<'a> {
     pub fn now(self, now: &'a Label) -> Self {
         Self {
             now: Some(now),
+            ..self
+        }
+    }
+
+    /// It may be there already, with a name that nothing new can get.
+    pub fn old(self) -> Self {
+        Self {
+            is_old: true,
             ..self
         }
     }
@@ -154,8 +172,11 @@ impl<'a> NameCheck<'a> {
         if self.now == Some(&name) {
             return refuse(NameProblem::Same);
         }
-        if self.is_reserved(&name) {
+        if self.is_for_lead(name.as_str()) {
             return refuse(NameProblem::Reserved);
+        }
+        if self.is_for_murmur(name.as_str()) {
+            return refuse(NameProblem::Murmurs);
         }
         if self.taken.contains(&name) {
             return refuse(NameProblem::Taken(None));
@@ -163,14 +184,20 @@ impl<'a> NameCheck<'a> {
         Ok(name)
     }
 
-    fn is_reserved(&self, name: &Label) -> bool {
-        self.what == Named::Agent && !self.leads && is_reserved(name.as_str())
+    fn is_for_lead(&self, name: &str) -> bool {
+        self.what == Named::Agent && !self.leads && is_reserved(name)
+    }
+
+    /// Only of what can seem to say or do something.
+    fn is_for_murmur(&self, name: &str) -> bool {
+        use Named::{Agent, Human, Machine, Team};
+        !self.is_old && matches!(self.what, Agent | Machine | Team | Human) && is_murmurs(name)
     }
 
     /// A name that is free, and as close as possible to what was typed.
     pub fn propose(&self, typed: &str) -> Option<Label> {
         let mut base = slug(typed);
-        if base.is_empty() || (self.what == Named::Agent && !self.leads && is_reserved(&base)) {
+        if base.is_empty() || self.is_for_lead(&base) || self.is_for_murmur(&base) {
             base = self.what.example().into();
         }
         free_name(&base, |name| {
@@ -181,8 +208,17 @@ impl<'a> NameCheck<'a> {
 
 /// Whether a name is one of [`RESERVED`] or looks like it, such as `1ead`.
 pub fn is_reserved(name: &str) -> bool {
-    let plain: String = name
-        .chars()
+    RESERVED.contains(&plain(name).as_str())
+}
+
+/// Whether a name is murmur's own or looks like it, such as `rnurrnur`.
+pub fn is_murmurs(name: &str) -> bool {
+    plain(name).replace("rn", "m") == "murmur"
+}
+
+/// A name as it is read at a glance.
+fn plain(name: &str) -> String {
+    name.chars()
         .filter(|c| *c != '-')
         .map(|c| match c {
             '0' => 'o',
@@ -191,8 +227,7 @@ pub fn is_reserved(name: &str) -> bool {
             '4' => 'a',
             c => c.to_ascii_lowercase(),
         })
-        .collect();
-    RESERVED.contains(&plain.as_str())
+        .collect()
 }
 
 /// What of a text can be in a name. May be empty.
@@ -284,6 +319,7 @@ impl fmt::Display for NameError {
             ),
             NameProblem::Hyphen => f.write_str("A name cannot start or end with a hyphen"),
             NameProblem::Reserved => f.write_str("Only the lead of a room can be called lead"),
+            NameProblem::Murmurs => f.write_str("Only murmur itself can be called murmur"),
             NameProblem::Taken(Some(by)) => write!(f, "{by} is already called {typed}"),
             NameProblem::Taken(None) => write!(f, "Another {word} is already called {typed}"),
             NameProblem::NotYours => write!(f, "{typed} belongs to another Human"),
@@ -302,6 +338,7 @@ impl Diagnostic for NameError {
             NameProblem::Character(_) => "name.character",
             NameProblem::Hyphen => "name.hyphen",
             NameProblem::Reserved => "agent.name_reserved",
+            NameProblem::Murmurs => "name.reserved",
             NameProblem::NotYours => "name.not_yours",
             NameProblem::Same => "name.same",
             NameProblem::Taken(_) => match self.what {
@@ -328,6 +365,9 @@ impl Diagnostic for NameError {
             }
             NameProblem::Reserved => {
                 "otherwise nobody could tell which agent leads, so the name goes with the role"
+            }
+            NameProblem::Murmurs => {
+                "otherwise nobody could tell what murmur says from what an agent or a person says"
             }
             NameProblem::Taken(_) => match self.what {
                 Named::Agent => "agent names are unique on each machine",

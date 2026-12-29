@@ -5,6 +5,28 @@ apart, or to work with a colleague and their agents.
 
 A machine can be in several rooms at the same time. An agent is in one at a time.
 
+## In the window and on the page
+
+Press the name of your room at the top left, or open "All rooms" under Settings. There you
+create a room, join one, and open one to change it. The page of a room has these parts:
+
+- **Name.** Everything in the room stays when you rename it. Machines with murmur 0.3 show
+  the old name until they are updated.
+- **Who is in it.** Its people, machines and phones. You invite colleagues here.
+- **Password and PIN.** The password lets a machine join as yours. The PIN protects what
+  only you may do.
+- **Networks, Lead, Storage.**
+- **Leave.** You see what is lost before anything happens. If no other machine is in the
+  room, all of it is lost, and you type its name first.
+
+To join, choose a room that was found in your network, or type the address of a machine
+that is in it. Both need the password of the room. If somebody sent you a code, choose "I
+have an invitation".
+
+The window always works on the machine it runs on. The page works on the machine that serves
+it, and names it. In a room without a PIN, a phone cannot create, join or leave rooms: do
+that on the machine itself, or set a PIN.
+
 ## Another room
 
 On the machine that should start it, and on a second machine of yours:

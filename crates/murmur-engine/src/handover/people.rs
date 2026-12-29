@@ -225,6 +225,7 @@ mod tests {
             state: None,
             reason: None,
             other_human: None,
+            by_murmur: false,
         };
         let section = Section {
             title: String::new(),

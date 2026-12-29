@@ -6,7 +6,7 @@ use murmur_proto::{PasteInfo, PasteState, Reply, Status};
 
 use super::{
     NO_ROOM, Outcome, agents, approvals, files, machines, overview, questions, requests, rooms,
-    setup,
+    setup, versions,
 };
 use crate::{
     CliError, Env, args,
@@ -126,6 +126,9 @@ fn view(look: &Look, status: &Status) -> String {
         text += &format!("\n{what}\n");
         text += &line("why:", &problem.why);
         text += &line("fix:", &problem.fix);
+    }
+    for block in versions::blocks(look, status) {
+        text += &format!("\n{block}");
     }
     if !status.approvals.is_empty() {
         let waiting = count(status.approvals.len(), "message needs", "messages need");

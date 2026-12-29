@@ -16,7 +16,9 @@ use crate::{
     DaemonError,
     hub::{Hub, lock, now},
     lines::Lines,
-    start, work,
+    news, start, tasks,
+    versions::{self, compare},
+    work,
 };
 
 /// Starts `murmur update` on this machine, outside the daemon, which it will
@@ -38,6 +40,11 @@ pub(crate) struct Fleet {
     facts: Mutex<BTreeMap<MachineId, Facts>>,
     /// When each last said something about itself.
     heard: Mutex<HashMap<MachineId, Instant>>,
+    /// When each was last connected, by the clock of this machine.
+    left: Mutex<HashMap<MachineId, u64>>,
+    /// Which murmur runs here.
+    version: String,
+    pub(crate) news: news::State,
     update: Mutex<Option<(Update, Instant)>>,
     /// `murmur claude` processes by the ID they gave their Claude. Each waits
     /// for its number to grow.
@@ -58,9 +65,10 @@ pub(crate) struct Fleet {
 }
 
 impl Fleet {
-    pub(crate) fn new(updater: Option<Updater>) -> Self {
+    pub(crate) fn new(updater: Option<Updater>, version: String) -> Self {
         Self {
             updater,
+            version,
             ..Self::default()
         }
     }
@@ -79,6 +87,27 @@ impl Fleet {
             None => _ = lock(&self.facts).remove(&machine),
         }
         lock(&self.heard).insert(machine, Instant::now());
+    }
+
+    pub(crate) fn version(&self) -> &str {
+        &self.version
+    }
+
+    pub(crate) fn left(&self, machine: MachineId) {
+        lock(&self.left).insert(machine, now());
+    }
+
+    /// 0 for one that was not here since the daemon started.
+    pub(crate) fn left_at(&self, machine: MachineId) -> u64 {
+        lock(&self.left).get(&machine).copied().unwrap_or(0)
+    }
+
+    /// The newest version that can be installed, as far as any machine knows.
+    pub(crate) fn released(&self) -> Option<String> {
+        let facts = lock(&self.facts);
+        let told = facts.values().filter_map(|facts| facts.release.clone());
+        let all = told.chain(self.news.found()).map(|release| release.version);
+        all.max_by(|one, other| compare(one, other))
     }
 
     /// Whether what is known about a machine is not from before `since`.
@@ -106,14 +135,16 @@ impl Fleet {
         self.starts.describe(engine, &mut roles);
         roles.lead_on = lock(&self.places).get(&engine.id()).copied();
         Facts {
-            version: env!("CARGO_PKG_VERSION").into(),
+            version: self.version.clone(),
             update: self.update(),
             subagents: engine.subagents(),
             restartable: engine.agents_where(is_waiting),
             policy: Some(engine.machine_policy()),
             roles: Some(roles),
             read: engine.read_answers(),
-            release: None,
+            turns: tasks::turns::own(engine),
+            chosen: tasks::chosen::load(engine),
+            release: self.news.found(),
         }
     }
 
@@ -178,6 +209,7 @@ pub(crate) fn restart(hub: &Hub, agent: &Address) -> Result<(), DaemonError> {
     let known = hub.with(|active| {
         let engine = &active.engine;
         let id = engine.find_agent(agent)?;
+        versions::require_same_in(engine, id)?;
         let facts = if id == engine.id() {
             Some(hub.fleet.own(engine))
         } else {

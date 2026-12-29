@@ -59,7 +59,7 @@ impl Liar {
     /// What it says about itself.
     pub async fn pretend(&mut self, roles: RoleFacts) {
         let facts = Facts {
-            version: "0.3.0".into(),
+            version: murmur_daemon::VERSION.into(),
             roles: Some(roles),
             ..Facts::default()
         };

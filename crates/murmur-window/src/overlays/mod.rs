@@ -1,6 +1,9 @@
 //! Dialogs above the current view. Only one is open at a time.
 
 pub mod accept;
+mod address;
+pub mod ask_first;
+pub mod change;
 pub mod confirm;
 pub mod files;
 pub mod finder;
@@ -12,6 +15,9 @@ pub mod net;
 pub mod pair;
 pub mod pin;
 pub mod rename;
+pub mod room;
+pub mod task;
+mod task_fields;
 pub mod team;
 
 use eframe::egui::{
@@ -28,7 +34,7 @@ use crate::{
     names::Renames,
     text,
     theme::{self, Palette},
-    views::takeovers,
+    views::{plane_now, takeovers},
 };
 
 pub enum Overlay {
@@ -36,7 +42,13 @@ pub enum Overlay {
     Finder(finder::Finder),
     Files(files::FilePicker),
     Team(team::TeamEdit),
+    Task(Box<task::TaskSheet>),
+    /// Plane, with what the sheet keeps.
+    Disconnect(kit::Asking),
     Rename(rename::Rename),
+    Room(Box<room::RoomEdit>),
+    Change(Box<change::Sheet>),
+    AskFirst(Box<ask_first::AskFirst>),
     Limits(limits::LimitsEdit),
     Net(net::NetEdit),
     Pair(pair::Pair),
@@ -75,7 +87,19 @@ impl Overlay {
     fn holds_secret(&self) -> bool {
         matches!(
             self,
-            Self::Pin(_) | Self::Net(_) | Self::Invite(_) | Self::Accept(_)
+            Self::Pin(_) | Self::Net(_) | Self::Invite(_) | Self::Accept(_) | Self::Room(_)
+        )
+    }
+
+    /// Has the whole of a small window.
+    fn is_whole(&self) -> bool {
+        matches!(
+            self,
+            Self::Room(_)
+                | Self::Change(_)
+                | Self::AskFirst(_)
+                | Self::Task(_)
+                | Self::Disconnect(_)
         )
     }
 
@@ -113,7 +137,8 @@ pub fn show(app: &mut App, ctx: &egui::Context) {
         }
         _ => Modal::default_area(id),
     };
-    let modal = above(ctx, id, area, overlay.width(), false, |ui| {
+    let is_whole = overlay.is_whole();
+    let modal = above(ctx, id, area, overlay.width(), is_whole, |ui| {
         contents(&mut overlay, app, ui)
     });
     let escaped = !popup && ctx.input(|input| input.key_pressed(Key::Escape));
@@ -197,7 +222,12 @@ fn contents(overlay: &mut Overlay, app: &mut App, ui: &mut Ui) -> Next {
         Overlay::Finder(finder) => finder.show(app, ui),
         Overlay::Files(picker) => picker.show(app, ui),
         Overlay::Team(edit) => edit.show(app, ui),
+        Overlay::Task(sheet) => sheet.show(app, ui),
+        Overlay::Disconnect(asking) => plane_now::disconnect(app, ui, asking),
         Overlay::Rename(rename) => rename.show(app, ui),
+        Overlay::Room(edit) => edit.show(app, ui),
+        Overlay::Change(sheet) => sheet.show(app, ui),
+        Overlay::AskFirst(ask) => ask.show(app, ui),
         Overlay::Limits(edit) => edit.show(app, ui),
         Overlay::Net(edit) => edit.show(app, ui),
         Overlay::Pair(pair) => pair.show(app, ui),
@@ -245,8 +275,13 @@ pub fn whole_title(ui: &mut Ui, title: &str) -> bool {
     let size = theme::control(ui);
     ui.horizontal_top(|ui| {
         let width = ui.available_width() - size - 8.0;
-        let words = ui.allocate_ui(Vec2::new(width, size), |ui| {
-            let words = RichText::new(title).font(theme::bold(theme::NAME));
+        let down = egui::Layout::top_down(egui::Align::Min);
+        let words = ui.allocate_ui_with_layout(Vec2::new(width, size), down, |ui| {
+            let font = theme::bold(theme::NAME);
+            // Its first line is beside the button.
+            let line = ui.fonts_mut(|fonts| fonts.row_height(&font));
+            ui.add_space((size - line) / 2.0);
+            let words = RichText::new(title).font(font);
             ui.add(Label::new(words).wrap()).rect.width()
         });
         ui.add_space(width - words.inner);

@@ -46,7 +46,7 @@ use crate::{
     house::House,
     hub::{Active, Hub, lock, now},
     profile::{PAGE, PAGE_OFF},
-    shared, takeover, web,
+    shared, takeover, versions, web,
 };
 
 /// Several things often change at once.
@@ -141,7 +141,13 @@ async fn look(house: &House, mind: &mut Mind) -> Result<(), DaemonError> {
         note_off(house, !choice.page)?;
     }
 
-    let order = around.order(&facts);
+    let mut order = around.order(&facts);
+    // Whoever has another version stands in last. The main machine is first,
+    // whatever it has: only the Human moves the role.
+    if let Some((_, others)) = order.split_first_mut() {
+        let behind = hub.with(|active| versions::behind(&active.engine))?;
+        others.sort_by_key(|id| behind.contains(id));
+    }
     let others: BTreeMap<MachineId, Seen> = mind.seen(instant);
     let view = View {
         timing,
@@ -271,11 +277,12 @@ pub(crate) fn page_elsewhere(house: &House) -> DaemonError {
 /// and no machine was chosen, the one where it is turned on becomes the main one.
 /// It can move to another room once it was turned off with the PIN of its own.
 pub(crate) async fn set_page(house: &House, hub: &Hub, enabled: bool) -> Result<(), DaemonError> {
+    // First, or a look that began before could note the room it found then.
+    let mut mind = house.main_role.mind.lock().await;
     if enabled && web::home(house, hub).is_err() && is_off(&web::room(house).hub)? {
         web::claim(house, hub)?;
     }
     let home = web::home(house, hub)?;
-    let mut mind = house.main_role.mind.lock().await;
     let main = {
         let picture = lock(&house.main_role.picture);
         picture

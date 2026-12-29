@@ -4,12 +4,12 @@
 
 use std::path::Path;
 
-use murmur_core::MachineId;
+use murmur_core::{Label, MachineId};
 use murmur_engine::{Engine, EngineError};
 use murmur_proto::{
-    AgentRef, Author, EntryId, MemberInfo, PlaneId, PlaneInfo, PlanePerson, ProjectInfo, Refused,
-    SharedTasks, Task, TaskAct, TaskDraft, TaskEntry, TaskId, TaskInfo, TaskState, TeamInfo,
-    TeamRole, TeamSettings,
+    AgentRef, Author, Change, EntryId, Finisher, Mark, MemberRoles, PlaneId, PlaneInfo,
+    PlanePerson, Refused, SharedTasks, Task, TaskAct, TaskDraft, TaskEntry, TaskId, TaskInfo,
+    TaskState, TeamPatch, TeamRole,
 };
 
 use super::{Machine, key, pair, sync};
@@ -18,40 +18,64 @@ pub fn project() -> PlaneId {
     PlaneId("11111111-0000-4000-8000-000000000001".into())
 }
 
-pub fn team() -> TeamInfo {
-    use TeamRole::{Reviewer, Worker};
-    let members = [
-        ("one@alpha", vec![Worker]),
-        ("two@beta", vec![Worker, Reviewer]),
-        ("eye@beta", vec![Reviewer, Worker]),
-    ];
-    let info = |(agent, roles): &(&str, Vec<TeamRole>)| MemberInfo {
-        agent: agent.parse().unwrap(),
-        roles: roles.clone(),
-        approval: None,
-        counts: true,
+fn team() -> Label {
+    "shop".parse().unwrap()
+}
+
+/// What the Human changes in the team by themselves.
+pub fn change(engine: &mut Engine, change: Change) {
+    let id = match engine.ask_change(Author::Human, change, "because", 1_000) {
+        // Such as the role that everybody has at first.
+        Err(EngineError::Refused(Refused::ChangeNothing)) => return,
+        id => id.unwrap(),
     };
-    let members: Vec<_> = members.iter().map(info).collect();
-    TeamInfo {
-        name: "shop".parse().unwrap(),
-        members: members.iter().map(|one| one.agent.clone()).collect(),
-        settings: Some(TeamSettings {
-            members,
-            tasks: true,
-            projects: vec![ProjectInfo {
-                id: project(),
-                key: "SHOP".into(),
-                name: "Shop".into(),
-                review: None,
-                open: 0,
-            }],
-            ..TeamSettings::default()
-        }),
+    let shown = engine.change_asked(id).unwrap();
+    let seen = engine.outcome(&shown).unwrap().seen;
+    engine.answer_change(id, true, &seen, 1_000).unwrap();
+}
+
+pub fn member(agent: AgentRef, member: bool) -> Change {
+    Change::Member {
+        team: team(),
+        agent,
+        member,
+        settings: vec![],
+    }
+}
+
+pub fn roles(agent: AgentRef, roles: &[TeamRole]) -> Change {
+    let roles = roles.to_vec();
+    let patch = TeamPatch {
+        roles: vec![MemberRoles { agent, roles }],
+        ..TeamPatch::default()
+    };
+    Change::Team {
+        team: team(),
+        patch,
+    }
+}
+
+pub fn tasks(on: bool) -> Change {
+    Change::Tasks { team: team(), on }
+}
+
+pub fn finisher(finisher: Finisher) -> Change {
+    Change::Finisher {
+        team: team(),
+        finisher,
+    }
+}
+
+pub fn lead_begins(allowed: bool) -> Change {
+    Change::LeadBegins {
+        team: team(),
+        allowed,
     }
 }
 
 /// As `pair`, with that team.
 pub fn shop() -> (Machine, Machine) {
+    use TeamRole::{Reviewer, Worker};
     let (mut a, mut b) = pair();
     let name = Some("eye".parse().unwrap());
     let folder = Path::new("/c");
@@ -59,9 +83,25 @@ pub fn shop() -> (Machine, Machine) {
         .enable_agent("sc", name, None, folder, 1_000)
         .unwrap();
     sync(&mut a.engine, &mut b.engine);
-    for engine in [&mut a.engine, &mut b.engine] {
-        engine.pretend_teams(vec![team()]);
+    let members = [
+        (agent(1, "one"), &[Worker][..]),
+        (agent(2, "two"), &[Worker, Reviewer]),
+        (agent(2, "eye"), &[Reviewer, Worker]),
+    ];
+    for (agent, has) in members {
+        change(&mut a.engine, member(agent.clone(), true));
+        change(&mut a.engine, roles(agent, has));
     }
+    let project = Change::Project {
+        team: team(),
+        project: project(),
+        key: "SHOP".into(),
+        on: true,
+        review: None,
+    };
+    change(&mut a.engine, project);
+    change(&mut a.engine, tasks(true));
+    sync(&mut a.engine, &mut b.engine);
     assert_eq!(a.engine.lead().unwrap().to_string(), "one@alpha");
     (a, b)
 }
@@ -187,7 +227,11 @@ pub fn item(number: u32, state: TaskState, written_by: &str) -> Task {
             title: format!("Thing number {number}"),
             team: "shop".parse().unwrap(),
             state,
-            marks: vec![],
+            // As the asker does it, by the author.
+            marks: match written_by {
+                "Sam" | "murmur" => vec![],
+                _ => vec![Mark::Foreign],
+            },
             worker: None,
             reviewer: None,
             since: 900,

@@ -30,6 +30,7 @@ fn room(name: &str, owner: Option<&str>, is_own: bool) -> RoomInfo {
         online: 2,
         waiting: usize::from(!is_own),
         agents: vec![label("builder")],
+        pin_set: None,
     }
 }
 

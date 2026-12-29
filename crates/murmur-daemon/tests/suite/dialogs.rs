@@ -76,6 +76,7 @@ fn turn(working: bool, by_user: bool, activity: Option<&str>) -> Request {
         activity: activity.map(Into::into),
         title: None,
         answer: None,
+        end: None,
     }
 }
 

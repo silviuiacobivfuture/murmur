@@ -5,6 +5,8 @@ const pending = new Map();
 let nextAction = 1;
 
 const LOCKED = 'control.locked';
+// It would let more pass without the Human, and the room has no PIN yet.
+const NEEDS_PIN = 'change.needs_pin';
 const isPending = (matches) => [...pending.values()].some(matches);
 // Whether an action is about a room that is not shown.
 const isAway = ({ room }) => isElsewhere(room);
@@ -13,8 +15,10 @@ const whereDone = (action) => (isAway(action) && !action.kind.startsWith('role-'
 
 // Carries out an action. Its result is shown when it arrives. `again` is for
 // one that was refused before unlocking and is not repeated a second time.
+// Gives whether it was done.
 async function act(action, again) {
   const id = nextAction;
+  let isDone = true;
   nextAction += 1;
   pending.set(id, action);
   if (again && action.kind === 'send') markSending(action.to, true);
@@ -25,16 +29,20 @@ async function act(action, again) {
     succeeded(action, reply);
   } catch (failure) {
     pending.delete(id);
+    isDone = false;
     // A secret is never kept to be sent again.
-    const repeat = !again && !['unlock', 'pin', 'net', 'invite', 'accept'].includes(action.kind);
+    const repeat = !again && !['unlock', 'pin', 'net', 'invite', 'accept', 'create', 'join', 'password'].includes(action.kind);
     if (failure.code === LOCKED && repeat) {
       if (!isAway(action)) state.unlocked = false;
       holdForPin(action);
-    } else refused(action, failure);
+    } else if (failure.code === NEEDS_PIN && repeat && !isAway(action) && !guest()) openOverlay(pinPrompt('set', [action]));
+    else refused(action, failure);
   }
   showEntered();
+  if (action.kind === 'leave' && isDone) return leftRoom();
   await load();
   draw();
+  return isDone;
 }
 
 // Shows why an action did not happen, where the Human is looking.
@@ -58,16 +66,26 @@ function refused(action, failure) {
     // Uploads do not live forever. Sending them once more is all it takes.
     if (failure.code === 'web.unknown_upload') uploadAgain(draftFor(action.to).files);
   }
-  if (action.kind === 'pair') {
-    if (overlay && overlay.kind === 'pair') Object.assign(overlay, { failure, waiting: false });
+  // A sheet that is still open tells it itself, with all that was typed.
+  if (['pair', 'task'].includes(action.kind) && overlay && (overlay.kind === 'pair' || overlay === action.sheet)) {
+    Object.assign(overlay, { failure, waiting: false });
     return;
   }
+  if (action.kind === 'pair') return;
   if (action.kind === 'invite' && overlay && overlay.kind === 'invite') {
     refuseInvite(overlay, failure);
     return;
   }
   if (action.kind === 'accept' && overlay && overlay.kind === 'accept') {
     refuseAccept(overlay, failure);
+    return;
+  }
+  if (overlay && overlay.sent === action) {
+    Object.assign(overlay, { failure, waiting: false });
+    return;
+  }
+  if (action.kind === 'change' && failure.code === 'change.outdated') {
+    showAgain(action);
     return;
   }
   const asked = ['unlock', 'pin'].includes(action.kind) && pinFor(action.room);
@@ -85,7 +103,15 @@ function succeeded(action, reply) {
     if (overlay && overlay.kind === 'pair') Object.assign(overlay, reply, { failure: null, waiting: false });
     return;
   }
+  if (reply && reply.change) {
+    changeWaits(action, reply);
+    return;
+  }
+  if (state.overlay && state.overlay.sent === action) state.overlay = null;
+  if (action.kind === 'create' || action.kind === 'join') here.entered = reply.room;
+  if (action.kind === 'change' && action.info) inbox.given.set(idOf(action.info.id), action);
   if (action.kind === 'page') state.turnedOff = !action.on;
+  if (action.sheet && state.overlay === action.sheet) state.overlay = null;
   let done = `${doneText(action, reply)}${whereDone(action)}`;
   if (action.kind === 'send') talk.drafts.delete(action.to);
   if (action.kind === 'answer') talk.notes.delete(action.key);
@@ -93,6 +119,8 @@ function succeeded(action, reply) {
   if (action.kind === 'decide') talk.notes.delete(change.message);
   if (action.kind === 'unlock' || action.kind === 'pin') {
     if (!isAway(action)) state.unlocked = action.pin !== 'remove';
+    // What was held goes on before the next status.
+    if (action.kind === 'pin') state.status.pin_set = action.pin !== 'remove';
     acceptPin(action.room);
   }
   if (action.kind === 'invite') showInvitation(action.human, reply);

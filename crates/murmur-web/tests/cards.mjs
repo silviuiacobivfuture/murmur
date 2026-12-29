@@ -265,6 +265,6 @@ has(draw('waitingBar()'), 'desk stands in for laptop');
 // Every kind of action says what became of it.
 context.request = request();
 for (const kind of Object.keys(plain(run('CARD_TEXTS')))) {
-  context.action = { kind, agent: 'api', reply: { allow: true }, role: 'home', to: 'laptop', machine: 'laptop', request: context.request, allow: true, allowed: true };
+  context.action = { kind, agent: 'api', who: 'api', reply: { allow: true }, role: 'home', to: 'laptop', machine: 'laptop', request: context.request, allow: true, allowed: true, key: 'SHOP-1', said: 'Finished', version: '0.4.1' };
   for (const said of [run('failedText(action)'), run('doneText(action, null)')]) assert.ok(said && !/undefined|null|PIN/.test(said), `${kind}: ${said}`);
 }

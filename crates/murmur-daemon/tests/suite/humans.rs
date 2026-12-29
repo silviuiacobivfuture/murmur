@@ -6,7 +6,7 @@ use murmur_proto::{Delivery, Event, Reply, Request, Scope, Secret, Sender, Statu
 
 use crate::common::{Machine, PASSWORD, all_online, items, pair};
 
-fn invite(human: Option<&str>, owner: Option<&str>, password: Option<&str>) -> Request {
+pub fn invite(human: Option<&str>, owner: Option<&str>, password: Option<&str>) -> Request {
     Request::Invite {
         human: human.map(|name| name.parse().unwrap()),
         owner: owner.map(|name| name.parse().unwrap()),
@@ -14,7 +14,7 @@ fn invite(human: Option<&str>, owner: Option<&str>, password: Option<&str>) -> R
     }
 }
 
-async fn code(machine: &Machine, request: Request) -> Secret {
+pub async fn code(machine: &Machine, request: Request) -> Secret {
     match machine.ask(request).await.unwrap() {
         Reply::Invited { code, .. } => code,
         other => panic!("unexpected {other:?}"),

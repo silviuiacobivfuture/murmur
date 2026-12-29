@@ -163,7 +163,7 @@ fn a_machine_is_renamed_and_a_taken_name_is_refused() {
     stage.ctrl(Key::A);
     stage.write("laptop");
     stage.key(Key::Enter);
-    assert!(stage.shows("Another machine is already called laptop. laptop-2 is free"));
+    assert!(stage.shows("Another machine is already called laptop") && stage.shows("Use laptop-2"));
     let is_rename = |request: &Request| matches!(request, Request::RenameMachine { .. });
     assert_eq!(count(&stage, is_rename), 0);
     stage.ctrl(Key::A);
@@ -192,19 +192,19 @@ fn a_change_for_an_offline_machine_is_waiting_until_it_is_back() {
     stage.ctrl(Key::Num5);
     stage.click("Receive policy for release@build-box: Block");
     let role = Role::MenuItemRadio;
-    stage.window.get_by_role_and_label(role, "Auto").click();
+    stage.window.get_by_role_and_label(role, "Inbox").click();
     stage.settle();
     let is_policy = |request: &Request| matches!(request, Request::SetPolicy { .. });
     assert_eq!(count(&stage, is_policy), 1);
-    stage.wait_for("Auto waiting");
+    stage.wait_for("Inbox waiting");
     stage.daemon.as_ref().unwrap().change(|state| {
         let machine = &mut state.status.machines[2];
         machine.online = true;
-        machine.agents[0].policy.policy = murmur_core::Policy::Auto;
+        machine.agents[0].policy.policy = murmur_core::Policy::Inbox;
         machine.agents[0].policy.source = murmur_core::PolicySource::Agent;
     });
     stage.settle();
-    assert!(!stage.shows("Auto waiting"));
+    assert!(!stage.shows("Inbox waiting"));
 }
 
 fn with_question() -> support::State {

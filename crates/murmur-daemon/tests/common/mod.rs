@@ -14,7 +14,9 @@ use std::{
 };
 
 use murmur_client::{Client, ClientError};
-use murmur_daemon::{Config, DaemonError, Network, Starter, Timing, Updater, run};
+use murmur_daemon::{
+    Checker, Config, DaemonError, Network, Starter, Timing, Updater, VERSION, run,
+};
 use murmur_proto::{Item, Reply, Request, Secret, Status};
 use murmur_tailnet::Client as Tailscale;
 use tempfile::TempDir;
@@ -54,6 +56,10 @@ pub struct Machine {
     pub timing: Timing,
     /// Only tests that start a Claude have a stand-in for it.
     pub starter: Option<Starter>,
+    /// Which murmur it runs.
+    pub version: String,
+    /// Only tests about new versions have a stand-in for the releases.
+    pub news: Option<Checker>,
     running: Option<Running>,
 }
 
@@ -88,6 +94,8 @@ impl Machine {
             updates: Arc::default(),
             timing: Timing::default(),
             starter: None,
+            version: VERSION.into(),
+            news: None,
             running: None,
         };
         machine.resume().await;
@@ -121,6 +129,8 @@ impl Machine {
             updater: Some(updater),
             starter: self.starter.clone(),
             timing: self.timing,
+            version: self.version.clone(),
+            news: self.news.clone(),
         };
         let task = tokio::spawn(run(config, async {
             let _ = stopped.await;

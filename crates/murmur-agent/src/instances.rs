@@ -9,7 +9,7 @@
 use std::{fs, path::PathBuf, time::Duration};
 
 pub(crate) use murmur_client::instances::Note;
-use murmur_client::instances::{folder, has_ended, is_running, notes, started};
+use murmur_client::instances::{folder, has_ended, is_running, notes, parent, started};
 
 use crate::Context;
 
@@ -87,8 +87,8 @@ pub(crate) fn current_session(context: &Context) -> Option<String> {
 
 /// Returns once the Claude process has ended, where that can be observed.
 pub(crate) async fn claude_ended(context: &Context) {
-    let started_by = crate::context::parent();
     let is_quick = cfg!(any(target_os = "linux", windows));
+    let started_by = if is_quick { None } else { parent() };
     let began = context.claude_pid.filter(|_| is_quick).and_then(started);
     loop {
         tokio::time::sleep(Duration::from_secs(2)).await;
@@ -103,7 +103,7 @@ pub(crate) async fn claude_ended(context: &Context) {
             }
         } else {
             // An orphaned process gets a new parent.
-            started_by == Some(pid) && crate::context::parent() != started_by
+            started_by == Some(pid) && parent() != started_by
         };
         if ended {
             return;
@@ -137,6 +137,7 @@ mod tests {
             folder: PathBuf::new(),
             launcher: None,
             start_key: None,
+            has_terminal: true,
         };
         let folder = folder(&context.socket).unwrap();
         fs::create_dir_all(&folder).unwrap();

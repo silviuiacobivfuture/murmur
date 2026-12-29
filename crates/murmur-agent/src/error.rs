@@ -2,12 +2,20 @@ use std::fmt;
 
 use murmur_client::ClientError;
 use murmur_core::{CoreError, Diagnostic};
-use murmur_proto::Failure;
+use murmur_proto::{Failure, Language, Refused};
+
+use crate::form::example;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum AgentError {
     Client(ClientError),
     Core(CoreError),
+    Refused(Refused),
+    /// A text for Plane has the wrong form. Shows a good one in this language.
+    Form {
+        refused: Refused,
+        language: Option<Language>,
+    },
     /// Not started by Claude Code, or by a version that does not say which
     /// instance it is.
     NoInstance,
@@ -34,6 +42,14 @@ impl AgentError {
     pub fn failure(&self) -> Failure {
         match self {
             Self::Client(error) => error.failure(),
+            Self::Refused(refused) | Self::Form { refused, .. } => {
+                let mut failure = Failure::from(refused);
+                if let (Self::Form { language, .. }, Refused::TaskForm(_)) = (self, refused) {
+                    let good = example(language.unwrap_or_default());
+                    failure.fix += &format!("\nA good example:\n{good}");
+                }
+                failure
+            }
             other => Failure::from(other),
         }
     }
@@ -55,6 +71,12 @@ impl From<murmur_core::NameError> for AgentError {
     }
 }
 
+impl From<Refused> for AgentError {
+    fn from(refused: Refused) -> Self {
+        Self::Refused(refused)
+    }
+}
+
 impl From<CoreError> for AgentError {
     fn from(error: CoreError) -> Self {
         Self::Core(error)
@@ -66,6 +88,7 @@ impl fmt::Display for AgentError {
         match self {
             Self::Client(error) => error.fmt(f),
             Self::Core(error) => error.fmt(f),
+            Self::Refused(refused) | Self::Form { refused, .. } => refused.fmt(f),
             Self::NotTyped => f.write_str("no /murmur command was typed just now"),
             Self::NoInstance => f.write_str("murmur cannot tell which Claude instance this is"),
             Self::Timeout => f.write_str("the murmur daemon did not answer in time"),
@@ -91,6 +114,7 @@ impl Diagnostic for AgentError {
         match self {
             Self::Client(error) => error.code(),
             Self::Core(error) => error.code(),
+            Self::Refused(refused) | Self::Form { refused, .. } => refused.code(),
             Self::NotTyped => "skill.not_typed",
             Self::NoInstance => "claude.no_instance",
             Self::Timeout => "daemon.timeout",
@@ -112,6 +136,7 @@ impl Diagnostic for AgentError {
         match self {
             Self::Client(error) => error.why(),
             Self::Core(error) => error.why(),
+            Self::Refused(refused) | Self::Form { refused, .. } => refused.why(),
             Self::NotTyped => {
                 "murmur only runs what the Human types after /murmur, and its hook saw nothing"
                     .into()
@@ -140,6 +165,7 @@ impl Diagnostic for AgentError {
         match self {
             Self::Client(error) => return error.fix(),
             Self::Core(error) => return error.fix(),
+            Self::Refused(refused) | Self::Form { refused, .. } => return refused.fix(),
             Self::NotTyped => {
                 "type the command again; if it repeats, run `murmur plugin install` and start a new \
                  Claude session"

@@ -26,6 +26,14 @@ pub struct Timing {
     pub reclaim: Duration,
     /// A permission that nobody allows is denied.
     pub permission: Duration,
+    /// A worker that is away this long gives its task back.
+    pub give_back: Duration,
+    /// After its turn ended, a worker has this long to say how its task stands.
+    pub silent: Duration,
+    /// Between two times that an agent is woken only for news about tasks.
+    pub task_news: Duration,
+    /// Between two looks for a new version of murmur.
+    pub news: Duration,
     pub plane: PlaneTiming,
 }
 
@@ -79,6 +87,10 @@ impl Default for Timing {
             start_silent: Duration::from_secs(90),
             reclaim: Duration::from_secs(60),
             permission: Duration::from_secs(600),
+            give_back: Duration::from_millis(murmur_engine::BACK_MILLIS),
+            silent: Duration::from_millis(murmur_engine::SILENT_MILLIS),
+            task_news: Duration::from_secs(120),
+            news: Duration::from_millis(murmur_proto::UPDATE_CHECK_MILLIS),
             plane: PlaneTiming::USUAL,
         }
     }

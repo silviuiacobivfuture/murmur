@@ -25,6 +25,7 @@ fn rooms(shown: &str) -> Vec<RoomInfo> {
         online: 2,
         waiting,
         agents: agents.iter().map(|name| name.parse().unwrap()).collect(),
+        pin_set: Some(false),
     };
     vec![
         one(

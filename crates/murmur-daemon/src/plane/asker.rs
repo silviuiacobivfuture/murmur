@@ -30,6 +30,7 @@ use crate::{
     house::House,
     hub::{Hub, is_removed, lock, now},
     main_role,
+    tasks::chosen,
 };
 
 /// Several things often change at once.
@@ -273,7 +274,12 @@ impl Asker {
             now().saturating_sub(told) >= SIGN_OF_LIFE
         });
         if desk.is_ready() && (step.is_new || is_due || !is_told) {
+            let wishes = desk.wishes.clone();
             publish(hub, key, Some(&mut desk), problem)?;
+            if !wishes.is_empty() && desk.wishes.is_empty() {
+                chosen::gather(hub)?;
+                desk.keep(&wishes);
+            }
         }
         Ok(desk)
     }

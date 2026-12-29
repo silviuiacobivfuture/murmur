@@ -9,7 +9,7 @@ use hyper::{
 };
 
 use crate::{
-    herdr,
+    extra, herdr, more,
     respond::{Response, bytes, cached},
     squeeze::Lasting,
 };
@@ -66,7 +66,6 @@ const SCRIPT: &str = concat!(
     include_str!("../page/views/pasting.js"),
     include_str!("../page/views/clipboard.js"),
     include_str!("../page/views/transfers.js"),
-    include_str!("../page/views/teams.js"),
     include_str!("../page/views/waiting.js"),
     include_str!("../page/views/questions.js"),
     include_str!("../page/views/approvals.js"),
@@ -74,10 +73,13 @@ const SCRIPT: &str = concat!(
     include_str!("../page/views/takeovers.js"),
     include_str!("../page/views/lead.js"),
     include_str!("../page/views/fleet.js"),
+    include_str!("../page/views/tasks.js"),
+    include_str!("../page/views/updates.js"),
     include_str!("../page/views/settings.js"),
     include_str!("../page/views/humans.js"),
     include_str!("../page/views/joining.js"),
     include_str!("../page/views/places.js"),
+    include_str!("../page/views/changes.js"),
     include_str!("../page/views/mobile.js"),
     include_str!("../page/views/storage.js"),
     include_str!("../page/views/nets.js"),
@@ -91,7 +93,6 @@ const SCRIPT: &str = concat!(
     include_str!("../page/overlays/pair.js"),
     include_str!("../page/overlays/pin.js"),
     include_str!("../page/overlays/rename.js"),
-    include_str!("../page/overlays/team.js"),
     include_str!("../page/start.js"),
 );
 const STYLE: &str = concat!(
@@ -154,6 +155,8 @@ static VERSION: LazyLock<String> = LazyLock::new(|| {
         &SERVED_STYLE,
         &herdr::SERVED,
         &herdr::SERVED_STYLE,
+        &more::SERVED,
+        &extra::SERVED,
     ] {
         all.update(part.as_bytes());
     }
@@ -181,7 +184,7 @@ type Part = LazyLock<Lasting>;
 
 /// Each is compressed once, when it is first asked for. Together they take so
 /// long that the first page after a start would open noticeably later.
-static LASTING: [(&str, Part); 10] = [
+static LASTING: [(&str, Part); 12] = [
     ("/", Part::new(|| Lasting::new(INDEX.as_bytes()))),
     // The same page. Its script sees the address and shows the other layout.
     ("/herdr", Part::new(|| Lasting::new(INDEX.as_bytes()))),
@@ -193,7 +196,15 @@ static LASTING: [(&str, Part); 10] = [
         "/herdr.css",
         Part::new(|| Lasting::new(herdr::SERVED_STYLE.as_bytes())),
     ),
+    (
+        "/tasks.js",
+        Part::new(|| Lasting::new(extra::SERVED.as_bytes())),
+    ),
     ("/page.js", Part::new(|| Lasting::new(SERVED.as_bytes()))),
+    (
+        "/more.js",
+        Part::new(|| Lasting::new(more::SERVED.as_bytes())),
+    ),
     (
         "/page.css",
         Part::new(|| Lasting::new(SERVED_STYLE.as_bytes())),
@@ -237,6 +248,8 @@ fn whole(path: &str) -> Option<Response> {
         "/" | "/herdr" => bytes("text/html; charset=utf-8", INDEX.as_str()),
         "/herdr.js" => bytes("text/javascript; charset=utf-8", herdr::SERVED.as_str()),
         "/herdr.css" => bytes("text/css; charset=utf-8", herdr::SERVED_STYLE.as_str()),
+        "/more.js" => bytes("text/javascript; charset=utf-8", more::SERVED.as_str()),
+        "/tasks.js" => bytes("text/javascript; charset=utf-8", extra::SERVED.as_str()),
         "/page.js" => bytes("text/javascript; charset=utf-8", SERVED.as_str()),
         "/page.css" => bytes("text/css; charset=utf-8", SERVED_STYLE.as_str()),
         "/sans.woff" => cached(bytes("font/woff", FONT)),
@@ -337,13 +350,17 @@ mod tests {
     #[test]
     fn every_page_file_is_served() {
         let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("page");
-        // The other layout has a list of its own.
-        let is_page = |path: &PathBuf| !path.starts_with(folder.join("herdr"));
+        // These have lists of their own.
+        let is_apart = |path: &PathBuf, name| path.starts_with(folder.join(name));
+        let is_page = |path: &PathBuf| !is_apart(path, "herdr") && !is_apart(path, "more");
         for path in files(&folder).into_iter().filter(is_page) {
             let kind = path.extension().and_then(|kind| kind.to_str());
             let text = std::fs::read_to_string(&path).unwrap_or_default();
             match kind {
-                Some("js") => assert!(SCRIPT.contains(&text), "{}", path.display()),
+                Some("js") => {
+                    let is_served = SCRIPT.contains(&text) || extra::SCRIPT.contains(&text);
+                    assert!(is_served, "{}", path.display());
+                }
                 Some("css") => assert!(STYLE.contains(&text), "{}", path.display()),
                 _ => {}
             }

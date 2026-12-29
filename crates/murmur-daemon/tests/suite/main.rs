@@ -11,6 +11,7 @@ mod changes_move;
 mod clipboard;
 mod commands;
 mod contract;
+mod cut_off;
 mod daemons;
 mod dialogs;
 mod files;
@@ -21,6 +22,7 @@ mod fleet;
 mod humans;
 mod inbox;
 mod main_role;
+mod news;
 // Its stand-in for Tailscale is a shell script.
 #[cfg(unix)]
 mod nets;
@@ -51,5 +53,7 @@ mod teams;
 mod templates;
 #[cfg(unix)]
 mod unread;
+mod versions;
+mod versions_mend;
 mod work;
 mod work_access;

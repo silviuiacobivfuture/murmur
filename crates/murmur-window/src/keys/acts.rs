@@ -27,7 +27,12 @@ pub fn select_all(ctx: &Context, id: Id, length: usize) {
 
 /// Escape has nothing to leave but the window.
 pub fn is_free(app: &App) -> bool {
-    !app.is_alone()
+    !has_way_back(app)
+}
+
+/// One conversation, agent, team or room fills the view.
+pub fn has_way_back(app: &App) -> bool {
+    app.is_alone() || app.managing.is_open()
 }
 
 pub fn search(app: &mut App, _: &Context) -> bool {
@@ -43,6 +48,8 @@ pub fn turn_view(app: &mut App, by: isize) -> bool {
     // The work of an agent belongs to the agents.
     let now = match app.view {
         View::Work => View::Agents,
+        View::Task => View::Tasks,
+        View::Plane => View::Settings,
         view => view,
     };
     let count = View::ALL.len();

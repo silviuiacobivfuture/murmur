@@ -16,6 +16,40 @@ keep the old plugin.
 `--everywhere` updates all machines of the room. A machine that is away updates when
 it is back. Machines with 0.1.0 need `murmur update` typed on them once.
 
+murmur looks once a day for a new version and asks you once, for all of your machines.
+Nothing is installed before you say so, and nothing about you is sent. An agent cannot
+answer.
+
+```
+murmur update --later
+murmur update --skip
+murmur config set update-check off
+```
+
+`--later` asks again in a day, and `--skip` leaves this version out until the next one. Turning the check off counts for this machine only.
+
+## Different versions
+
+Machines work together only if they have the same version of murmur. As soon as two
+differ, murmur asks you once for all of them, and shows every machine with its version:
+
+```
+murmur machines
+murmur update --everywhere
+```
+
+Until all have the same:
+
+- **Waits:** messages with their files, answers, questions and tasks. They say so ("waits
+  until laptop has 0.4.0"), arrive in order after the update, and none is lost.
+- **Is refused at once:** pasting what another version copied, starting or restarting an
+  agent there, and moving a role.
+- **Works:** updating, denying, removing a machine or a phone, and changing the password
+  or the PIN.
+
+A machine that is away updates when it is back. One that never comes back can be removed
+with `murmur machines remove`. A machine of another Human can only be updated by them.
+
 ## Storage
 
 murmur cleans up by itself, oldest first. It keeps 1,000 messages for each agent and

@@ -43,3 +43,12 @@
 {"what":"device","typed":"phone","taken":["phone"],"code":"phone.name_taken","name":"phone-2","says":"Another device is already called phone"}
 {"what":"template","typed":"build","taken":["build"],"code":"template.name_taken","name":"build-2","says":"Another template is already called build"}
 {"what":"machine","typed":"desk","now":"desk","taken":["desk"],"code":"name.same","name":"desk-2","says":"This is its name already"}
+{"what":"agent","typed":"murmur","code":"name.reserved","name":"api","says":"Only murmur itself can be called murmur"}
+{"what":"machine","typed":"murmur","code":"name.reserved","name":"desk","says":"Only murmur itself can be called murmur"}
+{"what":"team","typed":"@mur-mur","code":"name.reserved","name":"shop","says":"Only murmur itself can be called murmur"}
+{"what":"Human","typed":"rnurmur","code":"name.reserved","name":"ann","says":"Only murmur itself can be called murmur"}
+{"what":"agent","typed":"murmur","leads":true,"code":"name.reserved","name":"api","says":"Only murmur itself can be called murmur"}
+{"what":"agent","typed":"Murmur","code":"name.character","name":"api","says":"\"M\" cannot be in a name, only a to z, digits and hyphens"}
+{"what":"agent","typed":"murmur","now":"murmur","code":"name.same","name":"api","says":"This is its name already"}
+{"what":"agent","typed":"murmur-2","name":"murmur-2"}
+{"what":"room","typed":"murmur","name":"murmur"}

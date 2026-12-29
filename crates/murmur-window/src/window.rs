@@ -1,13 +1,15 @@
 //! Opens the native window, once.
 
 use std::{
+    ffi::OsStr,
     fs::{File, OpenOptions, TryLockError},
     path::{Path, PathBuf},
-    time::Duration,
+    time::{Duration, Instant},
 };
 
 use eframe::egui::{
-    self, Context, FullOutput, RawInput, Rect, Ui, ViewportCommand, Visuals, pos2, vec2,
+    self, Context, FullOutput, OutputCommand, RawInput, Rect, Ui, ViewportCommand, Visuals, pos2,
+    vec2,
 };
 
 use crate::{
@@ -25,8 +27,8 @@ use crate::{
 pub const CLASS: &str = "murmur";
 
 /// How often to look for a window that another launch is still opening, or
-/// that is closing.
-const PATIENCE: u32 = 30;
+/// that is closing. The first window can take long on a slow or busy computer.
+const PATIENCE: Duration = Duration::from_secs(15);
 const PAUSE: Duration = Duration::from_millis(100);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -70,7 +72,7 @@ pub fn run(options: Options, wish: Wish) -> Result<Outcome, WindowError> {
     }
     // Held until the window closes. The system releases it after a crash too.
     let path = lock_file(&options);
-    let mut waited = 0;
+    let since = Instant::now();
     let _lock = loop {
         if let Some(lock) = lock(&path)? {
             break lock;
@@ -84,8 +86,7 @@ pub fn run(options: Options, wish: Wish) -> Result<Outcome, WindowError> {
             Some(Reply::Hidden) => return Ok(Outcome::Hidden),
             Some(Reply::OpenAnother) | None => {}
         }
-        waited += 1;
-        if waited > PATIENCE {
+        if since.elapsed() > PATIENCE {
             return Err(WindowError::AlreadyOpen);
         }
         std::thread::sleep(PAUSE);
@@ -225,6 +226,11 @@ impl eframe::App for Shown {
 
     fn output_hook(&mut self, ctx: &Context, output: &mut FullOutput) {
         self.app.chrome.trim(output, ctx.viewport_rect());
+        for command in &output.platform_output.commands {
+            if let OutputCommand::OpenUrl(link) = command {
+                open_link(link.url.clone());
+            }
+        }
     }
 
     fn clear_color(&self, visuals: &Visuals) -> [f32; 4] {
@@ -233,6 +239,12 @@ impl eframe::App for Shown {
             false => visuals.panel_fill.to_normalized_gamma_f32(),
         }
     }
+}
+
+/// Opens a page in the browser, which may take a while to start. If there is
+/// none, the address on the button still says where to go.
+fn open_link(url: String) {
+    std::thread::spawn(move || murmur_client::browser::open(OsStr::new(&url)));
 }
 
 /// Puts the window at the right edge. Returns false until that is possible.

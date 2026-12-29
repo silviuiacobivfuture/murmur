@@ -97,7 +97,7 @@ impl Engine {
     }
 
     /// Records the reason for the message that is recorded next.
-    fn explain_next(&mut self, reason: Reason, now: u64) -> Result<(), EngineError> {
+    pub(crate) fn explain_next(&mut self, reason: Reason, now: u64) -> Result<(), EngineError> {
         let author = self.id();
         let message = EntryId {
             author,

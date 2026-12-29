@@ -3,7 +3,7 @@
 use std::net::SocketAddr;
 
 use murmur_client::ClientError;
-use murmur_core::{Label, NameCheck, Named, check_name, free_name};
+use murmur_core::{Label, NameCheck, Named, check_name};
 use murmur_proto::{Failure, FoundRoom, Reply, Request, Secret};
 
 use super::{NO_ROOM, Outcome, finish, welcome};
@@ -209,10 +209,11 @@ async fn suggestion(env: &Env, taken: &[Label]) -> Option<(Label, &'static str)>
         .filter(|name| name.as_str() != "localhost")
         .map(|name| (name, "this computer's name on your tailnet"))
         .or_else(|| Some((machine_name(&env.hostname)?, "this computer's hostname")))?;
-    if !taken.contains(&name) {
+    let rule = NameCheck::new(Named::Machine).taken(taken);
+    if rule.check(name.as_str()).is_ok() {
         return Some((name, source));
     }
-    let free = free_name(name.as_str(), |name| taken.contains(name))?;
+    let free = rule.propose(name.as_str())?;
     Some((free, "a name that is still free in this room"))
 }
 

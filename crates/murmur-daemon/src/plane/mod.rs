@@ -46,14 +46,12 @@ use murmur_engine::EngineError;
 use murmur_proto::{Failure, PlaneInfo, PlanePerson, Refused, SharedSecret};
 use tokio::sync::{Notify, oneshot};
 
-#[expect(unused_imports, reason = "for the flow of tasks")]
-pub(crate) use self::news::Happened;
-pub(crate) use self::news::News;
+pub(crate) use self::news::{Happened, News};
 pub use self::problem::PlaneProblem;
 use self::{elect::Elected, keep::What, share::Shared};
 pub(crate) use self::{
     setup::{check, connect, disconnect, projects, typed},
-    share::{ForPeer, Told, for_peer, take_list, take_secret, tell},
+    share::{ForPeer, Told, for_peer, may_share, take_list, take_secret, tell},
 };
 use crate::{
     DaemonError,
@@ -162,7 +160,6 @@ pub(crate) fn info(hub: &Hub) -> Option<PlaneInfo> {
 }
 
 /// Looks at Plane at once, whichever machine asks it.
-#[expect(dead_code, reason = "for the flow of tasks")]
 pub(crate) async fn refresh(hub: &Hub) -> Result<(), DaemonError> {
     let elected = lock(&hub.plane.live).elected;
     if info(hub).is_none() {
@@ -181,9 +178,15 @@ pub(crate) async fn refresh(hub: &Hub) -> Result<(), DaemonError> {
 
 /// What somebody did in Plane since this was last asked, on every machine. Changes
 /// of one task are told together.
-#[expect(dead_code, reason = "for the flow of tasks")]
 pub(crate) fn take_news(hub: &Hub) -> Vec<News> {
     std::mem::take(&mut lock(&hub.plane.live).news)
+}
+
+/// Gives back what could not be kept.
+pub(crate) fn return_news(hub: &Hub, mut news: Vec<News>) {
+    let mut live = lock(&hub.plane.live);
+    news.append(&mut live.news);
+    live.news = news;
 }
 
 impl State {
@@ -213,4 +216,4 @@ fn person(user: &murmur_plane::User) -> PlanePerson {
 }
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;

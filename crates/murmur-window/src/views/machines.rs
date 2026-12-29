@@ -40,7 +40,7 @@ fn remove_button(app: &mut App, ui: &mut Ui, machine: &MachineInfo) {
         return;
     }
     let remove = Button::new("Remove").icon(icons::TRASH);
-    let own = "Remove this machine from another one, or leave the room in a terminal";
+    let own = "Remove this machine from another one, or leave the room under Rooms";
     let refused = if machine.is_this {
         Some(own)
     } else {
@@ -115,10 +115,10 @@ pub fn card(app: &mut App, ui: &mut Ui, machine: &MachineInfo) {
         kit::right(ui, |ui| {
             let (current, word) = match machine_policy(machine) {
                 MachinePolicy::Set(policy) => (Some(Some(policy)), look::policy(policy).word),
-                MachinePolicy::Inherited => (Some(None), "Default (Ask)"),
-                MachinePolicy::Unknown => (None, "Choose"),
+                MachinePolicy::Inherited => (Some(None), "Default (Ask)".into()),
+                MachinePolicy::Unknown => (None, "Choose".into()),
             };
-            policy_menu(app, ui, machine, None, current, word, POLICY);
+            policy_menu(app, ui, machine, None, current, &word, POLICY);
             policy_waiting(app, ui, machine, None);
             ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
                 kit::text(ui, "Receive policy", theme::medium(theme::BODY), None);
@@ -197,6 +197,7 @@ fn agent_buttons(
         app.overlay = Some(Overlay::Confirm(dismiss(machine, &agent.name)));
     }
     super::fleet::restart(app, ui, machine, &address);
+    super::overview::pencil(app, ui, machine, agent);
     let can_lead = !leaving && !app.model.is_lead(&address) && app.model.guest().is_none();
     let space = match (narrow, can_lead) {
         (false, _) => POLICY,
@@ -207,7 +208,7 @@ fn agent_buttons(
     let own = agent.policy.source == PolicySource::Agent;
     let current = Some(own.then_some(agent.policy.policy));
     let word = if own {
-        policy.to_owned()
+        policy.into_owned()
     } else {
         format!("Inherited ({policy})")
     };
@@ -252,7 +253,9 @@ fn policy_waiting(app: &App, ui: &mut Ui, machine: &MachineInfo, agent: Option<&
     let Some(waiting) = app.model.outbox.policy(machine.id, agent) else {
         return;
     };
-    let word = waiting.map_or(inherited(agent).0, |policy| look::policy(policy).word);
+    let word = waiting.map_or(inherited(agent).0.into(), |policy| {
+        look::policy(policy).word
+    });
     kit::badge(ui, icons::CLOCK, &format!("{word} waiting"), Tone::Warn).on_hover_text(format!(
         "It takes effect when {} is reachable again",
         machine.name
@@ -279,7 +282,7 @@ fn policy_menu(
             None => (inherit.0.to_owned(), inherit.1.to_owned()),
             Some(policy) => {
                 let about = look::explain_policy(*policy);
-                (look::policy(*policy).word.to_owned(), about.to_owned())
+                (look::policy(*policy).word.into_owned(), about.to_owned())
             }
         })
         .collect();

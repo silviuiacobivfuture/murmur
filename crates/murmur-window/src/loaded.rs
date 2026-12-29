@@ -1,5 +1,5 @@
 //! What views show but the status does not hold: small pictures, the use of
-//! storage and the trusted nets. A view only says what it would like to show. It is asked for after
+//! storage, the trusted nets, templates and the projects of Plane. A view only says what it would like to show. It is asked for after
 //! the frame, a few at a time.
 
 use std::{
@@ -13,7 +13,10 @@ use eframe::egui::{
     self, ColorImage, CornerRadius, Image, Response, TextureHandle, TextureOptions, Ui, Vec2, load,
 };
 use image::imageops;
-use murmur_proto::{Attachment, Failure, Nets, Reply, Request, Storage};
+use murmur_proto::{
+    Attachment, Failure, Nets, PlaneAsk, PlaneProject, Reply, Request, Storage, TeamAsk,
+    TemplateInfo,
+};
 
 use crate::{link::Link, text};
 
@@ -42,10 +45,13 @@ enum Known {
     Failed(Instant),
 }
 
+#[derive(PartialEq, Eq)]
 enum Asked {
     Picture(Hash),
     Storage,
     Nets,
+    Templates,
+    Projects,
 }
 
 #[derive(Default)]
@@ -55,6 +61,8 @@ pub struct Loaded {
     wanted: RefCell<Vec<Hash>>,
     storage: Slot<Storage>,
     nets: Slot<Nets>,
+    templates: Slot<Vec<TemplateInfo>>,
+    projects: Slot<Vec<PlaneProject>>,
 }
 
 /// Something that is asked for again now and then while it is shown.
@@ -155,6 +163,24 @@ impl Loaded {
         self.nets.get()
     }
 
+    pub fn want_templates(&self) {
+        self.templates.is_wanted.set(true);
+    }
+
+    /// Those of the room. An older daemon has none, and a team can be made
+    /// without.
+    pub fn templates(&self) -> &[TemplateInfo] {
+        match self.templates.get() {
+            Some(Ok(templates)) => templates,
+            _ => &[],
+        }
+    }
+
+    /// What the key for Plane opens.
+    pub fn projects(&self) -> Option<&Result<Vec<PlaneProject>, Failure>> {
+        self.projects.get()
+    }
+
     /// Called after each frame. What does not fit now is wanted again by the
     /// next one, which every answer causes.
     pub fn ask(&mut self, link: &mut Link) {
@@ -167,19 +193,31 @@ impl Loaded {
                 self.asked.insert(id, Asked::Picture(hash));
             }
         }
-        let is_storage = |asked: &Asked| matches!(asked, Asked::Storage);
-        if self.storage.is_wanted.take()
-            && !self.asked.values().any(is_storage)
-            && let Some(id) = link.ask(Request::Storage)
-        {
-            self.asked.insert(id, Asked::Storage);
-        }
-        let is_nets = |asked: &Asked| matches!(asked, Asked::Nets);
-        if self.nets.is_wanted.take()
-            && !self.asked.values().any(is_nets)
-            && let Some(id) = link.ask(Request::Nets)
-        {
-            self.asked.insert(id, Asked::Nets);
+        let wanted = [
+            (
+                self.storage.is_wanted.take(),
+                Asked::Storage,
+                Request::Storage,
+            ),
+            (self.nets.is_wanted.take(), Asked::Nets, Request::Nets),
+            (
+                self.templates.is_wanted.take(),
+                Asked::Templates,
+                Request::Team(TeamAsk::Templates),
+            ),
+            (
+                self.projects.is_wanted.take(),
+                Asked::Projects,
+                Request::Plane(PlaneAsk::Projects),
+            ),
+        ];
+        for (is_wanted, what, request) in wanted {
+            if is_wanted
+                && !self.asked.values().any(|asked| *asked == what)
+                && let Some(id) = link.ask(request)
+            {
+                self.asked.insert(id, what);
+            }
         }
     }
 
@@ -208,6 +246,14 @@ impl Loaded {
             })),
             Some(Asked::Nets) => self.nets.set(result.map(|reply| match reply {
                 Reply::Nets(nets) => Some(nets),
+                _ => None,
+            })),
+            Some(Asked::Templates) => self.templates.set(result.map(|reply| match reply {
+                Reply::Templates { templates } => Some(templates),
+                _ => None,
+            })),
+            Some(Asked::Projects) => self.projects.set(result.map(|reply| match reply {
+                Reply::PlaneProjects { projects } => Some(projects),
                 _ => None,
             })),
         }

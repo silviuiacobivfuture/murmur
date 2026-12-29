@@ -66,10 +66,10 @@ pub(super) fn publish(
             tasks,
             seen: if seen.is_empty() { vec![nothing] } else { seen },
         };
+        news::add(&mut live.news, wishes);
         let Some(text) = news::fit(&mut list) else {
             return Ok(false);
         };
-        news::add(&mut live.news, wishes);
         share::adopt(engine, &mut live, list, text, &own)
     })?;
     if is_new {

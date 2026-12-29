@@ -20,6 +20,7 @@ fn context(machine: &Machine) -> Context {
         folder: machine.folder.path().into(),
         launcher: None,
         start_key: None,
+        has_terminal: true,
     }
 }
 
@@ -90,9 +91,10 @@ async fn in_a_room_with_a_pin_it_says_what_to_do_and_moves_after_the_yes() {
     let pin = Secret(PIN.into());
     home.request(&Request::Unlock { pin }).await.unwrap();
     home.request(&yes).await.unwrap();
+    // It enters the new room before it leaves the other.
     let moved = |status: &Status| {
         let mut rooms = status.rooms.iter();
-        rooms.any(|room| room.name.as_str() == "work" && room.agents.len() == 1)
+        rooms.all(|room| room.agents.len() == usize::from(room.name.as_str() == "work"))
     };
     machine.until("it moved", moved).await;
     assert_eq!(place(&machine).await, at("work"));

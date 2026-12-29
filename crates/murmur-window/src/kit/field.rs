@@ -82,3 +82,24 @@ impl<'a> Field<'a> {
             .inner
     }
 }
+
+/// A field of several lines. Its name is for screen readers.
+pub fn lines_field(ui: &mut Ui, id: Id, name: &str, typed: &mut String, rows: usize) -> Response {
+    let focused = ui.memory(|memory| memory.has_focus(id));
+    let field = super::entry(ui, focused)
+        .inner_margin(Margin::symmetric(10, 8))
+        .show(ui, |ui| {
+            ui.add(
+                TextEdit::multiline(typed)
+                    .id(id)
+                    .frame(Frame::NONE)
+                    .margin(Margin::ZERO)
+                    .font(theme::regular(theme::written(ui)))
+                    .desired_width(f32::INFINITY)
+                    .desired_rows(rows),
+            )
+        })
+        .inner;
+    field.widget_info(|| WidgetInfo::labeled(Role::MultilineTextInput, true, name));
+    field
+}

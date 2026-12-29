@@ -14,6 +14,9 @@ pub const SILENT_MILLIS: u64 = 60 * 1000;
 pub enum Look {
     Working,
     Idle,
+    /// It ended its turn without a word, although it was reminded. `since` is when,
+    /// and it lasts until the agent acts on a task.
+    Silent,
     /// Its Claude ended, or its machine cannot be reached.
     Away,
     /// It waits for an answer of the Human.
@@ -43,8 +46,14 @@ pub struct Seen {
     pub finisher: Finisher,
     /// This machine was on the network long enough to judge others.
     pub is_sure: bool,
+    /// The message with it was refused.
+    pub refused: bool,
     /// When an agent counts as away, in milliseconds.
     pub missing: u64,
+    /// See `BACK_MILLIS`.
+    pub back: u64,
+    /// See `SILENT_MILLIS`.
+    pub silent: u64,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -78,6 +87,10 @@ fn is_away(agent: &AgentSeen, seen: &Seen, now: u64, limit: u64) -> bool {
 pub fn due(task: &Task, now: u64, seen: &Seen) -> Vec<Due> {
     match task.info.state {
         TaskState::ToDo => match (&task.info.worker, &seen.worker) {
+            (Some(name), Some(worker)) if worker.fits && seen.refused => {
+                let why = format!("the message with it to {} was refused", name.agent);
+                vec![Due::Free(why)]
+            }
             (Some(name), Some(worker)) if !worker.fits => vec![Due::Free(left(name))],
             (Some(name), None) => vec![Due::Free(left(name))],
             (Some(_), Some(worker)) if is_away(worker, seen, now, seen.missing) => {
@@ -109,12 +122,8 @@ fn in_work(task: &Task, now: u64, seen: &Seen) -> Vec<Due> {
         .iter()
         .any(|mark| matches!(mark, Mark::Waits { .. }));
     let mark = match &worker.look {
-        Look::Away if is_away(worker, seen, now, BACK_MILLIS) => {
-            let minutes = BACK_MILLIS / 60_000;
-            return vec![Due::Back(format!(
-                "{} was away for {minutes} minutes",
-                name.agent
-            ))];
+        Look::Away if is_away(worker, seen, now, seen.back) => {
+            return vec![Due::Back(format!("{} was away for too long", name.agent))];
         }
         Look::Away if is_away(worker, seen, now, seen.missing) => Mark::AgentAway,
         Look::Asks => Mark::AsksYou,
@@ -123,14 +132,31 @@ fn in_work(task: &Task, now: u64, seen: &Seen) -> Vec<Due> {
         Look::Idle if !has_said => {
             // It cannot say anything about a task that it only got since.
             let since = worker.since.max(task.info.since);
-            match since.saturating_add(SILENT_MILLIS) <= now {
+            match since.saturating_add(seen.silent) <= now {
                 true => Mark::Silent,
                 false => return Vec::new(),
             }
         }
-        Look::Idle | Look::Away | Look::Working => return Vec::new(),
+        // Another task may have come since.
+        Look::Silent if !has_said && worker.since >= task.info.since => Mark::Silent,
+        Look::Idle | Look::Silent | Look::Away | Look::Working => return Vec::new(),
     };
     vec![Due::Mark(mark)]
+}
+
+/// Why a reviewer does not go on. Only what it surely knows counts: a message
+/// with the task may still wait for the Human.
+fn stopped(task: &Task, reviewer: &AgentSeen) -> Option<Mark> {
+    if reviewer.since < task.info.since {
+        return None;
+    }
+    match &reviewer.look {
+        Look::Asks => Some(Mark::AsksYou),
+        Look::Failed(kind) => Some(Mark::Error { kind: kind.clone() }),
+        Look::Interrupted => Some(Mark::Interrupted),
+        Look::Silent => Some(Mark::Silent),
+        Look::Idle | Look::Away | Look::Working => None,
+    }
 }
 
 fn in_review(task: &Task, now: u64, seen: &Seen) -> Vec<Due> {
@@ -141,8 +167,9 @@ fn in_review(task: &Task, now: u64, seen: &Seen) -> Vec<Due> {
     let present = task.info.reviewer.as_ref().zip(seen.reviewer.as_ref());
     let present = present.filter(|(name, one)| one.fits && may_review(task, name));
     let is_missing = present.is_some_and(|(_, one)| is_away(one, seen, now, seen.missing));
-    if present.is_some() && !is_missing {
-        return Vec::new();
+    if let Some((_, reviewer)) = present.filter(|_| !is_missing) {
+        let mark = stopped(task, reviewer).map(Due::Mark);
+        return mark.into_iter().collect();
     }
     let mut others = seen.reviewers.iter();
     let other =

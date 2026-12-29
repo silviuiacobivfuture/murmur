@@ -4,8 +4,8 @@
 #![allow(clippy::unwrap_used, clippy::panic)]
 
 use murmur_proto::{
-    Change, Event, Needs, Packed, Passage, PeerAsk, PeerMessage, Request, TaskAct, TaskPart,
-    TaskState,
+    Change, DialogReply, Event, Needs, Packed, Passage, PeerAsk, PeerMessage, Request, TaskAct,
+    TaskPart, TaskState,
 };
 use serde_json::Value;
 
@@ -126,6 +126,39 @@ fn every_event_and_message_has_its_passage() {
     assert_eq!(pin.passage(), Passage::Passes);
     assert_eq!(facts.passage(), Passage::Passes);
     assert_eq!(PeerAsk::Work(String::new()).passage(), Passage::Refused);
+}
+
+/// Saying no keeps the Human safe, whatever version runs where.
+#[test]
+fn every_no_passes_between_versions() {
+    let id = murmur_proto::EntryId {
+        author: murmur_core::MachineId([1; 32]),
+        sequence: 3,
+    };
+    let answers = |allow| {
+        [
+            Event::Decision { message: id, allow },
+            Event::DialogAnswer {
+                dialog: id,
+                reply: DialogReply::Allow(allow),
+            },
+            Event::RoleAnswered {
+                request: id,
+                allow,
+                page: false,
+            },
+        ]
+    };
+    assert!(
+        answers(false)
+            .iter()
+            .all(|no| no.passage() == Passage::Passes)
+    );
+    assert!(
+        answers(true)
+            .iter()
+            .all(|yes| yes.passage() != Passage::Passes)
+    );
 }
 
 #[test]

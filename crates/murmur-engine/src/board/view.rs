@@ -1,9 +1,8 @@
 //! Tasks as everybody sees them.
 
-use murmur_core::Address;
 use murmur_proto::{
     AgentRef, Delivery, EntryId, MAX_TASKS, Mark, SharedTasks, Task, TaskAct, TaskEntry, TaskId,
-    TaskInfo, TaskState, TaskStep,
+    TaskInfo, TaskState, TaskStep, TeamInfo,
 };
 
 use super::{Acts, Board, id_at, state::Fate, state::Fold};
@@ -132,7 +131,9 @@ impl Engine {
     /// All tasks that are known, by state, then the longest waiting first.
     pub fn tasks(&self) -> Vec<Task> {
         let views = self.board.views();
-        let mut tasks: Vec<_> = views.iter().filter_map(|view| self.task(view)).collect();
+        let teams = self.task_teams();
+        let tasks = views.iter().filter_map(|view| self.task(view, &teams));
+        let mut tasks: Vec<_> = tasks.collect();
         tasks.sort_by(|a, b| {
             let order = |task: &Task| (task.info.state, task.info.since);
             order(a)
@@ -140,6 +141,11 @@ impl Engine {
                 .then_with(|| a.info.key.cmp(&b.info.key))
         });
         tasks
+    }
+
+    /// The same task as it is called now. A new one gets an ID of Plane later.
+    pub fn present_id(&self, task: &TaskId) -> TaskId {
+        self.board.canonical(task)
     }
 
     /// What people type, such as SHOP-12, or what it was called before Plane had
@@ -184,20 +190,13 @@ impl Engine {
             .collect()
     }
 
-    pub(super) fn full_name(&self, agent: &AgentRef) -> Option<Address> {
-        Some(Address {
-            agent: agent.agent.clone(),
-            machine: self.members.name(agent.machine)?,
-        })
-    }
-
     /// `None` while nothing says for which team it is, until Plane's list arrives.
-    pub(super) fn task(&self, view: &View<'_>) -> Option<Task> {
+    pub(super) fn task(&self, view: &View<'_>, teams: &[TeamInfo]) -> Option<Task> {
         let fold = &view.fold;
-        let address = |agent: &Option<AgentRef>| agent.as_ref().and_then(|a| self.full_name(a));
+        let address = |agent: &Option<AgentRef>| agent.as_ref().and_then(|a| self.address_of(a));
         let steps = fold.steps.iter().map(|step| TaskStep {
             at: step.at,
-            by: step.by.as_ref().and_then(|agent| self.full_name(agent)),
+            by: step.by.as_ref().and_then(|agent| self.address_of(agent)),
             part: step.part,
             state: step.state,
             note: step.note.clone(),
@@ -206,7 +205,7 @@ impl Engine {
         if view.state.is_open() {
             let waits = fold.waits.clone();
             marks.extend(waits.map(|what| Mark::Waits { what }));
-            if self.is_foreign_task(view) {
+            if self.is_foreign_task(view, teams) {
                 marks.push(Mark::Foreign);
             }
             if self.needs_yes(fold) {
@@ -239,36 +238,26 @@ impl Engine {
 
     /// Whether somebody else than the Human wrote it in Plane, and nobody allowed
     /// it yet. What Plane says about authors is no proof, so in doubt it is.
-    pub(super) fn is_foreign_task(&self, view: &View<'_>) -> bool {
+    pub(super) fn is_foreign_task(&self, view: &View<'_>, teams: &[TeamInfo]) -> bool {
         let Some(task) = view.plane.filter(|_| !view.is_ours) else {
             return false;
         };
         if view.fold.allowed || !matches!(view.state, TaskState::Later | TaskState::ToDo) {
             return false;
         }
-        let teams = self.task_teams();
         let team = teams.iter().find(|team| team.name == task.info.team);
         let settings = team.and_then(|team| team.settings.as_ref());
         if settings.is_some_and(|settings| settings.lead_begins) {
             return false;
         }
-        let known = self.board.plane.as_ref().map(|list| &list.plane);
-        let is_known = known.is_some_and(|plane| {
-            plane.account.name == task.written_by
-                || plane
-                    .you
-                    .as_ref()
-                    .is_some_and(|you| you.name == task.written_by)
-        });
-        !is_known || task.info.marks.contains(&Mark::Foreign)
+        task.info.marks.contains(&Mark::Foreign)
     }
 
-    /// Whether the message with a task waits for the Human.
+    /// Whether a message about the task waits for the Human.
     fn needs_yes(&self, fold: &Fold) -> bool {
-        fold.given.is_some_and(|given| {
-            self.messages.open().any(|(_, message, state)| {
-                message.reply_to == Some(given) && state == Delivery::AwaitingApproval
-            })
+        self.messages.open().any(|(_, message, state)| {
+            state == Delivery::AwaitingApproval
+                && message.reply_to.is_some_and(|act| fold.last_told(act))
         })
     }
 }

@@ -220,6 +220,7 @@ async fn measure() {
                 activity: Some(format!("step {round}")),
                 title: None,
                 answer: None,
+                end: None,
             };
             fleet[1].ask(turn).await.unwrap();
         }

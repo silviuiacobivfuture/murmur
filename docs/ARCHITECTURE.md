@@ -12,6 +12,8 @@ agents and the people running them, over any Tailscale or Headscale tailnet.
   everything in it. There is no account: whoever can use one of the machines as its
   owner is the Human, and a PIN protects the important actions. Agents see
   `sender="human"`. Machines before 0.1.4 say `user` for the same.
+  What murmur says itself has `sender="murmur"`, from `Item::by_murmur` and never
+  from a name. It is not in the log, so no machine can send it to another.
 - **Machine**: an enrolled device. Identified by its Ed25519 public key, never
   by hostname or IP address.
 - **Agent**: one opted-in Claude instance on one machine. Keyed by the Claude
@@ -520,10 +522,14 @@ into an error, an event or a log.
 - An agent is offline when its Claude instance ends or its machine cannot be
   reached. Its messages wait for it, and every screen says so.
 - A Claude that is killed says nothing. Hooks therefore note its process next to the
-  daemon's socket (on Windows in `%LOCALAPPDATA%\murmur\instances`), and the daemon looks every few seconds whether it still runs.
+  daemon's socket (on Windows in `%LOCALAPPDATA%\murmur\instances`), and the daemon looks
+  every few seconds whether it still runs.
   An agent goes offline if two looks in a row do not find it, and is idle again if its
   process is there without a waiting hook, for example after the daemon restarted.
   What cannot be told, as in a container, changes nothing.
+- The hook that waits for messages also begins when Claude starts, but only with a
+  terminal. Without one, Claude Code takes no prompt until every hook of its start has
+  ended, `asyncRewake` or not. This was tried with a real Claude.
 - Wake from sleep triggers an immediate reconnect. Otherwise a missing machine is
   tried again after 1 to 60 seconds.
 - Peer addresses are stored and shared between members, so machines still find
@@ -883,11 +889,38 @@ between machines, and `Rule::passage` says the same of requests.
   of another version as `Event::Later`, which holds the entry and the version from which
   on it counts. An older program keeps it like any event that it does not know. It has
   the same ID and place once it counts, and is seen by whoever may see what is in it.
-- Work that comes from an older machine is kept, and counts once the versions agree.
+- Work that comes from an older machine is kept, and counts once the versions agree. It
+  counts in the order of the log, so nothing overtakes what was written before it.
+- A no always passes: denying a message, a dialog or a role. A yes waits.
+- A version is what a machine says in its facts at the start of a connection, or less
+  than protocol 2. The engine keeps it (setting `releases`), so the rule holds for a
+  machine that is away and after a restart. Who was never heard counts as the same, but
+  what is written for it is a `Later` until that is sure.
+- A message does not expire while it waits for a version. Its time begins once both
+  agree. An older program can have dropped what it did not know: 60 seconds after both
+  agree, `send_lost_again` closes a message that was never confirmed and writes it again,
+  so only one of the two can ever arrive.
+- After `--rollback` the version is lower than before, and the rule is the same: both
+  directions wait. The table marks that machine (`went_back`). The target stays the
+  newest, and nobody goes back by themselves.
+- If the target was never released, a machine that has the newest release cannot follow.
+  It says `versions.not_released` instead of looking as if all was well.
+- Machines behind the target come last in the order of who stands in as the main machine.
 - One waiting entry (`Waiting::Versions`) is for all machines, not one for each. "Not
   now" is an `UpdateAnswered` about its target.
 - Clients say which kinds they know (`READS`, 2 in this version). `Waiting::is_known_to`
   keeps new kinds from older windows, which could not read the list otherwise.
+
+### Looking for new versions
+
+`news.rs` of the daemon asks for the newest release once a day, with the same signed list
+as `murmur update`. The request is the plain download of that file. It is on by default;
+`UpdateAsk::Look` turns it off for one machine, kept with the last answer in `news.json`
+in the data folder. Facts say what a machine found, so one that reaches the releases is
+enough. `UpdateAnswered` is in the log of every room, per version, so one answer counts on
+all machines and a later version asks anew. There is no question while versions differ,
+while an update runs, or for a machine that went back from that version. What is new
+comes from `NOTES.txt` of the release, only if `SHA256SUMS` lists it.
 
 ### Tasks
 
@@ -938,6 +971,52 @@ entries of one task in the order of their time, so every machine comes to the sa
 - Entries about a task are deleted together, a month after it was closed and is in Plane.
 - `due` is a pure function: what time, absence and lost roles mean for a task.
 
+The daemon does the rest, in `murmur-daemon/src/tasks`. Nothing there has to be right for the
+state of a task to be the same everywhere.
+
+- One machine acts for all: that of the lead, or without it the one with the lowest ID that
+  is there. Two that act at once do no harm, since only the first act fits.
+- What the next agent needs is a message in the log, written in one step with the act. The
+  worker has begun once its Claude has that message.
+- All else is news, as one message that is in no log. Each machine keeps what its agents were
+  told of each task (`tasks_told`) and compares it with the tasks as they are. So nothing is
+  lost or told twice after a restart, or when the lead or the main machine changes.
+- `plane::take_news` is only used for `Happened::Wish`, since a label that murmur took away
+  shows nowhere else. It is kept in `tasks_chosen` and goes to the others in `Facts::chosen`.
+- `TurnEnd` is kept too, and goes in `Facts::turns`. Without it an agent counts as silent a
+  minute after its turn ended. `Silent` stays until the agent acts on a task, or gets
+  another one. All others end with its next turn.
+
+### What agents know, and the end of a turn
+
+`SessionStart` tells an agent its address, room, teams, roles and open tasks. Later the
+hooks for a prompt and for a message that wakes it tell only what changed. For that,
+`<pid>.told` beside the note of its Claude keeps a hash of each part. Compaction starts
+over with everything. All of it has fixed limits, tested with the longest names and texts:
+2,500 bytes for the texts of teams, 1,200 for tasks. Text from Plane is always in a
+`<murmur-task>` frame with marked lines, that of teams in `<murmur-team>` with its author.
+
+Claude Code starts the two `Stop` hooks at the same time and waits only for the first:
+
+| Hook | Does |
+|---|---|
+| `murmur hook stop` | Reports the end of the turn. If the agent has a task in work, or one to review, that nobody explained, it reports that the agent works again and holds it back once with a reminder. |
+| `murmur hook wait` | Waits in the background (`asyncRewake`) and wakes Claude with a message. It cannot hold back a turn. |
+
+- If the reminder comes first, the old waiting hook goes on until the next end of a turn
+  starts a new one. The daemon then answers the old one with nothing, and it ends quietly.
+- If a message comes first, Claude gets both. The waiting hook reports later on purpose, so
+  that the agent is shown as working in either case.
+- Nobody is reminded when `stop_hook_active` is true, when something runs in the background
+  or is scheduled, or when Claude Code does not say whether it does. If the task is still
+  open after a reminder, the turn ends with `TurnEnd::Silent`, and nothing more is said.
+- Tried with a real Claude: both hooks run at once, the waiting one is not among what runs in
+  the background, and `stop_hook_active` is true after a reminder.
+
+The tools for teams and tasks send only requests that need nothing, or `TeamAsk::Change`,
+where the daemon decides by the change itself. A test holds them to that. Not even the names
+of what only the Human or murmur does, such as allowing a task, exist there.
+
 ### Removed conversations, templates and updates
 
 - A removed conversation is left out of lists on all machines of the Human, and comes
@@ -969,10 +1048,12 @@ entries of one task in the order of their time, so every machine comes to the sa
   A machine that uses an invitation says so itself first, in its very first entry. If it
   is then admitted as somebody else's, it is not in the room at all, so an owner cannot
   take over a machine they invited.
-- **Invitations.** A code that works once and ends after a day. It takes the place of the
-  password in the same exchange, so it never crosses the network. An invited Human never
-  learns the room's password, and can add further machines of their own. Such a code
-  makes a machine theirs, so it says so, and is refused until the Human confirms it.
+- **Invitations.** A code that lets one machine in and ends after a day. If the answer is
+  lost, that machine can use it again as long as nobody removed it; no other one can. It
+  takes the place of the password in the same exchange, so it never crosses the network.
+  An invited Human never learns the room's password, and can add further machines of their
+  own. Such a code makes a machine theirs, so it says so, and is refused until the Human
+  confirms it.
 - **Each Human decides about their own.** Approvals, policies, restarts, updates, renaming
   and removal count only if a machine of the same Human signed them. The receiving
   machine checks this; the screens only follow. The owner can also remove any machine from

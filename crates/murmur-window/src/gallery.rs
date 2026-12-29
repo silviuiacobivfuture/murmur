@@ -224,7 +224,7 @@ impl Gallery {
             fix: "Check its connection, then try again.".into(),
         };
         let running = Updating::Running {
-            share: 0.6,
+            share: Some(0.6),
             said: "Loading, 19 of 31 MB",
         };
         let list = [
@@ -271,7 +271,7 @@ impl Gallery {
                 (Some(Answer::Yes), Sheet::Change) => Some("yes"),
                 (Some(Answer::Yes), Sheet::Leave) => Some("left"),
                 (Some(Answer::No), _) => Some("no"),
-                (Some(Answer::Later) | None, _) => None,
+                (Some(Answer::Later | Answer::Offer) | None, _) => None,
             };
             if answer.is_some() || is_left {
                 self.sheet = None;

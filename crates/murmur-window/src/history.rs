@@ -135,6 +135,7 @@ mod tests {
             state,
             reason: None,
             other_human: None,
+            by_murmur: false,
         }
     }
 

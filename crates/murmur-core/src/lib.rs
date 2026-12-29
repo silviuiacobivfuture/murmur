@@ -7,6 +7,7 @@ mod name;
 mod policy;
 mod popups;
 pub mod quote;
+mod secrets;
 mod sync;
 mod text;
 
@@ -15,9 +16,10 @@ pub use clock::{Clock, Timestamp};
 pub use error::{CoreError, Diagnostic, render};
 pub use name::{
     MAX_NAME, NameCheck, NameError, NameProblem, Named, RESERVED, check_name, free_name,
-    is_reserved, slug,
+    is_murmurs, is_reserved, known_name, slug,
 };
 pub use policy::{Line, Policy, PolicySource, Resolved, TeamSays, Verdict, resolve};
 pub use popups::Popups;
+pub use secrets::has_secret;
 pub use sync::{Entry, MachineId, Range, VersionVector};
 pub use text::{answer_text, is_hidden};

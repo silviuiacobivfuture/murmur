@@ -2,14 +2,15 @@
 
 use std::{net::SocketAddr, sync::Arc, time::Duration};
 
-use murmur_core::{Label, MachineId, VersionVector};
+use murmur_core::{Label, MachineId, Named, VersionVector, check_name};
+use murmur_engine::EngineError;
 use murmur_net::{NetError, Peer};
 use murmur_pair::{Context, Joiner, PairError, Verifier};
 use murmur_proto::{FoundRoom, HostMessage, HumanId, Invitation, JoinerMessage, Secret};
 use tokio::{
     sync::watch,
     task::block_in_place,
-    time::{Instant, timeout, timeout_at},
+    time::{Instant, sleep, timeout, timeout_at},
 };
 
 use crate::{
@@ -25,6 +26,10 @@ use crate::{
 
 pub(crate) const PROBE_TIMEOUT: Duration = Duration::from_secs(3);
 const PAIR_TIMEOUT: Duration = Duration::from_secs(20);
+/// The other machine gives up sooner, for example while either is very busy, and
+/// a machine that it let in already gets the same answer again.
+const TRIES: u32 = 2;
+const PAUSE: Duration = Duration::from_secs(1);
 /// Joining fails if nothing arrives for this long.
 const STALLED: Duration = Duration::from_secs(20);
 
@@ -40,6 +45,7 @@ pub(crate) async fn create(
     machine: Label,
     password: Secret,
 ) -> Result<(), DaemonError> {
+    check_name(Named::Machine, machine.as_str()).map_err(EngineError::from)?;
     let _entering = hub.entering.lock().await;
     if hub.is_in_room() {
         return Err(DaemonError::AlreadyInRoom);
@@ -103,6 +109,7 @@ pub(crate) struct Destination {
 }
 
 /// How a joiner shows that it may.
+#[derive(Clone)]
 enum With {
     /// The room is known, unless the other machine did not offer it.
     Password(Option<Offer>, Secret),
@@ -167,15 +174,14 @@ async fn come_in(
     with: With,
     known: Vec<[u8; 16]>,
 ) -> Result<(), DaemonError> {
+    check_name(Named::Machine, machine.as_str()).map_err(EngineError::from)?;
     let entering = hub.entering.lock().await;
     if hub.is_in_room() || room.is_some_and(|id| known.contains(&id)) {
         return Err(DaemonError::AlreadyInRoom);
     }
-    let connected = timeout(PAIR_TIMEOUT, net.connect_to_pair(through, room.as_ref())).await;
-    let peer = connected.map_err(|_| NetError::Unreachable)??;
-    let proved = timeout(PAIR_TIMEOUT, prove(hub, &peer, with, machine)).await;
-    peer.connection.close(0_u32.into(), b"");
-    let (offer, founder, human) = proved.map_err(|_| NetError::Unreachable)??;
+    let at = (through, room.as_ref());
+    let knock = || knock(hub, net, at, with.clone(), machine.clone());
+    let (introducer, (offer, founder, human)) = persist(knock).await?;
     // It may only now be known which one it is.
     if known.contains(&offer.room) {
         return Err(DaemonError::AlreadyInRoom);
@@ -184,7 +190,7 @@ async fn come_in(
         room: offer.room,
         name: offer.name,
         founder,
-        introducer: Some(peer.id),
+        introducer: Some(introducer),
         storage_key: random()?,
     };
     // Before it hears anything, so that it is this Human's or not in it at all.
@@ -193,9 +199,45 @@ async fn come_in(
         None => Ok(()),
     })?;
     drop(entering);
-    hub.found(peer.id, through);
+    hub.found(introducer, through);
     hub.look.notify_one();
-    arrival(hub.changes.subscribe(), || first_sync(hub, peer.id)).await
+    arrival(hub.changes.subscribe(), || first_sync(hub, introducer)).await
+}
+
+/// Tries once more if the connection breaks.
+async fn persist<T, F>(mut knock: impl FnMut() -> F) -> Result<T, DaemonError>
+where
+    F: Future<Output = Result<T, DaemonError>>,
+{
+    for _ in 1..TRIES {
+        match knock().await {
+            Err(DaemonError::Net(NetError::Lost(_))) => sleep(PAUSE).await,
+            answered => return answered,
+        }
+    }
+    match knock().await {
+        // Nothing connects again by itself before this machine is in.
+        Err(DaemonError::Net(NetError::Lost(_))) => Err(NetError::Unreachable.into()),
+        answered => answered,
+    }
+}
+
+/// The room, its founder, and for an invitation whose machine this becomes.
+type Proved = (Offer, MachineId, Option<HumanId>);
+
+/// One connection to the machine that lets others in, and who that is.
+async fn knock(
+    hub: &Hub,
+    net: &Net,
+    (through, room): (SocketAddr, Option<&[u8; 16]>),
+    with: With,
+    machine: Label,
+) -> Result<(MachineId, Proved), DaemonError> {
+    let connected = timeout(PAIR_TIMEOUT, net.connect_to_pair(through, room)).await;
+    let peer = connected.map_err(|_| NetError::Unreachable)??;
+    let proved = timeout(PAIR_TIMEOUT, prove(hub, &peer, with, machine)).await;
+    peer.connection.close(0_u32.into(), b"");
+    Ok((peer.id, proved.map_err(|_| NetError::Unreachable)??))
 }
 
 /// How far the first exchange with the room has come.
@@ -244,6 +286,7 @@ async fn arrival<T: PartialEq>(
 }
 
 /// The room a machine offers.
+#[derive(Clone)]
 struct Offer {
     room: [u8; 16],
     name: Label,
@@ -262,12 +305,7 @@ impl From<FoundRoom> for Offer {
 /// room's founder, and for an invitation whose machine this becomes.
 /// The exchange also proves that the other machine belongs to a room with
 /// this password, so what it says about the room afterwards can be believed.
-async fn prove(
-    hub: &Hub,
-    peer: &Peer,
-    with: With,
-    name: Label,
-) -> Result<(Offer, MachineId, Option<HumanId>), DaemonError> {
+async fn prove(hub: &Hub, peer: &Peer, with: With, name: Label) -> Result<Proved, DaemonError> {
     let (mut send, mut receive) = open(peer).await?;
     let password = match &with {
         With::Password(_, password) => password.clone(),
@@ -341,49 +379,4 @@ pub(crate) async fn open(
 }
 
 #[cfg(test)]
-mod tests {
-    use std::sync::atomic::{AtomicU64, Ordering};
-
-    use super::*;
-
-    /// Time is simulated here, so nothing really waits.
-    #[tokio::test(start_paused = true)]
-    async fn joining_waits_as_long_as_something_arrives() {
-        let arrived = Arc::new(AtomicU64::new(0));
-        let sender = watch::Sender::new(0);
-        let changes = sender.subscribe();
-        let count = arrived.clone();
-        tokio::spawn(async move {
-            for _ in 0..10 {
-                tokio::time::sleep(STALLED * 3 / 4).await;
-                count.fetch_add(1, Ordering::Relaxed);
-                sender.send_modify(|n| *n += 1);
-            }
-            std::future::pending::<()>().await;
-        });
-        let started = Instant::now();
-        let look = || match arrived.load(Ordering::Relaxed) {
-            10 => Ok(Arrival::Complete),
-            n => Ok(Arrival::Partial(n)),
-        };
-        assert_eq!(arrival(changes, look).await, Ok(()));
-        assert!(started.elapsed() > STALLED * 7);
-    }
-
-    #[tokio::test(start_paused = true)]
-    async fn joining_gives_up_when_nothing_more_arrives() {
-        let sender = watch::Sender::new(0);
-        let changes = sender.subscribe();
-        tokio::spawn(async move {
-            // Other changes are no progress.
-            loop {
-                tokio::time::sleep(Duration::from_secs(1)).await;
-                sender.send_modify(|n| *n += 1);
-            }
-        });
-        let started = Instant::now();
-        let stuck = arrival(changes, || Ok(Arrival::Partial(3))).await;
-        assert_eq!(stuck, Err(DaemonError::JoinIncomplete));
-        assert!(started.elapsed() < STALLED * 2);
-    }
-}
+mod tests;

@@ -6,6 +6,7 @@ use std::{
     io,
 };
 
+use murmur_core::has_secret;
 use murmur_proto::{
     Actor, At, BLOCK_BYTES, BlockAsk, BlockText, Cursor, WORK_BYTES, WORK_ENTRIES, WORK_TEXT,
     WorkEntry, WorkKind, WorkPage, WorkState,
@@ -16,7 +17,6 @@ use super::{
     notes::name_subagents,
     open::Found,
     parse::{Piece, Record, record},
-    secrets::has_secret,
 };
 
 /// Bytes of entries on a page. The rest of `WORK_BYTES` is for what is around

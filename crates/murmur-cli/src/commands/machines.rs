@@ -3,13 +3,14 @@
 use murmur_core::{Label, Named, check_name};
 use murmur_proto::{MachineInfo, Request, Status, Update};
 
-use super::{NO_ROOM, Outcome, finish};
+use super::{NO_ROOM, Outcome, finish, versions};
 use crate::{
     Env,
     args::Machines,
     daemon::Daemon,
     error::exit,
     look::{Look, Tone, machine_state},
+    refused::Refused,
     table::{Cell, cell, column, state_cell, table},
     text::{clean, count},
 };
@@ -20,13 +21,22 @@ pub async fn run(env: &mut Env, command: Option<Machines>) -> Outcome {
         Machines::List => {
             let status = daemon.status().await?;
             if env.json {
-                env.print_json(&serde_json::json!({ "machines": status.machines }))?;
+                let versions = &status.versions;
+                env.print_json(
+                    &serde_json::json!({ "machines": status.machines, "versions": versions }),
+                )?;
                 return Ok(exit::OK);
             }
             let text = if status.room.is_none() {
                 NO_ROOM.into()
             } else {
-                view(&env.look(), &status)
+                let look = env.look();
+                let mut text = view(&look, &status);
+                if let Some(differ) = &status.versions {
+                    let title = look.heading(&versions::title(differ));
+                    text += &format!("\n{title}{}", versions::view(&look, differ));
+                }
+                text
             };
             env.print(&text)?;
             Ok(exit::OK)
@@ -58,6 +68,10 @@ pub async fn run(env: &mut Env, command: Option<Machines>) -> Outcome {
 
 /// Asks machines to install the newest release. All of them if none is named.
 pub async fn update(env: &mut Env, machines: &[String]) -> Outcome {
+    // Agents could run this as well.
+    if env.inside_claude {
+        return Err(Refused::ByHand.into());
+    }
     let machines: Vec<Label> = machines
         .iter()
         .map(|name| name.parse())

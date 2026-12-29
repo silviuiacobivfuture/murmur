@@ -11,11 +11,10 @@ use std::{
     time::{Duration, SystemTime},
 };
 
-use murmur_engine::{EngineError, MAX_FILES};
+use murmur_engine::{EngineError, MAX_FILES, read_event};
 use murmur_net::{NetError, Peer};
 use murmur_proto::{
     Attachment, Direction, Event, FileAnswer, FileRequest, PeerAsk, WORK_PROTOCOL, WireEntry,
-    decode,
 };
 use murmur_store::{Blobs, CHUNK, Hash, StoreError, folder_size};
 use quinn::RecvStream;
@@ -27,7 +26,7 @@ use crate::{
     DaemonError,
     host::{hear, say},
     hub::{Hub, lock, now},
-    link, upkeep,
+    link, upkeep, versions,
 };
 
 const RECENT: usize = 200;
@@ -150,7 +149,7 @@ fn wanted(hub: &Hub, event: Event) -> Vec<Attachment> {
 pub(crate) fn fetch_new(hub: &Arc<Hub>, entries: &[WireEntry]) {
     // The newest are wanted most.
     let events = entries.iter().rev();
-    let events = events.filter_map(|entry| decode(&entry.body).ok());
+    let events = events.filter_map(|entry| read_event(&entry.body));
     let files = events.flat_map(|event| wanted(hub, event)).collect();
     fetch_in_background(hub, files);
 }
@@ -267,7 +266,9 @@ pub(crate) async fn fetch(hub: &Arc<Hub>, file: &Attachment) -> Result<(), Daemo
 async fn download(hub: &Hub, blobs: &Blobs, file: &Attachment) -> Result<(), DaemonError> {
     let peers: Vec<_> = lock(&hub.links).values().map(|l| l.peer.clone()).collect();
     let mut outcome = DaemonError::FileUnavailable;
-    for peer in peers {
+    // Files are work, so they wait together with it.
+    let peers = peers.into_iter();
+    for peer in peers.filter(|peer| versions::may_work(hub, peer.id)) {
         let mut result = fetch_from(hub, blobs, &peer, file).await;
         if let Err(DaemonError::Store(StoreError::Damaged(_))) = result {
             // The part from an earlier attempt was bad. It is gone now.

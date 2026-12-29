@@ -41,12 +41,19 @@ const askNotice = (key, name, title, about, ...actions) => h('section', { key, c
 
 // What waits, above every page but the one that lists it. Small screens
 // have only a line for it. Takeovers are apart from it and end soon, so they are on every page.
-const waitingBar = () => [standInLine(), takeoverBar(), state.view !== 'Home' && (isNarrow() ? waitingLine() : permissionBar() || oldestBar())];
+const waitingBar = () => [standInLine(), takeoverBar(), state.view !== 'Home' && (isNarrow() ? waitingLine() : versionsBar() || permissionBar() || oldestBar())];
 
 function askBar(key, name, title, about, label = 'Answer') {
   const more = waitingIn('Home') - 1;
   return askNotice(key, name, title, about && note(oneLine(about, 300)),
     button(more > 0 ? `${label}, ${more} more` : label, openWaitingCard, { look: 'primary', tip: 'O' }));
+}
+
+// Before all else, because it holds up the rest.
+function versionsBar() {
+  const [first] = blocking();
+  return first && first.what.kind === 'versions' && h('section', { key: 'versions bar', class: 'notice versions', 'aria-label': 'Different versions' },
+    h('div', { class: 'line' }, icon('ARROWS_CLOCKWISE', 18, 'update'), word(versionsTitle(first.what.versions), 'strong grow'), button('Look at it', openWaitingCard, { look: 'primary', tip: 'O' })));
 }
 
 function dialogBar(item) {
@@ -75,7 +82,8 @@ function oldestBar() {
 function questionBar() {
   const [item, ...more] = openQuestions();
   if (!item) {
-    return dialogBar(openDialogs()[0]) || (isLeaderless() ? askBar('leaderless', 'Lead', 'The lead is away',
+    const [change] = state.status.changes || [];
+    return dialogBar(openDialogs()[0]) || (change && askBar(`change ${idOf(change.id)}`, 'Change', wisherIn(change), change.why, 'Look at it')) || (isLeaderless() ? askBar('leaderless', 'Lead', 'The lead is away',
       'Nobody leads your agents. You decide whether to wait, choose another or start a new one.', 'Choose') : null);
   }
   const { from, text } = item.event.question;

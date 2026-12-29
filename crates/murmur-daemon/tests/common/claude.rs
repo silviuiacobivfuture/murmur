@@ -172,6 +172,7 @@ pub fn turn(session: &str, working: bool) -> Request {
         activity: Some("x".into()),
         title: None,
         answer: None,
+        end: None,
     }
 }
 

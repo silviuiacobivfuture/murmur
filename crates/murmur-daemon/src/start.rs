@@ -32,7 +32,7 @@ use crate::{
     DaemonError, RoleError,
     house::House,
     hub::{Active, Hub, lock, now},
-    shared, web,
+    shared, versions, web,
 };
 
 /// Whether this machine may start a Claude because another one asks. Not shared.
@@ -107,6 +107,7 @@ pub(crate) fn check_start(
         }
         let is_here = id == engine.id();
         if !is_here {
+            versions::require_same_in(engine, id)?;
             if !lock(&hub.links).contains_key(&id) {
                 return Err(RoleError::ReceiverAway(machine.clone()).into());
             }

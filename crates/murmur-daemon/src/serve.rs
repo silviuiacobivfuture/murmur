@@ -18,6 +18,7 @@ use crate::{
     house::House,
     lines::Lines,
     link,
+    news::Checker,
     slots::Slots,
 };
 
@@ -46,14 +47,28 @@ pub struct Config {
     /// `None` where murmur cannot start a Claude.
     pub starter: Option<Starter>,
     pub timing: Timing,
+    /// Which murmur this is: `VERSION`, except in tests.
+    pub version: String,
+    /// Looks for a new version. `None` where nobody can.
+    pub news: Option<Checker>,
 }
 
 /// Runs the daemon until `shutdown` completes. Needs a multi-threaded runtime.
 pub async fn run(config: Config, shutdown: impl Future<Output = ()>) -> Result<(), DaemonError> {
+    run_shown(config, |_| {}, shutdown).await
+}
+
+/// Shows what is inside each time that it is opened, for tests.
+pub(crate) async fn run_shown(
+    config: Config,
+    show: impl Fn(&Arc<House>),
+    shutdown: impl Future<Output = ()>,
+) -> Result<(), DaemonError> {
     let mut listener = Listener::bind(&config.socket).await?;
     tokio::pin!(shutdown);
     loop {
         let house = House::open(&config).await?;
+        show(&house);
         let socket_failed = tokio::select! {
             () = &mut shutdown => {
                 house.close().await;

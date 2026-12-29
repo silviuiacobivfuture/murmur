@@ -1,5 +1,6 @@
-//! What an agent can do through MCP. Approvals, receive policies and members of
-//! the room are deliberately missing: those decisions belong to the Human.
+//! What an agent can do through MCP. Approving anything is deliberately missing,
+//! as are the machines and Humans of the room: that belongs to the Human. An agent
+//! can only ask for a change, see `team_tools`.
 
 use std::{path::PathBuf, time::Duration};
 
@@ -16,7 +17,9 @@ use crate::{
     frame,
     history::{self, visible},
     identity::{Identity, identify},
-    ids, instances, overview, text,
+    ids, instances, overview,
+    task_tools::Refusals,
+    text,
 };
 
 const LIMIT: Duration = Duration::from_secs(20);
@@ -92,6 +95,7 @@ pub(crate) struct ActivityArguments {
 
 pub(crate) async fn call(
     context: &Context,
+    refusals: &Refusals,
     name: &str,
     arguments: Map<String, Value>,
 ) -> Result<String, AgentError> {
@@ -121,6 +125,12 @@ pub(crate) async fn call(
             "history" => caller.history(parse(arguments)?).await,
             "save_file" => caller.save_file(parse(arguments)?).await,
             "activity" => caller.activity(parse(arguments)?).await,
+            "team" => caller.team(parse(arguments)?).await,
+            "team_change" => caller.team_change(parse(arguments)?).await,
+            "tasks" => caller.tasks(parse(arguments)?).await,
+            "task_new" => caller.task_new(refusals, parse(arguments)?).await,
+            "task_give" => caller.task_give(parse(arguments)?).await,
+            "task_move" => caller.task_move(refusals, parse(arguments)?).await,
             _ => Err(AgentError::UnknownTool(name.into())),
         }
     })
@@ -132,14 +142,14 @@ fn parse<T: DeserializeOwned>(arguments: Map<String, Value>) -> Result<T, AgentE
         .map_err(|error| AgentError::Arguments(error.to_string()))
 }
 
-struct Caller<'a> {
-    client: Client,
+pub(crate) struct Caller<'a> {
+    pub(crate) client: Client,
     context: &'a Context,
     session: String,
 }
 
 impl Caller<'_> {
-    async fn identify(&mut self) -> Result<Identity, AgentError> {
+    pub(crate) async fn identify(&mut self) -> Result<Identity, AgentError> {
         identify(&mut self.client, &self.session).await
     }
 
@@ -318,6 +328,7 @@ impl Caller<'_> {
             activity: Some(arguments.activity),
             title: None,
             answer: None,
+            end: None,
         };
         self.client.request(&request).await?;
         Ok("Shown to the Human and to other agents until this turn ends.\n".into())
@@ -332,6 +343,17 @@ impl Caller<'_> {
 }
 
 fn sent(message: &Sent, status: &Status) -> String {
+    if message.state == Delivery::Queued
+        && let Some(until) = status.waits_for_version(&message.to.machine)
+    {
+        return format!(
+            "{} to {}: kept; it waits {until}, because machines with different versions of \
+             murmur do not work together. It is delivered by itself then: do not send it again, \
+             and do not wait for an answer now. Only the Human can update.\n",
+            ids::short(message.id),
+            message.to
+        );
+    }
     let hold = status.hold(&message.to, message.state);
     let state = match message.state {
         _ if hold == Some(Hold::Claude) => {

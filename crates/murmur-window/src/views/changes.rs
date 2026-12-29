@@ -1,0 +1,349 @@
+//! Changes that only the Human can allow: what they are in words, and a card for
+//! each that waits. `overlays::change` shows what would happen. The page has the
+//! same words in `changes.js`.
+
+use eframe::egui::Ui;
+use murmur_core::{Address, Label, Policy, PolicySource};
+use murmur_proto::{
+    ApprovalOf, Author, Change, ChangeInfo, Finisher, NamedChange, Outcome, TeamSettings,
+};
+
+use super::waiting;
+use crate::{
+    app::App,
+    icons,
+    kit::{self, Button},
+    look,
+    model::{MachinePolicy, machine_policy},
+    overlays::{Overlay, change::Sheet},
+    text,
+    theme::{self, Tone},
+};
+
+/// What a change is about. What was before is known only of the shown room.
+pub struct Facts {
+    pub what: String,
+    pub before: Option<String>,
+    pub after: String,
+    /// What it means, in a sentence.
+    pub means: Option<String>,
+    /// What stays as it is.
+    pub rest: Option<String>,
+    /// Messages then pass without the Human.
+    pub is_trust: bool,
+}
+
+impl Facts {
+    fn new(what: impl Into<String>, before: Option<String>, after: impl Into<String>) -> Self {
+        Self {
+            what: what.into(),
+            before,
+            after: after.into(),
+            means: None,
+            rest: None,
+            is_trust: false,
+        }
+    }
+
+    fn means(self, means: impl Into<String>) -> Self {
+        Self {
+            means: Some(means.into()),
+            ..self
+        }
+    }
+}
+
+/// The agent that asks, if one does.
+pub fn wisher_of(info: &ChangeInfo) -> Option<Address> {
+    match &info.by {
+        Author::Agent(agent) => Some(Address {
+            agent: agent.clone(),
+            machine: info.machine.clone(),
+        }),
+        _ => None,
+    }
+}
+
+/// Such as "api on desk asks for a change".
+pub fn wisher_in(app: &App, room: &str, info: &ChangeInfo) -> String {
+    match (wisher_of(info), &info.by) {
+        (Some(who), _) => format!("{} asks for a change", app.words_in(room, &who)),
+        (_, Author::Human) => "You asked for a change".into(),
+        _ => format!("Somebody on {} asks for a change", info.machine),
+    }
+}
+
+pub fn finisher(finisher: Finisher) -> &'static str {
+    match finisher {
+        Finisher::Reviewer => "A reviewer",
+        Finisher::Human => "You",
+    }
+}
+
+fn word(policy: Option<Policy>, none: &str) -> String {
+    policy.map_or_else(|| none.into(), |policy| look::policy(policy).word.into())
+}
+
+fn on_off(is_on: bool) -> &'static str {
+    if is_on { "On" } else { "Off" }
+}
+
+/// The settings of a team, if that room is shown.
+fn settings<'a>(app: &'a App, room: &str, team: &Label) -> Option<&'a TeamSettings> {
+    let status = app.model.status.as_ref().filter(|_| app.is_here(room))?;
+    let team = status.teams.iter().find(|one| one.name == *team)?;
+    team.settings.as_ref()
+}
+
+pub fn facts(app: &App, room: &str, change: &NamedChange) -> Facts {
+    let shown = app.model.status.as_ref().filter(|_| app.is_here(room));
+    match change {
+        Change::Approval { of, policy } => approval(app, room, of, *policy),
+        Change::Lead { agent } => {
+            let before = shown.and_then(|status| status.lead.as_ref());
+            Facts::new(
+                "The lead",
+                before.map(Address::to_string),
+                agent.to_string(),
+            )
+            .means(format!(
+                "{agent} then splits up work and gathers the results. It can allow nothing \
+                     for you."
+            ))
+        }
+        Change::StartLead { machine, .. } => {
+            Facts::new("A new lead", None, format!("starts on {machine}")).means(format!(
+                "A new Claude starts on {machine}, leads from then on and uses your Claude plan."
+            ))
+        }
+        Change::Member {
+            team,
+            agent,
+            member,
+            ..
+        } => {
+            let word = |is_in: bool| if is_in { "Member" } else { "Not in it" };
+            let before = Some(word(!member).into());
+            Facts {
+                rest: Some(format!("everybody outside @{team}.")),
+                ..Facts::new(format!("{agent} in @{team}"), before, word(*member))
+            }
+        }
+        Change::Team { team, patch } if patch.deleted => {
+            Facts::new(format!("Team @{team}"), Some("There".into()), "Deleted")
+                .means("Its texts, roles and settings are gone. The messages stay.")
+        }
+        Change::Team { team, patch } => match &patch.name {
+            Some(name) => Facts::new(
+                format!("Team @{team}"),
+                Some(format!("@{team}")),
+                format!("@{name}"),
+            ),
+            None => Facts::new(format!("Team @{team}"), None, "Other texts or roles"),
+        },
+        Change::Tasks { team, on } => {
+            let before = Some(on_off(!on).into());
+            Facts::new(format!("Tasks of @{team}"), before, on_off(*on)).means(match on {
+                true => format!("Agents of @{team} then work on tasks from Plane."),
+                false => {
+                    format!("Agents of @{team} get no more tasks. What is in Plane stays there.")
+                }
+            })
+        }
+        Change::Project { team, key, on, .. } => {
+            let before = Some(on_off(!on).into());
+            let what = format!("Project {key} for @{team}");
+            Facts::new(what, before, on_off(*on)).means(match on {
+                true => format!("Agents of @{team} can then read and change the tasks in {key}."),
+                false => format!("Agents of @{team} no longer reach {key}."),
+            })
+        }
+        Change::Finisher { team, finisher: to } => {
+            let before = settings(app, room, team).map(|now| finisher(now.finisher).into());
+            let what = format!("Who finishes tasks of @{team}");
+            Facts::new(what, before, finisher(*to)).means(match to {
+                Finisher::Human => "Each finished task then waits for you.",
+                Finisher::Reviewer => "A task is then done without you once a reviewer accepts it.",
+            })
+        }
+        Change::LeadBegins { team, allowed } => {
+            let word = |begins: bool| match begins {
+                true => "The lead begins",
+                false => "Ask you first",
+            };
+            let what = format!("Tasks that others write for @{team}");
+            let before = Some(word(!allowed).into());
+            Facts::new(what, before, word(*allowed)).means(match allowed {
+                true => "Whoever can write in Plane can then set your agents to work.",
+                false => "You are asked before one begins.",
+            })
+        }
+        Change::Plane { address, workspace } => {
+            Facts::new("Plane", None, format!("{address}, {workspace}"))
+                .means("Tasks are then read from there and written to it.")
+        }
+        Change::You { person } => {
+            let name = person.as_ref().map_or("Nobody", |person| &person.name);
+            Facts::new("You in Plane", None, text::clean(name))
+                .means("Tasks of this account count as yours, and may begin without asking you.")
+        }
+        Change::MoveAgent { agent, room: to } => {
+            let known = app.rooms().iter().any(|one| one.id == *to);
+            let to = match known {
+                true => app.room_called(to),
+                false => "another room".into(),
+            };
+            Facts::new(agent.to_string(), None, format!("goes to {to}"))
+                .means("It leaves its teams here, and its open messages end.")
+        }
+        Change::RenameRoom { name } => {
+            let before = shown.and_then(|status| status.room.as_ref());
+            let before = before.map_or_else(|| app.room_called(room), Label::to_string);
+            Facts::new("Name of the room", Some(before), name.to_string())
+                .means("Everything in it stays. Others join with the new name.")
+        }
+        Change::Leave { machine } => Facts::new(machine.to_string(), None, "leaves the room")
+            .means(format!("What {machine} has of this room is deleted there.")),
+    }
+}
+
+fn approval(
+    app: &App,
+    room: &str,
+    of: &ApprovalOf<Address, Label>,
+    policy: Option<Policy>,
+) -> Facts {
+    let is_trust = policy == Some(Policy::Auto);
+    let is_here = app.is_here(room);
+    let (what, before, none, rest) = match of {
+        ApprovalOf::Team(team) => {
+            let now = settings(app, room, team);
+            let before = now.map(|now| word(now.approval, "Not set"));
+            let rest = format!("everybody outside @{team}.");
+            (format!("Approvals in @{team}"), before, "Not set", rest)
+        }
+        ApprovalOf::Member { team, agent } => {
+            let before = settings(app, room, team).map(|now| {
+                let own = now.members.iter().find(|one| one.agent == *agent);
+                word(own.and_then(|own| own.approval), "As the team")
+            });
+            let rest = format!("everybody outside @{team}.");
+            (format!("{agent} in @{team}"), before, "As the team", rest)
+        }
+        ApprovalOf::Agent(agent) => {
+            let found = app.model.agent(agent).filter(|_| is_here);
+            let before = found.map(|(_, found)| {
+                let own = found.policy.source == PolicySource::Agent;
+                word(own.then_some(found.policy.policy), "As its machine")
+            });
+            let what = format!("Messages to {agent}");
+            (what, before, "As its machine", "all others.".into())
+        }
+        ApprovalOf::Machine(machine) => {
+            let machines = app.model.status.iter().flat_map(|status| &status.machines);
+            let mut found = machines.filter(|one| is_here && one.name == *machine);
+            let before = found.next().and_then(|found| match machine_policy(found) {
+                MachinePolicy::Set(policy) => Some(word(Some(policy), "")),
+                MachinePolicy::Inherited => Some("Default (Ask)".into()),
+                MachinePolicy::Unknown => None,
+            });
+            let what = format!("Messages to agents on {machine}");
+            (what, before, "Default (Ask)", "all others.".into())
+        }
+    };
+    Facts {
+        rest: Some(rest),
+        is_trust,
+        ..Facts::new(what, before, word(policy, none))
+    }
+}
+
+/// Who may then write to whom, in groups by what happens.
+pub fn flows(app: &App, room: &str, outcome: &Outcome) -> Vec<(&'static str, Vec<String>)> {
+    let named = |who: &Address| match app.is_here(room) && app.model.is_lead(who) {
+        true => "the lead".into(),
+        false => app.words_in(room, who),
+    };
+    let groups = [
+        (Policy::Auto, "From then on, without asking you:"),
+        (Policy::Inbox, "Without asking you, on its next turn:"),
+        (Policy::Ask, "You are asked first:"),
+        (Policy::Block, "No longer possible:"),
+    ];
+    let groups = groups.into_iter().map(|(policy, title)| {
+        let flows = outcome.flows.iter().filter(|flow| flow.after == policy);
+        let lines = flows.map(|flow| {
+            let from: Vec<_> = flow.from.iter().map(named).collect();
+            format!("{} → {}", from.join(", "), app.words_in(room, &flow.to))
+        });
+        (title, lines.collect::<Vec<_>>())
+    });
+    groups.filter(|(_, lines)| !lines.is_empty()).collect()
+}
+
+pub fn card(app: &mut App, ui: &mut Ui, room: &str, info: &ChangeInfo) {
+    let who = wisher_of(info);
+    let mut is_opened = false;
+    let mut is_refused = false;
+    kit::card(ui, |ui| {
+        kit::line(ui, 22.0, |ui| {
+            kit::icon(ui, icons::HAND_PALM, theme::ICON_CARD, Tone::Warn);
+            kit::right(ui, |ui| {
+                let when = text::when(info.at, text::now());
+                kit::faint(ui, when).on_hover_text(text::exact(info.at));
+                let across = eframe::egui::Layout::left_to_right(eframe::egui::Align::Center);
+                ui.with_layout(across, |ui| {
+                    let font = theme::bold(theme::BODY);
+                    match &who {
+                        Some(who) => {
+                            let named = app.named_in(room, who);
+                            kit::agent_name(ui, &named, font, "asks for a change");
+                        }
+                        None => {
+                            kit::text(ui, wisher_in(app, room, info), font, None);
+                        }
+                    }
+                });
+            });
+        });
+        let facts = info.change.as_ref().map(|change| facts(app, room, change));
+        kit::well(ui)
+            .inner_margin(eframe::egui::vec2(12.0, 10.0))
+            .show(ui, |ui| {
+                ui.set_width(ui.available_width());
+                match &facts {
+                    Some(facts) => kit::Change {
+                        what: &facts.what,
+                        from: facts.before.as_deref().unwrap_or_default(),
+                        to: &facts.after,
+                    }
+                    .show(ui),
+                    None => {
+                        let words = "This machine cannot show it. Update murmur here, or say no.";
+                        kit::note(ui, words);
+                    }
+                }
+            });
+        waiting::reason(ui, "Why", &info.why);
+        let on_its_way = "Your answer is on its way";
+        let is_answering = app.is_answering_change(info.id);
+        let blocked = app.model.blocked().or(is_answering.then_some(on_its_way));
+        kit::controls(ui, |ui| {
+            let see = Button::new("See what it does").primary().blocked(blocked);
+            is_opened = ui.add(see).clicked();
+            let no = Button::new("No").danger().blocked(blocked);
+            is_refused = ui.add(no).clicked();
+            kit::right(ui, |ui| super::home::its_work(app, ui, room, who));
+        });
+    });
+    // The card that was here before may have been meant.
+    if app.inbox.is_settling() {
+        return;
+    }
+    if is_opened {
+        let sheet = Sheet::waiting(info.clone(), room.to_owned(), false);
+        app.overlay = Some(Overlay::Change(Box::new(sheet)));
+    } else if is_refused {
+        app.answer_change(info.clone(), room.to_owned(), false);
+    }
+}

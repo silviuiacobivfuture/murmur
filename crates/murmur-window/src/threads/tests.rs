@@ -27,6 +27,7 @@ fn sent(n: u64, from: Option<&str>, to: &str, team: Option<&str>, text: &str) ->
         state: Some(Delivery::Delivered),
         reason: None,
         other_human: None,
+        by_murmur: false,
     }
 }
 

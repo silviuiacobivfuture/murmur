@@ -1,6 +1,7 @@
 //! Local connection between the murmur daemon and its clients: one JSON value
 //! per line, over a Unix socket or a Windows named pipe.
 
+pub mod browser;
 mod error;
 pub mod instances;
 mod lines;

@@ -8,7 +8,8 @@ use murmur_proto::Failure;
 
 use crate::{
     Options, WindowError,
-    action::{Action, Notices},
+    action::Action,
+    board::Board,
     chrome::Chrome,
     control, drafts,
     dropping::{self, Drag, Pointer},
@@ -18,8 +19,10 @@ use crate::{
     kit::marks,
     link::{Link, Update},
     loaded::Loaded,
+    manage::Managing,
     model::{Follow, Model},
     names::Renames,
+    notices::Notices,
     overlays::Overlay,
     place::{Place, Spot},
     prefs::Prefs,
@@ -53,6 +56,7 @@ pub struct App {
     pub(crate) recent: Vec<Spot>,
     pub(crate) inbox: Inbox,
     pub(crate) home: Home,
+    pub(crate) managing: Managing,
     /// The width that a view has.
     pub(crate) width: f32,
     /// What was noted last for the next time the window opens.
@@ -63,6 +67,7 @@ pub struct App {
     pub(crate) talk: Talk,
     pub(crate) clips: Clips,
     pub(crate) work: Work,
+    pub(crate) board: Board,
     pub(crate) herdr: Herdr,
     pub(crate) drag: Drag,
     /// A text field had the focus in the last frame. egui drops the focus on
@@ -97,8 +102,9 @@ impl App {
             loaded: Loaded::default(),
             notices: Notices::default(),
             view: match place.view {
-                // It opens with the agent, once that is known.
+                // They open with what they are about.
                 View::Work => View::Agents,
+                View::Task => View::Tasks,
                 view => view,
             },
             trail: Vec::new(),
@@ -106,6 +112,7 @@ impl App {
             recent: place.recent(),
             inbox: Inbox::default(),
             home: Home::default(),
+            managing: Managing::default(),
             width: 0.0,
             place,
             overlay: None,
@@ -114,6 +121,7 @@ impl App {
             talk,
             clips: Clips::default(),
             work: Work::default(),
+            board: Board::default(),
             herdr: Herdr::default(),
             drag: Drag::default(),
             typing: false,
@@ -137,6 +145,7 @@ impl App {
             if let Update::Answer { id, result } = update {
                 if let Some(result) = self.loaded.answered(ctx, id, *result)
                     && let Some(result) = self.work_answered(ctx, id, result)
+                    && let Some(result) = self.board_answered(id, result)
                 {
                     self.answered(id, result);
                 }
@@ -165,6 +174,7 @@ impl App {
         self.open_waited();
         self.sort_inbox(ctx);
         self.show_entered(ctx);
+        self.leave_room(ctx);
         if let Some(Overlay::Pair(pair)) = &mut self.overlay
             && let Some(status) = &self.model.status
             && let Some(phone) = pair.newly_paired(&status.phones)
@@ -232,6 +242,7 @@ impl App {
             keys::act(self, ui.ctx());
         }
         self.tend_work(ui.ctx());
+        self.tend_board();
         shell::show(self, ui);
         if self.view != before {
             marks::forget(ui.ctx());
@@ -260,8 +271,11 @@ impl App {
         if ctx.input(|input| input.raw.events.is_empty()) && !self.herdr_keys_came(ctx) {
             return;
         }
-        if self.link.touch() >= control::IDLE_MILLIS && self.model.unlocked {
-            self.toggle_lock();
+        if self.link.touch() >= control::IDLE_MILLIS {
+            self.board.setup.leave();
+            if self.model.unlocked {
+                self.toggle_lock();
+            }
         }
     }
 

@@ -207,6 +207,8 @@ where
 {
     match daemon.ask(&parse::<T>(body)?.into()).await? {
         Reply::Done => Ok(done()),
+        // It was asked for, and waits for the yes of the Human.
+        reply @ Reply::ChangeWaits { .. } => json(&reply),
         _ => Err(unexpected()),
     }
 }
@@ -290,12 +292,15 @@ struct Overview {
     phone: Label,
     /// Whether it gave the PIN lately.
     unlocked: bool,
+    /// Whether it is a browser on this machine itself, see `check_managing`.
+    here: bool,
 }
 
 pub(crate) async fn status(
     daemon: &Daemon,
     hub: &Hub,
     paired: &Paired,
+    here: bool,
 ) -> Result<Response, WebError> {
     let mut status = daemon.status().await?;
     status.use_codes(PAGE_CODES);
@@ -305,6 +310,7 @@ pub(crate) async fn status(
         problems: hub.problems(),
         phone: paired.name.clone(),
         unlocked: daemon.open.is_some(),
+        here,
     })
 }
 

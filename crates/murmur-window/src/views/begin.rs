@@ -43,7 +43,7 @@ fn cannot_start(machine: &MachineInfo) -> Option<String> {
         return Some(format!("{name} needs a newer murmur."));
     }
     let place = match machine.is_this {
-        true => "the settings of this window".into(),
+        true => "this room, under Rooms".into(),
         false => format!("murmur's settings on {name}"),
     };
     let refused = format!("{name} does not allow it yet. Allow it once in {place}.");
