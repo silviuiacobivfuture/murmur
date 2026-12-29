@@ -1,6 +1,9 @@
 //! A small daemon that follows the engine's rules for agents.
 #![allow(dead_code)]
 
+pub mod mcp;
+pub mod work;
+
 use std::{
     collections::HashMap,
     path::PathBuf,
@@ -13,7 +16,7 @@ use murmur_client::{Lines, Listener, Stream};
 use murmur_core::{Address, MachineId, Policy, PolicySource, Resolved, Timestamp};
 use murmur_proto::{
     AgentInfo, AgentStatus, Attachment, Delivery, DialogReply, EntryId, Event, Failure, Item,
-    MachineInfo, Message, Reply, Request, Sender, Sent, Status, TeamInfo,
+    MachineInfo, Message, Reply, Request, Sender, Sent, Status,
 };
 use tokio::{sync::Notify, task::JoinHandle};
 
@@ -32,6 +35,7 @@ pub struct State {
     /// How dialogs end. They stay open until it is set.
     pub dialog_ends: Option<Option<DialogReply>>,
     pub handover_by_key: HashMap<String, String>,
+    pub work: work::Work,
 }
 
 pub struct Fake {
@@ -274,7 +278,7 @@ fn answer(state: &mut State, request: Request) -> Reply {
         Request::SaveFile { folder, .. } => Reply::Saved {
             path: folder.join("a.txt"),
         },
-        _ => Reply::Done,
+        request => state.work.answer(&request),
     }
 }
 
@@ -316,18 +320,15 @@ fn status(state: &State) -> Status {
             machine(DESK, "desk", own),
             machine(LAPTOP, "laptop", vec![agent("reviewer")]),
         ],
-        teams: vec![TeamInfo {
-            name: "frontend".parse().unwrap(),
-            members: vec!["reviewer@laptop".parse().unwrap()],
-            settings: None,
-        }],
+        teams: state.work.teams(),
+        tasks: state.work.tasks.clone(),
         approvals: state.approvals.clone(),
         web: None,
         phones: vec![],
         devices: vec![],
         pin_set: false,
         problems: Vec::new(),
-        lead: None,
+        lead: state.work.lead.clone(),
         popups: Default::default(),
         fast_sending: false,
         net: None,

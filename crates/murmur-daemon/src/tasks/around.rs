@@ -4,8 +4,9 @@ use std::{collections::BTreeMap, time::Instant};
 
 use murmur_core::{Address, Label, MachineId};
 use murmur_engine::{AgentSeen, Engine, Look};
-use murmur_proto::{AgentInfo, AgentStatus, Event};
+use murmur_proto::{AgentInfo, AgentStatus, Event, TurnEnd};
 
+use super::turns;
 use crate::{
     DaemonError,
     hub::{Active, Hub, lock, now},
@@ -15,7 +16,7 @@ use crate::{
 /// What is known of a machine of the Human.
 enum There {
     /// With what it says about its agents.
-    Here(Vec<AgentInfo>),
+    Here(Vec<AgentInfo>, BTreeMap<Label, TurnEnd>),
     /// It is connected, and did not tell yet.
     Silent,
     /// Since when, in Unix milliseconds.
@@ -58,15 +59,22 @@ impl Around {
                     gone.remove(&id);
                     match (reach, engine.agents_on(id)) {
                         (Reach::Silent, _) => There::Silent,
-                        (_, agents) => There::Here(agents),
+                        (_, agents) => {
+                            let facts = hub.fleet.of(id).unwrap_or_default();
+                            There::Here(agents, facts.turns)
+                        }
                     }
                 };
                 machines.insert(name, (id, there));
             }
             let own = engine.id();
             if let Some(name) = engine.last_name(own) {
-                machines.insert(name, (own, There::Here(engine.agents())));
+                machines.insert(
+                    name,
+                    (own, There::Here(engine.agents(), turns::own(engine))),
+                );
             }
+            date(&mut lock(&hub.board.off), &mut machines);
             Ok::<_, DaemonError>(Self {
                 own,
                 machines,
@@ -80,18 +88,25 @@ impl Around {
     pub(super) fn agent(&self, agent: &Address, fits: bool) -> Option<AgentSeen> {
         let seen = |look, since| Some(AgentSeen { look, since, fits });
         let (_, there) = self.machines.get(&agent.machine)?;
-        let agents = match there {
+        let (agents, end) = match there {
             There::Gone(since) => return seen(Look::Away, *since),
             // Nothing is wrong as long as nobody says so.
             There::Silent => return seen(Look::Working, now()),
-            There::Here(agents) => agents,
+            There::Here(agents, turns) => (agents, turns.get(&agent.agent)),
         };
         let info = agents.iter().find(|info| info.name == agent.agent)?;
         let look = match info.status {
             AgentStatus::Offline => Look::Away,
             _ if self.asking.contains(agent) => Look::Asks,
             AgentStatus::Working => Look::Working,
-            AgentStatus::Idle => Look::Idle,
+            AgentStatus::Idle => match end {
+                None => Look::Idle,
+                // It wakes by itself.
+                Some(TurnEnd::Later) => Look::Working,
+                Some(TurnEnd::Silent) => Look::Silent,
+                Some(TurnEnd::Error { kind }) => Look::Failed(kind.clone()),
+                Some(TurnEnd::Interrupted) => Look::Interrupted,
+            },
         };
         seen(look, info.since)
     }
@@ -111,6 +126,28 @@ impl Around {
         };
         lead.filter(|lead| is_there(*lead)).or_else(first) == Some(self.own)
     }
+}
+
+/// An agent that does not say since when it is off counts from now on. Else it
+/// would lose its task whenever its daemon starts.
+fn date(
+    known: &mut BTreeMap<(MachineId, Label), u64>,
+    machines: &mut BTreeMap<Label, (MachineId, There)>,
+) {
+    let mut present = BTreeMap::new();
+    for (id, there) in machines.values_mut() {
+        let There::Here(agents, _) = there else {
+            continue;
+        };
+        for agent in agents {
+            if agent.status == AgentStatus::Offline && agent.since == 0 {
+                let key = (*id, agent.name.clone());
+                agent.since = known.get(&key).copied().unwrap_or_else(now);
+                present.insert(key, agent.since);
+            }
+        }
+    }
+    *known = present;
 }
 
 fn is_sure(hub: &Hub) -> bool {

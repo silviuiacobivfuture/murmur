@@ -1,6 +1,6 @@
 //! Recognises what looks like a password or token, so that screens can hide it
 //! at first. It cannot find all of them, and hides too much rather than too
-//! little.
+//! little. Also what goes to other programs is checked with it.
 
 /// How tokens of known services begin, and how much follows at least.
 const PREFIXES: [(&str, usize); 26] = [
@@ -53,7 +53,7 @@ const SHORTEST: usize = 6;
 /// Looks no further for the end of a value or an address.
 const FAR: usize = 256;
 
-pub(super) fn has_secret(text: &str) -> bool {
+pub fn has_secret(text: &str) -> bool {
     let bytes = text.as_bytes();
     let mut at = 0;
     while at < bytes.len() {

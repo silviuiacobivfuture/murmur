@@ -7,9 +7,9 @@ use std::path::Path;
 use murmur_core::{Label, MachineId};
 use murmur_engine::{Engine, EngineError};
 use murmur_proto::{
-    AgentRef, Author, Change, EntryId, Finisher, MemberRoles, PlaneId, PlaneInfo, PlanePerson,
-    Refused, SharedTasks, Task, TaskAct, TaskDraft, TaskEntry, TaskId, TaskInfo, TaskState,
-    TeamPatch, TeamRole,
+    AgentRef, Author, Change, EntryId, Finisher, Mark, MemberRoles, PlaneId, PlaneInfo,
+    PlanePerson, Refused, SharedTasks, Task, TaskAct, TaskDraft, TaskEntry, TaskId, TaskInfo,
+    TaskState, TeamPatch, TeamRole,
 };
 
 use super::{Machine, key, pair, sync};
@@ -227,7 +227,11 @@ pub fn item(number: u32, state: TaskState, written_by: &str) -> Task {
             title: format!("Thing number {number}"),
             team: "shop".parse().unwrap(),
             state,
-            marks: vec![],
+            // As the asker does it, by the author.
+            marks: match written_by {
+                "Sam" | "murmur" => vec![],
+                _ => vec![Mark::Foreign],
+            },
             worker: None,
             reviewer: None,
             since: 900,

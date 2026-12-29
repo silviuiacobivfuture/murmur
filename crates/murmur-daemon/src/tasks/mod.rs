@@ -5,13 +5,17 @@
 //!   back.
 //! - `around`: who is there, for that.
 //! - `tell`: what happened to tasks, for the agents here.
+//! - `turns`: how the last turn of agents ended.
+//! - `chosen`: whom somebody chose for a task in Plane.
 //!
 //! The engine decides what counts, so nothing here has to be right for the state
 //! of a task to be the same everywhere.
 
 mod around;
+pub(crate) mod chosen;
 mod give;
 mod tell;
+pub(crate) mod turns;
 mod watch;
 
 use std::{
@@ -20,7 +24,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use murmur_core::MachineId;
+use murmur_core::{Label, MachineId};
 use murmur_proto::{Mark, Task, TaskId, TaskInfo, TaskState, TaskWish, Waiting};
 
 pub(crate) use self::{
@@ -41,6 +45,9 @@ pub(crate) struct State {
     marks: Mutex<BTreeMap<TaskId, Vec<Mark>>>,
     /// Since when other machines cannot be reached, in Unix milliseconds.
     gone: Mutex<BTreeMap<MachineId, u64>>,
+    /// Since when agents are known to be off that do not say since when, as after a
+    /// start of their daemon.
+    off: Mutex<BTreeMap<(MachineId, Label), u64>>,
     /// Since when this machine is on its network.
     on_net: Mutex<Option<Instant>>,
     /// When each agent here was last woken only for news.
@@ -65,10 +72,8 @@ impl State {
             let still = marks.iter().filter(|mark| {
                 matches!(
                     (mark, task.info.state),
-                    (Mark::NeedsFinish, TaskState::Review)
-                        | (Mark::AgentAway, _)
-                        | (_, TaskState::InWork)
-                )
+                    (Mark::AgentAway, _) | (_, TaskState::Review)
+                ) || (task.info.state == TaskState::InWork && **mark != Mark::NeedsFinish)
             });
             task.info.marks.extend(still.cloned());
         }

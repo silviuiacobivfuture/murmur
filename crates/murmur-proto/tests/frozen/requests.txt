@@ -137,3 +137,7 @@
 {"request":"updates","ask":"answer","version":"0.4.1","answer":"skip"}
 {"request":"updates","ask":"check"}
 {"request":"updates","ask":"look","enabled":false}
+{"request":"turn","claude_session":"claude-1","working":false,"by_user":false,"activity":"a","title":null,"answer":null,"end":"later"}
+{"request":"turn","claude_session":"claude-1","working":false,"by_user":false,"activity":"a","title":null,"answer":null,"end":"silent"}
+{"request":"turn","claude_session":"claude-1","working":false,"by_user":false,"activity":"a","title":null,"answer":null,"end":{"error":{"kind":"rate_limit"}}}
+{"request":"turn","claude_session":"claude-1","working":false,"by_user":false,"activity":"a","title":null,"answer":null,"end":"interrupted"}

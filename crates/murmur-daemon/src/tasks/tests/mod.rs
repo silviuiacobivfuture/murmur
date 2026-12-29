@@ -4,6 +4,8 @@
 
 mod false_plane;
 mod flow;
+mod plane;
+mod shop;
 mod stuck;
 
 use std::{
@@ -18,11 +20,15 @@ use murmur_engine::{Engine, EngineError};
 use murmur_proto::{
     Author, Change, Event, Item, MemberRoles, NamedAct, PlaneId, Refused, Reply, Request, Scope,
     Secret, Sender, Status, TaskAct, TaskAsk, TaskDraft, TaskInfo, TaskState, TeamPatch, TeamRole,
+    TurnEnd,
 };
 use tempfile::TempDir;
 use tokio::{sync::oneshot, task::JoinHandle, time::timeout};
 
-use self::false_plane::FalsePlane;
+use self::{
+    false_plane::FalsePlane,
+    shop::{change, project, set_team, shop, team},
+};
 use crate::{
     Config, DaemonError, Network, Timing,
     hub::{Hub, now},
@@ -57,7 +63,16 @@ fn timing() -> Timing {
 
 impl Machine {
     async fn start(addresses: &Addresses, timing: Timing) -> Self {
-        let folder = tempfile::tempdir().unwrap();
+        Self::on(tempfile::tempdir().unwrap(), addresses, timing).await
+    }
+
+    /// The same machine again, after `stop`.
+    async fn resume(self, addresses: &Addresses, timing: Timing) -> Self {
+        assert!(self.stop.is_none(), "it still runs");
+        Self::on(self.folder, addresses, timing).await
+    }
+
+    async fn on(folder: TempDir, addresses: &Addresses, timing: Timing) -> Self {
         let config = Config {
             folder: folder.path().join("data"),
             socket: socket(&folder),
@@ -171,6 +186,10 @@ impl Machine {
     }
 
     async fn works(&self, session: &str, working: bool) {
+        self.reports(session, working, None).await;
+    }
+
+    async fn reports(&self, session: &str, working: bool, end: Option<TurnEnd>) {
         let request = Request::Turn {
             claude_session: session.into(),
             working,
@@ -178,6 +197,7 @@ impl Machine {
             activity: None,
             title: None,
             answer: None,
+            end,
         };
         self.ask(request).await.unwrap();
     }
@@ -207,118 +227,6 @@ fn texts(reply: Reply) -> String {
         other => panic!("{other:?}"),
     };
     items.iter().map(text).collect::<Vec<_>>().join("\n---\n")
-}
-
-fn project() -> PlaneId {
-    PlaneId("11111111-0000-4000-8000-000000000001".into())
-}
-
-fn team() -> Label {
-    "shop".parse().unwrap()
-}
-
-/// What the Human changes in the team by themselves.
-fn change(machine: &Machine, change: Change) {
-    let answer = |engine: &mut Engine| {
-        let id = match engine.ask_change(Author::Human, change, "because", now()) {
-            // Such as the role that everybody has at first.
-            Err(EngineError::Refused(Refused::ChangeNothing)) => return Ok(()),
-            id => id?,
-        };
-        let shown = engine.change_asked(id)?;
-        let seen = engine.outcome(&shown)?.seen;
-        engine.answer_change(id, true, &seen, now())
-    };
-    machine.hub.update(answer).unwrap();
-}
-
-/// The team `shop` with these members, a project, and tasks on.
-fn set_team(machine: &Machine, members: &[(&str, &[TeamRole])]) {
-    for (agent, roles) in members {
-        let address = agent.parse().unwrap();
-        let agent = |engine: &mut Engine| super::give::agent_ref(engine, &address);
-        let agent = machine.hub.update(agent).unwrap();
-        let member = Change::Member {
-            team: team(),
-            agent: agent.clone(),
-            member: true,
-            settings: vec![],
-        };
-        change(machine, member);
-        let roles = roles.to_vec();
-        let patch = TeamPatch {
-            roles: vec![MemberRoles { agent, roles }],
-            ..TeamPatch::default()
-        };
-        change(
-            machine,
-            Change::Team {
-                team: team(),
-                patch,
-            },
-        );
-    }
-    let project = Change::Project {
-        team: team(),
-        project: project(),
-        key: "SHOP".into(),
-        on: true,
-        review: None,
-    };
-    change(machine, project);
-    let on = true;
-    change(machine, Change::Tasks { team: team(), on });
-}
-
-/// `one` on alpha leads, `api` on beta works and `eye` there reviews. Messages
-/// arrive without a question.
-async fn shop(timing: Timing) -> (Machine, Machine, FalsePlane) {
-    let addresses = Addresses::default();
-    let a = Machine::start(&addresses, timing).await;
-    let b = Machine::start(&addresses, timing).await;
-    let password = || Secret(PASSWORD.into());
-    let create = Request::CreateRoom {
-        room: "home".parse().unwrap(),
-        machine: "alpha".parse().unwrap(),
-        password: password(),
-        another: false,
-    };
-    a.ask(create).await.unwrap();
-    let Reply::Rooms { rooms, .. } = b.ask(Request::FindRooms).await.unwrap() else {
-        panic!("no rooms");
-    };
-    let join = Request::Join {
-        through: rooms[0].address,
-        machine: "beta".parse().unwrap(),
-        password: password(),
-        room: None,
-        another: false,
-    };
-    b.ask(join).await.unwrap();
-    a.enable("s-one", "one").await;
-    b.until("the lead", |status| status.lead.is_some()).await;
-    b.enable("s-api", "api").await;
-    b.enable("s-eye", "eye").await;
-    a.until("all agents", |status| {
-        let agents = status.machines.iter().map(|machine| machine.agents.len());
-        agents.sum::<usize>() == 3
-    })
-    .await;
-    a.policy("alpha", Policy::Auto).await;
-    b.policy("beta", Policy::Auto).await;
-    let plane = FalsePlane::start(&a, &b);
-    let members: [(&str, &[TeamRole]); 3] = [
-        ("one@alpha", &[]),
-        ("api@beta", &[TeamRole::Worker]),
-        ("eye@beta", &[TeamRole::Reviewer]),
-    ];
-    set_team(&a, &members);
-    let has_tasks = |status: &Status| {
-        let mut teams = status.teams.iter();
-        teams.any(|team| team.settings.as_ref().is_some_and(|of| of.tasks))
-    };
-    b.until("the team", has_tasks).await;
-    (a, b, plane)
 }
 
 fn agent(name: &str) -> Sender {

@@ -5,8 +5,8 @@ use std::sync::{Arc, Mutex};
 
 use murmur_engine::{Engine, task_text};
 use murmur_proto::{
-    Author, EntryId, PlaneId, PlaneInfo, PlanePerson, SharedTasks, Task, TaskAct, TaskId, TaskInfo,
-    TaskState,
+    Author, EntryId, Mark, PlaneId, PlaneInfo, PlanePerson, SharedTasks, Task, TaskAct, TaskId,
+    TaskInfo, TaskState,
 };
 use tokio::{task::JoinHandle, time::sleep};
 
@@ -65,7 +65,11 @@ fn item(number: usize, title: &str, written_by: &str) -> Task {
             title: title.into(),
             team: "shop".parse().unwrap(),
             state: TaskState::ToDo,
-            marks: vec![],
+            // As the asker does it, by the author.
+            marks: match written_by {
+                "Sam" | "murmur" => vec![],
+                _ => vec![Mark::Foreign],
+            },
             worker: None,
             reviewer: None,
             since: now(),

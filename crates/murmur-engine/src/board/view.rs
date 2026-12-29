@@ -250,15 +250,7 @@ impl Engine {
         if settings.is_some_and(|settings| settings.lead_begins) {
             return false;
         }
-        let known = self.board.plane.as_ref().map(|list| &list.plane);
-        let is_known = known.is_some_and(|plane| {
-            plane.account.name == task.written_by
-                || plane
-                    .you
-                    .as_ref()
-                    .is_some_and(|you| you.name == task.written_by)
-        });
-        !is_known || task.info.marks.contains(&Mark::Foreign)
+        task.info.marks.contains(&Mark::Foreign)
     }
 
     /// Whether a message about the task waits for the Human.

@@ -14,6 +14,8 @@ pub const SILENT_MILLIS: u64 = 60 * 1000;
 pub enum Look {
     Working,
     Idle,
+    /// It ended its turn without a word, although it was reminded.
+    Silent,
     /// Its Claude ended, or its machine cannot be reached.
     Away,
     /// It waits for an answer of the Human.
@@ -134,9 +136,25 @@ fn in_work(task: &Task, now: u64, seen: &Seen) -> Vec<Due> {
                 false => return Vec::new(),
             }
         }
-        Look::Idle | Look::Away | Look::Working => return Vec::new(),
+        Look::Silent if !has_said => Mark::Silent,
+        Look::Idle | Look::Silent | Look::Away | Look::Working => return Vec::new(),
     };
     vec![Due::Mark(mark)]
+}
+
+/// Why a reviewer does not go on. Only what it surely knows counts: a message
+/// with the task may still wait for the Human.
+fn stopped(task: &Task, reviewer: &AgentSeen) -> Option<Mark> {
+    if reviewer.since < task.info.since {
+        return None;
+    }
+    match &reviewer.look {
+        Look::Asks => Some(Mark::AsksYou),
+        Look::Failed(kind) => Some(Mark::Error { kind: kind.clone() }),
+        Look::Interrupted => Some(Mark::Interrupted),
+        Look::Silent => Some(Mark::Silent),
+        Look::Idle | Look::Away | Look::Working => None,
+    }
 }
 
 fn in_review(task: &Task, now: u64, seen: &Seen) -> Vec<Due> {
@@ -147,8 +165,9 @@ fn in_review(task: &Task, now: u64, seen: &Seen) -> Vec<Due> {
     let present = task.info.reviewer.as_ref().zip(seen.reviewer.as_ref());
     let present = present.filter(|(name, one)| one.fits && may_review(task, name));
     let is_missing = present.is_some_and(|(_, one)| is_away(one, seen, now, seen.missing));
-    if present.is_some() && !is_missing {
-        return Vec::new();
+    if let Some((_, reviewer)) = present.filter(|_| !is_missing) {
+        let mark = stopped(task, reviewer).map(Due::Mark);
+        return mark.into_iter().collect();
     }
     let mut others = seen.reviewers.iter();
     let other =

@@ -11,13 +11,14 @@ use std::{
     time::Instant,
 };
 
-use murmur_core::{Address, Timestamp};
+use murmur_core::{Address, Label, Timestamp};
 use murmur_engine::Engine;
 use murmur_proto::{
-    EntryId, Event, Item, Mark, Message, Sender, Task, TaskId, TaskPart, TaskState,
+    ChosenAgent, EntryId, Event, Item, Mark, Message, Sender, Task, TaskId, TaskPart, TaskState,
 };
 use serde::{Deserialize, Serialize};
 
+use super::chosen;
 use crate::{
     DaemonError,
     hub::{Active, Hub, lock, now},
@@ -102,7 +103,7 @@ fn note_of(task: &Task) -> String {
 }
 
 /// What the lead should know about a task as it is now.
-fn for_lead(task: &Task, lead: &Address) -> Option<String> {
+fn for_lead(task: &Task, lead: &Address, chosen: Option<&Label>) -> Option<String> {
     let info = &task.info;
     let is_own = is_by(task, lead);
     let worker = info.worker.as_ref().map(ToString::to_string);
@@ -123,6 +124,12 @@ fn for_lead(task: &Task, lead: &Address) -> Option<String> {
         _ => None,
     });
     match info.state {
+        TaskState::Later | TaskState::ToDo if chosen.is_some() && info.worker.is_none() => {
+            let agent = chosen?;
+            Some(format!(
+                "has no worker. In Plane somebody chose {agent} for it"
+            ))
+        }
         TaskState::Later => None,
         TaskState::ToDo if info.worker.is_some() => {
             let what = format!("was given to {worker}, which is not running");
@@ -136,7 +143,7 @@ fn for_lead(task: &Task, lead: &Address) -> Option<String> {
                 .any(|step| step.state == TaskState::InWork);
             Some(match was_begun || !note_of(task).is_empty() {
                 true => format!("is in \"To do\" again{}", note_of(task)),
-                false => format!("is new and has no worker: {}", info.title),
+                false => format!("is new and has no worker: \"{}\"", info.title),
             })
         }
         TaskState::InWork if has(&Mark::Silent) => Some(format!(
@@ -158,6 +165,13 @@ fn for_lead(task: &Task, lead: &Address) -> Option<String> {
         TaskState::Review if info.reviewer.as_ref() == Some(lead) => {
             Some(format!("waits for your review. Result: {}", task.result))
         }
+        TaskState::Review if has(&Mark::Silent) => {
+            Some("is in review, but the reviewer stopped without saying how it stands".into())
+        }
+        TaskState::Review if failed.is_some() => Some(format!(
+            "is in review, but the reviewer was stopped by an error: {}",
+            failed.map_or("", String::as_str)
+        )),
         TaskState::Review => {
             has(&Mark::AgentAway).then(|| "waits for a reviewer that is not running".into())
         }
@@ -172,6 +186,7 @@ fn lead_news(
     tasks: &[Task],
     known: &[(TaskId, u64)],
     lead: &Address,
+    chosen: &[ChosenAgent],
 ) -> (Vec<String>, Vec<(TaskId, u64)>) {
     let known: BTreeMap<_, _> = known.iter().map(|(id, hash)| (id, *hash)).collect();
     let (mut lines, mut told) = (Vec::new(), Vec::new());
@@ -184,7 +199,7 @@ fn lead_news(
         if before.is_none() && !task.info.state.is_open() {
             continue;
         }
-        let what = for_lead(task, lead);
+        let what = for_lead(task, lead, chosen::of(chosen, task));
         let now = what.as_deref().map_or(0, hash);
         if let Some(what) = what.filter(|_| before != Some(now)) {
             lines.push(line(&format!("{} {what}", task.info.key), MAX_LINE));
@@ -255,7 +270,7 @@ fn compare(hub: &Hub, active: &Active, session: &str, told: &Told) -> (Vec<Strin
     let mut lead = Vec::new();
     // Whoever becomes the lead hears of everything that is not as it should be.
     if engine.lead().as_ref() == Some(&me) {
-        let (more, all) = lead_news(&tasks, &canonical(&told.lead), &me);
+        let (more, all) = lead_news(&tasks, &canonical(&told.lead), &me, &chosen::load(engine));
         lines.extend(more);
         lead = all;
     }

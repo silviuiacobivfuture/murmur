@@ -45,8 +45,6 @@ pub(crate) struct Board {
     plane: Option<SharedTasks>,
     /// A newer one, for which entries are still on their way.
     coming: Option<SharedTasks>,
-    /// In place of the real settings, in tests.
-    teams: Option<Vec<TeamInfo>>,
 }
 
 /// The acts of one task, in order.
@@ -249,15 +247,9 @@ impl Engine {
         !self.task_teams().is_empty()
     }
 
-    /// Settings of teams for tests that have no room with agents.
-    #[cfg(any(test, feature = "stand-in-teams"))]
-    pub fn pretend_teams(&mut self, teams: Vec<TeamInfo>) {
-        self.board.teams = Some(teams);
-    }
-
     /// The teams with tasks, as `Engine::teams` tells their settings.
     fn task_teams(&self) -> Vec<TeamInfo> {
-        let mut teams = self.board.teams.clone().unwrap_or_else(|| self.teams());
+        let mut teams = self.teams();
         teams.retain(|team| team.settings.as_ref().is_some_and(|of| of.tasks));
         teams
     }

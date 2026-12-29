@@ -16,7 +16,7 @@ use crate::{
     DaemonError,
     hub::{Hub, lock, now},
     lines::Lines,
-    start, work,
+    start, tasks, work,
 };
 
 /// Starts `murmur update` on this machine, outside the daemon, which it will
@@ -114,6 +114,8 @@ impl Fleet {
             roles: Some(roles),
             read: engine.read_answers(),
             release: None,
+            turns: tasks::turns::own(engine),
+            chosen: tasks::chosen::load(engine),
         }
     }
 

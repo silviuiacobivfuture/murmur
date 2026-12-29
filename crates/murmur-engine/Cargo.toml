@@ -16,13 +16,7 @@ murmur-store.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 
-[features]
-# Settings of teams that a test makes up.
-stand-in-teams = []
-
 [dev-dependencies]
-# Itself, so that its own tests always have them.
-murmur-engine = { path = ".", features = ["stand-in-teams"] }
 redb = "5.0.1"
 tempfile = "3"
 

@@ -1,6 +1,6 @@
 //! Tasks that do not go on, since somebody stopped, left or is away.
 
-use murmur_proto::{Mark, TaskAct, TaskState};
+use murmur_proto::{AgentStatus, Mark, TaskAct, TaskState, TurnEnd};
 
 use super::*;
 
@@ -112,4 +112,74 @@ async fn an_agent_is_not_woken_for_every_piece_of_news() {
     assert!(timeout(Duration::from_secs(1), wait).await.is_err());
     // On its next turn it gets them all the same.
     assert!(a.turn("s-one").await.contains(&second));
+}
+
+/// What a hook saw counts at once, on every machine, and until the next turn.
+#[tokio::test(flavor = "multi_thread")]
+async fn how_a_turn_ended_shows_in_the_marks() {
+    let addresses = Addresses::default();
+    let silent = Timing {
+        silent: SHORT,
+        ..timing()
+    };
+    let (a, mut b) = shop::room(&addresses, silent).await;
+    let plane = FalsePlane::start(&a, &b);
+    shop::make_team(&a, &b, project()).await;
+    begun(&a, &b).await;
+    let error = || TurnEnd::Error {
+        kind: "rate_limit".into(),
+    };
+    let ends = [
+        (
+            error(),
+            vec![Mark::Error {
+                kind: "rate_limit".into(),
+            }],
+        ),
+        (TurnEnd::Interrupted, vec![Mark::Interrupted]),
+        (TurnEnd::Silent, vec![Mark::Silent]),
+    ];
+    for (end, marks) in ends {
+        b.reports("s-api", false, Some(end)).await;
+        a.until("the mark", |s| s.tasks[0].marks == marks).await;
+        // An end that says nothing about the task changes nothing.
+        b.works("s-api", false).await;
+        b.works("s-api", true).await;
+        a.until("no mark", |s| s.tasks[0].marks.is_empty()).await;
+    }
+    // Something wakes it later, so it is not silent. That is known after a restart.
+    b.reports("s-api", false, Some(TurnEnd::Later)).await;
+    drop(plane);
+    b.stop().await;
+    let b = b.resume(&addresses, silent).await;
+    let is_idle = |status: &Status| {
+        let mut agents = status.machines.iter().flat_map(|machine| &machine.agents);
+        agents.any(|one| one.name.as_str() == "api" && one.status == AgentStatus::Idle)
+    };
+    b.enable("s-api", "api").await;
+    b.works("s-api", false).await;
+    b.until("it is idle", is_idle).await;
+    tokio::time::sleep(SHORT * 3).await;
+    let task = b.status().await.tasks.remove(0);
+    // Nor does it count as away for all the time before.
+    assert_eq!((task.state, task.marks), (TaskState::InWork, vec![]));
+    // What ran in the background ended with its Claude.
+    b.ends("s-api").await;
+    b.enable("s-api", "api").await;
+    b.works("s-api", false).await;
+    b.until("it is silent", is_marked(Mark::Silent)).await;
+}
+
+/// The Human sees that nobody reviews it, and the lead is told.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_reviewer_that_stops_without_a_word_is_noticed() {
+    let (a, b, _plane) = shop(timing()).await;
+    let key = begun(&a, &b).await;
+    b.act(agent("api"), finish(&key)).await.unwrap();
+    assert!(b.woken("s-eye").await.contains(&key));
+    b.works("s-eye", true).await;
+    b.reports("s-eye", false, Some(TurnEnd::Silent)).await;
+    a.until("the mark", is_marked(Mark::Silent)).await;
+    let told = a.woken("s-one").await;
+    assert!(told.contains("the reviewer stopped"), "{told}");
 }

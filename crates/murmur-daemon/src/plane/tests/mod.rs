@@ -5,7 +5,7 @@ pub(super) mod log;
 #[path = "../../../tests/common/mod.rs"]
 mod common;
 #[path = "../../../../murmur-plane/tests/common/mod.rs"]
-mod server;
+pub(crate) mod server;
 
 mod daemons;
 mod desk;

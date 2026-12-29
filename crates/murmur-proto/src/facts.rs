@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use murmur_core::{Label, Resolved};
 use serde::{Deserialize, Serialize};
 
-use crate::{EntryId, Failure, Release, RoleFacts};
+use crate::{EntryId, Failure, Release, RoleFacts, TaskId, TurnEnd};
 
 /// What a machine tells about itself. Fields may be added at any time.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -29,6 +29,19 @@ pub struct Facts {
     /// The newest version that this machine heard of.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub release: Option<Release>,
+    /// How the last turn of agents ended, if there was more to say about it.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub turns: BTreeMap<Label, TurnEnd>,
+    /// Agents that somebody chose for tasks in Plane. Only the lead gives them out.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub chosen: Vec<ChosenAgent>,
+}
+
+/// Somebody set the label of an agent on a task in Plane.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ChosenAgent {
+    pub task: TaskId,
+    pub agent: Label,
 }
 
 /// An update that was asked for from any machine.

@@ -201,4 +201,4 @@ fn person(user: &murmur_plane::User) -> PlanePerson {
 }
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;

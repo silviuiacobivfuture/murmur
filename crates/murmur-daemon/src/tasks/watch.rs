@@ -8,7 +8,7 @@ use murmur_engine::{AgentSeen, Due, Engine, EngineError, Look, Seats, Seen, Tell
 use murmur_proto::{Author, Sender, Task, TaskAct, TaskPart, TaskState};
 use tokio::time::sleep;
 
-use super::{around::Around, give};
+use super::{around::Around, chosen, give};
 use crate::{
     DaemonError,
     house::House,
@@ -50,6 +50,7 @@ fn look(hub: &Hub) -> Result<(), DaemonError> {
     if !has_tasks {
         return Ok(());
     }
+    chosen::gather(hub)?;
     let around = Around::look(hub)?;
     let (marks, steps, is_outdated) = hub.with(|active| {
         let engine = &active.engine;
@@ -108,7 +109,7 @@ fn seen(hub: &Hub, engine: &Engine, around: &Around, task: &Task, seats: Seats) 
     // Those that are free first, and the lead only if there is nobody else.
     let rank = |one: &Address| match around.agent(one, true).map(|seen| seen.look) {
         None | Some(Look::Away) => None,
-        Some(Look::Idle) => Some((Some(one) == lead.as_ref(), 0)),
+        Some(Look::Idle | Look::Silent) => Some((Some(one) == lead.as_ref(), 0)),
         Some(_) => Some((Some(one) == lead.as_ref(), 1)),
     };
     reviewers.retain(|one| rank(one).is_some());
