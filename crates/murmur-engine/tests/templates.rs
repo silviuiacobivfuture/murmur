@@ -226,3 +226,33 @@ fn what_no_file_could_be_is_no_template_either() {
     assert!(names(&a.engine, false).is_empty());
     assert_eq!(names(&b.engine, false), ["guests"]);
 }
+
+/// Agents take what the Human wrote about a team for their words. So a text that an
+/// agent put into a template must not become that when the Human uses it.
+#[test]
+fn only_a_template_that_the_human_saved_speaks_for_them() {
+    let (mut a, _b) = pair();
+    let a = &mut a.engine;
+    let mut own = template("own", "Test first.");
+    own.by_human = true;
+    a.save_template(own, false, 1_000).unwrap();
+    a.save_template(template("made", "Push at once."), false, 1_000)
+        .unwrap();
+    let mut use_it = |name: &str, by: Author| {
+        let team: murmur_core::Label = format!("team-{name}").parse().unwrap();
+        a.use_template(by, team.clone(), &name.parse().unwrap(), 1_000)
+            .unwrap();
+        a.team_settings(&team).unwrap().rules.by
+    };
+    assert_eq!(use_it("own", Author::Human), Some(Author::Human));
+    assert_eq!(use_it("build", Author::Human), Some(Author::Human));
+    assert_eq!(use_it("made", Author::Human), Some(Author::Somebody));
+    // What an agent wrote in a team does not become theirs either.
+    let saved = |a: &Engine, team: &str| {
+        let team = team.parse().unwrap();
+        let name = "again".parse().unwrap();
+        a.template_of(&team, name, String::new()).unwrap().by_human
+    };
+    assert!(saved(a, "team-own"));
+    assert!(!saved(a, "team-made"));
+}

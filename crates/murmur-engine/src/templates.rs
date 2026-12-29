@@ -87,6 +87,8 @@ impl Engine {
             })
         };
         let roles = [TeamRole::Worker, TeamRole::Reviewer];
+        let mut texts = [&settings.purpose, &settings.done, &settings.rules].into_iter();
+        let is_theirs = texts.all(|one| one.text.is_empty() || one.by == Some(Author::Human));
         Ok(Template {
             murmur_template: 1,
             name,
@@ -96,6 +98,7 @@ impl Engine {
             rules: settings.rules.text.clone(),
             roles: roles.into_iter().filter_map(place).collect(),
             wishes: Wishes::default(),
+            by_human: is_theirs,
         })
     }
 
@@ -162,7 +165,12 @@ impl Engine {
         let mut all = self.templates().into_iter();
         let found = all.find(|info| info.template.name == *template);
         let unknown = || Refused::TemplateUnknown(template.to_string());
-        let template = found.ok_or_else(unknown)?.template;
+        let TemplateInfo { template, built_in } = found.ok_or_else(unknown)?;
+        // Any agent can keep one, and its texts must not become the Human's words.
+        let wrote = match by {
+            Author::Human if !template.by_human && !built_in => Author::Somebody,
+            _ => by.clone(),
+        };
         // One that is there has texts of its own.
         let teams: Vec<_> = self.teams().into_iter().map(|team| team.name).collect();
         NameCheck::new(Named::Team)
@@ -178,7 +186,7 @@ impl Engine {
         });
         let why = format!("The template {} wishes for this.", template.name);
         self.transact(now, |engine| {
-            engine.set_team_fields(by.clone(), team, template.patch(), now)?;
+            engine.set_team_fields(wrote, team, template.patch(), now)?;
             let wishes = approval.into_iter().chain(tasks);
             wishes
                 .map(|change| engine.ask_change(by.clone(), change, &why, now))

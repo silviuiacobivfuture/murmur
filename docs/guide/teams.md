@@ -95,6 +95,9 @@ murmur teams template import books.json
 - A template holds texts and roles. No agent, machine, project or key is in it. What you
   wrote into the texts yourself is, so read them before you share the file.
 - An import shows everything first, since the agents of a team follow these texts.
+- Agents take the texts of a team for your words only if murmur brought the template or you
+  saved it yourself. With one that an agent saved, they are a proposal until you write them
+  in the team.
 - A template can only wish for an approval setting or for tasks. That becomes a request to
   you, and nothing of it counts before your yes, even if you created the team yourself.
 - Changing or deleting a template changes no team.

@@ -138,6 +138,7 @@ fn template(name: &str, about: &str, workers: u8) -> TemplateInfo {
                 place(TeamRole::Reviewer, 1),
             ],
             wishes: Wishes::default(),
+            by_human: false,
         },
         built_in: name != "coffee",
     }
