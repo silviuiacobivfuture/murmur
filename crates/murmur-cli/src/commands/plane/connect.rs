@@ -92,7 +92,11 @@ pub async fn run(env: &mut Env, address: Option<String>, key_file: Option<&Path>
     if own_account {
         env.confirm_with("I know that, and want to use it", false)?;
     }
-    let you = you(env, &found.people)?;
+    let mut people = found.people;
+    if is_own && people.iter().all(|one| one.id != found.account.id) {
+        people.insert(0, found.account);
+    }
+    let you = you(env, &people)?;
     for text in [SENT, NOT_SENT, READERS] {
         env.note(text);
     }
@@ -102,7 +106,7 @@ pub async fn run(env: &mut Env, address: Option<String>, key_file: Option<&Path>
         workspace,
         key,
         you,
-        own_account,
+        own_account: own_account || is_own,
     });
     let reply = daemon.perform(env, &ask).await?;
     finish(

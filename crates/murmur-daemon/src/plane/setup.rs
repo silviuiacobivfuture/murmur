@@ -85,6 +85,8 @@ fn told(survey: &Survey, human: Option<&str>, used: &[Id], has_workspace: bool) 
         findings.extend(problems(&survey.projects, used).iter().map(Failure::from));
     }
     let people = survey.people.iter().map(|one| person(&one.user));
+    // The Human may be nobody but the account of the key.
+    let may_be_you = is_own_account || is_admin;
     PlaneCheck {
         version: survey.server.version.clone().unwrap_or_default(),
         is_own_account,
@@ -94,7 +96,9 @@ fn told(survey: &Survey, human: Option<&str>, used: &[Id], has_workspace: bool) 
             .iter()
             .map(|one| project(one, used))
             .collect(),
-        people: people.filter(|one| one.id != account.id).collect(),
+        people: people
+            .filter(|one| may_be_you || one.id != account.id)
+            .collect(),
         account,
         findings,
     }

@@ -43,9 +43,11 @@ If the Human finds a task unclear, write it again with `task_new` and `rewrite`.
 3. Stay within the task. If you find something else that should be done, propose it with `task_new`.
 4. Check the result yourself against "done when" and the team's "done means".
 5. Before your turn ends, call `task_move` with one of these:
-   - `finished`: `text` says what is possible now, for somebody who does not know the code. `checked` says how you checked it.
+   - `finished`: `text` says what is possible now, for somebody who does not know the code. `checked` says how you checked it, and where the reviewer finds the result.
    - `waiting`: `text` says for what or whom.
    - `cannot`: `text` says why. The task goes back to "To do".
+
+murmur tells the lead and the reviewer. Do not send them a message about it as well: it wakes them for nothing.
 
 Never call something finished that you did not check. If a part is missing, it is not finished: say what is missing.
 

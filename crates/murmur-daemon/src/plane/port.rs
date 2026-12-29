@@ -93,22 +93,22 @@ pub(super) fn workers(engine: &Engine) -> Option<BTreeMap<TaskId, AgentRef>> {
     Some(engine.tasks().into_iter().filter_map(worker).collect())
 }
 
-/// Notes what became of an act, by murmur itself.
+/// Notes what became of an act, by murmur itself. Returns the entry that says so.
 pub(super) fn carried(
     engine: &mut Engine,
     entry: EntryId,
     task: Option<TaskId>,
     refused: Option<String>,
-) -> Result<(), DaemonError> {
+) -> Result<Option<EntryId>, DaemonError> {
     #[cfg(test)]
     if super::tests::log::carried(engine, entry, task.as_ref(), refused.as_deref()) {
-        return Ok(());
+        return Ok(None);
     }
     let act = TaskAct::Carried {
         entry,
         task,
         refused,
     };
-    engine.act_alone(Author::Somebody, act, Vec::new(), now())?;
-    Ok(())
+    let told = engine.act_alone(Author::Somebody, act, Vec::new(), now())?;
+    Ok(Some(told))
 }

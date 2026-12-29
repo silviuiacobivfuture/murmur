@@ -203,3 +203,15 @@ fn tasks_off_ask_nothing_of_anybody() {
     status.teams[0].settings.as_mut().unwrap().tasks = false;
     assert_eq!(roles(&status, &me), None);
 }
+
+/// Whoever answers a task with a message as well wakes others for nothing.
+#[test]
+fn whoever_has_a_task_knows_how_to_answer_it() {
+    let (mut status, me) = full(1, true);
+    status.tasks.truncate(1);
+    assert!(tasks(&status, &me).unwrap().ends_with(ANSWER));
+    // The lead only looks after this one.
+    status.tasks[0].worker = status.tasks[0].reviewer.clone();
+    let told = tasks(&status, &me).unwrap();
+    assert!(!told.contains(ANSWER), "{told}");
+}
