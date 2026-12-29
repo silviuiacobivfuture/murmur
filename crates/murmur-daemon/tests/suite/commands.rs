@@ -49,6 +49,8 @@ enum By<'a> {
     Human(&'a [&'a str], &'a [&'a str]),
     /// Claude's own shell, on a machine with a terminal.
     Agent,
+    /// A program that removed what tells of Claude Code, and has no terminal.
+    Program,
 }
 
 const YES: By = By::Human(&["y"], &[]);
@@ -63,15 +65,15 @@ async fn murmur(machine: &Machine, by: By<'_>, line: &str) -> (u8, String) {
     };
     let (answers, pins) = match by {
         By::Human(answers, pins) => (answers, pins),
-        By::Agent => (&[][..], &[][..]),
+        By::Agent | By::Program => (&[][..], &[][..]),
     };
     let mut env = Env {
         socket: machine.socket(),
         out: Box::new(said.clone()),
         err: Box::new(said.clone()),
         stdin: Box::new(io::empty()),
-        ask: person(answers),
-        pin_terminal: person(pins),
+        ask: person(answers).filter(|_| !matches!(by, By::Program)),
+        pin_terminal: person(pins).filter(|_| !matches!(by, By::Program)),
         out_color: false,
         err_color: false,
         width: None,
@@ -262,4 +264,36 @@ async fn a_lead_is_started_and_waited_for() {
     assert!(!report(&b, NEW, &key).await.is_empty());
     a.until("it leads", |s| s.roles.leading == Leading::Here)
         .await;
+}
+
+/// Whoever runs it and however: nothing gets looser, and the Human is asked.
+#[tokio::test(flavor = "multi_thread")]
+async fn no_program_loosens_a_policy_with_a_command() {
+    let [a] = with_page().await;
+    a.enable("sa", "one").await;
+    for has_pin in [false, true] {
+        if has_pin {
+            let set = Request::SetPin {
+                current: None,
+                new: Some(Secret("4711".into())),
+                password: Some(Secret(crate::common::PASSWORD.into())),
+            };
+            a.ask(set).await.unwrap();
+        }
+        for by in [By::Agent, By::Program] {
+            for line in [
+                "policy set auto",
+                "policy set auto --json",
+                "policy set inbox one@alpha",
+                "policy set auto one@alpha --json",
+            ] {
+                let (code, said) = murmur(&a, by, line).await;
+                assert!(!said.is_empty(), "{line}");
+                let status = a.status().await;
+                let agent = &status.machines[0].agents[0];
+                let policy = agent.policy.policy;
+                assert_eq!(policy, murmur_core::Policy::Ask, "{line}: {code} {said}");
+            }
+        }
+    }
 }
