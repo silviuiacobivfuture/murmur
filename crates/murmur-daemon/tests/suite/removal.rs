@@ -4,7 +4,7 @@ use std::{fs, time::Duration};
 
 use crate::common::{
     Addresses, Machine, PASSWORD, all_online, items, pair,
-    raw::{Raw, closed_within, hear, hello, now, say},
+    raw::{Raw, closed_within, entries, hear, hello, now, say},
 };
 use murmur_pair::Verifier;
 use murmur_proto::{
@@ -59,6 +59,143 @@ async fn a_machine_removed_while_it_was_off_says_so_and_stays_calm() {
     b.join("beta", PASSWORD).await.unwrap();
     a.until("beta back", all_online(2)).await;
     b.until("no problems", |s| s.problems.is_empty()).await;
+}
+
+/// A machine that stood still finds the news of its removal together with the
+/// end of the connection. Without the news it would go on as if it were a member.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_machine_that_stood_still_hears_of_its_removal() {
+    // Which of the two it looks at first is up to chance.
+    for round in 0..6 {
+        // One thread, so that a single task can hold up everything there.
+        let mut own = tokio::runtime::Builder::new_multi_thread();
+        let own = own.worker_threads(1).enable_all().build().unwrap();
+        let addresses = Addresses::default();
+        let mut a = Machine::start(&addresses).await;
+        a.create("alpha").await;
+        let b = async move { Machine::start(&addresses).await };
+        let b = own.spawn(b).await.unwrap();
+        b.join("beta", PASSWORD).await.unwrap();
+        a.stop().await;
+        b.until("alpha offline", |s| !all_online(2)(s)).await;
+
+        let raw = Raw::instead_of(&a);
+        let address = b.addresses.lock().unwrap()[1];
+        let peer = raw.connect(&b, address).await;
+        let (mut send, mut receive) = hello(&peer).await;
+        let PeerMessage::Hello { versions, .. } = hear(&mut receive).await.unwrap() else {
+            panic!("no greeting")
+        };
+        b.until("connected", all_online(2)).await;
+        let machine = Raw::id_of(&b);
+        let removal = Event::MachineRemoved { machine, last: 9 };
+        let removal = entries(&a, versions.seen(Raw::id_of(&a)), &[removal]);
+        let (still, stands_still) = tokio::sync::oneshot::channel();
+        own.spawn(async {
+            still.send(()).unwrap();
+            std::thread::sleep(Duration::from_millis(500));
+        });
+        stands_still.await.unwrap();
+        say(&mut send, &PeerMessage::Entries(removal)).await;
+        // Until it is on its way.
+        tokio::time::sleep(Duration::from_millis(100)).await;
+        peer.connection.close(0_u32.into(), b"");
+        let what = format!("told in round {round}");
+        b.until(&what, has("room.removed")).await;
+        drop(b);
+        own.shutdown_background();
+    }
+}
+
+/// The texts copied on any machine that this one knows of.
+async fn texts(machine: &Machine) -> Vec<String> {
+    let history = Request::History {
+        before: None,
+        limit: 50,
+        with: None,
+    };
+    let history = items(machine.ask(history).await.unwrap()).into_iter();
+    let text = |item: murmur_proto::Item| match item.event {
+        Event::ClipText(text) => Some(text),
+        _ => None,
+    };
+    history.filter_map(text).collect()
+}
+
+async fn copy(machine: &Machine, text: &str) {
+    let text = text.into();
+    machine.ask(Request::CopyText { text }).await.unwrap();
+}
+
+/// Beta was off when it was removed, so nobody told it, and it goes on as if it
+/// were a member.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_machine_that_does_not_know_of_its_removal_reads_and_writes_nothing() {
+    let (mut a, mut b) = pair().await;
+    let mut c = Machine::start(&a.addresses).await;
+    c.join("gamma", PASSWORD).await.unwrap();
+    for machine in [&a, &b, &c] {
+        machine.until("all online", all_online(3)).await;
+    }
+    b.stop().await;
+    a.ask(remove("beta")).await.unwrap();
+    let is_gone = |s: &Status| s.machines.len() == 2;
+    c.until("beta gone", is_gone).await;
+    b.resume().await;
+    b.until("refused", has("net.not_member")).await;
+    copy(&a, "by alpha").await;
+    copy(&b, "by beta").await;
+    while !texts(&c).await.contains(&"by alpha".into()) {
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    // Everybody looks for everybody again.
+    a.stop().await;
+    c.stop().await;
+    a.resume().await;
+    c.resume().await;
+    for machine in [&a, &c] {
+        machine.until("both online", all_online(2)).await;
+    }
+    b.until("refused again", has("net.not_member")).await;
+    tokio::time::sleep(Duration::from_secs(1)).await;
+    assert_eq!(texts(&a).await, ["by alpha"]);
+    assert_eq!(texts(&c).await, ["by alpha"]);
+    assert_eq!(texts(&b).await, ["by beta"]);
+}
+
+/// Gamma has not heard of the removal either, so beta can still talk to it.
+#[tokio::test(flavor = "multi_thread")]
+async fn what_a_removed_machine_told_one_that_had_not_heard_counts_nowhere() {
+    let (mut a, mut b) = pair().await;
+    let mut c = Machine::start(&a.addresses).await;
+    c.join("gamma", PASSWORD).await.unwrap();
+    for machine in [&a, &b, &c] {
+        machine.until("all online", all_online(3)).await;
+    }
+    b.stop().await;
+    c.stop().await;
+    a.ask(remove("beta")).await.unwrap();
+    copy(&a, "by alpha").await;
+    a.stop().await;
+    b.resume().await;
+    c.resume().await;
+    let two = |s: &Status| s.machines.iter().filter(|m| m.online).count() == 2;
+    c.until("beta online", two).await;
+    copy(&b, "by beta").await;
+    while texts(&c).await.is_empty() {
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    a.resume().await;
+    let is_gone = |s: &Status| s.machines.len() == 2;
+    c.until("beta gone", is_gone).await;
+    let told = |s: &Status| has("room.removed")(s) || has("net.not_member")(s);
+    b.until("told", told).await;
+    while !texts(&c).await.contains(&"by alpha".into()) {
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    assert_eq!(texts(&a).await, ["by alpha"]);
+    assert_eq!(texts(&c).await, ["by alpha"]);
+    assert!(!texts(&b).await.contains(&"by alpha".into()));
 }
 
 /// A removed machine that keeps its connection, does not read, and still talks.

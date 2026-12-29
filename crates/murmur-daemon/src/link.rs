@@ -158,14 +158,22 @@ fn hold_off(hub: &Hub, peer: &Peer, problem: Option<DaemonError>, lasted: Durati
 async fn serve(hub: &Arc<Hub>, peer: &Peer) -> Result<(), DaemonError> {
     let greeted = timeout(GREETING_TIMEOUT, greet(hub, peer)).await;
     let (send, receive, protocol, known) = greeted.map_err(|_| NetError::Unreachable)??;
-    tokio::select! {
+    let received = receive_changes(hub, peer, &known, receive);
+    tokio::pin!(received);
+    let ended = tokio::select! {
+        result = &mut received => return result,
         result = send_changes(hub, peer, &known, send, protocol) => result,
-        result = receive_changes(hub, peer, &known, receive) => result,
         result = answer_files(hub, peer, protocol) => result,
         // Ends the connection even if the other machine stops reading.
         () = async { removed(hub, peer).await; sleep(GOODBYE).await } => Ok(()),
         () = outgrown(hub, protocol) => Err(NetError::Outdated { here: false }.into()),
+    };
+    // The last thing the other machine said may be here, but not read yet. It
+    // can be that this one was removed. Nothing more can arrive, so this ends.
+    if peer.connection.close_reason().is_some() {
+        return received.await;
     }
+    ended
 }
 
 /// Opens the streams for messages, and agrees on a protocol.

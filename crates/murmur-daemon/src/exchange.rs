@@ -88,7 +88,9 @@ pub(crate) async fn send_changes(
         // more. Above all it must not get a new password's verifier.
         let Some(now) = shown(hub, peer.id)? else {
             let _ = send.finish();
-            let _ = timeout(GOODBYE, send.stopped()).await;
+            // It ends the connection once it has read that. If this machine did,
+            // 0.3.1 and older could miss it.
+            let _ = timeout(GOODBYE, peer.connection.closed()).await;
             return Ok(());
         };
         if let Some(versions) = known.report(&now.versions) {

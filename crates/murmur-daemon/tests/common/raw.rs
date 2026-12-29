@@ -104,7 +104,7 @@ impl Raw {
 }
 
 /// Entries of a machine whose daemon has stopped, `after` the last one that it
-/// wrote. For those that are deleted one day.
+/// wrote.
 pub fn entries(machine: &Machine, after: u64, events: &[Event]) -> Vec<WireEntry> {
     let (key, room) = (key(machine), room(machine));
     let entry = |(sequence, event)| {
@@ -116,7 +116,8 @@ pub fn entries(machine: &Machine, after: u64, events: &[Event]) -> Vec<WireEntry
                 millis: now(),
                 counter: sequence as u32,
             },
-            lasting: false,
+            // The other kinds that tests write are deleted one day.
+            lasting: matches!(event, Event::MachineRemoved { .. }),
             hash: *blake3::hash(&body).as_bytes(),
             signature: [0; 64],
             body,
