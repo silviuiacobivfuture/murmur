@@ -11,11 +11,14 @@ use tokio::{
 
 use super::{Addresses, Machine, PASSWORD, PATIENCE, all_online};
 
-/// Long enough that a busy computer does not look like a sleeping one.
+/// Everything in a test stands still at once if the computer that runs it does,
+/// which took over 3 seconds in a release. Nobody replaced anybody meanwhile, so
+/// that is no sleep. What a sleeping machine forgets has tests of its own.
 pub fn quick() -> Timing {
     Timing {
         look: Duration::from_millis(300),
         missing: Duration::from_secs(3),
+        asleep: Duration::from_secs(60),
         own_net: Duration::from_secs(1),
         calm: Duration::from_secs(2),
         ..Timing::default()

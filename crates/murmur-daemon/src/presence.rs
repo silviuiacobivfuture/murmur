@@ -19,8 +19,8 @@ use crate::{
     start,
 };
 
-/// Elsewhere it takes a program to ask, and not only a file to read.
-const LOOK: Duration = Duration::from_secs(if cfg!(target_os = "linux") { 2 } else { 4 });
+/// On macOS it takes a program to ask, and not only a look.
+const LOOK: Duration = Duration::from_secs(if cfg!(target_os = "macos") { 4 } else { 2 });
 /// A Claude says that it ends a moment before it does, and a session that it
 /// left with `/clear` is noted until the next one begins.
 const LEAVING_MILLIS: u64 = 5_000;
