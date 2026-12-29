@@ -5,7 +5,7 @@ use murmur_net::NetError;
 use murmur_proto::{AgentStatus, Facts, Failure, HumanInfo, MachineInfo, Roles, Status};
 
 use crate::{
-    DaemonError, clipboard, guard,
+    DaemonError, changes, clipboard, guard,
     house::House,
     hub::{Active, Hub, is_removed, lock},
     invite, main_role, nets, phones,
@@ -119,6 +119,7 @@ pub(crate) fn status(house: &House, hub: &Hub) -> Result<Status, DaemonError> {
             .collect();
         status.invitations = invite::list(active);
         status.lead = engine.lead();
+        status.changes = changes::list(hub, engine)?;
         status.removed_talks = engine.removed_conversations();
         status.problems = problems(hub, active).iter().map(Failure::from).collect();
         Ok::<_, DaemonError>(status)

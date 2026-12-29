@@ -1,18 +1,23 @@
 //! Changes that wait for the Human's yes.
 
-use murmur_proto::{ChangeAsk, Refused, Reply};
+use murmur_proto::{ChangeAsk, Reply};
 
-use crate::{DaemonError, clients::By, house::House, hub::Hub};
+use crate::{DaemonError, changes, clients::By, house::House, hub::Hub};
 
 pub(super) async fn handle(
-    _house: &House,
-    _hub: &Hub,
+    house: &House,
+    hub: &Hub,
     ask: ChangeAsk,
-    _by: &By,
+    by: &By,
 ) -> Result<Reply, DaemonError> {
     match ask {
-        // Nothing can be asked for yet, so there is nothing to answer.
-        ChangeAsk::Answer { .. } => Err(Refused::ChangeUnknown.into()),
-        ChangeAsk::Ask { .. } | ChangeAsk::Preview { .. } => Err(Refused::NotBuilt.into()),
+        ChangeAsk::Ask { from, change, why } => {
+            let change = changes::with_room(house, change)?;
+            changes::ask(house, hub, changes::sender(from, by), change, &why)
+        }
+        ChangeAsk::Preview { change } => changes::preview(hub, changes::with_room(house, change)?),
+        ChangeAsk::Answer { id, allow, seen } => {
+            changes::answer(house, hub, by, (id, allow), &seen)
+        }
     }
 }

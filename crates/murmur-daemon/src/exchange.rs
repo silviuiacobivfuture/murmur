@@ -18,7 +18,7 @@ use quinn::{RecvStream, SendStream};
 use tokio::time::{sleep_until, timeout};
 
 use crate::{
-    DaemonError, dial, files,
+    DaemonError, changes, dial, files,
     guard::{StoredPin, stored_pin},
     host::{hear, say},
     hub::{Hub, lock, now, trusted},
@@ -228,6 +228,7 @@ pub(crate) async fn receive_changes(
                 let since = since.unwrap_or_else(Instant::now);
                 hub.fleet.heard(peer.id, &facts, since);
                 inbox::heard(hub, peer.id);
+                changes::heard(hub, peer.id);
                 hub.changed();
             }
             // Of tasks. Only machines with the same version send them, see

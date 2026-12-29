@@ -4,7 +4,7 @@ use std::{path::Path, time::Duration};
 
 use murmur_client::{Client, ClientError};
 use murmur_core::{Label, Timestamp};
-use murmur_proto::{Item, Reply, Request, Status};
+use murmur_proto::{ChangeAsk, Item, Reply, Request, Sender, Status};
 use tokio::time::timeout;
 
 use crate::{CliError, Env};
@@ -57,7 +57,14 @@ impl Daemon {
             result => return result,
         };
         let Some(pin) = env.pin("PIN: ")? else {
-            return Err(locked);
+            // An agent, or a script. It can still ask the Human for the change.
+            let change = request.change().ok_or(locked)?;
+            let ask = ChangeAsk::Ask {
+                from: Sender::User,
+                change,
+                why: String::new(),
+            };
+            return self.send(&Request::Change(ask)).await;
         };
         // This unlocks only the current connection, so it ends with the command.
         self.send(&Request::Unlock { pin }).await?;
@@ -76,10 +83,11 @@ impl Daemon {
             .map_err(CliError::from)
     }
 
-    /// For requests that have nothing to report but success.
+    /// For requests that have nothing to report but success, or that the Human still
+    /// has to allow. `commands::finish` tells the two apart.
     pub async fn perform(&mut self, env: &mut Env, request: &Request) -> Result<Reply, CliError> {
         match self.request(env, request).await? {
-            Reply::Done => Ok(Reply::Done),
+            reply @ (Reply::Done | Reply::ChangeWaits { .. }) => Ok(reply),
             _ => Err(CliError::UnexpectedReply),
         }
     }

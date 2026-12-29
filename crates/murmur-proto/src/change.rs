@@ -5,7 +5,9 @@
 use murmur_core::{Address, Label, MachineId, Policy};
 use serde::{Deserialize, Serialize};
 
-use crate::{AgentRef, Author, EntryId, Failure, Finisher, PlaneId, PlanePerson, TeamPatch};
+use crate::{
+    AgentRef, Author, EntryId, Failure, Finisher, PlaneId, PlanePerson, Request, Scope, TeamPatch,
+};
 
 /// Open requests of one agent, and in a room.
 pub const MAX_OPEN_CHANGES: usize = 3;
@@ -155,6 +157,35 @@ pub struct ChangeInfo {
     /// Why a yes is not possible now, such as a missing PIN.
     #[serde(default)]
     pub blocked: Option<Failure>,
+}
+
+impl Request {
+    /// The change that one of the requests of 0.3 asks for. As a `ChangeAsk::Ask` it
+    /// can wait for the Human.
+    pub fn change(&self) -> Option<NamedChange> {
+        Some(match self.clone() {
+            Self::SetPolicy { scope, policy } => Change::Approval {
+                of: match scope {
+                    Scope::Machine(machine) => ApprovalOf::Machine(machine),
+                    Scope::Agent(agent) => ApprovalOf::Agent(agent),
+                },
+                policy,
+            },
+            Self::SetTeam {
+                team,
+                agent,
+                member,
+            } => Change::Member {
+                team,
+                agent,
+                member,
+                settings: Vec::new(),
+            },
+            Self::SetLead { agent } => Change::Lead { agent },
+            Self::StartLead { machine, folder } => Change::StartLead { machine, folder },
+            _ => return None,
+        })
+    }
 }
 
 impl<A, M> ApprovalOf<A, M> {

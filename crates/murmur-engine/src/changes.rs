@@ -4,7 +4,7 @@
 use murmur_core::{Address, Label};
 use murmur_proto::{
     AgentRef, ApprovalOf, Author, Change, ChangeInfo, EntryId, Event, MAX_OPEN_CHANGES,
-    MAX_ROOM_CHANGES, MAX_WHY, NamedChange, Packed, REFUSED_MILLIS, Refused,
+    MAX_ROOM_CHANGES, MAX_WHY, NamedChange, Outcome, Packed, REFUSED_MILLIS, Refused,
 };
 
 use crate::{Engine, EngineError, team_log::Asked};
@@ -177,6 +177,35 @@ impl Engine {
         self.record_ask(by, why, &change, now)
     }
 
+    /// What a change would do. Fails for one that makes no sense, or that is nothing
+    /// new.
+    pub fn preview(&self, change: &Change) -> Result<Outcome, EngineError> {
+        self.check_change(change)?;
+        match self.is_nothing(change) {
+            true => Err(Refused::ChangeNothing.into()),
+            false => self.outcome(change),
+        }
+    }
+
+    /// Asks and says yes in one go, for a Human who does it themselves. Whether they
+    /// are that is for the caller to check.
+    pub fn make_change(&mut self, by: Author, change: Change, now: u64) -> Result<(), EngineError> {
+        let change = self.as_of_now(change);
+        self.check_change(&change)?;
+        let seen = self.outcome(&change)?.seen;
+        let waits = self
+            .open_changes()
+            .find(|(_, asked)| asked.change.as_ref() == Some(&change))
+            .map(|(id, _)| *id);
+        self.transact(now, |engine| {
+            let id = match waits {
+                Some(id) => id,
+                None => engine.record_ask(by, String::new(), &change, now)?,
+            };
+            engine.answer_change(id, true, &seen, now)
+        })
+    }
+
     fn record_ask(
         &mut self,
         by: Author,
@@ -307,12 +336,11 @@ impl Engine {
     /// What the Human allowed and this machine has to do itself: moving an agent to
     /// another room, or leaving this one. Until `note_carried`.
     pub fn granted(&self, now: u64) -> Result<Vec<(EntryId, Change)>, EngineError> {
-        let done: Vec<EntryId> = self.load(CARRIED)?;
         let own = self.id();
         let asked = self.teams.folded().asked.iter();
         let granted = asked.filter_map(|(id, asked)| {
             let (allow, at) = asked.answer?;
-            let is_due = allow && now < at.saturating_add(CARRY_OUT_MILLIS) && !done.contains(id);
+            let is_due = allow && now < at.saturating_add(CARRY_OUT_MILLIS);
             let change = asked.change.clone().filter(|_| is_due)?;
             let is_ours = match &change {
                 Change::MoveAgent { agent, .. } => agent.machine == own,
@@ -321,7 +349,12 @@ impl Engine {
             };
             is_ours.then_some((*id, change))
         });
-        Ok(granted.collect())
+        let mut granted: Vec<_> = granted.collect();
+        if !granted.is_empty() {
+            let done: Vec<EntryId> = self.load(CARRIED)?;
+            granted.retain(|(id, _)| !done.contains(id));
+        }
+        Ok(granted)
     }
 
     /// Before it is done, so that it is never done twice.

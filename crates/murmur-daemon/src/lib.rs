@@ -2,6 +2,7 @@
 
 mod agents;
 mod asks;
+mod changes;
 mod clients;
 mod clipboard;
 mod dial;

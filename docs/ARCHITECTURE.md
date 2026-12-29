@@ -799,8 +799,15 @@ words, so nobody loosens a line without noticing.
   the Human could not see what they allow. It can still be refused there.
 - Creating or joining a room and its password cannot be asked for by an agent, since
   secrets would be part of the request. Renaming, leaving and moving an agent can.
-- Until changes can wait, `Human` and `Outcome` are treated as `Pin`, as in 0.3. One
-  exception: moving an agent with `/murmur move` passes, or the hook would be stuck.
+- The requests of 0.3 (`SetPolicy`, `SetTeam`, `SetLead`, `StartLead`) do not wait. With
+  a shown PIN they ask and answer in one go. Without one they are refused as
+  `control.locked`, so that a screen asks for the PIN and tries again, or, in a room
+  without a PIN, as `change.needs_pin` if they make something looser than `ask`.
+- `ChangeAsk::Ask`, `TeamAsk::Change` and `EnableAgent { switch: true }` pass the guard
+  and answer `Reply::ChangeWaits` if a yes is needed. A command that cannot ask for the
+  PIN sends its change as `ChangeAsk::Ask`.
+- `/murmur move` waits in the room that the agent leaves, if that has a PIN or the other
+  room lets more pass. The machine of the agent moves it after the yes.
 - `Rule::manages` marks what manages rooms themselves: create, join, accept, leave,
   rename and the password. The page does that only with its PIN, or without one in a
   browser on the machine that serves it, whose address is then on both ends.

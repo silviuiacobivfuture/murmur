@@ -31,6 +31,7 @@ rustix = { version = "1", default-features = false, features = ["fs", "std"] }
 
 [dev-dependencies]
 blake3 = "1.8"
+murmur-agent.workspace = true
 murmur-cli.workspace = true
 tempfile = "3"
 tokio = { workspace = true, features = ["io-std", "io-util", "net", "test-util"] }

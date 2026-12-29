@@ -33,10 +33,11 @@ Agents run as you. An agent that runs commands without asking could therefore al
 - It also protects: allowing a tool, looking at an agent's work, moving the main machine
   or where new leads start, and starting a lead.
 - It is not needed to say no: you can always deny or refuse.
-- Without one: you cannot see the work of agents on your other machines, nor start a
-  lead.
+- Without one: you cannot see the work of agents on your other machines, start a lead, or
+  choose `auto` or `inbox`. What you chose with 0.3 still counts.
 - Recommended: yes, if you let agents run commands without asking you, for example
-  with `--dangerously-skip-permissions`. Otherwise you do not need it.
+  with `--dangerously-skip-permissions`, or want messages to pass without you. Otherwise
+  you do not need it.
 
 ```
 murmur pin set

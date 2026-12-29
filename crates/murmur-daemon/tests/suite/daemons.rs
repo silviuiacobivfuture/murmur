@@ -77,12 +77,11 @@ async fn a_message_wakes_a_waiting_agent_on_another_machine() {
     })
     .await;
     // Set from the other machine on purpose.
-    a.ask(Request::SetPolicy {
+    let auto = Request::SetPolicy {
         scope,
         policy: Some(Policy::Auto),
-    })
-    .await
-    .unwrap();
+    };
+    a.loosen(&[&b], &[auto]).await;
     a.until("policy applied", |s| {
         let mut agents = s.machines.iter().flat_map(|m| &m.agents);
         agents.any(|agent| agent.policy.policy == Policy::Auto)
@@ -90,12 +89,11 @@ async fn a_message_wakes_a_waiting_agent_on_another_machine() {
     .await;
 
     // The machine's own is known too, although its agent has another one.
-    a.ask(Request::SetPolicy {
+    let inbox = Request::SetPolicy {
         scope: Scope::Machine("beta".parse().unwrap()),
         policy: Some(Policy::Inbox),
-    })
-    .await
-    .unwrap();
+    };
+    a.loosen(&[&b], &[inbox]).await;
     for machine in [&a, &b] {
         let is_known = |s: &Status| {
             let mut facts = s.machines.iter().filter_map(|m| m.facts.as_ref());
