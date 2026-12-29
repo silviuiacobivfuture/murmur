@@ -176,6 +176,43 @@ impl Machine {
         reply
     }
 
+    /// A client that showed the PIN.
+    pub async fn unlocked(&self, pin: &str) -> Client {
+        let mut client = self.client().await;
+        let pin = Secret(pin.into());
+        client.request(&Request::Unlock { pin }).await.unwrap();
+        client
+    }
+
+    pub async fn set_pin(&self, current: Option<&str>, new: Option<&str>) {
+        let secret = |pin: &str| Secret(pin.into());
+        let request = Request::SetPin {
+            current: current.map(secret),
+            new: new.map(secret),
+            password: password(),
+        };
+        self.ask(request).await.unwrap();
+    }
+
+    /// Makes changes that let more pass, which needs a PIN. Afterwards there is none
+    /// again, here and on the `others`. For the machine that made the room, since
+    /// another one may not know its password yet.
+    pub async fn loosen(&self, others: &[&Self], changes: &[Request]) {
+        const PIN: &str = "8642";
+        self.set_pin(None, Some(PIN)).await;
+        for other in others {
+            other.until("the PIN", |status| status.pin_set).await;
+        }
+        let mut client = self.unlocked(PIN).await;
+        for change in changes {
+            client.request(change).await.unwrap();
+        }
+        self.set_pin(Some(PIN), None).await;
+        for other in others {
+            other.until("no PIN", |status| !status.pin_set).await;
+        }
+    }
+
     /// Fails with the daemon's error code.
     pub async fn code(&self, request: Request) -> String {
         self.ask(request).await.unwrap_err().failure().code

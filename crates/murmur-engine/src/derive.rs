@@ -1,6 +1,7 @@
 //! Keeps everything that follows from the log right while entries arrive.
 
 mod keep;
+mod teams;
 
 use std::collections::BTreeSet;
 
@@ -21,7 +22,7 @@ use crate::{
     people::Names,
     phones::Phones,
     roles::Roles,
-    teams::Teams,
+    team_log::Teams,
     versions::inside,
 };
 
@@ -163,19 +164,16 @@ impl Engine {
                     self.names.learn(moment, *human, name);
                 }
             }
-            Event::TeamChanged {
-                team,
-                machine,
-                agent,
-                member,
-            } => {
-                if self.may_shape(id.author, *machine) {
-                    let key = (team.clone(), *machine, agent.clone());
-                    self.teams.change(key, *member, moment);
-                    if self.members.is_owners(id.author) {
-                        self.teams.let_in(team, *machine, *member, moment);
-                    }
+            Event::TeamChanged { .. }
+            | Event::TeamSet { .. }
+            | Event::AgentRenamed { .. }
+            | Event::AgentDismissed { .. }
+            | Event::ChangeAsked { .. }
+            | Event::ChangeAnswered { .. } => {
+                if let Event::AgentRenamed { from, to, .. } = event {
+                    self.board.people.renamed(moment, from, to);
                 }
+                self.learn_of_teams(moment, received, event);
             }
             Event::Reason { message, reason } => {
                 if message.author == id.author && !self.is_gone(*message) {
@@ -187,6 +185,7 @@ impl Engine {
             Event::Lead { machine, agent } => {
                 self.note_unsure(*machine);
                 if self.members.is_owners(id.author) && self.members.is_owners(*machine) {
+                    self.board.people.led(moment, *machine, agent);
                     self.note_lead(moment, *machine, agent);
                 }
             }
@@ -224,41 +223,41 @@ impl Engine {
                 let is_owners = self.members.is_owners(id.author);
                 self.arranged.learn(moment, event, is_own, is_owners);
             }
+            Event::Task(entry) => {
+                if self.is_own_word(id.author)
+                    && let Ok(entry) = entry.read()
+                {
+                    self.board.learn(moment, entry);
+                }
+            }
             // Kept, and without effect until the packages of 0.4.0 are in.
-            Event::TeamSet { .. }
-            | Event::AgentRenamed { .. }
-            | Event::AgentNamed { .. }
-            | Event::ChangeAsked { .. }
-            | Event::ChangeAnswered { .. }
-            | Event::Template { .. }
-            | Event::Task(_)
-            | Event::Later { .. } => {}
+            Event::Template { .. } | Event::Later { .. } => {}
             Event::ClipText(_)
             | Event::ClipFiles(_)
             | Event::MachineRemoved { .. }
             | Event::MachineOf { .. }
             | Event::PolicySet { .. }
-            | Event::AgentDismissed { .. }
+            | Event::AgentNamed { .. }
             | Event::Order { .. } => {}
         }
     }
 
     /// Whether a machine may say where another one belongs. The owner's may for
     /// every machine, others only for those of the same Human.
-    fn may_shape(&mut self, author: MachineId, machine: MachineId) -> bool {
+    pub(crate) fn may_shape(&mut self, author: MachineId, machine: MachineId) -> bool {
         self.note_unsure(machine);
         self.members.is_owners(author) || self.members.same_human(author, machine)
     }
 
     /// Whether the Human of this machine is behind an entry by `author`.
-    fn is_own_word(&mut self, author: MachineId) -> bool {
+    pub(crate) fn is_own_word(&mut self, author: MachineId) -> bool {
         self.note_unsure(author);
         self.note_unsure(self.id());
         self.is_same_human(author)
     }
 
     /// Notes that an entry was judged without knowing whose machine it is about.
-    fn note_unsure(&mut self, machine: MachineId) {
+    pub(crate) fn note_unsure(&mut self, machine: MachineId) {
         if self.members.human(machine).is_none() {
             self.unsure.insert(machine);
         }
@@ -335,6 +334,7 @@ impl Engine {
         self.answers = Answers::default();
         self.arranged = Arranged::default();
         self.releases.begin();
+        self.board.clear();
         self.read = Some(VersionVector::default());
         let mut count = 0;
         let nothing = VersionVector::default();

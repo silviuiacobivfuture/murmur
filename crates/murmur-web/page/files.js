@@ -138,6 +138,6 @@ function dropHint() {
   if (hint.hidden) return;
   const to = dropGoesTo();
   show(hint, icon('PAPERCLIP', 18, 'accent'), to
-    ? `Drop to attach to a message for ${titleOf(to)}`
+    ? `Drop to attach to a message for ${nameIn(to)}`
     : 'Drop to choose who gets the files, or drop on an agent');
 }

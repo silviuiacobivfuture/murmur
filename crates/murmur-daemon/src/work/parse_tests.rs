@@ -287,7 +287,7 @@ fn random_input_never_crashes() {
         for in_subagent in [false, true] {
             let record = record(&line, in_subagent);
             for piece in &record.pieces {
-                super::super::secrets::has_secret(&piece.text);
+                murmur_core::has_secret(&piece.text);
             }
         }
     }

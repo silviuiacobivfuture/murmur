@@ -27,6 +27,8 @@ pub(crate) async fn identify(
     Ok(Identity { address, status })
 }
 
+/// Puts this instance into the room that the client is with. `None` if the Human has
+/// to allow that first, because it leaves another room for it.
 pub(crate) async fn enable(
     client: &mut Client,
     claude_session: &str,
@@ -34,7 +36,7 @@ pub(crate) async fn enable(
     title: Option<&str>,
     folder: &Path,
     switch: bool,
-) -> Result<Address, AgentError> {
+) -> Result<Option<Address>, AgentError> {
     let request = Request::EnableAgent {
         claude_session: claude_session.into(),
         name,
@@ -42,7 +44,11 @@ pub(crate) async fn enable(
         folder: folder.into(),
         switch,
     };
-    address(client, &request).await
+    match client.request(&request).await? {
+        Reply::Enabled { address } => Ok(Some(address)),
+        Reply::ChangeWaits { .. } => Ok(None),
+        _ => Err(AgentError::UnexpectedReply),
+    }
 }
 
 async fn address(client: &mut Client, request: &Request) -> Result<Address, AgentError> {

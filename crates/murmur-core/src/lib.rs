@@ -7,6 +7,7 @@ mod name;
 mod policy;
 mod popups;
 pub mod quote;
+mod secrets;
 mod sync;
 mod text;
 
@@ -19,5 +20,6 @@ pub use name::{
 };
 pub use policy::{Line, Policy, PolicySource, Resolved, TeamSays, Verdict, resolve};
 pub use popups::Popups;
+pub use secrets::has_secret;
 pub use sync::{Entry, MachineId, Range, VersionVector};
 pub use text::{answer_text, is_hidden};

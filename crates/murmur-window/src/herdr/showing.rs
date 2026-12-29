@@ -13,6 +13,7 @@ use super::{
 use crate::{
     app::App,
     inbox::{answerer, key_of},
+    whose::Named,
 };
 
 impl App {
@@ -170,7 +171,22 @@ impl App {
             return pane.name.clone();
         }
         self.who_in(pane)
-            .map_or_else(|| "empty".into(), |who| self.model.title(&who))
+            .map_or_else(|| "empty".into(), |who| self.model.words(&who))
+    }
+
+    /// The same as it is written over the pane: the title and the machine.
+    pub(crate) fn pane_named(&self, pane: &Pane) -> Named {
+        let mut named = match self.who_in(pane) {
+            Some(who) => self.model.named(&who),
+            None => Named {
+                title: "empty".into(),
+                place: None,
+            },
+        };
+        if !pane.name.is_empty() {
+            named.title = pane.name.clone();
+        }
+        named
     }
 
     /// Who is in a pane.

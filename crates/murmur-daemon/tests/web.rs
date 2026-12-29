@@ -173,7 +173,12 @@ async fn a_phone_sees_every_room_but_each_keeps_its_own_pin() {
         http(&host, "POST", &path, &cookie, body).await
     };
     let auto = r#"{"scope":{"machine":"alpha"},"policy":"auto"}"#;
-    assert_eq!(post("home", "policy", auto).await.0, 204);
+    // Without a PIN of its own, that room gets stricter and nothing else.
+    let block = r#"{"scope":{"machine":"alpha"},"policy":"block"}"#;
+    assert_eq!(post("home", "policy", block).await.0, 204);
+    let (status, answer) = post("home", "policy", auto).await;
+    assert_eq!(status, 409, "{answer}");
+    assert!(answer.contains("change.needs_pin"), "{answer}");
     // More often than a wrong PIN would be allowed.
     for _ in 0..8 {
         let (status, answer) = post("office", "policy", auto).await;

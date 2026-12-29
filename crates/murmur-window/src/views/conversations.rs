@@ -16,6 +16,7 @@ use crate::{
     kit::{self, Button, Field, Row, icon_button, marks::Place, row},
     look, people, text,
     theme::{self, Tone},
+    whose::Named,
 };
 
 /// Below this width the list and the messages are shown one at a time.
@@ -220,7 +221,7 @@ fn item(app: &App, ui: &mut Ui, with: &Recipient) -> bool {
                 Some(author) if matches!(with, Recipient::Agent(here) if *here == author) => {
                     String::new()
                 }
-                Some(author) => format!("{}: ", app.model.title(&author)),
+                Some(author) => format!("{}: ", app.model.words(&author)),
             };
             let body = match text::one_line(&message.text, 80) {
                 body if body.is_empty() => {
@@ -240,6 +241,17 @@ fn item(app: &App, ui: &mut Ui, with: &Recipient) -> bool {
         bleed: 0.0,
         name: &name,
     };
+    let named = match with {
+        Recipient::Agent(who) => app.model.named(who),
+        Recipient::Team(_) => Named { title, place: None },
+    };
+    // A whole address takes too much room from the title, and on a small window
+    // every machine does. They go before the message then.
+    let is_below = !named.is_address()
+        && named
+            .place
+            .as_ref()
+            .is_some_and(|place| place.agent.is_some() || theme::is_small(ui));
     row(ui, &line, |ui| {
         let (glyph, tone) = glyph(app, with);
         kit::icon(ui, glyph, theme::ICON_LIST, tone);
@@ -252,12 +264,22 @@ fn item(app: &App, ui: &mut Ui, with: &Recipient) -> bool {
                         let time = entry.item.timestamp.millis;
                         kit::faint(ui, text::when(time, text::now()));
                     }
-                    ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
-                        kit::text(ui, &title, theme::medium(theme::BODY), None);
+                    ui.with_layout(Layout::left_to_right(Align::Center), |ui| match is_below {
+                        true => {
+                            kit::text(ui, &named.title, theme::medium(theme::BODY), None);
+                        }
+                        false => {
+                            kit::agent_name(ui, &named, theme::medium(theme::BODY), "");
+                        }
                     });
                 });
             });
-            kit::faint(ui, preview);
+            ui.horizontal(|ui| {
+                if let Some(place) = named.place.as_ref().filter(|_| is_below) {
+                    kit::place_mark(ui, place);
+                }
+                kit::faint(ui, preview);
+            });
         });
     })
     .on_hover_text(name.as_str())
@@ -286,7 +308,7 @@ fn conversation(app: &mut App, ui: &mut Ui, with: &Recipient, alone: bool) {
             if let Recipient::Agent(agent) = with
                 && app.model.agent(agent).is_some()
             {
-                let name = format!("See the work of {}", app.model.title(agent));
+                let name = format!("See the work of {}", app.model.words(agent));
                 let work = Button::new("Its work").named(&name).icon(icons::WRENCH);
                 let mut work = work.tip("What it did (V)");
                 if alone {
@@ -298,13 +320,17 @@ fn conversation(app: &mut App, ui: &mut Ui, with: &Recipient, alone: bool) {
             }
             about(app, ui, with);
             ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
-                let title = app.model.title_of(with);
-                let address = with.to_string();
-                kit::text(ui, &title, theme::bold(theme::TITLE), None).on_hover_text(&title);
-                // Where the list is hidden, it is in the line below.
-                if title != address && !alone {
-                    kit::text(ui, address, theme::regular(theme::SMALL), Some(Tone::Plain));
-                }
+                let named = match with {
+                    // Where the list is hidden, the address is in the line below.
+                    Recipient::Agent(who) if alone => app.model.named(who),
+                    Recipient::Agent(who) => app.model.named_fully(who),
+                    Recipient::Team(_) => Named {
+                        title: with.to_string(),
+                        place: None,
+                    },
+                };
+                kit::agent_name(ui, &named, theme::bold(theme::TITLE), "")
+                    .on_hover_text(&named.title);
             });
         });
     });
@@ -327,7 +353,9 @@ pub fn whereabouts(app: &App, ui: &mut Ui, with: &Recipient, alone: bool) {
         return;
     };
     let mut about = Vec::new();
-    if alone && app.model.title_of(with) != with.to_string() {
+    let named = app.model.named(address);
+    let has_name = named.place.is_some_and(|place| place.agent.is_some());
+    if alone && !has_name && named.title != address.agent.as_str() {
         about.push(with.to_string());
     }
     if let Some((machine, agent)) = app.model.agent(address) {
@@ -337,7 +365,7 @@ pub fn whereabouts(app: &App, ui: &mut Ui, with: &Recipient, alone: bool) {
     }
     if !about.is_empty() {
         // It belongs to the title.
-        ui.add_space(-10.0);
+        ui.add_space(if theme::is_small(ui) { -4.0 } else { -10.0 });
         kit::details(ui, about.join(" · "));
     }
 }

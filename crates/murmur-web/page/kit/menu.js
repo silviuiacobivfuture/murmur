@@ -1,7 +1,9 @@
 // A button that opens a few choices, each with an explanation.
 //
 // The open menu is { id, options, current, choose }, where an option is a value,
-// a name and what it means. `why` tells why nothing can be chosen now.
+// a name and what it means. `why` tells why nothing can be chosen now. With
+// `isActions` nothing is chosen but done, and an option has also its icon and
+// the reason why it cannot be done now.
 
 const isMenuOpen = (id) => Boolean(state.menu && state.menu.id === id);
 
@@ -39,17 +41,19 @@ function drawMenu() {
   box.hidden = !anchor;
   if (!anchor) return;
   const why = menu.why && menu.why();
-  show(box, h('div', { role: 'menu', 'aria-label': menu.label }, menu.options.map(([value, name, about], index) =>
-    h('button', {
-      key: `${value} ${name}`, type: 'button', id: `menu-${index}`, role: 'menuitemradio', 'aria-checked': String(value === menu.current),
+  show(box, h('div', { role: 'menu', 'aria-label': menu.label }, menu.options.map(([value, name, about, glyph, cannot], index) => {
+    const reason = why || cannot;
+    return h('button', {
+      key: `${value} ${name}`, type: 'button', id: `menu-${index}`, role: menu.isActions ? 'menuitem' : 'menuitemradio', 'aria-checked': menu.isActions ? null : String(value === menu.current),
       class: `choice ${value === menu.current ? 'selected' : ''}`,
-      'aria-disabled': why ? 'true' : null,
-      onclick: why ? null : () => {
+      'aria-disabled': reason ? 'true' : null,
+      onclick: reason ? null : () => {
         closeMenu();
         menu.choose(value);
       },
-    }, value === menu.current ? icon('CHECK', 16, 'own') : h('span', { class: 'no-icon' }),
-    h('span', null, h('span', { class: 'medium' }, name), h('span', { class: 'small soft' }, about)))), why && note(why)));
+    }, glyph || value === menu.current ? icon(glyph || 'CHECK', 16, 'own') : h('span', { class: 'no-icon' }),
+    h('span', null, h('span', { class: 'medium' }, name), h('span', { class: 'small soft' }, cannot || about)));
+  }), why && note(why)));
   const about = anchor.getBoundingClientRect();
   const { width, height } = box.getBoundingClientRect();
   const below = about.bottom + 4;

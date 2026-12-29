@@ -101,6 +101,7 @@ impl Use {
                 activity: Some(format!("step {round}")),
                 title: None,
                 answer: None,
+                end: None,
             };
             b.ask(turn).await.unwrap();
             let (before, limit) = (None, 50);
@@ -158,7 +159,8 @@ async fn soak() {
     b.enable("sb", "Two").await;
     let scope = Scope::Machine("beta".parse().unwrap());
     let policy = Some(Policy::Auto);
-    b.ask(Request::SetPolicy { scope, policy }).await.unwrap();
+    a.loosen(&[&b], &[Request::SetPolicy { scope, policy }])
+        .await;
     let ready = |s: &murmur_proto::Status| s.machines.iter().any(|m| !m.agents.is_empty());
     a.until("beta's agent", ready).await;
     let mut both = Use {

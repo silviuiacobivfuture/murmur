@@ -1,0 +1,142 @@
+//! A menu of actions, and the line that takes the last one back.
+
+use eframe::egui::{
+    Align2, Area, Context, CornerRadius, Frame, Id, Key, Label, Margin, Modifiers, Order, Popup,
+    Role, Stroke, Ui, accesskit, vec2,
+};
+
+use super::{Button, icon, icon_button, menu};
+use crate::{
+    icons,
+    theme::{self, Palette, Tone},
+};
+
+/// How long the line stays, in seconds.
+const LASTS: f64 = 12.0;
+
+/// One action of a menu.
+pub struct Entry<'a> {
+    pub glyph: &'a str,
+    pub name: &'a str,
+    pub about: &'a str,
+    /// Why it cannot be done now, shown in place of `about`.
+    pub blocked: Option<&'a str>,
+}
+
+/// A button with a menu of actions. Returns the place of the one to do.
+pub fn action_menu(ui: &mut Ui, id: &str, name: &str, entries: &[Entry<'_>]) -> Option<usize> {
+    let open = ui
+        .push_id(id, |ui| icon_button(ui, icons::DOTS_THREE_VERTICAL, name))
+        .inner;
+    let mut chosen = None;
+    Popup::menu(&open).show(|ui| {
+        menu(ui);
+        for (index, entry) in entries.iter().enumerate() {
+            let words = [entry.name, entry.blocked.unwrap_or(entry.about)];
+            let enabled = entry.blocked.is_none();
+            let role = Role::MenuItem;
+            if super::menu::entry(ui, role, false, enabled, Some(entry.glyph), words) {
+                chosen = Some(index);
+            }
+        }
+    });
+    chosen
+}
+
+/// Says what was done, and how to take it back.
+pub struct Undo {
+    words: String,
+    until: Option<f64>,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Undone {
+    /// It has to be taken back.
+    Back,
+    /// It stays as it is, and the line is over.
+    Kept,
+}
+
+impl Undo {
+    pub fn new(words: impl Into<String>) -> Self {
+        Self {
+            words: words.into(),
+            until: None,
+        }
+    }
+
+    /// Lies above everything else until it returns something.
+    pub fn show(&mut self, ctx: &Context) -> Option<Undone> {
+        let now = ctx.input(|input| input.time);
+        let is_new = self.until.is_none();
+        let until = *self.until.get_or_insert(now + LASTS);
+        let screen = ctx.content_rect();
+        let up = if screen.width() < 600.0 { 72.0 } else { 44.0 };
+        let mut done = None;
+        let area = Area::new(Id::unique("undo"))
+            .order(Order::Foreground)
+            .anchor(Align2::CENTER_BOTTOM, vec2(0.0, -up))
+            .show(ctx, |ui| {
+                ui.set_max_width(screen.width() - 24.0);
+                let p = Palette::of(ui);
+                let frame = Frame::new()
+                    .fill(p.card)
+                    .stroke(Stroke::new(1.0, p.line))
+                    .corner_radius(CornerRadius::same(theme::ROUND))
+                    .shadow(ui.visuals().popup_shadow)
+                    .inner_margin(Margin {
+                        left: 14,
+                        right: 8,
+                        top: 8,
+                        bottom: 8,
+                    });
+                frame.show(ui, |ui| done = self.line(ui, is_new, screen.width()));
+            });
+        if done.is_some() {
+            return done;
+        }
+        if now < until {
+            let left = std::time::Duration::from_secs_f64(until - now);
+            ctx.request_repaint_after(left);
+            return None;
+        }
+        // Nobody loses it while reaching for it.
+        if area.response.contains_pointer() {
+            self.until = Some(now + LASTS);
+            return None;
+        }
+        Some(Undone::Kept)
+    }
+
+    fn line(&self, ui: &mut Ui, is_new: bool, width: f32) -> Option<Undone> {
+        let mut done = None;
+        super::controls(ui, |ui| {
+            icon(ui, icons::CHECK, theme::ICON, Tone::Good);
+            // Its buttons keep their room, and long words go on below.
+            let (font, color) = (theme::regular(theme::BODY), Palette::of(ui).text);
+            let words = self.words.clone();
+            let words = ui.painter().layout(words, font, color, width - 234.0);
+            let said = ui.add(Label::new(words));
+            ui.ctx().accesskit_node_builder(said.id, |node| {
+                node.set_live(accesskit::Live::Polite);
+            });
+            let button = Button::new("Undo").icon(icons::ARROW_BEND_UP_LEFT);
+            let button = ui.add(button);
+            // What had the focus is often gone.
+            if is_new {
+                button.request_focus();
+            }
+            if button.clicked() {
+                done = Some(Undone::Back);
+            }
+            let dismiss = icon_button(ui, icons::X, "Dismiss");
+            let has_focus = button.has_focus() || dismiss.has_focus();
+            let escaped =
+                has_focus && ui.input_mut(|input| input.consume_key(Modifiers::NONE, Key::Escape));
+            if dismiss.clicked() || escaped {
+                done = Some(Undone::Kept);
+            }
+        });
+        done
+    }
+}

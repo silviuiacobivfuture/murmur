@@ -5,7 +5,7 @@ mod error;
 
 use std::sync::Arc;
 
-use murmur_core::{Label, NameError, Named};
+use murmur_core::{Label, MachineId, NameError, Named};
 use murmur_engine::EngineError;
 use murmur_net::{NetError, Peer};
 use murmur_pair::Verifier;
@@ -24,6 +24,8 @@ use crate::{
 
 /// Open invitations of this machine. Not shared.
 const INVITATIONS: &str = "invitations";
+/// Those that let a machine in, until they would have ended. Not shared.
+const USED: &str = "invitations_used";
 const LIFETIME_MILLIS: u64 = 24 * 60 * 60 * 1000;
 /// More than anybody needs at once.
 const MAX_OPEN: usize = 32;
@@ -35,6 +37,27 @@ struct Open {
     human: Option<Label>,
     verifier: Vec<u8>,
     expires: u64,
+}
+
+/// The answer can be lost on its way. The machine then tries again, and nobody
+/// else can with the same invitation.
+#[derive(Serialize, Deserialize)]
+struct Used {
+    id: [u8; 8],
+    by: MachineId,
+    verifier: Vec<u8>,
+    expires: u64,
+}
+
+/// Not of a machine that was removed since.
+fn load_used(active: &Active) -> Result<Vec<Used>, DaemonError> {
+    let stored = active.engine.setting(USED)?;
+    let used: Option<Vec<Used>> = stored.and_then(|bytes| decode(&bytes).ok());
+    let mut used = used.unwrap_or_default();
+    let now = now();
+    used.retain(|one| one.expires > now && one.expires <= now + LIFETIME_MILLIS);
+    used.retain(|one| active.engine.is_member(one.by));
+    Ok(used)
 }
 
 fn load(active: &Active) -> Result<Vec<Open>, DaemonError> {
@@ -153,16 +176,26 @@ pub(crate) fn cancel(hub: &Hub, human: &Option<Label>) -> Result<(), DaemonError
     is_known.then_some(()).ok_or(InvitationError::Gone.into())
 }
 
-/// What checks the secret of an open invitation.
-pub(crate) fn verifier(hub: &Hub, id: &[u8; 8]) -> Result<Option<Vec<u8>>, DaemonError> {
+/// What checks the secret of an invitation that is open, or that let this very
+/// machine in.
+pub(crate) fn verifier(
+    hub: &Hub,
+    id: &[u8; 8],
+    joiner: MachineId,
+) -> Result<Option<Vec<u8>>, DaemonError> {
     hub.with(|active| {
         let open = load(active)?.into_iter();
         let mut found = open.filter(|one| one.id == *id);
-        Ok::<_, DaemonError>(found.next().map(|one| one.verifier))
+        if let Some(one) = found.next() {
+            return Ok(Some(one.verifier));
+        }
+        let mut used = load_used(active)?.into_iter();
+        let used = used.find(|one| one.id == *id && one.by == joiner);
+        Ok::<_, DaemonError>(used.map(|one| one.verifier))
     })
 }
 
-/// Admits a machine that has proved the secret. Works once.
+/// Admits a machine that has proved the secret. Works for one machine.
 pub(crate) fn redeem(
     hub: &Arc<Hub>,
     peer: &Peer,
@@ -170,6 +203,10 @@ pub(crate) fn redeem(
     name: Label,
 ) -> Result<bool, DaemonError> {
     let used = hub.with(|active| {
+        let mut before = load_used(active)?;
+        if before.iter().any(|one| one.id == *id && one.by == peer.id) {
+            return Ok(Some(None));
+        }
         let mut open = load(active)?;
         let Some(place) = open.iter().position(|one| one.id == *id) else {
             return Ok(None);
@@ -177,9 +214,22 @@ pub(crate) fn redeem(
         // Before it is admitted, so that a crash cannot leave it valid.
         let used = open.remove(place);
         save(active, &open)?;
-        Ok::<_, DaemonError>(Some(used))
+        before.push(Used {
+            id: *id,
+            by: peer.id,
+            verifier: used.verifier.clone(),
+            expires: used.expires,
+        });
+        let bytes = encode(&before).map_err(|_| EngineError::Internal)?;
+        active.engine.set_setting(USED, &bytes)?;
+        Ok::<_, DaemonError>(Some(Some(used)))
     })?;
-    let Some(used) = used else { return Ok(false) };
+    let used = match used {
+        Some(Some(used)) => used,
+        // It is in already, and only did not hear so.
+        Some(None) => return Ok(true),
+        None => return Ok(false),
+    };
     hub.update(|engine| match used.human {
         Some(human) => engine.admit_human(human, peer.id, name, now()),
         None => engine.admit(peer.id, name, now()),

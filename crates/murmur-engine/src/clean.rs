@@ -35,11 +35,20 @@ impl Engine {
             let (messages, dialogs) = (&engine.messages, &engine.dialogs);
             // Nobody closes those of a machine that left.
             let members = &engine.members;
-            let excess = engine
-                .history
-                .excess(engine.retention, short_of, now, |id| {
-                    messages.is_open(id) || (dialogs.is_open(id) && members.contains(id.author))
-                });
+            let (history, releases) = (&engine.history, &engine.releases);
+            let tasks = engine.board.kept(now, |id| history.is_old(id, now));
+            let mut excess = history.excess(engine.retention, short_of, now, |id| {
+                messages.is_open(id)
+                    || releases.is_needed(id)
+                    || tasks.needed.contains(&id)
+                    || (dialogs.is_open(id) && members.contains(id.author))
+            });
+            // All about a task goes at once, or the rest would tell something else.
+            let others = excess.iter().filter_map(|id| tasks.together.get(id));
+            let others: Vec<_> = others.flatten().copied().collect();
+            excess.extend(others);
+            excess.sort_unstable();
+            excess.dedup();
             for id in &excess {
                 let gone = engine.history.forget(*id);
                 for id in &gone {
@@ -50,6 +59,7 @@ impl Engine {
                 engine.pending.shorten.extend(gone);
                 engine.messages.forget(*id);
                 engine.dialogs.forget(*id);
+                engine.board.forget(*id);
             }
             Ok(!excess.is_empty())
         })
@@ -61,7 +71,13 @@ impl Engine {
             return Ok(());
         }
         self.date_release(now)?;
-        for (id, receiver, since) in self.messages.overdue(own, now) {
+        let mut overdue = self.messages.overdue(own, now);
+        // A task waits for its agent, however long that takes.
+        overdue.retain(|(id, _, _)| {
+            let message = self.messages.open_message(*id);
+            !message.is_some_and(|message| self.brings_task(message))
+        });
+        for (id, receiver, since) in overdue {
             // It gets its time again once the versions are the same.
             let counts = self.delivers_since(id, receiver);
             if counts.is_none_or(|counts| {

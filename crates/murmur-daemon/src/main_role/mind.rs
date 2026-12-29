@@ -123,7 +123,7 @@ impl Mind {
         // The steady clock may stand still during sleep. The other one may be set
         // at any time, and then this does no harm either.
         let slept = Duration::from_millis(wall.saturating_sub(wall_then));
-        if slept.max(instant.duration_since(then)) >= timing.missing {
+        if slept.max(instant.duration_since(then)) >= timing.asleep {
             self.tracks.clear();
             self.homes_away.clear();
             self.heard = None;

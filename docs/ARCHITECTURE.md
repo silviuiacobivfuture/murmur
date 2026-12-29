@@ -520,10 +520,14 @@ into an error, an event or a log.
 - An agent is offline when its Claude instance ends or its machine cannot be
   reached. Its messages wait for it, and every screen says so.
 - A Claude that is killed says nothing. Hooks therefore note its process next to the
-  daemon's socket, and the daemon looks every few seconds whether it still runs.
+  daemon's socket (on Windows in `%LOCALAPPDATA%\murmur\instances`), and the daemon looks
+  every few seconds whether it still runs.
   An agent goes offline if two looks in a row do not find it, and is idle again if its
   process is there without a waiting hook, for example after the daemon restarted.
-  What cannot be told, as in a container or on Windows, changes nothing.
+  What cannot be told, as in a container, changes nothing.
+- The hook that waits for messages also begins when Claude starts, but only with a
+  terminal. Without one, Claude Code takes no prompt until every hook of its start has
+  ended, `asyncRewake` or not. This was tried with a real Claude.
 - Wake from sleep triggers an immediate reconnect. Otherwise a missing machine is
   tried again after 1 to 60 seconds.
 - Peer addresses are stored and shared between members, so machines still find
@@ -799,8 +803,15 @@ words, so nobody loosens a line without noticing.
   the Human could not see what they allow. It can still be refused there.
 - Creating or joining a room and its password cannot be asked for by an agent, since
   secrets would be part of the request. Renaming, leaving and moving an agent can.
-- Until changes can wait, `Human` and `Outcome` are treated as `Pin`, as in 0.3. One
-  exception: moving an agent with `/murmur move` passes, or the hook would be stuck.
+- The requests of 0.3 (`SetPolicy`, `SetTeam`, `SetLead`, `StartLead`) do not wait. With
+  a shown PIN they ask and answer in one go. Without one they are refused as
+  `control.locked`, so that a screen asks for the PIN and tries again, or, in a room
+  without a PIN, as `change.needs_pin` if they make something looser than `ask`.
+- `ChangeAsk::Ask`, `TeamAsk::Change` and `EnableAgent { switch: true }` pass the guard
+  and answer `Reply::ChangeWaits` if a yes is needed. A command that cannot ask for the
+  PIN sends its change as `ChangeAsk::Ask`.
+- `/murmur move` waits in the room that the agent leaves, if that has a PIN or the other
+  room lets more pass. The machine of the agent moves it after the yes.
 - `Rule::manages` marks what manages rooms themselves: create, join, accept, leave,
   rename and the password. The page does that only with its PIN, or without one in a
   browser on the machine that serves it, whose address is then on both ends.
@@ -820,6 +831,28 @@ inbox, auto. Lines 1 and 3 are only for agents of one Human. The answer depends 
 writes, so it is a `Verdict` of its own. `Resolved` and `PolicySource` stay as they are
 and still say what applies without a team, so older programs read every status.
 
+What a setting is about, and for whom it counts, is worked out from the log alone:
+
+- **All about teams is read again in order of time** (`team_log.rs`): members, texts, names
+  of agents and teams, requests and answers. So whatever arrives first, every machine of
+  one Human ends with the same teams. `team_state.rs` has what each entry does.
+- **A setting counts only between members that the Human saw** when they said yes. The
+  answer names them. Somebody who joins needs a yes too, which names the settings that
+  were shown (`Change::Member::settings`). Until then, or if two machines were apart, the
+  new member and the others are to each other as without the team.
+- Between two members the last setting that names both counts, or a stricter one that came
+  later. So nothing gets looser because two machines set something at the same time.
+- A setting goes with an agent or a team that gets another name. It ends when they leave.
+  An agent that is turned off and on again in the same Claude keeps the strictest one
+  that it had.
+- The outcome of a change (`outcome.rs`) is found by making it on a copy and comparing the
+  answers for each pair of agents. What is set on a machine that has not been there since
+  the start is not known. Such a change counts as one that loosens.
+- An answer that is older than its request does not count, or a machine could say yes in
+  advance before it is removed.
+- The entries of 0.3 (`PolicySet`, `TeamChanged`, `Lead`) count as before. `TeamChanged` is
+  also written after a team or an agent got another name, for machines with 0.3.
+
 ### Names
 
 `murmur_core::NameCheck` checks every name, in engine, command, window and tools. The
@@ -834,6 +867,10 @@ run.
 - Names in lists that came from older versions stay valid.
 - `AgentRenamed` is by the machine of the agent, as everything about an agent is.
   Another machine asks for it with `AgentNamed`.
+- An agent that loses the role of the lead gives the name back at once, on its own machine:
+  it gets its former name. The same happens to one that was called lead before 0.4.0. Who
+  leads is always said by the role, never by the name.
+- A name that the Human chose stays when the title of the Claude changes.
 
 ### Machines with different versions
 
@@ -908,6 +945,54 @@ named by labels. All of them share one account of murmur's own, not one for each
   writes only if the work item still is as it was seen.
 - `FalseBoard` (feature `false-board`) is the same in memory, for tests.
 
+Each thing done to a task is an entry (`Event::Task`). `murmur-engine/src/board` folds the
+entries of one task in the order of their time, so every machine comes to the same state.
+
+- An act says which state its author saw and which act came before it (`after`). If both
+  fit, it counts. If only the state differs, Plane was changed in between, and what was
+  seen counts. If somebody else acted at the same time, the Human wins, and any other act
+  has no effect.
+- The machine that writes checks roles, projects, texts and limits, since those change
+  later. All machines check again who led, worked and reviewed at that moment.
+- `TaskEntry::murmur` is a claim by whoever wrote the entry. It chooses words and never
+  allows anything. Only the machine of a worker can write that this worker began.
+- The machine that asks Plane answers each act with `Carried`. `Engine::unsent` lists what
+  is left. A refused act never happened.
+- What Plane says counts for state, title and text. `SharedTasks::seen` tells which acts
+  that list includes. Later ones are put on top, so nothing jumps back.
+- Entries about a task are deleted together, a month after it was closed and is in Plane.
+- `due` is a pure function: what time, absence and lost roles mean for a task.
+
+### What agents know, and the end of a turn
+
+`SessionStart` tells an agent its address, room, teams, roles and open tasks. Later the
+hooks for a prompt and for a message that wakes it tell only what changed. For that,
+`<pid>.told` beside the note of its Claude keeps a hash of each part. Compaction starts
+over with everything. All of it has fixed limits, tested with the longest names and texts:
+2,500 bytes for the texts of teams, 1,200 for tasks. Text from Plane is always in a
+`<murmur-task>` frame with marked lines, that of teams in `<murmur-team>` with its author.
+
+Claude Code starts the two `Stop` hooks at the same time and waits only for the first:
+
+| Hook | Does |
+|---|---|
+| `murmur hook stop` | Reports the end of the turn. If the agent has a task in work, or one to review, that nobody explained, it reports that the agent works again and holds it back once with a reminder. |
+| `murmur hook wait` | Waits in the background (`asyncRewake`) and wakes Claude with a message. It cannot hold back a turn. |
+
+- If the reminder comes first, the old waiting hook goes on until the next end of a turn
+  starts a new one. The daemon then answers the old one with nothing, and it ends quietly.
+- If a message comes first, Claude gets both. The waiting hook reports later on purpose, so
+  that the agent is shown as working in either case.
+- Nobody is reminded when `stop_hook_active` is true, when something runs in the background
+  or is scheduled, or when Claude Code does not say whether it does. If the task is still
+  open after a reminder, the turn ends with `TurnEnd::Silent`, and nothing more is said.
+- Tried with a real Claude: both hooks run at once, the waiting one is not among what runs in
+  the background, and `stop_hook_active` is true after a reminder.
+
+The tools for teams and tasks send only requests that need nothing, or `TeamAsk::Change`,
+where the daemon decides by the change itself. A test holds them to that. Not even the names
+of what only the Human or murmur does, such as allowing a task, exist there.
+
 ### Removed conversations, templates and updates
 
 - A removed conversation is left out of lists on all machines of the Human, and comes
@@ -936,10 +1021,12 @@ named by labels. All of them share one account of murmur's own, not one for each
   A machine that uses an invitation says so itself first, in its very first entry. If it
   is then admitted as somebody else's, it is not in the room at all, so an owner cannot
   take over a machine they invited.
-- **Invitations.** A code that works once and ends after a day. It takes the place of the
-  password in the same exchange, so it never crosses the network. An invited Human never
-  learns the room's password, and can add further machines of their own. Such a code
-  makes a machine theirs, so it says so, and is refused until the Human confirms it.
+- **Invitations.** A code that lets one machine in and ends after a day. If the answer is
+  lost, that machine can use it again as long as nobody removed it; no other one can. It
+  takes the place of the password in the same exchange, so it never crosses the network.
+  An invited Human never learns the room's password, and can add further machines of their
+  own. Such a code makes a machine theirs, so it says so, and is refused until the Human
+  confirms it.
 - **Each Human decides about their own.** Approvals, policies, restarts, updates, renaming
   and removal count only if a machine of the same Human signed them. The receiving
   machine checks this; the screens only follow. The owner can also remove any machine from

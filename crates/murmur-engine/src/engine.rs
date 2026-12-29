@@ -2,7 +2,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use murmur_core::{Label, MachineId, Timestamp, VersionVector};
+use murmur_core::{Label, MachineId, Policy, Timestamp, VersionVector};
 use murmur_net::MachineKey;
 use murmur_proto::{AgentInfo, Attachment, EntryId, Event, Item, Order, READS, Reason};
 use murmur_store::{Shown, Store};
@@ -13,6 +13,7 @@ use crate::{
     agents::Agents,
     answers::Answers,
     arrange::Arranged,
+    board::Board,
     conversation::Talks,
     dialogs::Dialogs,
     history::History,
@@ -25,7 +26,7 @@ use crate::{
     phones::Phones,
     roles::Roles,
     steer::Chosen,
-    teams::Teams,
+    team_log::Teams,
     time::Time,
     versions::{Releases, read_event},
 };
@@ -62,17 +63,22 @@ pub struct Engine {
     pub(crate) phones: Phones,
     pub(crate) dialogs: Dialogs,
     pub(crate) remote_agents: BTreeMap<MachineId, Vec<AgentInfo>>,
+    /// For their agents without a policy of their own, as they say.
+    pub(crate) remote_policies: BTreeMap<MachineId, Option<Policy>>,
     pub(crate) messages: Messages,
     pub(crate) history: History,
     pub(crate) talks: Talks,
     pub(crate) answers: Answers,
     pub(crate) arranged: Arranged,
+    pub(crate) board: Board,
     /// See `answers`. Those of other machines can name answers that did not
     /// arrive here yet.
     pub(crate) marks: Vec<EntryId>,
     /// What other machines want this one to do, for the daemon.
     pub(crate) orders: Vec<(EntryId, Order)>,
     pub(crate) releases: Releases,
+    /// See `take_freed_names`.
+    pub(crate) freed: Vec<(Label, Label)>,
     pub(crate) retention: Retention,
     pub(crate) pending: Pending,
     /// An operation is running and will store `pending` when it ends.
@@ -126,14 +132,17 @@ impl Engine {
             phones: Phones::default(),
             dialogs: Dialogs::default(),
             remote_agents: BTreeMap::new(),
+            remote_policies: BTreeMap::new(),
             messages: Messages::default(),
             history: History::default(),
             talks: Talks::default(),
             answers: Answers::default(),
             arranged: Arranged::default(),
+            board: Board::default(),
             marks,
             orders: Vec::new(),
             releases: Releases::default(),
+            freed: Vec::new(),
             retention,
             pending: Pending::default(),
             writing: false,

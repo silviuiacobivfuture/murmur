@@ -149,7 +149,13 @@ function followAgents() {
   }
 }
 
-const paneTitle = (pane) => pane.name || (pane.agent ? titleOf(whoIn(pane)) : 'empty');
+// In words, and as it is written over the pane.
+const paneTitle = (pane) => pane.name || (pane.agent ? nameIn(whoIn(pane)) : 'empty');
+function paneHead(pane) {
+  if (!pane.agent) return bit('cut', paneTitle(pane));
+  const place = pane.name && placeOfName(whoIn(pane));
+  return pane.name ? bit('agent-name', bit('cut', pane.name), place && placeMark(place)) : agentName(whoIn(pane));
+}
 
 // Where an agent of a room is shown: the tab and the pane, or null.
 function placeOfAgent(room, machine, agent) {

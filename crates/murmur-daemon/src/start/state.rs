@@ -53,7 +53,7 @@ pub(super) enum Stage {
     Failed(Failure),
 }
 
-pub(super) struct Wanted {
+pub(crate) struct Wanted {
     pub(super) machine: MachineId,
     pub(super) folder: Option<String>,
     pub(super) replaces: Option<EntryId>,

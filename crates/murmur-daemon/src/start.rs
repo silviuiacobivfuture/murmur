@@ -76,16 +76,23 @@ pub(crate) async fn run(house: Arc<House>) {
     }
 }
 
+/// Where a Claude is to start, and what to do for it.
+pub(crate) enum Found {
+    Here(Wanted),
+    There(Order),
+}
+
 /// How long the first room waits for the next one to agree.
 const AGREED_FOR: Duration = Duration::from_secs(10 * 60);
 
-/// Asks `machine`, which can be this one, to start a Claude that leads.
-pub(crate) fn start(
+/// Whether `machine`, which can be this one, could start a Claude that leads now.
+/// Returns what to do here if it is this one.
+pub(crate) fn check_start(
     house: &House,
     hub: &Hub,
     machine: &Label,
     folder: Option<String>,
-) -> Result<(), DaemonError> {
+) -> Result<Found, DaemonError> {
     let (is_here, replaces) = hub.with(|active| {
         let engine = &active.engine;
         if !engine.is_owners() {
@@ -116,9 +123,7 @@ pub(crate) fn start(
         Ok::<_, DaemonError>((is_here, engine.last_lead().map(|lead| lead.chosen)))
     })?;
     if !is_here {
-        let order = Order::Start { folder, replaces };
-        hub.update(|engine| engine.order(std::slice::from_ref(machine), &order, now()))?;
-        return Ok(());
+        return Ok(Found::There(Order::Start { folder, replaces }));
     }
     let wanted = Wanted {
         machine: hub.key.id(),
@@ -130,7 +135,22 @@ pub(crate) fn start(
     if hub.fleet.starts.is_running() {
         return Err(RoleError::Running.into());
     }
-    want(hub, wanted);
+    Ok(Found::Here(wanted))
+}
+
+/// Asks `machine` to start it. The Human said yes to that.
+pub(crate) fn start(
+    house: &House,
+    hub: &Hub,
+    machine: &Label,
+    folder: Option<String>,
+) -> Result<(), DaemonError> {
+    match check_start(house, hub, machine, folder)? {
+        Found::Here(wanted) => want(hub, wanted),
+        Found::There(order) => {
+            hub.update(|engine| engine.order(std::slice::from_ref(machine), &order, now()))?;
+        }
+    }
     Ok(())
 }
 

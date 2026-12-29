@@ -2,6 +2,7 @@
 
 use std::sync::Arc;
 
+use murmur_core::MachineId;
 use murmur_net::{Peer, read_frame, write_frame};
 use murmur_pair::{Context, PairError, Verifier};
 use murmur_proto::{HostMessage, HumanId, JoinerMessage, decode, encode};
@@ -88,7 +89,7 @@ async fn answer(
 
 fn offer(hub: &Hub) -> Option<HostMessage> {
     // Those who were invited have no password that others could join with.
-    verifier(hub, By::Password).ok()??;
+    verifier(hub, By::Password, hub.key.id()).ok()??;
     let machine = hub.machine_name(hub.key.id())?;
     hub.with(|active| {
         Ok::<_, DaemonError>(HostMessage::Offer {
@@ -111,9 +112,9 @@ enum By {
 }
 
 /// `None` if there is nothing to prove, because this was not offered.
-fn verifier(hub: &Hub, by: By) -> Result<Option<Vec<u8>>, DaemonError> {
+fn verifier(hub: &Hub, by: By, joiner: MachineId) -> Result<Option<Vec<u8>>, DaemonError> {
     if let By::Invitation(id) = by {
-        return invite::verifier(hub, &id);
+        return invite::verifier(hub, &id, joiner);
     }
     // An invited Human does not have the password, and only invites.
     hub.with(|active| {
@@ -139,7 +140,7 @@ async fn admit(
     if let Err(PairError::Throttled { retry_after_secs }) = attempt {
         return say(send, &HostMessage::Throttled { retry_after_secs }).await;
     }
-    let Some(verifier) = verifier(hub, by)? else {
+    let Some(verifier) = verifier(hub, by, peer.id)? else {
         let answer = match by {
             By::Invitation(_) => HostMessage::NoInvitation,
             By::Password | By::Unseen => HostMessage::Nothing,

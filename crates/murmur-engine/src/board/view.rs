@@ -1,0 +1,274 @@
+//! Tasks as everybody sees them.
+
+use murmur_core::Address;
+use murmur_proto::{
+    AgentRef, Delivery, EntryId, MAX_TASKS, Mark, SharedTasks, Task, TaskAct, TaskEntry, TaskId,
+    TaskInfo, TaskState, TaskStep,
+};
+
+use super::{Acts, Board, id_at, state::Fate, state::Fold};
+use crate::{Engine, handover::short};
+
+/// Acts on a closed task are kept for this long. A machine that was away for
+/// longer may have only the first ones.
+pub(super) const KEEP_MILLIS: u64 = 30 * 24 * 60 * 60 * 1000;
+
+/// One task, from the log and from Plane.
+pub(super) struct View<'a> {
+    pub(super) id: TaskId,
+    pub(super) fold: Fold,
+    pub(super) state: TaskState,
+    /// What Plane said last, if it lists it.
+    pub(super) plane: Option<&'a Task>,
+    /// Acts that count and are not in Plane, in order.
+    pub(super) unsent: Vec<EntryId>,
+    /// Somebody made it with murmur, and not in Plane.
+    is_ours: bool,
+}
+
+impl View<'_> {
+    pub(super) fn key(&self) -> String {
+        match (&self.plane, &self.id) {
+            (Some(plane), _) => plane.info.key.clone(),
+            (None, TaskId::New(entry)) => short(*entry),
+            // Plane has it, but its list with the real key did not come yet.
+            (None, TaskId::Plane { item, .. }) => {
+                let end = item.0.floor_char_boundary(8);
+                item.0[..end].to_owned()
+            }
+        }
+    }
+
+    /// Whether what was done to it must stay in the log.
+    pub(super) fn is_needed(&self) -> bool {
+        self.state.is_open() || !self.unsent.is_empty()
+    }
+}
+
+impl Board {
+    /// `None` if nothing about it counts here, or Plane does not have it any more.
+    pub(super) fn view<'a>(&'a self, id: &TaskId, acts: &Acts<'_>) -> Option<View<'a>> {
+        let list = self.plane.as_ref();
+        let plane = list.and_then(|list| {
+            let mut tasks = list.tasks.iter();
+            tasks.find(|task| task.id.as_ref() == Some(id))
+        });
+        let is_covered = |id| list.is_some_and(|list| self.is_covered(id, list));
+        let last_covered = acts.iter().rposition(|(at, ..)| is_covered(id_at(*at)));
+        let mut fold = Fold::default();
+        if let (Some(plane), None) = (plane, last_covered) {
+            fold.meet(plane);
+        }
+        for (index, (at, entry, fate)) in acts.iter().enumerate() {
+            fold.take(*at, entry, *fate, &self.people);
+            if let Some(plane) = plane.filter(|_| last_covered == Some(index)) {
+                fold.meet(plane);
+            }
+        }
+        let state = fold.state?;
+        let counted = acts
+            .iter()
+            .filter(|(at, ..)| fold.counted.contains(&id_at(*at)));
+        let unsent = counted.filter(|(.., fate)| *fate == Fate::Unsent);
+        let unsent: Vec<_> = unsent.map(|(at, ..)| id_at(*at)).collect();
+        let is_gone = plane.is_none()
+            && state.is_open()
+            && list.is_some_and(|list| is_missing(list, id, acts, unsent.is_empty(), is_covered));
+        if is_gone {
+            return None;
+        }
+        Some(View {
+            id: id.clone(),
+            state,
+            plane,
+            unsent,
+            is_ours: acts
+                .iter()
+                .any(|(_, entry, _)| matches!(entry.act, TaskAct::New { .. })),
+            fold,
+        })
+    }
+
+    pub(super) fn views(&self) -> Vec<View<'_>> {
+        let groups = self.groups();
+        let mut views: Vec<_> = groups
+            .iter()
+            .filter_map(|(id, acts)| self.view(id, acts))
+            .collect();
+        let listed = self.plane.iter().flat_map(|list| &list.tasks);
+        // Those that nobody did anything to with murmur.
+        let others = listed.filter_map(|task| task.id.as_ref());
+        let others = others.filter(|id| !groups.contains_key(id));
+        views.extend(others.filter_map(|id| self.view(id, &Vec::new())));
+        views
+    }
+}
+
+/// Whether Plane would list an open task if it still had it.
+fn is_missing(
+    list: &SharedTasks,
+    id: &TaskId,
+    acts: &Acts<'_>,
+    is_sent: bool,
+    is_covered: impl Fn(EntryId) -> bool,
+) -> bool {
+    if list.tasks.len() >= MAX_TASKS {
+        return false;
+    }
+    let written = acts.iter().filter(|(.., fate)| *fate == Fate::Written);
+    let is_known = matches!(id, TaskId::Plane { .. })
+        && is_sent
+        && written.clone().count() > 0
+        && written.clone().all(|(at, ..)| is_covered(id_at(*at)));
+    // What else became of it may have been deleted before this machine heard.
+    let is_leftover = list.plane.at.is_some_and(|asked| {
+        acts.iter()
+            .all(|(at, ..)| at.0.millis.saturating_add(KEEP_MILLIS) <= asked)
+    });
+    is_known || is_leftover
+}
+
+impl Engine {
+    /// All tasks that are known, by state, then the longest waiting first.
+    pub fn tasks(&self) -> Vec<Task> {
+        let views = self.board.views();
+        let mut tasks: Vec<_> = views.iter().filter_map(|view| self.task(view)).collect();
+        tasks.sort_by(|a, b| {
+            let order = |task: &Task| (task.info.state, task.info.since);
+            order(a)
+                .cmp(&order(b))
+                .then_with(|| a.info.key.cmp(&b.info.key))
+        });
+        tasks
+    }
+
+    /// What people type, such as SHOP-12, or what it was called before Plane had
+    /// it.
+    pub fn task_id(&self, key: &str) -> Option<TaskId> {
+        let key = key.trim();
+        let views = self.board.views();
+        let found = views
+            .iter()
+            .find(|view| view.key().eq_ignore_ascii_case(key));
+        if let Some(view) = found {
+            return Some(view.id.clone());
+        }
+        let mut made = self
+            .board
+            .acts
+            .iter()
+            .filter(|(_, (_, entry))| matches!(entry.act, TaskAct::New { .. }));
+        let (id, _) = made.find(|(id, _)| short(**id).eq_ignore_ascii_case(key))?;
+        Some(self.board.canonical(&TaskId::New(*id)))
+    }
+
+    /// Acts that count and that the machine that asks Plane still has to carry
+    /// out, oldest first. Each names its task as Plane does, once it has it.
+    pub fn unsent(&self) -> Vec<(EntryId, TaskEntry)> {
+        let mut unsent = Vec::new();
+        for view in self.board.views() {
+            for id in &view.unsent {
+                if let Some((at, entry)) = self.board.acts.get(id) {
+                    let mut entry = entry.clone();
+                    if let Some(task) = super::subject_mut(&mut entry.act) {
+                        *task = view.id.clone();
+                    }
+                    unsent.push((*at, *id, entry));
+                }
+            }
+        }
+        unsent.sort_unstable_by_key(|(at, ..)| *at);
+        unsent
+            .into_iter()
+            .map(|(_, id, entry)| (id, entry))
+            .collect()
+    }
+
+    pub(super) fn full_name(&self, agent: &AgentRef) -> Option<Address> {
+        Some(Address {
+            agent: agent.agent.clone(),
+            machine: self.members.name(agent.machine)?,
+        })
+    }
+
+    /// `None` while nothing says for which team it is, until Plane's list arrives.
+    pub(super) fn task(&self, view: &View<'_>) -> Option<Task> {
+        let fold = &view.fold;
+        let address = |agent: &Option<AgentRef>| agent.as_ref().and_then(|a| self.full_name(a));
+        let steps = fold.steps.iter().map(|step| TaskStep {
+            at: step.at,
+            by: step.by.as_ref().and_then(|agent| self.full_name(agent)),
+            part: step.part,
+            state: step.state,
+            note: step.note.clone(),
+        });
+        let mut marks = Vec::new();
+        if view.state.is_open() {
+            let waits = fold.waits.clone();
+            marks.extend(waits.map(|what| Mark::Waits { what }));
+            if self.is_foreign_task(view) {
+                marks.push(Mark::Foreign);
+            }
+            if self.needs_yes(fold) {
+                marks.push(Mark::NeedsYes);
+            }
+        }
+        let plane = view.plane;
+        Some(Task {
+            info: TaskInfo {
+                key: view.key(),
+                title: fold.title.clone(),
+                team: fold.team.clone()?,
+                state: view.state,
+                marks,
+                worker: address(&fold.worker),
+                reviewer: address(&fold.reviewer),
+                since: fold.since,
+                sent: view.unsent.is_empty(),
+            },
+            text: fold.text.clone(),
+            written_by: plane.map_or_else(String::new, |task| task.written_by.clone()),
+            module: plane.and_then(|task| task.module.clone()),
+            url: plane.and_then(|task| task.url.clone()),
+            result: fold.result.clone(),
+            rounds: fold.rounds,
+            steps: steps.collect(),
+            id: Some(view.id.clone()),
+        })
+    }
+
+    /// Whether somebody else than the Human wrote it in Plane, and nobody allowed
+    /// it yet. What Plane says about authors is no proof, so in doubt it is.
+    pub(super) fn is_foreign_task(&self, view: &View<'_>) -> bool {
+        let Some(task) = view.plane.filter(|_| !view.is_ours) else {
+            return false;
+        };
+        if view.fold.allowed || !matches!(view.state, TaskState::Later | TaskState::ToDo) {
+            return false;
+        }
+        let teams = self.task_teams();
+        let team = teams.iter().find(|team| team.name == task.info.team);
+        let settings = team.and_then(|team| team.settings.as_ref());
+        if settings.is_some_and(|settings| settings.lead_begins) {
+            return false;
+        }
+        let known = self.board.plane.as_ref().map(|list| &list.plane);
+        let is_known = known.is_some_and(|plane| {
+            plane.account.name == task.written_by
+                || plane
+                    .you
+                    .as_ref()
+                    .is_some_and(|you| you.name == task.written_by)
+        });
+        !is_known || task.info.marks.contains(&Mark::Foreign)
+    }
+
+    /// Whether the message with a task waits for the Human.
+    fn needs_yes(&self, fold: &Fold) -> bool {
+        fold.given.is_some_and(|given| {
+            self.messages.open().any(|(_, message, state)| {
+                message.reply_to == Some(given) && state == Delivery::AwaitingApproval
+            })
+        })
+    }
+}

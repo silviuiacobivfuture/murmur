@@ -9,6 +9,8 @@ mod control;
 mod drafts;
 mod dropping;
 mod error;
+#[doc(hidden)]
+pub mod gallery;
 mod going;
 mod herdr;
 mod history;
@@ -41,6 +43,7 @@ mod theme;
 mod threads;
 mod view;
 mod views;
+mod whose;
 mod window;
 mod work;
 mod work_link;

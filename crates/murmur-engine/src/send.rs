@@ -23,6 +23,9 @@ pub struct Draft {
     /// In a message from the Human: agents may write to each other about it
     /// without asking.
     pub together: bool,
+    /// It begins something new, so earlier messages do not count towards
+    /// `MAX_HOPS`.
+    pub begins: bool,
 }
 
 impl Engine {
@@ -47,7 +50,8 @@ impl Engine {
             Sender::User => (0, None),
             Sender::Agent(name) => {
                 let agent = self.agents.named(name).ok_or(EngineError::NotEnabled)?;
-                (agent.hops, agent.task)
+                let hops = if draft.begins { 0 } else { agent.hops };
+                (hops, agent.task)
             }
         };
         let reason = Reason {
@@ -134,10 +138,12 @@ impl Engine {
                 .is_none_or(|agents| has(agents))
         };
         if known {
-            Ok(())
-        } else {
-            Err(EngineError::UnknownAgent(address.clone()))
+            return Ok(());
         }
+        Err(match self.renamed_to(address) {
+            Some(new) => EngineError::AgentRenamed(address.clone(), new),
+            None => EngineError::UnknownAgent(address.clone()),
+        })
     }
 
     pub(crate) fn require_machine(&self, name: &Label) -> Result<MachineId, EngineError> {

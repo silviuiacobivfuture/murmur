@@ -13,7 +13,7 @@
 
 mod known;
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use murmur_core::{MachineId, Timestamp};
 use murmur_proto::{EntryId, Event, Passage, decode, encode};
@@ -70,6 +70,8 @@ struct Held {
     count: BTreeMap<MachineId, u32>,
     /// The latest clip.
     clip: Option<(Timestamp, MachineId)>,
+    /// What must still be there once it counts. An old clip need not.
+    needed: BTreeSet<EntryId>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -81,6 +83,11 @@ enum Standing {
 }
 
 impl Releases {
+    /// Whether an entry waits, so that it must not be deleted yet.
+    pub(crate) fn is_needed(&self, id: EntryId) -> bool {
+        self.held.needed.contains(&id)
+    }
+
     fn heard(&self, machine: MachineId) -> Option<&Heard> {
         self.heard.iter().find(|heard| heard.machine == machine)
     }
@@ -300,10 +307,14 @@ impl Engine {
     }
 
     pub(crate) fn hold(&mut self, id: EntryId, at: Timestamp, event: &Event) {
+        // Another Human's machine must not fill the disk of this one.
+        let is_own = self.is_same_human(id.author);
         let held = &mut self.releases.held;
         *held.count.entry(id.author).or_default() += 1;
         if matches!(event, Event::ClipText(_) | Event::ClipFiles(_)) {
             held.clip = held.clip.max(Some((at, id.author)));
+        } else if is_own {
+            held.needed.insert(id);
         }
     }
 

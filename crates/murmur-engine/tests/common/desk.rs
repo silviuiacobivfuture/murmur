@@ -1,4 +1,5 @@
 //! Machines whose version of murmur can change.
+#![allow(dead_code)]
 
 use std::path::Path;
 

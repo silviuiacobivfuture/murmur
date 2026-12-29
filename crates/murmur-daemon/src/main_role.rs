@@ -8,6 +8,7 @@
 //! - `claim`: that nobody else gives away what this machine has.
 //! - `mind`: what this machine keeps in mind between two looks.
 //! - `picture`: how all that is told to screens.
+//! - `stands`: who would serve, whether there is a page or not.
 
 mod around;
 mod claim;
@@ -15,6 +16,7 @@ mod mind;
 mod picture;
 mod place;
 mod rule;
+mod stands;
 
 use std::{
     collections::BTreeMap,
@@ -37,6 +39,7 @@ pub(crate) use self::{
     claim::{Debt, report},
     picture::lead_place,
     place::{is_chosen_there, met_others, nobody, place, serves_page},
+    stands::keepers,
 };
 use crate::{
     DaemonError, RoleError,

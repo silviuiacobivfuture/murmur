@@ -15,11 +15,14 @@ pub struct Note {
     pub started: Option<String>,
 }
 
-/// Next to the daemon's socket, in a folder only this user can open. Windows
-/// pipes have no folder, and there an MCP server cannot learn its parent.
+/// Next to the daemon's socket, in a folder only this user can open. A Windows
+/// pipe has no folder, so there it is one with the pipe's name in the user's own
+/// data, or daemons with different pipes would share it.
 pub fn folder(socket: &Path) -> Option<PathBuf> {
     if cfg!(windows) {
-        return None;
+        let data = std::env::var_os("LOCALAPPDATA").filter(|data| !data.is_empty())?;
+        let folder = PathBuf::from(data).join("murmur").join("instances");
+        return Some(folder.join(socket.file_name()?));
     }
     Some(socket.parent()?.join("instances"))
 }
@@ -51,6 +54,15 @@ pub fn started(pid: u32) -> Option<String> {
     }
 }
 
+/// Whether nothing runs under this ID. `None` if that cannot be told.
+pub fn has_ended(pid: u32) -> Option<bool> {
+    match look(pid) {
+        Found::Running(_) => Some(false),
+        Found::Ended => Some(true),
+        Found::Unknown => None,
+    }
+}
+
 /// Whether the process that began at `started` still runs. `None` if that cannot
 /// be told: then nobody may take it for ended.
 pub fn is_running(pid: u32, started: &str) -> Option<bool> {
@@ -66,7 +78,6 @@ pub fn is_running(pid: u32, started: &str) -> Option<bool> {
     }
 }
 
-#[cfg_attr(not(unix), expect(dead_code, reason = "nothing can be told there yet"))]
 enum Found {
     Running(String),
     Ended,
@@ -135,30 +146,125 @@ fn ask_ps(pid: u32) -> Found {
     }
 }
 
-#[cfg(not(unix))]
+/// The process that started this one, if it still runs.
+#[cfg(unix)]
+pub fn parent() -> Option<u32> {
+    Some(std::os::unix::process::parent_id())
+}
+
+/// The process that started this one, if it still runs. The system does not say
+/// when that ended, so its number may belong to a later one by now.
+#[cfg(windows)]
+pub fn parent() -> Option<u32> {
+    use winsafe::{HPROCESSLIST, co};
+
+    let own = std::process::id();
+    let mut all = HPROCESSLIST::CreateToolhelp32Snapshot(co::TH32CS::SNAPPROCESS, None).ok()?;
+    // Ends at this one, since winsafe forgets to close a list read to its end.
+    let parent = all.iter_processes().find_map(|process| {
+        let process = process.ok()?;
+        (process.th32ProcessID == own).then_some(process.th32ParentProcessID)
+    })?;
+    let began = |pid| -> Option<u64> { started(pid)?.split_once(' ')?.1.parse().ok() };
+    (began(parent)? <= began(own)?).then_some(parent)
+}
+
+#[cfg(windows)]
 fn own_place() -> Option<String> {
-    None
+    Some("windows".into())
 }
 
-#[cfg(not(unix))]
-fn look(_: u32) -> Found {
-    Found::Unknown
+/// Asks the system itself, which takes microseconds. A program that lists
+/// processes takes far longer there, and could flash a window.
+#[cfg(windows)]
+fn look(pid: u32) -> Found {
+    use winsafe::{HPROCESS, co};
+
+    let access = co::PROCESS::QUERY_LIMITED_INFORMATION | co::PROCESS::SYNCHRONIZE;
+    let process = match HPROCESS::OpenProcess(access, false, pid) {
+        Ok(process) => process,
+        // What it says about a number that no process has.
+        Err(co::ERROR::INVALID_PARAMETER) => return Found::Ended,
+        Err(_) => return Found::Unknown,
+    };
+    // One that ended can still be opened while another program holds on to it.
+    match process.WaitForSingleObject(Some(0)) {
+        Ok(co::WAIT::OBJECT_0) => Found::Ended,
+        Ok(co::WAIT::TIMEOUT) => match process.GetProcessTimes() {
+            Ok((began, ..)) => Found::Running(format!("windows {}", u64::from(began))),
+            Err(_) => Found::Unknown,
+        },
+        _ => Found::Unknown,
+    }
 }
 
-#[cfg(all(test, unix))]
+#[cfg(test)]
 mod tests {
     #![allow(clippy::unwrap_used)]
 
-    use std::process::Command;
+    use std::process::{Command, Stdio};
 
     use super::*;
 
+    /// A process that does nothing for ten minutes.
+    fn sleeper() -> Command {
+        let (program, arguments) = match cfg!(windows) {
+            true => ("ping", &["-n", "600", "127.0.0.1"][..]),
+            false => ("sleep", &["600"][..]),
+        };
+        let mut command = Command::new(program);
+        command.args(arguments).stdout(Stdio::null());
+        command
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn each_daemon_has_a_folder_of_its_own() {
+        let one = folder(Path::new(r"\\.\pipe\murmur-one")).unwrap();
+        assert!(one.ends_with(r"murmur\instances\murmur-one"), "{one:?}");
+        assert_ne!(Some(one), folder(Path::new(r"\\.\pipe\murmur-two")));
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn asking_is_quick_and_what_belongs_to_the_system_is_not_taken_for_ended() {
+        let own = std::process::id();
+        let began = started(own).unwrap();
+        let asked = std::time::Instant::now();
+        for _ in 0..1000 {
+            assert_eq!(is_running(own, &began), Some(true));
+        }
+        let took = asked.elapsed();
+        println!("1000 looks took {took:?}");
+        assert!(took.as_secs() < 2, "{took:?}");
+        // The process called System.
+        assert_ne!(has_ended(4), Some(true));
+    }
+
+    /// Runs in a process of its own, which the next test starts.
+    #[test]
+    #[ignore = "it is part of the next one"]
+    fn tell_the_parent() {
+        println!("parent {}", parent().unwrap());
+    }
+
+    #[test]
+    fn a_process_knows_which_one_started_it() {
+        let mut child = Command::new(std::env::current_exe().unwrap());
+        child.args(["--ignored", "--nocapture", "tell_the_parent"]);
+        let said = String::from_utf8(child.output().unwrap().stdout).unwrap();
+        let own = format!("parent {}", std::process::id());
+        assert!(said.lines().any(|line| line.ends_with(&own)), "{said}");
+    }
+
     #[test]
     fn a_process_runs_until_it_ends_even_if_nobody_looked_after_it() {
-        let mut child = Command::new("sleep").arg("600").spawn().unwrap();
+        let mut child = sleeper().spawn().unwrap();
         let pid = child.id();
         let began = started(pid).unwrap();
+        #[cfg(unix)]
         assert!(matches!(ask_ps(pid), Found::Running(text) if text.len() > 10));
+        assert_eq!(has_ended(pid), Some(false));
         assert_eq!(is_running(pid, &began), Some(true));
         // Another process had this number before.
         let place = began.split_once(' ').unwrap().0;
@@ -169,9 +275,14 @@ mod tests {
             std::thread::yield_now();
         }
         assert_eq!(is_running(pid, &began), Some(false), "not waited for");
+        assert_eq!(has_ended(pid), Some(true));
+        #[cfg(unix)]
         assert!(matches!(ask_ps(pid), Found::Ended));
         child.wait().unwrap();
+        // Windows keeps the number while somebody holds on to the process.
+        drop(child);
         assert_eq!(is_running(pid, &began), Some(false));
+        #[cfg(unix)]
         assert!(matches!(ask_ps(pid), Found::Ended));
     }
 }

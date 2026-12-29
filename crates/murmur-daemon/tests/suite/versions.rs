@@ -28,12 +28,12 @@ pub async fn agents() -> (Machine, Machine) {
     for machine in [&a, &b] {
         machine.until("both online", all_online(2)).await;
     }
-    for (machine, name, claude, title) in [(&a, "alpha", "sa", "One"), (&b, "beta", "sb", "Two")] {
-        let policy = Request::SetPolicy {
-            scope: Scope::Machine(name.parse().unwrap()),
-            policy: Some(Policy::Auto),
-        };
-        machine.ask(policy).await.unwrap();
+    let auto = ["alpha", "beta"].map(|name| Request::SetPolicy {
+        scope: Scope::Machine(name.parse().unwrap()),
+        policy: Some(Policy::Auto),
+    });
+    a.loosen(&[&b], &auto).await;
+    for (machine, claude, title) in [(&a, "sa", "One"), (&b, "sb", "Two")] {
         machine.enable(claude, title).await;
     }
     for machine in [&a, &b] {
@@ -252,6 +252,12 @@ async fn three_versions_end_in_one_whatever_the_order() {
     c.until("three machines", all_online(3)).await;
     let count = |s: &Status| s.versions.as_ref().map_or(0, |v| v.machines.len());
     a.until("the newest", |s| count(s) == 3).await;
+    // A setting of the Human passes between versions, as the PIN does.
+    let ask = Request::SetPolicy {
+        scope: Scope::Machine("gamma".parse().unwrap()),
+        policy: Some(Policy::Auto),
+    };
+    a.loosen(&[&b, &c], &[ask]).await;
     runs(&mut a, NEW).await;
     a.until("three versions", |s| {
         let versions = s.versions.as_ref();
@@ -274,11 +280,6 @@ async fn three_versions_end_in_one_whatever_the_order() {
     })
     .await;
     runs(&mut c, NEW).await;
-    let ask = Request::SetPolicy {
-        scope: Scope::Machine("gamma".parse().unwrap()),
-        policy: Some(Policy::Auto),
-    };
-    c.ask(ask).await.unwrap();
     assert_eq!(gets(&c, "sc", 1).await, ["a to c"]);
 
     // The other two go back to what `beta` has, and nothing is lost.

@@ -4,6 +4,7 @@
 
 mod context;
 mod error;
+mod form;
 mod frame;
 mod handover;
 mod history;
@@ -18,7 +19,12 @@ mod permission;
 mod plugin;
 mod question;
 mod skill;
+mod task_hook;
+mod task_tools;
+mod team_text;
+mod team_tools;
 mod text;
+mod told;
 mod tools;
 mod transcript;
 mod typed;
@@ -26,6 +32,7 @@ mod wait;
 
 pub use context::{Context, LAUNCHER, Output};
 pub use error::AgentError;
+pub use form::{Fault, check_draft, check_note, example};
 pub use hook::{HookEvent, handle_hook, run_hook};
 pub use locate::{find_claude, find_thoroughly, is_plugin_installed, trusted_folders};
 pub use mcp::{serve_mcp, serve_mcp_on};

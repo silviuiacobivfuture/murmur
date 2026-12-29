@@ -15,6 +15,15 @@ pub struct World {
     pub relations: Vec<(String, String, String)>,
     pub in_module: Vec<String>,
     pub is_archived: bool,
+    /// The account of the key was taken out of the project.
+    pub is_out: bool,
+    /// The project was deleted.
+    pub is_gone: bool,
+    /// Of the account, in the project.
+    pub role: u16,
+    /// Further projects that the account sees. It is no member of them.
+    pub others: Vec<Value>,
+    pub states: Vec<Value>,
     /// Items with the same time come in another order on every second request, as
     /// a database may do it.
     pub turn: usize,
@@ -26,6 +35,18 @@ pub type Reply = (u16, Value);
 
 pub fn text<'a>(value: &'a Value, name: &str) -> &'a str {
     value[name].as_str().unwrap_or_default()
+}
+
+pub fn state(number: u32, name: &str, group: &str, sequence: f64) -> Value {
+    json!({"id": id(number), "name": name, "group": group, "sequence": sequence,
+        "default": number == 20})
+}
+
+/// A project that everybody in the workspace sees.
+pub fn open_project(number: u32, name: &str) -> Value {
+    json!({"id": id(number), "name": name, "identifier": "OPEN", "description": "",
+        "is_member": false, "member_role": null, "network": 2, "archived_at": null,
+        "module_view": true, "cycle_view": false})
 }
 
 pub fn missing() -> Reply {
@@ -58,6 +79,15 @@ impl World {
             relations: Vec::new(),
             in_module: Vec::new(),
             is_archived: false,
+            is_out: false,
+            is_gone: false,
+            role: 15,
+            others: Vec::new(),
+            states: vec![
+                state(21, "Done", "completed", 9.0),
+                state(20, "Todo", "unstarted", 1.5),
+                state(22, "New", "invented", 10.0),
+            ],
             turn: 0,
             now: 0,
             next: 1000,
@@ -172,37 +202,42 @@ impl World {
             return found.map_or_else(missing, |item| (200, item.clone()));
         }
         if path == "projects/" {
-            return (200, page(&[self.project()], query));
+            let own = (!self.is_gone).then(|| self.project());
+            let all: Vec<_> = own.into_iter().chain(self.others.clone()).collect();
+            return (200, page(&all, query));
+        }
+        if path == "members-lite/" {
+            return (200, page(&self.members, query));
+        }
+        // Whoever is in the workspace sees a public project, and nothing in it.
+        let other = |one: &&Value| path == format!("projects/{}/", text(one, "id"));
+        if let Some(other) = self.others.iter().find(other) {
+            return (200, other.clone());
         }
         let project = format!("projects/{}/", id(PROJECT));
         let Some(path) = path.strip_prefix(project.as_str()) else {
             return (403, forbidden);
         };
+        if self.is_gone && path.is_empty() {
+            return missing();
+        }
+        if (self.is_gone || self.is_out) && !path.is_empty() {
+            return (403, forbidden);
+        }
         let parts: Vec<_> = path.split('/').filter(|part| !part.is_empty()).collect();
         self.in_project(&request.method, &parts, query, &request.body)
     }
 
     fn project(&self) -> Value {
         json!({"id": id(PROJECT), "name": "Web\u{202e}", "identifier": "WEB", "description": "",
-            "is_member": true, "archived_at": self.is_archived.then_some("2026-01-01T00:00:00Z"),
+            "is_member": !self.is_out, "member_role": self.role, "network": 0, "archived_at": self.is_archived.then_some("2026-01-01T00:00:00Z"),
             "module_view": true, "cycle_view": false})
     }
 
     fn in_project(&mut self, method: &str, path: &[&str], query: &str, body: &Value) -> Reply {
         match (method, path) {
             ("GET", []) => (200, self.project()),
-            ("GET", ["states"]) => {
-                let state = |number, name: &str, group: &str, sequence| {
-                    json!({"id": id(number), "name": name, "group": group, "sequence": sequence,
-                        "default": number == 20})
-                };
-                let states = [
-                    state(21, "Done", "completed", 9.0),
-                    state(20, "Todo", "unstarted", 1.5),
-                    state(22, "New", "invented", 10.0),
-                ];
-                (200, page(&states, query))
-            }
+            ("GET", ["states"]) => (200, page(&self.states, query)),
             ("GET", ["modules-lite"]) => {
                 let module = json!({"id": id(30), "name": "M", "description": "", "status": "planned",
                     "lead": null, "start_date": "2026-01-02", "target_date": null});

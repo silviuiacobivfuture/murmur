@@ -85,13 +85,18 @@ async fn change(env: &mut Env, team: &str, agents: &[String], member: bool) -> O
         .collect::<Result<Vec<Address>, _>>()
         .map_err(CliError::from)?;
     let mut daemon = Daemon::connect(env).await?;
+    let mut waits = None;
     for agent in &agents {
         let request = Request::SetTeam {
             team: team.clone(),
             agent: agent.clone(),
             member,
         };
-        daemon.perform(env, &request).await?;
+        let reply = daemon.perform(env, &request).await?;
+        waits = Some(reply).filter(|reply| *reply != Reply::Done).or(waits);
+    }
+    if let Some(waits) = waits {
+        return finish(env, &waits, "");
     }
     let names: Vec<_> = agents.iter().map(ToString::to_string).collect();
     let names = names.join(", ");

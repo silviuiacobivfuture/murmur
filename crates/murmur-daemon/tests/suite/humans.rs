@@ -6,7 +6,7 @@ use murmur_proto::{Delivery, Event, Reply, Request, Scope, Secret, Sender, Statu
 
 use crate::common::{Machine, PASSWORD, all_online, items, pair};
 
-fn invite(human: Option<&str>, owner: Option<&str>, password: Option<&str>) -> Request {
+pub fn invite(human: Option<&str>, owner: Option<&str>, password: Option<&str>) -> Request {
     Request::Invite {
         human: human.map(|name| name.parse().unwrap()),
         owner: owner.map(|name| name.parse().unwrap()),
@@ -14,7 +14,7 @@ fn invite(human: Option<&str>, owner: Option<&str>, password: Option<&str>) -> R
     }
 }
 
-async fn code(machine: &Machine, request: Request) -> Secret {
+pub async fn code(machine: &Machine, request: Request) -> Secret {
     match machine.ask(request).await.unwrap() {
         Reply::Invited { code, .. } => code,
         other => panic!("unexpected {other:?}"),
@@ -153,7 +153,8 @@ async fn each_human_approves_what_reaches_their_agents() {
     assert_eq!(a.code(policy("gamma")).await, "human.not_yours");
     assert_eq!(c.code(policy("alpha")).await, "human.not_yours");
     // Bo may choose not to be asked. Then what the Human writes arrives too.
-    c.ask(policy("gamma")).await.unwrap();
+    assert_eq!(c.code(policy("gamma")).await, "change.needs_pin");
+    c.loosen(&[], &[policy("gamma")]).await;
     let Reply::Sent { messages } = a
         .ask(send(Sender::User, "three@gamma", "hi"))
         .await

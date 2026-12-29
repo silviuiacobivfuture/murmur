@@ -1,14 +1,15 @@
 //! The workspaces and the agents, at the side of the panes, or over all of a
 //! window that is as small as a phone.
 
-use eframe::egui::{Id, Rect, Ui, pos2, vec2};
+use eframe::egui::{Id, Rect, Role, Sense, Ui, WidgetInfo, pos2, vec2};
 
 use super::{
     actions::Act,
     look::{self, LINE},
     menus,
     parts::{
-        arrows, bit, border, right_clicked, row, rows, say, word_at, word_width, write, write_right,
+        arrows, bit, border, place_width, right_clicked, row, rows, say, word_at, word_width,
+        write, write_place, write_right,
     },
     spaces::{LEAST_WIDTH, MOST_WIDTH, Sort},
     states::{Agent, SpaceInfo, of_space, sorted},
@@ -19,6 +20,7 @@ use crate::{
     icons,
     text::one_line,
     theme::{self, Palette},
+    whose::Place,
 };
 
 /// A workspace has two lines and some space below them.
@@ -88,6 +90,30 @@ pub fn keys_line(app: &mut App, ui: &mut Ui, place: Rect) {
     }
 }
 
+/// Which machine this window belongs to, at the right end of a heading.
+pub fn this_machine(app: &App, ui: &Ui, area: Rect) {
+    let status = app.model.status.as_ref();
+    let own = status.and_then(|status| status.machines.iter().find(|m| m.is_this));
+    let Some(own) = own else {
+        return;
+    };
+    let ch = look::ch(ui);
+    let line = area.with_max_y(area.top() + LINE).shrink2(vec2(ch, 0.0));
+    let line = line.with_min_x((line.left() + 8.0 * ch).min(line.right()));
+    let place = Place {
+        agent: None,
+        machine: own.name.to_string(),
+        is_this: true,
+    };
+    let color = Palette::of(ui).soft;
+    let wide = place_width(ui, &place).min(line.width());
+    let line = line.with_min_x(line.right() - wide);
+    write_place(ui, line, &place, color);
+    let whole = ui.interact(line, Id::unique("herdr this machine"), Sense::hover());
+    let name = format!("This is {}", own.name);
+    whole.widget_info(|| WidgetInfo::labeled(Role::Label, true, &name));
+}
+
 /// The workspaces, each with a menu.
 fn spaces(app: &mut App, ui: &mut Ui, place: Rect, is_slim: bool) {
     let all = app.all_spaces();
@@ -104,7 +130,8 @@ fn spaces(app: &mut App, ui: &mut Ui, place: Rect, is_slim: bool) {
         (head, height, all.len()),
         |ui, index, area| {
             let Some(index) = index else {
-                return heading(ui, area, "spaces");
+                heading(ui, area, "spaces");
+                return this_machine(app, ui, area);
             };
             let lines = if is_slim { LINE } else { 2.0 * LINE };
             let area = area.with_max_y(area.top() + lines);
@@ -236,10 +263,8 @@ pub fn agent_row(
 ) {
     let p = Palette::of(ui);
     let ch = look::ch(ui);
-    let mut about = agent.who.machine.to_string();
-    if let Some(space) = spaces.iter().find(|space| space.id == agent.room) {
-        about = format!("{about} · {}", space.name);
-    }
+    let space = spaces.iter().find(|space| space.id == agent.room);
+    let mut about = space.map_or_else(String::new, |space| space.name.clone());
     let kept = app.herdr.spaces.all.get(&agent.room);
     let place = kept.and_then(|space| Some((space, space.place_of(&agent.shown)?.0)));
     if let Some((space, index)) = place {
@@ -250,6 +275,7 @@ pub fn agent_row(
     let is_now = is_here && focused.as_ref() == Some(&agent.shown);
     let word = agent.state.word();
     let name = format!("{}, {}, {word}, {about}", agent.title, agent.who);
+    let named = app.named_there(agent, false);
     let response = row(ui, area, id(index), is_now, &name);
     arrows(ui, &response, index, count, id);
     let text = area.shrink2(vec2(ch, 0.0));
@@ -272,7 +298,14 @@ pub fn agent_row(
     } else {
         p.faint
     };
-    write(ui, below, &[bit(about, color)]);
+    let wide = named
+        .place
+        .map_or(0.0, |place| write_place(ui, below, &place, p.soft) + ch);
+    write(
+        ui,
+        below.with_min_x(below.left() + wide),
+        &[bit(about, color)],
+    );
     if response.clicked() {
         app.show_in_herdr(&agent.room, &agent.who);
     }

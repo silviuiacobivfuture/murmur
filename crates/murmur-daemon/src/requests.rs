@@ -7,7 +7,7 @@ use murmur_engine::{Draft, Engine};
 use murmur_proto::{Activity, Invitation, Reply, Request};
 
 use crate::{
-    DaemonError, InvitationError, agents, asks,
+    DaemonError, InvitationError, agents, asks, changes,
     clients::By,
     clipboard, dispatch, files, find, fleet, guard,
     handover::{self, Handed},
@@ -136,15 +136,7 @@ pub(crate) async fn handle(
             Reply::Done
         }
         Request::Leave => {
-            if !hub.is_in_room() {
-                return Err(DaemonError::NoRoom);
-            }
-            // Leaving must work even for a machine that was already removed.
-            let _ = hub.with(|active| active.engine.leave(now()));
-            hub.changed();
-            tokio::time::sleep(std::time::Duration::from_millis(300)).await;
-            // Only what is on the disk by now can be promised.
-            tokio::task::block_in_place(|| hub.profile.begin_erasing())?;
+            changes::leave(hub).await?;
             return Ok((Reply::Done, After::Forget));
         }
         Request::EnableAgent {
@@ -154,8 +146,13 @@ pub(crate) async fn handle(
             folder,
             switch: _,
         } => {
-            let address = agents::enable(house, room, &claude_session, name, title, &folder)?;
-            Reply::Enabled { address }
+            let joining = agents::Joining {
+                claude_session: &claude_session,
+                name,
+                title,
+                folder: &folder,
+            };
+            agents::join(house, room, &by, joining)?
         }
         Request::DisableAgent { claude_session } => {
             hub.update(|engine| engine.disable_agent(&claude_session, now()))?;
@@ -176,6 +173,8 @@ pub(crate) async fn handle(
             activity,
             title,
             answer,
+            // For the tasks, which are not built here yet.
+            end: _,
         } => {
             let answered = hub.update(|engine| {
                 let answered = match answer.filter(|_| !working) {
@@ -243,6 +242,7 @@ pub(crate) async fn handle(
                 why,
                 next,
                 together,
+                ..Draft::default()
             };
             let messages = hub.update(|engine| engine.send(from, &to, draft, now()))?;
             hub.tell(Activity::HistoryChanged);
@@ -265,10 +265,6 @@ pub(crate) async fn handle(
             hub.tell(Activity::HistoryChanged);
             Reply::Asked { question }
         }
-        Request::SetLead { agent } => {
-            hub.update(|engine| engine.set_lead(&agent, now()))?;
-            Reply::Done
-        }
         Request::Decide {
             message,
             allow,
@@ -277,18 +273,10 @@ pub(crate) async fn handle(
             hub.update(|engine| engine.decide_with(message, allow, &note, now()))?;
             Reply::Done
         }
-        Request::SetPolicy { scope, policy } => {
-            hub.update(|engine| engine.set_policy(&scope, policy, now()))?;
-            Reply::Done
-        }
-        Request::SetTeam {
-            team,
-            agent,
-            member,
-        } => {
-            hub.update(|engine| engine.set_team(team, agent, member, now()))?;
-            Reply::Done
-        }
+        request @ (Request::SetPolicy { .. }
+        | Request::SetTeam { .. }
+        | Request::SetLead { .. }
+        | Request::StartLead { .. }) => changes::make(house, hub, &by, &request)?,
         Request::CopyText { text } => {
             clipboard::copy_text(house, room, text).await?;
             Reply::Done
@@ -367,7 +355,6 @@ pub(crate) async fn handle(
         | Request::AnswerRole { .. }
         | Request::CancelRole { .. }
         | Request::SetMainOrder { .. }
-        | Request::StartLead { .. }
         | Request::WaitForLead
         | Request::AllowStart { .. }
         | Request::Handover { .. }

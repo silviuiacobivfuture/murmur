@@ -5,6 +5,7 @@ use super::*;
 const TIMING: Timing = Timing {
     look: secs(30),
     missing: secs(120),
+    asleep: secs(120),
     own_net: secs(60),
     calm: secs(300),
     role_request: secs(600),
@@ -13,6 +14,7 @@ const TIMING: Timing = Timing {
     reclaim: secs(60),
     permission: secs(600),
     news: secs(600),
+    plane: crate::PlaneTiming::USUAL,
 };
 
 const fn secs(secs: u64) -> Duration {

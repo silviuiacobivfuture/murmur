@@ -48,6 +48,8 @@ fn kinds() -> Vec<(Event, bool, bool)> {
         by: Author::Human,
         saw: None,
         sure: false,
+        after: None,
+        murmur: false,
         act: TaskAct::Accept {
             task: TaskId::New(request),
         },

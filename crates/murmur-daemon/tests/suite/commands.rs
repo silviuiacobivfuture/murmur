@@ -238,7 +238,11 @@ async fn a_lead_is_started_and_waited_for() {
     b.until("the Human waits", waits).await;
 
     let start = "lead --start beta";
-    refused(&a, By::Agent, start, "control.locked").await;
+    // It only asks for it. The yes to that is the Human's.
+    let said = done(&a, By::Agent, start).await;
+    assert!(said.contains("Nothing has changed yet."), "{said}");
+    let status = a.status().await;
+    assert!(status.changes.len() == 1 && !is_starting(&status, "beta"));
     refused(&b, By::Agent, "agents allow-start on", "cli.by_hand").await;
     done(&b, human, "agents allow-start off").await;
     let is_off = |s: &Status| role_facts(s, "beta").is_some_and(|it| !it.start_allowed);
@@ -252,6 +256,8 @@ async fn a_lead_is_started_and_waited_for() {
 
     done(&a, human, start).await;
     a.until("it starts", |s| is_starting(s, "beta")).await;
+    // What the agent asked for is done with that.
+    assert!(a.status().await.changes.is_empty());
     let key = claude.key().await;
     assert!(!report(&b, NEW, &key).await.is_empty());
     a.until("it leads", |s| s.roles.leading == Leading::Here)

@@ -64,7 +64,7 @@ const theirAgents = (machine) => [
   machine.agents.map((agent) => {
     const to = `${agent.name}@${machine.name}`;
     return h('div', { key: agent.name, class: 'line theirs' }, word(titleOfAgent(agent), 'medium'),
-      isLead(to) && leadBadge(), faint(to));
+      isLead(to) && leadBadge(), word(to, 'small soft'));
   }),
 ];
 
@@ -77,7 +77,7 @@ function agentSettings(machine, agent) {
   return [
     h('div', { key: `line ${agent.name}`, class: 'divider' }),
     h('div', { key: agent.name, class: 'line member wraps' },
-      grow(word(titleOfAgent(agent), 'medium'), faint(to)),
+      grow(word(titleOfAgent(agent), 'medium'), word(to, 'small soft')),
       isLead(to) ? leadBadge() : !leaving && !guest() && leadButton(machine, agent.name),
       leaving && badge('CLOCK', 'Removal waiting', 'warn'),
       policyWaiting(machine, agent.name),

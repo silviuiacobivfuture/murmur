@@ -7,7 +7,7 @@ function sidebarView() {
   const border = (kind, name) => !phone && h('div', { key: kind, class: `hd-${kind}`, 'data-drag': kind, role: 'separator', 'aria-label': name });
   return h('nav', { key: 'side', class: `hd-side ${isSlim ? 'slim' : ''}`, 'aria-label': 'Workspaces and agents' },
     phone && h('div', { key: 'switch', class: 'hd-title line' }, bit('grow strong', ' switch'), wordKey('× close', toggleSidebar)),
-    h('div', { key: 'spaces', class: 'hd-list scroll', css: part(ui.share) }, h('h2', { class: 'hd-heading' }, ' spaces'), allSpaces().map(spaceRow)),
+    h('div', { key: 'spaces', class: 'hd-list scroll', css: part(ui.share) }, h('div', { class: 'line hd-heading' }, h('h2', { class: 'grow' }, ' spaces'), servedBy(true)), allSpaces().map(spaceRow)),
     h('div', { key: 'new', class: 'line' }, wordKey('new', newSpace, 'New workspace'), bit('grow'), menuKeyFor('murmur', globalMenu, 'menu')),
     isSlim && wordKey('»', toggleSidebar, 'Show the sidebar'),
     !isSlim && [
@@ -53,11 +53,12 @@ function agentsPart(css) {
 function agentLine(one) {
   const { room, who, title, state: current } = one;
   const place = placeOfAgent(room, one.machine, one.name);
-  const about = [one.place, spaceName(allSpaces().find(({ id }) => id === room)), place && tabLabel(ui.spaces.get(room).tabs[place.index], place.index)].filter(Boolean).join(' · ');
+  const at = placeOfName(who, false, entryRoom(room));
+  const about = [spaceName(allSpaces().find(({ id }) => id === room)), place && tabLabel(ui.spaces.get(room).tabs[place.index], place.index)].filter(Boolean).join(' · ');
   return rowButton(isInFocus(one), {
     key: `${room} ${who}`, 'aria-label': `${title}, ${who}, ${current}, ${about}`, 'data-tip': `${title}\n${who}\n${oneLine(one.agent.activity, 200)}`,
   }, () => showAgent(room, who), mark(current),
-  bit('lines grow', bit('line', bit('cut name grow', title), stateWord(current)), bit(`cut ${one.human ? 'guest' : 'dim'}`, about)));
+  bit('lines grow', bit('line', bit('cut name grow', title), stateWord(current)), bit('line', at && placeMark(at), bit(`cut ${one.human ? 'guest' : 'dim'}`, about))));
 }
 
 function tabBar() {

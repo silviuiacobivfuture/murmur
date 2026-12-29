@@ -43,6 +43,7 @@ const DARK: Palette = Palette {
     guest: rgb(0xf09ac8),
     tool: rgb(0xa9afbd),
     takeover: rgb(0xc5d35c),
+    update: rgb(0x62cbea),
 };
 
 const LIGHT: Palette = Palette {
@@ -69,6 +70,7 @@ const LIGHT: Palette = Palette {
     guest: rgb(0xa32a6d),
     tool: rgb(0x4b4f5e),
     takeover: rgb(0x566300),
+    update: rgb(0x0a6379),
 };
 
 /// The colours that only this layout has.

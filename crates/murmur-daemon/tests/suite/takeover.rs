@@ -71,11 +71,11 @@ pub async fn a_while() {
 async fn a_role_moves_once_both_sides_accepted_whatever_the_policy_says() {
     let [a, b, c] = with_page().await;
     let first = page_of(&a).await;
-    for name in ["alpha", "beta", "gamma"] {
-        let scope = murmur_proto::Scope::Machine(name.parse().unwrap());
-        let policy = Some(Policy::Auto);
-        a.ask(Request::SetPolicy { scope, policy }).await.unwrap();
-    }
+    let auto = ["alpha", "beta", "gamma"].map(|name| Request::SetPolicy {
+        scope: murmur_proto::Scope::Machine(name.parse().unwrap()),
+        policy: Some(Policy::Auto),
+    });
+    a.loosen(&[&b, &c], &auto).await;
     // Whichever side is first, and wherever it was asked for.
     c.ask(ask(Role::Main, "beta")).await.unwrap();
     let id = shown(&c, Role::Main).await.id;

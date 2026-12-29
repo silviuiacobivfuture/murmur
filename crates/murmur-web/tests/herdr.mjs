@@ -95,7 +95,7 @@ const drawn = () => {
   return run('herdrView()');
 };
 const labels = (kind) => drawn().all((node) => (node.attributes.class || '').split(' ').includes(kind)).map((node) => node.attributes['aria-label'] ?? node.text);
-const panes = () => labels('hd-pane').map((name) => name.replace('Pane: ', '').replace(', has the focus', '*'));
+const panes = () => labels('hd-pane').map((name) => name.replace('Pane: ', '').replace(/ on \S+?(?=,|$)/, '').replace(', has the focus', '*'));
 const key = (name, more = {}) => {
   const event = { key: name, ctrlKey: false, altKey: false, metaKey: false, shiftKey: /^[A-Z]$/.test(name), target: new Node(), preventDefault() { event.isUsed = true; }, ...more };
   context.event = event;
@@ -114,6 +114,7 @@ const press = (name, area = drawn()) => {
 const boxes = () => JSON.parse(run('JSON.stringify([...placesOf(tabNow().root).panes.values()].map(({ x, y, w, h }) => [x, y, w, h].map((part) => Math.round(part * 100))))'));
 
 // It starts with the agent that matters most, and lists all with their state.
+assert.match(labels('hd-pane')[0], /^Pane: api on \S+, has the focus$/);
 assert.deepEqual(panes(), ['api*']);
 const lines = drawn().all((node) => (node.attributes.class || '').startsWith('hd-row') && /@/.test(node.attributes['aria-label'])).map((node) => node.attributes['aria-label']);
 assert.ok(lines.some((text) => text.startsWith('api, api@desk, working')) && lines.some((text) => text.startsWith('old, old@away, unknown')), lines.join('\n'));
@@ -132,7 +133,7 @@ pre('l');
 pre('j');
 assert.deepEqual(panes(), ['api', 'web', 'docs*']);
 pre('K');
-assert.deepEqual(run("panesNow().map(paneTitle).join(' ')"), 'api docs web');
+assert.deepEqual(run("panesNow().map(paneTitle).join(' ')"), 'api on desk docs on laptop web on desk');
 pre('Tab');
 assert.deepEqual(panes(), ['api', 'web*', 'docs']);
 
@@ -149,7 +150,7 @@ assert.equal(boxes()[2][0], 45);
 // Closing is only for the view, and says so.
 assert.equal(run('acted.length'), 0);
 pre('x');
-assert.match(run('notices.done.text'), /web goes on/);
+assert.match(run('notices.done.text'), /web on desk goes on/);
 assert.deepEqual(panes(), ['api', 'docs*']);
 
 // Tabs: new, named, chosen by number, closed.
@@ -256,7 +257,7 @@ assert.ok(!key('a'));
 
 // Keys of a mode stay out of the field, and menus have what keys do.
 run('state.status = given');
-press('Menu of the pane lint');
+press('Menu of the pane lint on laptop');
 const items = drawn().all((node) => node.attributes.role === 'menuitem').map((node) => node.text);
 for (const name of ['Rename pane', 'Split right', 'Split down', 'Zoom', 'Close pane']) assert.ok(items.includes(name), name);
 assert.ok(key('Escape'));

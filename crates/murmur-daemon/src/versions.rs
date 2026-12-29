@@ -165,6 +165,14 @@ pub(crate) fn may_work(hub: &Hub, machine: MachineId) -> bool {
     is_other.is_ok_and(|is_other| !is_other)
 }
 
+/// As `may_work`, for what must not reach another version even once. What a machine
+/// had before it was away does not count.
+pub(crate) fn is_sure(hub: &Hub, engine: &Engine, machine: MachineId) -> bool {
+    let links = lock(&hub.links);
+    let said = links.get(&machine).and_then(|link| link.version.as_deref());
+    said == Some(engine.own_version()) && !engine.has_other_version(machine)
+}
+
 fn name_of(engine: &Engine, machine: MachineId) -> Option<Label> {
     let mut machines = engine.machines().into_iter();
     machines.find_map(|(id, name)| (id == machine).then_some(name))

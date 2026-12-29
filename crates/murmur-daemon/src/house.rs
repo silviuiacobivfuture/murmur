@@ -18,14 +18,14 @@ use tokio::{
 };
 
 use crate::{
-    DaemonError, Starter, Timing,
+    DaemonError, Starter, Timing, changes,
     clipboard::Pastes,
     dial, dialogs,
     fleet::Fleet,
     hub::{Hub, Net, lock, now},
     inbox, main_role, nets,
     news::{self, Checker},
-    phones, presence,
+    phones, plane, presence,
     profile::Profile,
     serve::Config,
     start, takeover, upkeep, web,
@@ -116,10 +116,12 @@ impl House {
         house.spawn(main_role::run(house.clone()));
         house.spawn(takeover::run(house.clone()));
         house.spawn(start::run(house.clone()));
+        house.spawn(changes::run(house.clone()));
         house.spawn(presence::run(house.clone()));
         house.spawn(dialogs::run(house.clone()));
         house.spawn(phones::run(house.clone()));
         house.spawn(news::run(house.clone()));
+        house.spawn(plane::run(house.clone()));
         Ok(house)
     }
 

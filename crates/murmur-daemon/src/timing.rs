@@ -9,6 +9,9 @@ pub struct Timing {
     /// The main machine is replaced after it was away this long, and a
     /// lead counts as gone.
     pub missing: Duration,
+    /// A machine that stood still this long was asleep: others may have replaced
+    /// it, and an answer from before counts no more.
+    pub asleep: Duration,
     /// This machine must have been on the network this long to judge others.
     pub own_net: Duration,
     /// A main machine that came back asks for the role once it stayed this long.
@@ -25,6 +28,44 @@ pub struct Timing {
     pub permission: Duration,
     /// Between two looks for a new version of murmur.
     pub news: Duration,
+    pub plane: PlaneTiming,
+}
+
+/// How often Plane is asked, and when its silence is worth telling.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PlaneTiming {
+    /// Between two looks at a project.
+    pub poll: Duration,
+    /// The same after no agent worked for `quiet`.
+    pub idle: Duration,
+    pub quiet: Duration,
+    /// Everything is read anew, since Plane does not tell all changes otherwise.
+    pub full: Duration,
+    /// The first pause after Plane did not answer. It doubles up to `longest_retry`.
+    pub retry: Duration,
+    pub longest_retry: Duration,
+    /// Screens say so after Plane was silent this long, and then a notification.
+    pub silent: Duration,
+    pub alarm: Duration,
+    /// For one answer.
+    pub answer: Duration,
+    /// Requests. Plane allows 60, and people may use the same key elsewhere.
+    pub per_minute: usize,
+}
+
+impl PlaneTiming {
+    pub const USUAL: Self = Self {
+        poll: Duration::from_secs(30),
+        idle: Duration::from_secs(120),
+        quiet: Duration::from_secs(30 * 60),
+        full: Duration::from_secs(60 * 60),
+        retry: Duration::from_secs(30),
+        longest_retry: Duration::from_secs(300),
+        silent: Duration::from_secs(15 * 60),
+        alarm: Duration::from_secs(24 * 60 * 60),
+        answer: Duration::from_secs(30),
+        per_minute: 40,
+    };
 }
 
 impl Default for Timing {
@@ -32,6 +73,7 @@ impl Default for Timing {
         Self {
             look: Duration::from_secs(30),
             missing: Duration::from_secs(120),
+            asleep: Duration::from_secs(120),
             own_net: Duration::from_secs(60),
             calm: Duration::from_secs(300),
             role_request: Duration::from_millis(murmur_proto::ROLE_REQUEST_MILLIS),
@@ -40,6 +82,7 @@ impl Default for Timing {
             reclaim: Duration::from_secs(60),
             permission: Duration::from_secs(600),
             news: Duration::from_millis(murmur_proto::UPDATE_CHECK_MILLIS),
+            plane: PlaneTiming::USUAL,
         }
     }
 }

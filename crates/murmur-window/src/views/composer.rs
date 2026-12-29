@@ -32,7 +32,7 @@ pub fn show(app: &mut App, ui: &mut Ui, with: &Recipient) {
         && ui.input_mut(|i| i.modifiers.is_none() && i.consume_key(Modifiers::NONE, Key::Enter));
 
     let p = Palette::of(ui);
-    let hint = format!("Write to {}", app.model.title_of(with));
+    let hint = format!("Write to {}", app.model.words_of(with));
     let resting = is_resting(ui, &draft, focused || app.talk.focus);
     let margin = match resting {
         true => Margin {

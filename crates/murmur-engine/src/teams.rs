@@ -1,64 +1,48 @@
-//! Named groups of agents. An agent can be in many, on any machine.
+//! Named groups of agents, with what they are for. An agent can be in many, on any
+//! machine.
 
-use std::collections::BTreeMap;
+use murmur_core::{Address, Label, MachineId, NameCheck, Named};
+use murmur_proto::{
+    AgentRef, Author, Change, Event, MAX_MEMBERS, MAX_TEAMS, MemberInfo, Packed, ProjectInfo,
+    Refused, TeamInfo, TeamPatch, TeamSettings, Written,
+};
 
-use murmur_core::{Address, Label, MachineId};
-use murmur_proto::{Event, TeamInfo};
-
-use crate::{Engine, EngineError, members::Moment};
-
-/// Keeps the latest change for each team and agent, so machines that receive
-/// changes in different orders still agree.
-#[derive(Debug, Default)]
-pub(crate) struct Teams {
-    changes: BTreeMap<(Label, MachineId, Label), Change>,
-    /// What the owner last said about agents of a machine in a team. It stays
-    /// when such an agent gets another name.
-    let_in: BTreeMap<(Label, MachineId), Change>,
-}
-
-#[derive(Debug)]
-struct Change {
-    at: Moment,
-    member: bool,
-}
-
-impl Teams {
-    pub(crate) fn change(&mut self, key: (Label, MachineId, Label), member: bool, at: Moment) {
-        latest(&mut self.changes, key, Change { at, member });
-    }
-
-    pub(crate) fn let_in(&mut self, team: &Label, machine: MachineId, member: bool, at: Moment) {
-        latest(
-            &mut self.let_in,
-            (team.clone(), machine),
-            Change { at, member },
-        );
-    }
-
-    fn is_let_in(&self, team: &Label, machine: MachineId) -> bool {
-        let said = self.let_in.get(&(team.clone(), machine));
-        said.is_some_and(|change| change.member)
-    }
-}
-
-fn latest<K: Ord>(changes: &mut BTreeMap<K, Change>, key: K, new: Change) {
-    if changes.get(&key).is_none_or(|current| current.at < new.at) {
-        changes.insert(key, new);
-    }
-}
+use crate::{
+    Engine, EngineError,
+    team_state::{State, Team, Text, present},
+};
 
 impl Engine {
+    pub(crate) fn team_state(&self) -> &State {
+        self.teams.state()
+    }
+
     /// Whether agents of a machine count in a team here. An invited Human can
     /// put their own ones into any team, but then only they themselves reach
     /// them there. Otherwise they would get what others write to the team.
-    fn counts_in_team(&self, team: &Label, machine: MachineId) -> bool {
+    pub(crate) fn counts_in_team(&self, team: &Label, machine: MachineId) -> bool {
         self.members.contains(machine)
             && (self.members.is_owners(machine)
                 || self.is_same_human(machine)
-                || self.teams.is_let_in(team, machine))
+                || self.team_state().is_let_in(team, machine))
     }
 
+    /// Those members that are in the room and count here.
+    pub(crate) fn members_of(&self, name: &Label, team: &Team) -> Vec<AgentRef> {
+        let members = team.members.keys();
+        let there = members.filter(|one| self.counts_in_team(name, one.machine));
+        there.cloned().collect()
+    }
+
+    pub(crate) fn address_of(&self, agent: &AgentRef) -> Option<Address> {
+        Some(Address {
+            agent: agent.agent.clone(),
+            machine: self.members.name(agent.machine)?,
+        })
+    }
+
+    /// Adds an agent or takes it out. If the team has approval settings, only the
+    /// Human can do that, see `ask_change`.
     pub fn set_team(
         &mut self,
         team: Label,
@@ -66,85 +50,279 @@ impl Engine {
         member: bool,
         now: u64,
     ) -> Result<(), EngineError> {
+        let machine = self.require_machine(&agent.machine)?;
         if member {
             self.require_agent(&agent)?;
-        }
-        let machine = self.require_machine(&agent.machine)?;
-        if !self.is_owners() {
+        } else if !self.is_owners() {
             self.require_same_human(machine)?;
-            // It would look as if the others reached the agent there.
-            let teams = self.teams();
-            let is_shared = teams
-                .iter()
-                .find(|known| known.name == team)
-                .is_some_and(|known| {
-                    let mut machines = known
-                        .members
-                        .iter()
-                        .filter_map(|m| self.members.find(&m.machine));
-                    machines.any(|member| !self.is_same_human(member))
-                });
-            if member && is_shared && !self.teams.is_let_in(&team, machine) {
-                return Err(EngineError::SharedTeam(team, agent));
-            }
         }
-        self.change_team(team, machine, agent.agent, member, now)
+        let agent = AgentRef {
+            agent: agent.agent,
+            machine,
+        };
+        let change = Change::Member {
+            team: team.clone(),
+            agent: agent.clone(),
+            member,
+            settings: Vec::new(),
+        };
+        match self.is_nothing(&change) {
+            // As an owner it can still let in the agent of another Human.
+            true if !member || self.is_let_in(&team, machine) => return Ok(()),
+            true => {}
+            false if self.outcome(&change)?.guarded => return Err(Refused::ChangeByHand.into()),
+            false => {}
+        }
+        self.require_joinable(&team, &agent, member)?;
+        self.change_member(team, agent, member, now)
     }
 
-    fn change_team(
+    fn is_let_in(&self, team: &Label, machine: MachineId) -> bool {
+        !self.is_owners()
+            || self.members.is_owners(machine)
+            || self.team_state().is_let_in(team, machine)
+    }
+
+    pub(crate) fn require_joinable(
+        &self,
+        name: &Label,
+        agent: &AgentRef,
+        member: bool,
+    ) -> Result<(), EngineError> {
+        let team = self.team_state().teams.get(name);
+        if !self.is_owners() {
+            self.require_same_human(agent.machine)?;
+            // It would look as if the others reached the agent there.
+            let members = team.map(|team| self.members_of(name, team));
+            let mut members = members.unwrap_or_default().into_iter();
+            let is_shared = members.any(|one| !self.is_same_human(one.machine));
+            if member && is_shared && !self.team_state().is_let_in(name, agent.machine) {
+                let agent = self.address_of(agent).ok_or(EngineError::Internal)?;
+                return Err(EngineError::SharedTeam(name.clone(), agent));
+            }
+        }
+        match team {
+            _ if !member => Ok(()),
+            Some(team) => {
+                let members = self.members_of(name, team);
+                match members.len() >= MAX_MEMBERS && !members.contains(agent) {
+                    true => Err(Refused::TeamFull(MAX_MEMBERS).into()),
+                    false => Ok(()),
+                }
+            }
+            None => self.require_room_for_team(),
+        }
+    }
+
+    fn require_room_for_team(&self) -> Result<(), EngineError> {
+        match self.teams().len() >= MAX_TEAMS {
+            true => Err(Refused::TeamsFull(MAX_TEAMS).into()),
+            false => Ok(()),
+        }
+    }
+
+    pub(crate) fn change_member(
         &mut self,
         team: Label,
-        machine: MachineId,
-        agent: Label,
+        agent: AgentRef,
         member: bool,
         now: u64,
     ) -> Result<(), EngineError> {
-        let key = (team.clone(), machine, agent.clone());
-        let current = self.teams.changes.get(&key);
-        let replaced = current.map(|change| change.at.0);
-        let is_changed = current.is_some_and(|change| change.member) != member;
-        // The agent's own Human may have put it there before.
-        let lets_in = self.is_owners()
-            && !self.members.is_owners(machine)
-            && self.teams.is_let_in(&team, machine) != member;
-        if is_changed || lets_in {
-            let event = Event::TeamChanged {
-                team,
-                machine,
-                agent,
-                member,
-            };
-            self.record_over(replaced, event, now)?;
-        }
+        let last = self
+            .teams
+            .last(|id| self.is_same_human(id), Some((&team, &agent)));
+        let AgentRef { machine, agent } = agent;
+        let event = Event::TeamChanged {
+            team,
+            machine,
+            agent,
+            member,
+        };
+        self.record_over(last, event, now)?;
         Ok(())
     }
 
-    /// Teams with at least one member. Agents on removed machines do not count.
+    /// Records something about teams as later than all that this Human did there.
+    pub(crate) fn record_for_teams(
+        &mut self,
+        event: Event,
+        now: u64,
+    ) -> Result<murmur_proto::EntryId, EngineError> {
+        let last = self.teams.last(|id| self.is_same_human(id), None);
+        self.record_over(last, event, now)
+    }
+
+    /// All teams. Agents on removed machines do not count.
     pub fn teams(&self) -> Vec<TeamInfo> {
-        let mut teams: Vec<TeamInfo> = Vec::new();
-        for ((name, machine, agent), change) in &self.teams.changes {
-            if !change.member || !self.counts_in_team(name, *machine) {
-                continue;
+        let teams = self.team_state().teams.iter();
+        let infos = teams.filter_map(|(name, team)| {
+            let refs = self.sorted_members(name, team);
+            let is_there = !refs.is_empty() || team.is_made;
+            is_there.then(|| TeamInfo {
+                name: name.clone(),
+                members: refs.into_iter().map(|(address, _)| address).collect(),
+                settings: Some(self.settings_of(name, team)),
+            })
+        });
+        infos.collect()
+    }
+
+    fn sorted_members(&self, name: &Label, team: &Team) -> Vec<(Address, AgentRef)> {
+        let members = self.members_of(name, team).into_iter();
+        let mut members: Vec<_> = members
+            .filter_map(|one| Some((self.address_of(&one)?, one)))
+            .collect();
+        members.sort_by(|(a, _), (b, _)| (&a.agent, &a.machine).cmp(&(&b.agent, &b.machine)));
+        members
+    }
+
+    /// All about one team, for display.
+    pub fn team_settings(&self, team: &Label) -> Option<TeamSettings> {
+        let known = self.team_state().teams.get(team)?;
+        Some(self.settings_of(team, known))
+    }
+
+    fn settings_of(&self, name: &Label, team: &Team) -> TeamSettings {
+        let written = |text: &Text| {
+            let by = text.by.clone();
+            Written {
+                text: text.text.clone(),
+                machine: by.as_ref().and_then(|(_, id, _)| self.members.name(*id)),
+                at: by.as_ref().map_or(0, |(.., at)| *at),
+                by: by.map(|(by, ..)| by),
+                before: text.before.clone(),
             }
-            let Some(machine) = self.members.name(*machine) else {
-                continue;
+        };
+        let member = |(agent, one): (Address, AgentRef)| MemberInfo {
+            agent,
+            roles: team.members.get(&one).cloned().unwrap_or_default(),
+            approval: team.own.get(&one).and_then(|own| present(own)),
+            // Nothing here is about the agents of other Humans.
+            counts: team.counts(&one) || !self.is_same_human(one.machine),
+        };
+        let members = self.sorted_members(name, team).into_iter();
+        let project = |project: &crate::team_state::Project| ProjectInfo {
+            id: project.id.clone(),
+            key: project.key.clone(),
+            name: project.key.clone(),
+            review: project.review.as_ref().map(|state| state.0.clone()),
+            open: 0,
+        };
+        TeamSettings {
+            purpose: written(&team.purpose),
+            done: written(&team.done),
+            rules: written(&team.rules),
+            language: team.language,
+            approval: present(&team.approval),
+            members: members.map(member).collect(),
+            tasks: team.tasks,
+            projects: team.projects.iter().map(project).collect(),
+            finisher: team.finisher,
+            lead_begins: team.lead_begins,
+        }
+    }
+
+    /// Changes the free fields of a team, and creates it if there is none.
+    pub fn set_team_fields(
+        &mut self,
+        by: Author,
+        team: Label,
+        patch: TeamPatch,
+        now: u64,
+    ) -> Result<(), EngineError> {
+        self.require_author(&by)?;
+        let change = Change::Team {
+            team: team.clone(),
+            patch: patch.clone(),
+        };
+        self.check_change(&change)?;
+        if self.is_nothing(&change) {
+            return Ok(());
+        }
+        if self.outcome(&change)?.guarded {
+            return Err(Refused::ChangeByHand.into());
+        }
+        self.write_patch(by, team, patch, now)
+    }
+
+    pub(crate) fn check_patch(&self, name: &Label, patch: &TeamPatch) -> Result<(), EngineError> {
+        if !self.is_owners() {
+            return Err(Refused::NotRoomOwner.into());
+        }
+        patch.check()?;
+        let Some(team) = self.team_state().teams.get(name) else {
+            let is_new = patch.name.as_ref().is_none_or(|new| new == name);
+            if patch.deleted || !is_new {
+                return Err(EngineError::UnknownTeam(name.clone()));
+            }
+            if let Some(one) = patch.roles.first() {
+                return Err(self.not_member(name, &one.agent));
+            }
+            NameCheck::new(Named::Team).check(name.as_str())?;
+            return self.require_room_for_team();
+        };
+        if let Some(new) = &patch.name {
+            let others = self.team_state().teams.keys().filter(|one| *one != name);
+            let others: Vec<_> = others.cloned().collect();
+            let check = NameCheck::new(Named::Team).taken(&others).now(name);
+            check.check(new.as_str())?;
+        }
+        let mut roles = patch.roles.iter();
+        match roles.find(|one| !team.members.contains_key(&one.agent)) {
+            Some(one) => Err(self.not_member(name, &one.agent)),
+            None => Ok(()),
+        }
+    }
+
+    pub(crate) fn not_member(&self, team: &Label, agent: &AgentRef) -> EngineError {
+        let shown = self.address_of(agent).map(|address| address.to_string());
+        Refused::TeamNotMember {
+            team: team.to_string(),
+            agent: shown.unwrap_or_else(|| agent.agent.to_string()),
+        }
+        .into()
+    }
+
+    pub(crate) fn write_patch(
+        &mut self,
+        by: Author,
+        team: Label,
+        mut patch: TeamPatch,
+        now: u64,
+    ) -> Result<(), EngineError> {
+        let state = self.team_state();
+        let before = state.teams.get(&team).map(|known| {
+            let let_in = |one: &AgentRef| {
+                self.members.is_owners(one.machine) || state.is_let_in(&team, one.machine)
             };
-            let agent = agent.clone();
-            let member = Address { agent, machine };
-            match teams.last_mut() {
-                Some(team) if team.name == *name => team.members.push(member),
-                _ => teams.push(TeamInfo {
-                    name: name.clone(),
-                    members: vec![member],
-                    settings: None,
-                }),
+            let members = self.members_of(&team, known).into_iter();
+            members.filter(let_in).collect::<Vec<_>>()
+        });
+        if before.is_none() {
+            // It is not the one that had this name before.
+            patch.name = Some(team.clone());
+            patch.language = patch.language.or(Some(state.language));
+        }
+        let moves_to = patch.name.clone().filter(|name| *name != team);
+        let is_over = patch.deleted || moves_to.is_some();
+        self.transact(now, |engine| {
+            let event = Event::TeamSet {
+                team: team.clone(),
+                by,
+                patch: Packed::new(&patch).map_err(|_| EngineError::Internal)?,
+            };
+            engine.record_for_teams(event, now)?;
+            // Machines with murmur 0.3 know only this.
+            for agent in before.unwrap_or_default() {
+                if is_over {
+                    engine.change_member(team.clone(), agent.clone(), false, now)?;
+                }
+                if let Some(new) = moves_to.clone().filter(|_| !patch.deleted) {
+                    engine.change_member(new, agent, true, now)?;
+                }
             }
-        }
-        for team in &mut teams {
-            team.members
-                .sort_by(|a, b| (&a.agent, &a.machine).cmp(&(&b.agent, &b.machine)));
-        }
-        teams
+            Ok(())
+        })
     }
 
     /// Moves the memberships of an agent on this machine to its new name, or
@@ -153,23 +331,49 @@ impl Engine {
         &mut self,
         old: &Label,
         new: Option<&Label>,
+        chosen: bool,
         now: u64,
     ) -> Result<(), EngineError> {
-        let own = self.id();
-        let teams: Vec<Label> = self
-            .teams
-            .changes
-            .iter()
-            .filter(|((_, machine, agent), change)| {
-                *machine == own && agent == old && change.member
-            })
-            .map(|((team, ..), _)| team.clone())
+        let agent = |name: &Label| AgentRef {
+            machine: self.id(),
+            agent: name.clone(),
+        };
+        let (from, to) = (agent(old), new.map(agent));
+        let teams = self.team_state().teams.iter();
+        let teams: Vec<_> = teams
+            .filter(|(_, team)| team.members.contains_key(&from))
+            .map(|(name, _)| name.clone())
             .collect();
+        if let Some(to) = &to {
+            let event = Event::AgentRenamed {
+                from: old.clone(),
+                to: to.agent.clone(),
+                chosen,
+            };
+            self.record_for_teams(event, now)?;
+        }
+        // Machines with murmur 0.3 know only this.
         for team in teams {
-            self.change_team(team.clone(), own, old.clone(), false, now)?;
-            if let Some(new) = new {
-                self.change_team(team, own, new.clone(), true, now)?;
+            self.change_member(team.clone(), from.clone(), false, now)?;
+            if let Some(to) = &to {
+                self.change_member(team, to.clone(), true, now)?;
             }
+        }
+        Ok(())
+    }
+
+    /// Takes agents of this machine out of teams if they are not there any more,
+    /// for example because they were added while they left.
+    pub(crate) fn tidy_teams(&mut self, now: u64) -> Result<(), EngineError> {
+        let own = self.id();
+        let mut gone = Vec::new();
+        for (name, team) in &self.team_state().teams {
+            let here = team.members.keys().filter(|one| one.machine == own);
+            let missing = here.filter(|one| !self.agents.has(&one.agent));
+            gone.extend(missing.map(|one| (name.clone(), one.clone())));
+        }
+        for (team, agent) in gone {
+            self.change_member(team, agent, false, now)?;
         }
         Ok(())
     }
