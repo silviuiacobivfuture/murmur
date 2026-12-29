@@ -608,7 +608,7 @@ Every error has the same form in the CLI, MCP, UI and `--json`:
 ## Plane
 
 `crates/murmur-plane` is a client for Plane, the project management server. Nothing
-uses it yet.
+uses it yet. `Board` is the part that is for tasks, see "Tasks" above.
 
 - It speaks version 1 of the API as Plane Community 1.4.1 has it. What belongs to that
   version is in `src/v1`; version 2 would get a folder beside it.
@@ -685,8 +685,11 @@ in the browser.
   other address last reached the page. `murmur web` combines that with what
   Tailscale says about the user's phones: none seen, offline, or online but never
   here. The window and the page show the last visit and point to that command.
-- Not offered: creating, joining or leaving a room, its password, and resetting
-  the PIN. They decide who belongs to the room.
+- Creating, joining, leaving and renaming a room, accepting an invitation and the room's
+  password need the PIN of the page. Without one they are possible only in a browser on
+  the machine that serves it. To leave a room that nobody else is in, its name has to be
+  typed. Passwords are passed on, and never kept, shown or logged.
+- Not offered: resetting the PIN.
 - If a PIN is set, the page asks for it before it removes machines or people, invites
   somebody, changes a name of the Human or the nets, pairs or removes devices, turns
   itself off or changes storage limits. The same goes for allowing a tool
@@ -765,6 +768,126 @@ pages go on working, so the old names stay wherever a program reads them:
   and `/api/orchestrator` are hidden and stay.
 
 The tests `frozen*`, `old_*` and `words` guard both sides.
+
+## Rules that came with 0.4.0
+
+The types are in `murmur-proto`: `asks.rs` (requests), `team.rs`, `change.rs`,
+`task.rs`, `plane.rs`, `template.rs`, `versions.rs`, `updates.rs`, `talk.rs`, and
+`refused.rs` with every reason to say no. What is not built yet answers
+`request.not_built`, or as if it was not set up.
+
+### Who may ask for what
+
+`Request::rule()` in `rules.rs` is the one table, and the daemon's guard reads it. A
+request without a line does not compile, and `tests/rules.txt` has the same table in
+words, so nobody loosens a line without noticing.
+
+| Needs | Meaning |
+|---|---|
+| Nothing | Anybody, agents and hooks too |
+| Proof | Its handler checks a password, a PIN or a code in it |
+| Pin | The PIN, or the page. It is the Human's |
+| Human | It loosens something. Only by a yes to a `Change` |
+| Outcome | As Human, but only if the outcome differs for a pair of agents. The daemon works that out |
+
+- Whatever a request says, nothing changes before the yes. A change that the Human makes
+  is asked for and answered in one go (`ChangeAsked`, `ChangeAnswered`), so there is one
+  way for all and the log shows it.
+- A yes names the outcome that was shown (`Outcome::seen`). If that is not the outcome
+  any more, nothing happens. A yes that loosens something needs a PIN in the room.
+- A version that does not know a kind of change or one of its fields refuses the whole:
+  the Human could not see what they allow. It can still be refused there.
+- Creating or joining a room and its password cannot be asked for by an agent, since
+  secrets would be part of the request. Renaming, leaving and moving an agent can.
+- Until changes can wait, `Human` and `Outcome` are treated as `Pin`, as in 0.3. One
+  exception: moving an agent with `/murmur move` passes, or the hook would be stuck.
+- `Rule::manages` marks what manages rooms themselves: create, join, accept, leave,
+  rename and the password. The page does that only with its PIN, or without one in a
+  browser on the machine that serves it, whose address is then on both ends.
+
+### Approvals between members of a team
+
+The first line that is set counts (`murmur_core::resolve`):
+
+1. the receiver, as a member of a team that both are in
+2. the receiver, everywhere
+3. a team that both are in
+4. the receiver's machine
+5. ask
+
+If several teams differ in one line, the strictest counts, in the order block, ask,
+inbox, auto. Lines 1 and 3 are only for agents of one Human. The answer depends on who
+writes, so it is a `Verdict` of its own. `Resolved` and `PolicySource` stay as they are
+and still say what applies without a team, so older programs read every status.
+
+### Names
+
+`murmur_core::NameCheck` checks every name, in engine, command, window and tools. The
+page has the same in `naming.js`. `murmur-core/tests/names.txt` has the cases that both
+run.
+
+- 1 to 63 of a to z, digits and hyphens, no hyphen at the ends. Each refusal names the
+  character or reason and a name that is free. A team may be typed with its `@`.
+- Only the lead of a room can be called `lead` or `orchestrator`, or what looks like it,
+  such as `1ead` or `le-ad`. `lead-2` and `leader` are free for all.
+- An automatic name never becomes `lead`. It falls back to the folder, then to `agent`.
+- Names in lists that came from older versions stay valid.
+- `AgentRenamed` is by the machine of the agent, as everything about an agent is.
+  Another machine asks for it with `AgentNamed`.
+
+### Machines with different versions
+
+Any difference counts. `versions.rs` has one table for entries, messages and questions
+between machines, and `Rule::passage` says the same of requests.
+
+| | |
+|---|---|
+| Passes | what is needed to mend it, security, and knowledge about the room: hello, facts, updates, removing, PIN, password, phones, names, teams, settings |
+| Waits | messages, questions, answers, decisions, clips, tasks |
+| Refused | pasting, files on demand, starting, moving a role, with `versions.differ` |
+
+- The log has no gaps, so entries always flow. The newer side writes work for a machine
+  of another version as `Event::Later`, which holds the entry and the version from which
+  on it counts. An older program keeps it like any event that it does not know. It has
+  the same ID and place once it counts, and is seen by whoever may see what is in it.
+- Work that comes from an older machine is kept, and counts once the versions agree.
+- One waiting entry (`Waiting::Versions`) is for all machines, not one for each. "Not
+  now" is an `UpdateAnswered` about its target.
+- Clients say which kinds they know (`READS`, 2 in this version). `Waiting::is_known_to`
+  keeps new kinds from older windows, which could not read the list otherwise.
+
+### Tasks
+
+Off until a room has a Plane, and a team has tasks turned on and a project. Agents are
+named by labels. All of them share one account of murmur's own, not one for each role.
+
+`TaskAct::allowed` is the table of who may do what. `tests/rules.txt` has all of it.
+
+| From | To | By |
+|---|---|---|
+| To do | To do, with a worker | Human, lead (give) |
+| To do | In work | murmur, when the worker begins |
+| In work | Review | worker, Human (finish) |
+| Review | In work | reviewer, Human (give back) |
+| Review | Done | reviewer, Human (accept) |
+| To do, In work | To do | worker, lead, Human, murmur (stop) |
+| Later, Done, Cancelled | To do | lead, Human (move) |
+| open | Cancelled | lead, Human |
+
+- The key is never in the log, a status, an error or a tool. It goes only between
+  machines that ask Plane (`PeerMessage::Secret`).
+- `murmur_plane::Board` is all that murmur does in Plane. It has a list of the projects
+  of the teams, checked in one place before anything is sent. It cannot delete, and
+  writes only if the work item still is as it was seen.
+- `FalseBoard` (feature `false-board`) is the same in memory, for tests.
+
+### Removed conversations, templates and updates
+
+- A removed conversation is left out of lists on all machines of the Human, and comes
+  back with a newer message. Nothing is deleted.
+- `Template { body: None }` deletes one. A template only wishes for settings that need
+  the Human.
+- One answer about a new version counts for all machines. "Later" asks again after a day.
 
 ## Several rooms and other Humans
 
