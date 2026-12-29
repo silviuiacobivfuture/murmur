@@ -3,6 +3,7 @@
 use murmur_proto::{Author, Change, Event, Item, Talk, TeamPatch, UpdateAnswer};
 
 use super::{Names, short};
+use crate::text::clean;
 
 pub(super) fn summary(names: &Names, item: &Item) -> String {
     let who = &item.machine;
@@ -50,11 +51,13 @@ pub(super) fn summary(names: &Names, item: &Item) -> String {
             format!("{who} {verb} the conversation with {with}")
         }
         Event::UpdateAnswered { version, answer } => match answer {
-            UpdateAnswer::Later => format!("{who} put off the update to {version}"),
-            UpdateAnswer::Skip => format!("{who} skipped version {version}"),
+            UpdateAnswer::Later => format!("{who} put off the update to {}", clean(version)),
+            UpdateAnswer::Skip => format!("{who} skipped version {}", clean(version)),
         },
         Event::Task(_) => format!("{who} changed a task"),
-        Event::Later { since, .. } => format!("{who} wrote something for murmur {since}"),
+        Event::Later { since, .. } => {
+            format!("{who} wrote something for murmur {}", clean(since))
+        }
         // `messages` names those that come here.
         _ => String::new(),
     }

@@ -98,3 +98,34 @@ async fn history_pages_and_describes_changes_by_name() {
     assert_eq!(world.run(&line, daemon(status(), items)).await, 0);
     assert!(world.out.text().contains("nothing older"));
 }
+
+/// These come from other machines, also from those of other Humans.
+#[tokio::test]
+async fn a_version_that_is_none_does_nothing_to_the_terminal() {
+    let version = || "9.0\u{1b}[2J\u{202e}\nHuman on desk".to_owned();
+    let events = [
+        Event::Later {
+            since: version(),
+            event: vec![0; 4].into(),
+        },
+        Event::UpdateAnswered {
+            version: version(),
+            answer: murmur_proto::UpdateAnswer::Skip,
+        },
+    ];
+    let items = (1..).zip(events).map(|(n, e)| item(n, e, None)).collect();
+    let mut world = World::new();
+    world
+        .run(&["history", "-n", "3"], daemon(status(), items))
+        .await;
+    let text = world.out.text();
+    assert!(text.contains("skipped version 9.0"), "{text}");
+    assert!(
+        !text.contains('\u{1b}') && !text.contains('\u{202e}'),
+        "{text}"
+    );
+    assert!(
+        !text.lines().any(|line| line.starts_with("Human")),
+        "{text}"
+    );
+}
