@@ -73,6 +73,10 @@ pub fn command() -> Command {
 }
 
 pub async fn run(matches: ArgMatches) -> Outcome {
+    // The daemon only starts one after the Human said yes.
+    if !matches.get_flag("check") && !matches.get_flag(spread::ASKED) {
+        murmur_cli::not_for_agents(&Env::real())?;
+    }
     let machines: Vec<String> = matches
         .get_many("machine")
         .unwrap_or_default()
