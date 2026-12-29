@@ -4,8 +4,8 @@ use eframe::egui::{Id, Rect, Ui, UiBuilder, vec2};
 
 use super::{
     Where,
-    look::{self, LINE},
-    parts::{arrows, bit, row, rows, say, write, write_right},
+    look::{self, LINE, NARROW},
+    parts::{arrows, bit, row, rows, say, write, write_named, write_right},
     tree::Id as PaneId,
 };
 use crate::{
@@ -28,8 +28,10 @@ pub fn show(app: &mut App, ui: &mut Ui, area: Rect, pane: PaneId) {
         ui.memory_mut(|memory| memory.request_focus(id(pane, 0)));
         ui.ctx().request_repaint();
     }
-    let height = theme::pressable(ui, 26.0);
     let place = area.shrink2(vec2(2.0, 0.0));
+    // There the machine goes below the title, and the sign has to do as the state.
+    let is_narrow = place.width() < NARROW;
+    let height = theme::pressable(ui, if is_narrow { 2.0 * LINE + 2.0 } else { 26.0 });
     let head = 2.0 * LINE + 8.0;
     let mut chosen = None;
     let mut has_focus = false;
@@ -67,11 +69,13 @@ pub fn show(app: &mut App, ui: &mut Ui, area: Rect, pane: PaneId) {
             let color = agent.state.color(ui);
             let sign = agent.state.sign(app.herdr.spaces.marks);
             write(ui, line, &[bit(sign, color)]);
-            let wide = write_right(ui, line, &[bit(word, color)]);
+            let wide = match is_narrow {
+                true => 0.0,
+                false => write_right(ui, line, &[bit(word, color)]),
+            };
             let text = line.with_min_x(line.left() + 2.0 * ch);
             let text = text.with_max_x(text.right() - wide - ch);
-            let who = bit(format!("  {}", agent.who), p.faint);
-            write(ui, text, &[bit(&agent.title, p.text).bold(), who]);
+            write_named(ui, text, &app.model.named_fully(&agent.who), p.text);
             if response.clicked() {
                 chosen = Some(agent.shown.clone());
             }

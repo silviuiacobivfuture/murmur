@@ -66,7 +66,8 @@ function composer(to, id = 'composer') {
   const { reply, sending, files } = draft;
   // Where there is room it is on the line of the buttons.
   const isApart = isPhone() || layout.isOpen;
-  const hint = `Write to ${nameIn(to)}`;
+  // A phone shows less than the whole line, and the machine is at its end.
+  const hint = `Write to ${nameIn(to, here.id, isPhone() || layout.isOpen ? 12 : 24)}`;
   return h('div', { key: 'composer', class: `well composer ${resting ? 'resting' : ''}` },
     reply && h('div', { key: 'reply', class: 'line' }, icon('ARROW_BEND_UP_LEFT', 14, 'accent'),
       grow(faint(`Reply to: ${reply.start}`)),

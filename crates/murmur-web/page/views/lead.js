@@ -44,7 +44,7 @@ function leaderChoices({ agent, restartable }, waits, room) {
   const gone = at(agent);
   const others = ownMachines().filter((machine) => machine.online).flatMap((machine) => machine.agents
     .filter((other) => other.status !== 'offline' && `${other.name}@${machine.name}` !== gone)
-    .map((other) => [`${other.name}@${machine.name}`, nameIn(`${other.name}@${machine.name}`), `${other.name}@${machine.name}`]));
+    .map((other) => [`${other.name}@${machine.name}`, titleOfAgent(other), `${other.name}@${machine.name}`]));
   return h('div', { key: 'choices', class: 'outcomes' },
     restartable && outcome(button('Start it again', () => act({ kind: 'restart', path: 'restart', agent: gone, body: { agent } }), {
       icon: 'ARROWS_CLOCKWISE', look: 'primary', blocked: reason,

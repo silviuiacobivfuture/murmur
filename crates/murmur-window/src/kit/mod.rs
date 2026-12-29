@@ -9,6 +9,7 @@ mod menu;
 mod offer;
 mod row;
 mod segments;
+mod whose;
 
 use eframe::egui::{
     self, Align, Color32, CornerRadius, FontId, Frame, Label, Layout, Margin, Rect, Response,
@@ -30,6 +31,7 @@ pub use menu::{Select, choice, menu};
 pub use offer::{Area, Offer, check};
 pub use row::{PADDING, Row, row};
 pub use segments::{segmented, segmented_wide};
+pub use whose::{agent_name, is_tight, machine_icon, place_mark};
 
 pub fn text(ui: &mut Ui, text: impl Into<String>, font: FontId, tone: Option<Tone>) -> Response {
     let p = Palette::of(ui);

@@ -2,7 +2,7 @@
 
 use std::path::PathBuf;
 
-use eframe::egui::{Align, Id, Layout as Lay, ScrollArea, Ui};
+use eframe::egui::{Align, Color32, Id, Layout as Lay, ScrollArea, Ui};
 use murmur_core::Recipient;
 use murmur_proto::Request;
 
@@ -17,6 +17,7 @@ use crate::{
     text,
     theme::{self, Tone},
     views::joining::{self, Missing},
+    whose::Named,
 };
 
 const LINE: f32 = 46.0;
@@ -254,7 +255,8 @@ fn line(
             Some((machine, agent)) => {
                 let state = look::agent(agent.status, machine.online);
                 let of = people::of(people::other(machine));
-                let about = format!("{to}{of} · {}", state.word);
+                let about = format!("{of} · {}", state.word);
+                let about = about.trim_start_matches([' ', '·']).to_owned();
                 (state.icon, state.tone, app.model.title(address), about)
             }
             None => (
@@ -265,7 +267,19 @@ fn line(
             ),
         },
     };
-    let label = format!("{name}, {about}");
+    let named = match target {
+        Found::Recipient(Recipient::Agent(who)) if app.model.agent(who).is_some() => {
+            app.model.named_fully(who)
+        }
+        _ => Named {
+            title: name.clone(),
+            place: None,
+        },
+    };
+    let label = match target {
+        Found::Recipient(Recipient::Agent(who)) => format!("{name}, {who}, {about}"),
+        _ => format!("{name}, {about}"),
+    };
     let line = Row {
         id: Id::unique(("found", index)),
         height: theme::pressable(ui, LINE - ui.spacing().item_spacing.y),
@@ -275,7 +289,19 @@ fn line(
     };
     row(ui, &line, |ui| {
         kit::icon(ui, glyph, theme::ICON_LIST, tone);
-        kit::text(ui, name, theme::medium(theme::BODY), None);
+        let font = theme::medium(theme::BODY);
+        // What is said about it stays in the line, and the title gives way.
+        let after = ui.painter().layout_no_wrap(
+            about.clone(),
+            theme::regular(theme::SMALL),
+            Color32::WHITE,
+        );
+        let after = after.size().x + ui.spacing().item_spacing.x;
+        let width = (ui.available_width() - after).max(0.0);
+        ui.scope(|ui| {
+            ui.set_max_width(width);
+            kit::agent_name(ui, &named, font, "");
+        });
         if !selected || theme::is_small(ui) {
             kit::faint(ui, about);
             return;

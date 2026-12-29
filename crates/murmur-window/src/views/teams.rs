@@ -12,7 +12,7 @@ use crate::{
     look,
     overlays::{Overlay, confirm::Confirm, team::TeamEdit},
     people, text,
-    theme::{self, Tone},
+    theme::{self, Palette, Tone},
 };
 
 pub fn show(app: &mut App, ui: &mut Ui) {
@@ -132,13 +132,12 @@ fn card(app: &mut App, ui: &mut Ui, team: &TeamInfo, blocked: Option<&str>) {
                 };
                 kit::text(ui, word, theme::regular(theme::SMALL), Some(tone));
                 ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
-                    kit::text(
-                        ui,
-                        app.model.title(member),
-                        theme::medium(theme::BODY),
-                        None,
-                    );
-                    kit::faint(ui, format!("{member}{of}"));
+                    let named = app.model.named_fully(member);
+                    kit::agent_name(ui, &named, theme::medium(theme::BODY), "");
+                    if !of.is_empty() {
+                        let guest = Palette::of(ui).guest;
+                        kit::text_in(ui, of.trim_start(), theme::medium(theme::SMALL), guest);
+                    }
                 });
             });
         });

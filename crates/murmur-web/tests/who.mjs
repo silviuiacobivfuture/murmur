@@ -63,7 +63,7 @@ assert.equal(draw("agentName('api@laptop')").text, 'api@laptop');
 assert.equal(draw("agentName('api@laptop', { after: 'asks you' })").text, 'api@laptopasks you');
 // A long title is cut inside a sentence, so that the machine still fits.
 both[0].agents[1].title = 'A title that is far too long to be written out in any sentence of the page';
-assert.match(run("nameIn('web@desk')"), /^.{40}… on desk$/u);
+assert.match(run("nameIn('web@desk')"), /^.{23,24}… on desk$/u);
 both[0].agents[1].title = 'Website';
 
 // Every view that names them.

@@ -154,7 +154,7 @@ pub fn speaker(app: &App, agent: &str, piece: &Piece) -> (Actor, String, String)
     match address {
         Some(address) => {
             let about = format!("{from}{}", people::of(human));
-            (actor, model.title(&address), about)
+            (actor, model.words(&address), about)
         }
         None if from.is_empty() => (actor, "Another agent".into(), String::new()),
         None => (actor, from, String::new()),

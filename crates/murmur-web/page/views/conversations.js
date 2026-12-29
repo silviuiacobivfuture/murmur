@@ -158,7 +158,7 @@ function conversationPreview(who, last) {
   const { text, attachments } = last.message;
   const body = oneLine(text, 80) || plural(attachments.length, 'file', 'files');
   if (!author) return `${otherAuthor(last.item) || 'You'}: ${body}`;
-  return author === who ? body : `${nameIn(author, here.id, 24)}: ${body}`;
+  return author === who ? body : `${nameIn(author)}: ${body}`;
 }
 
 function conversationIcon(who) {

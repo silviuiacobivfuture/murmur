@@ -108,7 +108,7 @@ function waitingCard({ room, what }, first) {
 // What waits, in a few words.
 function titleOfWaiting({ room, what: { kind, item, agent } }) {
   switch (kind) {
-    case 'approval': return `Allow ${writerIn(item, room)} to message ${nameIn(receiverOf(messageOf(item)), room, 28)}?`;
+    case 'approval': return `Allow ${writerIn(item, room)} to message ${nameIn(receiverOf(messageOf(item)), room)}?`;
     case 'question': return `${nameIn(askerOf(item), room)} asks you`;
     case 'dialog': return `${nameIn(dialogFrom(item), room)} ${dialogAsks(askOf(item))}`;
     default: return `The lead ${nameIn(at(agent), room)} is away`;

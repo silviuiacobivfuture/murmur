@@ -144,7 +144,8 @@ fn agent_line(app: &mut App, ui: &mut Ui, machine: &MachineInfo, agent: &AgentIn
     let who = |ui: &mut Ui| {
         ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
             kit::text(ui, model::title(agent), theme::medium(theme::BODY), None);
-            kit::faint(ui, address.to_string());
+            let small = theme::medium(theme::SMALL);
+            kit::text(ui, address.to_string(), small, Some(Tone::Plain));
         });
     };
     if narrow {
@@ -232,7 +233,8 @@ fn theirs(app: &App, ui: &mut Ui, machine: &MachineInfo) {
             if app.model.is_lead(&address) {
                 super::fleet::lead_badge(ui);
             }
-            kit::faint(ui, address.to_string());
+            let small = theme::medium(theme::SMALL);
+            kit::text(ui, address.to_string(), small, Some(Tone::Plain));
         });
     }
 }

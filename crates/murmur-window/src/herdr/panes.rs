@@ -17,7 +17,7 @@ use super::{
     feed_keys::scroll_with_keys,
     look::{self, LINE, NARROW},
     menus,
-    parts::{bit, border, pressed_down, right_clicked, say, write},
+    parts::{bit, border, named_width, pressed_down, right_clicked, say, write_named},
     prompt,
     states::Agent,
     tree::{Cut, Id as PaneId, Pane, divided},
@@ -31,6 +31,7 @@ use crate::{
     text::one_line,
     theme::{self, Palette},
     views::{cards, dialogs, home, work, work_lines::stamp},
+    whose::Named,
 };
 
 /// The most of a pane that the cards take, so that some work is always there.
@@ -141,7 +142,7 @@ impl View<'_> {
         let mut inside = place.shrink(1.0);
         if self.is_framed {
             inside.min.y += 5.0;
-            frame(ui, inside, &title, is_focused);
+            frame(ui, inside, &app.pane_named(self.pane), is_focused);
             inside.min.y += 10.0;
             inside = inside.shrink2(vec2(4.0, 0.0));
             inside.max.y -= 4.0;
@@ -371,7 +372,7 @@ impl View<'_> {
 }
 
 /// The edge of a pane, with its title in it.
-fn frame(ui: &Ui, inside: Rect, title: &str, is_focused: bool) {
+fn frame(ui: &Ui, inside: Rect, named: &Named, is_focused: bool) {
     let p = Palette::of(ui);
     let ch = look::ch(ui);
     let (width, color, word) = match is_focused {
@@ -386,10 +387,12 @@ fn frame(ui: &Ui, inside: Rect, title: &str, is_focused: bool) {
         StrokeKind::Inside,
     );
     let least = pos2(inside.left() + 1.5 * ch, inside.top() - 7.0);
-    let letters = title.chars().count() as f32 * ch;
     let most = (inside.width() - 4.0 * ch).max(0.0);
-    let place = Rect::from_min_size(least, vec2((letters + 2.0 * ch).min(most), LINE));
+    let place = Rect::from_min_size(
+        least,
+        vec2((named_width(ui, named) + 2.0 * ch).min(most), LINE),
+    );
     ui.painter().rect_filled(place, 0.0, p.page);
     let text = place.shrink2(vec2(ch, 0.0)).expand2(vec2(1.0, 0.0));
-    write(ui, text, &[bit(title, word).bold()]);
+    write_named(ui, text, named, word);
 }

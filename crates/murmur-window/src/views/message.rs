@@ -16,6 +16,7 @@ use crate::{
     people, text,
     theme::{self, Actor, Palette, Tone},
     threads::Entry,
+    whose::Named,
 };
 
 /// Longer texts are cut until they are expanded.
@@ -150,17 +151,30 @@ fn title(
         None => human.clone().unwrap_or_else(|| "You".into()),
     };
     let is_agent = author.is_some();
+    // In its own conversation the title above says it already.
+    let elsewhere = author
+        .as_ref()
+        .filter(|author| !matches!(with, Recipient::Agent(here) if here == *author));
+    let named = elsewhere.map_or_else(
+        || Named {
+            title: name,
+            place: None,
+        },
+        |author| app.model.named(author),
+    );
     let to = app.model.names.receiver(message);
     let route = match (&author, &message.team, with) {
         // An answer to the Human is not addressed to the team.
         (Some(here), Some(_), _) if *here == to => None,
         (_, Some(team), Recipient::Agent(_)) => Some(format!("to @{team}")),
         (Some(_), None, Recipient::Agent(here)) if *here != to => {
-            Some(format!("to {}", app.model.title(&to)))
+            Some(format!("to {}", app.model.words(&to)))
         }
         (None, ..) => Some(format!("on {}", entry.item.machine)),
         _ => None,
     };
+    // Beside the time a small window has no room for it.
+    let is_below = theme::is_small(ui) && is_agent;
     let is_here = is_marked(ui, entry.id());
     kit::small_controls(ui, |ui| {
         let color = Palette::of(ui).actor(actor);
@@ -184,19 +198,23 @@ fn title(
                 *wish = Some(Wish::Reply(entry.id(), text::one_line(&message.text, 80)));
             }
             ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
-                let shown = kit::text(ui, name, theme::bold(theme::BODY), None);
+                let shown = kit::agent_name(ui, &named, theme::bold(theme::BODY), "");
                 if let Some(address) = author {
                     shown.on_hover_text(address.to_string());
                 }
                 if let Some(human) = human.filter(|_| is_agent) {
                     kit::guest_badge(ui, &format!("of {human}"));
                 }
-                if let Some(route) = route {
+                if let Some(route) = route.as_ref().filter(|_| !is_below) {
                     kit::faint(ui, route);
                 }
             });
         });
     });
+    if let Some(route) = route.filter(|_| is_below) {
+        ui.add_space(-4.0);
+        kit::indented(ui, theme::ICON + 8.0, |ui| kit::faint(ui, route));
+    }
 }
 
 fn quote(app: &App, ui: &mut Ui, answered: EntryId) {
@@ -273,7 +291,7 @@ fn states(app: &App, ui: &mut Ui, entry: &Entry, wish: &mut Option<Wish>) {
                 let (look, about) = app.model.delivery(state, &copy.to);
                 let word = match entry.copies.len() {
                     1 => look.word.to_owned(),
-                    _ => format!("{}: {}", app.model.title(&copy.to), look.word),
+                    _ => format!("{}: {}", app.model.words(&copy.to), look.word),
                 };
                 let tip = format!("{}. {about}", copy.to);
                 kit::badge(ui, look.icon, &word, look.tone).on_hover_text(tip);

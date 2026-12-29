@@ -46,16 +46,16 @@ pub fn title(app: &App, entry: &InboxItem) -> String {
         Waiting::Approval { item } => threads::message(item).map_or_else(String::new, |message| {
             let to = app.names_in(room).receiver(message);
             let from = writer(app, room, item, message);
-            format!("Allow {from} to message {}?", app.title_in(room, &to))
+            format!("Allow {from} to message {}?", app.words_in(room, &to))
         }),
         Waiting::Leaderless { agent, .. } => {
-            let agent = app.title_in(room, agent);
+            let agent = app.words_in(room, agent);
             format!("The lead {agent} is away")
         }
         Waiting::Question { item } => match &item.event {
             Event::Question(question) => {
                 let from = app.names_in(room).asker(item, &question.from);
-                format!("{} asks you", app.title_in(room, &from))
+                format!("{} asks you", app.words_in(room, &from))
             }
             _ => String::new(),
         },

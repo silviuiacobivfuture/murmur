@@ -31,7 +31,7 @@ function writerOf(item, room) {
 // The same with the machine, for a sentence.
 function writerIn(item, room = here.id) {
   const author = authorOf(item, messageOf(item));
-  return author ? `${nameIn(author, room, 28)}${ofHuman(otherAuthor(item))}` : writerOf(item, room);
+  return author ? `${nameIn(author, room)}${ofHuman(otherAuthor(item))}` : writerOf(item, room);
 }
 
 // What is asked, and beside it what can be done. The title wraps, because it holds

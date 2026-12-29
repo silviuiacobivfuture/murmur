@@ -41,7 +41,7 @@ function agentName(to, options = {}) {
 
 // The same inside a sentence, such as "Docs on laptop". Long titles are cut here,
 // or the machine would be what does not fit.
-function nameIn(to, room = here.id, most = 40) {
+function nameIn(to, room = here.id, most = 24) {
   const place = placeOfName(to, false, room);
   const title = titleOf(to, room);
   if (!place) return oneLine(title, most);
