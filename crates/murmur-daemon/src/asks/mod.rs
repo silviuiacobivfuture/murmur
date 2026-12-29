@@ -1,0 +1,33 @@
+//! The requests that are new in 0.4.0, one file for each group. What is not
+//! built yet says so, or answers as if nothing was set up.
+
+mod arrange;
+mod change;
+mod plane;
+mod task;
+mod team;
+mod updates;
+
+pub(crate) use arrange::room_name;
+use murmur_engine::EngineError;
+use murmur_proto::{Reply, Request};
+
+use crate::{DaemonError, clients::By, house::House, hub::Hub};
+
+pub(crate) async fn handle(
+    house: &House,
+    hub: &Hub,
+    request: Request,
+    by: &By,
+) -> Result<Reply, DaemonError> {
+    match request {
+        Request::Team(ask) => team::handle(house, hub, ask, by).await,
+        Request::Change(ask) => change::handle(house, hub, ask, by).await,
+        Request::Task(ask) => task::handle(house, hub, ask, by).await,
+        Request::Plane(ask) => plane::handle(house, hub, ask, by).await,
+        Request::Arrange(ask) => arrange::handle(house, hub, ask, by).await,
+        Request::Updates(ask) => updates::handle(house, hub, ask, by).await,
+        // `requests` names those that come here.
+        _ => Err(EngineError::Internal.into()),
+    }
+}

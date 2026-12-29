@@ -50,7 +50,8 @@ const teamChange = (team, agent, member) => ({
 
 function teamNameProblem(name) {
   if (!name) return 'Give the team a name';
-  if (!isLabel(name)) return LABEL_RULE;
+  const wrong = nameHint('team', name);
+  if (wrong) return wrong;
   return teamOf(`@${name}`) ? `@${name} exists already. Add agents to it instead` : null;
 }
 

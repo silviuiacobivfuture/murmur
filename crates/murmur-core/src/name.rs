@@ -1,0 +1,357 @@
+//! The one check of every name that somebody gives: to an agent, a machine, a
+//! room and so on. The engine decides with it. Screens use it while somebody
+//! types, and the page has the same function in `naming.js`. `tests/names.txt`
+//! holds the cases that both have to pass.
+
+use std::fmt;
+
+use crate::{Diagnostic, Label, is_hidden};
+
+/// The names that only the lead of a room can have.
+pub const RESERVED: [&str; 2] = ["lead", "orchestrator"];
+/// The longest name, in characters.
+pub const MAX_NAME: usize = 63;
+
+/// What gets a name.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Named {
+    Agent,
+    Machine,
+    Room,
+    Team,
+    Human,
+    Net,
+    Phone,
+    Template,
+}
+
+impl Named {
+    pub fn word(self) -> &'static str {
+        match self {
+            Self::Agent => "agent",
+            Self::Machine => "machine",
+            Self::Room => "room",
+            Self::Team => "team",
+            Self::Human => "Human",
+            Self::Net => "net",
+            Self::Phone => "device",
+            Self::Template => "template",
+        }
+    }
+
+    /// A name to propose when nothing of what was typed is of use.
+    fn example(self) -> &'static str {
+        match self {
+            Self::Agent => "api",
+            Self::Machine => "desk",
+            Self::Room => "home",
+            Self::Team => "shop",
+            Self::Human => "ann",
+            Self::Net => "office",
+            Self::Phone => "phone",
+            Self::Template => "build",
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum NameProblem {
+    Empty,
+    /// With how many characters it has.
+    TooLong(usize),
+    /// The first one that no name can have.
+    Character(char),
+    /// At the beginning or the end.
+    Hyphen,
+    /// Only the lead can have it.
+    Reserved,
+    /// By whom, if that is known and says more than the name.
+    Taken(Option<String>),
+    /// Another Human decides about it.
+    NotYours,
+    /// It has this name already.
+    Same,
+}
+
+/// Why a name is refused, with one that would be accepted.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NameError {
+    pub what: Named,
+    pub typed: String,
+    pub problem: NameProblem,
+    pub free: Option<Label>,
+}
+
+/// What is known where a name is given.
+#[derive(Debug, Clone, Copy)]
+pub struct NameCheck<'a> {
+    what: Named,
+    taken: &'a [Label],
+    now: Option<&'a Label>,
+    leads: bool,
+}
+
+/// Checks only the name itself. Whether it is taken needs a [`NameCheck`].
+pub fn check_name(what: Named, typed: &str) -> Result<Label, NameError> {
+    NameCheck::new(what).check(typed)
+}
+
+impl<'a> NameCheck<'a> {
+    pub fn new(what: Named) -> Self {
+        Self {
+            what,
+            taken: &[],
+            now: None,
+            leads: false,
+        }
+    }
+
+    /// The names that others have.
+    pub fn taken(self, taken: &'a [Label]) -> Self {
+        Self { taken, ..self }
+    }
+
+    /// The name it has now, which then is no change.
+    pub fn now(self, now: &'a Label) -> Self {
+        Self {
+            now: Some(now),
+            ..self
+        }
+    }
+
+    /// Whether this agent leads the room, and so may be called lead.
+    pub fn leads(self, leads: bool) -> Self {
+        Self { leads, ..self }
+    }
+
+    pub fn check(&self, typed: &str) -> Result<Label, NameError> {
+        let mut typed = typed.trim();
+        // A team is written `@team` everywhere.
+        if self.what == Named::Team {
+            typed = typed.strip_prefix('@').unwrap_or(typed);
+        }
+        let refuse = |problem| {
+            Err(NameError {
+                what: self.what,
+                typed: typed.into(),
+                problem,
+                free: self.propose(typed),
+            })
+        };
+        if typed.is_empty() {
+            return refuse(NameProblem::Empty);
+        }
+        let is_wrong = |c: &char| !matches!(c, 'a'..='z' | '0'..='9' | '-');
+        if let Some(wrong) = typed.chars().find(is_wrong) {
+            return refuse(NameProblem::Character(wrong));
+        }
+        if typed.starts_with('-') || typed.ends_with('-') {
+            return refuse(NameProblem::Hyphen);
+        }
+        let Ok(name) = typed.parse::<Label>() else {
+            return refuse(NameProblem::TooLong(typed.len()));
+        };
+        if self.now == Some(&name) {
+            return refuse(NameProblem::Same);
+        }
+        if self.is_reserved(&name) {
+            return refuse(NameProblem::Reserved);
+        }
+        if self.taken.contains(&name) {
+            return refuse(NameProblem::Taken(None));
+        }
+        Ok(name)
+    }
+
+    fn is_reserved(&self, name: &Label) -> bool {
+        self.what == Named::Agent && !self.leads && is_reserved(name.as_str())
+    }
+
+    /// A name that is free, and as close as possible to what was typed.
+    pub fn propose(&self, typed: &str) -> Option<Label> {
+        let mut base = slug(typed);
+        if base.is_empty() || (self.what == Named::Agent && !self.leads && is_reserved(&base)) {
+            base = self.what.example().into();
+        }
+        free_name(&base, |name| {
+            self.taken.contains(name) || self.now == Some(name)
+        })
+    }
+}
+
+/// Whether a name is one of [`RESERVED`] or looks like it, such as `1ead`.
+pub fn is_reserved(name: &str) -> bool {
+    let plain: String = name
+        .chars()
+        .filter(|c| *c != '-')
+        .map(|c| match c {
+            '0' => 'o',
+            '1' => 'l',
+            '3' => 'e',
+            '4' => 'a',
+            c => c.to_ascii_lowercase(),
+        })
+        .collect();
+    RESERVED.contains(&plain.as_str())
+}
+
+/// What of a text can be in a name. May be empty.
+pub fn slug(text: &str) -> String {
+    let mut slug = String::new();
+    for c in text.to_lowercase().chars() {
+        if c.is_ascii_alphanumeric() {
+            slug.push(c);
+        } else if !slug.is_empty() && !slug.ends_with('-') {
+            slug.push('-');
+        }
+    }
+    slug.truncate(MAX_NAME);
+    slug.truncate(slug.trim_end_matches('-').len());
+    slug
+}
+
+/// `base`, or with the lowest number that makes it free.
+pub fn free_name(base: &str, is_taken: impl Fn(&Label) -> bool) -> Option<Label> {
+    let numbered = |n: u32| match n {
+        1 => base.parse().ok(),
+        n => {
+            let end = format!("-{n}");
+            let start = base.get(..base.len().min(MAX_NAME - end.len()))?;
+            format!("{}{end}", start.trim_end_matches('-')).parse().ok()
+        }
+    };
+    (1..=100_000)
+        .map_while(numbered)
+        .find(|name| !is_taken(name))
+}
+
+/// A character as people can see it.
+fn visible(c: char) -> String {
+    match c {
+        ' ' => "A space".into(),
+        c if c.is_control() || c.is_whitespace() || is_hidden(c) => {
+            format!("The hidden character U+{:04X}", u32::from(c))
+        }
+        c => format!("\"{c}\""),
+    }
+}
+
+impl NameError {
+    /// The same as `new`, for what only the engine can know.
+    pub fn taken(what: Named, name: &Label, by: Option<String>, taken: &[Label]) -> Self {
+        let mut all = taken.to_vec();
+        all.push(name.clone());
+        Self {
+            what,
+            typed: name.to_string(),
+            problem: NameProblem::Taken(by),
+            free: NameCheck::new(what).taken(&all).propose(name.as_str()),
+        }
+    }
+
+    /// For below a field where the name is typed: also what could be typed.
+    pub fn hint(&self) -> String {
+        match &self.free {
+            Some(free) => format!("{self}. {free} is free"),
+            None => self.to_string(),
+        }
+    }
+
+    pub fn not_yours(what: Named, name: &str) -> Self {
+        Self {
+            what,
+            typed: name.into(),
+            problem: NameProblem::NotYours,
+            free: None,
+        }
+    }
+}
+
+/// One sentence, short enough to stand below a field.
+impl fmt::Display for NameError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let Self { what, typed, .. } = self;
+        let word = what.word();
+        match &self.problem {
+            NameProblem::Empty => f.write_str("Type a name"),
+            NameProblem::TooLong(count) => {
+                write!(f, "A name has at most {MAX_NAME} characters, not {count}")
+            }
+            NameProblem::Character(c) => write!(
+                f,
+                "{} cannot be in a name, only a to z, digits and hyphens",
+                visible(*c)
+            ),
+            NameProblem::Hyphen => f.write_str("A name cannot start or end with a hyphen"),
+            NameProblem::Reserved => f.write_str("Only the lead of a room can be called lead"),
+            NameProblem::Taken(Some(by)) => write!(f, "{by} is already called {typed}"),
+            NameProblem::Taken(None) => write!(f, "Another {word} is already called {typed}"),
+            NameProblem::NotYours => write!(f, "{typed} belongs to another Human"),
+            NameProblem::Same => f.write_str("This is its name already"),
+        }
+    }
+}
+
+impl std::error::Error for NameError {}
+
+impl Diagnostic for NameError {
+    fn code(&self) -> &'static str {
+        match &self.problem {
+            NameProblem::Empty => "name.empty",
+            NameProblem::TooLong(_) => "name.too_long",
+            NameProblem::Character(_) => "name.character",
+            NameProblem::Hyphen => "name.hyphen",
+            NameProblem::Reserved => "agent.name_reserved",
+            NameProblem::NotYours => "name.not_yours",
+            NameProblem::Same => "name.same",
+            NameProblem::Taken(_) => match self.what {
+                Named::Agent => "agent.name_taken",
+                Named::Machine => "machine.name_taken",
+                Named::Room => "room.name_taken",
+                Named::Team => "team.name_taken",
+                Named::Human => "human.name_taken",
+                Named::Net => "net.name_taken",
+                Named::Phone => "phone.name_taken",
+                Named::Template => "template.name_taken",
+            },
+        }
+    }
+
+    fn why(&self) -> String {
+        match &self.problem {
+            NameProblem::Empty
+            | NameProblem::TooLong(_)
+            | NameProblem::Character(_)
+            | NameProblem::Hyphen => {
+                "names are 1 to 63 lowercase letters, digits or hyphens, and cannot start or end \
+                 with a hyphen"
+            }
+            NameProblem::Reserved => {
+                "otherwise nobody could tell which agent leads, so the name goes with the role"
+            }
+            NameProblem::Taken(_) => match self.what {
+                Named::Agent => "agent names are unique on each machine",
+                Named::Machine => "machine names are unique in a room",
+                Named::Room => "two rooms of one machine would be hard to tell apart",
+                Named::Human => "names must differ, so that you can tell people apart",
+                _ => "names must differ within a room",
+            },
+            NameProblem::NotYours => "each Human decides about their own machines and agents",
+            NameProblem::Same => "nothing would change",
+        }
+        .into()
+    }
+
+    fn fix(&self) -> String {
+        let free = self.free.as_ref();
+        let such = free.map_or_else(String::new, |free| format!(", such as {free}"));
+        match &self.problem {
+            NameProblem::Reserved => format!(
+                "choose another name{such}; or give the agent the role with \
+                 `murmur lead <agent@machine>`, which the Human decides"
+            ),
+            NameProblem::NotYours => "ask them to do it".into(),
+            _ => format!("choose another name{such}"),
+        }
+    }
+}

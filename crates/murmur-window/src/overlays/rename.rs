@@ -1,7 +1,7 @@
 //! Gives a machine another name.
 
 use eframe::egui::{Key, Ui};
-use murmur_core::{Diagnostic, Label, MachineId};
+use murmur_core::{Label, MachineId, NameCheck, Named};
 use murmur_proto::{MachineInfo, Request};
 
 use super::{Next, focus_once};
@@ -85,15 +85,8 @@ impl Rename {
 }
 
 fn check(app: &App, name: &str, from: &Label) -> Result<Label, String> {
-    let label: Label = name
-        .parse()
-        .map_err(|error: murmur_core::CoreError| error.why())?;
-    if label == *from {
-        return Err("This is its name already".into());
-    }
-    let mut machines = app.model.status.iter().flat_map(|status| &status.machines);
-    if machines.any(|machine| machine.name == label) {
-        return Err("Another machine has this name".into());
-    }
-    Ok(label)
+    let machines = app.model.status.iter().flat_map(|status| &status.machines);
+    let taken: Vec<_> = machines.map(|machine| machine.name.clone()).collect();
+    let check = NameCheck::new(Named::Machine).taken(&taken).now(from);
+    check.check(name).map_err(|error| error.hint())
 }

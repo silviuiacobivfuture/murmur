@@ -22,6 +22,7 @@
 //! ```
 
 mod address;
+mod board;
 mod changes;
 mod error;
 mod html;
@@ -40,6 +41,9 @@ mod v1;
 mod write;
 
 pub use address::Address;
+#[cfg(any(test, feature = "false-board"))]
+pub use board::FalseBoard;
+pub use board::{Board, BoardError, Lists, PlaneBoard, differs};
 pub use changes::{Changes, CommentChange, Watch};
 pub use error::PlaneError;
 pub use html::{RichText, html_to_text, text_to_html};

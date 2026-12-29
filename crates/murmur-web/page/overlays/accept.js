@@ -43,7 +43,7 @@ function whyNotAccept({ code, machine }) {
   if (!code.trim()) return 'Paste the invitation first';
   if (!invitationFor(code)) return 'This is not a whole invitation';
   if (!machine.trim()) return 'Enter a name for this machine first';
-  return isLabel(machine.trim()) ? null : LABEL_RULE;
+  return nameHint('machine', machine);
 }
 
 function acceptView(overlay) {

@@ -27,7 +27,16 @@ pub(crate) fn is_lasting(event: &Event) -> bool {
         | Event::RoleClosed { .. }
         | Event::LeadWait { .. }
         | Event::Phone { .. }
-        | Event::PhonePass { .. } => true,
+        | Event::PhonePass { .. }
+        | Event::TeamSet { .. }
+        | Event::AgentRenamed { .. }
+        | Event::ChangeAsked { .. }
+        | Event::ChangeAnswered { .. }
+        | Event::Template { .. }
+        | Event::RoomRenamed { .. }
+        | Event::ConversationRemoved { .. }
+        | Event::UpdateAnswered { .. }
+        | Event::AgentNamed { .. } => true,
         Event::Message(_)
         | Event::Progress { .. }
         | Event::Decision { .. }
@@ -39,7 +48,10 @@ pub(crate) fn is_lasting(event: &Event) -> bool {
         | Event::Order { .. }
         | Event::Dialog(_)
         | Event::DialogAnswer { .. }
-        | Event::DialogClosed { .. } => false,
+        | Event::DialogClosed { .. }
+        | Event::Task(_)
+        // So only what is not lasting itself can be in it.
+        | Event::Later { .. } => false,
     }
 }
 

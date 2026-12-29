@@ -16,5 +16,13 @@ serde_json.workspace = true
 # The system's certificates, so that networks with their own authority work.
 ureq = { version = "3.6.0", default-features = false, features = ["platform-verifier", "rustls-no-provider"] }
 
+[features]
+# A board in memory, for tests of other crates.
+false-board = []
+
+[dev-dependencies]
+# Itself, so that its own tests always have the false board.
+murmur-plane = { path = ".", features = ["false-board"] }
+
 [lints]
 workspace = true

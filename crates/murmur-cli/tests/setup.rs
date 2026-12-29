@@ -71,7 +71,7 @@ async fn a_first_machine_creates_a_room() {
     assert!(
         shown.contains("docs@hazel")
             && shown.contains("Recommended: no")
-            && shown.contains("name.invalid")
+            && shown.contains("name.character")
     );
     assert!(shown.contains("in room home") && shown.contains("/murmur"));
     assert!(!shown.contains("correct horse"), "the password was shown");

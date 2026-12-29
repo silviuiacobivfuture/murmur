@@ -3,7 +3,7 @@
 use murmur_core::{Entry, MachineId, Timestamp};
 use murmur_proto::{
     FileAnswer, FileRequest, Greeting, HostMessage, HumanId, Invitation, JoinerMessage, PROTOCOL,
-    PeerAsk, PeerMessage, WorkAnswer, WorkRefusal, encode, signing_bytes,
+    Packed, PeerAsk, PeerMessage, WorkAnswer, WorkRefusal, encode, signing_bytes,
 };
 use serde::Serialize;
 
@@ -131,6 +131,14 @@ fn messages_between_machines_keep_their_bytes() {
                 founder,
                 human: HumanId(M),
             },
+        ],
+    );
+    // New in 0.4.0, and so at the end.
+    lines += &all(
+        "peer",
+        &[
+            PeerMessage::Secret(Packed::raw("{}".into())),
+            PeerMessage::Tasks(Packed::raw("{}".into())),
         ],
     );
     let invitation: Invitation =

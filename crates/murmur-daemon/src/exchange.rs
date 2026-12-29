@@ -230,6 +230,9 @@ pub(crate) async fn receive_changes(
                 inbox::heard(hub, peer.id);
                 hub.changed();
             }
+            // Of tasks. Only machines with the same version send them, see
+            // `murmur_proto::Passage`. Nothing here keeps them yet.
+            PeerMessage::Secret(_) | PeerMessage::Tasks(_) => {}
             PeerMessage::Hello { .. } => return Err(NetError::Incompatible.into()),
         }
         if hub.with(|active| Ok::<_, DaemonError>(active.engine.is_foreign(peer.id)))? {

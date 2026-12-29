@@ -5,7 +5,7 @@ mod error;
 
 use std::sync::Arc;
 
-use murmur_core::Label;
+use murmur_core::{Label, NameError, Named};
 use murmur_engine::EngineError;
 use murmur_net::{NetError, Peer};
 use murmur_pair::Verifier;
@@ -79,7 +79,7 @@ pub(crate) async fn create(
             hub.update(|engine| {
                 engine.check_human_name(human)?;
                 if owner.as_ref() == Some(human) {
-                    return Err(EngineError::HumanNameTaken(human.clone()));
+                    return Err(NameError::taken(Named::Human, human, None, &[]).into());
                 }
                 match owner {
                     Some(owner) => engine.name_human(None, owner, now()),

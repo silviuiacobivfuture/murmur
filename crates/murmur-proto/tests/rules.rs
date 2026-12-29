@@ -1,0 +1,180 @@
+//! Who may ask for what, and what passes between versions, in words. If a line
+//! here has to change, somebody gets to do more or less than before: say so in
+//! docs/ARCHITECTURE.md.
+#![allow(clippy::unwrap_used, clippy::panic)]
+
+use murmur_proto::{
+    Change, Event, Needs, Packed, Passage, PeerAsk, PeerMessage, Request, TaskAct, TaskPart,
+    TaskState,
+};
+use serde_json::Value;
+
+/// Other forms of requests whose rule depends on what is in them.
+const MORE: &str = r#"{"request":"send","from":{"agent":"api"},"to":"@shop","text":"t","files":[],"reply_to":null}
+{"request":"decide","message":{"author":[ID],"sequence":3},"allow":false,"note":" "}
+{"request":"decide","message":{"author":[ID],"sequence":3},"allow":false,"note":"no"}
+{"request":"decide","message":{"author":[ID],"sequence":3},"allow":true}
+{"request":"answer_dialog","dialog":{"author":[ID],"sequence":3},"reply":{"allow":false}}
+{"request":"answer_dialog","dialog":{"author":[ID],"sequence":3},"reply":{"allow":true}}
+{"request":"answer_role","id":{"author":[ID],"sequence":3},"allow":false}
+{"request":"enable_agent","claude_session":"c","name":null,"title":null,"folder":"/a","switch":false}"#;
+
+/// `rules.txt` has one line for each request in `frozen/requests.txt`.
+#[test]
+fn every_request_has_its_rule() {
+    let mut found = String::new();
+    let more = MORE.replace("ID", &["1"; 32].join(","));
+    for line in include_str!("frozen/requests.txt")
+        .lines()
+        .chain(more.lines())
+    {
+        let request: Request = serde_json::from_str(line).unwrap();
+        let rule = request.rule();
+        let json: Value = serde_json::from_str(line).unwrap();
+        let word = |key: &str| json[key].as_str().unwrap_or_default().to_owned();
+        let mut name = format!("{} {}", word("request"), word("ask"));
+        // Where it depends on what is in it.
+        for key in ["allow", "switch", "from", "note", "reply"] {
+            if let Some(value) = json.get(key).filter(|_| depends(&request)) {
+                name += &format!(" {key}={value}");
+            }
+        }
+        let needs = format!("{:?}", rule.needs).to_lowercase();
+        let passage = format!("{:?}", rule.passage).to_lowercase();
+        let manages = if rule.manages { " manages" } else { "" };
+        found += &format!("{}: {needs} {passage}{manages}\n", name.trim_end());
+    }
+    let mut lines: Vec<_> = found.lines().collect();
+    lines.sort_unstable();
+    lines.dedup();
+    let expected: Vec<_> = include_str!("rules.txt").lines().collect();
+    for (found, expected) in lines.iter().zip(&expected) {
+        assert_eq!(found, expected);
+    }
+    assert_eq!(lines.len(), expected.len(), "{lines:#?}");
+}
+
+fn depends(request: &Request) -> bool {
+    matches!(
+        request,
+        Request::Send { .. }
+            | Request::Decide { .. }
+            | Request::AnswerDialog { .. }
+            | Request::AnswerRole { .. }
+            | Request::EnableAgent { .. }
+            | Request::Task(murmur_proto::TaskAsk::Act { .. })
+            | Request::Change(murmur_proto::ChangeAsk::Answer { .. })
+    )
+}
+
+/// What protects the Human is never open to a program, whatever else changes.
+#[test]
+fn nothing_that_loosens_is_open() {
+    for line in [
+        r#"{"request":"set_policy","scope":{"machine":"desk"},"policy":"auto"}"#,
+        r#"{"request":"set_orchestrator","agent":{"agent":"api","machine":"desk"}}"#,
+        r#"{"request":"start_orchestrator","machine":"desk","folder":null}"#,
+        r#"{"request":"enable_agent","claude_session":"c","name":null,"title":null,"folder":"/a","switch":true}"#,
+    ] {
+        let request: Request = serde_json::from_str(line).unwrap();
+        assert_eq!(request.rule().needs, Needs::Human, "{line}");
+    }
+    for line in include_str!("frozen/events.txt").lines() {
+        let Ok(Event::ChangeAsked { change, .. }) = serde_json::from_str(line) else {
+            continue;
+        };
+        let change = change.read().unwrap();
+        let by_outcome = matches!(change, Change::Member { .. } | Change::Team { .. });
+        assert_eq!(change.is_always_guarded(), !by_outcome, "{line}");
+    }
+}
+
+/// Nothing of the work passes, and all that is needed to mend it does.
+#[test]
+fn every_event_and_message_has_its_passage() {
+    let mut found = Vec::new();
+    for line in include_str!("frozen/events.txt").lines() {
+        let event: Event = serde_json::from_str(line).unwrap();
+        let json: Value = serde_json::from_str(line).unwrap();
+        let mut name = json.as_object().unwrap().keys().next().unwrap().clone();
+        if let Event::Order { .. } = event {
+            let order = &json["order"]["order"];
+            let kind = order
+                .as_object()
+                .map(|order| order.keys().next().unwrap().clone());
+            name += &format!(
+                " {}",
+                kind.unwrap_or_else(|| order.as_str().unwrap().into())
+            );
+        }
+        found.push(format!("{name}: {:?}", event.passage()).to_lowercase());
+    }
+    found.sort_unstable();
+    found.dedup();
+    let expected: Vec<_> = include_str!("passages.txt").lines().collect();
+    assert_eq!(found, expected);
+
+    let secret = PeerMessage::Secret(Packed::raw(String::new()));
+    let tasks = PeerMessage::Tasks(Packed::raw(String::new()));
+    let pin = PeerMessage::Pin {
+        changed: 1,
+        hash: None,
+    };
+    let facts = PeerMessage::Facts(String::new());
+    assert_eq!(secret.passage(), Passage::Waits);
+    assert_eq!(tasks.passage(), Passage::Waits);
+    assert_eq!(pin.passage(), Passage::Passes);
+    assert_eq!(facts.passage(), Passage::Passes);
+    assert_eq!(PeerAsk::Work(String::new()).passage(), Passage::Refused);
+}
+
+#[test]
+fn a_key_never_shows_in_debug_output() {
+    let secret = PeerMessage::Secret(Packed::raw("plane_api_123".into()));
+    assert!(!format!("{secret:?}").contains("plane_api_123"));
+    let line =
+        r#"{"request":"plane","ask":"check","address":"a","key":"hunter2","workspace":null}"#;
+    let request: Request = serde_json::from_str(line).unwrap();
+    assert!(!format!("{request:?}").contains("hunter2"));
+}
+
+fn acts() -> Vec<TaskAct> {
+    let lines = include_str!("frozen/events.txt").lines();
+    let events = lines.map(|line| serde_json::from_str::<Event>(line).unwrap());
+    let acts = events.filter_map(|event| match event {
+        Event::Task(entry) => Some(entry.read().unwrap().act),
+        _ => None,
+    });
+    acts.collect()
+}
+
+/// The table of docs/ARCHITECTURE.md, for every act in every state.
+#[test]
+fn only_these_moves_of_a_task_are_possible() {
+    use TaskState::{Cancelled, Done, InWork, Later, Review, ToDo};
+    for act in acts() {
+        for from in TaskState::ALL {
+            let Some((who, to)) = act.allowed(from) else {
+                continue;
+            };
+            let is_new = matches!(act, TaskAct::New { .. });
+            let moves = from != to && !is_new;
+            let expected = match (from, to) {
+                _ if !moves => true,
+                (Later, ToDo) | (ToDo, Later | InWork) => true,
+                (InWork, Review | ToDo) | (Review, InWork | Done) => true,
+                (Done | Cancelled, ToDo) => true,
+                (Later | ToDo | InWork, Done) => who == [TaskPart::Human],
+                (_, Cancelled) => from.is_open(),
+                _ => false,
+            };
+            assert!(expected, "{act:?} from {from:?} to {to:?}");
+            // Nobody finishes their own work.
+            assert!(to != Done || !who.contains(&TaskPart::Worker));
+            // Only the lead and the Human create and give out tasks.
+            if matches!(act, TaskAct::New { .. } | TaskAct::Give { .. }) {
+                assert_eq!(who, [TaskPart::Human, TaskPart::Lead]);
+            }
+        }
+    }
+}

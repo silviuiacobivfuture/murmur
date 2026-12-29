@@ -5,8 +5,9 @@ use std::time::Duration;
 
 use murmur_client::Client;
 use murmur_proto::{
-    At, DialogReply, EntryId, Event, FileAnswer, FileLimits, FileRequest, Greeting, PeerAsk,
-    PeerWork, PhoneId, Request, Role, Secret, WORK_PROTOCOL, WorkAnswer, WorkAsk, WorkRefusal,
+    ArrangeAsk, At, ChangeAsk, DialogReply, EntryId, Event, FileAnswer, FileLimits, FileRequest,
+    Greeting, PeerAsk, PeerWork, PhoneId, PlaneAsk, Reply, Request, Role, Secret, TaskAsk, TeamAsk,
+    UpdateAnswer, UpdateAsk, WORK_PROTOCOL, WorkAnswer, WorkAsk, WorkRefusal,
 };
 use tokio::time::timeout;
 
@@ -26,6 +27,46 @@ fn work() -> WorkAsk {
         at: At::Newest,
         wait_ms: 0,
     }
+}
+
+fn rename(name: &str) -> Request {
+    let name = name.parse().unwrap();
+    Request::Arrange(ArrangeAsk::RenameRoom { name })
+}
+
+/// What is not built yet still answers something that can be shown.
+#[tokio::test(flavor = "multi_thread")]
+async fn new_requests_have_an_answer_from_the_start() {
+    let (a, b) = pair().await;
+    a.enable("sa", "one").await;
+    a.enable("sb", "two").await;
+    let why = Request::Team(TeamAsk::Why {
+        from: "one@alpha".parse().unwrap(),
+        to: "two@alpha".parse().unwrap(),
+    });
+    let Reply::Why(verdict) = a.ask(why).await.unwrap() else {
+        panic!("no verdict");
+    };
+    assert_eq!(verdict.policy, murmur_core::Policy::Ask);
+    assert_eq!(verdict.because, murmur_core::Line::Default);
+    let list = Request::Task(TaskAsk::List {
+        team: None,
+        closed: false,
+    });
+    let Reply::Tasks(tasks) = a.ask(list).await.unwrap() else {
+        panic!("no list");
+    };
+    assert_eq!(tasks.problem.unwrap().code, "task.off");
+    let templates = a.ask(Request::Team(TeamAsk::Templates)).await.unwrap();
+    assert!(matches!(templates, Reply::Templates { templates } if templates.is_empty()));
+
+    // Every machine of the room hears of its new name.
+    a.ask(rename("garden")).await.unwrap();
+    let is_garden =
+        |s: &murmur_proto::Status| s.room.as_ref().is_some_and(|r| r.as_str() == "garden");
+    b.until("the new name", is_garden).await;
+    let status = a.status().await;
+    assert!(is_garden(&status) && status.rooms[0].name.as_str() == "garden");
 }
 
 const PIN: &str = "4711";
@@ -68,13 +109,30 @@ async fn only_the_human_may_do_what_matters() {
         Request::AllowStart { allowed: true },
         answer(true),
         Request::Work(work()),
+        Request::Leave,
+        Request::Change(ChangeAsk::Answer {
+            id,
+            allow: true,
+            seen: String::new(),
+        }),
+        Request::Plane(PlaneAsk::Disconnect),
+        rename("garden"),
+        Request::Updates(UpdateAsk::Answer {
+            version: "9.9.9".into(),
+            answer: UpdateAnswer::Skip,
+        }),
     ];
     let mut client = a.client().await;
     for request in protected {
         let said = code(&mut client, request.clone()).await;
         assert_eq!(said, "control.locked", "{request:?}");
     }
-    for request in [Request::AnswerRole { id, allow: false }, answer(false)] {
+    let no = Request::Change(ChangeAsk::Answer {
+        id,
+        allow: false,
+        seen: String::new(),
+    });
+    for request in [Request::AnswerRole { id, allow: false }, answer(false), no] {
         let said = code(&mut client, request.clone()).await;
         assert_ne!(said, "control.locked", "{request:?}");
     }

@@ -1,13 +1,16 @@
 //! Keeps everything that follows from the log right while entries arrive.
 
+mod keep;
+
 use std::collections::BTreeSet;
 
-use murmur_core::{Entry, Label, MachineId, Timestamp, VersionVector};
+use murmur_core::{Entry, MachineId, Timestamp, VersionVector};
 use murmur_proto::{EntryId, Event, decode};
 
 use crate::{
     Engine, EngineError,
     answers::Answers,
+    arrange::Arranged,
     conversation::Talks,
     dialogs::{Dialogs, Here},
     history::{Bucket, History, Weight},
@@ -61,55 +64,6 @@ impl Engine {
             let at = removed.map_or(entry.timestamp, |at| at.min(entry.timestamp));
             self.apply(id, at, event, received);
         }
-    }
-
-    /// Notes an entry whose body will be deleted one day.
-    fn keep(&mut self, id: EntryId, event: &Event, weight: Weight) {
-        match event {
-            Event::Message(message) => {
-                let bucket = self.bucket_for(message.machine, &message.to.agent);
-                let files = &message.attachments;
-                self.history
-                    .add(id, weight, bucket, message.reply_to, files);
-            }
-            Event::ClipFiles(files) => {
-                self.history.add(id, weight, Bucket::Clips, None, files);
-            }
-            Event::ClipText(_) => self.history.add(id, weight, Bucket::Clips, None, &[]),
-            // It counts towards the same agent's limit as the messages to it.
-            Event::Answer(answer) => {
-                let bucket = self.bucket_for(id.author, &answer.from);
-                self.history.add(id, weight, bucket, Some(answer.to), &[]);
-            }
-            Event::Question(question) => {
-                let bucket = self.bucket_for(id.author, &question.from);
-                self.history.add(id, weight, bucket, None, &[]);
-            }
-            Event::Dialog(dialog) => {
-                let bucket = self.bucket_for(id.author, &dialog.from);
-                self.history.add(id, weight, bucket, None, &[]);
-            }
-            Event::DialogAnswer { dialog, .. } | Event::DialogClosed { dialog, .. } => {
-                self.history.add_about(*dialog, id, weight);
-            }
-            Event::Progress { message, .. }
-            | Event::Decision { message, .. }
-            | Event::Reason { message, .. } => {
-                self.history.add_about(*message, id, weight);
-            }
-            // It was carried out when it arrived.
-            Event::Order { .. } => self.history.add_useless(id, weight),
-            _ => {}
-        }
-    }
-
-    /// An agent here is recognised by its former names too. Of those elsewhere
-    /// only the name in the message is known.
-    fn bucket_for(&self, machine: MachineId, agent: &Label) -> Bucket {
-        let session = (machine == self.id())
-            .then(|| self.agents.session_of(agent))
-            .flatten();
-        session.map_or_else(|| Bucket::Agent(machine, agent.clone()), Bucket::Session)
     }
 
     /// Notes a change of membership. If that alters which stored entries count,
@@ -253,6 +207,22 @@ impl Engine {
                 };
                 self.dialogs.learn(moment, event, is_own, here);
             }
+            Event::RoomRenamed { .. }
+            | Event::ConversationRemoved { .. }
+            | Event::UpdateAnswered { .. } => {
+                let is_own = self.is_own_word(id.author);
+                let is_owners = self.members.is_owners(id.author);
+                self.arranged.learn(moment, event, is_own, is_owners);
+            }
+            // Kept, and without effect until the packages of 0.4.0 are in.
+            Event::TeamSet { .. }
+            | Event::AgentRenamed { .. }
+            | Event::AgentNamed { .. }
+            | Event::ChangeAsked { .. }
+            | Event::ChangeAnswered { .. }
+            | Event::Template { .. }
+            | Event::Task(_)
+            | Event::Later { .. } => {}
             Event::ClipText(_)
             | Event::ClipFiles(_)
             | Event::MachineRemoved { .. }
@@ -353,6 +323,7 @@ impl Engine {
         self.history = History::default();
         self.talks = Talks::default();
         self.answers = Answers::default();
+        self.arranged = Arranged::default();
         self.read = Some(VersionVector::default());
         let mut count = 0;
         let nothing = VersionVector::default();

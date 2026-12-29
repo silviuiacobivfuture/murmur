@@ -8,6 +8,7 @@ use murmur_core::{Address, Diagnostic, Label};
 use murmur_engine::{DialogError, EngineError};
 use murmur_net::NetError;
 use murmur_pair::PairError;
+use murmur_proto::Refused;
 use murmur_store::StoreError;
 use murmur_tailnet::TailnetError;
 use murmur_web::WebError;
@@ -42,6 +43,7 @@ pub enum DaemonError {
     Role(RoleError),
     Dialog(DialogError),
     Work(WorkError),
+    Refused(Refused),
     /// A problem with one machine, if its name is known.
     About(Option<Label>, Box<Self>),
     /// The clocks of this machine and another one are too far apart, or this
@@ -71,7 +73,6 @@ pub enum DaemonError {
     UnknownRoom(String),
     /// More than one room fits.
     AmbiguousRoom(String),
-    RoomNameTaken(Label),
     /// The Claude instance takes part in this other room.
     AgentElsewhere(Label),
     /// The PIN of this other room protects the web page.
@@ -111,7 +112,8 @@ wrap!(
     Invitation(InvitationError),
     Role(RoleError),
     Dialog(DialogError),
-    Work(WorkError)
+    Work(WorkError),
+    Refused(Refused)
 );
 
 impl From<std::io::Error> for DaemonError {
@@ -220,14 +222,6 @@ impl DaemonError {
                     format!("this machine is in several rooms called {typed}"),
                     "different Humans can give their rooms the same name".into(),
                     "use the beginning of the ID, as shown by `murmur room list`",
-                );
-            }
-            Self::RoomNameTaken(name) => {
-                return (
-                    "room.name_taken",
-                    format!("this machine is already in a room called {name}"),
-                    "two with the same name would be hard to tell apart".into(),
-                    "choose another name",
                 );
             }
             Self::AgentElsewhere(name) => {

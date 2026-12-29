@@ -1,0 +1,178 @@
+//! The connection to Plane, where tasks are kept.
+
+use super::{Explanation, entry};
+
+pub(super) const ENTRIES: &[Explanation] = &[
+    entry(
+        "plane.address",
+        "The address is not that of a Plane server.",
+        &["Type the address that you open Plane with, such as https://plane.example.com."],
+    ),
+    entry(
+        "plane.broken",
+        "An answer of Plane makes no sense to murmur.",
+        &[
+            "Try again.",
+            "If it stays, report it with the version of Plane.",
+        ],
+    ),
+    entry(
+        "plane.certificate",
+        "This machine does not trust the certificate of the server.",
+        &[
+            "If it is from your own authority, install that authority on this machine.",
+            "Else check that the address is right.",
+        ],
+    ),
+    entry(
+        "plane.certificate_file",
+        "The file with the certificate cannot be read. It has to be in PEM form.",
+        &["Choose the certificate of the authority, not a key."],
+    ),
+    entry(
+        "plane.conflict",
+        "The change contradicts something that Plane already has.",
+        &["Look at it in Plane, and change it there if needed."],
+    ),
+    entry(
+        "plane.forbidden",
+        "The account of the key may not do this in Plane.",
+        &["Make it a member of the project, not a guest."],
+    ),
+    entry(
+        "plane.input",
+        "Something in the request cannot be sent to Plane. The message says what.",
+        &["Correct it, then try again."],
+    ),
+    entry(
+        "plane.insecure",
+        "The address begins with http://, and the key would cross the internet readable for everybody on the way.",
+        &[
+            "Use https://.",
+            "Or use the address of the server in your tailnet.",
+        ],
+    ),
+    entry(
+        "plane.key",
+        "Plane does not accept the key. It is wrong, expired or was deleted.",
+        &[
+            "Make a new one in Plane, under Profile settings, Personal access tokens.",
+            "Connect again in the settings of the room.",
+        ],
+    ),
+    entry(
+        "plane.key_form",
+        "This does not look like a key of Plane.",
+        &[
+            "Make a new one in Plane, under Profile settings, Personal access tokens, and copy it whole.",
+        ],
+    ),
+    entry(
+        "plane.no_key",
+        "No machine that is switched on has the key of Plane. Only the main machine has it, and those that stand in for it.",
+        &["Switch the main machine on. What waits is sent then."],
+    ),
+    entry(
+        "plane.not_connected",
+        "This room is not connected to Plane.",
+        &["Connect it in the settings of the room. It explains each step."],
+    ),
+    entry(
+        "plane.not_found",
+        "Plane does not have this any more, or the account cannot see it.",
+        &["Look in Plane whether it is still there, and whether the account is in the project."],
+    ),
+    entry(
+        "plane.not_plane",
+        "A server answers at this address, but it is not Plane.",
+        &[
+            "Open the address in a browser. It has to show Plane.",
+            "Check the port and the path.",
+        ],
+    ),
+    entry(
+        "plane.only_v2",
+        "This Plane has only a newer interface, which this version of murmur cannot use.",
+        &["Run `murmur update`."],
+    ),
+    entry(
+        "plane.own_account",
+        "The key belongs to your own account, or to one that can manage the workspace. What agents do would look as if you did it, and they could reach all that you can.",
+        &[
+            "Make an account for murmur in Plane that is a member only of the projects that agents use.",
+            "If you still want to use yours, confirm it.",
+        ],
+    ),
+    entry(
+        "plane.project",
+        "No team of this room works in this project. Agents only reach projects that you gave to their team.",
+        &["Give the project to a team in its settings."],
+    ),
+    entry(
+        "plane.rate_limit",
+        "There were too many requests with this key. Plane allows 60 a minute, for all programs together.",
+        &[
+            "Wait. murmur goes on by itself.",
+            "If it repeats, use a key that no other program uses.",
+        ],
+    ),
+    entry(
+        "plane.redirect",
+        "The server sends to another address. murmur never sends the key on to one.",
+        &["If that address is right, connect with it instead."],
+    ),
+    entry(
+        "plane.rejected",
+        "Plane did not accept the change. The message has its reason.",
+        &["Correct what it names, then try again."],
+    ),
+    entry(
+        "plane.server",
+        "The server of Plane has a problem of its own.",
+        &[
+            "Try again later.",
+            "If it stays, look at the logs of the server.",
+        ],
+    ),
+    entry(
+        "plane.timeout",
+        "The server of Plane did not answer in time.",
+        &["Try again.", "If it stays, look at how busy the server is."],
+    ),
+    entry(
+        "plane.too_large",
+        "An answer of Plane is larger than murmur reads.",
+        &["Shorten what is so long in Plane, such as a description."],
+    ),
+    entry(
+        "plane.too_old",
+        "This version of Plane is too old for murmur.",
+        &["Update Plane on its server."],
+    ),
+    entry(
+        "plane.unreachable",
+        "The server of Plane cannot be reached from this machine. What agents do to tasks waits and is sent later.",
+        &[
+            "Open the address of Plane in a browser on this machine.",
+            "Check that the server runs, and that this machine is on the right network.",
+        ],
+    ),
+    entry(
+        "plane.unsupported",
+        "This version of Plane has no way to do this for programs.",
+        &["Do it in Plane itself."],
+    ),
+    entry(
+        "plane.unsure",
+        "The answer of Plane was lost, so nobody knows whether the change was made. murmur did not send it twice.",
+        &["Look in Plane before you repeat it."],
+    ),
+    entry(
+        "plane.workspace",
+        "The key does not open this workspace. Either there is none with this name, or the account is not a member of it.",
+        &[
+            "The name stands in the address of Plane, after the server.",
+            "Add the account to the workspace.",
+        ],
+    ),
+];

@@ -55,6 +55,30 @@ impl Watch {
         }
     }
 
+    /// What a list of all work items has that was not told yet.
+    #[cfg(any(test, feature = "false-board"))]
+    pub(crate) fn compare(&self, mut items: Vec<WorkItem>) -> Changes {
+        let here: BTreeSet<_> = items.iter().map(|item| item.id).collect();
+        items.retain(|item| self.known.get(&item.id) != Some(&item.updated));
+        items.retain(|item| self.is_complete || !self.is_old(item.updated));
+        items.sort_by_key(|item| (item.updated, item.number));
+        let gone: Vec<_> = self.known.keys().copied().collect();
+        let gone: Vec<_> = gone.into_iter().filter(|id| !here.contains(id)).collect();
+        let mut watch = self.clone();
+        watch.is_complete = true;
+        watch.known.retain(|id, _| here.contains(id));
+        watch
+            .known
+            .extend(items.iter().map(|item| (item.id, item.updated)));
+        Changes {
+            items,
+            gone,
+            comments: Vec::new(),
+            has_more: false,
+            watch,
+        }
+    }
+
     /// Whether a change is too old to be told at the beginning.
     fn is_old(&self, updated: Moment) -> bool {
         self.since.is_some_and(|since| updated < since)

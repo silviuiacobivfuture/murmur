@@ -198,6 +198,7 @@ Asked on 2026-12-26.
 | 151 | "Session" is renamed to room, and "orchestrator" to lead, everywhere | Done | Commands, options, texts, error codes, page and guide. Old commands, programs, machines, open pages and data go on working, tried with 0.3.0 and 0.4.0 together |
 | 152 | A closed Claude is shown as closed, and a message to it says that it waits until that Claude is opened | Done | Reported on 2026-12-28. The daemon looks whether the process still runs, on Linux and macOS. On Windows, one that was killed can still look open |
 | 153 | Removed agents are no longer among the conversations | Done | Reported on 2026-12-29. They are behind one line, "Removed agents". Removing a single conversation follows in 0.4.0 |
+| 154 | Rename a room, from window, page and terminal | Planned | For 0.4.0. Only by whoever owns the room. The rule, the entry and the request exist |
 
 ## Waiting for a look on real machines
 

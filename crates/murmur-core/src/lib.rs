@@ -3,6 +3,7 @@
 mod address;
 mod clock;
 mod error;
+mod name;
 mod policy;
 mod popups;
 pub mod quote;
@@ -12,7 +13,11 @@ mod text;
 pub use address::{Address, Label, Recipient};
 pub use clock::{Clock, Timestamp};
 pub use error::{CoreError, Diagnostic, render};
-pub use policy::{Policy, PolicySource, Resolved};
+pub use name::{
+    MAX_NAME, NameCheck, NameError, NameProblem, Named, RESERVED, check_name, free_name,
+    is_reserved, slug,
+};
+pub use policy::{Line, Policy, PolicySource, Resolved, TeamSays, Verdict, resolve};
 pub use popups::Popups;
 pub use sync::{Entry, MachineId, Range, VersionVector};
 pub use text::{answer_text, is_hidden};

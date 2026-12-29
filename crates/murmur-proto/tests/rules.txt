@@ -1,0 +1,108 @@
+accept_invitation: proof passes manages
+add_files: nothing passes
+agent_offline: nothing passes
+allow_start: pin passes
+answer_dialog  reply={"allow":false}: nothing waits
+answer_dialog  reply={"allow":true}: pin waits
+answer_dialog  reply={"picks":[{"notes":"n","options":[1],"other":"o"}]}: pin waits
+answer_role  allow=false: nothing refused
+answer_role  allow=true: pin refused
+arrange remove_conversation: pin passes
+arrange rename_agent: pin waits
+arrange rename_room: pin passes manages
+ask_role: pin refused
+ask_user: nothing passes
+block: pin refused
+cancel_invitation: pin passes
+cancel_role: pin passes
+change answer allow=false: nothing passes
+change answer allow=true: pin passes
+change ask: nothing passes
+change preview: nothing passes
+change_nets: proof passes
+change_password: pin passes manages
+continue_paste: nothing passes
+copy_files: nothing passes
+copy_text: nothing passes
+create_session: proof passes manages
+decide  allow=false note=" ": nothing waits
+decide  allow=false note="no": pin waits
+decide  allow=true note="n": pin waits
+decide  allow=true: pin waits
+dialog_done: nothing passes
+disable_agent: nothing passes
+dismiss_agent: pin passes
+enable_agent  switch=false: nothing passes
+enable_agent  switch=true: human passes
+find_agent: nothing passes
+find_sessions: nothing passes
+forget_paste: nothing passes
+handover: nothing passes
+history: nothing passes
+inbox: nothing passes
+invite: pin passes
+join: proof passes manages
+launch: nothing passes
+launched: nothing passes
+leave: pin passes manages
+mark_read: nothing passes
+name_human: pin passes
+nets: nothing passes
+open_dialog: nothing passes
+pair_phone: pin passes
+paste: nothing refused
+phone_passes: proof passes
+plane check: pin passes
+plane connect: pin passes
+plane disconnect: pin passes
+plane projects: pin passes
+preview: nothing passes
+receive: nothing passes
+received: nothing passes
+remove_human: pin passes
+remove_machine: pin passes
+rename_machine: pin passes
+reset_pin: proof passes
+restart_agent: pin refused
+revoke_phone: pin passes
+save_file: nothing passes
+select: nothing passes
+send  from="user": pin waits
+send  from={"agent":"api"}: nothing waits
+set_fast_sending: nothing passes
+set_file_limits: pin passes
+set_limits: pin passes
+set_main_order: pin passes
+set_orchestrator: human refused
+set_pin: proof passes
+set_policy: human passes
+set_popups: pin passes
+set_team: outcome passes
+set_web: pin passes
+start_orchestrator: human refused
+status: nothing passes
+storage: nothing passes
+subagent: nothing passes
+subscribe: nothing passes
+task act from="user": pin waits
+task act from={"agent":"api"}: nothing waits
+task list: nothing passes
+task refresh: nothing passes
+task show: nothing passes
+team change: outcome passes
+team delete_template: nothing passes
+team from_template: outcome passes
+team save_template: nothing passes
+team templates: nothing passes
+team why: nothing passes
+transcript: nothing passes
+turn: nothing passes
+unlock: proof passes
+update: pin passes
+update_ended: nothing passes
+updates answer: pin passes
+updates check: nothing passes
+updates look: pin passes
+wait: nothing passes
+wait_for_orchestrator: pin passes
+work: pin refused

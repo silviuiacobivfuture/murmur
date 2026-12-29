@@ -28,7 +28,11 @@ impl Answer {
 }
 
 pub async fn exchange(host: &str, request: &[u8]) -> Answer {
-    let mut stream = TcpStream::connect(host).await.unwrap();
+    converse(TcpStream::connect(host).await.unwrap(), request).await
+}
+
+/// The same on a connection that the test opened itself.
+pub async fn converse(mut stream: TcpStream, request: &[u8]) -> Answer {
     stream.write_all(request).await.unwrap();
     let mut all = Vec::new();
     // A refused upload may reset the connection after the answer.

@@ -1,5 +1,4 @@
-//! Requests to the local daemon. The CLI, MCP server, hooks and window all use
-//! these, with the same names and fields.
+//! Requests to the local daemon, the same for all of its clients.
 
 use std::{collections::BTreeMap, net::SocketAddr, path::PathBuf};
 
@@ -7,17 +6,17 @@ use murmur_core::{Address, Label, Policy, Popups, Recipient, Timestamp};
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    Ask, BlockAsk, DialogReply, EntryId, Failure, FileLimits, Limits, NetChange, PhoneId, Role,
-    Scope, Secret, Sender, WorkAsk,
+    ArrangeAsk, Ask, BlockAsk, ChangeAsk, DialogReply, EntryId, Failure, FileLimits, Limits,
+    NetChange, PhoneId, PlaneAsk, Role, Scope, Secret, Sender, TaskAsk, TeamAsk, UpdateAsk,
+    WorkAsk,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "request", rename_all = "snake_case")]
 pub enum Request {
     Status,
-    /// Which room this connection is about from now on: its name, or the
-    /// beginning of its ID. Without this it is the first one, or the one that
-    /// the Claude instance in a request is in.
+    /// Which room this connection is about: its name, or the beginning of its ID.
+    /// Else it is the first one, or that of the Claude instance in a request.
     Select {
         #[serde(rename = "session")]
         room: String,
@@ -91,7 +90,7 @@ pub enum Request {
     /// Changes the password for future joins.
     ChangePassword {
         password: Secret,
-        /// Without it, or a PIN, the new one does not show that the Human asks.
+        /// Without it, or a PIN, nothing shows that the Human asks.
         #[serde(default)]
         current: Option<Secret>,
     },
@@ -125,7 +124,7 @@ pub enum Request {
     },
     /// Leaves the room and deletes its data from this machine.
     Leave,
-    /// Opts a Claude instance in. Repeating it for the same instance is safe.
+    /// Opts a Claude instance in. Repeating it is safe.
     EnableAgent {
         claude_session: String,
         /// Overrides the name taken from `title`, until the title changes.
@@ -185,12 +184,11 @@ pub enum Request {
         activity: Option<String>,
         /// The Claude session's name. A new one renames the agent.
         title: Option<String>,
-        /// What the agent said last, when a turn ends. The Human gets it if
-        /// they wrote the message that the agent worked on.
+        /// What it said last, when a turn ends. For the Human, if they started it.
         #[serde(default)]
         answer: Option<String>,
     },
-    /// Reported by hooks when an agent starts a subagent, or it ends.
+    /// By hooks, when an agent starts a subagent, or it ends.
     Subagent {
         claude_session: String,
         id: String,
@@ -201,12 +199,11 @@ pub enum Request {
     Update {
         machines: Vec<Label>,
     },
-    /// Reported by an update that a daemon started, unless a new version
-    /// answers instead.
+    /// By an update that a daemon started, unless a new version answers instead.
     UpdateEnded {
         failure: Option<Failure>,
     },
-    /// Starts an agent's Claude again. Needs `murmur claude`.
+    /// Needs `murmur claude`.
     RestartAgent {
         agent: Address,
     },
@@ -227,17 +224,17 @@ pub enum Request {
     Wait {
         claude_session: String,
     },
-    /// Confirms that the messages just handed out were read. Has no reply.
+    /// The messages just handed out were read. Has no reply.
     Received,
-    /// Answers an approval request, on any machine. The first answer wins.
+    /// Answers an approval request. The first answer wins.
     Decide {
         message: EntryId,
         allow: bool,
-        /// Told to the sender if denied, else to the agent that gets it.
+        /// Told to the sender if denied, else to the receiver.
         #[serde(default)]
         note: String,
     },
-    /// `None` returns to the inherited policy.
+    /// `None` returns to the inherited one.
     SetPolicy {
         scope: Scope,
         policy: Option<Policy>,
@@ -258,12 +255,11 @@ pub enum Request {
     AddFiles {
         files: Vec<PathBuf>,
     },
-    /// Fetches what was copied last on any of the Human's machines, or continues
-    /// the paste that was interrupted. The client puts it on the clipboard.
+    /// Fetches what was copied last, or continues the interrupted paste.
     Paste {
         resume: bool,
     },
-    /// Has the desktop here continue it, for screens without its clipboard.
+    /// Has the desktop here continue it.
     ContinuePaste,
     /// Gives up the interrupted paste.
     ForgetPaste,
@@ -275,8 +271,8 @@ pub enum Request {
         #[serde(default)]
         packed: bool,
     },
-    /// A small copy of a picture, fetched first if it is not large. Screens
-    /// show this instead of opening what another machine sent.
+    /// A small copy of a picture, fetched first if it is not large. Screens show
+    /// this instead of what another machine sent.
     Preview {
         hash: [u8; 32],
         /// At most this many pixels for the longer side.
@@ -293,7 +289,7 @@ pub enum Request {
     },
     /// How much this machine stores, and its limits.
     Storage,
-    /// Older messages and clips on this machine are deleted beyond these.
+    /// Older messages and clips here are deleted beyond these.
     SetLimits {
         limits: Limits,
     },
@@ -301,8 +297,7 @@ pub enum Request {
     SetFileLimits {
         limits: FileLimits,
     },
-    /// Experimental: whether this machine sends without slowing down for lost
-    /// packets. Connections are opened again.
+    /// Experimental, see `FAST_SENDING`. Connections are opened again.
     SetFastSending {
         enabled: bool,
     },
@@ -323,8 +318,7 @@ pub enum Request {
         role: Role,
         to: Label,
     },
-    /// The Human's answer. The daemon knows from the connection whether it comes
-    /// from the page, and so for which side it counts.
+    /// The Human's answer. Whether the page gives it says for which side it counts.
     AnswerRole {
         id: EntryId,
         allow: bool,
@@ -346,7 +340,7 @@ pub enum Request {
     /// Asks no more about the lead until it was back.
     #[serde(rename = "wait_for_orchestrator")]
     WaitForLead,
-    /// Whether other machines may make this one start a Claude.
+    /// Whether other machines may start a Claude on this one.
     AllowStart {
         allowed: bool,
     },
@@ -357,15 +351,14 @@ pub enum Request {
         #[serde(default)]
         key: String,
     },
-    /// By the page only: lets a phone in on the machines that may stand in.
+    /// By the page only: lets a phone in where the page may move.
     PhonePasses {
         phone: PhoneId,
         /// The marks of the passes that the phone has, which it can keep.
         #[serde(default)]
         held: Vec<String>,
     },
-    /// By a hook: Claude Code asks its user something. Keeps the connection
-    /// open until that is over. Whoever ends it early withdraws the dialog.
+    /// By a hook: a dialog of Claude Code. Whoever hangs up early withdraws it.
     OpenDialog {
         claude_session: String,
         /// Random. After the daemon restarted, the hook comes back with it.
@@ -397,4 +390,11 @@ pub enum Request {
     /// What an agent on any of the Human's machines did.
     Work(WorkAsk),
     Block(BlockAsk),
+    // New in 0.4.0, in groups. `rules` says who may ask for what.
+    Team(TeamAsk),
+    Change(ChangeAsk),
+    Task(TaskAsk),
+    Plane(PlaneAsk),
+    Arrange(ArrangeAsk),
+    Updates(UpdateAsk),
 }

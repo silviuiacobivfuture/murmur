@@ -200,14 +200,13 @@ fn take_over(
     }
     let text = engine.handover(HANDOVER)?;
     let old = engine.lead();
-    let new = engine.enable_agent(claude_session, None, Some(claude::NAME), &folder, now())?;
+    let new = engine.enable_lead(claude_session, claude::NAME, &folder, now())?;
     let one = Started {
         claude_session: claude_session.to_owned(),
         folder: folder.to_string_lossy().into_owned(),
         ended: false,
     };
-    let chosen = known::add(engine, one).and_then(|()| Ok(engine.set_lead(&new, now())?));
-    if let Err(error) = chosen {
+    if let Err(error) = known::add(engine, one) {
         let _ = engine.disable_agent(claude_session, now());
         return Err(error);
     }

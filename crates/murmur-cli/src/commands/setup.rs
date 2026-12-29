@@ -2,7 +2,7 @@
 //! stopping at any point and running it again continues from there.
 
 use murmur_client::ClientError;
-use murmur_core::Label;
+use murmur_core::{Label, Named, check_name};
 use murmur_proto::{Request, Secret, Status};
 
 use super::{Outcome, background, doctor, look, network, pin, room, welcome};
@@ -235,7 +235,7 @@ async fn enroll(
     args: &args::Setup,
 ) -> Result<Option<Secret>, CliError> {
     if let Some(name) = &args.create {
-        let name = name.parse()?;
+        let name = check_name(Named::Room, name)?;
         return create(env, daemon, &name, &args.entry, false)
             .await
             .map(Some);
@@ -268,6 +268,7 @@ async fn enroll(
     let default = "home".parse().ok();
     let name = room::ask_name(
         env,
+        Named::Room,
         "Name of the new room",
         default,
         "a room name",

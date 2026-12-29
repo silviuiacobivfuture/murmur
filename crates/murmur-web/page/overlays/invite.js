@@ -7,13 +7,17 @@ const inviteHuman = (own) => ({
 });
 const inviteMachine = () => ({ ...inviteHuman(null), isHuman: false });
 
+// What is wrong with a name that was typed.
+const wrongInvite = ({ name, own, isUnnamed }) =>
+  (name.trim() && nameHint('Human', name)) || (isUnnamed && own.trim() && nameHint('Human', own)) || null;
+
 function whyNotInvite(overlay) {
   if (overlay.waiting) return 'Working on it';
   if (!overlay.isHuman) return null;
   const [name, own] = [overlay.name.trim(), overlay.own.trim()];
   if (!name) return 'Enter their name first';
   if (overlay.isUnnamed && !own) return 'Enter your name first';
-  if (!isLabel(name) || (overlay.isUnnamed && !isLabel(own))) return LABEL_RULE;
+  if (wrongInvite(overlay)) return wrongInvite(overlay);
   return overlay.password ? null : 'Enter the room password first';
 }
 
@@ -32,7 +36,7 @@ function inviteView(overlay) {
       typed('invite-password', 'Room password', 'password', { type: 'password', autocomplete: 'off' }),
     ] : note('It takes part in this room as yours, and gets neither the room password nor access to your other rooms.'),
     overlay.failure && h('div', { key: 'failure', role: 'alert' }, failureLines(overlay.failure)),
-    missing === LABEL_RULE && h('p', { key: 'wrong', class: 'small warn', role: 'alert' }, missing),
+    missing && missing === wrongInvite(overlay) && h('p', { key: 'wrong', class: 'small warn', role: 'alert' }, missing),
     overlayButtons(button('Create invitation', overlay.submit, { look: 'primary', blocked: reason })),
   ];
 }

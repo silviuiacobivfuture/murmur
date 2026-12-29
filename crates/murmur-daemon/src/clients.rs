@@ -23,6 +23,10 @@ use crate::{
 pub(crate) struct By {
     /// It showed the pass of this machine's page.
     pub(crate) is_page: bool,
+    /// It showed the PIN, or is the page. In a room without a PIN nobody can show
+    /// that the Human asks, see `Author::Somebody`.
+    #[expect(dead_code, reason = "for whoever writes entries with an `Author`")]
+    pub(crate) is_proven: bool,
     /// See `Asked`.
     pub(crate) reads: u16,
 }
@@ -153,6 +157,7 @@ async fn serve(
                 dialogs::end_with(hub, &request);
                 let by = By {
                     is_page: visitor.is_page,
+                    is_proven: guard::is_proven(hub, &visitor.unlocked),
                     reads: lines.reads,
                 };
                 let result = match guard::check(hub, &visitor.unlocked, &request) {

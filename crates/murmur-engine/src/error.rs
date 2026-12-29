@@ -2,8 +2,9 @@ mod dialog;
 
 use std::fmt;
 
-use murmur_core::{Address, Diagnostic, Label};
+use murmur_core::{Address, Diagnostic, Label, NameError};
 use murmur_net::NetError;
+use murmur_proto::Refused;
 use murmur_store::StoreError;
 
 pub use self::dialog::DialogError;
@@ -13,16 +14,15 @@ pub enum EngineError {
     Store(StoreError),
     Net(NetError),
     Dialog(DialogError),
+    Name(NameError),
+    Refused(Refused),
     UnknownMachine(Label),
     UnknownAgent(Address),
     UnknownTeam(Label),
     UnknownNet(Label),
-    NetNameTaken(Label),
     NetInUse(Label),
     TooManyNets,
     NotEnabled,
-    NameTaken(Label),
-    MachineNameTaken(Label),
     TextTooLong(usize),
     TooManyFiles(usize),
     /// An entry would not fit into what machines send each other.
@@ -38,7 +38,6 @@ pub enum EngineError {
     OwnerOnly,
     /// A guest cannot put their agent into a team of the others.
     SharedTeam(Label, Address),
-    HumanNameTaken(Label),
     TooManyHumans,
     UnknownHuman(Label),
     /// A request to move a role that is not open, or not any more.
@@ -69,22 +68,33 @@ impl From<DialogError> for EngineError {
     }
 }
 
+impl From<NameError> for EngineError {
+    fn from(error: NameError) -> Self {
+        Self::Name(error)
+    }
+}
+
+impl From<Refused> for EngineError {
+    fn from(error: Refused) -> Self {
+        Self::Refused(error)
+    }
+}
+
 impl fmt::Display for EngineError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Store(error) => error.fmt(f),
             Self::Net(error) => error.fmt(f),
             Self::Dialog(error) => error.fmt(f),
+            Self::Name(error) => error.fmt(f),
+            Self::Refused(error) => error.fmt(f),
             Self::UnknownMachine(name) => write!(f, "there is no machine named {name}"),
             Self::UnknownAgent(address) => write!(f, "there is no agent {address}"),
             Self::UnknownTeam(name) => write!(f, "there is no one to reach in team {name}"),
             Self::UnknownNet(name) => write!(f, "there is no trusted net named {name}"),
-            Self::NetNameTaken(name) => write!(f, "another net is already called {name}"),
             Self::NetInUse(name) => write!(f, "the room is on the net {name}"),
             Self::TooManyNets => f.write_str("there are too many trusted nets"),
             Self::NotEnabled => f.write_str("this Claude instance is not in the murmur room"),
-            Self::NameTaken(name) => write!(f, "another agent here is named {name}"),
-            Self::MachineNameTaken(name) => write!(f, "another machine is named {name}"),
             Self::TextTooLong(size) => write!(f, "a text of {size} bytes is too long"),
             Self::TooManyFiles(count) => write!(f, "{count} files at once are too many"),
             Self::EventTooLarge(size) => write!(f, "a message of {size} bytes is too large"),
@@ -95,9 +105,6 @@ impl fmt::Display for EngineError {
             Self::NotYours(name) => write!(f, "{name} belongs to another Human"),
             Self::OwnerOnly => f.write_str("this room belongs to another Human"),
             Self::SharedTeam(team, _) => write!(f, "@{team} has agents of other Humans"),
-            Self::HumanNameTaken(name) => {
-                write!(f, "another Human in this room is called {name}")
-            }
             Self::UnknownHuman(name) => write!(f, "nobody called {name} was invited here"),
             Self::TooManyHumans => f.write_str("there are too many Humans in this room"),
             Self::RequestEnded => f.write_str("this request is not open any more"),
@@ -117,16 +124,15 @@ impl Diagnostic for EngineError {
             Self::Store(error) => error.code(),
             Self::Net(error) => error.code(),
             Self::Dialog(error) => error.code(),
+            Self::Name(error) => error.code(),
+            Self::Refused(error) => error.code(),
             Self::UnknownMachine(_) => "machine.unknown",
             Self::UnknownAgent(_) => "agent.unknown",
             Self::UnknownTeam(_) => "team.unknown",
             Self::UnknownNet(_) => "net.unknown",
-            Self::NetNameTaken(_) => "net.name_taken",
             Self::NetInUse(_) => "net.in_use",
             Self::TooManyNets => "net.too_many",
             Self::NotEnabled => "agent.not_enabled",
-            Self::NameTaken(_) => "agent.name_taken",
-            Self::MachineNameTaken(_) => "machine.name_taken",
             Self::TextTooLong(_) => "message.too_long",
             Self::TooManyFiles(_) => "message.too_many_files",
             Self::EventTooLarge(_) => "message.too_large",
@@ -137,7 +143,6 @@ impl Diagnostic for EngineError {
             Self::NotYours(_) => "human.not_yours",
             Self::OwnerOnly => "human.owner_only",
             Self::SharedTeam(..) => "team.shared",
-            Self::HumanNameTaken(_) => "human.name_taken",
             Self::TooManyHumans => "human.too_many",
             Self::UnknownHuman(_) => "human.unknown",
             Self::RequestEnded => "role.unknown",
@@ -153,16 +158,15 @@ impl Diagnostic for EngineError {
             Self::Store(error) => return error.why(),
             Self::Net(error) => return error.why(),
             Self::Dialog(error) => return error.why(),
+            Self::Name(error) => return error.why(),
+            Self::Refused(error) => return error.why(),
             Self::UnknownMachine(_) => "it never joined this room, or it was removed",
             Self::UnknownAgent(_) => "no Claude instance on that machine enabled that name",
             Self::UnknownTeam(_) => "it has no members other than the sender",
             Self::UnknownNet(_) => "it was never added, or it was removed or renamed",
-            Self::NetNameTaken(_) => "names must differ within a room",
             Self::NetInUse(_) => "this would cut the room off",
             Self::TooManyNets => "a room can have 32",
             Self::NotEnabled => "agents take part only after they are enabled",
-            Self::NameTaken(_) => "agent names are unique on each machine",
-            Self::MachineNameTaken(_) => "machine names are unique in a room",
             Self::TextTooLong(_) => "the limit is 512 KiB",
             Self::TooManyFiles(_) => "the limit is 256 files in one message or clip",
             Self::EventTooLarge(_) => "its text and file names exceed what machines can exchange",
@@ -175,7 +179,6 @@ impl Diagnostic for EngineError {
             Self::SharedTeam(..) => {
                 "your agent would get what they write to it, so the owner of the room decides"
             }
-            Self::HumanNameTaken(_) => "names must differ, so that you can tell people apart",
             Self::TooManyHumans => "the limit is 64",
             Self::UnknownHuman(_) => "they never joined, or have another name by now",
             Self::RequestEnded => "it was answered, withdrawn or replaced",
@@ -194,6 +197,8 @@ impl Diagnostic for EngineError {
             Self::Store(error) => return error.fix(),
             Self::Net(error) => return error.fix(),
             Self::Dialog(error) => return error.fix(),
+            Self::Name(error) => return error.fix(),
+            Self::Refused(error) => return error.fix(),
             Self::UnknownMachine(_) => "run `murmur status` to list machines",
             Self::UnknownAgent(_) => {
                 "run `murmur agents` to list agents; a missing one joins with /murmur in its \
@@ -201,11 +206,9 @@ impl Diagnostic for EngineError {
             }
             Self::UnknownTeam(_) => "run `murmur teams` to list teams, or add an agent to it",
             Self::UnknownNet(_) => "run `murmur net` to list them",
-            Self::NetNameTaken(_) => "choose another name",
             Self::NetInUse(_) => "move the room to another net first",
             Self::TooManyNets => "remove one that you no longer use",
             Self::NotEnabled => "run /murmur in that Claude instance",
-            Self::NameTaken(_) | Self::MachineNameTaken(_) => "choose another name",
             Self::TextTooLong(_) => "send it as a file attachment",
             Self::TooManyFiles(_) => "send fewer files at once, or an archive of them",
             Self::EventTooLarge(_) => "send a shorter text, or fewer files at once",
@@ -217,7 +220,6 @@ impl Diagnostic for EngineError {
             Self::SharedTeam(team, agent) => {
                 return format!("ask the owner to run `murmur teams add {team} {agent}`");
             }
-            Self::HumanNameTaken(_) => "choose another name",
             Self::UnknownHuman(_) => "run `murmur humans` to see who is in the room",
             Self::TooManyHumans => "create another room for the others",
             Self::RequestEnded => "ask again if the role still has to move",

@@ -3,6 +3,7 @@
 
 mod common;
 
+use murmur_core::Diagnostic;
 use std::path::Path;
 
 use common::*;
@@ -339,7 +340,7 @@ fn when_the_lead_is_gone_nobody_takes_its_place() {
     assert_eq!(same_folder.to_string(), "one-2@alpha");
     let mut a = a.restart();
     let taken = enable(&mut a.engine, "sf", Some("one"));
-    assert!(matches!(taken, Err(EngineError::NameTaken(_))));
+    assert!(taken.is_err_and(|error| error.code() == "agent.name_taken"));
     a.engine
         .turn("se", true, false, None, Some("One"), 1_000)
         .unwrap();

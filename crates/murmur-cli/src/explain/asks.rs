@@ -1,0 +1,219 @@
+//! Changes that need the Human, teams, tasks, templates and versions.
+
+use super::{Explanation, entry};
+
+pub(super) const ENTRIES: &[Explanation] = &[
+    entry(
+        "change.answered",
+        "Somebody answered this request before, perhaps on another machine. The first answer counts.",
+        &["`murmur requests` shows what waits for you."],
+    ),
+    entry(
+        "change.by_hand",
+        "Agents and programs can ask for this, and only you can allow it.",
+        &[
+            "Answer in the window, on the page or on your phone.",
+            "Or run `murmur requests` in a terminal, not inside Claude Code.",
+        ],
+    ),
+    entry(
+        "change.needs_pin",
+        "The change would let more pass without you. Without a PIN, any program on your computer could say yes to it.",
+        &[
+            "Set a PIN with `murmur pin set`.",
+            "Then answer the request.",
+        ],
+    ),
+    entry(
+        "change.nothing",
+        "The setting is like that already.",
+        &["There is nothing to do."],
+    ),
+    entry(
+        "change.outdated",
+        "Teams or settings changed after you looked at the request, so a yes would do something else than you saw. Nothing was changed.",
+        &[
+            "Look at the request again. It shows the new outcome.",
+            "Then answer it.",
+        ],
+    ),
+    entry(
+        "change.refused",
+        "The Human said no to the same request less than a day ago.",
+        &[
+            "An agent should not ask again.",
+            "If you changed your mind, change the setting yourself.",
+        ],
+    ),
+    entry(
+        "change.too_many",
+        "Too many requests wait already: 3 of one agent, or 20 in the room. This keeps anybody from pressing yes without reading.",
+        &["Answer the ones that wait. `murmur requests` shows what waits for you."],
+    ),
+    entry(
+        "change.unknown",
+        "There is no request with this ID in this room. It may have been withdrawn, or belong to another room.",
+        &["`murmur requests` shows what waits for you."],
+    ),
+    entry(
+        "change.unreadable",
+        "A newer version of murmur made this request, and this machine cannot show all that it does.",
+        &[
+            "Update this machine with `murmur update`.",
+            "Or answer on a machine that is newer. A no is possible here too.",
+        ],
+    ),
+    entry(
+        "request.not_built",
+        "This version of murmur knows the request, but cannot carry it out yet.",
+        &[
+            "Run `murmur update`.",
+            "If you have the newest version, it is planned for a later one.",
+        ],
+    ),
+    entry(
+        "room.not_owner",
+        "The room belongs to another Human, who alone can change this.",
+        &["Ask them to do it."],
+    ),
+    entry(
+        "room.only_here",
+        "The page belongs to a room without a PIN. Anybody who can open it could then create, leave or rename rooms, so that is only possible on the machine itself.",
+        &[
+            "Do it on the machine that the message names.",
+            "Or set a PIN for the room with `murmur pin set`.",
+        ],
+    ),
+    entry(
+        "task.alike",
+        "Open tasks say nearly the same.",
+        &[
+            "Look at those that the message lists, and use one of them.",
+            "If this one is really different, repeat it with `sure`.",
+        ],
+    ),
+    entry(
+        "task.busy",
+        "The agent works on another task. It has one at a time.",
+        &["Wait until it has finished that one, or give this one to another agent."],
+    ),
+    entry(
+        "task.changed",
+        "Somebody changed the task in the meantime, for example in Plane. Nothing was written.",
+        &["Read the task again, and decide then."],
+    ),
+    entry(
+        "task.form",
+        "The title or the text does not fit. A task says what somebody can do afterwards, why, and how anybody can tell that it is done.",
+        &[
+            "Correct what the message names.",
+            "If it is right as it is, for example the name of a product, repeat it with `sure`.",
+        ],
+    ),
+    entry(
+        "task.not_allowed",
+        "A task goes from one state to the next in a fixed way, and each step belongs to somebody: the lead gives work out, its worker finishes it, a reviewer accepts it.",
+        &[
+            "The message says who can do it. Leave it to them, or send them a message.",
+            "The Human can do everything, in murmur and in Plane.",
+        ],
+    ),
+    entry(
+        "task.off",
+        "Tasks are off in this room. They need a connection to Plane, a team with tasks turned on, and a project for that team.",
+        &[
+            "Agents: go on without tasks, and tell the Human if you need them.",
+            "The Human turns them on in the settings of the team.",
+        ],
+    ),
+    entry(
+        "task.own_work",
+        "Whoever worked on a task cannot review it, also under another name.",
+        &["The lead names another reviewer. If there is none, the Human finishes the task."],
+    ),
+    entry(
+        "task.private",
+        "The text has something that must not go to Plane, such as an address of an agent, a path or a key. Everybody in the project can read it there.",
+        &[
+            "Leave it out.",
+            "Send it as a message to the agent instead.",
+        ],
+    ),
+    entry(
+        "task.too_many",
+        "The lead created 20 tasks within an hour. This keeps a mistake from filling Plane.",
+        &["Wait, or create the task yourself."],
+    ),
+    entry(
+        "task.unknown",
+        "There is no such task in the projects of your teams. It may have been deleted in Plane, or be too new.",
+        &[
+            "Check how it is written, such as SHOP-12.",
+            "Wait half a minute if it was just created in Plane.",
+        ],
+    ),
+    entry(
+        "task.wrong_agent",
+        "This agent cannot get the task. A worker needs the role worker, in a team that works in the project of the task, and has to belong to you.",
+        &[
+            "Choose another agent.",
+            "Or give it the role, in the settings of the team.",
+        ],
+    ),
+    entry(
+        "team.full",
+        "A team has at most 50 members.",
+        &["Take somebody out first, or make a second team."],
+    ),
+    entry(
+        "team.not_member",
+        "The agent is not in this team, so it can have no role or setting there.",
+        &["Add it first with `murmur teams add <team> <agent@machine>`."],
+    ),
+    entry(
+        "team.projects",
+        "The teams of a room work in at most 10 projects of Plane.",
+        &["Take a project from a team first."],
+    ),
+    entry(
+        "team.text_too_long",
+        "A text of a team is longer than allowed: 500 characters for the purpose, 1,000 for when work is done, 4,000 for the rules. Agents read them each time they start.",
+        &["Shorten it."],
+    ),
+    entry(
+        "team.too_many",
+        "A room has at most 64 teams.",
+        &["Delete one that nobody needs."],
+    ),
+    entry(
+        "template.built_in",
+        "This template comes with murmur, so it cannot be changed or deleted.",
+        &["Save your own under another name."],
+    ),
+    entry(
+        "template.invalid",
+        "The file is no template, has a field that murmur does not know, or is larger than 16 KB. Agents read the rules in it, so nothing is guessed.",
+        &[
+            "Correct what the message names.",
+            "Or save it again from a team.",
+        ],
+    ),
+    entry(
+        "template.too_many",
+        "A room keeps at most 30 templates of its own.",
+        &["Delete one first."],
+    ),
+    entry(
+        "template.unknown",
+        "The room has no template with this name.",
+        &["Choose one from the list."],
+    ),
+    entry(
+        "versions.differ",
+        "The two machines have different versions of murmur, so they do no work together. Messages wait and are delivered later. Copying, starting an agent or moving a role is not possible until then.",
+        &[
+            "Update all of your machines with `murmur update --everywhere`.",
+            "A machine of another Human can only be updated by them.",
+        ],
+    ),
+];

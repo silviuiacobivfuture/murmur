@@ -20,6 +20,7 @@ use crate::{
 const SCRIPT: &str = concat!(
     include_str!("../page/dom.js"),
     include_str!("../page/text.js"),
+    include_str!("../page/naming.js"),
     include_str!("../page/icons.js"),
     include_str!("../page/pictures.js"),
     include_str!("../page/look.js"),
@@ -244,6 +245,8 @@ fn whole(path: &str) -> Option<Response> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::squeeze::gzip;
+    use flate2::Compression;
     use std::path::{Path, PathBuf};
 
     #[test]
@@ -252,7 +255,11 @@ mod tests {
         let icons = include_str!("../page/icon.svg").len()
             + include_bytes!("../page/icon.png").len()
             + include_str!("../page/manifest.webmanifest").len();
-        assert!(page + icons < 362_000, "{} bytes", page + icons);
+        assert!(page + icons < 430_000, "{} bytes", page + icons);
+        let parts = [include_str!("../page/index.html"), &SERVED, &SERVED_STYLE];
+        let small = |part: &str| gzip(part.as_bytes(), Compression::best()).unwrap().len();
+        let sent: usize = parts.into_iter().map(small).sum();
+        assert!(sent + icons < 128_000, "{} bytes sent", sent + icons);
         // Browsers keep it, so it is loaded once.
         assert!(FONT.len() < 200_000, "{} bytes", FONT.len());
     }

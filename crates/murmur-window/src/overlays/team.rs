@@ -3,7 +3,7 @@
 use std::collections::BTreeSet;
 
 use eframe::egui::{Id, Key, Modifiers, ScrollArea, Ui};
-use murmur_core::{Address, Diagnostic, Label};
+use murmur_core::{Address, Label, Named, check_name};
 use murmur_proto::Request;
 
 use super::{Next, focus_once};
@@ -110,9 +110,8 @@ impl TeamEdit {
         if typed.is_empty() {
             return Err("Give the team a name".into());
         }
-        let result = typed
-            .parse::<Label>()
-            .map_err(|error| error.why())
+        let result = check_name(Named::Team, typed)
+            .map_err(|error| error.hint())
             .and_then(|name| {
                 let mut teams = app.model.status.iter().flat_map(|status| &status.teams);
                 if teams.any(|team| team.name == name) {

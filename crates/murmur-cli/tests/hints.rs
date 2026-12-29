@@ -111,12 +111,6 @@ async fn a_wrong_name_is_answered_with_the_right_one() {
             machine,
             "`laptop`",
         ),
-        (
-            &["machines", "rename", "laptop", "My Box"],
-            "",
-            "",
-            "`my-box`",
-        ),
         (&["statsu"], "", "", "`status`"),
     ] {
         let mut world = World::new();
@@ -127,6 +121,15 @@ async fn a_wrong_name_is_answered_with_the_right_one() {
             "{line:?}: {shown}"
         );
     }
+    // A new name is checked before anything is asked, with one that would do.
+    let mut world = World::new();
+    let line = ["machines", "rename", "laptop", "My Box"];
+    assert_ne!(world.run(&line, unknown("", "")).await, 0);
+    let shown = world.err.text();
+    assert!(
+        shown.contains("name.character") && shown.contains("such as my-box"),
+        "{shown}"
+    );
     let mut world = World::new();
     world
         .run(&["send", "stranger", "hi"], unknown("", ""))
@@ -155,7 +158,7 @@ async fn a_name_in_use_is_refused_before_the_password_is_asked() {
     let mut world = World::new();
     world.person(&["laptop", "desk", "long password"]);
     world.run(&["join"], joining).await;
-    assert!(world.err.text().contains("is called laptop"));
+    assert!(world.err.text().contains("already called laptop"));
     assert_eq!(world.changes().len(), 1);
     assert!(matches!(&world.changes()[0],
         Request::Join { machine, .. } if machine.as_str() == "desk"));

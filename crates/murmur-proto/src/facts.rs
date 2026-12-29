@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use murmur_core::{Label, Resolved};
 use serde::{Deserialize, Serialize};
 
-use crate::{EntryId, Failure, RoleFacts};
+use crate::{EntryId, Failure, Release, RoleFacts};
 
 /// What a machine tells about itself. Fields may be added at any time.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -26,6 +26,9 @@ pub struct Facts {
     pub roles: Option<RoleFacts>,
     /// Answers that the Human read on that machine, at most `MAX_READ`.
     pub read: Vec<EntryId>,
+    /// The newest version that this machine heard of.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub release: Option<Release>,
 }
 
 /// An update that was asked for from any machine.

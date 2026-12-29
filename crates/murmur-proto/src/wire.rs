@@ -5,10 +5,10 @@ use std::{fmt, net::SocketAddr};
 use murmur_core::{Entry, Label, MachineId, Timestamp, VersionVector};
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 
-use crate::{AgentInfo, HumanId};
+use crate::{AgentInfo, HumanId, Packed, SharedSecret, SharedTasks};
 
 /// Raised only for changes that older versions cannot read.
-pub const PROTOCOL: u16 = 4;
+pub const PROTOCOL: u16 = 5;
 /// The first protocol with `PeerMessage::Facts`.
 pub const FACTS_PROTOCOL: u16 = 2;
 /// The first protocol that knows of invited Humans. A room that has any is
@@ -17,6 +17,8 @@ pub const GUESTS_PROTOCOL: u16 = 3;
 /// The first protocol where a stream begins with a `PeerAsk`. Before that it
 /// begins with a `FileRequest`.
 pub const WORK_PROTOCOL: u16 = 4;
+/// The first protocol with `PeerMessage::Secret` and `PeerMessage::Tasks`.
+pub const TASKS_PROTOCOL: u16 = 5;
 /// The oldest protocol this version still speaks.
 pub const OLDEST_PROTOCOL: u16 = 1;
 
@@ -127,6 +129,12 @@ pub enum PeerMessage {
     /// `Facts` as JSON, so that later versions can add to them. Only for
     /// machines that speak `FACTS_PROTOCOL`. Replaces the previous ones.
     Facts(String),
+    /// Something that only some of the Human's machines keep, and never the log.
+    /// Only for those, from `TASKS_PROTOCOL` on, with the same version.
+    Secret(Packed<SharedSecret>),
+    /// All open tasks, from the machine that asks Plane to the Human's others.
+    /// Replaces the previous ones. Under the same conditions.
+    Tasks(Packed<SharedTasks>),
 }
 
 /// First message on a stream that asks for something, from `WORK_PROTOCOL` on.

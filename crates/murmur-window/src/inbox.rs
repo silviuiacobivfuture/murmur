@@ -71,7 +71,11 @@ pub fn id_of(what: &Waiting) -> Option<EntryId> {
         | Waiting::Dialog { item }
         | Waiting::Answer { item } => Some(item.id),
         Waiting::Role { request } => Some(request.id),
-        Waiting::Leaderless { .. } => None,
+        Waiting::Change { change } => Some(change.id),
+        Waiting::Leaderless { .. }
+        | Waiting::Task { .. }
+        | Waiting::Versions { .. }
+        | Waiting::Update { .. } => None,
     }
 }
 

@@ -306,6 +306,13 @@ pub fn card(app: &mut App, ui: &mut Ui, entry: &InboxItem, first: bool) {
                 lead::card(app, ui, &status);
             }
         }
+        // Until they have cards of their own.
+        Waiting::Change { .. }
+        | Waiting::Task { .. }
+        | Waiting::Versions { .. }
+        | Waiting::Update { .. } => {
+            ui.label(waiting_line::title(app, entry));
+        }
         Waiting::Role { .. } | Waiting::Answer { .. } => {}
     }
 }

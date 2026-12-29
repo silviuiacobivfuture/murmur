@@ -128,6 +128,7 @@ pub fn set_team(status: &mut Status, team: &Label, agent: &Address, member: bool
         status.teams.push(TeamInfo {
             name: team.clone(),
             members: Vec::new(),
+            settings: None,
         });
     }
     for found in status.teams.iter_mut().filter(|t| t.name == *team) {
@@ -349,6 +350,7 @@ pub fn world() -> World {
                 .map(|(name, members)| TeamInfo {
                     name: label(name),
                     members: members.iter().map(|m| m.parse().unwrap()).collect(),
+                    settings: None,
                 })
                 .collect(),
             approvals: vec![first, second],
@@ -371,6 +373,7 @@ pub fn world() -> World {
             roles: murmur_proto::Roles::default(),
             role_requests: Vec::new(),
             dialogs: Vec::new(),
+            ..Status::default()
         },
         history,
         asked: Vec::new(),

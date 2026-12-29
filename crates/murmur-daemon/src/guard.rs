@@ -9,7 +9,7 @@
 
 use murmur_engine::{Engine, EngineError};
 use murmur_pair::{Attempts, PairError, Verifier, check_pin, hash_pin};
-use murmur_proto::{DialogReply, Request, Secret, Sender, decode, encode};
+use murmur_proto::{Needs, Request, Secret, decode, encode};
 
 use crate::{
     DaemonError,
@@ -42,53 +42,28 @@ pub(crate) enum Unlocked {
     Page,
 }
 
-/// Whether only the Human may ask for this.
+/// Whether only the Human may ask for this, by the table in `murmur_proto`.
 fn is_protected(request: &Request) -> bool {
-    // A note is a message in the Human's name, also when it goes with a denial.
-    if matches!(request, Request::Decide { note, .. } if !note.trim().is_empty()) {
-        return true;
+    // Its settings end with the move, so that needs a yes. Until a change can wait
+    // for one, the hook of a Claude would be refused with no way to go on.
+    if matches!(request, Request::EnableAgent { .. }) {
+        return false;
     }
-    // Saying no is always possible.
-    if let Request::AnswerDialog { reply, .. } = request {
-        return *reply != DialogReply::Allow(false);
+    match request.rule().needs {
+        Needs::Nothing | Needs::Proof => false,
+        Needs::Pin | Needs::Human | Needs::Outcome => true,
     }
-    matches!(
-        request,
-        Request::Send {
-            from: Sender::User,
-            ..
-        } | Request::Decide { allow: true, .. }
-            | Request::SetPolicy { .. }
-            | Request::SetTeam { .. }
-            | Request::SetLead { .. }
-            | Request::DismissAgent { .. }
-            | Request::Update { .. }
-            | Request::RestartAgent { .. }
-            | Request::RenameMachine { .. }
-            | Request::RemoveMachine { .. }
-            | Request::Leave
-            | Request::SetLimits { .. }
-            | Request::SetFileLimits { .. }
-            | Request::SetPopups { .. }
-            | Request::ChangePassword { .. }
-            | Request::Invite { .. }
-            | Request::CancelInvitation { .. }
-            | Request::NameHuman { .. }
-            | Request::RemoveHuman { .. }
-            | Request::SetWeb { .. }
-            | Request::PairPhone
-            | Request::RevokePhone { .. }
-            | Request::AskRole { .. }
-            | Request::AnswerRole { allow: true, .. }
-            | Request::CancelRole { .. }
-            | Request::SetMainOrder { .. }
-            | Request::StartLead { .. }
-            | Request::WaitForLead
-            | Request::AllowStart { .. }
-            // They can hold secrets.
-            | Request::Work(_)
-            | Request::Block(_)
-    )
+}
+
+/// Whether a client showed that the Human sits there. See `By::is_proven`.
+pub(crate) fn is_proven(hub: &Hub, unlocked: &Unlocked) -> bool {
+    let shown = match unlocked {
+        Unlocked::No => return false,
+        Unlocked::Page => return true,
+        Unlocked::With(shown) => shown,
+    };
+    let current = hub.with(|active| stored_pin(&active.engine));
+    shown.1.is_some() && current.is_ok_and(|current| current == *shown)
 }
 
 pub(crate) fn check(hub: &Hub, unlocked: &Unlocked, request: &Request) -> Result<(), DaemonError> {

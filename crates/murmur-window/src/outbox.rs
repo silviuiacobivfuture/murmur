@@ -172,6 +172,7 @@ mod tests {
             roles: murmur_proto::Roles::default(),
             role_requests: Vec::new(),
             dialogs: Vec::new(),
+            ..Status::default()
         }
     }
 

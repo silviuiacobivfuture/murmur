@@ -319,27 +319,23 @@ fn status(state: &State) -> Status {
         teams: vec![TeamInfo {
             name: "frontend".parse().unwrap(),
             members: vec!["reviewer@laptop".parse().unwrap()],
+            settings: None,
         }],
         approvals: state.approvals.clone(),
-        transfers: vec![],
         web: None,
         phones: vec![],
         devices: vec![],
         pin_set: false,
         problems: Vec::new(),
         lead: None,
-        questions: vec![],
         popups: Default::default(),
         fast_sending: false,
         net: None,
         visits: Vec::new(),
-        rooms: Vec::new(),
-        humans: vec![],
-        invitations: vec![],
         paste: None,
         roles: murmur_proto::Roles::default(),
         role_requests: Vec::new(),
-        dialogs: Vec::new(),
+        ..Status::default()
     }
 }
 

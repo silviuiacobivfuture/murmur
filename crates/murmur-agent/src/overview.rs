@@ -268,6 +268,7 @@ mod tests {
                 .map(|(name, member)| TeamInfo {
                     name: name.parse().unwrap(),
                     members: vec![member.parse().unwrap()],
+                    settings: None,
                 })
                 .collect(),
             approvals: vec![],
@@ -290,6 +291,7 @@ mod tests {
             roles: murmur_proto::Roles::default(),
             role_requests: Vec::new(),
             dialogs: Vec::new(),
+            ..Status::default()
         };
         (status, "me@desk".parse().unwrap())
     }

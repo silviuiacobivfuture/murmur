@@ -77,6 +77,9 @@ impl Status {
         for facts in machines.filter_map(|machine| machine.facts.as_mut()) {
             facts.use_codes(codes);
         }
+        if let Some(problem) = self.plane.as_mut().and_then(|plane| plane.problem.as_mut()) {
+            problem.use_codes(codes);
+        }
         if let Leading::Away { failure, .. } = &mut self.roles.leading {
             failure.iter_mut().for_each(|one| one.use_codes(codes));
         }

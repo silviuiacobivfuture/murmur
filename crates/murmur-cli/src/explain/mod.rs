@@ -1,11 +1,14 @@
 //! `murmur explain`: what every error code means and what to do. A test makes
 //! sure that no code in the workspace is missing.
 
+mod asks;
 mod humans;
 mod local;
+mod names;
 mod nets;
 mod network;
 mod pin;
+mod plane;
 mod roles;
 mod screens;
 mod tailnet;
@@ -44,11 +47,14 @@ const fn entry(
 /// Every known code, in alphabetical order.
 pub fn all() -> Vec<Explanation> {
     let mut entries = [
+        asks::ENTRIES,
         humans::ENTRIES,
         local::ENTRIES,
+        names::ENTRIES,
         nets::ENTRIES,
         network::ENTRIES,
         pin::ENTRIES,
+        plane::ENTRIES,
         roles::ENTRIES,
         screens::ENTRIES,
         tailnet::ENTRIES,

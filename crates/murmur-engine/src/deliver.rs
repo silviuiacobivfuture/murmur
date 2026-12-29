@@ -24,9 +24,10 @@ impl Engine {
         self.transact(now, |engine| {
             let old = engine.address(claude_session).ok();
             engine.release_lead();
+            let leads = engine.may_be_called_lead(old.as_ref().map(|old| &old.agent));
             engine
                 .agents
-                .enable(claude_session, name, title, folder, now)?;
+                .enable(claude_session, name, title, folder, leads, now)?;
             while let Some(session) = engine.agents.surplus(claude_session) {
                 engine.disable_agent(&session, now)?;
             }
@@ -36,6 +37,28 @@ impl Engine {
             if before.is_none() {
                 engine.follow_lead(None, &address.agent, now)?;
             }
+            Ok(address)
+        })
+    }
+
+    /// Enables a Claude that murmur started to lead, and gives it the role. Both
+    /// happen or none, so nobody else is ever called lead.
+    pub fn enable_lead(
+        &mut self,
+        claude_session: &str,
+        title: &str,
+        folder: &Path,
+        now: u64,
+    ) -> Result<Address, EngineError> {
+        self.transact(now, |engine| {
+            engine.require_owner()?;
+            engine.release_lead();
+            engine
+                .agents
+                .enable(claude_session, None, Some(title), folder, true, now)?;
+            engine.save_agents()?;
+            let address = engine.address(claude_session)?;
+            engine.set_lead(&address, now)?;
             Ok(address)
         })
     }
@@ -100,7 +123,8 @@ impl Engine {
         self.transact(now, |engine| {
             let old = engine.address(claude_session)?;
             engine.release_lead();
-            if engine.agents.retitle(claude_session, title)? {
+            let leads = engine.may_be_called_lead(Some(&old.agent));
+            if engine.agents.retitle(claude_session, title, leads)? {
                 engine.save_agents()?;
                 engine.follow_rename(claude_session, Some(old), now)?;
             }

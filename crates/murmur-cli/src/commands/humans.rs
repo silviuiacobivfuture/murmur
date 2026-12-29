@@ -1,6 +1,6 @@
 //! `murmur invite`, `accept` and `humans`: other people in a room.
 
-use murmur_core::Label;
+use murmur_core::{Label, Named, check_name};
 use murmur_proto::{HumanInfo, Invitation, Reply, Request, Secret, Status};
 
 use super::{NO_ROOM, Outcome, finish, room, welcome};
@@ -58,7 +58,10 @@ pub async fn invite(env: &mut Env, args: args::Invite) -> Outcome {
         env.print(NO_ROOM)?;
         return Ok(exit::FAILED);
     };
-    let human = args.human.map(|name| name.parse::<Label>()).transpose()?;
+    let human = args
+        .human
+        .map(|name| check_name(Named::Human, &name))
+        .transpose()?;
     if args.cancel {
         let done = match &human {
             Some(human) => format!("The invitation for {human} does not work any more."),
@@ -70,7 +73,8 @@ pub async fn invite(env: &mut Env, args: args::Invite) -> Outcome {
     }
     let own = status.humans.iter().find(|human| human.is_you);
     let is_owner = own.is_some_and(|own| own.is_owner);
-    let mut owner = args.own.map(|name| name.parse::<Label>()).transpose()?;
+    let own_name = args.own.map(|name| check_name(Named::Human, &name));
+    let mut owner = own_name.transpose()?;
     let mut password = None;
     if let Some(human) = &human
         && is_owner
@@ -83,6 +87,7 @@ pub async fn invite(env: &mut Env, args: args::Invite) -> Outcome {
         if owner.is_none() && own.is_some_and(|own| own.name.is_none()) {
             owner = Some(room::ask_name(
                 env,
+                Named::Human,
                 &format!("What should {human} call you?"),
                 None,
                 "your name",
@@ -173,7 +178,7 @@ pub async fn run(env: &mut Env, command: Option<Humans>) -> Outcome {
             Ok(exit::OK)
         }
         Humans::Name { name } => {
-            let name: Label = name.parse()?;
+            let name = check_name(Named::Human, &name)?;
             let done = format!("The others in this room see you as {name} now.");
             let reply = daemon.perform(env, &Request::NameHuman { name }).await?;
             finish(env, &reply, &done)

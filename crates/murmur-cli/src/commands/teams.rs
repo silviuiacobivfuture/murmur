@@ -1,6 +1,6 @@
 //! `murmur teams`.
 
-use murmur_core::{Address, Label};
+use murmur_core::{Address, Label, Named, check_name};
 use murmur_proto::{Reply, Request, Status};
 
 use super::{NO_ROOM, Outcome, finish};
@@ -78,7 +78,7 @@ fn view(look: &Look, status: &Status) -> String {
 
 async fn change(env: &mut Env, team: &str, agents: &[String], member: bool) -> Outcome {
     // `@team` is how teams are written everywhere else.
-    let team: Label = team.strip_prefix('@').unwrap_or(team).parse()?;
+    let team = check_name(Named::Team, team)?;
     let agents = agents
         .iter()
         .map(|agent| agent.parse())

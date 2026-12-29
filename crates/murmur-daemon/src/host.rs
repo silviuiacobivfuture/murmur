@@ -93,7 +93,7 @@ fn offer(hub: &Hub) -> Option<HostMessage> {
     hub.with(|active| {
         Ok::<_, DaemonError>(HostMessage::Offer {
             room: active.enrolment.room,
-            name: active.enrolment.name.clone(),
+            name: active.room_name(),
             machine,
         })
     })
@@ -176,7 +176,7 @@ async fn admit(
     let (name, founder, human) = hub.with(|active| {
         let enrolment = &active.enrolment;
         let human = active.engine.human_of(peer.id);
-        Ok::<_, DaemonError>((enrolment.name.clone(), enrolment.founder, human))
+        Ok::<_, DaemonError>((active.room_name(), enrolment.founder, human))
     })?;
     let welcome = if by == By::Password {
         HostMessage::Welcome { founder }

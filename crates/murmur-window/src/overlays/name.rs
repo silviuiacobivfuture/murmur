@@ -1,7 +1,7 @@
 //! What the other Humans in the room call this one.
 
 use eframe::egui::{Key, Ui};
-use murmur_core::{Diagnostic, Label};
+use murmur_core::{Label, NameError, Named, check_name};
 use murmur_proto::Request;
 
 use super::{Next, focus_once};
@@ -37,8 +37,8 @@ impl Name {
         self.focused &= !enter;
         let field = Field::new("your name", "Your name, such as ann").show(ui, &mut self.name);
         focus_once(&mut self.focused, &field);
-        let name = self.name.trim().parse::<Label>();
-        let reason = name.as_ref().err().map(Diagnostic::why);
+        let name = check_name(Named::Human, &self.name);
+        let reason = name.as_ref().err().map(NameError::hint);
         let blocked = app.model.blocked().or(reason.as_deref());
         let (pressed, next) = super::buttons(ui, "Save", blocked);
         if (pressed || enter)

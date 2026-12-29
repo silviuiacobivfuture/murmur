@@ -3,8 +3,8 @@
 use std::time::Duration;
 
 use murmur_client::Client;
-use murmur_core::Label;
-use murmur_proto::{Request, Status};
+use murmur_core::{Label, NameCheck, NameError, Named};
+use murmur_proto::{Failure, Request, Status};
 
 use crate::{
     AgentError, Context, Output,
@@ -37,11 +37,16 @@ fn parse(arguments: &str) -> Result<Action, AgentError> {
         // Without a room these would make an agent of that name.
         ["in" | "move"] => return Err(AgentError::UnknownSkillOption(arguments.trim().into())),
         ["in", room] => Action::In((*room).into(), None),
-        ["in", room, name] => Action::In((*room).into(), Some(name.parse()?)),
+        ["in", room, name] => Action::In((*room).into(), Some(named(name)?)),
         ["move", room] => Action::Move((*room).into()),
-        ["on" | "enable", name] | [name] => Action::Enable(Some(name.parse()?)),
+        ["on" | "enable", name] | [name] => Action::Enable(Some(named(name)?)),
         _ => return Err(AgentError::UnknownSkillOption(arguments.trim().into())),
     })
+}
+
+/// Only the room knows who leads, so it says whether this one may be called lead.
+fn named(typed: &str) -> Result<Label, NameError> {
+    NameCheck::new(Named::Agent).leads(true).check(typed)
 }
 
 /// Whether these words after `/murmur` are about this Claude instance itself.
@@ -58,12 +63,25 @@ pub fn is_about_instance(words: &str) -> bool {
 pub async fn run_skill(arguments: &str, context: &Context) -> Output {
     let text = match within(LIMIT, act(arguments, context)).await {
         Ok(text) => text,
-        Err(error) => format!("{}\n", error.failure()),
+        Err(error) => refused(&error.failure()),
     };
     Output {
         stdout: text,
         ..Output::default()
     }
+}
+
+fn refused(failure: &Failure) -> String {
+    let code = failure.code.as_str();
+    let is_about_name = matches!(code, "agent.name_taken" | "agent.name_reserved")
+        || code
+            .split_once('.')
+            .is_some_and(|(group, _)| group == "name");
+    let mut text = format!("{failure}\n");
+    if is_about_name {
+        text += "\nNothing changed. Tell the Human to type `/murmur <name>` with such a name.\n";
+    }
+    text
 }
 
 async fn enabled(

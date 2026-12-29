@@ -3,7 +3,7 @@
 mod common;
 
 use common::*;
-use murmur_core::{Address, MachineId, Policy};
+use murmur_core::{Address, Diagnostic, MachineId, Policy};
 use murmur_engine::EngineError;
 use murmur_proto::{Delivery, EntryId, Event, Scope, Sender};
 
@@ -175,7 +175,7 @@ fn machines_can_be_renamed_from_anywhere_without_losing_anything() {
     let taken = a
         .engine
         .rename_machine(&beta, "alpha".parse().unwrap(), 2_000);
-    assert!(matches!(taken, Err(EngineError::MachineNameTaken(_))));
+    assert!(taken.is_err_and(|error| error.code() == "machine.name_taken"));
     a.engine.rename_machine(&beta, tower, 2_000).unwrap();
     sync(&mut a.engine, &mut b.engine);
 

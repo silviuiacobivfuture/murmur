@@ -136,6 +136,7 @@ impl Engine {
                 _ => teams.push(TeamInfo {
                     name: name.clone(),
                     members: vec![member],
+                    settings: None,
                 }),
             }
         }

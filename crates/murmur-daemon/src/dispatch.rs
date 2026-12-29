@@ -5,16 +5,17 @@ use murmur_engine::EngineError;
 use murmur_proto::{Reply, Request};
 
 use crate::{
-    DaemonError, dialogs, house::House, hub::Hub, inbox, main_role, phones, start, takeover, work,
+    DaemonError, clients::By, dialogs, house::House, hub::Hub, inbox, main_role, phones, start,
+    takeover, work,
 };
 
-/// `is_page`: the client showed the pass of this machine's page.
 pub(crate) async fn handle(
     house: &House,
     hub: &Hub,
     request: Request,
-    is_page: bool,
+    by: &By,
 ) -> Result<Reply, DaemonError> {
+    let is_page = by.is_page;
     match request {
         Request::AskRole { role, to } => takeover::ask(house, hub, role, &to)?,
         Request::AnswerRole { id, allow } => takeover::answer(house, hub, id, allow, is_page)?,
@@ -44,7 +45,7 @@ pub(crate) async fn handle(
             answers,
         } => dialogs::done(hub, &claude_session, &ask, &answers)?,
         Request::AnswerDialog { dialog, reply } => dialogs::answer(hub, dialog, reply)?,
-        Request::Inbox => return inbox::list(house),
+        Request::Inbox => return inbox::list(house, by.reads),
         Request::MarkRead { answers } => inbox::mark(hub, &answers)?,
         Request::Transcript {
             claude_session,

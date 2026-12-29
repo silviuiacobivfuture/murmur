@@ -49,6 +49,12 @@ impl From<ClientError> for AgentError {
     }
 }
 
+impl From<murmur_core::NameError> for AgentError {
+    fn from(error: murmur_core::NameError) -> Self {
+        Self::Core(error.into())
+    }
+}
+
 impl From<CoreError> for AgentError {
     fn from(error: CoreError) -> Self {
         Self::Core(error)

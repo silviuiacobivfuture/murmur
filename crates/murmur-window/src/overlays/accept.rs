@@ -1,7 +1,7 @@
 //! Enters the room of another Human with the code of an invitation.
 
 use eframe::egui::{Key, ScrollArea, Ui};
-use murmur_core::{Diagnostic, Label};
+use murmur_core::{Label, Named, check_name};
 use murmur_proto::{Failure, Invitation, Request, Secret, Status};
 
 use super::{Next, focus_once};
@@ -59,8 +59,7 @@ impl Accept {
         if self.machine.trim().is_empty() {
             return Err("Enter a name for this machine first".into());
         }
-        let machine = self.machine.trim().parse::<Label>();
-        machine.map_err(|error| error.why())
+        check_name(Named::Machine, &self.machine).map_err(|error| error.hint())
     }
 
     pub fn show(&mut self, app: &mut App, ui: &mut Ui) -> Next {

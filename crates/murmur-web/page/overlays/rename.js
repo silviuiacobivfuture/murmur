@@ -26,7 +26,5 @@ function renameView(overlay) {
 }
 
 function nameProblem(name, from) {
-  if (!isLabel(name)) return LABEL_RULE;
-  if (name === from) return 'This is its name already';
-  return machines().some((machine) => machine.name === name) ? 'Another machine has this name' : null;
+  return nameHint('machine', name, { taken: machines().map((machine) => machine.name), now: from });
 }

@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 
-use murmur_core::{Label, MachineId};
+use murmur_core::{Label, MachineId, NameError, Named};
 use murmur_proto::{Event, HumanId};
 
 use crate::{
@@ -96,8 +96,14 @@ impl Engine {
 
     /// Fails if a new Human cannot have this name.
     pub fn check_human_name(&self, name: &Label) -> Result<(), EngineError> {
-        if self.names.0.values().any(|(_, known)| known == name) {
-            return Err(EngineError::HumanNameTaken(name.clone()));
+        let taken: Vec<_> = self
+            .names
+            .0
+            .values()
+            .map(|(_, name)| name.clone())
+            .collect();
+        if taken.contains(name) {
+            return Err(NameError::taken(Named::Human, name, None, &taken).into());
         }
         if self.names.0.len() >= MAX_HUMANS {
             return Err(EngineError::TooManyHumans);
