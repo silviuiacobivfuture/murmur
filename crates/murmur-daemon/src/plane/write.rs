@@ -9,6 +9,7 @@
 //! - Only the state, murmur's own labels and comments are written, and the text of
 //!   tasks that murmur created.
 
+use murmur_engine::task_text;
 use murmur_plane::{
     Board, BoardError, External, Id, NewWorkItem, PlaneError, WorkItemChange, text_to_html,
 };
@@ -18,7 +19,6 @@ use murmur_proto::{
 
 use super::{
     desk::{Desk, Done, Orders, failure},
-    port,
     shelf::{state_for, task_id},
 };
 
@@ -242,7 +242,7 @@ impl Desk {
                 true => TaskState::Later,
                 false => TaskState::ToDo,
             };
-            let item = self.create(project, id, &draft.title, port::text(draft), state)?;
+            let item = self.create(project, id, &draft.title, task_text(draft), state)?;
             if let Some(module) = module {
                 self.put_into(project, module.0.parse().ok(), item)?;
             }

@@ -1,16 +1,14 @@
 //! What the asker needs from the engine: which projects there are, what was done to
-//! tasks, and who works on them. All of it goes through here. The settings of
-//! teams and the acts on tasks are built elsewhere; until they are there, nothing
-//! is connected and nothing waits.
+//! tasks, and who works on them. All of it goes through here.
 
 use std::collections::BTreeMap;
 
 use murmur_core::Label;
 use murmur_engine::Engine;
 use murmur_plane::Id;
-use murmur_proto::{AgentRef, EntryId, SharedTasks, TaskDraft, TaskEntry, TaskId};
+use murmur_proto::{AgentRef, Author, EntryId, Task, TaskAct, TaskEntry, TaskId};
 
-use crate::DaemonError;
+use crate::{DaemonError, hub::now};
 
 /// A project that the Human gave to a team.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -53,48 +51,51 @@ pub(super) fn given(engine: &Engine) -> Vec<Given> {
     all
 }
 
-/// What the asker still has to carry out, in order: `Engine::unsent`.
-pub(super) fn unsent(_engine: &Engine) -> Vec<(EntryId, TaskEntry)> {
+/// What the asker still has to carry out, in order.
+pub(super) fn unsent(engine: &Engine) -> Vec<(EntryId, TaskEntry)> {
     #[cfg(test)]
-    if let Some(acts) = super::tests::log::unsent(_engine) {
+    if let Some(acts) = super::tests::log::unsent(engine) {
         return acts;
     }
-    Vec::new()
+    engine.unsent()
 }
 
-/// Who works on each task, by the log. `None` while the engine does not tell: then
-/// no label is judged.
-pub(super) fn workers(_engine: &Engine) -> Option<BTreeMap<TaskId, AgentRef>> {
+/// Who works on each task, by the log.
+pub(super) fn workers(engine: &Engine) -> Option<BTreeMap<TaskId, AgentRef>> {
     #[cfg(test)]
-    if let Some(workers) = super::tests::log::workers(_engine) {
-        return Some(workers);
+    if let Some(workers) = super::tests::log::workers(engine) {
+        return workers;
     }
-    None
+    let machines: BTreeMap<_, _> = engine
+        .machines()
+        .into_iter()
+        .map(|(id, name)| (name.to_string(), id))
+        .collect();
+    let worker = |task: Task| {
+        let worker = task.info.worker?;
+        let machine = *machines.get(worker.machine.as_str())?;
+        let agent = worker.agent;
+        Some((task.id?, AgentRef { machine, agent }))
+    };
+    Some(engine.tasks().into_iter().filter_map(worker).collect())
 }
 
-/// Notes what became of an act: `TaskAct::Carried`, by murmur itself.
+/// Notes what became of an act, by murmur itself.
 pub(super) fn carried(
-    _engine: &mut Engine,
-    _entry: EntryId,
-    _task: Option<TaskId>,
-    _refused: Option<String>,
+    engine: &mut Engine,
+    entry: EntryId,
+    task: Option<TaskId>,
+    refused: Option<String>,
 ) -> Result<(), DaemonError> {
     #[cfg(test)]
-    super::tests::log::carried(_engine, _entry, _task, _refused);
+    if super::tests::log::carried(engine, entry, task.as_ref(), refused.as_deref()) {
+        return Ok(());
+    }
+    let act = TaskAct::Carried {
+        entry,
+        task,
+        refused,
+    };
+    engine.act_alone(Author::Somebody, act, Vec::new(), now())?;
     Ok(())
-}
-
-/// Gives the engine the new list: `Engine::set_plane`.
-pub(super) fn set_plane(_engine: &mut Engine, _list: Option<&SharedTasks>) {}
-
-/// As the engine writes it for display, `murmur_engine::task_text`.
-pub(super) fn text(draft: &TaskDraft) -> String {
-    let parts = [
-        ("", &draft.why),
-        ("Done when: ", &draft.done_when),
-        ("Not part of it: ", &draft.not),
-    ];
-    let parts = parts.iter().filter(|(_, text)| !text.trim().is_empty());
-    let parts = parts.map(|(head, text)| format!("{head}{}", text.trim()));
-    parts.collect::<Vec<_>>().join("\n\n")
 }

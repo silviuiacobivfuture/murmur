@@ -1,6 +1,7 @@
 //! What a change of a task means for its work item: the state, the labels, and the
 //! text of what murmur created.
 
+use murmur_engine::task_text;
 use murmur_plane::{
     Board, BoardError, Id, Lists, PlaneError, WorkItem, WorkItemChange, text_to_html,
 };
@@ -8,7 +9,7 @@ use murmur_proto::{AgentRef, EntryId, TaskAct, TaskEntry, TaskState};
 
 use super::{
     desk::{Desk, Orders},
-    labels, port,
+    labels,
     shelf::{state_for, state_of},
     write::{Stop, changed, subject},
 };
@@ -46,7 +47,7 @@ impl Desk {
                     "somebody else wrote it, so only they change its text",
                 ));
             }
-            let html = text_to_html(&port::text(draft));
+            let html = text_to_html(&task_text(draft));
             if item.title != draft.title {
                 change.title = Some(draft.title.clone());
             }

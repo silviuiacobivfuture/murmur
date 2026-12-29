@@ -138,15 +138,18 @@ impl Asker {
             .collect();
         let (facts, is_new) = hub.with(|active| {
             let engine = &mut active.engine;
+            #[cfg(test)]
+            let is_changed = super::tests::log::prepare(engine);
             if is_removed(engine) || !engine.is_owners() {
                 return Ok::<_, DaemonError>((None, false));
             }
             let mut live = lock(&hub.plane.live);
-            if !live.is_loaded {
-                share::load(engine, &mut live);
-                port::set_plane(engine, live.list.as_ref().map(|list| &list.list));
-            }
+            share::load(engine, &mut live);
             let mut is_new = live.keepers != keepers;
+            #[cfg(test)]
+            {
+                is_new |= is_changed;
+            }
             live.keepers = keepers;
             if let Some((peer, said)) = live.early.take() {
                 is_new |= share::settle(engine, &mut live, peer, said)?;

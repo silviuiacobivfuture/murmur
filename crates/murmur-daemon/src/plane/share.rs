@@ -15,7 +15,7 @@ use super::{
     Live,
     elect::Elected,
     keep::{self, Taken, What},
-    news, port,
+    news,
 };
 use crate::{
     DaemonError,
@@ -128,7 +128,7 @@ pub(crate) fn take_secret(
     };
     let refresh = said.refresh.take();
     let is_new = hub.with(|active| {
-        let engine = &active.engine;
+        let engine = &mut active.engine;
         if !may_share(hub, engine, peer) {
             return Ok(false);
         }
@@ -153,7 +153,7 @@ pub(crate) fn take_secret(
 
 /// Whether anything is different now.
 pub(super) fn settle(
-    engine: &Engine,
+    engine: &mut Engine,
     live: &mut Live,
     peer: MachineId,
     said: SharedSecret,
@@ -178,7 +178,8 @@ pub(super) fn settle(
 }
 
 /// Forgets the tasks once Plane is disconnected. They stay there.
-pub(super) fn forget(engine: &Engine, live: &mut Live) -> Result<(), DaemonError> {
+pub(super) fn forget(engine: &mut Engine, live: &mut Live) -> Result<(), DaemonError> {
+    engine.set_plane(None);
     live.list = None;
     live.news.clear();
     live.problem = None;
@@ -233,7 +234,7 @@ pub(super) fn adopt(
         news::add(&mut live.news, news::compare(&before, &list.tasks));
     }
     store(engine, &text)?;
-    port::set_plane(engine, Some(&list));
+    engine.set_plane(Some(list.clone()));
     live.list = Some(Arc::new(Shared { list, text }));
     Ok(true)
 }
@@ -243,13 +244,14 @@ fn store(engine: &Engine, text: &str) -> Result<(), DaemonError> {
 }
 
 /// What was there before the daemon started. If it is damaged, a new list comes.
-pub(super) fn load(engine: &Engine, live: &mut Live) {
+pub(super) fn load(engine: &mut Engine, live: &mut Live) {
     if std::mem::replace(&mut live.is_loaded, true) {
         return;
     }
     let stored = shared::load::<String>(engine, LIST).ok().flatten();
     let Some((_, text)) = stored else { return };
-    if let Ok(list) = serde_json::from_str(&text) {
+    if let Ok(list) = serde_json::from_str::<SharedTasks>(&text) {
+        engine.set_plane(Some(list.clone()));
         live.list = Some(Arc::new(Shared { list, text }));
     }
 }

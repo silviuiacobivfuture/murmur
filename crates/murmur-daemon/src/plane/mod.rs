@@ -109,7 +109,7 @@ pub(crate) async fn run(house: Arc<House>) {
 /// The connection of a room, for `Status::plane`. Never has the key.
 pub(crate) fn info(hub: &Hub) -> Option<PlaneInfo> {
     let found = hub.with(|active| {
-        let engine = &active.engine;
+        let engine = &mut active.engine;
         let (_, kept) = keep::read(engine)?;
         let mut live = lock(&hub.plane.live);
         share::load(engine, &mut live);

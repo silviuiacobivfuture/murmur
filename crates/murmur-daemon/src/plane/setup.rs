@@ -190,10 +190,7 @@ pub(crate) async fn disconnect(hub: &Hub) -> Result<(), DaemonError> {
         return Err(Refused::PlaneNotConnected.into());
     }
     keep::choose(hub, What::Off)?;
-    hub.update(|engine| {
-        port::set_plane(engine, None);
-        share::forget(engine, &mut lock(&hub.plane.live))
-    })
+    hub.update(|engine| share::forget(engine, &mut lock(&hub.plane.live)))
 }
 
 fn has_key(hub: &Hub) -> Result<bool, DaemonError> {

@@ -9,6 +9,7 @@ mod server;
 
 mod daemons;
 mod desk;
+mod engine;
 mod lists;
 mod outages;
 mod setup;
