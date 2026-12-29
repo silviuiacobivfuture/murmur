@@ -196,7 +196,7 @@ Asked on 2026-12-26.
 | 149 | Tasks through Plane, Pro or self-hosted: projects, modules, assignees and statuses in step with reality, hooks that tell agents of their tasks, and the language of tasks as a setting | In progress | Off by default. Only the lead creates and assigns tasks; only agents of a team get them. murmur uses an account of its own in Plane, and setting it up explains why, step by step, in window, page and terminal |
 | 150 | Templates for teams | In progress | |
 | 151 | "Session" is renamed to room, and "orchestrator" to lead, everywhere | Done | Commands, options, texts, error codes, page and guide. Old commands, programs, machines, open pages and data go on working, tried with 0.3.0 and 0.4.0 together |
-| 152 | A closed Claude is shown as closed, and a message to it says that it waits until that Claude is opened | Done | Reported on 2026-12-28. The daemon looks whether the process still runs, on Linux and macOS. On Windows, one that was killed can still look open |
+| 152 | A closed Claude is shown as closed, and a message to it says that it waits until that Claude is opened | Done | Reported on 2026-12-28. The daemon looks whether the process still runs. On Windows since 0.4.0, with Claude Code 2.1.214 or newer |
 | 153 | Removed agents are no longer among the conversations | Done | Reported on 2026-12-29. They are behind one line, "Removed agents". Removing a single conversation follows in 0.4.0 |
 | 154 | Rename a room, from window, page and terminal | In progress | For 0.4.0. Only by whoever owns the room. The rule, the entry and the request exist |
 | 155 | Rename an agent from anywhere: settings, conversations and terminal. The chosen name stays | In progress | For 0.4.0. Reported on 2026-12-29: settings had no way to do it |
@@ -205,7 +205,7 @@ Asked on 2026-12-26.
 | 158 | A single conversation can be removed, with undo | In progress | For 0.4.0. Asked for on 2026-12-29. The engine can do it. The screens follow |
 | 159 | The machine is visible wherever an agent is named | In progress | For 0.4.0. Reported on 2026-12-29 |
 | 160 | Machines with different versions do not work with each other. The Human gets an entry of its own kind and colour, with the version of every machine and "Update all" | In progress | For 0.4.0. Asked for on 2026-12-29. Messages wait and arrive after the update |
-| 161 | On Windows too, a Claude that was killed is shown as closed | In progress | For 0.4.0. The rest of 152 |
+| 161 | On Windows too, a Claude that was killed is shown as closed | Done | The rest of 152, for 0.4.0. Run many times on Windows and macOS machines of GitHub. Needs Claude Code 2.1.214 or newer |
 
 ## Waiting for a look on real machines
 

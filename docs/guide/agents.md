@@ -38,7 +38,7 @@ Subagents that an agent started are listed with it while they run.
 
 An agent is `offline` when its Claude is closed, also if it was killed or its terminal
 was closed. This shows after a few seconds. It keeps its name and its messages. On
-Windows, a Claude that was killed can still look open.
+Windows, seeing this needs Claude Code 2.1.214 or newer.
 
 ## What others see
 

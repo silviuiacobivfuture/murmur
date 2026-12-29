@@ -1,13 +1,12 @@
 //! Agents whose Claude ended without saying so. A sleeping process stands in for
 //! Claude Code, and the real program does what its hooks do.
-#![cfg(unix)]
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 use std::{
     fs,
     io::Write,
     net::UdpSocket,
-    os::unix::fs::PermissionsExt,
+    path::{Path, PathBuf},
     process::{Child, Command, Output, Stdio},
     time::{Duration, Instant},
 };
@@ -38,7 +37,6 @@ struct Desk {
 impl Desk {
     fn new() -> Self {
         let folder = tempfile::tempdir().unwrap();
-        let tailscale = folder.path().join("tailscale");
         let status = json!({
             "BackendState": "Running",
             "Self": {
@@ -46,8 +44,7 @@ impl Desk {
                 "TailscaleIPs": ["127.0.0.1"]
             }
         });
-        fs::write(&tailscale, format!("#!/bin/sh\necho '{status}'\n")).unwrap();
-        fs::set_permissions(&tailscale, fs::Permissions::from_mode(0o755)).unwrap();
+        install_tailscale(folder.path(), &status.to_string());
         let free = UdpSocket::bind("0.0.0.0:0").unwrap();
         let port = free.local_addr().unwrap().port();
         drop(free);
@@ -73,13 +70,32 @@ impl Desk {
             .env("DBUS_SESSION_BUS_ADDRESS", "unix:path=/nonexistent")
             .env("HOME", home)
             .env("XDG_DATA_HOME", home.join("data"))
-            .env("MURMUR_SOCKET", home.join("run/daemon.sock"))
+            .env("MURMUR_SOCKET", self.socket())
             .env("PATH", format!("{}:/usr/bin:/bin", home.display()))
             .current_dir(home)
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());
+        #[cfg(windows)]
         command
+            .env("SystemRoot", std::env::var_os("SystemRoot").unwrap())
+            .env("PATH", std::env::var_os("PATH").unwrap())
+            .env("USERNAME", "somebody")
+            .env("USERPROFILE", home)
+            .env("LOCALAPPDATA", home.join("data"))
+            .env("ProgramFiles", home)
+            .env("TEMP", home)
+            .env("TMP", home);
+        command
+    }
+
+    fn socket(&self) -> PathBuf {
+        let home = self.folder.path();
+        if cfg!(windows) {
+            let name = home.file_name().unwrap().to_string_lossy();
+            return format!(r"\\.\pipe\murmur-closed-{name}").into();
+        }
+        home.join("run/daemon.sock")
     }
 
     fn start(&mut self) {
@@ -164,7 +180,47 @@ impl Desk {
 }
 
 fn claude() -> Process {
-    Process(Command::new("sleep").arg("600").spawn().unwrap())
+    let (program, arguments) = match cfg!(windows) {
+        true => ("ping", &["-n", "600", "127.0.0.1"][..]),
+        false => ("sleep", &["600"][..]),
+    };
+    let mut claude = Command::new(program);
+    Process(
+        claude
+            .args(arguments)
+            .stdout(Stdio::null())
+            .spawn()
+            .unwrap(),
+    )
+}
+
+/// A stand-in that always says the same.
+#[cfg(unix)]
+fn install_tailscale(home: &Path, status: &str) {
+    use std::os::unix::fs::PermissionsExt;
+
+    let program = home.join("tailscale");
+    fs::write(&program, format!("#!/bin/sh\necho '{status}'\n")).unwrap();
+    fs::set_permissions(&program, fs::Permissions::from_mode(0o755)).unwrap();
+}
+
+/// murmur looks only for a real program there, and not for a script.
+#[cfg(windows)]
+fn install_tailscale(home: &Path, status: &str) {
+    let folder = home.join("Tailscale");
+    fs::create_dir(&folder).unwrap();
+    let source = folder.join("tailscale.rs");
+    fs::write(
+        &source,
+        format!("fn main() {{ println!(\"{{}}\", {status:?}); }}"),
+    )
+    .unwrap();
+    let mut compiler = Command::new("rustc");
+    compiler
+        .arg(&source)
+        .arg("-o")
+        .arg(folder.join("tailscale.exe"));
+    assert!(compiler.status().unwrap().success());
 }
 
 #[test]
@@ -234,4 +290,23 @@ fn a_session_that_its_claude_left_is_closed() {
     assert_eq!(desk.state(), "offline");
     desk.hook(&claude, "s2", "session-start", json!({"source": "clear"}));
     desk.stays("offline");
+}
+
+/// No daemon is there to send it away, and Claude Code does not end it either.
+/// Elsewhere it notices only if Claude itself started it, as it does really.
+#[cfg(any(target_os = "linux", windows))]
+#[test]
+fn a_hook_that_waits_ends_with_its_claude_even_without_a_daemon() {
+    let mut desk = Desk::new();
+    let claude = desk.agent();
+    let mut hook = desk.wait(&claude);
+    desk.daemon = None;
+    std::thread::sleep(Duration::from_secs(3));
+    assert_eq!(hook.0.try_wait().unwrap(), None, "its Claude still runs");
+    drop(claude);
+    let killed = Instant::now();
+    while hook.0.try_wait().unwrap().is_none() {
+        assert!(killed.elapsed() < PATIENCE, "it waits for nobody");
+        std::thread::sleep(Duration::from_millis(100));
+    }
 }
