@@ -101,6 +101,7 @@ impl Use {
                 activity: Some(format!("step {round}")),
                 title: None,
                 answer: None,
+                end: None,
             };
             b.ask(turn).await.unwrap();
             let (before, limit) = (None, 50);

@@ -7,8 +7,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::{
     ArrangeAsk, Ask, BlockAsk, ChangeAsk, DialogReply, EntryId, Failure, FileLimits, Limits,
-    NetChange, PhoneId, PlaneAsk, Role, Scope, Secret, Sender, TaskAsk, TeamAsk, UpdateAsk,
-    WorkAsk,
+    NetChange, PhoneId, PlaneAsk, Role, Scope, Secret, Sender, TaskAsk, TeamAsk, TurnEnd,
+    UpdateAsk, WorkAsk,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -174,19 +174,20 @@ pub enum Request {
     SetLead {
         agent: Address,
     },
-    /// Reported by hooks when a turn starts or ends.
+    /// Reported by hooks when a turn starts or ends. No `activity` keeps the current one.
     Turn {
         claude_session: String,
         working: bool,
         /// True if a Human started the turn, rather than a message.
         by_user: bool,
-        /// `None` keeps the current one.
         activity: Option<String>,
         /// The Claude session's name. A new one renames the agent.
         title: Option<String>,
         /// What it said last, when a turn ends. For the Human, if they started it.
         #[serde(default)]
         answer: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        end: Option<TurnEnd>,
     },
     /// By hooks, when an agent starts a subagent, or it ends.
     Subagent {
@@ -271,8 +272,7 @@ pub enum Request {
         #[serde(default)]
         packed: bool,
     },
-    /// A small copy of a picture, fetched first if it is not large. Screens show
-    /// this instead of what another machine sent.
+    /// A small copy of a picture, for screens. Fetched first if it is not large.
     Preview {
         hash: [u8; 32],
         /// At most this many pixels for the longer side.

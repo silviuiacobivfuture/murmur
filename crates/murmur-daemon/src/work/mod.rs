@@ -12,7 +12,6 @@ mod open;
 mod parse;
 mod remote;
 mod said;
-mod secrets;
 mod time;
 
 use std::{

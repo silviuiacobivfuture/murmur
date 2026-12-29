@@ -173,6 +173,8 @@ pub(crate) async fn handle(
             activity,
             title,
             answer,
+            // For the tasks, which are not built here yet.
+            end: _,
         } => {
             let answered = hub.update(|engine| {
                 let answered = match answer.filter(|_| !working) {

@@ -932,6 +932,36 @@ entries of one task in the order of their time, so every machine comes to the sa
 - Entries about a task are deleted together, a month after it was closed and is in Plane.
 - `due` is a pure function: what time, absence and lost roles mean for a task.
 
+### What agents know, and the end of a turn
+
+`SessionStart` tells an agent its address, room, teams, roles and open tasks. Later the
+hooks for a prompt and for a message that wakes it tell only what changed. For that,
+`<pid>.told` beside the note of its Claude keeps a hash of each part. Compaction starts
+over with everything. All of it has fixed limits, tested with the longest names and texts:
+2,500 bytes for the texts of teams, 1,200 for tasks. Text from Plane is always in a
+`<murmur-task>` frame with marked lines, that of teams in `<murmur-team>` with its author.
+
+Claude Code starts the two `Stop` hooks at the same time and waits only for the first:
+
+| Hook | Does |
+|---|---|
+| `murmur hook stop` | Reports the end of the turn. If the agent has a task in work, or one to review, that nobody explained, it reports that the agent works again and holds it back once with a reminder. |
+| `murmur hook wait` | Waits in the background (`asyncRewake`) and wakes Claude with a message. It cannot hold back a turn. |
+
+- If the reminder comes first, the old waiting hook goes on until the next end of a turn
+  starts a new one. The daemon then answers the old one with nothing, and it ends quietly.
+- If a message comes first, Claude gets both. The waiting hook reports later on purpose, so
+  that the agent is shown as working in either case.
+- Nobody is reminded when `stop_hook_active` is true, when something runs in the background
+  or is scheduled, or when Claude Code does not say whether it does. If the task is still
+  open after a reminder, the turn ends with `TurnEnd::Silent`, and nothing more is said.
+- Tried with a real Claude: both hooks run at once, the waiting one is not among what runs in
+  the background, and `stop_hook_active` is true after a reminder.
+
+The tools for teams and tasks send only requests that need nothing, or `TeamAsk::Change`,
+where the daemon decides by the change itself. A test holds them to that. Not even the names
+of what only the Human or murmur does, such as allowing a task, exist there.
+
 ### Removed conversations, templates and updates
 
 - A removed conversation is left out of lists on all machines of the Human, and comes

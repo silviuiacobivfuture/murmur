@@ -31,6 +31,7 @@ mod task;
 mod team;
 mod template;
 mod transfer;
+mod turn;
 mod updates;
 mod versions;
 mod wire;
@@ -91,6 +92,7 @@ pub use template::{
     MAX_TEMPLATE, MAX_TEMPLATES, Place, Template, TemplateFrom, TemplateInfo, Wishes,
 };
 pub use transfer::{Device, Direction, Moving, Transfer, Visit};
+pub use turn::TurnEnd;
 pub use updates::{
     MAX_RELEASE_NOTES, Release, UPDATE_CHECK_MILLIS, UPDATE_LATER_MILLIS, UpdateAnswer,
     UpdateNotice,
