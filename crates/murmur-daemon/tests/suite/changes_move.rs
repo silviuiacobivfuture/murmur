@@ -20,6 +20,7 @@ fn context(machine: &Machine) -> Context {
         folder: machine.folder.path().into(),
         launcher: None,
         start_key: None,
+        has_terminal: true,
     }
 }
 

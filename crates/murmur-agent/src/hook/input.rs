@@ -9,6 +9,7 @@ use serde_json::Value;
 #[derive(Debug, Default, Deserialize)]
 #[serde(default)]
 pub(crate) struct Input {
+    pub(super) hook_event_name: String,
     pub(crate) session_id: String,
     pub(crate) session_title: Option<String>,
     pub(super) source: String,
