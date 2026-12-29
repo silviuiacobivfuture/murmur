@@ -135,15 +135,19 @@ function conversationRow(who, css) {
   const title = titleOf(who);
   const last = (sorted.byName.get(who) || []).at(-1);
   const [glyph, tone] = conversationIcon(who);
+  // On a phone the machine is below, where it takes no room from the title. So is
+  // a whole address beside a title.
+  const place = placeOfName(who);
+  const isBelow = place && (place.agent ? place.agent !== title : isPhone());
   const name = `${title}, ${who}`;
   return row({
     key: who, height: CONVERSATION_HEIGHT - 8, selected: talk.selected === who, name, tip: name, css,
   }, () => openConversation(who),
   icon(glyph, 18, tone),
   h('span', { class: 'lines grow' },
-    h('span', { class: 'line' }, h('span', { class: 'cut medium grow' }, title),
+    h('span', { class: 'line' }, isBelow ? h('span', { class: 'cut medium grow' }, title) : agentName(who, { grow: true }),
       last && h('span', { class: 'faint' }, when(last.item.timestamp.millis))),
-    faint(conversationPreview(who, last))));
+    h('span', { class: 'line preview' }, isBelow && placeMark(place), faint(conversationPreview(who, last)))));
 }
 
 function conversationPreview(who, last) {
@@ -154,7 +158,7 @@ function conversationPreview(who, last) {
   const { text, attachments } = last.message;
   const body = oneLine(text, 80) || plural(attachments.length, 'file', 'files');
   if (!author) return `${otherAuthor(last.item) || 'You'}: ${body}`;
-  return author === who ? body : `${titleOf(author)}: ${body}`;
+  return author === who ? body : `${nameIn(author, here.id, 24)}: ${body}`;
 }
 
 function conversationIcon(who) {
@@ -170,7 +174,7 @@ function conversation(who, alone) {
   return h('div', { key: `with ${who}`, class: 'fills' },
     h('header', { class: 'line head' },
       alone && iconButton('ARROW_LEFT', 'Back', goBack),
-      grow(h('h1', { class: 'cut title', 'data-tip': title }, title), title !== who && !alone && word(who, 'small soft')),
+      agentName(who, { kind: 'title', tag: 'h1', full: !alone, grow: true }),
       conversationAbout(who),
       !isTeam(who) && agentAt(who) && button('Its work', () => openAgent(who), { icon: 'WRENCH', bareIcon: alone, 'aria-label': `See the work of ${title}`, tip: 'What it did (V)' })),
     whereIs(who, alone),
@@ -183,7 +187,7 @@ function conversation(who, alone) {
 function whereIs(who, alone) {
   const found = !isTeam(who) && agentAt(who);
   const running = found ? subagentsOf(found.machine, found.agent.name) : [];
-  const about = [alone && titleOf(who) !== who && who, ...(found ? placeOf(who, found.agent) : []), running.length && `Subagents: ${subagentSummary(running)}`].filter(Boolean);
+  const about = [alone && !isTeam(who) && !(placeOfName(who) || {}).agent && titleOf(who) !== address(who).agent && who, ...(found ? placeOf(who, found.agent) : []), running.length && `Subagents: ${subagentSummary(running)}`].filter(Boolean);
   return about.length > 0 && h('p', { key: 'about', class: 'faint about' }, about.join(' · '));
 }
 

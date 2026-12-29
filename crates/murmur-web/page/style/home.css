@@ -27,6 +27,6 @@
 .home-part .joining { flex: none; }
 /* Who asks, and for whom, must be readable before it is allowed. */
 .approval .party > .grow { flex-wrap: wrap; align-items: baseline; gap: 0 8px; }
-.approval .party .cut { white-space: normal; overflow-wrap: anywhere; }
+.approval .party > .grow > .cut { white-space: normal; overflow-wrap: anywhere; }
 .key-hint { gap: 5px; }
 .home-part > .note { margin-top: 6px; }

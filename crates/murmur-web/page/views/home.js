@@ -64,7 +64,7 @@ function waitsView(entry, first) {
     // There is room beside the buttons of most cards.
     const isBeside = what.kind === 'approval' || (isPermission(entry) && !isPhone());
     made.append(h('div', { key: 'its work', class: `its-work ${isBeside ? `up ${what.kind}` : ''}` }, button('See its work', () => goTo({ room, view: 'Work', who }), {
-      icon: 'WRENCH', look: 'bare', small: true, blocked: whyNotGo(room), 'aria-label': `See the work of ${titleOf(who, room)}`, tip: 'V',
+      icon: 'WRENCH', look: 'bare', small: true, blocked: whyNotGo(room), 'aria-label': `See the work of ${nameIn(who, room)}`, tip: 'V',
     })));
   }
   return h('div', {
@@ -108,10 +108,10 @@ function waitingCard({ room, what }, first) {
 // What waits, in a few words.
 function titleOfWaiting({ room, what: { kind, item, agent } }) {
   switch (kind) {
-    case 'approval': return `Allow ${writerOf(item, room)} to message ${titleOf(receiverOf(messageOf(item)), room)}?`;
-    case 'question': return `${titleOf(askerOf(item), room)} asks you`;
-    case 'dialog': return `${dialogTitle(item, room)} ${dialogAsks(askOf(item))}`;
-    default: return `The lead ${titleOf(at(agent), room)} is away`;
+    case 'approval': return `Allow ${writerIn(item, room)} to message ${nameIn(receiverOf(messageOf(item)), room, 28)}?`;
+    case 'question': return `${nameIn(askerOf(item), room)} asks you`;
+    case 'dialog': return `${nameIn(dialogFrom(item), room)} ${dialogAsks(askOf(item))}`;
+    default: return `The lead ${nameIn(at(agent), room)} is away`;
   }
 }
 
@@ -146,13 +146,13 @@ function answerRow(entry) {
   const { room, room_name: name, what: { item } } = entry;
   const who = answererOf(entry);
   const { team, text } = item.event.answer;
-  const title = `${titleOf(who, room)} answered you`;
+  const title = `${nameIn(who, room)} answered you`;
   return homeRow(room, { key: keyOf(entry), name: `${title}, ${name}: ${oneLine(text, 200)}` }, () => {
     markRead([entry], true);
     goTo({ room, view: team ? 'Messages' : 'Work', who: team ? `@${team}` : who });
   }, icon('ROBOT', 18, 'agent'),
   h('span', { class: 'lines grow' },
-    h('span', { class: 'line' }, word(title, 'medium grow'), h('span', { class: 'faint' }, when(item.timestamp.millis))),
+    h('span', { class: 'line' }, agentName(who, { room, after: 'answered you', grow: true }), h('span', { class: 'faint' }, when(item.timestamp.millis))),
     h('span', { class: 'small soft two-lines' }, oneLine(text, 240)), whoseRoom(room, name)));
 }
 
@@ -182,11 +182,11 @@ function continueRow(place) {
   const { drafts } = isShown ? talk : here.elsewhere.get(room) || newTalk();
   const about = [
     who && drafts.has(who) && !isEmptyDraft(drafts.get(who)) && 'Draft',
-    who && title !== who && who, rooms().length > 1 && roomCalled(room),
+    rooms().length > 1 && roomCalled(room),
   ].filter(Boolean).join(' · ');
   const [glyph, tone] = who ? isShown || isTeam(who) ? conversationIcon(who) : ['ROBOT', 'plain'] : [VIEWS.find(([name]) => name === view)[1], 'plain'];
-  return homeRow(room, { key: `${room} ${who || view}`, name: `Continue with ${title}, ${about}` },
-    () => goTo(place), icon(glyph, 18, tone), word(title, 'medium'), faint(about));
+  return homeRow(room, { key: `${room} ${who || view}`, name: `Continue with ${title}, ${[who, about].filter(Boolean).join(', ')}` },
+    () => goTo(place), icon(glyph, 18, tone), who ? agentName(who, { room }) : word(title, 'medium'), faint(about));
 }
 
 // Beside what waits: who is at work now in the room that is shown.
@@ -198,7 +198,7 @@ function workingPart() {
       const to = `${agent.name}@${machine.name}`;
       const about = oneLine(agent.activity, 160) || 'Working';
       return row({ key: to, height: null, bleed: true, name: `${titleOfAgent(agent)}, ${to}, ${about}`, tip: `${to}\n${lasting('Working', agent.since)}` }, () => openAgent(to),
-        icon('LIGHTNING', 18, 'accent'), h('span', { class: 'lines grow' }, word(titleOfAgent(agent), 'medium'), h('span', { class: 'small soft cut' }, about)));
+        icon('LIGHTNING', 18, 'accent'), h('span', { class: 'lines grow' }, agentName(to), h('span', { class: 'small soft cut' }, about)));
     })));
 }
 

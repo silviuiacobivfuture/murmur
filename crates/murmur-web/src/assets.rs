@@ -32,6 +32,7 @@ const SCRIPT: &str = concat!(
     include_str!("../page/inbox.js"),
     include_str!("../page/history.js"),
     include_str!("../page/names.js"),
+    include_str!("../page/who.js"),
     include_str!("../page/threads.js"),
     include_str!("../page/outbox.js"),
     include_str!("../page/action.js"),
@@ -252,7 +253,7 @@ mod tests {
         let icons = include_str!("../page/icon.svg").len()
             + include_bytes!("../page/icon.png").len()
             + include_str!("../page/manifest.webmanifest").len();
-        assert!(page + icons < 362_000, "{} bytes", page + icons);
+        assert!(page + icons < 430_000, "{} bytes", page + icons);
         // Browsers keep it, so it is loaded once.
         assert!(FONT.len() < 200_000, "{} bytes", FONT.len());
     }

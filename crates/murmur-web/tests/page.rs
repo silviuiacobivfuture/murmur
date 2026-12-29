@@ -41,3 +41,8 @@ fn a_phone_finds_the_machine_that_took_over() {
 fn a_key_never_answers_what_was_not_marked() {
     run("tests/keys.mjs");
 }
+
+#[test]
+fn an_agent_is_never_named_without_its_machine() {
+    run("tests/who.mjs");
+}

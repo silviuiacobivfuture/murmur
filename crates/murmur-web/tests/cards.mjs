@@ -94,7 +94,7 @@ const areas = () => cards().all((node) => node.tag === 'textarea');
 const pick = (place, checked = true) => inputs()[place].onchange({ target: { checked } });
 const write = (place, value) => areas()[place].oninput({ target: { value } });
 const isOpen = () => !buttonOf(cards(), 'Send answers').attributes['aria-disabled'];
-has(cards(), 'api asks you 3 questions', 'Question 1 of 3 · One · choose one', 'choose one or more', 'About Blue', 'Still without an answer: questions 1, 2, 3.');
+has(cards(), 'api@laptop asks you 3 questions', 'Question 1 of 3 · One · choose one', 'choose one or more', 'About Blue', 'Still without an answer: questions 1, 2, 3.');
 assert.ok(!isOpen());
 pick(0);
 pick(1);
@@ -132,7 +132,7 @@ assert.equal(context.acted.length, count);
 show({ dialogs: [] });
 context.end = entry(5, { dialog_closed: { dialog: questions.id, how: 'terminal' } });
 run('log.sorted = [end]');
-has(cards(), 'Settled: api asks you 3 questions', 'It was answered in the terminal. What you chose here was not sent.');
+has(cards(), 'Settled: api@laptop asks you 3 questions', 'It was answered in the terminal. What you chose here was not sent.');
 press(cards(), 'OK');
 assert.equal(cards().text, '');
 // The Human's own answer does not come back as news.
@@ -145,7 +145,7 @@ assert.equal(cards().text, '');
 run("dialogCard(item, 'b'.repeat(32))").all((node) => node.tag === 'input')[1].onchange({ target: { checked: true } });
 assert.equal(run('talk.picks.size'), 0);
 assert.equal(run("here.elsewhere.get('b'.repeat(32)).picks.size"), 1);
-has(draw("waitingCard({ room: 'b'.repeat(32), what: { kind: 'dialog', item } })"), 'api asks you 3 questions');
+has(draw("waitingCard({ room: 'b'.repeat(32), what: { kind: 'dialog', item } })"), 'api on laptop asks you 3 questions');
 
 // A permission shows everything, and says so if it cannot.
 const permission = (detail, isCut, tool = 'Bash') => ask(2, { permission: { tool, detail, is_cut: isCut } });

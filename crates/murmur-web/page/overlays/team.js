@@ -78,6 +78,6 @@ function candidates(overlay) {
       key: agent, height: null, selected: chosen, name: `${titleOf(agent)}, ${about}`, 'aria-pressed': String(chosen),
     }, toggle,
     icon(chosen ? 'CHECK_SQUARE' : 'SQUARE', 18, chosen ? 'accent' : 'plain'),
-    word(titleOf(agent), 'medium'), faint(about));
+    agentName(agent, { full: true }), faint(ofHuman(ownerIn(agent)).trim()));
   }));
 }

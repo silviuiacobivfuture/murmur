@@ -5,7 +5,7 @@ function decide(item, allow, room = here.id) {
   const message = messageOf(item);
   act({
     kind: 'decide', path: 'decide', room, body: { message: item.id, allow, note: (talk.notes.get(idOf(item.id)) || '').trim() },
-    change: { change: 'decide', message: idOf(item.id), machine: hex(message.machine), allow, from: writerOf(item, room) },
+    change: { change: 'decide', message: idOf(item.id), machine: hex(message.machine), allow, from: writerIn(item, room) },
   });
 }
 
@@ -28,6 +28,12 @@ function writerOf(item, room) {
   return author ? `${titleOf(author, room)}${ofHuman(human)}` : human || `the Human on ${item.machine}`;
 }
 
+// The same with the machine, for a sentence.
+function writerIn(item, room = here.id) {
+  const author = authorOf(item, messageOf(item));
+  return author ? `${nameIn(author, room, 28)}${ofHuman(otherAuthor(item))}` : writerOf(item, room);
+}
+
 // What is asked, and beside it what can be done. The title wraps, because it holds
 // the names that the answer depends on.
 const askNotice = (key, name, title, about, ...actions) => h('section', { key, class: 'notice warn', 'aria-label': name },
@@ -46,7 +52,7 @@ function askBar(key, name, title, about, label = 'Answer') {
 function dialogBar(item) {
   if (!item) return null;
   const { questions, permission } = askOf(item);
-  return askBar(`dialog ${idOf(item.id)}`, permission ? 'Permission' : 'Question', `${dialogTitle(item)} ${dialogAsks(askOf(item))}`,
+  return askBar(`dialog ${idOf(item.id)}`, permission ? 'Permission' : 'Question', `${nameIn(dialogFrom(item))} ${dialogAsks(askOf(item))}`,
     permission ? permission.detail : questions[0].text, permission ? 'Look at it' : 'Answer');
 }
 
@@ -59,7 +65,7 @@ function oldestBar() {
   if (!item) return questionBar();
   const message = messageOf(item);
   const to = receiverOf(message);
-  const question = `Allow ${writerOf(item)} on ${item.machine} to message ${titleOf(to)} on ${address(to).machine}?`;
+  const question = `Allow ${writerIn(item)} to message ${nameIn(to)}?`;
   return askNotice(`waiting ${idOf(item.id)}`, 'Approval', question,
     [note(oneLine(message.text, 300).trim() || '(no text)'), reasonLines(item), faint('Not delivered until you answer')],
     button(more.length ? `${more.length} more` : 'Details', openWaitingCard, { look: 'bare', tip: 'O' }), answerButtons((allow) => decide(item, allow)));
@@ -73,7 +79,7 @@ function questionBar() {
       'Nobody leads your agents. You decide whether to wait, choose another or start a new one.', 'Choose') : null);
   }
   const { from, text } = item.event.question;
-  return askNotice(`asked ${idOf(item.id)}`, 'Question', `${from}@${item.machine} asks you`, note(oneLine(text, 300)),
+  return askNotice(`asked ${idOf(item.id)}`, 'Question', `${nameIn(askerOf(item))} asks you`, note(oneLine(text, 300)),
     button(more.length ? `Answer, ${more.length} more` : 'Answer', openWaitingCard, { look: 'primary', tip: 'O' }));
 }
 

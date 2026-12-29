@@ -66,7 +66,7 @@ function composer(to, id = 'composer') {
   const { reply, sending, files } = draft;
   // Where there is room it is on the line of the buttons.
   const isApart = isPhone() || layout.isOpen;
-  const hint = `Write to ${titleOf(to)}`;
+  const hint = `Write to ${nameIn(to)}`;
   return h('div', { key: 'composer', class: `well composer ${resting ? 'resting' : ''}` },
     reply && h('div', { key: 'reply', class: 'line' }, icon('ARROW_BEND_UP_LEFT', 14, 'accent'),
       grow(faint(`Reply to: ${reply.start}`)),
