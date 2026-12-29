@@ -9,7 +9,7 @@ use std::{
     time::Duration,
 };
 
-use murmur_client::ClientError;
+use murmur_client::{Client, ClientError};
 use murmur_daemon::{Starter, Timing};
 use murmur_proto::{AgentStatus, Leading, MachineInfo, Reply, Request, Secret, Start, Status};
 use tokio::time::timeout;
@@ -176,13 +176,24 @@ pub fn turn(session: &str, working: bool) -> Request {
     }
 }
 
+/// As the hook of a new Claude that shows what it gets.
 pub async fn report(machine: &Machine, session: &str, key: &str) -> String {
+    let (text, mut client) = fetch(machine, session, key).await;
+    client.received().await;
+    // Answered only after the daemon took note of that.
+    client.request(&Request::Status).await.unwrap();
+    text
+}
+
+/// As one that did not show it yet, and may never do so.
+pub async fn fetch(machine: &Machine, session: &str, key: &str) -> (String, Client) {
     let request = Request::Handover {
         claude_session: session.into(),
         key: key.into(),
     };
-    match machine.ask(request).await {
-        Ok(Reply::Handover { text }) => text,
+    let mut client = machine.client().await;
+    match client.take(&request).await {
+        Ok(Reply::Handover { text }) => (text, client),
         other => panic!("unexpected {other:?}"),
     }
 }

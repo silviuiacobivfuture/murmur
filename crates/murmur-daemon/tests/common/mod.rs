@@ -270,9 +270,13 @@ impl Machine {
     /// Waits until the daemon has restarted after leaving.
     pub async fn until_left(&self) {
         let left = async {
-            while self.client().await.request(&Request::Status).await.is_err()
-                || self.status().await.room.is_some()
-            {
+            // Its connections end while it leaves.
+            loop {
+                if let Ok(Reply::Status(status)) = self.ask(Request::Status).await
+                    && status.room.is_none()
+                {
+                    return;
+                }
                 tokio::time::sleep(Duration::from_millis(10)).await;
             }
         };

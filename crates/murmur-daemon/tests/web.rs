@@ -74,7 +74,8 @@ async fn a_paired_phone_controls_the_room_until_revoked() {
         .unwrap()
         .to_owned();
 
-    // The PIN stops local programs, but not a phone that the Human paired.
+    // The PIN stops local programs. A phone that the Human paired needs it only to
+    // let more pass, since whoever holds the phone could do that.
     let pin = Request::SetPin {
         current: None,
         new: Some(Secret("4071".into())),
@@ -91,6 +92,15 @@ async fn a_paired_phone_controls_the_room_until_revoked() {
     let change = r#"{"scope":{"agent":{"agent":"one","machine":"alpha"}},"policy":"auto"}"#;
     let (status, answer) = http(&first, "POST", "/api/policy", "", change).await;
     assert_eq!(status, 401, "{answer}");
+    let stricter = change.replace("auto", "block");
+    let (status, answer) = http(&first, "POST", "/api/policy", &cookie, &stricter).await;
+    assert_eq!(status, 204, "{answer}");
+    let (status, answer) = http(&first, "POST", "/api/policy", &cookie, change).await;
+    assert_eq!(status, 409, "{answer}");
+    assert!(answer.contains("control.locked"), "{answer}");
+    let pin = r#"{"pin":"4071"}"#;
+    let (status, answer) = http(&first, "POST", "/api/unlock", &cookie, pin).await;
+    assert_eq!(status, 204, "{answer}");
     let (status, answer) = http(&first, "POST", "/api/policy", &cookie, change).await;
     assert_eq!(status, 204, "{answer}");
     let policy = machine.status().await.machines[0].agents[0].policy;

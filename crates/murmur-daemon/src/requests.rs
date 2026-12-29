@@ -248,6 +248,14 @@ pub(crate) async fn handle(
             hub.tell(Activity::HistoryChanged);
             Reply::Sent { messages }
         }
+        Request::Handover {
+            claude_session,
+            key,
+        } => {
+            let (text, handed) = start::handover(house, &claude_session, &key)?;
+            let after = handed.map_or(After::Nothing, After::Handed);
+            return Ok((Reply::Handover { text }, after));
+        }
         Request::Receive { claude_session } => {
             let (items, handed) = handover::take(hub, &claude_session, false)?;
             return Ok((Reply::Items { items }, After::Handed(handed)));
@@ -355,7 +363,6 @@ pub(crate) async fn handle(
         | Request::SetMainOrder { .. }
         | Request::WaitForLead
         | Request::AllowStart { .. }
-        | Request::Handover { .. }
         | Request::PhonePasses { .. }
         | Request::DialogDone { .. }
         | Request::AnswerDialog { .. }

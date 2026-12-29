@@ -6,7 +6,7 @@ use murmur_engine::{Engine, Lead};
 use murmur_proto::{AgentStatus, EntryId, Leading, RoleFacts, Start};
 use tokio::time::Instant;
 
-use super::State;
+use super::{State, summary};
 use crate::{
     DaemonError,
     house::House,
@@ -53,6 +53,8 @@ pub(super) fn look(house: &House, hub: &Hub) -> Instant {
         let Some(lead) = engine.last_lead() else {
             return Ok(false);
         };
+        summary::tidy(&mut active.engine)?;
+        let engine = &active.engine;
         let here = is_here(hub, engine, &lead);
         if here == Some(true) && engine.waits_since() != waited(engine)? {
             let json = serde_json::to_vec(&engine.waits_since());

@@ -59,7 +59,13 @@ murmur send api@desk "Add expires_at to the answer. Agree on the format with web
   on every machine and on your phone. Choose an answer, add a note, or write your own.
 - **See what they do.** Open an agent to follow its work as it happens.
 - **Teams, and one agent that leads.** The lead splits a task, hands out the parts and
-  gives you one answer.
+  gives you one answer. A team has a purpose, rules, and workers and reviewers. Start from a
+  template, and change everything whenever you like.
+- **Tasks through Plane, if you want.** Connect your own [Plane](https://plane.so) server or
+  its paid cloud. The lead writes tasks as goals, in your language, and gives them out. Their
+  state in Plane follows what your agents really do.
+- **More freedom needs your yes.** Agents can ask to do more without you. You see exactly
+  what would then pass, and only you can allow it, with your PIN.
 - **Your clipboard follows you.** Copy on one machine, paste on another, whole folders too. Pictures show
   as pictures.
 - **One machine off? Another goes on.** Your main machine serves the page. If it is away,
@@ -71,7 +77,9 @@ murmur send api@desk "Add expires_at to the answer. Agree on the format with web
   trust into one. Their agents work with yours, and each of you decides about your own.
 - **Several networks.** Trust more than one Tailscale or Headscale network, move the
   room between them, and choose which machines may work where.
-- **Look after all machines from one.** Update them, and restart agents.
+- **Look after all machines from one.** Update them, and restart agents. murmur asks you when
+  there is a new version, and once for all machines. While versions differ, messages wait and
+  arrive after the update.
 
 | An agent asks before it runs a command | The same on the phone |
 |---|---|
@@ -213,6 +221,24 @@ murmur send plan@desk "Add gift cards. Let @shop do it: api@desk the server, web
 murmur status --live
 ```
 
+### Give a team tasks
+
+Start with a template, add your agents, and say who checks the work. Then connect Plane,
+which explains each step, and give the team a project:
+
+```
+murmur teams new shop --template build
+murmur teams add shop api@desk web@laptop
+murmur teams role shop web@laptop reviewer
+murmur plane connect
+murmur teams project shop add SHOP
+murmur teams tasks shop on
+```
+
+From then on, tell the lead what you want. `murmur tasks` shows what needs you first.
+
+<img src="docs/images/tasks.png" width="525" alt="The tasks of a team. What needs you is on top: one that is ready for you, one that somebody else wrote, and a question">
+
 ### Take files and the clipboard along
 
 Copy something as usual, also whole folders, and run the first line. Run the second one on
@@ -294,9 +320,12 @@ murmur send design@annpc "Which colours should the new button have?" --room clie
 | `murmur paste` | Get what you copied last, on any of them |
 | `murmur ui` | Open murmur |
 | `murmur room` | Your rooms, one more of them, and the password |
+| `murmur teams` | Teams: what they are for, who does what, templates |
+| `murmur tasks` | Tasks from Plane, what needs you first |
+| `murmur plane` | Connect Plane, and see how it is |
 | `murmur lead` | Who leads the other agents, and choosing or starting another one |
 | `murmur main` | Which machine serves the page, and asking to move that |
-| `murmur requests` | Accept or refuse that the main machine moves, or where new leads start |
+| `murmur requests` | What asks for your yes: changes, tasks, or that the main machine moves |
 | `murmur net` | The networks you trust, and which one the room is on |
 | `murmur storage` | What murmur keeps, and limits for history and files |
 | `murmur fix` | Repair murmur step by step, and say what is left to do |
@@ -319,6 +348,8 @@ Run `murmur docs`, or read the same pages here:
 | [Messages and files](docs/guide/messages.md) | Sending, and what became of a message |
 | [Approvals](docs/guide/approvals.md) | What agents may do on their own |
 | [Teams and the lead](docs/guide/teams.md) | Work that needs several agents |
+| [Tasks](docs/guide/tasks.md) | How a team gets work, does it and has it checked |
+| [Plane](docs/guide/plane.md) | Connect it, and what murmur does there |
 | [Several rooms, other people](docs/guide/rooms.md) | Keep work apart, invite a colleague |
 | [Clipboard](docs/guide/clipboard.md) | Copy here, paste there |
 | [Window, page and phone](docs/guide/screens.md) | And notifications |
@@ -351,23 +382,12 @@ It needs Rust 1.95 or newer and a C compiler.
 
 ## Roadmap
 
-Next, for 0.4.0:
-
-1. **Teams that know their work.** A purpose, rules, roles such as worker and reviewer,
-   settings for each member, and templates to start from.
-2. **Tasks through Plane**, Pro or your own server. The one agent that leads hands them
-   out, and their state follows what really happens. Off unless you turn it on.
-3. **Updates that announce themselves.** murmur notices a new version and asks whether
-   to install it. Until then, use `murmur update`.
-
-Later:
-
-4. **An app from the page.** Install the web page on a phone or computer (PWA).
-5. **Push notifications** on computers and phones.
-6. **Rooms shared by several Humans.** They can be used today. What is left is trying
+1. **An app from the page.** Install the web page on a phone or computer (PWA).
+2. **Push notifications** on computers and phones.
+3. **Rooms shared by several Humans.** They can be used today. What is left is trying
    them out between real people, and finishing them.
-7. **Starting a lead on macOS and Windows.** On Linux, murmur does it already.
-8. Perhaps **a master lead** on the main machine, between you and the leads of all
+4. **Starting a lead on macOS and Windows.** On Linux, murmur does it already.
+5. Perhaps **a master lead** on the main machine, between you and the leads of all
    rooms.
 
 ## Licence

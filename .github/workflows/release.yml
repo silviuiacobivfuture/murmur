@@ -36,6 +36,10 @@ jobs:
             echo "::error::the tag is $GITHUB_REF_NAME but Cargo.toml says $version"
             exit 1
           fi
+          if [[ "$(head -n 1 docs/NOTES.txt)" != "murmur $version" ]]; then
+            echo "::error::docs/NOTES.txt is not about $version"
+            exit 1
+          fi
 
   checks:
     name: Checks
@@ -111,6 +115,8 @@ jobs:
           sudo apt-get update
           sudo apt-get install --yes --no-install-recommends minisign
           cp scripts/install.sh scripts/install.ps1 dist/
+          # murmur shows these when it asks whether to update.
+          tail -n +3 docs/NOTES.txt > dist/NOTES.txt
           cd dist
           sha256sum -- * > SHA256SUMS
           key=$(mktemp)
@@ -129,4 +135,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release create "$GITHUB_REF_NAME" dist/* \
-            --verify-tag --generate-notes --title "murmur ${GITHUB_REF_NAME#v}"
+            --verify-tag --notes-file dist/NOTES.txt --title "murmur ${GITHUB_REF_NAME#v}"

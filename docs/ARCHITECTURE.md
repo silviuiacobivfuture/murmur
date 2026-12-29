@@ -251,6 +251,12 @@ Claude is the new one. With that key, its `SessionStart` hook fetches the handov
 and only then does it lead. If that fails or takes 90 seconds, the Claude is ended
 and nobody new leads.
 
+The handover counts as given only once the hook says that it showed it. Until then the
+daemon keeps it, also when it restarts, and hands it out again: at the next start of
+that Claude, and before its next prompt. Only the lead gets it, and as soon as somebody
+else leads it is forgotten. Hooks before 0.4.0 never say that they showed it, so with
+one of them it can come more than once.
+
 The handover comes from the log of that machine and marks what agents wrote. It is
 made before the new one is chosen, as it tells what the old one was doing. Claude Code
 moves text of a hook with more than 10,000 characters to a file, so it has at most
