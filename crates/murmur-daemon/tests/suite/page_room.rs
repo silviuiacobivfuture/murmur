@@ -119,9 +119,12 @@ async fn another_room_cannot_take_the_page_away() {
     tokio::time::sleep(Duration::from_secs(2)).await;
     assert_eq!(a.status().await.web, None);
     there.request(&on(true)).await.unwrap();
-    let rooms = a.status().await.rooms;
-    let with_page = rooms.iter().find(|one| one.has_page).unwrap();
-    assert_eq!(with_page.name.as_str(), "evil");
+    // The next look at the roles moves it.
+    let is_there = |status: &Status| {
+        let mut rooms = status.rooms.iter();
+        rooms.any(|one| one.has_page && one.name.as_str() == "evil")
+    };
+    a.until("the page is there", is_there).await;
 }
 
 /// The page belongs to the room that this machine entered second.

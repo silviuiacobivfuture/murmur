@@ -59,6 +59,9 @@ async fn told(machine: &Machine) -> Value {
 #[tokio::test(flavor = "multi_thread")]
 async fn everything_that_an_older_version_left_is_still_there() {
     let machine = updated().await;
+    // Who stands in is known after the first look at the roles.
+    let has_order = |status: &murmur_proto::Status| !status.roles.order.is_empty();
+    machine.until("the order is known", has_order).await;
     let status = told(&machine).await;
     assert_eq!(status["session"], "home");
     let all = status["sessions"].as_array().unwrap();
