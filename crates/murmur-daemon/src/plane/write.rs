@@ -11,7 +11,8 @@
 
 use murmur_engine::task_text;
 use murmur_plane::{
-    Board, BoardError, External, Id, NewWorkItem, PlaneError, WorkItemChange, text_to_html,
+    Board, BoardError, External, Id, NewWorkItem, PlaneError, WorkItem, WorkItemChange,
+    text_to_html,
 };
 use murmur_proto::{
     Author, EntryId, Failure, MAX_TASK_NOTE, Refused, TaskAct, TaskEntry, TaskId, TaskState,
@@ -211,6 +212,13 @@ impl Desk {
         }
     }
 
+    /// Whoever knows the ID that a new task will get can write one with it before. So
+    /// only what murmur's account wrote is taken for murmur's own.
+    fn is_by_us(&self, item: &WorkItem) -> bool {
+        let account = self.known.account;
+        account.is_none() || item.created_by.is_none_or(|by| Some(by) == account)
+    }
+
     fn find_new(&self, entry: EntryId) -> Option<(Id, Id)> {
         if let Some(made) = self.made.get(&entry) {
             return Some(*made);
@@ -218,7 +226,8 @@ impl Desk {
         let wanted = external(entry);
         self.shelves.iter().find_map(|(project, shelf)| {
             let mut items = shelf.items.values();
-            let found = items.find(|item| item.external.as_ref() == Some(&wanted))?;
+            let found = items
+                .find(|item| item.external.as_ref() == Some(&wanted) && self.is_by_us(item))?;
             Some((*project, found.id))
         })
     }
@@ -287,6 +296,9 @@ impl Desk {
             ..NewWorkItem::default()
         };
         let made = self.board.create(project, &new)?.value.item;
+        if !self.is_by_us(&made) {
+            return Err(changed("somebody else has a task there with its ID"));
+        }
         let id = made.id;
         self.made.insert(entry, (project, id));
         self.wrote(project, made);
