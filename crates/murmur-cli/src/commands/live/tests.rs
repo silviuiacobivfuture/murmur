@@ -208,3 +208,52 @@ fn what_was_answered_elsewhere_closes() {
     let stop = view.press(Press::Interrupt, &mut model);
     assert!(matches!(stop, Next::Leave(130)));
 }
+
+#[test]
+fn changes_and_tasks_can_be_opened_and_answered() {
+    use murmur_proto::{Author, Change, ChangeInfo, Mark, TaskInfo, TaskState};
+    let mut model = model("short");
+    model.status.role_requests.clear();
+    model.status.approvals.clear();
+    model.status.dialogs.clear();
+    let change = ChangeInfo {
+        id: EntryId {
+            author: MachineId([1; 32]),
+            sequence: 4,
+        },
+        by: Author::Agent("web".parse().unwrap()),
+        machine: "laptop".parse().unwrap(),
+        at: 0,
+        why: String::new(),
+        change: Some(Change::Tasks {
+            team: "shop".parse().unwrap(),
+            on: true,
+        }),
+        outcome: None,
+        blocked: None,
+    };
+    let task = TaskInfo {
+        key: "SHOP-1".into(),
+        title: "Customers can pay".into(),
+        team: "shop".parse().unwrap(),
+        state: TaskState::Review,
+        marks: vec![Mark::NeedsFinish],
+        worker: None,
+        reviewer: None,
+        since: 0,
+        sent: true,
+    };
+    model.status.changes.push(change);
+    model.status.tasks.push(task);
+    let size = (100, 40);
+    for (place, shown, keys) in [
+        (0, "Tasks of @shop: off -> on", "a allows   d denies"),
+        (1, "SHOP-1", "a finishes it   d gives it back"),
+    ] {
+        let mut view = opened(&mut model, place);
+        let text = draw(&mut view, &model, size);
+        assert!(text.contains(shown) && text.contains(keys), "{text}");
+        let next = view.press(Press::Char('a'), &mut model);
+        assert!(matches!(next, Next::Answer { allow: true, .. }));
+    }
+}

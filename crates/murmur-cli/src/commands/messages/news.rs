@@ -1,8 +1,9 @@
 //! Entries that are new in 0.4.0, in one line each.
 
-use murmur_proto::{Author, Change, Event, Item, Talk, TeamPatch, UpdateAnswer};
+use murmur_proto::{Author, Change, Event, Item, Talk, TaskAct, TeamPatch, UpdateAnswer};
 
 use super::{Names, short};
+use crate::text::clean;
 
 pub(super) fn summary(names: &Names, item: &Item) -> String {
     let who = &item.machine;
@@ -53,11 +54,37 @@ pub(super) fn summary(names: &Names, item: &Item) -> String {
             UpdateAnswer::Later => format!("{who} put off the update to {version}"),
             UpdateAnswer::Skip => format!("{who} skipped version {version}"),
         },
-        Event::Task(_) => format!("{who} changed a task"),
+        Event::Task(entry) => match entry.read() {
+            Ok(entry) => format!("{} {}", author(&entry.by), task(&entry.act)),
+            Err(_) => format!("{who} changed a task"),
+        },
         Event::Later { since, .. } => format!("{who} wrote something for murmur {since}"),
         // `messages` names those that come here.
         _ => String::new(),
     }
+}
+
+/// Tasks are named by a number of Plane that nobody knows, so only a new one has
+/// its title here. `murmur tasks show` has what happened to each.
+fn task(act: &TaskAct) -> String {
+    let did = match act {
+        TaskAct::New { draft, .. } => return format!("wrote the task “{}”", clean(&draft.title)),
+        TaskAct::Edit { .. } => "wrote a task again",
+        TaskAct::Give { .. } => "gave a task to an agent",
+        TaskAct::Begin { .. } => "began a task",
+        TaskAct::Finish { .. } => "sent a task to review",
+        TaskAct::GiveBack { .. } => "gave a task back",
+        TaskAct::Accept { .. } => "finished a task",
+        TaskAct::Wait { .. } => "said what a task waits for",
+        TaskAct::Stop { .. } => "put a task back to To do",
+        TaskAct::Review { .. } => "chose who reviews a task",
+        TaskAct::Move { .. } => "moved a task",
+        TaskAct::Cancel { .. } => "cancelled a task",
+        TaskAct::Unclear { .. } => "did not understand a task",
+        TaskAct::Allow { .. } => "allowed a task of somebody else",
+        TaskAct::Carried { .. } => "brought a task to Plane",
+    };
+    did.into()
 }
 
 fn team_change(team: &str, patch: &TeamPatch) -> String {

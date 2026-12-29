@@ -249,13 +249,8 @@ fn approval(
         }
     };
     let before = before.map(|before| word(before, none));
-    let facts = Facts::new(what, before, word(policy, none)).rest(rest);
-    match policy {
-        Some(Policy::Auto) => {
-            facts.means("This trusts every program on the machines of these agents.")
-        }
-        _ => facts,
-    }
+    // The daemon says what it means that no one is asked.
+    Facts::new(what, before, word(policy, none)).rest(rest)
 }
 
 const FLOWS: [(Policy, &str); 4] = [

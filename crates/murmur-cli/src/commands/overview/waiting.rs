@@ -176,10 +176,11 @@ pub fn show(rows: &mut Rows, status: &Status) {
             .put(tone, "? ")
             .put(Tone::Strong, &waits.title());
         rows.push(line, Some(waits.target()));
-        let line = rows
-            .line()
-            .put(Tone::Plain, &format!("  {}", waits.preview()));
-        rows.push(line, None);
+        let preview = waits.preview();
+        if !preview.trim().is_empty() {
+            let line = rows.line().put(Tone::Plain, &format!("  {preview}"));
+            rows.push(line, None);
+        }
         if !rows.live {
             rows.text(Tone::Quiet, 2, &waits.answer(status));
         }

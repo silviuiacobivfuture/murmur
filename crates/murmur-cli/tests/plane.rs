@@ -48,7 +48,7 @@ async fn five_steps_lead_to_a_connection() {
         "https://plane.example.com/shop/settings/members",
         "Gitea, GitHub, Google or a company login",
         "https://plane.example.com/settings/profile/api-tokens",
-        "It is kept encrypted on desk and laptop, and nowhere else.",
+        "It is kept encrypted on desk and on those that you named",
         "The key is that of murmur, Plane 1.4.1.",
         "OFFICE  The OFFICE project, only to read",
         "Never goes there: messages",

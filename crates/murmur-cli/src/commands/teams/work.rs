@@ -241,11 +241,11 @@ fn patch(
         }
         TeamText::Purpose => {
             patch.purpose = Some(text.to_owned());
-            "what it is for"
+            "the purpose"
         }
         TeamText::Done => {
             patch.done = Some(text.to_owned());
-            "when work is done"
+            "what done means"
         }
         TeamText::Rules => {
             patch.rules = Some(text.to_owned());
@@ -258,7 +258,7 @@ fn patch(
         "Wrote"
     };
     let done = format!(
-        "{did} {field} of @{team}. `murmur teams set {team} {} --back` undoes it.",
+        "{did} {field} for @{team}. `murmur teams set {team} {} --back` undoes it.",
         match what {
             TeamText::Purpose => "purpose",
             TeamText::Done => "done",

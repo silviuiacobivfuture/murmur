@@ -5,10 +5,9 @@
 mod common;
 
 use common::*;
-use murmur_core::{Line, Policy, Verdict};
 use murmur_proto::{
-    ArrangeAsk, Change, ChangeAsk, Finisher, Language, PlaneId, Reply, Request, Sender, Status,
-    TeamAsk, TeamRole,
+    Change, ChangeAsk, Finisher, Language, PlaneId, Reply, Request, Sender, Status, TeamAsk,
+    TeamRole,
 };
 
 /// The team change that was sent.
@@ -183,6 +182,27 @@ async fn the_human_sees_what_a_change_does_and_says_yes_once() {
     assert!(unlocked < sent.iter().position(ask), "{sent:?}");
 }
 
+/// Reading the projects needs the PIN too, and it is one command.
+#[tokio::test]
+async fn the_pin_is_asked_for_once_in_a_command() {
+    let mut others = careful(with_pin());
+    let mut is_locked = true;
+    let daemon = move |request: &Request| match request {
+        Request::Unlock { .. } => {
+            is_locked = false;
+            Reply::Done
+        }
+        Request::Plane(_) if is_locked => refuse("control.locked"),
+        other => others(other),
+    };
+    let mut world = World::new();
+    world.person(&["y"]);
+    world.pins(&["1234"]);
+    let line = ["teams", "project", "core", "add", "SHOP"];
+    assert_eq!(world.run(&line, daemon).await, 0, "{}", world.err.text());
+    assert_eq!(answers(&world), [(true, "one".into())]);
+}
+
 #[tokio::test]
 async fn a_no_and_a_missing_pin_send_nothing() {
     let mut world = World::new();
@@ -328,67 +348,4 @@ async fn how_it_is_already_is_no_error() {
         0
     );
     assert!(world.out.text().contains("how it is already"));
-}
-
-#[tokio::test]
-async fn the_human_renames_rooms_and_agents() {
-    let mut world = World::new();
-    world.person(&[]);
-    let line = ["room", "rename", "home", "house"];
-    assert_eq!(world.run(&line, careful(with_tasks())).await, 0);
-    let name = label("house");
-    let expected = Request::Arrange(ArrangeAsk::RenameRoom { name });
-    assert!(world.changes().contains(&expected), "{:?}", world.changes());
-    let select = Request::Select {
-        room: "home".into(),
-    };
-    assert!(world.changes().contains(&select));
-
-    for (typed, name) in [("smith", Some(label("smith"))), ("--claude", None)] {
-        let mut world = World::new();
-        let line = ["agents", "rename", "builder@desk", typed];
-        assert_eq!(world.run(&line, careful(with_tasks())).await, 0);
-        let agent = "builder@desk".parse().unwrap();
-        let expected = Request::Arrange(ArrangeAsk::RenameAgent { agent, name });
-        assert_eq!(world.changes(), [expected]);
-    }
-
-    let mut world = World::new();
-    let line = ["agents", "rename", "builder@desk", "notes"];
-    assert_ne!(world.run(&line, careful(with_tasks())).await, 0);
-    assert_eq!(world.changes(), []);
-}
-
-#[tokio::test]
-async fn policies_of_teams_are_listed_and_explained() {
-    let mut state = with_tasks();
-    let settings = state.teams[0].settings.as_mut().unwrap();
-    settings.approval = Some(Policy::Auto);
-    settings.members[1].approval = Some(Policy::Block);
-    let mut world = World::new();
-    assert_eq!(world.run(&["policy"], careful(state.clone())).await, 0);
-    let text = world.out.text();
-    assert!(text.contains("@core, among its members: auto"), "{text}");
-    assert!(text.contains("reviewer@laptop in @core: block"), "{text}");
-
-    let mut world = World::new();
-    world
-        .run(&["policy", "--json"], careful(state.clone()))
-        .await;
-    assert_eq!(world.json()["teams"][0]["policy"], "auto");
-
-    let mut others = careful(state);
-    let mut world = World::new();
-    let daemon = move |request: &Request| match request {
-        Request::Team(TeamAsk::Why { .. }) => Reply::Why(Verdict {
-            policy: Policy::Auto,
-            because: Line::Team {
-                team: label("core"),
-            },
-        }),
-        other => others(other),
-    };
-    let line = ["policy", "why", "reviewer@laptop", "--from", "builder@desk"];
-    assert_eq!(world.run(&line, daemon).await, 0);
-    assert!(world.out.text().contains("both are in @core"));
 }

@@ -38,10 +38,16 @@ pub fn is_by_hand(env: &Env) -> bool {
 
 /// Before everything that only the Human decides.
 pub fn by_hand(env: &Env) -> Result<(), CliError> {
-    match is_by_hand(env) {
-        true => Ok(()),
-        false => Err(refused(&Refused::ChangeByHand)),
+    if is_by_hand(env) {
+        return Ok(());
     }
+    // Nothing waits here that could be answered elsewhere, as the daemon's says.
+    Err(CliError::Client(ClientError::Refused(Failure {
+        fix: "run it yourself in a terminal, outside Claude Code and without --json, or use the \
+              window or the page"
+            .into(),
+        ..Failure::from(&Refused::ChangeByHand)
+    })))
 }
 
 /// Makes a change after the Human's yes, or leaves it waiting for one.
@@ -85,6 +91,8 @@ pub async fn make(
         return Err(CliError::UnexpectedReply);
     };
     if !effect.guarded {
+        // Otherwise agents would take it for a proposal of somebody.
+        daemon.unlock(env, status).await?;
         return daemon.perform(env, &ask).await;
     }
     show(env, status, &change, &effect);

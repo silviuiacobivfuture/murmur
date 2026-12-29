@@ -73,6 +73,7 @@ impl Daemon {
         };
         // This unlocks only the current connection, so it ends with the command.
         self.send(&Request::Unlock { pin }).await?;
+        self.is_unlocked = true;
         self.send(request).await
     }
 

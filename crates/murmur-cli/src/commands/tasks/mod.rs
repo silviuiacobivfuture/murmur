@@ -126,7 +126,9 @@ async fn list(env: &mut Env, filter: TaskFilter) -> Outcome {
         return Ok(exit::OK);
     }
     if let Some(problem) = &list.problem {
-        env.note("Plane does not answer. This list may be old.");
+        if problem.code.starts_with("plane.") {
+            env.note("Plane does not answer. This list may be old.");
+        }
         env.warn(problem);
     }
     let look = env.look();
@@ -136,6 +138,8 @@ async fn list(env: &mut Env, filter: TaskFilter) -> Outcome {
         None if list.tasks.is_empty() && is_filtered => {
             "No such tasks. `murmur tasks` shows all that are open.".into()
         }
+        // What is wrong was said above.
+        None if list.tasks.is_empty() && list.problem.is_some() => "No tasks to show.".into(),
         None if list.tasks.is_empty() => NONE.into(),
         None => {
             let mut text = show::list(&look, &list.tasks) + "\n";

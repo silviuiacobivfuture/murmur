@@ -3,6 +3,7 @@
 
 use std::{fs::File, io::Read, path::Path};
 
+use murmur_core::Label;
 use murmur_proto::{PlaneAsk, PlaneCheck, PlanePerson, Reply, Request, Secret, Status};
 
 use super::{
@@ -73,6 +74,8 @@ pub async fn run(env: &mut Env, address: Option<String>, key_file: Option<&Path>
     let (address, workspace) = place(env, known)?;
     account(env, &address, &workspace, is_own)?;
     key_page(env, &status, &address, is_own);
+    // Before the key, so that a wrong PIN does not cost a second paste.
+    daemon.unlock(env, &status).await?;
     let (key, found) = look(env, &mut daemon, &address, &workspace, from_file).await?;
 
     env.step();
@@ -113,24 +116,32 @@ pub async fn run(env: &mut Env, address: Option<String>, key_file: Option<&Path>
 /// Whether the Human wants to use their own account.
 fn whose(env: &mut Env) -> Result<bool, CliError> {
     env.step();
-    env.part("An account only for murmur (better)", "");
-    env.weigh(
-        &[
-            "In Plane you see what your agents did, and what you did.",
-            "Its key opens only the projects that you choose.",
-        ],
-        &["You make it once. It counts as one more user of your Plane."],
-        "",
-    );
-    env.part("Your own account", "");
-    env.weigh(
-        &["Nothing to set up."],
-        &[
-            "What agents do looks as if you did it.",
-            "Whoever gets hold of the key can do all that you can, in every project.",
-        ],
-        "",
-    );
+    let look = env.err_look();
+    let accounts: [(&str, &[&str], &[&str]); 2] = [
+        (
+            "An account only for murmur (better)",
+            &[
+                "In Plane you see what your agents did, and what you did.",
+                "Its key opens only the projects that you choose.",
+            ],
+            &["You make it once. It counts as one more user of your Plane."],
+        ),
+        (
+            "Your own account",
+            &["Nothing to set up."],
+            &[
+                "What agents do looks as if you did it.",
+                "Whoever gets hold of the key can do all that you can, in every project.",
+            ],
+        ),
+    ];
+    for (title, pros, cons) in accounts {
+        env.note(&format!(
+            "{}{}",
+            look.heading(title),
+            look.sides(pros, cons)
+        ));
+    }
     let offers = [
         Offer::new("An account only for murmur", "Better."),
         Offer::new("Your own account", ""),
@@ -204,29 +215,15 @@ fn key_page(env: &mut Env, status: &Status, address: &str, is_own: bool) {
         "2. Press “Add personal access token”. Call it murmur, without an end date. Plane shows \
          the key only once: copy it.",
     );
-    env.note(&format!(
-        "It is kept encrypted on {}, and nowhere else. murmur never shows it again, and no agent \
-         gets it.",
-        keepers(status)
-    ));
-}
-
-/// The machines that get the key.
-fn keepers(status: &Status) -> String {
     let main = status.roles.main.as_ref().map(|main| &main.machine);
     let main = main.or_else(|| this_machine(status));
-    let mut names: Vec<String> = Vec::new();
-    for name in main.into_iter().chain(&status.roles.order) {
-        let name = name.to_string();
-        if !names.contains(&name) {
-            names.push(name);
-        }
-    }
-    match names.split_last() {
-        None => "the main machine".into(),
-        Some((one, [])) => one.clone(),
-        Some((last, rest)) => format!("{} and {last}", rest.join(", ")),
-    }
+    let main = main.map_or("the main machine", Label::as_str);
+    // `Roles::order` also has those that nobody named, and they get no key.
+    env.note(&format!(
+        "It is kept encrypted on {main} and on those that you named to stand in for it with \
+         `murmur main order`, and nowhere else. murmur never shows it again, and no agent gets \
+         it."
+    ));
 }
 
 /// Asks for a key until Plane takes one, or the Human stops.
