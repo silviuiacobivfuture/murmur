@@ -3,6 +3,7 @@
 
 mod agents;
 mod answers;
+mod arrange;
 mod clean;
 mod control;
 mod conversation;
@@ -30,6 +31,7 @@ mod subagents;
 mod tasks;
 mod teams;
 mod time;
+mod why;
 
 pub use clean::Storage;
 pub use engine::{Engine, MAX_FILES, RoomId};

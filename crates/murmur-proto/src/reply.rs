@@ -2,13 +2,15 @@
 
 use std::{fmt, net::SocketAddr, path::PathBuf};
 
-use murmur_core::{Address, Diagnostic, Label, MachineId, Popups, Resolved, Timestamp};
+use murmur_core::{Address, Diagnostic, Label, MachineId, Popups, Resolved, Timestamp, Verdict};
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    BlockText, Delivery, Device, DialogReply, EntryId, Event, Facts, HumanInfo, InboxItem,
-    InvitationInfo, Nets, Pass, PasteInfo, Pasted, Picture, Reason, RoleRequest, Roles, RoomInfo,
-    Secret, Storage, Transfer, Visit, WorkPage,
+    BlockText, ChangeInfo, Delivery, Device, DialogReply, EntryId, Event, Facts, HumanInfo,
+    InboxItem, InvitationInfo, Nets, Outcome, Pass, PasteInfo, Pasted, Picture, PlaneCheck,
+    PlaneInfo, PlaneProject, Reason, Release, RemovedTalk, RoleRequest, Roles, RoomInfo, Secret,
+    Storage, Task, TaskInfo, TaskList, TeamSettings, TemplateInfo, Transfer, UpdateNotice,
+    Versions, Visit, WorkPage, team::is_false,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -93,6 +95,32 @@ pub enum Reply {
     Work(WorkPage),
     Block(BlockText),
     Failed(Failure),
+    /// Answers `AskChange`, and `ChangeTeam` if it has to wait.
+    ChangeWaits {
+        change: ChangeInfo,
+    },
+    /// Answers `PreviewChange`.
+    Outcome(Outcome),
+    /// Answers `Why`.
+    Why(Verdict),
+    /// Answers `Tasks`.
+    Tasks(TaskList),
+    /// Answers `Task` and `ActOnTask`.
+    Task(Task),
+    /// Answers `CheckPlane`.
+    PlaneCheck(PlaneCheck),
+    /// Answers `PlaneProjects`.
+    PlaneProjects {
+        projects: Vec<PlaneProject>,
+    },
+    /// Answers `Templates`.
+    Templates {
+        templates: Vec<TemplateInfo>,
+    },
+    /// Answers `CheckUpdate`. `None` if there is nothing newer.
+    Release {
+        release: Option<Release>,
+    },
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -159,6 +187,26 @@ pub struct Status {
     /// from `questions`, because programs of older versions cannot read these.
     #[serde(default)]
     pub dialogs: Vec<Item>,
+    /// Changes that wait for the Human, oldest first.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub changes: Vec<ChangeInfo>,
+    /// Open tasks of all teams.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub tasks: Vec<TaskInfo>,
+    /// `None` while the room is not connected to Plane.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub plane: Option<PlaneInfo>,
+    /// Set while machines have different versions.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub versions: Option<Versions>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub update: Option<UpdateNotice>,
+    /// This machine does not look for new versions by itself.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub update_check_off: bool,
+    /// What lists of conversations leave out.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub removed_talks: Vec<RemovedTalk>,
 }
 
 /// Something a screen may want to react to.
@@ -200,6 +248,9 @@ pub struct Sent {
 pub struct TeamInfo {
     pub name: Label,
     pub members: Vec<Address>,
+    /// `None` from a daemon with 0.3.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub settings: Option<TeamSettings>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -298,64 +349,4 @@ impl<E: Diagnostic> From<&E> for Failure {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::{Request, Secret, Sender};
-    use murmur_core::CoreError;
-
-    fn round_trip<T>(value: &T) -> String
-    where
-        T: Serialize + serde::de::DeserializeOwned + PartialEq + std::fmt::Debug,
-    {
-        let json = serde_json::to_string(value).unwrap();
-        assert_eq!(&serde_json::from_str::<T>(&json).unwrap(), value);
-        json
-    }
-
-    #[test]
-    fn requests_and_replies_round_trip_as_json() {
-        let json = round_trip(&Request::Send {
-            from: Sender::Agent("builder".parse().unwrap()),
-            to: "reviewer@laptop".parse().unwrap(),
-            text: "line one\nline two".into(),
-            files: vec!["a b.png".into()],
-            reply_to: None,
-            why: "the tests need it".into(),
-            next: String::new(),
-            together: false,
-        });
-        assert!(json.contains(r#""request":"send""#));
-        round_trip(&Reply::Items {
-            items: vec![Item {
-                id: EntryId {
-                    author: MachineId([1; 32]),
-                    sequence: 1,
-                },
-                machine: "laptop".parse().unwrap(),
-                timestamp: Timestamp::default(),
-                event: Event::ClipText("x".into()),
-                state: None,
-                reason: None,
-                other_human: None,
-            }],
-        });
-    }
-
-    #[test]
-    fn failures_keep_the_full_guidance() {
-        let failure = Failure::from(&CoreError::InvalidAddress("bob".into()));
-        assert_eq!(failure.code, "address.invalid");
-        assert!(failure.fix.contains("agent@machine"));
-        round_trip(&Reply::Failed(failure));
-    }
-
-    #[test]
-    fn passwords_never_show_in_debug_output() {
-        let request = Request::ChangePassword {
-            password: Secret("hunter2hunter2".into()),
-            current: Some(Secret("hunter2".into())),
-        };
-        assert!(!format!("{request:?}").contains("hunter2"));
-        round_trip(&request);
-    }
-}
+mod tests;

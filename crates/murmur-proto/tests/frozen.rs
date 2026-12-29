@@ -1,13 +1,16 @@
 //! What programs, machines and files of other versions rely on. The names in the
 //! code may change, but not one byte of what is here. Each line in `frozen` was
-//! written by 0.3.0. Add lines for what is new, and never change one.
+//! written by 0.3.0, or by 0.4.0 if it is about something new. Add lines for what is new, and never change one.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 mod frozen_wire;
 
 use std::collections::BTreeSet;
 
-use murmur_proto::{Asked, Event, Facts, Invitation, Reply, Request, decode, encode};
+use murmur_proto::{
+    ArrangeAsk, Asked, Change, ChangeAsk, Event, Facts, Invitation, Packed, PlaneAsk, Reply,
+    Request, TaskAct, TaskAsk, TeamAsk, TeamPatch, UpdateAsk, decode, encode,
+};
 use serde::{Serialize, de::DeserializeOwned};
 use serde_json::Value;
 
@@ -80,6 +83,75 @@ fn replies_and_facts_keep_their_json() {
     assert_eq!(known, tags(lines, "reply"), "each kind needs a line");
     same::<Facts>(include_str!("frozen/facts.txt"));
     same::<Invitation>(include_str!("frozen/invitation.txt"));
+}
+
+/// What later versions may add to is JSON inside of an entry. It is read, and
+/// written in the same way again.
+#[test]
+fn what_is_packed_into_entries_keeps_its_json() {
+    fn check<T: Serialize + DeserializeOwned>(packed: &Packed<T>) {
+        let value = packed
+            .read()
+            .unwrap_or_else(|_| panic!("{}", packed.as_str()));
+        assert_eq!(Packed::new(&value).unwrap().as_str(), packed.as_str());
+    }
+    let (mut changes, mut acts) = (BTreeSet::new(), BTreeSet::new());
+    for event in same::<Event>(include_str!("frozen/events.txt")) {
+        match &event {
+            Event::TeamSet { patch, .. } => check(patch),
+            Event::Template { body, .. } => body.iter().for_each(check),
+            Event::ChangeAsked { change, .. } => {
+                check(change);
+                changes.extend(tags(change.as_str(), "change"));
+            }
+            Event::Task(act) => {
+                check(act);
+                let act: Value = serde_json::from_str(act.as_str()).unwrap();
+                acts.extend(tags(&act["act"].to_string(), "act"));
+            }
+            _ => {}
+        }
+    }
+    let known = kinds::<Change>(r#"{"change":"?"}"#);
+    assert_eq!(known, changes, "each kind needs a line");
+    let known = kinds::<TaskAct>(r#"{"act":"?"}"#);
+    assert_eq!(known, acts, "each kind needs a line");
+}
+
+/// The groups of requests have kinds of their own.
+#[test]
+fn every_kind_in_a_group_of_requests_has_a_line() {
+    let lines = include_str!("frozen/requests.txt");
+    let asks = |group: &str| {
+        let of_group = |line: &Value| line["request"] == group;
+        let asks = values(lines).filter(of_group);
+        let asks = asks.map(|line| line["ask"].as_str().unwrap().to_owned());
+        asks.collect::<BTreeSet<_>>()
+    };
+    let unknown = r#"{"ask":"?"}"#;
+    assert_eq!(kinds::<TeamAsk>(unknown), asks("team"));
+    assert_eq!(kinds::<ChangeAsk>(unknown), asks("change"));
+    assert_eq!(kinds::<TaskAsk>(unknown), asks("task"));
+    assert_eq!(kinds::<PlaneAsk>(unknown), asks("plane"));
+    assert_eq!(kinds::<ArrangeAsk>(unknown), asks("arrange"));
+    assert_eq!(kinds::<UpdateAsk>(unknown), asks("updates"));
+}
+
+/// Somebody has to see what they allow.
+#[test]
+fn a_change_with_something_unknown_in_it_is_not_understood() {
+    for text in [
+        r#"{"change":"tasks","team":"shop","on":true,"also":1}"#,
+        r#"{"change":"sell","team":"shop"}"#,
+        r#"{"change":"approval","of":{"member":{"team":"shop","agent":{"machine":[],"agent":"a"}}},"policy":"auto"}"#,
+        r#"{"change":"approval","of":{"everybody":true},"policy":"auto"}"#,
+        "",
+    ] {
+        assert!(Packed::<Change>::raw(text.into()).read().is_err(), "{text}");
+    }
+    // Free fields loosen nothing, so what is known of them counts.
+    let patch = Packed::<TeamPatch>::raw(r#"{"purpose":"p","colour":"red"}"#.into());
+    assert_eq!(patch.read().unwrap().purpose.as_deref(), Some("p"));
 }
 
 #[test]

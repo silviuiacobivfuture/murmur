@@ -80,14 +80,15 @@ pub(crate) fn elsewhere(house: &House, hub: &Hub) -> Vec<Pile> {
 
 /// Answers `Request::Inbox`: what blocks an agent first, then answers that were
 /// not read, each oldest first, and at most `INBOX_ITEMS`.
-pub(crate) fn list(house: &House) -> Result<Reply, DaemonError> {
+/// `reads` is what the client knows, see `Asked`.
+pub(crate) fn list(house: &House, reads: u16) -> Result<Reply, DaemonError> {
     let (mut blocking, mut answers) = (Vec::new(), Vec::new());
     for room in house.rooms() {
         let hub = &room.hub;
         // Fails for the empty place of the first room, where nothing waits.
         let _ = hub.with(|active| {
             let room = hex(&active.enrolment.room);
-            let name = active.enrolment.name.clone();
+            let name = active.room_name();
             let place = |(since, what)| {
                 let item = InboxItem {
                     room: room.clone(),
@@ -96,7 +97,9 @@ pub(crate) fn list(house: &House) -> Result<Reply, DaemonError> {
                 };
                 (since, item)
             };
-            blocking.extend(open(house, hub, active).into_iter().map(place));
+            let mut open = open(house, hub, active);
+            open.retain(|(_, what)| what.is_known_to(reads));
+            blocking.extend(open.into_iter().map(place));
             let unread = active.engine.unread_answers(now()).into_iter();
             let unread = unread.map(|item| {
                 let item = shorten(item);

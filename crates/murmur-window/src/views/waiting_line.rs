@@ -63,6 +63,10 @@ pub fn title(app: &App, entry: &InboxItem) -> String {
             Event::Dialog(dialog) => dialogs::title(app, room, item, dialog),
             _ => String::new(),
         },
+        Waiting::Change { .. } => "Something needs your yes".into(),
+        Waiting::Task { task, .. } => format!("{}: {}", task.key, task.title),
+        Waiting::Versions { .. } => "Different versions".into(),
+        Waiting::Update { notice } => format!("murmur {} is there", notice.release.version),
         Waiting::Answer { .. } | Waiting::Role { .. } => String::new(),
     }
 }

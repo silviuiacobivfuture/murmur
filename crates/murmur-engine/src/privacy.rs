@@ -68,13 +68,6 @@ impl Engine {
 
     fn sight(&self, entry: &Entry, reader: MachineId) -> Sight {
         let same = |machine| self.members.same_human(machine, reader);
-        let shown_if = |is_shown| {
-            if is_shown {
-                Sight::Shown
-            } else {
-                Sight::Hidden
-            }
-        };
         if is_withheld(entry) {
             // What was kept from this Human may be meant for that one.
             return if same(self.id()) {
@@ -90,18 +83,31 @@ impl Engine {
             // Deleted, or by a version that knows more than this one.
             return Sight::Hidden;
         };
+        self.sight_of(&event, reader)
+    }
+
+    /// For an event that another Human's machine wrote.
+    fn sight_of(&self, event: &Event, reader: MachineId) -> Sight {
+        let same = |machine: &MachineId| self.members.same_human(*machine, reader);
+        let shown_if = |is_shown| {
+            if is_shown {
+                Sight::Shown
+            } else {
+                Sight::Hidden
+            }
+        };
         match event {
-            Event::Message(message) => shown_if(same(message.machine)),
+            Event::Message(message) => shown_if(same(&message.machine)),
             Event::Reason { message, .. }
             | Event::Progress { message, .. }
-            | Event::Decision { message, .. } => self.sight_of_message(message, reader),
-            Event::Answer(answer) => shown_if(same(answer.to.author)),
+            | Event::Decision { message, .. } => self.sight_of_message(*message, reader),
+            Event::Answer(answer) => shown_if(same(&answer.to.author)),
             Event::PolicySet { machine, .. }
             | Event::AgentDismissed { machine, .. }
             | Event::Order { machine, .. }
             | Event::NetAllowed { machine, .. } => shown_if(same(machine)),
             // The other nets are nobody else's business.
-            Event::NetNamed { net, .. } => shown_if(self.room_net() == Some(&net)),
+            Event::NetNamed { net, .. } => shown_if(self.room_net() == Some(net)),
             Event::ClipText(_)
             | Event::ClipFiles(_)
             | Event::Question(_)
@@ -115,7 +121,19 @@ impl Engine {
             | Event::PhonePass { .. }
             | Event::Dialog(_)
             | Event::DialogAnswer { .. }
-            | Event::DialogClosed { .. } => Sight::Hidden,
+            | Event::DialogClosed { .. }
+            | Event::ChangeAsked { .. }
+            | Event::ChangeAnswered { .. }
+            | Event::Template { .. }
+            | Event::Task(_)
+            | Event::ConversationRemoved { .. }
+            | Event::UpdateAnswered { .. }
+            | Event::AgentNamed { .. } => Sight::Hidden,
+            // Whoever may see what is in it may see it now.
+            Event::Later { event, .. } => match decode(event) {
+                Ok(Event::Later { .. }) | Err(_) => Sight::Hidden,
+                Ok(event) => self.sight_of(&event, reader),
+            },
             Event::MachineJoined { .. }
             | Event::MachineRemoved { .. }
             | Event::MachineRenamed { .. }
@@ -123,7 +141,10 @@ impl Engine {
             | Event::HumanNamed { .. }
             | Event::TeamChanged { .. }
             | Event::Lead { .. }
-            | Event::RoomMoved { .. } => Sight::Shown,
+            | Event::RoomMoved { .. }
+            | Event::RoomRenamed { .. }
+            | Event::AgentRenamed { .. }
+            | Event::TeamSet { .. } => Sight::Shown,
         }
     }
 

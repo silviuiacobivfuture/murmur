@@ -41,6 +41,15 @@ pub(crate) struct Active {
     pub(crate) engine: Engine,
 }
 
+impl Active {
+    /// What the room is called now. The enrolment has the name that it had when
+    /// this machine joined.
+    pub(crate) fn room_name(&self) -> Label {
+        let renamed = self.engine.room_name();
+        renamed.unwrap_or_else(|| self.enrolment.name.clone())
+    }
+}
+
 pub(crate) struct Hub {
     pub(crate) profile: Profile,
     pub(crate) key: MachineKey,
@@ -172,8 +181,8 @@ impl Hub {
 
     pub(crate) fn room(&self) -> Option<([u8; 16], Label)> {
         let active = lock(&self.active);
-        let enrolment = &active.as_ref()?.enrolment;
-        Some((enrolment.room, enrolment.name.clone()))
+        let active = active.as_ref()?;
+        Some((active.enrolment.room, active.room_name()))
     }
 
     pub(crate) fn room_id(&self) -> Option<[u8; 16]> {

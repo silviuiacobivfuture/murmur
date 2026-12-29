@@ -241,6 +241,7 @@ async fn whoever_shares_a_team_knows_with_whom_and_how() {
     status.teams = vec![TeamInfo {
         name: label("shop"),
         members: vec![theirs.parse().unwrap()],
+        settings: None,
     }];
     let mut world = World::new();
     let line = ["teams", "add", "shop", &theirs];

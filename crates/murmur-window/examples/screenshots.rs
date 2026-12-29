@@ -105,6 +105,7 @@ fn joining(shots: &Shots) {
         state.status.teams.push(murmur_proto::TeamInfo {
             name: "crew".parse().unwrap(),
             members: Vec::new(),
+            settings: None,
         });
         let mut stage = open(Some(state), size);
         shots.save(&mut stage, &format!("{name}-overview"));

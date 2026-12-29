@@ -4,7 +4,7 @@
 mod common;
 
 use common::*;
-use murmur_core::Label;
+use murmur_core::{Diagnostic, Label};
 use murmur_engine::{Engine, EngineError};
 use murmur_proto::NetId;
 
@@ -90,7 +90,7 @@ fn changes_that_would_cut_the_room_off_are_refused() {
     let unknown = Err(EngineError::UnknownNet(work.clone()));
     assert_eq!(a.engine.move_room(&work, 1_000), unknown);
     let taken = a.engine.name_net(net("other"), home.clone(), 1_000);
-    assert_eq!(taken, Err(EngineError::NetNameTaken(home)));
+    assert_eq!(taken.unwrap_err().code(), "net.name_taken");
     // A new name keeps everything else.
     a.engine.name_net(net("home"), work, 1_000).unwrap();
     assert_eq!(on(&a.engine, "work"), ["alpha", "beta"]);

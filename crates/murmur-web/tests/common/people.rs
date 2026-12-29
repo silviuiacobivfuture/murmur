@@ -157,7 +157,7 @@ pub fn enter(request: &Request, world: &mut World, place: &mut Option<String>) -
             *place = is_here.then(|| room.clone());
         }
         // The connection is with the new room afterwards.
-        Request::AcceptInvitation { .. } => {
+        Request::AcceptInvitation { .. } | Request::CreateRoom { .. } | Request::Join { .. } => {
             world.at(place).asked.push(request.clone());
             *place = world.elsewhere.last().map(|(id, _)| id.clone());
         }
@@ -195,7 +195,19 @@ pub fn answer(request: &Request, status: &mut Status) -> Reply {
             let theirs = |m: &murmur_proto::MachineInfo| m.human.as_ref() == Some(human);
             status.machines.retain(|machine| !theirs(machine));
         }
-        other => panic!("not about people: {other:?}"),
+        Request::FindRooms => {
+            let (rooms, silent) = (Vec::new(), Vec::new());
+            return Reply::Rooms { rooms, silent };
+        }
+        Request::Leave
+        | Request::ChangePassword { .. }
+        | Request::Arrange(_)
+        | Request::Change(_) => {}
+        Request::Team(murmur_proto::TeamAsk::Templates) => {
+            let templates = Vec::new();
+            return Reply::Templates { templates };
+        }
+        other => panic!("the page must never ask for {other:?}"),
     }
     Reply::Done
 }

@@ -2,7 +2,7 @@
 //! shows the code. The room password is held only while this is open.
 
 use eframe::egui::{Key, Label as Text, RichText, ScrollArea, Ui};
-use murmur_core::{Diagnostic, Label};
+use murmur_core::{Label, Named, check_name};
 use murmur_proto::{Failure, Reply, Request, Secret};
 
 use super::{Next, focus_once};
@@ -79,10 +79,7 @@ impl Invite {
         if !self.is_human {
             return Ok((None, None));
         }
-        let read = |typed: &str| {
-            let name = typed.trim().parse::<Label>();
-            name.map_err(|error| error.why())
-        };
+        let read = |typed: &str| check_name(Named::Human, typed).map_err(|error| error.hint());
         let own = self.is_unnamed.then(|| read(&self.own)).transpose()?;
         Ok((Some(read(&self.name)?), own))
     }

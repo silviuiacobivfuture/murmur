@@ -3,7 +3,7 @@
 
 use std::collections::BTreeMap;
 
-use murmur_core::{Label, MachineId};
+use murmur_core::{Label, MachineId, NameError, Named};
 use murmur_proto::{Event, NetId, NetInfo};
 
 use crate::{Engine, EngineError, members::Moment};
@@ -131,7 +131,10 @@ impl Engine {
         let is_new = self.net_name(&id).is_none();
         match self.nets.find(&name) {
             Some(known) if *known == id => {}
-            Some(_) => return Err(EngineError::NetNameTaken(name)),
+            Some(_) => {
+                let taken: Vec<_> = self.nets.trusted().map(|(_, name)| name.clone()).collect();
+                return Err(NameError::taken(Named::Net, &name, None, &taken).into());
+            }
             None if is_new && self.nets.trusted().count() >= MAX_NETS => {
                 return Err(EngineError::TooManyNets);
             }

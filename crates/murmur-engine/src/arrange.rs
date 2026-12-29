@@ -1,0 +1,132 @@
+//! What the Human arranged for all of their machines: the name of the room,
+//! which conversations the lists leave out, and what they said about a new
+//! version. For each, the latest word counts.
+
+use std::collections::BTreeMap;
+
+use murmur_core::{Address, Label, MachineId, Recipient, Timestamp};
+use murmur_proto::{AgentRef, Event, RemovedTalk, Talk, UpdateAnswer};
+
+use crate::{Engine, EngineError, members::Moment};
+
+#[derive(Debug, Default)]
+pub(crate) struct Arranged {
+    room: Option<(Moment, Label)>,
+    talks: BTreeMap<Talk, (Moment, bool)>,
+    update: Option<(Moment, String, UpdateAnswer)>,
+}
+
+fn is_later(at: Moment, held: Option<Moment>) -> bool {
+    held.is_none_or(|held| held < at)
+}
+
+impl Arranged {
+    /// `is_own`: by a machine of this Human. `is_owners`: by one of the Human who
+    /// owns the room.
+    pub(crate) fn learn(&mut self, at: Moment, event: &Event, is_own: bool, is_owners: bool) {
+        match event {
+            Event::RoomRenamed { name }
+                if is_owners && is_later(at, self.room.as_ref().map(|held| held.0)) =>
+            {
+                self.room = Some((at, name.clone()));
+            }
+            Event::ConversationRemoved { with, removed }
+                if is_own && is_later(at, self.talks.get(with).map(|held| held.0)) =>
+            {
+                self.talks.insert(with.clone(), (at, *removed));
+            }
+            Event::UpdateAnswered { version, answer }
+                if is_own && is_later(at, self.update.as_ref().map(|held| held.0)) =>
+            {
+                self.update = Some((at, version.clone(), *answer));
+            }
+            _ => {}
+        }
+    }
+}
+
+impl Engine {
+    /// The name that the owner gave the room since it was created. `None` if it
+    /// still has its first one, which the engine does not know.
+    pub fn room_name(&self) -> Option<Label> {
+        self.arranged.room.as_ref().map(|(_, name)| name.clone())
+    }
+
+    /// Whether another room of this machine has the name is for the caller to
+    /// check.
+    pub fn rename_room(&mut self, name: Label, now: u64) -> Result<(), EngineError> {
+        self.require_owner()?;
+        if self.room_name().as_ref() == Some(&name) {
+            return Ok(());
+        }
+        let replaced = self.arranged.room.as_ref().map(|(at, _)| at.0);
+        self.record_over(replaced, Event::RoomRenamed { name }, now)?;
+        Ok(())
+    }
+
+    /// Leaves a conversation out of the lists on all machines of this Human,
+    /// until it has a newer message. The agent may be gone already.
+    pub fn remove_conversation(
+        &mut self,
+        with: &Recipient,
+        removed: bool,
+        now: u64,
+    ) -> Result<(), EngineError> {
+        let with = match with {
+            Recipient::Team(team) => Talk::Team(team.clone()),
+            Recipient::Agent(address) => Talk::Agent(AgentRef {
+                machine: self.require_machine(&address.machine)?,
+                agent: address.agent.clone(),
+            }),
+        };
+        let held = self.arranged.talks.get(&with);
+        if !removed && held.is_none_or(|(_, removed)| !removed) {
+            return Ok(());
+        }
+        let replaced = held.map(|(at, _)| at.0);
+        let event = Event::ConversationRemoved { with, removed };
+        self.record_over(replaced, event, now)?;
+        Ok(())
+    }
+
+    /// Those that were removed and not taken back. One with a message later than
+    /// `at` is shown all the same.
+    pub fn removed_conversations(&self) -> Vec<RemovedTalk> {
+        let removed = self.arranged.talks.iter().filter(|(_, held)| held.1);
+        removed
+            .filter_map(|(with, (at, _))| {
+                let with = match with {
+                    Talk::Team(team) => Recipient::Team(team.clone()),
+                    Talk::Agent(AgentRef { machine, agent }) => Recipient::Agent(Address {
+                        agent: agent.clone(),
+                        machine: self.name_of(*machine)?,
+                    }),
+                };
+                Some(RemovedTalk { with, at: at.0 })
+            })
+            .collect()
+    }
+
+    fn name_of(&self, machine: MachineId) -> Option<Label> {
+        self.members.name(machine)
+    }
+
+    /// For all machines of this Human.
+    pub fn answer_update(
+        &mut self,
+        version: String,
+        answer: UpdateAnswer,
+        now: u64,
+    ) -> Result<(), EngineError> {
+        let replaced = self.arranged.update.as_ref().map(|(at, ..)| at.0);
+        let event = Event::UpdateAnswered { version, answer };
+        self.record_over(replaced, event, now)?;
+        Ok(())
+    }
+
+    /// What the Human said last about a new version, and when.
+    pub fn update_answer(&self) -> Option<(&str, UpdateAnswer, Timestamp)> {
+        let (at, version, answer) = self.arranged.update.as_ref()?;
+        Some((version, *answer, at.0))
+    }
+}

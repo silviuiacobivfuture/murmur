@@ -1,7 +1,7 @@
 //! Controls that work from any machine in the room. A change to another
 //! machine travels through the log, and that machine carries it out.
 
-use murmur_core::{Address, Label, Policy};
+use murmur_core::{Address, Label, NameError, Named, Policy};
 use murmur_proto::{Delivery, EntryId, Event, Item, Order, Scope};
 
 use crate::{Engine, EngineError};
@@ -16,7 +16,10 @@ impl Engine {
         let id = self.require_machine(machine)?;
         self.require_same_human(id)?;
         match self.members.find(&name) {
-            Some(other) if other != id => Err(EngineError::MachineNameTaken(name)),
+            Some(other) if other != id => {
+                let taken: Vec<_> = self.machines().into_iter().map(|one| one.1).collect();
+                Err(NameError::taken(Named::Machine, &name, None, &taken).into())
+            }
             Some(_) => Ok(()),
             None => {
                 let replaced = self.members.named_at(id);

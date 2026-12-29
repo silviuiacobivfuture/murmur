@@ -2,6 +2,8 @@
 
 use std::fmt;
 
+use crate::NameError;
+
 /// An error a person or agent can act on.
 pub trait Diagnostic: std::error::Error {
     /// Stable, documented identifier such as `address.invalid`.
@@ -25,7 +27,9 @@ pub fn render(error: &dyn Diagnostic) -> String {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum CoreError {
+    /// Where a name is looked up. Where one is given, it is `Name`.
     InvalidLabel(String),
+    Name(NameError),
     InvalidAddress(String),
     UnknownPolicy(String),
 }
@@ -33,6 +37,7 @@ pub enum CoreError {
 impl fmt::Display for CoreError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
+            Self::Name(error) => error.fmt(f),
             Self::InvalidLabel(v) => write!(f, "{v:?} is not a valid name"),
             Self::InvalidAddress(v) => write!(f, "{v:?} is not a valid agent address"),
             Self::UnknownPolicy(v) => write!(f, "{v:?} is not a receive policy"),
@@ -42,9 +47,16 @@ impl fmt::Display for CoreError {
 
 impl std::error::Error for CoreError {}
 
+impl From<NameError> for CoreError {
+    fn from(error: NameError) -> Self {
+        Self::Name(error)
+    }
+}
+
 impl Diagnostic for CoreError {
     fn code(&self) -> &'static str {
         match self {
+            Self::Name(error) => error.code(),
             Self::InvalidLabel(_) => "name.invalid",
             Self::InvalidAddress(_) => "address.invalid",
             Self::UnknownPolicy(_) => "policy.unknown",
@@ -53,6 +65,7 @@ impl Diagnostic for CoreError {
 
     fn why(&self) -> String {
         match self {
+            Self::Name(error) => return error.why(),
             Self::InvalidLabel(_) => {
                 "names are 1 to 63 lowercase letters, digits or hyphens, \
                  and cannot start or end with a hyphen"
@@ -65,6 +78,7 @@ impl Diagnostic for CoreError {
 
     fn fix(&self) -> String {
         match self {
+            Self::Name(error) => return error.fix(),
             Self::InvalidLabel(_) => "choose a name such as build-box",
             Self::InvalidAddress(_) => {
                 "use agent@machine, such as reviewer@laptop, or @team for a team"

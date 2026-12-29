@@ -310,10 +310,6 @@ fn answer(request: &Request, world: &mut World) -> Reply {
             let picture = (hash[0] == 7).then(data::picture);
             return Reply::Preview { picture };
         }
-        Request::Invite { .. }
-        | Request::CancelInvitation { .. }
-        | Request::NameHuman { .. }
-        | Request::RemoveHuman { .. } => return people::answer(request, status),
         Request::AskRole { .. }
         | Request::AnswerRole { .. }
         | Request::CancelRole { .. }
@@ -324,7 +320,7 @@ fn answer(request: &Request, world: &mut World) -> Reply {
         | Request::AnswerDialog { .. } => cards::answer(request, status),
         Request::MarkRead { .. } => {}
         Request::PhonePasses { .. } => return people::passes(),
-        other => panic!("the page must never ask for {other:?}"),
+        other => return people::answer(other, status),
     }
     Reply::Done
 }

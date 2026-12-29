@@ -5,7 +5,7 @@ use std::{
     path::Path,
 };
 
-use murmur_core::{Label, Policy};
+use murmur_core::{Label, NameCheck, NameProblem, Named, Policy, is_reserved, slug};
 use murmur_proto::{AgentInfo, AgentStatus, EntryId, Subagent};
 use serde::{Deserialize, Serialize};
 
@@ -121,19 +121,14 @@ pub(crate) fn one_line(text: &str, limit: usize) -> String {
         .collect()
 }
 
-/// Turns free text into something usable in an address, if any of it is.
-fn slug(text: &str) -> Option<String> {
-    let mut slug = String::new();
-    for c in text.to_lowercase().chars() {
-        if c.is_ascii_alphanumeric() {
-            slug.push(c);
-        } else if !slug.is_empty() && !slug.ends_with('-') {
-            slug.push('-');
-        }
-    }
-    slug.truncate(NAME_CHARS);
-    let slug = slug.trim_end_matches('-');
-    (!slug.is_empty()).then(|| slug.to_owned())
+/// Turns free text into something usable in an address, if any of it is. Only
+/// the lead gets the name of its role.
+fn usable(text: &str, leads: bool) -> Option<String> {
+    let mut name = slug(text);
+    name.truncate(NAME_CHARS);
+    name.truncate(name.trim_end_matches('-').len());
+    let is_usable = !name.is_empty() && (leads || !is_reserved(&name));
+    is_usable.then_some(name)
 }
 
 /// Keyed by Claude session ID, so a resumed instance is the same agent.
@@ -149,21 +144,24 @@ pub(crate) struct Agents {
 
 impl Agents {
     /// Adds an agent, or updates it. Its name is the one given, else the one it
-    /// has, else one made from its title or folder.
+    /// has, else one made from its title or folder. `leads`: it is the lead, or
+    /// is about to be, so that it may be called that.
     pub(crate) fn enable(
         &mut self,
         session: &str,
         name: Option<Label>,
         title: Option<&str>,
         folder: &Path,
+        leads: bool,
         now: u64,
     ) -> Result<(), EngineError> {
-        if let Some(name) = name.as_ref().filter(|name| self.taken(name, session)) {
-            return Err(EngineError::NameTaken(name.clone()));
+        if let Some(name) = &name {
+            self.check_name(session, name, leads)?;
         }
         if !self.by_session.contains_key(session) {
             let folder_name = folder.file_name().unwrap_or_default().to_string_lossy();
-            let source = title.and_then(slug).or_else(|| slug(&folder_name));
+            let title = title.and_then(|title| usable(title, leads));
+            let source = title.or_else(|| usable(&folder_name, leads));
             let agent = Agent {
                 name: self.free_name(source.as_deref().unwrap_or("agent"), session)?,
                 title: String::new(),
@@ -183,7 +181,7 @@ impl Agents {
             };
             self.by_session.insert(session.to_owned(), agent);
         }
-        self.retitle(session, title)?;
+        self.retitle(session, title, leads)?;
         let agent = self.session(session)?;
         agent.folder = folder.to_string_lossy().into_owned();
         agent.enabled = now;
@@ -199,13 +197,14 @@ impl Agents {
         &mut self,
         session: &str,
         title: Option<&str>,
+        leads: bool,
     ) -> Result<bool, EngineError> {
         let title = one_line(title.unwrap_or_default(), TITLE_CHARS);
         if title.is_empty() || self.session(session)?.title == title {
             return Ok(false);
         }
-        let name = match slug(&title) {
-            Some(slug) => Some(self.free_name(&slug, session)?),
+        let name = match usable(&title, leads) {
+            Some(name) => Some(self.free_name(&name, session)?),
             None => None,
         };
         let agent = self.session(session)?;
@@ -316,15 +315,40 @@ impl Agents {
                 .any(|(other, agent)| other != session && agent.name == *name)
     }
 
+    /// The one check of a name that somebody chose for an agent here.
+    pub(crate) fn check_name(
+        &self,
+        session: &str,
+        name: &Label,
+        leads: bool,
+    ) -> Result<(), EngineError> {
+        let held = self.reserved.iter().filter(|(_, by)| by != session);
+        let others = self
+            .by_session
+            .iter()
+            .filter(|(other, _)| *other != session);
+        let mut names: Vec<_> = others
+            .clone()
+            .map(|(_, agent)| agent.name.clone())
+            .collect();
+        names.extend(held.map(|(name, _)| name.clone()));
+        let check = NameCheck::new(Named::Agent).taken(&names).leads(leads);
+        let Err(mut error) = check.check(name.as_str()) else {
+            return Ok(());
+        };
+        if let NameProblem::Taken(by) = &mut error.problem {
+            let mut holder = others.filter(|(_, agent)| agent.name == *name);
+            let folder = holder.next().map(|(_, agent)| agent.folder.as_str());
+            *by = folder
+                .filter(|folder| !folder.is_empty())
+                .map(|folder| format!("The Claude in {folder}"));
+        }
+        Err(error.into())
+    }
+
     /// Adds a number if another agent has the name.
     fn free_name(&self, base: &str, session: &str) -> Result<Label, EngineError> {
-        (1..=u32::MAX)
-            .filter_map(|n| match n {
-                1 => base.parse().ok(),
-                n => format!("{base}-{n}").parse().ok(),
-            })
-            .find(|name| !self.taken(name, session))
-            .ok_or(EngineError::Internal)
+        murmur_core::free_name(base, |name| self.taken(name, session)).ok_or(EngineError::Internal)
     }
 }
 
@@ -337,7 +361,9 @@ mod tests {
         let mut agents = Agents::default();
         let mut enable = |session: &str, folder: &str| {
             let folder = Path::new(folder);
-            agents.enable(session, None, None, folder, 0).unwrap();
+            agents
+                .enable(session, None, None, folder, false, 0)
+                .unwrap();
             agents.session(session).unwrap().name.to_string()
         };
         assert_eq!(enable("1", "/src/My App"), "my-app");
@@ -345,12 +371,17 @@ mod tests {
         assert_eq!(enable("3", "/"), "agent");
         assert_eq!(enable("4", "/日本"), "agent-2");
         assert_eq!(enable("1", "/src/My App"), "my-app");
+        assert_eq!(enable("5", "/src/lead"), "agent-3");
+        assert_eq!(enable("6", "/Orchestrator"), "agent-4");
+        assert_eq!(enable("7", "/leader"), "leader");
     }
 
     #[test]
     fn activity_is_one_short_printable_line() {
         let mut agents = Agents::default();
-        agents.enable("1", None, None, Path::new("/x"), 0).unwrap();
+        agents
+            .enable("1", None, None, Path::new("/x"), false, 0)
+            .unwrap();
         let agent = agents.session("1").unwrap();
         agent.set_activity(&format!("\n  \u{1b}[31mFixing {}\nmore", "é".repeat(500)));
         assert!(agent.activity.starts_with("[31mFixing"));

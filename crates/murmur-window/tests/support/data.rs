@@ -167,6 +167,7 @@ pub fn empty() -> State {
             roles: murmur_proto::Roles::default(),
             role_requests: Vec::new(),
             dialogs: Vec::new(),
+            ..Status::default()
         },
         history: vec![],
         pin: None,
@@ -261,10 +262,12 @@ pub fn busy() -> State {
         TeamInfo {
             name: "frontend".parse().unwrap(),
             members: parse(&["frontend@laptop", "design-tokens@laptop", "reviewer@desk"]),
+            settings: None,
         },
         TeamInfo {
             name: "release-crew".parse().unwrap(),
             members: parse(&["release@build-box", "reviewer@desk"]),
+            settings: None,
         },
     ];
     let mut first = letter(

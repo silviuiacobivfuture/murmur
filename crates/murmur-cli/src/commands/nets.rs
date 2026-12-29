@@ -1,7 +1,7 @@
 //! `murmur net`: the networks this room may live on. Every change needs the
 //! room password, typed by the Human at a terminal.
 
-use murmur_core::Label;
+use murmur_core::{Label, Named, check_name};
 use murmur_proto::{NetChange, Nets, Reply, Request};
 
 use super::{NO_ROOM, Outcome, finish};
@@ -38,7 +38,7 @@ pub async fn run(env: &mut Env, command: Option<Net>) -> Outcome {
             return Ok(exit::OK);
         }
         Net::Add { name } => {
-            let name: Label = name.parse()?;
+            let name = check_name(Named::Net, &name)?;
             if let Some(active) = &nets.active {
                 env.note(&format!(
                     "This machine is on {}, run by {}.",
@@ -50,7 +50,8 @@ pub async fn run(env: &mut Env, command: Option<Net>) -> Outcome {
             (NetChange::Add { name }, done)
         }
         Net::Rename { net, name } => {
-            let (net, name): (Label, Label) = (net.parse()?, name.parse()?);
+            let net: Label = net.parse()?;
+            let name = check_name(Named::Net, &name)?;
             let done = format!("{net} is now called {name}.");
             (NetChange::Rename { net, name }, done)
         }

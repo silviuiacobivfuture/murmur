@@ -163,7 +163,7 @@ fn a_machine_is_renamed_and_a_taken_name_is_refused() {
     stage.ctrl(Key::A);
     stage.write("laptop");
     stage.key(Key::Enter);
-    assert!(stage.shows("Another machine has this name"));
+    assert!(stage.shows("Another machine is already called laptop. laptop-2 is free"));
     let is_rename = |request: &Request| matches!(request, Request::RenameMachine { .. });
     assert_eq!(count(&stage, is_rename), 0);
     stage.ctrl(Key::A);

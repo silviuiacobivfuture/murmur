@@ -86,7 +86,16 @@ fn entry(item: &Item, max: usize, me: &Identity) -> String {
         | Event::PhonePass { .. }
         | Event::Dialog(_)
         | Event::DialogAnswer { .. }
-        | Event::DialogClosed { .. } => return String::new(),
+        | Event::DialogClosed { .. }
+        | Event::ChangeAsked { .. }
+        | Event::ChangeAnswered { .. }
+        | Event::Template { .. }
+        | Event::ConversationRemoved { .. }
+        | Event::UpdateAnswered { .. }
+        | Event::AgentNamed { .. }
+        // Agents get tasks with their tools, and what waits once it counts.
+        | Event::Task(_)
+        | Event::Later { .. } => return String::new(),
         // Each message already shows whether it was delivered.
         Event::Progress { .. } | Event::Decision { .. } | Event::Reason { .. } => {
             return String::new();
@@ -120,6 +129,12 @@ fn entry(item: &Item, max: usize, me: &Identity) -> String {
         Event::MachineRenamed { machine: id, name } => {
             format!("the machine {} is now called {name}", machine(*id))
         }
+        Event::RoomRenamed { name } => format!("the room is called {name} now"),
+        Event::AgentRenamed { from, to, .. } => {
+            let here = &item.machine;
+            format!("{from}@{here} is called {to}@{here} now")
+        }
+        Event::TeamSet { team, .. } => format!("the settings of @{team} changed"),
         Event::TeamChanged {
             team,
             machine: id,

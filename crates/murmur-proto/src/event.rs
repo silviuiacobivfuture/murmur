@@ -4,7 +4,10 @@
 use murmur_core::{Address, Label, MachineId, Policy};
 use serde::{Deserialize, Serialize};
 
-use crate::{Closed, Dialog, DialogReply, NetId, PhoneId, Role, RoleEnd};
+use crate::{
+    AgentRef, Author, Change, Closed, Dialog, DialogReply, NetId, Packed, PhoneId, Role, RoleEnd,
+    Talk, TaskEntry, TeamPatch, Template, UpdateAnswer,
+};
 
 /// After this many messages between agents without a Human, one must approve.
 pub const MAX_HOPS: u8 = 16;
@@ -320,71 +323,73 @@ pub enum Event {
         dialog: EntryId,
         how: Closed,
     },
+    /// Machines with murmur 0.3 keep and pass on this and everything below,
+    /// without effect. Bodies that later versions may add to are `Packed`.
+    ///
+    /// Changes the free fields of a team. The latest change of each field wins.
+    TeamSet {
+        team: Label,
+        by: Author,
+        patch: Packed<TeamPatch>,
+    },
+    /// By the agent's own machine, which is the author. Conversation, settings,
+    /// teams, role and tasks follow.
+    AgentRenamed {
+        from: Label,
+        to: Label,
+        /// The Human chose it, so it stays when the title changes.
+        chosen: bool,
+    },
+    /// Wants something that only the Human can allow. Nothing changes yet.
+    ChangeAsked {
+        by: Author,
+        why: String,
+        change: Packed<Change>,
+    },
+    /// The Human's answer. The first one counts.
+    ChangeAnswered {
+        request: EntryId,
+        allow: bool,
+        /// For whom it counts, in a change about a team.
+        members: Vec<AgentRef>,
+    },
+    /// A template for teams. `None` deletes it. The latest one of a name wins.
+    Template {
+        name: Label,
+        body: Option<Packed<Template>>,
+    },
+    /// What somebody did to a task. Kept as long as the task is open.
+    Task(Packed<TaskEntry>),
+    /// By the Human who owns the room. The latest name wins. IDs, folders, keys
+    /// and the password stay as they are.
+    RoomRenamed {
+        name: Label,
+    },
+    /// The lists of this Human leave a conversation out until it has a newer
+    /// message. `false` takes that back.
+    ConversationRemoved {
+        with: Talk,
+        removed: bool,
+    },
+    /// What the Human said about a new version, for all of their machines.
+    UpdateAnswered {
+        version: String,
+        answer: UpdateAnswer,
+    },
+    /// Asks the agent's machine to rename it. `None`: use the Claude's name again.
+    AgentNamed {
+        machine: MachineId,
+        agent: Label,
+        name: Option<Label>,
+    },
+    /// An encoded event that only counts for machines with this version or a
+    /// later one, as if it was in place of this one. So a message can wait for a
+    /// machine that has to be updated first. Never one inside of another.
+    Later {
+        since: String,
+        event: Vec<u8>,
+    },
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::{Ask, encode};
-
-    /// Another order would make machines take one kind of entry for another.
-    #[test]
-    fn the_newest_kinds_keep_their_numbers() {
-        let machine = MachineId([1; 32]);
-        let id = EntryId {
-            author: machine,
-            sequence: 1,
-        };
-        let phone = PhoneId([2; 16]);
-        let new = [
-            Event::Main {
-                page: true,
-                main: machine,
-                order: vec![],
-            },
-            Event::LeadPlace { machine },
-            Event::RoleAsked {
-                role: Role::Lead,
-                holder: machine,
-                to: machine,
-            },
-            Event::RoleAnswered {
-                request: id,
-                allow: true,
-                page: false,
-            },
-            Event::RoleClosed {
-                request: id,
-                how: RoleEnd::Done,
-            },
-            Event::LeadWait { chosen: id },
-            Event::Phone { phone, name: None },
-            Event::PhonePass {
-                phone,
-                machine,
-                hash: [3; 32],
-                pairs: false,
-            },
-            Event::Dialog(Dialog {
-                from: "api".parse().unwrap(),
-                ask: Ask::Questions(vec![]),
-            }),
-            Event::DialogAnswer {
-                dialog: id,
-                reply: DialogReply::Allow(false),
-            },
-            Event::DialogClosed {
-                dialog: id,
-                how: Closed::Terminal,
-            },
-        ];
-        let kinds: Vec<_> = new.iter().map(|event| encode(event).unwrap()[0]).collect();
-        // The last one of 0.2.1, `HumanNamed`, is 20.
-        assert_eq!(kinds, (21..32).collect::<Vec<u8>>());
-        let start = Order::Start {
-            folder: None,
-            replaces: None,
-        };
-        assert_eq!(encode(&start).unwrap(), [2, 0, 0]);
-    }
-}
+mod tests;

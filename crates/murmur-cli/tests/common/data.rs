@@ -79,6 +79,7 @@ pub fn empty() -> Status {
         roles: murmur_proto::Roles::default(),
         role_requests: Vec::new(),
         dialogs: Vec::new(),
+        ..Status::default()
     }
 }
 
@@ -113,6 +114,7 @@ pub fn status() -> Status {
                 "builder@desk".parse().unwrap(),
                 "reviewer@laptop".parse().unwrap(),
             ],
+            settings: None,
         }],
         approvals: vec![message(7, "Please run the \x1b[31mdeploy\x1b[0m script")],
         ..empty()

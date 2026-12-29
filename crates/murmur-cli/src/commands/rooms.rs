@@ -1,6 +1,6 @@
 //! `murmur room`.
 
-use murmur_core::Label;
+use murmur_core::{Label, Named, check_name};
 use murmur_proto::{Request, RoomInfo, Status};
 
 use super::{NO_ROOM, Outcome, leading, perform, setup, welcome};
@@ -29,7 +29,14 @@ pub async fn run(env: &mut Env, command: Option<args::Room>) -> Outcome {
         }
         args::Room::New { name, entry } => {
             let mut daemon = Daemon::connect(env).await?;
-            setup::create(env, &mut daemon, &name.parse()?, &entry, true).await?;
+            setup::create(
+                env,
+                &mut daemon,
+                &check_name(Named::Room, &name)?,
+                &entry,
+                true,
+            )
+            .await?;
             let status = daemon.status().await?;
             welcome::show(env, status)
         }

@@ -1,0 +1,45 @@
+agent_dismissed: passes
+agent_named: passes
+agent_renamed: passes
+answer: waits
+change_answered: passes
+change_asked: passes
+clip_files: waits
+clip_text: waits
+conversation_removed: passes
+decision: waits
+dialog: waits
+dialog_answer: waits
+dialog_closed: passes
+human_named: passes
+later: passes
+machine_joined: passes
+machine_of: passes
+machine_removed: passes
+machine_renamed: passes
+main: passes
+message: waits
+net_allowed: passes
+net_named: passes
+orchestrator: passes
+orchestrator_wait: passes
+order restart: refused
+order start: refused
+order update: passes
+phone: passes
+phone_pass: passes
+policy_set: passes
+progress: passes
+question: waits
+reason: waits
+role_answered: refused
+role_asked: refused
+role_closed: passes
+room_renamed: passes
+session_home: passes
+session_moved: passes
+task: waits
+team_changed: passes
+team_set: passes
+template: passes
+update_answered: passes

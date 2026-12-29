@@ -42,6 +42,8 @@ pub(crate) fn status(house: &House, hub: &Hub) -> Result<Status, DaemonError> {
         roles: Roles::default(),
         role_requests: Vec::new(),
         dialogs: Vec::new(),
+        // What is new in 0.4.0 is not there yet.
+        ..Status::default()
     };
     if !hub.is_in_room() {
         return Ok(status);
@@ -87,7 +89,7 @@ pub(crate) fn status(house: &House, hub: &Hub) -> Result<Status, DaemonError> {
                 }),
             }
         };
-        status.room = Some(active.enrolment.name.clone());
+        status.room = Some(active.room_name());
         status.machines = engine.machines().into_iter().map(machine).collect();
         status
             .machines
@@ -117,6 +119,7 @@ pub(crate) fn status(house: &House, hub: &Hub) -> Result<Status, DaemonError> {
             .collect();
         status.invitations = invite::list(active);
         status.lead = engine.lead();
+        status.removed_talks = engine.removed_conversations();
         status.problems = problems(hub, active).iter().map(Failure::from).collect();
         Ok::<_, DaemonError>(status)
     })

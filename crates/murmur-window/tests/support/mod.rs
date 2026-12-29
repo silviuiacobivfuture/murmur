@@ -331,6 +331,7 @@ impl State {
             teams.push(TeamInfo {
                 name: name.clone(),
                 members: vec![],
+                settings: None,
             });
         }
         for team in teams.iter_mut().filter(|team| team.name == *name) {

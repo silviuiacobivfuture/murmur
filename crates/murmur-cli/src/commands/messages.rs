@@ -1,5 +1,6 @@
 //! How log entries look, wherever they are listed.
 
+mod news;
 mod roles;
 
 use std::collections::HashMap;
@@ -196,6 +197,17 @@ pub fn summary(names: &Names, item: &Item) -> String {
         | Event::Dialog(_)
         | Event::DialogAnswer { .. }
         | Event::DialogClosed { .. } => roles::summary(names, item),
+        Event::Task(_)
+        | Event::TeamSet { .. }
+        | Event::AgentRenamed { .. }
+        | Event::AgentNamed { .. }
+        | Event::ChangeAsked { .. }
+        | Event::ChangeAnswered { .. }
+        | Event::Template { .. }
+        | Event::RoomRenamed { .. }
+        | Event::ConversationRemoved { .. }
+        | Event::UpdateAnswered { .. }
+        | Event::Later { .. } => news::summary(names, item),
     }
 }
 

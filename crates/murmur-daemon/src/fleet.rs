@@ -113,6 +113,7 @@ impl Fleet {
             policy: Some(engine.machine_policy()),
             roles: Some(roles),
             read: engine.read_answers(),
+            release: None,
         }
     }
 

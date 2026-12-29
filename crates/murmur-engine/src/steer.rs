@@ -207,6 +207,15 @@ impl Engine {
         chosen.is_some_and(|chosen| chosen.machine == own && chosen.agent == *agent)
     }
 
+    /// Whether an agent here, by its present name, is the lead. One that is new
+    /// is as good as that if the room never had a lead, see `follow_lead`.
+    pub(crate) fn may_be_called_lead(&self, agent: Option<&Label>) -> bool {
+        match agent {
+            Some(agent) => self.is_chosen_here(agent),
+            None => self.is_owners() && self.lead.is_none(),
+        }
+    }
+
     /// Before an agent here is removed. The choice goes by name, so if it leads,
     /// no other one may get its name while it stays chosen.
     pub(crate) fn reserve_lead(&mut self, claude_session: &str, name: &Label) {

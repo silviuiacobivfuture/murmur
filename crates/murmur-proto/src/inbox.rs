@@ -3,7 +3,7 @@
 use murmur_core::{Address, Label};
 use serde::{Deserialize, Serialize};
 
-use crate::{Item, RoleRequest};
+use crate::{ChangeInfo, Item, RoleRequest, TaskInfo, TaskWish, UpdateNotice, Versions};
 
 pub const INBOX_ITEMS: usize = 200;
 /// The answers a machine remembers as read. The newest ones stay.
@@ -49,4 +49,40 @@ pub enum Waiting {
     Answer {
         item: Item,
     },
+    // Only for clients that read 2: an older one could read nothing of the whole
+    // inbox.
+    /// A change that needs the Human.
+    Change {
+        change: ChangeInfo,
+    },
+    Task {
+        task: TaskInfo,
+        wish: TaskWish,
+    },
+    /// Machines have different versions. One for all of them.
+    Versions {
+        versions: Versions,
+    },
+    /// A new version can be installed. Not while `Versions` waits.
+    Update {
+        notice: UpdateNotice,
+    },
+}
+
+impl Waiting {
+    /// Whether a client with this `Asked::reads` knows this kind.
+    pub fn is_known_to(&self, reads: u16) -> bool {
+        match self {
+            Self::Approval { .. }
+            | Self::Question { .. }
+            | Self::Dialog { .. }
+            | Self::Role { .. }
+            | Self::Leaderless { .. }
+            | Self::Answer { .. } => true,
+            Self::Change { .. }
+            | Self::Task { .. }
+            | Self::Versions { .. }
+            | Self::Update { .. } => reads >= 2,
+        }
+    }
 }

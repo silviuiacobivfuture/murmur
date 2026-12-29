@@ -1,6 +1,6 @@
 //! `murmur machines`.
 
-use murmur_core::Label;
+use murmur_core::{Label, Named, check_name};
 use murmur_proto::{MachineInfo, Request, Status, Update};
 
 use super::{NO_ROOM, Outcome, finish};
@@ -32,7 +32,8 @@ pub async fn run(env: &mut Env, command: Option<Machines>) -> Outcome {
             Ok(exit::OK)
         }
         Machines::Rename { machine, name } => {
-            let (machine, name): (Label, Label) = (machine.parse()?, name.parse()?);
+            let machine: Label = machine.parse()?;
+            let name = check_name(Named::Machine, &name)?;
             let done = format!("{machine} is now called {name}. Its agents are agent@{name}.");
             let request = Request::RenameMachine { machine, name };
             let reply = daemon.perform(env, &request).await?;

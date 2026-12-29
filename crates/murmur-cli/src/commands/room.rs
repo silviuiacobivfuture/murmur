@@ -3,7 +3,7 @@
 use std::net::SocketAddr;
 
 use murmur_client::ClientError;
-use murmur_core::Label;
+use murmur_core::{Label, NameCheck, Named, check_name, free_name};
 use murmur_proto::{Failure, FoundRoom, Reply, Request, Secret};
 
 use super::{NO_ROOM, Outcome, finish, welcome};
@@ -185,18 +185,19 @@ pub fn describe(choice: &Choice) -> String {
 /// Asks for a name until it is valid. An empty answer takes the default.
 pub fn ask_name(
     env: &mut Env,
+    kind: Named,
     question: &str,
     default: Option<Label>,
     what: &'static str,
     flag: &'static str,
 ) -> Result<Label, CliError> {
     let start = default.as_ref().map_or("", Label::as_str);
-    let check = |text: &str| match text.parse::<Label>() {
+    let check = |text: &str| match check_name(kind, text) {
         Ok(_) => Ok(()),
         Err(error) => Err(Failure::from(&error)),
     };
     let name = env.ask_checked((question, start), &check, what, flag)?;
-    Ok(name.parse()?)
+    Ok(check_name(kind, &name)?)
 }
 
 /// The name to suggest, and where it comes from. Computers often share a
@@ -211,10 +212,7 @@ async fn suggestion(env: &Env, taken: &[Label]) -> Option<(Label, &'static str)>
     if !taken.contains(&name) {
         return Some((name, source));
     }
-    let base: String = name.as_str().chars().take(60).collect();
-    let free = (2..100)
-        .filter_map(|number| format!("{base}-{number}").parse().ok())
-        .find(|name| !taken.contains(name))?;
+    let free = free_name(name.as_str(), |name| taken.contains(name))?;
     Some((free, "a name that is still free in this room"))
 }
 
@@ -224,8 +222,10 @@ pub async fn choose_machine(
     given: Option<&str>,
     taken: &[Label],
 ) -> Result<Label, CliError> {
+    let rule = NameCheck::new(Named::Machine).taken(taken);
     if let Some(name) = given {
-        return Ok(name.parse()?);
+        // Whether it is taken says the room, which knows it better.
+        return Ok(check_name(Named::Machine, name)?);
     }
     let suggested = suggestion(env, taken).await;
     if env.can_ask() {
@@ -254,21 +254,13 @@ pub async fn choose_machine(
         return Ok(name.clone());
     }
     let start = default.as_ref().map_or("", Label::as_str);
-    let check = |text: &str| {
-        let name: Label = text.parse().map_err(|error| Failure::from(&error))?;
-        match taken.contains(&name) {
-            true => Err(Failure {
-                code: "machine.name_taken".into(),
-                message: format!("another machine in this room is called {name}"),
-                why: "murmur tells machines apart by their names".into(),
-                fix: "choose a different name".into(),
-            }),
-            false => Ok(()),
-        }
+    let check = |text: &str| match rule.check(text) {
+        Ok(_) => Ok(()),
+        Err(error) => Err(Failure::from(&error)),
     };
     let (what, flag) = ("a name for this machine", "--machine <name>");
     let name = env.ask_checked(("Machine name", start), &check, what, flag)?;
-    Ok(name.parse()?)
+    Ok(rule.check(&name)?)
 }
 
 /// Asks for the name and password, and joins. A person can correct both.

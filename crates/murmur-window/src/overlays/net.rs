@@ -2,7 +2,7 @@
 //! only while this is open.
 
 use eframe::egui::{Key, Ui};
-use murmur_core::{Diagnostic, Label};
+use murmur_core::{Label, Named, check_name};
 use murmur_proto::{Failure, NetChange, Request, Secret};
 
 use super::{Next, focus_once};
@@ -111,10 +111,7 @@ impl NetEdit {
 
     /// The change, or what is still missing.
     fn change(&self) -> Result<NetChange, String> {
-        let name = || {
-            let name = self.name.trim().parse::<Label>();
-            name.map_err(|error| error.why())
-        };
+        let name = || check_name(Named::Net, &self.name).map_err(|error| error.hint());
         Ok(match self.edit.clone() {
             Edit::Add(_) => NetChange::Add { name: name()? },
             Edit::Rename(net) => NetChange::Rename { net, name: name()? },

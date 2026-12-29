@@ -245,7 +245,7 @@ impl House {
                 let agents = engine.agents().into_iter().map(|agent| agent.name);
                 Ok::<_, DaemonError>(RoomInfo {
                     id: hex(&active.enrolment.room),
-                    name: active.enrolment.name.clone(),
+                    name: active.room_name(),
                     owner: engine.human_name(None),
                     is_own: !engine.is_foreign_room(),
                     is_shown: std::ptr::eq(Arc::as_ptr(hub), current),

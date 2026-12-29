@@ -1,0 +1,68 @@
+//! Names of agents, machines, rooms, teams and so on. All have the same rules.
+
+use super::{Explanation, entry};
+
+pub(super) const ENTRIES: &[Explanation] = &[
+    entry(
+        "agent.name_reserved",
+        "Only the lead of a room can be called lead. Names that look the same, such as 1ead, count too.",
+        &[
+            "Choose another name, such as the one that the message proposes.",
+            "If this agent should lead the room, run `murmur lead <agent@machine>` first. That is for the Human to decide.",
+        ],
+    ),
+    entry(
+        "name.character",
+        "The name has a character that no name can have. The message says which one. Some look like normal letters, or cannot be seen at all, for example after pasting.",
+        &[
+            "Use only a to z, digits and hyphens. Capital letters are not possible.",
+            "Take the free name that the message proposes, or type another one.",
+        ],
+    ),
+    entry(
+        "name.empty",
+        "No name was typed.",
+        &[
+            "Type a name of 1 to 63 lowercase letters, digits or hyphens.",
+            "Take the free name that the message proposes, or type another one.",
+        ],
+    ),
+    entry(
+        "name.hyphen",
+        "A name cannot start or end with a hyphen.",
+        &["Take the hyphen away."],
+    ),
+    entry(
+        "name.not_yours",
+        "This belongs to another Human, who alone gives it a name.",
+        &[
+            "Ask them to rename it.",
+            "`murmur humans` shows whose machine it is.",
+        ],
+    ),
+    entry(
+        "name.same",
+        "It has this name already, so nothing changed.",
+        &["There is nothing to do. If you meant another agent, machine or room, name that one."],
+    ),
+    entry(
+        "name.too_long",
+        "The name has more than 63 characters.",
+        &["Shorten it."],
+    ),
+    entry(
+        "phone.name_taken",
+        "Another device is already called this.",
+        &["Take the free name that the message proposes, or type another one."],
+    ),
+    entry(
+        "team.name_taken",
+        "The room already has a team with this name.",
+        &["Take the free name that the message proposes, or type another one."],
+    ),
+    entry(
+        "template.name_taken",
+        "The room already has a template with this name.",
+        &["Save it under another name, or replace the one that is there."],
+    ),
+];

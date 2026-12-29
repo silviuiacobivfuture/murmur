@@ -9,10 +9,10 @@ use murmur_store::{Shown, Store};
 use serde::de::DeserializeOwned;
 
 use crate::{
-    EngineError, Retention, agents::Agents, answers::Answers, conversation::Talks,
-    dialogs::Dialogs, history::History, log::Pending, log::id_of, members::Members,
-    messages::Messages, nets::Nets, people::Names, phones::Phones, roles::Roles, steer::Chosen,
-    teams::Teams, time::Time,
+    EngineError, Retention, agents::Agents, answers::Answers, arrange::Arranged,
+    conversation::Talks, dialogs::Dialogs, history::History, log::Pending, log::id_of,
+    members::Members, messages::Messages, nets::Nets, people::Names, phones::Phones, roles::Roles,
+    steer::Chosen, teams::Teams, time::Time,
 };
 
 pub(crate) const AGENTS: &str = "agents";
@@ -51,6 +51,7 @@ pub struct Engine {
     pub(crate) history: History,
     pub(crate) talks: Talks,
     pub(crate) answers: Answers,
+    pub(crate) arranged: Arranged,
     /// See `answers`. Those of other machines can name answers that did not
     /// arrive here yet.
     pub(crate) marks: Vec<EntryId>,
@@ -102,6 +103,7 @@ impl Engine {
             history: History::default(),
             talks: Talks::default(),
             answers: Answers::default(),
+            arranged: Arranged::default(),
             marks,
             orders: Vec::new(),
             retention,
@@ -240,8 +242,17 @@ impl Engine {
             return None;
         }
         let event = decode(&shown.entry.body).ok()?;
-        // The one is shown with its message, the other is of use to nobody.
-        if matches!(event, Event::Reason { .. } | Event::PhonePass { .. }) {
+        // The first is shown with its message, the others are of use to nobody.
+        if matches!(
+            event,
+            Event::Reason { .. }
+                | Event::PhonePass { .. }
+                | Event::ConversationRemoved { .. }
+                | Event::UpdateAnswered { .. }
+                | Event::AgentNamed { .. }
+                | Event::Task(_)
+                | Event::Later { .. }
+        ) {
             return None;
         }
         Some(Item {

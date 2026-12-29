@@ -37,6 +37,13 @@ pub fn closest<'a>(typed: &str, names: impl IntoIterator<Item = &'a str>) -> Opt
         .map(|(_, name)| name)
 }
 
+/// These say themselves which name would do.
+impl From<murmur_core::NameError> for CliError {
+    fn from(error: murmur_core::NameError) -> Self {
+        Self::Core(error.into())
+    }
+}
+
 /// Adds the right name to an error about a wrong one.
 pub async fn explain(env: &Env, error: CliError) -> CliError {
     let Some(meant) = guess(env, &error).await else {

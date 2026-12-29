@@ -7,7 +7,7 @@ use murmur_engine::{Draft, Engine};
 use murmur_proto::{Activity, Invitation, Reply, Request};
 
 use crate::{
-    DaemonError, InvitationError, agents,
+    DaemonError, InvitationError, agents, asks,
     clients::By,
     clipboard, dispatch, files, find, fleet, guard,
     handover::{self, Handed},
@@ -51,9 +51,7 @@ pub(crate) async fn handle(
             another,
         } => {
             let create = async |room: Arc<Room>, known: Vec<(_, Label)>| {
-                if known.iter().any(|(_, known)| *known == name) {
-                    return Err(DaemonError::RoomNameTaken(name));
-                }
+                let name = asks::room_name(&name, known.into_iter().map(|(_, known)| known))?;
                 join::create(&room.hub, &room.net, name, machine, password).await
             };
             let entered = house.enter(another, create).await?;
@@ -380,7 +378,13 @@ pub(crate) async fn handle(
         | Request::MarkRead { .. }
         | Request::Transcript { .. }
         | Request::Work(_)
-        | Request::Block(_)) => dispatch::handle(house, hub, request, by.is_page).await?,
+        | Request::Block(_)) => dispatch::handle(house, hub, request, &by).await?,
+        request @ (Request::Team(_)
+        | Request::Change(_)
+        | Request::Task(_)
+        | Request::Plane(_)
+        | Request::Arrange(_)
+        | Request::Updates(_)) => asks::handle(house, hub, request, &by).await?,
         // Handled by `clients`, since they use the connection themselves.
         Request::Select { .. }
         | Request::Subscribe

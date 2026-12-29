@@ -1,0 +1,45 @@
+{"what":"agent","typed":"api","name":"api"}
+{"what":"agent","typed":" build-box ","name":"build-box"}
+{"what":"agent","typed":"7","name":"7"}
+{"what":"agent","typed":"","code":"name.empty","name":"api","says":"Type a name"}
+{"what":"machine","typed":"  ","code":"name.empty","name":"desk","says":"Type a name"}
+{"what":"agent","typed":"Build","code":"name.character","name":"build","says":"\"B\" cannot be in a name, only a to z, digits and hyphens"}
+{"what":"room","typed":"my room","code":"name.character","name":"my-room","says":"A space cannot be in a name, only a to z, digits and hyphens"}
+{"what":"agent","typed":"api@desk","code":"name.character","name":"api-desk","says":"\"@\" cannot be in a name, only a to z, digits and hyphens"}
+{"what":"team","typed":"@shop","name":"shop"}
+{"what":"team","typed":"@@shop","code":"name.character","name":"shop","says":"\"@\" cannot be in a name, only a to z, digits and hyphens"}
+{"what":"team","typed":"@","code":"name.empty","name":"shop","says":"Type a name"}
+{"what":"Human","typed":"Élodie","code":"name.character","name":"lodie","says":"\"É\" cannot be in a name, only a to z, digits and hyphens"}
+{"what":"Human","typed":"日本","code":"name.character","name":"ann","says":"\"日\" cannot be in a name, only a to z, digits and hyphens"}
+{"what":"agent","typed":"🚀 rocket","code":"name.character","name":"rocket","says":"\"🚀\" cannot be in a name, only a to z, digits and hyphens"}
+{"what":"agent","typed":"api\u200bdesk","code":"name.character","name":"api-desk","says":"The hidden character U+200B cannot be in a name, only a to z, digits and hyphens"}
+{"what":"agent","typed":"a\u0007b","code":"name.character","name":"a-b","says":"The hidden character U+0007 cannot be in a name, only a to z, digits and hyphens"}
+{"what":"agent","typed":"a\u202eb","code":"name.character","name":"a-b","says":"The hidden character U+202E cannot be in a name, only a to z, digits and hyphens"}
+{"what":"net","typed":"-office","code":"name.hyphen","name":"office","says":"A name cannot start or end with a hyphen"}
+{"what":"net","typed":"office-","code":"name.hyphen","name":"office","says":"A name cannot start or end with a hyphen"}
+{"what":"net","typed":"--","code":"name.hyphen","name":"office","says":"A name cannot start or end with a hyphen"}
+{"what":"agent","typed":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","name":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}
+{"what":"agent","typed":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","code":"name.too_long","name":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","says":"A name has at most 63 characters, not 64"}
+{"what":"agent","typed":"lead","code":"agent.name_reserved","name":"api","says":"Only the lead of a room can be called lead"}
+{"what":"agent","typed":"lead","taken":["api","api-2"],"code":"agent.name_reserved","name":"api-3","says":"Only the lead of a room can be called lead"}
+{"what":"agent","typed":"orchestrator","code":"agent.name_reserved","name":"api","says":"Only the lead of a room can be called lead"}
+{"what":"agent","typed":"1ead","code":"agent.name_reserved","name":"api","says":"Only the lead of a room can be called lead"}
+{"what":"agent","typed":"le-ad","code":"agent.name_reserved","name":"api","says":"Only the lead of a room can be called lead"}
+{"what":"agent","typed":"Lead","code":"name.character","name":"api","says":"\"L\" cannot be in a name, only a to z, digits and hyphens"}
+{"what":"agent","typed":"lеad","code":"name.character","name":"l-ad","says":"\"е\" cannot be in a name, only a to z, digits and hyphens"}
+{"what":"agent","typed":"lead","leads":true,"name":"lead"}
+{"what":"agent","typed":"lead","leads":true,"now":"lead","code":"name.same","name":"lead-2","says":"This is its name already"}
+{"what":"agent","typed":"lead","leads":true,"taken":["lead"],"code":"agent.name_taken","name":"lead-2","says":"Another agent is already called lead"}
+{"what":"agent","typed":"leader","name":"leader"}
+{"what":"agent","typed":"lead-2","name":"lead-2"}
+{"what":"machine","typed":"lead","name":"lead"}
+{"what":"team","typed":"lead","name":"lead"}
+{"what":"agent","typed":"api","taken":["web","api"],"code":"agent.name_taken","name":"api-2","says":"Another agent is already called api"}
+{"what":"machine","typed":"desk","taken":["desk","desk-2"],"code":"machine.name_taken","name":"desk-3","says":"Another machine is already called desk"}
+{"what":"room","typed":"home","taken":["home"],"code":"room.name_taken","name":"home-2","says":"Another room is already called home"}
+{"what":"team","typed":"shop","taken":["shop"],"code":"team.name_taken","name":"shop-2","says":"Another team is already called shop"}
+{"what":"Human","typed":"ann","taken":["ann"],"code":"human.name_taken","name":"ann-2","says":"Another Human is already called ann"}
+{"what":"net","typed":"office","taken":["office"],"code":"net.name_taken","name":"office-2","says":"Another net is already called office"}
+{"what":"device","typed":"phone","taken":["phone"],"code":"phone.name_taken","name":"phone-2","says":"Another device is already called phone"}
+{"what":"template","typed":"build","taken":["build"],"code":"template.name_taken","name":"build-2","says":"Another template is already called build"}
+{"what":"machine","typed":"desk","now":"desk","taken":["desk"],"code":"name.same","name":"desk-2","says":"This is its name already"}

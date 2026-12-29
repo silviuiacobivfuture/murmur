@@ -24,6 +24,7 @@ fn team(state: &mut State, name: &str) {
     state.status.teams.push(TeamInfo {
         name: name.parse().unwrap(),
         members: Vec::new(),
+        settings: None,
     });
 }
 
