@@ -104,6 +104,7 @@ pub fn item(author: MachineId, machine: &str, n: u64, ago: u64, event: Event) ->
         state: None,
         reason: None,
         other_human: None,
+        by_murmur: false,
     }
 }
 

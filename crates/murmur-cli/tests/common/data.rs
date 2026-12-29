@@ -159,6 +159,7 @@ pub fn item(sequence: u64, event: Event, state: Option<Delivery>) -> Item {
         state,
         reason: None,
         other_human: None,
+        by_murmur: false,
     }
 }
 

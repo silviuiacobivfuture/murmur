@@ -12,6 +12,8 @@ agents and the people running them, over any Tailscale or Headscale tailnet.
   everything in it. There is no account: whoever can use one of the machines as its
   owner is the Human, and a PIN protects the important actions. Agents see
   `sender="human"`. Machines before 0.1.4 say `user` for the same.
+  What murmur says itself has `sender="murmur"`, from `Item::by_murmur` and never
+  from a name. It is not in the log, so no machine can send it to another.
 - **Machine**: an enrolled device. Identified by its Ed25519 public key, never
   by hostname or IP address.
 - **Agent**: one opted-in Claude instance on one machine. Keyed by the Claude

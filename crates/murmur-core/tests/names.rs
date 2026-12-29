@@ -2,7 +2,9 @@
 //! runs the same ones through the function of the page.
 #![allow(clippy::unwrap_used, clippy::panic)]
 
-use murmur_core::{Diagnostic, Label, NameCheck, Named, free_name, is_reserved};
+use murmur_core::{
+    Diagnostic, Label, NameCheck, Named, free_name, is_murmurs, is_reserved, known_name,
+};
 use serde::Deserialize;
 
 #[derive(Deserialize)]
@@ -67,7 +69,7 @@ fn every_case_ends_as_it_says() {
             assert_eq!(free.as_ref(), Ok(&name), "the proposal is refused: {line}");
         }
     }
-    assert_eq!(codes.len(), 14, "{codes:?}");
+    assert_eq!(codes.len(), 15, "{codes:?}");
 }
 
 #[test]
@@ -77,6 +79,24 @@ fn numbers_fit_into_long_names_too() {
     let second = free_name(&long, |name| *name == first).unwrap();
     assert_eq!(second.as_str(), format!("{}-2", "a".repeat(61)));
     assert_eq!(free_name("", |_| false), None);
+}
+
+#[test]
+fn only_what_reads_as_murmur_is_its_name() {
+    for name in [
+        "murmur", "Murmur", "mur-mur", "rnurmur", "murrnur", "rnurrnur",
+    ] {
+        assert!(is_murmurs(name), "{name}");
+    }
+    for name in ["murmur-2", "murmurs", "team-murmur", "murm", "api"] {
+        assert!(!is_murmurs(name), "{name}");
+    }
+    // What has it from before can still be named.
+    assert_eq!(
+        known_name(Named::Team, "@murmur").unwrap().as_str(),
+        "murmur"
+    );
+    assert!(known_name(Named::Team, "Murmur").is_err());
 }
 
 #[test]

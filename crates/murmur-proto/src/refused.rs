@@ -92,6 +92,12 @@ pub enum Refused {
     OnlyHere(String),
     /// A machine cannot get this version, since there is no release of it.
     NotReleased(String),
+    /// Told, and not refused: something has the name of murmur from before that was
+    /// kept for murmur itself.
+    CalledMurmur {
+        what: &'static str,
+        name: String,
+    },
 }
 
 fn who(parts: &[TaskPart]) -> String {
@@ -168,6 +174,9 @@ impl fmt::Display for Refused {
                 write!(f, "without a PIN, this is only possible on {machine}")
             }
             Self::NotReleased(version) => write!(f, "there is no release of murmur {version}"),
+            Self::CalledMurmur { what, name } => {
+                write!(f, "the {what} {name} has the name of murmur itself")
+            }
         }
     }
 }
@@ -215,6 +224,7 @@ impl Diagnostic for Refused {
             Self::NotRoomOwner => "room.not_owner",
             Self::OnlyHere(_) => "room.only_here",
             Self::NotReleased(_) => "versions.not_released",
+            Self::CalledMurmur { .. } => "name.reserved",
         }
     }
 
@@ -267,6 +277,9 @@ impl Diagnostic for Refused {
             Self::NotRoomOwner => "only the Human who owns a room can change this",
             Self::OnlyHere(_) => "anybody who can open the page could do it otherwise",
             Self::NotReleased(_) => "a build of your own cannot be downloaded by other machines",
+            Self::CalledMurmur { .. } => {
+                "it could be mistaken for murmur, so nothing new can be called that"
+            }
         }
         .into()
     }
@@ -298,10 +311,10 @@ impl Diagnostic for Refused {
             Self::TaskNotAllowed { who: [], .. } => "look at the state of the task first",
             Self::TaskNotAllowed { .. } => "leave it to them, or send them a message",
             Self::TaskForm(_) => {
-                "write what somebody can do afterwards, why, and how one can tell; or repeat it \
-                 with `sure`"
+                "write what somebody can do afterwards, why, and how one can tell; or say that \
+                 you are sure"
             }
-            Self::TaskAlike(_) => "use one of these, or repeat it with `sure`",
+            Self::TaskAlike(_) => "use one of these, or say that you are sure",
             Self::TaskBusy(_) => "finish that one first, or give this one to somebody else",
             Self::TaskChanged(_) => "read the task again, and decide then",
             Self::TaskOwnWork => "ask the lead to name another reviewer",
@@ -327,6 +340,7 @@ impl Diagnostic for Refused {
                 "install the same build there, or go back to the release on the others with `murmur \
                  update --rollback`"
             }
+            Self::CalledMurmur { .. } => "give it another name; until then it works as before",
         }
         .into()
     }

@@ -346,6 +346,7 @@ pub(crate) fn news(hub: &Hub, active: &Active, session: &str, waking: bool) -> O
         sequence: u64::MAX - (hash(session) >> 32),
     };
     let message = Message {
+        // `Item::by_murmur` says who it is. An agent can have this name too.
         from: Sender::Agent("murmur".parse().ok()?),
         machine: engine.id(),
         to,
@@ -366,6 +367,7 @@ pub(crate) fn news(hub: &Hub, active: &Active, session: &str, waking: bool) -> O
         state: None,
         reason: None,
         other_human: None,
+        by_murmur: true,
     };
     let session = session.to_owned();
     Some(News {

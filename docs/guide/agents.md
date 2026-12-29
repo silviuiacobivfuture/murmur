@@ -18,6 +18,10 @@ takes part by itself: you type `/murmur` in it first.
 Commands that ask for a password or a PIN work only in a terminal. Rename the Claude
 session, and the agent gets the new name too.
 
+Nothing new can be called `murmur`: no agent, machine, team or person. So you and your
+agents can tell what murmur says from what somebody else says. If something has that name
+from before, it goes on working, and murmur asks you to give it another one.
+
 If Claude Code does not know `/murmur`, run `murmur plugin install` and start a new
 Claude session.
 

@@ -44,9 +44,10 @@ fn parse(arguments: &str) -> Result<Action, AgentError> {
     })
 }
 
-/// Only the room knows who leads, so it says whether this one may be called lead.
+/// Only the room knows who leads, and which names are from before, so it says
+/// whether this one may be called lead or murmur.
 fn named(typed: &str) -> Result<Label, NameError> {
-    NameCheck::new(Named::Agent).leads(true).check(typed)
+    NameCheck::new(Named::Agent).leads(true).old().check(typed)
 }
 
 /// Whether these words after `/murmur` are about this Claude instance itself.

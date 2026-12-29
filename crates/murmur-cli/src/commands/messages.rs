@@ -25,6 +25,9 @@ pub fn is_visible(item: &Item) -> bool {
 
 /// The Human is never shown in the form of an agent address.
 pub fn sender(message: &Message, item: &Item) -> String {
+    if item.by_murmur {
+        return "murmur itself".into();
+    }
     let machine = &item.machine;
     let other = item.other_human.as_deref().map(clean);
     match (&message.from, other) {

@@ -2,7 +2,7 @@
 
 use murmur_core::Popups;
 use murmur_net::NetError;
-use murmur_proto::{AgentStatus, Facts, Failure, HumanInfo, MachineInfo, Roles, Status};
+use murmur_proto::{AgentStatus, Facts, Failure, HumanInfo, MachineInfo, Refused, Roles, Status};
 
 use crate::{
     DaemonError, changes, clipboard, guard,
@@ -159,5 +159,13 @@ fn problems(hub: &Hub, active: &Active) -> Vec<DaemonError> {
         let apart = link.skew()? > MAX_AHEAD;
         apart.then(|| DaemonError::Clock(name(*id)))
     });
-    failed.chain(clocks).collect()
+    let old = active
+        .engine
+        .called_murmur()
+        .into_iter()
+        .map(|(what, name)| {
+            let what = what.word();
+            Refused::CalledMurmur { what, name }.into()
+        });
+    failed.chain(clocks).chain(old).collect()
 }

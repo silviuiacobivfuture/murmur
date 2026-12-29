@@ -1,7 +1,7 @@
 //! Controls that work from any machine in the room. A change to another
 //! machine travels through the log, and that machine carries it out.
 
-use murmur_core::{Address, Label, MachineId, NameError, Named, Policy};
+use murmur_core::{Address, Label, MachineId, NameError, Named, Policy, check_name};
 use murmur_proto::{Delivery, EntryId, Event, Item, Order, Scope};
 
 use crate::{Engine, EngineError};
@@ -22,6 +22,7 @@ impl Engine {
             }
             Some(_) => Ok(()),
             None => {
+                check_name(Named::Machine, name.as_str())?;
                 let replaced = self.members.named_at(id);
                 self.record_over(replaced, Event::MachineRenamed { machine: id, name }, now)?;
                 Ok(())

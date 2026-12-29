@@ -2,7 +2,8 @@
 
 use std::{net::SocketAddr, sync::Arc, time::Duration};
 
-use murmur_core::{Label, MachineId, VersionVector};
+use murmur_core::{Label, MachineId, Named, VersionVector, check_name};
+use murmur_engine::EngineError;
 use murmur_net::{NetError, Peer};
 use murmur_pair::{Context, Joiner, PairError, Verifier};
 use murmur_proto::{FoundRoom, HostMessage, HumanId, Invitation, JoinerMessage, Secret};
@@ -44,6 +45,7 @@ pub(crate) async fn create(
     machine: Label,
     password: Secret,
 ) -> Result<(), DaemonError> {
+    check_name(Named::Machine, machine.as_str()).map_err(EngineError::from)?;
     let _entering = hub.entering.lock().await;
     if hub.is_in_room() {
         return Err(DaemonError::AlreadyInRoom);
@@ -172,6 +174,7 @@ async fn come_in(
     with: With,
     known: Vec<[u8; 16]>,
 ) -> Result<(), DaemonError> {
+    check_name(Named::Machine, machine.as_str()).map_err(EngineError::from)?;
     let entering = hub.entering.lock().await;
     if hub.is_in_room() || room.is_some_and(|id| known.contains(&id)) {
         return Err(DaemonError::AlreadyInRoom);
