@@ -5,7 +5,7 @@
 mod common;
 
 use common::*;
-use murmur_proto::{Change, NamedAct, Reply, Request, Sender, Status, TaskAct, TaskAsk, TaskState};
+use murmur_proto::{Change, NamedAct, Request, Sender, Status, TaskAct, TaskAsk, TaskState};
 
 /// What was done to tasks, and whether it was repeated in spite of the form.
 fn acts(world: &World) -> Vec<(NamedAct, bool)> {

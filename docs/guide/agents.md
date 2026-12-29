@@ -34,6 +34,15 @@ Review  review@desk      ○ idle     3m   Reviewed 14 f…  auto
 Web     web@laptop       ● working  3m   Running the l…  ask (default)
 ```
 
+Give an agent another name from any of your machines. Its teams, settings and messages stay.
+If its machine is off, it is renamed when that is back. `--claude` goes back to the name of
+the Claude session:
+
+```
+murmur agents rename api@desk server
+murmur agents rename server@desk --claude
+```
+
 Subagents that an agent started are listed with it while they run.
 
 An agent is `offline` when its Claude is closed, also if it was killed or its terminal

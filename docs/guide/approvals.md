@@ -15,6 +15,19 @@ murmur policy set ask laptop
 murmur policy clear review@desk
 ```
 
+A team can have a setting of its own, which counts only between its members. One member can
+have another one there:
+
+```
+murmur policy set auto @shop
+murmur policy set ask web@laptop --in shop
+murmur policy clear @shop
+murmur policy why web@laptop --from api@desk
+```
+
+Before such a change, murmur shows who can then write to whom without asking you.
+`murmur policy why` says which setting counts between two agents.
+
 `auto` and `inbox` let messages pass without you, so choosing them needs a PIN in the
 room. Set one first:
 
@@ -84,3 +97,18 @@ their own terminal, as always.
 
 A request to move the main machine is not a message, and no policy accepts it for you. See
 `murmur requests` and `murmur docs main`.
+
+## Changes that need your yes
+
+Agents cannot change what protects you. They ask, and the change waits:
+
+```
+murmur requests
+murmur requests accept 3f9c2a-7
+murmur requests deny 3f9c2a-7
+```
+
+`accept` shows once more what would be different, and asks you. It works only by hand in a
+terminal outside Claude Code, never with `--json` and never in a script. The window and the
+page show the same. If something changed since you looked, murmur shows it again and asks
+again. What lets more pass without you needs a PIN in the room.

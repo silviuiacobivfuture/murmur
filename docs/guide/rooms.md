@@ -21,6 +21,13 @@ murmur room list
 murmur status --room client-work
 ```
 
+A room can get another name. Everything in it stays. An agent that wants this has to ask
+you:
+
+```
+murmur room rename client-work studio
+```
+
 Until version 0.3.0, a room was called a session, and the lead was the orchestrator. The
 old commands still work.
 
