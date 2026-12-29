@@ -278,6 +278,14 @@ fn new_version(app: &mut App, ui: &mut Ui, room: &str, notice: &UpdateNotice) {
     });
 }
 
+/// One line, or several where that is too narrow.
+fn line(ui: &mut Ui, contents: impl FnOnce(&mut Ui)) {
+    match theme::is_small(ui) {
+        true => ui.horizontal_wrapped(contents).inner,
+        false => kit::controls(ui, contents),
+    }
+}
+
 /// At the right, or in the next line where that is too narrow.
 fn at_end(ui: &mut Ui, contents: impl FnOnce(&mut Ui)) {
     match theme::is_small(ui) {
@@ -291,7 +299,7 @@ pub fn settings(app: &mut App, ui: &mut Ui, status: &murmur_proto::Status) {
     let own = status.machines.iter().find(|machine| machine.is_this);
     let own = own.map_or("this machine", |machine| machine.name.as_str());
     let blocked = app.model.blocked();
-    ui.horizontal_wrapped(|ui| {
+    line(ui, |ui| {
         kit::text(
             ui,
             "Look for new versions",
@@ -344,7 +352,7 @@ pub fn checked(reply: &Reply) -> String {
 /// Whether tasks are connected, and the way there.
 pub fn plane(app: &mut App, ui: &mut Ui, status: &murmur_proto::Status) {
     let plane = status.plane.as_ref();
-    ui.horizontal_wrapped(|ui| {
+    line(ui, |ui| {
         match plane {
             Some(plane) => {
                 super::plane_now::state(ui, plane);
@@ -355,18 +363,21 @@ pub fn plane(app: &mut App, ui: &mut Ui, status: &murmur_proto::Status) {
             }
         }
         at_end(ui, |ui| {
-            let word = if plane.is_some() {
-                "Plane"
-            } else {
-                "Connect Plane"
-            };
-            let tasks = Button::new("Tasks").icon(icons::CHECK_SQUARE);
-            // From the right on a wide window.
-            if ui.add(Button::new(word)).clicked() {
-                app.go(View::Plane);
+            let is_on = plane.is_some();
+            let mut buttons = vec![(View::Plane, if is_on { "Plane" } else { "Connect Plane" })];
+            if is_on {
+                // At the right they are drawn from the end.
+                let place = if theme::is_small(ui) { 0 } else { 1 };
+                buttons.insert(place, (View::Tasks, "Tasks"));
             }
-            if plane.is_some() && ui.add(tasks).clicked() {
-                app.go(View::Tasks);
+            for (view, word) in buttons {
+                let button = match view {
+                    View::Tasks => Button::new(word).icon(view.icon()),
+                    _ => Button::new(word),
+                };
+                if ui.add(button).clicked() {
+                    app.go(view);
+                }
             }
         });
     });
