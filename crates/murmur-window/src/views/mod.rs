@@ -1,8 +1,10 @@
 //! One module for each view.
 
+pub mod all_rooms;
 pub mod approvals;
 pub mod begin;
 pub mod cards;
+pub mod changes;
 pub mod choices;
 pub mod clipboard;
 pub mod composer;
@@ -19,21 +21,35 @@ pub mod message;
 pub mod messages;
 pub mod mobile;
 pub mod nets;
+pub mod other_side;
 pub mod overview;
 pub mod pasting;
 pub mod places;
+pub mod plane;
+pub mod plane_now;
+pub mod plane_steps;
 pub mod popups;
 pub mod questions;
 pub mod roles;
+pub mod room_page;
 pub mod sending;
 pub mod settings;
 pub mod storage;
 pub mod takeovers;
 pub mod talk;
+pub mod task;
+pub mod task_acts;
+pub mod task_card;
+pub mod tasks;
+pub mod team_members;
+pub mod team_page;
+pub mod team_tasks;
 pub mod teams;
 pub mod transfers;
+pub mod updates;
 pub mod waiting;
 pub mod waiting_line;
+pub mod why;
 pub mod work;
 pub mod work_entry;
 pub mod work_lines;
@@ -71,10 +87,10 @@ pub fn show(app: &mut App, ui: &mut Ui) {
                 ui,
                 icons::LAPTOP,
                 "This machine is not in a room yet",
-                "A room connects your machines and their agents. Run `murmur setup` in a \
-                 terminal to create or join one. This window then fills in by itself.",
+                "A room connects your machines and their agents. Create one, or join the one of \
+                 another machine.",
             );
-            ui.vertical_centered(|ui| places::accept(app, ui));
+            all_rooms::begin(app, ui);
         }
         Some(_) => match app.view {
             View::Home => home::show(app, ui),
@@ -84,7 +100,11 @@ pub fn show(app: &mut App, ui: &mut Ui) {
             View::Clipboard => clipboard::show(app, ui),
             View::Transfers => transfers::show(app, ui),
             View::Settings => settings::show(app, ui),
+            View::Rooms => all_rooms::show(app, ui),
             View::Work => work::show(app, ui),
+            View::Tasks => tasks::show(app, ui),
+            View::Task => task::show(app, ui),
+            View::Plane => plane::show(app, ui),
         },
     });
 }

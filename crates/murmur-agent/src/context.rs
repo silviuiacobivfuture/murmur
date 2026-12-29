@@ -24,6 +24,10 @@ pub struct Context {
     pub launcher: Option<String>,
     /// Set if the daemon started the Claude instance as a lead.
     pub start_key: Option<String>,
+    /// Whether Claude has a terminal, also one in the background. Without one, as
+    /// with `claude -p` or in an editor, it takes no prompt before every hook of
+    /// its start has ended, also those that run in the background.
+    pub has_terminal: bool,
 }
 
 impl Context {
@@ -44,6 +48,7 @@ impl Context {
                 .unwrap_or_default(),
             launcher: text(LAUNCHER),
             start_key: text(START_KEY),
+            has_terminal: text("CLAUDE_CODE_ENTRYPOINT").as_deref() == Some("cli"),
         }
     }
 }

@@ -112,7 +112,8 @@ pub fn talk(
     let p = Palette::of(ui);
     let actor = actor(who, talk);
     let name = match &talk.author {
-        Some(author) => app.model.title(author),
+        Some(author) if author == who => app.model.title(author),
+        Some(author) => app.model.words(author),
         None => human.clone().unwrap_or_else(|| "You".into()),
     };
     said(ui, actor, false, |ui| {
@@ -160,7 +161,7 @@ fn state(app: &App, ui: &mut Ui, talk: &Talk) {
         && let Some(state) = copy.state.filter(|state| *state != Delivery::Delivered)
     {
         let (look, about) = app.model.delivery(state, &copy.to);
-        kit::badge(ui, look.icon, look.word, look.tone).on_hover_text(about);
+        kit::badge(ui, look.icon, &look.word, look.tone).on_hover_text(about);
     }
 }
 
@@ -183,5 +184,5 @@ fn route(app: &App, who: &Address, talk: &Talk) -> Option<(String, Option<Actor>
         true => Actor::Guest,
         false => Actor::Peer,
     };
-    Some((format!("to {}", app.model.title(to)), Some(actor)))
+    Some((format!("to {}", app.model.words(to)), Some(actor)))
 }

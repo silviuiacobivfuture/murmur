@@ -153,7 +153,8 @@ async fn each_human_approves_what_reaches_their_agents() {
     assert_eq!(a.code(policy("gamma")).await, "human.not_yours");
     assert_eq!(c.code(policy("alpha")).await, "human.not_yours");
     // Bo may choose not to be asked. Then what the Human writes arrives too.
-    c.ask(policy("gamma")).await.unwrap();
+    assert_eq!(c.code(policy("gamma")).await, "change.needs_pin");
+    c.loosen(&[], &[policy("gamma")]).await;
     let Reply::Sent { messages } = a
         .ask(send(Sender::User, "three@gamma", "hi"))
         .await

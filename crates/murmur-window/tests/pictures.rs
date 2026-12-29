@@ -33,7 +33,7 @@ fn a_copied_picture_is_shown_and_asked_for_once() {
 #[test]
 fn the_limits_for_files_can_be_changed() {
     let mut stage = Stage::new(Some(data::busy()), (1120.0, 5000.0));
-    stage.ctrl(Key::Num5);
+    stage.room("home");
     stage.wait_for("2.3 GB of 10 GB from other machines");
     assert!(stage.shows("Come by themselves up to 1.0 GB each"));
     stage.click("Change the limits for Files");

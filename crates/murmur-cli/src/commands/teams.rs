@@ -1,6 +1,6 @@
 //! `murmur teams`.
 
-use murmur_core::{Address, Label, Named, check_name};
+use murmur_core::{Address, Label, Named, known_name};
 use murmur_proto::{Reply, Request, Status};
 
 use super::{NO_ROOM, Outcome, finish};
@@ -78,20 +78,25 @@ fn view(look: &Look, status: &Status) -> String {
 
 async fn change(env: &mut Env, team: &str, agents: &[String], member: bool) -> Outcome {
     // `@team` is how teams are written everywhere else.
-    let team = check_name(Named::Team, team)?;
+    let team = known_name(Named::Team, team)?;
     let agents = agents
         .iter()
         .map(|agent| agent.parse())
         .collect::<Result<Vec<Address>, _>>()
         .map_err(CliError::from)?;
     let mut daemon = Daemon::connect(env).await?;
+    let mut waits = None;
     for agent in &agents {
         let request = Request::SetTeam {
             team: team.clone(),
             agent: agent.clone(),
             member,
         };
-        daemon.perform(env, &request).await?;
+        let reply = daemon.perform(env, &request).await?;
+        waits = Some(reply).filter(|reply| *reply != Reply::Done).or(waits);
+    }
+    if let Some(waits) = waits {
+        return finish(env, &waits, "");
     }
     let names: Vec<_> = agents.iter().map(ToString::to_string).collect();
     let names = names.join(", ");

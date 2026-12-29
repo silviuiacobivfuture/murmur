@@ -12,6 +12,11 @@ pub(super) const ENTRIES: &[Explanation] = &[
         ],
     ),
     entry(
+        "agent.renamed",
+        "The agent has another name now. Its teams, settings and messages went with it.",
+        &["Use the new name, which the message gives."],
+    ),
+    entry(
         "name.character",
         "The name has a character that no name can have. The message says which one. Some look like normal letters, or cannot be seen at all, for example after pasting.",
         &[
@@ -38,6 +43,14 @@ pub(super) const ENTRIES: &[Explanation] = &[
         &[
             "Ask them to rename it.",
             "`murmur humans` shows whose machine it is.",
+        ],
+    ),
+    entry(
+        "name.reserved",
+        "Only murmur itself can be called murmur, so that you and your agents can tell what it says from what an agent, a machine, a team or a person says. Names that look the same, such as rnurmur, count too.",
+        &[
+            "Choose another name, such as the one that the message proposes.",
+            "Something can have this name from before version 0.4.0. It goes on working. Give it another one: an agent with `/murmur <name>` in its Claude, a machine with `murmur machines rename`, a team in its settings.",
         ],
     ),
     entry(

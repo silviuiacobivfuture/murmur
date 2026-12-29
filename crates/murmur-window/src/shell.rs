@@ -10,11 +10,12 @@ pub use self::notices::problems;
 use crate::{
     app::App,
     icons,
-    kit::{self, Button},
+    kit::{self, Button, Undone},
     model::is_over,
     navigation, text,
     theme::{self, Palette, Tone},
     views,
+    whose::Place,
 };
 
 /// How long a small window shows a result, in milliseconds.
@@ -23,6 +24,7 @@ pub const SHOWN_DONE: u64 = 4_000;
 /// The navigation is at the side, and at the bottom of a window that is as small
 /// as a phone. There it leaves when one conversation or agent fills the view.
 pub fn show(app: &mut App, ui: &mut Ui) {
+    undo(app, ui.ctx());
     if app.herdr.is_open {
         return crate::herdr::show(app, ui);
     }
@@ -64,6 +66,24 @@ pub fn show(app: &mut App, ui: &mut Ui) {
     if small {
         result(app, ui.ctx());
     }
+}
+
+/// What was just done and can be taken back, above every view.
+fn undo(app: &mut App, ctx: &egui::Context) {
+    let Some((undo, with)) = &mut app.managing.undo else {
+        return;
+    };
+    let Some(undone) = undo.show(ctx) else {
+        return;
+    };
+    let with = with.clone();
+    app.managing.undo = None;
+    if undone == Undone::Back {
+        app.remove_talk(with, true);
+    }
+    // The button that had it is gone.
+    let search = Id::unique(("field", "conversation filter"));
+    ctx.memory_mut(|memory| memory.request_focus(search));
 }
 
 fn at_side(app: &mut App, ui: &mut Ui, width: f32, narrow: bool) {
@@ -159,6 +179,7 @@ fn status_line(app: &mut App, ui: &mut Ui) {
         }
         kit::right(ui, |ui| {
             lock(app, ui, false);
+            this_machine(app, ui, "This is ");
             if let Some(moving) = app.model.transfers.iter().find(|t| !is_over(t)) {
                 let share = moving.done as f64 / moving.total.max(1) as f64 * 100.0;
                 let name = views::transfers::title(moving);
@@ -166,6 +187,21 @@ fn status_line(app: &mut App, ui: &mut Ui) {
             }
         });
     });
+}
+
+/// Which machine the window belongs to. What is done here is done by it.
+pub fn this_machine(app: &App, ui: &mut Ui, before: &str) {
+    let status = app.model.status.as_ref();
+    let own = status.and_then(|status| status.machines.iter().find(|m| m.is_this));
+    if let Some(own) = own {
+        let place = Place {
+            agent: None,
+            machine: format!("{before}{}", own.name),
+            is_this: true,
+        };
+        let tip = "The machine that this window belongs to. It does what you do here";
+        kit::place_mark(ui, &place).on_hover_text(tip);
+    }
 }
 
 /// Whether the Human's own actions need the PIN, for rooms that have one.

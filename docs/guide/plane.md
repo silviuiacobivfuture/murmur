@@ -1,0 +1,90 @@
+# Plane
+
+Teams can take their tasks from Plane. It works with your own Plane server and with
+Plane's cloud. Without Plane there are no tasks in murmur, and everything else works as
+before.
+
+## An account for murmur
+
+Give murmur an account of its own in Plane. The key that you type opens all that its
+account can open.
+
+- For it: agents reach only what you put that account into. You see in Plane what
+  murmur did and what you did. A task from you counts as yours.
+- Against it: it takes a few minutes, and Plane may count it as one more member.
+
+With your own account, or one that manages the workspace, a program that gets hold of
+the key can do all that you can. murmur warns you then, and goes on only if you say so.
+
+1. **Make the account.** In Plane, open the settings of the workspace, then Members, and
+   invite an address that you can read, such as murmur@example.com. The role is Member.
+   If people sign in to your Plane through another system, make a user there first.
+2. **Accept the invitation** in a private window of your browser, so that you stay
+   signed in as yourself.
+3. **Add it to projects.** As yourself, open the settings of each project that agents
+   should work in, then Members, and add the account as Member. A guest cannot change
+   tasks.
+4. **Make the key.** As murmur's account, open Profile settings, then Personal access
+   tokens. Copy the key: Plane shows it only once.
+
+## Connect
+
+Open the settings of the room, choose Plane, and type the address, the workspace and the
+key. Only the owner of a room can do that. murmur looks at the key first and says:
+
+- whose account it is, and whether it seems to be your own
+- where the account is missing or only a guest
+- which projects it opens that no team uses
+- which projects are public in the workspace. murmur's account can see that they exist,
+  and join them in Plane's own pages. Make those private that agents have no business
+  in.
+
+Then give a project to a team, in the settings of the team. murmur asks Plane for
+nothing outside the projects of teams.
+
+## What murmur does in Plane
+
+- It makes tasks, and moves them between the states.
+- It sets one label for each task that has been given to an agent, such as `murmur/api`.
+  Set these labels in murmur, not in Plane: murmur puts them right again. A label that
+  somebody sets there is a wish: murmur notes it first, then takes the label away, and the
+  lead hears whom they chose.
+- It writes comments, such as the result of a task.
+- It changes the text only of tasks that murmur made.
+
+It cannot delete anything, and it does not touch members, states or settings.
+
+If you change a task in Plane while an agent works on it, your change counts. The agent
+hears of it and nothing is overwritten. The one gap: Plane has no way to write only if
+nothing changed, so murmur looks right before it writes. Of two changes within that
+moment, the later one stays.
+
+## Where the key is
+
+Only on the main machine and on those that you named to stand in for it. The one that
+is the main machine asks Plane, and your other machines get the list of tasks from it.
+The key is not in the log, and murmur never shows it again. Machines of other people in
+the room get neither the key nor the tasks.
+
+- If you type it on another machine, it is handed over and deleted there.
+- If you take a machine out of the order, it deletes the key.
+- If you remove a machine that had it, murmur tells you to make a new key.
+- Programs that run as you on such a machine can read it, as they can read your other
+  files. An account of its own keeps small what they would reach.
+
+`murmur docs main` shows how to name machines that stand in.
+
+## When Plane is away
+
+Work goes on. What agents do to tasks waits and is sent in order once Plane answers,
+also if another machine becomes the main one meanwhile. Nothing is sent twice. You see
+it in the settings of the room after 15 minutes, and get a notification after a day.
+
+If the key is wrong or expired, murmur says so at once and stops asking until you
+connect again.
+
+murmur looks for changes every half minute while agents work, and every two minutes when
+none did for a while. A task that you only put into another module can take an hour to show it, unless
+you look again by hand.
+
+`murmur explain plane.key`, or any other code, says what to do about a message.

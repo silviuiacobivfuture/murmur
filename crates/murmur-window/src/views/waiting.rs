@@ -4,7 +4,7 @@
 use eframe::egui::{Align, Color32, Label, Layout, Ui, UiBuilder, text::LayoutJob};
 use murmur_proto::{Ask, Dialog, Event, Item, Message, Request, Status};
 
-use super::{cards, dialogs, roles, takeovers, waiting_line};
+use super::{cards, changes, dialogs, roles, takeovers, updates, waiting_line};
 use crate::{
     action::Action,
     app::{App, View},
@@ -66,12 +66,13 @@ pub fn is_answering(app: &App, room: &str, item: &Item) -> bool {
     given(app, room, item).is_some() || app.is_pending_in(room, pending)
 }
 
+/// Who wrote it, in a sentence.
 pub fn writer(app: &App, room: &str, item: &Item, message: &Message) -> String {
     let human = people::author(item);
     match app.names_in(room).author(item, message) {
         Some(address) => {
-            let title = app.title_in(room, &address);
-            format!("{title}{}", people::of(human.as_deref()))
+            let named = app.words_in(room, &address);
+            format!("{named}{}", people::of(human.as_deref()))
         }
         None => human.unwrap_or_else(|| format!("the Human on {}", item.machine)),
     }
@@ -91,6 +92,9 @@ pub fn bar(app: &mut App, ui: &mut Ui) {
     if theme::is_narrow(ui.ctx()) {
         return waiting_line::show(app, ui);
     }
+    if updates::bar(app, ui) {
+        return;
+    }
     // First, because it is denied if nobody answers for 10 minutes.
     let is_permission = |dialog: &Dialog| matches!(dialog.ask, Ask::Permission(_));
     let mut dialogs = open_dialogs(&status);
@@ -106,11 +110,9 @@ pub fn bar(app: &mut App, ui: &mut Ui) {
     let more = open.count();
     let to = app.model.names.receiver(message);
     let question = format!(
-        "Allow {} on {} to message {} on {}?",
+        "Allow {} to message {}?",
         writer(app, &here, item, message),
-        item.machine,
-        app.model.title(&to),
-        to.machine
+        app.model.words(&to)
     );
     let said = match text::one_line(&message.text, 300) {
         said if said.trim().is_empty() => "(no text)".into(),
@@ -250,6 +252,10 @@ fn asked(app: &mut App, ui: &mut Ui, status: &Status) {
     }
     if let Some((item, dialog)) = open_dialogs(status).next() {
         return dialog_bar(app, ui, item, dialog);
+    }
+    if let Some(change) = status.changes.first() {
+        let name = changes::wisher_in(app, &app.here(), change);
+        return ask_bar(app, ui, (name, &change.why, "Look at it"), others(app));
     }
     if cards::is_leaderless(status) {
         let about = "Nobody leads your agents. You decide whether to wait, choose another or \

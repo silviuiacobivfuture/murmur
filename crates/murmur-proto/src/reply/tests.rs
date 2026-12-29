@@ -36,6 +36,7 @@ fn requests_and_replies_round_trip_as_json() {
             state: None,
             reason: None,
             other_human: None,
+            by_murmur: false,
         }],
     });
 }

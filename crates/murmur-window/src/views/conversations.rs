@@ -8,14 +8,15 @@ use murmur_core::Recipient;
 use super::{
     composer,
     joining::{self, Missing},
-    messages,
+    messages, other_side,
 };
 use crate::{
-    app::{App, View},
+    app::App,
     icons,
     kit::{self, Button, Field, Row, icon_button, marks::Place, row},
     look, people, text,
     theme::{self, Tone},
+    whose::Named,
 };
 
 /// Below this width the list and the messages are shown one at a time.
@@ -32,7 +33,8 @@ pub fn show(app: &mut App, ui: &mut Ui) {
     if split && app.talk.selected.is_none() {
         // The most recent conversation is the likely one.
         let mut threads = app.model.sorted.threads.iter().map(|t| &t.with);
-        let latest = threads.find(|with| !app.model.is_removed(with));
+        let latest =
+            threads.find(|with| !app.model.is_removed(with) && !app.model.is_taken_away(with));
         app.talk.selected = latest.cloned();
     }
     let Some(with) = app.talk.selected.clone() else {
@@ -104,6 +106,7 @@ fn lines(app: &App) -> Vec<Line> {
     let known: HashSet<_> = all.iter().copied().collect();
     let others = model.recipients();
     all.extend(others.iter().filter(|with| !known.contains(with)));
+    all.retain(|with| !model.is_taken_away(with));
     let filter = app.talk.filter.trim().to_lowercase();
     if !filter.is_empty() {
         all.retain(|with| {
@@ -220,7 +223,7 @@ fn item(app: &App, ui: &mut Ui, with: &Recipient) -> bool {
                 Some(author) if matches!(with, Recipient::Agent(here) if *here == author) => {
                     String::new()
                 }
-                Some(author) => format!("{}: ", app.model.title(&author)),
+                Some(author) => format!("{}: ", app.model.words(&author)),
             };
             let body = match text::one_line(&message.text, 80) {
                 body if body.is_empty() => {
@@ -240,6 +243,17 @@ fn item(app: &App, ui: &mut Ui, with: &Recipient) -> bool {
         bleed: 0.0,
         name: &name,
     };
+    let named = match with {
+        Recipient::Agent(who) => app.model.named(who),
+        Recipient::Team(_) => Named { title, place: None },
+    };
+    // A whole address takes too much room from the title, and on a small window
+    // every machine does. They go before the message then.
+    let is_below = !named.is_address()
+        && named
+            .place
+            .as_ref()
+            .is_some_and(|place| place.agent.is_some() || theme::is_small(ui));
     row(ui, &line, |ui| {
         let (glyph, tone) = glyph(app, with);
         kit::icon(ui, glyph, theme::ICON_LIST, tone);
@@ -252,12 +266,22 @@ fn item(app: &App, ui: &mut Ui, with: &Recipient) -> bool {
                         let time = entry.item.timestamp.millis;
                         kit::faint(ui, text::when(time, text::now()));
                     }
-                    ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
-                        kit::text(ui, &title, theme::medium(theme::BODY), None);
+                    ui.with_layout(Layout::left_to_right(Align::Center), |ui| match is_below {
+                        true => {
+                            kit::text(ui, &named.title, theme::medium(theme::BODY), None);
+                        }
+                        false => {
+                            kit::agent_name(ui, &named, theme::medium(theme::BODY), "");
+                        }
                     });
                 });
             });
-            kit::faint(ui, preview);
+            ui.horizontal(|ui| {
+                if let Some(place) = named.place.as_ref().filter(|_| is_below) {
+                    kit::place_mark(ui, place);
+                }
+                kit::faint(ui, preview);
+            });
         });
     })
     .on_hover_text(name.as_str())
@@ -283,10 +307,11 @@ fn conversation(app: &mut App, ui: &mut Ui, with: &Recipient, alone: bool) {
             app.go_back();
         }
         kit::right(ui, |ui| {
+            other_side::menu(app, ui, with);
             if let Recipient::Agent(agent) = with
                 && app.model.agent(agent).is_some()
             {
-                let name = format!("See the work of {}", app.model.title(agent));
+                let name = format!("See the work of {}", app.model.words(agent));
                 let work = Button::new("Its work").named(&name).icon(icons::WRENCH);
                 let mut work = work.tip("What it did (V)");
                 if alone {
@@ -296,19 +321,23 @@ fn conversation(app: &mut App, ui: &mut Ui, with: &Recipient, alone: bool) {
                     app.open_agent(agent.clone());
                 }
             }
-            about(app, ui, with);
+            other_side::about(app, ui, with);
             ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
-                let title = app.model.title_of(with);
-                let address = with.to_string();
-                kit::text(ui, &title, theme::bold(theme::TITLE), None).on_hover_text(&title);
-                // Where the list is hidden, it is in the line below.
-                if title != address && !alone {
-                    kit::text(ui, address, theme::regular(theme::SMALL), Some(Tone::Plain));
-                }
+                let named = match with {
+                    // Where the list is hidden, the address is in the line below.
+                    Recipient::Agent(who) if alone => app.model.named(who),
+                    Recipient::Agent(who) => app.model.named_fully(who),
+                    Recipient::Team(_) => Named {
+                        title: with.to_string(),
+                        place: None,
+                    },
+                };
+                kit::agent_name(ui, &named, theme::bold(theme::TITLE), "")
+                    .on_hover_text(&named.title);
             });
         });
     });
-    whereabouts(app, ui, with, alone);
+    other_side::whereabouts(app, ui, with, alone);
     Panel::bottom("composer")
         .resizable(false)
         .show_separator_line(false)
@@ -319,51 +348,4 @@ fn conversation(app: &mut App, ui: &mut Ui, with: &Recipient, alone: bool) {
         }))
         .show(ui, |ui| composer::show(app, ui, with));
     messages::show(app, ui, with);
-}
-
-/// What a tooltip in the overview says, for those who have no mouse.
-pub fn whereabouts(app: &App, ui: &mut Ui, with: &Recipient, alone: bool) {
-    let Recipient::Agent(address) = with else {
-        return;
-    };
-    let mut about = Vec::new();
-    if alone && app.model.title_of(with) != with.to_string() {
-        about.push(with.to_string());
-    }
-    if let Some((machine, agent)) = app.model.agent(address) {
-        about.extend(super::overview::place_of(app, address, agent));
-        let running = super::fleet::subagents(machine, agent);
-        about.extend(running.map(|running| format!("Subagents: {running}")));
-    }
-    if !about.is_empty() {
-        // It belongs to the title.
-        ui.add_space(-10.0);
-        kit::details(ui, about.join(" · "));
-    }
-}
-
-/// Who is on the other side right now.
-pub fn about(app: &mut App, ui: &mut Ui, with: &Recipient) {
-    match with {
-        Recipient::Agent(address) => {
-            if let Some((machine, agent)) = app.model.agent(address) {
-                let look = look::agent(agent.status, machine.online);
-                kit::badge(ui, look.icon, look.word, look.tone);
-                people::badge(ui, machine);
-            } else {
-                kit::badge(ui, icons::WARNING, "Not enabled now", Tone::Warn);
-            }
-        }
-        Recipient::Team(name) => {
-            let teams = app.model.status.iter().flat_map(|s| &s.teams);
-            let members = teams.filter(|t| t.name == *name).map(|t| t.members.len());
-            let label = text::plural(members.sum::<usize>() as u64, "agent", "agents");
-            if ui
-                .add(Button::new(&label).icon(icons::USERS_THREE))
-                .clicked()
-            {
-                app.go(View::Teams);
-            }
-        }
-    }
 }

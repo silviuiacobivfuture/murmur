@@ -71,7 +71,7 @@ fn dialogs(shots: &Shots) {
         shots.save(&mut stage, name);
         stage.key(Key::Escape);
     }
-    stage.click("Menu of the pane Code reviewer");
+    stage.click("Menu of the pane Code reviewer on desk");
     shots.save(&mut stage, "menu");
     let mut state = cards::moving(vec![cards::takeover(murmur_proto::Role::Main)]);
     state.status.dialogs = vec![cards::question()];

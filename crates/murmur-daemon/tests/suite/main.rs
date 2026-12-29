@@ -5,6 +5,9 @@
 #[path = "../common/mod.rs"]
 mod common;
 
+mod changes;
+mod changes_attacks;
+mod changes_move;
 mod clipboard;
 mod commands;
 mod contract;
@@ -19,6 +22,7 @@ mod fleet;
 mod humans;
 mod inbox;
 mod main_role;
+mod news;
 // Its stand-in for Tailscale is a shell script.
 #[cfg(unix)]
 mod nets;
@@ -48,5 +52,7 @@ mod takeover_page;
 mod teams;
 #[cfg(unix)]
 mod unread;
+mod versions;
+mod versions_mend;
 mod work;
 mod work_access;

@@ -1,0 +1,346 @@
+// Tasks, Plane, different versions and the update notice: what the Human is
+// offered, what is sent, and that a key stays nowhere. The daemon is imitated.
+
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+
+class Node {
+  constructor(name, data) { Object.assign(this, { nodeName: name, data, kids: [], attributes: {}, style: { setProperty() {} } }); }
+  append(...kids) { this.kids.push(...kids); }
+  setAttribute(name, value) { this.attributes[name] = value; }
+  getAttribute(name) { return this.attributes[name] ?? null; }
+  hasAttribute(name) { return name in this.attributes; }
+  addEventListener() {}
+  cloneNode() { return this; }
+  remove() {}
+  focus() {}
+  scrollIntoView() {}
+  getBoundingClientRect() { return { top: 0 }; }
+  get text() { return this.data ?? this.kids.map((kid) => kid.text).join(''); }
+  get all() { return [this, ...this.kids.flatMap((kid) => kid.all)]; }
+}
+const asked = [];
+const answers = {};
+const later = () => new Promise((ok) => { setTimeout(ok, 2); });
+const settled = async () => { for (let i = 0; i < 8; i += 1) await later(); };
+const fetch = async (path, { body }) => {
+  const name = path.replace(/^\/api\/([0-9a-f]{32}\/)?/, '');
+  const read = body && JSON.parse(body);
+  if (!['status', 'inbox', 'history'].includes(name)) asked.push([name, read]);
+  await later();
+  const [status, reply] = (answers[name] || (() => [204]))(read);
+  return { status, ok: status < 300, headers: { get: () => null }, text: async () => (reply ? JSON.stringify(reply) : '') };
+};
+const storage = () => ({ kept: [], getItem: () => null, setItem(name, value) { this.kept.push(value); }, removeItem() {} });
+const context = vm.createContext({
+  Node, URL, console, fetch, AbortSignal: {}, setInterval() {}, setTimeout, clearTimeout,
+  document: {
+    hidden: false, activeElement: new Node('BODY'), addEventListener() {}, querySelector: () => null,
+    createElement: (name) => new Node(name), createElementNS: (_, name) => new Node(name), createTextNode: (data) => new Node('#text', data),
+    getElementById: () => new Node('DIV'), documentElement: { dataset: {}, style: { setProperty() {} } }, body: new Node('BODY'),
+  },
+  matchMedia: () => ({ matches: false, addEventListener() {} }),
+  addEventListener() {}, requestAnimationFrame() {}, EventSource: class { close() {} },
+  navigator: { platform: 'Linux', userAgent: '' }, location: { hash: '', pathname: '/', href: 'https://desk.example/' },
+  history: { state: null, pushState() {}, replaceState() {} }, sessionStorage: storage(), localStorage: storage(), innerWidth: 1280,
+});
+context.window = context;
+const listed = (file) => [...fs.readFileSync(file, 'utf8').matchAll(/"\.\.\/(page\/[^"]+\.js)"/g)].map(([, path]) => path);
+const text = (paths) => paths.map((path) => fs.readFileSync(path, 'utf8')).join('\n');
+vm.runInContext(text(listed('src/assets.rs').slice(0, -1)), context);
+const run = (code) => vm.runInContext(code, context);
+const drawn = (code) => run(`h('div', null, ${code})`);
+context.draw = () => {};
+context.trail = [];
+const nameOf = (node) => node.attributes['aria-label'] || node.text;
+const find = (tree, name) => tree.all.find((node) => node.nodeName === 'button' && nameOf(node) === name) || assert.fail(`no button "${name}" in ${tree.text}`);
+const press = (tree, name) => {
+  const { onclick } = find(tree, name);
+  assert.ok(onclick, `"${name}" cannot be pressed: ${find(tree, name).attributes['data-tip']}`);
+  return onclick();
+};
+const byId = (tree, id) => tree.all.find((node) => node.attributes.id === id) || assert.fail(`nothing is called ${id}`);
+const write = (tree, id, value) => byId(tree, id).oninput({ target: { value } });
+const buttons = (tree) => tree.all.filter(({ nodeName }) => nodeName === 'button').map(nameOf);
+const sent = () => asked.splice(0);
+
+const api = { agent: 'api', machine: 'desk' };
+const web = { agent: 'web', machine: 'laptop' };
+const agent = (name) => ({ name, title: '', status: 'idle', policy: { policy: 'ask', source: 'default' } });
+const machine = (id, name, agents, more) => ({ id: [id], name, online: true, is_this: id === 1, agents: agents.map(agent), ...more });
+const task = (key, state, marks = [], more = {}) => ({ key, title: `People can use ${key}`, team: 'shop', state, marks: marks.map((mark) => (typeof mark === 'string' ? { mark } : mark)), worker: null, reviewer: null, since: 5, sent: true, ...more });
+const status = {
+  room: 'home', version: '0.4.0', problems: [], transfers: [], phones: [], approvals: [], questions: [], lead: api, pin_set: false,
+  machines: [machine(1, 'desk', ['api']), machine(2, 'laptop', ['web'])],
+  teams: [{ name: 'shop', members: [api, web], settings: { tasks: true, finisher: 'reviewer', members: [{ agent: api, roles: ['reviewer'] }, { agent: web, roles: ['worker'] }], projects: [{ id: 'p1', key: 'SHOP', name: 'Shop', open: 3 }] } }],
+  tasks: [], plane: null,
+};
+const show = (more = {}) => {
+  Object.assign(status, more);
+  context.given = structuredClone(status);
+  run('state.phase = "ready"; state.connection = "online"; state.status = given; state.unlocked = false');
+};
+answers.status = () => [200, { now: Date.now(), phone: 'p', unlocked: run('state.unlocked'), problems: [], status }];
+answers.inbox = () => [200, { items: run('inbox.items') || [], more: false }];
+answers.history = () => [200, []];
+
+// The screens that few people open come later.
+assert.match(drawn("lateView(extra, 'plane')").text, /Opening|not loaded/);
+vm.runInContext(`(() => {\n${text(listed('src/extra.rs'))}\n;globalThis.inside = { MAY, readPlane, setup, planePage, actsOf, TASK_ACTS }; })()`, context);
+const { inside } = context;
+
+// Off until Plane is connected, and then until a team has tasks.
+show();
+assert.match(drawn('extra.made.list()').text, /Tasks are off/);
+press(drawn('extra.made.list()'), 'Connect Plane');
+assert.equal(run('state.view'), 'Plane');
+assert.ok(!run('Boolean(tasksPart())'), 'Home says nothing about tasks that nobody uses');
+
+// The same rules as in murmur-proto. Each line is an act, a state, who may, and
+// the state after it.
+if (process.env.TASK_RULES) {
+  const known = [];
+  for (const line of process.env.TASK_RULES.trim().split('\n')) {
+    const [act, state, who] = line.split(' ');
+    assert.equal([...(inside.MAY[act][state] || '')].sort().join(''), [...(who || '')].sort().join(''), line);
+    known.push(act);
+  }
+  assert.deepEqual(Object.keys(inside.MAY).filter((act) => !known.includes(act)), []);
+}
+
+// What needs the Human is first, then what does not go on.
+const plane = { address: 'https://plane.example.com', workspace: 'shop', account: { id: 'u', name: 'murmur' }, you: null, asker: 'desk', keepers: ['desk', 'laptop'], at: 5, unsent: 0, problem: null };
+const all = [
+  task('S-1', 'to_do'), task('S-2', 'in_work', ['silent'], { worker: web }), task('S-3', 'review', ['needs_finish'], { worker: web, reviewer: api }),
+  task('S-4', 'to_do', ['foreign']), task('S-5', 'in_work', [{ mark: 'waits', what: 'the texts' }], { worker: web }), task('S-6', 'in_work', [], { worker: web, sent: false }),
+];
+show({ plane, tasks: all });
+const list = drawn('extra.made.list()');
+const order = [...list.text.matchAll(/People can use (S-\d)/g)].map(([, key]) => key);
+assert.deepEqual(order, ['S-3', 'S-4', 'S-2', 'S-5', 'S-6', 'S-1']);
+assert.match(list.text, /Needs you \(2\).*Does not go on \(2\).*Waits: the texts.*In work \(1\).*To do \(1\)/);
+// Never an agent without its machine.
+assert.ok(nameOf(find(list, 'People can use S-6, S-6, @shop, In work, web@laptop')));
+run("board.group = 'review'");
+assert.match(drawn('extra.made.list()').text, /No such tasks/);
+press(drawn('extra.made.list()'), 'Show all');
+// A team without tasks.
+show({ teams: [{ name: 'shop', members: [api] }], tasks: [] });
+assert.match(drawn('extra.made.list()').text, /No team works with tasks yet/);
+show({ teams: [{ name: 'shop', members: [api, web], settings: { tasks: true, finisher: 'human', members: [{ agent: api, roles: ['reviewer', 'worker'] }, { agent: web, roles: ['worker', 'reviewer'] }], projects: [{ id: 'p1', key: 'SHOP', name: 'Shop', open: 3 }] } }] });
+assert.match(drawn('extra.made.list()').text, /No open tasks/);
+show({ tasks: all });
+
+// The page of a task offers what is possible now, and says who can do the rest.
+const full = (key) => ({ ...status.tasks.find((one) => one.key === key), text: 'Why: many ask.', written_by: 'Ann', url: 'https://plane.example.com/shop/browse/S-3', result: 'It works', rounds: 0, steps: [{ at: 1, by: null, part: 'human', state: 'to_do', note: 'In Plane' }, { at: 2, by: web, part: 'worker', state: 'review', note: 'Ready' }] });
+answers['asks/task'] = (body) => [200, body.ask === 'show' ? { reply: 'task', ...full(body.task) } : { reply: 'done' }];
+const page = async (key) => {
+  run(`openTask('${key}')`);
+  drawn('taskView()');
+  await settled();
+  sent();
+  return drawn('taskView()');
+};
+const review = await page('S-3');
+assert.match(review.text, /Only you can finish it now.*ResultIt works.*many ask.*Plane says that Ann wrote it. That is not proven.*web.*→ Review.*Somebody in Plane/);
+assert.match(review.text, /can give it back or say what it waits for/, 'the reviewer cannot finish it in this team');
+assert.match(review.text, /Only you finish the tasks of @shop/);
+press(review, 'Finish');
+assert.deepEqual(sent(), [['asks/task', { ask: 'act', from: 'user', act: { act: 'accept', task: 'S-3' }, sure: false }]]);
+await settled();
+press(await page('S-3'), 'Give back');
+const sheet = () => drawn('overlayView(state.overlay)');
+assert.equal(find(sheet(), 'Give back').onclick, undefined, 'it needs a reason first');
+write(sheet(), 'task-missing', ' The mail is missing. ');
+answers['asks/task'] = () => [409, { code: 'task.changed', message: 'it changed', why: 'w', fix: 'look again' }];
+press(sheet(), 'Give back');
+assert.deepEqual(sent()[0][1].act, { act: 'give_back', task: 'S-3', missing: 'The mail is missing.' });
+await settled();
+// What was typed stays, with what went wrong.
+assert.equal(byId(sheet(), 'task-missing').value, ' The mail is missing. ');
+assert.match(sheet().text, /it changed.*look again/);
+answers['asks/task'] = (body) => [200, { reply: 'task', ...full(body.task || body.act.task) }];
+press(sheet(), 'Give back');
+await settled();
+assert.equal(run('state.overlay'), null);
+sent();
+// Somebody else wrote it, so nobody gets it before the Human allowed it.
+assert.deepEqual(buttons(await page('S-4')).slice(0, 4), ['Back', 'Allow', 'Cancel the task', 'More']);
+assert.ok(!inside.actsOf(all[3]).includes('give'));
+// Whoever worked on a task is not offered as its reviewer.
+run(`openOverlay(extra.made.sheet('review', ${JSON.stringify(all[5])}))`);
+assert.ok(buttons(sheet()).some((name) => name.startsWith('api, api@desk')) && !buttons(sheet()).some((name) => name.includes('web@laptop')));
+// A new one: the form says what is missing, and a doubt can be overruled.
+run("openOverlay(extra.made.sheet('new', null))");
+write(sheet(), 'task-title', 'Too short');
+assert.match(find(sheet(), 'Create the task').attributes['data-tip'], /10 to 80 characters/);
+write(sheet(), 'task-title', 'Customers can pay by card');
+write(sheet(), 'task-why', 'Many ask');
+write(sheet(), 'task-done', 'A card works');
+answers['asks/task'] = ({ sure }) => (sure ? [200, { reply: 'task', ...full('S-1') }] : [409, { code: 'task.alike', message: 'there are similar tasks: S-1', why: 'w', fix: 'f' }]);
+press(sheet(), 'Create the task');
+await settled();
+press(sheet(), 'Do it anyway');
+await settled();
+assert.deepEqual(sent().map(([, body]) => [body.act.draft.title, body.act.team, body.act.project, body.sure]), [['Customers can pay by card', 'shop', null, false], ['Customers can pay by card', 'shop', null, true]]);
+assert.equal(run('state.overlay'), null);
+
+// Cards on Home, two tasks of one room apart.
+const HERE = 'a'.repeat(32);
+context.items = [{ room: HERE, room_name: 'home', what: { kind: 'task', task: all[2], wish: 'finish' } }, { room: HERE, room_name: 'home', what: { kind: 'task', task: all[3], wish: 'allow' } }, { room: HERE, room_name: 'home', what: { kind: 'later-kind' } }];
+run(`here.id = '${HERE}'; tasksHere(); inbox.items = items`);
+assert.equal(run('blocking().length'), 2);
+assert.equal(run('new Set(blocking().map(keyOf)).size'), 2);
+const cards = drawn("waitingPart(blocking())");
+assert.match(cards.text, /Is “People can use S-3” finished\?.*May your agents do “People can use S-4”\?/);
+press(cards, 'Allow');
+assert.deepEqual(sent()[0][1].act, { act: 'allow', task: 'S-4' });
+await settled();
+
+// The address of any page of Plane is enough.
+const read = (typed) => JSON.parse(JSON.stringify(inside.readPlane(typed)));
+assert.deepEqual(read(' plane.example.com/shop/projects/1/issues '), { address: 'https://plane.example.com', workspace: 'shop' });
+assert.deepEqual(read('http://100.64.0.7:8080/shop'), { address: 'http://100.64.0.7:8080', workspace: 'shop' });
+for (const typed of ['', 'https://plane.example.com', 'https://plane.example.com/settings/profile', 'javascript:alert(1)', 'https://ann:pw@plane.example.com/shop', 'ftp://plane.example.com/shop']) assert.ok(read(typed).wrong, typed);
+assert.equal(inside.planePage('https://api.plane.so', 'shop'), 'https://app.plane.so/shop');
+
+// Connecting: step by step, and the key is gone once it was used or left.
+show({ plane: null, tasks: [], pin_set: true });
+run("openView('Plane')");
+const guide = () => drawn('extra.made.plane()');
+const KEY = 'plane_api_made-up';
+press(guide(), 'Go on');
+write(guide(), 'plane-address', 'https://plane.example.com/shop');
+press(guide(), 'Go on');
+const links = guide().all.filter(({ nodeName }) => nodeName === 'a');
+assert.deepEqual(links.map(({ attributes }) => attributes.href), ['https://plane.example.com/shop/settings/members', 'https://plane.example.com/shop/settings/projects']);
+assert.ok(links.every(({ attributes }) => attributes.rel === 'noopener noreferrer'));
+press(guide(), 'Go on');
+assert.equal(byId(guide(), 'plane-key').attributes.type, 'password');
+write(guide(), 'plane-key', KEY);
+const check = { reply: 'plane_check', version: '1.4.1', account: { id: 'u', name: 'Ann' }, is_own_account: true, is_admin: false, projects: [{ id: 'p1', key: 'SHOP', name: 'Shop', writes: true, connected: false, started: [], review: null }], people: [{ id: 'u2', name: 'Ann' }], findings: [{ code: 'plane.wide', message: 'the key also opens Books', why: 'w', fix: 'take it out' }] };
+answers['asks/plane'] = () => [200, check];
+// With a PIN that is asked for first, and nothing is sent before.
+press(guide(), 'Look what it opens');
+assert.equal(run('state.overlay.kind'), 'pin');
+assert.deepEqual(sent(), []);
+run('state.unlocked = true; state.overlay = null');
+guide();
+await settled();
+assert.deepEqual(sent(), [['asks/plane', { ask: 'check', address: 'https://plane.example.com', workspace: 'shop', key: KEY }]]);
+assert.match(guide().text, /This is your own account.*The key also opens Books\..*What to do: take it out\..*Never goes there/);
+assert.ok(!JSON.stringify(guide().all.map(({ attributes, data, value }) => [attributes, data, value])).includes(KEY), 'the key is not shown again');
+assert.match(find(guide(), 'Connect').attributes['data-tip'], /Say above/);
+byId(guide(), 'plane-sure').onchange({ target: { checked: true } });
+answers['asks/plane'] = () => {
+  Object.assign(status, { plane });
+  return [204];
+};
+press(guide(), 'Connect');
+await settled();
+assert.deepEqual(sent()[0][1], { ask: 'connect', address: 'https://plane.example.com', workspace: 'shop', key: KEY, you: { id: 'u2', name: 'Ann' }, own_account: true });
+assert.equal(inside.setup.key, '');
+show({ pin_set: false });
+const connected = guide();
+assert.match(connected.text, /The key is ondesk and laptop.*@shop.*Shop/);
+press(connected, 'Disconnect');
+assert.match(sheet().text, /The key is deleted on desk and laptop.*all tasks stay in Plane/);
+run('state.overlay = null');
+press(guide(), 'Use another key');
+write(guide(), 'plane-key', KEY);
+run('extra.made.leave()');
+assert.equal(inside.setup.key, '', 'leaving the page forgets it');
+assert.ok(!JSON.stringify([context.localStorage.kept, context.sessionStorage.kept, [...run('pending.values()')]]).includes(KEY));
+
+// Different versions: one entry, before all others, in every place.
+const versions = { target: '0.4.0', later: false, running: false, machines: [
+  { machine: 'desk', version: '0.4.0', is_newest: true, online: true, since: 0, waiting: 0, human: null, update: null },
+  { machine: 'laptop', version: '0.3.0', is_newest: false, online: true, since: 0, waiting: 3, human: null, update: null },
+  { machine: 'studio', version: null, is_newest: false, online: false, since: 5, waiting: 0, human: null, update: null },
+  { machine: 'box', version: '0.3.0', is_newest: false, online: true, since: 0, waiting: 0, human: 'Ann', update: null },
+] };
+const tell = (more = {}) => {
+  show({ versions: { ...versions, ...more } });
+  context.items = [{ room: HERE, room_name: 'home', what: { kind: 'task', task: all[3], wish: 'allow' } }, { room: HERE, room_name: 'home', what: { kind: 'versions', versions: status.versions } }];
+  run('inbox.items = items');
+};
+show({ tasks: all });
+tell();
+assert.equal(run('blocking()[0].what.kind'), 'versions');
+assert.match(drawn('versionsBar()').text, /Different versions: 3 machines need 0\.4\.0/);
+const card = drawn('waitingCard(blocking()[0])');
+assert.match(card.text, /desk0\.4\.0This machine · OnlineNewest.*laptop0\.3\.0.*3 things wait until laptop has 0\.4\.0.*studio0\.1\.1 or older.*Away for/);
+press(card, 'Update all to 0.4.0');
+press(card, 'Not now');
+assert.deepEqual(sent(), [['update', { machines: [] }], ['asks/updates', { ask: 'answer', version: '0.4.0', answer: 'later' }]]);
+await settled();
+assert.ok(!find(card, 'Ask Ann to update box').attributes['aria-disabled']);
+tell({ later: true });
+assert.equal(run('blocking().length'), 1, 'it does not wait for the Human any more');
+assert.match(drawn('updatesPart()').text, /Different versions.*Show/);
+tell({ running: true, machines: [versions.machines[0], { ...versions.machines[1], update: 'running' }, versions.machines[2]] });
+assert.match(drawn('runningPart()').text, /laptop.*Updating.*Its agents keep running.*studio.*When it is back/);
+// A message that waits because of it says so, and one between equals does not.
+assert.equal(run("look('delivery', deliveryOf({ state: 'queued', to: 'web@laptop' })).word"), 'Waits until laptop has 0.4.0');
+assert.equal(run("deliveryOf({ state: 'delivered', to: 'web@laptop' })"), 'delivered');
+assert.equal(run("deliveryOf({ state: 'queued', to: 'api@desk' })"), 'queued');
+
+// A new version asks once, for all machines, and can be put off or skipped.
+show({ versions: null });
+context.items = [{ room: HERE, room_name: 'home', what: { kind: 'update', notice: { release: { version: '0.4.1', notes: 'Faster.' }, machines: ['desk', 'laptop'], answer: null } } }];
+run('inbox.items = items');
+assert.equal(run('blocking().length'), 0);
+const notice = drawn('updatesPart()');
+assert.match(notice.text, /murmur 0\.4\.1 is there.*For desk, laptop.*Faster\./);
+press(notice, 'Install everywhere');
+press(notice, 'Skip this version');
+assert.deepEqual(sent(), [['update', { machines: [] }], ['asks/updates', { ask: 'answer', version: '0.4.1', answer: 'skip' }]]);
+await settled();
+const settings = drawn('lookSettings()');
+const [off] = settings.all.filter(({ nodeName, text: name }) => nodeName === 'button' && name === 'Off');
+off.onclick();
+assert.deepEqual(sent(), [['asks/updates', { ask: 'look', enabled: false }]]);
+
+// Everything that can be pressed or written in has a name.
+show({ plane, tasks: all });
+for (const code of ['extra.made.list()', 'tasksPart()', 'extra.made.plane()', "extra.made.task('S-3')", 'planeSettings()']) {
+  for (const node of drawn(code).all.filter(({ nodeName }) => ['button', 'input', 'textarea', 'a'].includes(nodeName))) assert.ok(nameOf(node).trim(), code);
+}
+
+// Every act that the page offers, in every state, as it sends it. The daemon gets
+// the same lines in its own tests, see `page.rs` there. After a change on purpose:
+// `UPDATE=1 node tests/tasks.mjs`.
+const [worker, reviewer] = [{ agent: 'api', machine: 'beta' }, { agent: 'eye', machine: 'beta' }];
+const members = [{ agent: worker, roles: ['worker'] }, { agent: reviewer, roles: ['reviewer'] }];
+show({ plane, tasks: [], teams: [{ name: 'shop', members: [worker, reviewer], settings: { tasks: true, finisher: 'reviewer', members, projects: [{ id: 'p1', key: 'SHOP', name: 'Shop', open: 3 }] } }] });
+await settled();
+sent();
+const offered = [];
+for (const [how, foreign, has] of [
+  ['later', false, false], ['later', true, false], ['to_do', false, false], ['to_do', true, false], ['to_do', false, true],
+  ['in_work', false, true], ['review', false, true], ['done', false, false], ['cancelled', false, false],
+]) {
+  context.one = task('SHOP-1', how, foreign ? ['foreign'] : [], { worker: has ? worker : null });
+  for (const act of run('inside.actsOf(one)')) {
+    answers['asks/task'] = () => [200, { reply: 'task', ...context.one }];
+    const [, , , field] = inside.TASK_ACTS[act];
+    if (field || act === 'review') {
+      run(`openOverlay(extra.made.sheet('${act}', one))`);
+      if (field) write(sheet(), `task-${field}`, 'Ann wants it so.');
+      if (['give', 'review'].includes(act)) sheet().all.find((node) => node.nodeName === 'button' && /@beta/.test(nameOf(node))).onclick();
+      sheet();
+      run('state.overlay.submit(true)');
+    } else run(`doTask('${act}', one, undefined, 'Done')`);
+    await settled();
+    const [[path, body] = [], ...others] = sent();
+    assert.equal(path, 'asks/task', act);
+    assert.deepEqual(others, []);
+    assert.equal(run('state.overlay'), null, `${act} in ${how} was not accepted`);
+    offered.push(JSON.stringify({ state: how, foreign, worker: has, act, body }));
+  }
+}
+const ACTS = 'tests/common/task_acts.txt';
+if (process.env.UPDATE) fs.writeFileSync(ACTS, `${offered.join('\n')}\n`);
+assert.deepEqual(offered, fs.readFileSync(ACTS, 'utf8').trim().split('\n'));
+process.exit(0);

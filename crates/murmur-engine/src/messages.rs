@@ -180,8 +180,9 @@ impl Messages {
         });
     }
 
-    /// Messages from or to `own` that waited too long.
-    pub(crate) fn overdue(&mut self, own: MachineId, now: u64) -> Vec<EntryId> {
+    /// Messages from or to `own` that waited too long, with who gets them and since
+    /// when they wait.
+    pub(crate) fn overdue(&mut self, own: MachineId, now: u64) -> Vec<(EntryId, MachineId, u64)> {
         let mut overdue = Vec::new();
         for (id, open) in &mut self.open {
             // It arrived while this machine's clock was ahead.
@@ -190,7 +191,7 @@ impl Messages {
             }
             let is_ours = id.author == own || open.message.machine == own;
             if is_ours && now.saturating_sub(open.since) >= MESSAGE_LIFETIME_MILLIS {
-                overdue.push(*id);
+                overdue.push((*id, open.message.machine, open.since));
             }
         }
         overdue

@@ -1,0 +1,42 @@
+{"state":"later","foreign":false,"worker":false,"act":"to_do","body":{"ask":"act","from":"user","act":{"act":"move","task":"SHOP-1","to":"to_do","why":"Ann wants it so."},"sure":false}}
+{"state":"later","foreign":false,"worker":false,"act":"accept","body":{"ask":"act","from":"user","act":{"act":"accept","task":"SHOP-1"},"sure":false}}
+{"state":"later","foreign":false,"worker":false,"act":"unclear","body":{"ask":"act","from":"user","act":{"act":"unclear","task":"SHOP-1","what":"Ann wants it so."},"sure":false}}
+{"state":"later","foreign":false,"worker":false,"act":"cancel","body":{"ask":"act","from":"user","act":{"act":"cancel","task":"SHOP-1","why":"Ann wants it so."},"sure":false}}
+{"state":"later","foreign":true,"worker":false,"act":"allow","body":{"ask":"act","from":"user","act":{"act":"allow","task":"SHOP-1"},"sure":false}}
+{"state":"later","foreign":true,"worker":false,"act":"cancel","body":{"ask":"act","from":"user","act":{"act":"cancel","task":"SHOP-1","why":"Ann wants it so."},"sure":false}}
+{"state":"later","foreign":true,"worker":false,"act":"accept","body":{"ask":"act","from":"user","act":{"act":"accept","task":"SHOP-1"},"sure":false}}
+{"state":"later","foreign":true,"worker":false,"act":"to_do","body":{"ask":"act","from":"user","act":{"act":"move","task":"SHOP-1","to":"to_do","why":"Ann wants it so."},"sure":false}}
+{"state":"later","foreign":true,"worker":false,"act":"unclear","body":{"ask":"act","from":"user","act":{"act":"unclear","task":"SHOP-1","what":"Ann wants it so."},"sure":false}}
+{"state":"to_do","foreign":false,"worker":false,"act":"give","body":{"ask":"act","from":"user","act":{"act":"give","task":"SHOP-1","note":"Ann wants it so.","to":{"agent":"api","machine":"beta"}},"sure":false}}
+{"state":"to_do","foreign":false,"worker":false,"act":"accept","body":{"ask":"act","from":"user","act":{"act":"accept","task":"SHOP-1"},"sure":false}}
+{"state":"to_do","foreign":false,"worker":false,"act":"unclear","body":{"ask":"act","from":"user","act":{"act":"unclear","task":"SHOP-1","what":"Ann wants it so."},"sure":false}}
+{"state":"to_do","foreign":false,"worker":false,"act":"wait","body":{"ask":"act","from":"user","act":{"act":"wait","task":"SHOP-1","what":"Ann wants it so."},"sure":false}}
+{"state":"to_do","foreign":false,"worker":false,"act":"later","body":{"ask":"act","from":"user","act":{"act":"move","task":"SHOP-1","to":"later","why":"Ann wants it so."},"sure":false}}
+{"state":"to_do","foreign":false,"worker":false,"act":"cancel","body":{"ask":"act","from":"user","act":{"act":"cancel","task":"SHOP-1","why":"Ann wants it so."},"sure":false}}
+{"state":"to_do","foreign":true,"worker":false,"act":"allow","body":{"ask":"act","from":"user","act":{"act":"allow","task":"SHOP-1"},"sure":false}}
+{"state":"to_do","foreign":true,"worker":false,"act":"cancel","body":{"ask":"act","from":"user","act":{"act":"cancel","task":"SHOP-1","why":"Ann wants it so."},"sure":false}}
+{"state":"to_do","foreign":true,"worker":false,"act":"accept","body":{"ask":"act","from":"user","act":{"act":"accept","task":"SHOP-1"},"sure":false}}
+{"state":"to_do","foreign":true,"worker":false,"act":"unclear","body":{"ask":"act","from":"user","act":{"act":"unclear","task":"SHOP-1","what":"Ann wants it so."},"sure":false}}
+{"state":"to_do","foreign":true,"worker":false,"act":"wait","body":{"ask":"act","from":"user","act":{"act":"wait","task":"SHOP-1","what":"Ann wants it so."},"sure":false}}
+{"state":"to_do","foreign":true,"worker":false,"act":"later","body":{"ask":"act","from":"user","act":{"act":"move","task":"SHOP-1","to":"later","why":"Ann wants it so."},"sure":false}}
+{"state":"to_do","foreign":false,"worker":true,"act":"give","body":{"ask":"act","from":"user","act":{"act":"give","task":"SHOP-1","note":"Ann wants it so.","to":{"agent":"api","machine":"beta"}},"sure":false}}
+{"state":"to_do","foreign":false,"worker":true,"act":"accept","body":{"ask":"act","from":"user","act":{"act":"accept","task":"SHOP-1"},"sure":false}}
+{"state":"to_do","foreign":false,"worker":true,"act":"unclear","body":{"ask":"act","from":"user","act":{"act":"unclear","task":"SHOP-1","what":"Ann wants it so."},"sure":false}}
+{"state":"to_do","foreign":false,"worker":true,"act":"wait","body":{"ask":"act","from":"user","act":{"act":"wait","task":"SHOP-1","what":"Ann wants it so."},"sure":false}}
+{"state":"to_do","foreign":false,"worker":true,"act":"stop","body":{"ask":"act","from":"user","act":{"act":"stop","task":"SHOP-1","why":"Ann wants it so."},"sure":false}}
+{"state":"to_do","foreign":false,"worker":true,"act":"later","body":{"ask":"act","from":"user","act":{"act":"move","task":"SHOP-1","to":"later","why":"Ann wants it so."},"sure":false}}
+{"state":"to_do","foreign":false,"worker":true,"act":"cancel","body":{"ask":"act","from":"user","act":{"act":"cancel","task":"SHOP-1","why":"Ann wants it so."},"sure":false}}
+{"state":"in_work","foreign":false,"worker":true,"act":"accept","body":{"ask":"act","from":"user","act":{"act":"accept","task":"SHOP-1"},"sure":false}}
+{"state":"in_work","foreign":false,"worker":true,"act":"stop","body":{"ask":"act","from":"user","act":{"act":"stop","task":"SHOP-1","why":"Ann wants it so."},"sure":false}}
+{"state":"in_work","foreign":false,"worker":true,"act":"unclear","body":{"ask":"act","from":"user","act":{"act":"unclear","task":"SHOP-1","what":"Ann wants it so."},"sure":false}}
+{"state":"in_work","foreign":false,"worker":true,"act":"wait","body":{"ask":"act","from":"user","act":{"act":"wait","task":"SHOP-1","what":"Ann wants it so."},"sure":false}}
+{"state":"in_work","foreign":false,"worker":true,"act":"review","body":{"ask":"act","from":"user","act":{"act":"review","task":"SHOP-1","by":{"agent":"eye","machine":"beta"}},"sure":false}}
+{"state":"in_work","foreign":false,"worker":true,"act":"cancel","body":{"ask":"act","from":"user","act":{"act":"cancel","task":"SHOP-1","why":"Ann wants it so."},"sure":false}}
+{"state":"review","foreign":false,"worker":true,"act":"accept","body":{"ask":"act","from":"user","act":{"act":"accept","task":"SHOP-1"},"sure":false}}
+{"state":"review","foreign":false,"worker":true,"act":"give_back","body":{"ask":"act","from":"user","act":{"act":"give_back","task":"SHOP-1","missing":"Ann wants it so."},"sure":false}}
+{"state":"review","foreign":false,"worker":true,"act":"unclear","body":{"ask":"act","from":"user","act":{"act":"unclear","task":"SHOP-1","what":"Ann wants it so."},"sure":false}}
+{"state":"review","foreign":false,"worker":true,"act":"wait","body":{"ask":"act","from":"user","act":{"act":"wait","task":"SHOP-1","what":"Ann wants it so."},"sure":false}}
+{"state":"review","foreign":false,"worker":true,"act":"review","body":{"ask":"act","from":"user","act":{"act":"review","task":"SHOP-1","by":{"agent":"eye","machine":"beta"}},"sure":false}}
+{"state":"review","foreign":false,"worker":true,"act":"cancel","body":{"ask":"act","from":"user","act":{"act":"cancel","task":"SHOP-1","why":"Ann wants it so."},"sure":false}}
+{"state":"done","foreign":false,"worker":false,"act":"to_do","body":{"ask":"act","from":"user","act":{"act":"move","task":"SHOP-1","to":"to_do","why":"Ann wants it so."},"sure":false}}
+{"state":"cancelled","foreign":false,"worker":false,"act":"to_do","body":{"ask":"act","from":"user","act":{"act":"move","task":"SHOP-1","to":"to_do","why":"Ann wants it so."},"sure":false}}

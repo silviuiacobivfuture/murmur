@@ -1,14 +1,10 @@
 //! `murmur ui` where there is no native window: opens the same thing as a page
 //! in the browser.
 
-use std::{
-    ffi::OsStr,
-    io::Write,
-    process::{Command, Stdio},
-    time::Duration,
-};
+use std::{ffi::OsStr, io::Write, time::Duration};
 
 use murmur_cli::{Env, exit};
+use murmur_client::browser;
 use murmur_core::Label;
 use murmur_proto::{Failure, Reply, Request, Status};
 use tempfile::NamedTempFile;
@@ -63,11 +59,11 @@ pub async fn open(env: &mut Env, asked: bool) -> Outcome {
             "Your main machine serves the page, and that is {machine} now. If this browser is \
              not paired there yet, run `murmur web pair`."
         ));
-        show(OsStr::new(&url)).map_err(|error| not_opened(&error))?;
+        browser::open(OsStr::new(&url)).map_err(|error| not_opened(&error))?;
         return Ok(exit::OK);
     }
     if let Some(known) = address(&status, &browser) {
-        show(OsStr::new(&known)).map_err(|error| not_opened(&error))?;
+        browser::open(OsStr::new(&known)).map_err(|error| not_opened(&error))?;
         return Ok(exit::OK);
     }
     let Reply::PairCode { url, .. } = murmur_cli::ask(env, &Request::PairPhone).await? else {
@@ -81,7 +77,7 @@ pub async fn open(env: &mut Env, asked: bool) -> Outcome {
         () = std::future::ready(()) => {}
     }
     let page = redirect(&format!("{url}&name={browser}")).map_err(|error| not_opened(&error))?;
-    show(page.path().as_os_str()).map_err(|error| not_opened(&error))?;
+    browser::open(page.path().as_os_str()).map_err(|error| not_opened(&error))?;
     env.note("Confirm in the browser that it may show and control murmur.");
     // The file is deleted when this ends.
     let paired = async {
@@ -165,38 +161,6 @@ fn browser_name(machine: &Label) -> Label {
     let start: String = machine.as_str().chars().take(63 - END.len()).collect();
     let name = format!("{}{END}", start.trim_end_matches('-'));
     name.parse().unwrap_or_else(|_| machine.clone())
-}
-
-fn show(link: &OsStr) -> std::io::Result<()> {
-    // For tests, and for whoever prefers another browser.
-    let chosen = std::env::var_os("MURMUR_BROWSER").filter(|chosen| !chosen.is_empty());
-    let mut command = match &chosen {
-        Some(chosen) => Command::new(chosen),
-        None => opener(),
-    };
-    let done = command
-        .arg(link)
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .status()?;
-    match done.success() {
-        true => Ok(()),
-        false => Err(std::io::Error::other(format!("it ended with {done}"))),
-    }
-}
-
-/// Opens an address with the Human's own browser. None of them uses a shell.
-fn opener() -> Command {
-    if cfg!(target_os = "macos") {
-        Command::new("/usr/bin/open")
-    } else if cfg!(windows) {
-        let mut command = Command::new("rundll32.exe");
-        command.arg("url.dll,FileProtocolHandler");
-        command
-    } else {
-        Command::new("xdg-open")
-    }
 }
 
 #[cfg(test)]

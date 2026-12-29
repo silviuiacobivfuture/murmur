@@ -75,7 +75,8 @@ The room belongs to the network this machine is on. `murmur docs nets` explains 
 to use several.
 
 Setup also offers a PIN. Say no for now, unless your agents run commands without
-asking you. `murmur docs security` explains it.
+asking you. You also need one before messages may pass without you, and can set it then
+with `murmur pin set`. `murmur docs security` explains it.
 
 ## 3. Join from the second machine
 

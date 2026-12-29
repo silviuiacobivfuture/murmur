@@ -11,6 +11,7 @@ use crate::bar::Bar;
 
 mod dialogs;
 mod roles;
+mod twins;
 
 /// What the test channels were told, and whether they work.
 #[derive(Default)]
@@ -142,6 +143,7 @@ fn item() -> Item {
         state: None,
         reason: None,
         other_human: None,
+        by_murmur: false,
     }
 }
 

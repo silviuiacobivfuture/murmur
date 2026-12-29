@@ -93,10 +93,15 @@ fn a_locked_window_forgets_all_work() {
         stage.settle();
     }
     assert_eq!(stage.names("Ran cargo test").len(), 2);
-    let before = asked(&stage).len();
     stage.ctrl(Key::L);
     assert!(stage.shows("Locked") && !stage.shows("31 codes"));
+    // One can have been on its way at that moment. Its answer changes nothing.
     stage.settle();
+    let before = asked(&stage).len();
+    for _ in 0..10 {
+        stage.settle();
+        assert!(stage.shows("Locked") && !stage.shows("31 codes"));
+    }
     assert_eq!(asked(&stage).len(), before);
 }
 

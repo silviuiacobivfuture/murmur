@@ -7,13 +7,17 @@ use std::collections::BTreeMap;
 use murmur_core::{Address, Label, MachineId, Recipient, Timestamp};
 use murmur_proto::{AgentRef, Event, RemovedTalk, Talk, UpdateAnswer};
 
-use crate::{Engine, EngineError, members::Moment};
+use crate::{Engine, EngineError, members::Moment, versions::MAX_VERSION};
+
+/// Versions that the Human can have said something about.
+const MAX_UPDATES: usize = 50;
 
 #[derive(Debug, Default)]
 pub(crate) struct Arranged {
     room: Option<(Moment, Label)>,
     talks: BTreeMap<Talk, (Moment, bool)>,
-    update: Option<(Moment, String, UpdateAnswer)>,
+    /// By version. Each keeps its answer when there is a newer one.
+    updates: BTreeMap<String, (Moment, UpdateAnswer)>,
 }
 
 fn is_later(at: Moment, held: Option<Moment>) -> bool {
@@ -36,9 +40,16 @@ impl Arranged {
                 self.talks.insert(with.clone(), (at, *removed));
             }
             Event::UpdateAnswered { version, answer }
-                if is_own && is_later(at, self.update.as_ref().map(|held| held.0)) =>
+                if is_own
+                    && version.len() <= MAX_VERSION
+                    && is_later(at, self.updates.get(version).map(|held| held.0)) =>
             {
-                self.update = Some((at, version.clone(), *answer));
+                self.updates.insert(version.clone(), (at, *answer));
+                if self.updates.len() > MAX_UPDATES {
+                    let oldest = self.updates.iter().min_by_key(|(_, held)| held.0);
+                    let oldest = oldest.map(|(version, _)| version.clone());
+                    oldest.and_then(|version| self.updates.remove(&version));
+                }
             }
             _ => {}
         }
@@ -118,7 +129,7 @@ impl Engine {
         answer: UpdateAnswer,
         now: u64,
     ) -> Result<(), EngineError> {
-        let replaced = self.arranged.update.as_ref().map(|(at, ..)| at.0);
+        let replaced = self.last_update_answer().map(|(_, (at, _))| at.0);
         let event = Event::UpdateAnswered { version, answer };
         self.record_over(replaced, event, now)?;
         Ok(())
@@ -126,7 +137,17 @@ impl Engine {
 
     /// What the Human said last about a new version, and when.
     pub fn update_answer(&self) -> Option<(&str, UpdateAnswer, Timestamp)> {
-        let (at, version, answer) = self.arranged.update.as_ref()?;
+        let (version, (at, answer)) = self.last_update_answer()?;
         Some((version, *answer, at.0))
+    }
+
+    /// What the Human said about this version, and when.
+    pub fn update_answer_to(&self, version: &str) -> Option<(UpdateAnswer, Timestamp)> {
+        let (at, answer) = self.arranged.updates.get(version)?;
+        Some((*answer, at.0))
+    }
+
+    fn last_update_answer(&self) -> Option<(&String, &(Moment, UpdateAnswer))> {
+        self.arranged.updates.iter().max_by_key(|(_, held)| held.0)
     }
 }

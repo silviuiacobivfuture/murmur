@@ -10,7 +10,7 @@ use std::{collections::BTreeSet, fmt};
 
 use crate::{
     Changes, Comment, Created, External, Id, InProject, InWorkspace, Label, Member, Module,
-    NewWorkItem, PlaneError, State, Watch, WorkItem, WorkItemChange, Written,
+    NewWorkItem, PlaneError, Project, State, Watch, WorkItem, WorkItemChange, Written,
 };
 
 #[cfg(any(test, feature = "false-board"))]
@@ -52,6 +52,13 @@ pub trait Board: Send + Sync {
     fn label(&self, project: Id, name: &str, color: &str) -> Result<Label, BoardError>;
 
     fn add_to_module(&self, project: Id, module: Id, item: Id) -> Result<(), BoardError>;
+
+    /// The project itself, for finding out why the rest fails. One that was
+    /// deleted, or is private and lost its member, is [`PlaneError::NotFound`].
+    fn about(&self, project: Id) -> Result<Project, BoardError>;
+
+    /// The work items of a module. Nothing else tells that one was put there.
+    fn module_items(&self, project: Id, module: Id) -> Result<Vec<Id>, BoardError>;
 }
 
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -122,6 +129,18 @@ impl Allowed {
     }
 }
 
+/// Refuses an answer about something else than was asked for. No Plane gives one,
+/// but whatever is at the address might, and work of another project would reach
+/// agents that must not see it.
+fn asked(is_it: bool) -> Result<(), PlaneError> {
+    match is_it {
+        true => Ok(()),
+        false => Err(PlaneError::Broken {
+            reason: "it is about something else than was asked for".into(),
+        }),
+    }
+}
+
 fn check_new(new: &NewWorkItem) -> Result<(), BoardError> {
     match new.external {
         Some(_) => Ok(()),
@@ -160,17 +179,23 @@ impl Board for PlaneBoard {
     }
 
     fn changes(&self, project: Id, since: &Watch) -> Result<Changes, BoardError> {
-        Ok(self.at(project)?.changes(since, |_| false)?)
+        let changes = self.at(project)?.changes(since, |_| false)?;
+        asked(changes.items.iter().all(|item| item.project == project))?;
+        Ok(changes)
     }
 
     fn item(&self, project: Id, item: Id) -> Result<WorkItem, BoardError> {
-        Ok(self.at(project)?.item(item)?)
+        let found = self.at(project)?.item(item)?;
+        asked(found.project == project && found.id == item)?;
+        Ok(found)
     }
 
     fn create(&self, project: Id, new: &NewWorkItem) -> Result<Created<Written>, BoardError> {
         let at = self.at(project)?;
         check_new(new)?;
-        Ok(at.create_item(new)?)
+        let made = at.create_item(new)?;
+        asked(made.value.item.project == project)?;
+        Ok(made)
     }
 
     fn update(
@@ -180,13 +205,16 @@ impl Board for PlaneBoard {
         new: &WorkItemChange,
     ) -> Result<Written, BoardError> {
         let at = self.at(project)?;
-        let now = at.item(expected.id)?;
+        let now = self.item(project, expected.id)?;
         let what = differs(expected, &now);
         if !what.is_empty() {
             let now = now.into();
             return Err(BoardError::Changed { now, what });
         }
-        Ok(at.change_item(expected.id, new)?)
+        let written = at.change_item(expected.id, new)?;
+        let item = &written.item;
+        asked(item.project == project && item.id == expected.id)?;
+        Ok(written)
     }
 
     fn comment(
@@ -196,9 +224,10 @@ impl Board for PlaneBoard {
         html: &str,
         external: &External,
     ) -> Result<Created<Comment>, BoardError> {
-        Ok(self
-            .at(project)?
-            .create_comment(item, html, Some(external))?)
+        let at = self.at(project)?;
+        let made = at.create_comment(item, html, Some(external))?;
+        asked(made.value.item == item)?;
+        Ok(made)
     }
 
     fn label(&self, project: Id, name: &str, color: &str) -> Result<Label, BoardError> {
@@ -207,5 +236,15 @@ impl Board for PlaneBoard {
 
     fn add_to_module(&self, project: Id, module: Id, item: Id) -> Result<(), BoardError> {
         Ok(self.at(project)?.add_to_module(module, &[item])?)
+    }
+
+    fn about(&self, project: Id) -> Result<Project, BoardError> {
+        let found = self.at(project)?.about()?;
+        asked(found.id == project)?;
+        Ok(found)
+    }
+
+    fn module_items(&self, project: Id, module: Id) -> Result<Vec<Id>, BoardError> {
+        Ok(self.at(project)?.module_items(module)?)
     }
 }

@@ -27,8 +27,9 @@ use crate::{
     fleet::{self, Fleet},
     hold::Hold,
     link::Link,
+    plane,
     profile::{DATABASE, Enrolment, FILES, Profile},
-    upkeep,
+    tasks, upkeep,
     web::Web,
 };
 
@@ -59,6 +60,9 @@ pub(crate) struct Hub {
     /// Where local clients connect.
     pub(crate) socket: PathBuf,
     pub(crate) web: Web,
+    /// About tasks of teams.
+    pub(crate) board: tasks::State,
+    pub(crate) plane: plane::State,
     active: Mutex<Option<Active>>,
     blobs: Mutex<Option<Arc<Blobs>>>,
     pub(crate) links: Mutex<BTreeMap<MachineId, Link>>,
@@ -111,11 +115,13 @@ impl Hub {
         let enrolment = profile.enrolment()?;
         let hub = Arc::new(Self {
             web: Web::open(&profile, activity.clone(), fleet.clone())?,
+            plane: plane::State::default(),
             socket,
             profile,
             key,
             network,
             fleet,
+            board: tasks::State::default(),
             active: Mutex::default(),
             blobs: Mutex::default(),
             links: Mutex::default(),
@@ -154,7 +160,8 @@ impl Hub {
             id: enrolment.room,
             founder: enrolment.founder,
         };
-        let engine = Engine::open(store, self.key.clone(), room)?;
+        let version = Some(self.fleet.version());
+        let engine = Engine::open_as(store, self.key.clone(), room, version)?;
         let blobs = Blobs::open(&self.profile.path(FILES), &enrolment.storage_key)?;
         blobs.set_limits(murmur_store::Limits {
             received: upkeep::stored_file_limits(&engine)?.space,

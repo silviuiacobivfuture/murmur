@@ -4,18 +4,21 @@ use std::collections::BTreeSet;
 
 use eframe::egui::{Id, Key, Modifiers, ScrollArea, Ui};
 use murmur_core::{Address, Label, Named, check_name};
-use murmur_proto::Request;
+use murmur_proto::{Request, Sender, TeamAsk, TeamRole};
 
 use super::{Next, focus_once};
 use crate::{
-    action::Action,
     app::App,
     icons,
-    kit::{self, Button, Field, Row, row},
+    kit::{self, Button, Field, Row, Select, row},
+    manage::Manage,
     names::Renames,
     people, text,
     theme::{self, Tone},
-    views::joining,
+    views::{
+        joining,
+        team_page::{SELECT, setting},
+    },
 };
 
 pub struct TeamEdit {
@@ -24,6 +27,8 @@ pub struct TeamEdit {
     name: String,
     filter: String,
     chosen: Vec<Address>,
+    /// What a new team begins with.
+    template: Option<Label>,
     focused: bool,
 }
 
@@ -34,7 +39,23 @@ impl TeamEdit {
             name: String::new(),
             filter: String::new(),
             chosen: Vec::new(),
+            template: None,
             focused: false,
+        }
+    }
+
+    /// A new team, called as the template if no other one is.
+    pub fn from_template(template: Label, app: &App) -> Self {
+        let mut teams = app.model.status.iter().flat_map(|status| &status.teams);
+        let is_taken = teams.any(|team| team.name == template);
+        Self {
+            name: if is_taken {
+                String::new()
+            } else {
+                template.to_string()
+            },
+            template: Some(template),
+            ..Self::new(None)
         }
     }
 
@@ -54,6 +75,9 @@ impl TeamEdit {
         }
         let submit = ui.input_mut(|input| input.consume_key(Modifiers::COMMAND, Key::Enter));
         let name = self.name(app, ui);
+        if self.team.is_none() {
+            self.start_from(app, ui);
+        }
         let filter = Field::new("team filter", "Find agents")
             .icon(icons::MAGNIFYING_GLASS)
             .show(ui, &mut self.filter);
@@ -61,10 +85,9 @@ impl TeamEdit {
         self.agents(app, ui);
         self.others(app, ui);
 
-        let none = self
-            .chosen
-            .is_empty()
-            .then_some("Choose at least one agent");
+        // With texts a team can begin before it has members.
+        let is_empty = self.chosen.is_empty() && self.template.is_none();
+        let none = is_empty.then_some("Choose at least one agent");
         let reason = name.as_ref().err().map(String::as_str).or(none);
         let blocked = app.model.blocked().or(reason);
         let count = text::plural(self.chosen.len() as u64, "agent", "agents");
@@ -89,14 +112,79 @@ impl TeamEdit {
                     && blocked.is_none()
                     && let Ok(team) = &name
                 {
-                    for agent in std::mem::take(&mut self.chosen) {
-                        add(app, team, agent);
-                    }
+                    self.submit(app, team.clone());
                     next = Next::Close;
                 }
             });
         });
         next
+    }
+
+    fn submit(&mut self, app: &mut App, team: Label) {
+        let agents = std::mem::take(&mut self.chosen);
+        if let Some(template) = self.template.take() {
+            let request = Request::Team(TeamAsk::FromTemplate {
+                from: Sender::User,
+                team: team.clone(),
+                template,
+            });
+            // The agents follow once it is there.
+            app.act(Manage::Begin { team, agents }.into(), request);
+            return;
+        }
+        app.add_agents(&team, agents);
+        if self.team.is_none() {
+            app.open_team(team);
+        }
+    }
+
+    /// The texts that a new team begins with, and whom it wants.
+    fn start_from(&mut self, app: &App, ui: &mut Ui) {
+        let all = app.loaded.templates();
+        if all.is_empty() {
+            return;
+        }
+        let place = all
+            .iter()
+            .position(|one| Some(&one.template.name) == self.template.as_ref());
+        let chosen = place.map(|place| &all[place].template);
+        let nothing = ("Nothing".into(), "You write what it is for later.".into());
+        let options = all.iter().map(|one| {
+            let about = text::clean(&one.template.about);
+            (one.template.name.to_string(), about)
+        });
+        let options: Vec<_> = std::iter::once(nothing).chain(options).collect();
+        let about = chosen.map_or_else(
+            || "A template brings purpose, rules and roles".into(),
+            |chosen| text::clean(&chosen.about),
+        );
+        let picked = setting(ui, "Start from", &about, |ui| {
+            let select = Select {
+                id: "template",
+                name: "Start from",
+                word: chosen.map_or("Nothing", |chosen| chosen.name.as_str()),
+                width: SELECT,
+                blocked: None,
+            };
+            select.show(ui, &options, Some(place.map_or(0, |place| place + 1)))
+        });
+        if let Some(chosen) = chosen.filter(|chosen| !chosen.roles.is_empty()) {
+            let wanted = chosen.roles.iter().map(|place| {
+                let (one, many) = match place.role {
+                    TeamRole::Worker => ("worker", "workers"),
+                    TeamRole::Reviewer => ("reviewer", "reviewers"),
+                };
+                text::plural(place.count.into(), one, many)
+            });
+            let wanted: Vec<_> = wanted.collect();
+            let wanted = wanted.join(" and ");
+            let words = format!("It wants {wanted}. You give the roles afterwards.");
+            kit::note(ui, words);
+        }
+        if let Some(picked) = picked {
+            let picked = picked.checked_sub(1).and_then(|place| all.get(place));
+            self.template = picked.map(|one| one.template.name.clone());
+        }
     }
 
     /// Asks for the name of a new team. Returns it, or what is wrong with it.
@@ -216,8 +304,11 @@ impl TeamEdit {
                         None => (icons::SQUARE, Tone::Plain),
                     };
                     kit::icon(ui, glyph, theme::ICON_LIST, tone);
-                    kit::text(ui, title, theme::medium(theme::BODY), None);
-                    kit::faint(ui, about);
+                    let named = app.model.named_fully(&address);
+                    kit::agent_name(ui, &named, theme::medium(theme::BODY), "");
+                    if let Some(of) = owner(&address) {
+                        kit::faint(ui, format!("of {of}"));
+                    }
                 });
                 if response.clicked() {
                     match place {
@@ -230,19 +321,4 @@ impl TeamEdit {
             }
         });
     }
-}
-
-fn add(app: &mut App, team: &Label, agent: Address) {
-    app.act(
-        Action::Team {
-            team: team.clone(),
-            agent: agent.clone(),
-            member: true,
-        },
-        Request::SetTeam {
-            team: team.clone(),
-            agent,
-            member: true,
-        },
-    );
 }

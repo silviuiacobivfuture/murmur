@@ -78,6 +78,7 @@ async fn ends_turn(client: &mut Client, claude: &str, text: &str) {
             activity: None,
             title: None,
             answer: Some(text.into()),
+            end: None,
         };
         client.request(&turn).await.unwrap();
     }

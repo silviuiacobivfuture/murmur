@@ -133,7 +133,7 @@ assert.equal(run('state.view'), 'Home');
 await settled();
 assert.equal(run('here.id'), HOME);
 const all = viewOf('homeView()').text;
-for (const part of ['3 waiting, 1 new answer', 'docs at home', 'of ann, not yours', 'Which blue?', 'docs answered you', 'It is done']) {
+for (const part of ['3 waiting, 1 new answer', 'docs at home', 'of ann, not yours', 'Which blue?', 'docs on lap answered you', 'It is done']) {
   assert.ok(all.includes(part), `${part} in ${all}`);
 }
 // Titles belong to one room, though the addresses are the same.
@@ -260,7 +260,7 @@ for (const [view, width] of [['Home', 390], ['Agents', 390], ['Agents', 1280]]) 
 }
 context.innerWidth = 390;
 const lines = viewOf('waitingBar()').text;
-assert.ok(lines.includes('docs wants to run a command · office, 4 waiting'), lines);
+assert.ok(lines.includes('docs on lap wants to run a command · office, 4 waiting'), lines);
 context.innerWidth = 1280;
 // Each answer goes to its own room, though another one is shown.
 answers.answer = () => [204];

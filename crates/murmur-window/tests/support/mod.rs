@@ -2,17 +2,24 @@
 //! never touches anything outside its socket.
 #![allow(dead_code)]
 
+#[path = "../../../murmur-web/tests/common/board.rs"]
+pub mod board;
 pub mod cards;
 pub mod data;
+mod guard;
 pub mod herdr;
 pub mod inbox;
 pub mod look;
+#[path = "../../../murmur-web/tests/common/managed.rs"]
+pub mod managed;
 pub mod past;
 pub mod people;
 pub mod reading;
+pub mod real;
 pub mod sending;
 pub mod stage;
 pub mod talks;
+pub mod twins;
 pub mod work;
 
 use std::{
@@ -24,7 +31,7 @@ use std::{
 use murmur_client::{Lines, Listener, Stream};
 use murmur_core::{Policy, PolicySource, Resolved};
 use murmur_proto::{
-    Activity, Attachment, EntryId, Failure, Item, Reply, Request, Scope, Sender, Status, TeamInfo,
+    Activity, Attachment, EntryId, Failure, Item, Reply, Request, Scope, Status, TaskAsk, TeamInfo,
 };
 use tokio::sync::{broadcast, oneshot};
 
@@ -176,6 +183,7 @@ impl Server {
                     | Request::Select { .. }
                     | Request::Work(_)
                     | Request::Block(_)
+                    | Request::Task(TaskAsk::List { .. } | TaskAsk::Show { .. })
             );
             if !reads {
                 let _ = self.activity.send(Activity::StatusChanged);
@@ -224,12 +232,20 @@ impl State {
                 )
             };
         }
-        if self.pin.is_some() && !*unlocked && protected(request) {
+        if self.pin.is_some() && !*unlocked && guard::protected(request) {
             return failure(
                 "control.locked",
                 "this action needs your PIN",
                 "a PIN protects actions that only the Human may take",
                 "run the command in a terminal, or use the window or your phone",
+            );
+        }
+        if self.pin.is_none() && guard::frees(request) {
+            return failure(
+                "change.needs_pin",
+                "this needs a PIN first",
+                "any program could allow it",
+                "set one",
             );
         }
         if let Some(failure) = &self.refuse {
@@ -240,6 +256,9 @@ impl State {
 
     fn apply(&mut self, request: &Request) -> Reply {
         match request {
+            Request::Task(_) | Request::Plane(_) | Request::Updates(_) | Request::Update { .. } => {
+                return board::answer(&mut self.status, request);
+            }
             Request::SetPin { new, .. } => {
                 self.pin = new.as_ref().map(|pin| pin.0.clone());
                 self.status.pin_set = self.pin.is_some();
@@ -320,7 +339,12 @@ impl State {
                     expires: data::now() + 119_500,
                 };
             }
-            _ => cards::answer(request, &mut self.status),
+            _ => {
+                if let Some(reply) = managed::answer(request, &mut self.status) {
+                    return reply;
+                }
+                cards::answer(request, &mut self.status);
+            }
         }
         Reply::Done
     }
@@ -342,25 +366,6 @@ impl State {
         }
         teams.retain(|team| !team.members.is_empty());
     }
-}
-
-fn protected(request: &Request) -> bool {
-    matches!(
-        request,
-        Request::Send {
-            from: Sender::User,
-            ..
-        } | Request::Decide { allow: true, .. }
-            | Request::SetPolicy { .. }
-            | Request::RemoveMachine { .. }
-            | Request::ChangePassword { .. }
-            | Request::SetWeb { .. }
-            | Request::PairPhone
-            | Request::RevokePhone { .. }
-            | Request::SetPin { .. }
-            | Request::Work(_)
-            | Request::Block(_)
-    ) || cards::protected(request)
 }
 
 pub fn attachment(name: &str) -> Attachment {

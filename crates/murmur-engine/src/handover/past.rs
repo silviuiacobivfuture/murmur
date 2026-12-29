@@ -277,7 +277,7 @@ fn present(engine: &Engine, machine: MachineId, name: &Label) -> Agent {
 }
 
 /// The same short form as everywhere else.
-pub(super) fn short(id: EntryId) -> String {
+pub(crate) fn short(id: EntryId) -> String {
     let [a, b, c, ..] = id.author.0;
     format!("{a:02x}{b:02x}{c:02x}-{}", id.sequence)
 }

@@ -5,7 +5,9 @@
 use murmur_core::{Address, Label, MachineId, Policy};
 use serde::{Deserialize, Serialize};
 
-use crate::{AgentRef, Author, EntryId, Failure, Finisher, PlaneId, PlanePerson, TeamPatch};
+use crate::{
+    AgentRef, Author, EntryId, Failure, Finisher, PlaneId, PlanePerson, Request, Scope, TeamPatch,
+};
 
 /// Open requests of one agent, and in a room.
 pub const MAX_OPEN_CHANGES: usize = 3;
@@ -49,6 +51,11 @@ pub enum Change<A = AgentRef, M = MachineId> {
         team: Label,
         agent: A,
         member: bool,
+        /// The approval settings that the Human saw with it, by their requests. The
+        /// engine writes them: a setting that was made elsewhere at the same time
+        /// does not count for this member.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        settings: Vec<EntryId>,
     },
     /// As `Member`: a rename or the end of a team.
     Team {
@@ -152,6 +159,35 @@ pub struct ChangeInfo {
     pub blocked: Option<Failure>,
 }
 
+impl Request {
+    /// The change that one of the requests of 0.3 asks for. As a `ChangeAsk::Ask` it
+    /// can wait for the Human.
+    pub fn change(&self) -> Option<NamedChange> {
+        Some(match self.clone() {
+            Self::SetPolicy { scope, policy } => Change::Approval {
+                of: match scope {
+                    Scope::Machine(machine) => ApprovalOf::Machine(machine),
+                    Scope::Agent(agent) => ApprovalOf::Agent(agent),
+                },
+                policy,
+            },
+            Self::SetTeam {
+                team,
+                agent,
+                member,
+            } => Change::Member {
+                team,
+                agent,
+                member,
+                settings: Vec::new(),
+            },
+            Self::SetLead { agent } => Change::Lead { agent },
+            Self::StartLead { machine, folder } => Change::StartLead { machine, folder },
+            _ => return None,
+        })
+    }
+}
+
 impl<A, M> ApprovalOf<A, M> {
     fn map<B, N, E>(
         self,
@@ -194,10 +230,12 @@ impl<A, M> Change<A, M> {
                 team,
                 agent: one,
                 member,
+                settings,
             } => Change::Member {
                 team,
                 agent: agent(one)?,
                 member,
+                settings,
             },
             Self::Team { team, patch } => Change::Team {
                 team,

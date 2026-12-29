@@ -1,6 +1,9 @@
 //! Dialogs above the current view. Only one is open at a time.
 
 pub mod accept;
+mod address;
+pub mod ask_first;
+pub mod change;
 pub mod confirm;
 pub mod files;
 pub mod finder;
@@ -12,6 +15,9 @@ pub mod net;
 pub mod pair;
 pub mod pin;
 pub mod rename;
+pub mod room;
+pub mod task;
+mod task_fields;
 pub mod team;
 
 use eframe::egui::{
@@ -28,7 +34,7 @@ use crate::{
     names::Renames,
     text,
     theme::{self, Palette},
-    views::takeovers,
+    views::{plane_now, takeovers},
 };
 
 pub enum Overlay {
@@ -36,7 +42,13 @@ pub enum Overlay {
     Finder(finder::Finder),
     Files(files::FilePicker),
     Team(team::TeamEdit),
+    Task(Box<task::TaskSheet>),
+    /// Plane, with what the sheet keeps.
+    Disconnect(kit::Asking),
     Rename(rename::Rename),
+    Room(Box<room::RoomEdit>),
+    Change(Box<change::Sheet>),
+    AskFirst(Box<ask_first::AskFirst>),
     Limits(limits::LimitsEdit),
     Net(net::NetEdit),
     Pair(pair::Pair),
@@ -75,7 +87,19 @@ impl Overlay {
     fn holds_secret(&self) -> bool {
         matches!(
             self,
-            Self::Pin(_) | Self::Net(_) | Self::Invite(_) | Self::Accept(_)
+            Self::Pin(_) | Self::Net(_) | Self::Invite(_) | Self::Accept(_) | Self::Room(_)
+        )
+    }
+
+    /// Has the whole of a small window.
+    fn is_whole(&self) -> bool {
+        matches!(
+            self,
+            Self::Room(_)
+                | Self::Change(_)
+                | Self::AskFirst(_)
+                | Self::Task(_)
+                | Self::Disconnect(_)
         )
     }
 
@@ -103,14 +127,6 @@ pub fn show(app: &mut App, ctx: &egui::Context) {
         return;
     };
     let screen = ctx.content_rect();
-    let is_small = screen.width() < 600.0;
-    let sides = if is_small { 24.0 } else { 56.0 };
-    let width = overlay.width().min(screen.width() - sides - 2.0 * PAD);
-    let tallest = screen.height() - 72.0;
-    let shade = match ctx.global_style().visuals.dark_mode {
-        true => Color32::from_black_alpha(153),
-        false => Color32::from_rgba_unmultiplied(0x14, 0x17, 0x1e, 82),
-    };
     let popup = egui::Popup::is_any_open(ctx);
     let id = Id::unique("overlay");
     // What is typed there changes how much is found, so its upper edge stays.
@@ -121,26 +137,10 @@ pub fn show(app: &mut App, ctx: &egui::Context) {
         }
         _ => Modal::default_area(id),
     };
-    let modal = Modal::new(id)
-        .area(area)
-        .backdrop_color(shade)
-        .frame(Frame::NONE)
-        .show(ctx, |ui| {
-            let p = Palette::of(ui);
-            Frame::new()
-                .fill(p.card)
-                .stroke(Stroke::new(1.0, crate::herdr::look::edge(ui)))
-                .corner_radius(CornerRadius::same(14))
-                .inner_margin(Margin::same(PAD as i8))
-                .show(ui, |ui| {
-                    ui.set_width(width);
-                    // A centred area offers only the space below its corner.
-                    ui.set_max_height(tallest);
-                    ui.spacing_mut().item_spacing.y = 12.0;
-                    contents(&mut overlay, app, ui)
-                })
-                .inner
-        });
+    let is_whole = overlay.is_whole();
+    let modal = above(ctx, id, area, overlay.width(), is_whole, |ui| {
+        contents(&mut overlay, app, ui)
+    });
     let escaped = !popup && ctx.input(|input| input.key_pressed(Key::Escape));
     let close = modal.inner == Next::Close || escaped || modal.backdrop_response.clicked();
     if overlay.holds_secret() {
@@ -154,13 +154,80 @@ pub fn show(app: &mut App, ctx: &egui::Context) {
     }
 }
 
+/// A dialog above everything else. `is_whole` gives it the whole of a small window.
+fn above<R>(
+    ctx: &egui::Context,
+    id: Id,
+    area: egui::Area,
+    width: f32,
+    is_whole: bool,
+    contents: impl FnOnce(&mut Ui) -> R,
+) -> egui::ModalResponse<R> {
+    let screen = ctx.content_rect();
+    let is_small = screen.width() < 600.0;
+    let is_whole = is_whole && is_small;
+    let (sides, ends, round) = match (is_whole, is_small) {
+        (true, _) => (0.0, 2.0 * PAD + 2.0, 0),
+        (false, true) => (24.0, 72.0, theme::DIALOG),
+        (false, false) => (56.0, 72.0, theme::DIALOG),
+    };
+    let width = match is_whole {
+        true => screen.width() - 2.0 * PAD - 2.0,
+        false => width.min(screen.width() - sides - 2.0 * PAD),
+    };
+    let tallest = screen.height() - ends;
+    let shade = match ctx.global_style().visuals.dark_mode {
+        true => Color32::from_black_alpha(153),
+        false => Color32::from_rgba_unmultiplied(0x14, 0x17, 0x1e, 82),
+    };
+    Modal::new(id)
+        .area(area)
+        .backdrop_color(shade)
+        .frame(Frame::NONE)
+        .show(ctx, |ui| {
+            let p = Palette::of(ui);
+            Frame::new()
+                .fill(p.card)
+                .stroke(Stroke::new(1.0, crate::herdr::look::edge(ui)))
+                .corner_radius(CornerRadius::same(round))
+                .inner_margin(Margin::same(PAD as i8))
+                .show(ui, |ui| {
+                    ui.set_width(width);
+                    // A centred area offers only the space below its corner.
+                    ui.set_max_height(tallest);
+                    if is_whole {
+                        ui.set_min_height(tallest);
+                    }
+                    ui.spacing_mut().item_spacing.y = 12.0;
+                    contents(ui)
+                })
+                .inner
+        })
+}
+
+/// A dialog of its own for something to decide, such as `kit::Ask`. It has the
+/// whole of a small window. Returns also whether it was left with Escape or by a
+/// click beside it.
+pub fn sheet<R>(ctx: &egui::Context, contents: impl FnOnce(&mut Ui) -> R) -> (R, bool) {
+    let popup = egui::Popup::is_any_open(ctx);
+    let id = Id::unique("sheet");
+    let shown = above(ctx, id, Modal::default_area(id), 540.0, true, contents);
+    let escaped = !popup && ctx.input(|input| input.key_pressed(Key::Escape));
+    (shown.inner, escaped || shown.backdrop_response.clicked())
+}
+
 fn contents(overlay: &mut Overlay, app: &mut App, ui: &mut Ui) -> Next {
     match overlay {
         Overlay::Help => help::show(app, ui),
         Overlay::Finder(finder) => finder.show(app, ui),
         Overlay::Files(picker) => picker.show(app, ui),
         Overlay::Team(edit) => edit.show(app, ui),
+        Overlay::Task(sheet) => sheet.show(app, ui),
+        Overlay::Disconnect(asking) => plane_now::disconnect(app, ui, asking),
         Overlay::Rename(rename) => rename.show(app, ui),
+        Overlay::Room(edit) => edit.show(app, ui),
+        Overlay::Change(sheet) => sheet.show(app, ui),
+        Overlay::AskFirst(ask) => ask.show(app, ui),
         Overlay::Limits(edit) => edit.show(app, ui),
         Overlay::Net(edit) => edit.show(app, ui),
         Overlay::Pair(pair) => pair.show(app, ui),
@@ -201,6 +268,26 @@ pub fn title(ui: &mut Ui, title: &str) -> bool {
             close
         })
     })
+}
+
+/// The same with all of its words, for what must be read before it is allowed.
+pub fn whole_title(ui: &mut Ui, title: &str) -> bool {
+    let size = theme::control(ui);
+    ui.horizontal_top(|ui| {
+        let width = ui.available_width() - size - 8.0;
+        let down = egui::Layout::top_down(egui::Align::Min);
+        let words = ui.allocate_ui_with_layout(Vec2::new(width, size), down, |ui| {
+            let font = theme::bold(theme::NAME);
+            // Its first line is beside the button.
+            let line = ui.fonts_mut(|fonts| fonts.row_height(&font));
+            ui.add_space((size - line) / 2.0);
+            let words = RichText::new(title).font(font);
+            ui.add(Label::new(words).wrap()).rect.width()
+        });
+        ui.add_space(width - words.inner);
+        icon_button(ui, icons::X, "Close (Escape)").clicked()
+    })
+    .inner
 }
 
 /// Why the last attempt failed.

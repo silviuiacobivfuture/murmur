@@ -18,15 +18,18 @@ use tokio::{
 };
 
 use crate::{
-    DaemonError, Starter, Timing,
+    DaemonError, Starter, Timing, changes,
     clipboard::Pastes,
     dial, dialogs,
     fleet::Fleet,
+    guard,
     hub::{Hub, Net, lock, now},
-    inbox, main_role, nets, phones, presence,
+    inbox, main_role, nets,
+    news::{self, Checker},
+    phones, plane, presence,
     profile::Profile,
     serve::Config,
-    start, takeover, upkeep, web,
+    start, takeover, tasks, upkeep, web,
 };
 
 /// Where all rooms but the first are kept, one folder for each. The
@@ -57,6 +60,8 @@ pub(crate) struct House {
     pub(crate) timing: Timing,
     /// `None` where murmur cannot start a Claude.
     pub(crate) starter: Option<Starter>,
+    /// `None` where nobody can look for a new version.
+    pub(crate) news: Option<Checker>,
     pub(crate) main_role: main_role::State,
     /// The room that has the page, see `web::room`.
     pub(crate) page: web::Kept,
@@ -84,13 +89,14 @@ impl House {
             folder: config.folder.clone(),
             socket: config.socket.clone(),
             network: config.network.clone(),
-            fleet: Arc::new(Fleet::new(config.updater.clone())),
+            fleet: Arc::new(Fleet::new(config.updater.clone(), config.version.clone())),
             port,
             rooms: Mutex::default(),
             entering: AsyncMutex::default(),
             pastes: Pastes::open(Profile::open(&config.folder)?),
             timing: config.timing,
             starter: config.starter.clone(),
+            news: config.news.clone(),
             main_role: main_role::State::default(),
             page: web::Kept::default(),
             takeover: takeover::State::default(),
@@ -98,6 +104,7 @@ impl House {
             reopen: Notify::new(),
             tasks: Mutex::default(),
         });
+        house.fleet.news.load(&Profile::open(&config.folder)?);
         house.open_room(&config.folder, true).await?;
         for folder in block_in_place(|| house.folders())? {
             // One damaged room must not keep the others from working.
@@ -110,9 +117,13 @@ impl House {
         house.spawn(main_role::run(house.clone()));
         house.spawn(takeover::run(house.clone()));
         house.spawn(start::run(house.clone()));
+        house.spawn(changes::run(house.clone()));
         house.spawn(presence::run(house.clone()));
         house.spawn(dialogs::run(house.clone()));
         house.spawn(phones::run(house.clone()));
+        house.spawn(tasks::run(house.clone()));
+        house.spawn(news::run(house.clone()));
+        house.spawn(plane::run(house.clone()));
         Ok(house)
     }
 
@@ -254,6 +265,7 @@ impl House {
                     online: links + 1,
                     waiting: inbox::waiting(self, hub, active),
                     agents: agents.collect(),
+                    pin_set: Some(guard::stored_pin(engine)?.1.is_some()),
                 })
             });
             info.ok()

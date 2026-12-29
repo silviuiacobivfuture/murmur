@@ -9,6 +9,7 @@ rust-version.workspace = true
 
 [dependencies]
 base64 = "0.22"
+blake3 = "1.8"
 getrandom = "0.4"
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "gif", "webp"] }
 murmur-client.workspace = true
@@ -16,11 +17,13 @@ murmur-core.workspace = true
 murmur-engine.workspace = true
 murmur-net.workspace = true
 murmur-pair.workspace = true
+murmur-plane.workspace = true
 murmur-proto.workspace = true
 murmur-store.workspace = true
 murmur-tailnet.workspace = true
 murmur-web.workspace = true
 quinn = { version = "0.11.12", default-features = false }
+semver = "1.0.28"
 serde.workspace = true
 serde_json.workspace = true
 tokio = { workspace = true, features = ["io-util", "macros", "process", "rt-multi-thread", "sync", "time"] }
@@ -30,7 +33,7 @@ zeroize = "1"
 rustix = { version = "1", default-features = false, features = ["fs", "std"] }
 
 [dev-dependencies]
-blake3 = "1.8"
+murmur-agent.workspace = true
 murmur-cli.workspace = true
 tempfile = "3"
 tokio = { workspace = true, features = ["io-std", "io-util", "net", "test-util"] }

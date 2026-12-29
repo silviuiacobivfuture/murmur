@@ -2,17 +2,33 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use murmur_core::{Label, MachineId, Timestamp, VersionVector};
+use murmur_core::{Label, MachineId, Policy, Timestamp, VersionVector};
 use murmur_net::MachineKey;
-use murmur_proto::{AgentInfo, Attachment, EntryId, Event, Item, Order, READS, Reason, decode};
+use murmur_proto::{AgentInfo, Attachment, EntryId, Event, Item, Order, READS, Reason};
 use murmur_store::{Shown, Store};
 use serde::de::DeserializeOwned;
 
 use crate::{
-    EngineError, Retention, agents::Agents, answers::Answers, arrange::Arranged,
-    conversation::Talks, dialogs::Dialogs, history::History, log::Pending, log::id_of,
-    members::Members, messages::Messages, nets::Nets, people::Names, phones::Phones, roles::Roles,
-    steer::Chosen, teams::Teams, time::Time,
+    EngineError, Retention,
+    agents::Agents,
+    answers::Answers,
+    arrange::Arranged,
+    board::Board,
+    conversation::Talks,
+    dialogs::Dialogs,
+    history::History,
+    log::Pending,
+    log::id_of,
+    members::Members,
+    messages::Messages,
+    nets::Nets,
+    people::Names,
+    phones::Phones,
+    roles::Roles,
+    steer::Chosen,
+    team_log::Teams,
+    time::Time,
+    versions::{Releases, read_event},
 };
 
 pub(crate) const AGENTS: &str = "agents";
@@ -47,16 +63,22 @@ pub struct Engine {
     pub(crate) phones: Phones,
     pub(crate) dialogs: Dialogs,
     pub(crate) remote_agents: BTreeMap<MachineId, Vec<AgentInfo>>,
+    /// For their agents without a policy of their own, as they say.
+    pub(crate) remote_policies: BTreeMap<MachineId, Option<Policy>>,
     pub(crate) messages: Messages,
     pub(crate) history: History,
     pub(crate) talks: Talks,
     pub(crate) answers: Answers,
     pub(crate) arranged: Arranged,
+    pub(crate) board: Board,
     /// See `answers`. Those of other machines can name answers that did not
     /// arrive here yet.
     pub(crate) marks: Vec<EntryId>,
     /// What other machines want this one to do, for the daemon.
     pub(crate) orders: Vec<(EntryId, Order)>,
+    pub(crate) releases: Releases,
+    /// See `take_freed_names`.
+    pub(crate) freed: Vec<(Label, Label)>,
     pub(crate) retention: Retention,
     pub(crate) pending: Pending,
     /// An operation is running and will store `pending` when it ends.
@@ -74,8 +96,19 @@ pub struct Engine {
 }
 
 impl Engine {
-    /// Rebuilds all state from the log.
+    /// Rebuilds all state from the log. Without a version, this machine works with
+    /// all others, whatever they have.
     pub fn open(store: Store, key: MachineKey, room: RoomId) -> Result<Self, EngineError> {
+        Self::open_as(store, key, room, None)
+    }
+
+    /// As `open`, for a machine with this version of murmur. See `versions`.
+    pub fn open_as(
+        store: Store,
+        key: MachineKey,
+        room: RoomId,
+        version: Option<&str>,
+    ) -> Result<Self, EngineError> {
         let versions = store.versions()?;
         let agents = load(&store, AGENTS)?;
         let retention = load(&store, RETENTION)?;
@@ -99,13 +132,17 @@ impl Engine {
             phones: Phones::default(),
             dialogs: Dialogs::default(),
             remote_agents: BTreeMap::new(),
+            remote_policies: BTreeMap::new(),
             messages: Messages::default(),
             history: History::default(),
             talks: Talks::default(),
             answers: Answers::default(),
             arranged: Arranged::default(),
+            board: Board::default(),
             marks,
             orders: Vec::new(),
+            releases: Releases::default(),
+            freed: Vec::new(),
             retention,
             pending: Pending::default(),
             writing: false,
@@ -115,6 +152,9 @@ impl Engine {
             broken: false,
             unrecovered: false,
         };
+        if let Some(version) = version {
+            engine.begin_release(version)?;
+        }
         engine.rebuild()?;
         // A full disk must not keep the daemon from starting.
         engine.unrecovered = engine.recover().is_err();
@@ -174,8 +214,12 @@ impl Engine {
             self.require_same_human(machine)?;
         }
         let last = self.versions.seen(machine);
-        self.record(Event::MachineRemoved { machine, last }, now)?;
-        Ok(machine)
+        self.transact(now, |engine| {
+            engine.record(Event::MachineRemoved { machine, last }, now)?;
+            // Its messages no longer wait for it to be updated.
+            engine.route_arrivals(now)?;
+            Ok(machine)
+        })
     }
 
     /// Announces that this machine is leaving.
@@ -241,7 +285,10 @@ impl Engine {
         if !self.members.counts(id) {
             return None;
         }
-        let event = decode(&shown.entry.body).ok()?;
+        let event = read_event(&shown.entry.body)?;
+        if self.is_held(id, &event) {
+            return None;
+        }
         // The first is shown with its message, the others are of use to nobody.
         if matches!(
             event,
@@ -266,14 +313,15 @@ impl Engine {
                 let name = self.human_name(self.human_of(id.author));
                 name.map_or("another Human".into(), Into::into)
             }),
+            by_murmur: false,
         })
     }
 
     /// Why a message was sent, if its sender said so.
-    fn reason_for(&self, message: EntryId) -> Option<Reason> {
+    pub(crate) fn reason_for(&self, message: EntryId) -> Option<Reason> {
         let known = self.messages.reason(message)?;
         let stored = self.store.shown(known.entry.author, known.entry.sequence);
-        match decode(&stored.ok()??.entry.body).ok()? {
+        match read_event(&stored.ok()??.entry.body)? {
             Event::Reason { reason, .. } => Some(reason),
             _ => None,
         }

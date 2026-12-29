@@ -1,11 +1,18 @@
 //! Things the Human asked for, and how their results are described.
 
-use std::path::PathBuf;
+use std::borrow::Cow;
 
 use murmur_core::{Address, Label, Popups, Recipient};
-use murmur_proto::{DialogReply, EntryId, Failure, NetChange, Reply};
+use murmur_proto::{DialogReply, EntryId, NetChange, Reply, UpdateAnswer};
 
-use crate::{look, model::Model, outbox::Change, text, views::humans::invited};
+use crate::{
+    look,
+    manage::Manage,
+    model::Model,
+    outbox::Change,
+    text,
+    views::{humans::invited, updates},
+};
 
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum Action {
@@ -38,6 +45,20 @@ pub enum Action {
     FastSending(bool),
     /// Of what this machine keeps.
     Limits,
+    /// What the Human does to a task. `None` for a new one.
+    Task {
+        key: Option<String>,
+        said: &'static str,
+    },
+    RefreshTasks,
+    PlaneOff,
+    AnswerUpdate {
+        version: String,
+        answer: UpdateAnswer,
+        is_new: bool,
+    },
+    LookForUpdates(bool),
+    CheckUpdates,
     Net(NetChange),
     Pair,
     Revoke(Label),
@@ -76,6 +97,8 @@ pub enum Action {
     Wait,
     /// Whether a Claude may be started on this machine.
     AllowStart(Label, bool),
+    /// Rooms, teams, names and what waits for a yes.
+    Manage(Box<Manage>),
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -111,6 +134,13 @@ impl Action {
             Self::Popups(_) => "The notifications are unchanged".into(),
             Self::FastSending(_) => "The way of sending is unchanged".into(),
             Self::Limits => "The storage limits are unchanged".into(),
+            Self::Task { key: Some(key), .. } => format!("{key} is unchanged"),
+            Self::Task { .. } => "The task was not created".into(),
+            Self::RefreshTasks => "murmur did not look in Plane".into(),
+            Self::PlaneOff => "Plane is still connected".into(),
+            Self::AnswerUpdate { .. } => "murmur keeps asking about the new version".into(),
+            Self::LookForUpdates(_) => "Looking for new versions is unchanged".into(),
+            Self::CheckUpdates => "murmur could not look for a new version".into(),
             Self::Net(NetChange::Use { net }) => format!("This machine did not switch to {net}"),
             Self::Net(_) => "The trusted nets are unchanged".into(),
             Self::Web(true) => "The web page was not turned on".into(),
@@ -135,6 +165,7 @@ impl Action {
             Self::Start(machine) => format!("No lead was started on {machine}"),
             Self::Wait => "murmur keeps asking about the lead".into(),
             Self::AllowStart(..) => "Whether Claude may start here is unchanged".into(),
+            Self::Manage(manage) => manage.failed(),
         }
     }
 
@@ -151,7 +182,7 @@ impl Action {
                 false => format!("Denied the message from {from}"),
             },
             Self::Change(Change::Policy { whose, policy, .. }) => {
-                let word = policy.map_or("inherited", |policy| look::policy(policy).word);
+                let word = policy.map_or("inherited".into(), |policy| look::policy(policy).word);
                 format!("Policy of {whose}: {}", word.to_lowercase())
             }
             Self::Change(Change::Dismiss { agent, .. }) => {
@@ -178,6 +209,21 @@ impl Action {
             Self::FastSending(true) => "Faster sending is on".into(),
             Self::FastSending(false) => "Faster sending is off".into(),
             Self::Limits => "Storage limits changed".into(),
+            Self::Task {
+                key: Some(key),
+                said,
+            } => format!("{said} {key}"),
+            Self::Task { said, .. } => (*said).into(),
+            Self::RefreshTasks => "Looking in Plane".into(),
+            Self::PlaneOff => "Plane is disconnected".into(),
+            Self::AnswerUpdate {
+                version,
+                answer,
+                is_new,
+            } => updates::answered(version, *answer, *is_new),
+            Self::LookForUpdates(true) => "murmur looks once a day".into(),
+            Self::LookForUpdates(false) => "murmur does not look any more".into(),
+            Self::CheckUpdates => updates::checked(reply),
             Self::Net(change) => net(change),
             Self::Web(true) => "The web page is on".into(),
             Self::Web(false) => "The web page is off".into(),
@@ -221,6 +267,7 @@ impl Action {
             Self::Wait => "Waiting for the lead".into(),
             Self::AllowStart(machine, true) => format!("A Claude may start on {machine}"),
             Self::AllowStart(machine, false) => format!("No Claude starts on {machine}"),
+            Self::Manage(manage) => manage.succeeded(reply),
         }
     }
 }
@@ -255,7 +302,7 @@ fn sent(model: &Model, to: &Recipient, reply: &Reply) -> String {
             model.delivery(one.state, &one.to).0.word.to_lowercase()
         ),
         many => {
-            let mut counts: Vec<(&str, u64)> = Vec::new();
+            let mut counts: Vec<(Cow<'static, str>, u64)> = Vec::new();
             for message in many {
                 let word = model.delivery(message.state, &message.to).0.word;
                 match counts.iter_mut().find(|(known, _)| *known == word) {
@@ -274,47 +321,6 @@ fn sent(model: &Model, to: &Recipient, reply: &Reply) -> String {
 
 pub fn show_path(path: &std::path::Path) -> String {
     text::one_line(&path.display().to_string(), 200)
-}
-
-/// The result of an action or a problem in the background.
-#[derive(Clone)]
-pub struct Problem {
-    pub title: String,
-    pub failure: Failure,
-}
-
-/// The last result, and every error until it is dismissed.
-#[derive(Default)]
-pub struct Notices {
-    pub done: Option<Done>,
-    pub problems: Vec<Problem>,
-}
-
-pub struct Done {
-    pub text: String,
-    pub at: u64,
-    /// A saved file, so that its path can be copied.
-    pub path: Option<PathBuf>,
-}
-
-const MAX_PROBLEMS: usize = 20;
-
-impl Notices {
-    pub fn done(&mut self, text: String, path: Option<PathBuf>) {
-        self.done = Some(Done {
-            text,
-            at: text::now(),
-            path,
-        });
-    }
-
-    pub fn problem(&mut self, title: String, failure: Failure) {
-        // The same problem again says nothing new.
-        self.problems
-            .retain(|known| known.failure != failure || known.title != title);
-        self.problems.insert(0, Problem { title, failure });
-        self.problems.truncate(MAX_PROBLEMS);
-    }
 }
 
 #[cfg(test)]
@@ -339,20 +345,5 @@ mod tests {
         let text = Action::Send("@web".parse().unwrap())
             .succeeded(&Model::new(), &Reply::Sent { messages });
         assert_eq!(text, "To @web: 2 delivered, 1 queued");
-    }
-
-    #[test]
-    fn repeated_problems_are_listed_once() {
-        let failure = Failure {
-            code: "a.b".into(),
-            message: "m".into(),
-            why: "w".into(),
-            fix: "f".into(),
-        };
-        let mut notices = Notices::default();
-        notices.problem("one".into(), failure.clone());
-        notices.problem("one".into(), failure.clone());
-        notices.problem("two".into(), failure);
-        assert_eq!(notices.problems.len(), 2);
     }
 }

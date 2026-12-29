@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 
-use murmur_core::{Label, MachineId, NameError, Named};
+use murmur_core::{Label, MachineId, NameError, Named, check_name, is_murmurs};
 use murmur_proto::{Event, HumanId};
 
 use crate::{
@@ -102,6 +102,7 @@ impl Engine {
             .values()
             .map(|(_, name)| name.clone())
             .collect();
+        check_name(Named::Human, name.as_str())?;
         if taken.contains(name) {
             return Err(NameError::taken(Named::Human, name, None, &taken).into());
         }
@@ -171,6 +172,39 @@ impl Engine {
         // By name, so that every machine shows the same order.
         humans.values_mut().for_each(|machines| machines.sort());
         humans.into_iter().collect()
+    }
+
+    /// What of this Human has the name of murmur itself, from before nothing could
+    /// get it any more.
+    pub fn called_murmur(&self) -> Vec<(Named, String)> {
+        let is_murmurs = |name: &Label| is_murmurs(name.as_str());
+        let mut found = Vec::new();
+        let machines = self.machines().into_iter();
+        for (machine, name) in machines.filter(|(id, _)| self.is_same_human(*id)) {
+            let agents = match machine == self.id() {
+                true => self.agents(),
+                false => self.agents_on(machine),
+            };
+            let agents = agents.into_iter().map(|agent| agent.name);
+            for agent in agents.filter(is_murmurs) {
+                found.push((Named::Agent, format!("{agent}@{name}")));
+            }
+            if is_murmurs(&name) {
+                found.push((Named::Machine, name.to_string()));
+            }
+        }
+        if self.is_owners() {
+            let teams = self.teams().into_iter().map(|team| team.name);
+            found.extend(
+                teams
+                    .filter(is_murmurs)
+                    .map(|team| (Named::Team, format!("@{team}"))),
+            );
+        }
+        let own = self.human_name(self.human_of(self.id()));
+        let own = own.filter(is_murmurs);
+        found.extend(own.map(|name| (Named::Human, name.to_string())));
+        found
     }
 
     /// Removes a Human who was invited, with all of their machines.

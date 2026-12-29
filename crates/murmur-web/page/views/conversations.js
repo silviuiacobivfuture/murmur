@@ -65,7 +65,7 @@ function renameTalk(change) {
 function conversationsView() {
   const split = isSplit();
   // The most recent conversation is the likely one.
-  const latest = split && !talk.selected && sorted.threads.find(({ who }) => !isRemoved(who));
+  const latest = split && !talk.selected && sorted.threads.find(({ who }) => !isRemoved(who) && !isTakenAway(who));
   if (latest) selectConversation(latest.who);
   const { selected } = talk;
   if (!split) {
@@ -85,6 +85,7 @@ function conversationsView() {
 function conversationLines() {
   let all = sorted.threads.map((thread) => thread.who);
   all.push(...recipients().filter((who) => !sorted.byName.has(who)));
+  all = all.filter((who) => !isTakenAway(who));
   if (talk.filter.trim()) all = all.filter((who) => contains(talk.filter, who, titleOf(who)));
   const removed = all.filter(isRemoved);
   if (!removed.length) return all;
@@ -135,15 +136,19 @@ function conversationRow(who, css) {
   const title = titleOf(who);
   const last = (sorted.byName.get(who) || []).at(-1);
   const [glyph, tone] = conversationIcon(who);
+  // On a phone the machine is below, where it takes no room from the title. So is
+  // a whole address beside a title.
+  const place = placeOfName(who);
+  const isBelow = place && (place.agent ? place.agent !== title : isPhone());
   const name = `${title}, ${who}`;
   return row({
     key: who, height: CONVERSATION_HEIGHT - 8, selected: talk.selected === who, name, tip: name, css,
   }, () => openConversation(who),
   icon(glyph, 18, tone),
   h('span', { class: 'lines grow' },
-    h('span', { class: 'line' }, h('span', { class: 'cut medium grow' }, title),
+    h('span', { class: 'line' }, isBelow ? h('span', { class: 'cut medium grow' }, title) : agentName(who, { grow: true }),
       last && h('span', { class: 'faint' }, when(last.item.timestamp.millis))),
-    faint(conversationPreview(who, last))));
+    h('span', { class: 'line preview' }, isBelow && placeMark(place), faint(conversationPreview(who, last)))));
 }
 
 function conversationPreview(who, last) {
@@ -154,7 +159,7 @@ function conversationPreview(who, last) {
   const { text, attachments } = last.message;
   const body = oneLine(text, 80) || plural(attachments.length, 'file', 'files');
   if (!author) return `${otherAuthor(last.item) || 'You'}: ${body}`;
-  return author === who ? body : `${titleOf(author)}: ${body}`;
+  return author === who ? body : `${nameIn(author)}: ${body}`;
 }
 
 function conversationIcon(who) {
@@ -170,9 +175,9 @@ function conversation(who, alone) {
   return h('div', { key: `with ${who}`, class: 'fills' },
     h('header', { class: 'line head' },
       alone && iconButton('ARROW_LEFT', 'Back', goBack),
-      grow(h('h1', { class: 'cut title', 'data-tip': title }, title), title !== who && !alone && word(who, 'small soft')),
+      agentName(who, { kind: 'title', tag: 'h1', full: !alone, grow: true }),
       conversationAbout(who),
-      !isTeam(who) && agentAt(who) && button('Its work', () => openAgent(who), { icon: 'WRENCH', bareIcon: alone, 'aria-label': `See the work of ${title}`, tip: 'What it did (V)' })),
+      !isTeam(who) && agentAt(who) && button('Its work', () => openAgent(who), { icon: 'WRENCH', bareIcon: alone, 'aria-label': `See the work of ${title}`, tip: 'What it did (V)' }), talkMenu(who)),
     whereIs(who, alone),
     messageList(who),
     composer(who));
@@ -183,7 +188,7 @@ function conversation(who, alone) {
 function whereIs(who, alone) {
   const found = !isTeam(who) && agentAt(who);
   const running = found ? subagentsOf(found.machine, found.agent.name) : [];
-  const about = [alone && titleOf(who) !== who && who, ...(found ? placeOf(who, found.agent) : []), running.length && `Subagents: ${subagentSummary(running)}`].filter(Boolean);
+  const about = [alone && !isTeam(who) && !(placeOfName(who) || {}).agent && titleOf(who) !== address(who).agent && who, ...(found ? placeOf(who, found.agent) : []), running.length && `Subagents: ${subagentSummary(running)}`].filter(Boolean);
   return about.length > 0 && h('p', { key: 'about', class: 'faint about' }, about.join(' · '));
 }
 
@@ -191,7 +196,7 @@ function whereIs(who, alone) {
 function conversationAbout(who) {
   if (isTeam(who)) {
     const team = teamOf(who);
-    return button(plural(team ? team.members.length : 0, 'agent', 'agents'), () => openView('Teams'), {
+    return button(plural(team ? team.members.length : 0, 'agent', 'agents'), () => (team ? openTeam(team.name) : openView('Teams')), {
       icon: 'USERS_THREE',
     });
   }

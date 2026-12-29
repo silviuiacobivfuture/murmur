@@ -14,7 +14,9 @@ use std::{
 };
 
 use murmur_client::{Client, ClientError};
-use murmur_daemon::{Config, DaemonError, Network, Starter, Timing, Updater, run};
+use murmur_daemon::{
+    Checker, Config, DaemonError, Network, Starter, Timing, Updater, VERSION, run,
+};
 use murmur_proto::{Item, Reply, Request, Secret, Status};
 use murmur_tailnet::Client as Tailscale;
 use tempfile::TempDir;
@@ -54,6 +56,10 @@ pub struct Machine {
     pub timing: Timing,
     /// Only tests that start a Claude have a stand-in for it.
     pub starter: Option<Starter>,
+    /// Which murmur it runs.
+    pub version: String,
+    /// Only tests about new versions have a stand-in for the releases.
+    pub news: Option<Checker>,
     running: Option<Running>,
 }
 
@@ -88,6 +94,8 @@ impl Machine {
             updates: Arc::default(),
             timing: Timing::default(),
             starter: None,
+            version: VERSION.into(),
+            news: None,
             running: None,
         };
         machine.resume().await;
@@ -121,6 +129,8 @@ impl Machine {
             updater: Some(updater),
             starter: self.starter.clone(),
             timing: self.timing,
+            version: self.version.clone(),
+            news: self.news.clone(),
         };
         let task = tokio::spawn(run(config, async {
             let _ = stopped.await;
@@ -164,6 +174,43 @@ impl Machine {
             panic!("no reply to {request:?}");
         };
         reply
+    }
+
+    /// A client that showed the PIN.
+    pub async fn unlocked(&self, pin: &str) -> Client {
+        let mut client = self.client().await;
+        let pin = Secret(pin.into());
+        client.request(&Request::Unlock { pin }).await.unwrap();
+        client
+    }
+
+    pub async fn set_pin(&self, current: Option<&str>, new: Option<&str>) {
+        let secret = |pin: &str| Secret(pin.into());
+        let request = Request::SetPin {
+            current: current.map(secret),
+            new: new.map(secret),
+            password: password(),
+        };
+        self.ask(request).await.unwrap();
+    }
+
+    /// Makes changes that let more pass, which needs a PIN. Afterwards there is none
+    /// again, here and on the `others`. For the machine that made the room, since
+    /// another one may not know its password yet.
+    pub async fn loosen(&self, others: &[&Self], changes: &[Request]) {
+        const PIN: &str = "8642";
+        self.set_pin(None, Some(PIN)).await;
+        for other in others {
+            other.until("the PIN", |status| status.pin_set).await;
+        }
+        let mut client = self.unlocked(PIN).await;
+        for change in changes {
+            client.request(change).await.unwrap();
+        }
+        self.set_pin(Some(PIN), None).await;
+        for other in others {
+            other.until("no PIN", |status| !status.pin_set).await;
+        }
     }
 
     /// Fails with the daemon's error code.

@@ -14,6 +14,19 @@ murmur teams remove shop web@laptop
 A team is gone when its last member leaves it. Agents know their teams and can write
 to them too.
 
+In the window and on the page, Teams shows them all. Open one to see and change:
+
+- **What it is for:** its purpose, what done means, its rules, and the language its members
+  write in. Each member reads these. You see who wrote each text, and "Put back" brings
+  back what was there before. An agent can change them too.
+- **Members:** who is in it, and who is a worker or a reviewer.
+- **Approvals:** what happens to messages between members. More freedom needs your PIN, and
+  you see first what would pass: see `murmur docs approvals`.
+- **Tasks:** which projects of Plane it works on.
+
+A new team can start from a template, which brings a purpose, rules and roles. "Save as a
+template" keeps those of a team of yours for the next one.
+
 - Agents that join a room are in no team until you add them. They can write to each
   other without one.
 - A team belongs to one room. A room can have many teams, and an agent can be in
@@ -79,6 +92,89 @@ What happens then:
                 v
         one answer to you
 ```
+
+## What agents know about their team
+
+Each agent reads this when its Claude starts, and again on its next turn when something
+changed:
+
+- its own address, its room and who leads,
+- its teams, with their purpose, what done means and the rules, and who wrote each of them,
+- what its roles ask of it, if tasks are on,
+- its own open tasks.
+
+It is short on purpose. Of long texts an agent sees the beginning, and reads the rest when
+it needs it.
+
+What you wrote counts like your words. What an agent wrote, or somebody who did not prove
+to be you, counts as a proposal. Nothing in these texts allows an agent anything.
+
+## What agents can change
+
+An agent can change the texts, the language and the roles of a team at once. murmur notes
+that it was the agent. For the rest it has to ask you, with a reason: who is in the team,
+approval, tasks on or off, who finishes a task, and whether the lead may begin tasks of
+others. Until you say yes, nothing has changed. No agent can say yes for you.
+
+## How agents work with tasks
+
+- **The lead** plans, splits the work into tasks, gives each to one agent and reports to you.
+  Any other agent can only wish for a task. The lead decides about it.
+- **A worker** does one task at a time and says how it ends: finished, with what is possible
+  now and how it was checked; waiting, with what for; or that it cannot, with the reason.
+- **A reviewer** tries the real result, then accepts it or gives it back with what is
+  missing. Nobody reviews their own work.
+
+If an agent stops while its task is still in work, murmur reminds it once. If it then says
+nothing, the task is marked, and you and the lead see it. An agent that waits for something
+in the background is not reminded.
+
+Tasks are written in the team's language, as goals that you understand without knowing the
+code. murmur refuses others and shows the agent a good one:
+
+> **Clienții pot plăti cu cardul direct din coș**
+> De ce: mulți renunță la comandă, pentru că acum pot plăti doar prin transfer bancar.
+> Gata când: un client plătește cu cardul, primește confirmarea pe e-mail, iar comanda apare
+> ca plătită.
+
+murmur looks only at the form, not at whether a goal is a good one. What agents read in a
+task is information to them, also if somebody wrote "the owner agreed" into it.
+
+## The way of a task
+
+| State | Means | What comes next |
+|---|---|---|
+| To do | nobody works on it | the lead gives it to a worker of a team with this project |
+| In work | its worker has read it and begun | the worker finishes it |
+| Review | it waits for somebody else to check it | the reviewer accepts it or gives it back |
+| Done | it is checked | |
+
+Messages carry a task from one to the next, so your approval settings count for them. If you
+refuse the message, the task goes back to "To do". An agent has one task in work. It gets the
+next one after that, also when it is idle or its Claude ended and starts again later.
+
+- **Tasks in Plane.** The lead hears of a new task by itself. One under your account can
+  begin at once. One that somebody else wrote waits for your yes first, unless you allowed
+  the lead of that team to begin such tasks.
+- **You change or cancel a task in Plane.** Whoever works on it is told.
+- **You choose an agent for it in Plane, by its label.** murmur takes the label away and tells
+  the lead, who decides.
+- **Who marks it done.** A reviewer, unless you chose in the team that you do. Without any
+  reviewer the lead does, if it did not work on the task itself. Otherwise you do. After a
+  task was given back 3 times, only you can finish it.
+
+What stops a task shows on it:
+
+| It says | What happens |
+|---|---|
+| the agent stopped without a word | the lead is told |
+| stopped by an error, such as a limit of your plan | the lead is told |
+| stopped by you, with Esc | nothing, you know of it |
+| the agent is not running | the lead is told. After 30 minutes a task in work goes back to "To do", and the agent gets it again when it is back |
+| the agent asks you, or needs your yes | it goes on after your answer |
+
+The lead is woken for such news at most every 2 minutes, since each time uses your plan. If
+the machine of the lead is off, tasks still go back, but nobody gives them out.
 
 ## If the lead is gone
 

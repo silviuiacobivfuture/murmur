@@ -1,6 +1,7 @@
 //! Messages that wait for the Human's answer, as Home shows them.
 
 use eframe::egui::{Align, Color32, Label, Layout, Margin, RichText, Ui, text::LayoutJob};
+use murmur_core::Address;
 use murmur_proto::{InboxItem, Item, MAX_HOPS, Message, Waiting};
 
 use super::{
@@ -11,9 +12,10 @@ use crate::{
     app::App,
     icons, inbox,
     kit::{self, Button, Field},
-    look, text,
+    look, people, text,
     theme::{self, Palette, Tone},
     threads,
+    whose::Place,
 };
 
 /// Longer messages are cut until the Human wants to see all of them.
@@ -52,12 +54,15 @@ pub fn card(app: &mut App, ui: &mut Ui, room: &str, item: &Item, first: bool) {
 }
 
 /// Who asks, and for whom, must be readable in full before it is allowed.
-fn party(ui: &mut Ui, name: &str, title: String, about: &str) {
+fn party(ui: &mut Ui, name: &str, title: String, place: Option<&Place>, about: &str) {
     kit::labelled(ui, name, |ui| {
         ui.vertical(|ui| {
             ui.spacing_mut().item_spacing.y = 2.0;
             let title = RichText::new(title).font(theme::bold(theme::BODY));
             ui.add(Label::new(title).wrap());
+            if let Some(place) = place {
+                kit::place_mark(ui, place);
+            }
             if !about.is_empty() {
                 kit::details(ui, about);
             }
@@ -126,37 +131,57 @@ fn request(
     let to = app.names_in(room).receiver(message);
     ui.push_id(item.id, |ui| {
         let from = app.names_in(room).author(item, message);
-        let from = from.map_or_else(String::new, |author| author.to_string());
-        let mut receiver = to.to_string();
-        if let Some(team) = &message.team {
-            receiver += &format!("  through @{team}");
-        }
+        // The machine is there even if it is the only one, since the answer
+        // depends on it.
+        let place = |who: &Address| Place {
+            agent: Some(who.agent.to_string()),
+            machine: who.machine.to_string(),
+            is_this: app
+                .model
+                .agent(who)
+                .is_some_and(|(machine, _)| machine.is_this),
+        };
+        let through = message.team.as_ref();
+        let through = through.map_or_else(String::new, |team| format!("through @{team}"));
         let time = item.timestamp.millis;
         let when = text::when(time, now);
         let parties = [
             (
                 "From",
-                writer(app, room, item, message),
-                from,
+                match &from {
+                    Some(author) => format!(
+                        "{}{}",
+                        app.title_in(room, author),
+                        people::of(people::author(item).as_deref())
+                    ),
+                    None => writer(app, room, item, message),
+                },
+                from.as_ref().map(place),
+                String::new(),
                 when.as_str(),
             ),
-            ("To", app.title_in(room, &to), receiver, ""),
+            ("To", app.title_in(room, &to), Some(place(&to)), through, ""),
         ];
-        let fits = |(_, title, address, when): &(&str, String, String, &str)| {
-            let width = |text: &str, font| {
-                let text = text.to_owned();
-                let galley = ui.painter().layout_no_wrap(text, font, Color32::WHITE);
-                galley.size().x
+        let fits =
+            |(_, title, place, about, when): &(&str, String, Option<Place>, String, &str)| {
+                let width = |text: &str, font| {
+                    let text = text.to_owned();
+                    let galley = ui.painter().layout_no_wrap(text, font, Color32::WHITE);
+                    galley.size().x
+                };
+                let place = place.as_ref().map_or(0.0, |place| {
+                    width(&place.words(), theme::medium(theme::SMALL)) + theme::ICON_SMALL + GAPS
+                });
+                let about = place
+                    + width(about, theme::regular(theme::SMALL))
+                    + width(when, theme::regular(theme::SMALL));
+                theme::LABEL + width(title, theme::bold(theme::BODY)) + about + GAPS
+                    <= ui.available_width()
             };
-            let about = width(address, theme::regular(theme::SMALL))
-                + width(when, theme::regular(theme::SMALL));
-            theme::LABEL + width(title, theme::bold(theme::BODY)) + about + GAPS
-                <= ui.available_width()
-        };
-        let stacked = theme::is_small(ui) && !parties.iter().all(fits);
-        for (name, title, address, when) in parties {
+        let stacked = kit::is_tight(ui) && !parties.iter().all(fits);
+        for (name, title, place, about, when) in parties {
             if stacked {
-                party(ui, name, title, &address.replace("  ", " "));
+                party(ui, name, title, place.as_ref(), &about);
                 continue;
             }
             ui.horizontal(|ui| {
@@ -168,7 +193,10 @@ fn request(
                     }
                     ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
                         kit::text(ui, title, theme::bold(theme::BODY), None);
-                        kit::faint(ui, address);
+                        if let Some(place) = &place {
+                            kit::place_mark(ui, place);
+                        }
+                        kit::faint(ui, about);
                     });
                 });
             });
@@ -233,6 +261,7 @@ fn request(
             }
             kit::right(ui, |ui| home::its_work(app, ui, room, who));
         });
+        super::why::show(app, ui, room, item);
     });
     answer
 }

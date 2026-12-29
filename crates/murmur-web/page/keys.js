@@ -16,7 +16,7 @@ const withAgent = () => ['Work', 'Messages'].includes(state.view) && openedWith(
 const searchField = () => document.getElementById({ Messages: 'conversation-filter', Clipboard: 'clip-search' }[state.view]);
 const asksHere = (kinds) => () => state.view === 'Home' && blocking().some((entry) => kinds.includes(isPermission(entry) ? 'permission' : entry.what.kind));
 const turnView = (by) => {
-  const place = VIEWS.findIndex(([view]) => view === (state.view === 'Work' ? 'Agents' : state.view));
+  const place = VIEWS.findIndex(([view]) => view === (['Work', 'Task', 'Plane'].includes(state.view) ? tabOf(state.view) : state.view));
   openView(VIEWS[(place + by + VIEWS.length) % VIEWS.length][0]);
 };
 
@@ -44,14 +44,14 @@ const KEYS = [
   [HERE, 'alt+arrowup', 'The one before', isIn('Messages'), () => stepConversation(-1)],
   [HERE, 'ctrl+o', 'Attach files', () => state.view === 'Messages' && Boolean(talk.selected), () => attachTo(talk.selected)],
   [HERE, 'ctrl+c', 'Copy the chosen item', isIn('Clipboard'), () => !isTyping() && !String(getSelection()) && copyClip()],
-  [HERE, 'escape', 'Back', () => isAlone() || (state.view === 'Messages' && isSplit()), () => leave()],
+  [HERE, 'escape', 'Back', () => isAlone() || Boolean(state.opened) || (state.view === 'Messages' && isSplit()), () => leave()],
   [EVERYWHERE, 'o', 'Go to what waits for you', () => blocking().length > 0, () => openWaitingCard()],
   [EVERYWHERE, `1–${TABS.length} ctrl+1–${TABS.length}`, 'Open a view'],
   [EVERYWHERE, 'alt+pagedown', 'Next view', null, () => turnView(1)],
   [EVERYWHERE, 'alt+pageup', 'The one before', null, () => turnView(-1)],
   [EVERYWHERE, 'ctrl+k', 'Go to a view, agent or team', null, () => openOverlay(finder('go'))],
   [EVERYWHERE, 'n alt+n', 'New message', null, () => openOverlay(finder('write'))],
-  [EVERYWHERE, 's', 'Choose a room', () => rooms().length > 1, () => chooseRoom()],
+  [EVERYWHERE, 's', 'Choose a room', null, () => chooseRoom()],
   // Without a use for them, these keep the browser's own meaning.
   [EVERYWHERE, 'ctrl+d', 'Dismiss the shown problem', () => notices.problems.length > 0, () => dismissProblem()],
   [EVERYWHERE, 'ctrl+l', 'Lock or unlock', () => Boolean(state.status && state.status.pin_set), () => toggleLock()],
@@ -135,7 +135,7 @@ function leaveField() {
 }
 
 function leave() {
-  if (isAlone()) return goBack();
+  if (isAlone() || state.opened) return goBack();
   const chosen = document.querySelector('#conversations .selected');
   if (!chosen || document.activeElement === chosen) return false;
   return chosen.focus({ focusVisible: true });
@@ -153,7 +153,7 @@ function changeSide() {
 }
 
 function chooseRoom() {
-  if (!document.getElementById('rooms')) return false;
+  if (rooms().length < 2 || !document.getElementById('rooms')) return openView('Rooms');
   return toggleRooms();
 }
 

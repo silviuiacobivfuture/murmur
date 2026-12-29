@@ -16,7 +16,6 @@ use crate::{
     app::App,
     icons, kit,
     overlays::{Overlay, files::FilePicker},
-    text::one_line,
     theme::{self, Palette},
     views::{composer, talk::Draft},
 };
@@ -105,9 +104,14 @@ pub fn show(
 }
 
 fn write_in(app: &App, ui: &mut Ui, draft: &mut Draft, (id, who, tallest): (Id, &Address, f32)) {
-    let hint = format!("Write to {}", app.model.title(who));
+    const BEFORE: &str = "Write to ";
+    let named = app.model.named(who);
+    let hint = format!("{BEFORE}{}", named.words());
     let letters = (ui.available_width() / look::ch(ui)) as usize;
-    let short = one_line(&hint, letters.max(4));
+    let short = format!(
+        "{BEFORE}{}",
+        named.within(letters.saturating_sub(BEFORE.len()))
+    );
     let faint = Palette::of(ui).faint;
     ScrollArea::vertical()
         .id_salt(id)

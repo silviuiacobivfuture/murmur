@@ -6,7 +6,7 @@ const mayStart = (machine) => Boolean(roleFacts(machine) && roleFacts(machine).s
 function cannotStart(machine) {
   if (!machine.online) return `${machine.name} is offline.`;
   if (!roleFacts(machine)) return `${machine.name} needs a newer murmur.`;
-  return mayStart(machine) ? null : `${machine.name} does not allow it yet.${` Allow it once in ${machine.is_this ? 'the settings of this page' : `murmur's settings on ${machine.name}`}.`}`;
+  return mayStart(machine) ? null : `${machine.name} does not allow it yet.${` Allow it once in ${machine.is_this ? 'this room, under Rooms' : `murmur's settings on ${machine.name}`}.`}`;
 }
 
 const isLeaderless = () => rolesNow().leading.state === 'away';
@@ -32,7 +32,7 @@ function leadCard({ leading }, room) {
 function leaderChoices({ agent, restartable }, waits, room) {
   const reason = blocked() || (isPending((action) => ['wait', 'start', 'restart', 'lead'].includes(action.kind)) ? 'Already on its way' : null);
   const wait = !waits && outcome(button('Wait for it', () => act({ kind: 'wait', path: 'wait', room, body: {} }), { icon: 'CLOCK', blocked: reason }),
-    'murmur stops asking. As soon as it is back, it leads again. You can still choose something else later, under Settings.');
+    'murmur stops asking. As soon as it is back, it leads again. You can still choose something else later, under Rooms.');
   // The machines and agents of another room are not known here.
   if (isElsewhere(room)) {
     const other = rooms().find(({ id }) => id === room);
@@ -124,7 +124,7 @@ function startSettings() {
 }
 
 // What failed and what was done, by the kind of action.
-const CARD_TEXTS = {
+Object.assign(CARD_TEXTS, {
   dialog: [({ agent }) => `Your answer to ${agent} was not used`,
     ({ agent, reply }) => (reply.picks ? `Answered ${agent}` : `${reply.allow ? 'Allowed it for' : 'Denied it to'} ${agent}`)],
   role: [({ role, to }) => `${to} was not proposed as ${roleName(role)}`, () => 'Asked. Now accept it above, or nothing moves'],
@@ -133,6 +133,12 @@ const CARD_TEXTS = {
   'role-cancel': [() => 'The request was not withdrawn', () => 'Request withdrawn. Nothing moves'],
   order: [() => 'The order is unchanged', () => 'Order changed'],
   start: [({ machine }) => `No lead was started on ${machine}`, ({ machine }) => `Starting a new lead on ${machine}`],
+  task: [({ key }) => (key ? `${key} is unchanged` : 'The task was not created'), ({ said, key }) => (key ? `${said} ${key}` : said)],
+  refresh: [() => 'murmur did not look in Plane', () => 'Looking in Plane'],
+  'plane-off': [() => 'Plane is still connected', () => 'Plane is disconnected'],
+  'update-answer': [() => 'murmur keeps asking about the new version', ({ answer, version, isNew }) => (answer === 'skip' ? `Skipped ${version}` : isNew ? 'murmur asks again tomorrow' : 'Not now. It stays on Home')],
+  'update-look': [() => 'Looking for new versions is unchanged', ({ enabled }) => (enabled ? 'murmur looks once a day' : 'murmur does not look any more')],
+  'update-check': [() => 'murmur could not look for a new version', (_, reply) => (reply && reply.release ? `murmur ${oneLine(reply.release.version, 40)} is there. See Home` : 'There is nothing newer')],
   wait: [() => 'murmur keeps asking about the lead', () => 'Waiting for the lead'],
   allow: [() => 'Whether Claude may start here is unchanged', ({ allowed }) => (allowed ? `A Claude may start on ${thisMachine()}` : `No Claude starts on ${thisMachine()}`)],
-};
+});

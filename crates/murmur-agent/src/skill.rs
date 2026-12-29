@@ -44,9 +44,10 @@ fn parse(arguments: &str) -> Result<Action, AgentError> {
     })
 }
 
-/// Only the room knows who leads, so it says whether this one may be called lead.
+/// Only the room knows who leads, and which names are from before, so it says
+/// whether this one may be called lead or murmur.
 fn named(typed: &str) -> Result<Label, NameError> {
-    NameCheck::new(Named::Agent).leads(true).check(typed)
+    NameCheck::new(Named::Agent).leads(true).old().check(typed)
 }
 
 /// Whether these words after `/murmur` are about this Claude instance itself.
@@ -84,6 +85,15 @@ fn refused(failure: &Failure) -> String {
     text
 }
 
+/// Moving ends what the Human set for it, so typing it here is not enough: a program
+/// could have done that.
+const WAITS: &str = "Not moved yet. In the room that this instance would leave, its teams and \
+                     its approval settings end, so the Human has to allow it. Tell them to \
+                     answer the request that waits for them in murmur's window, on the page or \
+                     on the phone. It asks for the PIN of that room. If there is none yet, \
+                     `murmur pin set` in a terminal sets one. After their yes this instance \
+                     moves by itself. Do not try it again.";
+
 async fn enabled(
     client: &mut Client,
     session: &str,
@@ -93,6 +103,9 @@ async fn enabled(
     is_moved: bool,
 ) -> Result<String, AgentError> {
     let me = enable(client, session, name, title, &context.folder, is_moved).await?;
+    let Some(me) = me else {
+        return Ok(WAITS.into());
+    };
     let note = Note {
         claude_session: session.into(),
         title: title.map(Into::into),

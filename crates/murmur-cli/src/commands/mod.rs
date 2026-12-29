@@ -31,6 +31,7 @@ mod setup;
 mod status;
 mod storage;
 mod teams;
+mod versions;
 mod watch;
 mod watch_log;
 mod web;
@@ -52,6 +53,7 @@ type Outcome = Result<u8, CliError>;
 
 pub use machines::update as update_machines;
 pub use status::begin;
+pub use versions::answer as answer_update;
 pub use welcome::{Extras, join_command, last_page};
 
 const NO_ROOM: &str = "This machine is not in a room yet. Run `murmur setup` to create \
@@ -104,9 +106,20 @@ async fn perform(env: &mut Env, request: &Request, done: &str) -> Outcome {
     finish(env, &reply, done)
 }
 
+const WAITS: &str = "Nothing has changed yet. This waits for the Human, who sees it in \
+                     murmur's window, on the page and on the phone. Do not ask again.";
+
 fn finish(env: &mut Env, reply: &Reply, done: &str) -> Outcome {
     if env.json {
         env.print_json(reply)?;
+    } else if let Reply::ChangeWaits { change } = reply {
+        let look = env.look();
+        let blocked = change.blocked.as_ref();
+        let text = match blocked {
+            Some(failure) => format!("{WAITS} {failure}"),
+            None => WAITS.into(),
+        };
+        env.print(&look.commands(Tone::Plain, &text))?;
     } else {
         let line = success(env, done);
         env.print(&line)?;

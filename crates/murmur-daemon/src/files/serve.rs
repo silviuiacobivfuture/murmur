@@ -4,7 +4,9 @@
 use std::sync::Arc;
 
 use murmur_net::{NetError, PARALLEL_FILES, Peer};
-use murmur_proto::{Direction, FileAnswer, FileRequest, PeerAsk, WORK_PROTOCOL};
+use murmur_proto::{
+    Direction, FileAnswer, FileRequest, PeerAsk, WORK_PROTOCOL, WorkAnswer, WorkRefusal,
+};
 use quinn::{RecvStream, SendStream};
 use tokio::{sync::Semaphore, task::block_in_place, time::timeout};
 
@@ -13,7 +15,7 @@ use crate::{
     DaemonError,
     host::{hear, say},
     hub::{Active, Hub},
-    work,
+    versions, work,
 };
 
 /// Serves one machine until its connection closes. The connection limits how
@@ -52,6 +54,13 @@ async fn answer(
         return Err(DaemonError::FileUnavailable);
     };
     match asked? {
+        // An older machine does not know the rule. It asks again after its update.
+        PeerAsk::File(_) if !versions::may_work_soon(hub, peer.id).await => {
+            say(&mut send, &FileAnswer::Missing).await
+        }
+        PeerAsk::Work(_) if !versions::may_work_soon(hub, peer.id).await => {
+            say(&mut send, &WorkAnswer::Refused(WorkRefusal::Busy)).await
+        }
         PeerAsk::File(request) => {
             // The semaphore is never closed.
             let Ok(_slot) = slots.acquire().await else {

@@ -5,7 +5,7 @@ use eframe::egui::{Align, Frame, Layout, Margin, Panel, Rect, Ui, UiBuilder, Vec
 use murmur_core::{Address, Recipient};
 
 use super::{
-    composer, conversations, fleet, work_entry::Wish, work_lines, work_list, work_talks, work_tree,
+    composer, fleet, other_side, work_entry::Wish, work_lines, work_list, work_talks, work_tree,
 };
 use crate::{
     action::PinChange,
@@ -36,6 +36,7 @@ pub fn show(app: &mut App, ui: &mut Ui) {
     };
     let with = Recipient::Agent(who.clone());
     let title = app.model.title(&who);
+    let named = app.model.named(&who);
     let filter = app.work.talks.filter;
     // The choice is beside the title where there is room.
     let beside = !theme::is_narrow(ui.ctx());
@@ -44,16 +45,17 @@ pub fn show(app: &mut App, ui: &mut Ui) {
             app.go_back();
         }
         kit::right(ui, |ui| {
+            other_side::menu(app, ui, &with);
             if beside {
                 tabs(app, ui, filter);
             }
-            conversations::about(app, ui, &with);
+            other_side::about(app, ui, &with);
             ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
-                kit::text(ui, &title, theme::bold(theme::TITLE), None).on_hover_text(&title);
+                kit::agent_name(ui, &named, theme::bold(theme::TITLE), "").on_hover_text(&title);
             });
         });
     });
-    conversations::whereabouts(app, ui, &with, true);
+    other_side::whereabouts(app, ui, &with, true);
     if !beside {
         tabs(app, ui, filter);
     }

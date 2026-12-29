@@ -19,8 +19,9 @@ function homeView() {
   const about = [open.length && `${atLeast(open.length)} waiting`, answers.length && plural(answers.length, 'new answer', 'new answers')];
   const all = {
     next: continuePart(open.length),
-    waiting: waitingPart(open),
-    answers: answersPart(answers),
+    waiting: [runningPart(), waitingPart(open)],
+    answers: [updatesPart(), answersPart(answers)],
+    tasks: tasksPart(),
     rooms: roomsPart(),
   };
   const isWide = viewWidth() >= BESIDE;
@@ -28,8 +29,8 @@ function homeView() {
     header('Home', about.filter(Boolean).join(', '), newMessage(isPhone())),
     isWide
       ? column('home', null, h('div', { class: 'line top beside' },
-        h('div', { class: 'column grow' }, all.waiting, all.answers), h('div', { class: 'column aside' }, all.next, workingPart(), all.rooms)))
-      : column('home', WIDEST, all.next, all.waiting, all.answers, all.rooms),
+        h('div', { class: 'column grow' }, all.waiting, all.answers, all.tasks), h('div', { class: 'column aside' }, all.next, workingPart(), all.rooms)))
+      : column('home', WIDEST, all.next, all.waiting, all.answers, all.tasks, all.rooms),
   ];
 }
 
@@ -47,7 +48,8 @@ function whoseRoom(id, name) {
 }
 
 // The agent that waits, or null if it is the Human's own message.
-function whoWaits({ kind, item }) {
+function whoWaits({ kind, item, change }) {
+  if (kind === 'change') return wisherOf(change);
   if (kind === 'approval') return authorOf(item, messageOf(item));
   if (kind === 'question') return askerOf(item);
   return kind === 'dialog' ? dialogFrom(item) : null;
@@ -64,7 +66,7 @@ function waitsView(entry, first) {
     // There is room beside the buttons of most cards.
     const isBeside = what.kind === 'approval' || (isPermission(entry) && !isPhone());
     made.append(h('div', { key: 'its work', class: `its-work ${isBeside ? `up ${what.kind}` : ''}` }, button('See its work', () => goTo({ room, view: 'Work', who }), {
-      icon: 'WRENCH', look: 'bare', small: true, blocked: whyNotGo(room), 'aria-label': `See the work of ${titleOf(who, room)}`, tip: 'V',
+      icon: 'WRENCH', look: 'bare', small: true, blocked: whyNotGo(room), 'aria-label': `See the work of ${nameIn(who, room)}`, tip: 'V',
     })));
   }
   return h('div', {
@@ -101,17 +103,24 @@ function waitingCard({ room, what }, first) {
   if (kind === 'approval') return approvalCard(item, item === first, room);
   if (kind === 'question') return questionCard(item, room);
   if (kind === 'dialog') return dialogCard(item, room);
+  if (kind === 'change') return changeCard(what.change, room);
+  if (kind === 'task') return taskCard(what, room);
+  if (kind === 'versions') return versionsCard(what.versions, room);
   // Of another room only this much is known.
   return leadCard(room === here.id ? rolesNow() : { leading: { state: 'away', agent, since } }, room);
 }
 
 // What waits, in a few words.
-function titleOfWaiting({ room, what: { kind, item, agent } }) {
+function titleOfWaiting({ room, what }) {
+  const { kind, item, agent } = what;
   switch (kind) {
-    case 'approval': return `Allow ${writerOf(item, room)} to message ${titleOf(receiverOf(messageOf(item)), room)}?`;
-    case 'question': return `${titleOf(askerOf(item), room)} asks you`;
-    case 'dialog': return `${dialogTitle(item, room)} ${dialogAsks(askOf(item))}`;
-    default: return `The lead ${titleOf(at(agent), room)} is away`;
+    case 'approval': return `Allow ${writerIn(item, room)} to message ${nameIn(receiverOf(messageOf(item)), room)}?`;
+    case 'question': return `${nameIn(askerOf(item), room)} asks you`;
+    case 'dialog': return `${nameIn(dialogFrom(item), room)} ${dialogAsks(askOf(item))}`;
+    case 'change': return wisherIn(what.change, room);
+    case 'task': return taskTitle(what);
+    case 'versions': return versionsTitle(what.versions);
+    default: return `The lead ${nameIn(at(agent), room)} is away`;
   }
 }
 
@@ -123,13 +132,16 @@ function waitingLine() {
   const [first] = open;
   const place = rooms().length > 1 ? ` · ${first.room_name}` : '';
   const text = `${titleOfWaiting(first)}${place}`;
-  return noticeLine('waiting', 'BELL_RINGING', 'warn', text, atLeast(open.length), () => openView('Home'));
+  const [glyph, tone] = first.what.kind === 'versions' ? ['ARROWS_CLOCKWISE', 'update'] : ['BELL_RINGING', 'warn'];
+  return noticeLine('waiting', glyph, tone, text, atLeast(open.length), () => openView('Home'));
 }
 
 // A notice on one line that can be pressed as a whole.
+// The kinds of a line are named after what it is about.
+const KINDS_OF_TONE = { update: ['versions', 'versions'], warn: ['warn', 'urgent'] };
 const noticeLine = (key, glyph, tone, text, count, open) => h('button', {
-  key, type: 'button', class: `notice ${tone} notice-row`, 'aria-label': count ? `${text}, ${count} waiting` : text, onclick: open,
-}, icon(glyph, 18, tone), word(text, 'medium grow'), Boolean(count) && h('span', { class: `count ${tone === 'warn' ? 'urgent' : tone}` }, count));
+  key, type: 'button', class: `notice ${(KINDS_OF_TONE[tone] || [tone])[0]} notice-row`, 'aria-label': count ? `${text}, ${count} waiting` : text, onclick: open,
+}, icon(glyph, 18, tone), word(text, 'medium grow'), Boolean(count) && h('span', { class: `count ${(KINDS_OF_TONE[tone] || [0, tone])[1]}` }, count));
 
 function answersPart(all) {
   if (!all.length) return null;
@@ -146,13 +158,13 @@ function answerRow(entry) {
   const { room, room_name: name, what: { item } } = entry;
   const who = answererOf(entry);
   const { team, text } = item.event.answer;
-  const title = `${titleOf(who, room)} answered you`;
+  const title = `${nameIn(who, room)} answered you`;
   return homeRow(room, { key: keyOf(entry), name: `${title}, ${name}: ${oneLine(text, 200)}` }, () => {
     markRead([entry], true);
     goTo({ room, view: team ? 'Messages' : 'Work', who: team ? `@${team}` : who });
   }, icon('ROBOT', 18, 'agent'),
   h('span', { class: 'lines grow' },
-    h('span', { class: 'line' }, word(title, 'medium grow'), h('span', { class: 'faint' }, when(item.timestamp.millis))),
+    h('span', { class: 'line' }, agentName(who, { room, after: 'answered you', grow: true }), h('span', { class: 'faint' }, when(item.timestamp.millis))),
     h('span', { class: 'small soft two-lines' }, oneLine(text, 240)), whoseRoom(room, name)));
 }
 
@@ -182,11 +194,11 @@ function continueRow(place) {
   const { drafts } = isShown ? talk : here.elsewhere.get(room) || newTalk();
   const about = [
     who && drafts.has(who) && !isEmptyDraft(drafts.get(who)) && 'Draft',
-    who && title !== who && who, rooms().length > 1 && roomCalled(room),
+    rooms().length > 1 && roomCalled(room),
   ].filter(Boolean).join(' · ');
   const [glyph, tone] = who ? isShown || isTeam(who) ? conversationIcon(who) : ['ROBOT', 'plain'] : [VIEWS.find(([name]) => name === view)[1], 'plain'];
-  return homeRow(room, { key: `${room} ${who || view}`, name: `Continue with ${title}, ${about}` },
-    () => goTo(place), icon(glyph, 18, tone), word(title, 'medium'), faint(about));
+  return homeRow(room, { key: `${room} ${who || view}`, name: `Continue with ${title}, ${[who, about].filter(Boolean).join(', ')}` },
+    () => goTo(place), icon(glyph, 18, tone), who ? agentName(who, { room }) : word(title, 'medium'), faint(about));
 }
 
 // Beside what waits: who is at work now in the room that is shown.
@@ -198,7 +210,7 @@ function workingPart() {
       const to = `${agent.name}@${machine.name}`;
       const about = oneLine(agent.activity, 160) || 'Working';
       return row({ key: to, height: null, bleed: true, name: `${titleOfAgent(agent)}, ${to}, ${about}`, tip: `${to}\n${lasting('Working', agent.since)}` }, () => openAgent(to),
-        icon('LIGHTNING', 18, 'accent'), h('span', { class: 'lines grow' }, word(titleOfAgent(agent), 'medium'), h('span', { class: 'small soft cut' }, about)));
+        icon('LIGHTNING', 18, 'accent'), h('span', { class: 'lines grow' }, agentName(to), h('span', { class: 'small soft cut' }, about)));
     })));
 }
 

@@ -25,7 +25,6 @@ pub(crate) struct By {
     pub(crate) is_page: bool,
     /// It showed the PIN, or is the page. In a room without a PIN nobody can show
     /// that the Human asks, see `Author::Somebody`.
-    #[expect(dead_code, reason = "for whoever writes entries with an `Author`")]
     pub(crate) is_proven: bool,
     /// See `Asked`.
     pub(crate) reads: u16,

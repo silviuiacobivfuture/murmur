@@ -30,6 +30,7 @@ pub fn item(sequence: u64, from: Sender, text: &str) -> Item {
         state: Some(Delivery::Delivered),
         reason: None,
         other_human: None,
+        by_murmur: false,
     }
 }
 

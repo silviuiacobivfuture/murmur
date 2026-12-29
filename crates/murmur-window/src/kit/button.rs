@@ -40,6 +40,8 @@ pub struct Button<'a> {
     blocked: Option<&'a str>,
     icon_only: bool,
     small: bool,
+    /// With an edge that shows on any fill.
+    outlined: bool,
     /// As wide as its place.
     wide: bool,
     /// It opens a list, which an arrow at the right end tells.
@@ -60,6 +62,7 @@ impl<'a> Button<'a> {
             blocked: None,
             icon_only: false,
             small: false,
+            outlined: false,
             wide: false,
             opens: false,
             color: None,
@@ -96,6 +99,11 @@ impl<'a> Button<'a> {
 
     pub fn bare(mut self) -> Self {
         self.look = Look::Bare;
+        self
+    }
+
+    pub fn outlined(mut self) -> Self {
+        self.outlined = true;
         self
     }
 
@@ -166,6 +174,9 @@ impl<'a> Button<'a> {
                 (p.bad.lerp_to_gamma(p.text, share), p.bad, p.on_accent)
             }
             Look::Danger => (none, p.bad, p.bad),
+            Look::Plain if self.outlined => {
+                (p.raised.lerp_to_gamma(p.text, share), p.border, p.text)
+            }
             Look::Plain => {
                 let edge = if is_on_card(ui) { p.line } else { none };
                 (p.raised.lerp_to_gamma(p.text, share), edge, p.text)

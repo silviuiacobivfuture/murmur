@@ -26,6 +26,52 @@ pub struct Timing {
     pub reclaim: Duration,
     /// A permission that nobody allows is denied.
     pub permission: Duration,
+    /// A worker that is away this long gives its task back.
+    pub give_back: Duration,
+    /// After its turn ended, a worker has this long to say how its task stands.
+    pub silent: Duration,
+    /// Between two times that an agent is woken only for news about tasks.
+    pub task_news: Duration,
+    /// Between two looks for a new version of murmur.
+    pub news: Duration,
+    pub plane: PlaneTiming,
+}
+
+/// How often Plane is asked, and when its silence is worth telling.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PlaneTiming {
+    /// Between two looks at a project.
+    pub poll: Duration,
+    /// The same after no agent worked for `quiet`.
+    pub idle: Duration,
+    pub quiet: Duration,
+    /// Everything is read anew, since Plane does not tell all changes otherwise.
+    pub full: Duration,
+    /// The first pause after Plane did not answer. It doubles up to `longest_retry`.
+    pub retry: Duration,
+    pub longest_retry: Duration,
+    /// Screens say so after Plane was silent this long, and then a notification.
+    pub silent: Duration,
+    pub alarm: Duration,
+    /// For one answer.
+    pub answer: Duration,
+    /// Requests. Plane allows 60, and people may use the same key elsewhere.
+    pub per_minute: usize,
+}
+
+impl PlaneTiming {
+    pub const USUAL: Self = Self {
+        poll: Duration::from_secs(30),
+        idle: Duration::from_secs(120),
+        quiet: Duration::from_secs(30 * 60),
+        full: Duration::from_secs(60 * 60),
+        retry: Duration::from_secs(30),
+        longest_retry: Duration::from_secs(300),
+        silent: Duration::from_secs(15 * 60),
+        alarm: Duration::from_secs(24 * 60 * 60),
+        answer: Duration::from_secs(30),
+        per_minute: 40,
+    };
 }
 
 impl Default for Timing {
@@ -41,6 +87,11 @@ impl Default for Timing {
             start_silent: Duration::from_secs(90),
             reclaim: Duration::from_secs(60),
             permission: Duration::from_secs(600),
+            give_back: Duration::from_millis(murmur_engine::BACK_MILLIS),
+            silent: Duration::from_millis(murmur_engine::SILENT_MILLIS),
+            task_news: Duration::from_secs(120),
+            news: Duration::from_millis(murmur_proto::UPDATE_CHECK_MILLIS),
+            plane: PlaneTiming::USUAL,
         }
     }
 }

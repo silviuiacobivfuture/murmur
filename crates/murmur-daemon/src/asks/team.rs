@@ -1,14 +1,14 @@
 //! Teams: their texts, templates, and which approval setting counts.
 
-use murmur_proto::{Refused, Reply, TeamAsk};
+use murmur_proto::{Change, Refused, Reply, TeamAsk};
 
-use crate::{DaemonError, clients::By, house::House, hub::Hub};
+use crate::{DaemonError, changes, clients::By, house::House, hub::Hub};
 
 pub(super) async fn handle(
-    _house: &House,
+    house: &House,
     hub: &Hub,
     ask: TeamAsk,
-    _by: &By,
+    by: &By,
 ) -> Result<Reply, DaemonError> {
     match ask {
         TeamAsk::Why { from, to } => {
@@ -18,8 +18,16 @@ pub(super) async fn handle(
         TeamAsk::Templates => Ok(Reply::Templates {
             templates: Vec::new(),
         }),
-        TeamAsk::Change { .. }
-        | TeamAsk::FromTemplate { .. }
+        TeamAsk::Change {
+            from,
+            team,
+            patch,
+            why,
+        } => {
+            let change = Change::Team { team, patch };
+            changes::ask(house, hub, changes::sender(from, by), change, &why)
+        }
+        TeamAsk::FromTemplate { .. }
         | TeamAsk::SaveTemplate { .. }
         | TeamAsk::DeleteTemplate { .. } => Err(Refused::NotBuilt.into()),
     }

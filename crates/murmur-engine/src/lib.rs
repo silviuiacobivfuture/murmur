@@ -4,6 +4,9 @@
 mod agents;
 mod answers;
 mod arrange;
+mod board;
+mod change_check;
+mod changes;
 mod clean;
 mod control;
 mod conversation;
@@ -20,19 +23,29 @@ mod log;
 mod members;
 mod messages;
 mod nets;
+mod outcome;
 mod people;
 mod phones;
 mod privacy;
+mod renames;
+mod resend;
 mod roles;
 mod send;
 mod signed;
 mod steer;
 mod subagents;
 mod tasks;
+mod team_log;
+mod team_state;
 mod teams;
 mod time;
+mod versions;
 mod why;
 
+pub use board::{
+    AgentSeen, BACK_MILLIS, Due, Look, SILENT_MILLIS, Seats, Seen, Telling, due, may_review,
+    task_text,
+};
 pub use clean::Storage;
 pub use engine::{Engine, MAX_FILES, RoomId};
 pub use error::{DialogError, EngineError};
@@ -42,3 +55,4 @@ pub use messages::MESSAGE_LIFETIME_MILLIS;
 pub use phones::KnownPass;
 pub use roles::{Asked, MainChoice};
 pub use send::Draft;
+pub use versions::read_event;

@@ -68,7 +68,7 @@ function zoomPane(id = tabNow().focus) {
 }
 
 const goesOn = (panes) => {
-  const names = panes.filter((pane) => pane.agent && agentAt(whoIn(pane))).map((pane) => titleOf(whoIn(pane)));
+  const names = panes.filter((pane) => pane.agent && agentAt(whoIn(pane))).map((pane) => nameIn(whoIn(pane)));
   if (names.length) addDone(names.length === 1 ? `Closed only the view. ${names[0]} goes on` : `Closed only the view. ${names.length} agents go on`);
 };
 

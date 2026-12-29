@@ -110,6 +110,21 @@ impl World {
         fs::write(folder.join("SHA256SUMS.minisig"), signature.to_string()).unwrap();
     }
 
+    /// As `publish`, with what is new. The signature is over `signed`.
+    pub fn publish_notes(&self, version: &str, notes: &str, signed: &str) {
+        self.publish(version);
+        let folder = self.release(version);
+        fs::write(folder.join("NOTES.txt"), notes).unwrap();
+        let sums = fs::read_to_string(folder.join("SHA256SUMS")).unwrap();
+        let sums = format!("{sums}{}  NOTES.txt\n", sha256(signed.as_bytes()));
+        fs::write(folder.join("SHA256SUMS"), &sums).unwrap();
+        let comment = format!("murmur v{version}");
+        let signature =
+            minisign::sign(None, &self.keys.sk, sums.as_bytes(), Some(&comment), None).unwrap();
+        fs::write(folder.join("SHA256SUMS.minisig"), signature.to_string()).unwrap();
+        self.make_latest(version);
+    }
+
     pub fn make_latest(&self, version: &str) {
         let latest = self.path("site/latest/download");
         fs::create_dir_all(&latest).unwrap();

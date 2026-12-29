@@ -8,24 +8,27 @@ use std::{
 };
 
 use murmur_core::{Entry, MachineId, VersionVector};
+use murmur_engine::read_event;
 use murmur_net::{NetError, Peer};
 use murmur_pair::Verifier;
 use murmur_proto::{
     Activity, AgentInfo, Codes, Direction, Event, FACTS_PROTOCOL, Facts, Moving, PeerMessage,
-    Transfer, WireEntry, decode,
+    TASKS_PROTOCOL, Transfer, WireEntry, decode,
 };
 use quinn::{RecvStream, SendStream};
 use tokio::time::{sleep_until, timeout};
 
 use crate::{
-    DaemonError, dial, files,
+    DaemonError, changes, dial, files,
     guard::{StoredPin, stored_pin},
     host::{hear, say},
     hub::{Hub, lock, now, trusted},
     inbox,
     link::GOODBYE,
+    plane,
     relay::{Known, next_batch},
     shared::{self, MAX_AHEAD, PASSWORD, PIN, Stamped, Verdict},
+    tasks, versions,
 };
 
 const MAX_HINTS: usize = 256;
@@ -37,6 +40,7 @@ struct Shown {
     password: Option<Stamped<Vec<u8>>>,
     pin: StoredPin,
     facts: Facts,
+    plane: plane::ForPeer,
 }
 
 /// Follows the greeting at once, which saves a round trip. Protocols that
@@ -72,6 +76,7 @@ pub(crate) async fn send_changes(
     let mut password = None;
     let mut pin = StoredPin::default();
     let mut addresses = Vec::new();
+    let mut told = plane::Told::default();
     loop {
         changes.borrow_and_update();
         // First, because it tells the other machine what it need not send.
@@ -119,6 +124,9 @@ pub(crate) async fn send_changes(
             say(&mut send, &PeerMessage::Pin { changed, hash }).await?;
             pin = now.pin;
         }
+        if protocol >= TASKS_PROTOCOL {
+            plane::tell(hub, peer.id, &mut send, now.plane, &mut told).await?;
+        }
         let due = async {
             match known.due() {
                 Some(due) => sleep_until(due.into()).await,
@@ -153,8 +161,10 @@ fn shown(hub: &Hub, peer: MachineId) -> Result<Option<Shown>, DaemonError> {
             agents: engine.agents_for(peer),
             password: secrets.0,
             pin: secrets.1,
+            plane: plane::for_peer(hub, engine, peer)?,
             facts: match (is_own, hub.fleet.own(engine)) {
-                (true, facts) => facts,
+                (true, facts) if plane::may_share(hub, engine, peer) => facts,
+                (true, facts) => tasks::left_out(facts),
                 // What runs here in detail is this Human's business.
                 (false, facts) => Facts {
                     version: facts.version,
@@ -198,6 +208,7 @@ pub(crate) async fn receive_changes(
         return Err(NetError::Incompatible.into());
     };
     welcome(hub, peer, clock)?;
+    versions::greeted(hub, peer)?;
     known.greeted(versions);
     files::fetch_missing(hub);
     let mut early = Early::default();
@@ -229,12 +240,13 @@ pub(crate) async fn receive_changes(
                 let since = lock(&hub.links).get(&peer.id).map(|link| link.since);
                 let since = since.unwrap_or_else(Instant::now);
                 hub.fleet.heard(peer.id, &facts, since);
+                versions::heard(hub, peer, &facts)?;
                 inbox::heard(hub, peer.id);
+                changes::heard(hub, peer.id);
                 hub.changed();
             }
-            // Of tasks. Only machines with the same version send them, see
-            // `murmur_proto::Passage`. Nothing here keeps them yet.
-            PeerMessage::Secret(_) | PeerMessage::Tasks(_) => {}
+            PeerMessage::Secret(secret) => plane::take_secret(hub, peer.id, &secret)?,
+            PeerMessage::Tasks(tasks) => plane::take_list(hub, peer.id, &tasks)?,
             PeerMessage::Hello { .. } => return Err(NetError::Incompatible.into()),
         }
         if hub.with(|active| Ok::<_, DaemonError>(active.engine.is_foreign(peer.id)))? {
@@ -295,6 +307,7 @@ fn take_entries(
     if hub.receive(peer.id, received)? == 0 {
         return Ok(());
     }
+    versions::confirm(hub, peer)?;
     announce(hub, peer.id, entries, Direction::Receiving);
     hub.tell(Activity::HistoryChanged);
     files::fetch_new(hub, entries);
@@ -352,7 +365,11 @@ fn announce(hub: &Hub, peer: MachineId, entries: &[WireEntry], direction: Direct
     };
     let limit = 8; // A long catch-up should not flood the screen.
     let moving = entries.iter().rev().filter(|entry| entry.author == author);
-    let kinds = moving.filter_map(|entry| match decode(&entry.body).ok()? {
+    // What waits for a version is not there yet for anybody.
+    if !versions::may_work(hub, peer) {
+        return;
+    }
+    let kinds = moving.filter_map(|entry| match read_event(&entry.body)? {
         Event::Message(message) if message.machine == receiver => Some(Moving::Message),
         Event::ClipText(_) | Event::ClipFiles(_) => Some(Moving::Clip),
         _ => None,

@@ -32,6 +32,9 @@ pub fn list(world: &World) -> Reply {
         for item in status.approvals.iter().cloned() {
             blocking.push(entry(time(&item), Waiting::Approval { item }));
         }
+        for change in status.changes.iter().cloned() {
+            blocking.push(entry(change.at, Waiting::Change { change }));
+        }
         for item in status.questions.iter().cloned() {
             blocking.push(entry(time(&item), Waiting::Question { item }));
         }
@@ -44,6 +47,9 @@ pub fn list(world: &World) -> Reply {
         if let Leading::Away { agent, since, .. } = &status.roles.leading {
             let (agent, since) = (agent.clone(), *since);
             blocking.push(entry(since, Waiting::Leaderless { agent, since }));
+        }
+        for (since, what) in super::board::waiting(status) {
+            blocking.push(entry(since, what));
         }
         for item in one.history.iter().filter(|item| is_unread(one, item)) {
             answers.push(entry(time(item), Waiting::Answer { item: item.clone() }));

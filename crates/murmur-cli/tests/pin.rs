@@ -4,7 +4,7 @@
 mod common;
 
 use common::{World, daemon, empty, refuse, status};
-use murmur_proto::{Reply, Request, Secret, Status};
+use murmur_proto::{Author, ChangeAsk, ChangeInfo, EntryId, Reply, Request, Secret, Status};
 
 const PIN: &str = "2468";
 
@@ -20,7 +20,26 @@ fn guarded() -> impl FnMut(&Request) -> Reply + Send {
         Request::Unlock { .. } => refuse("pin.wrong"),
         Request::SetPolicy { .. } | Request::Send { .. } if !unlocked => refuse("control.locked"),
         Request::Send { .. } => Reply::Sent { messages: vec![] },
+        Request::Change(ChangeAsk::Ask { change, .. }) => Reply::ChangeWaits {
+            change: waiting(change.clone()),
+        },
         other => open(other),
+    }
+}
+
+fn waiting(change: murmur_proto::NamedChange) -> ChangeInfo {
+    ChangeInfo {
+        id: EntryId {
+            author: status().machines[0].id,
+            sequence: 1,
+        },
+        by: Author::Somebody,
+        machine: "laptop".parse().unwrap(),
+        at: 0,
+        why: String::new(),
+        change: Some(change),
+        outcome: None,
+        blocked: None,
     }
 }
 
@@ -64,7 +83,17 @@ async fn the_pin_is_never_taken_from_anywhere_but_a_person() {
     // No terminal, but the PIN is offered in the other ways.
     let mut world = World::new();
     world.stdin("2468\n");
-    assert_eq!(world.run(&["policy", "set", "auto"], guarded()).await, 1);
+    // The Human is asked for the change instead, and nothing else happens.
+    let asked = |world: &World| {
+        let text = world.out.text();
+        let requests = world.requests.lock().unwrap();
+        let ask = |request: &Request| matches!(request, Request::Change(ChangeAsk::Ask { .. }));
+        text.contains("Nothing has changed yet.") && requests.last().is_some_and(ask)
+    };
+    assert_eq!(world.run(&["policy", "set", "auto"], guarded()).await, 0);
+    assert!(asked(&world), "{}", world.out.text());
+    // What is no such change stays refused.
+    assert_eq!(world.run(&["send", "a@laptop", "hi"], guarded()).await, 1);
     assert!(world.err.text().contains("control.locked"));
     assert_eq!(
         world.alone(&["policy", "set", "auto", "--pin", PIN]).await,
@@ -75,7 +104,8 @@ async fn the_pin_is_never_taken_from_anywhere_but_a_person() {
     // Claude Code shares its terminal with the commands it runs.
     world.pins(&[]);
     world.env.inside_claude = true;
-    assert_eq!(world.run(&["policy", "set", "auto"], guarded()).await, 1);
+    assert_eq!(world.run(&["policy", "set", "auto"], guarded()).await, 0);
+    assert!(asked(&world), "{}", world.out.text());
     let line = ["pin", "remove"];
     assert_eq!(world.run(&line, daemon(with_pin(), vec![])).await, 2);
     assert!(world.err.text().contains("pin.needs_terminal"));

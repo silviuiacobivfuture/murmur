@@ -10,7 +10,7 @@ use super::{fleet, joining};
 use crate::{
     app::App,
     icons,
-    kit::{self, Button, Row, icon_button, row},
+    kit::{self, Button, Row, icon_button, icon_button_if, row},
     look, model, names,
     overlays::{Overlay, finder::Finder, rename::Rename},
     people, text,
@@ -18,7 +18,7 @@ use crate::{
 };
 
 const COLUMN: f32 = 420.0;
-const ALONE: &str = "Only this machine is in the room. To add another, install murmur there and \
+pub const ALONE: &str = "Only this machine is in the room. To add another, install murmur there and \
     run `murmur setup`. It finds this room and asks for its password.";
 
 pub fn show(app: &mut App, ui: &mut Ui) {
@@ -43,6 +43,10 @@ pub fn show(app: &mut App, ui: &mut Ui) {
     super::header(app, ui, "Agents", &about, |app, ui| {
         new_message(app, ui, small);
     });
+    // Who never used tasks finds them in the settings.
+    if status.plane.is_some() {
+        super::parts(app, ui, false);
+    }
     kit::column(ui, "overview", f32::INFINITY, |ui| {
         super::pasting::show(app, ui);
         machines(app, ui, &status);
@@ -99,11 +103,7 @@ fn machines(app: &mut App, ui: &mut Ui, status: &Arc<Status>) {
 fn card(app: &mut App, ui: &mut Ui, machine: &MachineInfo) {
     ui.spacing_mut().item_spacing.y = 0.0;
     kit::controls(ui, |ui| {
-        let glyph = if machine.is_this {
-            icons::DESKTOP
-        } else {
-            icons::LAPTOP
-        };
+        let glyph = kit::machine_icon(machine.is_this);
         kit::icon(ui, glyph, theme::ICON_CARD, Tone::Plain);
         kit::right(ui, |ui| {
             match machine.online {
@@ -132,8 +132,43 @@ fn card(app: &mut App, ui: &mut Ui, machine: &MachineInfo) {
     for agent in &machine.agents {
         kit::divider(ui);
         ui.add_space(4.0);
-        agent_row(app, ui, machine, agent);
+        with_pencil(app, ui, machine, agent);
         ui.add_space(4.0);
+    }
+}
+
+fn row_height(machine: &MachineInfo, agent: &AgentInfo) -> f32 {
+    match fleet::subagents(machine, agent) {
+        Some(_) => 94.0,
+        None => 76.0,
+    }
+}
+
+/// The line of an agent, and the button for its name at the end.
+fn with_pencil(app: &mut App, ui: &mut Ui, machine: &MachineInfo, agent: &AgentInfo) {
+    if machine.is_foreign {
+        return agent_row(app, ui, machine, agent);
+    }
+    kit::line(ui, row_height(machine, agent), |ui| {
+        kit::right(ui, |ui| {
+            ui.spacing_mut().item_spacing.x = kit::PADDING;
+            pencil(app, ui, machine, agent);
+            let place = ui.available_rect_before_wrap();
+            let down = Layout::top_down(Align::Min);
+            ui.scope_builder(UiBuilder::new().max_rect(place).layout(down), |ui| {
+                ui.spacing_mut().item_spacing.x = 8.0;
+                agent_row(app, ui, machine, agent);
+            });
+        });
+    });
+}
+
+/// Gives an agent another name.
+pub fn pencil(app: &mut App, ui: &mut Ui, machine: &MachineInfo, agent: &AgentInfo) {
+    let name = format!("Rename {}", names::address(machine, agent));
+    let blocked = app.model.blocked();
+    if icon_button_if(ui, icons::PENCIL_SIMPLE, &name, blocked).clicked() {
+        app.overlay = Some(Overlay::Rename(Rename::agent(machine, agent)));
     }
 }
 
@@ -180,12 +215,12 @@ fn agent_row(app: &mut App, ui: &mut Ui, machine: &MachineInfo, agent: &AgentInf
     let name = format!("{title}, {address}{of}, {}", state.word);
     let line = Row {
         id: Id::unique(("agent", &address)),
-        height: if running.is_some() { 94.0 } else { 76.0 },
+        height: row_height(machine, agent),
         selected: false,
         bleed: kit::PADDING,
         name: &name,
     };
-    let doing = text::lasting(state.word, agent.since, text::now());
+    let doing = text::lasting(&state.word, agent.since, text::now());
     let activity = match text::one_line(&agent.activity, 200) {
         activity if activity.is_empty() => match agent.status {
             AgentStatus::Working => "Working".to_owned(),
@@ -201,7 +236,7 @@ fn agent_row(app: &mut App, ui: &mut Ui, machine: &MachineInfo, agent: &AgentInf
                 look::explain_policy(agent.policy.policy),
                 format_args!("This is {}.", look::source(agent.policy))
             );
-            kit::badge(ui, policy.icon, policy.word, policy.tone).on_hover_text(about);
+            kit::badge(ui, policy.icon, &policy.word, policy.tone).on_hover_text(about);
             if app.model.is_lead(&address) {
                 fleet::lead_badge(ui);
             }
@@ -209,7 +244,8 @@ fn agent_row(app: &mut App, ui: &mut Ui, machine: &MachineInfo, agent: &AgentInf
                 ui.spacing_mut().item_spacing.y = 1.0;
                 ui.add_space(9.0);
                 kit::text(ui, title, theme::medium(theme::BODY), None);
-                kit::faint(ui, format!("{address}{of}"));
+                let small = theme::medium(theme::SMALL);
+                kit::text(ui, format!("{address}{of}"), small, Some(Tone::Plain));
                 ui.horizontal(|ui| {
                     ui.spacing_mut().item_spacing.x = 5.0;
                     let small = theme::regular(theme::SMALL);

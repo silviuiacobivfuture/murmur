@@ -38,6 +38,8 @@ pub(crate) struct Link {
     pub(crate) known: Option<Arc<Known>>,
     /// Once they agreed on one.
     pub(crate) protocol: Option<u16>,
+    /// Which murmur it says it has. Empty if it cannot say so.
+    pub(crate) version: Option<String>,
 }
 
 impl Link {
@@ -76,6 +78,7 @@ pub(crate) fn start(hub: &Arc<Hub>, peer: Peer, dialled: bool) {
             clock: None,
             known: None,
             protocol: None,
+            version: None,
         };
         links.insert(peer.id, link);
     }
@@ -111,6 +114,9 @@ fn finish(hub: &Hub, peer: &Peer, error: Option<DaemonError>) {
             .is_some_and(|link| link.peer.connection.stable_id() == stable);
         is_current.then(|| links.remove(&peer.id)).flatten()
     };
+    if ended.is_some() {
+        hub.fleet.left(peer.id);
+    }
     if problem == Some(DaemonError::Removed) {
         if !hub.told_removed.swap(true, Ordering::Relaxed) {
             hub.problem(&DaemonError::Removed);

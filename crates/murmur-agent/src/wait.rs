@@ -10,7 +10,7 @@ use crate::{
     Context, Output,
     context::{Answer, within},
     frame,
-    hook::Input,
+    hook::{Input, news},
     instances,
 };
 
@@ -22,6 +22,8 @@ pub const WAIT_LIMIT: Duration = Duration::from_secs(86_400 - 60);
 /// Claude Code shows stderr to Claude and starts a turn on this exit code.
 const WAKE: u8 = 2;
 const STOP_REPORTED: Duration = Duration::from_millis(50);
+/// The first hook has to look up the tasks of the agent before it reports.
+const STOP_LOOKED_UP: Duration = Duration::from_millis(1_500);
 const FIRST_PAUSE: Duration = Duration::from_millis(250);
 const LONGEST_PAUSE: Duration = Duration::from_secs(30);
 /// Connections that break this quickly, this often, will not get better.
@@ -39,18 +41,23 @@ pub(crate) async fn wait(input: &Input, context: &Context) -> Answer {
     let Some((items, client)) = messages else {
         return Answer::default();
     };
-    let shown = frame::messages(&items, frame::HOOK_BUDGET);
-    if shown.is_empty() {
+    if frame::messages(&items, frame::HOOK_BUDGET).is_empty() {
         return Answer::with_messages(Output::default(), client);
     }
     // The first Stop hook runs at the same time and must not report last.
-    sleep_until(started + STOP_REPORTED).await;
-    start_turn(input, context, &items).await;
+    let reported = match input.stop_hook_active == serde_json::Value::Bool(true) {
+        true => STOP_LOOKED_UP,
+        false => STOP_REPORTED,
+    };
+    sleep_until(started + reported).await;
+    let news = start_turn(input, context, &items).await;
+    let shown = frame::messages(&items, frame::HOOK_BUDGET.saturating_sub(news.len()));
     let output = Output {
         stderr: format!(
             "murmur woke you because a message arrived.\n{shown}\
              To answer, call murmur's send tool with the sender as `to` and the id as \
-             `reply_to`. If no answer is needed, just finish.\n"
+             `reply_to`. If it needs no answer, go on with your open work, \
+             or finish.\n{news}"
         ),
         code: WAKE,
         ..Output::default()
@@ -136,17 +143,22 @@ async fn attempt(
     Ok((client.take(request).await?, client))
 }
 
-/// Being woken is not a prompt, so no other hook reports this turn.
-async fn start_turn(input: &Input, context: &Context, items: &[Item]) {
+/// Being woken is not a prompt, so no other hook reports this turn. Returns what
+/// else is new for this agent.
+async fn start_turn(input: &Input, context: &Context, items: &[Item]) -> String {
     let sender = items.iter().find_map(|item| match &item.event {
         Event::Message(message) => Some(frame::sender(item, message)),
         _ => None,
     });
     let activity = format!("Reading a message from {}", sender.unwrap_or_default());
     let turn = input.turn(true, false, Some(activity));
-    let _ = within(Duration::from_secs(1), async {
+    let connected = within(Duration::from_secs(1), async {
         let mut client = Client::connect(&context.socket).await?;
-        Ok(client.request(&turn).await?)
-    })
-    .await;
+        client.request(&turn).await?;
+        Ok(client)
+    });
+    match connected.await {
+        Ok(mut client) => news(&mut client, input, context).await,
+        Err(_) => String::new(),
+    }
 }

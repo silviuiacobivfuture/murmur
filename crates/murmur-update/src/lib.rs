@@ -17,6 +17,7 @@ mod swap;
 
 use std::path::{Path, PathBuf};
 
+use aws_lc_rs::digest;
 pub use error::UpdateError;
 pub use location::installed_files;
 pub use semver::Version;
@@ -97,6 +98,8 @@ pub struct Latest {
     pub version: Version,
     /// Whether it is newer than the running version.
     pub newer: bool,
+    /// What is new, if the release says it. Signed like everything else.
+    pub notes: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -141,11 +144,24 @@ impl Updater {
 
     /// The latest release, from its verified signature. Changes nothing.
     pub fn check(&self) -> Result<Latest, UpdateError> {
-        let version = self.release(None)?.version;
+        let release = self.release(None)?;
+        let version = &release.version;
         Ok(Latest {
             newer: version.cmp_precedence(&self.current).is_gt(),
-            version,
+            // Nobody should miss a version because of them.
+            notes: self.notes(&release).unwrap_or_default(),
+            version: release.version,
         })
+    }
+
+    /// `None` for a release without any, or if they are not what was signed.
+    fn notes(&self, release: &Verified) -> Option<String> {
+        let expected = release::checksum(&release.sums, release::NOTES).ok()?;
+        let address = self.address(Some(&release.version), release::NOTES);
+        let notes = fetch::text(&address, release::NOTES, self.limits.text).ok()??;
+        let actual = digest::digest(&digest::SHA256, &notes);
+        let is_signed = release::hex(actual.as_ref()) == expected;
+        String::from_utf8(notes).ok().filter(|_| is_signed)
     }
 
     /// Installs the latest release, or `wanted`, which may be an older one.

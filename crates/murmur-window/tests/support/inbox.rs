@@ -41,6 +41,12 @@ pub fn list(state: &State) -> Reply {
         for request in status.role_requests.iter().cloned() {
             blocking.push(entry(request.at, Waiting::Role { request }));
         }
+        for change in status.changes.iter().cloned() {
+            blocking.push(entry(change.at, Waiting::Change { change }));
+        }
+        for (since, what) in super::board::waiting(status) {
+            blocking.push(entry(since, what));
+        }
         if let Leading::Away { agent, since, .. } = &status.roles.leading {
             let (agent, since) = (agent.clone(), *since);
             blocking.push(entry(since, Waiting::Leaderless { agent, since }));

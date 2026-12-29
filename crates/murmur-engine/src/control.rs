@@ -1,7 +1,7 @@
 //! Controls that work from any machine in the room. A change to another
 //! machine travels through the log, and that machine carries it out.
 
-use murmur_core::{Address, Label, NameError, Named, Policy};
+use murmur_core::{Address, Label, MachineId, NameError, Named, Policy, check_name};
 use murmur_proto::{Delivery, EntryId, Event, Item, Order, Scope};
 
 use crate::{Engine, EngineError};
@@ -22,6 +22,7 @@ impl Engine {
             }
             Some(_) => Ok(()),
             None => {
+                check_name(Named::Machine, name.as_str())?;
                 let replaced = self.members.named_at(id);
                 self.record_over(replaced, Event::MachineRenamed { machine: id, name }, now)?;
                 Ok(())
@@ -29,6 +30,8 @@ impl Engine {
         }
     }
 
+    /// Sets a policy without asking anybody. For what a client asks, see
+    /// `ask_change`.
     pub fn set_policy(
         &mut self,
         scope: &Scope,
@@ -44,6 +47,16 @@ impl Engine {
         };
         let machine = self.require_machine(machine)?;
         self.require_same_human(machine)?;
+        self.change_policy(machine, agent, policy, now)
+    }
+
+    pub(crate) fn change_policy(
+        &mut self,
+        machine: MachineId,
+        agent: Option<Label>,
+        policy: Option<Policy>,
+        now: u64,
+    ) -> Result<(), EngineError> {
         if machine == self.id() {
             return self.transact(now, |engine| engine.apply_policy(agent.as_ref(), policy));
         }
@@ -122,6 +135,15 @@ impl Engine {
             Event::AgentDismissed { machine, agent } if *machine == own => {
                 self.apply_dismissal(agent, now)
             }
+            Event::AgentNamed {
+                machine,
+                agent,
+                name,
+            } if *machine == own => match self.apply_name(agent, name.clone(), now) {
+                // It left, or somebody else got the name first. Nothing changes then.
+                Err(EngineError::Name(_) | EngineError::NotEnabled) => Ok(()),
+                done => done,
+            },
             Event::Order { machine, order } if *machine == own => {
                 self.orders.push((id, order.clone()));
                 Ok(())

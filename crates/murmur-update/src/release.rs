@@ -7,6 +7,8 @@ use semver::Version;
 use crate::UpdateError;
 
 pub(crate) const SUMS: &str = "SHA256SUMS";
+/// What is new, as plain text. A release may lack it.
+pub(crate) const NOTES: &str = "NOTES.txt";
 pub(crate) const SIGNATURE: &str = "SHA256SUMS.minisig";
 
 pub(crate) fn parse_version(text: &str) -> Result<Version, UpdateError> {

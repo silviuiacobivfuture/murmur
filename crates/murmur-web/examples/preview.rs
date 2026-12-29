@@ -64,6 +64,11 @@ async fn main() {
                 status.teams[0].members.clear();
             }
             "shared" => common::people::share(&mut world.lock().unwrap()),
+            "managed" => common::managed::managed(&mut world.lock().unwrap().status),
+            "outdated" => {
+                let changes = &mut world.lock().unwrap().status.changes;
+                changes[0].outcome.as_mut().unwrap().seen = "other".into();
+            }
             "office-pin" => {
                 let office = &mut world.lock().unwrap().elsewhere[0].1;
                 office.pin = Some("2222".into());
@@ -76,6 +81,10 @@ async fn main() {
             }
             cards if common::cards::play(cards, &mut world.lock().unwrap()) => {
                 setup.daemon.tell(Activity::HistoryChanged);
+            }
+            "twins" => {
+                common::twins::twins(&mut world.lock().unwrap());
+                activity = Activity::HistoryChanged;
             }
             "steering" => common::steering::steering(&mut world.lock().unwrap().status),
             "work" => {
@@ -140,6 +149,7 @@ async fn main() {
                 status.room = None;
                 status.machines.clear();
             }
+            board if common::board::play(board, &mut world.lock().unwrap().status) => {}
             inbox if common::inbox::play(inbox, &mut world.lock().unwrap()) => {}
             other => eprintln!("unknown command {other}"),
         }

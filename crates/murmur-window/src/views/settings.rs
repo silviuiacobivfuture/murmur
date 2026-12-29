@@ -1,4 +1,5 @@
-//! Appearance, machines and agents, the web page and phones.
+//! Machines and agents, the web page and phones, notifications and appearance.
+//! What belongs to one room is on its page, see `room_page.rs`.
 
 use std::sync::Arc;
 
@@ -6,11 +7,11 @@ use eframe::egui::{Align, Id, Layout, Rect, Role, Sense, Ui, UiBuilder, Vec2, Wi
 use murmur_proto::Status;
 
 use crate::{
-    action::{PinChange, show_path},
+    action::show_path,
     app::App,
     icons,
     kit::{self, Button, segmented},
-    overlays::{Overlay, files::FilePicker, pin::PinPrompt},
+    overlays::{Overlay, files::FilePicker},
     prefs::{At, Look},
     text,
     theme::{self, Tone},
@@ -37,7 +38,7 @@ pub fn show(app: &mut App, ui: &mut Ui) {
 type Contents = fn(&mut App, &mut Ui, &Arc<Status>);
 
 /// What it is about, and beside or below it what can be set.
-const PARTS: [(&str, &str, Contents); 11] = [
+const PARTS: [(&str, &str, Contents); 8] = [
     (
         "Machines and agents",
         "Changes work from any machine in the room.",
@@ -52,19 +53,9 @@ const PARTS: [(&str, &str, Contents); 11] = [
         },
     ),
     (
-        "Humans",
-        "Everybody who takes part in this room.",
-        |app, ui, status| kit::card(ui, |ui| super::humans::show(app, ui, status)),
-    ),
-    (
         "Rooms",
-        "This machine can be in several. Each agent is in one of them.",
+        "Name, people, password, PIN, networks, lead and storage.",
         |app, ui, status| kit::card(ui, |ui| super::places::show(app, ui, status)),
-    ),
-    (
-        "Trusted nets",
-        "The networks this room may live on. It belongs to one at a time.",
-        |app, ui, status| kit::card(ui, |ui| super::nets::show(app, ui, status)),
     ),
     (
         "Web page",
@@ -72,23 +63,20 @@ const PARTS: [(&str, &str, Contents); 11] = [
         |app, ui, status| kit::card(ui, |ui| super::mobile::show(app, ui, status)),
     ),
     (
-        "Main machine and leads",
-        "What only one machine can do at a time.",
-        |app, ui, status| super::roles::settings(app, ui, status),
-    ),
-    (
-        "PIN",
-        "Stops agents with shell access from acting as you.",
-        |app, ui, status| kit::card(ui, |ui| control_pin(app, ui, status.pin_set)),
+        "Tasks and Plane",
+        "What your agents work on, in a list that you see too.",
+        |app, ui, status| kit::card(ui, |ui| super::updates::plane(app, ui, status)),
     ),
     (
         "Notifications",
         "How this machine tells you that an agent needs you.",
         |app, ui, status| kit::card(ui, |ui| super::popups::show(app, ui, status.popups)),
     ),
-    ("Storage", "How much this machine keeps.", |app, ui, _| {
-        kit::card(ui, |ui| super::storage::show(app, ui));
-    }),
+    (
+        "New versions",
+        "murmur tells you when there is one.",
+        |app, ui, status| kit::card(ui, |ui| super::updates::settings(app, ui, status)),
+    ),
     (
         "Experimental",
         "May change or go away.",
@@ -147,53 +135,6 @@ fn part(ui: &mut Ui, index: usize, title: &str, about: &str, contents: impl FnOn
 
 /// Room for a title and what it is about.
 const LOWEST: f32 = 90.0;
-
-fn control_pin(app: &mut App, ui: &mut Ui, set: bool) {
-    let blocked = app.model.blocked();
-    let mut change = None;
-    kit::controls(ui, |ui| {
-        kit::right(ui, |ui| {
-            if set {
-                let remove = Button::new("Remove").icon(icons::TRASH).blocked(blocked);
-                if ui.add(remove).clicked() {
-                    change = Some(PinChange::Remove);
-                }
-                if ui.add(Button::new("Change").blocked(blocked)).clicked() {
-                    change = Some(PinChange::Change);
-                }
-            } else if ui
-                .add(Button::new("Set a PIN").icon(icons::LOCK).blocked(blocked))
-                .clicked()
-            {
-                change = Some(PinChange::Set);
-            }
-            ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
-                let (glyph, word, tone) = match (set, app.model.is_locked()) {
-                    (false, _) => (icons::LOCK_OPEN, "Not set", Tone::Plain),
-                    (true, true) => (icons::LOCK, "Set, locked", Tone::Good),
-                    (true, false) => (icons::LOCK_OPEN, "Set, unlocked", Tone::Accent),
-                };
-                kit::badge(ui, glyph, word, tone);
-            });
-        });
-    });
-    if !set {
-        kit::note(
-            ui,
-            "Recommended only if your agents run commands without asking you: they could then \
-             use murmur to allow their own messages or write as you.",
-        );
-    }
-    kit::note(
-        ui,
-        "With a PIN, sending as you, allowing messages and changing settings ask for it once. \
-         The window locks again after 10 minutes without input, or with Ctrl+L. Notifications \
-         can then no longer allow a message.",
-    );
-    if let Some(change) = change {
-        app.overlay = Some(Overlay::Pin(PinPrompt::edit(change)));
-    }
-}
 
 pub fn window(app: &mut App, ui: &mut Ui) {
     kit::controls(ui, |ui| {

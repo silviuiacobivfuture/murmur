@@ -19,6 +19,25 @@ pub fn menu(ui: &mut Ui) {
 /// One choice of a menu, with what it means below. Returns whether it was
 /// chosen.
 pub fn choice(ui: &mut Ui, selected: bool, enabled: bool, name: &str, about: &str) -> bool {
+    let glyph = selected.then_some(icons::CHECK);
+    let role = Role::MenuItemRadio;
+    entry(ui, role, selected, enabled, glyph, [name, about])
+}
+
+/// Something else to do in a menu of choices.
+pub fn entry_of_menu(ui: &mut Ui, glyph: &str, name: &str, about: &str) -> bool {
+    entry(ui, Role::MenuItem, false, true, Some(glyph), [name, about])
+}
+
+/// One line of a menu, with its icon, its name and what it means.
+pub(super) fn entry(
+    ui: &mut Ui,
+    role: Role,
+    selected: bool,
+    enabled: bool,
+    glyph: Option<&str>,
+    [name, about]: [&str; 2],
+) -> bool {
     let p = Palette::of(ui);
     let width = ui.available_width();
     let left = 10.0 + theme::ICON + 8.0;
@@ -36,7 +55,10 @@ pub fn choice(ui: &mut Ui, selected: bool, enabled: bool, name: &str, about: &st
         Sense::hover()
     };
     let (rect, response) = ui.allocate_exact_size(Vec2::new(width, height.max(CONTROL)), sense);
-    response.widget_info(|| WidgetInfo::selected(Role::MenuItemRadio, enabled, selected, name));
+    response.widget_info(|| match role {
+        Role::MenuItemRadio => WidgetInfo::selected(role, enabled, selected, name),
+        _ => WidgetInfo::labeled(role, enabled, name),
+    });
     let fill = match (selected, enabled && response.hovered()) {
         (true, _) => p.selected,
         (false, true) => p.raised,
@@ -45,19 +67,23 @@ pub fn choice(ui: &mut Ui, selected: bool, enabled: bool, name: &str, about: &st
     let painter = ui.painter();
     painter.rect_filled(rect, CornerRadius::same(RADIUS), fill);
     let top = rect.top() + padding;
-    if selected {
+    if let Some(glyph) = glyph {
         painter.text(
             egui::pos2(rect.left() + 10.0, top + title.size().y / 2.0),
             egui::Align2::LEFT_CENTER,
-            icons::CHECK,
+            glyph,
             theme::icon(theme::ICON),
-            p.text,
+            if enabled { p.text } else { p.faint },
         );
     }
     let below = top + title.size().y;
     painter.galley(egui::pos2(rect.left() + left, top), title, p.text);
     painter.galley(egui::pos2(rect.left() + left, below), about, p.soft);
     super::focus_ring(ui, &response, RADIUS);
+    // A click closes the menu by itself, a key or a screen reader does not.
+    if response.clicked() {
+        ui.close();
+    }
     response.clicked()
 }
 

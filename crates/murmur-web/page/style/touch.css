@@ -33,7 +33,8 @@
   .head { gap: 4px; }
   .head > .lines { gap: 0; }
   .room-name { display: inline-flex; align-items: center; gap: 4px; min-width: 0; min-height: 44px; margin: -13px 0; font-size: 12.5px; font-weight: 520; color: var(--soft); }
-  .head > .lines > .line { gap: 6px; }
+  .head > .lines > .line { gap: 6px; max-width: 100%; }
+  .head > .lines > .line > .faint { min-width: 0; overflow-x: clip; text-overflow: ellipsis; white-space: nowrap; }
   /* It says what happened, over whatever is below, and goes away by itself. */
   #status {
     position: fixed; z-index: 3; top: calc(8px + env(safe-area-inset-top)); left: 8px; right: 8px; min-height: 44px; padding: 8px 14px;
@@ -57,7 +58,10 @@
   .member.wraps .menu-button { flex: 1; }
   /* Who asks, and for whom, must be readable before it is allowed. */
   .party > .grow { flex-wrap: wrap; gap: 0 8px; }
-  .party .cut { white-space: normal; overflow-wrap: anywhere; }
+  .party > .grow > .cut { white-space: normal; overflow-wrap: anywhere; }
+  /* What does not fit beside the title goes below it. */
+  .agent-name, .said-by > .grow, .message-title > .grow { flex-wrap: wrap; row-gap: 0; }
+  .agent-name > .at { max-width: 100%; }
   #main { padding-top: 8px; }
   .view { gap: 8px; }
   .notice { padding: 8px 10px; }

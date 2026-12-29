@@ -6,7 +6,7 @@ mod roles;
 use std::collections::HashMap;
 
 use murmur_core::MachineId;
-use murmur_proto::{Attachment, Event, Item, Message, Order, Sender, Status};
+use murmur_proto::{Attachment, Delivery, Event, Item, Message, Order, Sender, Status};
 
 use super::agents::policy_name;
 use crate::{
@@ -25,6 +25,9 @@ pub fn is_visible(item: &Item) -> bool {
 
 /// The Human is never shown in the form of an agent address.
 pub fn sender(message: &Message, item: &Item) -> String {
+    if item.by_murmur {
+        return "murmur itself".into();
+    }
     let machine = &item.machine;
     let other = item.other_human.as_deref().map(clean);
     match (&message.from, other) {
@@ -61,6 +64,16 @@ impl Names {
     /// How far a message got, or what it waits for.
     pub fn state(&self, item: &Item) -> Option<State> {
         let state = item.state?;
+        if state == Delivery::Queued
+            && let Event::Message(message) = &item.event
+        {
+            // One of the two is this machine.
+            let machines = [&message.to.machine, &item.machine];
+            let mut waits = machines.into_iter();
+            if waits.any(|name| self.status.waits_for_version(name).is_some()) {
+                return Some(("⇅", "waits for the same version", Tone::Move));
+            }
+        }
         let hold = match &item.event {
             Event::Message(message) => self.status.hold(&message.to, state),
             _ => None,

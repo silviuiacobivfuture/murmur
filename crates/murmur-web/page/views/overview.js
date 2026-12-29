@@ -13,6 +13,7 @@ function overviewView() {
   const about = `${plural(agents.length, 'agent', 'agents')} on ${plural(machines().length, 'machine', 'machines')}, ${working} working`;
   return [
     header('Agents', about, newMessage(isPhone())),
+    plane() && parts('Agents'),
     column('overview', null, pasteCard(), machineColumns(), machines().length === 1 && note(ALONE)),
   ];
 }
@@ -41,7 +42,7 @@ function machineCard(machine) {
         : badge('WIFI_SLASH', 'Offline', 'plain')),
     h('p', { class: 'faint cut facts' }, machineFacts(machine)),
     machine.agents.length
-      ? machine.agents.map((agent) => [h('div', { key: `line ${agent.name}`, class: 'divider' }), agentPart(machine, agent)])
+      ? machine.agents.map((agent) => [h('div', { key: `line ${agent.name}`, class: 'divider' }), h('div', { key: agent.name, class: 'with-pencil' }, agentPart(machine, agent), agentPencil(machine, agent.name))])
       : [divider(), note(joiningHint(machine))]);
 }
 
@@ -86,7 +87,7 @@ function agentRow(machine, agent, running) {
     () => openAgent(to),
     icon(mark.icon, 18, mark.tone, mark.word),
     h('span', { class: 'lines grow' },
-      word(title, 'medium'), faint(`${to}${whose}`),
+      word(title, 'medium'), word(`${to}${whose}`, 'small soft'),
       h('span', { class: 'line doing' },
         h('span', { class: `small medium ${agent.status === 'working' && machine.online ? 'accent' : 'soft'}` }, lasting(mark.word, agent.since)),
         word(`· ${activity}`, 'small faint')),

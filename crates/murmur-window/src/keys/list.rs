@@ -180,7 +180,7 @@ pub const KEYS: &[Binding] = &[
     told(Here, "ctrl+c", "Copy the chosen item", |app| {
         app.view == View::Clipboard
     }),
-    key(Here, "escape", "Back", App::is_alone, |app, _| {
+    key(Here, "escape", "Back", acts::has_way_back, |app, _| {
         app.go_back();
         true
     }),
@@ -229,16 +229,13 @@ pub const KEYS: &[Binding] = &[
     key(Everywhere, "ctrl+n", "", always, |app, _| {
         open_finder(app, Finder::write())
     }),
-    key(
-        Everywhere,
-        "s",
-        "Choose a room",
-        |app| app.rooms().len() > 1,
-        |app, _| {
-            app.asked.rooms = true;
-            true
-        },
-    ),
+    key(Everywhere, "s", "Choose a room", always, |app, _| {
+        match app.rooms().len() > 1 {
+            true => app.asked.rooms = true,
+            false => app.go(View::Rooms),
+        }
+        true
+    }),
     key(
         Everywhere,
         "ctrl+d",
