@@ -108,10 +108,10 @@ pub(crate) struct TaskMoveArguments {
     /// Such as SHOP-12
     task: String,
     to: Step,
-    /// Everybody can read it in Plane. Finished: what is possible now. Waiting: what for. Give back: everything that is missing. Else the reason. Not needed for accept
+    /// Everybody can read it in Plane. Finished: what somebody can do now, without files or code. Waiting: what for. Give back: everything that is missing. Else the reason. Not needed for accept
     #[serde(default)]
     text: String,
-    /// Only for finished: how you checked it yourself
+    /// Only for finished: how you checked it yourself, and where the reviewer finds it
     #[serde(default)]
     checked: String,
     /// Repeats exactly the same after it was refused, because the refusal is wrong here
@@ -287,7 +287,8 @@ impl Caller<'_> {
                 };
                 (
                     act,
-                    "Somebody else looks at it now. You are free for the next one.",
+                    "Somebody else looks at it now. murmur tells them and the lead, so send \
+                     nobody a message about it. You are free for the next one.",
                 )
             }
             Step::Waiting => {
