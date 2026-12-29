@@ -35,7 +35,8 @@ async fn a_look_at_a_key_says_what_is_wrong() {
     let project = &found.projects[0];
     assert!(project.writes && project.connected == found.projects[1].connected);
     assert_eq!(project.review, Some(plane_id(id(24))));
-    assert!(found.people.iter().all(|one| one.id != found.account.id));
+    // The Human can say that this is them.
+    assert!(found.people.iter().any(|one| one.id == found.account.id));
     // Nothing was kept.
     assert!(a.status().await.plane.is_none());
 

@@ -74,7 +74,7 @@ async fn an_own_account_needs_a_yes_of_its_own() {
     };
     for (typed, is_connected) in [
         (vec!["2", KEY, "n"], false),
-        (vec!["2", KEY, "y", "3", "y"], true),
+        (vec!["2", KEY, "y", "4", "y"], true),
     ] {
         let mut world = World::new();
         world.person(&typed);
@@ -91,6 +91,23 @@ async fn an_own_account_needs_a_yes_of_its_own() {
         }
         assert_secret(&world);
     }
+}
+
+/// Even if murmur does not see that the account is theirs.
+#[tokio::test]
+async fn whoever_uses_their_own_account_can_say_that_it_is_them() {
+    let mut world = World::new();
+    world.person(&["2", KEY, "1", "y"]);
+    let line = ["plane", "connect", PAGE];
+    world.run(&line, finds(with_roles(), found())).await;
+    let Some(Request::Plane(PlaneAsk::Connect {
+        own_account, you, ..
+    })) = connected(&world)
+    else {
+        panic!("{}", world.err.text());
+    };
+    assert_eq!(you, Some(found().account));
+    assert!(own_account);
 }
 
 #[tokio::test]

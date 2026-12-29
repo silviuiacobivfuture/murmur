@@ -166,8 +166,9 @@ impl Shelf {
         root: &str,
     ) -> Task {
         let author = item.created_by;
-        // By the ID: anybody can take any name.
-        let is_own = author.is_some() && (author == known.you || author == known.account);
+        // By the ID: anybody can take any name. What murmur's account wrote is no
+        // exception: the log knows what murmur made, and nobody should write else.
+        let is_own = author.is_some() && author == known.you;
         let person = author.and_then(|id| lists.members.iter().find(|one| one.user.id == id));
         let module = self.modules.get(&item.id);
         let module = module.and_then(|id| lists.modules.iter().find(|one| one.id == *id));

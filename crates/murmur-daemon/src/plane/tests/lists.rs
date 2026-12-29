@@ -27,9 +27,9 @@ fn find(tasks: &[Task], item: murmur_plane::Id) -> &Task {
 #[test]
 fn a_task_shows_what_plane_says() {
     let fake = plane();
-    let (own, foreign) = {
+    let (own, foreign, unknown) = {
         let mut world = fake.world.lock().unwrap();
-        let all = (world.add("Login"), world.add("Logout"));
+        let all = (world.add("Login"), world.add("Logout"), world.add("Log"));
         world.edit(
             all.0,
             "description_html",
@@ -43,6 +43,8 @@ fn a_task_shows_what_plane_says() {
             .push(json!({"id": id(12), "first_name": "", "last_name": "",
             "display_name": "Ann", "email": "", "role": 15, "is_active": true, "is_bot": false}));
         world.edit(all.1, "created_by", json!(id(12)));
+        // With murmur's own key, but not by murmur.
+        world.edit(all.2, "created_by", json!(id(10)));
         world.in_module.push(all.0.to_string());
         all
     };
@@ -65,6 +67,7 @@ fn a_task_shows_what_plane_says() {
         )
     );
     assert_eq!(find(&tasks, foreign).info.marks, [Mark::Foreign]);
+    assert_eq!(find(&tasks, unknown).info.marks, [Mark::Foreign]);
 }
 
 #[test]
