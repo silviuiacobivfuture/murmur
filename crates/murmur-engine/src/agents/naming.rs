@@ -51,6 +51,7 @@ impl Agents {
         agent.title = title;
         if let Some(name) = name {
             agent.rename(name);
+            self.take_name(session);
         }
         Ok(true)
     }
@@ -64,6 +65,19 @@ impl Agents {
         names
             .filter(|name| self.session_of(name).as_deref() == Some(session))
             .collect()
+    }
+
+    /// The name of this agent leads to no other one any more, also after this one left:
+    /// what is still on its way to it is not for whoever was called that before.
+    pub(super) fn take_name(&mut self, session: &str) {
+        let Some(name) = self.by_session.get(session).map(|agent| agent.name.clone()) else {
+            return;
+        };
+        for (other, agent) in &mut self.by_session {
+            if other != session {
+                agent.former.retain(|former| *former != name);
+            }
+        }
     }
 
     fn taken(&self, name: &Label, session: &str) -> bool {
@@ -139,6 +153,7 @@ impl Agents {
         let agent = self.session(session)?;
         agent.chosen = is_chosen;
         agent.rename(name);
+        self.take_name(session);
         Ok(())
     }
 
@@ -163,6 +178,7 @@ impl Agents {
         let agent = self.session(session)?;
         agent.chosen = false;
         agent.rename(name);
+        self.take_name(session);
         Ok(())
     }
 }

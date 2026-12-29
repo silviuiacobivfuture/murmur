@@ -230,3 +230,19 @@ fn an_agent_whose_machine_was_removed_or_that_was_dismissed_leaves_its_teams() {
     let settings = a.engine.team_settings(&name("shop")).unwrap();
     assert_eq!(settings.members.len(), 1);
 }
+
+/// Another agent got the name since. What is still under way to that one must not
+/// come to the agent that had the name before.
+#[test]
+fn a_former_name_catches_nothing_once_somebody_else_had_it() {
+    let (mut a, mut b) = pair();
+    enable(&mut a.engine, "sx", "api");
+    meet(&mut a.engine, &mut b.engine);
+    rename(&mut a.engine, "api@alpha", Some("web")).unwrap();
+    enable(&mut a.engine, "sy", "api");
+    meet(&mut a.engine, &mut b.engine);
+    let late = send(&mut b.engine, Some("two"), "api@alpha");
+    a.engine.disable_agent("sy", 1_000).unwrap();
+    meet(&mut a.engine, &mut b.engine);
+    assert_eq!(a.engine.state(late), Some(Delivery::Rejected));
+}
