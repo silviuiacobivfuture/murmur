@@ -10,7 +10,7 @@ use murmur_proto::{
 };
 use tokio::{task::JoinHandle, time::timeout};
 
-use crate::common::{Machine, PATIENCE, items, pair};
+use crate::common::{Addresses, Machine, PASSWORD, PATIENCE, items, pair};
 
 type Hook = JoinHandle<Result<Option<DialogReply>, ClientError>>;
 
@@ -297,7 +297,12 @@ async fn a_hook_that_comes_twice_is_served_once() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn nothing_changes_for_a_claude_that_is_not_enabled() {
-    let (a, b) = agents().await;
+    // Alone, since screens also look again when another machine says its version,
+    // which can be a moment after both are online.
+    let addresses = Addresses::default();
+    let a = Machine::start(&addresses).await;
+    a.create("alpha").await;
+    a.enable("sa", "One").await;
     let mut screen: Client = a.client().await;
     screen.request(&Request::Subscribe).await.unwrap();
     let before = ends(&a).await.len();
@@ -315,8 +320,14 @@ async fn nothing_changes_for_a_claude_that_is_not_enabled() {
         }
     });
     assert!(told.await.is_err(), "a stranger's question left a trace");
-    assert!(!is_asked(&a.status().await) && !is_asked(&b.status().await));
     assert_eq!(ends(&a).await.len(), before);
+    let b = Machine::start(&addresses).await;
+    b.join("beta", PASSWORD).await.unwrap();
+    b.until("the agent", |s| {
+        s.machines.iter().any(|m| !m.agents.is_empty())
+    })
+    .await;
+    assert!(!is_asked(&a.status().await) && !is_asked(&b.status().await));
     // It cannot end those of others either.
     let waiting = hook(&a, "sa", "k").await;
     asked(&a).await;
