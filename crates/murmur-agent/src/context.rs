@@ -33,7 +33,7 @@ impl Context {
             socket,
             claude_session: text("CLAUDE_CODE_SESSION_ID"),
             // Claude Code sets CLAUDE_PID for hooks and shell commands, but not
-            // for MCP servers, which it starts directly.
+            // for MCP servers, which it starts directly. On Windows, nothing else tells it.
             claude_pid: text("CLAUDE_PID")
                 .and_then(|pid| pid.parse().ok())
                 .or_else(parent),
