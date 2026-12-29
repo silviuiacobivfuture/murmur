@@ -6,11 +6,12 @@
 mod support;
 
 use eframe::egui::{Key, Modifiers};
+use egui_kittest::kittest::Queryable;
 use murmur_proto::{
     ApprovalOf, ArrangeAsk, Change, ChangeAsk, Request, Secret, TeamAsk, TeamPatch,
 };
 use support::{
-    State,
+    State, board,
     look::{SIZE, enabled, hides, last, shows},
     managed,
     stage::Stage,
@@ -288,4 +289,52 @@ fn why_a_message_waits_is_said_in_a_sentence() {
     stage.reach("Why does it wait?");
     stage.wait_for("murmur then asks you");
     shows(&stage, &["Change that"]);
+}
+
+/// What a team is, what it works on, and all that waits, together.
+fn with_tasks() -> State {
+    let mut state = support::people::shared();
+    assert!(board::play("tasks", &mut state.status));
+    let tasks = state.status.teams[0].settings.clone().unwrap();
+    managed::managed(&mut state.status);
+    let settings = state.status.teams[0].settings.as_mut().unwrap();
+    (settings.tasks, settings.projects) = (tasks.tasks, tasks.projects);
+    state
+}
+
+#[test]
+fn a_team_without_plane_leads_to_it() {
+    let mut stage = managing(None);
+    stage.view("Teams");
+    stage.reach("Open @");
+    stage.reach("Connect Plane");
+    stage.wait_for("Give murmur an account of its own");
+}
+
+#[test]
+fn a_team_has_its_rules_and_its_projects_on_one_page() {
+    let mut stage = Stage::new(Some(with_tasks()), (1280.0, 2_400.0));
+    stage.view("Teams");
+    stage.reach("Open @shop");
+    shows(
+        &stage,
+        &["No price changes without me", "Work on tasks", "SHOP"],
+    );
+    hides(&stage, &["Connect Plane"]);
+}
+
+/// They hold up the rest, which is in the order in which it came.
+#[test]
+fn different_versions_are_above_all_that_waits() {
+    let mut state = with_tasks();
+    assert!(board::play("versions", &mut state.status));
+    let stage = Stage::new(Some(state), (1280.0, 4_800.0));
+    let top = |text: &str| {
+        let mut all = stage.window.get_all_by_label_contains(text);
+        all.next().unwrap().rect().top()
+    };
+    let versions = top("Different versions");
+    for other in ["asks for a change", "Is “Customers get"] {
+        assert!(versions < top(other), "{other}");
+    }
 }

@@ -328,3 +328,32 @@ press(draw('whyItWaits(item, here.id)'), 'Why does it wait?');
 await settled();
 assert.deepEqual(last('asks/team'), { ask: 'why', from: { agent: 'api', machine: 'desk' }, to: { agent: 'web', machine: 'laptop' } });
 has(draw('whyItWaits(item, here.id)'), 'web is set to Ask in @shop.', 'Change that');
+
+// Without Plane a team leads there, and with it the team chooses its project.
+run("closeOverlay(); openTeam('shop')");
+press(draw('currentView()'), 'Connect Plane');
+assert.equal(run('state.view'), 'Plane');
+const plane = { address: 'https://plane.example.com/shop', keepers: ['desk'], unsent: 0, problem: null, at: 5 };
+answers['asks/plane'] = () => [200, { projects: [{ id: 'p1', key: 'SHOP', name: 'Shop', open: 2, writes: true, connected: false, review: 'Review' }] }];
+show({ plane });
+run("openTeam('shop')");
+has(draw('currentView()'), 'Work on tasks', 'Add project', 'Rules');
+hasNot(draw('currentView()'), 'Connect Plane');
+
+// What waits is in one order, whatever it is about: different versions hold up
+// the rest, and a permission ends by itself.
+const since = (kind, more) => ({ room: HOME, room_name: 'home', since: 5, what: { kind, ...more } });
+const asks = { ...waiting, id: id(40), by: { agent: 'api' } };
+const task = { key: 'SHOP-9', title: 'Customers can pay with their card', team: 'shop', state: 'review', since: 5, marks: [{ mark: 'needs_finish' }], worker: null, reviewer: null };
+const permission = { id: id(41), machine: 'desk', timestamp: { millis: 5, counter: 0 }, event: { dialog: { from: 'api', ask: { permission: { tool: 'Bash', detail: 'echo hello', is_cut: false } } } } };
+const versions = { target: '0.4.1', later: false, running: false, machines: [{ machine: 'laptop', version: '0.4.0', is_newest: false, online: true, since: 0, waiting: 0, human: null, update: null }] };
+const items = [since('change', { change: asks }), since('task', { task, wish: 'finish' }), since('dialog', { item: permission }), since('versions', { versions })];
+answers.inbox = () => [200, { items, more: false }];
+const all = { plane, versions, tasks: [task], changes: [asks], dialogs: [permission] };
+answers.status = () => [200, { now: Date.now(), phone: 'phone', unlocked: true, here: false, problems: [], status: { ...status, ...all } }];
+show(all);
+await run('loadInbox()');
+await settled();
+assert.deepEqual(plain(run('blocking().map(({ what }) => what.kind)')), ['versions', 'dialog', 'change', 'task']);
+run("openView('Home')");
+has(draw('currentView()'), 'asks for a change', 'Customers can pay with their card', 'echo hello', '0.4.1');

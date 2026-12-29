@@ -142,7 +142,6 @@ fn a_conversation_is_taken_out_and_comes_back() {
 }
 
 #[test]
-#[ignore = "the daemon cannot rename agents yet"]
 fn an_agent_is_renamed() {
     let mut real = with_agents();
     let stage = &mut real.stage;
@@ -158,7 +157,6 @@ fn an_agent_is_renamed() {
 }
 
 #[test]
-#[ignore = "the daemon does not ask for a first PIN yet"]
 fn more_freedom_needs_a_first_pin() {
     let mut real = with_agents();
     let stage = &mut real.stage;
