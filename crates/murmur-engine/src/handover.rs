@@ -1,9 +1,10 @@
 //! What a new lead has to know, taken from the log of its machine.
 //!
 //! It is read by a Claude that knows nothing else, so it goes from what matters
-//! most to what matters least. `past` reads the log, `tasks`, `talk` and `people`
+//! most to what matters least. `past` reads the log, `board`, `tasks`, `talk` and `people`
 //! each write a part of it, and `layout` makes them fit.
 
+mod board;
 mod layout;
 mod past;
 mod people;
@@ -14,6 +15,7 @@ use murmur_core::{Label, MachineId};
 use murmur_proto::{EntryId, Event};
 
 use self::past::Past;
+pub(crate) use self::past::short;
 use crate::{Engine, EngineError, steer::Chosen};
 
 /// Who leads the room, as it was chosen.
@@ -69,6 +71,7 @@ impl Engine {
         let past = Past::read(self, limit)?;
         let tasks = tasks::Tasks::find(&past);
         let sections = [
+            board::section(self),
             tasks.section(&past),
             people::agents(&past, &tasks),
             people::waiting(&past),

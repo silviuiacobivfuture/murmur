@@ -1,0 +1,155 @@
+//! What follows for a task as time goes by: who is away, who said nothing, who
+//! can review it. It only looks, and the daemon acts on it.
+
+use murmur_core::Address;
+use murmur_proto::{Finisher, Mark, REVIEW_ROUNDS, Task, TaskPart, TaskState};
+
+/// A worker that is away for this long gives its task back.
+pub const BACK_MILLIS: u64 = 30 * 60 * 1000;
+/// An agent that ended its turn may still be about to say something.
+pub const SILENT_MILLIS: u64 = 60 * 1000;
+
+/// What an agent does, as far as its task is concerned.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Look {
+    Working,
+    Idle,
+    /// Its Claude ended, or its machine cannot be reached.
+    Away,
+    /// It waits for an answer of the Human.
+    Asks,
+    /// The last turn ended with this kind of error.
+    Failed(String),
+    /// The Human stopped its last turn.
+    Interrupted,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AgentSeen {
+    pub look: Look,
+    /// In Unix milliseconds.
+    pub since: u64,
+    /// It still has the role, in a team with this project.
+    pub fits: bool,
+}
+
+/// What is known about everybody who has to do with a task.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Seen {
+    pub worker: Option<AgentSeen>,
+    pub reviewer: Option<AgentSeen>,
+    /// Who could review it now, best first. The lead comes last.
+    pub reviewers: Vec<Address>,
+    pub finisher: Finisher,
+    /// This machine was on the network long enough to judge others.
+    pub is_sure: bool,
+    /// When an agent counts as away, in milliseconds.
+    pub missing: u64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Due {
+    Mark(Mark),
+    /// It goes back to To do. Its worker may still get it again.
+    Back(String),
+    /// Its worker will not come back to it.
+    Free(String),
+    /// Somebody else has to review it.
+    Review(Address),
+}
+
+/// Nobody who ever worked on a task reviews it.
+pub fn may_review(task: &Task, agent: &Address) -> bool {
+    let is_worker = task.info.worker.as_ref() == Some(agent);
+    // Murmur writes that an agent began, in the name of that agent.
+    let has_worked = task.steps.iter().any(|step| {
+        let is_work = step.part == TaskPart::Worker
+            || (step.part == TaskPart::Murmur && step.state == TaskState::InWork);
+        is_work && step.by.as_ref() == Some(agent)
+    });
+    !is_worker && !has_worked
+}
+
+fn is_away(agent: &AgentSeen, seen: &Seen, now: u64, limit: u64) -> bool {
+    agent.look == Look::Away && seen.is_sure && agent.since.saturating_add(limit) <= now
+}
+
+/// What to do about a task now, and the marks that only time shows.
+pub fn due(task: &Task, now: u64, seen: &Seen) -> Vec<Due> {
+    match task.info.state {
+        TaskState::ToDo => match (&task.info.worker, &seen.worker) {
+            (Some(name), Some(worker)) if !worker.fits => vec![Due::Free(left(name))],
+            (Some(name), None) => vec![Due::Free(left(name))],
+            (Some(_), Some(worker)) if is_away(worker, seen, now, seen.missing) => {
+                vec![Due::Mark(Mark::AgentAway)]
+            }
+            _ => Vec::new(),
+        },
+        TaskState::InWork => in_work(task, now, seen),
+        TaskState::Review => in_review(task, now, seen),
+        TaskState::Later | TaskState::Done | TaskState::Cancelled => Vec::new(),
+    }
+}
+
+fn left(agent: &Address) -> String {
+    format!("{} is not a worker for this project any more", agent.agent)
+}
+
+fn in_work(task: &Task, now: u64, seen: &Seen) -> Vec<Due> {
+    // Somebody began it in Plane, and murmur knows nobody to look at.
+    let Some(name) = &task.info.worker else {
+        return Vec::new();
+    };
+    let Some(worker) = seen.worker.as_ref().filter(|worker| worker.fits) else {
+        return vec![Due::Back(left(name))];
+    };
+    let has_said = task
+        .info
+        .marks
+        .iter()
+        .any(|mark| matches!(mark, Mark::Waits { .. }));
+    let mark = match &worker.look {
+        Look::Away if is_away(worker, seen, now, BACK_MILLIS) => {
+            let minutes = BACK_MILLIS / 60_000;
+            return vec![Due::Back(format!(
+                "{} was away for {minutes} minutes",
+                name.agent
+            ))];
+        }
+        Look::Away if is_away(worker, seen, now, seen.missing) => Mark::AgentAway,
+        Look::Asks => Mark::AsksYou,
+        Look::Failed(kind) => Mark::Error { kind: kind.clone() },
+        Look::Interrupted => Mark::Interrupted,
+        Look::Idle if !has_said => {
+            // It cannot say anything about a task that it only got since.
+            let since = worker.since.max(task.info.since);
+            match since.saturating_add(SILENT_MILLIS) <= now {
+                true => Mark::Silent,
+                false => return Vec::new(),
+            }
+        }
+        Look::Idle | Look::Away | Look::Working => return Vec::new(),
+    };
+    vec![Due::Mark(mark)]
+}
+
+fn in_review(task: &Task, now: u64, seen: &Seen) -> Vec<Due> {
+    // Only the Human can finish it.
+    if seen.finisher == Finisher::Human || task.rounds >= REVIEW_ROUNDS {
+        return vec![Due::Mark(Mark::NeedsFinish)];
+    }
+    let present = task.info.reviewer.as_ref().zip(seen.reviewer.as_ref());
+    let present = present.filter(|(name, one)| one.fits && may_review(task, name));
+    let is_missing = present.is_some_and(|(_, one)| is_away(one, seen, now, seen.missing));
+    if present.is_some() && !is_missing {
+        return Vec::new();
+    }
+    let mut others = seen.reviewers.iter();
+    let other =
+        others.find(|one| task.info.reviewer.as_ref() != Some(*one) && may_review(task, one));
+    match other {
+        Some(other) => vec![Due::Review(other.clone())],
+        None if is_missing => vec![Due::Mark(Mark::AgentAway)],
+        None => vec![Due::Mark(Mark::NeedsFinish)],
+    }
+}
