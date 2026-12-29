@@ -21,6 +21,11 @@ pub fn all(shots: &Shots) {
             steps(shots, &start, &end);
             connected(shots, &start, &end);
             versions(shots, &start, &end);
+            // Tall enough for all of them.
+            let mut stage = open(Some(state(&["tasks"])), (width, 3_600.0));
+            stage.window.ctx.set_theme(theme);
+            stage.view("Settings");
+            shots.save(&mut stage, &format!("settings-{end}"));
         }
     }
 }

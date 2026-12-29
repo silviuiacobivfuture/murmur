@@ -278,6 +278,14 @@ fn new_version(app: &mut App, ui: &mut Ui, room: &str, notice: &UpdateNotice) {
     });
 }
 
+/// At the right, or in the next line where that is too narrow.
+fn at_end(ui: &mut Ui, contents: impl FnOnce(&mut Ui)) {
+    match theme::is_small(ui) {
+        true => contents(ui),
+        false => kit::right(ui, contents),
+    }
+}
+
 /// Whether this machine looks for new versions by itself.
 pub fn settings(app: &mut App, ui: &mut Ui, status: &murmur_proto::Status) {
     let own = status.machines.iter().find(|machine| machine.is_this);
@@ -297,10 +305,12 @@ pub fn settings(app: &mut App, ui: &mut Ui, status: &murmur_proto::Status) {
             let ask = UpdateAsk::Look { enabled };
             app.act(Action::LookForUpdates(enabled), Request::Updates(ask));
         }
-        let look = Button::new("Look now").icon(icons::ARROWS_CLOCKWISE);
-        if ui.add(look.blocked(blocked)).clicked() {
-            app.act(Action::CheckUpdates, Request::Updates(UpdateAsk::Check));
-        }
+        at_end(ui, |ui| {
+            let look = Button::new("Look now").icon(icons::ARROWS_CLOCKWISE);
+            if ui.add(look.blocked(blocked)).clicked() {
+                app.act(Action::CheckUpdates, Request::Updates(UpdateAsk::Check));
+            }
+        });
     });
     kit::note(
         ui,
@@ -339,25 +349,26 @@ pub fn plane(app: &mut App, ui: &mut Ui, status: &murmur_proto::Status) {
             Some(plane) => {
                 super::plane_now::state(ui, plane);
                 kit::faint(ui, format!("{}/{}", plane.address, plane.workspace));
-                if ui
-                    .add(Button::new("Tasks").icon(icons::CHECK_SQUARE))
-                    .clicked()
-                {
-                    app.go(View::Tasks);
-                }
             }
             None => {
                 kit::badge(ui, icons::CIRCLE_DASHED, "Off", Tone::Plain);
             }
         }
-        let word = if plane.is_some() {
-            "Plane"
-        } else {
-            "Connect Plane"
-        };
-        if ui.add(Button::new(word)).clicked() {
-            app.go(View::Plane);
-        }
+        at_end(ui, |ui| {
+            let word = if plane.is_some() {
+                "Plane"
+            } else {
+                "Connect Plane"
+            };
+            let tasks = Button::new("Tasks").icon(icons::CHECK_SQUARE);
+            // From the right on a wide window.
+            if ui.add(Button::new(word)).clicked() {
+                app.go(View::Plane);
+            }
+            if plane.is_some() && ui.add(tasks).clicked() {
+                app.go(View::Tasks);
+            }
+        });
     });
     kit::note(
         ui,

@@ -95,6 +95,7 @@ pub fn outside(ui: &mut Ui, word: &str, url: &str) {
 }
 
 fn title(app: &App, ui: &mut Ui, task: &TaskInfo) {
+    let is_tight = kit::is_tight(ui);
     ui.vertical(|ui| {
         ui.spacing_mut().item_spacing.y = 6.0;
         let words = one_line(&task.title, 200);
@@ -109,19 +110,24 @@ fn title(app: &App, ui: &mut Ui, task: &TaskInfo) {
                     kit::faint(ui, "No agent has it yet");
                 }
             }
-            if let Some(reviewer) = &task.reviewer {
-                // Not at the end of a line without the name.
-                ui.horizontal(|ui| {
-                    kit::faint(ui, "reviewed by");
-                    name(app, ui, reviewer);
-                });
+            if let Some(reviewer) = task.reviewer.as_ref().filter(|_| !is_tight) {
+                reviewed_by(app, ui, reviewer);
             }
             if !task.sent {
                 let tip = "murmur sends the last change as soon as Plane answers";
                 kit::badge(ui, icons::CLOCK, "Not in Plane yet", Tone::Warn).on_hover_text(tip);
             }
         });
+        // A line of its own on a phone, so that the name stays together.
+        if let Some(reviewer) = task.reviewer.as_ref().filter(|_| is_tight) {
+            ui.horizontal(|ui| reviewed_by(app, ui, reviewer));
+        }
     });
+}
+
+fn reviewed_by(app: &App, ui: &mut Ui, reviewer: &Address) {
+    kit::faint(ui, "reviewed by");
+    name(app, ui, reviewer);
 }
 
 fn name(app: &App, ui: &mut Ui, who: &Address) {

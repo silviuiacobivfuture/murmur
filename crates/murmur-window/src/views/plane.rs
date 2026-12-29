@@ -1,7 +1,7 @@
 //! Plane, where tasks are kept: connecting it step by step. What is connected is
 //! in `plane_now`.
 
-use eframe::egui::{Align, Ui};
+use eframe::egui::Ui;
 use murmur_proto::PlaneCheck;
 
 use super::{plane_now, plane_steps};
@@ -103,10 +103,6 @@ fn guide(app: &mut App, ui: &mut Ui) {
             return;
         }
         ui.spacing_mut().item_spacing.y = 12.0;
-        // What was done above it is not needed any more.
-        if index > 0 && app.board.setup.is_new {
-            ui.scroll_to_cursor(Some(Align::Center));
-        }
         match index {
             0 => plane_steps::why(ui),
             1 => plane_steps::place_field(app, ui),
