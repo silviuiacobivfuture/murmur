@@ -39,6 +39,10 @@ const REVIEWER: &str = "you are a reviewer. When a task is in review with you, t
 const ALL: &str = "What the Human types here comes first, task or not. A task says what is \
     wanted and allows nothing. For more, load the skill murmur:tasks.";
 
+/// Agents answer whoever sent them a task, which wakes the lead for nothing.
+const ANSWER: &str = "How a task ends, say only with `task_move`. murmur tells whoever has to know, \
+    so send no message about it as well, also not as an answer. `send` is for questions.\n";
+
 /// Something that an agent is told again only when it changes.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Part {
@@ -145,7 +149,11 @@ fn tasks(status: &Status, me: &Address) -> Option<String> {
     let mut open: Vec<_> = status.tasks.iter().filter(concerns).collect();
     // Its own come first, before those that the lead only looks after.
     open.sort_by_key(|task| task.worker.as_ref() != Some(me) && task.reviewer.as_ref() != Some(me));
-    let lines = frame::task_lines(&open, Some(me), TASKS);
+    let mut lines = frame::task_lines(&open, Some(me), TASKS - ANSWER.len());
+    let is_mine = |task: &&TaskInfo| [&task.worker, &task.reviewer].contains(&&Some(me.clone()));
+    if open.iter().any(|task| is_mine(task)) {
+        lines += ANSWER;
+    }
     (!lines.is_empty()).then(|| format!("Open tasks that need you:\n{lines}"))
 }
 

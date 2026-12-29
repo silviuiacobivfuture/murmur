@@ -307,9 +307,16 @@ impl Caller<'_> {
                     task,
                     missing: said,
                 };
-                (act, "Its worker is told what is missing.")
+                (
+                    act,
+                    "murmur tells its worker what is missing, so send nobody a message about it.",
+                )
             }
-            Step::Accept => (TaskAct::Accept { task }, "There is nothing more to do."),
+            Step::Accept => (
+                TaskAct::Accept { task },
+                "murmur tells the lead, so send nobody a message about it. There is nothing more \
+                 to do.",
+            ),
             Step::Later | Step::ToDo => {
                 let to = match asked.to {
                     Step::Later => TaskState::Later,
