@@ -1,6 +1,5 @@
 //! A small daemon that follows the engine's rules for agents.
 #![allow(dead_code)]
-
 use std::{
     collections::HashMap,
     path::PathBuf,
@@ -61,6 +60,7 @@ impl Fake {
                 folder: PathBuf::from("/work/app"),
                 launcher: None,
                 start_key: None,
+                has_terminal: true,
             },
             task: None,
             _folder: folder,

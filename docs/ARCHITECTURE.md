@@ -524,6 +524,9 @@ into an error, an event or a log.
   An agent goes offline if two looks in a row do not find it, and is idle again if its
   process is there without a waiting hook, for example after the daemon restarted.
   What cannot be told, as in a container or on Windows, changes nothing.
+- The hook that waits for messages also begins when Claude starts, but only with a
+  terminal. Without one, Claude Code takes no prompt until every hook of its start has
+  ended, `asyncRewake` or not. This was tried with a real Claude.
 - Wake from sleep triggers an immediate reconnect. Otherwise a missing machine is
   tried again after 1 to 60 seconds.
 - Peer addresses are stored and shared between members, so machines still find

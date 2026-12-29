@@ -198,6 +198,7 @@ Asked on 2026-12-26.
 | 151 | Session is renamed to room, and orchestrator to lead, everywhere | Not started | Decided on 2026-12-28. After the branches that are being built are merged, since it touches everything. Commands and data of older versions have to go on working |
 | 152 | A closed Claude is shown as closed, and a message to it says that it waits until that Claude is opened | Done | Reported on 2026-12-28. The daemon looks whether the process still runs, on Linux and macOS. On Windows, one that was killed can still look open |
 | 153 | Removed agents are no longer among the conversations | Done | Reported on 2026-12-29. They are behind one line, "Removed agents". Removing a single conversation follows in 0.4.0 |
+| 162 | A Claude without a terminal, such as `claude -p --continue`, starts at once | Done | Found on 2026-12-29 in 0.3.1: if it was an agent in murmur, it waited at its start for a message. Tried with a real Claude before and after |
 
 ## Waiting for a look on real machines
 
