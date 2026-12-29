@@ -80,6 +80,44 @@ the agents that work now beside it. In all other views a bar above the content s
 waits. On a wide screen or window everything stays inside one frame in the middle, so that lines do
 not get too long. Messages show their Reply button when the pointer is over them.
 
+## Tasks
+
+Tasks are off until you connect Plane, a program for projects that you or your company runs.
+Open Settings, "Tasks and Plane", and press "Connect Plane". Five steps lead you through it, with
+buttons that open the right page of your Plane:
+
+1. Choose between an account of its own for murmur and yours. One of its own is better: you see
+   in Plane what your agents did, and its key opens only the projects you choose.
+2. Paste the address of any page of your projects.
+3. Make the account, and add it only to the projects for your agents. If you sign in to Plane with
+   Gitea, GitHub, Google or a company login, murmur needs a user there first.
+4. Make a key with that account, and paste it. It is never shown again, and the page says on
+   which machines it is kept.
+5. Look at what was found, and connect. murmur warns you if the key is that of your own
+   account, or if it also opens projects that agents do not need.
+
+Nothing is sent before the fourth step. Then choose a project in a team, and turn its tasks on.
+
+"Tasks" is beside "Agents". What needs you is first, then what does not go on. Open a task to see
+what it says, who works on it and on which machine, what happened, and what you can do now. Tasks
+that only you can let go on are on Home as well: those that somebody else wrote in Plane, and
+those that you want to finish yourself.
+
+To stop, open Plane in the settings and press "Disconnect". The key is deleted, and all tasks stay
+in Plane as they are.
+
+## Different versions, and new ones
+
+If your machines have different versions of murmur, Home shows all of them, first and in a colour
+of its own. "Update all" brings yours to the newest one. A machine that is off does it when it is
+back. If one could not, it says why and what to do, and "Try again" is beside it. A machine of
+somebody else can only be updated by them: "Ask Ann to update" copies a message for them.
+"Not now" leaves a line on Home. Messages that wait because of this say until when.
+
+When there is a new version, Home shows what is new. Install it everywhere, be asked again
+tomorrow with "Later", or skip this version. Under Settings, "New versions", you can turn this
+off or look at once.
+
 ## Several agents side by side
 
 In the page or in the window, choose the layout `herdr` under Settings, or type "layout" in
