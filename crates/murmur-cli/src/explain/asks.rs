@@ -216,4 +216,12 @@ pub(super) const ENTRIES: &[Explanation] = &[
             "A machine of another Human can only be updated by them.",
         ],
     ),
+    entry(
+        "versions.not_released",
+        "Another machine has a build of murmur that was never released, so this one cannot download it. It has the newest release already.",
+        &[
+            "Install the same build on this machine as well.",
+            "Or run `murmur update --rollback` on the machine with that build. What waits is delivered then.",
+        ],
+    ),
 ];

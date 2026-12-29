@@ -8,7 +8,7 @@
 use murmur_core::{MachineId, VersionVector};
 use murmur_proto::{Delivery, EntryId, Event, Reason, decode};
 
-use crate::{Engine, EngineError, versions::read};
+use crate::{Engine, EngineError, versions::read_event};
 
 impl Engine {
     /// `known`: what the receiver has, as it said itself. To be called a while
@@ -64,6 +64,6 @@ impl Engine {
             return Ok(false);
         };
         let is_later = matches!(decode(&stored.entry.body), Ok(Event::Later { .. }));
-        Ok(is_later && read(&stored.entry.body).is_some())
+        Ok(is_later && read_event(&stored.entry.body).is_some())
     }
 }

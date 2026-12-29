@@ -38,10 +38,15 @@ pub fn id(waiting: &InboxItem) -> EntryId {
     item(waiting).1.id
 }
 
+fn is_versions(item: &InboxItem) -> bool {
+    matches!(item.what, Waiting::Versions { .. })
+}
+
 /// The kind of each item, its room and its text.
 pub fn told(items: &[InboxItem]) -> Vec<(&str, &str, &str)> {
     let mut all = Vec::new();
-    for waiting in items {
+    // About the room, and not from anybody.
+    for waiting in items.iter().filter(|item| !is_versions(item)) {
         let (kind, item) = item(waiting);
         let text = match &item.event {
             Event::Message(message) => &message.text,
@@ -56,6 +61,8 @@ pub fn told(items: &[InboxItem]) -> Vec<(&str, &str, &str)> {
 
 /// The Human read everything that is in the inbox of this machine.
 pub async fn read_all(machine: &Machine) {
-    let answers = inbox(machine).await.iter().map(id).collect();
+    let items = inbox(machine).await;
+    let answers = items.iter().filter(|item| !is_versions(item));
+    let answers = answers.map(id).collect();
     machine.ask(Request::MarkRead { answers }).await.unwrap();
 }

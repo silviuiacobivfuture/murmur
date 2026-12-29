@@ -3,138 +3,16 @@
 #![allow(clippy::unwrap_used, clippy::panic)]
 
 mod common;
-
-use std::path::Path;
+#[path = "common/desk.rs"]
+mod desk;
 
 use common::*;
-use murmur_core::{Policy, VersionVector};
-use murmur_engine::{Engine, MESSAGE_LIFETIME_MILLIS, RoomId};
-use murmur_proto::{Delivery, EntryId, Event, Scope, decode};
-use tempfile::TempDir;
+use desk::*;
+use murmur_core::Policy;
+use murmur_engine::MESSAGE_LIFETIME_MILLIS;
+use murmur_proto::{Delivery, Event, Scope};
 
-const OLD: &str = "0.4.0";
-const NEW: &str = "0.5.0";
 const DAY: u64 = 24 * 60 * 60 * 1000;
-
-/// A machine, and which version runs on it. `None` knows nothing of the rule,
-/// and nothing of `Event::Later`, as 0.3.1.
-struct Desk {
-    engine: Option<Engine>,
-    folder: TempDir,
-    seed: u8,
-}
-
-impl Desk {
-    fn new(seed: u8, version: Option<&str>) -> Self {
-        let folder = tempfile::tempdir().unwrap();
-        let mut desk = Self {
-            engine: None,
-            folder,
-            seed,
-        };
-        desk.run(version);
-        desk
-    }
-
-    /// Starts again, maybe with another version.
-    fn run(&mut self, version: Option<&str>) {
-        self.engine = None;
-        let room = RoomId {
-            id: [7; 16],
-            founder: key(1).id(),
-        };
-        let store = store(&self.folder, self.seed);
-        let engine = Engine::open_as(store, key(self.seed), room, version);
-        self.engine = Some(engine.unwrap());
-    }
-
-    fn get(&mut self) -> &mut Engine {
-        self.engine.as_mut().unwrap()
-    }
-
-    fn agent(&mut self, session: &str, name: &str) {
-        let name = name.parse().unwrap();
-        let folder = Path::new("/a");
-        let engine = self.get();
-        engine
-            .enable_agent(session, Some(name), None, folder, 1_000)
-            .unwrap();
-        allow_all(engine);
-    }
-
-    fn texts(&mut self, session: &str) -> Vec<String> {
-        let items = self.get().ready(session, false).unwrap();
-        let ids: Vec<_> = items.iter().map(|item| item.id).collect();
-        self.get().delivered(session, &ids, 2_000).unwrap();
-        let texts = items.into_iter().map(|item| match item.event {
-            Event::Message(message) => message.text,
-            other => panic!("{other:?}"),
-        });
-        texts.collect()
-    }
-
-    fn say(&mut self, to: &str, text: &str) -> EntryId {
-        let to = to.parse().unwrap();
-        let from = murmur_proto::Sender::User;
-        let sent = self.get().send(from, &to, draft(text.into()), 1_000);
-        sent.unwrap()[0].id
-    }
-}
-
-/// Connects two machines: their entries arrive first, then what they say about
-/// themselves, and then what follows from that.
-fn meet(a: (&mut Desk, Option<&str>), b: (&mut Desk, Option<&str>), now: u64) {
-    let (one, other) = (a.0.get(), b.0.get());
-    exchange(one, other, now);
-    let (first, second) = (one.id(), other.id());
-    one.heard_version(second, b.1, now).unwrap();
-    other.heard_version(first, a.1, now).unwrap();
-    exchange(one, other, now);
-}
-
-fn exchange(a: &mut Engine, b: &mut Engine, now: u64) {
-    let (first, second) = (a.id(), b.id());
-    loop {
-        let to_b = a.missing_from(b.versions(), 50).unwrap();
-        let to_a = b.missing_from(a.versions(), 50).unwrap();
-        if to_a.is_empty() && to_b.is_empty() {
-            return;
-        }
-        b.receive_from(Some(first), to_b, now).unwrap();
-        a.receive_from(Some(second), to_a, now).unwrap();
-    }
-}
-
-/// `alpha` with agent `one` and `beta` with agent `two`, both with `OLD`.
-fn both() -> (Desk, Desk) {
-    let (mut a, mut b) = (Desk::new(1, Some(OLD)), Desk::new(2, Some(OLD)));
-    a.get().found("alpha".parse().unwrap(), 1_000).unwrap();
-    let name = "beta".parse().unwrap();
-    a.get().admit(key(2).id(), name, 1_000).unwrap();
-    meet((&mut a, Some(OLD)), (&mut b, Some(OLD)), 1_000);
-    a.agent("sa", "one");
-    meet((&mut a, Some(OLD)), (&mut b, Some(OLD)), 1_000);
-    b.agent("sb", "two");
-    meet((&mut a, Some(OLD)), (&mut b, Some(OLD)), 1_000);
-    (a, b)
-}
-
-fn is_later(engine: &Engine, id: EntryId) -> bool {
-    let mut before = VersionVector::default();
-    for range in engine.versions().missing_from(&VersionVector::default()) {
-        let is_author = range.author == id.author;
-        let last = if is_author {
-            id.sequence - 1
-        } else {
-            range.last
-        };
-        for sequence in 1..=last {
-            before.advance(range.author, sequence);
-        }
-    }
-    let entries = engine.missing_from(&before, 1).unwrap();
-    matches!(decode(&entries[0].body), Ok(Event::Later { .. }))
-}
 
 #[test]
 fn the_same_version_writes_plain_entries_and_works_at_once() {
@@ -143,6 +21,14 @@ fn the_same_version_writes_plain_entries_and_works_at_once() {
     assert!(!is_later(a.get(), id));
     exchange(a.get(), b.get(), 1_000);
     assert_eq!(b.texts("sb"), ["hi"]);
+}
+
+/// A machine never hears from itself which version it has.
+#[test]
+fn agents_of_one_machine_write_to_each_other_at_once() {
+    let (mut a, _b) = both();
+    a.say("one@alpha", "here");
+    assert_eq!(a.texts("sa"), ["here"]);
 }
 
 #[test]

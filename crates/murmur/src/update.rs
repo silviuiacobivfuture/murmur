@@ -10,7 +10,7 @@ use std::{
 use clap::{Arg, ArgAction, ArgMatches, Command};
 use murmur_cli::{Env, exit};
 use murmur_client::Client;
-use murmur_proto::{Failure, Reply, Request};
+use murmur_proto::{Failure, Release, Reply, Request, UpdateAnswer};
 use murmur_update::{Outcome as Updated, Progress, Service, Source, Updater, Version};
 use serde_json::{Value, json};
 use tokio::{runtime::Handle, task::spawn_blocking, time::timeout};
@@ -24,6 +24,9 @@ const PUBLIC_KEY: &str = "RWSyy94YEqK7ZaHuxy2W7BIJSAz7RujQVS2+YPm9JLaWyKiNJDVbXK
 const START: Duration = Duration::from_secs(30);
 const ANSWER: Duration = Duration::from_secs(2);
 const PAUSE: Duration = Duration::from_millis(100);
+
+/// What cannot be combined with an answer.
+const OTHERS: [&str; 5] = ["check", "rollback", "everywhere", "machine", "version"];
 
 pub fn command() -> Command {
     let flag = |name: &'static str| Arg::new(name).long(name).action(ArgAction::SetTrue);
@@ -48,6 +51,17 @@ pub fn command() -> Command {
                 .conflicts_with_all(["check", "rollback", "version"])
                 .help("Update this machine, from here"),
         )
+        .arg(
+            flag("later")
+                .conflicts_with_all(OTHERS)
+                .help("Ask about the version that is offered now again in a day"),
+        )
+        .arg(
+            flag("skip")
+                .conflicts_with_all(OTHERS)
+                .conflicts_with("later")
+                .help("Leave out the version that is offered now"),
+        )
         .arg(flag(spread::ASKED).hide(true))
         .arg(
             Arg::new("version")
@@ -67,12 +81,45 @@ pub async fn run(matches: ArgMatches) -> Outcome {
     if matches.get_flag("everywhere") || !machines.is_empty() {
         return Ok(murmur_cli::update_machines(&mut Env::real(), machines).await);
     }
+    for (name, answer) in [("later", UpdateAnswer::Later), ("skip", UpdateAnswer::Skip)] {
+        if matches.get_flag(name) {
+            return Ok(murmur_cli::answer_update(&mut Env::real(), answer).await);
+        }
+    }
     let asked = matches.get_flag(spread::ASKED);
     let result = install(matches).await;
     if asked {
         spread::tell(result.as_ref().err().cloned()).await;
     }
     result
+}
+
+fn updater(program: &Path) -> Result<Updater, murmur_update::UpdateError> {
+    let source = Source {
+        base_url: RELEASES.into(),
+        public_key: PUBLIC_KEY.into(),
+    };
+    Updater::new(source, env!("CARGO_PKG_VERSION"), program)
+}
+
+/// Looks for new versions, for the daemon. `None` where murmur does not update
+/// itself: a package manager installed it, or it was just built.
+pub fn checker() -> Option<murmur_daemon::Checker> {
+    let program = std::env::current_exe().ok()?;
+    murmur_update::installed_files(&program).ok()?;
+    Some(std::sync::Arc::new(newest))
+}
+
+/// The newest release. Reads the signed list, and sends nothing
+/// but the request for it.
+fn newest() -> Result<Release, Failure> {
+    // Only installing needs to know where the program is.
+    let latest = updater(Path::new("murmur")).and_then(|updater| updater.check());
+    let latest = latest.map_err(|error| failure(&error))?;
+    Ok(Release {
+        version: latest.version.to_string(),
+        notes: latest.notes,
+    })
 }
 
 async fn install(matches: ArgMatches) -> Outcome {
@@ -83,12 +130,8 @@ async fn install(matches: ArgMatches) -> Outcome {
         why: error.to_string(),
         fix: "install murmur again with the install script".into(),
     })?;
-    let source = Source {
-        base_url: RELEASES.into(),
-        public_key: PUBLIC_KEY.into(),
-    };
     let current = env!("CARGO_PKG_VERSION");
-    let updater = Updater::new(source, current, &program).map_err(|error| failure(&error))?;
+    let updater = updater(&program).map_err(|error| failure(&error))?;
 
     if matches.get_flag("check") {
         let latest = blocking(move || updater.check()).await?;
@@ -141,6 +184,12 @@ async fn install(matches: ArgMatches) -> Outcome {
                 ),
                 &json!({ "from": from.to_string(), "to": to.to_string() }),
             );
+            if back {
+                eprintln!(
+                    "Machines with another version keep what they have for this one, and this one \
+                     what it has for them. Go back on all of them, or update this one again."
+                );
+            }
             finish(&program, &to).await;
         }
     }

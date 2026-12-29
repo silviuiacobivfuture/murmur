@@ -332,6 +332,17 @@ impl Caller<'_> {
 }
 
 fn sent(message: &Sent, status: &Status) -> String {
+    if message.state == Delivery::Queued
+        && let Some(until) = status.waits_for_version(&message.to.machine)
+    {
+        return format!(
+            "{} to {}: kept; it waits {until}, because machines with different versions of \
+             murmur do not work together. It is delivered by itself then: do not send it again, \
+             and do not wait for an answer now. Only the Human can update.\n",
+            ids::short(message.id),
+            message.to
+        );
+    }
     let hold = status.hold(&message.to, message.state);
     let state = match message.state {
         _ if hold == Some(Hold::Claude) => {

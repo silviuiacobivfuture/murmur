@@ -12,6 +12,7 @@ const TIMING: Timing = Timing {
     start_silent: secs(90),
     reclaim: secs(60),
     permission: secs(600),
+    news: secs(600),
 };
 
 const fn secs(secs: u64) -> Duration {

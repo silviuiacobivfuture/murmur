@@ -103,7 +103,8 @@ impl Known {
         }
     }
 
-    fn versions(&self) -> VersionVector {
+    /// What the other machine has, or is being sent.
+    pub(crate) fn versions(&self) -> VersionVector {
         lock(&self.state).versions.clone()
     }
 

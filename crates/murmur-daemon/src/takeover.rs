@@ -34,7 +34,7 @@ use crate::{
     house::House,
     hub::{Active, Hub, lock, now},
     main_role::{self, Reach, reach},
-    web,
+    versions, web,
 };
 
 /// Several things often change at once.
@@ -260,8 +260,10 @@ pub(crate) fn ask(house: &House, hub: &Hub, role: Role, to: &Label) -> Result<()
     if holder != place.named || !place.is_away {
         let name = hub.machine_name(holder).ok_or(EngineError::Internal)?;
         check(hub, holder, RoleError::HolderAway(name))?;
+        versions::require_same(hub, holder)?;
     }
     check_receiver(hub, role, receiver, Some(to))?;
+    versions::require_same(hub, receiver)?;
     hub.update(|engine| engine.ask_role(role, holder, receiver, now()))?;
     Ok(())
 }
@@ -294,6 +296,9 @@ pub(crate) fn answer(
         let name = hub.machine_name(decides).ok_or(EngineError::Internal)?;
         let away = RoleError::HolderAway(name);
         check(hub, decides, away.clone())?;
+        for machine in [asked.to, decides] {
+            versions::require_same(hub, machine)?;
+        }
         // It has to see for itself that this machine serves the page.
         if for_both && decides != own && !matches!(reach(hub, decides), Reach::Direct(_)) {
             return Err(away.into());

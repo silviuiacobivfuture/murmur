@@ -8,6 +8,7 @@ use std::{
 };
 
 use murmur_core::{Entry, MachineId, VersionVector};
+use murmur_engine::read_event;
 use murmur_net::{NetError, Peer};
 use murmur_pair::Verifier;
 use murmur_proto::{
@@ -26,6 +27,7 @@ use crate::{
     link::GOODBYE,
     relay::{Known, next_batch},
     shared::{self, MAX_AHEAD, PASSWORD, PIN, Stamped, Verdict},
+    versions,
 };
 
 const MAX_HINTS: usize = 256;
@@ -196,6 +198,7 @@ pub(crate) async fn receive_changes(
         return Err(NetError::Incompatible.into());
     };
     welcome(hub, peer, clock)?;
+    versions::greeted(hub, peer)?;
     known.greeted(versions);
     files::fetch_missing(hub);
     let mut early = Early::default();
@@ -227,6 +230,7 @@ pub(crate) async fn receive_changes(
                 let since = lock(&hub.links).get(&peer.id).map(|link| link.since);
                 let since = since.unwrap_or_else(Instant::now);
                 hub.fleet.heard(peer.id, &facts, since);
+                versions::heard(hub, peer, &facts)?;
                 inbox::heard(hub, peer.id);
                 hub.changed();
             }
@@ -293,6 +297,7 @@ fn take_entries(
     if hub.receive(peer.id, received)? == 0 {
         return Ok(());
     }
+    versions::confirm(hub, peer)?;
     announce(hub, peer.id, entries, Direction::Receiving);
     hub.tell(Activity::HistoryChanged);
     files::fetch_new(hub, entries);
@@ -350,7 +355,11 @@ fn announce(hub: &Hub, peer: MachineId, entries: &[WireEntry], direction: Direct
     };
     let limit = 8; // A long catch-up should not flood the screen.
     let moving = entries.iter().rev().filter(|entry| entry.author == author);
-    let kinds = moving.filter_map(|entry| match decode(&entry.body).ok()? {
+    // What waits for a version is not there yet for anybody.
+    if !versions::may_work(hub, peer) {
+        return;
+    }
+    let kinds = moving.filter_map(|entry| match read_event(&entry.body)? {
         Event::Message(message) if message.machine == receiver => Some(Moving::Message),
         Event::ClipText(_) | Event::ClipFiles(_) => Some(Moving::Clip),
         _ => None,

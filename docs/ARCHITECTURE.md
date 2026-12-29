@@ -850,11 +850,38 @@ between machines, and `Rule::passage` says the same of requests.
   of another version as `Event::Later`, which holds the entry and the version from which
   on it counts. An older program keeps it like any event that it does not know. It has
   the same ID and place once it counts, and is seen by whoever may see what is in it.
-- Work that comes from an older machine is kept, and counts once the versions agree.
+- Work that comes from an older machine is kept, and counts once the versions agree. It
+  counts in the order of the log, so nothing overtakes what was written before it.
+- A no always passes: denying a message, a dialog or a role. A yes waits.
+- A version is what a machine says in its facts at the start of a connection, or less
+  than protocol 2. The engine keeps it (setting `releases`), so the rule holds for a
+  machine that is away and after a restart. Who was never heard counts as the same, but
+  what is written for it is a `Later` until that is sure.
+- A message does not expire while it waits for a version. Its time begins once both
+  agree. An older program can have dropped what it did not know: 60 seconds after both
+  agree, `send_lost_again` closes a message that was never confirmed and writes it again,
+  so only one of the two can ever arrive.
+- After `--rollback` the version is lower than before, and the rule is the same: both
+  directions wait. The table marks that machine (`went_back`). The target stays the
+  newest, and nobody goes back by themselves.
+- If the target was never released, a machine that has the newest release cannot follow.
+  It says `versions.not_released` instead of looking as if all was well.
+- Machines behind the target come last in the order of who stands in as the main machine.
 - One waiting entry (`Waiting::Versions`) is for all machines, not one for each. "Not
   now" is an `UpdateAnswered` about its target.
 - Clients say which kinds they know (`READS`, 2 in this version). `Waiting::is_known_to`
   keeps new kinds from older windows, which could not read the list otherwise.
+
+### Looking for new versions
+
+`news.rs` of the daemon asks for the newest release once a day, with the same signed list
+as `murmur update`. The request is the plain download of that file. It is on by default;
+`UpdateAsk::Look` turns it off for one machine, kept with the last answer in `news.json`
+in the data folder. Facts say what a machine found, so one that reaches the releases is
+enough. `UpdateAnswered` is in the log of every room, per version, so one answer counts on
+all machines and a later version asks anew. There is no question while versions differ,
+while an update runs, or for a machine that went back from that version. What is new
+comes from `NOTES.txt` of the release, only if `SHA256SUMS` lists it.
 
 ### Tasks
 

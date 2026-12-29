@@ -153,6 +153,15 @@ pub async fn update_machines(env: &mut Env, machines: Vec<String>) -> u8 {
     })
 }
 
+/// Answers the question about a new version.
+pub async fn answer_update(env: &mut Env, answer: murmur_proto::UpdateAnswer) -> u8 {
+    let result = commands::answer_update(env, answer).await;
+    result.unwrap_or_else(|error| {
+        env.report(&error);
+        error.exit_code()
+    })
+}
+
 /// What the daemon reports, for commands outside this crate.
 pub async fn status(env: &Env) -> Result<Status, Failure> {
     let status = async { daemon::Daemon::connect(env).await?.status().await };

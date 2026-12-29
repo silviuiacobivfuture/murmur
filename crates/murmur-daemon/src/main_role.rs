@@ -43,7 +43,7 @@ use crate::{
     house::House,
     hub::{Active, Hub, lock, now},
     profile::{PAGE, PAGE_OFF},
-    shared, takeover, web,
+    shared, takeover, versions, web,
 };
 
 /// Several things often change at once.
@@ -138,7 +138,13 @@ async fn look(house: &House, mind: &mut Mind) -> Result<(), DaemonError> {
         note_off(house, !choice.page)?;
     }
 
-    let order = around.order(&facts);
+    let mut order = around.order(&facts);
+    // Whoever has another version stands in last. The main machine is first,
+    // whatever it has: only the Human moves the role.
+    if let Some((_, others)) = order.split_first_mut() {
+        let behind = hub.with(|active| versions::behind(&active.engine))?;
+        others.sort_by_key(|id| behind.contains(id));
+    }
     let others: BTreeMap<MachineId, Seen> = mind.seen(instant);
     let view = View {
         timing,

@@ -23,6 +23,8 @@ pub struct Timing {
     pub reclaim: Duration,
     /// A permission that nobody allows is denied.
     pub permission: Duration,
+    /// Between two looks for a new version of murmur.
+    pub news: Duration,
 }
 
 impl Default for Timing {
@@ -37,6 +39,7 @@ impl Default for Timing {
             start_silent: Duration::from_secs(90),
             reclaim: Duration::from_secs(60),
             permission: Duration::from_secs(600),
+            news: Duration::from_millis(murmur_proto::UPDATE_CHECK_MILLIS),
         }
     }
 }

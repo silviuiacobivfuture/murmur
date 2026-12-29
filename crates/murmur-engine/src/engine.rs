@@ -27,7 +27,7 @@ use crate::{
     steer::Chosen,
     teams::Teams,
     time::Time,
-    versions::{Releases, read},
+    versions::{Releases, read_event},
 };
 
 pub(crate) const AGENTS: &str = "agents";
@@ -276,7 +276,7 @@ impl Engine {
         if !self.members.counts(id) {
             return None;
         }
-        let event = read(&shown.entry.body)?;
+        let event = read_event(&shown.entry.body)?;
         if self.is_held(id, &event) {
             return None;
         }
@@ -311,7 +311,7 @@ impl Engine {
     pub(crate) fn reason_for(&self, message: EntryId) -> Option<Reason> {
         let known = self.messages.reason(message)?;
         let stored = self.store.shown(known.entry.author, known.entry.sequence);
-        match read(&stored.ok()??.entry.body)? {
+        match read_event(&stored.ok()??.entry.body)? {
             Event::Reason { reason, .. } => Some(reason),
             _ => None,
         }

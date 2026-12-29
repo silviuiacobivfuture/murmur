@@ -5,15 +5,17 @@
 //! and gives the PIN of that one, as `guard` demands.
 
 use murmur_core::MachineId;
+use murmur_engine::Engine;
 use murmur_proto::{
-    EntryId, Event, INBOX_ITEMS, InboxItem, Item, Leading, Reply, RoleRequest, Waiting,
+    EntryId, Event, INBOX_ITEMS, InboxItem, Item, Leading, MachineVersion, Reply, RoleRequest,
+    Waiting,
 };
 
 use crate::{
     DaemonError,
     house::{House, hex},
     hub::{Active, Hub, is_removed, now},
-    start, takeover,
+    news, start, takeover, versions,
 };
 
 /// The rest of an answer is in the history. What the Human decides about is
@@ -45,9 +47,58 @@ fn open(house: &House, hub: &Hub, active: &Active) -> Vec<Since> {
         .chain(items(engine.dialogs(), |item| Waiting::Dialog { item }))
         .chain(takeover::requests(house, hub, active).into_iter().map(role))
         .chain(leaderless(start::leading(house, hub, active)))
+        .chain(updates(hub, engine))
         .collect();
     open.sort_by_key(|(since, _)| *since);
     open
+}
+
+/// One entry about the versions of all machines, before everything else, since
+/// other things wait for it. While it asks to update this Human's machines, there
+/// is no other question about a new version, and none while one is installed.
+fn updates(hub: &Hub, engine: &Engine) -> Vec<Since> {
+    let versions = versions::table(hub, engine);
+    let is_behind = |one: &MachineVersion| one.human.is_none() && !one.is_newest;
+    let asks_already = versions
+        .as_ref()
+        .is_some_and(|versions| !versions.later && versions.machines.iter().any(is_behind));
+    let mut found = Vec::new();
+    if !asks_already && !news::is_running(hub, engine) {
+        let notice = news::notice(hub, engine);
+        let open = notice.filter(|notice| notice.answer.is_none());
+        found.extend(open.map(|notice| (0, Waiting::Update { notice })));
+    }
+    if let Some(versions) = versions {
+        let since = if versions.later { u64::MAX } else { 0 };
+        found.push((since, Waiting::Versions { versions }));
+    }
+    found
+}
+
+/// Whether the Human still has to do something about it.
+fn is_pressing(what: &Waiting) -> bool {
+    match what {
+        Waiting::Versions { versions } => !versions.later && !versions.running,
+        _ => true,
+    }
+}
+
+/// The same machines are often in several rooms, and are updated only once.
+fn is_repeated(what: &Waiting, before: &[(u64, InboxItem)]) -> bool {
+    let row = |machine: &MachineVersion| (machine.machine.clone(), machine.version.clone());
+    before.iter().any(|(_, known)| match (what, &known.what) {
+        (Waiting::Update { notice }, Waiting::Update { notice: known }) => {
+            notice.release.version == known.release.version
+        }
+        (Waiting::Versions { versions }, Waiting::Versions { versions: known }) => {
+            let known: Vec<_> = known.machines.iter().map(row).collect();
+            versions
+                .machines
+                .iter()
+                .all(|one| known.contains(&row(one)))
+        }
+        _ => false,
+    })
 }
 
 fn leaderless(leading: Leading) -> Option<Since> {
@@ -61,7 +112,8 @@ fn leaderless(leading: Leading) -> Option<Since> {
 /// How much waits in one room: everything in the inbox but answers that were
 /// not read.
 pub(crate) fn waiting(house: &House, hub: &Hub, active: &Active) -> usize {
-    open(house, hub, active).len()
+    let open = open(house, hub, active);
+    open.iter().filter(|(_, what)| is_pressing(what)).count()
 }
 
 /// What waits in the other rooms, to notice when that changes.
@@ -98,7 +150,7 @@ pub(crate) fn list(house: &House, reads: u16) -> Result<Reply, DaemonError> {
                 (since, item)
             };
             let mut open = open(house, hub, active);
-            open.retain(|(_, what)| what.is_known_to(reads));
+            open.retain(|(_, what)| what.is_known_to(reads) && !is_repeated(what, &blocking));
             blocking.extend(open.into_iter().map(place));
             let unread = active.engine.unread_answers(now()).into_iter();
             let unread = unread.map(|item| {

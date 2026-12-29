@@ -4,7 +4,7 @@ use murmur_proto::{Ask, Event, Item, Leading, RoleRequest, Status};
 
 use super::{Rows, SHOWN, Target};
 use crate::{
-    commands::{messages, requests},
+    commands::{messages, requests, versions},
     daemon::this_machine,
     ids::short,
     look::Tone,
@@ -127,13 +127,18 @@ pub fn show(rows: &mut Rows, status: &Status) {
     let is_leaderless = matches!(status.roles.leading, Leading::Away { .. });
     let elsewhere = status.rooms.iter().filter(|room| !room.is_shown);
     let elsewhere: Vec<_> = elsewhere.filter(|room| room.waiting > 0).collect();
-    let total = all.len() + usize::from(is_leaderless);
+    let updates = versions::blocks(rows.look, status);
+    let total = all.len() + usize::from(is_leaderless) + updates.len();
     if total == 0 && elsewhere.is_empty() {
         rows.blank();
         let line = rows.line().put(Tone::Good, "✓ Nothing waits for you.");
         return rows.push(line, None);
     }
     rows.heading(Tone::Warn, "Waits for you", &total.to_string());
+    // Nothing else gets far before it.
+    for block in &updates {
+        rows.drawn(block);
+    }
     let shown = if rows.live { all.len() } else { SHOWN };
     for waits in all.iter().take(shown) {
         let tone = match waits {

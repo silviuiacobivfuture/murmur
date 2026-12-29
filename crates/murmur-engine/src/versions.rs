@@ -11,10 +11,12 @@
 //! Which of two versions is newer does not matter here. A machine that went back
 //! is waited for as one that did not follow yet.
 
+mod known;
+
 use std::collections::BTreeMap;
 
 use murmur_core::{MachineId, Timestamp};
-use murmur_proto::{Delivery, EntryId, Event, Passage, decode, encode};
+use murmur_proto::{EntryId, Event, Passage, decode, encode};
 use serde::{Deserialize, Serialize};
 
 use crate::{Engine, EngineError, kinds::is_lasting};
@@ -35,6 +37,9 @@ struct Heard {
     /// When the versions became the same.
     #[serde(default)]
     agreed: u64,
+    /// Which version it had before this one.
+    #[serde(default)]
+    before: String,
 }
 
 #[derive(Debug, Default, Serialize, Deserialize)]
@@ -43,6 +48,8 @@ pub(crate) struct Releases {
     /// The version of this machine. Empty: all may work together, whatever
     /// they have.
     own: String,
+    /// Which one it had before.
+    before: String,
     /// When this machine first ran with it. 0 until it knows the time.
     since: u64,
     heard: Vec<Heard>,
@@ -111,7 +118,7 @@ pub(crate) fn inside(event: &Event) -> Option<Event> {
 }
 
 /// What an entry says, also if it was written to wait for a version.
-pub(crate) fn read(body: &[u8]) -> Option<Event> {
+pub fn read_event(body: &[u8]) -> Option<Event> {
     let event = decode(body).ok()?;
     Some(inside(&event).unwrap_or(event))
 }
@@ -136,6 +143,7 @@ impl Engine {
                 heard.from = self.versions.seen(heard.machine);
             }
         }
+        self.releases.before = before;
         let json = self.releases_json()?;
         self.set_setting(RELEASES, &json)
     }
@@ -205,6 +213,7 @@ impl Engine {
             Some(known) => known.from,
         };
         let is_same = version == releases.own;
+        let before = releases.heard(machine).map(|known| known.version.clone());
         // Those of machines that left are of no use.
         let members = &self.members;
         releases
@@ -215,6 +224,7 @@ impl Engine {
             version: version.to_owned(),
             from,
             agreed: if is_same { now } else { 0 },
+            before: before.unwrap_or_default(),
         });
         if releases.since == 0 {
             releases.since = now;
@@ -222,53 +232,6 @@ impl Engine {
         // Some of its entries count from now on, or no longer.
         self.outdated |= from < seen;
         self.keep_releases()
-    }
-
-    /// What another machine said last. Empty if it is too old to say, `None` if
-    /// it was not heard yet.
-    pub fn version_of(&self, machine: MachineId) -> Option<&str> {
-        let heard = self.releases.heard(machine)?;
-        Some(&heard.version)
-    }
-
-    /// Whether another machine is known to have another version than this one.
-    pub fn has_other_version(&self, machine: MachineId) -> bool {
-        machine != self.id() && self.releases.standing(machine) == Standing::Other
-    }
-
-    /// Whether this machine heard itself that the other one has its version.
-    fn is_sure_of(&self, machine: MachineId) -> bool {
-        let heard = self.releases.heard(machine);
-        let version = heard.map(|heard| heard.version.as_str());
-        machine == self.id() || self.releases.compare(version) == Standing::Same
-    }
-
-    /// Since when a machine is known to have this version, if it is.
-    pub(crate) fn agreed_at(&self, machine: MachineId) -> Option<u64> {
-        let heard = self.releases.heard(machine)?;
-        (heard.version == self.releases.own).then_some(heard.agreed)
-    }
-
-    /// How much waits until this and the other machine have the same version, on
-    /// its way to it or from it.
-    pub fn waiting_for_version(&self, machine: MachineId) -> u32 {
-        if !self.has_other_version(machine) {
-            return 0;
-        }
-        let messages = self.messages.open().filter(|(id, message, state)| {
-            *state == Delivery::Queued
-                && (message.machine == machine
-                    || (id.author == machine && message.machine == self.id()))
-        });
-        let held = self.releases.held.count.get(&machine).copied();
-        let messages = u32::try_from(messages.count()).unwrap_or(u32::MAX);
-        messages.saturating_add(held.unwrap_or(0))
-    }
-
-    /// The latest clip by a machine with another version. It cannot be pasted
-    /// here yet.
-    pub fn held_clip(&self) -> Option<(Timestamp, MachineId)> {
-        self.releases.held.clip
     }
 
     /// The form in which an event is written. Whoever has the same version reads
@@ -347,7 +310,10 @@ impl Engine {
     /// Whether a message that arrived here may go on to its agent. One by a
     /// machine that left never would otherwise.
     pub(crate) fn may_route(&self, author: MachineId) -> bool {
-        self.releases.standing(author) == Standing::Same || !self.members.contains(author)
+        // This machine never hears its own version.
+        author == self.id()
+            || self.releases.standing(author) == Standing::Same
+            || !self.members.contains(author)
     }
 
     /// Whether another machine may tell this one to do something that needs the
