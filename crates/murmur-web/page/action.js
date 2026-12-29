@@ -5,6 +5,9 @@
 const MAX_PROBLEMS = 20;
 const SHOWN_DONE = 4000;
 
+// By kind of action, what failed and what was done. Views add theirs.
+const CARD_TEXTS = {};
+
 // The last result, and every error until it is dismissed.
 const notices = { done: null, problems: [] };
 
@@ -76,7 +79,7 @@ const PIN_DONE = { set: 'PIN set', change: 'PIN changed', remove: 'PIN removed' 
 
 function doneText(action, reply) {
   const { change } = action;
-  if (Object.hasOwn(CARD_TEXTS, action.kind)) return CARD_TEXTS[action.kind][1](action);
+  if (Object.hasOwn(CARD_TEXTS, action.kind)) return CARD_TEXTS[action.kind][1](action, reply);
   switch (action.kind) {
     case 'send': return sentText(action.to, reply);
     case 'decide': return `${change.allow ? 'Allowed' : 'Denied'} the message from ${change.from}`;
@@ -91,7 +94,7 @@ function doneText(action, reply) {
       return `Policy of ${change.whose}: ${word.toLowerCase()}`;
     }
     case 'dismiss': return `Removed ${change.agent} from the room`;
-    case 'rename': return `Renamed ${action.from} to ${action.to}`;
+    case 'rename': return action.late ? `${action.from} will be renamed when ${action.late} is back` : `Renamed ${action.from} to ${action.to}`;
     case 'team': return action.member
       ? `Added ${action.agent} to @${action.team}`
       : `Removed ${action.agent} from @${action.team}`;

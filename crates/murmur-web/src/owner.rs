@@ -232,6 +232,7 @@ impl Owners {
     {
         match self.ask(daemon, &parse::<T>(body)?.into()).await? {
             Reply::Done => Ok(done()),
+            reply @ Reply::ChangeWaits { .. } => json(&reply),
             _ => Err(unexpected()),
         }
     }

@@ -26,6 +26,7 @@ fn rooms(shown: &str) -> Vec<RoomInfo> {
         online: 3,
         waiting,
         agents: agents.iter().map(|name| label(name)).collect(),
+        pin_set: Some(false),
     };
     vec![
         one(HOME, "home", "dan", &["api-review", "release-notes"], 2),
@@ -196,17 +197,21 @@ pub fn answer(request: &Request, status: &mut Status) -> Reply {
             status.machines.retain(|machine| !theirs(machine));
         }
         Request::FindRooms => {
-            let (rooms, silent) = (Vec::new(), Vec::new());
+            let rooms = vec![murmur_proto::FoundRoom {
+                id: [9; 16],
+                name: label("workshop"),
+                machine: label("attic"),
+                address: "100.64.0.9:47800".parse().unwrap(),
+            }];
+            let silent = Vec::new();
             return Reply::Rooms { rooms, silent };
         }
-        Request::Leave
-        | Request::ChangePassword { .. }
-        | Request::Arrange(_)
-        | Request::Change(_) => {}
-        Request::Team(murmur_proto::TeamAsk::Templates) => {
-            let templates = Vec::new();
-            return Reply::Templates { templates };
+        Request::ChangePassword { current, .. }
+            if current.as_ref().is_some_and(|given| given.0 != PASSWORD) =>
+        {
+            return failure("pair.rejected", "that is not the password");
         }
+        Request::Leave | Request::ChangePassword { .. } => {}
         other => panic!("the page must never ask for {other:?}"),
     }
     Reply::Done

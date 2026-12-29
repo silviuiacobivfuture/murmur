@@ -7,7 +7,7 @@
 .jump { width: auto; height: 32px; gap: 8px; color: var(--soft); font-weight: 520; }
 .jump.selected { color: var(--text); }
 .jump .cut { overflow: visible; }
-.part { display: flex; flex-direction: column; gap: 12px; padding-bottom: 12px; }
+section.part { display: flex; flex-direction: column; gap: 12px; padding-bottom: 12px; }
 .part > .heading:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 2px; }
 @media (min-width: 900px) {
   .sections { flex-direction: row; gap: 24px; }

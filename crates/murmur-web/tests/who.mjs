@@ -32,6 +32,8 @@ context.window = context;
 const listed = [...fs.readFileSync('src/assets.rs', 'utf8').matchAll(/"\.\.\/(page\/[^"]+\.js)"/g)].map(([, path]) => path);
 vm.runInContext(listed.slice(0, -1).map((path) => fs.readFileSync(path, 'utf8')).join('\n'), context);
 const run = (code) => vm.runInContext(code, context);
+// The screens that are loaded later, as the module they are.
+run(`(() => { ${[...fs.readFileSync('src/more.rs', 'utf8').matchAll(/"\.\.\/(page\/[^"]+\.js)"/g)].map(([, path]) => fs.readFileSync(path, 'utf8')).join('\n')} })()`);
 const draw = (code) => run(`h('div', null, ${code})`);
 
 const policy = { policy: 'ask', source: 'default' };
@@ -80,7 +82,7 @@ says('homeView()', 'api@laptop', 'Websitedesk', 'to message Website on desk');
 says('waitingCard(blocking()[0])', 'api@laptop');
 says("composer('api@laptop')", 'Write to api@laptop');
 says("conversation('api@laptop')", 'api@laptop');
-says('teamsView()', 'api@desk', 'api@laptop');
+says('lazy.teamsView()', 'api@desk', 'api@laptop');
 says('statusLine()', 'Served by desk');
 
 // One machine has nothing to tell apart.

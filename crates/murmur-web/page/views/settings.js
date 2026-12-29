@@ -1,5 +1,5 @@
-// Machines and agents, the web page and phones, the PIN, storage and
-// appearance.
+// Machines and agents, the web page and phones, notifications and appearance.
+// What belongs to one room is on its page, see `rooms.js`.
 
 // What it is about, and beside or below it what can be set.
 const settingsPart = (title, about, ...cards) => h('section', { key: title, class: 'group wide', 'data-item': '', tabindex: -1, 'aria-label': title },
@@ -11,14 +11,9 @@ function settingsView() {
     header('Settings', ''),
     column('settings', null,
       settingsPart('Machines and agents', 'Changes work from any machine in the room.', updateAll(), machines().map(machinePart)),
-      settingsPart('Humans', 'Everybody who takes part in this room.', humanSettings(status)),
-      settingsPart('Rooms', `${thisMachine()} can be in several. Each agent is in one of them.`, placeSettings()),
-      settingsPart('Trusted nets', 'The networks this room may live on. It belongs to one at a time.', netSettings()),
+      settingsPart('Rooms', 'Name, people, password, PIN, networks, lead and storage.', placeSettings()),
       settingsPart('Web page', 'Check on your agents from a phone in the same tailnet.', mobileSettings(status)),
-      settingsPart('Main machine and leads', 'What only one machine can do at a time.', mainSettings()),
-      settingsPart('PIN', 'Stops agents with shell access from acting as you.', pinSettings(status.pin_set)),
       settingsPart('Notifications', `How ${thisMachine()} tells you that an agent needs you.`, popupSettings(status.popups)),
-      settingsPart('Storage', `How much ${thisMachine()} keeps.`, storageSettings()),
       settingsPart('Experimental', 'May change or go away.', sendingSettings(status.fast_sending)),
       settingsPart('This page', 'Kept in this browser.', pageSettings()),
       faint(`murmur ${oneLine(status.version, 40)}`)),
@@ -50,7 +45,7 @@ function machineSettings(machine) {
       // The owner of a room can send any machine away.
       !(machine.is_foreign && guest()) && button('Remove', () => openOverlay(removeMachine(machine)), {
         icon: 'TRASH',
-        blocked: machine.is_this ? 'Remove this machine from another one, or leave the room in a terminal' : blocked(),
+        blocked: machine.is_this ? 'Remove this machine from another one, or leave the room under Rooms' : blocked(),
       })),
     divider(),
     machine.is_foreign ? theirAgents(machine) : [h('div', { key: 'policy', class: 'line wraps' }, grow(word('Receive policy', 'medium'), faint(policyReach(machine))),
@@ -82,7 +77,7 @@ function agentSettings(machine, agent) {
       leaving && badge('CLOCK', 'Removal waiting', 'warn'),
       policyWaiting(machine, agent.name),
       policyButton(machine, agent.name, own ? policy : null, own ? name : `Inherited (${name})`),
-      restartButton(machine, agent.name),
+      agentPencil(machine, agent.name), restartButton(machine, agent.name),
       iconButton('TRASH', `Remove ${to} from the room`, () => openOverlay(dismissAgent(machine, agent.name)), {
         blocked: blocked() || (leaving ? 'It is removed when its machine is back' : null),
       })),
@@ -139,8 +134,8 @@ function pinSettings(set) {
       ? [button('Change', edit('change'), { blocked: blocked() }),
         button('Remove', edit('remove'), { icon: 'TRASH', blocked: blocked() })]
       : button('Set a PIN', edit('set'), { icon: 'LOCK', blocked: blocked() || (guest() && 'In a room of somebody else, run `murmur pin set` on the computer') })),
-    !set && note('Recommended only if your agents run commands without asking you: they could then use murmur to allow their own messages or write as you.'),
-    note(!isHome() ? 'With a PIN, this page asks for it once before you write messages or change anything in this room. It locks again 10 minutes after the last use.' : 'With a PIN, this page asks for it once before you remove machines, pair or remove devices, move the main machine or a home, start a Claude, let one run a command, turn the page off or change storage limits. It locks again 10 minutes after the last use. Paired devices write messages, answer approvals and change policies without it.'));
+    !set && note('Needed before anything may pass without asking you, such as with Auto. Also set one if your agents run commands without asking you: they could then use murmur to allow their own messages or write as you.'),
+    note(!isHome() ? 'With a PIN, this page asks for it once before you write messages or change anything in this room. It locks again 10 minutes after the last use.' : 'With a PIN, this page asks for it once before you remove machines, pair or remove devices, move the main machine or a home, start a Claude, let one run a command, turn the page off or change storage limits. It locks again 10 minutes after the last use. Paired devices write messages and answer approvals without it.'));
 }
 
 // As in murmur-core.

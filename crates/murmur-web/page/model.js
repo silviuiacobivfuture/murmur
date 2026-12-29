@@ -8,10 +8,11 @@ const VIEWS = [
   ['Clipboard', 'CLIPBOARD_TEXT'],
   ['Transfers', 'ARROWS_DOWN_UP'],
   ['Settings', 'GEAR'],
+  ['Rooms', 'STACK'],
 ];
 // Views that share the place of another one in the navigation. `Work` is that of
 // one agent, so only `openAgent` leads to it.
-const PARTS = new Map([['Teams', 'Messages'], ['Transfers', 'Clipboard'], ['Work', 'Agents']]);
+const PARTS = new Map([['Teams', 'Messages'], ['Transfers', 'Clipboard'], ['Work', 'Agents'], ['Rooms', 'Settings']]);
 const tabOf = (view) => PARTS.get(view) || view;
 const TABS = VIEWS.filter(([view]) => !PARTS.has(view));
 // Names that older versions used. Browsers still remember them.
@@ -31,11 +32,19 @@ const state = {
   // The name of this device, as it was paired.
   phone: null,
   unlocked: false,
+  // Whether this browser is on the machine that serves the page.
+  isHere: false,
   storage: null,
   nets: null,
   // Most recent first.
   transfers: [],
   view: 'Home',
+  // The team or room whose page is open in its view, and whether that was opened
+  // from elsewhere, to go back there.
+  opened: null,
+  direct: false,
+  // Those for teams, or null until they were read.
+  templates: null,
   overlay: null,
   menu: null,
   // What was done last and can be taken back, see `offerUndo`.
@@ -48,6 +57,7 @@ function applyStatus(reply) {
   state.skew = reply.now - Date.now();
   state.phone = reply.phone;
   state.unlocked = reply.unlocked;
+  state.isHere = Boolean(reply.here);
   const old = state.status;
   state.status = reply.status;
   noteRoom(reply.status);

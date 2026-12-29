@@ -38,6 +38,9 @@ const listed = [...fs.readFileSync('src/assets.rs', 'utf8').matchAll(/"\.\.\/(pa
 assert.equal(listed.pop(), 'page/start.js');
 vm.runInContext(listed.map((path) => fs.readFileSync(path, 'utf8')).join('\n'), context);
 const run = (code) => vm.runInContext(code, context);
+// The screens that are loaded later, as the module they are.
+run(`(() => { ${[...fs.readFileSync('src/more.rs', 'utf8').matchAll(/"\.\.\/(page\/[^"]+\.js)"/g)].map(([, path]) => fs.readFileSync(path, 'utf8')).join('\n')} })()`);
+const newTeam = "((one) => one.view(one))(Object.assign(lazy.teamEdit(null), CHANGE))";
 // The files share one scope, where the later of two with one name would win.
 const functions = listed.flatMap((path) => [...fs.readFileSync(path, 'utf8').matchAll(/^(?:async )?function (\w+)/gm)].map(([, name]) => name));
 assert.deepEqual(functions.filter((name, index) => functions.indexOf(name) !== index), []);
@@ -188,13 +191,13 @@ assert.deepEqual([run('state.view'), run('here.id'), run('here.elsewhere.size')]
 const foreign = { ...machine('annpc', ['design']), is_foreign: true, human: 'ann' };
 show([machine('desk', ['docs']), foreign], []);
 run("state.status.room = 'office'; state.status.rooms = [{ id: home, is_shown: true, is_own: true }, { id: office }]");
-assert.ok(textOf("teamView({ ...teamEdit(null), chosen: ['design@annpc'] })").includes('ann sees everything that is written to this team'));
+assert.ok(textOf(newTeam.replace('CHANGE', "{ chosen: ['design@annpc'] }")).includes('ann sees everything that is written to this team'));
 foreign.agents = [];
-const empty = textOf('teamView(teamEdit(null))');
+const empty = textOf(newTeam.replace('CHANGE', '{}'));
 assert.ok(empty.includes('ann types /murmur in office in each Claude session'), empty);
 assert.ok(run('joiningHint(machines()[1])').includes('ann types /murmur in office'));
 run('state.status.rooms[0].is_own = false');
-assert.ok(textOf('teamView(teamEdit(null))').includes('The owner of this room decides about agents of others'));
+assert.ok(textOf(newTeam.replace('CHANGE', '{}')).includes('The owner of this room decides about agents of others'));
 
 // A message to a closed Claude says that it waits, and never that it wakes it.
 show([machine('desk', ['docs', 'web']), { ...machine('studio', ['mail']), online: false }], []);

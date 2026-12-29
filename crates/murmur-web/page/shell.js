@@ -18,17 +18,65 @@ function openView(name) {
     talk.shown = STEP;
   }
   trail.splice(0, trail.length - 20);
-  state.view = view;
-  state.menu = null;
+  Object.assign(state, { view, menu: null, opened: null, direct: false });
   here.left = null;
   lastMark.area = '';
   isWriting = false;
-  if (view === 'Settings') {
-    loadStorage();
-    loadNets();
-  }
+  loadFor(view);
   draw();
 }
+
+// The page of a team or room. A second step back leads to where it was opened.
+function openTeam(name) {
+  const direct = state.view !== 'Teams';
+  openView('Teams');
+  Object.assign(state, { opened: name, direct });
+}
+
+function openRoom(id = here.id) {
+  if (whyNotGo(id)) return;
+  switchRoom(id);
+  openView('Rooms');
+  state.opened = 'room';
+}
+
+// Reads what a view shows and the status does not have.
+function loadFor(view) {
+  if (view === 'Rooms') {
+    loadStorage();
+    loadNets();
+    withMore(draw);
+  }
+  if (view === 'Teams') withMore(() => lazy.loadTemplates());
+}
+
+// Rooms and Teams have a script of their own, see `more.rs`. Few open them on a
+// phone, so it is loaded once somebody does.
+// Its parts are here afterwards, by their names.
+const lazy = { isReady: false, failure: null };
+
+async function withMore(then) {
+  if (!lazy.isReady) {
+    lazy.failure = null;
+    try {
+      // It calls `moreReady`.
+      await import(`/more.js${pageVersion()}`);
+    } catch {
+      lazy.failure = OFFLINE;
+      draw();
+      return;
+    }
+  }
+  then();
+}
+
+const moreReady = (parts) => Object.assign(lazy, parts, { isReady: true });
+
+const moreView = (name) => () => {
+  if (lazy.isReady) return lazy[name]();
+  return lazy.failure ? empty('PLUGS', 'This part was not loaded', `${lazy.failure.message}. Fix: ${lazy.failure.fix}.`,
+    button('Try again', () => { loadFor(state.view); draw(); }, { look: 'primary' })) : waitFor('Opening it');
+};
 
 // A tap in the navigation. Where only one conversation fits, this leads to the
 // list of them; Home has the last ones.
@@ -80,6 +128,9 @@ function goBack() {
     talk.selected = null;
     // It goes back to the list only if it was chosen there.
     if (talk.direct && trail.length) state.view = trail.pop();
+  } else if (state.opened) {
+    state.opened = null;
+    if (state.direct && trail.length) state.view = trail.pop();
   } else state.view = trail.pop() || tabOf(state.view);
   draw();
 }
@@ -147,7 +198,7 @@ function phoneHeader(title, about, actions) {
   const whose = markOf(shownIn(state.status));
   return h('header', { class: 'line head' },
     h('div', { class: 'lines grow' }, h('h1', { class: 'cut title' }, title),
-      h('div', { class: 'line' }, rooms().length < 2 ? faint(room) : roomButton(room), servedBy(true),
+      h('div', { class: 'line' }, roomButton(room), servedBy(true),
         whose && word(whose, 'small medium guest whose-mark'), about && faint(`· ${about}`))),
     pinSet && lockButton(true),
     iconButton('MAGNIFYING_GLASS', 'Go to', () => openOverlay(finder('go'))), actions);

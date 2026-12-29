@@ -6,7 +6,7 @@ const mayStart = (machine) => Boolean(roleFacts(machine) && roleFacts(machine).s
 function cannotStart(machine) {
   if (!machine.online) return `${machine.name} is offline.`;
   if (!roleFacts(machine)) return `${machine.name} needs a newer murmur.`;
-  return mayStart(machine) ? null : `${machine.name} does not allow it yet.${` Allow it once in ${machine.is_this ? 'the settings of this page' : `murmur's settings on ${machine.name}`}.`}`;
+  return mayStart(machine) ? null : `${machine.name} does not allow it yet.${` Allow it once in ${machine.is_this ? 'this room, under Rooms' : `murmur's settings on ${machine.name}`}.`}`;
 }
 
 const isLeaderless = () => rolesNow().leading.state === 'away';
@@ -32,7 +32,7 @@ function leadCard({ leading }, room) {
 function leaderChoices({ agent, restartable }, waits, room) {
   const reason = blocked() || (isPending((action) => ['wait', 'start', 'restart', 'lead'].includes(action.kind)) ? 'Already on its way' : null);
   const wait = !waits && outcome(button('Wait for it', () => act({ kind: 'wait', path: 'wait', room, body: {} }), { icon: 'CLOCK', blocked: reason }),
-    'murmur stops asking. As soon as it is back, it leads again. You can still choose something else later, under Settings.');
+    'murmur stops asking. As soon as it is back, it leads again. You can still choose something else later, under Rooms.');
   // The machines and agents of another room are not known here.
   if (isElsewhere(room)) {
     const other = rooms().find(({ id }) => id === room);
@@ -124,7 +124,7 @@ function startSettings() {
 }
 
 // What failed and what was done, by the kind of action.
-const CARD_TEXTS = {
+Object.assign(CARD_TEXTS, {
   dialog: [({ agent }) => `Your answer to ${agent} was not used`,
     ({ agent, reply }) => (reply.picks ? `Answered ${agent}` : `${reply.allow ? 'Allowed it for' : 'Denied it to'} ${agent}`)],
   role: [({ role, to }) => `${to} was not proposed as ${roleName(role)}`, () => 'Asked. Now accept it above, or nothing moves'],
@@ -135,4 +135,4 @@ const CARD_TEXTS = {
   start: [({ machine }) => `No lead was started on ${machine}`, ({ machine }) => `Starting a new lead on ${machine}`],
   wait: [() => 'murmur keeps asking about the lead', () => 'Waiting for the lead'],
   allow: [() => 'Whether Claude may start here is unchanged', ({ allowed }) => (allowed ? `A Claude may start on ${thisMachine()}` : `No Claude starts on ${thisMachine()}`)],
-};
+});

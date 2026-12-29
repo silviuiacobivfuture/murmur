@@ -7,6 +7,7 @@ pub mod data;
 mod guard;
 pub mod http;
 pub mod inbox;
+pub mod managed;
 pub mod nets;
 pub mod people;
 pub mod steering;
@@ -320,7 +321,9 @@ fn answer(request: &Request, world: &mut World) -> Reply {
         | Request::AnswerDialog { .. } => cards::answer(request, status),
         Request::MarkRead { .. } => {}
         Request::PhonePasses { .. } => return people::passes(),
-        other => return people::answer(other, status),
+        other => {
+            return managed::answer(other, status).unwrap_or_else(|| people::answer(other, status));
+        }
     }
     Reply::Done
 }
