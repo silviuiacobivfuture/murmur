@@ -30,6 +30,7 @@ mod port;
 mod problem;
 mod publish;
 mod read;
+mod repair;
 mod setup;
 mod share;
 mod shelf;

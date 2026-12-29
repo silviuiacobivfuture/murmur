@@ -14,6 +14,7 @@ mod engine;
 mod grants;
 mod lists;
 mod outages;
+mod own;
 mod setup;
 mod strangers;
 

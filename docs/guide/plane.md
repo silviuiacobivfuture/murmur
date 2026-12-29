@@ -54,6 +54,9 @@ given on the command line, since other programs could read it there. Delete the 
 afterwards. `murmur plane` shows the connection, and `look` what the key opens now. Only you
 can connect or disconnect, by hand and not inside Claude Code.
 
+Plane allows 60 requests a minute for each key. If you connect several times in a row,
+murmur says how long it has to wait, goes on by itself, and asks for nothing again.
+
 murmur also asks who you are in Plane. Tasks that you write there then start without asking
 you, and all others wait for your yes. If the key is that of your own account, choose that
 account here. Tasks that you write in murmur are always yours.

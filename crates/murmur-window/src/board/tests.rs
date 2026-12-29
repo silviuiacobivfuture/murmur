@@ -1,4 +1,6 @@
-use super::*;
+use murmur_proto::Mark;
+
+use super::{marks::MARKS, *};
 
 fn task(key: &str, state: TaskState, marks: Vec<Mark>) -> TaskInfo {
     TaskInfo {
@@ -60,4 +62,30 @@ fn the_page_has_the_same_words() {
     for group in Group::ALL {
         assert!(page.contains(group.name()), "{}", group.name());
     }
+}
+
+/// To put away the one says nothing about the other.
+#[test]
+fn no_mark_hides_another_that_needs_the_human() {
+    let refused = |yours| Mark::Refused {
+        what: "It could not be cancelled in Plane.".into(),
+        by: None,
+        yours,
+        unmade: false,
+    };
+    let words = |marks| {
+        let task = task("A", TaskState::ToDo, marks);
+        let all = crate::board::marks(&task).into_iter().map(|mark| mark.word);
+        (all.collect::<Vec<_>>(), refusal(&task))
+    };
+    let (all, card) = words(vec![Mark::Foreign, Mark::Rewritten, refused(true)]);
+    assert_eq!(all, ["Refused by Plane", "Changed after your yes"]);
+    assert_eq!(
+        card,
+        "It could not be cancelled in Plane. Try it again, or put this away. It also needs \
+         you: Changed after your yes."
+    );
+    // What an agent can do something about is no reason to call the Human.
+    let (all, _) = words(vec![Mark::Silent, Mark::AgentAway, refused(false)]);
+    assert_eq!(all, ["No news"]);
 }

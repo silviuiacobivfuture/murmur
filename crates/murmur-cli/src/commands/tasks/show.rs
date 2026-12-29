@@ -23,54 +23,54 @@ const REFUSED_HOW: &str = "Try it again, or put this away.";
 fn reason(mark: &Mark) -> Reason {
     let (rank, word, about) = match mark {
         Mark::Refused { yours: true, .. } => (0, REFUSED, REFUSED_HOW),
-        Mark::NeedsFinish => (
-            1,
-            "Ready for you",
-            "The work is done. Only you can finish it now.",
-        ),
         Mark::Rewritten => (
             1,
             "Changed after your yes",
             "Somebody else changed this in Plane after you allowed it. No agent goes on with it \
              before you allow it again.",
         ),
-        Mark::Foreign => (
+        Mark::NeedsFinish => (
             2,
+            "Ready for you",
+            "The work is done. Only you can finish it now.",
+        ),
+        Mark::Foreign => (
+            3,
             "Written by somebody else",
             "Somebody else wrote this in Plane. No agent begins it before you allow it.",
         ),
         Mark::AsksYou => (
-            3,
+            4,
             "Asks you",
             "Its agent asked you something and waits for your answer.",
         ),
         Mark::NeedsYes => (
-            4,
+            5,
             "Needs your yes",
             "The message with this task waits until you allow it.",
         ),
         Mark::Error { .. } => (
-            5,
+            6,
             "Stopped by an error",
             "Claude stopped with an error. Write to its agent to go on.",
         ),
         Mark::Interrupted => (
-            6,
+            7,
             "Interrupted",
             "Its agent was interrupted. Write to it to go on.",
         ),
         Mark::Silent => (
-            7,
+            8,
             "No news",
             "Its agent stopped working and said nothing about this task. Ask it how far it is.",
         ),
         Mark::AgentAway => (
-            8,
+            9,
             "Agent away",
             "Its agent cannot be reached now. It goes on when that is back.",
         ),
-        Mark::Waits { .. } => (9, "Waits", "Something else has to happen first."),
-        Mark::Refused { .. } => (10, REFUSED, REFUSED_HOW),
+        Mark::Waits { .. } => (10, "Waits", "Something else has to happen first."),
+        Mark::Refused { .. } => (11, REFUSED, REFUSED_HOW),
     };
     let (word, about) = match mark {
         Mark::Waits { what } => (format!("Waits: {}", clean(what)), about.into()),
@@ -82,14 +82,27 @@ fn reason(mark: &Mark) -> Reason {
         rank,
         word,
         about,
-        is_yours: rank < 5,
+        is_yours: rank < 6,
     }
 }
 
 /// The mark that counts most.
 pub fn why_not(task: &TaskInfo) -> Option<Reason> {
-    let reasons = task.marks.iter().map(reason);
-    reasons.min_by_key(|reason| reason.rank)
+    reasons(task).into_iter().next()
+}
+
+/// The mark that counts most, and all others that only the Human can do something
+/// about: none of them may hide another.
+fn reasons(task: &TaskInfo) -> Vec<Reason> {
+    let is_rewritten = task.marks.contains(&Mark::Rewritten);
+    // Whoever changed it is somebody else as well.
+    let marks = task.marks.iter();
+    let marks = marks.filter(|mark| !(is_rewritten && **mark == Mark::Foreign));
+    let mut all: Vec<_> = marks.map(reason).collect();
+    all.sort_by_key(|reason| reason.rank);
+    let mut is_first = true;
+    all.retain(|reason| std::mem::take(&mut is_first) || reason.is_yours);
+    all
 }
 
 /// What the Human is asked about a task, if they are.
@@ -98,11 +111,11 @@ pub fn wish(task: &TaskInfo) -> Option<TaskWish> {
     if task.marks.iter().any(is_refused) {
         return Some(TaskWish::Refused);
     }
-    if task.marks.contains(&Mark::NeedsFinish) {
-        return Some(TaskWish::Finish);
-    }
     if task.marks.contains(&Mark::Rewritten) {
         return Some(TaskWish::Allow);
+    }
+    if task.marks.contains(&Mark::NeedsFinish) {
+        return Some(TaskWish::Finish);
     }
     let is_new = matches!(task.state, TaskState::ToDo | TaskState::Later);
     (is_new && task.marks.contains(&Mark::Foreign)).then_some(TaskWish::Allow)
@@ -197,7 +210,7 @@ pub fn full(look: &Look, task: &Task) -> String {
         info.team,
         look.since(info.since)
     );
-    if let Some(reason) = why_not(info) {
+    for reason in reasons(info) {
         let tone = if reason.is_yours {
             Tone::Warn
         } else {
@@ -265,7 +278,11 @@ fn happened(look: &Look, step: &TaskStep) -> String {
         (None, TaskPart::Murmur) => "murmur".into(),
         (None, _) => "An agent that left".into(),
     };
-    let mut line = format!("{}  {who} -> {}", look.time(step.at), step.state.word());
+    let what = match clean(&step.what) {
+        nothing if nothing.is_empty() => step.state.word().to_owned(),
+        what => what,
+    };
+    let mut line = format!("{}  {who} -> {what}", look.time(step.at));
     let note = clean(&step.note);
     if !note.trim().is_empty() && !is_plane {
         line += &format!(": {}", note.trim());
@@ -312,7 +329,14 @@ pub fn card(look: &Look, task: &TaskInfo, wish: TaskWish) -> String {
         TaskWish::Finish => {
             "The work is done. Look at the result, and finish it or say what is missing.".to_owned()
         }
-        TaskWish::Refused => why_not(task).map_or_else(String::new, |reason| reason.about),
+        TaskWish::Refused => {
+            let mut all = reasons(task).into_iter();
+            let mut words = all.next().map_or_else(String::new, |reason| reason.about);
+            for more in all.filter(|one| one.word != REFUSED) {
+                words += &format!(" It also needs you: {}.", more.word);
+            }
+            words
+        }
     };
     text += &indent(&words, 2, look.width);
     let how = match wish {

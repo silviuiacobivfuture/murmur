@@ -101,13 +101,12 @@ function oneTask(id = board.key) {
   const task = isRead || known ? { ...(isRead && read), ...known, ...(isRead && { seen: read.seen }) } : null;
   const top = (...kids) => h('header', { class: 'line head' }, iconButton('ARROW_LEFT', 'Back', goBack, { tip: 'Back (Esc)' }), ...kids);
   if (!task) return [top(grow(h('h1', { class: 'cut title' }, id || 'Task'))), failure ? h('div', { key: 'failure', class: 'notice bad', role: 'alert' }, failureLines(failure)) : waitFor('Loading the task')];
-  const mark = markOfTask(task);
   return [
     top(grow(word(id, 'strong'), faint(`@${task.team}`)), task.url && outside('Open in Plane', task.url)),
     column('task', WIDEST,
       h('div', { key: 'about', class: 'lines task-title' }, h('h1', { class: 'title' }, oneLine(task.title, 200)),
         h('div', { class: 'line wraps' }, badge(...taskState(task.state)), whoOf(task), !task.sent && badge('CLOCK', 'Not in Plane yet', 'warn', 'murmur sends the last change as soon as Plane answers'))),
-      mark && markNotice(mark, task),
+      marksOf(task).map((mark, index) => markNotice(mark, task, index)),
       !isPhone() && taskActs(task),
       failure && h('div', { key: 'failure', role: 'alert' }, failureLines(failure)),
       isRead && [
@@ -130,10 +129,10 @@ const whoOf = ({ worker, reviewer }) => [
   reviewer && h('span', { class: 'line' }, faint('reviewed by'), agentName(at(reviewer))),
 ];
 
-function markNotice({ name, glyph, word: title, about, isYours }, { worker }) {
+function markNotice({ name, glyph, word: title, about, isYours }, { worker }, index) {
   const [label, go] = ['asks_you', 'needs_yes'].includes(name) ? ['Answer', () => openView('Home')] : ['Write to it', () => openConversation(at(worker))];
   const isAbout = ['needs_finish', 'rewritten', 'foreign', 'waits', 'agent_away', 'refused', 'refused_you'].includes(name) || !worker;
-  return h('section', { key: 'mark', class: `notice ${isYours ? 'warn' : 'plain'}`, 'aria-label': title },
+  return h('section', { key: `mark ${index}`, class: `notice ${isYours ? 'warn' : 'plain'}`, 'aria-label': title },
     h('div', { class: 'line wraps' }, icon(glyph, 18, isYours ? 'warn' : 'plain'), h('div', { class: 'lines grow' }, h('h2', { class: 'strong' }, title.startsWith('Waits') ? 'It waits' : title), note(about)),
       !isAbout && button(label, go)));
 }
@@ -147,12 +146,12 @@ function taskActs(task) {
 }
 
 // Newest first. Plane does not say who did something there.
-function taskStep({ at: time, by, part: role, state: how, note: said }, index) {
+function taskStep({ at: time, by, part: role, state: how, note: said, what }, index) {
   const [glyph, name, tone] = taskState(how);
   const isPlane = !by && said === 'In Plane';
   const who = by ? agentName(at(by)) : word(isPlane ? 'Somebody in Plane' : { human: 'You', murmur: 'murmur' }[role] || 'An agent that left', 'medium');
   return h('li', { key: `${time} ${index}`, class: 'step' }, icon(glyph, 20, tone), h('div', { class: 'grow lines' },
-    h('div', { class: 'line wraps' }, who, faint(`→ ${name}`), h('span', { class: 'faint', 'data-tip': exact(time) }, when(time))),
+    h('div', { class: 'line wraps' }, who, faint(`→ ${clean(what || '') || name}`), h('span', { class: 'faint', 'data-tip': exact(time) }, when(time))),
     said && !isPlane && h('p', { class: 'text soft' }, said)));
 }
 

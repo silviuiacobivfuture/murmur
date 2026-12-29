@@ -1,10 +1,11 @@
 //! Connecting Plane in the terminal, in the five steps of the window and the page.
 //! The key is only in memory here, and only until murmur has it.
 
-use std::{fs::File, io::Read, path::Path};
+use std::{fs::File, io::Read, path::Path, time::Duration};
 
 use murmur_core::Label;
 use murmur_proto::{PlaneAsk, PlaneCheck, PlanePerson, Reply, Request, Secret, Status};
+use tokio::time::sleep;
 
 use super::{
     address::{page, read},
@@ -33,6 +34,8 @@ pub const KEY_PAGE: &str = "settings/profile/api-tokens";
 const TERMINAL: &str = "a terminal";
 /// Longer than any key of Plane.
 const MAX_KEY: u64 = 4096;
+/// Longer, in seconds, and somebody should decide whether to wait.
+const MAX_WAIT: u64 = 120;
 
 const SENT: &str = "Goes to Plane: a task's title, text and state, the names of your agents \
                     without their machines, and what they say about the result.";
@@ -108,7 +111,12 @@ pub async fn run(env: &mut Env, address: Option<String>, key_file: Option<&Path>
         you,
         own_account: own_account || is_own,
     });
-    let reply = daemon.perform(env, &ask).await?;
+    let reply = loop {
+        match daemon.perform(env, &ask).await {
+            Err(error) if wait(env, &error).await => {}
+            reply => break reply?,
+        }
+    };
     finish(
         env,
         &reply,
@@ -231,6 +239,21 @@ fn key_page(env: &mut Env, status: &Status, address: &str, is_own: bool) {
     ));
 }
 
+/// Waits until Plane takes requests again, if it only had too many. It counts them for
+/// each key and minute, so nothing that was typed is wrong. The key stays in memory.
+async fn wait(env: &mut Env, error: &CliError) -> bool {
+    let Some(seconds) = error.failure().wait().filter(|wait| *wait <= MAX_WAIT) else {
+        return false;
+    };
+    let seconds = seconds + 1;
+    env.busy(&format!(
+        "Plane allows only so many requests a minute. murmur goes on by itself in {seconds} s, \
+         and you need not type anything again. Ctrl+C stops it."
+    ));
+    sleep(Duration::from_secs(seconds)).await;
+    true
+}
+
 /// Asks for a key until Plane takes one, or the Human stops.
 async fn look(
     env: &mut Env,
@@ -239,8 +262,10 @@ async fn look(
     workspace: &str,
     mut from_file: Option<Secret>,
 ) -> Result<(Secret, PlaneCheck), CliError> {
+    let mut is_again = false;
     loop {
-        let was_typed = from_file.is_none();
+        // One that Plane had no time for was typed as well.
+        let was_typed = from_file.is_none() || is_again;
         let key = match from_file.take() {
             Some(key) => key,
             None => typed_key(env)?,
@@ -254,6 +279,10 @@ async fn look(
         match daemon.request(env, &ask).await {
             Ok(Reply::PlaneCheck(found)) => return Ok((key, found)),
             Ok(_) => return Err(CliError::UnexpectedReply),
+            Err(error) if wait(env, &error).await => {
+                is_again = was_typed;
+                from_file = Some(key);
+            }
             Err(error) if was_typed && code(&error).starts_with("plane.") => {
                 env.warn(&error.failure());
                 if !env.agree("Try it again?", true, TERMINAL)? {

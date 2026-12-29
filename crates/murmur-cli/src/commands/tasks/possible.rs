@@ -1,8 +1,7 @@
 //! What the Human can do with a task now.
 
-use murmur_proto::{Mark, NamedAct, TaskAct, TaskInfo, TaskPart, TaskState, TaskWish};
+use murmur_proto::{Mark, NamedAct, TaskAct, TaskInfo, TaskPart, TaskState};
 
-use super::show;
 use crate::text::clean;
 
 /// The commands that do something to a task in this state, from the one table that
@@ -10,7 +9,7 @@ use crate::text::clean;
 pub fn possible(task: &TaskInfo) -> String {
     let key = clean(&task.key);
     let (to, text) = (String::new, String::new);
-    let is_foreign = show::wish(task) == Some(TaskWish::Allow);
+    let is_foreign = task.marks.contains(&Mark::Foreign);
     let is_refused = |mark: &Mark| matches!(mark, Mark::Refused { .. });
     let is_refused = task.marks.iter().any(is_refused);
     let is_unmade = |mark: &Mark| matches!(mark, Mark::Refused { unmade: true, .. });

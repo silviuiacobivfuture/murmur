@@ -53,7 +53,7 @@ pub fn show(app: &mut App, ui: &mut Ui, room: &str, task: &TaskInfo, wish: TaskW
         TaskWish::Finish => (Act::Accept, Some((Act::GiveBack, "Give back"))),
         TaskWish::Refused => (Act::PutAway, None),
     };
-    let about = board::marked(task).map(|mark| mark.about);
+    let refusal = board::refusal(task);
     kit::card(ui, |ui| {
         ui.spacing_mut().item_spacing.y = 12.0;
         ui.horizontal_top(|ui| {
@@ -70,7 +70,7 @@ pub fn show(app: &mut App, ui: &mut Ui, room: &str, task: &TaskInfo, wish: TaskW
         kit::note(
             ui,
             match wish {
-                TaskWish::Refused => about.as_deref().unwrap_or_default(),
+                TaskWish::Refused => &refusal,
                 TaskWish::Allow if task.marks.contains(&Mark::Rewritten) => {
                     "Somebody else changed this task in Plane after you allowed it. Read it \
                      again: your agents do what it says."

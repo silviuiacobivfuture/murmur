@@ -133,7 +133,7 @@ assert.match(drawn('extra.made.list()').text, /No open tasks/);
 show({ tasks: all });
 
 // The page of a task offers what is possible now, and says who can do the rest.
-const full = (key) => ({ ...status.tasks.find((one) => one.key === key), text: 'Why: many ask.', written_by: 'Ann', url: 'https://plane.example.com/shop/browse/S-3', result: 'It works', rounds: 0, steps: [{ at: 1, by: null, part: 'human', state: 'to_do', note: 'In Plane' }, { at: 2, by: web, part: 'worker', state: 'review', note: 'Ready' }] });
+const full = (key) => ({ ...status.tasks.find((one) => one.key === key), text: 'Why: many ask.', written_by: 'Ann', url: 'https://plane.example.com/shop/browse/S-3', result: 'It works', rounds: 0, steps: [{ at: 1, by: null, part: 'human', state: 'to_do', note: 'In Plane' }, { at: 2, by: api, part: 'lead', state: 'to_do', note: '', what: 'Given to web@laptop' }, { at: 3, by: web, part: 'worker', state: 'review', note: 'Ready' }] });
 answers['asks/task'] = (body) => [200, body.ask === 'show' ? { reply: 'task', ...full(body.task) } : { reply: 'done' }];
 const page = async (key) => {
   run(`openTask('${key}')`);
@@ -143,9 +143,17 @@ const page = async (key) => {
   return drawn('taskView()');
 };
 const review = await page('S-3');
-assert.match(review.text, /Only you can finish it now.*ResultIt works.*many ask.*Plane says that Ann wrote it. That is not proven.*web.*→ Review.*Somebody in Plane/);
+assert.match(review.text, /Only you can finish it now.*ResultIt works.*many ask.*Plane says that Ann wrote it. That is not proven.*web.*→ Review.*→ Given to web@laptop.*Somebody in Plane.*→ To do/);
 assert.match(review.text, /can give it back or say what it waits for/, 'the reviewer cannot finish it in this team');
 assert.match(review.text, /Only you finish the tasks of @shop/);
+// What Plane refused hides no text that waits for a yes, neither here nor on Home.
+const both = task('S-7', 'to_do', ['foreign', 'rewritten', { mark: 'refused', what: 'It could not be cancelled in Plane.', by: null, yours: true, unmade: false }]);
+show({ tasks: [...all, both] });
+assert.match((await page('S-7')).text, /Refused by Plane.*Changed after your yes.*Put it away.*Allow/);
+context.both = both;
+assert.match(drawn("taskCard({ task: both, wish: 'refused' })").text, /It could not be cancelled in Plane\..*It also needs you: Changed after your yes\./);
+show({ tasks: all });
+await page('S-3');
 press(review, 'Finish');
 assert.deepEqual(sent(), [['asks/task', { ask: 'act', from: 'user', act: { act: 'accept', task: 'S-3' }, sure: false }]]);
 await settled();

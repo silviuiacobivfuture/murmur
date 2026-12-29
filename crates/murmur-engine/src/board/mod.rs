@@ -17,6 +17,7 @@ mod review;
 mod seats;
 mod state;
 mod telling;
+mod text;
 mod view;
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -29,8 +30,8 @@ pub use self::{
     refusals::Unmet,
     review::{AgentSeen, BACK_MILLIS, Due, Look, SILENT_MILLIS, Seen, due, may_review},
     seats::Seats,
-    state::{task_text, text_mark},
     telling::Telling,
+    text::{task_text, text_mark},
 };
 use crate::{Engine, members::Moment};
 

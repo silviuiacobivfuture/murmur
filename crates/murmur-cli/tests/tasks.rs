@@ -5,7 +5,9 @@
 mod common;
 
 use common::*;
-use murmur_proto::{Change, NamedAct, Reply, Request, Sender, Status, TaskAct, TaskAsk, TaskState};
+use murmur_proto::{
+    Change, Mark, NamedAct, Reply, Request, Sender, Status, TaskAct, TaskAsk, TaskState,
+};
 
 /// What was done to tasks, and whether it was repeated in spite of the form.
 fn acts(world: &World) -> Vec<(NamedAct, bool)> {
@@ -97,6 +99,7 @@ async fn one_task_is_shown_without_what_could_trick() {
         "Customers get a gift",
         "Plane says that Mallory wrote it. That is not proven.",
         "Somebody in Plane -> To do",
+        "You -> Given to builder@desk: Take care",
         "Cards work",
         "`murmur tasks allow SHOP-2`",
     ] {
@@ -337,4 +340,32 @@ async fn nothing_is_decided_without_the_human() {
             assert_eq!(world.changes(), [], "{line:?} {how}");
         }
     }
+}
+
+/// Two things need the Human, and to put away the one says nothing about the other.
+#[tokio::test]
+async fn what_plane_refused_hides_no_text_that_waits_for_a_yes() {
+    let refused = Mark::Refused {
+        what: "It could not be cancelled in Plane, since it said no.".into(),
+        by: None,
+        yours: true,
+        unmade: false,
+    };
+    let mut state = with_tasks();
+    state.tasks.retain(|task| task.key == "SHOP-2");
+    state.tasks[0].marks = vec![Mark::Foreign, Mark::Rewritten, refused];
+    let mut world = World::new();
+    let line = ["tasks", "show", "SHOP-2"];
+    assert_eq!(world.run(&line, careful(state)).await, 0);
+    let text = world.out.text();
+    let place = |part: &str| {
+        text.find(part)
+            .unwrap_or_else(|| panic!("{part} in {text}"))
+    };
+    assert!(place("Refused by Plane.") < place("Changed after your yes."));
+    assert!(
+        place("`murmur tasks put-away SHOP-2`") < place("in the same way allow"),
+        "{text}"
+    );
+    assert!(!text.contains("Written by somebody else"), "{text}");
 }

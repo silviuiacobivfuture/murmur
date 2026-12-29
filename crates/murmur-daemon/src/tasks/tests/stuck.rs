@@ -229,3 +229,39 @@ async fn a_silent_agent_stays_so_until_it_acts_on_its_task() {
     a.until("nothing is wrong", |s| s.tasks[0].marks.is_empty())
         .await;
 }
+
+/// The message to the reviewer is the lead's. So nobody else writes it, and everybody
+/// sees why the task does not go on.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_finished_task_waits_for_the_machine_of_the_lead_and_says_so() {
+    let away = Timing {
+        missing: SHORT,
+        ..timing()
+    };
+    let addresses = Addresses::default();
+    let (mut a, b) = shop::room(&addresses, away).await;
+    let plane = FalsePlane::start(&a, &b);
+    shop::make_team(&a, &b, project()).await;
+    let key = begun(&a, &b).await;
+    b.until("it is in work", |s| s.tasks[0].state == TaskState::InWork)
+        .await;
+    a.stop().await;
+    b.act(agent("api"), finish(&key)).await.unwrap();
+    let waits = || Mark::Waits {
+        what: "the lead's machine".into(),
+    };
+    let status = b.until("it says so", is_marked(waits())).await;
+    let task = &status.tasks[0];
+    assert_eq!((task.state, &task.reviewer), (TaskState::Review, &None));
+
+    let a = a.resume(&addresses, away).await;
+    let _plane = plane.again(&a, &b);
+    a.enable("s-one", "one").await;
+    let told = b.woken("s-eye").await;
+    assert!(told.contains(&key) && told.contains("review"), "{told}");
+    for machine in [&a, &b] {
+        let is_given = |s: &Status| s.tasks[0].reviewer.is_some() && s.tasks[0].marks.is_empty();
+        machine.until("the reviewer has it", is_given).await;
+    }
+    assert_eq!(b.turn("s-eye").await, "", "it came twice");
+}

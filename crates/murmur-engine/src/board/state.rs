@@ -13,7 +13,10 @@ use murmur_proto::{
     TaskPart, TaskState,
 };
 
-use super::people::People;
+use super::{
+    people::People,
+    text::{Did, note, task_text, text_mark},
+};
 use crate::members::Moment;
 
 /// What the machine that asks Plane said about an act.
@@ -35,6 +38,7 @@ pub(super) struct Step {
     pub(super) part: TaskPart,
     pub(super) state: TaskState,
     pub(super) note: String,
+    pub(super) did: Did,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -67,35 +71,6 @@ pub(super) struct Fold {
     pub(super) given: Option<EntryId>,
     pub(super) steps: Vec<Step>,
     pub(super) since: u64,
-}
-
-/// A task's text, as it is shown and as Plane gets it.
-pub fn task_text(draft: &TaskDraft) -> String {
-    let parts = [
-        ("", &draft.why),
-        ("Done when: ", &draft.done_when),
-        ("Not part of it: ", &draft.not),
-    ];
-    let parts = parts.iter().filter(|(_, text)| !text.trim().is_empty());
-    let parts: Vec<_> = parts
-        .map(|(head, text)| format!("{head}{}", text.trim()))
-        .collect();
-    parts.join("\n\n")
-}
-
-/// Tells one text of a task from another, as people read it: how lines are broken
-/// is no difference, since Plane does that anew.
-pub fn text_mark(title: &str, text: &str) -> String {
-    let mut hasher = blake3::Hasher::new();
-    for part in [title, text] {
-        for word in part.split_whitespace() {
-            hasher.update(word.as_bytes());
-            hasher.update(b" ");
-        }
-        hasher.update(b"\n");
-    }
-    let hash = hasher.finalize().to_hex();
-    hash[..32].to_owned()
 }
 
 impl Fold {
@@ -178,6 +153,7 @@ impl Fold {
             part: if entry.murmur { TaskPart::Murmur } else { part },
             state: to,
             note: note(&entry.act),
+            did: Did::of(&entry.act),
         });
     }
 
@@ -383,6 +359,7 @@ impl Fold {
             part: TaskPart::Human,
             state: to,
             note: "In Plane".into(),
+            did: Did::Moved,
         });
     }
 
@@ -406,17 +383,4 @@ impl Fold {
         };
         self.team = Some(plane.info.team.clone());
     }
-}
-
-/// What a step says. What is only for the worker, or long, is left out.
-fn note(act: &TaskAct) -> String {
-    match act {
-        TaskAct::Finish { result, .. } => result,
-        TaskAct::GiveBack { missing, .. } => missing,
-        TaskAct::Wait { what, .. } | TaskAct::Unclear { what, .. } => what,
-        TaskAct::Stop { why, .. } | TaskAct::Move { why, .. } | TaskAct::Cancel { why, .. } => why,
-        _ => "",
-    }
-    .trim()
-    .to_owned()
 }

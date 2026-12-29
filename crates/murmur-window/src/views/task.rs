@@ -47,7 +47,7 @@ pub fn show(app: &mut App, ui: &mut Ui) {
         kit::column(ui, "task", theme::WIDEST, |ui| {
             ui.spacing_mut().item_spacing.y = 12.0;
             title(app, ui, &task);
-            if let Some(mark) = board::marked(&task) {
+            for mark in board::marks(&task) {
                 notice(app, ui, &task, &mark);
             }
             if !small {
@@ -146,21 +146,18 @@ fn notice(app: &mut App, ui: &mut Ui, task: &TaskInfo, mark: &board::Marked) {
         true => (p.warn, Tone::Warn),
         false => (p.soft, Tone::Plain),
     };
-    let main = board::main_mark(task);
     let is_about = matches!(
-        main,
-        Some(
-            Mark::NeedsFinish
-                | Mark::Foreign
-                | Mark::Rewritten
-                | Mark::Waits { .. }
-                | Mark::AgentAway
-                | Mark::Refused { .. }
-        )
+        mark.mark,
+        Mark::NeedsFinish
+            | Mark::Foreign
+            | Mark::Rewritten
+            | Mark::Waits { .. }
+            | Mark::AgentAway
+            | Mark::Refused { .. }
     );
-    let answers = matches!(main, Some(Mark::AsksYou | Mark::NeedsYes));
-    let title = match main {
-        Some(Mark::Waits { .. }) => "It waits",
+    let answers = matches!(mark.mark, Mark::AsksYou | Mark::NeedsYes);
+    let title = match mark.mark {
+        Mark::Waits { .. } => "It waits",
         _ => &mark.word,
     };
     kit::notice(ui, color, |ui| {
@@ -311,7 +308,11 @@ fn step(app: &App, ui: &mut Ui, step: &TaskStep) -> Rect {
                         kit::text(ui, who, theme::medium(theme::BODY), None);
                     }
                 }
-                kit::faint(ui, format!("→ {}", look.word));
+                let what = match clean(&step.what) {
+                    nothing if nothing.is_empty() => look.word.to_string(),
+                    what => what,
+                };
+                kit::faint(ui, format!("→ {what}"));
                 let time = text::when(step.at, text::now());
                 kit::faint(ui, time).on_hover_text(text::exact(step.at));
             });
