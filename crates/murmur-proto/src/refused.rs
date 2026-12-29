@@ -160,7 +160,7 @@ impl fmt::Display for Refused {
             Self::TaskPrivate(what) => write!(f, "the text has {what} in it"),
             Self::PlaneNotConnected => f.write_str("this room is not connected to Plane"),
             Self::PlaneProject(name) => write!(f, "no team here works in the project {name}"),
-            Self::PlaneNoKey => f.write_str("no machine that is there has the key of Plane"),
+            Self::PlaneNoKey => f.write_str("no machine that may ask Plane now has its key"),
             Self::PlaneOwnAccount(name) => write!(f, "this is the key of {name}, your own account"),
             Self::Template(problem) => write!(f, "this template cannot be used: {problem}"),
             Self::TemplateUnknown(name) => write!(f, "there is no template {name}"),
@@ -271,7 +271,7 @@ impl Diagnostic for Refused {
             Self::TaskPrivate(_) => "everybody in the project can read it in Plane",
             Self::PlaneNotConnected => "tasks are kept in Plane, and murmur has no key for one",
             Self::PlaneProject(_) => "agents only reach projects that the Human gave to their team",
-            Self::PlaneNoKey => "only the main machine and those that stand in for it have the key",
+            Self::PlaneNoKey => "only the main machine and those that stand in for it ask Plane, and another machine gives them the key only once the Human says so there",
             Self::PlaneOwnAccount(_) => {
                 "what agents do in Plane would look as if you did it, and they could reach all \
                  that you can"
@@ -333,7 +333,7 @@ impl Diagnostic for Refused {
                 "connect one in the settings, or with `murmur plane connect`"
             }
             Self::PlaneProject(_) => "give the project to a team in its settings",
-            Self::PlaneNoKey => "turn the main machine on, or type the key on this one",
+            Self::PlaneNoKey => "say yes on a machine that has the key, turn that one on, or type the key on this one",
             Self::PlaneOwnAccount(_) => {
                 "make an account for murmur in Plane, or confirm that you want to use yours"
             }

@@ -179,6 +179,12 @@ pub fn facts(change: &NamedChange, status: Option<&Status>) -> Facts {
         }
         Change::Leave { machine } => Facts::new(machine.as_str(), None, "leaves the room")
             .means(format!("What {machine} has of this room is deleted there.")),
+        Change::PlaneKey { machine } => {
+            Facts::new("The key of Plane", None, format!("goes to {machine} too")).means(format!(
+                "{machine} can then do in Plane all that the key allows. It is to stand in for \
+                 the main machine, or to be it. Say no if you did not choose that."
+            ))
+        }
     }
 }
 

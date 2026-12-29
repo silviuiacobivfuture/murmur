@@ -221,8 +221,9 @@ fn key_page(env: &mut Env, status: &Status, address: &str, is_own: bool) {
     // `Roles::order` also has those that nobody named, and they get no key.
     env.note(&format!(
         "It is kept encrypted on {main} and on those that you named to stand in for it with \
-         `murmur main order`, and nowhere else. murmur never shows it again, and no agent gets \
-         it."
+         `murmur main order`, and nowhere else. If the key has to go to another machine, \
+         murmur asks you first, see `murmur requests`. It never shows the key again, and no \
+         agent gets it."
     ));
 }
 

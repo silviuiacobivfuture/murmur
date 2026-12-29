@@ -1,14 +1,15 @@
 //! Who would serve the page, whether there is one or not. Whatever only one of the
 //! Human's machines should do, and only those that they named, goes by this.
 
-use murmur_core::MachineId;
+use murmur_core::{Label, MachineId};
+use murmur_engine::{EngineError, MainChoice};
 
-use super::around::machines;
+use super::{around::machines, holder};
 use crate::{
-    DaemonError,
+    DaemonError, RoleError,
     house::House,
-    hub::{Active, Hub, lock},
-    web,
+    hub::{Active, Hub, lock, now},
+    plane, web,
 };
 
 /// The main machine and those that the Human named to stand in for it, in order, by
@@ -62,4 +63,43 @@ fn usual(active: &Active) -> Option<MachineId> {
         true => Some(founder),
         false => here.keys().next().copied(),
     }
+}
+
+/// Chooses who stands in, by name, for `Request::SetMainOrder`. Those that were not
+/// named before may have the key of Plane from here.
+pub(crate) fn set_order(house: &House, hub: &Hub, names: &[Label]) -> Result<(), DaemonError> {
+    let home = web::home(house, hub)?;
+    let main = lock(&house.main_role.picture).main;
+    let page = holder(house).is_some();
+    let new = home.update(|engine| {
+        let machines = engine.machines();
+        let find = |name: &Label| {
+            let found = machines.iter().find(|(_, known)| known == name);
+            let (id, _) = found.ok_or_else(|| EngineError::UnknownMachine(name.clone()))?;
+            match engine.is_same_human(*id) {
+                true => Ok(*id),
+                false => Err(DaemonError::from(RoleError::NotYours)),
+            }
+        };
+        let order = names.iter().map(find).collect::<Result<Vec<_>, _>>()?;
+        let known = engine
+            .main_choice()
+            .map_or(Vec::new(), |choice| choice.order);
+        let new = order
+            .iter()
+            .zip(names)
+            .filter(|(id, _)| !known.contains(id));
+        let new: Vec<_> = new.map(|(_, name)| name.clone()).collect();
+        let choice = match engine.main_choice() {
+            Some(before) => MainChoice { order, ..before },
+            None => MainChoice {
+                page,
+                main: main.unwrap_or_else(|| engine.id()),
+                order,
+            },
+        };
+        engine.choose_main(choice, now())?;
+        Ok::<_, DaemonError>(new)
+    })?;
+    plane::named(hub, &new)
 }

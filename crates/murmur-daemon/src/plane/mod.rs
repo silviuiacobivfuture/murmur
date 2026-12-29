@@ -6,6 +6,7 @@
 //! - `asker`: when it does, and what it says if Plane is silent.
 //! - `desk`, `read`, `write`, `change`: the work itself, on a thread of its own.
 //! - `publish`: the list for all machines, from what the desk read.
+//! - `grant`: asking the Human before another machine gets the key.
 //! - `labels`: who a task belongs to, as Plane shows it.
 //! - `shelf`: what is known of a project.
 //! - `news`: how much fits into that list, and what somebody did in Plane.
@@ -21,6 +22,7 @@ mod asker;
 mod change;
 mod desk;
 mod elect;
+mod grant;
 mod keep;
 mod labels;
 mod news;
@@ -50,6 +52,7 @@ pub(crate) use self::news::{Happened, News};
 pub use self::problem::PlaneProblem;
 use self::{elect::Elected, keep::What, share::Shared};
 pub(crate) use self::{
+    grant::{answer, is_grant, named, waiting},
     setup::{check, connect, disconnect, projects, typed},
     share::{ForPeer, Told, for_peer, may_share, take_list, take_secret, tell},
 };

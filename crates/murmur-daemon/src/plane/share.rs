@@ -68,6 +68,7 @@ pub(crate) fn for_peer(
             plane: None,
             off: false,
             refresh: None,
+            granted: Vec::new(),
         });
         said.refresh = live.refresh;
     }

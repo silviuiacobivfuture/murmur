@@ -3,6 +3,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::{EntryId, Failure, Secret, Task, team::is_false};
+use murmur_core::MachineId;
 
 /// The ID that Plane gives to everything. `murmur-plane` checks its form.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
@@ -61,6 +62,10 @@ pub struct SharedSecret {
     /// milliseconds. The one that asks Plane then looks at once.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub refresh: Option<u64>,
+    /// Only with the key: which machines the Human let have it, so that they are not
+    /// asked for each of them on each machine that has it.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub granted: Vec<MachineId>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

@@ -104,13 +104,22 @@ is the main machine asks Plane, and your other machines get the list of tasks fr
 The key is not in the log, and murmur never shows it again. Machines of other people in
 the room get neither the key nor the tasks.
 
-- If you type it on another machine, it is handed over and deleted there.
+- Any of your machines can write into the log who stands in, also one that somebody took
+  over. So a machine that has the key asks you before another one gets it: "The key of
+  Plane goes to laptop too". Your yes needs your PIN, and counts only on the machine that
+  asks. If the room has no PIN, set one first.
+- You are not asked if you name the machine on one that has the key, with
+  `murmur main order` or in the settings, or if you make it the main machine there.
+- Until your yes the other machine can stand in and serve the page, but tasks wait.
+  `murmur plane` there says `plane.no_key`.
+- If you type it on another machine than the main one, that machine asks you in the same
+  way. After your yes it hands the key over and deletes its own.
 - If you take a machine out of the order, it deletes the key.
 - If you remove a machine that had it, murmur tells you to make a new key.
 - Programs that run as you on such a machine can read it, as they can read your other
   files. An account of its own keeps small what they would reach.
-- Somebody who took over one of your machines can get it there, also if that machine is
-  not in the order. Then remove the machine and make a new key in Plane.
+- Somebody who took over a machine that has the key can read it there. Then remove the
+  machine and make a new key in Plane.
 
 `murmur docs main` shows how to name machines that stand in.
 

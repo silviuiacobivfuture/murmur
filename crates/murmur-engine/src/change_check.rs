@@ -63,6 +63,9 @@ impl Engine {
     }
 
     pub(crate) fn check_change(&self, change: &Change) -> Result<(), EngineError> {
+        if matches!(change, Change::PlaneKey { .. }) {
+            return Err(Refused::ChangeByHand.into());
+        }
         let is_personal = matches!(
             change,
             Change::Approval { .. }
@@ -188,7 +191,10 @@ impl Engine {
             }
             Change::You { person } => state.you == *person,
             Change::RenameRoom { name } => self.room_name().as_ref() == Some(name),
-            Change::StartLead { .. } | Change::MoveAgent { .. } | Change::Leave { .. } => false,
+            Change::StartLead { .. }
+            | Change::MoveAgent { .. }
+            | Change::Leave { .. }
+            | Change::PlaneKey { .. } => false,
         }
     }
 

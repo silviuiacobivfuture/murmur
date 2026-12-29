@@ -11,6 +11,7 @@ mod allowed;
 mod daemons;
 mod desk;
 mod engine;
+mod grants;
 mod lists;
 mod outages;
 mod setup;

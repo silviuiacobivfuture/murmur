@@ -187,7 +187,7 @@ function makeKey() {
     stepTask('Sign in to Plane as murmur’s account', 'Best in a private window, since you are signed in as yourself here. Then open this page there.', outside('Open the keys', page), button('Copy its address', () => copyText(page, 'Copied the address'), { icon: 'COPY' })),
     stepTask('Press “Add personal access token”', 'Call it murmur, without an end date. Plane shows the key only once: copy it.')),
   checkedField('plane-key', 'Paste the key here', setup.key, (value) => { setup.key = value; }, {
-    type: 'password', help: `It is kept encrypted on ${inWords(keyMachines())}, and nowhere else. murmur never shows it again, and no agent gets it.`,
+    type: 'password', help: `It is kept encrypted on ${inWords(keyMachines())}, and nowhere else. If the key has to go to another machine, murmur asks you first. murmur never shows it again, and no agent gets it.`,
     onkeydown: (event) => { if (event.key === 'Enter' && setup.key.trim()) DOES.check(); },
   })];
 }

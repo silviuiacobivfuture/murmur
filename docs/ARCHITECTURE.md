@@ -945,7 +945,10 @@ named by labels. All of them share one account of murmur's own, not one for each
 | open | Cancelled | lead, Human |
 
 - The key is never in the log, a status, an error or a tool. It goes only between
-  machines that ask Plane (`PeerMessage::Secret`).
+  machines that ask Plane (`PeerMessage::Secret`). Who those are is in the log, where a
+  machine that somebody took over can write too. So a holder gives it only to a machine
+  that the Human named there or allowed there (`plane/grant.rs`): that is kept outside of
+  the log, and `Change::PlaneKey` in an entry counts for nothing.
 - Which Plane it is (`Change::Plane`), who the Human is there (`Change::You`) and the
   projects of teams are in the log, and count with the Human's yes. `plane::connect`
   writes the first two itself, since a key that was typed with the PIN is that yes. A

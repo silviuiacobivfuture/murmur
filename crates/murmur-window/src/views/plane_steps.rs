@@ -219,8 +219,8 @@ pub fn key(app: &mut App, ui: &mut Ui) {
         |_| {},
     );
     let help = format!(
-        "It is kept encrypted on {}, and nowhere else. murmur never shows it again, and no agent \
-         gets it.",
+        "It is kept encrypted on {}, and nowhere else. If the key has to go to another machine, \
+         murmur asks you first. murmur never shows it again, and no agent gets it.",
         in_words(&key_machines(app))
     );
     let setup = &mut app.board.setup;
