@@ -49,7 +49,7 @@ pub use self::problem::PlaneProblem;
 use self::{elect::Elected, keep::What, share::Shared};
 pub(crate) use self::{
     setup::{check, connect, disconnect, projects},
-    share::{ForPeer, Told, for_peer, take_list, take_secret, tell},
+    share::{ForPeer, Told, for_peer, may_share, take_list, take_secret, tell},
 };
 use crate::{
     DaemonError,
@@ -172,6 +172,13 @@ pub(crate) async fn refresh(hub: &Hub) -> Result<(), DaemonError> {
 /// of one task are told together.
 pub(crate) fn take_news(hub: &Hub) -> Vec<News> {
     std::mem::take(&mut lock(&hub.plane.live).news)
+}
+
+/// Gives back what could not be kept.
+pub(crate) fn return_news(hub: &Hub, mut news: Vec<News>) {
+    let mut live = lock(&hub.plane.live);
+    news.append(&mut live.news);
+    live.news = news;
 }
 
 impl State {

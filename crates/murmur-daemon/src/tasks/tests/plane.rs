@@ -10,7 +10,7 @@ use super::{
 };
 use crate::{
     PlaneTiming,
-    plane::tests::server::{Fake, PROJECT, id, plane::state},
+    plane::tests::server::{Fake, Fault, PROJECT, id, plane::state},
 };
 
 fn fast() -> Timing {
@@ -88,6 +88,29 @@ async fn set_main(machine: &Machine, names: &[&str]) {
     machine.ask(Request::SetMainOrder { order }).await.unwrap();
 }
 
+/// Somebody sets the label of `api`, which has to be there already.
+async fn choose_api(fake: &Fake, item: murmur_plane::Id) {
+    let label = async {
+        loop {
+            let labels = fake.world.lock().unwrap().labels.clone();
+            if let Some(label) = labels.iter().find(|label| label["name"] == "murmur/api") {
+                return label["id"].clone();
+            }
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+    };
+    let label = timeout(PATIENCE, label).await.unwrap();
+    let mut world = fake.world.lock().unwrap();
+    world.edit(item, "labels", json!([label]));
+}
+
+fn is_noted(machine: &Machine) -> bool {
+    let chosen = |active: &mut crate::hub::Active| {
+        Ok::<_, DaemonError>(super::super::chosen::load(&active.engine))
+    };
+    !machine.hub.with(chosen).unwrap().is_empty()
+}
+
 /// How often a text has another in it.
 fn count(text: &str, part: &str) -> usize {
     text.matches(part).count()
@@ -151,26 +174,7 @@ async fn the_lead_hears_whom_somebody_chose_in_plane() {
     // Any task that was given has made the label of its agent.
     let other = made(&a, "One can log out").await;
     a.act(agent("one"), give(&other)).await.unwrap();
-    let label = async {
-        loop {
-            let labels = fake.world.lock().unwrap().labels.clone();
-            if let Some(label) = labels.iter().find(|label| label["name"] == "murmur/api") {
-                return label["id"].clone();
-            }
-            tokio::time::sleep(Duration::from_millis(20)).await;
-        }
-    };
-    let label = timeout(PATIENCE, label).await.unwrap();
-    fake.world
-        .lock()
-        .unwrap()
-        .edit(item, "labels", json!([label]));
-    let is_noted = |machine: &Machine| {
-        let chosen = |active: &mut crate::hub::Active| {
-            Ok::<_, DaemonError>(super::super::chosen::load(&active.engine))
-        };
-        !machine.hub.with(chosen).unwrap().is_empty()
-    };
+    choose_api(&fake, item).await;
     let noted = async {
         while !is_noted(&a) || !is_noted(&b) {
             tokio::time::sleep(Duration::from_millis(20)).await;
@@ -192,4 +196,71 @@ async fn the_lead_hears_whom_somebody_chose_in_plane() {
         }
     };
     timeout(PATIENCE, is_over).await.expect("it is still noted");
+}
+
+/// murmur takes the label away. From then on nobody but murmur knows of it.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_label_is_stored_before_it_is_taken_away() {
+    let addresses = Addresses::default();
+    let (mut a, _b, fake) = connected(&addresses).await;
+    let item = add(&fake, "One can log in");
+    a.until("it is known", knows("One can log in")).await;
+    fake.world.lock().unwrap().labels = vec![json!({
+        "id": id(60), "name": "murmur/api", "color": "#000000"
+    })];
+    fake.seen();
+    // Plane does it, and the daemon ends without having heard so.
+    fake.fault("PATCH", Fault::LostAfter);
+    choose_api(&fake, item).await;
+    let taken = async {
+        while fake.count("PATCH") == 0 {
+            tokio::time::sleep(Duration::from_millis(1)).await;
+        }
+    };
+    timeout(PATIENCE, taken).await.expect("the label stays");
+    assert!(is_noted(&a), "the daemon could end now");
+    a.stop().await;
+    let a = a.resume(&addresses, fast()).await;
+    a.enable("s-one", "one").await;
+    let told = a.woken("s-one").await;
+    assert_eq!(count(&told, "somebody chose api for it"), 1, "{told}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_machine_with_another_version_hears_nothing_of_tasks() {
+    let addresses = Addresses::default();
+    let (a, mut b, fake) = connected(&addresses).await;
+    let item = add(&fake, "One can log in");
+    a.until("it is known", knows("One can log in")).await;
+    let other = made(&a, "One can log out").await;
+    a.act(agent("one"), give(&other)).await.unwrap();
+    choose_api(&fake, item).await;
+    let heard = |machine: &Machine| machine.hub.fleet.of(a.hub.key.id());
+    let has_wish = async {
+        while heard(&b).is_none_or(|facts| facts.chosen.is_empty()) {
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+    };
+    timeout(PATIENCE, has_wish).await.expect("beta hears it");
+    b.stop().await;
+    let b = b.resume_as(&addresses, fast(), "0.0.1").await;
+    // It is told again when something changes, and in the end what is so then.
+    let is_different = |status: &Status| {
+        let mut machines = status.machines.iter();
+        machines.any(|one| {
+            one.facts
+                .as_ref()
+                .is_some_and(|facts| facts.version == "0.0.1")
+        })
+    };
+    a.until("alpha knows", is_different).await;
+    a.enable("s-new", "new").await;
+    b.until("beta hears of it", |status| {
+        let mut agents = status.machines.iter().flat_map(|one| &one.agents);
+        agents.any(|one| one.name.as_str() == "new")
+    })
+    .await;
+    let facts = heard(&b).expect("facts");
+    assert_eq!(facts.version, crate::VERSION);
+    assert!(facts.chosen.is_empty() && facts.turns.is_empty());
 }

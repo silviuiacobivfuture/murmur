@@ -237,6 +237,7 @@ fn labels_are_put_right() {
     // Another program insists on its own label. murmur gives up after a while.
     fake.seen();
     for _ in 0..10 {
+        desk.wishes.clear();
         fake.world
             .lock()
             .unwrap()
@@ -245,6 +246,34 @@ fn labels_are_put_right() {
         work(&mut desk, &mut wanted);
     }
     assert_eq!(fake.count("PATCH"), 2, "three in an hour, with the first");
+}
+
+/// The label is all there is of a wish until it is stored.
+#[test]
+fn a_label_stays_until_the_wish_is_kept() {
+    let fake = plane();
+    let item = {
+        let mut world = fake.world.lock().unwrap();
+        world.labels = vec![json!({"id": id(50), "name": "murmur/web", "color": "#000000"})];
+        let item = world.add("A");
+        world.edit(item, "labels", json!([id(50)]));
+        item
+    };
+    let mut desk = desk(&fake);
+    let mut wanted = orders(&[]);
+    wanted.workers = Some([].into());
+    let steps = |desk: &mut Desk| {
+        for _ in 0..20 {
+            desk.step(&wanted).unwrap();
+        }
+    };
+    steps(&mut desk);
+    assert_eq!(labels(&fake, item), ["murmur/web"]);
+    assert_eq!(desk.wishes.len(), 1);
+    let wishes = std::mem::take(&mut desk.wishes);
+    desk.keep(&wishes);
+    steps(&mut desk);
+    assert!(labels(&fake, item).is_empty() && desk.wishes.is_empty());
 }
 
 /// Ids of other projects in every field of an act, and strange ones.

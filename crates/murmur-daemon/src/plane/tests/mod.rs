@@ -169,6 +169,8 @@ fn work(desk: &mut Desk, orders: &mut Orders) -> Vec<Done> {
     for _ in 0..200 {
         let step = desk.step(orders).unwrap();
         orders.at_once = false;
+        let wishes = desk.wishes.clone();
+        desk.keep(&wishes);
         if let Some(done) = step.done {
             orders.acts.retain(|(id, _)| *id != done.entry);
             all.push(done);

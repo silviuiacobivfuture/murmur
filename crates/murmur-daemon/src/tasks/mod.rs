@@ -28,7 +28,7 @@ use std::{
 };
 
 use murmur_core::{Label, MachineId};
-use murmur_proto::{Mark, Task, TaskId, TaskInfo, TaskState, TaskWish, Waiting};
+use murmur_proto::{Facts, Mark, Task, TaskId, TaskInfo, TaskState, TaskWish, Waiting};
 
 pub(crate) use self::{
     give::act,
@@ -88,6 +88,13 @@ impl State {
             task.info.marks.extend(still.cloned());
         }
     }
+}
+
+/// What a machine is told that must hear nothing of tasks, see `plane::may_share`.
+pub(crate) fn left_out(mut facts: Facts) -> Facts {
+    facts.turns.clear();
+    facts.chosen.clear();
+    facts
 }
 
 /// All tasks that are known, as they are shown.
