@@ -951,7 +951,10 @@ named by labels. All of them share one account of murmur's own, not one for each
 | open | Cancelled | lead, Human |
 
 - The key is never in the log, a status, an error or a tool. It goes only between
-  machines that ask Plane (`PeerMessage::Secret`).
+  machines that ask Plane (`PeerMessage::Secret`). Who those are is in the log, where a
+  machine that somebody took over can write too. So a holder gives it only to a machine
+  that the Human named there or allowed there (`plane/grant.rs`): that is kept outside of
+  the log, and `Change::PlaneKey` in an entry counts for nothing.
 - Which Plane it is (`Change::Plane`), who the Human is there (`Change::You`) and the
   projects of teams are in the log, and count with the Human's yes. `plane::connect`
   writes the first two itself, since a key that was typed with the PIN is that yes. A
@@ -976,6 +979,10 @@ entries of one task in the order of their time, so every machine comes to the sa
   allows anything. Only the machine of a worker can write that this worker began.
 - The machine that asks Plane answers each act with `Carried`. `Engine::unsent` lists what
   is left. A refused act never happened.
+- A yes to a task of somebody else is for a text: `TaskEntry::text` of an `Allow` is
+  `text_mark` of the title and text that the Human saw. With another text the task has
+  `Mark::Rewritten` and waits, in every open state, and its messages wait too. If Plane says
+  that the Human's account made the change, murmur writes the next `Allow` itself.
 - What Plane says counts for state, title and text. `SharedTasks::seen` tells which acts
   that list includes. Later ones are put on top, so nothing jumps back.
 - Entries about a task are deleted together, a month after it was closed and is in Plane.

@@ -4,7 +4,7 @@
 use murmur_core::{Label, Policy, is_hidden, quote};
 use serde::{Deserialize, Serialize};
 
-use crate::{AgentRef, MAX_MEMBERS, Refused, TeamPatch, TeamRole};
+use crate::{AgentRef, MAX_MEMBERS, Refused, TeamPatch, TeamRole, team::is_false};
 
 pub const MAX_TEMPLATES: usize = 30;
 /// Of the file, in bytes.
@@ -55,6 +55,10 @@ pub struct Template {
     pub roles: Vec<Place>,
     #[serde(default)]
     pub wishes: Wishes,
+    /// The Human saved it, so its texts are their words in a team that they make with
+    /// it. The daemon says so, whatever a file claims.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub by_human: bool,
 }
 
 /// So many members with this role are of use.

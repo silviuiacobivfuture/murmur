@@ -50,6 +50,7 @@ fn kinds() -> Vec<(Event, bool, bool)> {
         sure: false,
         after: None,
         murmur: false,
+        text: None,
         act: TaskAct::Accept {
             task: TaskId::New(request),
         },

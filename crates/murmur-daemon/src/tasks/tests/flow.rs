@@ -9,11 +9,11 @@ use murmur_proto::{
 use super::*;
 use crate::clients::By;
 
-fn code(refused: Result<Reply, ClientError>) -> String {
+pub(super) fn code(refused: Result<Reply, ClientError>) -> String {
     refused.unwrap_err().failure().code
 }
 
-async fn wishes(machine: &Machine) -> Vec<(String, TaskWish)> {
+pub(super) async fn wishes(machine: &Machine) -> Vec<(String, TaskWish)> {
     let mut client = Client::connect(&socket(&machine.folder)).await.unwrap();
     let Reply::Inbox { items, .. } = client.request(&Request::Inbox).await.unwrap() else {
         panic!("no inbox");
@@ -152,6 +152,7 @@ async fn a_task_of_somebody_else_waits_and_the_humans_own_does_not() {
     );
     let allow = TaskAct::Allow {
         task: foreign.clone(),
+        text: None,
     };
     assert_eq!(
         code(a.act(agent("one"), allow.clone()).await),

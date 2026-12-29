@@ -18,7 +18,8 @@ it is back. Machines with 0.1.0 need `murmur update` typed on them once.
 
 murmur looks once a day for a new version and asks you once, for all of your machines.
 Nothing is installed before you say so, and nothing about you is sent. An agent cannot
-answer.
+answer, and `murmur update` does nothing inside Claude Code except `--check`. There, type
+`/murmur update` yourself.
 
 ```
 murmur update --later

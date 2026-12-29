@@ -10,7 +10,9 @@ use murmur_proto::{PlaneAsk, PlaneInfo, Reply, Request, Status};
 use tokio::time::timeout;
 
 use super::{
+    allowed::{answer, human, typed, with_pin},
     common::{Addresses, Machine, PASSWORD, PATIENCE, all_online, pages::quick, raw::Raw},
+    grants::key_for,
     log::{self, Log},
     *,
 };
@@ -84,14 +86,21 @@ pub(super) fn has_problem(code: &'static str) -> impl Fn(&Status) -> bool {
 }
 
 pub(super) async fn has_key(machine: &Machine) -> bool {
-    match ask(machine, PlaneAsk::Projects).await {
+    let found = match machine.status().await.pin_set {
+        true => {
+            let reply = human(machine, Request::Plane(PlaneAsk::Projects)).await;
+            reply.map_err(|failure| failure.code)
+        }
+        false => ask(machine, PlaneAsk::Projects).await,
+    };
+    match found {
         Ok(Reply::PlaneProjects { .. }) => true,
         Err(code) if code == "plane.no_key" || code == "plane.not_connected" => false,
         other => panic!("{other:?}"),
     }
 }
 
-async fn until_key(machine: &Machine, wanted: bool) {
+pub(super) async fn until_key(machine: &Machine, wanted: bool) {
     let search = async {
         while has_key(machine).await != wanted {
             tokio::time::sleep(Duration::from_millis(50)).await;
@@ -146,9 +155,11 @@ fn listen(mut client: Client) -> Arc<Mutex<Vec<String>>> {
 async fn the_key_is_only_where_it_should_be() {
     let fake = plane();
     fake.world.lock().unwrap().add("One can log in");
-    let (mut a, mut b, _log) = pair().await;
+    let (mut a, mut b, _log) = with_pin().await;
     let heard = [listen(a.client().await), listen(b.client().await)];
-    ask(&b, connect(&fake)).await.unwrap();
+    typed(&b, &fake).await;
+    let change = key_for(&b, "alpha").await;
+    human(&b, answer(&change)).await.unwrap();
     for machine in [&a, &b] {
         let status = machine.until("alpha asks", asks("alpha")).await;
         assert_eq!(plane_of(&status).keepers, ["alpha"]);
@@ -164,7 +175,7 @@ async fn the_key_is_only_where_it_should_be() {
             .await;
     }
     fake.world.lock().unwrap().key = old;
-    ask(&a, PlaneAsk::Projects).await.unwrap();
+    human(&a, Request::Plane(PlaneAsk::Projects)).await.unwrap();
 
     let mut texts = Vec::new();
     for (machine, heard) in [&a, &b].into_iter().zip(heard) {

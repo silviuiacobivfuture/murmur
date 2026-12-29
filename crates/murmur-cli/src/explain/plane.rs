@@ -77,8 +77,11 @@ pub(super) const ENTRIES: &[Explanation] = &[
     ),
     entry(
         "plane.no_key",
-        "No machine that is switched on has the key of Plane. Only the main machine has it, and those that stand in for it.",
-        &["Switch the main machine on. What waits is sent then."],
+        "No machine that may ask Plane now has its key. Only the main machine asks, and those that stand in for it, and each gets the key only once you allowed that on a machine that has it.",
+        &[
+            "On a machine that has the key, run `murmur requests` and say yes to the entry about the key.",
+            "Or switch the main machine on. What waits is sent then.",
+        ],
     ),
     entry(
         "plane.no_projects",

@@ -49,12 +49,20 @@ const fn kind(
 }
 
 /// By what matters most, as on the page.
-const MARKS: [Kind; 9] = [
+const MARKS: [Kind; 10] = [
     kind(
         |mark| matches!(mark, Mark::NeedsFinish),
         icons::BELL_RINGING,
         "Ready for you",
         "The work is done. Only you can finish it now.",
+        true,
+    ),
+    kind(
+        |mark| matches!(mark, Mark::Rewritten),
+        icons::BELL_RINGING,
+        "Changed after your yes",
+        "Somebody else changed this in Plane after you allowed it. No agent goes on with it \
+         before you allow it again.",
         true,
     ),
     kind(

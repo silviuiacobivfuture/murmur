@@ -205,7 +205,9 @@ fn failed(path: &Path) -> impl FnOnce(std::io::Error) -> CliError {
 }
 
 async fn export(env: &mut Env, name: &str, file: Option<PathBuf>) -> Outcome {
-    let template = find(env, name).await?.template;
+    let mut template = find(env, name).await?.template;
+    // True only here.
+    template.by_human = false;
     let text = serde_json::to_string_pretty(&template);
     let text = text.map_err(|error| CliError::Output(error.to_string()))?;
     let Some(file) = file else {

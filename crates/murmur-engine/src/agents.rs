@@ -188,6 +188,7 @@ impl Agents {
         if let Some(name) = name {
             agent.rename(name);
         }
+        self.take_name(session);
         Ok(())
     }
 

@@ -149,6 +149,18 @@ impl Engine {
                     self.check_role(by, &teams, TeamRole::Reviewer)?;
                 }
             }
+            TaskAct::Allow { text, .. } => {
+                if text.as_ref().is_some_and(|text| *text != view.fold.seen) && !entry.murmur {
+                    return Err(rewritten("somebody wrote its text anew").into());
+                }
+            }
+            TaskAct::Begin { .. } | TaskAct::Finish { .. } | TaskAct::Accept { .. }
+                if actor.is_some() && self.is_foreign_task(view, &teams) =>
+            {
+                let what = "somebody else wrote its text anew after the Human allowed it. It \
+                    waits until the Human allows it again";
+                return Err(rewritten(what).into());
+            }
             TaskAct::Begin { .. } => {
                 let busy = all.iter().find(|other| {
                     other.id != view.id
@@ -250,6 +262,10 @@ fn words(title: &str) -> BTreeSet<String> {
         .filter(|word| word.chars().count() >= MIN_WORD)
         .map(str::to_lowercase)
         .collect()
+}
+
+fn rewritten(what: &str) -> Refused {
+    Refused::TaskChanged(what.into())
 }
 
 fn form(what: impl Into<String>) -> Result<(), Refused> {

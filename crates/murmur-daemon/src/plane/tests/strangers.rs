@@ -90,6 +90,7 @@ async fn strange_words_of_another_machine_change_nothing() {
         plane: None,
         off,
         refresh: Some(changed),
+        granted: Vec::new(),
     };
     let year = 365 * 24 * 60 * 60 * 1000;
     for text in ["", "{}", "[]", "{\"changed\":-1}"] {

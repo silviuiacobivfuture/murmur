@@ -118,7 +118,10 @@ async fn each_act_of_the_human_is_sent() {
         (
             &["allow", "SHOP-3"],
             &["y"],
-            TaskAct::Allow { task: task() },
+            TaskAct::Allow {
+                task: task(),
+                text: Some("mark".into()),
+            },
         ),
         (
             &["finish", "shop-3"],

@@ -84,6 +84,7 @@ fn full(teams: usize, is_lead: bool) -> (Status, Address) {
         reviewer: Some(address(1, 1)),
         since: 0,
         sent: true,
+        seen: String::new(),
     };
     let lead = if is_lead { me.clone() } else { address(9, 9) };
     let status = Status {

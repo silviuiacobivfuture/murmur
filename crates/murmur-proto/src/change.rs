@@ -106,6 +106,12 @@ pub enum Change<A = AgentRef, M = MachineId> {
     Leave {
         machine: M,
     },
+    /// Lets a machine have the key of Plane. Only the daemon that has the key asks
+    /// this, on its own screens. In an entry it counts for nothing, since the machine
+    /// that wants the key could write that itself.
+    PlaneKey {
+        machine: M,
+    },
 }
 
 /// As clients write and show it.
@@ -267,6 +273,9 @@ impl<A, M> Change<A, M> {
             Self::Leave { machine: one } => Change::Leave {
                 machine: machine(one)?,
             },
+            Self::PlaneKey { machine: one } => Change::PlaneKey {
+                machine: machine(one)?,
+            },
         })
     }
 
@@ -286,7 +295,8 @@ impl<A, M> Change<A, M> {
             | Self::You { .. }
             | Self::MoveAgent { .. }
             | Self::RenameRoom { .. }
-            | Self::Leave { .. } => true,
+            | Self::Leave { .. }
+            | Self::PlaneKey { .. } => true,
         }
     }
 }

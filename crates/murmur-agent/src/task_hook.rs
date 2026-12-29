@@ -118,6 +118,7 @@ fn is_unexplained(task: &TaskInfo) -> bool {
         | Mark::AsksYou
         | Mark::NeedsYes
         | Mark::Foreign
+        | Mark::Rewritten
         | Mark::Silent
         | Mark::Interrupted
         | Mark::NeedsFinish => false,

@@ -203,6 +203,7 @@ impl Board for FalseBoard {
             external: new.external.clone(),
             is_archived: false,
             created_by: None,
+            updated_by: None,
             created,
             updated: created,
             completed: None,

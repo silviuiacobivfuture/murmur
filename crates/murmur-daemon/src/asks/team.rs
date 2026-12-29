@@ -1,6 +1,6 @@
 //! Teams: their texts, templates, and which approval setting counts.
 
-use murmur_proto::{Change, Reply, TeamAsk, TemplateFrom};
+use murmur_proto::{Change, Reply, TeamAsk, Template, TemplateFrom};
 
 use crate::{
     DaemonError, changes,
@@ -48,12 +48,16 @@ pub(super) async fn handle(
         }
         TeamAsk::SaveTemplate { from, replace } => {
             hub.update(|engine| {
-                let template = match from {
-                    TemplateFrom::File(template) => template,
+                let mut template = match from {
+                    TemplateFrom::File(template) => Template {
+                        by_human: true,
+                        ..template
+                    },
                     TemplateFrom::Team { team, name, about } => {
                         engine.template_of(&team, name, about)?
                     }
                 };
+                template.by_human &= by.is_proven;
                 engine.save_template(template, replace, now())
             })?;
             Ok(Reply::Done)

@@ -74,6 +74,7 @@ fn info(key: &str, title: &str, team: &str, state: TaskState, minutes: u64) -> T
         reviewer: None,
         since: ago(minutes),
         sent: true,
+        seen: String::new(),
     }
 }
 

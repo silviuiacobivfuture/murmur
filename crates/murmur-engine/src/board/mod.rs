@@ -27,7 +27,7 @@ use self::{people::People, state::Fate, view::KEEP_MILLIS};
 pub use self::{
     review::{AgentSeen, BACK_MILLIS, Due, Look, SILENT_MILLIS, Seen, due, may_review},
     seats::Seats,
-    state::task_text,
+    state::{task_text, text_mark},
     telling::Telling,
 };
 use crate::{Engine, members::Moment};
@@ -73,7 +73,7 @@ fn subject(id: EntryId, act: &TaskAct) -> Option<TaskId> {
         | TaskAct::Move { task, .. }
         | TaskAct::Cancel { task, .. }
         | TaskAct::Unclear { task, .. }
-        | TaskAct::Allow { task } => Some(task.clone()),
+        | TaskAct::Allow { task, .. } => Some(task.clone()),
         TaskAct::Carried { .. } => None,
     }
 }
@@ -93,7 +93,7 @@ fn subject_mut(act: &mut TaskAct) -> Option<&mut TaskId> {
         | TaskAct::Move { task, .. }
         | TaskAct::Cancel { task, .. }
         | TaskAct::Unclear { task, .. }
-        | TaskAct::Allow { task } => Some(task),
+        | TaskAct::Allow { task, .. } => Some(task),
         TaskAct::New { .. } | TaskAct::Carried { .. } => None,
     }
 }

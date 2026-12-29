@@ -120,7 +120,7 @@ fn in_work(task: &Task, now: u64, seen: &Seen) -> Vec<Due> {
         .info
         .marks
         .iter()
-        .any(|mark| matches!(mark, Mark::Waits { .. }));
+        .any(|mark| matches!(mark, Mark::Waits { .. } | Mark::Rewritten));
     let mark = match &worker.look {
         Look::Away if is_away(worker, seen, now, seen.back) => {
             return vec![Due::Back(format!("{} was away for too long", name.agent))];

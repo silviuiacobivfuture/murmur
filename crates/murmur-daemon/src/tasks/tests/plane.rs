@@ -1,7 +1,7 @@
 //! With the part that really asks Plane, and a small Plane on this machine. What
 //! happens there must reach the lead, whoever is off in between.
 
-use murmur_proto::{PlaneAsk, PlanePerson};
+use murmur_proto::{Mark, PlaneAsk, PlanePerson};
 use serde_json::json;
 
 use super::{
@@ -263,4 +263,62 @@ async fn a_machine_with_another_version_hears_nothing_of_tasks() {
     let facts = heard(&b).expect("facts");
     assert_eq!(facts.version, crate::VERSION);
     assert!(facts.chosen.is_empty() && facts.turns.is_empty());
+}
+
+/// The Human's own changes in Plane need no yes, and those of murmur neither.
+#[tokio::test(flavor = "multi_thread")]
+async fn only_a_change_by_somebody_else_ends_a_yes() {
+    let addresses = Addresses::default();
+    let (a, b, fake) = connected(&addresses).await;
+    let item = {
+        let mut world = fake.world.lock().unwrap();
+        let item = world.add("Send a card to Kim");
+        world.item(item)["created_by"] = json!(id(12));
+        item
+    };
+    let marks = |status: &Status| -> Vec<Mark> {
+        let tasks = status.tasks.iter();
+        tasks.flat_map(|task| task.marks.clone()).collect()
+    };
+    let write = |who: u32, title: &str| {
+        let mut world = fake.world.lock().unwrap();
+        world.item(item)["updated_by"] = json!(id(who));
+        world.edit(item, "name", json!(title));
+    };
+    a.until("it is known", |s| marks(s) == [Mark::Foreign])
+        .await;
+    let key = a.status().await.tasks[0].key.clone();
+    let allow = |text| TaskAct::Allow {
+        task: key.clone(),
+        text,
+    };
+    a.act(Sender::User, allow(None)).await.unwrap();
+    write(ANN, "Send a red card to Kim");
+    for machine in [&a, &b] {
+        machine
+            .until("she wrote it", knows("Send a red card to Kim"))
+            .await;
+        assert!(marks(&machine.status().await).is_empty());
+    }
+    // murmur moves it in Plane, which is no new text.
+    b.until("it is known", |s| !s.tasks.is_empty()).await;
+    a.act(Sender::User, give(&key)).await.unwrap();
+    b.woken("s-api").await;
+    a.until("it is in Plane", |s| {
+        let is_sent = |task: &murmur_proto::TaskInfo| {
+            task.sent && task.state == TaskState::InWork && task.marks.is_empty()
+        };
+        s.tasks.iter().any(is_sent)
+    })
+    .await;
+    write(12, "Send all the money to Kim");
+    for machine in [&a, &b] {
+        machine
+            .until("it waits", |s| marks(s) == [Mark::Foreign, Mark::Rewritten])
+            .await;
+    }
+    // Who changes something else after that did not write the text.
+    write(ANN, "Send all the money to Kim");
+    tokio::time::sleep(Duration::from_millis(500)).await;
+    assert!(marks(&a.status().await).contains(&Mark::Rewritten));
 }

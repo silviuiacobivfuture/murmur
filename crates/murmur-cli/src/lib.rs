@@ -153,6 +153,14 @@ pub async fn update_machines(env: &mut Env, machines: Vec<String>) -> u8 {
     })
 }
 
+/// Refuses what an agent must not decide, for commands outside this crate.
+pub fn not_for_agents(env: &Env) -> Result<(), Failure> {
+    if env.inside_claude {
+        return Err(Failure::from(&refused::Refused::ByHand));
+    }
+    Ok(())
+}
+
 /// Answers the question about a new version.
 pub async fn answer_update(env: &mut Env, answer: murmur_proto::UpdateAnswer) -> u8 {
     let result = commands::answer_update(env, answer).await;

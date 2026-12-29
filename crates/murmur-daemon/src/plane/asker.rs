@@ -155,6 +155,7 @@ impl Asker {
             {
                 is_new |= is_changed;
             }
+            keep::forget(engine, &live.keepers, &keepers)?;
             live.keepers = keepers;
             if let Some((peer, said)) = live.early.take() {
                 is_new |= share::settle(engine, &mut live, peer, said)?;
@@ -165,7 +166,11 @@ impl Asker {
             let elected = match kept.what {
                 What::Off | What::Nothing => Elected::Waiting,
                 _ => elect(&live.keepers, own, has_key, |id| {
-                    seen.get(&id).copied().flatten()
+                    // It waits for the key, so this one goes on.
+                    let has_none = has_key && !kept.may_have(id);
+                    has_none
+                        .then_some(true)
+                        .or_else(|| seen.get(&id).copied().flatten())
                 }),
             };
             is_new |= live.elected != elected;

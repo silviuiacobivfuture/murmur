@@ -44,7 +44,9 @@ fn piece(task: &Task) -> Piece {
     if let Some(reviewer) = &info.reviewer {
         let _ = write!(head, ", reviewed by {reviewer}");
     }
-    if info.marks.contains(&Mark::Foreign) {
+    if info.marks.contains(&Mark::Rewritten) {
+        head += ", changed by somebody else, and waits until the Human allows it again";
+    } else if info.marks.contains(&Mark::Foreign) {
         head += ", waits until the Human allows it";
     }
     // Anybody in the project can have written it, or changed it since.

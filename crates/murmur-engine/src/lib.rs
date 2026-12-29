@@ -45,7 +45,7 @@ mod why;
 
 pub use board::{
     AgentSeen, BACK_MILLIS, Due, Look, SILENT_MILLIS, Seats, Seen, Telling, due, may_review,
-    task_text,
+    task_text, text_mark,
 };
 pub use clean::Storage;
 pub use engine::{Engine, MAX_FILES, RoomId};

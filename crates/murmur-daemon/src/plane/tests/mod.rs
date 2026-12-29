@@ -11,6 +11,7 @@ mod allowed;
 mod daemons;
 mod desk;
 mod engine;
+mod grants;
 mod lists;
 mod outages;
 mod setup;
@@ -105,6 +106,7 @@ fn act(saw: Option<TaskState>, act: TaskAct) -> TaskEntry {
         sure: false,
         after: None,
         murmur: false,
+        text: None,
         act,
     }
 }

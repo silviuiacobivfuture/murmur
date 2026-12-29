@@ -53,7 +53,7 @@ pub(crate) fn heard(hub: &Hub, machine: MachineId) {
 
 /// Whether a yes over this connection is the Human's. Without a PIN in the room
 /// nobody can tell, so nothing gets looser there.
-fn check_yes(engine: &Engine, by: &By, outcome: &Outcome) -> Result<(), DaemonError> {
+pub(crate) fn check_yes(engine: &Engine, by: &By, outcome: &Outcome) -> Result<(), DaemonError> {
     match has_pin(engine)? {
         true if by.gave_pin || (by.is_proven && !outcome.loosens) => Ok(()),
         true => Err(DaemonError::Locked),
@@ -178,6 +178,9 @@ pub(crate) fn answer(
     (id, allow): (EntryId, bool),
     seen: &str,
 ) -> Result<Reply, DaemonError> {
+    if plane::is_grant(id) {
+        return plane::answer(hub, by, (id, allow), seen).map(|()| Reply::Done);
+    }
     if !allow {
         hub.update(|engine| engine.answer_change(id, false, "", now()))?;
         return Ok(Reply::Done);
@@ -210,6 +213,7 @@ pub(crate) fn info(hub: &Hub, engine: &Engine, id: EntryId) -> Result<ChangeInfo
 /// Everything that waits for a yes, and why one is not possible now.
 pub(crate) fn list(hub: &Hub, engine: &Engine) -> Result<Vec<ChangeInfo>, DaemonError> {
     let mut changes = engine.changes();
+    changes.extend(plane::waiting(hub, engine)?);
     if changes.is_empty() {
         return Ok(changes);
     }

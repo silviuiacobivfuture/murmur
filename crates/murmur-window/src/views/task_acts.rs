@@ -156,7 +156,7 @@ impl Act {
             why,
         };
         let act: NamedAct = match self {
-            Self::Allow => TaskAct::Allow { task },
+            Self::Allow => TaskAct::Allow { task, text: None },
             Self::Accept => TaskAct::Accept { task },
             Self::GiveBack => TaskAct::GiveBack {
                 task,
@@ -333,6 +333,7 @@ mod tests {
             reviewer: None,
             since: 0,
             sent: true,
+            seen: String::new(),
         }
     }
 

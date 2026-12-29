@@ -18,15 +18,16 @@ use super::{
     },
     daemons::{ask, asks, connect, has_problem, pair, plane_of},
     engine::{enable, on},
+    grants::key_for,
     log::Log,
     *,
 };
 
-const PIN: &str = "4711";
+pub(super) const PIN: &str = "4711";
 /// Several looks at Plane, see `daemons::fast`.
 const LOOKS: Duration = Duration::from_millis(1500);
 
-async fn with_pin() -> (Machine, Machine, Arc<Mutex<Log>>) {
+pub(super) async fn with_pin() -> (Machine, Machine, Arc<Mutex<Log>>) {
     let (a, b, log) = pair().await;
     a.set_pin(None, Some(PIN)).await;
     b.until("the PIN", |status| status.pin_set).await;
@@ -34,13 +35,13 @@ async fn with_pin() -> (Machine, Machine, Arc<Mutex<Log>>) {
 }
 
 /// What the Human does, with the PIN.
-async fn human(machine: &Machine, request: Request) -> Result<Reply, Failure> {
+pub(super) async fn human(machine: &Machine, request: Request) -> Result<Reply, Failure> {
     let mut client = machine.unlocked(PIN).await;
     let reply = client.request(&request).await;
     reply.map_err(|error| error.failure())
 }
 
-async fn typed(machine: &Machine, fake: &Fake) {
+pub(super) async fn typed(machine: &Machine, fake: &Fake) {
     human(machine, Request::Plane(connect(fake))).await.unwrap();
 }
 
@@ -57,7 +58,7 @@ async fn wish(machine: &Machine, change: NamedChange) -> ChangeInfo {
     }
 }
 
-fn answer(change: &ChangeInfo) -> Request {
+pub(super) fn answer(change: &ChangeInfo) -> Request {
     Request::Change(ChangeAsk::Answer {
         id: change.id,
         allow: true,
@@ -99,6 +100,8 @@ async fn typing_the_key_with_the_pin_is_the_yes_and_is_written_down() {
     typed(&b, &fake).await;
     // Once more changes nothing, so it is not written twice.
     typed(&b, &fake).await;
+    let change = key_for(&b, "alpha").await;
+    human(&b, answer(&change)).await.unwrap();
     for machine in [&a, &b] {
         machine.until("alpha asks", asks("alpha")).await;
         machine.until("Ann is known", you("Ann")).await;
@@ -172,6 +175,8 @@ async fn a_yes_to_another_address_never_sends_the_old_key_there() {
 
     // With a key for the new one all is well, and the old one is left alone.
     typed(&b, &other).await;
+    let change = key_for(&b, "alpha").await;
+    human(&b, answer(&change)).await.unwrap();
     for machine in [&a, &b] {
         let is_well = |status: &Status| asks("alpha")(status) && plane_of(status).problem.is_none();
         let status = machine.until("alpha asks the new one", is_well).await;
@@ -247,6 +252,7 @@ async fn a_key_from_a_machine_that_lies_opens_no_other_plane() {
         plane: Some(key(&other)),
         off: false,
         refresh: None,
+        granted: Vec::new(),
     };
     let lie = PeerMessage::Secret(Packed::new(&lie).unwrap());
     say(&mut send, &lie).await;

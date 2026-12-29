@@ -236,6 +236,7 @@ pub fn item(number: u32, state: TaskState, written_by: &str) -> Task {
             reviewer: None,
             since: 900,
             sent: true,
+            seen: String::new(),
         },
         text: "In Plane".into(),
         written_by: written_by.into(),
@@ -278,6 +279,7 @@ pub fn entry(by: Author, act: TaskAct) -> TaskEntry {
         sure: false,
         after: None,
         murmur: false,
+        text: None,
         act,
     }
 }

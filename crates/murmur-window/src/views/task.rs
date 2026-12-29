@@ -24,7 +24,7 @@ pub fn show(app: &mut App, ui: &mut Ui) {
     app.read_task(&key);
     let known = app.tasks().iter().find(|task| task.key == key).cloned();
     let read = app.board.task.clone().filter(|task| task.info.key == key);
-    let Some(task) = known.or_else(|| read.as_ref().map(|task| task.info.clone())) else {
+    let Some(mut task) = known.or_else(|| read.as_ref().map(|task| task.info.clone())) else {
         top(app, ui, &key, None);
         match app.board.failure.clone() {
             Some(failure) => overlays::failure_lines(ui, &failure),
@@ -32,6 +32,10 @@ pub fn show(app: &mut App, ui: &mut Ui) {
         }
         return;
     };
+    // A yes is for the text below, also if a newer one could not be read yet.
+    if let Some(read) = &read {
+        task.seen.clone_from(&read.info.seen);
+    }
     let url = read.as_ref().and_then(|read| read.url.as_deref());
     top(app, ui, &key, Some((&task, url)));
     let small = theme::is_small(ui);
@@ -145,7 +149,13 @@ fn notice(app: &mut App, ui: &mut Ui, task: &TaskInfo, mark: &board::Marked) {
     let main = board::main_mark(task);
     let is_about = matches!(
         main,
-        Some(Mark::NeedsFinish | Mark::Foreign | Mark::Waits { .. } | Mark::AgentAway)
+        Some(
+            Mark::NeedsFinish
+                | Mark::Foreign
+                | Mark::Rewritten
+                | Mark::Waits { .. }
+                | Mark::AgentAway
+        )
     );
     let answers = matches!(main, Some(Mark::AsksYou | Mark::NeedsYes));
     let title = match main {

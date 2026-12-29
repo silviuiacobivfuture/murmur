@@ -24,6 +24,15 @@ impl Engine {
                 "Every program on the machines of these agents can then write to them without you."
                     .into(),
             ),
+            // The flows name only the agents of now, and seldom those of a guest.
+            Change::Approval {
+                policy: Some(Policy::Auto | Policy::Inbox),
+                of: ApprovalOf::Agent(_) | ApprovalOf::Machine(_),
+            } => notes.push(
+                "It counts for all who write, also agents that join later and agents of other \
+                 people in this room."
+                    .into(),
+            ),
             Change::StartLead {
                 folder: Some(folder),
                 ..

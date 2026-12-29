@@ -16,6 +16,7 @@ const taskState = (name) => TASK_STATES[name] || UNKNOWN;
 // whether only the Human can do something about it.
 const MARKS = {
   needs_finish: ['BELL_RINGING', 'Ready for you', 'The work is done. Only you can finish it now.', true],
+  rewritten: ['BELL_RINGING', 'Changed after your yes', 'Somebody else changed this in Plane after you allowed it. No agent goes on with it before you allow it again.', true],
   foreign: ['BELL_RINGING', 'Written by somebody else', 'Somebody else wrote this in Plane. No agent begins it before you allow it.', true],
   asks_you: ['BELL_RINGING', 'Asks you', 'Its agent asked you something and waits for your answer.', true],
   needs_yes: ['BELL_RINGING', 'Needs your yes', 'The message with this task waits until you allow it.', true],
@@ -105,7 +106,7 @@ function doTask(what, task, room, said, more = {}) {
   const isMove = ['to_do', 'later'].includes(what);
   act({
     kind: 'task', path: 'asks/task', room, key, said, sheet,
-    body: { ask: 'act', from: 'user', act: { act: isMove ? 'move' : what, ...(key && { task: key }), ...(isMove && { to: what }), ...rest }, sure },
+    body: { ask: 'act', from: 'user', act: { act: isMove ? 'move' : what, ...(key && { task: key }), ...(isMove && { to: what }), ...(what === 'allow' && { text: task.seen }), ...rest }, sure },
   });
 }
 
@@ -116,7 +117,7 @@ function taskCard({ task, wish }, room) {
   const reason = whyNoAct(key);
   return card({ key: `task ${key}`, class: 'ask-card' },
     cardTitle('CHECK_SQUARE', 'warn', taskTitle({ task, wish }), `${key} · @${team} · ${when(task.since)}`),
-    note(wish === 'allow' ? 'Somebody else wrote this task in Plane. Read it first: your agents do what it says.' : 'The work is done. Look at the result, and finish it or say what is missing.'),
+    note(wish === 'allow' ? `Somebody else ${task.marks.some(({ mark }) => mark === 'rewritten') ? 'changed this task in Plane after you allowed it. Read it again' : 'wrote this task in Plane. Read it first'}: your agents do what it says.` : 'The work is done. Look at the result, and finish it or say what is missing.'),
     worker && h('p', { class: 'line' }, faint(wish === 'allow' ? 'For' : 'Done by'), agentName(at(worker), { room })),
     h('div', { key: 'answer', class: 'line wraps' }, button('Look at it', () => openTask(key, room), { look: 'primary', blocked: whyNotGo(room) }),
       button(name, () => doTask(yes, task, room, said), { icon: sign, blocked: reason }),

@@ -201,7 +201,12 @@ pub(crate) async fn connect(
     })?;
     // Whoever should not have a new key must not get it in the last moment.
     let keepers = main_role::keepers(house, hub);
-    lock(&hub.plane.live).keepers = keepers;
+    hub.with(|active| {
+        let mut live = lock(&hub.plane.live);
+        keep::forget(&active.engine, &live.keepers, &keepers)?;
+        live.keepers = keepers;
+        Ok::<_, DaemonError>(())
+    })?;
     keep::choose(hub, What::Here(kept))?;
     hub.changed();
     hub.plane.look_now();

@@ -92,7 +92,10 @@ fn resolve(engine: &Engine, act: NamedAct) -> Result<TaskAct, EngineError> {
             task: id(task)?,
             what,
         },
-        TaskAct::Allow { task } => TaskAct::Allow { task: id(task)? },
+        TaskAct::Allow { task, text } => TaskAct::Allow {
+            task: id(task)?,
+            text,
+        },
         // Only murmur itself knows when these happened.
         TaskAct::Begin { .. } | TaskAct::Carried { .. } => {
             return Err(Refused::TaskNotAllowed {
@@ -203,7 +206,7 @@ fn id_of(act: &TaskAct) -> Option<TaskId> {
         | TaskAct::Move { task, .. }
         | TaskAct::Cancel { task, .. }
         | TaskAct::Unclear { task, .. }
-        | TaskAct::Allow { task } => Some(task.clone()),
+        | TaskAct::Allow { task, .. } => Some(task.clone()),
     }
 }
 
@@ -282,6 +285,19 @@ pub(super) fn telling(engine: &Engine, from: &Sender, act: &TaskAct, task: &Task
             let missing = part("Missing: ", missing);
             let text = format!("{key} is not finished yet, so it is in work again.{missing}");
             (task.info.worker.clone(), text)
+        }
+        // Only if it waited in the middle of the work does an agent have it.
+        TaskAct::Allow { .. } => {
+            let to = match task.info.state {
+                TaskState::Review => task.info.reviewer.clone(),
+                _ => task.info.worker.clone(),
+            };
+            let about = theirs(&[("", about)]);
+            let text = format!(
+                "This task was changed, and is allowed as it is now. Go on by this text and by \
+                 no older one.{about}"
+            );
+            (to, text)
         }
         _ => return Vec::new(),
     };

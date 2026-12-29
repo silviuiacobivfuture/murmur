@@ -168,6 +168,21 @@ sent();
 // Somebody else wrote it, so nobody gets it before the Human allowed it.
 assert.deepEqual(buttons(await page('S-4')).slice(0, 4), ['Back', 'Allow', 'Cancel the task', 'More']);
 assert.ok(!inside.actsOf(all[3]).includes('give'));
+// A yes is for the text on the page, also if the new one cannot be read.
+all[3].seen = 'old';
+await page('S-4');
+const answered = answers['asks/task'];
+answers['asks/task'] = ({ ask }) => (ask === 'show' ? [500, { code: 'x', message: 'no', why: 'w', fix: 'f' }] : [200, { reply: 'done' }]);
+all[3].seen = 'new';
+run("openTasks().find(({ key }) => key === 'S-4').seen = 'new'");
+drawn('taskView()');
+await settled();
+sent();
+press(drawn('taskView()'), 'Allow');
+assert.deepEqual(sent()[0][1].act, { act: 'allow', task: 'S-4', text: 'old' });
+await settled();
+sent();
+answers['asks/task'] = answered;
 // Whoever worked on a task is not offered as its reviewer.
 run(`openOverlay(extra.made.sheet('review', ${JSON.stringify(all[5])}))`);
 assert.ok(buttons(sheet()).some((name) => name.startsWith('api, api@desk')) && !buttons(sheet()).some((name) => name.includes('web@laptop')));
@@ -195,7 +210,7 @@ assert.equal(run('new Set(blocking().map(keyOf)).size'), 2);
 const cards = drawn("waitingPart(blocking())");
 assert.match(cards.text, /Is “People can use S-3” finished\?.*May your agents do “People can use S-4”\?/);
 press(cards, 'Allow');
-assert.deepEqual(sent()[0][1].act, { act: 'allow', task: 'S-4' });
+assert.deepEqual(sent()[0][1].act, { act: 'allow', task: 'S-4', text: 'new' });
 await settled();
 
 // The address of any page of Plane is enough.

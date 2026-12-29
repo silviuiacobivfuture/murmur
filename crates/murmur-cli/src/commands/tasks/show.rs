@@ -24,6 +24,12 @@ fn reason(mark: &Mark) -> Reason {
             "Ready for you",
             "The work is done. Only you can finish it now.",
         ),
+        Mark::Rewritten => (
+            1,
+            "Changed after your yes",
+            "Somebody else changed this in Plane after you allowed it. No agent goes on with it \
+             before you allow it again.",
+        ),
         Mark::Foreign => (
             1,
             "Written by somebody else",
@@ -84,6 +90,9 @@ pub fn why_not(task: &TaskInfo) -> Option<Reason> {
 pub fn wish(task: &TaskInfo) -> Option<TaskWish> {
     if task.marks.contains(&Mark::NeedsFinish) {
         return Some(TaskWish::Finish);
+    }
+    if task.marks.contains(&Mark::Rewritten) {
+        return Some(TaskWish::Allow);
     }
     let is_new = matches!(task.state, TaskState::ToDo | TaskState::Later);
     (is_new && task.marks.contains(&Mark::Foreign)).then_some(TaskWish::Allow)
@@ -279,6 +288,10 @@ pub fn card(look: &Look, task: &TaskInfo, wish: TaskWish) -> String {
     }
     text += &indent(&about, 2, look.width);
     let words = match wish {
+        TaskWish::Allow if task.marks.contains(&Mark::Rewritten) => {
+            "Somebody else changed this task in Plane after you allowed it. Read it again: your \
+             agents do what it says."
+        }
         TaskWish::Allow => {
             "Somebody else wrote this task in Plane. Read it first: your agents do what it says."
         }

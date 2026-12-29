@@ -11,6 +11,7 @@ fn task(key: &str, state: TaskState, marks: Vec<Mark>) -> TaskInfo {
         reviewer: None,
         since: 0,
         sent: true,
+        seen: String::new(),
     }
 }
 

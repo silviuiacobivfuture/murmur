@@ -6,8 +6,13 @@
 //! - It goes only to machines that should have it. A machine that got it from the
 //!   Human but is none of them passes it on, and deletes it once one of them says
 //!   that it has it. The same happens to one that no longer stands in.
+//! - Which machines should have it is in the log, where each of the Human's machines
+//!   can write, also one that somebody took over. So the Human says so once more on a
+//!   machine that has the key, and that is kept here and not in the log.
 //! - Whoever it was given to is noted. When such a machine is removed, the Human
 //!   learns that they need a new key.
+
+use std::collections::BTreeSet;
 
 use murmur_core::MachineId;
 use murmur_engine::Engine;
@@ -59,6 +64,21 @@ pub(super) struct Kept {
     pub(super) what: What,
     /// Other machines that had this very key, with their names then.
     holders: Vec<(MachineId, String)>,
+    /// Machines that the Human let have it, here.
+    #[serde(default)]
+    granted: BTreeSet<MachineId>,
+    /// The same as whoever gave this very key says. It ends with that key, or a
+    /// machine that sends a false one could choose who gets the next.
+    #[serde(default)]
+    passed: BTreeSet<MachineId>,
+    #[serde(default)]
+    refused: BTreeSet<MachineId>,
+}
+
+impl Kept {
+    pub(super) fn may_have(&self, machine: MachineId) -> bool {
+        self.granted.contains(&machine) || self.passed.contains(&machine)
+    }
 }
 
 /// What became of something that another machine said.
@@ -93,9 +113,12 @@ fn write(engine: &Engine, stamp: u64, kept: &Kept) -> Result<(), DaemonError> {
 
 /// Keeps what the Human chose here, so that it wins on every machine.
 pub(super) fn choose(hub: &Hub, what: What) -> Result<(), DaemonError> {
+    let (_, before) = hub.with(|active| read(&active.engine))?;
     let kept = Kept {
         what,
         holders: Vec::new(),
+        passed: BTreeSet::new(),
+        ..before
     };
     shared::change_here(hub, KEPT, text(&kept)?)
 }
@@ -127,11 +150,26 @@ pub(super) fn take(
         let mut holders = before;
         holders.retain(|(id, _)| *id != from);
         holders.extend(holder.map(|name| (from, name)));
-        write(engine, said.changed, &Kept { what, holders })?;
+        let passed = match is_key {
+            true => said.granted.iter().copied().chain([from]).collect(),
+            false => BTreeSet::new(),
+        };
+        let kept = Kept {
+            what,
+            holders,
+            passed,
+            ..kept
+        };
+        write(engine, said.changed, &kept)?;
         return Ok(Taken::New);
     }
-    if is_same && what.key().is_some() && kept.what.key().is_some() {
-        return match hold(engine, &mut kept, from) {
+    // Whoever sends another key with this stamp does not have this one.
+    if is_same && what.key().is_some() && kept.what == what {
+        let before = kept.passed.len();
+        kept.passed
+            .extend(said.granted.iter().copied().chain([from]));
+        let is_more = kept.passed.len() > before;
+        return match hold(engine, &mut kept, from) || is_more {
             true => write(engine, stamp, &kept).map(|()| Taken::Known),
             false => Ok(Taken::Known),
         };
@@ -175,17 +213,24 @@ pub(super) fn share(
     peer: MachineId,
 ) -> Result<Option<SharedSecret>, DaemonError> {
     let (changed, kept) = read(engine)?;
-    let say = |plane, off| SharedSecret {
+    let may_have = kept.may_have(peer);
+    let is_keeper = keepers.contains(&peer);
+    let granted = kept.granted.union(&kept.passed).copied().collect();
+    let say = |plane, off, granted| SharedSecret {
         changed,
         plane,
         off,
         refresh: None,
+        granted,
     };
     Ok(match kept.what {
-        What::Off => Some(say(None, true)),
-        What::Here(key) if keepers.contains(&peer) => Some(say(Some(key), false)),
-        // Only one that keeps it may say so, or the last copy would be deleted.
-        What::Here(_) if keepers.contains(&engine.id()) => Some(say(None, false)),
+        What::Off => Some(say(None, true, Vec::new())),
+        What::Here(key) if is_keeper && may_have => Some(say(Some(key), false, granted)),
+        // Only one that keeps it may say so, or the last copy would be deleted. One
+        // that waits for the key has none to delete, and tells the Human.
+        What::Here(_) if is_keeper || keepers.contains(&engine.id()) => {
+            Some(say(None, false, Vec::new()))
+        }
         _ => None,
     })
 }
@@ -206,10 +251,57 @@ pub(super) fn release(
         let kept = Kept {
             what: What::Elsewhere,
             holders: Vec::new(),
+            passed: BTreeSet::new(),
+            ..kept
         };
         write(engine, stamp, &kept)?;
     }
     Ok(is_over)
+}
+
+/// Keeps what the Human said here about a machine.
+pub(super) fn decide(engine: &Engine, machine: MachineId, allow: bool) -> Result<(), DaemonError> {
+    let (stamp, mut kept) = read(engine)?;
+    let (to, from) = match allow {
+        true => (&mut kept.granted, &mut kept.refused),
+        false => (&mut kept.refused, &mut kept.granted),
+    };
+    from.remove(&machine);
+    match to.insert(machine) {
+        true => write(engine, stamp, &kept),
+        false => Ok(()),
+    }
+}
+
+/// Those that no longer should have the key need a new yes if they should again.
+pub(super) fn forget(
+    engine: &Engine,
+    before: &[MachineId],
+    keepers: &[MachineId],
+) -> Result<(), DaemonError> {
+    let is_over = |id: &MachineId| before.contains(id) && !keepers.contains(id);
+    let (stamp, mut kept) = read(engine)?;
+    let known = kept.clone();
+    for all in [&mut kept.granted, &mut kept.passed, &mut kept.refused] {
+        all.retain(|id| !is_over(id));
+    }
+    match kept == known {
+        true => Ok(()),
+        false => write(engine, stamp, &kept),
+    }
+}
+
+/// The machines that should have the key of this one, and wait for the Human.
+pub(super) fn waiting(engine: &Engine, kept: &Kept, keepers: &[MachineId]) -> Vec<MachineId> {
+    let all = keepers.iter().copied().filter(|id| {
+        *id != engine.id()
+            && kept.what.key().is_some()
+            && !kept.may_have(*id)
+            && !kept.refused.contains(id)
+            && engine.is_member(*id)
+            && engine.is_same_human(*id)
+    });
+    all.collect()
 }
 
 /// The machines that had the key and are not the Human's any more.

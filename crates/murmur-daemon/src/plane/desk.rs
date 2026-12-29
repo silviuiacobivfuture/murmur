@@ -11,6 +11,7 @@ use std::{
 };
 
 use murmur_core::{Diagnostic, Label};
+use murmur_engine::text_mark;
 use murmur_plane::{
     Address, ApiKey, Board, BoardError, Id, InWorkspace, Limits, Plane, PlaneBoard, PlaneError,
 };
@@ -185,6 +186,23 @@ impl Desk {
     pub(super) fn is_ready(&self) -> bool {
         let mut shelves = self.shelves.values();
         shelves.all(|shelf| shelf.is_ready() || shelf.trouble.is_some())
+    }
+
+    /// Tasks that the Human changed last in Plane, each with its text. Plane says
+    /// only who did so, and not what they changed. So if somebody else wrote the
+    /// text just before that, between two looks, it passes for the Human's.
+    pub(super) fn by_human(&self) -> Vec<(TaskId, String)> {
+        let shelves = self.shelves.iter();
+        let items = shelves.flat_map(|(project, shelf)| {
+            let items = shelf.items.values().map(|item| (*project, item));
+            items.filter(|(_, item)| self.known.you.is_some() && item.updated_by == self.known.you)
+        });
+        items
+            .map(|(project, item)| {
+                let text = text_mark(&item.title, &item.description.text);
+                (task_id(project, item.id), text)
+            })
+            .collect()
     }
 
     pub(super) fn tasks(&self) -> Vec<Task> {

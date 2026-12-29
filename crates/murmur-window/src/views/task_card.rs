@@ -2,7 +2,7 @@
 //! buttons are pressed.
 
 use eframe::egui::{Label, RichText, Ui};
-use murmur_proto::{Request, TaskInfo, TaskWish};
+use murmur_proto::{Mark, Request, TaskAct, TaskAsk, TaskInfo, TaskWish};
 
 use super::{task_acts::Act, tasks::title};
 use crate::{
@@ -29,7 +29,15 @@ pub fn blocked(app: &App, room: &str, key: &str) -> Option<&'static str> {
 pub fn start(app: &mut App, room: &str, task: &TaskInfo, act: Act) {
     if act.words().is_some() || act.needs_agent() {
         app.overlay = Some(Overlay::Task(Box::new(TaskSheet::about(act, task, room))));
-    } else if let Some(ask) = act.ask(&task.key, "", None, false) {
+    } else if let Some(mut ask) = act.ask(&task.key, "", None, false) {
+        // The daemon refuses it if that is not what it says any more.
+        if let TaskAsk::Act {
+            act: TaskAct::Allow { text, .. },
+            ..
+        } = &mut ask
+        {
+            *text = Some(task.seen.clone());
+        }
         let action = Action::Task {
             key: Some(task.key.clone()),
             said: act.done(),
@@ -61,6 +69,10 @@ pub fn show(app: &mut App, ui: &mut Ui, room: &str, task: &TaskInfo, wish: TaskW
         kit::note(
             ui,
             match is_allow {
+                true if task.marks.contains(&Mark::Rewritten) => {
+                    "Somebody else changed this task in Plane after you allowed it. Read it \
+                     again: your agents do what it says."
+                }
                 true => {
                     "Somebody else wrote this task in Plane. Read it first: your agents do what \
                      it says."

@@ -107,7 +107,9 @@ fn wish(change: &Change) -> &'static str {
             "how a team works on tasks"
         }
         Change::Project { .. } => "the projects of a team",
-        Change::Plane { .. } | Change::You { .. } => "the connection to Plane",
+        Change::Plane { .. } | Change::You { .. } | Change::PlaneKey { .. } => {
+            "the connection to Plane"
+        }
         Change::MoveAgent { .. } => "the room of an agent",
         Change::RenameRoom { .. } => "the name of the room",
         Change::Leave { .. } => "which machines are in the room",

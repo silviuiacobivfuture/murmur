@@ -166,7 +166,14 @@ fn a_task_of_somebody_else_waits_for_the_human_and_their_own_does_not() {
     change(a, lead_begins(true));
     assert!(a.tasks().iter().all(|task| task.info.marks.is_empty()));
     change(a, lead_begins(false));
-    act(a, HUMAN, TaskAct::Allow { task: in_plane(2) });
+    act(
+        a,
+        HUMAN,
+        TaskAct::Allow {
+            task: in_plane(2),
+            text: None,
+        },
+    );
     act(a, by("one"), give(&in_plane(2), agent(2, "two")));
 }
 

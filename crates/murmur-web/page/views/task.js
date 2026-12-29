@@ -20,7 +20,7 @@ const MAY = {
   later: { to_do: 'hl' },
   cancel: inAll('hl'),
   unclear: inAll('h'),
-  allow: { later: 'h', to_do: 'h' },
+  allow: inAll('h'),
 };
 
 // What the Human can press: an icon, a word, what is said afterwards, and for
@@ -91,7 +91,8 @@ function oneTask(id = board.key) {
   const isRead = read && read.key === id;
   const wanted = JSON.stringify([id, known]);
   if (id && isOnline() && !busy && (sign !== wanted)) loadTask(id, wanted);
-  const task = isRead || known ? { ...(isRead && read), ...known } : null;
+  // A yes is for the text that is shown, also if a newer one could not be read yet.
+  const task = isRead || known ? { ...(isRead && read), ...known, ...(isRead && { seen: read.seen }) } : null;
   const top = (...kids) => h('header', { class: 'line head' }, iconButton('ARROW_LEFT', 'Back', goBack, { tip: 'Back (Esc)' }), ...kids);
   if (!task) return [top(grow(h('h1', { class: 'cut title' }, id || 'Task'))), failure ? h('div', { key: 'failure', class: 'notice bad', role: 'alert' }, failureLines(failure)) : waitFor('Loading the task')];
   const mark = markOfTask(task);
@@ -125,7 +126,7 @@ const whoOf = ({ worker, reviewer }) => [
 
 function markNotice({ name, glyph, word: title, about, isYours }, { worker }) {
   const [label, go] = ['asks_you', 'needs_yes'].includes(name) ? ['Answer', () => openView('Home')] : ['Write to it', () => openConversation(at(worker))];
-  const isAbout = ['needs_finish', 'foreign', 'waits', 'agent_away'].includes(name) || !worker;
+  const isAbout = ['needs_finish', 'rewritten', 'foreign', 'waits', 'agent_away'].includes(name) || !worker;
   return h('section', { key: 'mark', class: `notice ${isYours ? 'warn' : 'plain'}`, 'aria-label': title },
     h('div', { class: 'line wraps' }, icon(glyph, 18, isYours ? 'warn' : 'plain'), h('div', { class: 'lines grow' }, h('h2', { class: 'strong' }, title.startsWith('Waits') ? 'It waits' : title), note(about)),
       !isAbout && button(label, go)));

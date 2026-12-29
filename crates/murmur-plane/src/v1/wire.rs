@@ -12,7 +12,7 @@ use crate::{
 /// Plane can also tell a binary copy of each description, which is large.
 pub(super) const ITEM: &str = "id,project,sequence_id,name,description_html,state,priority,\
     assignees,labels,parent,start_date,target_date,external_source,external_id,archived_at,\
-    created_by,created_at,updated_at,completed_at";
+    created_by,updated_by,created_at,updated_at,completed_at";
 pub(super) const COMMENT: &str =
     "id,issue,comment_html,actor,external_source,external_id,created_at,updated_at";
 pub(super) const PROJECT: &str = "id,name,identifier,description,is_member,member_role,network,archived_at,module_view,cycle_view";
@@ -234,6 +234,8 @@ pub(super) struct WireItem {
     external_id: Option<String>,
     archived_at: Option<String>,
     created_by: Option<Id>,
+    #[serde(default)]
+    updated_by: Option<Id>,
     created_at: Moment,
     updated_at: Moment,
     completed_at: Option<Moment>,
@@ -257,6 +259,7 @@ impl From<WireItem> for WorkItem {
             external: external(wire.external_source, wire.external_id),
             is_archived: wire.archived_at.is_some(),
             created_by: wire.created_by,
+            updated_by: wire.updated_by,
             created: wire.created_at,
             updated: wire.updated_at,
             completed: wire.completed_at,

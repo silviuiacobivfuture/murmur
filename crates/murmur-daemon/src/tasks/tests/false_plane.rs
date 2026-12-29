@@ -74,6 +74,7 @@ fn item(number: usize, title: &str, written_by: &str) -> Task {
             reviewer: None,
             since: now(),
             sent: true,
+            seen: String::new(),
         },
         text: String::new(),
         written_by: written_by.into(),
