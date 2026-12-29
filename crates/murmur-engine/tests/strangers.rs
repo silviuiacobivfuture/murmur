@@ -99,6 +99,27 @@ fn a_setting_that_ends_loosens_also_for_agents_that_come_later() {
     assert!(!outcome(&a.engine, on("alpha", None)).loosens);
 }
 
+/// The flows name only the agents of now. A setting that is not for a team counts for
+/// everybody, also for a guest who joins later.
+#[test]
+fn a_yes_to_let_all_pass_says_that_it_counts_for_everybody() {
+    let (mut a, _b, _c) = office();
+    let tells = |change| {
+        let notes = outcome(&a.engine, change).notes.join("\n");
+        notes.contains("other people in this room") && notes.contains("join later")
+    };
+    for policy in [Auto, Inbox] {
+        assert!(tells(agent("one@alpha", Some(policy))));
+        assert!(tells(on("alpha", Some(policy))));
+    }
+    assert!(!tells(agent("one@alpha", Some(Ask))));
+    assert!(!tells(agent("one@alpha", Some(Block))));
+    assert!(!tells(on("alpha", None)));
+    // Bo has beta.
+    yes(&mut a.engine, agent("one@alpha", Some(Auto)));
+    assert_eq!(why(&a.engine, "two@beta", "one@alpha"), "auto agent");
+}
+
 /// What the Human reads before a yes is all from whoever asks, also the name of a
 /// project. Only its ID counts.
 #[test]
