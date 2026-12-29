@@ -246,6 +246,7 @@ pub fn versions(status: &mut Status) {
         waiting: [0, 3, 1, 0][n % 4],
         human: machine.human.clone().filter(|_| machine.is_foreign),
         update: None,
+        went_back: false,
     };
     status.versions = Some(Versions {
         target: "0.4.1".into(),
