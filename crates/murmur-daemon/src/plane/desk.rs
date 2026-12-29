@@ -214,6 +214,19 @@ impl Desk {
         all
     }
 
+    /// What this desk wrote is in its lists at once, not only after the next look.
+    /// `told` is the entry that says so. Without this a list would seem to be older
+    /// than it is, and what murmur did would look like a change by somebody in Plane,
+    /// which takes the task away from its agent.
+    pub(super) fn has_written(&mut self, told: EntryId) {
+        for shelf in self.shelves.values_mut() {
+            let mut seen = shelf.seen.iter_mut();
+            if let Some(seen) = seen.find(|seen| seen.author == told.author) {
+                seen.sequence = seen.sequence.max(told.sequence);
+            }
+        }
+    }
+
     pub(super) fn trouble(&self) -> Option<Failure> {
         let mut shelves = self.shelves.values();
         shelves.find_map(|shelf| shelf.trouble.clone())

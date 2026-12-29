@@ -48,6 +48,10 @@ fn add(fake: &Fake, title: &str) -> murmur_plane::Id {
 
 /// The room of `shop` with that Plane.
 async fn connected(addresses: &Addresses) -> (Machine, Machine, Fake) {
+    connected_with(addresses, fast()).await
+}
+
+async fn connected_with(addresses: &Addresses, timing: Timing) -> (Machine, Machine, Fake) {
     let fake = Fake::start();
     fake.world.lock().unwrap().states = vec![
         state(26, "Backlog", "backlog", 1.0),
@@ -56,7 +60,7 @@ async fn connected(addresses: &Addresses) -> (Machine, Machine, Fake) {
         state(21, "Done", "completed", 5.0),
         state(25, "Cancelled", "cancelled", 6.0),
     ];
-    let (a, b) = room(addresses, fast()).await;
+    let (a, b) = room(addresses, timing).await;
     make_team(&a, &b, PlaneId(id(PROJECT).to_string())).await;
     let connect = PlaneAsk::Connect {
         address: fake.address.clone(),
@@ -133,6 +137,42 @@ async fn a_new_task_is_told_once_although_the_daemon_ended_before() {
     let told = a.woken("s-one").await;
     assert!(told.contains("One can log out"), "{told}");
     assert!(!told.contains("One can log in"), "{told}");
+}
+
+/// Agents can be quicker than the next look at Plane.
+#[tokio::test(flavor = "multi_thread")]
+async fn what_murmur_wrote_itself_is_no_change_in_plane() {
+    let addresses = Addresses::default();
+    let mut timing = fast();
+    (timing.plane.poll, timing.plane.idle) = (LONG, LONG);
+    let (a, b, _fake) = connected_with(&addresses, timing).await;
+    let key = made(&a, "Customers can pay by card").await;
+    a.act(agent("one"), give(&key)).await.unwrap();
+    let is_sent = |state| {
+        let key = key.clone();
+        move |status: &Status| {
+            let mut tasks = status.tasks.iter();
+            tasks.any(|task| task.key == key && task.state == state && task.sent)
+        }
+    };
+    a.until("it was given", is_sent(TaskState::ToDo)).await;
+    // The last look for long is between two things that murmur writes.
+    let before = a.status().await.plane.unwrap().at;
+    a.ask(Request::Task(TaskAsk::Refresh)).await.unwrap();
+    let is_newer = |status: &Status| status.plane.as_ref().is_some_and(|one| one.at > before);
+    a.until("murmur looked", is_newer).await;
+    b.woken("s-api").await;
+    for machine in [&a, &b] {
+        machine.until("begun", is_sent(TaskState::InWork)).await;
+        let show = TaskAsk::Show { task: key.clone() };
+        let Reply::Task(task) = machine.ask(Request::Task(show)).await.unwrap() else {
+            panic!("no task");
+        };
+        let worker = task.info.worker.map(|worker| worker.to_string());
+        assert_eq!(worker.as_deref(), Some("api@beta"), "{:#?}", task.steps);
+        assert!(task.steps.iter().all(|step| step.by.is_some()));
+    }
+    b.act(agent("api"), finish(&key)).await.unwrap();
 }
 
 #[tokio::test(flavor = "multi_thread")]

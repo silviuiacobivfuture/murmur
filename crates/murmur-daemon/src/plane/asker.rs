@@ -260,7 +260,11 @@ impl Asker {
             lock(&hub.plane.live).at = Some(now());
         }
         if let Some(done) = step.done {
-            hub.update(|engine| port::carried(engine, done.entry, done.task, done.refused))?;
+            let told =
+                hub.update(|engine| port::carried(engine, done.entry, done.task, done.refused))?;
+            if let Some(told) = told {
+                desk.has_written(told);
+            }
         }
         let problem = desk.trouble();
         let is_told = {
