@@ -14,7 +14,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use super::{Desk, PATIENCE, Process};
+use super::{Desk, PATIENCE};
 
 /// Longer than a hook that is only slow ever needs to show something.
 const STILL: Duration = Duration::from_millis(900);
@@ -79,7 +79,13 @@ impl Between {
 }
 
 /// What a hook shows if it is stopped there, and whether it was stopped.
-fn stopped(desk: &Desk, claude: &Process, event: &str, at: u32, arrives: bool) -> (String, bool) {
+pub fn stopped(
+    desk: &Desk,
+    mut hook: Command,
+    input: &str,
+    at: u32,
+    arrives: bool,
+) -> (String, bool) {
     let folder = tempfile::tempdir().unwrap();
     let socket = folder.path().join("between.sock");
     let between = Arc::new(Between {
@@ -89,13 +95,13 @@ fn stopped(desk: &Desk, claude: &Process, event: &str, at: u32, arrives: bool) -
         arrives,
     });
     between.listen(&socket, desk.socket());
-    let mut hook = desk.command_of(claude, &["hook", event]);
     let mut known = between.hook.lock().unwrap();
     let mut hook = hook.env("MURMUR_SOCKET", &socket).spawn().unwrap();
     *known = Some(hook.id());
     drop(known);
-    let input = br#"{"session_id":"s1","prompt":"go on"}"#;
-    hook.stdin.take().unwrap().write_all(input).unwrap();
+    let mut stdin = hook.stdin.take().unwrap();
+    stdin.write_all(input.as_bytes()).unwrap();
+    drop(stdin);
     let mut shown = String::new();
     let mut output = hook.stdout.take().unwrap();
     output.read_to_string(&mut shown).unwrap();
@@ -119,14 +125,15 @@ fn no_message_is_lost_wherever_a_hook_is_stopped() {
             for at in 0.. {
                 let text = format!("{event} {arrives} {at}.");
                 desk.ok(&["send", "builder@desk", &text], "");
-                let (first, was_stopped) = stopped(&desk, &claude, event, at, arrives);
+                let input = r#"{"session_id":"s1","prompt":"go on"}"#;
+                let hook = desk.command_of(&claude, &["hook", event]);
+                let (first, was_stopped) = stopped(&desk, hook, input, at, arrives);
                 let mut shown = first.matches(&text).count();
                 let started = Instant::now();
                 // The daemon may need a moment to notice the end.
                 let mut again = 0;
                 while again == 0 && (shown == 0 || started.elapsed() < Duration::from_secs(1)) {
                     assert!(started.elapsed() < PATIENCE, "lost: {text}");
-                    let input = r#"{"session_id":"s1","prompt":"go on"}"#;
                     let hook = desk.command_of(&claude, &["hook", "user-prompt-submit"]);
                     let next = String::from_utf8(desk.run(hook, input).stdout).unwrap();
                     again = next.matches(&text).count();

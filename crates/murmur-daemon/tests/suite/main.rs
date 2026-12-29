@@ -42,6 +42,8 @@ mod start;
 mod start_allowed;
 #[cfg(unix)]
 mod start_asleep;
+#[cfg(unix)]
+mod start_summary;
 mod steering;
 #[cfg(unix)]
 mod stolen;

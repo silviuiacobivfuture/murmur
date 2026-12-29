@@ -8,6 +8,7 @@ mod begin;
 mod claude;
 mod known;
 mod state;
+pub(crate) mod summary;
 mod watch;
 
 use std::{path::Path, sync::Arc, time::Duration};

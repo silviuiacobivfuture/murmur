@@ -78,9 +78,9 @@ impl Output {
     }
 }
 
-/// What a hook prints, and the messages in it, which count as handed over only
-/// once it is printed. Until then a hook can end in many ways, for example
-/// because the Human interrupts Claude, and they must come again.
+/// What a hook prints, and the messages in it, or the summary for a new lead. They
+/// count as handed over only once it is printed. Until then a hook can end in many
+/// ways, for example because the Human interrupts Claude, and they must come again.
 #[derive(Default)]
 #[must_use = "messages that are not confirmed are shown again"]
 pub struct Answer {
