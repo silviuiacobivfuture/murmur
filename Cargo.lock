@@ -2868,6 +2868,7 @@ version = "0.3.1"
 dependencies = [
  "blake3",
  "murmur-core",
+ "murmur-engine",
  "murmur-net",
  "murmur-proto",
  "murmur-store",
