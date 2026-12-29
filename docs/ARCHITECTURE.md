@@ -909,10 +909,12 @@ named by labels. All of them share one account of murmur's own, not one for each
   A machine that uses an invitation says so itself first, in its very first entry. If it
   is then admitted as somebody else's, it is not in the room at all, so an owner cannot
   take over a machine they invited.
-- **Invitations.** A code that works once and ends after a day. It takes the place of the
-  password in the same exchange, so it never crosses the network. An invited Human never
-  learns the room's password, and can add further machines of their own. Such a code
-  makes a machine theirs, so it says so, and is refused until the Human confirms it.
+- **Invitations.** A code that lets one machine in and ends after a day. If the answer is
+  lost, that machine can use it again as long as nobody removed it; no other one can. It
+  takes the place of the password in the same exchange, so it never crosses the network.
+  An invited Human never learns the room's password, and can add further machines of their
+  own. Such a code makes a machine theirs, so it says so, and is refused until the Human
+  confirms it.
 - **Each Human decides about their own.** Approvals, policies, restarts, updates, renaming
   and removal count only if a machine of the same Human signed them. The receiving
   machine checks this; the screens only follow. The owner can also remove any machine from

@@ -8,6 +8,7 @@ mod common;
 mod clipboard;
 mod commands;
 mod contract;
+mod cut_off;
 mod daemons;
 mod dialogs;
 mod files;
