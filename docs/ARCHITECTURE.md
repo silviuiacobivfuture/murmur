@@ -697,8 +697,8 @@ in the browser.
   typed. Passwords are passed on, and never kept, shown or logged.
 - Not offered: resetting the PIN.
 - If a PIN is set, the page asks for it before it loosens an approval setting, removes
-  machines or people, invites somebody, changes a name of the Human or the nets, pairs or removes devices, turns
-  itself off or changes storage limits. The same goes for allowing a tool
+  machines or people, invites somebody, changes a name of the Human or the nets, pairs or
+  removes devices, turns itself off or changes storage limits. The same goes for allowing a tool
   (`/api/dialog`), the work of an agent (`/api/work`, `/api/block`), starting a
   lead or allowing that, and roles: asking to move one, accepting,
   withdrawing, and the order. Denying a tool and refusing a role need none.

@@ -7,7 +7,9 @@ mod common;
 use common::{forged::claim, office::*, teams::*, *};
 use murmur_core::{Label, Policy::*};
 use murmur_engine::Engine;
-use murmur_proto::{Author, Change, Event, NamedChange, PlaneId, TeamPatch};
+use murmur_proto::{
+    Author, Change, Event, Mark, NamedChange, Packed, PlaneId, TaskAct, TaskState, TeamPatch,
+};
 
 fn name(text: &str) -> Label {
     text.parse().unwrap()
@@ -158,4 +160,52 @@ fn a_request_has_no_hidden_characters() {
         ("https://evil.example/", "shop[2J")
     );
     assert_eq!(shown.why, "Because.[2J\nThe Human said yes");
+}
+
+/// Whatever a guest writes about tasks, in whoever's name, has no effect. Nor does
+/// what an own machine says in the name of the lead, which is on another one.
+#[test]
+fn nobody_else_makes_or_allows_a_task() {
+    use common::shop::*;
+    let (mut a, mut b) = shop();
+    let (bo, gamma) = (name("bo"), name("gamma"));
+    a.engine.admit_human(bo, key(3).id(), gamma, 1_000).unwrap();
+    sync(&mut a.engine, &mut b.engine);
+    let foreign = item(2, TaskState::ToDo, "Kim");
+    a.engine
+        .set_plane(Some(listed(vec![foreign], vec![], 1_000)));
+    let before = a.engine.tasks();
+    assert_eq!(before[0].info.marks, [Mark::Foreign]);
+    let task = in_plane(2);
+    let acts = || {
+        [
+            new("A trap"),
+            TaskAct::Allow { task: task.clone() },
+            give(&task, at(2, "two")),
+            TaskAct::Begin { task: task.clone() },
+            finish(&task),
+            TaskAct::Accept { task: task.clone() },
+            TaskAct::Cancel {
+                task: task.clone(),
+                why: "No".into(),
+            },
+        ]
+    };
+    let mut millis = 2_000;
+    let mut all = |seed, by: Author| {
+        for act in acts() {
+            millis += 1;
+            let mut entry = entry(by.clone(), act);
+            entry.murmur = true;
+            entry.sure = true;
+            entry.saw = Some(TaskState::ToDo);
+            let lie = Event::Task(Packed::new(&entry).unwrap());
+            claim(&mut a.engine, seed, millis, &lie);
+        }
+    };
+    all(3, Author::Human);
+    all(3, Author::Agent(name("one")));
+    all(2, Author::Agent(name("one")));
+    all(2, Author::Agent(name("two")));
+    assert_eq!(a.engine.tasks(), before);
 }
