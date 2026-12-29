@@ -26,8 +26,24 @@ murmur pin set
 `block` work as they did. New is only that the next step to `auto` or `inbox` asks for a
 PIN first. Without one, murmur cannot tell whether you or a program chose it.
 
-An agent's own setting comes before the one of its machine. Your own messages do not
-need approval.
+Your own messages do not need approval.
+
+## Which setting counts
+
+The first of these that is set:
+
+1. what you set for the receiver as a member of a team that both are in
+2. what you set for the receiver
+3. what you set for a team that both are in
+4. what you set for the receiver's machine
+5. `ask`
+
+- If both are in several teams, the strictest one counts.
+- The settings of a team count only between your own agents. Messages to an agent of
+  somebody else are always theirs to decide.
+- The lead counts as a member of every team.
+- A setting of a team counts for the members that you saw when you said yes. Somebody who
+  joins later needs another yes.
 
 Which one? Keep `ask` until you trust how your agents work together. `auto` suits an
 agent that only reads, such as a reviewer. It saves you clicks, but one agent can then
@@ -47,6 +63,23 @@ murmur approvals deny 3f9c2a-7 --note "Use the staging server instead."
 The note of a denied message goes to the agent that sent it. The note of an allowed
 one goes to the agent that receives it. You can decide on any machine; the first
 answer counts.
+
+## When an agent asks for a change
+
+Agents can ask you for another approval setting, another lead, a new member of a team, or
+to move to another room. Nothing changes until you say yes, on any of your machines. You
+see who asks, why, and who could then write to whom without you.
+
+- **Yes** needs the PIN, if the room has one. It counts for exactly what you saw. If
+  something changed since, murmur shows the new outcome and asks again.
+- **No** needs no PIN. The same request is then refused for a day.
+- What makes something stricter never needs a PIN in a room without one, and what lets
+  messages pass always does.
+- `/murmur move` in a room with a PIN waits for your yes as well, and the agent moves by
+  itself afterwards.
+
+If you type such a command in Claude Code, where nobody can ask for your PIN, it becomes a
+request too.
 
 ## One task without further questions
 

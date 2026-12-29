@@ -39,6 +39,8 @@ pub(crate) const ADDRESSES: &str = "addresses";
 pub(crate) struct Active {
     pub(crate) enrolment: Enrolment,
     pub(crate) engine: Engine,
+    /// Agents that lost the name of the lead: when, their old and their new name.
+    pub(crate) freed: Vec<(u64, Label, Label)>,
 }
 
 impl Active {
@@ -163,7 +165,11 @@ impl Hub {
         let known: Option<Places> = known.and_then(|bytes| decode(&bytes).ok());
         lock(&self.addresses).extend(known.unwrap_or_default());
         *lock(&self.blobs) = Some(Arc::new(blobs));
-        *lock(&self.active) = Some(Active { enrolment, engine });
+        *lock(&self.active) = Some(Active {
+            enrolment,
+            engine,
+            freed: Vec::new(),
+        });
         self.changed();
         Ok(())
     }

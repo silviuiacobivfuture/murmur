@@ -182,10 +182,16 @@ fn room(status: &Status) -> Check {
 }
 
 /// What the daemon itself noticed, such as that this machine was removed.
+/// It is only told, so nothing is broken.
+const NEWS: &str = "agent.name_freed";
+
 fn reported(problem: &Failure) -> Check {
     let found = format!("{}: {}", problem.message, problem.why);
     Check {
-        level: Level::Problem,
+        level: match problem.code == NEWS {
+            true => Level::Warning,
+            false => Level::Problem,
+        },
         fix: Some(problem.fix.clone()),
         code: explain::find(&problem.code).map(|known| known.code),
         ..Check::ok("Reported", true, found)

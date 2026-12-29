@@ -90,6 +90,11 @@ pub enum Refused {
     NotRoomOwner,
     /// The page has no PIN and is not open on the machine itself.
     OnlyHere(String),
+    /// Told, and not refused: an agent was called lead and does not lead.
+    NameFreed {
+        old: String,
+        new: String,
+    },
 }
 
 fn who(parts: &[TaskPart]) -> String {
@@ -165,6 +170,7 @@ impl fmt::Display for Refused {
             Self::OnlyHere(machine) => {
                 write!(f, "without a PIN, this is only possible on {machine}")
             }
+            Self::NameFreed { old, new } => write!(f, "the agent {old} is called {new} now"),
         }
     }
 }
@@ -211,6 +217,7 @@ impl Diagnostic for Refused {
             Self::Versions { .. } => "versions.differ",
             Self::NotRoomOwner => "room.not_owner",
             Self::OnlyHere(_) => "room.only_here",
+            Self::NameFreed { .. } => "agent.name_freed",
         }
     }
 
@@ -262,6 +269,7 @@ impl Diagnostic for Refused {
             Self::Versions { .. } => "machines with different versions do no work together",
             Self::NotRoomOwner => "only the Human who owns a room can change this",
             Self::OnlyHere(_) => "anybody who can open the page could do it otherwise",
+            Self::NameFreed { .. } => "only the agent that leads the room can be called that",
         }
         .into()
     }
@@ -318,6 +326,7 @@ impl Diagnostic for Refused {
             Self::Versions { .. } => "update all machines with `murmur update --everywhere`",
             Self::NotRoomOwner => "ask them to do it",
             Self::OnlyHere(_) => "do it there, or set a PIN for the room first",
+            Self::NameFreed { .. } => "there is nothing to do, unless you want another name for it",
         }
         .into()
     }

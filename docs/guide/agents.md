@@ -34,6 +34,13 @@ Review  review@desk      ○ idle     3m   Reviewed 14 f…  auto
 Web     web@laptop       ● working  3m   Running the l…  ask (default)
 ```
 
+You can give an agent another name from any of your machines, in the window or on the page.
+It keeps its teams, settings, messages and tasks, and whoever writes to the old name is told
+the new one. After that, renaming the Claude session no longer changes it.
+
+Only the agent that leads can be called `lead`. After the update from 0.3, another one with
+that name gets one of its own, and murmur tells you for a day.
+
 Subagents that an agent started are listed with it while they run.
 
 An agent is `offline` when its Claude is closed, also if it was killed or its terminal

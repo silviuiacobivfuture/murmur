@@ -12,6 +12,13 @@ pub(super) const ENTRIES: &[Explanation] = &[
         ],
     ),
     entry(
+        "agent.name_freed",
+        "Only the agent that leads the room can be called lead. This one does not lead, so murmur gave it its former name, or one of its own. This also happens once after the update from 0.3. Its teams, settings and messages went with it. murmur tells you for a day.",
+        &[
+            "There is nothing to do. Give it another name if you like, in the window or on the page.",
+        ],
+    ),
+    entry(
         "agent.renamed",
         "The agent has another name now. Its teams, settings and messages went with it.",
         &["Use the new name, which the message gives."],
