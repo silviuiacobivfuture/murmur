@@ -336,16 +336,18 @@ async fn a_project_that_is_only_to_read_is_refused() {
 
 #[tokio::test]
 async fn how_it_is_already_is_no_error() {
-    let mut world = World::new();
-    world.person(&[]);
-    let mut others = careful(with_tasks());
-    let daemon = move |request: &Request| match request {
-        Request::Change(_) => refuse("change.nothing"),
-        other => others(other),
-    };
-    assert_eq!(
-        world.run(&["teams", "tasks", "core", "on"], daemon).await,
-        0
-    );
-    assert!(world.out.text().contains("how it is already"));
+    for line in [
+        ["teams", "tasks", "core", "on"].as_slice(),
+        &["teams", "role", "core", "builder@desk", "worker"],
+    ] {
+        let mut world = World::new();
+        world.person(&[]);
+        let mut others = careful(with_tasks());
+        let daemon = move |request: &Request| match request {
+            Request::Change(_) | Request::Team(_) => refuse("change.nothing"),
+            other => others(other),
+        };
+        assert_eq!(world.run(line, daemon).await, 0);
+        assert!(world.out.text().contains("how it is already"));
+    }
 }

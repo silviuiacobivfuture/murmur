@@ -59,7 +59,13 @@ pub async fn propose(
     asker: &Asker,
     done: &str,
 ) -> Outcome {
-    match make(env, daemon, status, change, asker).await {
+    let reply = make(env, daemon, status, change, asker).await;
+    ended(env, reply, done)
+}
+
+/// Asking for what is there already is no mistake.
+pub fn ended(env: &mut Env, reply: Result<Reply, CliError>, done: &str) -> Outcome {
+    match reply {
         Err(error) if code(&error) == "change.nothing" => {
             finish(env, &Reply::Done, "That is how it is already.")
         }

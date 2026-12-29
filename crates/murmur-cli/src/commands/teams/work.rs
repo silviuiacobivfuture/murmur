@@ -15,7 +15,7 @@ use crate::{
     args::{
         AddRemove, Asker, FinisherWord, Others, RoleWord, Switch, TeamText, TeamWork, language,
     },
-    commands::{Outcome, changes, finish},
+    commands::{Outcome, changes},
     daemon::Daemon,
     error::exit,
     refused::Refused,
@@ -290,8 +290,8 @@ async fn write(
         patch,
         why: asker.why.clone().unwrap_or_default(),
     });
-    let reply = daemon.perform(env, &request).await?;
-    finish(env, &reply, done)
+    let reply = daemon.perform(env, &request).await;
+    changes::ended(env, reply, done)
 }
 
 fn is_key(typed: &str, key: &str, name: &str) -> bool {
