@@ -247,6 +247,10 @@ impl Engine {
             Some(Delivery::Received) => !waking,
             _ => false,
         });
+        ids.retain(|id| {
+            let message = self.messages.open_message(*id);
+            message.is_some_and(|message| self.is_timely(message))
+        });
         self.items(ids)
     }
 
@@ -261,11 +265,13 @@ impl Engine {
             let since = engine.versions().seen(own);
             let agent = engine.agents.session(claude_session)?;
             let mut work = (agent.answering.clone(), agent.task);
+            let mut told = Vec::new();
             for id in messages {
                 let Some(hops) = engine.messages.unfinished_hops(*id, own) else {
                     continue;
                 };
                 if let Some(message) = engine.messages.open_message(*id) {
+                    told.extend(message.reply_to);
                     work = engine.work_after(work, *id, message, since);
                 }
                 let agent = engine.agents.session(claude_session)?;
@@ -274,7 +280,7 @@ impl Engine {
             }
             let agent = engine.agents.session(claude_session)?;
             (agent.answering, agent.task) = work;
-            Ok(())
+            engine.begin_told(claude_session, &told, now)
         })
     }
 

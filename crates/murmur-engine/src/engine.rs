@@ -9,7 +9,7 @@ use murmur_store::{Shown, Store};
 use serde::de::DeserializeOwned;
 
 use crate::{
-    EngineError, Retention, agents::Agents, answers::Answers, arrange::Arranged,
+    EngineError, Retention, agents::Agents, answers::Answers, arrange::Arranged, board::Board,
     conversation::Talks, dialogs::Dialogs, history::History, log::Pending, log::id_of,
     members::Members, messages::Messages, nets::Nets, people::Names, phones::Phones, roles::Roles,
     steer::Chosen, teams::Teams, time::Time,
@@ -52,6 +52,7 @@ pub struct Engine {
     pub(crate) talks: Talks,
     pub(crate) answers: Answers,
     pub(crate) arranged: Arranged,
+    pub(crate) board: Board,
     /// See `answers`. Those of other machines can name answers that did not
     /// arrive here yet.
     pub(crate) marks: Vec<EntryId>,
@@ -104,6 +105,7 @@ impl Engine {
             talks: Talks::default(),
             answers: Answers::default(),
             arranged: Arranged::default(),
+            board: Board::default(),
             marks,
             orders: Vec::new(),
             retention,
