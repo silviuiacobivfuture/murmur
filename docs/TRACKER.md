@@ -205,7 +205,7 @@ Asked on 2026-12-26.
 | 158 | A single conversation can be removed, with undo | In progress | For 0.4.0. Asked for on 2026-12-29. The engine can do it. The screens follow |
 | 159 | The machine is visible wherever an agent is named | In progress | For 0.4.0. Reported on 2026-12-29 |
 | 160 | Machines with different versions do not work with each other. The Human gets an entry of its own kind and colour, with the version of every machine and "Update all" | In progress | For 0.4.0. Asked for on 2026-12-29. Messages wait and arrive after the update |
-| 161 | On Windows too, a Claude that was killed is shown as closed | In progress | For 0.4.0. The rest of 152 |
+| 161 | On Windows too, a Claude that was killed is shown as closed | Done | The rest of 152, for 0.4.0. Run many times on Windows and macOS machines of GitHub. Needs Claude Code 2.1.214 or newer |
 
 ## Waiting for a look on real machines
 
