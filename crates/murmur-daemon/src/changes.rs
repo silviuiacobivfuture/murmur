@@ -55,7 +55,7 @@ pub(crate) fn heard(hub: &Hub, machine: MachineId) {
 /// nobody can tell, so nothing gets looser there.
 fn check_yes(engine: &Engine, by: &By, outcome: &Outcome) -> Result<(), DaemonError> {
     match has_pin(engine)? {
-        true if by.is_proven => Ok(()),
+        true if by.gave_pin || (by.is_proven && !outcome.loosens) => Ok(()),
         true => Err(DaemonError::Locked),
         false if outcome.loosens => Err(Refused::ChangeNeedsPin.into()),
         false => Ok(()),

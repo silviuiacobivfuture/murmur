@@ -696,8 +696,8 @@ in the browser.
   the machine that serves it. To leave a room that nobody else is in, its name has to be
   typed. Passwords are passed on, and never kept, shown or logged.
 - Not offered: resetting the PIN.
-- If a PIN is set, the page asks for it before it removes machines or people, invites
-  somebody, changes a name of the Human or the nets, pairs or removes devices, turns
+- If a PIN is set, the page asks for it before it loosens an approval setting, removes
+  machines or people, invites somebody, changes a name of the Human or the nets, pairs or removes devices, turns
   itself off or changes storage limits. The same goes for allowing a tool
   (`/api/dialog`), the work of an agent (`/api/work`, `/api/block`), starting a
   lead or allowing that, and roles: asking to move one, accepting,
@@ -989,6 +989,8 @@ hooks for a prompt and for a message that wakes it tell only what changed. For t
 over with everything. All of it has fixed limits, tested with the longest names and texts:
 2,500 bytes for the texts of teams, 1,200 for tasks. Text from Plane is always in a
 `<murmur-task>` frame with marked lines, that of teams in `<murmur-team>` with its author.
+In the message that hands a task on its lines are marked as well, since that message can be
+the Human's.
 
 Claude Code starts the two `Stop` hooks at the same time and waits only for the first:
 

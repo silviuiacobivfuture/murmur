@@ -65,10 +65,13 @@ fn can_wait(request: &Request) -> bool {
 
 /// Whether a client showed that the Human sits there. See `By::is_proven`.
 pub(crate) fn is_proven(hub: &Hub, unlocked: &Unlocked) -> bool {
-    let shown = match unlocked {
-        Unlocked::No => return false,
-        Unlocked::Page => return true,
-        Unlocked::With(shown) => shown,
+    matches!(unlocked, Unlocked::Page) || gave_pin(hub, unlocked)
+}
+
+/// See `By::gave_pin`.
+pub(crate) fn gave_pin(hub: &Hub, unlocked: &Unlocked) -> bool {
+    let Unlocked::With(shown) = unlocked else {
+        return false;
     };
     let current = hub.with(|active| stored_pin(&active.engine));
     shown.1.is_some() && current.is_ok_and(|current| current == *shown)

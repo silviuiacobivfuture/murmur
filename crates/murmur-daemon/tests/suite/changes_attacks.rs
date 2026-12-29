@@ -9,7 +9,7 @@ use murmur_proto::{
 };
 
 use super::{
-    changes::{PIN, ask, auto, one, policies, seen, waits, with_pin},
+    changes::{PIN, answer, ask, auto, one, policies, seen, waits, with_pin},
     humans::office,
 };
 use crate::common::{Machine, browser::Browser, liar::Liar, pages::with_page, raw::Raw};
@@ -173,4 +173,69 @@ async fn a_changed_machine_of_another_human_changes_nothing() {
         (after.lead, after.teams, after.changes.len()),
         (before.lead, before.teams, 1)
     );
+}
+
+/// Whoever finds the phone can read and write on it. That is no yes to loosen
+/// anything: only the PIN is.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_phone_that_did_not_give_the_pin_loosens_nothing() {
+    let [a] = with_page().await;
+    a.enable("sa", "one").await;
+    let page = Browser::pair(&a, "phone").await;
+    a.set_pin(None, Some(PIN)).await;
+    let asked = waits(a.ask(ask(one(), auto("alpha"))).await.unwrap());
+    let yes = serde_json::json!({
+        "ask": "answer", "id": asked.id, "allow": true, "seen": seen(&asked),
+    });
+    let connect = serde_json::json!({
+        "ask": "connect", "address": "https://plane.example.com", "workspace": "shop",
+        "key": "x", "you": null, "own_account": true,
+    });
+    let policy = r#"{"scope":{"machine":"alpha"},"policy":"auto"}"#.to_owned();
+    for (path, body) in [
+        ("asks/change", yes.to_string()),
+        ("asks/plane", connect.to_string()),
+        ("policy", policy.clone()),
+    ] {
+        let (status, answer) = page.post(path, &body).await;
+        assert!(
+            status >= 400 && answer.contains("control.locked"),
+            "{path}: {answer}"
+        );
+    }
+    assert_eq!(policies(&a.status().await), [Policy::Ask]);
+    // Something stricter needs none, and with the PIN all works.
+    let strict = r#"{"scope":{"machine":"alpha"},"policy":"block"}"#;
+    page.done("policy", strict).await;
+    page.done("unlock", &serde_json::json!({ "pin": PIN }).to_string())
+        .await;
+    page.done("policy", &policy).await;
+    assert_eq!(policies(&a.status().await), [Policy::Auto]);
+}
+
+/// What was asked before a restart waits after it, and nobody is the Human because
+/// they were before. A yes counts once.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_restart_makes_no_yes_and_forgets_no_question() {
+    let (mut a, _b) = with_pin().await;
+    let first = waits(a.ask(ask(one(), auto("alpha"))).await.unwrap());
+    let second = Change::Approval {
+        of: ApprovalOf::Agent("one@alpha".parse().unwrap()),
+        policy: Some(Policy::Auto),
+    };
+    let second = waits(a.ask(ask(one(), second)).await.unwrap());
+    let mut human = a.unlocked(PIN).await;
+    a.stop().await;
+    a.resume().await;
+    let yes = |change: &murmur_proto::ChangeInfo| answer(change.id, true, seen(change));
+    assert!(human.request(&yes(&first)).await.is_err());
+    assert_eq!(a.code(yes(&first)).await, "control.locked");
+    assert_eq!(a.status().await.changes.len(), 2);
+    let mut human = a.unlocked(PIN).await;
+    // The first yes changes what the second one would do.
+    human.request(&yes(&first)).await.unwrap();
+    for (change, code) in [(&second, "change.outdated"), (&first, "change.answered")] {
+        let refused = human.request(&yes(change)).await.unwrap_err();
+        assert_eq!(refused.failure().code, code);
+    }
 }
