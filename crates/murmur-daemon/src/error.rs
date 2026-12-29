@@ -8,13 +8,14 @@ use murmur_core::{Address, Diagnostic, Label};
 use murmur_engine::{DialogError, EngineError};
 use murmur_net::NetError;
 use murmur_pair::PairError;
+use murmur_plane::PlaneError;
 use murmur_proto::Refused;
 use murmur_store::StoreError;
 use murmur_tailnet::TailnetError;
 use murmur_web::WebError;
 
 pub use self::{role::RoleError, work::WorkError};
-use crate::{ClipboardError, InvitationError};
+use crate::{ClipboardError, InvitationError, plane::PlaneProblem};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum DaemonError {
@@ -44,6 +45,8 @@ pub enum DaemonError {
     Dialog(DialogError),
     Work(WorkError),
     Refused(Refused),
+    Plane(PlaneError),
+    PlaneSetup(PlaneProblem),
     /// A problem with one machine, if its name is known.
     About(Option<Label>, Box<Self>),
     /// The clocks of this machine and another one are too far apart, or this
@@ -113,7 +116,9 @@ wrap!(
     Role(RoleError),
     Dialog(DialogError),
     Work(WorkError),
-    Refused(Refused)
+    Refused(Refused),
+    Plane(PlaneError),
+    PlaneSetup(PlaneProblem)
 );
 
 impl From<std::io::Error> for DaemonError {

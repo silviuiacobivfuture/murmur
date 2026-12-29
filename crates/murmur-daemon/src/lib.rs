@@ -1,5 +1,9 @@
 //! The background service: links to other machines and the local API.
 
+// Helpers of the tests outside name this crate as others do.
+#[cfg(test)]
+extern crate self as murmur_daemon;
+
 mod agents;
 mod asks;
 mod clients;
@@ -29,6 +33,7 @@ mod nets;
 mod network;
 mod permission;
 mod phones;
+mod plane;
 mod presence;
 mod preview;
 mod profile;
@@ -50,6 +55,7 @@ pub use error::{DaemonError, RoleError, WorkError};
 pub use fleet::Updater;
 pub use invite::InvitationError;
 pub use network::{Network, PORT};
+pub use plane::PlaneProblem;
 pub use serve::{Config, run};
 pub use start::Starter;
-pub use timing::Timing;
+pub use timing::{PlaneTiming, Timing};

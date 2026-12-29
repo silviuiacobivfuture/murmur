@@ -18,6 +18,7 @@ murmur-net = { path = "crates/murmur-net" }
 murmur-proto = { path = "crates/murmur-proto" }
 murmur-store = { path = "crates/murmur-store" }
 murmur-tailnet = { path = "crates/murmur-tailnet" }
+murmur-plane = { path = "crates/murmur-plane" }
 murmur-pair = { path = "crates/murmur-pair" }
 murmur-agent = { path = "crates/murmur-agent" }
 murmur-cli = { path = "crates/murmur-cli" }

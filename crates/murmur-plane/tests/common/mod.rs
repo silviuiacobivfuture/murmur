@@ -10,7 +10,10 @@ use std::{
     collections::VecDeque,
     io::{BufRead, BufReader, Read, Write},
     net::{TcpListener, TcpStream},
-    sync::{Arc, Mutex},
+    sync::{
+        Arc, Mutex,
+        atomic::{AtomicBool, Ordering},
+    },
     thread,
     time::Duration,
 };
@@ -51,6 +54,7 @@ pub struct Fake {
     pub world: Arc<Mutex<World>>,
     seen: Arc<Mutex<Vec<Seen>>>,
     faults: Arc<Mutex<VecDeque<(&'static str, Fault)>>>,
+    is_down: Arc<AtomicBool>,
 }
 
 pub fn id(number: u32) -> Id {
@@ -74,7 +78,7 @@ pub fn quick() -> Limits {
 
 impl Fake {
     pub fn start() -> Self {
-        use std::sync::atomic::{AtomicU32, Ordering};
+        use std::sync::atomic::AtomicU32;
         // Clients with the same key share a count, which tests must not.
         static NEXT: AtomicU32 = AtomicU32::new(0);
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
@@ -84,16 +88,26 @@ impl Fake {
             world: Arc::new(Mutex::new(World::new())),
             seen: Arc::default(),
             faults: Arc::default(),
+            is_down: Arc::default(),
         };
         fake.world.lock().unwrap().key.clone_from(&fake.key);
         let (world, seen, faults) = (fake.world.clone(), fake.seen.clone(), fake.faults.clone());
+        let is_down = fake.is_down.clone();
         thread::spawn(move || {
             for stream in listener.incoming().map_while(Result::ok) {
+                if is_down.load(Ordering::Relaxed) {
+                    continue;
+                }
                 let (world, seen, faults) = (world.clone(), seen.clone(), faults.clone());
                 thread::spawn(move || serve(stream, &world, &seen, &faults));
             }
         });
         fake
+    }
+
+    /// While it is down, every connection ends at once.
+    pub fn set_down(&self, is_down: bool) {
+        self.is_down.store(is_down, Ordering::Relaxed);
     }
 
     /// The next request with this method goes wrong; several queue up.
