@@ -13,6 +13,8 @@ const FITS: usize = MAX_FRAME - 16 * 1024;
 const FLOOD: usize = 20;
 /// Kept until somebody takes them. After that the oldest are of no use.
 const KEPT: usize = 500;
+/// Of a task that ended, if not everything fits. In bytes.
+const ENDED_TEXT: usize = 256;
 
 /// Something that somebody did in Plane. What murmur wrote itself is never news.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -187,7 +189,11 @@ pub(super) fn fit(list: &mut SharedTasks) -> Option<String> {
     };
     list.tasks
         .sort_by_key(|task| (rank(task), std::cmp::Reverse(task.info.since)));
-    list.tasks.truncate(MAX_TASKS);
+    // A full list says that open ones are missing in it, so those that ended never
+    // fill it up.
+    let open = list.tasks.iter().filter(|task| task.info.state.is_open());
+    let most = open.count().clamp(MAX_TASKS - 1, MAX_TASKS);
+    list.tasks.truncate(most);
     let mut longest = MAX_TASK_TEXT;
     loop {
         let text = serde_json::to_string(list).ok()?;
@@ -197,17 +203,24 @@ pub(super) fn fit(list: &mut SharedTasks) -> Option<String> {
         if longest == 0 {
             return None;
         }
+        // First those that ended: nobody works by their texts.
+        let is_first = longest == MAX_TASK_TEXT;
         longest = if longest > 64 { longest / 2 } else { 0 };
         for task in &mut list.tasks {
-            if task.text.len() > longest {
-                let end = task
-                    .text
-                    .floor_char_boundary(longest.saturating_sub(CUT.len()));
-                task.text.truncate(end);
-                if longest > 0 {
-                    task.text.push_str(CUT);
-                }
+            match task.info.state.is_open() {
+                true if is_first => {}
+                true => shorten(&mut task.text, longest),
+                false => shorten(&mut task.text, longest.min(ENDED_TEXT)),
             }
+        }
+    }
+}
+
+fn shorten(text: &mut String, longest: usize) {
+    if text.len() > longest {
+        text.truncate(text.floor_char_boundary(longest.saturating_sub(CUT.len())));
+        if longest > 0 {
+            text.push_str(CUT);
         }
     }
 }

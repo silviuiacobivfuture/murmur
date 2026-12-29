@@ -138,6 +138,14 @@ pub(super) const ENTRIES: &[Explanation] = &[
         &["Give the project to a team in its settings."],
     ),
     entry(
+        "plane.state",
+        "The project in Plane lacks a state that a task needs next. Plane sorts the states of a project into groups: Backlog is Later here, Unstarted is To do, Started is In work, Completed is Done and Cancelled is Cancelled.",
+        &[
+            "Add a state of that group to the project in Plane, then run `murmur tasks refresh`.",
+            "Do it again afterwards. Nothing was changed until then.",
+        ],
+    ),
+    entry(
         "plane.project_archived",
         "A project of a team is in Plane's archive, where nobody can change its tasks. What agents did there waits.",
         &["Restore it in Plane, or take it from the team."],

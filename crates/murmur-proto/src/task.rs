@@ -92,6 +92,21 @@ pub enum Mark {
     Interrupted,
     /// There is nobody left who may finish it but the Human.
     NeedsFinish,
+    /// Plane did not take a change of it. Until somebody tries that again or the
+    /// Human puts it away.
+    Refused {
+        /// What was refused and why, as sentences.
+        what: String,
+        /// Whose change it was. `None` for the Human's, and for murmur's own.
+        #[serde(default)]
+        by: Option<Address>,
+        /// It was the Human's.
+        #[serde(default)]
+        yours: bool,
+        /// The task itself was refused, so it is nowhere but here.
+        #[serde(default, skip_serializing_if = "is_false")]
+        unmade: bool,
+    },
 }
 
 /// What a task says.
@@ -195,6 +210,14 @@ pub enum TaskAct<A = AgentRef, T = TaskId> {
         /// Why nothing was written, if that is so.
         refused: Option<String>,
     },
+    /// The Human read what Plane refused, and wants to see it no longer.
+    PutAway {
+        task: T,
+        /// The acts that were refused. The engine fills them in, since only it knows
+        /// them, and so nobody puts away what was refused later.
+        #[serde(default)]
+        acts: Vec<EntryId>,
+    },
 }
 
 /// As clients write it.
@@ -268,6 +291,7 @@ impl<A, T> TaskAct<A, T> {
             (Self::Unclear { .. }, Later | ToDo | InWork | Review) => (&[Human], from),
             (Self::Allow { .. }, Later | ToDo) => (&[Human], from),
             (Self::Carried { .. }, _) => (&[Murmur], from),
+            (Self::PutAway { .. }, _) => (&[Human], from),
             _ => return None,
         })
     }
@@ -353,4 +377,7 @@ pub enum TaskWish {
     Finish,
     /// Somebody else wrote it. Answered with `Allow` or `Cancel`.
     Allow,
+    /// Plane did not take what the Human did. Answered with `PutAway`, or by trying
+    /// it again.
+    Refused,
 }

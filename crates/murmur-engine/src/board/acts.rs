@@ -108,6 +108,17 @@ impl Engine {
             }
             entry.saw = Some(view.state);
             entry.after = view.fold.last;
+            if let TaskAct::PutAway { .. } = &entry.act {
+                if let Author::Agent(_) = &entry.by {
+                    return Err(not_allowed(view, &entry.act).into());
+                }
+                view.put_away(&mut entry)?;
+                return self.write_entry(latest, &entry, now);
+            }
+            if view.is_unmade {
+                let never = "Plane never took it, so it has to be created again".to_owned();
+                return Err(Refused::TaskChanged(never).into());
+            }
             self.check_act(view, &entry, &views)?;
             // The last word is the same fold that every machine makes of it.
             let mut tried: Fold = view.fold.clone();
@@ -115,6 +126,7 @@ impl Engine {
             if tried.last == view.fold.last {
                 return Err(not_allowed(view, &entry.act).into());
             }
+            self.check_plane(view, &entry, now)?;
             let before = view.fold.last.and_then(|last| self.board.acts.get(&last));
             latest = latest.max(before.map(|(at, _)| at.0));
             if let (TaskAct::Begin { .. }, Author::Agent(name)) = (&entry.act, &entry.by) {

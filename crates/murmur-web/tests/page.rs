@@ -152,6 +152,13 @@ fn acts() -> Vec<(&'static str, NamedAct)> {
             },
         ),
         ("allow", TaskAct::Allow { task: task() }),
+        (
+            "put_away",
+            TaskAct::PutAway {
+                task: task(),
+                acts: vec![],
+            },
+        ),
     ]
 }
 

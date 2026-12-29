@@ -12,7 +12,7 @@ use murmur_proto::{EntryId, Failure};
 use super::{
     desk::Desk,
     problem::PlaneProblem,
-    shelf::{Reading, Shelf},
+    shelf::{Reading, Shelf, trim},
 };
 use crate::{PlaneTiming, hub::now};
 
@@ -116,6 +116,7 @@ impl Desk {
             if changes.has_more {
                 return Ok(false);
             }
+            trim(given, lists, &mut reading.items);
             // Only a whole list replaces the last one.
             if let Some(done) = shelf.reading.take() {
                 shelf.items = done.items;
@@ -141,6 +142,7 @@ impl Desk {
                 false => _ = shelf.items.remove(&item.id),
             }
         }
+        trim(given, lists, &mut shelf.items);
         shelf.watch = changes.watch;
         if !changes.has_more {
             shelf.seen = seen.to_vec();

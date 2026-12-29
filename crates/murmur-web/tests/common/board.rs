@@ -285,6 +285,7 @@ pub fn waiting(status: &Status) -> Vec<(u64, Waiting)> {
     }
     for task in &status.tasks {
         let wish = match task.marks.first() {
+            Some(Mark::Refused { yours: true, .. }) => TaskWish::Refused,
             Some(Mark::NeedsFinish) => TaskWish::Finish,
             Some(Mark::Foreign) => TaskWish::Allow,
             _ => continue,

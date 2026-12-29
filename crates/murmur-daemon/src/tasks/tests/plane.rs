@@ -10,7 +10,10 @@ use super::{
 };
 use crate::{
     PlaneTiming,
-    plane::tests::server::{Fake, Fault, PROJECT, id, plane::state},
+    plane::tests::{
+        is_today,
+        server::{Fake, Fault, PROJECT, id, plane::state},
+    },
 };
 
 fn fast() -> Timing {
@@ -46,8 +49,7 @@ fn add(fake: &Fake, title: &str) -> murmur_plane::Id {
     item
 }
 
-/// The room of `shop` with that Plane.
-async fn connected(addresses: &Addresses) -> (Machine, Machine, Fake) {
+fn plane() -> Fake {
     let fake = Fake::start();
     fake.world.lock().unwrap().states = vec![
         state(26, "Backlog", "backlog", 1.0),
@@ -56,6 +58,17 @@ async fn connected(addresses: &Addresses) -> (Machine, Machine, Fake) {
         state(21, "Done", "completed", 5.0),
         state(25, "Cancelled", "cancelled", 6.0),
     ];
+    fake
+}
+
+async fn connected(addresses: &Addresses) -> (Machine, Machine, Fake) {
+    let fake = plane();
+    let (a, b) = connect(addresses, &fake).await;
+    (a, b, fake)
+}
+
+/// The room of `shop` with that Plane.
+async fn connect(addresses: &Addresses, fake: &Fake) -> (Machine, Machine) {
     let (a, b) = room(addresses, fast()).await;
     make_team(&a, &b, PlaneId(id(PROJECT).to_string())).await;
     let connect = PlaneAsk::Connect {
@@ -69,7 +82,7 @@ async fn connected(addresses: &Addresses) -> (Machine, Machine, Fake) {
     for machine in [&a, &b] {
         machine.until("Plane answers", asks("alpha")).await;
     }
-    (a, b, fake)
+    (a, b)
 }
 
 fn asks(name: &'static str) -> impl Fn(&Status) -> bool {
@@ -196,6 +209,110 @@ async fn the_lead_hears_whom_somebody_chose_in_plane() {
         }
     };
     timeout(PATIENCE, is_over).await.expect("it is still noted");
+}
+
+/// A project need not have a state for everything.
+#[tokio::test(flavor = "multi_thread")]
+async fn what_the_project_has_no_state_for_is_refused_before_it_is_noted() {
+    let addresses = Addresses::default();
+    let fake = plane();
+    is_today(&fake);
+    let cancelled = fake.world.lock().unwrap().states.pop().unwrap();
+    let (a, b) = connect(&addresses, &fake).await;
+    add(&fake, "One can log in");
+    for machine in [&a, &b] {
+        machine.until("it is known", knows("One can log in")).await;
+    }
+    let key = a.status().await.tasks[0].key.clone();
+    let cancel = || TaskAct::Cancel {
+        task: key.clone(),
+        why: "Nobody needs it.".into(),
+    };
+    let failure = b.act(Sender::User, cancel()).await.unwrap_err().failure();
+    assert_eq!(failure.code, "plane.state");
+    assert!(
+        failure.message.contains("no state for \"Cancelled\""),
+        "{failure:?}"
+    );
+    // The Human adds one, and says so.
+    fake.world.lock().unwrap().states.push(cancelled);
+    b.ask(Request::Task(TaskAsk::Refresh)).await.unwrap();
+    let works = async {
+        while b.act(Sender::User, cancel()).await.is_err() {
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+    };
+    timeout(PATIENCE, works).await.expect("it is read again");
+    // It ended, and is not lost: the Human sees it and opens it again.
+    let shown = |state: TaskState| {
+        let (a, ask) = (
+            &a,
+            TaskAsk::List {
+                team: None,
+                closed: true,
+            },
+        );
+        async move {
+            loop {
+                let Reply::Tasks(list) = a.ask(Request::Task(ask.clone())).await.unwrap() else {
+                    panic!("no list");
+                };
+                if let [task] = &list.tasks[..]
+                    && task.state == state
+                    && task.sent
+                {
+                    return;
+                }
+                tokio::time::sleep(Duration::from_millis(20)).await;
+            }
+        }
+    };
+    timeout(PATIENCE, shown(TaskState::Cancelled))
+        .await
+        .unwrap();
+    let again = TaskAct::Move {
+        task: key.clone(),
+        to: TaskState::ToDo,
+        why: "It is needed after all.".into(),
+    };
+    a.act(Sender::User, again).await.unwrap();
+    timeout(PATIENCE, shown(TaskState::ToDo)).await.unwrap();
+}
+
+/// The machine that asked is off, and the next one knows of it, and does not try it
+/// again by itself.
+#[tokio::test(flavor = "multi_thread")]
+async fn what_plane_refused_is_known_after_the_main_machine_changed() {
+    let addresses = Addresses::default();
+    let (mut a, b, fake) = connected(&addresses).await;
+    add(&fake, "One can log in");
+    for machine in [&a, &b] {
+        machine.until("it is known", knows("One can log in")).await;
+    }
+    set_main(&a, &["beta"]).await;
+    b.until("both have the key", |status| {
+        let plane = status.plane.as_ref();
+        plane.is_some_and(|plane| plane.keepers.len() == 2)
+    })
+    .await;
+    let is_refused = |status: &Status| {
+        let mut marks = status.tasks.iter().flat_map(|task| &task.marks);
+        marks.any(|mark| matches!(mark, murmur_proto::Mark::Refused { yours: true, .. }))
+    };
+    fake.only("PATCH", "400 Bad Request", "", r#"{"error": "not today"}"#);
+    let key = a.status().await.tasks[0].key.clone();
+    let why = "Nobody needs it.".into();
+    let cancel = TaskAct::Cancel { task: key, why };
+    a.act(Sender::User, cancel).await.unwrap();
+    for machine in [&a, &b] {
+        machine.until("it says so", is_refused).await;
+    }
+    a.stop().await;
+    fake.seen();
+    let status = b.until("beta asks", asks("beta")).await;
+    assert!(is_refused(&status), "{:?}", status.tasks);
+    assert_eq!(status.tasks[0].state, TaskState::ToDo);
+    assert_eq!(fake.count("PATCH"), 0, "nobody asked for that again");
 }
 
 /// murmur takes the label away. From then on nobody but murmur knows of it.

@@ -25,7 +25,7 @@ pub(super) async fn handle(
                     .map(|task| task.info)
                     .collect();
                 all.retain(|info| {
-                    (closed || info.state.is_open())
+                    (closed || tasks::is_listed(info))
                         && team.as_ref().is_none_or(|of| *of == info.team)
                 });
                 Ok::<_, DaemonError>(Reply::Tasks(TaskList {

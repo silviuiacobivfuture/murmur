@@ -141,3 +141,4 @@
 {"request":"turn","claude_session":"claude-1","working":false,"by_user":false,"activity":"a","title":null,"answer":null,"end":"silent"}
 {"request":"turn","claude_session":"claude-1","working":false,"by_user":false,"activity":"a","title":null,"answer":null,"end":{"error":{"kind":"rate_limit"}}}
 {"request":"turn","claude_session":"claude-1","working":false,"by_user":false,"activity":"a","title":null,"answer":null,"end":"interrupted"}
+{"request":"task","ask":"act","from":"user","act":{"act":"put_away","task":"SHOP-12","acts":[]},"sure":false}

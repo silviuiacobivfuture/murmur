@@ -41,6 +41,9 @@ fn mark(mark: &Mark) -> String {
         Mark::Error { kind } => format!("its agent was stopped by {}", text::quoted(kind, 40)),
         Mark::Interrupted => "the Human interrupted it".into(),
         Mark::NeedsFinish => "only the Human can finish it".into(),
+        Mark::Refused { what, .. } => {
+            format!("Plane refused a change: {}", text::quoted(what, REASON))
+        }
     }
 }
 

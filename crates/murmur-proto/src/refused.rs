@@ -75,6 +75,11 @@ pub enum Refused {
     PlaneNoKey,
     /// The key belongs to the Human.
     PlaneOwnAccount(String),
+    /// A project there has no place for this state.
+    PlaneState {
+        project: String,
+        state: TaskState,
+    },
 
     Template(String),
     TemplateUnknown(String),
@@ -162,6 +167,13 @@ impl fmt::Display for Refused {
             Self::PlaneProject(name) => write!(f, "no team here works in the project {name}"),
             Self::PlaneNoKey => f.write_str("no machine that is there has the key of Plane"),
             Self::PlaneOwnAccount(name) => write!(f, "this is the key of {name}, your own account"),
+            Self::PlaneState { project, state } => {
+                let word = state.word();
+                write!(
+                    f,
+                    "the project {project} has no state for \"{word}\" in Plane"
+                )
+            }
             Self::Template(problem) => write!(f, "this template cannot be used: {problem}"),
             Self::TemplateUnknown(name) => write!(f, "there is no template {name}"),
             Self::TemplatesFull(most) => write!(f, "a room keeps at most {most} templates"),
@@ -222,6 +234,7 @@ impl Diagnostic for Refused {
             Self::PlaneProject(_) => "plane.project",
             Self::PlaneNoKey => "plane.no_key",
             Self::PlaneOwnAccount(_) => "plane.own_account",
+            Self::PlaneState { .. } => "plane.state",
             Self::Template(_) => "template.invalid",
             Self::TemplateUnknown(_) => "template.unknown",
             Self::TemplatesFull(_) => "template.too_many",
@@ -271,6 +284,9 @@ impl Diagnostic for Refused {
             Self::TaskPrivate(_) => "everybody in the project can read it in Plane",
             Self::PlaneNotConnected => "tasks are kept in Plane, and murmur has no key for one",
             Self::PlaneProject(_) => "agents only reach projects that the Human gave to their team",
+            Self::PlaneState { .. } => {
+                "a task has the same state in Plane as here, so nothing was changed"
+            }
             Self::PlaneNoKey => "only the main machine and those that stand in for it have the key",
             Self::PlaneOwnAccount(_) => {
                 "what agents do in Plane would look as if you did it, and they could reach all \
@@ -333,6 +349,10 @@ impl Diagnostic for Refused {
                 "connect one in the settings, or with `murmur plane connect`"
             }
             Self::PlaneProject(_) => "give the project to a team in its settings",
+            Self::PlaneState { .. } => {
+                "the Human adds such a state to the project in Plane and refreshes the tasks here; \
+                 then try again"
+            }
             Self::PlaneNoKey => "turn the main machine on, or type the key on this one",
             Self::PlaneOwnAccount(_) => {
                 "make an account for murmur in Plane, or confirm that you want to use yours"

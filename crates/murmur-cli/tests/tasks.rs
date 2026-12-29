@@ -114,7 +114,15 @@ async fn each_act_of_the_human_is_sent() {
     let words = || "Because".to_owned();
     let builder = "builder@desk".parse().unwrap();
     let reviewer = "reviewer@laptop".parse().unwrap();
-    let lines: [(&[&str], &[&str], NamedAct); 11] = [
+    let lines: [(&[&str], &[&str], NamedAct); 12] = [
+        (
+            &["put-away", "SHOP-3"],
+            &[],
+            TaskAct::PutAway {
+                task: task(),
+                acts: vec![],
+            },
+        ),
         (
             &["allow", "SHOP-3"],
             &["y"],

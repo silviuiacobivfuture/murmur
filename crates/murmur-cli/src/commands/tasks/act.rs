@@ -59,6 +59,7 @@ pub async fn run(env: &mut Env, command: Tasks) -> Outcome {
         Tasks::Allow { task } => allow(env, daemon, find(&task)).await,
         Tasks::Finish { task } => finish_it(env, daemon, find(&task)).await,
         Tasks::GiveBack { task, missing } => give_back(env, daemon, find(&task), missing).await,
+        Tasks::PutAway { task } => put_away(env, daemon, find(&task)).await,
         Tasks::Cancel { task, why } => cancel(env, daemon, find(&task), why).await,
         Tasks::Give { task, agent, note } => {
             let task = read(env, daemon, &find(&task)).await?.info;
@@ -159,7 +160,7 @@ async fn send(
             Ok(Reply::Task(task)) => {
                 let key = clean(&task.info.key);
                 let mut text = done(&key);
-                // Plane can still refuse it, and nobody is told of that.
+                // Plane can still refuse it. Then it is in `murmur requests`.
                 if !task.info.sent {
                     text += &format!(
                         " Plane has not taken it yet: `murmur tasks show {key}` says how it is."
@@ -167,6 +168,8 @@ async fn send(
                 }
                 return Ok(text);
             }
+            // Nothing is left of what Plane never took and was put away.
+            Ok(Reply::Done) => return Ok(done("it")),
             Ok(_) => return Err(CliError::UnexpectedReply),
             Err(error) if !sure && matches!(code(&error), "task.form" | "task.alike") => {
                 env.warn(&error.failure());
@@ -244,6 +247,17 @@ async fn cancel(
     .await
 }
 
+async fn put_away(env: &mut Env, daemon: &mut Daemon, task: String) -> Result<String, CliError> {
+    let act = TaskAct::PutAway {
+        task,
+        acts: Vec::new(),
+    };
+    send(env, daemon, act, |key| {
+        format!("Put away what Plane refused of {key}. The task stays as it is.")
+    })
+    .await
+}
+
 /// The Human's answer to what they are asked about a task.
 pub async fn answer(
     env: &mut Env,
@@ -259,6 +273,8 @@ pub async fn answer(
         (TaskWish::Allow, false) => cancel(env, daemon, key, words).await,
         (TaskWish::Finish, true) => finish_it(env, daemon, key).await,
         (TaskWish::Finish, false) => give_back(env, daemon, key, words).await,
+        // It did not happen, whatever the Human says now.
+        (TaskWish::Refused, _) => put_away(env, daemon, key).await,
     }
 }
 

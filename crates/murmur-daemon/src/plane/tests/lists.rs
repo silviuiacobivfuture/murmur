@@ -70,6 +70,7 @@ fn a_task_shows_what_plane_says() {
 #[test]
 fn what_people_do_in_plane_is_news_and_what_murmur_does_is_not() {
     let fake = plane();
+    is_today(&fake);
     let item = fake.world.lock().unwrap().add("Login");
     let mut desk = ready(&fake);
     let before = desk.tasks();
@@ -94,9 +95,44 @@ fn what_people_do_in_plane_is_news_and_what_murmur_does_is_not() {
         all.find(|one| one.task == of(item))
             .map(|one| one.what.clone())
     };
-    // It is cancelled, and nobody here had to do with it, so it left the list.
-    assert_eq!(of_item(item), Some(vec![Happened::Gone]));
+    let moved = Happened::Moved {
+        from: TaskState::InWork,
+        to: TaskState::Cancelled,
+    };
+    assert_eq!(of_item(item), Some(vec![moved, Happened::Text]));
     assert_eq!(of_item(new), Some(vec![Happened::New]));
+}
+
+/// So that the Human can see and open them again. A project can have thousands.
+#[test]
+fn tasks_that_ended_stay_for_a_while_and_not_all_of_them() {
+    let fake = plane();
+    is_today(&fake);
+    let (old, kept) = {
+        let mut world = fake.world.lock().unwrap();
+        let old = world.add_at("Long ago", "2020-01-01T00:00:00.000000Z");
+        world.item(old)["state"] = json!(id(21));
+        // Nobody ever did anything to it with murmur.
+        let kept = world.add("Logout");
+        world.edit(kept, "state", json!(id(21)));
+        (old, kept)
+    };
+    let mut desk = ready(&fake);
+    let has = |desk: &Desk, item| desk.tasks().iter().any(|task| task.id == Some(of(item)));
+    assert!(has(&desk, kept) && !has(&desk, old));
+    let open = {
+        let mut world = fake.world.lock().unwrap();
+        for number in 0..120 {
+            let item = world.add(&format!("Task {number}"));
+            world.edit(item, "state", json!(id(25)));
+        }
+        world.add("Login")
+    };
+    look_again(&mut desk);
+    assert_eq!(desk.tasks().len(), 101);
+    assert!(has(&desk, open) && !has(&desk, kept), "the newest stay");
+    // The whole list, as after a start.
+    assert_eq!(ready(&fake).tasks().len(), 101);
 }
 
 /// Neither moves the time of a work item in Plane.
@@ -136,6 +172,7 @@ fn hundreds_of_tasks_fit_into_one_message() {
         plane: described(&key(&fake), None),
         tasks,
         seen: Vec::new(),
+        lacks: vec![],
     };
     let text = fit(&mut list).unwrap();
     assert!(text.len() < murmur_net::MAX_FRAME);

@@ -57,6 +57,13 @@ fn plane() -> Fake {
     fake
 }
 
+/// The clock of that Plane shows this day, since what ended long ago is left out.
+pub(crate) fn is_today(fake: &Fake) {
+    let now = i64::try_from(crate::hub::now()).unwrap() * 1_000;
+    let today = murmur_plane::Moment::from_micros(now).to_string();
+    fake.world.lock().unwrap().day = today[..10].into();
+}
+
 fn given() -> Given {
     Given {
         id: id(PROJECT),

@@ -1,6 +1,6 @@
 //! What the Human can do with a task now.
 
-use murmur_proto::{NamedAct, TaskAct, TaskInfo, TaskPart, TaskState, TaskWish};
+use murmur_proto::{Mark, NamedAct, TaskAct, TaskInfo, TaskPart, TaskState, TaskWish};
 
 use super::show;
 use crate::text::clean;
@@ -11,7 +11,18 @@ pub fn possible(task: &TaskInfo) -> String {
     let key = clean(&task.key);
     let (to, text) = (String::new, String::new);
     let is_foreign = show::wish(task) == Some(TaskWish::Allow);
-    let acts: [(&str, NamedAct); 9] = [
+    let is_refused = |mark: &Mark| matches!(mark, Mark::Refused { .. });
+    let is_refused = task.marks.iter().any(is_refused);
+    let is_unmade = |mark: &Mark| matches!(mark, Mark::Refused { unmade: true, .. });
+    let is_unmade = task.marks.iter().any(is_unmade);
+    let acts: [(&str, NamedAct); 10] = [
+        (
+            "put-away",
+            TaskAct::PutAway {
+                task: to(),
+                acts: Vec::new(),
+            },
+        ),
         ("allow", TaskAct::Allow { task: to() }),
         ("finish", TaskAct::Accept { task: to() }),
         (
@@ -76,6 +87,8 @@ pub fn possible(task: &TaskInfo) -> String {
     let mut words: Vec<_> = acts
         .iter()
         .filter(|(word, act)| can(act) && (*word != "allow" || is_foreign))
+        .filter(|(word, _)| *word != "put-away" || is_refused)
+        .filter(|(word, _)| *word == "put-away" || !is_unmade)
         .filter(|(word, _)| *word != "take-back" || task.worker.is_some())
         .map(|(word, _)| *word)
         .collect();

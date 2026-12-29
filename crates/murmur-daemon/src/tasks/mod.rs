@@ -5,6 +5,7 @@
 //!   back.
 //! - `around`: who is there, for that.
 //! - `tell`: what happened to tasks, for the agents here.
+//! - `unmet`: what Plane did not take, for whoever did it.
 //! - `turns`: how the last turn of agents ended.
 //! - `chosen`: whom somebody chose for a task in Plane.
 //!
@@ -16,6 +17,7 @@ pub(crate) mod chosen;
 mod give;
 mod tell;
 pub(crate) mod turns;
+mod unmet;
 mod watch;
 
 use std::{
@@ -106,16 +108,29 @@ pub(crate) fn all(hub: &Hub, active: &Active) -> Vec<Task> {
     tasks
 }
 
+/// Whether a task is of interest without being asked for: it is open, or something
+/// that the Human did to it did not happen.
+pub(crate) fn is_listed(task: &TaskInfo) -> bool {
+    task.state.is_open() || refused(task)
+}
+
+/// Whether Plane did not take what the Human did.
+fn refused(task: &TaskInfo) -> bool {
+    let is_yours = |mark: &Mark| matches!(mark, Mark::Refused { yours: true, .. });
+    task.marks.iter().any(is_yours)
+}
+
 /// For `Status::tasks`.
 pub(crate) fn open(hub: &Hub, active: &Active) -> Vec<TaskInfo> {
     let tasks = all(hub, active).into_iter().map(|task| task.info);
-    tasks.filter(|info| info.state.is_open()).collect()
+    tasks.filter(is_listed).collect()
 }
 
 /// What only the Human can say about tasks, and since when it waits.
 pub(crate) fn waiting(hub: &Hub, active: &Active) -> Vec<(u64, Waiting)> {
     let wish = |task: TaskInfo| {
         let wish = match task.state {
+            _ if refused(&task) => TaskWish::Refused,
             TaskState::Review if task.marks.contains(&Mark::NeedsFinish) => TaskWish::Finish,
             TaskState::ToDo if task.marks.contains(&Mark::Foreign) => TaskWish::Allow,
             _ => return None,

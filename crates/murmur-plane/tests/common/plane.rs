@@ -28,6 +28,8 @@ pub struct World {
     /// a database may do it.
     pub turn: usize,
     pub now: u32,
+    /// The day by its clock, such as 2026-03-01.
+    pub day: String,
     next: u32,
 }
 
@@ -90,6 +92,7 @@ impl World {
             ],
             turn: 0,
             now: 0,
+            day: "2026-03-01".into(),
             next: 1000,
         }
     }
@@ -104,7 +107,8 @@ impl World {
         let (minutes, seconds) = (self.now / 60, self.now % 60);
         let hours = 2 + minutes / 60;
         format!(
-            "2026-03-01T{hours:02}:{:02}:{seconds:02}.000001+02:00",
+            "{}T{hours:02}:{:02}:{seconds:02}.000001+02:00",
+            self.day,
             minutes % 60
         )
     }

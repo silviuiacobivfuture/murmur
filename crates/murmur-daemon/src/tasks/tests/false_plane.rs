@@ -18,6 +18,8 @@ use crate::{
 
 pub(super) struct FalsePlane {
     pub(super) tasks: Arc<Mutex<Vec<Task>>>,
+    /// Why it does not take the next act.
+    refuses: Arc<Mutex<Option<String>>>,
     running: JoinHandle<()>,
 }
 
@@ -29,17 +31,38 @@ impl Drop for FalsePlane {
 
 impl FalsePlane {
     pub(super) fn start(a: &Machine, b: &Machine) -> Self {
-        let tasks = Arc::new(Mutex::new(Vec::new()));
+        Self::on(a, b, Vec::new())
+    }
+
+    /// The same Plane, after one of the machines was started again.
+    pub(super) fn again(self, a: &Machine, b: &Machine) -> Self {
+        let tasks = self.tasks.lock().unwrap().clone();
+        Self::on(a, b, tasks)
+    }
+
+    fn on(a: &Machine, b: &Machine, tasks: Vec<Task>) -> Self {
+        let tasks = Arc::new(Mutex::new(tasks));
         let (hubs, all) = ([a.hub.clone(), b.hub.clone()], tasks.clone());
+        let refuses = Arc::new(Mutex::new(None));
+        let no = refuses.clone();
         let running = tokio::spawn(async move {
             let mut last = None;
             loop {
                 // One of the machines may have been stopped.
-                _ = round(&hubs, &all, &mut last);
+                _ = round(&hubs, &all, &no, &mut last);
                 sleep(std::time::Duration::from_millis(20)).await;
             }
         });
-        Self { tasks, running }
+        Self {
+            tasks,
+            refuses,
+            running,
+        }
+    }
+
+    /// It does not take the next thing that is done to a task.
+    pub(super) fn refuse(&self, why: &str) {
+        *self.refuses.lock().unwrap() = Some(why.into());
     }
 
     /// Somebody changes a task there.
@@ -99,6 +122,7 @@ fn person(name: &str) -> PlanePerson {
 fn round(
     hubs: &[Arc<Hub>; 2],
     all: &Mutex<Vec<Task>>,
+    refuses: &Mutex<Option<String>>,
     last: &mut Option<(Vec<Task>, Vec<EntryId>)>,
 ) -> Result<(), DaemonError> {
     let unsent = hubs[0].with(|active| Ok::<_, DaemonError>(active.engine.unsent()))?;
@@ -106,8 +130,10 @@ fn round(
     // One at a time, since a new task gets its ID with the first.
     if let Some((entry, act)) = unsent.into_iter().next() {
         let mut made = None;
-        let mut refused = None;
-        if let TaskAct::New { draft, .. } = &act.act {
+        let mut refused = refuses.lock().unwrap().take();
+        if refused.is_some() {
+            // Nothing happens there.
+        } else if let TaskAct::New { draft, .. } = &act.act {
             let mut task = item(tasks.len() + 1, &draft.title, "murmur");
             task.text = task_text(draft);
             made.clone_from(&task.id);
@@ -152,6 +178,7 @@ fn round(
             },
             tasks: list.0.clone(),
             seen: list.1.clone(),
+            lacks: vec![],
         };
         let set = |engine: &mut Engine| {
             engine.set_plane(Some(shared));

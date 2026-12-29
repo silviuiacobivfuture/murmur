@@ -158,6 +158,8 @@ pub enum Tasks {
     Unclear { task: String, what: Option<String> },
     /// Cancel a task. You can open it again
     Cancel { task: String, why: Option<String> },
+    /// Hide that Plane refused a change, once you have read why
+    PutAway { task: String },
     /// Look in Plane now
     Refresh,
 }

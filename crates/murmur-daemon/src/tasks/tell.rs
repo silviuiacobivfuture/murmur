@@ -18,7 +18,7 @@ use murmur_proto::{
 };
 use serde::{Deserialize, Serialize};
 
-use super::chosen;
+use super::{chosen, unmet};
 use crate::{
     DaemonError,
     hub::{Active, Hub, lock, now},
@@ -29,7 +29,7 @@ const TOLD: &str = "tasks_told";
 /// The tool lists the others.
 const MAX_LINES: usize = 10;
 /// In characters.
-const MAX_LINE: usize = 500;
+pub(super) const MAX_LINE: usize = 500;
 
 /// What one agent knows, with a hash of what it was told about each task.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -38,6 +38,9 @@ struct Told {
     lead: Vec<(TaskId, u64)>,
     /// What it works on or reviews.
     own: Vec<(TaskId, u64)>,
+    /// What Plane did not take.
+    #[serde(default)]
+    unmet: Vec<EntryId>,
 }
 
 type All = BTreeMap<String, Told>;
@@ -79,7 +82,7 @@ fn hash(text: &str) -> u64 {
     hasher.finish()
 }
 
-fn line(text: &str, limit: usize) -> String {
+pub(super) fn line(text: &str, limit: usize) -> String {
     let words: Vec<_> = text.split_whitespace().collect();
     let text = words.join(" ");
     match text.char_indices().nth(limit) {
@@ -266,15 +269,18 @@ fn compare(hub: &Hub, active: &Active, session: &str, told: &Told) -> (Vec<Strin
             .map(|(id, hash)| (engine.present_id(id), *hash))
             .collect()
     };
-    let (mut lines, own) = own_news(&tasks, &canonical(&told.own), &me);
+    let leads = engine.lead().as_ref() == Some(&me);
+    let (mut lines, unmet) = unmet::news(engine, &told.unmet, &me, leads);
+    let (more, own) = own_news(&tasks, &canonical(&told.own), &me);
+    lines.extend(more);
     let mut lead = Vec::new();
     // Whoever becomes the lead hears of everything that is not as it should be.
-    if engine.lead().as_ref() == Some(&me) {
+    if leads {
         let (more, all) = lead_news(&tasks, &canonical(&told.lead), &me, &chosen::load(engine));
         lines.extend(more);
         lead = all;
     }
-    (lines, Told { lead, own })
+    (lines, Told { lead, own, unmet })
 }
 
 fn address(engine: &Engine, session: &str) -> Option<Address> {

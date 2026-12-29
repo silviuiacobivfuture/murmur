@@ -145,7 +145,13 @@ fn notice(app: &mut App, ui: &mut Ui, task: &TaskInfo, mark: &board::Marked) {
     let main = board::main_mark(task);
     let is_about = matches!(
         main,
-        Some(Mark::NeedsFinish | Mark::Foreign | Mark::Waits { .. } | Mark::AgentAway)
+        Some(
+            Mark::NeedsFinish
+                | Mark::Foreign
+                | Mark::Waits { .. }
+                | Mark::AgentAway
+                | Mark::Refused { .. }
+        )
     );
     let answers = matches!(main, Some(Mark::AsksYou | Mark::NeedsYes));
     let title = match main {

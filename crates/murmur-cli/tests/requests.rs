@@ -172,6 +172,35 @@ async fn tasks_are_answered_in_requests() {
 }
 
 #[tokio::test]
+async fn what_plane_refused_waits_until_it_is_put_away() {
+    let mut state = with_tasks();
+    let task = &mut state.tasks[1];
+    task.marks = vec![murmur_proto::Mark::Refused {
+        what: "It could not be cancelled in Plane, since the server said no.".into(),
+        by: None,
+        yours: true,
+        unmade: false,
+    }];
+    let key = task.key.clone();
+    let mut world = World::new();
+    assert_eq!(world.run(&["requests"], careful(state.clone())).await, 0);
+    let text = world.out.text();
+    for part in ["did not take your change", "the server said no", "put-away"] {
+        assert!(text.contains(part), "{part} in {text}");
+    }
+    let mut world = World::new();
+    world.person(&[]);
+    let line = ["requests", "accept", &key];
+    assert_eq!(world.run(&line, careful(state)).await, 0);
+    let acts = acts(&world);
+    let is_put_away = |act: &NamedAct| matches!(act, TaskAct::PutAway { task, .. } if *task == key);
+    assert!(
+        matches!(&acts[..], [(act, _)] if is_put_away(act)),
+        "{acts:?}"
+    );
+}
+
+#[tokio::test]
 async fn what_waits_in_another_room_is_answered_there() {
     let mut state = with_roles();
     for name in ["home", "office"] {

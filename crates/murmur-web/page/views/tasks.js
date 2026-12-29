@@ -15,6 +15,7 @@ const taskState = (name) => TASK_STATES[name] || UNKNOWN;
 // Why a task does not go on, by what matters most: in a list, in full, and
 // whether only the Human can do something about it.
 const MARKS = {
+  refused_you: ['WARNING', 'Refused by Plane', 'Try it again, or put this away.', true],
   needs_finish: ['BELL_RINGING', 'Ready for you', 'The work is done. Only you can finish it now.', true],
   foreign: ['BELL_RINGING', 'Written by somebody else', 'Somebody else wrote this in Plane. No agent begins it before you allow it.', true],
   asks_you: ['BELL_RINGING', 'Asks you', 'Its agent asked you something and waits for your answer.', true],
@@ -24,14 +25,18 @@ const MARKS = {
   silent: ['WARNING', 'No news', 'Its agent stopped working and said nothing about this task. Ask it how far it is.'],
   agent_away: ['WIFI_SLASH', 'Agent away', 'Its agent cannot be reached now. It goes on when that is back.'],
   waits: ['CLOCK', 'Waits', 'Something else has to happen first.'],
+  refused: ['WARNING', 'Refused by Plane', 'Try it again, or put this away.'],
 };
+const markName = ({ mark, yours }) => (mark === 'refused' && yours ? 'refused_you' : mark);
 
 // The mark of a task that counts most, or null.
 function markOfTask({ marks }) {
-  const name = Object.keys(MARKS).find((one) => marks.some(({ mark }) => mark === one));
+  const name = Object.keys(MARKS).find((one) => marks.some((mark) => markName(mark) === one));
   if (!name) return null;
-  const { what, kind } = marks.find(({ mark }) => mark === name);
+  const { what, kind } = marks.find((mark) => markName(mark) === name);
   const [glyph, word, about, isYours] = MARKS[name];
+  // What was refused comes as sentences.
+  if (name.startsWith('refused')) return { name, glyph, word, about: `${clean(what)} ${about}`, isYours };
   return { name, glyph, word: what ? `Waits: ${oneLine(what, 80)}` : word, about: [about, what || kind].filter(Boolean).join(' '), isYours };
 }
 
@@ -87,13 +92,21 @@ function tasksPart() {
     card({ class: 'home-rows' }, all.slice(0, MAX_HOME_TASKS).map((task) => taskLine(task))));
 }
 
-const taskTitle = ({ task, wish }) => (wish === 'allow' ? `May your agents do “${oneLine(task.title, 80)}”?` : `Is “${oneLine(task.title, 80)}” finished?`);
+const taskTitle = ({ task: { title }, wish }) => ({
+  allow: `May your agents do “${oneLine(title, 80)}”?`,
+  refused: `Plane did not take your change of “${oneLine(title, 80)}”`,
+}[wish] || `Is “${oneLine(title, 80)}” finished?`);
 
 // By what the Human is asked: the button that needs no more words, and the other.
 const WISHES = {
   finish: [['accept', 'CHECK', 'Finish', 'Finished'], ['give_back', 'ARROW_BEND_UP_LEFT', 'Give back']],
   allow: [['allow', 'CHECK', 'Allow', 'Your agents may begin'], ['cancel', 'X', 'Cancel it']],
+  refused: [['put_away', 'CHECK', 'Put it away', 'Put away'], []],
 };
+const wishText = (wish, task) => ({
+  allow: () => 'Somebody else wrote this task in Plane. Read it first: your agents do what it says.',
+  refused: () => (markOfTask(task) || {}).about,
+}[wish] || (() => 'The work is done. Look at the result, and finish it or say what is missing.'))();
 const isBusyTask = (key) => isPending((action) => action.kind === 'task' && action.key === key);
 const whyNoAct = (key) => blocked() || (isBusyTask(key) ? 'Your answer is on its way' : null);
 
@@ -116,11 +129,11 @@ function taskCard({ task, wish }, room) {
   const reason = whyNoAct(key);
   return card({ key: `task ${key}`, class: 'ask-card' },
     cardTitle('CHECK_SQUARE', 'warn', taskTitle({ task, wish }), `${key} · @${team} · ${when(task.since)}`),
-    note(wish === 'allow' ? 'Somebody else wrote this task in Plane. Read it first: your agents do what it says.' : 'The work is done. Look at the result, and finish it or say what is missing.'),
-    worker && h('p', { class: 'line' }, faint(wish === 'allow' ? 'For' : 'Done by'), agentName(at(worker), { room })),
+    note(wishText(wish, task)),
+    worker && h('p', { class: 'line' }, faint({ allow: 'For', refused: 'Its agent is' }[wish] || 'Done by'), agentName(at(worker), { room })),
     h('div', { key: 'answer', class: 'line wraps' }, button('Look at it', () => openTask(key, room), { look: 'primary', blocked: whyNotGo(room) }),
       button(name, () => doTask(yes, task, room, said), { icon: sign, blocked: reason }),
-      button(refusal, () => openExtra('sheet', no, task, room), { icon: other, blocked: reason })));
+      no && button(refusal, () => openExtra('sheet', no, task, room), { icon: other, blocked: reason })));
 }
 
 // Opens a dialog of /tasks.js.
