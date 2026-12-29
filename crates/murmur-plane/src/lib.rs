@@ -35,6 +35,7 @@ mod model;
 mod net;
 mod plane;
 mod project;
+mod survey;
 mod text;
 mod time;
 mod v1;
@@ -56,5 +57,6 @@ pub use model::{
 };
 pub use plane::{InWorkspace, Plane};
 pub use project::{InProject, Membership};
+pub use survey::{Survey, Surveyed};
 pub use time::{Date, Moment};
 pub use write::{Change, Created, NewWorkItem, WorkItemChange, Written};

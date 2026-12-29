@@ -4,7 +4,7 @@
 #![allow(dead_code)]
 
 mod parts;
-mod plane;
+pub mod plane;
 
 use std::{
     collections::VecDeque,
