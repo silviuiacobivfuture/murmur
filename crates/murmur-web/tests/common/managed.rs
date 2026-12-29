@@ -7,9 +7,9 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use murmur_core::{Address, Label, Line, MachineId, Policy, Timestamp, Verdict};
 use murmur_proto::{
     ApprovalOf, ArrangeAsk, Author, Change, ChangeAsk, ChangeInfo, EntryId, Failure, Flow,
-    MemberInfo, NamedChange, Outcome, Place, RemovedTalk, Reply, Request, Status, TeamAsk,
-    TeamInfo, TeamPatch, TeamRole, TeamSettings, Template, TemplateFrom, TemplateInfo, Wishes,
-    Written,
+    FoundRoom, MemberInfo, NamedChange, Outcome, Place, RemovedTalk, Reply, Request, Status,
+    TeamAsk, TeamInfo, TeamPatch, TeamRole, TeamSettings, Template, TemplateFrom, TemplateInfo,
+    Wishes, Written,
 };
 
 const MINUTE: u64 = 60_000;
@@ -181,6 +181,17 @@ fn change_team(status: &mut Status, team: &Label, patch: TeamPatch<Address>) {
 /// Answers the requests about teams, changes and names.
 pub fn answer(request: &Request, status: &mut Status) -> Option<Reply> {
     match request {
+        Request::FindRooms => {
+            return Some(Reply::Rooms {
+                rooms: vec![FoundRoom {
+                    id: [9; 16],
+                    name: label("workshop"),
+                    machine: label("attic"),
+                    address: "100.64.0.9:47800".parse().unwrap(),
+                }],
+                silent: Vec::new(),
+            });
+        }
         Request::Team(TeamAsk::Templates) => {
             return Some(Reply::Templates {
                 templates: vec![

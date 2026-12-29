@@ -196,16 +196,6 @@ pub fn answer(request: &Request, status: &mut Status) -> Reply {
             let theirs = |m: &murmur_proto::MachineInfo| m.human.as_ref() == Some(human);
             status.machines.retain(|machine| !theirs(machine));
         }
-        Request::FindRooms => {
-            let rooms = vec![murmur_proto::FoundRoom {
-                id: [9; 16],
-                name: label("workshop"),
-                machine: label("attic"),
-                address: "100.64.0.9:47800".parse().unwrap(),
-            }];
-            let silent = Vec::new();
-            return Reply::Rooms { rooms, silent };
-        }
         Request::ChangePassword { current, .. }
             if current.as_ref().is_some_and(|given| given.0 != PASSWORD) =>
         {

@@ -130,7 +130,7 @@ function pinSettings(set) {
   let mark = badge('LOCK_OPEN', 'Not set', 'plain');
   if (set) mark = isLocked() ? badge('LOCK', 'Set, locked', 'good') : badge('LOCK_OPEN', 'Set, unlocked', 'accent');
   return card({ key: 'pin' },
-    line(grow(mark), set
+    line(grow(word('PIN', 'medium'), mark), set
       ? [button('Change', edit('change'), { blocked: blocked() }),
         button('Remove', edit('remove'), { icon: 'TRASH', blocked: blocked() })]
       : button('Set a PIN', edit('set'), { icon: 'LOCK', blocked: blocked() || (guest() && 'In a room of somebody else, run `murmur pin set` on the computer') })),
