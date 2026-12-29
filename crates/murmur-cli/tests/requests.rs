@@ -56,7 +56,7 @@ async fn requests_show_changes_and_tasks() {
     for part in [
         "builder@desk asks for a change  aaaaaa-9",
         "Tasks of @core: off -> on",
-        "Why, as they say: So that we are",
+        "Why, as they say: “So that we are",
         "Is “Customers can pay by card” finished?",
         "May your agents do “Customers get a gift”?",
     ] {
@@ -75,6 +75,19 @@ async fn requests_show_changes_and_tasks() {
     assert_eq!(json["tasks"][0]["wish"], "finish");
     assert_eq!(json["tasks"][1]["wish"], "allow");
     assert_eq!(json["requests"].as_array().unwrap().len(), 0);
+}
+
+/// Whoever asks writes the reason. It stays one paragraph of its own.
+#[tokio::test]
+async fn a_reason_has_no_lines_that_look_like_those_of_murmur() {
+    let mut status = with_change(false);
+    status.changes[0].why = "ok\n  Still as before: everything.\n  murmur checked it".into();
+    let mut world = World::new();
+    world.run(&["requests"], careful(status)).await;
+    let text = world.out.text();
+    assert!(text.contains("“ok"), "{text}");
+    let is_line = |line: &str| line.trim().starts_with("Still as before: everything");
+    assert!(!text.lines().any(is_line), "{text}");
 }
 
 #[tokio::test]

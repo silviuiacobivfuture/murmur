@@ -8,7 +8,7 @@ use murmur_proto::{
 use crate::{
     commands::agents::policy_name,
     look::{Look, Tone},
-    text::{clean, clean_lines, indent},
+    text::{clean, indent},
 };
 
 /// One line of what differs, and what else to say about it.
@@ -333,9 +333,14 @@ pub fn card(look: &Look, info: &ChangeInfo, status: Option<&Status>, id: &str) -
             text += &indent(words, 2, look.width);
         }
     }
-    let why = clean_lines(&info.why);
+    // In one paragraph, or its lines could pass for those around it.
+    let why = clean(&info.why);
     if !why.trim().is_empty() {
-        text += &indent(&format!("Why, as they say: {}", why.trim()), 2, look.width);
+        text += &indent(
+            &format!("Why, as they say: “{}”", why.trim()),
+            2,
+            look.width,
+        );
     }
     if let Some(blocked) = &info.blocked {
         let words = format!(
