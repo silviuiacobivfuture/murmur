@@ -1,0 +1,162 @@
+//! How agents on this machine get their names.
+
+use std::path::Path;
+
+use murmur_core::{Label, NameCheck, NameProblem, Named, is_reserved, slug};
+
+use super::{Agent, Agents, one_line};
+use crate::EngineError;
+
+const TITLE_CHARS: usize = 80;
+const NAME_CHARS: usize = 40;
+
+/// Turns free text into something usable in an address, if any of it is. Only
+/// the lead gets the name of its role.
+pub(super) fn usable(text: &str, leads: bool) -> Option<String> {
+    let mut name = slug(text);
+    name.truncate(NAME_CHARS);
+    name.truncate(name.trim_end_matches('-').len());
+    let is_usable = !name.is_empty() && (leads || !is_reserved(&name));
+    is_usable.then_some(name)
+}
+
+impl Agent {
+    /// The name made from its title, else from its folder.
+    fn own_name(&self, leads: bool) -> String {
+        let folder = Path::new(&self.folder).file_name().unwrap_or_default();
+        let folder = folder.to_string_lossy();
+        let name = usable(&self.title, leads).or_else(|| usable(&folder, leads));
+        name.unwrap_or_else(|| "agent".into())
+    }
+}
+
+impl Agents {
+    /// Follows the Claude session's own name. Returns whether it changed.
+    pub(crate) fn retitle(
+        &mut self,
+        session: &str,
+        title: Option<&str>,
+        leads: bool,
+    ) -> Result<bool, EngineError> {
+        let title = one_line(title.unwrap_or_default(), TITLE_CHARS);
+        if title.is_empty() || self.session(session)?.title == title {
+            return Ok(false);
+        }
+        let is_chosen = self.session(session)?.chosen;
+        let name = match usable(&title, leads).filter(|_| !is_chosen) {
+            Some(name) => Some(self.free_name(&name, session)?),
+            None => None,
+        };
+        let agent = self.session(session)?;
+        agent.title = title;
+        if let Some(name) = name {
+            agent.rename(name);
+        }
+        Ok(true)
+    }
+
+    /// The present and the former names of an agent, without those that belong
+    /// to another one now.
+    pub(crate) fn names(&self, session: &str) -> Vec<Label> {
+        let agent = self.by_session.get(session);
+        let names = agent.map(|agent| agent.former.iter().chain([&agent.name]));
+        let names = names.into_iter().flatten().cloned();
+        names
+            .filter(|name| self.session_of(name).as_deref() == Some(session))
+            .collect()
+    }
+
+    fn taken(&self, name: &Label, session: &str) -> bool {
+        let is_reserved = |(held, by): &(Label, String)| held == name && by != session;
+        self.reserved.as_ref().is_some_and(is_reserved)
+            || self
+                .by_session
+                .iter()
+                .any(|(other, agent)| other != session && agent.name == *name)
+    }
+
+    /// The one check of a name that somebody chose for an agent here.
+    pub(crate) fn check_name(
+        &self,
+        session: &str,
+        name: &Label,
+        leads: bool,
+    ) -> Result<(), EngineError> {
+        let held = self.reserved.iter().filter(|(_, by)| by != session);
+        let others = self
+            .by_session
+            .iter()
+            .filter(|(other, _)| *other != session);
+        let mut names: Vec<_> = others
+            .clone()
+            .map(|(_, agent)| agent.name.clone())
+            .collect();
+        names.extend(held.map(|(name, _)| name.clone()));
+        let check = NameCheck::new(Named::Agent).taken(&names).leads(leads);
+        let Err(mut error) = check.check(name.as_str()) else {
+            return Ok(());
+        };
+        if let NameProblem::Taken(by) = &mut error.problem {
+            let mut holder = others.filter(|(_, agent)| agent.name == *name);
+            let folder = holder.next().map(|(_, agent)| agent.folder.as_str());
+            *by = folder
+                .filter(|folder| !folder.is_empty())
+                .map(|folder| format!("The Claude in {folder}"));
+        }
+        Err(error.into())
+    }
+
+    /// Adds a number if another agent has the name.
+    pub(super) fn free_name(&self, base: &str, session: &str) -> Result<Label, EngineError> {
+        murmur_core::free_name(base, |name| self.taken(name, session)).ok_or(EngineError::Internal)
+    }
+
+    /// Gives an agent the name that the Human chose, which its title does not
+    /// change any more. `None`: the Claude's own name again.
+    pub(crate) fn choose_name(
+        &mut self,
+        session: &str,
+        name: Option<Label>,
+        leads: bool,
+    ) -> Result<(), EngineError> {
+        let is_chosen = name.is_some();
+        let name = match name {
+            Some(name) => {
+                self.check_name(session, &name, leads)?;
+                name
+            }
+            None => {
+                let own = self.session(session)?.own_name(leads);
+                self.free_name(&own, session)?
+            }
+        };
+        let agent = self.session(session)?;
+        agent.chosen = is_chosen;
+        agent.rename(name);
+        Ok(())
+    }
+
+    /// Agents named like a lead, but for which `leads` says no.
+    pub(crate) fn named_as_lead(&self, leads: impl Fn(&Label) -> bool) -> Vec<String> {
+        let agents = self.by_session.iter();
+        let wrong =
+            agents.filter(|(_, agent)| is_reserved(agent.name.as_str()) && !leads(&agent.name));
+        wrong.map(|(session, _)| session.clone()).collect()
+    }
+
+    /// Gives an agent that does not lead its last other name again, or one of its
+    /// own.
+    pub(crate) fn free_lead_name(&mut self, session: &str) -> Result<(), EngineError> {
+        let agent = self.session(session)?;
+        let former = agent.former.iter().rev();
+        let former = former
+            .map(ToString::to_string)
+            .find(|name| !is_reserved(name));
+        let name = former.unwrap_or_else(|| agent.own_name(false));
+        let name = self.free_name(&name, session)?;
+        let agent = self.session(session)?;
+        agent.chosen = false;
+        agent.rename(name);
+        Ok(())
+    }
+}

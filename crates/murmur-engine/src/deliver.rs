@@ -1,10 +1,9 @@
 //! Looks after the agents here and hands them their messages.
 
-use std::path::Path;
-
-use murmur_core::{Address, Label, MachineId, Policy, Resolved};
+use murmur_core::{Address, MachineId, Policy, Resolved};
 use murmur_proto::{
-    AgentInfo, AgentStatus, Answer, Delivery, EntryId, Event, Item, MAX_HOPS, Message, Sender,
+    AgentInfo, AgentRef, AgentStatus, Answer, Delivery, EntryId, Event, Item, MAX_HOPS, Message,
+    Sender,
 };
 
 use crate::{Engine, EngineError, engine::MAX_TEXT};
@@ -13,86 +12,8 @@ use crate::{Engine, EngineError, engine::MAX_TEXT};
 const MAX_REMOTE_AGENTS: usize = 1000;
 
 impl Engine {
-    pub fn enable_agent(
-        &mut self,
-        claude_session: &str,
-        name: Option<Label>,
-        title: Option<&str>,
-        folder: &Path,
-        now: u64,
-    ) -> Result<Address, EngineError> {
-        self.transact(now, |engine| {
-            let old = engine.address(claude_session).ok();
-            engine.release_lead();
-            let leads = engine.may_be_called_lead(old.as_ref().map(|old| &old.agent));
-            engine
-                .agents
-                .enable(claude_session, name, title, folder, leads, now)?;
-            while let Some(session) = engine.agents.surplus(claude_session) {
-                engine.disable_agent(&session, now)?;
-            }
-            engine.save_agents()?;
-            let before = old.as_ref().map(|old| old.agent.clone());
-            let address = engine.follow_rename(claude_session, old, now)?;
-            if before.is_none() {
-                engine.follow_lead(None, &address.agent, now)?;
-            }
-            Ok(address)
-        })
-    }
-
-    /// Enables a Claude that murmur started to lead, and gives it the role. Both
-    /// happen or none, so nobody else is ever called lead.
-    pub fn enable_lead(
-        &mut self,
-        claude_session: &str,
-        title: &str,
-        folder: &Path,
-        now: u64,
-    ) -> Result<Address, EngineError> {
-        self.transact(now, |engine| {
-            engine.require_owner()?;
-            engine.release_lead();
-            engine
-                .agents
-                .enable(claude_session, None, Some(title), folder, true, now)?;
-            engine.save_agents()?;
-            let address = engine.address(claude_session)?;
-            engine.set_lead(&address, now)?;
-            Ok(address)
-        })
-    }
-
-    fn follow_rename(
-        &mut self,
-        claude_session: &str,
-        old: Option<Address>,
-        now: u64,
-    ) -> Result<Address, EngineError> {
-        let new = self.address(claude_session)?;
-        if let Some(old) = old.filter(|old| old.agent != new.agent) {
-            self.rename_in_teams(&old.agent, Some(&new.agent), now)?;
-            self.follow_lead(Some(&old.agent), &new.agent, now)?;
-        }
-        Ok(new)
-    }
-
-    /// Its unfinished messages are rejected, since no one is left to read them.
-    pub fn disable_agent(&mut self, claude_session: &str, now: u64) -> Result<(), EngineError> {
-        self.transact(now, |engine| {
-            let name = engine.agents.session(claude_session)?.name.clone();
-            engine.rename_in_teams(&name, None, now)?;
-            for id in engine.open_for(claude_session) {
-                engine.progress(id, Delivery::Rejected, now)?;
-            }
-            engine.reserve_lead(claude_session, &name);
-            engine.agents.disable(claude_session);
-            engine.save_agents()
-        })
-    }
-
     /// Unfinished messages for an agent here, under any of its names.
-    fn open_for(&self, claude_session: &str) -> Vec<EntryId> {
+    pub(crate) fn open_for(&self, claude_session: &str) -> Vec<EntryId> {
         let own = self.id();
         self.messages
             .open()
@@ -286,6 +207,8 @@ impl Engine {
         if !self.members.contains(own) {
             return Ok(());
         }
+        self.free_lead_names(now)?;
+        self.tidy_teams(now)?;
         let mut answered = Vec::new();
         let mut arrived = Vec::new();
         for (id, message, state) in self.messages.open() {
@@ -313,14 +236,35 @@ impl Engine {
         Ok(())
     }
 
+    /// What is set for a message to an agent here. `None` if there is no such agent.
+    pub(crate) fn policy_for(&self, id: EntryId, message: &Message) -> Option<Policy> {
+        let to = AgentRef {
+            machine: self.id(),
+            agent: self.agents.present_name(&message.to.agent)?,
+        };
+        let from = match &message.from {
+            Sender::Agent(name) => AgentRef {
+                machine: id.author,
+                agent: name.clone(),
+            },
+            // What a team says is about agents.
+            Sender::User => {
+                let own = self.agents.policy_of(&to.agent);
+                return Some(Policy::resolve(own, self.agents.machine_policy).policy);
+            }
+        };
+        Some(self.verdict(&from, &to).policy)
+    }
+
     fn route(&mut self, id: EntryId, message: &Message, now: u64) -> Delivery {
         let is_allowed = self.is_part_of_task(id, message);
         let is_own = self.is_same_human(id.author);
-        let machine_policy = self.agents.machine_policy;
+        let Some(policy) = self.policy_for(id, message) else {
+            return Delivery::Rejected;
+        };
         let Some(agent) = self.agents.addressed(&message.to.agent) else {
             return Delivery::Rejected;
         };
-        let policy = Policy::resolve(agent.policy, machine_policy).policy;
         let accepted = match policy {
             Policy::Block => return Delivery::Rejected,
             Policy::Inbox => Delivery::Received,
@@ -347,15 +291,11 @@ impl Engine {
         allow: bool,
         now: u64,
     ) -> Result<(), EngineError> {
-        let machine_policy = self.agents.machine_policy;
-        let to = self.messages.open_message(message);
-        let to = to.map(|message| message.to.agent.clone());
-        let agent = to.and_then(|name| self.agents.addressed(&name));
-        let state = match agent {
-            Some(agent) if allow => match Policy::resolve(agent.policy, machine_policy).policy {
-                Policy::Inbox => Delivery::Received,
-                _ => Delivery::Ready,
-            },
+        let open = self.messages.open_message(message);
+        let policy = open.and_then(|open| self.policy_for(message, open));
+        let state = match policy {
+            Some(Policy::Inbox) if allow => Delivery::Received,
+            Some(_) if allow => Delivery::Ready,
             _ => Delivery::Rejected,
         };
         self.progress(message, state, now)

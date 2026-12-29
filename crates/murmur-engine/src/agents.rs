@@ -1,22 +1,23 @@
 //! Claude instances on this machine that joined the room.
 
+mod naming;
+
 use std::{
     collections::{BTreeMap, VecDeque},
     path::Path,
 };
 
-use murmur_core::{Label, NameCheck, NameProblem, Named, Policy, is_reserved, slug};
+use murmur_core::{Label, Policy};
 use murmur_proto::{AgentInfo, AgentStatus, EntryId, Subagent};
 use serde::{Deserialize, Serialize};
 
+use self::naming::usable;
 use crate::EngineError;
 
 const RATE_WINDOW_MILLIS: u64 = 60_000;
 /// Messages from other agents per window before a Human must approve.
 const RATE_LIMIT: usize = 30;
 const ACTIVITY_CHARS: usize = 160;
-const TITLE_CHARS: usize = 80;
-const NAME_CHARS: usize = 40;
 const FORMER_NAMES: usize = 8;
 /// Beyond this, those that have been away longest are forgotten.
 const MAX_AGENTS: usize = 500;
@@ -40,6 +41,9 @@ pub(crate) struct Agent {
     /// Earlier names, so that messages already on their way still arrive.
     #[serde(default)]
     former: Vec<Label>,
+    /// The Human chose its name, so its title does not change that.
+    #[serde(default)]
+    pub(crate) chosen: bool,
     pub(crate) policy: Option<Policy>,
     folder: String,
     /// When it was last enabled.
@@ -121,16 +125,6 @@ pub(crate) fn one_line(text: &str, limit: usize) -> String {
         .collect()
 }
 
-/// Turns free text into something usable in an address, if any of it is. Only
-/// the lead gets the name of its role.
-fn usable(text: &str, leads: bool) -> Option<String> {
-    let mut name = slug(text);
-    name.truncate(NAME_CHARS);
-    name.truncate(name.trim_end_matches('-').len());
-    let is_usable = !name.is_empty() && (leads || !is_reserved(&name));
-    is_usable.then_some(name)
-}
-
 /// Keyed by Claude session ID, so a resumed instance is the same agent.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub(crate) struct Agents {
@@ -140,6 +134,10 @@ pub(crate) struct Agents {
     #[serde(default)]
     pub(crate) reserved: Option<(Label, String)>,
     by_session: BTreeMap<String, Agent>,
+    /// What counted for agents that left, by their Claude session. Leaving and
+    /// coming back must not be a way round a setting.
+    #[serde(default)]
+    strict: BTreeMap<String, Policy>,
 }
 
 impl Agents {
@@ -166,7 +164,8 @@ impl Agents {
                 name: self.free_name(source.as_deref().unwrap_or("agent"), session)?,
                 title: String::new(),
                 former: Vec::new(),
-                policy: None,
+                chosen: false,
+                policy: self.recall(session),
                 folder: String::new(),
                 enabled: now,
                 status: AgentStatus::Offline,
@@ -190,29 +189,6 @@ impl Agents {
             agent.rename(name);
         }
         Ok(())
-    }
-
-    /// Follows the Claude session's own name. Returns whether it changed.
-    pub(crate) fn retitle(
-        &mut self,
-        session: &str,
-        title: Option<&str>,
-        leads: bool,
-    ) -> Result<bool, EngineError> {
-        let title = one_line(title.unwrap_or_default(), TITLE_CHARS);
-        if title.is_empty() || self.session(session)?.title == title {
-            return Ok(false);
-        }
-        let name = match usable(&title, leads) {
-            Some(name) => Some(self.free_name(&name, session)?),
-            None => None,
-        };
-        let agent = self.session(session)?;
-        agent.title = title;
-        if let Some(name) = name {
-            agent.rename(name);
-        }
-        Ok(true)
     }
 
     /// Takes over what is not stored from `before`.
@@ -245,8 +221,38 @@ impl Agents {
             .map(|(session, _)| session.clone())
     }
 
-    pub(crate) fn disable(&mut self, session: &str) {
+    /// `strictest`: what counted for messages to it.
+    pub(crate) fn disable(&mut self, session: &str, strictest: Option<Policy>) {
         self.by_session.remove(session);
+        if let Some(policy) = strictest {
+            if self.strict.len() >= MAX_AGENTS {
+                self.strict.pop_first();
+            }
+            self.strict.insert(session.to_owned(), policy);
+        }
+    }
+
+    /// The setting that an agent had when it left, if it is stricter than what
+    /// counts for new ones.
+    fn recall(&mut self, session: &str) -> Option<Policy> {
+        let general = self.machine_policy.unwrap_or_default();
+        let held = self.strict.remove(session);
+        held.filter(|held| general.is_looser_than(*held))
+    }
+
+    /// Whether an agent has this name now.
+    pub(crate) fn has(&self, name: &Label) -> bool {
+        self.by_session.values().any(|agent| agent.name == *name)
+    }
+
+    pub(crate) fn present_name(&self, name: &Label) -> Option<Label> {
+        let session = self.session_of(name)?;
+        Some(self.by_session.get(&session)?.name.clone())
+    }
+
+    pub(crate) fn policy_of(&self, name: &Label) -> Option<Policy> {
+        let session = self.session_of(name)?;
+        self.by_session.get(&session)?.policy
     }
 
     pub(crate) fn session(&mut self, session: &str) -> Result<&mut Agent, EngineError> {
@@ -273,17 +279,6 @@ impl Agents {
             .map(|(session, _)| session.clone())
     }
 
-    /// The present and the former names of an agent, without those that belong
-    /// to another one now.
-    pub(crate) fn names(&self, session: &str) -> Vec<Label> {
-        let agent = self.by_session.get(session);
-        let names = agent.map(|agent| agent.former.iter().chain([&agent.name]));
-        let names = names.into_iter().flatten().cloned();
-        names
-            .filter(|name| self.session_of(name).as_deref() == Some(session))
-            .collect()
-    }
-
     pub(crate) fn iter(&self) -> impl Iterator<Item = (&String, &Agent)> {
         self.by_session.iter()
     }
@@ -304,51 +299,6 @@ impl Agents {
             .collect();
         list.sort_by(|a, b| a.name.cmp(&b.name));
         list
-    }
-
-    fn taken(&self, name: &Label, session: &str) -> bool {
-        let is_reserved = |(held, by): &(Label, String)| held == name && by != session;
-        self.reserved.as_ref().is_some_and(is_reserved)
-            || self
-                .by_session
-                .iter()
-                .any(|(other, agent)| other != session && agent.name == *name)
-    }
-
-    /// The one check of a name that somebody chose for an agent here.
-    pub(crate) fn check_name(
-        &self,
-        session: &str,
-        name: &Label,
-        leads: bool,
-    ) -> Result<(), EngineError> {
-        let held = self.reserved.iter().filter(|(_, by)| by != session);
-        let others = self
-            .by_session
-            .iter()
-            .filter(|(other, _)| *other != session);
-        let mut names: Vec<_> = others
-            .clone()
-            .map(|(_, agent)| agent.name.clone())
-            .collect();
-        names.extend(held.map(|(name, _)| name.clone()));
-        let check = NameCheck::new(Named::Agent).taken(&names).leads(leads);
-        let Err(mut error) = check.check(name.as_str()) else {
-            return Ok(());
-        };
-        if let NameProblem::Taken(by) = &mut error.problem {
-            let mut holder = others.filter(|(_, agent)| agent.name == *name);
-            let folder = holder.next().map(|(_, agent)| agent.folder.as_str());
-            *by = folder
-                .filter(|folder| !folder.is_empty())
-                .map(|folder| format!("The Claude in {folder}"));
-        }
-        Err(error.into())
-    }
-
-    /// Adds a number if another agent has the name.
-    fn free_name(&self, base: &str, session: &str) -> Result<Label, EngineError> {
-        murmur_core::free_name(base, |name| self.taken(name, session)).ok_or(EngineError::Internal)
     }
 }
 

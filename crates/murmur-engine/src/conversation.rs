@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 
 use murmur_core::{Address, Label, MachineId, Timestamp};
-use murmur_proto::{EntryId, Event, Item, READS, Sender};
+use murmur_proto::{AgentRef, EntryId, Event, Item, READS, Sender};
 
 use crate::{Engine, EngineError};
 
@@ -66,7 +66,8 @@ impl Engine {
     /// What this agent and the Human or other agents said to each other, newest
     /// first: messages, answers, questions, and dialogs with how they ended.
     /// Pages as in `history`. An agent here is also found under its former
-    /// names. Of one elsewhere only the name it had in each entry is known.
+    /// names. Of one elsewhere with murmur 0.3 only the name it had in each entry is
+    /// known.
     pub fn history_with(
         &self,
         agent: &Address,
@@ -96,7 +97,17 @@ impl Engine {
         let names = match session {
             Some(session) => self.agents.names(&session),
             // Nobody has to be there any more to be read about.
-            None => vec![agent.agent.clone()],
+            None => {
+                let known = self.agents_on(machine);
+                let of_others = |name: &Label| known.iter().any(|info| info.name == *name);
+                let mut names = self.team_state().former_names(&AgentRef {
+                    machine,
+                    agent: agent.agent.clone(),
+                });
+                names.retain(|name| !of_others(name));
+                names.push(agent.agent.clone());
+                names
+            }
         };
         let is_with = |id| self.talks.is_with(id, machine, &names);
         self.history_of(before, limit, is_with, is_readable)
