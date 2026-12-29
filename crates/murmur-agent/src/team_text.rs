@@ -151,7 +151,7 @@ fn tasks(status: &Status, me: &Address) -> Option<String> {
     open.sort_by_key(|task| task.worker.as_ref() != Some(me) && task.reviewer.as_ref() != Some(me));
     let mut lines = frame::task_lines(&open, Some(me), TASKS - ANSWER.len());
     let is_mine = |task: &&TaskInfo| [&task.worker, &task.reviewer].contains(&&Some(me.clone()));
-    if open.iter().any(|task| is_mine(task)) {
+    if open.iter().any(is_mine) {
         lines += ANSWER;
     }
     (!lines.is_empty()).then(|| format!("Open tasks that need you:\n{lines}"))
