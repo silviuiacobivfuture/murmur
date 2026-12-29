@@ -81,9 +81,10 @@ pub(crate) fn answer(
 }
 
 /// The Human named these machines here, which counts as their yes. `guard` asked for
-/// the PIN of this room, if it has one.
-pub(crate) fn named(hub: &Hub, names: &[Label]) -> Result<(), DaemonError> {
-    if names.is_empty() {
+/// the PIN of this room, if it has one. The yes for those that are `gone` ends now: the
+/// next look at the order may come only after one of them is back in it.
+pub(crate) fn named(hub: &Hub, names: &[Label], gone: &[Label]) -> Result<(), DaemonError> {
+    if names.is_empty() && gone.is_empty() {
         return Ok(());
     }
     hub.with(|active| {
@@ -91,6 +92,9 @@ pub(crate) fn named(hub: &Hub, names: &[Label]) -> Result<(), DaemonError> {
         for (id, name) in engine.machines() {
             if names.contains(&name) && engine.is_same_human(id) {
                 keep::decide(engine, id, true)?;
+            }
+            if gone.contains(&name) {
+                keep::forget(engine, &[id], &[])?;
             }
         }
         Ok::<_, DaemonError>(())

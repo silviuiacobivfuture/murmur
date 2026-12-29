@@ -82,7 +82,7 @@ async fn a_machine_that_names_itself_gets_no_key_before_the_yes() {
 #[tokio::test(flavor = "multi_thread")]
 async fn a_no_holds_until_the_human_names_it_where_the_key_is() {
     let fake = plane();
-    let (a, b, _log) = with_pin().await;
+    let (a, b, log) = with_pin().await;
     typed(&a, &fake).await;
     order(&b, &["beta"]).await;
     let change = key_for(&a, "beta").await;
@@ -99,8 +99,14 @@ async fn a_no_holds_until_the_human_names_it_where_the_key_is() {
     order(&a, &[]).await;
     order(&a, &["beta"]).await;
     until_key(&b, true).await;
-    // Once it is out of the order, another machine cannot bring it back.
+    // Once it is out of the order, another machine cannot bring it back. The yes ends
+    // at once, and not when somebody looks at the order.
+    let beta = Raw::id_of(&b);
     order(&a, &[]).await;
+    let may_have = on(&log, &a, move |engine| {
+        keep::read(engine).unwrap().1.may_have(beta)
+    });
+    assert!(!may_have.await);
     until_key(&b, false).await;
     order(&b, &["beta"]).await;
     key_for(&a, "beta").await;

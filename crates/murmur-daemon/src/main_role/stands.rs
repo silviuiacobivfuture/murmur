@@ -66,12 +66,13 @@ fn usual(active: &Active) -> Option<MachineId> {
 }
 
 /// Chooses who stands in, by name, for `Request::SetMainOrder`. Those that were not
-/// named before may have the key of Plane from here.
+/// named before may have the key of Plane from here, and those that are not any more
+/// need a new yes for it.
 pub(crate) fn set_order(house: &House, hub: &Hub, names: &[Label]) -> Result<(), DaemonError> {
     let home = web::home(house, hub)?;
     let main = lock(&house.main_role.picture).main;
     let page = holder(house).is_some();
-    let new = home.update(|engine| {
+    let (new, gone) = home.update(|engine| {
         let machines = engine.machines();
         let find = |name: &Label| {
             let found = machines.iter().find(|(_, known)| known == name);
@@ -90,6 +91,11 @@ pub(crate) fn set_order(house: &House, hub: &Hub, names: &[Label]) -> Result<(),
             .zip(names)
             .filter(|(id, _)| !known.contains(id));
         let new: Vec<_> = new.map(|(_, name)| name.clone()).collect();
+        let main_one = engine.main_choice().map(|choice| choice.main);
+        let is_gone =
+            |id: &MachineId| known.contains(id) && !order.contains(id) && main_one != Some(*id);
+        let gone = machines.iter().filter(|(id, _)| is_gone(id));
+        let gone: Vec<_> = gone.map(|(_, name)| name.clone()).collect();
         let choice = match engine.main_choice() {
             Some(before) => MainChoice { order, ..before },
             None => MainChoice {
@@ -99,7 +105,7 @@ pub(crate) fn set_order(house: &House, hub: &Hub, names: &[Label]) -> Result<(),
             },
         };
         engine.choose_main(choice, now())?;
-        Ok::<_, DaemonError>(new)
+        Ok::<_, DaemonError>((new, gone))
     })?;
-    plane::named(hub, &new)
+    plane::named(hub, &new, &gone)
 }

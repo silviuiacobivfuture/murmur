@@ -315,7 +315,7 @@ pub(crate) fn answer(
 /// The Human chose the main machine here, so it may have the key of Plane from here.
 fn may_ask_plane(hub: &Hub, role: Role, machine: &Label) -> Result<(), DaemonError> {
     match role {
-        Role::Main => plane::named(hub, std::slice::from_ref(machine)),
+        Role::Main => plane::named(hub, std::slice::from_ref(machine), &[]),
         Role::Lead => Ok(()),
     }
 }
