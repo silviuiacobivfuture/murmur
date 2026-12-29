@@ -23,6 +23,8 @@ function drawPage() {
   state.view = viewCalled(state.view);
   lockUnattended();
   tendWork();
+  // Nothing secret stays once Plane's page is left.
+  if (extra.made && (state.view !== 'Plane' || isUnattended())) extra.made.leave();
   const inside = state.phase !== 'unpaired' && !welcome.code;
   const waiting = inside ? waitingIn('Home') : 0;
   const phone = isPhone();
@@ -69,6 +71,9 @@ function currentView() {
     Agents: overviewView,
     // Opened by `openAgent`, and not in the navigation.
     Work: () => workView(),
+    Tasks: () => extraView('list'),
+    Task: () => taskView(),
+    Plane: () => extraView('plane'),
     Messages: conversationsView,
     Teams: teamsView,
     Clipboard: clipboardView,

@@ -7,7 +7,7 @@
 .jump { width: auto; height: 32px; gap: 8px; color: var(--soft); font-weight: 520; }
 .jump.selected { color: var(--text); }
 .jump .cut { overflow: visible; }
-.part { display: flex; flex-direction: column; gap: 12px; padding-bottom: 12px; }
+.part:not(.line) { display: flex; flex-direction: column; gap: 12px; padding-bottom: 12px; }
 .part > .heading:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 2px; }
 @media (min-width: 900px) {
   .sections { flex-direction: row; gap: 24px; }
@@ -86,4 +86,30 @@ button.chip { height: 28px; border-color: var(--border); }
 @media (pointer: coarse), (max-width: 599.98px) {
   .jump, button.chip { height: 44px; }
   .value .faint + .button { height: 44px; }
+}
+
+/* Tasks, and connecting Plane. */
+.task-about { flex-wrap: wrap; gap: 0 8px; }
+.task-title { gap: 6px; }
+.task-title .title { white-space: normal; overflow-wrap: anywhere; }
+a.button { text-decoration: none; }
+.two-ways { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
+.signs, .do-list, .plain-list { display: flex; flex-direction: column; gap: 6px; list-style: none; }
+.signs li { position: relative; padding-left: 18px; color: var(--soft); }
+.signs li::before { content: attr(data-sign); position: absolute; left: 0; font-weight: 630; color: var(--text); }
+.do-list { gap: 14px; counter-reset: do; }
+.do-list > li { display: flex; gap: 10px; counter-increment: do; }
+.do-list > li::before { content: counter(do) "."; color: var(--soft); font-weight: 520; }
+.do-list .line { margin-top: 6px; }
+.step .notice { margin: 4px 0; }
+.happened .step:last-child { padding-bottom: 0; }
+.age { margin-left: auto; }
+.sent { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; color: var(--soft); }
+.facts { display: flex; flex-direction: column; gap: 8px; }
+.facts .value { min-height: 0; row-gap: 0; }
+.facts .value > * { padding: 0 !important; }
+
+@media (max-width: 599.98px) {
+  .task-acts { flex: none; padding-top: 8px; border-top: 1px solid var(--edge); }
+  .task-acts > .button:not(.only) { flex: 1; }
 }

@@ -73,7 +73,7 @@ function goTo({ room, view, who }) {
 }
 
 // Whether one conversation or agent fills the view, so that it needs a way back.
-const isAlone = () => state.view === 'Work' || (state.view === 'Messages' && !isSplit() && Boolean(talk.selected));
+const isAlone = () => ['Work', 'Task', 'Plane'].includes(state.view) || (state.view === 'Messages' && !isSplit() && Boolean(talk.selected));
 
 function goBack() {
   if (state.view === 'Messages' && isAlone()) {
