@@ -76,7 +76,11 @@ pub(super) async fn connect(addresses: &Addresses, fake: &Fake) -> (Machine, Mac
 }
 
 /// The room of `shop` with that Plane.
-async fn connect_with(addresses: &Addresses, fake: &Fake, timing: Timing) -> (Machine, Machine) {
+pub(super) async fn connect_with(
+    addresses: &Addresses,
+    fake: &Fake,
+    timing: Timing,
+) -> (Machine, Machine) {
     let (a, b) = room(addresses, timing).await;
     make_team(&a, &b, PlaneId(id(PROJECT).to_string())).await;
     let connect = PlaneAsk::Connect {

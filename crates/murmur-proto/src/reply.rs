@@ -331,6 +331,19 @@ pub struct Failure {
     pub fix: String,
 }
 
+impl Failure {
+    /// In how many seconds the same can work, if Plane had too many requests. Then
+    /// nothing is wrong with what was sent. The sentence says it, which is how it also
+    /// gets here from an older daemon; a test holds it to that of `PlaneError`.
+    pub fn wait(&self) -> Option<u64> {
+        if self.code != "plane.rate_limit" {
+            return None;
+        }
+        let (_, rest) = self.why.rsplit_once(" in ")?;
+        rest.strip_suffix(" s")?.parse().ok()
+    }
+}
+
 impl fmt::Display for Failure {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(

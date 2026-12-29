@@ -238,11 +238,16 @@ impl Desk {
     /// What this desk wrote is in its lists at once, not only after the next look.
     /// `told` is the entry that says so. Without this a list would seem to be older
     /// than it is, and what murmur did would look like a change by somebody in Plane,
-    /// which takes the task away from its agent.
+    /// which takes the task away from its agent. A large project is read in parts, and
+    /// each part has what was written before it, so the same is true of that list.
+    ///
+    /// Acts before `told` that were not carried out yet are not taken for written: for
+    /// each act the engine looks for the entry that says so.
     pub(super) fn has_written(&mut self, told: EntryId) {
         for shelf in self.shelves.values_mut() {
-            let mut seen = shelf.seen.iter_mut();
-            if let Some(seen) = seen.find(|seen| seen.author == told.author) {
+            let reading = shelf.reading.iter_mut().flat_map(|one| &mut one.seen);
+            let mut seen = shelf.seen.iter_mut().chain(reading);
+            while let Some(seen) = seen.find(|seen| seen.author == told.author) {
                 seen.sequence = seen.sequence.max(told.sequence);
             }
         }

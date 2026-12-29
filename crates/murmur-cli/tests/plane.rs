@@ -222,3 +222,38 @@ async fn the_connection_is_shown_looked_at_and_ended() {
     assert!(world.err.text().contains("2 changes are not in Plane yet"));
     assert_eq!(world.changes(), [Request::Plane(PlaneAsk::Disconnect)]);
 }
+
+/// Plane counts requests for each key and minute. Nothing that was typed is wrong.
+#[tokio::test]
+async fn whoever_asks_too_often_waits_and_types_nothing_again() {
+    let mut others = finds(with_roles(), found());
+    let mut asked = Vec::new();
+    let daemon = move |request: &Request| {
+        let name = match request {
+            Request::Plane(PlaneAsk::Check { .. }) => "check",
+            Request::Plane(PlaneAsk::Connect { .. }) => "connect",
+            other => return others(other),
+        };
+        if asked.contains(&name) {
+            return others(request);
+        }
+        asked.push(name);
+        let Reply::Failed(mut failure) = refuse("plane.rate_limit") else {
+            panic!("no failure");
+        };
+        failure.why = "Plane allows 60 a minute; the next is possible in 0 s".into();
+        Reply::Failed(failure)
+    };
+    let mut world = World::new();
+    world.person(&["1", "", KEY, "1", "y"]);
+    let line = ["plane", "connect", PAGE];
+    assert_eq!(world.run(&line, daemon).await, 0, "{}", world.err.text());
+    let text = world.err.text();
+    assert_eq!(
+        text.matches("goes on by itself in 1 s").count(),
+        2,
+        "{text}"
+    );
+    assert!(connected(&world).is_some());
+    assert_secret(&world);
+}
