@@ -969,7 +969,12 @@ entries of one task in the order of their time, so every machine comes to the sa
 - `TaskEntry::murmur` is a claim by whoever wrote the entry. It chooses words and never
   allows anything. Only the machine of a worker can write that this worker began.
 - The machine that asks Plane answers each act with `Carried`. `Engine::unsent` lists what
-  is left. A refused act never happened.
+  is left. A refused act never happened. Whoever did it learns that: `Engine::unmet` finds
+  in the log what was refused and neither tried again nor put away (`PutAway`, which names
+  the acts). So all machines know it, also after a start or with another main machine. The
+  Human sees it on the task and on Home, and an agent hears it once from murmur.
+- `SharedTasks::lacks` tells which states a project has no place for. An act that would
+  need one is refused before it is written.
 - What Plane says counts for state, title and text. `SharedTasks::seen` tells which acts
   that list includes. Later ones are put on top, so nothing jumps back.
 - Entries about a task are deleted together, a month after it was closed and is in Plane.
