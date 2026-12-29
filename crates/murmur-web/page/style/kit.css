@@ -148,3 +148,23 @@ kbd {
   .row:not(.selected, [aria-disabled], :active):hover, .choice:not(.selected, [aria-disabled]):hover { background: var(--raised); }
   .segment:not(.selected):hover { color: var(--text); background: color-mix(in srgb, var(--text) 7%, transparent); }
 }
+
+/* An agent and its machine. The title is cut before the machine, and of an
+   address the name before the machine. The machine does not shrink at all: a
+   part of a pixel less would already cut a letter. */
+.agent-name { display: flex; align-items: baseline; gap: 0 8px; min-width: 0; }
+.agent-name > .cut { flex: 0 1 auto; min-width: 2em; }
+.agent-name > .whole { min-width: 0; }
+.agent-name > .after { flex: none; }
+.at { flex: none; display: inline-flex; align-items: baseline; min-width: 0; max-width: 100%; color: var(--soft); font-size: 12.5px; font-weight: 520; }
+.at > .icon { align-self: center; margin-right: 4px; }
+.at > .cut { flex: 0 1 auto; }
+.at > .cut.on { flex-shrink: 0; max-width: calc(100% - 17px); }
+.at.quiet { color: var(--faint); font-weight: 410; }
+.at.is-name { color: inherit; font-size: inherit; font-weight: inherit; }
+.agent-name > .at { max-width: calc(100% - 3em); }
+.row > .agent-name + .faint { flex: none; max-width: 40%; }
+.preview > .at { max-width: 70%; }
+/* Who asks must be readable in full. */
+.party .at { flex-wrap: wrap; }
+.party .at > .cut.on { max-width: 100%; }

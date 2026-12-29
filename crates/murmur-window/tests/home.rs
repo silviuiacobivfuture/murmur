@@ -192,7 +192,7 @@ fn the_last_places_are_one_click_away_and_open_again_after_closing() {
     shows(&stage, &["Write to Code reviewer"]);
     assert!(stage.holds("Half a thought"));
     stage.ctrl(Key::Num1);
-    shows(&stage, &["Continue with Code reviewer, Draft"]);
+    shows(&stage, &["Continue with Code reviewer on desk, Draft"]);
     stage.click_on("Continue with Code reviewer");
     shows(&stage, &["Write to Code reviewer"]);
     // The work of an agent as well.
@@ -214,7 +214,7 @@ fn the_work_of_an_agent_is_opened_from_everywhere_and_left_to_there() {
     let mut stage = listed(shared());
     let at_work = ["With others", "Everybody"];
     // From what waits here, whose agent is of this Human.
-    stage.click("See the work of Code reviewer");
+    stage.click("See the work of Code reviewer on desk");
     shows(&stage, &["With others", "Write to Code reviewer"]);
     stage.click("Back");
     shows(&stage, &["Waiting for you", "Continue with Code reviewer"]);
@@ -226,7 +226,7 @@ fn the_work_of_an_agent_is_opened_from_everywhere_and_left_to_there() {
     shows(&stage, &["Rename this machine"]);
     write_to_reviewer(&mut stage);
     hides(&stage, &at_work);
-    stage.click("See the work of Code reviewer");
+    stage.click("See the work of Code reviewer on desk");
     shows(&stage, &["With others"]);
     stage.click("Back");
     hides(&stage, &at_work);
@@ -239,7 +239,7 @@ fn the_work_in_another_room_opens_there() {
         let text = "Should the report round the numbers?";
         other.status.questions = vec![inbox::question(303, "reports", text)];
     }));
-    stage.click("See the work of reports");
+    stage.click_on("See the work of reports on ");
     stage.wait_for("Choose a room, 2 waiting in others");
     stage.wait_for("Write to Monthly reports");
     shows(&stage, &["With others"]);
@@ -292,7 +292,7 @@ fn an_answer_of_an_agent_is_new_until_it_was_opened() {
     };
     let mut stage = listed(state);
     shows(&stage, &["New answers", "2 new answers"]);
-    stage.click_on("Code reviewer answered you");
+    stage.click_on("Code reviewer on desk answered you");
     assert_eq!((read(&stage, HOME), read(&stage, OFFICE)), (1, 0));
     stage.ctrl(Key::Num1);
     shows(&stage, &["1 new answer", "November is done."]);

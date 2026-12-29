@@ -117,7 +117,7 @@ function talksList(who) {
   const failed = talks.failure && h('p', { key: 'failure', class: 'small warn' }, `Not up to date: ${talks.failure.message}. Fix: ${talks.failure.fix}`);
   return [
     segmented('talk-filter', [['all', 'STACK', 'Everybody'], ['human', 'USER', 'Human'], ['agents', 'CHAT_TEXT', 'Agents']], talks.filter, choose),
-    !talks.loaded && !failed ? waitFor('Loading messages') : workScroll('with', `What ${titleOf(who)} exchanged with others`,
+    !talks.loaded && !failed ? waitFor('Loading messages') : workScroll('with', `What ${nameIn(who)} exchanged with others`,
       hasMore && h('p', { key: 'more', class: 'earlier' }, talks.failure ? button('Load earlier messages', () => {
         talks.failure = null;
         loadTalks(true);
@@ -143,7 +143,7 @@ function talkView({ key, prompt, item, message, copies, asks, at: time, who }) {
   return h('article', { key, class: `message talk ${actor === 'human' ? 'mine' : ''}`, 'data-message': '', 'data-item': '', tabindex: -1 },
     h('span', { class: `bar ${actor}` }),
     h('div', { class: 'line said-by' }, icon(ACTORS[actor], 16, actor),
-      grow(h('h2', { class: `cut strong ${actor}`, 'data-tip': author }, author ? titleOf(author) : human || 'You'),
+      grow(h('h2', { class: `cut strong ${actor}`, 'data-tip': author }, author ? titleOf(author) : human || 'You'), authorPlace(author, who),
         author && human && badge('USER', `of ${human}`, 'guest'), to && h('span', { class: `cut small ${kind}` }, to)),
       state && badge(state.icon, state.word, state.tone, state.about),
       h('span', { class: 'faint', 'data-tip': exact(time) }, when(time))),
@@ -159,7 +159,7 @@ function talkRoute(who, item, message, author, asks) {
   if (message.team) return [`to @${message.team}`, 'peer'];
   if (to === who) return [author ? '' : `on ${item.machine}`, 'faint'];
   const found = agentAt(to);
-  return [`to ${titleOf(to)}`, found && found.machine.is_foreign ? 'guest' : 'peer'];
+  return [`to ${nameIn(to)}`, found && found.machine.is_foreign ? 'guest' : 'peer'];
 }
 
 function talkText(key, { text }) {

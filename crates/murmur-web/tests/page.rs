@@ -46,3 +46,13 @@ fn a_key_never_answers_what_was_not_marked() {
 fn the_page_checks_names_as_the_program_does() {
     run("tests/names.mjs");
 }
+
+#[test]
+fn an_agent_is_never_named_without_its_machine() {
+    run("tests/who.mjs");
+}
+
+#[test]
+fn the_shared_controls_do_what_they_say() {
+    run("tests/gallery.mjs");
+}

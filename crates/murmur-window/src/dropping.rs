@@ -78,7 +78,7 @@ pub fn hint(app: &App, ctx: &egui::Context) {
     let hint = match app.drop_goes_to() {
         Some(to) => format!(
             "Drop to attach to a message for {}",
-            app.model.title_of(&to)
+            app.model.words_of(&to)
         ),
         None => "Drop to choose who gets the files, or drop on an agent".into(),
     };

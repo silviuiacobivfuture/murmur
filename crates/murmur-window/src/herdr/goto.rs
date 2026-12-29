@@ -9,7 +9,7 @@ use eframe::egui::{
 use super::{
     dialogs::title,
     look::{self, LINE},
-    parts::{bit, row, rows, say, takes_slash, word, write, write_right},
+    parts::{bit, row, rows, say, takes_slash, word, write, write_named, write_right},
     states::{Agent, SpaceInfo, State, of_space},
 };
 use crate::{
@@ -324,14 +324,10 @@ impl Shown<'_> {
             &[bit(format!("{branch} "), p.faint), bit(sign, color)],
         );
         write_right(ui, line, &[bit(word, color)]);
-        // As wide as the longest word, so that the addresses are in a column.
-        let rest = line.with_max_x(line.right() - 8.0 * ch);
-        let who = rest.with_min_x(rest.right() - rest.width() * 0.4);
-        let wide = write_right(ui, who, &[bit(agent.who.to_string(), p.faint)]);
-        let text = rest
-            .with_min_x(rest.left() + 5.0 * ch)
-            .with_max_x(rest.right() - wide - ch);
-        write(ui, text, &[bit(&agent.title, p.text)]);
+        let text = line
+            .with_min_x(line.left() + 5.0 * ch)
+            .with_max_x(line.right() - 8.0 * ch);
+        write_named(ui, text, &self.app.named_there(agent, true), p.text);
         response.clicked().then_some(index)
     }
 }

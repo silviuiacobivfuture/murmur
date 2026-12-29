@@ -1,0 +1,89 @@
+/* Pages with parts, values, sheets, versions, steps and what can be undone. */
+
+.sections { flex: 1; display: flex; flex-direction: column; gap: 12px; min-height: 0; }
+/* A little room, so that the ring around a title is not cut. */
+.sections > .scroll { flex: 1; margin-left: -6px; padding-left: 6px; }
+.jumps { flex: none; display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; padding-right: var(--pad); }
+.jump { width: auto; height: 32px; gap: 8px; color: var(--soft); font-weight: 520; }
+.jump.selected { color: var(--text); }
+.jump .cut { overflow: visible; }
+.part { display: flex; flex-direction: column; gap: 12px; padding-bottom: 12px; }
+.part > .heading:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 2px; }
+@media (min-width: 900px) {
+  .sections { flex-direction: row; gap: 24px; }
+  .jumps { flex-direction: column; width: 168px; padding: 0; }
+  .jump { width: 100%; }
+  .sections .column { max-width: 860px; }
+}
+
+.checked { display: flex; flex-direction: column; gap: 6px; min-width: 0; width: 100%; }
+.said-below { display: flex; flex-direction: column; gap: 2px; }
+.said-below:empty { display: none; }
+.said-below .line { gap: 6px; }
+.is-wrong .field { border-color: var(--bad); }
+.is-wrong .field:focus-within { border-color: var(--bad); box-shadow: inset 0 0 0 1px var(--bad); }
+.field.long-field { height: auto; padding: 8px 10px; }
+.long-field textarea { flex: 1; min-width: 0; resize: none; outline: none; }
+.value { display: flex; align-items: flex-start; gap: 12px; min-height: 32px; }
+.values { gap: 10px; }
+/* On the line of the word in the button beside it. */
+.value:not(.editing) > :not(.button) { padding-top: 4px; }
+.value-name { flex: none; width: 128px; }
+.value .faint + .button { height: 24px; padding: 0 6px; }
+.value.editing { flex-direction: column; align-items: stretch; gap: 0; }
+
+.ask-about { display: flex; flex-direction: column; gap: 14px; }
+.changes { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; }
+.change { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 16px; }
+.why { display: flex; gap: 12px; }
+.effects { gap: 6px; }
+.effects ul, .version-rows, .steps { list-style: none; }
+.effects li { padding-left: 14px; text-indent: -14px; }
+.effects li::before { content: "·"; display: inline-block; width: 14px; text-indent: 0; color: var(--faint); }
+
+.update { color: var(--update); }
+.versions { --wash-edge: color-mix(in srgb, var(--update) 22%, var(--card)); border-color: color-mix(in srgb, var(--update) 55%, var(--card)); background: color-mix(in srgb, var(--update) 7%, var(--card)); }
+.version-row {
+  display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; align-items: center; gap: 0 10px; min-height: 48px; padding: 8px 0;
+  border-top: 1px solid var(--wash-edge);
+}
+.version-row > .line { gap: 0 8px; }
+.version-about { grid-column: 2; }
+.version-about .progress { margin-top: 6px; }
+
+/* The usual edge and fill would vanish here. */
+.notice.versions .button:not(.primary, .bare) { border-color: var(--border); }
+.versions .button[aria-disabled] { border-color: var(--border); }
+
+.chips { display: inline-flex; flex-wrap: wrap; gap: 6px; }
+.chip { display: inline-flex; align-items: center; gap: 5px; height: 22px; padding: 0 8px; border: 1px solid var(--edge); border-radius: 6px; font-size: 12.5px; font-weight: 520; color: var(--soft); }
+button.chip { height: 28px; border-color: var(--border); }
+.chip.chosen { background: var(--chosen); color: var(--text); }
+.chip:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+
+.step { position: relative; display: flex; gap: 12px; padding-bottom: 20px; }
+/* The line from one step to the next. */
+.step:not(:last-child)::before { content: ""; position: absolute; left: 9px; top: 24px; bottom: 4px; width: 1px; background: var(--edge); }
+.step > .lines { gap: 8px; }
+.step-number { flex: none; width: 20px; height: 20px; border: 1px solid var(--border); border-radius: 10px; font-size: 11.5px; line-height: 18px; text-align: center; color: var(--soft); }
+.step.now .step-number { border-color: var(--accent); color: var(--accent); font-weight: 630; }
+
+#undo-line {
+  position: fixed; z-index: 2; bottom: 44px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 8px;
+  width: max-content; max-width: calc(100vw - 24px); padding: 8px 8px 8px 14px; border: 1px solid var(--edge); border-radius: 12px; background: var(--card); box-shadow: var(--shadow);
+}
+
+@media (max-width: 599.98px) {
+  .value { flex-wrap: wrap; gap: 2px 12px; }
+  .value:not(.editing) > .value-name { width: 100%; padding: 0; font-size: 12.5px; }
+  .version-about { grid-column: 2 / -1; }
+  #undo-line { bottom: calc(68px + env(safe-area-inset-bottom)); }
+  dialog.sheet { width: 100vw !important; max-width: none; height: 100dvh; max-height: none; margin: 0; border: 0; border-radius: 0; }
+  .sheet #overlay-body { flex: 1; }
+  .sheet #overlay-body > .ask-about { flex: 1; }
+  .answers { flex-wrap: wrap; }
+}
+@media (pointer: coarse), (max-width: 599.98px) {
+  .jump, button.chip { height: 44px; }
+  .value .faint + .button { height: 44px; }
+}

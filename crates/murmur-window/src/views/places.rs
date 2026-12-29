@@ -77,6 +77,7 @@ pub fn below(app: &mut App, ui: &mut Ui, about: &str) {
     } else {
         kit::faint(ui, name);
     }
+    crate::shell::this_machine(app, ui, "");
     if let Some(mark) = status.as_deref().and_then(mark) {
         let guest = Palette::of(ui).guest;
         kit::text_in(ui, mark, theme::medium(theme::SMALL), guest);

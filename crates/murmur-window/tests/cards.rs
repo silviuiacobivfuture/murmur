@@ -20,7 +20,7 @@ fn every_question_needs_an_answer_and_what_was_picked_stays() {
     shows(
         &stage,
         &[
-            "Frontend: settings page asks you 4 questions",
+            "Frontend: settings page on laptop asks you 4 questions",
             "Question 1 of 4 · Database · choose one",
             "Question 2 of 4 · Sign-in · choose one or more",
             "Still without an answer: questions 1, 2, 3, 4.",
@@ -80,7 +80,7 @@ fn an_answer_from_the_terminal_ends_it_and_says_what_became_of_the_draft() {
     stage.wait_for("It was answered in the terminal. What you chose here was not sent.");
     shows(
         &stage,
-        &["Settled: Frontend: settings page asks you a question"],
+        &["Settled: Frontend: settings page on laptop asks you a question"],
     );
     stage.click("OK");
     hides(&stage, &["Settled"]);

@@ -71,11 +71,12 @@ function approvalCard(item, first, room = here.id) {
   const message = messageOf(item);
   const to = receiverOf(message);
   const time = item.timestamp.millis;
-  const party = (name, title, about, ...more) => h('div', { class: 'line party' },
-    h('span', { class: 'faint party-name' }, name), grow(word(title, 'strong'), about && faint(about), ...more));
+  const author = authorOf(item, message);
+  const party = (name, title, who, ...more) => h('div', { class: 'line party' },
+    h('span', { class: 'faint party-name' }, name), grow(word(title, 'strong'), who && placeMark(placeOfName(who, true, room) || address(who)), ...more));
   return card({ key: idOf(item.id), class: 'approval' },
     h('div', { class: 'line' },
-      party('From', writerOf(item, room), authorOf(item, message)),
+      party('From', writerOf(item, room), author),
       h('span', { class: 'faint', 'data-tip': exact(time) }, when(time))),
     party('To', titleOf(to, room), to, message.team && faint(`through @${message.team}`)),
     message.hops >= MAX_HOPS && h('div', { class: 'line top' }, icon('WARNING', 16, 'warn'),

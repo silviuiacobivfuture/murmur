@@ -38,6 +38,8 @@ const state = {
   view: 'Home',
   overlay: null,
   menu: null,
+  // What was done last and can be taken back, see `offerUndo`.
+  undo: null,
   // The agent or team under dragged files, if any.
   drag: { active: false, target: null },
 };

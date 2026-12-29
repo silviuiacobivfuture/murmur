@@ -8,7 +8,11 @@ use eframe::egui::{
 };
 
 use super::look::{self, LINE};
-use crate::theme::{self, Palette};
+use crate::{
+    kit,
+    theme::{self, Palette},
+    whose::{Named, Place},
+};
 
 /// A piece of a line.
 pub struct Bit {
@@ -77,6 +81,85 @@ pub fn write_right(ui: &Ui, place: Rect, bits: &[Bit]) -> f32 {
     let place = Align2::RIGHT_CENTER.align_size_within_rect(galley.size(), place);
     ui.painter().galley(place.min, galley, Palette::of(ui).text);
     width
+}
+
+fn place_bits(place: &Place, letters: usize, color: Color32) -> [Bit; 2] {
+    let mut icon = bit(kit::machine_icon(place.is_this), color);
+    icon.font = theme::icon(theme::ICON_SMALL);
+    [
+        icon,
+        bit(format!(" {}", place.within(letters)), color).bold(),
+    ]
+}
+
+/// How wide a machine with its icon is.
+pub fn place_width(ui: &Ui, place: &Place) -> f32 {
+    let bits = place_bits(place, usize::MAX, Color32::PLACEHOLDER);
+    galley(ui, &bits, f32::INFINITY).size().x
+}
+
+/// Writes a machine with its icon. Of a name before it the end is cut first.
+/// Returns how wide it is.
+pub fn write_place(ui: &Ui, line: Rect, place: &Place, color: Color32) -> f32 {
+    let icon = place_width(
+        ui,
+        &Place {
+            agent: None,
+            machine: String::new(),
+            ..*place
+        },
+    );
+    // Widths are rounded, and a part of a letter less must not cost a whole one.
+    let letters = ((line.width() - icon) / look::ch(ui) + 0.3).max(0.0) as usize;
+    let line = line.with_max_x(line.right() + 0.5 * look::ch(ui));
+    write(ui, line, &place_bits(place, letters, color))
+}
+
+/// How wide a title with its machine is.
+pub fn named_width(ui: &Ui, named: &Named) -> f32 {
+    let ch = look::ch(ui);
+    let title = match named.is_address() {
+        true => 0.0,
+        false => named.title.chars().count() as f32 * ch + ch,
+    };
+    match &named.place {
+        Some(place) => title + place_width(ui, place),
+        None => title - ch,
+    }
+}
+
+/// Writes a title and its machine: beside each other, or below each other if
+/// there is room for two lines and not for one.
+pub fn write_named(ui: &Ui, area: Rect, named: &Named, color: Color32) {
+    let title = [bit(&named.title, color).bold()];
+    let Some(place) = &named.place else {
+        write(ui, area, &title);
+        return;
+    };
+    if named.is_address() {
+        write_place(ui, area, place, color);
+        return;
+    }
+    let soft = match color == Palette::of(ui).text {
+        true => Palette::of(ui).soft,
+        false => color,
+    };
+    if named_width(ui, named) > area.width() && area.height() >= 2.0 * LINE {
+        let line = area.with_min_y(area.center().y - LINE);
+        let line = line.with_max_y(area.center().y);
+        write(ui, line, &title);
+        write_place(ui, line.translate(vec2(0.0, LINE)), place, soft);
+        return;
+    }
+    let ch = look::ch(ui);
+    let room = (area.width() - place_width(ui, place) - ch).max(4.0 * ch);
+    let wide = write(
+        ui,
+        area.with_max_x(area.left() + room.min(area.width())),
+        &title,
+    );
+    let rest = area.with_min_x((area.left() + wide + ch).min(area.right()));
+    write_place(ui, rest, place, soft);
 }
 
 /// How wide a word is that can be pressed.
