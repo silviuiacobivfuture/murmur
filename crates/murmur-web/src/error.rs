@@ -2,7 +2,7 @@ use std::fmt;
 
 use murmur_client::ClientError;
 use murmur_core::{Diagnostic, Label};
-use murmur_proto::Failure;
+use murmur_proto::{Failure, Refused};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum WebError {
@@ -43,6 +43,8 @@ pub enum WebError {
     Moved(Label),
     /// In the room of another Human, only the computer can set one.
     FirstPin,
+    /// It manages rooms, and the page has no PIN. Holds the machine that serves it.
+    OnlyHere(String),
     Daemon(ClientError),
 }
 
@@ -51,6 +53,7 @@ impl WebError {
     pub fn failure(&self) -> Failure {
         match self {
             Self::Daemon(error) => error.failure(),
+            Self::OnlyHere(machine) => Failure::from(&Refused::OnlyHere(machine.clone())),
             other => Failure::from(other),
         }
     }
@@ -92,6 +95,7 @@ impl fmt::Display for WebError {
             }
             Self::Moved(name) => return write!(f, "{name} serves the page"),
             Self::FirstPin => "the first PIN of this room is set on the computer",
+            Self::OnlyHere(machine) => return Refused::OnlyHere(machine.clone()).fmt(f),
             Self::Daemon(error) => return error.fmt(f),
         })
     }
@@ -128,6 +132,7 @@ impl Diagnostic for WebError {
             Self::Elsewhere(_) => "web.elsewhere",
             Self::Moved(_) => "main.elsewhere",
             Self::FirstPin => "web.first_pin",
+            Self::OnlyHere(_) => "room.only_here",
             Self::Daemon(error) => error.code(),
         }
     }
@@ -163,6 +168,7 @@ impl Diagnostic for WebError {
             Self::FirstPin => {
                 "with it, a lost phone could bring machines into this room in your name"
             }
+            Self::OnlyHere(machine) => return Refused::OnlyHere(machine.clone()).why(),
             Self::Daemon(error) => return error.why(),
         }
         .into()
@@ -195,6 +201,7 @@ impl Diagnostic for WebError {
             Self::Elsewhere(_) => "enter the PIN in that room, then try again",
             Self::Moved(_) => "open the page there; reload this one to get a link",
             Self::FirstPin => "run `murmur pin set` there, for this room",
+            Self::OnlyHere(machine) => return Refused::OnlyHere(machine.clone()).fix(),
             Self::Daemon(error) => return error.fix(),
         }
         .into()

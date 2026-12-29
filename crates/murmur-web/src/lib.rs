@@ -20,6 +20,7 @@
 //! - `unlocked`: for which phone and room the PIN was given.
 
 mod api;
+mod asks;
 mod assets;
 mod codes;
 mod daemon;
@@ -39,6 +40,7 @@ mod phones;
 mod pictures;
 mod respond;
 mod roles;
+mod rooms;
 mod routes;
 mod server;
 mod signpost;

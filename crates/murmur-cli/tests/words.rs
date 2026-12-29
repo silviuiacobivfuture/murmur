@@ -18,7 +18,7 @@ const NEAR: usize = 90;
 
 /// Where the old words have to stay: the end of the file's name, and what the line
 /// contains.
-const ALLOWED: [(&str, &str); 15] = [
+const ALLOWED: [(&str, &str); 16] = [
     // How the page reads the server's old names, and keeps a place for old pages.
     ("page/net.js", "const NEW_NAMES ="),
     ("page/net.js", "const newCode ="),
@@ -33,6 +33,8 @@ const ALLOWED: [(&str, &str); 15] = [
     ("hooks/hooks.json", "session-end"),
     // Says what the new names were before.
     ("guide/rooms.md", "Until version 0.3.0"),
+    // Nobody but the lead may take the old word as a name.
+    ("page/naming.js", "const isReserved ="),
     // Never shown, or only by the desktop.
     ("check/judge.rs", "no graphical session"),
     ("hotkeys/portal.rs", "session"),

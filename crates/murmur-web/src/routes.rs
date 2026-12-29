@@ -12,7 +12,7 @@ use murmur_core::Label;
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    WebError, api, assets,
+    WebError, api, asks, assets,
     codes::Codes,
     daemon::Daemon,
     download::Downloads,
@@ -27,7 +27,7 @@ use crate::{
     phones::{Paired, Phones},
     pictures,
     respond::{self, Response},
-    roles,
+    roles, rooms,
     squeeze::squeeze,
     upload::Uploads,
     visits::Visits,
@@ -142,7 +142,8 @@ impl Context {
             _ => MAX_BODY,
         };
         let body = read(body, limit).await?;
-        self.change(daemon, path, &body, &paired).await
+        let is_here = self.gate.is_here(from);
+        self.change(daemon, path, &body, (&paired, is_here)).await
     }
 
     async fn change(
@@ -150,9 +151,30 @@ impl Context {
         daemon: &Daemon,
         path: &str,
         body: &[u8],
-        paired: &Paired,
+        by: (&Paired, bool),
     ) -> Result<Response, WebError> {
         let (uploads, owners) = (&self.uploads, &self.owners);
+        let (paired, is_here) = by;
+        if let Some(group) = path.strip_prefix("/api/asks/") {
+            return asks::handle(owners, daemon, group, body, by).await;
+        }
+        let managing = ["create", "join", "find", "leave", "password", "accept"];
+        if managing
+            .iter()
+            .any(|one| path.strip_prefix("/api/") == Some(one))
+        {
+            let status = daemon.status().await?;
+            let checked = owners.check_managing(daemon, &status, paired, is_here);
+            checked.await?;
+            return match path {
+                "/api/create" => rooms::create(daemon, body).await,
+                "/api/join" => rooms::join(daemon, body).await,
+                "/api/find" => rooms::find(daemon, body).await,
+                "/api/leave" => rooms::leave(owners, daemon, &status, body).await,
+                "/api/password" => rooms::change_password(owners, daemon, body).await,
+                _ => people::accept(daemon, body).await,
+            };
+        }
         match path {
             "/api/decide" => api::forward::<api::Decide>(daemon, body).await,
             "/api/policy" => api::forward::<api::SetPolicy>(daemon, body).await,
@@ -187,7 +209,6 @@ impl Context {
             "/api/name" => owners.forward::<people::NameHuman>(daemon, body).await,
             "/api/exclude" => owners.forward::<people::RemoveHuman>(daemon, body).await,
             "/api/passes" => passes::give(daemon, body, paired).await,
-            "/api/accept" => people::accept(owners, daemon, body, paired).await,
             "/api/dialog" => roles::answer_dialog(owners, daemon, body).await,
             "/api/read" => api::forward::<roles::MarkRead>(daemon, body).await,
             "/api/work" => roles::work(daemon, body).await,
@@ -288,7 +309,7 @@ fn room_of(path: &str) -> (Option<String>, String) {
 
 /// Checked before the body is read.
 fn is_known(path: &str) -> bool {
-    const CHANGES: [&str; 43] = [
+    const CHANGES: [&str; 48] = [
         "decide",
         "policy",
         "team",
@@ -332,9 +353,19 @@ fn is_known(path: &str) -> bool {
         "cancel",
         "order",
         "passes",
+        "create",
+        "join",
+        "find",
+        "leave",
+        "password",
     ];
-    let name = path.strip_prefix("/api/");
-    name.is_some_and(|name| CHANGES.contains(&name))
+    let Some(name) = path.strip_prefix("/api/") else {
+        return false;
+    };
+    let group = name.strip_prefix("asks/");
+    group.map_or(CHANGES.contains(&name), |group| {
+        asks::GROUPS.contains(&group)
+    })
 }
 
 pub(crate) async fn read(body: Incoming, limit: usize) -> Result<Vec<u8>, WebError> {

@@ -126,6 +126,7 @@ pub(crate) fn status(error: &WebError) -> StatusCode {
         | WebError::Elsewhere(_)
         | WebError::Moved(_)
         | WebError::FirstPin
+        | WebError::OnlyHere(_)
         | WebError::Daemon(ClientError::Refused(_)) => StatusCode::CONFLICT,
         WebError::NoSpace => StatusCode::INSUFFICIENT_STORAGE,
         WebError::Daemon(_) | WebError::TooSlow => StatusCode::SERVICE_UNAVAILABLE,

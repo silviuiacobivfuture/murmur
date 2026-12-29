@@ -1,6 +1,9 @@
 //! Checks made before any request is answered.
 
-use std::{net::SocketAddr, time::Duration};
+use std::{
+    net::{IpAddr, SocketAddr},
+    time::Duration,
+};
 
 use hyper::{
     HeaderMap, Method,
@@ -16,6 +19,7 @@ const COOKIE_LIFETIME: Duration = Duration::from_secs(400 * 24 * 60 * 60);
 pub(crate) struct Gate {
     /// Every value of the Host header that means this server.
     hosts: Vec<String>,
+    address: IpAddr,
     cookie: String,
 }
 
@@ -37,11 +41,19 @@ impl Gate {
             hosts.append(&mut plain);
         }
         Self {
+            address: address.ip().to_canonical(),
             hosts,
             // Browsers share cookies between all ports of a host, so another
             // murmur on the same address needs its own name.
             cookie: format!("murmur-{port}"),
         }
+    }
+
+    /// Whether a request comes from this machine itself. A connection to an own
+    /// address has that address on both ends, and nobody else on the tailnet can
+    /// send from it.
+    pub fn is_here(&self, from: IpAddr) -> bool {
+        from.to_canonical() == self.address
     }
 
     /// Refuses unknown hosts, which stops DNS rebinding. Returns the host.
@@ -168,6 +180,19 @@ mod tests {
             }
         }
         assert_eq!(check(&gate, "POST", &[good]), Err(WebError::WrongOrigin));
+    }
+
+    #[test]
+    fn only_this_machine_is_here() {
+        let gate = Gate::new("100.64.0.1:8787".parse().unwrap(), &[]);
+        for (from, is_here) in [
+            ("100.64.0.1", true),
+            ("::ffff:100.64.0.1", true),
+            ("100.64.0.2", false),
+            ("127.0.0.1", false),
+        ] {
+            assert_eq!(gate.is_here(from.parse().unwrap()), is_here, "{from}");
+        }
     }
 
     #[test]

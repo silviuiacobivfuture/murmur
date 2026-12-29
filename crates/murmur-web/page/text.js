@@ -100,16 +100,6 @@ function address(text) {
   return { agent, machine };
 }
 
-const LABEL_RULE = 'names are 1 to 63 lowercase letters, digits or hyphens, and cannot start or end with a hyphen';
-const isLabel = (text) => /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/.test(text);
-const isRecipient = (text) => {
-  const parts = text.split('@');
-  return parts.length === 2 && isLabel(parts[1]) && (parts[0] === '' || isLabel(parts[0]));
-};
-// Turns what somebody typed into a name that is allowed.
-const toLabel = (text) =>
-  text.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+/, '').slice(0, 63).replace(/-+$/, '');
-
 // Whether typed letters are in any of these texts.
 const contains = (query, ...texts) => {
   const letters = query.trim().toLowerCase();

@@ -2,7 +2,7 @@
 
 function nameView(overlay) {
   const name = overlay.name.trim();
-  const wrong = isLabel(name) ? null : LABEL_RULE;
+  const wrong = nameHint('Human', name);
   const reason = blocked() || wrong;
   overlay.submit = () => {
     if (reason) return;

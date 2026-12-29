@@ -137,18 +137,15 @@ async fn everything_else_is_refused_even_when_paired() {
     let setup = setup(0).await;
     let cookie = setup.pair().await;
     for path in [
-        "leave",
         "remove_machine",
         "change_password",
         "create_room",
-        "join",
         "pair_phone",
         "revoke_phone",
         "set_web",
         "save_file",
         "copy_text",
         "copy",
-        "password",
         "reset_pin",
         "file",
         "enable_agent",

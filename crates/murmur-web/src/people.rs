@@ -1,8 +1,6 @@
 //! The other Humans: inviting them, removing them, and entering the room of
 //! somebody else. This decides who has access, so it needs the PIN.
 
-use std::time::Duration;
-
 use murmur_core::Label;
 use murmur_proto::{Reply, Request, Secret};
 use serde::{Deserialize, Serialize};
@@ -12,14 +10,9 @@ use crate::{
     api::parse,
     daemon::{Daemon, unexpected},
     owner::Owners,
-    phones::Paired,
     respond::{Response, json},
-    unlocked::{ask, connect},
+    rooms,
 };
-
-/// Joining takes as long as in the window.
-const JOINING: Duration = Duration::from_secs(60);
-const PATIENCE: Duration = Duration::from_secs(20);
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -65,13 +58,6 @@ struct Accept {
     own: bool,
 }
 
-#[derive(Serialize)]
-struct Entered {
-    #[serde(rename = "session")]
-    room: String,
-    name: Label,
-}
-
 impl From<CancelInvitation> for Request {
     fn from(CancelInvitation { human }: CancelInvitation) -> Self {
         Self::CancelInvitation { human }
@@ -114,34 +100,13 @@ pub(crate) async fn invite(
 /// Enters another room and says which one it is.
 /// The daemon lets anybody at the computer do that, but a lost phone must not be
 /// able to.
-pub(crate) async fn accept(
-    owners: &Owners,
-    daemon: &Daemon,
-    body: &[u8],
-    paired: &Paired,
-) -> Result<Response, WebError> {
+pub(crate) async fn accept(daemon: &Daemon, body: &[u8]) -> Result<Response, WebError> {
     let Accept { code, machine, own } = parse(body)?;
-    owners
-        .check_page(daemon, &daemon.status().await?, paired)
-        .await?;
     let request = Request::AcceptInvitation {
         code,
         machine,
         another: true,
         own,
     };
-    let mut client = connect(daemon).await?;
-    ask(&mut client, &request, JOINING).await?;
-    // The daemon has put this connection into the new room.
-    match ask(&mut client, &Request::Status, PATIENCE).await? {
-        Reply::Status(status) => {
-            let shown = status.rooms.into_iter().find(|one| one.is_shown);
-            let shown = shown.ok_or_else(unexpected)?;
-            json(&Entered {
-                room: shown.id,
-                name: shown.name,
-            })
-        }
-        _ => Err(unexpected()),
-    }
+    rooms::enter(daemon, &request).await
 }
