@@ -1,6 +1,6 @@
 //! Draws every view and state off-screen and writes them as images:
 //!
-//!     cargo run -p murmur-window --example screenshots -- <folder> [cards | dialogs | gallery | herdr | home | readme | twins | widths | work]
+//!     cargo run -p murmur-window --example screenshots -- <folder> [cards | dialogs | gallery | herdr | home | readme | tasks | twins | widths | work]
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 #[path = "shots/dialogs.rs"]
@@ -17,6 +17,8 @@ mod home;
 mod readme;
 #[path = "../tests/support/mod.rs"]
 mod support;
+#[path = "shots/tasks.rs"]
+mod tasks;
 #[path = "shots/twins.rs"]
 mod twins;
 #[path = "shots/widths.rs"]
@@ -62,11 +64,8 @@ fn open(state: Option<State>, size: (f32, f32)) -> Stage {
 }
 
 fn main() {
-    let folder = PathBuf::from(
-        std::env::args()
-            .nth(1)
-            .expect("give a folder for the images"),
-    );
+    let folder = std::env::args().nth(1).map(PathBuf::from);
+    let folder = folder.expect("give a folder for the images");
     std::fs::create_dir_all(&folder).unwrap();
     support::stage::SYSTEM_FONTS.store(true, std::sync::atomic::Ordering::Relaxed);
     let shots = Shots(folder);
@@ -77,6 +76,7 @@ fn main() {
         Some("herdr") => return herdr::all(&shots),
         Some("home") => return home::all(&shots),
         Some("readme") => return readme::all(&shots),
+        Some("tasks") => return tasks::all(&shots),
         Some("twins") => return twins::all(&shots),
         Some("widths") => return widths::all(&shots),
         Some("work") => return work::all(&shots),
@@ -87,6 +87,7 @@ fn main() {
     herdr::all(&shots);
     home::all(&shots);
     work::all(&shots);
+    tasks::all(&shots);
     twins::all(&shots);
     widths::all(&shots);
     views(&shots);

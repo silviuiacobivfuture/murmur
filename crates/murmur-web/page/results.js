@@ -58,10 +58,12 @@ function refused(action, failure) {
     // Uploads do not live forever. Sending them once more is all it takes.
     if (failure.code === 'web.unknown_upload') uploadAgain(draftFor(action.to).files);
   }
-  if (action.kind === 'pair') {
-    if (overlay && overlay.kind === 'pair') Object.assign(overlay, { failure, waiting: false });
+  // A sheet that is still open tells it itself, with all that was typed.
+  if (['pair', 'task'].includes(action.kind) && overlay && (overlay.kind === 'pair' || overlay === action.sheet)) {
+    Object.assign(overlay, { failure, waiting: false });
     return;
   }
+  if (action.kind === 'pair') return;
   if (action.kind === 'invite' && overlay && overlay.kind === 'invite') {
     refuseInvite(overlay, failure);
     return;
@@ -86,6 +88,7 @@ function succeeded(action, reply) {
     return;
   }
   if (action.kind === 'page') state.turnedOff = !action.on;
+  if (action.sheet && state.overlay === action.sheet) state.overlay = null;
   let done = `${doneText(action, reply)}${whereDone(action)}`;
   if (action.kind === 'send') talk.drafts.delete(action.to);
   if (action.kind === 'answer') talk.notes.delete(action.key);

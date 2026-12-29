@@ -4,6 +4,7 @@
 
 mod action;
 mod app;
+mod board;
 mod chrome;
 mod control;
 mod drafts;
@@ -35,6 +36,7 @@ mod prefs;
 mod results;
 mod rooms;
 mod screen;
+mod setup;
 mod shell;
 mod single;
 mod target;
