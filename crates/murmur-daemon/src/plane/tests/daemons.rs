@@ -107,14 +107,15 @@ pub(super) async fn set_order(machine: &Machine, names: &[&str]) {
     machine.ask(Request::SetMainOrder { order }).await.unwrap();
 }
 
-/// Every file that a machine keeps.
+/// Every file that a machine keeps. Windows lets nobody read them while its daemon
+/// runs.
 fn files(folder: &Path, all: &mut Vec<Vec<u8>>) {
     for entry in std::fs::read_dir(folder).unwrap().map_while(Result::ok) {
         let path = entry.path();
         if path.is_dir() {
             files(&path, all);
         } else if path.is_file() {
-            all.extend(std::fs::read(path));
+            all.push(std::fs::read(path).unwrap());
         }
     }
 }
@@ -145,7 +146,7 @@ fn listen(mut client: Client) -> Arc<Mutex<Vec<String>>> {
 async fn the_key_is_only_where_it_should_be() {
     let fake = plane();
     fake.world.lock().unwrap().add("One can log in");
-    let (a, b, _log) = pair().await;
+    let (mut a, mut b, _log) = pair().await;
     let heard = [listen(a.client().await), listen(b.client().await)];
     ask(&b, connect(&fake)).await.unwrap();
     for machine in [&a, &b] {
@@ -179,6 +180,9 @@ async fn the_key_is_only_where_it_should_be() {
         };
         texts.push(format!("{:?}", machine.ask(history).await.unwrap()));
         texts.append(&mut lock(&heard));
+    }
+    for machine in [&mut a, &mut b] {
+        machine.stop().await;
         let mut all = Vec::new();
         files(&machine.folder.path().join("data"), &mut all);
         assert!(all.len() > 2);
