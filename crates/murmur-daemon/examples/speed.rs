@@ -248,6 +248,7 @@ async fn probe(folder: &Path, rounds: usize) {
         activity: Some("Working".into()),
         title: None,
         answer: None,
+        end: None,
     };
     measure("status", rounds, |_| ask(Request::Status)).await;
     measure("inbox", rounds, |_| ask(Request::Inbox)).await;

@@ -6,7 +6,13 @@ use murmur_client::{Client, ClientError};
 use murmur_proto::{Event, Item, Reply, Request};
 use tokio::time::{Instant, sleep, sleep_until};
 
-use crate::{Context, Output, context::within, frame, hook::Input, instances};
+use crate::{
+    Context, Output,
+    context::within,
+    frame,
+    hook::{Input, news},
+    instances,
+};
 
 /// How long one hook waits. It ends just before the timeout in hooks.json, so
 /// that Claude Code never stops it while it is taking a message. Messages that
@@ -33,18 +39,18 @@ pub(crate) async fn wait(input: &Input, context: &Context) -> Output {
     let Some(items) = messages else {
         return Output::default();
     };
-    let shown = frame::messages(&items, frame::HOOK_BUDGET);
-    if shown.is_empty() {
+    if frame::messages(&items, frame::HOOK_BUDGET).is_empty() {
         return Output::default();
     }
     // The first Stop hook runs at the same time and must not report last.
     sleep_until(started + STOP_REPORTED).await;
-    start_turn(input, context, &items).await;
+    let news = start_turn(input, context, &items).await;
+    let shown = frame::messages(&items, frame::HOOK_BUDGET.saturating_sub(news.len()));
     Output {
         stderr: format!(
             "murmur woke you because a message arrived.\n{shown}\
              To answer, call murmur's send tool with the sender as `to` and the id as \
-             `reply_to`. If no answer is needed, just finish.\n"
+             `reply_to`. If no answer is needed, just finish.\n{news}"
         ),
         code: WAKE,
         ..Output::default()
@@ -119,17 +125,22 @@ async fn attempt(
     client.request(request).await
 }
 
-/// Being woken is not a prompt, so no other hook reports this turn.
-async fn start_turn(input: &Input, context: &Context, items: &[Item]) {
+/// Being woken is not a prompt, so no other hook reports this turn. Returns what
+/// else is new for this agent.
+async fn start_turn(input: &Input, context: &Context, items: &[Item]) -> String {
     let sender = items.iter().find_map(|item| match &item.event {
         Event::Message(message) => Some(frame::sender(item, message)),
         _ => None,
     });
     let activity = format!("Reading a message from {}", sender.unwrap_or_default());
     let turn = input.turn(true, false, Some(activity));
-    let _ = within(Duration::from_secs(1), async {
+    let connected = within(Duration::from_secs(1), async {
         let mut client = Client::connect(&context.socket).await?;
-        Ok(client.request(&turn).await?)
-    })
-    .await;
+        client.request(&turn).await?;
+        Ok(client)
+    });
+    match connected.await {
+        Ok(mut client) => news(&mut client, input, context).await,
+        Err(_) => String::new(),
+    }
 }
