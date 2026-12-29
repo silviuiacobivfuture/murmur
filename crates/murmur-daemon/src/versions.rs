@@ -32,6 +32,9 @@ const MAX_VERSION: usize = 64;
 /// after this long never arrived. The receiver needs a moment to say so.
 const LOST_AFTER: Duration = Duration::from_secs(60);
 
+/// What a machine says about its version arrives right after it connects.
+const HEARD_WITHIN: Duration = Duration::from_secs(5);
+
 /// All that has to be readable in `Facts` of a murmur that is much newer.
 #[derive(Deserialize)]
 struct Said {
@@ -163,6 +166,15 @@ pub(crate) fn may_work(hub: &Hub, machine: MachineId) -> bool {
     let is_other =
         hub.with(|active| Ok::<_, DaemonError>(active.engine.has_other_version(machine)));
     is_other.is_ok_and(|is_other| !is_other)
+}
+
+/// As `may_work`, for one that asks. After its update it can know that both have
+/// the same version a moment before this machine does, and it asks only once.
+pub(crate) async fn may_work_soon(hub: &Hub, machine: MachineId) -> bool {
+    let mut changes = hub.changes.subscribe();
+    let same = async { while !may_work(hub, machine) && changes.changed().await.is_ok() {} };
+    let _ = tokio::time::timeout(HEARD_WITHIN, same).await;
+    may_work(hub, machine)
 }
 
 /// As `may_work`, for what must not reach another version even once. What a machine
