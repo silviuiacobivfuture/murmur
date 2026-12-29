@@ -55,10 +55,10 @@ async fn answer(
     };
     match asked? {
         // An older machine does not know the rule. It asks again after its update.
-        PeerAsk::File(_) if !versions::may_work(hub, peer.id) => {
+        PeerAsk::File(_) if !versions::may_work_soon(hub, peer.id).await => {
             say(&mut send, &FileAnswer::Missing).await
         }
-        PeerAsk::Work(_) if !versions::may_work(hub, peer.id) => {
+        PeerAsk::Work(_) if !versions::may_work_soon(hub, peer.id).await => {
             say(&mut send, &WorkAnswer::Refused(WorkRefusal::Busy)).await
         }
         PeerAsk::File(request) => {
