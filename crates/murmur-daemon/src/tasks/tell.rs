@@ -11,7 +11,7 @@ use std::{
     time::Instant,
 };
 
-use murmur_core::{Address, Label, Timestamp};
+use murmur_core::{Address, Label, Timestamp, quote};
 use murmur_engine::Engine;
 use murmur_proto::{
     ChosenAgent, EntryId, Event, Item, Mark, Message, Sender, Task, TaskId, TaskPart, TaskState,
@@ -28,8 +28,8 @@ use crate::{
 const TOLD: &str = "tasks_told";
 /// The tool lists the others.
 const MAX_LINES: usize = 10;
-/// In characters.
-const MAX_LINE: usize = 500;
+/// Of what an agent wrote, in characters. The tools show all of it.
+const MAX_SAID: usize = 300;
 
 /// What one agent knows, with a hash of what it was told about each task.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -79,13 +79,9 @@ fn hash(text: &str) -> u64 {
     hasher.finish()
 }
 
-fn line(text: &str, limit: usize) -> String {
-    let words: Vec<_> = text.split_whitespace().collect();
-    let text = words.join(" ");
-    match text.char_indices().nth(limit) {
-        Some((end, _)) => format!("{}…", &text[..end]),
-        None => text,
-    }
+/// What others wrote. The rest of a line is murmur's word, so it has to end somewhere.
+fn said(text: &str) -> String {
+    quote::quoted(text, MAX_SAID)
 }
 
 /// Whether the last thing that happened to a task was done by this agent.
@@ -98,7 +94,7 @@ fn note_of(task: &Task) -> String {
     let note = task.steps.last().map_or("", |step| step.note.as_str());
     match note {
         "" => String::new(),
-        note => format!(": {note}"),
+        note => format!(": {}", said(note)),
     }
 }
 
@@ -122,7 +118,7 @@ fn for_lead(task: &Task, lead: &Address, chosen: Option<&Label>) -> Option<Strin
         return None;
     }
     if let Some(what) = waits {
-        return Some(format!("waits for {what}"));
+        return Some(format!("waits for {}", said(what)));
     }
     let failed = info.marks.iter().find_map(|mark| match mark {
         Mark::Error { kind } => Some(kind),
@@ -148,7 +144,7 @@ fn for_lead(task: &Task, lead: &Address, chosen: Option<&Label>) -> Option<Strin
                 .any(|step| step.state == TaskState::InWork);
             Some(match was_begun || !note_of(task).is_empty() {
                 true => format!("is in \"To do\" again{}", note_of(task)),
-                false => format!("is new and has no worker: \"{}\"", info.title),
+                false => format!("is new and has no worker: {}", said(&info.title)),
             })
         }
         TaskState::InWork if has(&Mark::Silent) => Some(format!(
@@ -159,7 +155,7 @@ fn for_lead(task: &Task, lead: &Address, chosen: Option<&Label>) -> Option<Strin
         }
         TaskState::InWork if failed.is_some() => Some(format!(
             "is in work, but {worker} was stopped by an error: {}",
-            failed.map_or("", String::as_str)
+            said(failed.map_or("", String::as_str))
         )),
         TaskState::InWork if task.rounds >= 2 && !is_own => Some(format!(
             "was given back {} times{}",
@@ -167,21 +163,22 @@ fn for_lead(task: &Task, lead: &Address, chosen: Option<&Label>) -> Option<Strin
             note_of(task)
         )),
         TaskState::InWork => None,
-        TaskState::Review if info.reviewer.as_ref() == Some(lead) => {
-            Some(format!("waits for your review. Result: {}", task.result))
-        }
+        TaskState::Review if info.reviewer.as_ref() == Some(lead) => Some(format!(
+            "waits for your review. Result: {}",
+            said(&task.result)
+        )),
         TaskState::Review if has(&Mark::Silent) => {
             Some("is in review, but the reviewer stopped without saying how it stands".into())
         }
         TaskState::Review if failed.is_some() => Some(format!(
             "is in review, but the reviewer was stopped by an error: {}",
-            failed.map_or("", String::as_str)
+            said(failed.map_or("", String::as_str))
         )),
         TaskState::Review => {
             has(&Mark::AgentAway).then(|| "waits for a reviewer that is not running".into())
         }
         TaskState::Done | TaskState::Cancelled if is_own => None,
-        TaskState::Done => Some(format!("is done. Result: {}", task.result)),
+        TaskState::Done => Some(format!("is done. Result: {}", said(&task.result))),
         TaskState::Cancelled => Some(format!("was cancelled{}", note_of(task))),
     }
 }
@@ -207,7 +204,7 @@ fn lead_news(
         let what = for_lead(task, lead, chosen::of(chosen, task));
         let now = what.as_deref().map_or(0, hash);
         if let Some(what) = what.filter(|_| before != Some(now)) {
-            lines.push(line(&format!("{} {what}", task.info.key), MAX_LINE));
+            lines.push(format!("{} {what}", task.info.key));
         }
         told.push((id.clone(), now));
     }
@@ -256,8 +253,11 @@ fn own_news(
             told.push((id.clone(), now));
         } else if before.is_some() && !is_by(task, me) && !comes_back {
             let state = info.state.word();
-            let what = line(&format!("is in \"{state}\" now{}", note_of(task)), MAX_LINE);
-            lines.push(format!("{} {what} Stop working on it.", info.key));
+            let note = note_of(task);
+            lines.push(format!(
+                "{} is in \"{state}\" now{note}. Stop working on it.",
+                info.key
+            ));
         }
     }
     // Deleted in Plane, or in no project of the teams any more.

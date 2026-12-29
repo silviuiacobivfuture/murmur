@@ -29,7 +29,7 @@ async fn a_worker_that_stops_without_a_word_is_noticed_and_the_lead_told() {
     };
     b.act(agent("api"), wait).await.unwrap();
     let told = a.woken("s-one").await;
-    assert!(told.contains("waits for the test account"), "{told}");
+    assert!(told.contains("waits for \"the test account\""), "{told}");
     a.until("no other mark", |s| s.tasks[0].marks.len() == 1)
         .await;
 }
