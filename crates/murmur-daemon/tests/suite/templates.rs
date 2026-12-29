@@ -2,13 +2,13 @@
 //! the Human allows.
 
 use murmur_core::Policy;
-use murmur_proto::Status;
+use murmur_proto::{Request, Status};
 
 use super::{
     changes::{PIN, answer, policies, seen},
     commands::{By, NOBODY, YES, done, refused},
 };
-use crate::common::{Machine, pair};
+use crate::common::{Machine, browser::Browser, pages::with_page, pair};
 
 const FILE: &str = r#"{
   "murmur_template": 1,
@@ -125,4 +125,68 @@ async fn a_team_can_be_created_without_a_template() {
     done(&a, NOBODY, "teams new shop").await;
     let there = |status: &Status| status.teams.iter().any(|team| team.name.as_str() == "shop");
     b.until("the team", there).await;
+}
+
+/// Word for word what the page sends, and the window asks the same. It goes to the real
+/// daemon.
+#[tokio::test(flavor = "multi_thread")]
+async fn the_screens_list_use_save_and_delete_templates() {
+    let [a] = with_page().await;
+    a.enable("sa", "one").await;
+    let page = Browser::pair(&a, "phone").await;
+    let list = async || {
+        let (code, answer) = page.post("asks/team", r#"{"ask":"templates"}"#).await;
+        assert_eq!(code, 200, "{answer}");
+        answer
+    };
+    let first = list().await;
+    for name in ["build", "find-out", "keep-running"] {
+        assert!(first.contains(&format!(r#""name":"{name}""#)), "{first}");
+    }
+    assert!(!first.contains(r#""built_in":false"#), "{first}");
+
+    // A team without members is there at once, so that the agents can follow.
+    let begin = r#"{"ask":"from_template","from":"user","team":"shop","template":"build"}"#;
+    let (code, answer) = page.post("asks/team", begin).await;
+    assert!(code == 200 || code == 204, "{answer}");
+    let status = a.status().await;
+    let settings = status.teams[0].settings.as_ref().unwrap();
+    assert!(!settings.purpose.text.is_empty() && status.teams[0].members.is_empty());
+    let (code, answer) = page.post("asks/team", begin).await;
+    assert!(
+        code >= 400 && answer.contains("team.name_taken"),
+        "{answer}"
+    );
+    let add = Request::SetTeam {
+        team: "shop".parse().unwrap(),
+        agent: "one@alpha".parse().unwrap(),
+        member: true,
+    };
+    a.ask(add).await.unwrap();
+
+    let save = r#"{"ask":"save_template","from":{"team":{"team":"shop","name":"ours","about":"Like @shop"}},"replace":false}"#;
+    page.done("asks/team", save).await;
+    let (code, answer) = page.post("asks/team", save).await;
+    assert!(
+        code >= 400 && answer.contains("template.name_taken"),
+        "{answer}"
+    );
+    let saved = list().await;
+    assert!(
+        saved.contains("Like @shop") && saved.contains(r#""built_in":false"#),
+        "{saved}"
+    );
+    // Nobody in it, whoever is in the team.
+    assert!(!saved.contains("one@alpha"), "{saved}");
+
+    let delete = |name: &str| format!(r#"{{"ask":"delete_template","name":"{name}"}}"#);
+    page.done("asks/team", &delete("ours")).await;
+    assert_eq!(first.lines().last(), list().await.lines().last());
+    let (code, answer) = page.post("asks/team", &delete("ours")).await;
+    assert!(
+        code >= 400 && answer.contains("template.unknown"),
+        "{answer}"
+    );
+    let (code, answer) = page.post("asks/team", &delete("build")).await;
+    assert!(code >= 400, "{answer}");
 }
