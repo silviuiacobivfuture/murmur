@@ -15,8 +15,9 @@ fn create() -> Request {
     Request::CreateRoom {
         room: "home".parse().unwrap(),
         machine: "alpha".parse().unwrap(),
-        password: Secret(PASSWORD.into()),
+        password: Some(Secret(PASSWORD.into())),
         another: false,
+        pin: murmur_proto::FirstPin::None,
     }
 }
 

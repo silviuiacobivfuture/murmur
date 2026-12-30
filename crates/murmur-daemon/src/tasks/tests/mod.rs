@@ -23,16 +23,16 @@ use murmur_client::{Client, ClientError};
 use murmur_core::{Label, Policy};
 use murmur_engine::{Engine, EngineError};
 use murmur_proto::{
-    Author, Change, Event, Item, MemberRoles, NamedAct, PlaneId, Refused, Reply, Request, Scope,
-    Secret, Sender, Status, TaskAct, TaskAsk, TaskDraft, TaskInfo, TaskState, TeamPatch, TeamRole,
-    TurnEnd,
+    AgentRoles, Author, Change, Event, Item, NamedAct, PlaneId, ProjectRef, Refused, Reply,
+    Request, RoomPatch, Scope, Secret, Sender, Status, TaskAct, TaskAsk, TaskDraft, TaskInfo,
+    TaskState, TurnEnd, WorkRole,
 };
 use tempfile::TempDir;
 use tokio::{sync::oneshot, task::JoinHandle, time::timeout};
 
 use self::{
     false_plane::FalsePlane,
-    shop::{change, project, set_team, shop, team},
+    shop::{change, project, shop},
 };
 use crate::{
     Config, DaemonError, Network, Timing,
@@ -253,7 +253,7 @@ fn agent(name: &str) -> Sender {
 
 fn new(title: &str) -> NamedAct {
     TaskAct::New {
-        team: "shop".parse().unwrap(),
+        team: None,
         project: None,
         draft: TaskDraft {
             title: title.into(),

@@ -145,8 +145,9 @@ async fn fill(folder: &Path, machines: usize, agents: usize, messages: usize) {
     let create = Request::CreateRoom {
         room: "home".parse().unwrap(),
         machine: name(1).parse().unwrap(),
-        password: Secret(PASSWORD.into()),
+        password: Some(Secret(PASSWORD.into())),
         another: false,
+        pin: murmur_proto::FirstPin::None,
     };
     clients[0].request(&create).await.unwrap();
     for machine in 2..=machines {

@@ -30,8 +30,9 @@ fn create(room: &str) -> Request {
     Request::CreateRoom {
         room: room.parse().unwrap(),
         machine: "desk".parse().unwrap(),
-        password: password().unwrap(),
+        password: password(),
         another: true,
+        pin: murmur_proto::FirstPin::None,
     }
 }
 

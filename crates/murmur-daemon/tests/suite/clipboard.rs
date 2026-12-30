@@ -235,8 +235,9 @@ async fn the_clipboard_reaches_every_machine_in_any_room() {
     let create = Request::CreateRoom {
         room: "office".parse().unwrap(),
         machine: "alpha".parse().unwrap(),
-        password: Secret(PASSWORD.into()),
+        password: Some(Secret(PASSWORD.into())),
         another: true,
+        pin: murmur_proto::FirstPin::None,
     };
     a.ask(create).await.unwrap();
     let c = Machine::start(&a.addresses).await;

@@ -37,8 +37,9 @@ async fn a_new_machine_finds_joins_and_needs_the_password_once() {
     let weak = Request::CreateRoom {
         room: "home".parse().unwrap(),
         machine: "alpha".parse().unwrap(),
-        password: Secret("short".into()),
+        password: Some(Secret("short".into())),
         another: false,
+        pin: murmur_proto::FirstPin::None,
     };
     assert_eq!(a.code(weak).await, "pair.password_too_short");
     assert_eq!(a.status().await.room, None);
@@ -343,11 +344,6 @@ async fn a_pin_keeps_other_programs_from_acting_as_the_user() {
         Request::RenameMachine {
             machine: "beta".parse().unwrap(),
             name: "gamma".parse().unwrap(),
-        },
-        Request::SetTeam {
-            team: "all".parse().unwrap(),
-            agent: two(),
-            member: true,
         },
     ];
     for request in others {

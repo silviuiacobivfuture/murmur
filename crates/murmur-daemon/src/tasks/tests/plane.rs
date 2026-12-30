@@ -5,7 +5,7 @@ use murmur_proto::{PlaneAsk, PlanePerson};
 use serde_json::json;
 
 use super::{
-    shop::{make_team, room},
+    shop::{give_project, room},
     *,
 };
 use crate::{
@@ -82,7 +82,7 @@ pub(super) async fn connect_with(
     timing: Timing,
 ) -> (Machine, Machine) {
     let (a, b) = room(addresses, timing).await;
-    make_team(&a, &b, PlaneId(id(PROJECT).to_string())).await;
+    give_project(&a, &b, PlaneId(id(PROJECT).to_string())).await;
     let connect = PlaneAsk::Connect {
         address: fake.address.clone(),
         workspace: "team".into(),

@@ -27,8 +27,9 @@ async fn each_room_with_a_pin_has_to_agree() {
     let create = Request::CreateRoom {
         room: "own".parse().unwrap(),
         machine: "beta".parse().unwrap(),
-        password: password().unwrap(),
+        password: password(),
         another: true,
+        pin: murmur_proto::FirstPin::None,
     };
     b.client().await.request(&create).await.unwrap();
     let mut own = with(&b, "own").await;

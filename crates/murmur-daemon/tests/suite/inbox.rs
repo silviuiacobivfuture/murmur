@@ -100,8 +100,9 @@ async fn two_rooms(a: &Machine) {
     let create = Request::CreateRoom {
         room: "shop".parse().unwrap(),
         machine: "alpha".parse().unwrap(),
-        password: Secret(PASSWORD.into()),
+        password: Some(Secret(PASSWORD.into())),
         another: true,
+        pin: murmur_proto::FirstPin::None,
     };
     a.ask(create).await.unwrap();
     for (room, agents) in [("home", ["one", "two"]), ("shop", ["three", "four"])] {

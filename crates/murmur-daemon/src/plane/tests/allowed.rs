@@ -298,17 +298,7 @@ async fn you_and_the_projects_change_only_with_the_yes() {
     let (mut a, b, log) = with_pin().await;
     enable(&a, "api").await;
     crate::hub::lock(&log).is_real = true;
-    let team: murmur_core::Label = given().team;
-    let add = Request::SetTeam {
-        team: team.clone(),
-        agent: "api@alpha".parse().unwrap(),
-        member: true,
-    };
-    human(&a, add).await.unwrap();
-    let tasks = Change::Tasks {
-        team: team.clone(),
-        on: true,
-    };
+    let tasks = Change::RoomTasks { on: true };
     let tasks = wish(&a, tasks).await;
     human(&a, answer(&tasks)).await.unwrap();
     human(&a, order(&["beta"])).await.unwrap();
@@ -317,12 +307,13 @@ async fn you_and_the_projects_change_only_with_the_yes() {
     until_key(&b).await;
 
     let given = given();
-    let project = Change::Project {
-        team,
-        project: plane_id(given.id),
-        key: given.key,
-        on: true,
-        review: Some(plane_id(id(24))),
+    let project = Change::Work {
+        agent: "api@alpha".parse().unwrap(),
+        project: Some(murmur_proto::ProjectRef {
+            id: plane_id(given.id),
+            key: given.key,
+            review: Some(plane_id(id(24))),
+        }),
     };
     let project = wish(&a, project).await;
     let bo = wish(

@@ -142,7 +142,7 @@ async fn how_a_turn_ended_shows_in_the_marks() {
     };
     let (a, mut b) = shop::room(&addresses, silent).await;
     let plane = FalsePlane::start(&a, &b);
-    shop::make_team(&a, &b, project()).await;
+    shop::give_project(&a, &b, project()).await;
     begun(&a, &b).await;
     let error = || TurnEnd::Error {
         kind: "rate_limit".into(),
@@ -241,7 +241,7 @@ async fn a_finished_task_waits_for_the_machine_of_the_lead_and_says_so() {
     let addresses = Addresses::default();
     let (mut a, b) = shop::room(&addresses, away).await;
     let plane = FalsePlane::start(&a, &b);
-    shop::make_team(&a, &b, project()).await;
+    shop::give_project(&a, &b, project()).await;
     let key = begun(&a, &b).await;
     b.until("it is in work", |s| s.tasks[0].state == TaskState::InWork)
         .await;

@@ -53,7 +53,7 @@ fn a_task_shows_what_plane_says() {
     let task = find(&tasks, own);
     assert!(task.info.key.starts_with("SHOP-"));
     assert_eq!(task.info.state, TaskState::Review);
-    assert_eq!(task.info.team.as_str(), "shop");
+    assert_eq!(task.info.project, "SHOP");
     assert!(task.info.marks.is_empty());
     assert_eq!(task.text, "Why");
     assert_eq!(task.module.as_deref(), Some("M"));

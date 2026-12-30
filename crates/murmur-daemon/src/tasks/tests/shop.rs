@@ -1,4 +1,4 @@
-//! Two machines with agents and a team.
+//! Two machines with agents and a project.
 
 use super::{super::give, *};
 
@@ -6,11 +6,7 @@ pub(super) fn project() -> PlaneId {
     PlaneId("11111111-0000-4000-8000-000000000001".into())
 }
 
-pub(super) fn team() -> Label {
-    "shop".parse().unwrap()
-}
-
-/// What the Human changes in the team by themselves.
+/// What the Human changes in the room by themselves.
 pub(super) fn change(machine: &Machine, change: Change) {
     let answer = |engine: &mut Engine| {
         let id = match engine.ask_change(Author::Human, change, "because", now()) {
@@ -25,46 +21,29 @@ pub(super) fn change(machine: &Machine, change: Change) {
     machine.hub.update(answer).unwrap();
 }
 
-/// The team `shop` with these members, a project, and tasks on.
-pub(super) fn set_team(machine: &Machine, members: &[(&str, &[TeamRole])]) {
-    set_team_with(machine, members, project());
-}
-
-fn set_team_with(machine: &Machine, members: &[(&str, &[TeamRole])], project: PlaneId) {
-    for (agent, roles) in members {
+/// Gives these agents their roles and a project, and turns tasks on.
+fn set_up(machine: &Machine, agents: &[(&str, &[WorkRole])], project: &PlaneId) {
+    for (agent, roles) in agents {
         let address = agent.parse().unwrap();
         let agent = |engine: &mut Engine| give::agent_ref(engine, &address);
         let agent = machine.hub.update(agent).unwrap();
-        let member = Change::Member {
-            team: team(),
-            agent: agent.clone(),
-            member: true,
-            settings: vec![],
+        let patch = RoomPatch {
+            roles: vec![AgentRoles {
+                agent: agent.clone(),
+                roles: roles.to_vec(),
+            }],
+            ..RoomPatch::default()
         };
-        change(machine, member);
-        let roles = roles.to_vec();
-        let patch = TeamPatch {
-            roles: vec![MemberRoles { agent, roles }],
-            ..TeamPatch::default()
-        };
-        change(
-            machine,
-            Change::Team {
-                team: team(),
-                patch,
-            },
-        );
+        let set = |engine: &mut Engine| engine.set_room(Author::Human, patch, now());
+        machine.hub.update(set).unwrap();
+        let project = Some(ProjectRef {
+            id: project.clone(),
+            key: "SHOP".into(),
+            review: None,
+        });
+        change(machine, Change::Work { agent, project });
     }
-    let project = Change::Project {
-        team: team(),
-        project,
-        key: "SHOP".into(),
-        on: true,
-        review: None,
-    };
-    change(machine, project);
-    let on = true;
-    change(machine, Change::Tasks { team: team(), on });
+    change(machine, Change::RoomTasks { on: true });
 }
 
 /// `one` on alpha leads, `api` on beta works and `eye` there reviews. Messages
@@ -72,11 +51,11 @@ fn set_team_with(machine: &Machine, members: &[(&str, &[TeamRole])], project: Pl
 pub(super) async fn shop(timing: Timing) -> (Machine, Machine, FalsePlane) {
     let (a, b) = room(&Addresses::default(), timing).await;
     let plane = FalsePlane::start(&a, &b);
-    make_team(&a, &b, project()).await;
+    give_project(&a, &b, project()).await;
     (a, b, plane)
 }
 
-/// The same machines and agents, without a team and without Plane.
+/// The same machines and agents, without a project and without Plane.
 pub(super) async fn room(addresses: &Addresses, timing: Timing) -> (Machine, Machine) {
     let a = Machine::start(addresses, timing).await;
     let b = Machine::start(addresses, timing).await;
@@ -84,8 +63,9 @@ pub(super) async fn room(addresses: &Addresses, timing: Timing) -> (Machine, Mac
     let create = Request::CreateRoom {
         room: "home".parse().unwrap(),
         machine: "alpha".parse().unwrap(),
-        password: password(),
+        password: Some(password()),
         another: false,
+        pin: murmur_proto::FirstPin::None,
     };
     a.ask(create).await.unwrap();
     let Reply::Rooms { rooms, .. } = b.ask(Request::FindRooms).await.unwrap() else {
@@ -113,17 +93,22 @@ pub(super) async fn room(addresses: &Addresses, timing: Timing) -> (Machine, Mac
     (a, b)
 }
 
-/// The team of these three, with a project of Plane.
-pub(super) async fn make_team(a: &Machine, b: &Machine, project: PlaneId) {
-    let members: [(&str, &[TeamRole]); 3] = [
-        ("one@alpha", &[]),
-        ("api@beta", &[TeamRole::Worker]),
-        ("eye@beta", &[TeamRole::Reviewer]),
+/// Tasks and a project of Plane for the two on beta.
+pub(super) async fn give_project(a: &Machine, b: &Machine, project: PlaneId) {
+    let agents: [(&str, &[WorkRole]); 2] = [
+        ("api@beta", &[WorkRole::Worker]),
+        ("eye@beta", &[WorkRole::Reviewer]),
     ];
-    set_team_with(a, &members, project);
-    let has_tasks = |status: &Status| {
-        let mut teams = status.teams.iter();
-        teams.any(|team| team.settings.as_ref().is_some_and(|of| of.tasks))
+    set_up(a, &agents, &project);
+    let is_set = |status: &Status| {
+        let settings = &status.settings;
+        settings.tasks
+            && settings
+                .agents
+                .iter()
+                .filter(|one| one.project.is_some())
+                .count()
+                == 2
     };
-    b.until("the team", has_tasks).await;
+    b.until("the project", is_set).await;
 }

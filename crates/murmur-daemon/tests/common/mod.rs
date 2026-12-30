@@ -254,8 +254,9 @@ impl Machine {
         let request = Request::CreateRoom {
             room: "home".parse().unwrap(),
             machine: name.parse().unwrap(),
-            password: Secret(PASSWORD.into()),
+            password: Some(Secret(PASSWORD.into())),
             another: false,
+            pin: murmur_proto::FirstPin::None,
         };
         self.ask(request).await.unwrap();
     }

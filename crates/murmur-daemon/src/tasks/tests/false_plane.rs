@@ -86,7 +86,7 @@ fn item(number: usize, title: &str, written_by: &str) -> Task {
         info: TaskInfo {
             key: format!("SHOP-{number}"),
             title: title.into(),
-            team: "shop".parse().unwrap(),
+            project: "SHOP".into(),
             state: TaskState::ToDo,
             // As the asker does it, by the author.
             marks: match written_by {

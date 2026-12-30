@@ -4,7 +4,9 @@
 use std::sync::{Arc, Mutex};
 
 use murmur_engine::Engine;
-use murmur_proto::{Change, MemberRoles, NamedChange, Request, Status, Task, TeamPatch, TeamRole};
+use murmur_proto::{
+    AgentRoles, Change, NamedChange, ProjectRef, Request, RoomPatch, Status, Task, WorkRole,
+};
 use tokio::{sync::oneshot, time::timeout};
 
 use super::{
@@ -15,7 +17,7 @@ use super::{
 };
 use crate::hub::lock;
 
-/// What the Human does in the settings of a team, with their yes.
+/// What the Human does in the settings of the room, with their yes.
 fn yes(engine: &mut Engine, change: NamedChange) {
     let now = crate::hub::now();
     let change = engine.meant(change).unwrap();
@@ -25,47 +27,43 @@ fn yes(engine: &mut Engine, change: NamedChange) {
     engine.answer_change(id, true, &seen, now).unwrap();
 }
 
-fn project(on: bool) -> NamedChange {
+fn works(agent: &str, does: bool) -> NamedChange {
     let given = given();
-    Change::Project {
-        team: given.team,
-        project: plane_id(given.id),
-        key: given.key,
-        on,
-        review: Some(plane_id(id(24))),
+    Change::Work {
+        agent: agent.parse().unwrap(),
+        project: does.then(|| ProjectRef {
+            id: plane_id(given.id),
+            key: given.key,
+            review: Some(plane_id(id(24))),
+        }),
     }
 }
 
-/// `api` reviews in the team, and `web` works.
-fn make_team(engine: &mut Engine) {
+/// `api` reviews in the project, and `web` works.
+fn set_up(engine: &mut Engine) {
     let now = crate::hub::now();
-    let team = given().team;
     let mut roles = Vec::new();
     for (name, machine, role) in [
-        ("api", "alpha", TeamRole::Reviewer),
-        ("web", "beta", TeamRole::Worker),
+        ("api", "alpha", WorkRole::Reviewer),
+        ("web", "beta", WorkRole::Worker),
     ] {
-        let address = format!("{name}@{machine}").parse().unwrap();
-        engine.set_team(team.clone(), address, true, now).unwrap();
         let machines = engine.machines().into_iter();
         let mut found = machines.filter(|(_, name)| name.as_str() == machine);
-        roles.push(MemberRoles {
+        roles.push(AgentRoles {
             agent: AgentRef {
                 machine: found.next().unwrap().0,
                 agent: name.parse().unwrap(),
             },
             roles: vec![role],
         });
+        yes(engine, works(&format!("{name}@{machine}"), true));
     }
-    let patch = TeamPatch {
+    let patch = RoomPatch {
         roles,
-        ..TeamPatch::default()
+        ..RoomPatch::default()
     };
-    engine
-        .set_team_fields(Author::Human, team.clone(), patch, now)
-        .unwrap();
-    yes(engine, project(true));
-    yes(engine, Change::Tasks { team, on: true });
+    engine.set_room(Author::Human, patch, now).unwrap();
+    yes(engine, Change::RoomTasks { on: true });
 }
 
 /// Does something with the engine of a machine.
@@ -139,7 +137,7 @@ async fn a_task_goes_from_the_log_to_plane_and_back() {
     })
     .await;
     lock(&log).is_real = true;
-    on(&log, &a, make_team).await;
+    on(&log, &a, set_up).await;
     ask(&a, connect(&fake)).await.unwrap();
     b.until("alpha asks", asks("alpha")).await;
 
@@ -212,8 +210,13 @@ async fn a_task_goes_from_the_log_to_plane_and_back() {
     assert_eq!(fake.world.lock().unwrap().items.len(), 1);
     assert_eq!(fake.world.lock().unwrap().comments.len(), 1);
 
-    // The Human takes the project from the team, so nobody asks for it any more.
-    on(&log, &a, |engine| yes(engine, project(false))).await;
+    // The Human takes the project from its agents, so nobody asks for it any more.
+    let take = |engine: &mut Engine| {
+        for agent in ["api@alpha", "web@beta"] {
+            yes(engine, works(agent, false));
+        }
+    };
+    on(&log, &a, take).await;
     let is_quiet = async {
         loop {
             fake.seen();

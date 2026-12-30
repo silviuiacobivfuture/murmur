@@ -4,8 +4,8 @@
 use murmur_client::Client;
 use murmur_core::Policy;
 use murmur_proto::{
-    ApprovalOf, ArrangeAsk, Change, ChangeAsk, ChangeInfo, EntryId, NamedChange, Reply, Request,
-    Scope, Sender, Status, TeamAsk, TeamPatch, Waiting,
+    ApprovalOf, ArrangeAsk, Change, ChangeAsk, ChangeInfo, EntryId, NamedChange, PlaneId,
+    ProjectRef, Reply, Request, RoomAsk, RoomPatch, Scope, Secret, Sender, Status, Waiting,
 };
 
 use super::humans::office;
@@ -173,16 +173,8 @@ async fn without_a_pin_nothing_gets_looser_and_everything_stricter() {
 #[tokio::test(flavor = "multi_thread")]
 async fn no_program_gets_past_the_guard() {
     let (a, _b) = with_pin().await;
-    let team = |name: &str| name.parse::<murmur_core::Label>().unwrap();
+    let name = |name: &str| name.parse::<murmur_core::Label>().unwrap();
     let mut human = a.unlocked(PIN).await;
-    for agent in ["one@alpha", "two@beta"] {
-        let add = Request::SetTeam {
-            team: team("shop"),
-            agent: agent.parse().unwrap(),
-            member: true,
-        };
-        human.request(&add).await.unwrap();
-    }
     let strict = Request::SetPolicy {
         scope: Scope::Machine("alpha".parse().unwrap()),
         policy: Some(Policy::Block),
@@ -202,17 +194,12 @@ async fn no_program_gets_past_the_guard() {
             machine: "alpha".parse().unwrap(),
             folder: None,
         },
-        Request::SetTeam {
-            team: team("shop"),
-            agent: agent(),
-            member: false,
-        },
         Request::Arrange(ArrangeAsk::RenameRoom {
-            name: team("garden"),
+            name: name("garden"),
         }),
         Request::Arrange(ArrangeAsk::RenameAgent {
             agent: agent(),
-            name: Some(team("api")),
+            name: Some(name("api")),
         }),
     ];
     for request in requests {
@@ -228,15 +215,20 @@ async fn no_program_gets_past_the_guard() {
     };
     for (count, change) in [
         approval(ApprovalOf::Agent(agent())),
-        approval(ApprovalOf::Team(team("shop"))),
+        approval(ApprovalOf::Room),
         Change::Lead {
             agent: "two@beta".parse().unwrap(),
         },
+        Change::Work {
+            agent: agent(),
+            project: Some(shop()),
+        },
+        Change::RoomTasks { on: true },
         Change::Leave {
             machine: "beta".parse().unwrap(),
         },
         Change::RenameRoom {
-            name: team("garden"),
+            name: name("garden"),
         },
     ]
     .into_iter()
@@ -254,52 +246,85 @@ async fn no_program_gets_past_the_guard() {
     let after = a.status().await;
     assert_eq!(policies(&after), policies(&before));
     assert_eq!(
-        (after.lead, after.room, after.teams, after.machines.len()),
-        (before.lead, before.room, before.teams, 2)
+        (after.lead, after.room, after.settings, after.machines.len()),
+        (before.lead, before.room, before.settings, 2)
     );
 }
 
+fn shop() -> ProjectRef {
+    ProjectRef {
+        id: PlaneId("11111111-0000-4000-8000-000000000001".into()),
+        key: "SHOP".into(),
+        review: None,
+    }
+}
+
 #[tokio::test(flavor = "multi_thread")]
-async fn texts_of_a_team_need_no_yes_and_the_end_of_a_strict_one_does() {
+async fn texts_of_the_room_need_no_yes_and_a_project_does() {
     let (a, b) = with_pin().await;
-    let change = |patch| {
-        Request::Team(TeamAsk::Change {
-            from: one(),
-            team: "shop".parse().unwrap(),
-            patch,
-            why: String::new(),
-        })
-    };
-    let purpose = change(TeamPatch {
-        purpose: Some("Sell books".into()),
-        ..TeamPatch::default()
+    let purpose = Request::Room(RoomAsk::Change {
+        from: one(),
+        patch: RoomPatch {
+            purpose: Some("Sell books".into()),
+            ..RoomPatch::default()
+        },
     });
     assert_eq!(a.ask(purpose).await.unwrap(), Reply::Done);
-    let text = |s: &Status| {
-        let settings = s.teams.first().and_then(|team| team.settings.as_ref());
-        settings.is_some_and(|settings| settings.purpose.text == "Sell books")
-    };
+    let text = |s: &Status| s.settings.purpose.text == "Sell books";
     b.until("the purpose", text).await;
-    let member = Change::Member {
-        team: "shop".parse().unwrap(),
+    let work = Change::Work {
         agent: "one@alpha".parse().unwrap(),
-        member: true,
-        settings: Vec::new(),
+        project: Some(shop()),
     };
-    assert_eq!(a.ask(ask(one(), member)).await.unwrap(), Reply::Done);
-    let strict = Change::Approval {
-        of: ApprovalOf::Team("shop".parse().unwrap()),
-        policy: Some(Policy::Block),
-    };
-    let asked = waits(a.ask(ask(one(), strict)).await.unwrap());
+    let asked = waits(a.ask(ask(one(), work)).await.unwrap());
+    assert!(a.status().await.settings.projects.is_empty());
     let yes = answer(asked.id, true, seen(&asked));
     a.unlocked(PIN).await.request(&yes).await.unwrap();
-    let end = change(TeamPatch {
-        deleted: true,
-        ..TeamPatch::default()
-    });
-    waits(a.ask(end).await.unwrap());
-    assert_eq!(a.status().await.teams.len(), 1);
+    let has = |s: &Status| s.settings.projects.iter().any(|one| one.key == "SHOP");
+    b.until("the project", has).await;
+}
+
+/// Two leads would hand out the same tasks.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_project_is_in_one_room_of_a_machine() {
+    let (a, _b) = pair().await;
+    a.enable("sa", "one").await;
+    let create = Request::CreateRoom {
+        room: "office".parse().unwrap(),
+        machine: "alpha".parse().unwrap(),
+        password: Some(Secret("staple battery horse".into())),
+        another: true,
+        pin: murmur_proto::FirstPin::None,
+    };
+    a.ask(create).await.unwrap();
+    let work = Change::Work {
+        agent: "one@alpha".parse().unwrap(),
+        project: Some(shop()),
+    };
+    a.ask(ask(Sender::User, work.clone())).await.unwrap();
+    let id = a.status().await.changes[0].clone();
+    a.ask(answer(id.id, true, seen(&id))).await.unwrap();
+
+    let mut other = a.client().await;
+    let select = Request::Select {
+        room: "office".into(),
+    };
+    other.request(&select).await.unwrap();
+    let enable = Request::EnableAgent {
+        claude_session: "sc".into(),
+        name: Some("three".parse().unwrap()),
+        title: None,
+        folder: "/c".into(),
+        switch: false,
+    };
+    other.request(&enable).await.unwrap();
+    let there = Change::Work {
+        agent: "three@alpha".parse().unwrap(),
+        project: Some(shop()),
+    };
+    let refused = other.request(&ask(Sender::User, there)).await.unwrap_err();
+    assert_eq!(refused.code, "project.elsewhere");
+    assert!(refused.message.contains("home"), "{}", refused.message);
 }
 
 /// The machine of another Human sees nothing of it, and cannot say yes.

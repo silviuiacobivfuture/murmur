@@ -278,7 +278,7 @@ fn a_label_stays_until_the_wish_is_kept() {
 
 /// Ids of other projects in every field of an act, and strange ones.
 #[test]
-fn no_act_reaches_a_project_of_no_team() {
+fn no_act_reaches_a_project_that_no_agent_has() {
     let fake = plane();
     let item = fake.world.lock().unwrap().add("Login");
     let mut desk = ready(&fake);
@@ -305,11 +305,6 @@ fn no_act_reaches_a_project_of_no_team() {
             acts.push(entry);
         }
     }
-    let mut other_team = new_task("One can log in");
-    if let TaskAct::New { team, .. } = &mut other_team.act {
-        *team = "other".parse().unwrap();
-    }
-    acts.push(other_team);
     let acts: Vec<_> = (1..).map(entry).zip(acts).collect();
     let done = work(&mut desk, &mut orders(&acts));
     assert_eq!(done.len(), acts.len());
@@ -328,7 +323,7 @@ fn no_act_reaches_a_project_of_no_team() {
     assert!(fake.seen().is_empty(), "something was sent");
 }
 
-/// A team can lose its project at any time.
+/// The Human can take a project from its agents at any time.
 #[test]
 fn a_project_that_was_taken_away_is_not_asked_for_again() {
     let fake = plane();

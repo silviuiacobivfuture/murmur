@@ -37,8 +37,9 @@ async fn two_rooms() -> (Machine, Machine, Claude, murmur_client::Client) {
     let create = Request::CreateRoom {
         room: "own".parse().unwrap(),
         machine: "alpha".parse().unwrap(),
-        password: password().unwrap(),
+        password: password(),
         another: true,
+        pin: murmur_proto::FirstPin::None,
     };
     a.client().await.request(&create).await.unwrap();
     let own = with(&a, "own").await;

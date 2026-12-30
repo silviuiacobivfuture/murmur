@@ -31,8 +31,9 @@ async fn two_rooms() -> Machine {
     let another = Request::CreateRoom {
         room: "work".parse().unwrap(),
         machine: "alpha".parse().unwrap(),
-        password: password().unwrap(),
+        password: password(),
         another: true,
+        pin: murmur_proto::FirstPin::None,
     };
     machine.ask(another).await.unwrap();
     let said = run_skill("in home api", &context(&machine)).await.stdout;

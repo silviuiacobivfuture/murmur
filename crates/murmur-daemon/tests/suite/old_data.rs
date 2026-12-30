@@ -70,7 +70,10 @@ async fn everything_that_an_older_version_left_is_still_there() {
     assert_eq!(all, ["home", "office"]);
     let lead = json!({"agent": "api", "machine": "alpha"});
     assert_eq!(status["orchestrator"], lead);
-    assert_eq!(status["teams"][0]["members"].as_array().unwrap().len(), 2);
+    // It had a team with these two.
+    let agents = status["settings"]["agents"].as_array().unwrap();
+    let agents: Vec<_> = agents.iter().map(|one| &one["agent"]["agent"]).collect();
+    assert_eq!(agents.len(), 2, "{agents:?}");
     assert_eq!(status["pin_set"], true);
     assert_eq!(status["humans"][0]["name"], "ann");
     assert_eq!(status["roles"]["order"], json!(["beta"]));

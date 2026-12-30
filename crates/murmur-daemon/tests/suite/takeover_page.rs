@@ -258,8 +258,9 @@ async fn the_page_answers_for_the_home_of_another_room() {
     let office = Request::CreateRoom {
         room: "office".parse().unwrap(),
         machine: "bee".parse().unwrap(),
-        password: Secret("staple battery horse".into()),
+        password: Some(Secret("staple battery horse".into())),
         another: true,
+        pin: murmur_proto::FirstPin::None,
     };
     b.ask(office).await.unwrap();
     let rooms = b.status().await.rooms;

@@ -142,8 +142,9 @@ async fn a_phone_sees_every_room_but_each_keeps_its_own_pin() {
     let another = Request::CreateRoom {
         room: "office".parse().unwrap(),
         machine: "alpha".parse().unwrap(),
-        password: Secret("staple battery horse".into()),
+        password: Some(Secret("staple battery horse".into())),
         another: true,
+        pin: murmur_proto::FirstPin::None,
     };
     let mut office = machine.client().await;
     office.request(&another).await.unwrap();

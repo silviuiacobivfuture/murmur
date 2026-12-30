@@ -6,7 +6,7 @@ use std::time::Duration;
 use murmur_client::Client;
 use murmur_proto::{
     ArrangeAsk, At, ChangeAsk, DialogReply, EntryId, Event, FileAnswer, FileLimits, FileRequest,
-    Greeting, PeerAsk, PeerWork, PhoneId, PlaneAsk, Reply, Request, Role, Secret, TaskAsk, TeamAsk,
+    Greeting, PeerAsk, PeerWork, PhoneId, PlaneAsk, Reply, Request, Role, RoomAsk, Secret, TaskAsk,
     UpdateAnswer, UpdateAsk, WORK_PROTOCOL, WorkAnswer, WorkAsk, WorkRefusal,
 };
 use tokio::time::timeout;
@@ -40,7 +40,7 @@ async fn new_requests_have_an_answer_from_the_start() {
     let (a, b) = pair().await;
     a.enable("sa", "one").await;
     a.enable("sb", "two").await;
-    let why = Request::Team(TeamAsk::Why {
+    let why = Request::Room(RoomAsk::Why {
         from: "one@alpha".parse().unwrap(),
         to: "two@alpha".parse().unwrap(),
     });
@@ -50,14 +50,14 @@ async fn new_requests_have_an_answer_from_the_start() {
     assert_eq!(verdict.policy, murmur_core::Policy::Ask);
     assert_eq!(verdict.because, murmur_core::Line::Default);
     let list = Request::Task(TaskAsk::List {
-        team: None,
+        project: None,
         closed: false,
     });
     let Reply::Tasks(tasks) = a.ask(list).await.unwrap() else {
         panic!("no list");
     };
     assert_eq!(tasks.problem.unwrap().code, "task.off");
-    let templates = a.ask(Request::Team(TeamAsk::Templates)).await.unwrap();
+    let templates = a.ask(Request::Room(RoomAsk::Templates)).await.unwrap();
     assert!(
         matches!(templates, Reply::Templates { templates } if templates.len() == 3 && templates.iter().all(|one| one.built_in))
     );

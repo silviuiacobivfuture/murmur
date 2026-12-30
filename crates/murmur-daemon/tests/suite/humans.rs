@@ -334,8 +334,9 @@ async fn a_removed_human_is_out_with_all_their_machines() {
     let own = Request::CreateRoom {
         room: "mine".parse().unwrap(),
         machine: "desk".parse().unwrap(),
-        password: Secret(PASSWORD.into()),
+        password: Some(Secret(PASSWORD.into())),
         another: true,
+        pin: murmur_proto::FirstPin::None,
     };
     c.ask(own).await.unwrap();
     assert_eq!(c.status().await.rooms.len(), 2);

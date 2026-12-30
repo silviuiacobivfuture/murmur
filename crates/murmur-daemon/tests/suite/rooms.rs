@@ -13,8 +13,9 @@ fn create(name: &str, another: bool) -> Request {
     Request::CreateRoom {
         room: name.parse().unwrap(),
         machine: "alpha".parse().unwrap(),
-        password: Secret(OTHER.into()),
+        password: Some(Secret(OTHER.into())),
         another,
+        pin: murmur_proto::FirstPin::None,
     }
 }
 
@@ -156,8 +157,9 @@ async fn another_room_has_to_be_asked_for_by_a_new_name() {
     let weak = Request::CreateRoom {
         room: "office".parse().unwrap(),
         machine: "alpha".parse().unwrap(),
-        password: Secret("short".into()),
+        password: Some(Secret("short".into())),
         another: true,
+        pin: murmur_proto::FirstPin::None,
     };
     assert_eq!(a.code(weak).await, "pair.password_too_short");
     // Nothing is left of it.

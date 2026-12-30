@@ -14,6 +14,7 @@ mod commands;
 mod contract;
 mod cut_off;
 mod daemons;
+mod defaults;
 mod dialogs;
 mod files;
 mod first_main;
@@ -37,6 +38,7 @@ mod rooms;
 mod secrets;
 mod setup;
 // Its stand-in for Claude Code is a shell script.
+mod groups;
 #[cfg(unix)]
 mod start;
 #[cfg(unix)]
@@ -52,7 +54,6 @@ mod storage;
 mod takeover;
 mod takeover_attacks;
 mod takeover_page;
-mod teams;
 mod templates;
 #[cfg(unix)]
 mod unread;

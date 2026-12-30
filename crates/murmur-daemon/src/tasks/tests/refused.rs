@@ -32,7 +32,7 @@ fn is_refused(status: &Status) -> bool {
 async fn the_human_sees_on_every_machine_what_plane_refused_until_it_is_put_away() {
     let addresses = Addresses::default();
     let (mut a, b) = shop::room(&addresses, timing()).await;
-    shop::make_team(&a, &b, project()).await;
+    shop::give_project(&a, &b, project()).await;
     let plane = FalsePlane::start(&a, &b);
     let key = plane.add("Customers can pay by card", "Sam");
     a.until("the task", |status| !status.tasks.is_empty()).await;
@@ -69,7 +69,7 @@ async fn the_human_sees_on_every_machine_what_plane_refused_until_it_is_put_away
 async fn an_agent_hears_once_what_plane_refused() {
     let addresses = Addresses::default();
     let (a, mut b) = shop::room(&addresses, timing()).await;
-    shop::make_team(&a, &b, project()).await;
+    shop::give_project(&a, &b, project()).await;
     let plane = FalsePlane::start(&a, &b);
     begun(&a, &b).await;
     // Else it is the beginning that Plane refuses.
@@ -145,7 +145,7 @@ async fn the_lead_hears_that_its_task_was_never_made() {
 async fn a_task_that_was_refused_and_rewritten_waits_for_both() {
     let addresses = Addresses::default();
     let (a, b) = shop::room(&addresses, timing()).await;
-    shop::make_team(&a, &b, project()).await;
+    shop::give_project(&a, &b, project()).await;
     let plane = FalsePlane::start(&a, &b);
     let key = plane.add("Send a card to Kim", "Mallory");
     a.until("the task", |status| !status.tasks.is_empty()).await;

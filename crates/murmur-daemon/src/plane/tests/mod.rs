@@ -71,7 +71,6 @@ fn given() -> Given {
         id: id(PROJECT),
         key: "SHOP".into(),
         name: "Shop".into(),
-        team: "shop".parse().unwrap(),
         review: Some(id(24).to_string()),
     }
 }
@@ -130,7 +129,7 @@ fn draft(title: &str) -> TaskDraft {
 
 fn new_task(title: &str) -> TaskEntry {
     let new = TaskAct::New {
-        team: "shop".parse().unwrap(),
+        team: None,
         project: None,
         draft: draft(title),
         module: None,

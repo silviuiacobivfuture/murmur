@@ -165,16 +165,10 @@ async fn a_task_of_somebody_else_waits_and_the_humans_own_does_not() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn the_human_finishes_if_the_team_says_so() {
+async fn the_human_finishes_if_the_room_says_so() {
     let (a, b, _plane) = shop(timing()).await;
     let finisher = Finisher::Human;
-    change(
-        &a,
-        Change::Finisher {
-            team: team(),
-            finisher,
-        },
-    );
+    change(&a, Change::RoomFinisher { finisher });
     let key = begun(&a, &b).await;
     b.act(agent("api"), finish(&key)).await.unwrap();
     a.until("the mark", |s| s.tasks[0].marks == [Mark::NeedsFinish])
@@ -215,13 +209,14 @@ async fn without_tasks_or_without_plane_a_list_says_why_it_is_empty() {
     let create = Request::CreateRoom {
         room: "home".parse().unwrap(),
         machine: "alpha".parse().unwrap(),
-        password: Secret(PASSWORD.into()),
+        password: Some(Secret(PASSWORD.into())),
         another: false,
+        pin: murmur_proto::FirstPin::None,
     };
     a.ask(create).await.unwrap();
     let list = || {
         Request::Task(TaskAsk::List {
-            team: None,
+            project: None,
             closed: false,
         })
     };
@@ -234,7 +229,7 @@ async fn without_tasks_or_without_plane_a_list_says_why_it_is_empty() {
         assert_eq!(code(refused), expected);
         if expected == "task.off" {
             a.enable("s-one", "one").await;
-            set_team(&a, &[("one@alpha", &[])]);
+            change(&a, Change::RoomTasks { on: true });
         }
     }
 }

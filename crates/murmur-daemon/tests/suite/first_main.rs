@@ -69,8 +69,9 @@ async fn a_second_room_turns_no_page_on() {
     let another = Request::CreateRoom {
         room: "office".parse().unwrap(),
         machine: "alpha".parse().unwrap(),
-        password: Secret("staple battery horse".into()),
+        password: Some(Secret("staple battery horse".into())),
         another: true,
+        pin: murmur_proto::FirstPin::None,
     };
     a.ask(another).await.unwrap();
     tokio::time::sleep(Duration::from_secs(1)).await;
@@ -199,8 +200,9 @@ async fn two_rooms_have_one_page() {
     let another = Request::CreateRoom {
         room: "office".parse().unwrap(),
         machine: "beta".parse().unwrap(),
-        password: Secret("staple battery horse".into()),
+        password: Some(Secret("staple battery horse".into())),
         another: true,
+        pin: murmur_proto::FirstPin::None,
     };
     b.ask(another).await.unwrap();
     let mut office: Client = b.client().await;
@@ -237,8 +239,9 @@ async fn phones_follow_the_page_into_another_room() {
     let first = Request::CreateRoom {
         room: "office".parse().unwrap(),
         machine: "beta".parse().unwrap(),
-        password: Secret("staple battery horse".into()),
+        password: Some(Secret("staple battery horse".into())),
         another: false,
+        pin: murmur_proto::FirstPin::None,
     };
     as_before(&b, async {
         b.ask(first).await.unwrap();
