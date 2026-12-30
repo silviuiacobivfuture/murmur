@@ -134,6 +134,61 @@ fn the_written_plugin_is_complete_and_matches_the_code() {
     }
 }
 
+/// Claude Code offers every skill that it finds.
+#[test]
+fn skills_of_an_older_version_go() {
+    let folder = tempfile::tempdir().unwrap();
+    let skills = folder.path().join("murmur/skills");
+    fs::create_dir_all(skills.join("tasks")).unwrap();
+    fs::write(skills.join("tasks/SKILL.md"), "old").unwrap();
+    write_plugin(folder.path(), Path::new(MURMUR)).unwrap();
+    let mut left: Vec<_> = fs::read_dir(&skills)
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name().into_string().unwrap())
+        .collect();
+    left.sort();
+    assert_eq!(left, ["asdlc", "messaging", "murmur"]);
+}
+
+/// Words of versions before 0.5 would send agents looking for what is gone.
+#[test]
+fn agents_read_no_old_words() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let mut folders = vec![
+        root.join("src"),
+        root.join("../../plugin"),
+        root.join("../../docs/templates"),
+    ];
+    let mut read = 0;
+    while let Some(folder) = folders.pop() {
+        for entry in fs::read_dir(folder).unwrap() {
+            let path = entry.unwrap().path();
+            if path.is_dir() {
+                folders.push(path);
+                continue;
+            }
+            read += 1;
+            let text = fs::read_to_string(&path).unwrap();
+            for (number, line) in text.lines().enumerate() {
+                // Frozen formats, which this crate reads and never writes.
+                let is_format = ["Event::TeamSet", "message.team", "team: None"]
+                    .iter()
+                    .any(|name| line.contains(name));
+                let words = line.split(|c: char| !c.is_ascii_alphabetic());
+                let is_old = words.map(str::to_lowercase).any(|word| {
+                    matches!(
+                        word.as_str(),
+                        "team" | "teams" | "orchestrator" | "orchestrate"
+                    )
+                });
+                let place = format!("{}:{}: {line}", path.display(), number + 1);
+                assert!(!is_old || is_format, "{place}");
+            }
+        }
+    }
+    assert!(read > 40, "{read} files");
+}
+
 #[test]
 fn unusual_paths_do_not_break_the_plugin() {
     let folder = tempfile::tempdir().unwrap();
@@ -143,4 +198,79 @@ fn unusual_paths_do_not_break_the_plugin() {
     assert_eq!(server["mcpServers"]["murmur"]["command"], odd);
     let skill = fs::read_to_string(folder.path().join("murmur/skills/murmur/SKILL.md")).unwrap();
     assert!(skill.contains("!`murmur skill`"));
+}
+
+/// The skill says who may do what, and the engine goes by this table.
+#[test]
+fn the_skill_says_what_the_engine_allows() {
+    use murmur_proto::{
+        TaskAct,
+        TaskPart::{self, Lead, Reviewer, Worker},
+        TaskState::{self, Cancelled, Done, InWork, Later, Review, ToDo},
+    };
+    type Act = TaskAct<(), ()>;
+    let text = String::new;
+    let finish = Act::Finish {
+        task: (),
+        result: text(),
+        checked: text(),
+    };
+    let wait = || Act::Wait {
+        task: (),
+        what: text(),
+    };
+    let stop = || Act::Stop {
+        task: (),
+        why: text(),
+    };
+    let give = || Act::Give {
+        task: (),
+        to: (),
+        note: text(),
+    };
+    let back = Act::GiveBack {
+        task: (),
+        missing: text(),
+    };
+    let to = |to: TaskState| Act::Move {
+        task: (),
+        to,
+        why: text(),
+    };
+    let review = || Act::Review { task: (), by: () };
+    let table: [(Act, TaskPart, TaskState, Option<TaskState>); 17] = [
+        (give(), Lead, ToDo, Some(ToDo)),
+        // It has to be taken back first.
+        (give(), Lead, InWork, None),
+        (stop(), Lead, InWork, Some(ToDo)),
+        (review(), Lead, ToDo, None),
+        (review(), Lead, InWork, Some(InWork)),
+        (review(), Lead, Review, Some(Review)),
+        (to(Later), Lead, ToDo, Some(Later)),
+        (to(ToDo), Lead, Later, Some(ToDo)),
+        (to(ToDo), Lead, Done, Some(ToDo)),
+        (to(ToDo), Lead, Cancelled, Some(ToDo)),
+        (wait(), Worker, InWork, Some(InWork)),
+        (wait(), Reviewer, Review, Some(Review)),
+        (finish, Worker, InWork, Some(Review)),
+        (stop(), Worker, InWork, Some(ToDo)),
+        (back, Reviewer, Review, Some(InWork)),
+        (Act::Accept { task: () }, Reviewer, Review, Some(Done)),
+        (Act::Accept { task: () }, Worker, Review, None),
+    ];
+    for (act, part, from, expected) in table {
+        let allowed = act.allowed(from).filter(|(who, _)| who.contains(&part));
+        let to = allowed.map(|(_, to)| to);
+        assert_eq!(to, expected, "{act:?} by {part:?} from {from:?}");
+    }
+}
+
+#[test]
+fn the_templates_of_murmur_can_be_read() {
+    let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs/templates");
+    for name in ["build", "find-out", "keep-running"] {
+        let json = fs::read_to_string(folder.join(format!("{name}.json"))).unwrap();
+        let template = murmur_proto::Template::read(&json).unwrap();
+        assert_eq!(template.name.as_str(), name);
+    }
 }

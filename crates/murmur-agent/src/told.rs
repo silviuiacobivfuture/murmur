@@ -1,9 +1,9 @@
-//! What an agent was told last about its room, teams, roles and tasks. So it
+//! What an agent was told last about its room, its work and its tasks. So it
 //! hears of a change on its next turn, and of nothing twice.
 //!
 //! Kept beside the note of its Claude process, only as numbers that tell one
 //! text from another. Where there is no such place, an agent is told at its
-//! start only, and the tools `team` and `tasks` show how things are.
+//! start only, and the tools `room` and `tasks` show how things are.
 
 use std::{
     collections::BTreeMap,
@@ -19,7 +19,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::{
     Context,
-    team_text::{self, Part},
+    room_text::{self, Part},
 };
 
 #[derive(Default, Serialize, Deserialize)]
@@ -41,7 +41,7 @@ fn number(text: &str) -> u64 {
 
 /// Everything, for a Claude that starts or whose conversation was made shorter.
 pub(crate) fn all(context: &Context, session: &str, status: &Status, me: &Address) -> String {
-    let parts = team_text::parts(status, me);
+    let parts = room_text::parts(status, me);
     remember(context, session, &parts);
     join(parts.iter().filter(|part| !part.is_known))
 }
@@ -57,16 +57,14 @@ pub(crate) fn news(context: &Context, session: &str, status: &Status, me: &Addre
         // Just enabled, or started by murmur to lead.
         return all(context, session, status, me);
     };
-    let parts = team_text::parts(status, me);
-    let changed = |part: &&Part| told.parts.get(&part.key) != Some(&number(&part.text));
+    let parts = room_text::parts(status, me);
+    let changed = |part: &&Part| told.parts.get(part.key) != Some(&number(&part.text));
     let changed: Vec<_> = parts.iter().filter(changed).collect();
     let gone = told
         .parts
         .keys()
         .filter(|key| parts.iter().all(|part| part.key != **key));
-    // A few lines are enough: the tool `status` shows how the teams are now.
-    let gone = gone.map(|key| team_text::gone(key));
-    let gone: Vec<_> = gone.filter(|line| !line.is_empty()).take(5).collect();
+    let gone: Vec<_> = gone.filter_map(|key| room_text::gone(key)).collect();
     if changed.is_empty() && gone.is_empty() {
         return String::new();
     }
@@ -74,7 +72,7 @@ pub(crate) fn news(context: &Context, session: &str, status: &Status, me: &Addre
     let mut out = String::from("This changed in murmur since you were told last:\n");
     out += &join(changed.into_iter());
     for line in gone {
-        out += &line;
+        out += line;
         out.push('\n');
     }
     out
@@ -94,7 +92,7 @@ fn remember(context: &Context, session: &str, parts: &[Part]) {
     let Some(path) = path(context) else { return };
     let numbers = parts
         .iter()
-        .map(|part| (part.key.clone(), number(&part.text)));
+        .map(|part| (part.key.to_owned(), number(&part.text)));
     let told = Told {
         claude_session: session.into(),
         parts: numbers.collect(),

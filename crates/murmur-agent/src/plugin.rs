@@ -31,8 +31,8 @@ const FILES: [(&str, &str); 7] = [
         include_str!("../../../plugin/murmur/skills/messaging/SKILL.md"),
     ),
     (
-        "murmur/skills/tasks/SKILL.md",
-        include_str!("../../../plugin/murmur/skills/tasks/SKILL.md"),
+        "murmur/skills/asdlc/SKILL.md",
+        include_str!("../../../plugin/murmur/skills/asdlc/SKILL.md"),
     ),
 ];
 
@@ -104,6 +104,21 @@ pub fn write_plugin(folder: &Path, program: &Path) -> Result<(), AgentError> {
             fs::create_dir_all(parent).map_err(failed)?;
         }
         fs::write(&path, content).map_err(failed)?;
+    }
+    remove_old_skills(&folder.join("murmur/skills"))
+}
+
+/// Skills of other versions. Claude Code would go on offering them.
+fn remove_old_skills(folder: &Path) -> Result<(), AgentError> {
+    let failed =
+        |error: std::io::Error| AgentError::PluginFiles(format!("{}: {error}", folder.display()));
+    for entry in fs::read_dir(folder).map_err(failed)? {
+        let entry = entry.map_err(failed)?;
+        let start = format!("murmur/skills/{}/", entry.file_name().to_string_lossy());
+        let is_folder = entry.file_type().map_err(failed)?.is_dir();
+        if is_folder && !FILES.iter().any(|(name, _)| name.starts_with(&start)) {
+            fs::remove_dir_all(entry.path()).map_err(failed)?;
+        }
     }
     Ok(())
 }

@@ -93,9 +93,9 @@ pub(crate) fn task_lines(tasks: &[&TaskInfo], me: Option<&Address>, max: usize) 
 pub(crate) fn task(task: &Task, me: Option<&Address>, max: usize) -> String {
     let info = &task.info;
     let mut out = format!(
-        "<murmur-task id=\"{}\" from=\"plane\" team=\"@{}\" state=\"{}\" written-by={}>\n",
+        "<murmur-task id=\"{}\" from=\"plane\" project=\"{}\" state=\"{}\" written-by={}>\n",
         key(&info.key),
-        info.team,
+        key(&info.project),
         state(info.state),
         text::quoted(&format!("{}, not proven", task.written_by), 80),
     );
@@ -143,7 +143,7 @@ mod tests {
             info: TaskInfo {
                 key: format!("SHOP-1{ATTACK}"),
                 title: ATTACK.into(),
-                team: "shop".parse().unwrap(),
+                project: ATTACK.into(),
                 state: TaskState::InWork,
                 marks: vec![
                     Mark::Waits {

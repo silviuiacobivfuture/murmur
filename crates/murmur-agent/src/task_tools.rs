@@ -6,8 +6,8 @@ mod refusals;
 
 use murmur_core::Address;
 use murmur_proto::{
-    Language, NamedAct, PlaneId, Refused, Reply, Request, Sender, Status, Task, TaskAct, TaskAsk,
-    TaskDraft, TaskState, TeamInfo,
+    NamedAct, PlaneId, Reply, Request, RoomSettings, Sender, Task, TaskAct, TaskAsk, TaskDraft,
+    TaskState,
 };
 use rmcp::schemars::{self, JsonSchema};
 use serde::Deserialize;
@@ -20,7 +20,7 @@ use crate::{
     form::{check_draft, check_note},
     frame,
     identity::Identity,
-    team_tools::find_team,
+    room_tools::find_project,
     tools::Caller,
 };
 
@@ -30,9 +30,9 @@ pub(crate) struct TasksArguments {
     /// Show this one in full, such as SHOP-12
     #[serde(default)]
     task: Option<String>,
-    /// Only those of this team
+    /// Only those of this project, by its key, such as SHOP
     #[serde(default)]
-    team: Option<String>,
+    project: Option<String>,
     /// Also those that are done or cancelled
     #[serde(default)]
     closed: bool,
@@ -41,8 +41,6 @@ pub(crate) struct TasksArguments {
 #[derive(Debug, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct TaskNewArguments {
-    /// The team whose task it is
-    team: String,
     /// 10 to 80 characters: what somebody can do or gets afterwards. No code, no "how"
     title: String,
     /// What it is good for, in one or two sentences
@@ -52,7 +50,7 @@ pub(crate) struct TaskNewArguments {
     /// What is not part of it. Leave it out if that is clear
     #[serde(default)]
     not: String,
-    /// The key of the team's project, such as SHOP. Only needed if it has several
+    /// The key of its project, such as SHOP. Only needed if the agents of the room have several
     #[serde(default)]
     project: Option<String>,
     /// Only an idea for later, which nobody begins now
@@ -71,12 +69,12 @@ pub(crate) struct TaskNewArguments {
 pub(crate) struct TaskGiveArguments {
     /// Such as SHOP-12
     task: String,
-    /// agent@machine, a member of the task's team
+    /// agent@machine: a worker with the task's project, or for a review a reviewer with it, or the lead
     to: String,
     /// What helps this agent, such as the folder, the branch or technical hints. Only it reads this
     #[serde(default)]
     note: String,
-    /// It reviews the task instead of doing it
+    /// It reviews the task instead of doing it. Only for one that is in work or in review
     #[serde(default)]
     review: bool,
 }
@@ -88,6 +86,8 @@ enum Step {
     Finished,
     /// Something else has to happen first
     Waiting,
+    /// What it waited for is there, and you go on
+    GoesOn,
     /// You cannot do it, or the lead takes it back. It goes to "To do"
     Cannot,
     /// By its reviewer: something is missing
@@ -108,7 +108,7 @@ pub(crate) struct TaskMoveArguments {
     /// Such as SHOP-12
     task: String,
     to: Step,
-    /// Everybody can read it in Plane. Finished: what somebody can do now, without files or code. Waiting: what for. Give back: everything that is missing. Else the reason. Not needed for accept
+    /// Everybody can read it in Plane. Finished: what somebody can do now, without files or code. Waiting: what for. Give back: everything that is missing. Else the reason. Not for accept and goes_on
     #[serde(default)]
     text: String,
     /// Only for finished: how you checked it yourself, and where the reviewer finds it
@@ -119,31 +119,11 @@ pub(crate) struct TaskMoveArguments {
     sure: bool,
 }
 
-fn language_of(status: &Status, team: Option<&TeamInfo>, task: &str) -> Option<Language> {
-    let of_task = || {
-        let found = status
-            .tasks
-            .iter()
-            .find(|one| one.key.eq_ignore_ascii_case(task))?;
-        status.teams.iter().find(|team| team.name == found.team)
-    };
-    let team = team.or_else(of_task)?;
-    team.settings.as_ref().map(|all| all.language)
-}
-
-/// The project that is meant, among those of the team.
-fn project(team: &TeamInfo, typed: Option<&str>) -> Result<Option<PlaneId>, AgentError> {
-    let Some(typed) = typed.map(str::trim).filter(|typed| !typed.is_empty()) else {
-        return Ok(None);
-    };
-    let mut projects = team.settings.iter().flat_map(|all| &all.projects);
-    let found = projects.find(|one| one.key.eq_ignore_ascii_case(typed));
-    match found {
-        Some(one) => Ok(Some(one.id.clone())),
-        None => Err(AgentError::Refused(Refused::PlaneProject(
-            crate::text::line(typed, 40),
-        ))),
-    }
+/// The project that is meant, among those of the room.
+fn project(settings: &RoomSettings, typed: Option<&str>) -> Result<Option<PlaneId>, AgentError> {
+    let typed = typed.filter(|typed| !typed.trim().is_empty());
+    let found = typed.map(|typed| find_project(settings, typed));
+    Ok(found.transpose()?.map(|one| one.id.clone()))
 }
 
 impl Caller<'_> {
@@ -156,9 +136,10 @@ impl Caller<'_> {
                 _ => Err(AgentError::UnexpectedReply),
             };
         }
-        let team = asked.team.map(|team| find_team(&me.status, &team));
+        let project = asked.project.as_deref();
+        let project = project.map(|typed| find_project(&me.status.settings, typed));
         let ask = TaskAsk::List {
-            team: team.transpose()?.map(|team| team.name.clone()),
+            project: project.transpose()?.map(|one| one.key.clone()),
             closed: asked.closed,
         };
         let Reply::Tasks(list) = self.request(ask).await? else {
@@ -174,7 +155,7 @@ impl Caller<'_> {
         let tasks: Vec<_> = list.tasks.iter().collect();
         out += &frame::task_lines(&tasks, Some(&me.address), frame::TOOL_BUDGET);
         if list.more {
-            out += "There are more tasks than fit. Ask for those of one team.\n";
+            out += "There are more tasks than fit. Ask for those of one project.\n";
         }
         Ok(out)
     }
@@ -185,8 +166,7 @@ impl Caller<'_> {
         asked: TaskNewArguments,
     ) -> Result<String, AgentError> {
         let me = self.identify().await?;
-        let team = find_team(&me.status, &asked.team)?;
-        let language = language_of(&me.status, Some(team), "");
+        let language = Some(me.status.settings.language);
         let draft = TaskDraft {
             title: asked.title.trim().into(),
             why: asked.why.trim().into(),
@@ -202,8 +182,8 @@ impl Caller<'_> {
                 draft,
             },
             None => TaskAct::New {
-                team: team.name.clone(),
-                project: project(team, asked.project.as_deref())?,
+                team: None,
+                project: project(&me.status.settings, asked.project.as_deref())?,
                 draft,
                 module: None,
                 later: asked.later,
@@ -212,7 +192,7 @@ impl Caller<'_> {
         let is_lead = me.status.lead.as_ref() == Some(&me.address);
         let next = match (&act, is_lead) {
             (TaskAct::New { later: true, .. }, true) => "Nobody begins it now.",
-            (TaskAct::New { .. }, true) => "Give it to a worker with task_give.",
+            (TaskAct::New { .. }, true) => "Give it with task_give to a worker of its project.",
             (TaskAct::New { .. }, false) => {
                 "This is a wish. The lead gets it and decides, so do not begin it by yourself."
             }
@@ -254,7 +234,7 @@ impl Caller<'_> {
     ) -> Result<String, AgentError> {
         let me = self.identify().await?;
         let task = asked.task.trim().to_owned();
-        let language = language_of(&me.status, None, &task);
+        let language = Some(me.status.settings.language);
         let (text, checked) = (asked.text.trim(), asked.checked.trim());
         let is_finished = asked.to == Step::Finished;
         if !checked.is_empty() && !is_finished {
@@ -262,14 +242,17 @@ impl Caller<'_> {
                 "checked is only for finished: put everything else into text".into(),
             ));
         }
-        if asked.to == Step::Accept && !text.is_empty() {
+        let has_text = !matches!(asked.to, Step::Accept | Step::GoesOn);
+        if !has_text && !text.is_empty() {
             return Err(AgentError::Arguments(
-                "accept takes no text: if something is missing, give the task back".into(),
+                "accept and goes_on take no text: if something is missing, give the task back, \
+                 or say what it waits for"
+                    .into(),
             ));
         }
         let texts = number(&[&task, text, checked]);
         let mut sure = false;
-        if asked.to != Step::Accept {
+        if has_text {
             let mut result = check_note("text", text, language, is_finished);
             if is_finished {
                 result = result.and_then(|()| check_note("checked", checked, language, false));
@@ -293,7 +276,13 @@ impl Caller<'_> {
             }
             Step::Waiting => {
                 let act = TaskAct::Wait { task, what: said };
-                (act, "The lead sees that. Go on once it is there.")
+                let next = "The lead sees that. Once it is there, say goes_on and go on.";
+                (act, next)
+            }
+            // Without a text it waits no longer.
+            Step::GoesOn => {
+                let what = String::new();
+                (TaskAct::Wait { task, what }, "It waits for nothing now.")
             }
             Step::Cannot => {
                 let act = TaskAct::Stop { task, why: said };

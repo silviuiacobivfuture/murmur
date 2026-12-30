@@ -1,6 +1,6 @@
 //! What an agent can do through MCP. Approving anything is deliberately missing,
 //! as are the machines and Humans of the room: that belongs to the Human. An agent
-//! can only ask for a change, see `team_tools`.
+//! can only ask for a change, see `room_tools`.
 
 use std::{path::PathBuf, time::Duration};
 
@@ -35,7 +35,7 @@ pub(crate) struct NoArguments {}
 #[derive(Debug, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct SendArguments {
-    /// agent@machine, or @team for every other member of a team
+    /// agent@machine, @all for every other agent of the room, or @shop for those of the project SHOP
     to: String,
     /// The message
     #[serde(default)]
@@ -127,8 +127,14 @@ pub(crate) async fn call(
             "history" => caller.history(parse(arguments)?).await,
             "save_file" => caller.save_file(parse(arguments)?).await,
             "activity" => caller.activity(parse(arguments)?).await,
-            "team" => caller.team(parse(arguments)?).await,
-            "team_change" => caller.team_change(parse(arguments)?).await,
+            "room" => {
+                let NoArguments {} = parse(arguments)?;
+                caller.room().await
+            }
+            "room_change" => caller.room_change(parse(arguments)?).await,
+            "ask_change" => caller.ask_change(parse(arguments)?).await,
+            "templates" => caller.templates(parse(arguments)?).await,
+            "template_use" => caller.template_use(parse(arguments)?).await,
             "tasks" => caller.tasks(parse(arguments)?).await,
             "task_new" => caller.task_new(refusals, parse(arguments)?).await,
             "task_give" => caller.task_give(parse(arguments)?).await,

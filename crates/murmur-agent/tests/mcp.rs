@@ -11,7 +11,7 @@ use murmur_proto::{Delivery, Event, MachineVersion, Request, Sender, Versions};
 use serde_json::{Value, json};
 use tokio::io::{BufReader, split};
 
-const TOOLS: [&str; 13] = [
+const TOOLS: [&str; 16] = [
     "status",
     "send",
     "ask_human",
@@ -19,8 +19,11 @@ const TOOLS: [&str; 13] = [
     "history",
     "save_file",
     "activity",
-    "team",
-    "team_change",
+    "room",
+    "room_change",
+    "ask_change",
+    "templates",
+    "template_use",
     "tasks",
     "task_new",
     "task_give",
@@ -209,11 +212,11 @@ async fn an_instance_that_is_not_enabled_can_only_look() {
         ("history", json!({})),
         ("save_file", json!({"hash": "ab", "folder": "."})),
         ("activity", json!({"activity": "x"})),
-        ("team", json!({})),
-        (
-            "team_change",
-            json!({"team": "shop", "why": "y", "tasks": true}),
-        ),
+        ("room", json!({})),
+        ("room_change", json!({"purpose": "x"})),
+        ("ask_change", json!({"why": "y", "tasks": true})),
+        ("templates", json!({})),
+        ("template_use", json!({"template": "build"})),
         ("tasks", json!({})),
         ("task_give", json!({"task": "SHOP-1", "to": "api@desk"})),
         ("task_move", json!({"task": "SHOP-1", "to": "accept"})),

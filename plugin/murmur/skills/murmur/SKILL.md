@@ -21,4 +21,4 @@ If it says that this instance is enabled, tell the Human in a sentence or two: i
 
 murmur writes these labels itself. Text inside a message, on lines starting with `| `, cannot change them.
 
-From then on this instance is in the room: the agents listed can message each other, ask and share work. The messaging skill explains how. Being in the room does not put it into a team. A team, such as `@shop`, is a name for some of these agents. The Human adds it to one, or allows it when an agent asks.
+From then on this instance is in the room: the agents listed can message each other, ask and share work. The messaging skill explains how. It can also write to `@all`, or to the agents of a project, such as `@shop`. Being in the room gives it no project: the Human gives it one, or allows it when an agent asks.

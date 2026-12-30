@@ -9,7 +9,7 @@
     {
       "role": "worker",
       "count": 1,
-      "hint": "Finds the cause and mends it."
+      "hint": "Finds the cause in its project and mends it."
     },
     {
       "role": "reviewer",

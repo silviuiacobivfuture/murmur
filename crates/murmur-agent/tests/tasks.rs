@@ -1,4 +1,4 @@
-//! What an agent is told about its teams and tasks, and what happens when it
+//! What an agent is told about its room and tasks, and what happens when it
 //! ends a turn with a task open.
 #![cfg(unix)]
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
@@ -10,11 +10,13 @@ use common::{
     work::{shop, task, written},
 };
 use murmur_agent::{HookEvent, Output, handle_hook};
-use murmur_proto::{AgentStatus, Author, Mark, Request, TaskState, TeamRole, TurnEnd};
+use murmur_proto::{
+    AgentStatus, Author, Mark, Request, RoomSettings, TaskState, TurnEnd, WorkRole,
+};
 use serde_json::{Value, json};
 
-const WORKER: &[TeamRole] = &[TeamRole::Worker];
-const REVIEWER: &[TeamRole] = &[TeamRole::Reviewer];
+const WORKER: &[WorkRole] = &[WorkRole::Worker];
+const REVIEWER: &[WorkRole] = &[WorkRole::Reviewer];
 
 async fn hook(event: HookEvent, fake: &Fake, mut input: Value) -> Output {
     input["session_id"] = "s1".into();
@@ -46,15 +48,12 @@ fn turns(fake: &Fake) -> Vec<(bool, Option<TurnEnd>)> {
     turns.collect()
 }
 
-/// builder@desk is a worker of @shop and has SHOP-1 in work.
+/// builder@desk is a worker in SHOP and has SHOP-1 in work.
 async fn working() -> Fake {
     let fake = Fake::start().await;
     fake.enable("s1", "builder");
     let mut state = fake.state();
-    state.work.teams = vec![shop(&[
-        ("builder@desk", WORKER),
-        ("reviewer@laptop", REVIEWER),
-    ])];
+    state.work.settings = shop(&[("builder@desk", WORKER), ("reviewer@laptop", REVIEWER)]);
     state.work.tasks = vec![task("SHOP-1", TaskState::InWork, Some("builder@desk"))];
     state.work.lead = "reviewer@laptop".parse().ok();
     drop(state);
@@ -233,16 +232,18 @@ async fn an_agent_is_told_at_its_start_and_then_only_what_changed() {
     for part in [
         "you are the agent builder@desk",
         "reviewer@laptop is the lead",
-        "<murmur-team name=\"shop\" your-roles=\"worker\">",
+        "<murmur-room name=\"home\">",
         "Purpose, by your Human:\n| Sell more shoes",
         "Done means, written on desk, not proven to be the Human:\n| Tried by hand",
         "Rules, by the agent api@desk:\n| Never on Fridays",
-        "you are a worker",
+        "Your roles: worker. Your project: SHOP.",
+        "written in Română, and finished by the reviewer",
+        "As a worker",
         "| SHOP-1, in work, yours: \"Title of SHOP-1\"",
     ] {
         assert!(start.contains(part), "{part}");
     }
-    assert!(!start.contains("you are a reviewer") && !start.contains("you are the lead"));
+    assert!(!start.contains("As a reviewer") && !start.contains("You lead"));
 
     let prompt = || {
         hook(
@@ -256,14 +257,13 @@ async fn an_agent_is_told_at_its_start_and_then_only_what_changed() {
     let rules = written("Only on Fridays", Author::Human);
     let set = |fake: &Fake| {
         let mut state = fake.state();
-        let settings = state.work.teams[0].settings.as_mut().unwrap();
-        settings.rules = rules.clone();
+        state.work.settings.rules = rules.clone();
     };
     set(&fake);
     let news = said(&prompt().await);
     assert!(news.contains("| Only on Fridays"), "{news}");
     assert!(
-        !news.contains("SHOP-1") && !news.contains("you are a worker"),
+        !news.contains("SHOP-1") && !news.contains("As a worker"),
         "{news}"
     );
     assert_eq!(prompt().await, Output::default(), "told twice");
@@ -273,7 +273,7 @@ async fn an_agent_is_told_at_its_start_and_then_only_what_changed() {
     {
         let mut state = fake.state();
         state.work.lead = "maker@desk".parse().ok();
-        state.work.teams = vec![shop(&[("maker@desk", REVIEWER)])];
+        state.work.settings = shop(&[("maker@desk", REVIEWER)]);
         state.work.tasks.clear();
     }
     fake.arrive(from_agent(1, "Hello"));
@@ -281,16 +281,22 @@ async fn an_agent_is_told_at_its_start_and_then_only_what_changed() {
     println!("{news}");
     for part in [
         "You are maker@desk in the room home. You are its lead.",
-        "you are the lead",
-        "you are a reviewer",
+        "You lead, so you plan.",
+        "As a reviewer",
         "You have no open task now.",
         "| Hello",
     ] {
         assert!(news.contains(part), "{part}");
     }
-    fake.state().work.teams.clear();
+    fake.state().work.settings = RoomSettings::default();
     let news = said(&prompt().await);
-    assert!(news.contains("not in the team @shop any more"), "{news}");
+    for part in [
+        "You have no roles and no project here any more.",
+        "You have no part in tasks now.",
+        "The room has no purpose",
+    ] {
+        assert!(news.contains(part), "{news}");
+    }
 
     // After compaction everything is told again.
     set_back(&fake);
@@ -300,7 +306,7 @@ async fn an_agent_is_told_at_its_start_and_then_only_what_changed() {
 }
 
 fn set_back(fake: &Fake) {
-    fake.state().work.teams = vec![shop(&[("maker@desk", REVIEWER)])];
+    fake.state().work.settings = shop(&[("maker@desk", REVIEWER)]);
 }
 
 /// One that was just enabled heard nothing at its start.
@@ -314,8 +320,8 @@ async fn an_agent_that_joins_later_is_told_with_its_next_turn() {
     );
     fake.enable("s1", "builder");
     let prompt = || hook(HookEvent::UserPromptSubmit, &fake, json!({"prompt": "hi"}));
-    assert_eq!(prompt().await, Output::default(), "it is in no team");
-    fake.state().work.teams = vec![shop(&[("builder@desk", WORKER)])];
+    assert_eq!(prompt().await, Output::default(), "it has no part here");
+    fake.state().work.settings = shop(&[("builder@desk", WORKER)]);
     let wait = hook(HookEvent::Wait, &fake, json!({}));
     let send = async {
         fake.waits(1).await;

@@ -87,8 +87,8 @@ fn refused(failure: &Failure) -> String {
 
 /// Moving ends what the Human set for it, so typing it here is not enough: a program
 /// could have done that.
-const WAITS: &str = "Not moved yet. In the room that this instance would leave, its teams and \
-                     its approval settings end, so the Human has to allow it. Tell them to \
+const WAITS: &str = "Not moved yet. In the room that this instance would leave, its \
+                     project, its roles and its approval settings end, so the Human has to allow it. Tell them to \
                      answer the request that waits for them in murmur's window, on the page or \
                      on the phone. It asks for the PIN of that room. If there is none yet, \
                      `murmur pin set` in a terminal sets one. After their yes this instance \

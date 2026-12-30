@@ -134,16 +134,9 @@ fn entry(item: &Item, max: usize, me: &Identity) -> String {
             let here = &item.machine;
             format!("{from}@{here} is called {to}@{here} now")
         }
-        Event::TeamSet { team, .. } => format!("the settings of @{team} changed"),
-        Event::TeamChanged {
-            team,
-            machine: id,
-            agent,
-            member,
-        } => {
-            let change = if *member { "joined" } else { "left" };
-            format!("{agent}@{} {change} @{team}", machine(*id))
-        }
+        Event::RoomSet { .. } => "the texts or roles of the room changed".into(),
+        // What versions until 0.4 wrote says nothing about the room of today.
+        Event::TeamSet { .. } | Event::TeamChanged { .. } => return String::new(),
         Event::PolicySet {
             machine: id, agent, ..
         } => match agent {

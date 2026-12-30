@@ -90,8 +90,9 @@ fn opening(item: &Item, message: &Message) -> String {
         sender(item, message),
         message.to,
     );
-    if let Some(team) = &message.team {
-        out += &format!(" team=\"@{team}\"");
+    // The format of entries kept this name for a group.
+    if let Some(group) = &message.team {
+        out += &format!(" group=\"@{group}\"");
     }
     if let Some(id) = message.reply_to {
         out += &format!(" reply_to=\"{}\"", ids::short(id));
