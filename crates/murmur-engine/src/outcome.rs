@@ -240,14 +240,12 @@ impl Engine {
             flows.extend(groups.into_values());
         }
         let loosens = is_looser || self.lets_more_pass(change, &before);
-        let guarded = true;
         let addresses = members.iter().filter_map(|one| self.address_of(one));
         let mut outcome = Outcome {
             flows,
             members: addresses.collect(),
             loosens,
             notes: self.notes(change, &unknown),
-            guarded,
             seen: String::new(),
         };
         outcome.seen = self.seal(change, &outcome)?;

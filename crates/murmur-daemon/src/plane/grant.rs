@@ -45,7 +45,6 @@ pub(crate) fn waiting(hub: &Hub, engine: &Engine) -> Result<Vec<ChangeInfo>, Dae
                 members: Vec::new(),
                 loosens: true,
                 notes: Vec::new(),
-                guarded: true,
                 // A yes for one key is none for the next.
                 seen: format!("{name} {at}"),
             }),

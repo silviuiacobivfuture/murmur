@@ -150,7 +150,7 @@ fn own_news(
             ));
         }
     }
-    // Deleted in Plane, or in no project of the teams any more.
+    // Deleted in Plane, or in no project of the room any more.
     let is_listed = |id: &TaskId| tasks.iter().any(|task| task.id.as_ref() == Some(id));
     if known.keys().any(|id| !is_listed(id)) {
         lines.push("A task of yours does not exist any more. Stop working on it.".into());

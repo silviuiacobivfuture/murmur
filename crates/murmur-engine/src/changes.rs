@@ -182,6 +182,48 @@ impl Engine {
         })
     }
 
+    /// The lead moves agents between the projects that the Human let into the room,
+    /// without a question. False for all that needs the Human's yes, and nothing
+    /// changed then.
+    pub fn move_as_lead(
+        &mut self,
+        by: &Author,
+        change: &Change,
+        now: u64,
+    ) -> Result<bool, EngineError> {
+        self.require_author(by)?;
+        let Change::Work {
+            agent,
+            project: Some(new),
+        } = self.as_of_now(change.clone())
+        else {
+            return Ok(false);
+        };
+        let lead = self.lead_ref().filter(|lead| lead.machine == self.id());
+        let is_lead =
+            matches!((by, &lead), (Author::Agent(name), Some(lead)) if *name == lead.agent);
+        let others = self.own_agents().into_iter().filter(|one| *one != agent);
+        let held: Vec<_> = others
+            .filter_map(|one| self.project_of(&one).cloned())
+            .collect();
+        // With the last agent, a project leaves the room.
+        let stays = self
+            .project_of(&agent)
+            .is_none_or(|old| held.iter().any(|one| one.id == old.id));
+        let known = held.into_iter().find(|one| one.id == new.id);
+        let Some(project) = known.filter(|_| is_lead && stays) else {
+            return Ok(false);
+        };
+        // As the Human let it in, whatever the lead says of it.
+        let project = Some(project);
+        let change = Change::Work { agent, project };
+        if self.is_nothing(&change) {
+            return Err(Refused::ChangeNothing.into());
+        }
+        self.make_change(by.clone(), change, now)?;
+        Ok(true)
+    }
+
     fn record_ask(
         &mut self,
         by: Author,

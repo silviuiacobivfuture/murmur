@@ -111,7 +111,7 @@ fn check_project(house: &House, hub: &Hub, project: &ProjectRef) -> Result<(), D
     Ok(())
 }
 
-/// Leaves a request that waits for the Human.
+/// Leaves a request that waits for the Human, unless the lead may do it alone.
 pub(crate) fn ask(
     house: &House,
     hub: &Hub,
@@ -120,12 +120,15 @@ pub(crate) fn ask(
     why: &str,
 ) -> Result<Reply, DaemonError> {
     check_here(house, hub, &change)?;
-    let change = hub.update(|engine| {
+    hub.update(|engine| {
         let meant = engine.meant(change)?;
+        if engine.move_as_lead(&by, &meant, now())? {
+            return Ok(Reply::Done);
+        }
         let id = engine.ask_change(by, meant, why, now())?;
-        info(hub, engine, id)
-    })?;
-    Ok(Reply::ChangeWaits { change })
+        let change = info(hub, engine, id)?;
+        Ok(Reply::ChangeWaits { change })
+    })
 }
 
 /// For the requests of 0.3, by which the Human simply makes a change. `guard` asked

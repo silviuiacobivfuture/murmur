@@ -37,7 +37,10 @@ async fn are_set(machine: &Machine) -> (bool, bool) {
 #[tokio::test(flavor = "multi_thread")]
 async fn a_new_room_takes_the_default_password_and_pin() {
     let addresses = Addresses::default();
-    let (a, b) = (Machine::start(&addresses).await, Machine::start(&addresses).await);
+    let (a, b) = (
+        Machine::start(&addresses).await,
+        Machine::start(&addresses).await,
+    );
     assert_eq!(are_set(&a).await, (false, false));
     let nothing = create("home", None, FirstPin::None);
     assert_eq!(a.code(nothing).await, "defaults.not_set");
@@ -49,7 +52,9 @@ async fn a_new_room_takes_the_default_password_and_pin() {
     a.ask(pin(Some(PIN), None)).await.unwrap();
     assert_eq!(are_set(&a).await, (true, true));
 
-    a.ask(create("home", None, FirstPin::Default)).await.unwrap();
+    a.ask(create("home", None, FirstPin::Default))
+        .await
+        .unwrap();
     assert!(a.status().await.pin_set);
     // Another machine joins with what was typed once.
     let Reply::Rooms { rooms, .. } = b.ask(Request::FindRooms).await.unwrap() else {
@@ -78,11 +83,19 @@ async fn a_default_changes_only_for_whoever_knows_it_and_changes_no_room() {
     let mut a = Machine::start(&Addresses::default()).await;
     a.ask(password(Some(PASSWORD), None)).await.unwrap();
     a.ask(pin(Some(PIN), None)).await.unwrap();
-    a.ask(create("home", None, FirstPin::Default)).await.unwrap();
+    a.ask(create("home", None, FirstPin::Default))
+        .await
+        .unwrap();
     for (request, code) in [
-        (password(Some("another long password"), None), "defaults.old_needed"),
+        (
+            password(Some("another long password"), None),
+            "defaults.old_needed",
+        ),
         (password(None, None), "defaults.old_needed"),
-        (password(None, Some("a wrong long password")), "pair.rejected"),
+        (
+            password(None, Some("a wrong long password")),
+            "pair.rejected",
+        ),
         (pin(Some("0000"), None), "defaults.old_needed"),
         (pin(None, Some("0000")), "pin.wrong"),
     ] {
@@ -93,7 +106,9 @@ async fn a_default_changes_only_for_whoever_knows_it_and_changes_no_room() {
     let kept = std::fs::read_to_string(a.folder.path().join("defaults.json")).unwrap();
     assert!(!kept.contains(PASSWORD) && !kept.contains(PIN), "{kept}");
 
-    a.ask(password(Some("another long password"), Some(PASSWORD))).await.unwrap();
+    a.ask(password(Some("another long password"), Some(PASSWORD)))
+        .await
+        .unwrap();
     a.ask(pin(None, Some(PIN))).await.unwrap();
     a.stop().await;
     a.restart().await;
@@ -102,10 +117,18 @@ async fn a_default_changes_only_for_whoever_knows_it_and_changes_no_room() {
     a.unlocked(PIN).await;
     // The first one after that needs the PIN of the room.
     assert_eq!(a.code(pin(Some("0815"), None)).await, "control.locked");
-    a.unlocked(PIN).await.request(&pin(Some("0815"), None)).await.unwrap();
+    a.unlocked(PIN)
+        .await
+        .request(&pin(Some("0815"), None))
+        .await
+        .unwrap();
     assert_eq!(are_set(&a).await, (true, true));
     // Leaving a room does not take them along.
-    a.unlocked(PIN).await.request(&Request::Leave).await.unwrap();
+    a.unlocked(PIN)
+        .await
+        .request(&Request::Leave)
+        .await
+        .unwrap();
     assert_eq!(are_set(&a).await, (true, true));
 }
 
