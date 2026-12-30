@@ -89,6 +89,24 @@ async fn an_agent_that_stops_with_an_open_task_is_reminded_once() {
     assert_eq!(output, Output::default());
 }
 
+/// Claude Code says at the end of a turn that murmur began that a hook was active.
+/// Most tasks arrive like that, so their workers would never be reminded.
+#[tokio::test]
+async fn an_agent_that_murmur_woke_is_reminded_once_too() {
+    let fake = working().await;
+    let mut active = ends();
+    active["stop_hook_active"] = true.into();
+    fake.arrive(from_agent(1, "Your next task"));
+    let woken = hook(HookEvent::Wait, &fake, ends()).await;
+    assert_eq!(woken.code, 2);
+    let output = hook(HookEvent::Stop, &fake, active.clone()).await;
+    assert!(output.stdout.contains("block"), "{output:?}");
+    assert_eq!(turns(&fake).pop(), Some((true, None)));
+    let output = hook(HookEvent::Stop, &fake, active).await;
+    assert_eq!(output, Output::default(), "reminded twice");
+    assert_eq!(turns(&fake).pop(), Some((false, Some(TurnEnd::Silent))));
+}
+
 #[tokio::test]
 async fn nobody_is_held_back_without_a_reason() {
     let fake = working().await;

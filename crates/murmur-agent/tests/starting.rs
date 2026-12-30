@@ -6,8 +6,9 @@ mod common;
 
 use std::time::Duration;
 
-use common::{Fake, from_agent};
+use common::{Fake, from_agent, work::shop};
 use murmur_agent::{HookEvent, Output, handle_hook};
+use murmur_proto::WorkRole;
 use serde_json::{Value, json};
 
 async fn wait(fake: &Fake, mut input: Value) -> Output {
@@ -38,4 +39,27 @@ async fn a_claude_without_a_terminal_is_not_held_up_when_it_starts() {
         let (output, ()) = tokio::join!(waiting, send);
         assert_eq!(output.code, 2);
     }
+}
+
+/// What an agent believes of this it tells the Human, who then looks for messages to
+/// allow that never come.
+#[tokio::test]
+async fn an_agent_is_told_the_policy_that_counts_in_its_room() {
+    let fake = Fake::start().await;
+    fake.enable("s1", "builder");
+    fake.state().work.settings = shop(&[("builder@desk", &[WorkRole::Worker])]);
+    let start = json!({"session_id": "s1", "source": "startup"}).to_string();
+    let told = async || {
+        let start = start.as_bytes();
+        let output = handle_hook(HookEvent::SessionStart, start, &fake.context).await;
+        output.stdout
+    };
+    // The Human did not say yes to it for this agent yet.
+    let ask = told().await;
+    assert!(ask.contains("Receive policy: ask (default)"), "{ask}");
+    fake.state().work.settings.agents[0].counts = true;
+    let auto = told().await;
+    let expected =
+        "Receive policy: auto (set for the agents of this room): messages arrive at once";
+    assert!(auto.contains(expected), "{auto}");
 }

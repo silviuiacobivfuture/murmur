@@ -11,7 +11,7 @@ use crate::{
     context::{Answer, within},
     frame,
     hook::{Input, news},
-    instances,
+    instances, woken,
 };
 
 /// How long one hook waits. It ends just before the timeout in hooks.json, so
@@ -50,6 +50,7 @@ pub(crate) async fn wait(input: &Input, context: &Context) -> Answer {
         false => STOP_REPORTED,
     };
     sleep_until(started + reported).await;
+    woken::note(context, &input.session_id);
     let news = start_turn(input, context, &items).await;
     let shown = frame::messages(&items, frame::HOOK_BUDGET.saturating_sub(news.len()));
     let output = Output {

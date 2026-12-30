@@ -20,7 +20,7 @@ use serde_json::{Value, json};
 
 use crate::{
     AgentError, Context, Output, context::within, frame, hook::Input, identity::identify,
-    transcript,
+    transcript, woken,
 };
 
 /// For each of its up to three talks with the daemon. Together with the start of
@@ -39,7 +39,9 @@ enum End {
     Plain,
 }
 
-fn end(input: &Input) -> End {
+/// `was_woken`: murmur began this turn, which Claude Code reports as a hook that was
+/// active, though nothing held the agent back.
+fn end(input: &Input, was_woken: bool) -> End {
     let is_some = |list: &Value| list.as_array().map(|list| !list.is_empty());
     let (tasks, crons) = (
         is_some(&input.background_tasks),
@@ -47,7 +49,7 @@ fn end(input: &Input) -> End {
     );
     if tasks == Some(true) || crons == Some(true) {
         End::Later
-    } else if input.stop_hook_active == Value::Bool(true) {
+    } else if input.stop_hook_active == Value::Bool(true) && !was_woken {
         End::Again
     } else if tasks.is_none() {
         End::Unknown
@@ -57,7 +59,7 @@ fn end(input: &Input) -> End {
 }
 
 pub(crate) async fn stop(input: &Input, context: &Context) -> Result<Output, AgentError> {
-    let end = end(input);
+    let end = end(input, woken::take(context, &input.session_id));
     // The hook that waits may get a message, and what it reports has to come after
     // this. So this is reported before anything is looked up, except by an agent
     // that was held back: then the other one gives it time, see `wait`.

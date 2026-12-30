@@ -1078,11 +1078,13 @@ Claude Code starts the two `Stop` hooks at the same time and waits only for the 
   starts a new one. The daemon then answers the old one with nothing, and it ends quietly.
 - If a message comes first, Claude gets both. The waiting hook reports later on purpose, so
   that the agent is shown as working in either case.
-- Nobody is reminded when `stop_hook_active` is true, when something runs in the background
+- Nobody is reminded when `stop_hook_active` is true and murmur did not begin the turn, when something runs in the background
   or is scheduled, or when Claude Code does not say whether it does. If the task is still
   open after a reminder, the turn ends with `TurnEnd::Silent`, and nothing more is said.
 - Tried with a real Claude: both hooks run at once, the waiting one is not among what runs in
-  the background, and `stop_hook_active` is true after a reminder.
+  the background, and `stop_hook_active` is true after a reminder. It is true as well at the
+  end of a turn that the waiting hook began, which is how most tasks arrive. So that hook
+  leaves a note (`woken.rs`), and the next end of a turn takes it away and reminds.
 
 The tools for the room and tasks send only requests that need nothing, or `ChangeAsk::Ask`,
 where the daemon decides by the change itself. A test holds them to that. Not even the names
