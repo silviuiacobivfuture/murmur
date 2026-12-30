@@ -30,6 +30,7 @@ function roomCard(room) {
   h('span', { class: 'lines grow' }, h('span', { class: 'line' }, word(room.name, 'heading'), mark ? word(mark, 'small guest') : faint('yours')),
     h('span', { class: 'small soft' }, about)),
   room.waiting > 0 && badge('BELL_RINGING', `${room.waiting} waiting`, 'warn'),
+  room.is_ready === false && badge('CROWN', 'Not ready', 'warn'),
   h('span', { class: 'roomy line' }, room.pin_set !== undefined && badge(room.pin_set ? 'LOCK' : 'LOCK_OPEN', room.pin_set ? 'PIN' : 'No PIN', 'plain'),
     room.is_shown && rooms().length > 1 && badge('CHECK', 'Shown', 'good')));
 }

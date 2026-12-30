@@ -106,6 +106,7 @@ fn room_of(status: &Status) -> Option<RoomInfo> {
         owner: None,
         has_page: false,
         pin_set: Some(status.pin_set),
+        is_ready: Some(status.settings.lacks.is_empty()),
     })
 }
 
@@ -149,6 +150,9 @@ fn card(app: &App, ui: &mut Ui, room: &RoomInfo, is_one_of_many: bool) -> bool {
                     };
                     kit::badge(ui, glyph, word, Tone::Plain);
                 }
+            }
+            if room.is_ready == Some(false) {
+                kit::badge(ui, icons::CROWN, "Not ready", Tone::Warn);
             }
             if room.waiting > 0 {
                 let waiting = format!("{} waiting", room.waiting);

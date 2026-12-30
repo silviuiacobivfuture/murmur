@@ -57,6 +57,8 @@ murmur room list
 murmur status --room client-work
 ```
 
+READY says whether a room has its lead and a worker. `murmur room` says what one lacks.
+
 ## The password and the PIN of a new room
 
 Each room has its own password, and its own PIN if you want one. To use the same ones for

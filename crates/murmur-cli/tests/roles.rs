@@ -53,6 +53,7 @@ fn elsewhere() -> (Status, Vec<InboxItem>) {
             waiting: 0,
             agents: Vec::new(),
             pin_set: None,
+            is_ready: None,
             has_page: false,
         });
     }

@@ -59,7 +59,10 @@ fn changes(stage: &Stage) -> Vec<ChangeAsk> {
 fn a_room_is_created_after_everything_is_right() {
     let mut stage = managing(None);
     stage.view("Rooms");
-    shows(&stage, &["home", "office", "of ann, not yours", "No PIN"]);
+    shows(
+        &stage,
+        &["home", "office", "of ann, not yours", "No PIN", "Not ready"],
+    );
     stage.reach("New room");
     shows(&stage, &["This is done on desk"]);
     assert!(!enabled(&stage, "Create"));

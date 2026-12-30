@@ -76,11 +76,6 @@ impl InProject {
         v1::items::get(self, id)
     }
 
-    /// The work item with this external ID, also if it is archived.
-    pub fn item_by_external(&self, external: &External) -> Result<Option<WorkItem>, PlaneError> {
-        v1::items::by_external(self, external)
-    }
-
     /// The comments on a work item, the oldest first.
     pub fn comments(&self, item: Id) -> Result<Vec<Comment>, PlaneError> {
         v1::comments::all(self, item)

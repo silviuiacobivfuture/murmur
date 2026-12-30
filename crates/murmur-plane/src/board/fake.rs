@@ -130,11 +130,6 @@ impl FalseBoard {
         of_item.map(|(_, comment)| comment.clone()).collect()
     }
 
-    /// The module and the work item, for each that was put into one.
-    pub fn in_modules(&self) -> Vec<(Id, Id)> {
-        self.world().modules.clone()
-    }
-
     /// How often something was written.
     pub fn writes(&self) -> usize {
         self.world().writes
