@@ -54,19 +54,30 @@ fn create(real: &mut Real, name: &str) {
     stage.click("Create");
 }
 
+/// A new room asks which agents take part.
+fn adds_nobody(real: &mut Real) {
+    real.stage.wait_for("Add agents to the room");
+    // The button moves once the list is there.
+    real.stage.wait_for("No Claude session is open");
+    real.stage.settle();
+    real.stage.click("Not now");
+}
+
 #[test]
 fn rooms_are_created_renamed_and_left() {
     let mut real = Real::start();
     real.stage.wait_for("Create a room");
     real.stage.click("Create a room");
     create(&mut real, "home");
-    real.stage.wait_for("Connected");
     until(&mut real, "home exists", |status| is_called(status, "home"));
+    adds_nobody(&mut real);
+    real.stage.wait_for("Connected");
 
     let stage = &mut real.stage;
     stage.view("Rooms");
     stage.reach("New room");
     create(&mut real, "client");
+    adds_nobody(&mut real);
     real.stage.wait_for("client");
     until(&mut real, "two rooms", |status| status.rooms.len() == 2);
 
