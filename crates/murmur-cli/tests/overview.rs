@@ -249,3 +249,17 @@ async fn murmur_without_a_command_is_the_way_in() {
     world.person(&[]);
     assert_eq!(world.alone(&[]).await, 2);
 }
+
+#[tokio::test]
+async fn a_question_is_answered_with_a_number() {
+    let mut world = World::new();
+    let line = ["questions", "answer", "bbbbbb-8", "2"];
+    let code = world.run(&line, daemon(busy(), vec![])).await;
+    assert_eq!(code, 0, "{}", world.err.text());
+    let out = world.out.text();
+    assert!(out.contains("Answered reviewer@laptop"), "{out}");
+    let [Request::Send { text, reply_to, .. }] = &world.changes()[..] else {
+        panic!("{:?}", world.changes());
+    };
+    assert_eq!((text.as_str(), reply_to.is_some()), ("green", true));
+}

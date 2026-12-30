@@ -29,6 +29,12 @@ pub async fn after_creating(env: &mut Env, daemon: &mut Daemon) -> Result<(), Cl
     if !env.can_ask() || env.json {
         return Ok(());
     }
+    if daemon.status().await?.pin_set {
+        env.note(
+            "The room is there. murmur needs its PIN now, to show which Claude sessions are \
+             open on this machine.",
+        );
+    }
     match offer(env, daemon).await {
         Err(error @ (CliError::Interrupted | CliError::Declined)) => Err(error),
         Err(error) => {

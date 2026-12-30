@@ -221,6 +221,8 @@ pub fn daemon(status: Status, items: Vec<Item>) -> impl FnMut(&Request) -> Reply
                 .cloned()
                 .collect(),
         },
+        // As the real one does, and not `Done`.
+        Request::Send { .. } => Reply::Sent { messages: vec![] },
         _ => Reply::Done,
     }
 }

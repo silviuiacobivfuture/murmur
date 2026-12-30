@@ -3,6 +3,7 @@
 mod address;
 mod connect;
 
+pub use connect::wait;
 use murmur_proto::{PlaneAsk, PlaneInfo, PlaneProject, Refused, Reply, Request, Status};
 
 use super::{
