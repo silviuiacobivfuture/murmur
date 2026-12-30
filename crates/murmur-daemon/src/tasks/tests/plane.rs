@@ -280,9 +280,10 @@ async fn a_machine_with_another_version_hears_nothing_of_tasks() {
     };
     a.until("alpha knows", is_different).await;
     a.enable("s-new", "new").await;
+    // The agents of a machine come first, and right after them its facts.
     b.until("beta hears of it", |status| {
-        let mut agents = status.machines.iter().flat_map(|one| &one.agents);
-        agents.any(|one| one.name.as_str() == "new")
+        let mut machines = status.machines.iter().filter(|one| one.facts.is_some());
+        machines.any(|one| one.agents.iter().any(|agent| agent.name.as_str() == "new"))
     })
     .await;
     let facts = heard(&b).expect("facts");
