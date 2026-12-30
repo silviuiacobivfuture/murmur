@@ -188,7 +188,8 @@ async fn the_connection_is_shown_looked_at_and_ended() {
         "Account: murmur",
         "You: Ana",
         "The key is on: desk, laptop",
-        "@core: tasks on, in SHOP",
+        "Tasks: on, in SHOP",
+        "SHOP: builder@desk, reviewer@laptop",
     ] {
         assert!(text.contains(part), "{part} in {text}");
     }
@@ -207,7 +208,7 @@ async fn the_connection_is_shown_looked_at_and_ended() {
         world
             .out
             .text()
-            .contains("SHOP  The SHOP project, used by @core")
+            .contains("SHOP  The SHOP project, used by builder@desk")
     );
     let mut world = World::new();
     assert_eq!(world.run(&line, careful(with_roles())).await, 1);

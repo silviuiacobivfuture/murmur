@@ -1,4 +1,4 @@
-//! What a team has, and changes to it that need the Human's yes.
+//! What a room has, and changes to it that need the Human's yes.
 #![cfg(unix)]
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
@@ -6,15 +6,15 @@ mod common;
 
 use common::*;
 use murmur_proto::{
-    Change, ChangeAsk, Finisher, Language, PlaneId, Reply, Request, Sender, Status, TeamAsk,
-    TeamRole,
+    Change, ChangeAsk, Finisher, HumanInfo, Lack, Language, PlaneId, ProjectRef, Reply, Request,
+    RoomAsk, Sender, Status, WorkRole,
 };
 
-/// The team change that was sent.
-fn patch(world: &World) -> murmur_proto::TeamPatch<murmur_core::Address> {
+/// The texts and roles that were sent.
+fn patch(world: &World) -> murmur_proto::RoomPatch<murmur_core::Address> {
     let changes = world.changes();
     let patch = changes.iter().find_map(|request| match request {
-        Request::Team(TeamAsk::Change { patch, .. }) => Some(patch.clone()),
+        Request::Room(RoomAsk::Change { patch, .. }) => Some(patch.clone()),
         _ => None,
     });
     patch.unwrap_or_else(|| panic!("{changes:?} {}", world.err.text()))
@@ -49,62 +49,117 @@ fn with_pin() -> Status {
     }
 }
 
+/// What `murmur room` prints.
+async fn shown(state: Status) -> String {
+    let mut world = World::new();
+    assert_eq!(world.run(&["room"], careful(state)).await, 0);
+    world.out.text()
+}
+
 #[tokio::test]
-async fn a_team_is_shown_in_full_and_in_a_list() {
-    let mut world = World::new();
-    assert_eq!(world.run(&["teams"], careful(with_tasks())).await, 0);
-    let text = world.out.text();
-    assert!(text.contains("Everything that customers see"), "{text}");
-    assert!(text.contains("builder@desk (worker)"), "{text}");
-    assert!(text.contains("Tasks: on, in SHOP"), "{text}");
-
-    let mut world = World::new();
-    let line = ["teams", "show", "@core"];
-    assert_eq!(world.run(&line, careful(with_tasks())).await, 0);
-    let text = world.out.text();
+async fn a_room_is_shown_in_full() {
+    let mut state = with_tasks();
+    state.lead = Some("notes@desk".parse().unwrap());
+    state.humans = vec![HumanInfo {
+        name: Some(label("ann")),
+        is_owner: true,
+        is_you: true,
+        machines: vec![label("desk")],
+    }];
+    let text = shown(state).await;
+    let mut at = 0;
     for part in [
+        "home\n",
+        "Ready: it has a lead and a worker.",
+        "Lead\n  notes@desk\n",
+        "Project SHOP\n  builder@desk, worker\n  reviewer@laptop, reviewer\n",
+        "Everything that customers see",
         "Written by you",
-        "reviewer@laptop (reviewer)",
-        "Who finishes tasks: a reviewer",
+        "Messages between its agents: not set",
+        "Tasks: on, in SHOP",
         "Language of tasks: English",
-        "“Checking” means Review",
+        "Who finishes tasks: a reviewer",
+        "Tasks that others write: you are asked before one begins",
+        "SHOP, The shop: 3 open tasks, “Checking” means Review",
+        "Machines\n  desk, ",
+        "ann, which is you, owns the room",
+        "PIN of this room: not set",
+        "Default password for new rooms here: not set",
+        "Default PIN for new rooms here: not set",
     ] {
-        assert!(text.contains(part), "{part} in {text}");
+        let next = text[at..].find(part);
+        at += next.unwrap_or_else(|| panic!("{part} is missing or too early: {text}"));
     }
+}
+
+#[tokio::test]
+async fn a_room_says_what_it_lacks_and_for_whom_its_policy_does_not_count() {
+    let mut state = with_tasks();
+    state.settings.lacks = vec![Lack::Lead, Lack::Worker];
+    state.settings.approval = Some(murmur_core::Policy::Auto);
+    state.settings.agents[1].counts = false;
+    let text = shown(state).await;
+    assert!(text.contains("needs a lead and a worker"), "{text}");
+    assert!(text.contains("Messages between its agents: auto"), "{text}");
+    let text = text.split_whitespace().collect::<Vec<_>>().join(" ");
+    let part = "Without a project notes@desk, gets no tasks. It came later";
+    assert!(text.contains(part), "{text}");
+    assert!(
+        text.contains("`murmur policy include notes@desk`"),
+        "{text}"
+    );
 
     let mut world = World::new();
-    let line = ["teams", "show", "core", "--json"];
-    assert_eq!(world.run(&line, careful(with_tasks())).await, 0);
-    let team = &world.json()["team"];
-    assert_eq!(team["settings"]["projects"][0]["key"], "SHOP");
+    assert_eq!(world.run(&["room"], daemon(empty(), vec![])).await, 0);
+    assert!(world.out.text().contains("murmur setup"));
+}
+
+#[tokio::test]
+async fn a_room_as_json_has_all_that_is_shown() {
+    let mut world = World::new();
+    let mut others = careful(with_tasks());
+    let daemon = move |request: &Request| match request {
+        Request::Defaults(_) => Reply::Defaults {
+            password: true,
+            pin: false,
+        },
+        other => others(other),
+    };
+    assert_eq!(world.run(&["room", "--json"], daemon).await, 0);
+    let json = world.json();
+    assert_eq!(json["room"], "home");
+    assert_eq!(json["settings"]["projects"][0]["key"], "SHOP");
+    assert_eq!(json["settings"]["agents"][0]["project"], "SHOP");
+    assert_eq!(json["defaults"]["password"], true);
+    assert_eq!(json["defaults"]["pin"], false);
 }
 
 #[tokio::test]
 async fn texts_are_written_put_back_and_removed() {
     let mut world = World::new();
-    let line = ["teams", "set", "core", "purpose", "Something new"];
+    let line = ["room", "set", "purpose", "Something new"];
     assert_eq!(world.run(&line, careful(with_tasks())).await, 0);
     assert_eq!(patch(&world).purpose.as_deref(), Some("Something new"));
 
     let mut world = World::new();
-    let line = ["teams", "set", "core", "purpose", "--back"];
+    let line = ["room", "set", "purpose", "--back"];
     assert_eq!(world.run(&line, careful(with_tasks())).await, 0);
     assert_eq!(patch(&world).purpose.as_deref(), Some("The old purpose"));
 
     let mut world = World::new();
     std::fs::write(world.folder.path().join("rules.md"), "One\nTwo\n").unwrap();
-    let line = ["teams", "set", "core", "rules", "--file", "rules.md"];
+    let line = ["room", "set", "rules", "--file", "rules.md"];
     assert_eq!(world.run(&line, careful(with_tasks())).await, 0);
     assert_eq!(patch(&world).rules.as_deref(), Some("One\nTwo"));
 
     let mut world = World::new();
     world.stdin("When the tests pass\n");
-    let line = ["teams", "set", "core", "done"];
+    let line = ["room", "set", "done"];
     assert_eq!(world.run(&line, careful(with_tasks())).await, 0);
     assert_eq!(patch(&world).done.as_deref(), Some("When the tests pass"));
 
     let mut world = World::new();
-    let line = ["teams", "set", "core", "language", "ro"];
+    let line = ["room", "set", "language", "ro"];
     assert_eq!(world.run(&line, careful(with_tasks())).await, 0);
     assert_eq!(patch(&world).language, Some(Language::Romanian));
 }
@@ -113,20 +168,16 @@ async fn texts_are_written_put_back_and_removed() {
 async fn what_cannot_be_is_refused_before_anything_is_sent() {
     let long = "x".repeat(501);
     for (line, code) in [
-        (vec!["set", "core", "rules", "--back"], "cli.usage"),
-        (vec!["set", "core", "language", "xx"], "cli.usage"),
-        (vec!["set", "core", "purpose", &long], "team.text_too_long"),
-        // It would create a team with this name otherwise.
-        (vec!["set", "cor", "purpose", "New"], "team.unknown"),
-        (vec!["tasks", "cor", "on"], "team.unknown"),
-        (
-            vec!["role", "core", "builder@desk", "none", "worker"],
-            "cli.usage",
-        ),
-        (vec!["project", "core", "remove", "OTHER"], "cli.usage"),
+        (vec!["set", "rules", "--back"], "cli.usage"),
+        (vec!["set", "language", "xx"], "cli.usage"),
+        (vec!["set", "purpose", &long], "room.text_too_long"),
+        (vec!["role", "builder@desk", "none", "worker"], "cli.usage"),
+        (vec!["role", "builder", "worker"], "address.invalid"),
+        // Nobody can choose from a list here.
+        (vec!["project", "builder@desk"], "cli.needs_input"),
     ] {
         let mut world = World::new();
-        let line: Vec<_> = ["teams"].into_iter().chain(line).collect();
+        let line: Vec<_> = ["room"].into_iter().chain(line).collect();
         assert_ne!(world.run(&line, careful(with_tasks())).await, 0);
         assert!(world.err.text().contains(code), "{}", world.err.text());
         assert_eq!(world.changes(), [], "{line:?}");
@@ -136,21 +187,14 @@ async fn what_cannot_be_is_refused_before_anything_is_sent() {
 #[tokio::test]
 async fn an_agent_can_have_several_roles_or_none() {
     let mut world = World::new();
-    let line = [
-        "teams",
-        "role",
-        "core",
-        "builder@desk",
-        "reviewer",
-        "worker",
-    ];
+    let line = ["room", "role", "builder@desk", "reviewer", "worker"];
     assert_eq!(world.run(&line, careful(with_tasks())).await, 0);
     let roles = &patch(&world).roles[0].roles;
-    assert_eq!(roles, &[TeamRole::Worker, TeamRole::Reviewer]);
+    assert_eq!(roles, &[WorkRole::Worker, WorkRole::Reviewer]);
     assert!(world.out.text().contains("is worker and reviewer now"));
 
     let mut world = World::new();
-    let line = ["teams", "role", "core", "builder@desk", "none"];
+    let line = ["room", "role", "builder@desk", "none"];
     assert_eq!(world.run(&line, careful(with_tasks())).await, 0);
     assert!(patch(&world).roles[0].roles.is_empty());
 }
@@ -160,15 +204,15 @@ async fn the_human_sees_what_a_change_does_and_says_yes_once() {
     let mut world = World::new();
     world.person(&["y"]);
     world.pins(&["1234"]);
-    let line = ["policy", "set", "auto", "@core"];
+    let line = ["policy", "set", "auto", "@all"];
     assert_eq!(world.run(&line, careful(with_pin())).await, 0);
     let shown = world.err.text();
     for part in [
-        "Approvals in @core: not set -> auto",
+        "Messages between the agents of the room: not set -> auto",
         "From then on, without asking you:",
         "builder@desk -> reviewer@laptop",
         "laptop has an old version",
-        "everybody outside @core",
+        "agents with a policy of their own",
     ] {
         assert!(shown.contains(part), "{part} in {shown}");
     }
@@ -198,7 +242,7 @@ async fn the_pin_is_asked_for_once_in_a_command() {
     let mut world = World::new();
     world.person(&["y"]);
     world.pins(&["1234"]);
-    let line = ["teams", "project", "core", "add", "SHOP"];
+    let line = ["room", "project", "builder@desk", "SHOP"];
     assert_eq!(world.run(&line, daemon).await, 0, "{}", world.err.text());
     assert_eq!(answers(&world), [(true, "one".into())]);
 }
@@ -207,7 +251,7 @@ async fn the_pin_is_asked_for_once_in_a_command() {
 async fn a_no_and_a_missing_pin_send_nothing() {
     let mut world = World::new();
     world.person(&["n"]);
-    let line = ["policy", "set", "auto", "@core"];
+    let line = ["policy", "set", "auto", "@all"];
     world.run(&line, careful(with_pin())).await;
     assert!(asked(&world).is_empty() && answers(&world).is_empty());
 
@@ -230,7 +274,7 @@ async fn a_yes_counts_only_for_what_was_shown() {
         },
         other => others(other),
     };
-    let line = ["policy", "set", "auto", "@core"];
+    let line = ["policy", "set", "auto", "@all"];
     assert_ne!(world.run(&line, daemon).await, 0);
     assert!(
         world
@@ -241,19 +285,20 @@ async fn a_yes_counts_only_for_what_was_shown() {
     assert_eq!(answers(&world), [(false, String::new())]);
 }
 
-/// All that loosens or decides something in a team, for the one who is not the
+/// All that loosens or decides something in a room, for the one who is not the
 /// Human at a terminal: it waits, and nobody says yes.
 #[tokio::test]
 async fn without_the_human_changes_only_wait() {
-    let lines: [&[&str]; 9] = [
-        &["policy", "set", "auto", "@core"],
-        &["policy", "set", "auto", "builder@desk", "--in", "core"],
-        &["policy", "clear", "@core"],
-        &["teams", "rename", "core", "heart"],
-        &["teams", "tasks", "core", "off"],
-        &["teams", "project", "core", "add", "SHOP"],
-        &["teams", "finisher", "core", "reviewer"],
-        &["teams", "others", "core", "begin"],
+    let lines: [&[&str]; 10] = [
+        &["policy", "set", "auto", "@all"],
+        &["policy", "set", "auto", "builder@desk", "--as", "builder"],
+        &["policy", "clear", "@all"],
+        &["policy", "include", "builder@desk"],
+        &["room", "tasks", "off"],
+        &["room", "project", "builder@desk", "SHOP"],
+        &["room", "project", "builder@desk", "none"],
+        &["room", "finisher", "reviewer"],
+        &["room", "others", "begin"],
         &["room", "rename", "home", "house"],
     ];
     for line in lines {
@@ -278,47 +323,43 @@ async fn without_the_human_changes_only_wait() {
 
 #[tokio::test]
 async fn changes_have_what_was_typed() {
-    let team = label("core");
-    let shop = |on, review: Option<&str>| Change::Project {
-        team: label("core"),
-        project: PlaneId("id of SHOP".into()),
-        key: "SHOP".into(),
-        on,
-        review: review.map(|id| PlaneId(id.into())),
+    let agent = || "builder@desk".parse().unwrap();
+    let shop = |review: Option<&str>| Change::Work {
+        agent: agent(),
+        project: Some(ProjectRef {
+            id: PlaneId("id of SHOP".into()),
+            key: "SHOP".into(),
+            review: review.map(|id| PlaneId(id.into())),
+        }),
     };
-    let lines: [(&[&str], _); 6] = [
+    let finisher = Finisher::Human;
+    let nothing = Change::Work {
+        agent: agent(),
+        project: None,
+    };
+    let project = ["project", "builder@desk"];
+    let lines = [
+        ([&project[..], &["shop"]].concat(), shop(Some("checking"))),
         (
-            &["project", "core", "add", "shop"],
-            shop(true, Some("checking")),
+            [&project[..], &["SHOP", "--review", "doing"]].concat(),
+            shop(Some("doing")),
         ),
         (
-            &["project", "core", "add", "SHOP", "--review", "doing"],
-            shop(true, Some("doing")),
+            [&project[..], &["SHOP", "--review", "none"]].concat(),
+            shop(None),
         ),
+        ([&project[..], &["none"]].concat(), nothing),
+        (vec!["finisher", "me"], Change::RoomFinisher { finisher }),
         (
-            &["project", "core", "add", "SHOP", "--review", "none"],
-            shop(true, None),
+            vec!["others", "ask"],
+            Change::RoomLeadBegins { allowed: false },
         ),
-        (&["project", "core", "remove", "SHOP"], shop(false, None)),
-        (
-            &["finisher", "core", "me"],
-            Change::Finisher {
-                team: team.clone(),
-                finisher: Finisher::Human,
-            },
-        ),
-        (
-            &["others", "core", "ask"],
-            Change::LeadBegins {
-                team,
-                allowed: false,
-            },
-        ),
+        (vec!["tasks", "on"], Change::RoomTasks { on: true }),
     ];
     for (line, expected) in lines {
         let mut world = World::new();
         let whom = ["--as", "builder", "--why", "We need it"];
-        let line: Vec<_> = ["teams"].iter().chain(line).chain(&whom).copied().collect();
+        let line: Vec<_> = ["room"].into_iter().chain(line).chain(whom).collect();
         assert_eq!(world.run(&line, careful(with_tasks())).await, 0);
         let from = Sender::Agent(label("builder"));
         assert_eq!(asked(&world), [(from, expected, "We need it".into())]);
@@ -328,7 +369,7 @@ async fn changes_have_what_was_typed() {
 #[tokio::test]
 async fn a_project_that_is_only_to_read_is_refused() {
     let mut world = World::new();
-    let line = ["teams", "project", "core", "add", "OFFICE"];
+    let line = ["room", "project", "builder@desk", "OFFICE"];
     assert_eq!(world.run(&line, careful(with_tasks())).await, 2);
     assert!(world.err.text().contains("only read OFFICE"));
     assert!(asked(&world).is_empty());
@@ -337,17 +378,60 @@ async fn a_project_that_is_only_to_read_is_refused() {
 #[tokio::test]
 async fn how_it_is_already_is_no_error() {
     for line in [
-        ["teams", "tasks", "core", "on"].as_slice(),
-        &["teams", "role", "core", "builder@desk", "worker"],
+        ["room", "tasks", "on"].as_slice(),
+        &["room", "role", "builder@desk", "worker"],
     ] {
         let mut world = World::new();
         world.person(&[]);
         let mut others = careful(with_tasks());
         let daemon = move |request: &Request| match request {
-            Request::Change(_) | Request::Team(_) => refuse("change.nothing"),
+            Request::Change(_) | Request::Room(_) => refuse("change.nothing"),
             other => others(other),
         };
         assert_eq!(world.run(line, daemon).await, 0);
         assert!(world.out.text().contains("how it is already"));
     }
+}
+
+/// The key opens two projects, and agents can work in one of them.
+#[tokio::test]
+async fn the_project_is_chosen_from_those_that_the_key_opens() {
+    let mut world = World::new();
+    world.person(&["1", "y"]);
+    world.pins(&["1234"]);
+    let line = ["room", "project", "notes@desk"];
+    assert_eq!(world.run(&line, careful(with_pin())).await, 0);
+    let shown = world.err.text();
+    assert!(shown.contains("1  SHOP"), "{shown}");
+    assert!(!shown.contains("OFFICE"), "{shown}");
+    assert!(
+        shown.contains("Project of notes@desk: none -> SHOP"),
+        "{shown}"
+    );
+    let [(_, Change::Work { project, .. }, _)] = &asked(&world)[..] else {
+        panic!("{:?}", world.changes());
+    };
+    assert_eq!(project.as_ref().unwrap().key, "SHOP");
+}
+
+#[tokio::test]
+async fn a_policy_is_for_everybody_an_agent_or_a_machine() {
+    let mut world = World::new();
+    let line = ["policy", "set", "auto", "@shop"];
+    assert_eq!(world.run(&line, careful(with_tasks())).await, 2);
+    assert!(
+        world.err.text().contains("use @all"),
+        "{}",
+        world.err.text()
+    );
+    assert_eq!(world.changes(), []);
+}
+
+/// What was a command until 0.4 is as unknown as any other, and the hint helps.
+#[tokio::test]
+async fn teams_is_no_command() {
+    let mut world = World::new();
+    assert_eq!(world.alone(&["teams"]).await, 2);
+    let text = world.err.text();
+    assert!(text.contains("did you mean `room`?"), "{text}");
 }

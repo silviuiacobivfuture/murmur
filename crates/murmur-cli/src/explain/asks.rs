@@ -1,4 +1,4 @@
-//! Changes that need the Human, teams, tasks, templates and versions.
+//! Changes that need the Human, tasks, templates and versions.
 
 use super::{Explanation, entry};
 
@@ -31,7 +31,7 @@ pub(super) const ENTRIES: &[Explanation] = &[
     ),
     entry(
         "change.outdated",
-        "Teams or settings changed after you looked at the request, so a yes would do something else than you saw. Nothing was changed.",
+        "Agents or settings changed after you looked at the request, so a yes would do something else than you saw. Nothing was changed.",
         &[
             "Look at the request again. It shows the new outcome.",
             "Then answer it.",
@@ -120,10 +120,10 @@ pub(super) const ENTRIES: &[Explanation] = &[
     ),
     entry(
         "task.off",
-        "Tasks are off in this room. They need a connection to Plane, a team with tasks turned on, and a project for that team.",
+        "Tasks are off in this room. They need a connection to Plane, tasks turned on, and an agent with a project.",
         &[
             "Agents: go on without tasks, and tell the Human if you need them.",
-            "The Human turns them on in the settings of the team, or with `murmur teams tasks <team> on`.",
+            "The Human turns them on in the settings of the room, or with `murmur room tasks on`.",
         ],
     ),
     entry(
@@ -146,7 +146,7 @@ pub(super) const ENTRIES: &[Explanation] = &[
     ),
     entry(
         "task.unknown",
-        "There is no such task in the projects of your teams. It may have been deleted in Plane, or be too new.",
+        "There is no such task in the projects of your agents. It may have been deleted in Plane, or be too new.",
         &[
             "Check how it is written, such as SHOP-12.",
             "Wait half a minute if it was just created in Plane.",
@@ -154,36 +154,48 @@ pub(super) const ENTRIES: &[Explanation] = &[
     ),
     entry(
         "task.wrong_agent",
-        "This agent cannot get the task. A worker needs the role worker, in a team that works in the project of the task, and has to belong to you.",
+        "This agent cannot get the task. It needs the role worker, the same project as the task, and has to belong to you.",
         &[
             "Choose another agent.",
-            "Or give it the role, in the settings of the team.",
+            "Or give it the role with `murmur room role`, or the project with `murmur room project`.",
         ],
     ),
     entry(
-        "team.full",
-        "A team has at most 50 members.",
-        &["Take somebody out first, or make a second team."],
+        "project.elsewhere",
+        "Another room on this machine works in this project. Two leads would then hand out the same tasks.",
+        &[
+            "Take the agent to that room.",
+            "Or end the project there first, with `murmur --room <name> room project <agent@machine> none`.",
+        ],
     ),
     entry(
-        "team.not_member",
-        "The agent is not in this team, so it can have no role or setting there.",
-        &["Add it first with `murmur teams add <team> <agent@machine>`."],
+        "project.in_use",
+        "The agent still has a task that is in work or in review, so its project stays.",
+        &[
+            "Let it finish the task, or give the task to somebody else with `murmur tasks give`.",
+            "Then change the project.",
+        ],
     ),
     entry(
-        "team.projects",
-        "The teams of a room work in at most 10 projects of Plane.",
-        &["Take a project from a team first."],
+        "room.not_ready",
+        "A room is ready when it has a lead and at least one worker. Until then the lead cannot create tasks or give them out. You can.",
+        &[
+            "`murmur room` shows what is missing.",
+            "Add Claude sessions with `murmur room agents`, or type /murmur in one.",
+            "If all agents only review, give one the role worker with `murmur room role`.",
+        ],
     ),
     entry(
-        "team.text_too_long",
-        "A text of a team is longer than allowed: 500 characters for the purpose, 1,000 for when work is done, 4,000 for the rules. Agents read them each time they start.",
+        "room.projects",
+        "The agents of a room work in at most 10 projects of Plane.",
+        &[
+            "Take one project from all of its agents first, with `murmur room project <agent@machine> none`.",
+        ],
+    ),
+    entry(
+        "room.text_too_long",
+        "A text of the room is longer than allowed: 500 characters for the purpose, 1,000 for when work is done, 4,000 for the rules. Agents read them each time they start.",
         &["Shorten it."],
-    ),
-    entry(
-        "team.too_many",
-        "A room has at most 64 teams.",
-        &["Delete one that nobody needs."],
     ),
     entry(
         "template.built_in",
@@ -195,7 +207,7 @@ pub(super) const ENTRIES: &[Explanation] = &[
         "The file is no template, has a field that murmur does not know, or is larger than 16 KB. Agents read the rules in it, so nothing is guessed.",
         &[
             "Correct what the message names.",
-            "Or save it again from a team.",
+            "Or save it again from a room.",
         ],
     ),
     entry(

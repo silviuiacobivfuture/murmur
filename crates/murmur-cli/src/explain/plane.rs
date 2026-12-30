@@ -137,8 +137,8 @@ pub(super) const ENTRIES: &[Explanation] = &[
     ),
     entry(
         "plane.project",
-        "No team of this room works in this project. Agents only reach projects that you gave to their team.",
-        &["Give the project to a team in its settings."],
+        "No agent of this room works in this project. Each agent only reaches the one that you chose for it.",
+        &["Choose it for an agent with `murmur room project <agent@machine>`."],
     ),
     entry(
         "plane.state",
@@ -150,15 +150,15 @@ pub(super) const ENTRIES: &[Explanation] = &[
     ),
     entry(
         "plane.project_archived",
-        "A project of a team is in Plane's archive, where nobody can change its tasks. What agents did there waits.",
-        &["Restore it in Plane, or take it from the team."],
+        "A project of this room is in Plane's archive, where nobody can change its tasks. What agents did there waits.",
+        &["Restore it in Plane, or take it from its agents."],
     ),
     entry(
         "plane.project_gone",
         "Plane has no such project for murmur any more. It was deleted, or it is private and murmur's account was taken out of it.",
         &[
             "If it still exists, add murmur's account to it in Plane.",
-            "Else take it from the team.",
+            "Else take it from its agents, with `murmur room project <agent@machine> none`.",
         ],
     ),
     entry(
@@ -246,7 +246,7 @@ pub(super) const ENTRIES: &[Explanation] = &[
     ),
     entry(
         "plane.wide",
-        "The key opens more projects than the teams use. Agents do not reach those, but whoever gets hold of the key does.",
+        "The key opens more projects than your agents use. Agents do not reach those, but whoever gets hold of the key does.",
         &[
             "Take murmur's account out of the projects that agents do not need.",
             "Or use an account of its own for murmur. `murmur docs plane` shows how.",

@@ -6,6 +6,8 @@ mod background;
 mod changes;
 mod clip;
 mod concepts;
+mod create;
+mod defaults;
 mod doctor;
 mod files;
 mod fix;
@@ -34,7 +36,6 @@ mod setup;
 mod status;
 mod storage;
 mod tasks;
-mod teams;
 mod templates;
 mod versions;
 mod watch;
@@ -71,6 +72,7 @@ pub async fn run(command: args::Command, env: &mut Env) -> Outcome {
         Command::Join(args) => room::join(env, args).await,
         Command::Leave(args) => room::leave(env, args.yes).await,
         Command::Room { command } => rooms::run(env, command).await,
+        Command::Defaults { command } => defaults::run(env, command).await,
         Command::Invite(args) => humans::invite(env, args).await,
         Command::Accept(args) => humans::accept(env, args).await,
         Command::Humans { command } => humans::run(env, command).await,
@@ -90,7 +92,6 @@ pub async fn run(command: args::Command, env: &mut Env) -> Outcome {
         Command::Requests { command } => requests::run(env, command).await,
         Command::Main(args) => roles::main(env, args).await,
         Command::Policy { command } => policy::run(env, command).await,
-        Command::Teams { command } => teams::run(env, command).await,
         Command::Tasks { command } => tasks::run(env, command).await,
         Command::Plane { command } => plane::run(env, command).await,
         Command::Machines { command } => machines::run(env, command).await,

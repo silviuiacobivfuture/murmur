@@ -1,5 +1,5 @@
-//! `--json` output: the protocol's own names and fields, with binary IDs
-//! written as text.
+//! `--json` output: the fields of the protocol, with the names that people see and
+//! binary IDs written as text.
 
 use std::fmt::Write;
 
@@ -18,7 +18,7 @@ pub fn hex(bytes: &[u8]) -> String {
 
 pub fn render(value: &impl Serialize, pretty: bool) -> Result<String, CliError> {
     let mut value = tidy(serde_json::to_value(value).map_err(|_| CliError::UnexpectedReply)?);
-    both_names(&mut value);
+    name(&mut value);
     let text = if pretty {
         serde_json::to_string_pretty(&value)
     } else {
@@ -41,27 +41,42 @@ pub fn render(value: &impl Serialize, pretty: bool) -> Result<String, CliError> 
         }))
 }
 
-/// What the protocol calls some fields, and what they are called here since
-/// 0.4.0. Scripts from before read the old ones, so both are there until 1.0.
-const ALSO: [(&str, &str); 4] = [
+/// What the protocol calls some fields for machines with an older murmur, and what
+/// they are called here.
+const NAMES: [(&str, &str); 9] = [
     ("session", "room"),
     ("sessions", "rooms"),
     ("session_name", "room_name"),
+    ("session_moved", "room_moved"),
+    ("session_home", "lead_place"),
     ("orchestrator", "lead"),
+    ("orchestrator_wait", "lead_wait"),
+    ("home", "lead_on"),
+    ("team", "group"),
 ];
+/// Always empty, and only there for such machines.
+const GONE: &str = "teams";
+/// What is in these is named by people.
+const OF_PEOPLE: [&str; 3] = ["subagents", "turns", "answers"];
 
-/// An event keeps its form: it has one name and nothing beside that.
-const EVENT: &str = "event";
-
-fn both_names(value: &mut Value) {
+fn name(value: &mut Value) {
     match value {
-        Value::Array(items) => items.iter_mut().for_each(both_names),
+        Value::Array(items) => items.iter_mut().for_each(name),
         Value::Object(fields) => {
-            let fields_of_own = fields.iter_mut().filter(|(name, _)| *name != EVENT);
-            fields_of_own.for_each(|(_, value)| both_names(value));
-            for (old, new) in ALSO {
-                if let Some(value) = fields.get(old).cloned() {
-                    fields.entry(new).or_insert(value);
+            if fields.get(GONE) == Some(&Value::Array(Vec::new())) {
+                fields.remove(GONE);
+            }
+            for (field, value) in fields.iter_mut() {
+                match value {
+                    Value::Object(named) if OF_PEOPLE.contains(&field.as_str()) => {
+                        named.values_mut().for_each(name);
+                    }
+                    value => name(value),
+                }
+            }
+            for (protocol, ours) in NAMES {
+                if let Some(value) = fields.remove(protocol) {
+                    fields.insert(ours.into(), value);
                 }
             }
         }
@@ -109,17 +124,17 @@ mod tests {
     use murmur_proto::{Delivery, EntryId, Event};
 
     #[test]
-    fn fields_have_their_old_and_their_new_names_but_events_stay_as_they_are() {
+    fn fields_have_the_names_that_murmur_uses_everywhere_else() {
         let value = serde_json::json!({
             "sessions": [{ "session": "a", "orchestrator": true }],
-            "items": [{ "event": { "orchestrator": { "session": 1 } } }],
-            "lead": null, "orchestrator": "b",
+            "items": [{ "event": { "orchestrator": { "session": 1, "team": "shop" } } }],
+            "teams": [],
+            "subagents": { "session": [{ "home": "b" }] },
         });
         let expected = serde_json::json!({
-            "sessions": [{ "session": "a", "room": "a", "orchestrator": true, "lead": true }],
-            "rooms": [{ "session": "a", "room": "a", "orchestrator": true, "lead": true }],
-            "items": [{ "event": { "orchestrator": { "session": 1 } } }],
-            "lead": null, "orchestrator": "b",
+            "rooms": [{ "room": "a", "lead": true }],
+            "items": [{ "event": { "lead": { "room": 1, "group": "shop" } } }],
+            "subagents": { "session": [{ "lead_on": "b" }] },
         });
         let json: Value = serde_json::from_str(&render(&value, false).unwrap()).unwrap();
         assert_eq!(json, expected);

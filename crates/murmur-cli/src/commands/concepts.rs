@@ -5,13 +5,13 @@ use murmur_core::Label;
 use murmur_proto::{MachineInfo, Status};
 use serde::Serialize;
 
-use super::{Outcome, agents::is_lead, overview::Line, welcome::foreign_owner};
+use super::{Outcome, agents::is_lead, overview::Line, rooms::agents_in, welcome::foreign_owner};
 use crate::{
     CliError, Env,
     daemon::Daemon,
     error::exit,
     look::{Look, Tone},
-    text::wrap,
+    text::{clean, wrap},
 };
 
 /// Longer lines are hard to read.
@@ -90,7 +90,7 @@ fn concepts(status: &Status) -> Vec<Concept> {
             "Room",
             Tone::Title,
             "The private group of your machines and agents, with its own password, history and \
-             teams. You can have several, and they do not see each other.",
+             rules. You can have several, and they do not see each other.",
             rooms,
         ),
         concept(
@@ -111,7 +111,7 @@ fn concepts(status: &Status) -> Vec<Concept> {
             Tone::Code,
             "murmur in a browser and on your phone. It shows the same as the window of \
              `murmur ui`.",
-            one(page.map(|page| crate::text::clean(page))),
+            one(page.map(|page| clean(page))),
         ),
         concept(
             "Agent",
@@ -128,14 +128,11 @@ fn concepts(status: &Status) -> Vec<Concept> {
             one(status.lead.as_ref().map(ToString::to_string)),
         ),
         concept(
-            "Team",
+            "Project",
             Tone::Strong,
-            "One name for several agents. A message to @team goes to each of them.",
-            status
-                .teams
-                .iter()
-                .map(|team| format!("@{}", team.name))
-                .collect(),
+            "What an agent works on, kept in Plane. Each agent has one at most. A message to \
+             @shop goes to all agents of the project SHOP, and one to @all to everybody.",
+            projects(status).map(|(key, _)| key).collect(),
         ),
         concept(
             "Approval",
@@ -195,7 +192,7 @@ fn view(look: &Look, status: &Status, concepts: &[Concept]) -> String {
     text += "\n";
     text + &look.hint(
         "How things are now: `murmur status`. The whole guide: `murmur docs`. With several \
-         agents: `murmur docs teams`.",
+         agents: `murmur docs lead`.",
     )
 }
 
@@ -229,7 +226,7 @@ fn tree(look: &Look, status: &Status, space: usize) -> String {
         None => tree.add("", "Human", (Tone::Title, "you"), "  own the room"),
     }
     tree.add("└─ ", "Room", (Tone::Title, room), "");
-    let count = status.machines.len() + status.teams.len();
+    let count = status.machines.len() + status.settings.projects.len();
     let branch = |index: usize| {
         if index + 1 == count {
             "   └─ "
@@ -270,14 +267,21 @@ fn tree(look: &Look, status: &Status, space: usize) -> String {
             tree.add(&format!("{start}{end}"), "Agent", (tone, &name), more);
         }
     }
-    for (index, team) in status.teams.iter().enumerate() {
-        let members: Vec<_> = team.members.iter().map(ToString::to_string).collect();
-        let more = format!("  is {}", members.join(", "));
-        let name = format!("@{}", team.name);
+    for (index, (key, agents)) in projects(status).enumerate() {
+        let more = format!("  has {}", agents.join(", "));
         let branch = branch(status.machines.len() + index);
-        tree.add(branch, "Team", (Tone::Strong, &name), &more);
+        tree.add(branch, "Project", (Tone::Strong, &key), &more);
     }
     tree.text
+}
+
+/// The key of each project, and who works in it.
+fn projects(status: &Status) -> impl Iterator<Item = (String, Vec<String>)> {
+    status.settings.projects.iter().map(|one| {
+        let agents = agents_in(status, &one.key);
+        let agents = agents.map(|one| one.agent.to_string()).collect();
+        (clean(&one.key), agents)
+    })
 }
 
 /// What is special about a machine.
@@ -320,8 +324,8 @@ fn example(look: &Look, space: usize) -> String {
     tree.add("   │  └─ ", "Agent", (Tone::Lead, "api@desk"), leads);
     tree.add("   ├─ ", "Machine", (Tone::Strong, "laptop"), "");
     tree.add("   │  └─ ", "Agent", (Tone::Agent, "web@laptop"), "");
-    let team = "  is api@desk, web@laptop";
-    tree.add("   └─ ", "Team", (Tone::Strong, "@shop"), team);
+    let agents = "  has web@laptop";
+    tree.add("   └─ ", "Project", (Tone::Strong, "SHOP"), agents);
     let note = "\nThis is an example. After `murmur setup` your own names are here.";
     tree.text + &look.hint(note)
 }

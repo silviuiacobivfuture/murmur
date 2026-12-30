@@ -5,7 +5,7 @@
 mod common;
 
 use common::{World, empty, label, status};
-use murmur_proto::{ArrangeAsk, ElsewhereAgent, FoundClaude, Reply, Request};
+use murmur_proto::{ArrangeAsk, ElsewhereAgent, FoundClaude, Lack, Reply, Request, RoomSettings};
 
 fn claude(session: &str, title: &str, room: Option<&str>) -> FoundClaude {
     FoundClaude {
@@ -25,6 +25,10 @@ fn claude(session: &str, title: &str, room: Option<&str>) -> FoundClaude {
 fn room(claudes: Vec<FoundClaude>, waits: bool) -> impl FnMut(&Request) -> Reply + Send {
     let mut now = status();
     now.lead = None;
+    now.settings = RoomSettings {
+        lacks: vec![Lack::Lead, Lack::Worker],
+        ..RoomSettings::default()
+    };
     for machine in &mut now.machines {
         machine.agents.clear();
     }
@@ -46,6 +50,8 @@ fn room(claudes: Vec<FoundClaude>, waits: bool) -> impl FnMut(&Request) -> Reply
             this.agents.push(agent);
             let address: murmur_core::Address = format!("{name}@{}", this.name).parse().unwrap();
             now.lead.get_or_insert_with(|| address.clone());
+            // The first one leads, and the next one works.
+            now.settings.lacks.remove(0);
             Reply::Enabled { address }
         }
         _ => Reply::Done,
@@ -142,6 +148,7 @@ async fn a_new_room_asks_for_its_agents() {
         "tower",
         "correct horse",
         "correct horse",
+        "n",
         "n",
         "",
         "1 2",

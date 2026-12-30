@@ -9,7 +9,7 @@ mod waiting;
 use murmur_core::{Address, Label};
 use murmur_proto::{EntryId, Failure, Holding, Leading, Status};
 
-use super::{files, rooms, status, welcome::foreign_owner};
+use super::{files, members, rooms, status, welcome::foreign_owner};
 use crate::{
     look::{Look, Tone},
     text::{clean, reflow, width, wrap},
@@ -32,7 +32,8 @@ pub enum Target {
     Task(String),
     Machine(Label),
     Agent(Address),
-    Team(Label),
+    /// A project, by its key.
+    Project(String),
 }
 
 pub struct Row {
@@ -126,7 +127,7 @@ pub fn rows(look: &Look, status: &Status, live: bool) -> Vec<Row> {
     waiting::show(&mut rows, status);
     problems(&mut rows, &status.problems);
     machines::show(&mut rows, status);
-    machines::teams(&mut rows, status);
+    machines::projects(&mut rows, status);
     let look = rows.look;
     if let Some(moving) = files::moving(look, status) {
         rows.blank();
@@ -221,6 +222,18 @@ fn head(rows: &mut Rows, status: &Status) {
         line.put(tone, &text)
     });
     rows.push(line, None);
+    if let Some(what) = members::missing(status) {
+        let line = rows.label("Not ready").put(Tone::Warn, "needs ");
+        let line = line.put(Tone::Warn, what);
+        let line = match rows.live {
+            true => line,
+            false => line
+                .put(Tone::Plain, "  ")
+                .put(Tone::Code, "murmur room agents")
+                .put(Tone::Quiet, " adds some"),
+        };
+        rows.push(line, None);
+    }
 }
 
 /// The lead and how it is doing.

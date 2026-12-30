@@ -4,8 +4,8 @@
 mod groups;
 mod plane;
 mod roles;
+mod room;
 mod tasks;
-mod teams;
 mod templates;
 
 use std::path::PathBuf;
@@ -15,8 +15,8 @@ use clap::{Args, Parser, Subcommand};
 pub use groups::*;
 pub use plane::*;
 pub use roles::*;
+pub use room::*;
 pub use tasks::*;
-pub use teams::*;
 pub use templates::*;
 
 #[derive(Debug, Parser)]
@@ -33,13 +33,7 @@ pub struct Cli {
     #[arg(long, global = true)]
     pub json: bool,
     /// Use this room, if this machine is in several
-    #[arg(
-        long = "room",
-        alias = "session",
-        id = "in_room",
-        global = true,
-        value_name = "NAME"
-    )]
+    #[arg(long = "room", id = "in_room", global = true, value_name = "NAME")]
     pub in_room: Option<String>,
     #[command(subcommand)]
     pub command: Command,
@@ -53,12 +47,16 @@ pub enum Command {
     Join(Join),
     /// Leave the room and delete its data from this machine
     Leave(Yes),
-    /// List your rooms, create or rename one, or change a password
-    // The old name stays for good, for scripts and for habits. So do the others.
-    #[command(alias = "session")]
+    /// See all about a room, choose how it works, or create one more
+    #[command(after_help = ROOM)]
     Room {
         #[command(subcommand)]
         command: Option<Room>,
+    },
+    /// Keep a password and a PIN that new rooms on this machine can take
+    Defaults {
+        #[command(subcommand)]
+        command: Option<Defaults>,
     },
     /// Invite another Human into a room of yours
     Invite(Invite),
@@ -84,7 +82,7 @@ pub enum Command {
     },
     /// See who leads the other agents, choose another one, or start a new one
     Lead(Lead),
-    /// Send a message to an agent or a team
+    /// Send a message to an agent, or to several
     Send(Send),
     /// Show messages for agents on this machine
     Inbox(Inbox),
@@ -124,12 +122,7 @@ pub enum Command {
         #[command(subcommand)]
         command: Option<Policy>,
     },
-    /// Group agents, and choose what a team is for and how it works
-    Teams {
-        #[command(subcommand)]
-        command: Option<Teams>,
-    },
-    /// See the tasks of your teams, and decide about them
+    /// See the tasks of your agents, and decide about them
     #[command(after_help = TASKS)]
     Tasks {
         #[command(subcommand)]
@@ -233,9 +226,8 @@ pub struct Setup {
     /// Do not start murmur at login
     #[arg(long)]
     pub no_autostart: bool,
-    /// Do not offer to set a PIN
-    #[arg(long)]
-    pub no_pin: bool,
+    #[command(flatten)]
+    pub protection: Protection,
     #[command(flatten)]
     pub yes: Yes,
 }
@@ -297,39 +289,9 @@ pub enum Humans {
     },
 }
 
-#[derive(Debug, Subcommand)]
-pub enum Room {
-    /// Show the rooms of this machine
-    List,
-    /// Create one more room on this machine
-    New {
-        name: String,
-        #[command(flatten)]
-        entry: Entry,
-    },
-    /// Choose which Claude sessions of this machine are agents of the room, and who leads
-    Agents,
-    /// Give a room another name. Everything in it stays
-    Rename {
-        room: String,
-        name: String,
-        #[command(flatten)]
-        asker: Asker,
-    },
-    /// The old name of `murmur lead --on`
-    #[command(hide = true)]
-    Home { machine: Option<String> },
-    /// Change the password that new machines need
-    Password {
-        /// Read the new password from the first line of standard input
-        #[arg(long)]
-        password_stdin: bool,
-    },
-}
-
 #[derive(Debug, Args)]
 pub struct Send {
-    /// agent@machine, or @team
+    /// agent@machine, @all, or @project for those of one project, such as @shop
     pub to: String,
     /// The message; leave it out to read standard input
     pub text: Option<String>,

@@ -202,13 +202,13 @@ fn as_json(status: &Status, open: &[Open<Asked>]) -> serde_json::Value {
         let room = room.or(status.room.as_ref());
         match &open.request {
             Asked::Role(request) => {
-                roles.push(serde_json::json!({ "session": room, "request": request }));
+                roles.push(serde_json::json!({ "room": room, "request": request }));
             }
             Asked::Change(change) => {
-                changes.push(serde_json::json!({ "session": room, "change": change }));
+                changes.push(serde_json::json!({ "room": room, "change": change }));
             }
             Asked::Task(task, wish) => {
-                tasks.push(serde_json::json!({ "session": room, "task": task, "wish": wish }));
+                tasks.push(serde_json::json!({ "room": room, "task": task, "wish": wish }));
             }
         }
     }

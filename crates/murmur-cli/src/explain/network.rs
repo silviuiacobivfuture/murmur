@@ -163,12 +163,12 @@ pub(super) const ENTRIES: &[Explanation] = &[
     ),
     entry(
         "name.invalid",
-        "Names of machines, agents, teams and rooms have 1 to 63 lowercase letters, digits or hyphens, and do not start or end with a hyphen.",
+        "Names of machines, agents and rooms have 1 to 63 lowercase letters, digits or hyphens, and do not start or end with a hyphen.",
         &["Choose a name such as build-box."],
     ),
     entry(
         "address.invalid",
-        "An agent's address names the agent and its machine, such as reviewer@laptop. A team is written @team.",
+        "An agent's address names the agent and its machine, such as reviewer@laptop. @all is every agent of the room, and @shop those of the project SHOP.",
         &["Run `murmur agents` to see all addresses."],
     ),
     entry(
@@ -205,14 +205,6 @@ pub(super) const ENTRIES: &[Explanation] = &[
         "agent.unnamed",
         "Messages written by you skip approval. When a command runs inside Claude Code, murmur therefore needs to know which agent is sending.",
         &["Add --as <name>, with the agent's name from `murmur agents`."],
-    ),
-    entry(
-        "team.unknown",
-        "The team has no members other than the sender. Teams exist while they have members.",
-        &[
-            "Run `murmur teams` to see all teams.",
-            "Add an agent with `murmur teams add <team> <agent@machine>`.",
-        ],
     ),
     entry(
         "policy.unknown",

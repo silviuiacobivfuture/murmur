@@ -1,7 +1,7 @@
 //! One thing of the list with everything that is known about it.
 
 use murmur_core::Address;
-use murmur_proto::{Ask, Event, Item, MachineInfo, Permission, Sender, Status, Update};
+use murmur_proto::{Ask, Event, Item, MachineInfo, Permission, Sender, Status, Update, group_of};
 
 use super::{Model, told};
 use crate::{
@@ -9,7 +9,9 @@ use crate::{
         agents, changes,
         messages::{self, Names, block},
         overview::{Line, Target, Waits},
-        requests, tasks,
+        requests,
+        rooms::agents_in,
+        tasks,
     },
     daemon::this_machine,
     ids::short,
@@ -22,7 +24,7 @@ pub fn name(at: &Target, model: &Model) -> String {
         Target::Waits(_) | Target::Task(_) => model.waits(at).map_or(String::new(), Waits::title),
         Target::Machine(name) => format!("machine {name}"),
         Target::Agent(agent) => format!("agent {agent}"),
-        Target::Team(team) => format!("team @{team}"),
+        Target::Project(key) => format!("project {}", clean(key)),
     }
 }
 
@@ -38,12 +40,11 @@ pub fn view(look: &Look, model: &Model, at: &Target) -> Vec<String> {
             machine.map_or(String::new(), |it| machine_view(look, status, it))
         }
         Target::Agent(agent) => agent_view(look, model, agent),
-        Target::Team(team) => {
-            let team = status.teams.iter().find(|it| it.name == *team);
-            let members = team.map_or(&[][..], |team| &team.members);
-            let mut text = String::from("Each member gets what is written to the team.\n\n");
-            for member in members {
-                text += &format!("{}\n", member_line(look, status, member));
+        Target::Project(key) => {
+            let group = group_of(key);
+            let mut text = format!("What you send to @{group} goes to each of these agents.\n\n");
+            for one in agents_in(status, key) {
+                text += &format!("{}\n", member_line(look, status, &one.agent));
             }
             text
         }
@@ -252,12 +253,14 @@ fn agent_view(look: &Look, model: &Model, at: &Address) -> String {
     let (sign, word, tone) = agent_state(machine, agent);
     let since = look.since(agent.since);
     let state = look.paint(tone, &format!("{sign} {word}"));
-    let teams = status.teams.iter().filter(|team| team.members.contains(at));
-    let teams: Vec<_> = teams.map(|team| format!("@{}", team.name)).collect();
-    let role = match agents::is_lead(status, machine, agent) {
-        true => "the lead of this room",
-        false => "",
-    };
+    let mut settings = status.settings.agents.iter();
+    let work = settings.find(|one| one.agent == *at);
+    let roles = work.map_or(&[][..], |work| &work.roles).iter();
+    let mut roles: Vec<_> = roles.map(|role| role.word()).collect();
+    if agents::is_lead(status, machine, agent) {
+        roles.insert(0, "the lead of this room");
+    }
+    let project = work.and_then(|work| work.project.as_deref());
     let mut text = facts(
         look,
         &[
@@ -269,7 +272,7 @@ fn agent_view(look: &Look, model: &Model, at: &Address) -> String {
                     format!("{state} for {since}")
                 },
             ),
-            ("Role", role.into()),
+            ("Role", roles.join(", ")),
             ("Called", agents::title(agent)),
             ("Works on", agents::doing(machine, agent)),
             ("Folder", agents::folder(machine, &agent.folder)),
@@ -277,7 +280,7 @@ fn agent_view(look: &Look, model: &Model, at: &Address) -> String {
                 "Messages",
                 format!("policy {}", agents::policy_text(agent.policy)),
             ),
-            ("Teams", teams.join(", ")),
+            ("Project", project.map_or(String::new(), clean)),
         ],
     );
     let names = Names::new(status, &model.items);

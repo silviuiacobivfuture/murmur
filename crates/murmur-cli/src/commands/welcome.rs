@@ -89,8 +89,7 @@ pub fn next_steps(look: &Look, status: Option<&Status>) -> String {
         return text
             + &look.hint(&format!(
                 "This room belongs to {owner}. Only the Claude sessions where you type {join} \
-                 take part in it. {owner} can put those agents into teams, and you approve what \
-                 reaches them. To add another machine of yours, run `murmur invite` here and \
+                 take part in it, and you approve what reaches them. To add another machine of yours, run `murmur invite` here and \
                  `murmur accept` there."
             ));
     }
@@ -166,7 +165,7 @@ pub fn last_page(look: &Look, status: &Status, extras: &Extras) -> String {
     text += "\n";
     text + &look.hint(
         "Later, with several agents: one of them is the lead, which splits a task between the others, and \
-         a team is one name for several of them. `murmur concepts` shows what is what, with your \
+         `murmur send @all` writes to all of them. `murmur concepts` shows what is what, with your \
          own names.",
     )
 }

@@ -1,5 +1,6 @@
 //! What a Human or an agent reads says "room" and "lead". Before 0.4.0 these were
-//! "session" and "orchestrator", and a session is now only one of Claude Code.
+//! "session" and "orchestrator", and a session is now only one of Claude Code. Until
+//! 0.4 a room also had teams, which are gone.
 #![cfg(unix)]
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
@@ -73,10 +74,15 @@ fn old_words(place: &str, text: &str) -> Vec<String> {
         let words: Vec<_> = words.filter(|word| !word.is_empty()).collect();
         let near = words.join(" ");
         let is_other = near.contains("claude") || near.contains("desktop session");
-        word == "orchestrator" || !is_other
+        match word {
+            "session" => !is_other,
+            // Other agents are teammates, whatever they work on.
+            "team" => !low[at..].starts_with("teammate") && !low[..at].ends_with('s'),
+            _ => true,
+        }
     };
     let mut wrong = Vec::new();
-    for word in ["orchestrator", "session"] {
+    for word in ["orchestrator", "session", "team"] {
         for (at, _) in low
             .match_indices(word)
             .filter(|(at, _)| is_wrong(*at, word))
@@ -191,6 +197,8 @@ fn an_old_word_is_found() {
     assert_eq!(found("Join a session"), 1);
     assert_eq!(found("the Orchestrator of Claude"), 1);
     assert_eq!(found("In a Claude Code session, type it"), 0);
+    assert_eq!(found("Send it to a team"), 1);
+    assert_eq!(found("Ask your teammates"), 0);
     let far = format!("Claude{}session", " ".repeat(2 * NEAR));
     assert_eq!(found(&far), 1);
     assert_eq!(

@@ -70,7 +70,7 @@ async fn every_command_has_help() {
         "transfers",
         "approvals",
         "policy",
-        "teams",
+        "defaults",
         "machines",
         "web",
         "watch",

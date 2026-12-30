@@ -113,7 +113,7 @@ mod tests {
 
     #[test]
     fn the_closest_name_comes_first_and_strangers_are_not_suggested() {
-        let names = ["setup", "teams", "status", "send"];
+        let names = ["setup", "rooms", "status", "send"];
         for (typed, meant) in [
             ("statsu", Some("status")),
             ("STATUS", Some("status")),

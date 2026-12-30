@@ -23,9 +23,6 @@ pub async fn run(env: &mut Env, command: Option<Agents>) -> Outcome {
     let mut daemon = Daemon::connect(env).await?;
     let status = daemon.status().await?;
     let command = match command {
-        Some(Agents::Lead(args)) => {
-            return leading::run(env, args).await;
-        }
         Some(Agents::AllowStart { allowed }) => {
             return leading::allow_start(env, &mut daemon, &status, allowed).await;
         }
@@ -92,7 +89,7 @@ async fn rename(
         Some(name) => format!("{agent} is called {name}@{} now.", agent.machine),
         None => format!("{agent} has the name of its Claude again."),
     };
-    done += " Its teams, settings and messages stay.";
+    done += " Its settings, project and messages stay.";
     done += &when_back(status, &agent.machine);
     let request = Request::Arrange(ArrangeAsk::RenameAgent { agent, name });
     let reply = daemon.perform(env, &request).await?;
@@ -109,7 +106,7 @@ fn list(status: &Status) -> serde_json::Value {
                     "address": format!("{}@{}", agent.name, machine.name),
                     "machine_online": machine.online || machine.is_this,
                     "state": agent_state(machine, agent).1,
-                    "orchestrator": is_lead(status, machine, agent),
+                    "lead": is_lead(status, machine, agent),
                     "subagents": subagents(machine, agent),
                     "agent": agent,
                 })

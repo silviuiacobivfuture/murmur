@@ -1,6 +1,6 @@
 //! Asks which Claudes of this machine take part in a room, and who leads.
 
-use murmur_proto::{ArrangeAsk, FoundClaude, Reply, Request, Status};
+use murmur_proto::{ArrangeAsk, FoundClaude, Lack, Reply, Request, Status};
 
 use super::{Outcome, join_command, success};
 use crate::{CliError, Env, daemon::Daemon, error::exit, prompt::Offer, text::clean};
@@ -44,15 +44,20 @@ pub async fn after_creating(env: &mut Env, daemon: &mut Daemon) -> Result<(), Cl
     }
 }
 
-/// What a room still needs before its lead can give out work, or `None`.
+/// What a room needs before its lead can give out work, in a few words.
+pub fn missing(status: &Status) -> Option<&'static str> {
+    let lacks = &status.settings.lacks;
+    match (lacks.contains(&Lack::Lead), lacks.contains(&Lack::Worker)) {
+        (true, true) => Some("a lead and a worker"),
+        (true, false) => Some("a lead"),
+        (false, true) => Some("a worker"),
+        (false, false) => None,
+    }
+}
+
+/// The same with what to do about it. `None` for a room that is ready.
 pub fn lacks(status: &Status) -> Option<String> {
-    let agents: usize = status.machines.iter().map(|one| one.agents.len()).sum();
-    let what = match (&status.lead, agents) {
-        (_, 0) => "a lead and a worker",
-        (None, _) => "a lead",
-        (Some(_), 1) => "a worker",
-        _ => return None,
-    };
+    let what = missing(status)?;
     let join = join_command(status);
     Some(format!(
         "The room is not ready yet: it needs {what}. `murmur room agents` adds Claude sessions \

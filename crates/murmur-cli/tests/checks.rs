@@ -241,7 +241,8 @@ async fn fixing_asks_before_each_change() {
 }
 
 /// File names in the sources that look like codes.
-const NOT_CODES: [&str; 2] = ["internal.key_check", "murmur.daemon"];
+/// `team.name_taken` goes once `Named::Team` is gone from murmur-core.
+const NOT_CODES: [&str; 3] = ["internal.key_check", "murmur.daemon", "team.name_taken"];
 const FILE_ENDINGS: [&str; 17] = [
     "sock", "service", "db", "json", "txt", "exe", "conf", "d", "xml", "log", "key", "cmd", "rs",
     "plist", "pdf", "jpg", "dll",

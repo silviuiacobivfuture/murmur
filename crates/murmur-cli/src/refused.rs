@@ -13,8 +13,6 @@ pub enum Refused {
     /// The machine that has the role is gone, so no other machine can confirm
     /// what a program here says.
     PageOnly { to: Label, page: Option<String> },
-    /// The daemon has the same for it.
-    UnknownTeam(Label),
 }
 
 impl fmt::Display for Refused {
@@ -22,7 +20,6 @@ impl fmt::Display for Refused {
         match self {
             Self::ByHand => f.write_str("only you can do this, by hand in a terminal"),
             Self::PageOnly { .. } => f.write_str("this can only be accepted on the page"),
-            Self::UnknownTeam(team) => write!(f, "there is no team @{team}"),
         }
     }
 }
@@ -40,7 +37,6 @@ impl Diagnostic for Refused {
         match self {
             Self::ByHand => "cli.by_hand",
             Self::PageOnly { .. } => "role.page_only",
-            Self::UnknownTeam(_) => "team.unknown",
         }
     }
 
@@ -51,7 +47,6 @@ impl Diagnostic for Refused {
                 "the machine that has the role is away, and a program could answer here in your \
                  name"
             }
-            Self::UnknownTeam(_) => "it was renamed or deleted, or the name has a mistake in it",
         }
         .into()
     }
@@ -68,9 +63,6 @@ impl Diagnostic for Refused {
                     page.unwrap_or_default()
                 )
             }
-            Self::UnknownTeam(_) => "run `murmur teams` to see them. `murmur teams add <team> \
-                                     <agent@machine>` creates one"
-                .into(),
         }
     }
 }

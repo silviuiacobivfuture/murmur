@@ -2,7 +2,7 @@
 
 use murmur_core::{Address, Label, Policy, PolicySource};
 use murmur_proto::{
-    ApprovalOf, Author, ChangeInfo, Finisher, NamedChange, Outcome, Status, TeamSettings,
+    ApprovalOf, Author, ChangeInfo, Finisher, NamedChange, Outcome, RoomSettings, Status, Work,
 };
 
 use crate::{
@@ -55,11 +55,6 @@ impl Facts {
     }
 }
 
-pub fn settings<'a>(status: &'a Status, team: &Label) -> Option<&'a TeamSettings> {
-    let team = status.teams.iter().find(|one| one.name == *team)?;
-    team.settings.as_ref()
-}
-
 fn on_off(on: bool) -> &'static str {
     if on { "on" } else { "off" }
 }
@@ -74,7 +69,7 @@ pub fn finisher(who: Finisher) -> &'static str {
 /// `status` is that of the room of the change, if it is known.
 pub fn facts(change: &NamedChange, status: Option<&Status>) -> Facts {
     use murmur_proto::Change;
-    let now = |team: &Label| status.and_then(|status| settings(status, team));
+    let now = status.map(|status| &status.settings);
     match change {
         Change::Approval { of, policy } => approval(of, *policy, status),
         Change::Lead { agent } => {
@@ -90,66 +85,45 @@ pub fn facts(change: &NamedChange, status: Option<&Status>) -> Facts {
                 "A new Claude starts on {machine}, leads from then on and uses your Claude plan."
             ))
         }
-        Change::Member {
-            team,
-            agent,
-            member,
-            ..
-        } => {
-            let (out, within) = ("not in it", "member");
-            let (before, after) = if *member {
-                (out, within)
-            } else {
-                (within, out)
-            };
-            Facts::new(format!("{agent} in @{team}"), Some(before), after)
-                .rest(format!("everybody outside @{team}."))
+        Change::Include { agent, .. } => {
+            let what = format!("The policy of the room for {agent}");
+            Facts::new(what, Some("does not count yet"), "counts").rest("all others.".into())
         }
-        Change::Team { team, patch } if patch.deleted => {
-            Facts::new(format!("Team @{team}"), Some("there"), "deleted")
-                .means("Its texts, roles and settings are gone. The messages stay.")
-        }
-        Change::Team { team, patch } => match &patch.name {
-            Some(name) => {
-                let before = format!("@{team}");
-                Facts::new("Name of the team", Some(&before), format!("@{name}"))
+        Change::Work { agent, project } => {
+            let work = now.and_then(|now| work_of(now, agent));
+            let before = work.map(|work| work.project.as_deref().map_or("none".into(), clean));
+            let after = project.as_ref().map(|project| clean(&project.key));
+            let mut means = Vec::new();
+            if let Some(key) = &after {
+                means.push(format!("It can then read and change the tasks in {key}."));
             }
-            None => Facts::new(format!("Team @{team}"), None, "other texts or roles"),
-        },
-        Change::Tasks { team, on } => {
-            let means = match on {
-                true => format!("Agents of @{team} then work on tasks from Plane."),
-                false => {
-                    format!("Agents of @{team} get no more tasks. What is in Plane stays there.")
-                }
-            };
-            Facts::new(format!("Tasks of @{team}"), Some(on_off(!on)), on_off(*on)).means(means)
+            if let Some(left) = work.and_then(|work| work.project.as_deref()) {
+                means.push(format!("It no longer reaches {}.", clean(left)));
+            }
+            Facts::new(
+                format!("Project of {agent}"),
+                before.as_deref(),
+                after.unwrap_or("none".into()),
+            )
+            .means(means.join(" "))
         }
-        Change::Project { team, key, on, .. } => {
-            let key = clean(key);
-            let means = match on {
-                true => format!("Agents of @{team} can then read and change the tasks in {key}."),
-                false => format!("Agents of @{team} no longer reach {key}."),
-            };
-            let what = format!("Project {key} for @{team}");
-            Facts::new(what, Some(on_off(!on)), on_off(*on)).means(means)
+        Change::RoomTasks { on } => {
+            Facts::new("Tasks", Some(on_off(!on)), on_off(*on)).means(match on {
+                true => "The agents then work on tasks from Plane.",
+                false => "The agents get no more tasks. What is in Plane stays there.",
+            })
         }
-        Change::Finisher {
-            team,
-            finisher: who,
-        } => {
-            let before = now(team).map(|now| finisher(now.finisher));
-            let what = format!("Who finishes tasks of @{team}");
-            Facts::new(what, before, finisher(*who)).means(match who {
+        Change::RoomFinisher { finisher: who } => {
+            let before = now.map(|now| finisher(now.finisher));
+            Facts::new("Who finishes tasks", before, finisher(*who)).means(match who {
                 Finisher::Human => "Each finished task then waits for you.",
                 Finisher::Reviewer => "A task is then done without you once a reviewer accepts it.",
             })
         }
-        Change::LeadBegins { team, allowed } => {
+        Change::RoomLeadBegins { allowed } => {
             let (ask, begin) = ("ask you first", "the lead begins");
             let (before, after) = if *allowed { (ask, begin) } else { (begin, ask) };
-            let what = format!("Tasks that others write for @{team}");
-            Facts::new(what, Some(before), after).means(match allowed {
+            Facts::new("Tasks that others write", Some(before), after).means(match allowed {
                 true => "Whoever can write in Plane can then set your agents to work.",
                 false => "You are asked before one begins.",
             })
@@ -170,7 +144,7 @@ pub fn facts(change: &NamedChange, status: Option<&Status>) -> Facts {
             let name = rooms.find(|one| one.id == *room);
             let name = name.map_or("another room".into(), |room| room.name.to_string());
             Facts::new(agent.to_string(), None, format!("goes to {name}"))
-                .means("It leaves its teams here, and its open messages end.")
+                .means("Its roles and its project here end, and so do its open messages.")
         }
         Change::RenameRoom { name } => {
             let before = status.and_then(|status| status.room.as_ref());
@@ -188,6 +162,10 @@ pub fn facts(change: &NamedChange, status: Option<&Status>) -> Facts {
     }
 }
 
+fn work_of<'a>(settings: &'a RoomSettings, agent: &Address) -> Option<&'a Work> {
+    settings.agents.iter().find(|one| one.agent == *agent)
+}
+
 /// A policy, or what counts instead.
 fn word(policy: Option<Policy>, none: &'static str) -> &'static str {
     policy.map_or(none, policy_name)
@@ -203,7 +181,6 @@ fn approval(
         let machine = machines.iter().find(|one| one.name == address.machine)?;
         machine.agents.iter().find(|one| one.name == address.agent)
     };
-    let set = |team: &Label| status.and_then(|status| settings(status, team));
     let (what, before, none, rest) = match of {
         ApprovalOf::Machine(machine) => {
             let machines = status.map(|status| status.machines.iter());
@@ -233,26 +210,12 @@ fn approval(
                 "all others.".into(),
             )
         }
-        ApprovalOf::Team(team) => (
-            format!("Approvals in @{team}"),
-            set(team).map(|now| now.approval),
+        ApprovalOf::Room => (
+            "Messages between the agents of the room".into(),
+            status.map(|status| status.settings.approval),
             "not set",
-            format!("everybody outside @{team}."),
+            "agents with a policy of their own, and those of other Humans.".into(),
         ),
-        ApprovalOf::Member { team, agent } => {
-            let own = set(team).map(|now| {
-                let mut members = now.members.iter();
-                members
-                    .find(|one| one.agent == *agent)
-                    .and_then(|one| one.approval)
-            });
-            (
-                format!("{agent} in @{team}"),
-                own,
-                "as the team",
-                format!("everybody outside @{team}."),
-            )
-        }
     };
     let before = before.map(|before| word(before, none));
     // The daemon says what it means that no one is asked.

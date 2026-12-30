@@ -33,10 +33,7 @@ fn answers(world: &World) -> Vec<(bool, String)> {
 }
 
 fn wish() -> murmur_proto::NamedChange {
-    Change::Tasks {
-        team: label("core"),
-        on: true,
-    }
+    Change::RoomTasks { on: true }
 }
 
 fn with_change(pin_set: bool) -> Status {
@@ -55,7 +52,7 @@ async fn requests_show_changes_and_tasks() {
     let text = world.out.text();
     for part in [
         "builder@desk asks for a change  aaaaaa-9",
-        "Tasks of @core: off -> on",
+        "Tasks: off -> on",
         "Why, as they say: “So that we are",
         "Is “Customers can pay by card” finished?",
         "May your agents do “Customers get a gift”?",
@@ -72,6 +69,7 @@ async fn requests_show_changes_and_tasks() {
         json["changes"][0]["change"]["why"].as_str().unwrap().len(),
         26
     );
+    assert_eq!(json["changes"][0]["room"], "home");
     assert_eq!(json["tasks"][0]["wish"], "finish");
     assert_eq!(json["tasks"][1]["wish"], "allow");
     assert_eq!(json["requests"].as_array().unwrap().len(), 0);

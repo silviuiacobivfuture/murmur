@@ -16,12 +16,12 @@ fn sent(state: Delivery) -> Reply {
 }
 
 #[tokio::test]
-async fn send_takes_text_files_and_teams() {
+async fn send_takes_text_files_and_groups() {
     let mut world = World::new();
     std::fs::write(world.folder.path().join("a b.png"), "x").unwrap();
     let line = [
         "send",
-        "@core",
+        "@Shop",
         "look at this",
         "--file",
         "a b.png",
@@ -40,7 +40,7 @@ async fn send_takes_text_files_and_teams() {
     else {
         panic!()
     };
-    assert_eq!((from, to.to_string().as_str()), (&Sender::User, "@core"));
+    assert_eq!((from, to.to_string().as_str()), (&Sender::User, "@shop"));
     assert_eq!(text, "look at this");
     assert_eq!(files, &vec![world.folder.path().join("a b.png"); 2]);
     assert!(world.out.text().contains("laptop has not confirmed it"));
@@ -142,7 +142,8 @@ async fn every_view_has_json_and_fits_a_narrow_terminal() {
         "status",
         "agents",
         "machines",
-        "teams",
+        "room",
+        "defaults",
         "policy",
         "history",
         "inbox",
@@ -173,7 +174,7 @@ async fn every_view_has_json_and_fits_a_narrow_terminal() {
 #[tokio::test]
 async fn without_a_room_views_say_how_to_start() {
     for line in [
-        "status", "agents", "machines", "teams", "policy", "history", "inbox",
+        "status", "agents", "machines", "room", "policy", "history", "inbox",
     ] {
         let mut world = World::new();
         assert_eq!(world.run(&[line], daemon(empty(), vec![])).await, 0);

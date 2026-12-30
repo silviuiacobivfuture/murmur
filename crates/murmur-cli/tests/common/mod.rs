@@ -21,7 +21,7 @@ use std::{
 use jiff::tz::TimeZone;
 use murmur_cli::{Ask, Env, Host, Manager, Ran, Service, System, Talk, run_with};
 use murmur_client::{Lines, Listener};
-use murmur_proto::{Reply, Request};
+use murmur_proto::{DefaultsAsk, Reply, Request};
 use tempfile::TempDir;
 
 #[derive(Clone, Default)]
@@ -243,6 +243,7 @@ impl World {
                 Request::Status
                     | Request::History { .. }
                     | Request::FindRooms
+                    | Request::Defaults(DefaultsAsk::Show)
                     | Request::Arrange(murmur_proto::ArrangeAsk::FindClaudes)
             )
         };
@@ -267,7 +268,14 @@ pub async fn serve(
         tokio::spawn(async move {
             while let Ok(Some(request)) = lines.read::<Request>().await {
                 requests.lock().unwrap().push(request.clone());
-                let answer = (reply.lock().unwrap())(&request);
+                let answer = match (&request, (reply.lock().unwrap())(&request)) {
+                    // Nothing is kept, unless a test says so.
+                    (Request::Defaults(DefaultsAsk::Show), Reply::Done) => Reply::Defaults {
+                        password: false,
+                        pin: false,
+                    },
+                    (_, answer) => answer,
+                };
                 if lines.write(&answer).await.is_err() {
                     return;
                 }

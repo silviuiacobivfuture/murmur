@@ -3,7 +3,8 @@
 use murmur_core::{Label, MachineId, Policy, PolicySource, Resolved, Timestamp};
 use murmur_proto::{
     AgentInfo, AgentStatus, Attachment, Delivery, EntryId, Event, Failure, Holder, Holding, Item,
-    MachineInfo, Message, Reply, Request, Roles, Sender, Status, TeamInfo,
+    MachineInfo, Message, PlaneId, ProjectInfo, Reply, Request, Roles, RoomSettings, Sender,
+    Status, Work, WorkRole,
 };
 
 pub const NOW: u64 = 1_798_034_400_000;
@@ -58,7 +59,6 @@ pub fn empty() -> Status {
         version: env!("CARGO_PKG_VERSION").into(),
         room: None,
         machines: Vec::new(),
-        teams: Vec::new(),
         approvals: Vec::new(),
         transfers: Vec::new(),
         web: None,
@@ -80,6 +80,31 @@ pub fn empty() -> Status {
         role_requests: Vec::new(),
         dialogs: Vec::new(),
         ..Status::default()
+    }
+}
+
+/// builder and reviewer work in the project SHOP, and notes in none.
+fn settings() -> RoomSettings {
+    let work = |agent: &str, roles: &[WorkRole], project: Option<&str>| Work {
+        agent: agent.parse().unwrap(),
+        roles: roles.to_vec(),
+        project: project.map(str::to_owned),
+        counts: true,
+    };
+    RoomSettings {
+        agents: vec![
+            work("builder@desk", &[WorkRole::Worker], Some("SHOP")),
+            work("notes@desk", &[], None),
+            work("reviewer@laptop", &[WorkRole::Reviewer], Some("SHOP")),
+        ],
+        projects: vec![ProjectInfo {
+            id: PlaneId("id of SHOP".into()),
+            key: "SHOP".into(),
+            name: "The shop".into(),
+            review: Some("Checking".into()),
+            open: 3,
+        }],
+        ..RoomSettings::default()
     }
 }
 
@@ -108,14 +133,7 @@ pub fn status() -> Status {
                 vec![agent("reviewer", "Review", AgentStatus::Working, "Reading")],
             ),
         ],
-        teams: vec![TeamInfo {
-            name: label("core"),
-            members: vec![
-                "builder@desk".parse().unwrap(),
-                "reviewer@laptop".parse().unwrap(),
-            ],
-            settings: None,
-        }],
+        settings: settings(),
         approvals: vec![message(7, "Please run the \x1b[31mdeploy\x1b[0m script")],
         ..empty()
     }

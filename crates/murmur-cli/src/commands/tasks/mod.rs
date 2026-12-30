@@ -5,8 +5,7 @@ mod possible;
 mod show;
 mod write;
 
-use murmur_core::{Label, Named, known_name};
-use murmur_proto::{Reply, Request, Status, Task, TaskAsk, TaskInfo, TaskList, TeamInfo};
+use murmur_proto::{ProjectInfo, Reply, Request, Status, Task, TaskAsk, TaskInfo, TaskList};
 
 pub use act::answer;
 pub use show::{card, question, wish};
@@ -17,7 +16,7 @@ use crate::{
     args::{StateWord, TaskFilter, Tasks},
     daemon::Daemon,
     error::exit,
-    text::count,
+    text::{clean, count},
 };
 
 pub async fn run(env: &mut Env, command: Option<Tasks>) -> Outcome {
@@ -68,18 +67,30 @@ pub async fn read(env: &mut Env, daemon: &mut Daemon, key: &str) -> Result<Task,
     }
 }
 
-/// The teams that work with tasks.
-pub fn teams(status: &Status) -> Vec<&TeamInfo> {
-    let teams = status.teams.iter();
-    let has_tasks = |team: &&TeamInfo| team.settings.as_ref().is_some_and(|now| now.tasks);
-    teams.filter(has_tasks).collect()
+/// A project of this room, by its key or its name.
+fn project<'a>(status: &'a Status, typed: &str) -> Result<&'a ProjectInfo, CliError> {
+    let typed = typed.trim();
+    let projects = &status.settings.projects;
+    let is_it = |one: &&ProjectInfo| one.key.eq_ignore_ascii_case(typed) || one.name == typed;
+    projects.iter().find(is_it).ok_or_else(|| {
+        let keys: Vec<_> = projects.iter().map(|one| clean(&one.key)).collect();
+        CliError::Usage {
+            message: format!("no agent of this room works in a project {typed:?}"),
+            fix: match keys.is_empty() {
+                true => "run `murmur room project <agent@machine>` to choose one".into(),
+                false => format!("use one of {}", keys.join(", ")),
+            },
+        }
+    })
 }
 
 const OFF: &str = "Tasks are off. With tasks, you write what you want, and your agents share the \
                    work. The list is kept in Plane, a program for projects that you or your \
                    company runs. Connect it with `murmur plane connect`.";
-const NO_TEAM: &str = "No team works with tasks yet. Turn them on with `murmur teams tasks <team> \
-                       on`, and choose a project with `murmur teams project <team> add <key>`.";
+const NOT_ON: &str = "Tasks are off in this room. `murmur room tasks on` turns them on, and \
+                      `murmur room project <agent@machine>` chooses the project of an agent.";
+const NO_PROJECT: &str = "No agent has a project yet. Choose one with `murmur room project \
+                          <agent@machine>`.";
 const NONE: &str = "No open tasks. Write what you want to have with `murmur tasks new`. The lead \
                     gives it to an agent.";
 
@@ -89,8 +100,10 @@ fn off(status: &Status) -> Option<&'static str> {
         Some(NO_ROOM)
     } else if status.plane.is_none() {
         Some(OFF)
-    } else if teams(status).is_empty() {
-        Some(NO_TEAM)
+    } else if !status.settings.tasks {
+        Some(NOT_ON)
+    } else if status.settings.projects.is_empty() {
+        Some(NO_PROJECT)
     } else {
         None
     }
@@ -99,16 +112,15 @@ fn off(status: &Status) -> Option<&'static str> {
 async fn list(env: &mut Env, filter: TaskFilter) -> Outcome {
     let mut daemon = Daemon::connect(env).await?;
     let status = daemon.status().await?;
-    let team: Option<Label> = match &filter.team {
-        Some(team) => Some(super::teams::find(&status, team)?.name.clone()),
-        None => None,
-    };
     let off = off(&status);
     let mut list = TaskList::default();
     if off.is_none() {
+        let typed = filter.project.as_deref();
+        let project = typed.map(|typed| project(&status, typed)).transpose()?;
+        let project = project.map(|project| project.key.clone());
         let state = filter.state.and_then(StateWord::state);
         let closed = filter.all || state.is_some_and(|state| !state.is_open());
-        let ask = Request::Task(TaskAsk::List { team, closed });
+        let ask = Request::Task(TaskAsk::List { project, closed });
         list = match daemon.request(env, &ask).await? {
             Reply::Tasks(list) => list,
             _ => return Err(CliError::UnexpectedReply),
@@ -132,7 +144,7 @@ async fn list(env: &mut Env, filter: TaskFilter) -> Outcome {
         env.warn(problem);
     }
     let look = env.look();
-    let is_filtered = filter.team.is_some() || filter.state.is_some();
+    let is_filtered = filter.project.is_some() || filter.state.is_some();
     let text = match off {
         Some(text) => text.into(),
         None if list.tasks.is_empty() && is_filtered => {
@@ -144,7 +156,7 @@ async fn list(env: &mut Env, filter: TaskFilter) -> Outcome {
         None => {
             let mut text = show::list(&look, &list.tasks) + "\n";
             if list.more {
-                text += "There are more than fit here. Choose a team with --team.\n";
+                text += "There are more than fit here. Choose a project with --project.\n";
             }
             text + &look.hint("All about one: `murmur tasks show <task>`.")
         }
@@ -162,9 +174,4 @@ pub fn summary(tasks: &[TaskInfo]) -> String {
         1 => format!("{open}, 1 of them needs you"),
         yours => format!("{open}, {yours} of them need you"),
     }
-}
-
-/// The team that is named, or the only one that has tasks.
-fn named_team(typed: &str) -> Result<Label, CliError> {
-    Ok(known_name(Named::Team, typed)?)
 }

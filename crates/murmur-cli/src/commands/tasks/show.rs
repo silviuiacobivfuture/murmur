@@ -182,7 +182,7 @@ fn line(look: &Look, task: &TaskInfo) -> String {
     let title = format!("{}  {}", clean(&task.key), clean(&task.title));
     let mut text = indent(&title, 2, look.width);
     let (sign, word, _) = state(task.state);
-    let mut about = vec![format!("{sign} {word}"), format!("@{}", task.team)];
+    let mut about = vec![format!("{sign} {word}"), clean(&task.project)];
     about.extend(who(task).map(ToString::to_string));
     about.push(format!("for {}", look.since(task.since)));
     about.extend(why_not(task).map(|reason| reason.word));
@@ -205,9 +205,9 @@ pub fn full(look: &Look, task: &Task) -> String {
         look.paint(Tone::Strong, &format!("{}  {title}", clean(&info.key)))
     );
     text += &format!(
-        "  {}  @{}, for {}\n",
+        "  {}  {}, for {}\n",
         look.paint(tone, &format!("{sign} {word}")),
-        info.team,
+        clean(&info.project),
         look.since(info.since)
     );
     for reason in reasons(info) {
@@ -307,7 +307,7 @@ pub fn card(look: &Look, task: &TaskInfo, wish: TaskWish) -> String {
         look.paint(Tone::Warn, &format!("? {}", question(task, wish))),
         look.paint(Tone::Strong, &key)
     );
-    let mut about = format!("@{}, for {}", task.team, look.since(task.since));
+    let mut about = format!("{}, for {}", clean(&task.project), look.since(task.since));
     if let Some(worker) = &task.worker {
         about += &match wish {
             TaskWish::Allow => format!(", for {worker}"),

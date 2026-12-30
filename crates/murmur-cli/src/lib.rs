@@ -139,7 +139,7 @@ fn handles_secrets(args: &[OsString]) -> bool {
     });
     matches!(
         command,
-        Some("setup" | "join" | "room" | "session" | "pin" | "invite" | "accept" | "plane")
+        Some("setup" | "join" | "room" | "defaults" | "pin" | "invite" | "accept" | "plane")
     )
 }
 
