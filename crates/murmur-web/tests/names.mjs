@@ -12,8 +12,6 @@ const hint = vm.runInContext('nameHint', context);
 const lines = fs.readFileSync('../murmur-core/tests/names.txt', 'utf8').split('\n').filter((line) => line.trim());
 assert.ok(lines.length > 40, `${lines.length} cases`);
 for (const line of lines) {
-  // Projects give groups their names now, so nobody types one.
-  if (line.startsWith('{"what":"team"')) continue;
   const { what, typed, code = null, name, says = null, ...known } = JSON.parse(line);
   const found = check(what, typed, known);
   assert.deepEqual(

@@ -216,6 +216,7 @@ async fn a_task_goes_from_the_log_to_plane_and_back() {
         engine.preview(&change).is_err()
     });
     assert!(in_use.await);
+    is_today(&fake);
     let cancelled = json!(id(25));
     fake.world.lock().unwrap().edit(item, "state", cancelled);
     let is_over = |task: &Task| task.info.state == TaskState::Cancelled;
@@ -242,6 +243,6 @@ async fn a_task_goes_from_the_log_to_plane_and_back() {
     // Without Plane there are no tasks from there.
     ask(&a, murmur_proto::PlaneAsk::Disconnect).await.unwrap();
     b.until("it is over", |s| s.plane.is_none()).await;
-    let task = on(&log, &b, |engine| engine.tasks()).await.remove(0);
-    assert_eq!(task.url, None);
+    let left = on(&log, &b, |engine| engine.tasks()).await;
+    assert!(left.is_empty(), "{left:?}");
 }
