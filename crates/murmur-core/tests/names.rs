@@ -68,7 +68,7 @@ fn every_case_ends_as_it_says() {
             assert_eq!(free.as_ref(), Ok(&name), "the proposal is refused: {line}");
         }
     }
-    assert_eq!(codes.len(), 15, "{codes:?}");
+    assert_eq!(codes.len(), 14, "{codes:?}");
 }
 
 #[test]

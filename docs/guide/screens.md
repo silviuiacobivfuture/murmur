@@ -1,7 +1,7 @@
 # The window, the page and your phone
 
 They show the same things and can do the same: machines, agents, conversations, clips,
-files, teams, approvals and settings.
+files, tasks, rooms, approvals and settings.
 
 ## On a computer
 
@@ -60,7 +60,7 @@ Single letters work while you are not typing. Escape leaves a field:
 | `w` | write to the open agent |
 | `r` | reply to the marked message, or to the last one |
 | `v` | change between an agent's work and its messages |
-| `/` | search here. Ctrl+K finds a view, agent or team from anywhere |
+| `/` | search here. Ctrl+K finds a view, agent or @group from anywhere |
 | `n`, or Alt+N | new message |
 | `s` | choose a room, or open yours if there is only one |
 | Escape | back. In the window, when there is nothing to go back to: close it |
@@ -80,6 +80,19 @@ the agents that work now beside it. In all other views a bar above the content s
 waits. On a wide screen or window everything stays inside one frame in the middle, so that lines do
 not get too long. Messages show their Reply button when the pointer is over them.
 
+## One agent
+
+Open an agent to see three parts:
+
+- **Work:** what it is doing right now.
+- **With others:** its messages.
+- **About:** its roles, project and task, since when it works, its machine and folder, and who
+  reaches it without asking you, with the reason. You change roles, project and that setting
+  here.
+
+Home also shows under "Needs a look" what does not go on: tasks that are stuck, machines that
+are off or have an old murmur, and a room that lacks a lead or a worker.
+
 ## Tasks
 
 Tasks are off until you connect Plane, a program for projects that you or your company runs.
@@ -96,7 +109,8 @@ buttons that open the right page of your Plane:
 5. Look at what was found, and connect. murmur warns you if the key is that of your own
    account, or if it also opens projects that agents do not need.
 
-Nothing is sent before the fourth step. Then choose a project in a team, and turn its tasks on.
+Nothing is sent before the fourth step. Then open the room, turn on "Work on tasks", and open each
+agent to choose its project under "About".
 
 "Tasks" is beside "Agents". What needs you is first, then what does not go on. Open a task to see
 what it says, who works on it and on which machine, what happened, and what you can do now. Tasks

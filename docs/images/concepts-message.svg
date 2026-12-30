@@ -7,7 +7,7 @@
 <text x="44" y="88" font-size="17" fill="#8f5000" font-weight="700" text-anchor="start">1  Written</text>
 <text x="44" y="113" font-size="16" fill="#1c2430" font-weight="400" text-anchor="start">by you or an</text>
 <text x="44" y="135" font-size="16" fill="#1c2430" font-weight="400" text-anchor="start">agent, to an</text>
-<text x="44" y="157" font-size="16" fill="#1c2430" font-weight="400" text-anchor="start">agent or team</text>
+<text x="44" y="157" font-size="16" fill="#1c2430" font-weight="400" text-anchor="start">agent or @group</text>
 <polyline points="244,119 269,119" fill="none" stroke="#4d5868" stroke-width="2" marker-end="url(#s)"/>
 <rect x="272" y="60" width="212" height="118" rx="10" fill="#fff" stroke="#8f5000" stroke-width="2"/>
 <text x="286" y="88" font-size="17" fill="#8f5000" font-weight="700" text-anchor="start">2  Encrypted</text>

@@ -18,13 +18,15 @@ agents and the people running them, over any Tailscale or Headscale tailnet.
   by hostname or IP address.
 - **Agent**: one opted-in Claude instance on one machine. Keyed by the Claude
   `session_id`, so a resumed instance keeps its identity and inbox.
-- **Team**: a named group of agents from any machines. An agent can be in many.
-  `@team` addresses all of its members, each under its own receive policy.
+- **Project**: one in Plane. An agent has at most one, and a room those that its agents
+  have. Nothing else lists them.
+- **Groups**: `@all` is every agent of the room, and `@shop` those with the project SHOP.
+  Each gets the message under its own receive policy.
 - **Agent**: one Claude Code instance that was added with `/murmur`. Address:
   `agent@machine`.
 - **Names**: an agent is named after its Claude session and follows its renames.
   A machine's hostname is only the suggested name, and it can be renamed from any
-  machine. Messages and teams refer to machine IDs, so renaming breaks nothing.
+  machine. Messages and settings refer to machine IDs, so renaming breaks nothing.
 
 Machines and agents are separate types with separate status. An agent is never
 reported online when its machine is unreachable.
@@ -105,7 +107,7 @@ Resolved per agent, then per machine, then the built-in default.
 Policy controls delivery only. It never changes the receiving Claude instance's
 own permission mode. The receiving machine is the authority for an approval, and
 the first answer wins. Every control works from every machine in the room:
-policies, approvals, teams, renaming and removal. Changes to another machine
+policies, approvals, roles, projects, renaming and removal. Changes to another machine
 travel through the signed log, and wait if it is offline. Hop and rate limits apply under every policy.
 
 Messages written by the Human, on any machine in the room, skip `ask`: the
@@ -151,7 +153,9 @@ Some things can be done by only one machine or agent at a time.
 | Where new leads start | one of the owner's machines, not always the main one | owner | `Event::LeadPlace` |
 | Agent | name, folder, policy, state | its Human | its machine; live list to the others |
 | Lead | the one agent that leads a room | owner | `Event::Lead` |
-| Team | members | owner; guests for their own agents | log |
+| Room settings | texts, language, approval, tasks | owner | log |
+| Role | worker, reviewer, both or none | owner | log |
+| Project of an agent | none or one, of the owner's agents only | owner; the lead among those of the room | log |
 | Phone | ID, name, a cookie for each machine | its Human | ID and removal in the log; the hash of a cookie only on the machine that gave it |
 | Guest | another Human | themselves | their machines have a role only among their own |
 
@@ -661,7 +665,7 @@ Every machine cleans up by itself, at start and every hour, oldest first.
   most 1 GiB of history. `murmur storage keep` changes the counts. Open messages
   and everything from the last 8 days stay, so machines that were away miss nothing.
 - A deleted entry keeps its signed header of about 200 bytes, because the logs must
-  stay gapless. Entries that shape the room, such as names and teams, stay whole.
+  stay gapless. Entries that shape the room, such as names, roles and projects, stay whole.
 - Received files use at most 10 GiB. A deleted one is fetched again on request, if
   another machine still has it. Partial downloads end after 7 days without progress.
 - When the disk runs low, files go first and then history. When it is almost full,
@@ -779,8 +783,9 @@ A *net* is one Tailscale or Headscale network that the Human has registered.
 
 ## Names from before 0.4.0
 
-A room was called a session, and the lead an orchestrator. Older programs, machines and
-pages go on working, so the old names stay wherever a program reads them:
+A room was called a session, and the lead an orchestrator. The log keeps its
+entries forever, and an older program can still run while its machine updates, so the old
+names stay wherever a program reads them:
 
 - **JSON** of events, requests, replies and `Facts` keeps its names, with
   `#[serde(rename)]` at the new Rust names. `--json` has both until 1.0.
@@ -790,14 +795,13 @@ pages go on working, so the old names stay wherever a program reads them:
 - **Files and the network** change nothing: `session.json`, `sessions/<id>`, the names in
   the pairing and in TLS. The window and the page keep their files' names too, so going
   back to an older version loses nothing.
-- **Commands** `session`, `session home` and `agents orchestrator`, the option `--session`
-  and `/api/orchestrator` are hidden and stay.
+- **Commands** and addresses of the page have only the new names since 0.5.
 
 The tests `frozen*`, `old_*` and `words` guard both sides.
 
 ## Rules that came with 0.4.0
 
-The types are in `murmur-proto`: `asks.rs` (requests), `team.rs`, `change.rs`,
+The types are in `murmur-proto`: `asks.rs` (requests), `room.rs`, `change.rs`,
 `task.rs`, `plane.rs`, `template.rs`, `versions.rs`, `updates.rs`, `talk.rs`, and
 `refused.rs` with every reason to say no. What is not built yet answers
 `request.not_built`, or as if it was not set up.
@@ -829,7 +833,7 @@ words, so nobody loosens a line without noticing.
   a shown PIN they ask and answer in one go. Without one they are refused as
   `control.locked`, so that a screen asks for the PIN and tries again, or, in a room
   without a PIN, as `change.needs_pin` if they make something looser than `ask`.
-- `ChangeAsk::Ask`, `TeamAsk::Change` and `EnableAgent { switch: true }` pass the guard
+- `ChangeAsk::Ask`, `RoomAsk::Change` and `EnableAgent { switch: true }` pass the guard
   and answer `Reply::ChangeWaits` if a yes is needed. A command that cannot ask for the
   PIN sends its change as `ChangeAsk::Ask`.
 - `/murmur move` waits in the room that the agent leaves, if that has a PIN or the other
@@ -838,42 +842,69 @@ words, so nobody loosens a line without noticing.
   rename and the password. The page does that only with its PIN, or without one in a
   browser on the machine that serves it, whose address is then on both ends.
 
-### Approvals between members of a team
+### Rooms without teams (0.5)
+
+| | |
+|---|---|
+| Room | 0 or 1 lead; ready with a lead and at least one worker, online or not |
+| Agent | in one room; any of the roles worker and reviewer; 0 or 1 project |
+| Projects of a room | those of its agents, at most 10. There is no list of its own |
+| Task | 1 project, 0 or 1 worker and reviewer, who have that project, or the lead reviews |
+
+- A project that is new to the room needs the Human's yes and PIN. Among those that are there
+  the lead moves agents alone (`Engine::move_as_lead`), unless one would leave with its last
+  agent. The project then stays as the Human let it in, whatever the lead says of it.
+- A project cannot be changed while the agent has a task in work or review. The same project
+  in two rooms of one machine is refused, as far as that machine can tell.
+- While a room is not ready, its lead cannot create or give tasks. The Human can.
+
+**Rooms that had teams.** The log still has the entries of 0.4. `old_teams.rs` is the only
+place that knows them, beside the frozen formats in `murmur-proto/src/old.rs`. It turns them
+into the state of a room, on each machine alike and without writing anything:
+
+- Texts, language and roles go to the room. Several teams have their texts one after the other.
+- An agent keeps the project of its only team with one project. Otherwise it has none.
+- An approval setting stays only if one team had all agents. Of all others each agent, and the
+  lead, keeps the strictest (`Line::Kept`) until the Human sets something for it. The test
+  `from_teams` compares all pairs before and after: nothing passes more easily.
+- With the first entry of a room of 0.5, later entries about teams count for nothing.
+
+### Default password and PIN
+
+`defaults.json` in the profile of the machine has the verifier of the password (OPAQUE) and
+the hash of the PIN, so neither can be read there. `CreateRoom` names them, and a new room
+copies them. Changing or removing one needs the one of now, with the same limits against
+guessing as a PIN, since a program could otherwise choose the PIN of the next room. They are
+never sent anywhere, and a change touches no room that is there.
+
+### Approvals between agents
 
 The first line that is set counts (`murmur_core::resolve`):
 
-1. the receiver, as a member of a team that both are in
-2. the receiver, everywhere
-3. a team that both are in
-4. the receiver's machine
-5. ask
+1. the receiver
+2. the room
+3. the receiver's machine
+4. ask
 
-If several teams differ in one line, the strictest counts, in the order block, ask,
-inbox, auto. Lines 1 and 3 are only for agents of one Human. The answer depends on who
-writes, so it is a `Verdict` of its own. `Resolved` and `PolicySource` stay as they are
-and still say what applies without a team, so older programs read every status.
+Line 2 is only for agents of one Human. The answer depends on who writes, so it is a
+`Verdict` of its own.
 
 What a setting is about, and for whom it counts, is worked out from the log alone:
 
-- **All about teams is read again in order of time** (`team_log.rs`): members, texts, names
-  of agents and teams, requests and answers. So whatever arrives first, every machine of
-  one Human ends with the same teams. `team_state.rs` has what each entry does.
-- **A setting counts only between members that the Human saw** when they said yes. The
-  answer names them. Somebody who joins needs a yes too, which names the settings that
-  were shown (`Change::Member::settings`). Until then, or if two machines were apart, the
-  new member and the others are to each other as without the team.
-- Between two members the last setting that names both counts, or a stricter one that came
-  later. So nothing gets looser because two machines set something at the same time.
-- A setting goes with an agent or a team that gets another name. It ends when they leave.
-  An agent that is turned off and on again in the same Claude keeps the strictest one
-  that it had.
+- **All about a room is read again in order of time** (`room_log.rs`): texts, roles, projects,
+  names of agents, requests and answers. So whatever arrives first, every machine of one
+  Human ends with the same. `room_state.rs` has what each entry does.
+- **The setting of the room counts only between agents that the Human saw** when they said
+  yes. The answer names them. One that comes later needs a yes too, which names the setting
+  that was shown (`Change::Include`). Until then it is as without the setting.
+- A setting goes with an agent that gets another name, and ends when it leaves. An agent
+  that is turned off and on again in the same Claude keeps the strictest one that it had.
 - The outcome of a change (`outcome.rs`) is found by making it on a copy and comparing the
   answers for each pair of agents. What is set on a machine that has not been there since
   the start is not known. Such a change counts as one that loosens.
 - An answer that is older than its request does not count, or a machine could say yes in
   advance before it is removed.
-- The entries of 0.3 (`PolicySet`, `TeamChanged`, `Lead`) count as before. `TeamChanged` is
-  also written after a team or an agent got another name, for machines with 0.3.
+- The entries `PolicySet` and `Lead` of 0.3 count as before.
 
 ### Names
 
@@ -882,7 +913,7 @@ page has the same in `naming.js`. `murmur-core/tests/names.txt` has the cases th
 run.
 
 - 1 to 63 of a to z, digits and hyphens, no hyphen at the ends. Each refusal names the
-  character or reason and a name that is free. A team may be typed with its `@`.
+  character or reason and a name that is free. No agent can be called `all`.
 - Only the lead of a room can be called `lead` or `orchestrator`, or what looks like it,
   such as `1ead` or `le-ad`. `lead-2` and `leader` are free for all.
 - An automatic name never becomes `lead`. It falls back to the folder, then to `agent`.
@@ -901,7 +932,7 @@ between machines, and `Rule::passage` says the same of requests.
 
 | | |
 |---|---|
-| Passes | what is needed to mend it, security, and knowledge about the room: hello, facts, updates, removing, PIN, password, phones, names, teams, settings |
+| Passes | what is needed to mend it, security, and knowledge about the room: hello, facts, updates, removing, PIN, password, phones, names, settings |
 | Waits | messages, questions, answers, decisions, clips, tasks |
 | Refused | pasting, files on demand, starting, moving a role, with `versions.differ` |
 
@@ -944,7 +975,7 @@ comes from `NOTES.txt` of the release, only if `SHA256SUMS` lists it.
 
 ### Tasks
 
-Off until a room has a Plane, and a team has tasks turned on and a project. Agents are
+Off until a room has a Plane, tasks turned on, and an agent with a project. Agents are
 named by labels. All of them share one account of murmur's own, not one for each role.
 
 `TaskAct::allowed` is the table of who may do what. `tests/rules.txt` has all of it.
@@ -966,13 +997,13 @@ named by labels. All of them share one account of murmur's own, not one for each
   that the Human named there or allowed there (`plane/grant.rs`): that is kept outside of
   the log, and `Change::PlaneKey` in an entry counts for nothing.
 - Which Plane it is (`Change::Plane`), who the Human is there (`Change::You`) and the
-  projects of teams are in the log, and count with the Human's yes. `plane::connect`
+  projects of agents are in the log, and count with the Human's yes. `plane::connect`
   writes the first two itself, since a key that was typed with the PIN is that yes. A
   key is used only if its own address and workspace are those of the log
   (`plane/port.rs`, `usable`). Every use of a kept key goes through that, on every
   machine, so neither a yes nor a machine that lies can send a key elsewhere.
 - `murmur_plane::Board` is all that murmur does in Plane. It has a list of the projects
-  of the teams, checked in one place before anything is sent. It cannot delete, and
+  that agents have, checked in one place before anything is sent. It cannot delete, and
   writes only if the work item still is as it was seen.
 - `FalseBoard` (feature `false-board`) is the same in memory, for tests.
 
@@ -1027,12 +1058,12 @@ state of a task to be the same everywhere.
 
 ### What agents know, and the end of a turn
 
-`SessionStart` tells an agent its address, room, teams, roles and open tasks. Later the
+`SessionStart` tells an agent its address, room, project, roles and open tasks. Later the
 hooks for a prompt and for a message that wakes it tell only what changed. For that,
 `<pid>.told` beside the note of its Claude keeps a hash of each part. Compaction starts
 over with everything. All of it has fixed limits, tested with the longest names and texts:
-2,500 bytes for the texts of teams, 1,200 for tasks. Text from Plane is always in a
-`<murmur-task>` frame with marked lines, that of teams in `<murmur-team>` with its author.
+2,500 bytes for the texts of the room, 1,200 for tasks. Text from Plane is always in a
+`<murmur-task>` frame with marked lines, that of the room in `<murmur-room>` with its author.
 In the message that hands a task on its lines are marked as well, since that message can be
 the Human's.
 
@@ -1053,7 +1084,7 @@ Claude Code starts the two `Stop` hooks at the same time and waits only for the 
 - Tried with a real Claude: both hooks run at once, the waiting one is not among what runs in
   the background, and `stop_hook_active` is true after a reminder.
 
-The tools for teams and tasks send only requests that need nothing, or `TeamAsk::Change`,
+The tools for the room and tasks send only requests that need nothing, or `ChangeAsk::Ask`,
 where the daemon decides by the change itself. A test holds them to that. Not even the names
 of what only the Human or murmur does, such as allowing a task, exist there.
 
@@ -1062,7 +1093,7 @@ of what only the Human or murmur does, such as allowing a task, exist there.
 - A removed conversation is left out of lists on all machines of the Human, and comes
   back with a newer message. Nothing is deleted.
 - `Template { body: None }` deletes one. A template only wishes for settings that need
-  the Human: `Engine::use_template` writes the texts of a new team and asks for the rest
+  the Human: `Engine::use_template` writes the texts of the room and asks for the rest
   with `ask_change`, also if the Human uses it.
 - Three templates are part of the program (`docs/templates`). A body in the log is checked
   like a file from elsewhere (`Template::read`), and left out if that refuses it.
@@ -1101,10 +1132,9 @@ of what only the Human or murmur does, such as allowing a task, exist there.
   from a Human skips approval only for their own agents. For all others it is a message
   like any other, and so is a task that lets agents work together. A task reaches the
   agents of another Human only if one of its own Human's hands it to them.
-- **Names and teams.** A machine of the owner keeps its name; an invited Human's with the
+- **Names and groups.** A machine of the owner keeps its name; an invited Human's with the
   same one gets a part of its key appended, whatever time it claims. The same goes for the
-  names of Humans. An invited Human's agent gets what others write to a team only if the
-  owner put one from that machine into it.
+  names of Humans. An invited Human's agent gets what is written to `@all`, under their rule.
 - **Files** go to another Human only with a message to them. Naming a hash is not enough,
   since that would tell whether this machine has a file.
 - **PIN.** Each Human has their own in each room. Its hash, and the password's verifier,
@@ -1113,7 +1143,7 @@ of what only the Human or murmur does, such as allowing a task, exist there.
   keeps the page. A lost phone could otherwise bring machines in. An invited Human has
   no password for their first PIN. It needs none while they have one machine there, and
   is refused while they have several.
-- **What others see.** Members, teams, the lead, and names and activity of agents.
+- **What others see.** Members, roles, the lead, and names and activity of agents.
   A message, its reason and its progress go only to the Humans whose machines send or
   receive it. Clips, questions and answers stay with their Human, as do folders and titles
   of agents. In place of anything else a machine is told only that an entry exists,

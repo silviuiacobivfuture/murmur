@@ -32,6 +32,8 @@ Agents run as you. An agent that runs commands without asking could therefore al
 - Against it: you type it for such commands, and in the window and on the page again after 10 minutes without you.
 - It also protects: allowing a tool, looking at an agent's work, moving the main machine
   or where new leads start, and starting a lead.
+- Password or PIN? The password lets a machine into the room as yours, and you type it when you
+  add one. The PIN proves, on a machine that is in it already, that you decide and not a program.
 - It is not needed to say no: you can always deny or refuse.
 - Without one: you cannot see the work of agents on your other machines, start a lead, or
   choose `auto` or `inbox`. What you chose with 0.3 still counts.

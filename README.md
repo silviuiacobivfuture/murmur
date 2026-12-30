@@ -58,12 +58,13 @@ murmur send api@desk "Add expires_at to the answer. Agree on the format with web
 - **They ask you.** Claude's own questions and permission requests wait for you in murmur,
   on every machine and on your phone. Choose an answer, add a note, or write your own.
 - **See what they do.** Open an agent to follow its work as it happens.
-- **Teams, and one agent that leads.** The lead splits a task, hands out the parts and
-  gives you one answer. A team has a purpose, rules, and workers and reviewers. Start from a
+- **Rooms with one agent that leads.** The lead splits a task, hands out the parts and
+  gives you one answer. A room has a purpose, rules, and workers and reviewers. Start from a
   template, and change everything whenever you like.
 - **Tasks through Plane, if you want.** Connect your own [Plane](https://plane.so) server or
-  its paid cloud. The lead writes tasks as goals, in your language, and gives them out. Their
-  state in Plane follows what your agents really do.
+  its paid cloud. Each agent works in one project, and a room on as many as its agents have.
+  The lead writes tasks as goals, in your language, and gives them out. Their state in Plane
+  follows what your agents really do.
 - **More freedom needs your yes.** Agents can ask to do more without you. You see exactly
   what would then pass, and only you can allow it, with your PIN.
 - **Your clipboard follows you.** Copy on one machine, paste on another, whole folders too. Pictures show
@@ -101,10 +102,18 @@ her own.
 
 ![You own the machines desk and laptop, Ann owns annpc. Each machine runs agents. Your phone opens the web page on desk, the main machine. Another one replaces it if it fails](docs/images/concepts-machines.svg)
 
-Agents work together in a room. It has one lead and as many teams as you like, also
-with agents of several people.
+Agents work together in a room, also with agents of other people. Each room has one lead, and
+workers and reviewers. Each of them can have one project of Plane, and the room works on all of
+those.
 
-![Two rooms with a lead each. In client-work, the team shop has two agents of yours and one of Ann's](docs/images/concepts-rooms.svg)
+| | |
+|---|---|
+| A machine | is in one or more rooms |
+| An agent (one Claude session) | is in one room, and works in one project at most |
+| A room | has one lead, at least one worker, and the projects of its agents, up to 10 |
+| A task | belongs to one project, with one worker and one reviewer |
+
+![Two rooms with a lead each, and their agents by project. One agent in client-work is Ann's](docs/images/concepts-rooms.svg)
 
 Every message goes straight to the other machine, and the rule of the agent that should
 get it decides what happens there.
@@ -151,8 +160,8 @@ murmur web pair
 
 ## The window and the page
 
-Both show the same: what waits for you, your agents and their work, messages, files, teams
-and settings.
+Both show the same: what waits for you, your agents and their work, messages, files, tasks,
+rooms and settings.
 
 **The window** is for the computer you sit at. Ctrl+Alt+Shift+M opens and hides it from any
 program (on a Mac, Alt is Option). If the key does nothing, run `murmur hotkeys install`.
@@ -216,28 +225,31 @@ Choose who leads. It splits the task, checks the parts and gives you one answer:
 
 ```
 murmur lead plan@desk
-murmur teams add shop api@desk web@laptop
-murmur send plan@desk "Add gift cards. Let @shop do it: api@desk the server, web@laptop the pages. Report when both work together."
+murmur room set purpose "Everything that customers see in the shop"
+murmur send plan@desk "Add gift cards: api@desk the server, web@laptop the pages. Report when both work together."
 murmur status --live
 ```
 
-### Give a team tasks
+### Give your agents tasks
 
-Start with a template, add your agents, and say who checks the work. Then connect Plane,
-which explains each step, and give the team a project:
+Start with a template, and say who works and who checks. Then connect Plane, which explains
+each step, and give the agents a project:
 
 ```
-murmur teams new shop --template build
-murmur teams add shop api@desk web@laptop
-murmur teams role shop web@laptop reviewer
+murmur room template use build
+murmur room role api@desk worker
+murmur room role web@laptop reviewer
 murmur plane connect
-murmur teams project shop add SHOP
-murmur teams tasks shop on
+murmur room tasks on
+murmur room project api@desk SHOP
+murmur room project web@laptop SHOP
 ```
+
+`murmur room` shows whether anything is missing.
 
 From then on, tell the lead what you want. `murmur tasks` shows what needs you first.
 
-<img src="docs/images/tasks.png" width="525" alt="The tasks of a team. What needs you is on top: one that is ready for you, one that somebody else wrote, and a question">
+<img src="docs/images/tasks.png" width="525" alt="The tasks of a room. What needs you is on top: one that is ready for you, one that somebody else wrote, and a question">
 
 ### Take files and the clipboard along
 
@@ -291,7 +303,8 @@ murmur lead --start desk
 
 ### Work with a colleague
 
-Make a room of its own, so that Ann sees nothing else, and invite her:
+Make a room of its own, so that Ann sees nothing else, and invite her. murmur asks for a
+password and a PIN for the room, or takes your defaults, see `murmur defaults`:
 
 ```
 murmur room new client-work
@@ -312,15 +325,16 @@ murmur send design@annpc "Which colours should the new button have?" --room clie
 | `murmur` | How things are: what waits for you, machines, agents and problems |
 | `murmur status --live` | The same, kept on the screen, to look around and answer |
 | `murmur concepts` | What is what, with your own names |
-| `murmur send` | Write to an agent or a @team |
+| `murmur send` | Write to an agent, to @all, or to the agents of a project, such as @shop |
 | `murmur approvals` | Allow or deny messages between agents |
 | `murmur questions` | Answer your agents |
 | `murmur copy` | Share this machine's clipboard with your other machines |
 | `murmur copy --add` | Add files to what you copied before |
 | `murmur paste` | Get what you copied last, on any of them |
 | `murmur ui` | Open murmur |
-| `murmur room` | Your rooms, one more of them, and the password |
-| `murmur teams` | Teams: what they are for, who does what, templates |
+| `murmur room` | All about the room: what it lacks, what it is for, who does what, projects |
+| `murmur room list` | Your rooms. `murmur room new` makes one more |
+| `murmur defaults` | The password and the PIN that new rooms can take |
 | `murmur tasks` | Tasks from Plane, what needs you first |
 | `murmur plane` | Connect Plane, and see how it is |
 | `murmur lead` | Who leads the other agents, and choosing or starting another one |
@@ -347,8 +361,8 @@ Run `murmur docs`, or read the same pages here:
 | [Agents](docs/guide/agents.md) | `/murmur`, names, restarts |
 | [Messages and files](docs/guide/messages.md) | Sending, and what became of a message |
 | [Approvals](docs/guide/approvals.md) | What agents may do on their own |
-| [Teams and the lead](docs/guide/teams.md) | Work that needs several agents |
-| [Tasks](docs/guide/tasks.md) | How a team gets work, does it and has it checked |
+| [How a room works](docs/guide/work.md) | The lead, roles, projects, purpose and rules |
+| [Tasks](docs/guide/tasks.md) | How agents get work, do it and have it checked |
 | [Plane](docs/guide/plane.md) | Connect it, and what murmur does there |
 | [Several rooms, other people](docs/guide/rooms.md) | Keep work apart, invite a colleague |
 | [Clipboard](docs/guide/clipboard.md) | Copy here, paste there |

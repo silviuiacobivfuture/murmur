@@ -1,7 +1,7 @@
 //! The room as an agent sees it: machines and agents.
 
-use murmur_core::{Address, Label, Policy, PolicySource};
-use murmur_proto::{AgentInfo, AgentStatus, EVERYBODY, MachineInfo, Status, Work, group_of};
+use murmur_core::{Address, EVERYBODY, Label, Policy, PolicySource};
+use murmur_proto::{AgentInfo, AgentStatus, MachineInfo, Status, Work, group_of};
 
 use crate::{frame, room_text, text};
 

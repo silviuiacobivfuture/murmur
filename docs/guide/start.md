@@ -68,8 +68,9 @@ machines. If there is none, it asks what you would like:
 - **Stop, and fix the network first:** nothing is created.
 
 For a new room it asks for a name, and for a password with at least 10 characters. You
-type the password once on each machine that joins. murmur does not store it, so keep it
-somewhere safe.
+type the password once on each machine that joins. murmur cannot show it again, so keep it
+somewhere safe. You can keep it as your default for rooms that you create later, and the PIN
+too: see `murmur docs rooms`.
 
 The room belongs to the network this machine is on. `murmur docs nets` explains how
 to use several.

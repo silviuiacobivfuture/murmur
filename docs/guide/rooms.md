@@ -10,13 +10,15 @@ A machine can be in several rooms at the same time. An agent is in one at a time
 Press the name of your room at the top left, or open "All rooms" under Settings. There you
 create a room, join one, and open one to change it. The page of a room has these parts:
 
-- **Name.** Everything in the room stays when you rename it. Machines with murmur 0.3 show
-  the old name until they are updated.
-- **Who is in it.** Its people, machines and phones. You invite colleagues here.
-- **Password and PIN.** The password lets a machine join as yours. The PIN protects what
-  only you may do.
-- **Networks, Lead, Storage.**
-- **Leave.** You see what is lost before anything happens. If no other machine is in the
+- **Ready to work.** Whether it has a lead and a worker, and what to do if not.
+- **Agents.** Grouped by the project that they work in, with what each one does now.
+- **What it is for, Approvals, Tasks and projects.** See `murmur docs work`.
+- **People and machines.** Its people, machines and phones. You invite colleagues here.
+- **Password and PIN.** The password lets a machine join as yours. The PIN proves that it is
+  you who decides, and not an agent.
+- **Networks, Storage.**
+- **Name and leaving.** Everything in the room stays when you rename it. Before you leave, you
+  see what is lost. If no other machine is in the
   room, all of it is lost, and you type its name first.
 
 To join, choose a room that was found in your network, or type the address of a machine
@@ -55,15 +57,37 @@ murmur room list
 murmur status --room client-work
 ```
 
+## The password and the PIN of a new room
+
+Each room has its own password, and its own PIN if you want one. To use the same ones for
+every new room, set them once on this machine:
+
+```
+murmur defaults password
+murmur defaults pin
+murmur room new client-work --default-password --default-pin
+murmur defaults
+```
+
+When you create a room, you choose: your default or a new password, and your default PIN, a
+new one or none. The window and the page have the same under Settings, "Defaults for new
+rooms".
+
+- murmur keeps only a check of each, and cannot show them again. Keep them somewhere safe.
+- Changing or removing a default needs the one you have now, so that no agent can choose the
+  PIN of your next room.
+- A default changes no room that is already there. To join a room, you type its password.
+
+`murmur docs security` says what the PIN is good for.
+
+## Rename a room
+
 A room can get another name. Everything in it stays. An agent that wants this has to ask
 you:
 
 ```
 murmur room rename client-work studio
 ```
-
-Until version 0.3.0, a room was called a session, and the lead was the orchestrator. The
-old commands still work.
 
 In Claude Code, choose the room for the agent:
 
@@ -95,8 +119,8 @@ murmur accept
 ```
 
 She then types `/murmur in client-work` in each Claude session that should take part. Her
-other ones stay out. These agents work under the lead of your room, and you can put
-them into teams: see `murmur docs teams`. Ann never learns the room's password.
+other ones stay out. These agents work under the lead of your room, and get messages to
+@all, but no projects: those are for your own agents. Ann never learns the room's password.
 
 To bring a second computer of her own, Ann runs `murmur invite` without a name on her
 first one.
@@ -109,7 +133,7 @@ she made it herself. Say no to such a code from anybody else.
 |---|---|---|
 | Approve messages to your agents, change or restart them | yes | no |
 | Approve messages to Ann's agents, change or restart them | no | yes |
-| Put Ann's agents into a team that you use | yes | no |
+| Change the purpose, rules, roles and projects of the room | yes | no |
 | Choose the lead, and where a new one starts | yes | no |
 | Change the password or the net | yes | no |
 | Remove Ann's machines from the room | yes | yes |
@@ -120,7 +144,7 @@ writes herself. You can accept them without being asked, agent by agent: see
 
 ## What Ann sees
 
-- the names of all people, machines, agents and teams in this room, and what each
+- the names of all people, machines and agents in this room, and what each
   agent is working on at the moment
 - messages and files between her agents and yours
 

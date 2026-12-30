@@ -14,6 +14,9 @@ use crate::{Diagnostic, Label, is_hidden};
 /// The longest name, in characters.
 pub const MAX_NAME: usize = 63;
 
+/// The group of every agent in a room, `@all`.
+pub const EVERYBODY: &str = "all";
+
 /// What gets a name.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Named {
@@ -67,6 +70,8 @@ pub enum NameProblem {
     /// What murmur says itself is shown under this name.
     Murmurs,
     Humans,
+    /// `@all` is every agent.
+    Everybody,
     /// By whom, if that is known and says more than the name.
     Taken(Option<String>),
     /// Another Human decides about it.
@@ -177,6 +182,9 @@ impl<'a> NameCheck<'a> {
         if self.is_for_human(name.as_str()) {
             return refuse(NameProblem::Humans);
         }
+        if self.is_for_everybody(name.as_str()) {
+            return refuse(NameProblem::Everybody);
+        }
         if self.taken.contains(&name) {
             return refuse(NameProblem::Taken(None));
         }
@@ -199,6 +207,10 @@ impl<'a> NameCheck<'a> {
         !self.is_old && matches!(self.what, Agent | Machine) && is_humans(name)
     }
 
+    fn is_for_everybody(&self, name: &str) -> bool {
+        self.what == Named::Agent && !self.is_old && name == EVERYBODY
+    }
+
     /// A name that is free, and as close as possible to what was typed.
     pub fn propose(&self, typed: &str) -> Option<Label> {
         let mut base = slug(typed);
@@ -206,6 +218,7 @@ impl<'a> NameCheck<'a> {
             || self.is_for_lead(&base)
             || self.is_for_murmur(&base)
             || self.is_for_human(&base)
+            || self.is_for_everybody(&base)
         {
             base = self.what.example().into();
         }
@@ -306,6 +319,7 @@ impl fmt::Display for NameError {
             NameProblem::Reserved => f.write_str("Only the lead of a room can be called lead"),
             NameProblem::Murmurs => f.write_str("Only murmur itself can be called murmur"),
             NameProblem::Humans => f.write_str("Only the Human can be called human"),
+            NameProblem::Everybody => f.write_str("@all is every agent, so none can be called all"),
             NameProblem::Taken(Some(by)) => write!(f, "{by} is already called {typed}"),
             NameProblem::Taken(None) => write!(f, "Another {word} is already called {typed}"),
             NameProblem::NotYours => write!(f, "{typed} belongs to another Human"),
@@ -324,7 +338,7 @@ impl Diagnostic for NameError {
             NameProblem::Character(_) => "name.character",
             NameProblem::Hyphen => "name.hyphen",
             NameProblem::Reserved => "agent.name_reserved",
-            NameProblem::Murmurs | NameProblem::Humans => "name.reserved",
+            NameProblem::Murmurs | NameProblem::Humans | NameProblem::Everybody => "name.reserved",
             NameProblem::NotYours => "name.not_yours",
             NameProblem::Same => "name.same",
             NameProblem::Taken(_) => match self.what {
@@ -364,6 +378,7 @@ impl Diagnostic for NameError {
                 Named::Human => "names must differ, so that you can tell people apart",
                 _ => "names must differ within a room",
             },
+            NameProblem::Everybody => "a message to @all goes to every agent of the room",
             NameProblem::NotYours => "each Human decides about their own machines and agents",
             NameProblem::Same => "nothing would change",
         }

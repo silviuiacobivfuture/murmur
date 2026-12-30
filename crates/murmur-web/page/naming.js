@@ -42,9 +42,10 @@ function checkName(what, text, { taken = [], now = null, leads = false } = {}) {
   const isForLead = (name) => what === 'agent' && !leads && isReserved(name);
   const isForMurmur = (name) => ['agent', 'machine', 'Human'].includes(what) && isMurmurs(name);
   const isForHuman = (name) => ['agent', 'machine'].includes(what) && isHumans(name);
+  const isForAll = (name) => what === 'agent' && name === 'all';
   const refuse = (code, says) => {
     const base = toLabel(typed);
-    const start = !base || isForLead(base) || isForMurmur(base) || isForHuman(base) ? NAME_EXAMPLES[what] : base;
+    const start = !base || isForLead(base) || isForMurmur(base) || isForHuman(base) || isForAll(base) ? NAME_EXAMPLES[what] : base;
     return { code, says, free: freeName(start, (name) => taken.includes(name) || name === now) };
   };
   if (!typed) return refuse('name.empty', 'Type a name');
@@ -60,6 +61,7 @@ function checkName(what, text, { taken = [], now = null, leads = false } = {}) {
   if (isForLead(typed)) return refuse('agent.name_reserved', 'Only the lead of a room can be called lead');
   if (isForMurmur(typed)) return refuse('name.reserved', 'Only murmur itself can be called murmur');
   if (isForHuman(typed)) return refuse('name.reserved', 'Only the Human can be called human');
+  if (isForAll(typed)) return refuse('name.reserved', '@all is every agent, so none can be called all');
   if (taken.includes(typed)) {
     const group = what === 'device' ? 'phone' : what.toLowerCase();
     return refuse(`${group}.name_taken`, `Another ${what} is already called ${typed}`);

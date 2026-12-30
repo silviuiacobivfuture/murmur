@@ -1,32 +1,24 @@
-murmur 0.4.0
+murmur 0.5.0
 
 New
 
-- Teams know their work. A team has a purpose, rules, workers and reviewers, and approval settings of its own. Start from a template, and change everything in the window, on the page or in a terminal.
-- Tasks through Plane, on your own server or its paid cloud. The agent that leads writes tasks as goals, in your language, and gives them out. Their state in Plane follows what your agents do. Off unless you turn it on.
-- Agents can ask for more freedom. You see exactly what would then pass without you, and only you can allow it.
-- Rooms on the screen: create, join, rename and leave them, with password, PIN and networks.
-- Rename rooms and agents from anywhere, and remove a single conversation.
-- murmur asks you when there is a new version, once for all your machines. You can turn that off.
+- Rooms without teams. A room has one lead, workers and reviewers, a purpose, rules and one approval setting between its agents. The lead and one worker are enough to begin, and murmur says what is missing.
+- Each agent works in one project of Plane at a time. A room works on all projects that its agents have, so one room can have several.
+- The page of a room shows all of it: whether it is ready, its agents by project, their tasks, machines and people. The page of an agent shows its roles, project, task, folder, and who reaches it without asking you.
+- Home also shows what does not go on: stuck tasks, machines that are off or outdated, and rooms that lack somebody.
+- A default password and a default PIN for new rooms, under Settings or with: murmur defaults
+- After you create a room, murmur asks which agents take part, and which one leads.
+- Write to all agents with @all, and to those of a project with its key, such as @shop.
 
 Changed
 
-- A session is now called a room, and the orchestrator is the lead. The old commands go on working. Only the agent that leads can be called lead.
-- Letting more pass without asking you now needs a PIN. Set one with: murmur pin set
-- Only you start updates. An agent can look whether there is one, and no more.
-- No agent, machine or team can be called murmur or human.
-- Machines with different versions no longer work together. You get one entry with the version of every machine and "Update all". Messages wait, and arrive after the update.
-
-Fixed
-
-- A message is never counted as delivered before Claude got it.
-- A machine that was removed always learns of it.
-- A new lead starts also while murmur wakes another Claude.
-- A window that takes over from another one always answers the shortcut.
-- On Windows too, a Claude that was killed is shown as closed. This needs Claude Code 2.1.214 or newer.
-- An invitation still works if the connection broke while somebody accepted it.
+- What a team had goes to its room by itself: texts, language, roles, projects and tasks. Nothing passes without you more easily than before. An agent that worked in several projects has none afterwards: choose one for it.
+- murmur teams is gone. Use murmur room, which has all of it.
+- The lead may move agents between projects that the room already has. A new project needs your yes and your PIN.
+- The old commands from 0.3, with session and orchestrator, are gone.
+- The skill of agents for tasks is now called murmur:asdlc.
 
 Update
 
 Run on one machine: murmur update --everywhere
-Update all machines before you connect Plane.
+Machines with different versions do not work together. Messages wait, and arrive after the update.

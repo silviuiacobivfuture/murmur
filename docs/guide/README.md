@@ -7,8 +7,8 @@ The same pages are in the program: run `murmur docs`, or `murmur docs <topic>`.
 - [Agents](agents.md): `/murmur`, names, restarts
 - [Messages and files](messages.md): sending, and what the states mean
 - [Approvals](approvals.md): what agents may do on their own, and their questions
-- [Teams and the lead](teams.md): work that needs several agents
-- [Plane](plane.md): tasks for teams, an account for murmur, and where its key is
+- [How a room works](work.md): the lead, roles, projects, purpose and rules
+- [Plane](plane.md): an account for murmur, and where its key is
 - [Tasks](tasks.md): what your agents have to do, and your part in it
 - [The shared clipboard](clipboard.md): copy here, paste there
 - [The window, the page and your phone](screens.md): and notifications

@@ -70,7 +70,7 @@ fn moved(fake: &Fake) -> NamedChange {
     Change::Plane {
         // As people type it.
         address: format!("{}/", fake.address),
-        workspace: " team ".into(),
+        workspace: format!(" {} ", "team"),
     }
 }
 

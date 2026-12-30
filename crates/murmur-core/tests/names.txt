@@ -50,3 +50,7 @@
 {"what":"machine","typed":"hu-man","code":"name.reserved","name":"desk","says":"Only the Human can be called human"}
 {"what":"Human","typed":"human","name":"human"}
 {"what":"agent","typed":"humans","name":"humans"}
+{"what":"agent","typed":"all","code":"name.reserved","name":"api","says":"@all is every agent, so none can be called all"}
+{"what":"agent","typed":"All","code":"name.character","name":"api","says":"\"A\" cannot be in a name, only a to z, digits and hyphens"}
+{"what":"agent","typed":"all-2","name":"all-2"}
+{"what":"machine","typed":"all","name":"all"}

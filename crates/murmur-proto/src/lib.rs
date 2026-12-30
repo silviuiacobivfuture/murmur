@@ -80,9 +80,8 @@ pub use roles::{
     RoleEnd, RoleFacts, RoleRequest, Roles, START_KEY, Start,
 };
 pub use room::{
-    AgentRef, AgentRoles, Author, EVERYBODY, Finisher, Lack, Language, MAX_DONE, MAX_PROJECTS,
-    MAX_PURPOSE, MAX_RULES, ProjectInfo, ProjectRef, RoomPatch, RoomSettings, Work, WorkRole,
-    Written, group_of,
+    AgentRef, AgentRoles, Author, Finisher, Lack, Language, MAX_DONE, MAX_PROJECTS, MAX_PURPOSE,
+    MAX_RULES, ProjectInfo, ProjectRef, RoomPatch, RoomSettings, Work, WorkRole, Written, group_of,
 };
 pub use rules::{Needs, Rule};
 pub use scope::{Scope, Secret};

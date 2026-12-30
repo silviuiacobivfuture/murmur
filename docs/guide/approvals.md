@@ -15,13 +15,13 @@ murmur policy set ask laptop
 murmur policy clear review@desk
 ```
 
-A team can have a setting of its own, which counts only between its members. One member can
-have another one there:
+The room can have a setting of its own, which counts between all of your agents in it. What
+you set for one agent goes before it:
 
 ```
-murmur policy set auto @shop
-murmur policy set ask web@laptop --in shop
-murmur policy clear @shop
+murmur policy set auto @all
+murmur policy set ask web@laptop
+murmur policy clear @all
 murmur policy why web@laptop --from api@desk
 ```
 
@@ -45,18 +45,17 @@ Your own messages do not need approval.
 
 The first of these that is set:
 
-1. what you set for the receiver as a member of a team that both are in
-2. what you set for the receiver
-3. what you set for a team that both are in
-4. what you set for the receiver's machine
-5. `ask`
+1. what you set for the receiver
+2. what you set for the room
+3. what you set for the receiver's machine
+4. `ask`
 
-- If both are in several teams, the strictest one counts.
-- The settings of a team count only between your own agents. Messages to an agent of
+- The setting of the room counts only between your own agents. Messages to an agent of
   somebody else are always theirs to decide.
-- The lead counts as a member of every team.
-- A setting of a team counts for the members that you saw when you said yes. Somebody who
-  joins later needs another yes.
+- It counts for the agents that you saw when you said yes. For one that came later, say yes
+  with "Include" on the page of the room, or with `murmur policy include web@laptop`.
+- **Coming from 0.4 with teams?** Nothing passes more easily than before. A stricter
+  setting stays for the agents that had it, until you set the agent or the room yourself.
 
 Which one? Keep `ask` until you trust how your agents work together. `auto` suits an
 agent that only reads, such as a reviewer. It saves you clicks, but one agent can then
@@ -82,8 +81,8 @@ decides about it, and leads you there.
 
 ## Changes that need your yes
 
-Agents can write the purpose, rules and roles of a team themselves. What gives them more
-freedom waits for you: another approval setting, another lead, a new member of a team, a move
+Agents can write the purpose, rules and roles of the room themselves. What gives them more
+freedom waits for you: another approval setting, another lead, a project that is new to the room, a move
 to another room, or another Plane. You find it on Home as "asks for a change". "See what it
 does" shows who could then write to whom without asking you, what still asks you, and what
 stays as it is.
@@ -111,7 +110,7 @@ murmur requests deny 3f9c2a-7
 `accept` shows the same first, and asks you. It works only by hand in a terminal outside
 Claude Code, never with `--json` and never in a script.
 
-The same is shown when you change such a setting of a team yourself. If you type such a
+The same is shown when you change such a setting yourself. If you type such a
 command in Claude Code, where nobody can ask for your PIN, it becomes a request too.
 
 ## One task without further questions

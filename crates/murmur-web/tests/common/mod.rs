@@ -272,7 +272,7 @@ fn answer(request: &Request, world: &mut World) -> Reply {
                     let agents = status.settings.agents.iter();
                     let is_in = |work: &&murmur_proto::Work| {
                         let own = work.project.as_deref().map(murmur_proto::group_of);
-                        name.as_str() == murmur_proto::EVERYBODY
+                        name.as_str() == murmur_core::EVERYBODY
                             || own.as_deref() == Some(name.as_str())
                     };
                     agents

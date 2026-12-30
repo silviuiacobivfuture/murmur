@@ -1,6 +1,6 @@
 # Plane
 
-Teams can take their tasks from Plane. It works with your own Plane server and with
+Your agents can take their tasks from Plane. It works with your own Plane server and with
 Plane's cloud. Without Plane there are no tasks in murmur, and everything else works as
 before.
 
@@ -34,7 +34,7 @@ key. Only the owner of a room can do that. murmur looks at the key first and say
 
 - whose account it is, and whether it seems to be your own
 - where the account is missing or only a guest
-- which projects it opens that no team uses
+- which projects it opens that no agent uses
 - which projects are public in the workspace. murmur's account can see that they exist,
   and join them in Plane's own pages. Make those private that agents have no business
   in.
@@ -61,9 +61,9 @@ murmur also asks who you are in Plane. Tasks that you write there then start wit
 you, and all others wait for your yes. If the key is that of your own account, choose that
 account here. Tasks that you write in murmur are always yours.
 
-Then give a project to a team, in the settings of the team or with
-`murmur teams project shop add SHOP`. murmur asks Plane for
-nothing outside the projects of teams.
+Then give an agent a project, on its page under "About" or with
+`murmur room project api@desk SHOP`. murmur asks Plane for nothing outside the projects
+that agents have.
 
 Typing the key is your yes to that address, so it needs your PIN if the room has one.
 Every machine writes down which Plane the room has and who you are there, but not the
@@ -72,7 +72,7 @@ key.
 ## What needs your yes
 
 Agents can ask for another Plane, for another person who counts as you in Plane, and for
-a project for their team. Nothing of it happens before you say yes, with your PIN, on
+a project that the room already has. Nothing of it happens before you say yes, with your PIN, on
 any of your machines. What you allowed then holds for whichever machine asks Plane, also
 after the main machine changed.
 

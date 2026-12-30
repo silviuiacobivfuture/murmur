@@ -18,7 +18,7 @@ takes part by itself: you type `/murmur` in it first.
 Commands that ask for a password or a PIN work only in a terminal. Rename the Claude
 session, and the agent gets the new name too.
 
-Nothing new can be called `murmur`: no agent, machine, team or person. So you and your
+Nothing new can be called `murmur`: no agent, machine or person. So you and your
 agents can tell what murmur says from what somebody else says. If something has that name
 from before, it goes on working, and murmur asks you to give it another one.
 
@@ -27,8 +27,8 @@ Claude session.
 
 ## Names
 
-`api@desk` is the agent api on the machine desk. `@shop` is every agent in the team
-shop. `murmur agents` lists them all:
+`api@desk` is the agent api on the machine desk. `@all` is every agent of the
+room, and `@shop` every agent with the project SHOP. `murmur agents` lists them all:
 
 ```
 $ murmur agents
@@ -39,7 +39,7 @@ Web     web@laptop       ● working  3m   Running the l…  ask (default)
 ```
 
 In the window and on the page, the pencil beside an agent gives it another name. In a
-terminal it works from any of your machines. Its conversation, teams, settings, messages and
+terminal it works from any of your machines. Its conversation, project, settings, messages and
 tasks stay, and whoever writes to the old name is told the new one. If its machine is off, it
 is renamed when that is back. "Use the Claude's name" and `--claude` go back to the name of
 the Claude session. Until then, renaming the session no longer changes the agent.
@@ -103,4 +103,4 @@ murmur agents remove web@laptop
 
 It is no longer offered as somebody to write to. In the window and on the page, its
 messages stay behind the line "Removed agents" at the end of the conversations. The same
-holds for agents whose machine or Human left the room, and for teams that are gone.
+holds for agents whose machine or Human left the room, and for groups that are gone.

@@ -1,10 +1,10 @@
 //! How the room works: what it is for, what each agent does in it, and in which project.
 //! The projects of a room are those that its agents have.
 
-use murmur_core::{Address, Label, MachineId};
+use murmur_core::{Address, EVERYBODY, Label, MachineId};
 use murmur_proto::{
-    AgentRef, Author, EVERYBODY, EntryId, Event, Lack, Packed, ProjectInfo, ProjectRef, Refused,
-    RoomPatch, RoomSettings, TaskState, Work, WorkRole, Written, group_of,
+    AgentRef, Author, EntryId, Event, Lack, Packed, ProjectInfo, ProjectRef, Refused, RoomPatch,
+    RoomSettings, TaskState, Work, WorkRole, Written, group_of,
 };
 
 use crate::{

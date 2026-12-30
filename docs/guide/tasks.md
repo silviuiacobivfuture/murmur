@@ -7,22 +7,27 @@ works as before.
 ## Turn them on
 
 1. Connect Plane: `murmur docs plane`.
-2. Give a team a project of Plane. murmur then reaches that project, and no others.
-3. Turn tasks on for the team, and say who does them and who checks them.
+2. Turn tasks on for the room, and say who does them and who checks them.
+3. Give each of these agents a project of Plane. murmur then reaches that project, and no
+   others.
 
 ```
 murmur plane connect
-murmur teams project shop add SHOP
-murmur teams tasks shop on
-murmur teams role shop api@desk worker
-murmur teams role shop web@laptop reviewer
+murmur room tasks on
+murmur room role api@desk worker
+murmur room role web@laptop reviewer
+murmur room project api@desk SHOP
+murmur room project web@laptop SHOP
 ```
+
+A room can work on several projects: give other agents another one. A task belongs to one
+project, and its worker and its reviewer have that project too. The lead can review as well.
 
 ## See them
 
 ```
 murmur tasks
-murmur tasks list --team shop --state review
+murmur tasks list --project SHOP --state review
 murmur tasks list --all
 murmur tasks show SHOP-12
 murmur tasks refresh
@@ -44,7 +49,7 @@ murmur asks for the goal, the reason, and how anybody can tell that it is done:
 
 ```
 murmur tasks new
-murmur tasks new "Customers can pay by card" --team shop --why "Many give up at the bank transfer" --done "A paid order shows as paid"
+murmur tasks new "Customers can pay by card" --project SHOP --why "Many give up at the bank transfer" --done "A paid order shows as paid"
 ```
 
 Everybody in the project can read it in Plane. Leave out passwords and private things. If the
@@ -56,7 +61,7 @@ anyway.
 - **A task that somebody else wrote.** No agent begins it before you allow it. Read it first:
   your agents do what it says. The name of its author in Plane is not proven. If somebody
   else changes it after your yes, it waits for you again, also while an agent works on it.
-- **A finished task**, if you chose to finish the tasks of a team yourself, or if nobody else
+- **A finished task**, if you chose to finish the tasks of the room yourself, or if nobody else
   may do it.
 - **A change that Plane refused.** What you did to a task then did not happen. murmur shows
   the reason on the task and in `murmur requests`, on all your machines, until you try it
@@ -70,16 +75,16 @@ murmur tasks finish SHOP-12
 murmur tasks give-back SHOP-12 "The receipt is missing"
 ```
 
-Two settings of a team decide how much of this reaches you:
+Two settings of the room decide how much of this reaches you:
 
 ```
-murmur teams finisher shop me
-murmur teams finisher shop reviewer
-murmur teams others shop ask
-murmur teams others shop begin
+murmur room finisher me
+murmur room finisher reviewer
+murmur room others ask
+murmur room others begin
 ```
 
-With `others shop begin`, whoever can write in the project can set your agents to work.
+With `others begin`, whoever can write in the project can set your agents to work.
 
 ## What else you can do
 

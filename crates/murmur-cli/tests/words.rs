@@ -19,11 +19,16 @@ const NEAR: usize = 90;
 
 /// Where the old words have to stay: the end of the file's name, and what the line
 /// contains.
-const ALLOWED: [(&str, &str); 11] = [
+const ALLOWED: [(&str, &str); 14] = [
     // How the page reads the names that the server keeps for older machines.
     ("page/net.js", "const NEW_NAMES ="),
     ("page/passes.js", "sessionStorage"),
     ("page/rooms.js", "sessionStorage"),
+    // Nobody but a lead gets the name that it had.
+    ("page/naming.js", "const isReserved ="),
+    // What a room of 0.4 had is said once more where it still counts.
+    ("views/changes.js", "kept: `A team that"),
+    ("guide/approvals.md", "**Coming from 0.4 with teams?**"),
     // Claude Code calls its hooks so.
     ("hooks/hooks.json", "SessionStart"),
     ("hooks/hooks.json", "SessionEnd"),
@@ -70,7 +75,12 @@ fn old_words(place: &str, text: &str) -> Vec<String> {
         match word {
             "session" => !is_other,
             // Other agents are teammates, whatever they work on.
-            "team" => !low[at..].starts_with("teammate") && !low[..at].ends_with('s'),
+            // The group of a message is a field of this name in the log.
+            "team" => {
+                let (before, after) = (&low[..at], &low[at + word.len()..]);
+                let is_field = before.ends_with('.') || after.starts_with(':');
+                !after.starts_with("mate") && !before.ends_with('s') && !is_field
+            }
             _ => true,
         }
     };
@@ -192,6 +202,7 @@ fn an_old_word_is_found() {
     assert_eq!(found("In a Claude Code session, type it"), 0);
     assert_eq!(found("Send it to a team"), 1);
     assert_eq!(found("Ask your teammates"), 0);
+    assert_eq!(found("message.team"), 0);
     let far = format!("Claude{}session", " ".repeat(2 * NEAR));
     assert_eq!(found(&far), 1);
     assert_eq!(

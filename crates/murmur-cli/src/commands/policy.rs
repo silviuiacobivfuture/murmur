@@ -1,8 +1,8 @@
 //! `murmur policy`: for agents and machines anywhere in the room.
 
-use murmur_core::{Address, Line, Policy, PolicySource, Verdict};
+use murmur_core::{Address, EVERYBODY, Line, Policy, PolicySource, Verdict};
 use murmur_proto::{
-    AgentInfo, ApprovalOf, Change, EVERYBODY, MachineInfo, Reply, Request, RoomAsk, Scope, Status,
+    AgentInfo, ApprovalOf, Change, MachineInfo, Reply, Request, RoomAsk, Scope, Status,
 };
 
 use super::{

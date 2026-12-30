@@ -1,6 +1,6 @@
 //! What a room is for, what each of its agents does, and the limits of both.
 
-use murmur_core::{Address, Label, MachineId, Policy};
+use murmur_core::{Address, EVERYBODY, Label, MachineId, Policy};
 use serde::{Deserialize, Serialize};
 
 use crate::{PlaneId, Refused};
@@ -219,9 +219,6 @@ pub struct RoomSettings {
     /// What it still needs before work can be handed out.
     pub lacks: Vec<Lack>,
 }
-
-/// The group of all agents, `@all`.
-pub const EVERYBODY: &str = "all";
 
 /// The name of the group of a project: its key, as names are written.
 pub fn group_of(key: &str) -> String {

@@ -31,7 +31,7 @@ macro_rules! page {
 }
 
 /// Other words with one page.
-const ALSO: [(&str, &str); 2] = [("room", "rooms"), ("lead", "teams")];
+const ALSO: [(&str, &str); 2] = [("room", "rooms"), ("lead", "work")];
 
 /// In the order to read them.
 pub const PAGES: &[Page] = &[
@@ -49,7 +49,7 @@ pub const PAGES: &[Page] = &[
         "Send messages and files, and see what became of them"
     ),
     page!("approvals", "Decide what agents may do, and answer them"),
-    page!("teams", "Who leads, who does what, and what a room is for"),
+    page!("work", "Who leads, who does what, and what a room is for"),
     page!(
         "plane",
         "An account for murmur in Plane, and where its key is"
