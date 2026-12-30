@@ -197,19 +197,19 @@ fn good_titles_pass_in_all_six_languages() {
 fn a_task_in_the_wrong_language_is_noticed() {
     for written in Language::ALL {
         let task = read(example(written));
-        for team in Language::ALL {
-            let result = check_draft(&task, Some(team));
-            if team == written {
+        for wanted in Language::ALL {
+            let result = check_draft(&task, Some(wanted));
+            if wanted == written {
                 assert_eq!(result, Ok(()), "{written:?}");
                 continue;
             }
             assert!(
                 matches!(result, Err(Fault::Unsure(_))),
-                "{written:?} {team:?}"
+                "{written:?} {wanted:?}"
             );
             let problem = problem(result);
-            assert!(problem.contains(written.name()), "{team:?}: {problem}");
-            assert!(problem.contains(team.name()), "{problem}");
+            assert!(problem.contains(written.name()), "{wanted:?}: {problem}");
+            assert!(problem.contains(wanted.name()), "{problem}");
         }
         assert_eq!(check_draft(&task, None), Ok(()));
     }

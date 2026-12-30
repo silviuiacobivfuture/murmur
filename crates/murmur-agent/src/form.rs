@@ -1,5 +1,5 @@
 //! The form of what goes to Plane: goals that everybody understands, in the
-//! language of the team. Quick and always the same, so agents can rely on it.
+//! language of the room. Quick and always the same, so agents can rely on it.
 //! Whether a text is really good, only its readers can tell.
 
 mod language;
@@ -36,7 +36,7 @@ fn unsure(problem: impl Into<String>) -> Fault {
     Fault::Unsure(Refused::TaskForm(problem.into()))
 }
 
-/// What a task says. `language` is that of its team, if it is known.
+/// What a task says. `language` is that of the room, if it is known.
 pub fn check_draft(draft: &TaskDraft, language: Option<Language>) -> Result<(), Fault> {
     let TaskDraft {
         title,
@@ -135,7 +135,7 @@ fn in_language(name: &str, text: &str, wanted: Option<Language>) -> Result<(), F
     let Some(wanted) = wanted else { return Ok(()) };
     match language::other_than(wanted, text) {
         Some(other) => Err(unsure(format!(
-            "\"{name}\" seems to be in {}, and this team writes its tasks in {}",
+            "\"{name}\" seems to be in {}, and this room writes its tasks in {}",
             other.name(),
             wanted.name()
         ))),
@@ -143,7 +143,7 @@ fn in_language(name: &str, text: &str, wanted: Option<Language>) -> Result<(), F
     }
 }
 
-/// A good task, to show with a refusal. In the team's language, since agents
+/// A good task, to show with a refusal. In the room's language, since agents
 /// follow an example more than a rule.
 pub fn example(language: Language) -> &'static str {
     match language {

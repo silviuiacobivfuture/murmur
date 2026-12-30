@@ -189,7 +189,7 @@ async fn session_start(input: &Input, context: &Context) -> Result<Output, Agent
     let work = told::all(context, &input.session_id, &identity.status, me);
     let mut greeting = format!(
         "murmur: you are the agent {me}, one of the Claude agents working together \
-         in a room. The Human is your user. {} {} The Human may rename agents and change teams, so look addresses up with \
+         in a room. The Human is your user. {} {} The Human may rename agents, so look addresses up with \
          murmur's status tool when you need them.",
         overview::policy(&identity.status, me),
         overview::teammates(&identity.status, me),
@@ -254,7 +254,7 @@ async fn prompt(input: &Input, context: &Context) -> Result<Answer, AgentError> 
     })
 }
 
-/// What changed for this agent in its room, teams, roles and tasks. Empty if that
+/// What changed for this agent in its room, its work and its tasks. Empty if that
 /// cannot be told now: then it is on the next turn, and messages never wait for it.
 pub(crate) async fn news(client: &mut Client, input: &Input, context: &Context) -> String {
     let found = within(NEWS_LIMIT, identify(client, &input.session_id)).await;

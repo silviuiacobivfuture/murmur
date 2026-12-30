@@ -101,7 +101,10 @@ async fn a_resumed_agent_is_attached_and_told_who_it_is() {
     );
     // It knows its teammates by name, but not what they wrote about themselves.
     assert!(context.contains("reviewer@laptop (offline)"), "{context}");
-    assert!(context.contains("Other teams: @frontend"), "{context}");
+    assert!(
+        context.contains("Groups you can write to: @all."),
+        "{context}"
+    );
     assert!(!context.contains("Earlier work"), "{context}");
     let state = fake.state();
     let agent = &state.agents["s1"];

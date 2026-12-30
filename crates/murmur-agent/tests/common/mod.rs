@@ -344,7 +344,7 @@ fn status(state: &State) -> Status {
             machine(DESK, "desk", own),
             machine(LAPTOP, "laptop", vec![agent("reviewer")]),
         ],
-        teams: state.work.teams(),
+        settings: state.work.settings.clone(),
         tasks: state.work.tasks.clone(),
         approvals: state.approvals.clone(),
         web: None,
