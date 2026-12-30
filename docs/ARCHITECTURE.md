@@ -1076,6 +1076,8 @@ Claude Code starts the two `Stop` hooks at the same time and waits only for the 
 
 - If the reminder comes first, the old waiting hook goes on until the next end of a turn
   starts a new one. The daemon then answers the old one with nothing, and it ends quietly.
+- If the daemon is not there, the waiting hook of a Claude that murmur knows tries again for a
+  minute. Else a turn that ends during an update would leave its agent asleep.
 - If a message comes first, Claude gets both. The waiting hook reports later on purpose, so
   that the agent is shown as working in either case.
 - Nobody is reminded when `stop_hook_active` is true and murmur did not begin the turn, when something runs in the background

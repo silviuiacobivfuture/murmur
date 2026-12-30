@@ -29,6 +29,9 @@ const LONGEST_PAUSE: Duration = Duration::from_secs(30);
 /// Connections that break this quickly, this often, will not get better.
 const SHORT_WAIT: Duration = Duration::from_secs(10);
 const MAX_SHORT_WAITS: u32 = 20;
+/// A turn can end just while the daemon restarts, for example for an update. Who gave up
+/// then would not be woken before its next turn.
+const RESTART: Duration = Duration::from_secs(60);
 
 pub(crate) async fn wait(input: &Input, context: &Context) -> Answer {
     let started = Instant::now();
@@ -73,7 +76,12 @@ async fn next_messages(input: &Input, context: &Context) -> Option<(Vec<Item>, C
         claude_session: input.session_id.clone(),
     };
     let again = input.turn(false, false, Some(String::new()));
-    match keep_asking(context, &request, &again).await.ok()? {
+    // Where murmur never was, nobody waits for it.
+    let patience = instances::read(context).map_or(Duration::ZERO, |_| RESTART);
+    match keep_asking(context, &request, &again, patience)
+        .await
+        .ok()?
+    {
         (Reply::Items { items }, client) if !items.is_empty() => Some((items, client)),
         _ => None,
     }
@@ -97,24 +105,31 @@ pub(crate) async fn insist(
     request: &Request,
     again: &Request,
 ) -> Result<Reply, ClientError> {
-    let answered = keep_asking(context, request, again).await;
+    let answered = keep_asking(context, request, again, Duration::ZERO).await;
     answered.map(|(reply, _)| reply)
 }
 
-/// As `insist`, with the connection on which to confirm messages.
+/// As `insist`, with the connection on which to confirm messages. For `patience` it also
+/// waits for a daemon that is not there at first.
 async fn keep_asking(
     context: &Context,
     request: &Request,
     again: &Request,
+    patience: Duration,
 ) -> Result<(Reply, Client), ClientError> {
-    let mut was_connected = false;
+    let began = Instant::now();
+    let (mut was_connected, mut is_new) = (false, false);
     let mut short_waits = 0;
     let mut pause = FIRST_PAUSE;
     loop {
         let started = Instant::now();
-        match attempt(context, request, again, &mut was_connected).await {
+        match attempt(context, request, again, is_new, &mut was_connected).await {
             Ok(answered) => return Ok(answered),
             Err(error @ ClientError::Refused(_)) => return Err(error),
+            // It just started then, and has to hear of this agent first.
+            Err(ClientError::NotRunning) if !was_connected && began.elapsed() < patience => {
+                is_new = true;
+            }
             Err(error) if !was_connected => return Err(error),
             Err(ClientError::NotRunning) => {}
             Err(_) if started.elapsed() >= SHORT_WAIT => {
@@ -135,10 +150,11 @@ async fn attempt(
     context: &Context,
     request: &Request,
     again: &Request,
+    is_new: bool,
     was_connected: &mut bool,
 ) -> Result<(Reply, Client), ClientError> {
     let mut client = Client::connect(&context.socket).await?;
-    if std::mem::replace(was_connected, true) {
+    if std::mem::replace(was_connected, true) || is_new {
         client.request(again).await?;
     }
     Ok((client.take(request).await?, client))

@@ -18,6 +18,12 @@ Changed
 - The old commands from 0.3, with session and orchestrator, are gone.
 - The skill of agents for tasks is now called murmur:asdlc.
 
+Fixed
+
+- An agent that finishes just while murmur restarts, for example during an update, is still woken by the next message.
+- An agent that a message woke is now reminded too if it ends its turn with its task still open.
+- Answering a question of an agent in the terminal no longer shows an error.
+
 Update
 
 Run on one machine: murmur update --everywhere

@@ -7,7 +7,7 @@ mod common;
 use std::time::Duration;
 
 use common::{Fake, from_agent, work::shop};
-use murmur_agent::{HookEvent, Output, handle_hook};
+use murmur_agent::{HookEvent, Output, handle_hook, run_skill};
 use murmur_proto::WorkRole;
 use serde_json::{Value, json};
 
@@ -62,4 +62,27 @@ async fn an_agent_is_told_the_policy_that_counts_in_its_room() {
     let expected =
         "Receive policy: auto (set for the agents of this room): messages arrive at once";
     assert!(auto.contains(expected), "{auto}");
+}
+
+/// For example during an update. It would not be woken before its next turn.
+#[tokio::test]
+async fn a_turn_that_ends_while_the_daemon_restarts_waits_for_it() {
+    let mut fake = Fake::start().await;
+    run_skill("builder", &fake.context).await;
+    fake.stop().await;
+    let context = fake.context.clone();
+    let wait = tokio::spawn(async move {
+        let input = json!({"session_id": "s1"}).to_string();
+        handle_hook(HookEvent::Wait, input.as_bytes(), &context).await
+    });
+    tokio::time::sleep(Duration::from_millis(400)).await;
+    fake.restart().await;
+    fake.waits(1).await;
+    assert_eq!(
+        fake.turns().len(),
+        1,
+        "it does not know that the agent is there"
+    );
+    fake.arrive(from_agent(1, "Welcome back"));
+    assert_eq!(wait.await.unwrap().code, 2);
 }
