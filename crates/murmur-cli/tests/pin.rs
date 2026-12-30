@@ -3,7 +3,7 @@
 
 mod common;
 
-use common::{World, daemon, empty, refuse, status};
+use common::{World, daemon, refuse, status};
 use murmur_proto::{Author, ChangeAsk, ChangeInfo, EntryId, Reply, Request, Secret, Status};
 
 const PIN: &str = "2468";
@@ -168,38 +168,6 @@ async fn pins_are_set_changed_and_removed() {
             world.run(&["pin", command], daemon(opposite, vec![])).await,
             1
         );
-    }
-}
-
-#[tokio::test]
-async fn setup_offers_a_pin_and_says_what_it_cannot_do() {
-    for (answer, pins, set) in [("y", &[PIN, PIN][..], 1), ("", &[], 0)] {
-        let mut world = World::new();
-        world.person(&["", "3", "", "", "long password", "long password", answer]);
-        world.pins(pins);
-        let mut enrolled = false;
-        let reply = move |request: &Request| match request {
-            Request::Status if enrolled => Reply::Status(status()),
-            Request::Status => Reply::Status(empty()),
-            Request::FindRooms => Reply::Rooms {
-                rooms: vec![],
-                silent: vec![],
-            },
-            _ => {
-                enrolled = true;
-                Reply::Done
-            }
-        };
-        assert_eq!(
-            world.run(&["setup"], reply).await,
-            0,
-            "{}",
-            world.err.text()
-        );
-        assert!(world.err.text().contains("not complete protection"));
-        let sent = world.changes();
-        let set_pin = |r: &&Request| matches!(r, Request::SetPin { .. });
-        assert_eq!(sent.iter().filter(set_pin).count(), set);
     }
 }
 

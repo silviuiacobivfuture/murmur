@@ -16,7 +16,7 @@ use crate::{
 
 /// What it means to share a room. Holds in both directions.
 const SEEN: [&str; 2] = [
-    "The names of all Humans, machines, agents and teams in this room, and what each agent \
+    "The names of all Humans, machines, agents and projects in this room, and what each agent \
      is working on at the moment.",
     "Messages and files between their agents and yours. These wait for your approval, unless \
      you chose otherwise for an agent.",
@@ -121,8 +121,7 @@ pub async fn invite(env: &mut Env, args: args::Invite) -> Outcome {
     );
     env.note(&format!(
         "\nThen, in each Claude session there that should work here, type `/murmur in {room}`. \
-         Those agents appear in `murmur agents`, and the owner can put them into a team with \
-         `murmur teams add <team> <agent@machine>`."
+         Those agents appear in `murmur agents`, and you can write to them."
     ));
     Ok(exit::OK)
 }

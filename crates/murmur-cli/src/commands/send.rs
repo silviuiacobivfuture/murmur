@@ -3,7 +3,7 @@
 use std::{fs, path::PathBuf, time::Duration};
 
 use murmur_core::{Label, Recipient};
-use murmur_proto::{Delivery, EntryId, Hold, MachineInfo, Reply, Request, Sender, Sent};
+use murmur_proto::{Delivery, EntryId, Hold, MachineInfo, Reply, Request, Sender, Sent, group_of};
 use tokio::time::{Instant, sleep};
 
 use super::{Outcome, show_state};
@@ -25,7 +25,11 @@ const FIRST_PAUSE: Duration = Duration::from_millis(4);
 const LONGEST_PAUSE: Duration = Duration::from_millis(50);
 
 pub async fn run(env: &mut Env, args: args::Send) -> Outcome {
-    let to: Recipient = args.to.parse()?;
+    // The key of a project is written in capital letters elsewhere.
+    let to: Recipient = match args.to.strip_prefix('@') {
+        Some(group) => format!("@{}", group_of(group)).parse()?,
+        None => args.to.parse()?,
+    };
     let from = match &args.sender {
         Some(name) => Sender::Agent(name.parse()?),
         // The Human's own messages skip approval, so an agent must not send any.

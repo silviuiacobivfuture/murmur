@@ -1,4 +1,4 @@
-//! Names of agents, machines, rooms, teams and so on. All have the same rules.
+//! Names of agents, machines, rooms and so on. All have the same rules.
 
 use super::{Explanation, entry};
 
@@ -13,14 +13,14 @@ pub(super) const ENTRIES: &[Explanation] = &[
     ),
     entry(
         "agent.name_freed",
-        "Only the agent that leads the room can be called lead. This one does not lead, so murmur gave it its former name, or one of its own. This also happens once after the update from 0.3. Its teams, settings and messages went with it. murmur tells you for a day.",
+        "Only the agent that leads the room can be called lead. This one does not lead, so murmur gave it its former name, or one of its own. This also happens once after the update from 0.3. Its settings, project and messages went with it. murmur tells you for a day.",
         &[
             "There is nothing to do. Give it another name if you like, in the window or on the page.",
         ],
     ),
     entry(
         "agent.renamed",
-        "The agent has another name now. Its teams, settings and messages went with it.",
+        "The agent has another name now. Its settings, project and messages went with it.",
         &["Use the new name, which the message gives."],
     ),
     entry(
@@ -54,10 +54,10 @@ pub(super) const ENTRIES: &[Explanation] = &[
     ),
     entry(
         "name.reserved",
-        "Only murmur itself can be called murmur, so that you and your agents can tell what it says from what an agent, a machine, a team or a person says. Names that look the same, such as rnurmur, count too. For the same reason no agent, machine or team can be called human.",
+        "Only murmur itself can be called murmur, so that you and your agents can tell what it says from what an agent, a machine or a person says. Names that look the same, such as rnurmur, count too. For the same reason no agent or machine can be called human. No agent can be called all either, since @all is everybody.",
         &[
             "Choose another name, such as the one that the message proposes.",
-            "Something can have such a name from before version 0.4.0. It goes on working. Give it another one: an agent with `/murmur <name>` in its Claude, a machine with `murmur machines rename`, a team in its settings.",
+            "Something can have such a name from before version 0.4.0. It goes on working. Give it another one: an agent with `/murmur <name>` in its Claude, a machine with `murmur machines rename`.",
         ],
     ),
     entry(
@@ -73,11 +73,6 @@ pub(super) const ENTRIES: &[Explanation] = &[
     entry(
         "phone.name_taken",
         "Another device is already called this.",
-        &["Take the free name that the message proposes, or type another one."],
-    ),
-    entry(
-        "team.name_taken",
-        "The room already has a team with this name.",
         &["Take the free name that the message proposes, or type another one."],
     ),
     entry(

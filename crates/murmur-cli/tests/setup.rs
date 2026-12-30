@@ -7,7 +7,7 @@ use std::sync::{Arc, Mutex};
 
 use common::{World, daemon, empty, healthy, label, ran, refuse, serve, status, tailscale};
 use murmur_client::Listener;
-use murmur_proto::{FoundRoom, Reply, Request, Secret};
+use murmur_proto::{FirstPin, FoundRoom, Reply, Request, Secret};
 
 fn found(id: u8, name: &str, machine: &str, port: u16) -> FoundRoom {
     FoundRoom {
@@ -55,6 +55,7 @@ async fn a_first_machine_creates_a_room() {
         "correct horse",
         "correct horse",
         "n",
+        "n",
     ]);
     let code = world.run(&["setup"], enrolling(vec![], vec![])).await;
     assert_eq!(code, 0, "{}", world.err.text());
@@ -63,8 +64,9 @@ async fn a_first_machine_creates_a_room() {
         [Request::CreateRoom {
             room: label("home"),
             machine: label("tower"),
-            password: Secret("correct horse".into()),
-            another: false
+            password: Some(Secret("correct horse".into())),
+            another: false,
+            pin: FirstPin::None,
         }]
     );
     let shown = world.out.text() + &world.err.text();
@@ -283,7 +285,17 @@ async fn start(world: &mut World, reply: impl FnMut(&Request) -> Reply + Send + 
 #[tokio::test]
 async fn setup_starts_the_daemon_after_asking() {
     let mut world = World::new();
-    world.person(&["", "y", "3", "", "", "long password", "long password", "n"]);
+    world.person(&[
+        "",
+        "y",
+        "3",
+        "",
+        "",
+        "long password",
+        "long password",
+        "n",
+        "n",
+    ]);
     let code = start(&mut world, enrolling(vec![], vec![])).await;
     assert_eq!(code, 0, "{}", world.err.text());
     assert_eq!(world.changes().len(), 1);

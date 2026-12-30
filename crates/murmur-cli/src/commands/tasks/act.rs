@@ -4,7 +4,7 @@
 use murmur_core::Address;
 use murmur_proto::{
     Failure, MAX_TASK_NOTE, NamedAct, Reply, Request, Sender, Status, TaskAct, TaskAsk, TaskInfo,
-    TaskState, TaskWish, TeamRole,
+    TaskState, TaskWish, WorkRole,
 };
 
 use super::{key, read, show, write};
@@ -15,10 +15,10 @@ use crate::{
         Outcome,
         changes::{by_hand, code},
         finish,
+        rooms::agents_in,
     },
     daemon::Daemon,
     prompt::Offer,
-    refused::Refused,
     text::clean,
 };
 
@@ -37,11 +37,10 @@ pub async fn run(env: &mut Env, command: Tasks) -> Outcome {
         Tasks::New {
             title,
             draft,
-            team,
             project,
             later,
         } => {
-            let act = write::new(env, &status, title, draft, team, project, later)?;
+            let act = write::new(env, &status, title, draft, project, later)?;
             send(env, daemon, act, |key| {
                 format!("Created {key}. The lead gives it to an agent.")
             })
@@ -64,7 +63,7 @@ pub async fn run(env: &mut Env, command: Tasks) -> Outcome {
         Tasks::Give { task, agent, note } => {
             let task = read(env, daemon, &find(&task)).await?.info;
             let is_asked = agent.is_none();
-            let to = agent_for(env, &status, &task, agent, TeamRole::Worker)?;
+            let to = agent_for(env, &status, &task, agent, WorkRole::Worker)?;
             let note = match note {
                 Some(note) => note,
                 None if is_asked => {
@@ -82,7 +81,7 @@ pub async fn run(env: &mut Env, command: Tasks) -> Outcome {
         }
         Tasks::Reviewer { task, agent } => {
             let task = read(env, daemon, &find(&task)).await?.info;
-            let by = agent_for(env, &status, &task, agent, TeamRole::Reviewer)?;
+            let by = agent_for(env, &status, &task, agent, WorkRole::Reviewer)?;
             let done = format!("{by} reviews {} now.", clean(&task.key));
             let act = TaskAct::Review { task: task.key, by };
             send(env, daemon, act, |_| done.clone()).await
@@ -319,29 +318,26 @@ fn agent_for(
     status: &Status,
     task: &TaskInfo,
     named: Option<String>,
-    role: TeamRole,
+    role: WorkRole,
 ) -> Result<Address, CliError> {
     if let Some(named) = named {
         return Ok(named.parse()?);
     }
-    let team = status.teams.iter().find(|team| team.name == task.team);
-    let team = team.ok_or_else(|| Refused::UnknownTeam(task.team.clone()))?;
-    let members = team.settings.iter().flat_map(|now| &now.members);
-    let fits = |agent: &Address| role == TeamRole::Worker || task.worker.as_ref() != Some(agent);
-    let agents: Vec<_> = members
+    let fits = |agent: &Address| role == WorkRole::Worker || task.worker.as_ref() != Some(agent);
+    let agents: Vec<_> = agents_in(status, &task.project)
         .filter(|one| one.roles.contains(&role) && fits(&one.agent))
         .map(|one| one.agent.clone())
         .collect();
-    let (word, question) = match role {
-        TeamRole::Worker => ("worker", "Who gets it?"),
-        TeamRole::Reviewer => ("reviewer", "Who reviews it?"),
+    let question = match role {
+        WorkRole::Worker => "Who gets it?",
+        WorkRole::Reviewer => "Who reviews it?",
     };
     if agents.is_empty() {
         return Err(CliError::Usage {
-            message: format!("no agent of @{} has the role for this", task.team),
+            message: format!("no agent in {} has the role for this", clean(&task.project)),
             fix: format!(
-                "give one the role first: `murmur teams role {} <agent@machine> {word}`",
-                task.team
+                "give one the role first: `murmur room role <agent@machine> {}`",
+                role.word()
             ),
         });
     }

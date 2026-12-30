@@ -6,11 +6,6 @@ use murmur_proto::{Reply, Request, Secret, Status};
 use super::{NO_ROOM, Outcome, finish};
 use crate::{CliError, Env, args::Pin, daemon::Daemon, prompt::Rule};
 
-/// Honest about its limit, so that nobody relies on it too much.
-pub const PURPOSE: &str = "A PIN stops agents that can run commands from simply acting as you, \
-    for example by approving their own messages.\nIt is not complete protection: a program \
-    running as your user can still read murmur's files.";
-
 /// Sets the first PIN of a room. `password` is that of the room, if it is not
 /// one that the Human was invited to.
 pub async fn choose_first(
@@ -39,8 +34,8 @@ const WHY_PASSWORD: &str =
     "The first PIN needs the room password, which shows that you set it and not a program.";
 
 /// The daemon decides. This only tells while somebody types.
-const LEAST: usize = 4;
-const TRIES: usize = 3;
+pub const LEAST: usize = 4;
+pub const TRIES: usize = 3;
 
 pub async fn run(env: &mut Env, command: Pin) -> Outcome {
     let mut daemon = Daemon::connect(env).await?;
@@ -121,23 +116,42 @@ fn ask(env: &mut Env, prompt: &str) -> Result<Secret, CliError> {
     env.pin(prompt)?.ok_or(CliError::PinNeedsTerminal)
 }
 
-/// Asks for a new PIN twice and makes the request that sets it.
+/// Asks for something new twice, until both are the same.
+pub fn twice(
+    env: &mut Env,
+    (first, again): (&str, &str),
+    rule: Rule<'_>,
+) -> Result<Secret, CliError> {
+    for _ in 0..TRIES {
+        let new = env.pin_that(first, rule)?;
+        let new = new.ok_or(CliError::PinNeedsTerminal)?;
+        let repeated = env.pin_that(again, Rule::Again(&new.0))?;
+        if repeated.ok_or(CliError::PinNeedsTerminal)? == new {
+            return Ok(new);
+        }
+        env.note("The two are different. Please try again.");
+    }
+    Err(CliError::PinMismatch)
+}
+
+/// A PIN for a room that is created now.
+pub fn new(env: &mut Env) -> Result<Secret, CliError> {
+    twice(env, PROMPTS, Rule::New(LEAST))
+}
+
+const PROMPTS: (&str, &str) = ("New PIN: ", "Repeat the PIN: ");
+
+/// Asks for a new PIN and makes the request that sets it.
 async fn choose(
     env: &mut Env,
     daemon: &mut Daemon,
     rule: Rule<'_>,
     request: impl Fn(Secret) -> Request,
 ) -> Result<(), CliError> {
-    for left in (0..TRIES).rev() {
-        let mut pin = |prompt: &str, rule: Rule| {
-            let pin = env.pin_that(prompt, rule)?;
-            pin.ok_or(CliError::PinNeedsTerminal)
-        };
-        let new = pin("New PIN: ", rule)?;
-        if pin("Repeat the PIN: ", Rule::Again(&new.0))? != new {
-            env.note("The PINs are different. Please try again.");
-            continue;
-        }
+    let mut left = TRIES;
+    loop {
+        left -= 1;
+        let new = twice(env, PROMPTS, rule)?;
         match daemon.perform(env, &request(new)).await {
             Err(CliError::Client(ClientError::Refused(failure)))
                 if failure.code == "pin.too_short" && left > 0 =>
@@ -147,5 +161,4 @@ async fn choose(
             result => return result.map(|_| ()),
         }
     }
-    Err(CliError::PinMismatch)
 }

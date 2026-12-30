@@ -118,7 +118,7 @@ impl<'a> Waits<'a> {
             },
             Self::Role(request) => format!("{} asked for it", request.from),
             Self::Change(change, _) => clean(&change.why),
-            Self::Task(task, _) => format!("{}, @{}", clean(&task.key), task.team),
+            Self::Task(task, _) => clean(&task.key),
         }
     }
 

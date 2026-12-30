@@ -1,10 +1,10 @@
-//! Texts for new teams.
+//! Texts and roles for a room, to use again.
 
 use std::path::PathBuf;
 
 use clap::Subcommand;
 
-use super::Yes;
+use super::{Writer, Yes};
 
 #[derive(Debug, Subcommand)]
 pub enum Templates {
@@ -12,11 +12,16 @@ pub enum Templates {
     List,
     /// Show everything that is in one
     Show { name: String },
-    /// Keep the texts and roles of a team as a template
-    Save {
-        team: String,
+    /// Write the texts of a template into the room
+    Use {
         name: String,
-        /// What such a team is good for, in a few words
+        #[command(flatten)]
+        writer: Writer,
+    },
+    /// Keep the texts and roles of the room as a template
+    Save {
+        name: String,
+        /// What such a room is good for, in a few words
         #[arg(long)]
         about: Option<String>,
         /// Instead of your template with this name
@@ -34,6 +39,6 @@ pub enum Templates {
         #[command(flatten)]
         yes: Yes,
     },
-    /// Delete one of yours. Teams that used it stay as they are
+    /// Delete one of yours. Rooms that used it stay as they are
     Delete { name: String },
 }

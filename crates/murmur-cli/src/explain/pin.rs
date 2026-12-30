@@ -4,6 +4,22 @@ use super::{Explanation, entry, network::NEW_PASSWORD};
 
 pub(super) const ENTRIES: &[Explanation] = &[
     entry(
+        "defaults.not_set",
+        "The new room was to take the default password or PIN of this machine, and there is none. No room was created.",
+        &[
+            "Type a password or a PIN for this room instead.",
+            "Or set the default first, with `murmur defaults password` or `murmur defaults pin`.",
+        ],
+    ),
+    entry(
+        "defaults.old_needed",
+        "A default password or PIN is only changed or removed by somebody who knows it. Otherwise a program could choose what protects your next room.",
+        &[
+            "Run `murmur defaults password` or `murmur defaults pin` in a terminal, and type the current one first.",
+            "Your rooms do not depend on it. If you forgot it, type a password and a PIN for each new room.",
+        ],
+    ),
+    entry(
         "control.locked",
         "A PIN is set for this room. Sending as yourself, approving, and changing policies, machines, phones or the password need it. murmur asks only on a terminal, so that an agent cannot answer.",
         &[

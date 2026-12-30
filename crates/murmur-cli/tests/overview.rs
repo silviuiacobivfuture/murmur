@@ -130,7 +130,8 @@ async fn the_overview_shows_what_waits_first_and_how_to_answer_it() {
         "Machines and their agents  1 of 2 online",
         "builder  lead",
         "a-very-long-agent-name",
-        "Teams  1 team",
+        "Projects  1 project",
+        "SHOP  3 open tasks  builder@desk, reviewer@laptop",
         "murmur status --live",
     ] {
         let next = text[at..].find(part);
@@ -184,7 +185,7 @@ async fn concepts_use_the_own_names_or_an_example() {
         "Room home",
         "Machine desk  this one, the main machine",
         "Agent builder@desk  the lead",
-        "Team @core  is builder@desk",
+        "Project SHOP  has builder@desk",
         "Lead",
         "PIN",
     ] {

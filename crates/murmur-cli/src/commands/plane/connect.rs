@@ -40,7 +40,7 @@ const MAX_WAIT: u64 = 120;
 const SENT: &str = "Goes to Plane: a task's title, text and state, the names of your agents \
                     without their machines, and what they say about the result.";
 const NOT_SENT: &str = "Never goes there: messages, questions and what agents do, files, and the \
-                        names of your machines, folders, rooms and teams.";
+                        names of your machines, folders and rooms.";
 const READERS: &str = "Plane is not part of murmur. What is in a task can be read by everybody in \
                        that project and by whoever runs the server, and is not encrypted by murmur.";
 
@@ -120,8 +120,8 @@ pub async fn run(env: &mut Env, address: Option<String>, key_file: Option<&Path>
     finish(
         env,
         &reply,
-        "Plane is connected. Next, give a team its project with `murmur teams project <team> add \
-         <key>`, and turn tasks on with `murmur teams tasks <team> on`.",
+        "Plane is connected. Next, choose the project of an agent with `murmur room project \
+         <agent@machine>`, and turn tasks on with `murmur room tasks on`.",
     )
 }
 
@@ -355,7 +355,7 @@ fn show(env: &mut Env, found: &PlaneCheck) {
         ));
     }
     let size = count(found.projects.len(), "project", "projects");
-    let list = projects(&env.err_look(), &found.projects, &[]);
+    let list = projects(&env.err_look(), &found.projects, &Status::default());
     env.note(&format!("It opens {size}:\n{list}"));
 }
 

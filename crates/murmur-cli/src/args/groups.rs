@@ -4,7 +4,7 @@ use std::path::PathBuf;
 
 use clap::{ArgGroup, Args, Subcommand};
 
-use super::{ALLOW_START, Asker, Lead, Limit, POLICIES, Switch, TeamWork, Yes};
+use super::{ALLOW_START, Asker, Limit, POLICIES, Switch, Yes};
 
 /// A PIN is always typed on a terminal, so none of these takes one.
 #[derive(Debug, Clone, Copy, Subcommand)]
@@ -99,21 +99,15 @@ pub enum Questions {
 
 #[derive(Debug, Args)]
 pub struct Target {
-    /// A machine, one agent as agent@machine, or the members of a @team
-    /// among each other [default: this machine]
+    /// A machine, one agent as agent@machine, or @all for messages between
+    /// all agents of the room [default: this machine]
     pub target: Option<String>,
-    /// Only for this agent as a member of this team
-    #[arg(long = "in", value_name = "TEAM", requires = "target")]
-    pub team: Option<String>,
 }
 
 #[derive(Debug, Subcommand)]
 pub enum Agents {
     /// Show agents and what they are working on
     List,
-    /// The old name of `murmur lead`
-    #[command(name = "orchestrator", hide = true)]
-    Lead(Lead),
     /// Whether your other machines may start a Claude on this one
     #[command(after_help = ALLOW_START)]
     AllowStart {
@@ -151,7 +145,7 @@ pub enum Agents {
 
 #[derive(Debug, Subcommand)]
 pub enum Policy {
-    /// Show the policy of each agent, and those of teams
+    /// Show the policy of each agent, and that of the room
     List,
     /// Set the policy
     #[command(after_help = POLICIES)]
@@ -163,10 +157,17 @@ pub enum Policy {
         #[command(flatten)]
         asker: Asker,
     },
-    /// Return to what counts otherwise: the team's, the machine's or the default
+    /// Return to what counts otherwise: the room's, the machine's or the default
     Clear {
         #[command(flatten)]
         target: Target,
+        #[command(flatten)]
+        asker: Asker,
+    },
+    /// Let the policy of the room count for an agent that came later
+    Include {
+        #[arg(value_name = "AGENT@MACHINE")]
+        agent: String,
         #[command(flatten)]
         asker: Asker,
     },
@@ -178,37 +179,6 @@ pub enum Policy {
         #[arg(long, value_name = "AGENT@MACHINE")]
         from: String,
     },
-}
-
-#[derive(Debug, Subcommand)]
-pub enum Teams {
-    /// Show teams and their members
-    List,
-    /// Create a team, also with the texts of a template
-    New {
-        team: String,
-        #[arg(long, value_name = "NAME")]
-        template: Option<String>,
-    },
-    /// Texts for new teams: use them, keep your own, share them
-    Template {
-        #[command(subcommand)]
-        command: Option<super::Templates>,
-    },
-    /// Add agents to a team, which creates it if needed
-    Add {
-        team: String,
-        #[arg(required = true, value_name = "AGENT@MACHINE")]
-        agents: Vec<String>,
-    },
-    /// Take agents out of a team
-    Remove {
-        team: String,
-        #[arg(required = true, value_name = "AGENT@MACHINE")]
-        agents: Vec<String>,
-    },
-    #[command(flatten)]
-    Work(TeamWork),
 }
 
 #[derive(Debug, Subcommand)]

@@ -9,6 +9,7 @@ use super::{
     NO_ROOM, Outcome,
     changes::{by_hand, refused},
     finish,
+    rooms::{agents_in, tasks},
 };
 use crate::{
     CliError, Env,
@@ -37,16 +38,8 @@ pub async fn run(env: &mut Env, command: Option<Plane>) -> Outcome {
 async fn status(env: &mut Env) -> Outcome {
     let status = Daemon::connect(env).await?.status().await?;
     if env.json {
-        let teams = status.teams.iter().filter_map(|team| {
-            let settings = team.settings.as_ref()?;
-            let is_used = settings.tasks || !settings.projects.is_empty();
-            is_used.then(|| {
-                serde_json::json!({ "team": team.name, "tasks": settings.tasks,
-                    "projects": settings.projects })
-            })
-        });
-        let teams: Vec<_> = teams.collect();
-        env.print_json(&serde_json::json!({ "plane": status.plane, "teams": teams }))?;
+        env.print_json(&serde_json::json!({ "plane": status.plane,
+            "tasks": status.settings.tasks, "projects": status.settings.projects }))?;
         return Ok(exit::OK);
     }
     let text = match &status.plane {
@@ -94,26 +87,23 @@ fn view(look: &Look, status: &Status, plane: &PlaneInfo) -> String {
         text += &look.paint(Tone::Bad, indent(&words, 2, look.width).trim_end());
         text.push('\n');
     }
-    let used: Vec<_> = status
-        .teams
-        .iter()
-        .filter_map(|team| {
-            let settings = team.settings.as_ref()?;
-            let is_used = settings.tasks || !settings.projects.is_empty();
-            is_used.then(|| format!("@{}: tasks {}", team.name, super::teams::tasks(settings)))
-        })
-        .collect();
-    text += &format!("\n{}", look.heading("Teams"));
-    for line in &used {
-        text += &indent(line, 2, look.width);
+    text += &format!("\n{}", look.heading("In this room"));
+    let mut lines = vec![format!("Tasks: {}", tasks(&status.settings))];
+    if !status.settings.tasks {
+        lines.push("`murmur room tasks on` turns them on.".into());
     }
-    if used.is_empty() {
-        text += &indent(
-            "None works with tasks yet. `murmur teams project <team> add <key>` gives one its \
-             project, and `murmur teams tasks <team> on` turns them on.",
-            2,
-            look.width,
+    let projects = status.settings.projects.iter();
+    lines.extend(projects.map(|one| {
+        let agents = workers(status, &one.key).join(", ");
+        format!("{}: {agents}", clean(&one.key))
+    }));
+    if status.settings.projects.is_empty() {
+        lines.push(
+            "No agent has a project yet. `murmur room project <agent@machine>` chooses one.".into(),
         );
+    }
+    for line in lines {
+        text += &indent(&line, 2, look.width);
     }
     text + "\n"
         + &look.hint(
@@ -139,42 +129,35 @@ async fn look(env: &mut Env) -> Outcome {
     let look = env.look();
     let size = count(found.len(), "project", "projects");
     let mut text = format!("The key opens {size}.\n");
-    text += &projects(&look, &found, &users(&status));
+    text += &projects(&look, &found, &status);
     let has_more = found.iter().any(|project| !project.connected);
     text += &look.hint(match has_more {
         true => {
-            "It also opens projects that no team uses. Give one to a team with `murmur teams \
-             project <team> add <key>`, or take murmur's account out of it in Plane."
+            "It also opens projects that no agent uses. Give one to an agent with `murmur room \
+             project <agent@machine>`, or take murmur's account out of it in Plane."
         }
-        false => "It opens only what your teams use.",
+        false => "It opens only what your agents use.",
     });
     env.print(&text)?;
     Ok(exit::OK)
 }
 
-/// Which team works in which project, by its key.
-fn users(status: &Status) -> Vec<(String, String)> {
-    let teams = status.teams.iter();
-    let teams = teams.filter_map(|team| Some((&team.name, team.settings.as_ref()?)));
-    teams
-        .flat_map(|(name, settings)| {
-            let projects = settings.projects.iter();
-            projects.map(move |one| (one.key.clone(), format!("@{name}")))
-        })
-        .collect()
+/// Who works in a project, by its key.
+fn workers(status: &Status, key: &str) -> Vec<String> {
+    let agents = agents_in(status, key);
+    agents.map(|one| one.agent.to_string()).collect()
 }
 
 /// What a key opens, a line for each project.
-fn projects(look: &Look, projects: &[PlaneProject], users: &[(String, String)]) -> String {
+fn projects(look: &Look, projects: &[PlaneProject], status: &Status) -> String {
     let line = |project: &PlaneProject| {
         let mut line = format!("- {}  {}", clean(&project.key), clean(&project.name));
         if !project.writes {
             line += ", only to read, agents cannot work there";
         }
-        let teams = users.iter().filter(|(key, _)| *key == project.key);
-        let teams: Vec<_> = teams.map(|(_, team)| team.as_str()).collect();
-        if !teams.is_empty() {
-            line += &format!(", used by {}", teams.join(" and "));
+        let agents = workers(status, &project.key);
+        if !agents.is_empty() {
+            line += &format!(", used by {}", agents.join(", "));
         }
         indent(&line, 2, look.width)
     };
@@ -201,7 +184,7 @@ async fn disconnect(env: &mut Env) -> Outcome {
         let unsent = count(plane.unsent, "change is", "changes are");
         env.note(&format!("! {unsent} not in Plane yet, and would be lost."));
     }
-    env.note("Still as before: all tasks stay in Plane, as they are. Teams keep their projects.");
+    env.note("Still as before: all tasks stay in Plane, as they are. Agents keep their projects.");
     env.confirm_with("Disconnect Plane?", false)?;
     let keys = address::page(&plane.address, connect::KEY_PAGE);
     let done = format!(

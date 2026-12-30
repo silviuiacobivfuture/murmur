@@ -50,7 +50,7 @@ const GROUPS: [(&str, &[&str]); 5] = [
     (
         "Manage",
         &[
-            "policy", "teams", "plane", "machines", "main", "net", "room", "invite", "humans",
+            "room", "defaults", "policy", "plane", "machines", "main", "net", "invite", "humans",
             "web", "pin", "config", "hotkeys", "leave",
         ],
     ),
@@ -74,6 +74,9 @@ const EXIT_CODES: &str = "  0    Done
   3    The murmur daemon cannot be reached
   4    Nothing was changed because you answered no
   130  Interrupted with Ctrl+C";
+
+/// A command until 0.4. What it did is part of the room now.
+const GONE: &str = "teams";
 
 /// How keys of Plane begin.
 pub const PLANE_KEY: &str = "plane_api_";
@@ -166,6 +169,7 @@ pub fn usage_error(error: &clap::Error, secret: bool) -> CliError {
         .map(|usage| format!("use `{}`", clean(usage)));
     let known = error.get(ContextKind::SuggestedSubcommand);
     let meant = match (error.get(ContextKind::InvalidSubcommand), known) {
+        (Some(ContextValue::String(typed)), _) if typed == GONE => Some("room"),
         (Some(ContextValue::String(typed)), Some(ContextValue::Strings(names))) => {
             closest(typed, names.iter().map(String::as_str))
         }

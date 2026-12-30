@@ -23,10 +23,7 @@ fn acts(world: &World) -> Vec<(NamedAct, bool)> {
 }
 
 fn wish() -> murmur_proto::NamedChange {
-    Change::Tasks {
-        team: label("core"),
-        on: true,
-    }
+    Change::RoomTasks { on: true }
 }
 
 fn with_change(pin_set: bool) -> Status {
@@ -59,10 +56,10 @@ async fn what_needs_the_human_comes_first() {
     assert_eq!(json["tasks"][0]["key"], "SHOP-1");
 
     let mut world = World::new();
-    let line = ["tasks", "list", "--team", "core", "--state", "done"];
+    let line = ["tasks", "list", "--project", "shop", "--state", "done"];
     assert_eq!(world.run(&line, careful(with_tasks())).await, 0);
     let ask = Request::Task(TaskAsk::List {
-        team: Some(label("core")),
+        project: Some("SHOP".into()),
         closed: true,
     });
     assert_eq!(world.changes(), [ask]);
@@ -70,7 +67,7 @@ async fn what_needs_the_human_comes_first() {
 }
 
 #[tokio::test]
-async fn without_plane_or_a_team_the_next_step_is_named() {
+async fn without_plane_or_tasks_the_next_step_is_named() {
     for (state, next) in [
         (with_roles(), "murmur plane connect"),
         (
@@ -78,7 +75,7 @@ async fn without_plane_or_a_team_the_next_step_is_named() {
                 plane: with_tasks().plane,
                 ..with_roles()
             },
-            "murmur teams tasks <team> on",
+            "murmur room tasks on",
         ),
     ] {
         let mut world = World::new();
@@ -241,10 +238,10 @@ async fn a_new_task_is_asked_for_and_repeated_only_if_wanted() {
         acts.iter().map(|(_, sure)| *sure).collect::<Vec<_>>(),
         [false, true]
     );
-    let TaskAct::New { team, draft, .. } = &acts[1].0 else {
+    let TaskAct::New { project, draft, .. } = &acts[1].0 else {
         panic!("{acts:?}");
     };
-    assert_eq!(*team, label("core"));
+    assert_eq!(*project, None);
     assert_eq!(draft.title, title);
     assert_eq!(draft.done_when, "A card works");
 }
@@ -277,10 +274,9 @@ async fn what_plane_has_not_taken_yet_is_said() {
 /// Everything that only the Human decides, for whoever is not at a terminal.
 #[tokio::test]
 async fn nothing_is_decided_without_the_human() {
-    let lines: [&[&str]; 20] = [
+    let lines: [&[&str]; 19] = [
         &["tasks", "allow", "SHOP-2"],
         &["tasks", "finish", "SHOP-1"],
-        &["tasks", "accept", "SHOP-1"],
         &["tasks", "give-back", "SHOP-1", "More"],
         &["tasks", "cancel", "SHOP-1", "Why"],
         &["tasks", "give", "SHOP-3", "builder@desk"],

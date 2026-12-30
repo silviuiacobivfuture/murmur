@@ -65,17 +65,14 @@ pub enum Requests {
     /// Show the requests that wait for you
     List,
     /// Say yes, after murmur showed what it does
-    #[command(alias = "allow")]
     Accept { id: String },
     /// Say no, which ends the request on all machines
-    #[command(alias = "refuse")]
     Deny {
         id: String,
         /// For a task: what is missing, or why it is cancelled
         why: Option<String>,
     },
     /// Take back a request to move a role that was made here
-    #[command(alias = "cancel")]
     Withdraw { id: String },
 }
 

@@ -1,12 +1,11 @@
-//! A made-up team with tasks from a made-up Plane, and a daemon that asks before it
+//! A made-up room with tasks from a made-up Plane, and a daemon that asks before it
 //! changes something.
 
 use murmur_core::Policy;
 use murmur_proto::{
-    Author, ChangeAsk, ChangeInfo, EntryId, Flow, Mark, MemberInfo, NamedChange, Outcome, PlaneAsk,
-    PlaneCheck, PlaneId, PlaneInfo, PlanePerson, PlaneProject, PlaneState, ProjectInfo, Reply,
-    Request, Status, Task, TaskAsk, TaskInfo, TaskList, TaskPart, TaskState, TaskStep, TeamRole,
-    TeamSettings, Written,
+    Author, ChangeAsk, ChangeInfo, EntryId, Flow, Mark, NamedChange, Outcome, PlaneAsk, PlaneCheck,
+    PlaneId, PlaneInfo, PlanePerson, PlaneProject, PlaneState, Reply, Request, Status, Task,
+    TaskAsk, TaskInfo, TaskList, TaskPart, TaskState, TaskStep, Written,
 };
 
 use super::{DESK, NOW, daemon, label, with_roles};
@@ -49,7 +48,7 @@ pub fn task(key: &str, title: &str, state: TaskState, marks: Vec<Mark>) -> TaskI
     TaskInfo {
         key: key.into(),
         title: title.into(),
-        team: label("core"),
+        project: "SHOP".into(),
         state,
         marks,
         worker: Some("builder@desk".parse().unwrap()),
@@ -60,37 +59,17 @@ pub fn task(key: &str, title: &str, state: TaskState, marks: Vec<Mark>) -> TaskI
     }
 }
 
-/// Team core works in the project SHOP and has a task for each thing to decide.
+/// The project SHOP has a task for each thing to decide.
 pub fn with_tasks() -> Status {
     let mut state = with_roles();
-    let member = |agent: &str, role| MemberInfo {
-        agent: agent.parse().unwrap(),
-        roles: vec![role],
-        approval: None,
-        counts: true,
+    state.settings.tasks = true;
+    state.settings.purpose = Written {
+        text: "Everything that customers see".into(),
+        by: Some(Author::Human),
+        machine: Some(label("desk")),
+        at: NOW - 60_000,
+        before: Some("The old purpose".into()),
     };
-    state.teams[0].settings = Some(TeamSettings {
-        purpose: Written {
-            text: "Everything that customers see".into(),
-            by: Some(Author::Human),
-            machine: Some(label("desk")),
-            at: NOW - 60_000,
-            before: Some("The old purpose".into()),
-        },
-        members: vec![
-            member("builder@desk", TeamRole::Worker),
-            member("reviewer@laptop", TeamRole::Reviewer),
-        ],
-        tasks: true,
-        projects: vec![ProjectInfo {
-            id: PlaneId("id of SHOP".into()),
-            key: "SHOP".into(),
-            name: "The shop".into(),
-            review: Some("Checking".into()),
-            open: 3,
-        }],
-        ..TeamSettings::default()
-    });
     state.plane = Some(PlaneInfo {
         address: "https://plane.example.com".into(),
         workspace: "shop".into(),

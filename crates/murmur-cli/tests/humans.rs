@@ -6,7 +6,7 @@ mod common;
 
 use common::*;
 use murmur_proto::{
-    HumanInfo, Invitation, InvitationInfo, Reply, Request, RoomInfo, Secret, Status, TeamInfo,
+    FirstPin, HumanInfo, Invitation, InvitationInfo, Reply, Request, RoomInfo, Secret, Status,
 };
 
 fn human(name: Option<&str>, is_owner: bool, is_you: bool, machines: &[&str]) -> HumanInfo {
@@ -219,12 +219,14 @@ async fn one_more_room_is_created_next_to_the_first() {
     let create = Request::CreateRoom {
         room: label("work"),
         machine: label("desk"),
-        password: Secret("correct horse battery".into()),
+        password: Some(Secret("correct horse battery".into())),
+        pin: FirstPin::None,
         another: true,
     };
     assert_eq!(world.changes(), [create]);
     let mut world = World::new();
-    world.run(&["room"], daemon(invited(), vec![])).await;
+    let line = ["room", "list"];
+    world.run(&line, daemon(invited(), vec![])).await;
     let shown = world.out.text();
     assert!(
         shown.contains("mine") && shown.contains("--room <name>"),
@@ -233,32 +235,13 @@ async fn one_more_room_is_created_next_to_the_first() {
 }
 
 #[tokio::test]
-async fn whoever_shares_a_team_knows_with_whom_and_how() {
-    // In a room of one's own, to which Ann was invited.
-    let mut status = invited();
-    status.humans[0].is_owner = false;
-    status.humans[1].is_owner = true;
-    let theirs = format!("{}@laptop", status.machines[1].agents[0].name);
-    status.teams = vec![TeamInfo {
-        name: label("shop"),
-        members: vec![theirs.parse().unwrap()],
-        settings: None,
-    }];
+async fn agents_of_other_humans_are_shown_as_theirs() {
+    let theirs = format!("{}@laptop", invited().machines[1].agents[0].name);
     let mut world = World::new();
-    let line = ["teams", "add", "shop", &theirs];
-    assert_eq!(world.run(&line, daemon(status.clone(), vec![])).await, 0);
-    let shown = world.out.text().replace('\n', " ");
-    for part in [
-        "belongs to ann",
-        "written to @shop",
-        "approves what reaches",
-    ] {
-        assert!(shown.contains(part), "{part}: {shown}");
-    }
-    let mut world = World::new();
-    world.run(&["teams"], daemon(status, vec![])).await;
+    world.run(&["room"], daemon(invited(), vec![])).await;
     let shown = world.out.text();
-    assert!(shown.contains(&format!("{theirs} of ann")), "{shown}");
+    let part = format!("Of other Humans\n  {theirs} of ann\n");
+    assert!(shown.contains(&part), "{shown}");
 }
 
 #[tokio::test]
@@ -271,7 +254,7 @@ async fn a_guest_is_told_how_their_agents_take_part() {
     for part in [
         "/murmur in home",
         "belongs to ann",
-        "ann can put those agents into teams",
+        "you approve what reaches them",
     ] {
         assert!(shown.contains(part), "{part}: {shown}");
     }

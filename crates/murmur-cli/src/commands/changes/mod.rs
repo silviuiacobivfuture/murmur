@@ -10,7 +10,7 @@ use murmur_proto::{
     Sender, Status,
 };
 
-pub use facts::{card, effects, facts, finisher, settings, title};
+pub use facts::{card, effects, facts, finisher, title};
 
 use super::{Outcome, finish};
 use crate::{CliError, Env, args::Asker, daemon::Daemon, ids::short};

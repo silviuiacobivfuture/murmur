@@ -129,10 +129,8 @@ pub async fn show(env: &mut Env, role: Role) -> Outcome {
             Role::Main => json!({
                 "main": roles.main, "page": page, "order": roles.order, "request": request,
             }),
-            // `home` is what it was called before 0.4.0.
             Role::Lead => json!({
-                "lead": status.lead, "starts_on": roles.lead_on, "home": roles.lead_on,
-                "request": request,
+                "lead": status.lead, "starts_on": roles.lead_on, "request": request,
             }),
         })?;
         return Ok(exit::OK);

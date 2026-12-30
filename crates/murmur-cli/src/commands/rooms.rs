@@ -1,9 +1,17 @@
-//! `murmur room`.
+//! `murmur room`: all about a room, and what changes it.
+
+mod show;
+mod work;
 
 use murmur_core::{Label, Named, check_name};
 use murmur_proto::{ArrangeAsk, Change, Request, RoomInfo, Status};
 
-use super::{NO_ROOM, Outcome, changes, finish, leading, members, perform, setup, welcome};
+pub use show::{agents_in, tasks};
+pub use work::unlock;
+
+use super::{
+    NO_ROOM, Outcome, changes, create, defaults, finish, members, perform, templates, welcome,
+};
 use crate::{
     Env,
     args::{self, Asker},
@@ -14,39 +22,93 @@ use crate::{
 };
 
 pub async fn run(env: &mut Env, command: Option<args::Room>) -> Outcome {
-    match command.unwrap_or(args::Room::List) {
-        args::Room::List => {
-            let status = Daemon::connect(env).await?.status().await?;
-            if env.json {
-                env.print_json(&serde_json::json!({ "sessions": status.rooms }))?;
-                return Ok(exit::OK);
-            }
-            let text = match status.rooms.is_empty() {
-                true => NO_ROOM.into(),
-                false => view(&env.look(), &status),
-            };
-            env.print(&text)?;
-            Ok(exit::OK)
-        }
-        args::Room::New { name, entry } => {
+    use args::Room;
+    match command.unwrap_or(Room::Show) {
+        Room::Show => show(env).await,
+        Room::List => list(env).await,
+        Room::New {
+            name,
+            entry,
+            protection,
+        } => {
+            let name = check_name(Named::Room, &name)?;
             let mut daemon = Daemon::connect(env).await?;
-            setup::create(
-                env,
-                &mut daemon,
-                &check_name(Named::Room, &name)?,
-                &entry,
-                true,
-            )
-            .await?;
+            create::room(env, &mut daemon, &name, (&entry, &protection), true).await?;
             members::after_creating(env, &mut daemon).await?;
             let status = daemon.status().await?;
             welcome::show(env, status)
         }
-        args::Room::Agents => members::run(env).await,
-        args::Room::Rename { room, name, asker } => rename(env, room, &name, &asker).await,
-        args::Room::Home { machine } => leading::place(env, machine).await,
-        args::Room::Password { password_stdin } => password(env, password_stdin).await,
+        Room::Agents => members::run(env).await,
+        Room::Set {
+            what,
+            text,
+            file,
+            back,
+            writer,
+        } => {
+            let source = work::Source {
+                file: file.as_deref(),
+                back,
+            };
+            work::text(env, what, text, source, &writer).await
+        }
+        Room::Role {
+            agent,
+            roles,
+            writer,
+        } => work::role(env, &agent, &roles, &writer).await,
+        Room::Project {
+            agent,
+            project,
+            review,
+            asker,
+        } => work::project(env, &agent, project, review.as_deref(), &asker).await,
+        Room::Tasks { switch, asker } => work::tasks(env, switch, &asker).await,
+        Room::Finisher { who, asker } => work::finisher(env, who, &asker).await,
+        Room::Others { what, asker } => work::others(env, what, &asker).await,
+        Room::Template { command } => templates::run(env, command).await,
+        Room::Rename { room, name, asker } => rename(env, room, &name, &asker).await,
+        Room::Password { password_stdin } => password(env, password_stdin).await,
     }
+}
+
+/// Everything about the room that is shown.
+async fn show(env: &mut Env) -> Outcome {
+    let mut daemon = Daemon::connect(env).await?;
+    let status = daemon.status().await?;
+    let set = defaults::get(env, &mut daemon).await?;
+    if env.json {
+        env.print_json(&serde_json::json!({
+            "room": status.room,
+            "lead": status.lead,
+            "settings": status.settings,
+            "machines": status.machines,
+            "humans": status.humans,
+            "pin_set": status.pin_set,
+            "defaults": { "password": set.password, "pin": set.pin },
+        }))?;
+        return Ok(exit::OK);
+    }
+    let text = match status.room.is_none() {
+        true => NO_ROOM.into(),
+        false => show::full(&env.look(), &status, set),
+    };
+    env.print(&text)?;
+    Ok(exit::OK)
+}
+
+async fn list(env: &mut Env) -> Outcome {
+    let status = Daemon::connect(env).await?.status().await?;
+    if env.json {
+        env.print_json(&serde_json::json!({ "rooms": status.rooms }))?;
+        return Ok(exit::OK);
+    }
+    let text = match status.rooms.is_empty() {
+        true => NO_ROOM.into(),
+        false => view(&env.look(), &status),
+    };
+    env.print(&text)?;
+    Ok(exit::OK)
 }
 
 async fn rename(env: &mut Env, room: String, name: &str, asker: &Asker) -> Outcome {

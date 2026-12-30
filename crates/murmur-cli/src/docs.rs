@@ -30,14 +30,8 @@ macro_rules! page {
     };
 }
 
-/// What pages were called before 0.4.0, and other words with one page.
-const ALSO: [(&str, &str); 5] = [
-    ("session", "rooms"),
-    ("sessions", "rooms"),
-    ("room", "rooms"),
-    ("orchestrator", "teams"),
-    ("lead", "teams"),
-];
+/// Other words with one page.
+const ALSO: [(&str, &str); 2] = [("room", "rooms"), ("lead", "teams")];
 
 /// In the order to read them.
 pub const PAGES: &[Page] = &[
@@ -55,7 +49,7 @@ pub const PAGES: &[Page] = &[
         "Send messages and files, and see what became of them"
     ),
     page!("approvals", "Decide what agents may do, and answer them"),
-    page!("teams", "Teams, and one agent that leads the others"),
+    page!("teams", "Who leads, who does what, and what a room is for"),
     page!(
         "plane",
         "An account for murmur in Plane, and where its key is"
@@ -82,7 +76,7 @@ pub fn run(env: &mut Env, topic: Option<&str>) -> Result<u8, CliError> {
         return Ok(exit::OK);
     };
     let word = typed.trim().to_lowercase();
-    let is_also = |(old, _): &&(&str, &str)| *old == word;
+    let is_also = |(other, _): &&(&str, &str)| *other == word;
     let word = ALSO
         .iter()
         .find(is_also)

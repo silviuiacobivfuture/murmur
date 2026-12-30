@@ -6,9 +6,9 @@ use murmur_proto::TaskState;
 pub const TASKS: &str = "\
 Examples:
   murmur tasks                              What needs you first, then the rest
-  murmur tasks list --team shop --state review
+  murmur tasks list --project SHOP --state review
   murmur tasks show SHOP-12
-  murmur tasks new \"Customers can pay by card\" --team shop
+  murmur tasks new \"Customers can pay by card\" --project SHOP
   murmur tasks finish SHOP-12
   murmur tasks give-back SHOP-12 \"The receipt is missing\"
 
@@ -17,9 +17,9 @@ page. Agents have tools of their own for their part.";
 
 #[derive(Debug, Default, Args)]
 pub struct TaskFilter {
-    /// Only those of this team
-    #[arg(long, value_name = "TEAM")]
-    pub team: Option<String>,
+    /// Only those of this project, by its key
+    #[arg(long, value_name = "PROJECT")]
+    pub project: Option<String>,
     /// Only those in this state
     #[arg(long, value_name = "STATE", conflicts_with = "all")]
     pub state: Option<StateWord>,
@@ -91,10 +91,7 @@ pub enum Tasks {
         title: Option<String>,
         #[command(flatten)]
         draft: Draft,
-        /// The team that does it, if several work with tasks
-        #[arg(long, value_name = "TEAM")]
-        team: Option<String>,
-        /// The key of its project, if the team has several
+        /// The key of its project, if the room has several
         #[arg(long, value_name = "PROJECT")]
         project: Option<String>,
         /// Nobody begins it until you move it to To do
@@ -111,14 +108,13 @@ pub enum Tasks {
     /// Let your agents begin a task that somebody else wrote
     Allow { task: String },
     /// Mark a task as done
-    #[command(alias = "accept")]
     Finish { task: String },
     /// Say what is missing. Its agent goes on with it
     GiveBack {
         task: String,
         missing: Option<String>,
     },
-    /// Give a task to an agent of its team
+    /// Give a task to an agent of its project
     Give {
         task: String,
         /// Leave it out to choose from those that can do it

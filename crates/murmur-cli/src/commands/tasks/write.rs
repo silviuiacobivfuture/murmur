@@ -1,13 +1,10 @@
 //! What a new task says, asked for in the same words as on the page.
 
 use murmur_proto::{
-    Failure, MAX_TITLE, MIN_TITLE, NamedAct, PlaneId, Refused, Status, TaskAct, TaskDraft, TeamInfo,
+    Failure, MAX_TITLE, MIN_TITLE, NamedAct, PlaneId, Refused, Status, TaskAct, TaskDraft,
 };
 
-use super::{
-    act::{TERMINAL, words},
-    named_team, teams,
-};
+use super::act::{TERMINAL, words};
 use crate::{CliError, Env, args::Draft, commands::changes::refused, prompt::Offer, text::clean};
 
 pub fn new(
@@ -15,22 +12,22 @@ pub fn new(
     status: &Status,
     title: Option<String>,
     draft: Draft,
-    team: Option<String>,
     project: Option<String>,
     later: bool,
 ) -> Result<NamedAct, CliError> {
     if status.plane.is_none() {
         return Err(refused(&Refused::PlaneNotConnected));
     }
-    let team = team_for(env, status, team)?;
-    let project = project_for(env, team, project)?;
-    let team = team.name.clone();
+    if !status.settings.tasks {
+        return Err(refused(&Refused::TasksOff));
+    }
+    let project = project_for(env, status, project)?;
     env.note(
         "Everybody in the project can read it in Plane. Leave out passwords and private \
               things.",
     );
     Ok(TaskAct::New {
-        team,
+        team: None,
         project,
         draft: self::draft(env, title, draft, "")?,
         module: None,
@@ -38,55 +35,17 @@ pub fn new(
     })
 }
 
-fn team_for<'a>(
-    env: &mut Env,
-    status: &'a Status,
-    typed: Option<String>,
-) -> Result<&'a TeamInfo, CliError> {
-    let all = teams(status);
-    if let Some(typed) = typed {
-        let name = named_team(&typed)?;
-        super::super::teams::find(status, name.as_str())?;
-        let found = all.into_iter().find(|team| team.name == name);
-        return found.ok_or_else(|| refused(&Refused::TasksOff));
-    }
-    match all.as_slice() {
-        [] => Err(refused(&Refused::TasksOff)),
-        [one] => Ok(one),
-        several => {
-            let names: Vec<_> = several
-                .iter()
-                .map(|team| format!("@{}", team.name))
-                .collect();
-            let offers: Vec<_> = names.iter().map(|name| Offer::new(name, "")).collect();
-            let place = env.choose("Which team does it?", &offers, "--team")?;
-            Ok(several[place])
-        }
-    }
-}
-
-/// `None` if the team has only one, or none at all, which the daemon refuses.
+/// `None` if the room has only one, or none at all, which the daemon refuses.
 fn project_for(
     env: &mut Env,
-    team: &TeamInfo,
+    status: &Status,
     typed: Option<String>,
 ) -> Result<Option<PlaneId>, CliError> {
-    let projects = team.settings.as_ref().map_or(&[][..], |now| &now.projects);
     if let Some(typed) = typed {
-        let mut all = projects.iter();
-        let found = all.find(|one| one.key.eq_ignore_ascii_case(&typed) || one.name == typed);
-        let found = found.ok_or_else(|| {
-            let keys: Vec<_> = projects.iter().map(|one| clean(&one.key)).collect();
-            CliError::Usage {
-                message: format!("@{} has no project {typed:?}", team.name),
-                fix: match keys.is_empty() {
-                    true => format!("run `murmur teams project {} add <key>`", team.name),
-                    false => format!("use one of {}", keys.join(", ")),
-                },
-            }
-        })?;
+        let found = super::project(status, &typed)?;
         return Ok(Some(found.id.clone()));
     }
+    let projects = &status.settings.projects;
     if projects.len() < 2 {
         return Ok(None);
     }

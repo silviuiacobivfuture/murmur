@@ -1,6 +1,6 @@
 //! Entries that are new in 0.4.0, in one line each.
 
-use murmur_proto::{Author, Change, Event, Item, Talk, TaskAct, TeamPatch, UpdateAnswer};
+use murmur_proto::{Author, Change, Event, Item, RoomPatch, Talk, TaskAct, UpdateAnswer};
 
 use super::{Names, short};
 use crate::text::clean;
@@ -12,9 +12,13 @@ pub(super) fn summary(names: &Names, item: &Item) -> String {
         Author::Agent(agent) => format!("{agent}@{who}"),
     };
     match &item.event {
-        Event::TeamSet { team, by, patch } => {
+        Event::RoomSet { by, patch } => {
             let patch = patch.read().unwrap_or_default();
-            format!("{} {}", author(by), team_change(team.as_str(), &patch))
+            format!("{} {}", author(by), written(&patch))
+        }
+        // Until 0.4, agents could be in groups with names of their own.
+        Event::TeamChanged { .. } | Event::TeamSet { .. } => {
+            format!("{who} changed a group of agents, which murmur had until 0.4")
         }
         Event::AgentRenamed { from, to, .. } => format!("{from}@{who} is now {to}@{who}"),
         Event::AgentNamed {
@@ -45,7 +49,7 @@ pub(super) fn summary(names: &Names, item: &Item) -> String {
         Event::ConversationRemoved { with, removed } => {
             let with = match with {
                 Talk::Agent(one) => format!("{}@{}", one.agent, names.get(one.machine)),
-                Talk::Team(team) => format!("@{team}"),
+                Talk::Group(group) => format!("@{group}"),
             };
             let verb = if *removed { "removed" } else { "put back" };
             format!("{who} {verb} the conversation with {with}")
@@ -93,11 +97,19 @@ fn task(act: &TaskAct) -> String {
     did.into()
 }
 
-fn team_change(team: &str, patch: &TeamPatch) -> String {
-    match (&patch.name, patch.deleted) {
-        (_, true) => format!("deleted @{team}"),
-        (Some(name), _) => format!("renamed @{team} to @{name}"),
-        (None, _) => format!("changed the settings of @{team}"),
+fn written(patch: &RoomPatch) -> String {
+    let is_there = [
+        (patch.purpose.is_some(), "what the room is for"),
+        (patch.done.is_some(), "what done means"),
+        (patch.rules.is_some(), "the rules of the room"),
+        (patch.language.is_some(), "the language of tasks"),
+        (!patch.roles.is_empty(), "the roles of agents"),
+    ];
+    let what = is_there.iter().filter(|(is_there, _)| *is_there);
+    let what: Vec<_> = what.map(|(_, what)| *what).collect();
+    match what.is_empty() {
+        true => "changed the room".into(),
+        false => format!("changed {}", what.join(", ")),
     }
 }
 
@@ -105,12 +117,11 @@ fn wish(change: &Change) -> &'static str {
     match change {
         Change::Approval { .. } => "an approval setting",
         Change::Lead { .. } | Change::StartLead { .. } => "who leads",
-        Change::Member { .. } => "who is in a team",
-        Change::Team { .. } => "a team",
-        Change::Tasks { .. } | Change::Finisher { .. } | Change::LeadBegins { .. } => {
-            "how a team works on tasks"
+        Change::Include { .. } => "for whom the policy of the room counts",
+        Change::Work { .. } => "the project of an agent",
+        Change::RoomTasks { .. } | Change::RoomFinisher { .. } | Change::RoomLeadBegins { .. } => {
+            "how the room works on tasks"
         }
-        Change::Project { .. } => "the projects of a team",
         Change::Plane { .. } | Change::You { .. } | Change::PlaneKey { .. } => {
             "the connection to Plane"
         }

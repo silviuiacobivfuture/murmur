@@ -1,11 +1,11 @@
-//! The machines with their agents as a tree, and the teams.
+//! The machines with their agents as a tree, and the projects.
 
 use murmur_core::Address;
 use murmur_proto::{AgentInfo, MachineInfo, Status, Update};
 
 use super::{Rows, Target};
 use crate::{
-    commands::agents,
+    commands::{agents, rooms::agents_in},
     look::{Tone, agent_state, machine_state},
     text::{clean, count, width},
 };
@@ -136,21 +136,26 @@ fn agent_row(
     rows.push(line.put(Tone::Plain, &doing), Some(Target::Agent(at)));
 }
 
-pub fn teams(rows: &mut Rows, status: &Status) {
-    if status.teams.is_empty() {
+/// Which agents work in which project.
+pub fn projects(rows: &mut Rows, status: &Status) {
+    let projects = &status.settings.projects;
+    if projects.is_empty() {
         return;
     }
-    let more = count(status.teams.len(), "team", "teams");
-    rows.heading(Tone::Title, "Teams", &more);
-    let widest = status.teams.iter().map(|team| width(team.name.as_str()));
-    let at = widest.max().unwrap_or(0).min(rows.width / 2) + 5;
-    for team in &status.teams {
-        let members: Vec<_> = team.members.iter().map(ToString::to_string).collect();
+    let more = count(projects.len(), "project", "projects");
+    rows.heading(Tone::Title, "Projects", &more);
+    let widest = projects.iter().map(|one| width(&clean(&one.key)));
+    let at = widest.max().unwrap_or(0).min(rows.width / 2) + 4;
+    for project in projects {
+        let agents = agents_in(status, &project.key);
+        let agents: Vec<_> = agents.map(|one| one.agent.to_string()).collect();
+        let open = count(project.open, "open task", "open tasks");
         let line = rows
             .line()
-            .put(Tone::Strong, &format!("  @{}", team.name))
+            .put(Tone::Strong, &format!("  {}", clean(&project.key)))
             .to(at)
-            .put(Tone::Plain, &members.join(", "));
-        rows.push(line, Some(Target::Team(team.name.clone())));
+            .put(Tone::Quiet, &format!("{open}  "))
+            .put(Tone::Plain, &agents.join(", "));
+        rows.push(line, Some(Target::Project(project.key.clone())));
     }
 }

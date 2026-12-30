@@ -5,7 +5,7 @@ mod roles;
 
 use std::collections::HashMap;
 
-use murmur_core::MachineId;
+use murmur_core::{Label, MachineId};
 use murmur_proto::{Attachment, Delivery, Event, Item, Message, Order, Sender, Status};
 
 use super::agents::policy_name;
@@ -16,6 +16,11 @@ use crate::{
 };
 
 const PREVIEW_LINES: usize = 6;
+
+/// To whom else a message went, after the names of the two.
+fn group(name: Option<&Label>) -> String {
+    name.map_or(String::new(), |name| format!(" (@{name})"))
+}
 
 /// Whether an entry means anything to a person. Progress is shown as the state
 /// of its message instead.
@@ -91,19 +96,15 @@ pub fn summary(names: &Names, item: &Item) -> String {
     let who = &item.machine;
     match &item.event {
         Event::Message(message) => {
-            let team = message
-                .team
-                .as_ref()
-                .map_or(String::new(), |team| format!(" (@{team})"));
-            format!("{} → {}{team}", sender(message, item), message.to)
+            let group = group(message.team.as_ref());
+            format!("{} → {}{group}", sender(message, item), message.to)
         }
         Event::Progress { state, .. } => {
             format!("{who} marked a message {}", delivery_state(*state).1)
         }
         Event::Answer(answer) => {
-            let team = answer.team.as_ref();
-            let team = team.map_or(String::new(), |team| format!(" (@{team})"));
-            format!("{}@{who} → you{team}", answer.from)
+            let group = group(answer.team.as_ref());
+            format!("{}@{who} → you{group}", answer.from)
         }
         Event::Question(question) => format!("{}@{who} asks you", question.from),
         Event::Reason { message, .. } => {
@@ -148,19 +149,6 @@ pub fn summary(names: &Names, item: &Item) -> String {
         }
         Event::MachineRenamed { machine, name } => {
             format!("{who} gave {} the name {name}", names.get(*machine))
-        }
-        Event::TeamChanged {
-            team,
-            machine,
-            agent,
-            member,
-        } => {
-            let agent = format!("{agent}@{}", names.get(*machine));
-            if *member {
-                format!("{who} added {agent} to @{team}")
-            } else {
-                format!("{who} took {agent} out of @{team}")
-            }
         }
         Event::Decision { message, allow } => {
             let verb = if *allow { "allowed" } else { "denied" };
@@ -211,7 +199,9 @@ pub fn summary(names: &Names, item: &Item) -> String {
         | Event::DialogAnswer { .. }
         | Event::DialogClosed { .. } => roles::summary(names, item),
         Event::Task(_)
+        | Event::TeamChanged { .. }
         | Event::TeamSet { .. }
+        | Event::RoomSet { .. }
         | Event::AgentRenamed { .. }
         | Event::AgentNamed { .. }
         | Event::ChangeAsked { .. }
