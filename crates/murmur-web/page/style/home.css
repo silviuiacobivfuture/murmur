@@ -17,6 +17,7 @@
 .aside { flex: 0 0 clamp(300px, 30%, 400px); }
 
 .home-rows { gap: 0; padding: 6px 16px; }
+.stuck .row { height: auto; min-height: 48px; padding-top: 6px; padding-bottom: 6px; }
 .home-rows .row { min-height: 48px; padding-top: 6px; padding-bottom: 6px; }
 .home-rows .row[aria-disabled] { opacity: .6; }
 .home-rows .row > .faint { flex-shrink: 9999; }

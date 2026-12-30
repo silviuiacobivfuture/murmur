@@ -12,7 +12,7 @@ function tasksView() {
   return [
     header('Tasks', isOn ? `${all.length} open` : '', isOn && newTaskButton({ icon: 'PLUS', bareIcon: isPhone() })),
     parts('Agents'),
-    isOn && roomLacks() && h('div', { key: 'not ready', class: 'notice warn line wraps' }, grow(note(`The room is not ready: it needs ${roomLacks()}. The lead gives out no tasks until then.`)), button('Open the room', () => openPart('ready'))),
+    isOn && roomLacks() && h('div', { key: 'not ready', class: 'notice warn' }, h('div', { class: 'line wraps' }, h('div', { class: 'grow' }, note(`The room is not ready: it needs ${roomLacks()}. The lead gives out no tasks until then.`)), button('Open the room', () => openPart('ready')))),
     isOn && (all.length > 0 || group !== '') && taskFilters(),
     plane() && plane().problem && h('div', { key: 'problem', class: 'notice bad' }, h('h2', { class: 'strong' }, 'Plane does not answer. This list may be old'), failureLines(plane().problem)),
     group === 'closed' && closed && closed.failure && h('div', { key: 'failure' }, failureLines(closed.failure)),

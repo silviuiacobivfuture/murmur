@@ -123,7 +123,7 @@ function projectCard({ id, key, name }) {
     h('div', { key: 'title', class: 'line wraps' }, grow(word(`${key} · ${oneLine(name, 60)}`, 'strong')), outside('Open in Plane', planePage(to, `${workspace}/projects/${id}/issues`))),
     note(`Agents: ${inGroup(groupOfKey(key)).map((who) => nameIn(who)).join(', ') || 'none'}`),
     note(states.map(([how, count]) => `${how} ${count}`).join(' · ') || 'No open tasks'),
-    stuck.length > 0 && h('div', { key: 'stuck', class: 'lines' }, stuck.map((task) => taskLine(task))),
+    stuck.length > 0 && h('div', { key: 'stuck', class: 'stuck' }, stuck.map((task) => taskLine(task))),
     open.length > 0 && line(button('Show its tasks', show, { 'aria-label': `Show the tasks of ${key}` })));
 }
 

@@ -1,6 +1,6 @@
 //! Asks for the PIN as the real daemon does.
 
-use murmur_proto::{Failure, Reply, Request, Secret, TaskAsk};
+use murmur_proto::{DefaultsAsk, Failure, Reply, Request, Secret, TaskAsk};
 
 use super::{World, answer, nets};
 
@@ -40,6 +40,8 @@ pub fn guard(request: &Request, world: &mut World, is_first: bool, unlocked: &mu
         | Request::Storage
         | Request::Nets
         | Request::MarkRead { .. }
+        | Request::Room(_)
+        | Request::Defaults(DefaultsAsk::Show)
         | Request::Task(TaskAsk::List { .. } | TaskAsk::Show { .. } | TaskAsk::Refresh)
         | Request::SaveFile { .. } => answer(request, world),
         // The daemon asks for the room password instead.

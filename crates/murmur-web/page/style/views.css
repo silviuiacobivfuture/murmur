@@ -106,10 +106,8 @@ pre {
 .picture.inside { align-self: flex-start; max-width: min(420px, 100%); max-height: 260px; }
 .picture.whole { align-self: flex-start; max-height: 480px; }
 .row.card { flex-direction: row; padding: 14px 16px; gap: 12px; }
-.template .row { flex: 1; width: auto; min-width: 0; }
 .why-waits { align-self: flex-start; }
 .room-card > .line { flex: none; }
 .with-pencil { position: relative; }
 .with-pencil > .button { position: absolute; top: 50%; right: -6px; transform: translateY(-50%); }
 .with-pencil .row { padding-right: 44px; }
-.member.lines { gap: 8px; }

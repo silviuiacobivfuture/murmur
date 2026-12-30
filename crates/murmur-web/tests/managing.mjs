@@ -436,6 +436,15 @@ has(view, 'Project of web@laptop: No project', 'It gets tasks from its project, 
 byId(view, 'agent-project').onclick();
 assert.deepEqual(plain(run('state.menu.options.map(([, name]) => name)')), ['No project', 'SHOP']);
 
+// With a PIN that is asked for first.
+run('state.menu = null; state.unlocked = false');
+view = draw('currentView()');
+has(view, 'Your PIN shows the projects of Plane.');
+press(view, 'Unlock');
+assert.equal(run('state.overlay.kind'), 'pin');
+run('state.overlay = null; state.unlocked = true');
+byId(draw('currentView()'), 'agent-project').onclick();
+
 // Choosing one shows first what it means, and a refusal stands where it was chosen.
 const work = { ...outcome, flows: [], loosens: false, notes: [] };
 answers['asks/change'] = ({ ask }) => ({ preview: [200, work], ask: [200, { reply: 'change_waits', change: { ...waiting, outcome: work } }], answer: failure('project.elsewhere') }[ask]);

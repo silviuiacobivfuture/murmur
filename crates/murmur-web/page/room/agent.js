@@ -28,7 +28,11 @@ async function loadProjects(of) {
   try {
     found = { list: (await call('asks/plane', { ask: 'projects' })).projects.filter(({ writes }) => writes) };
   } catch (failure) {
-    found = { failure };
+    // It is asked for again once the PIN was typed.
+    if (failure.code === LOCKED) {
+      state.unlocked = false;
+      found = { of: null };
+    } else found = { failure };
   }
   if (offered.of === of) Object.assign(offered, found);
   draw();
@@ -56,6 +60,10 @@ function rolesOf(who) {
 function projectOf(who) {
   if (isLead(who)) return setting('Project', 'The lead covers all projects, so it needs none.');
   if (!plane()) return setting('Project', 'Plane is not connected, so there are no projects.', button('Connect Plane', () => openView('Plane')));
+  if (isLocked()) {
+    const { project } = workOf(who) || {};
+    return setting('Project', 'Your PIN shows the projects of Plane.', [project && word(project, 'medium'), button('Unlock', toggleLock, { icon: 'LOCK_OPEN', blocked: guest() })]);
+  }
   const of = `${here.turn} ${who}`;
   if (offered.of !== of && isOnline()) loadProjects(of);
   const { list, failure, refusal } = offered;
