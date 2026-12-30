@@ -92,7 +92,7 @@ pub fn twins() -> State {
                     author: DESK,
                     sequence: 503,
                 },
-                team: None,
+                group: None,
                 text: "Done. Everything passed on this machine.".into(),
             }),
         ),

@@ -29,7 +29,7 @@ fn message(to: &MachineKey, agent: &str) -> Event {
         from: Sender::User,
         to: agent.parse().unwrap(),
         machine: to.id(),
-        team: None,
+        group: None,
         text: "hi".into(),
         attachments: vec![],
         reply_to: None,

@@ -31,7 +31,7 @@ fn model(text: &str) -> Model {
         from: Sender::Agent("web".parse().unwrap()),
         to: "api@desk".parse().unwrap(),
         machine: MachineId([2; 32]),
-        team: None,
+        group: None,
         text: text.into(),
         attachments: Vec::new(),
         reply_to: None,

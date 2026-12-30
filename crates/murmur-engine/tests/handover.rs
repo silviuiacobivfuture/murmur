@@ -221,7 +221,7 @@ fn it_takes_no_longer_for_a_long_history() {
             from: Sender::Agent("two".parse().unwrap()),
             to: "gone@alpha".parse().unwrap(),
             machine: key(1).id(),
-            team: None,
+            group: None,
             text: "word ".repeat(100),
             attachments: vec![],
             reply_to: None,

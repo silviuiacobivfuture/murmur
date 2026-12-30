@@ -203,7 +203,7 @@ fn to_gamma(agent: usize) -> Event {
         from: Sender::User,
         to: format!("agent{agent}@gamma").parse().unwrap(),
         machine: key(3).id(),
-        team: None,
+        group: None,
         text: "hi".into(),
         attachments: vec![],
         reply_to: None,

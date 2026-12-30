@@ -325,7 +325,7 @@ mod tests {
             from: Sender::User,
             to: "reviewer@laptop".parse().unwrap(),
             machine: A,
-            team: None,
+            group: None,
             text: "hi".into(),
             attachments: vec![],
             reply_to: None,

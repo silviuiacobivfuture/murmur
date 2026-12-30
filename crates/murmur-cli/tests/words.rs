@@ -19,7 +19,7 @@ const NEAR: usize = 90;
 
 /// Where the old words have to stay: the end of the file's name, and what the line
 /// contains.
-const ALLOWED: [(&str, &str); 14] = [
+const ALLOWED: [(&str, &str); 15] = [
     // How the page reads the names that the server keeps for older machines.
     ("page/net.js", "const NEW_NAMES ="),
     ("page/passes.js", "sessionStorage"),
@@ -28,6 +28,7 @@ const ALLOWED: [(&str, &str); 14] = [
     ("page/naming.js", "const isReserved ="),
     // What a room of 0.4 had is said once more where it still counts.
     ("views/changes.js", "kept: `A team that"),
+    ("views/why.rs", "A team that {agent}"),
     ("guide/approvals.md", "**Coming from 0.4 with teams?**"),
     // Claude Code calls its hooks so.
     ("hooks/hooks.json", "SessionStart"),

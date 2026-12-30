@@ -67,7 +67,7 @@ fn a_guest_cannot_hand_the_owners_task_to_themselves() {
                 agent: agent.parse().unwrap(),
                 machine: "x".parse().unwrap(),
             },
-            team: None,
+            group: None,
             text: "do it".into(),
             attachments: files.to_vec(),
             reply_to: None,

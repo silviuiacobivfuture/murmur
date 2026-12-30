@@ -2,10 +2,9 @@
 
 use std::sync::Arc;
 
-use murmur_core::{Address, Label, MachineId, Policy, PolicySource, Recipient};
+use murmur_core::{Address, EVERYBODY, Label, MachineId, Policy, PolicySource, Recipient};
 use murmur_proto::{
-    AgentInfo, Delivery, EVERYBODY, Failure, MachineInfo, RoomSettings, Status, Transfer, Work,
-    group_of,
+    AgentInfo, Delivery, Failure, MachineInfo, RoomSettings, Status, Transfer, Work, group_of,
 };
 
 use crate::{

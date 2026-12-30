@@ -17,7 +17,7 @@ fn message(seed: u8) -> Event {
         from: Sender::User,
         to: "one@alpha".parse().unwrap(),
         machine: key(seed).id(),
-        team: None,
+        group: None,
         text: "hi".into(),
         attachments: vec![],
         reply_to: None,

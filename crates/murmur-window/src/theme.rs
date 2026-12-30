@@ -105,8 +105,6 @@ pub enum Actor {
     Guest,
     Subagent,
     Tool,
-    #[allow(dead_code, reason = "for the view of an agent's work")]
-    Failed,
 }
 
 const fn rgb(hex: u32) -> Color32 {
@@ -196,7 +194,6 @@ impl Palette {
             Actor::Peer => self.peer,
             Actor::Guest => self.guest,
             Actor::Tool => self.tool,
-            Actor::Failed => self.bad,
         }
     }
 

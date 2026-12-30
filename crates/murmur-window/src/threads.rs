@@ -181,7 +181,7 @@ impl Sent {
         let item = as_message(item);
         let message = message(&item)?;
         let to = names.receiver(message);
-        let group = message.team.clone().map(Recipient::Group);
+        let group = message.group.clone().map(Recipient::Group);
         let author = names.author(&item, message);
         let author = author.filter(|author| *author != to);
         let mut with: Vec<_> = group.into_iter().map(|group| (group, true)).collect();
@@ -237,7 +237,7 @@ fn threads(history: &History, names: &Names) -> Vec<Thread> {
 /// What an agent tells or asks the Human is shown like any message of that agent.
 pub fn as_message(item: &Arc<Item>) -> Arc<Item> {
     let (from, group, text, reply_to) = match &item.event {
-        Event::Answer(answer) => (&answer.from, &answer.team, &answer.text, Some(answer.to)),
+        Event::Answer(answer) => (&answer.from, &answer.group, &answer.text, Some(answer.to)),
         Event::Question(question) => (&question.from, &None, &question.text, None),
         _ => return item.clone(),
     };
@@ -249,7 +249,7 @@ pub fn as_message(item: &Arc<Item>) -> Arc<Item> {
             machine: item.machine.clone(),
         },
         machine: item.id.author,
-        team: group.clone(),
+        group: group.clone(),
         text: text.clone(),
         attachments: Vec::new(),
         reply_to,

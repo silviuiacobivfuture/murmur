@@ -60,8 +60,9 @@ pub struct Message {
     pub to: Address,
     /// The receiving machine. Decides delivery, whatever it is called now.
     pub machine: MachineId,
-    /// The group that it was sent to, if it was one. Named so until 0.4.
-    pub team: Option<Label>,
+    /// The group that it was sent to, if it was one. Until 0.4 that was a team.
+    #[serde(rename = "team")]
+    pub group: Option<Label>,
     pub text: String,
     pub attachments: Vec<Attachment>,
     pub reply_to: Option<EntryId>,
@@ -78,7 +79,8 @@ pub struct Answer {
     /// The Human's message.
     pub to: EntryId,
     /// The group that this message went to, if it was one.
-    pub team: Option<Label>,
+    #[serde(rename = "team")]
+    pub group: Option<Label>,
     pub text: String,
 }
 

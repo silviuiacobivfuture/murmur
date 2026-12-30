@@ -265,3 +265,38 @@ fn groups_are_everybody_and_the_projects() {
     stage.reach("6 agents");
     shows(&stage, &["Ready to work", "Without a project"]);
 }
+
+#[test]
+fn the_pin_shows_the_projects_of_plane() {
+    let mut state = working();
+    state.status.pin_set = true;
+    let mut stage = about(state, "docs@desk");
+    shows(&stage, &["Your PIN shows the projects of Plane."]);
+    stage.click("Unlock");
+    // The same dialog as at the top of the window.
+    shows(
+        &stage,
+        &["Your own actions then work until the window locks again"],
+    );
+}
+
+#[test]
+fn the_last_agent_of_a_project_leaves_its_tasks_behind() {
+    let mut state = working();
+    // Only one is left in the project with open tasks.
+    let mut others = state.status.settings.agents.iter_mut();
+    let first = others.next().unwrap();
+    let (who, key) = (first.agent.to_string(), first.project.clone().unwrap());
+    for one in others.filter(|one| one.project.as_ref() == Some(&key)) {
+        one.project = Some("WEB".into());
+    }
+    let mut stage = about(state, &who);
+    stage.settle();
+    stage.pick(&format!("Project of {who}"), "No project");
+    let warning = format!("It is the last agent of {key}.");
+    shows(&stage, &[&warning, "in Plane, and no agent here works on"]);
+    let mut stage = about(working(), &who);
+    stage.settle();
+    stage.pick(&format!("Project of {who}"), "No project");
+    hides(&stage, &["It is the last agent of"]);
+}

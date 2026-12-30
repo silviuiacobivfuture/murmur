@@ -86,7 +86,7 @@ pub fn twins(world: &mut World) {
                     author: super::data::id(1),
                     sequence: 505,
                 },
-                team: None,
+                group: None,
             }),
         ),
     ]);

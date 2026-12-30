@@ -59,7 +59,7 @@ pub fn talks() -> Vec<Item> {
     let answer = Event::Answer(Answer {
         from: "api-refactor".parse().unwrap(),
         to: human.id,
-        team: None,
+        group: None,
         text: "All 31 codes are documented now.".into(),
     });
     let question = Event::Question(Question {

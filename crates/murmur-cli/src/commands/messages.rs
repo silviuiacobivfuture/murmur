@@ -96,14 +96,14 @@ pub fn summary(names: &Names, item: &Item) -> String {
     let who = &item.machine;
     match &item.event {
         Event::Message(message) => {
-            let group = group(message.team.as_ref());
+            let group = group(message.group.as_ref());
             format!("{} → {}{group}", sender(message, item), message.to)
         }
         Event::Progress { state, .. } => {
             format!("{who} marked a message {}", delivery_state(*state).1)
         }
         Event::Answer(answer) => {
-            let group = group(answer.team.as_ref());
+            let group = group(answer.group.as_ref());
             format!("{}@{who} → you{group}", answer.from)
         }
         Event::Question(question) => format!("{}@{who} asks you", question.from),

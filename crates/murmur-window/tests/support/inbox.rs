@@ -78,7 +78,7 @@ pub fn answer(n: u64, from: &str, minutes: u64, text: &str) -> Item {
             author: data::DESK,
             sequence: 1,
         },
-        team: None,
+        group: None,
         text: text.into(),
     };
     data::item(

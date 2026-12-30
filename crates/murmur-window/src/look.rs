@@ -76,7 +76,6 @@ pub fn actor(actor: Actor) -> &'static str {
         Actor::Guest => icons::USERS_THREE,
         Actor::Subagent => icons::TREE_STRUCTURE,
         Actor::Tool => icons::WRENCH,
-        Actor::Failed => icons::WARNING_CIRCLE,
     }
 }
 

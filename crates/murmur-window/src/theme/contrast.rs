@@ -12,14 +12,13 @@ fn contrast(a: Color32, b: Color32) -> f32 {
     (a.max(b) + 0.05) / (a.min(b) + 0.05)
 }
 
-const ACTORS: [Actor; 7] = [
+const ACTORS: [Actor; 6] = [
     Actor::Human,
     Actor::Agent,
     Actor::Peer,
     Actor::Guest,
     Actor::Subagent,
     Actor::Tool,
-    Actor::Failed,
 ];
 const WASHES: [Tone; 4] = [Tone::Accent, Tone::Good, Tone::Warn, Tone::Bad];
 
@@ -132,14 +131,7 @@ fn everybody_has_a_readable_colour_of_their_own() {
             }
         }
         let of = |actor| p.actor(actor);
-        let all = [
-            Actor::Human,
-            Actor::Agent,
-            Actor::Peer,
-            Actor::Guest,
-            Actor::Failed,
-        ]
-        .map(of);
+        let all = [Actor::Human, Actor::Agent, Actor::Peer, Actor::Guest].map(of);
         for (index, color) in all.iter().enumerate() {
             assert!(!all[..index].contains(color), "{color:?} is used twice");
         }

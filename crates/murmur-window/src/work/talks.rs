@@ -107,7 +107,7 @@ impl Talks {
                 state: item.state,
             };
             // What went to a group is stored once for each agent.
-            if message.team.is_some()
+            if message.group.is_some()
                 && let Some(last) = self.all.last_mut()
                 && same_send(&last.entry, &item, message, &to)
             {

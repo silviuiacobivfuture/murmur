@@ -26,8 +26,8 @@ const MAX_AGENTS: usize = 500;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Answering {
     pub to: EntryId,
-    /// Set if the message went to a whole team.
-    pub team: Option<Label>,
+    /// Set if the message went to a whole group.
+    pub group: Option<Label>,
     /// The last entry this machine had written then. A reply to a later message
     /// of the agent is part of the same work.
     pub since: u64,

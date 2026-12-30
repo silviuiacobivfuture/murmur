@@ -134,7 +134,7 @@ fn item() -> Item {
             from: Sender::Agent("builder".parse().unwrap()),
             to: "reviewer@old-name".parse().unwrap(),
             machine: MachineId([2; 32]),
-            team: None,
+            group: None,
             text: "please\x1b[2J look <b>here</b>".into(),
             attachments: Vec::new(),
             reply_to: None,

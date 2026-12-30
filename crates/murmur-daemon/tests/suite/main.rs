@@ -8,6 +8,7 @@ mod common;
 mod changes;
 mod changes_attacks;
 mod changes_move;
+#[cfg(unix)]
 mod claudes;
 mod clipboard;
 mod commands;

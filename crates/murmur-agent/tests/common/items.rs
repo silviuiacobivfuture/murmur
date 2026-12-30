@@ -21,7 +21,7 @@ pub fn item(sequence: u64, from: Sender, text: &str) -> Item {
             from,
             to: "builder@desk".parse().unwrap(),
             machine: DESK,
-            team: None,
+            group: None,
             text: text.into(),
             attachments: vec![],
             reply_to: None,

@@ -121,6 +121,9 @@ impl Sheet {
         if is_trust {
             notes.push("This trusts every program on the machines of these agents.".into());
         }
+        if app.is_here(&room) {
+            notes.extend(last_of_project(app, change));
+        }
         notes.extend(outcome.notes.iter().map(|note| text::clean(note)));
         let groups = flows
             .into_iter()
@@ -161,4 +164,31 @@ impl Sheet {
         }
         ask.show(ui, &mut self.asking)
     }
+}
+
+/// Without its last agent the room does not reach a project any more.
+fn last_of_project(app: &App, change: &NamedChange) -> Option<String> {
+    let murmur_proto::Change::Work { agent, project } = change else {
+        return None;
+    };
+    let now = app.model.work_of(agent)?.project.as_deref()?;
+    if project.as_ref().is_some_and(|to| to.key == now) {
+        return None;
+    }
+    let all = app.model.settings()?.agents.iter();
+    if all
+        .filter(|one| one.project.as_deref() == Some(now))
+        .count()
+        > 1
+    {
+        return None;
+    }
+    let (tasks, them) = match app.tasks().iter().filter(|one| one.project == now).count() {
+        0 => return None,
+        1 => ("1 open task stays".to_owned(), "it"),
+        open => (format!("{open} open tasks stay"), "them"),
+    };
+    Some(format!(
+        "It is the last agent of {now}. {tasks} in Plane, and no agent here works on {them} any more."
+    ))
 }

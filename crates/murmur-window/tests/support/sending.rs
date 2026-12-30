@@ -1,9 +1,7 @@
 //! What the daemon does with a message of the Human.
 
-use murmur_core::{Address, Label, Timestamp};
-use murmur_proto::{
-    Delivery, EVERYBODY, EntryId, Event, Item, Message, Reply, Sender, Sent, group_of,
-};
+use murmur_core::{Address, EVERYBODY, Label, Timestamp};
+use murmur_proto::{Delivery, EntryId, Event, Item, Message, Reply, Sender, Sent, group_of};
 
 use super::{State, data};
 
@@ -48,7 +46,7 @@ impl State {
                 from: Sender::User,
                 to: to.clone(),
                 machine: machine.map_or(data::LAPTOP, |machine| machine.id),
-                team: group.clone(),
+                group: group.clone(),
                 text: text.into(),
                 attachments: vec![data::file("attached.txt", 2_048); files],
                 reply_to: None,

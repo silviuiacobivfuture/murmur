@@ -199,12 +199,8 @@ impl App {
     pub(crate) fn managed(&mut self, room: Option<String>, manage: Manage, reply: Reply) -> bool {
         match (manage, reply) {
             (Manage::Preview(change), Reply::Outcome(outcome)) => {
-                if outcome.guarded {
-                    let sheet = Sheet::own(change, outcome);
-                    self.overlay = Some(Overlay::Change(Box::new(sheet)));
-                } else {
-                    self.make_change(change, outcome.seen);
-                }
+                let sheet = Sheet::own(change, outcome);
+                self.overlay = Some(Overlay::Change(Box::new(sheet)));
                 return false;
             }
             (Manage::Look { id, room, is_other }, Reply::Inbox { items, .. }) => {

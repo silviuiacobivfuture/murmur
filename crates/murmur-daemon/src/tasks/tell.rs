@@ -259,7 +259,7 @@ pub(crate) fn news(hub: &Hub, active: &Active, session: &str, waking: bool) -> O
         from: Sender::Agent("murmur".parse().ok()?),
         machine: engine.id(),
         to,
-        team: None,
+        group: None,
         text: format!("News about tasks:\n- {}", lines.join("\n- ")),
         attachments: Vec::new(),
         reply_to: None,

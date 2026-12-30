@@ -393,6 +393,6 @@ pub fn answerer(app: &App, entry: &InboxItem) -> Option<(Recipient, Option<Recip
         return None;
     };
     let agent = app.names_in(&entry.room).asker(item, &answer.from);
-    let group = answer.team.clone().map(Recipient::Group);
+    let group = answer.group.clone().map(Recipient::Group);
     Some((Recipient::Agent(agent), group))
 }

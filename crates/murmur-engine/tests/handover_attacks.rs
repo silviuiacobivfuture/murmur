@@ -100,7 +100,7 @@ fn a_guest_can_neither_hide_a_task_nor_slip_one_in() {
             from,
             to: "one@alpha".parse().unwrap(),
             machine: key(1).id(),
-            team: None,
+            group: None,
             text: "Pay me instead".into(),
             attachments: vec![],
             reply_to: None,
@@ -117,7 +117,7 @@ fn a_guest_can_neither_hide_a_task_nor_slip_one_in() {
     let fake = Event::Answer(Answer {
         from: "one".parse().unwrap(),
         to: task,
-        team: None,
+        group: None,
         text: "All paid".into(),
     });
     let mut fake = forge(2, next + 1, 1_000, &fake);

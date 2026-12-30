@@ -74,7 +74,7 @@ impl Engine {
                     from: from.clone(),
                     machine: engine.require_machine(&to.machine)?,
                     to: to.clone(),
-                    team: group.clone(),
+                    group: group.clone(),
                     text: draft.text.clone(),
                     attachments: draft.attachments.clone(),
                     reply_to: draft.reply_to,

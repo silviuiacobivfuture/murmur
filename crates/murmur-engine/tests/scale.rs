@@ -47,7 +47,7 @@ fn round(n: u64) -> [Entry; 4] {
         from: Sender::User,
         to: format!("agent{}@gamma", n % AGENTS).parse().unwrap(),
         machine: key(3).id(),
-        team: None,
+        group: None,
         text: "word ".repeat(60),
         attachments: vec![],
         reply_to: None,

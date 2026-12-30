@@ -5,8 +5,8 @@
 use std::sync::Arc;
 
 use eframe::egui::{Align, Layout, Ui};
-use murmur_core::{NameCheck, NameProblem, Named, Recipient};
-use murmur_proto::{ArrangeAsk, EVERYBODY, MachineInfo, Request, Status};
+use murmur_core::{EVERYBODY, NameCheck, NameProblem, Named, Recipient};
+use murmur_proto::{ArrangeAsk, MachineInfo, Request, Status};
 
 use super::{
     fields::setting, home, nets, room_about, room_agents, room_people, room_ready, room_tasks,

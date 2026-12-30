@@ -118,6 +118,22 @@ fn project(app: &mut App, ui: &mut Ui, who: &Address, work: Option<&Work>) {
         }
         return;
     }
+    // The daemon shows them only to the Human.
+    if app.model.is_locked() {
+        let about = "Your PIN shows the projects of Plane.";
+        let unlock = setting(ui, "Project", about, |ui| {
+            let button = Button::new("Unlock").icon(icons::LOCK_OPEN);
+            let pressed = ui.add(button).clicked();
+            if let Some(now) = now {
+                kit::note(ui, now);
+            }
+            pressed
+        });
+        if unlock {
+            app.toggle_lock();
+        }
+        return;
+    }
     let known = app.model.settings().map_or(&[][..], |all| &all.projects);
     let name = known.iter().find(|one| Some(one.key.as_str()) == now);
     let name = name.map(|one| one_line(&one.name, 80));

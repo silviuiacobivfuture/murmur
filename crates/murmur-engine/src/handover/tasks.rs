@@ -30,7 +30,7 @@ enum Stage {
     LikelyDone,
 }
 
-/// A message from the Human. One to a team is a message to each of its agents.
+/// A message from the Human. One to a group is a message to each of its agents.
 struct Task<'a> {
     stage: Stage,
     messages: Vec<(&'a Item, &'a Message)>,
@@ -88,7 +88,7 @@ fn on_its_way(state: Option<Delivery>) -> &'static str {
 impl<'a> Tasks<'a> {
     pub(super) fn find(past: &'a Past<'a>) -> Self {
         let mut groups: Vec<Vec<(&Item, &Message)>> = Vec::new();
-        let mut teams: BTreeMap<(EntryId, &Label), usize> = BTreeMap::new();
+        let mut sent_to: BTreeMap<(EntryId, &Label), usize> = BTreeMap::new();
         // The last message of the Human that each agent answered.
         let mut answered: BTreeMap<Agent, Timestamp> = BTreeMap::new();
         for (item, message) in past.messages() {
@@ -102,18 +102,18 @@ impl<'a> Tasks<'a> {
             if is_reaction(past, message) {
                 continue;
             }
-            // Messages to a team are written at once. Between two of them there
+            // Messages to a group are written at once. Between two of them there
             // is at most the reason of the later one.
-            let near = message.team.as_ref().and_then(|team| {
+            let near = message.group.as_ref().and_then(|to| {
                 (1..=2).find_map(|step| {
                     let sequence = item.id.sequence + step;
-                    teams
+                    sent_to
                         .get(&(
                             EntryId {
                                 sequence,
                                 ..item.id
                             },
-                            team,
+                            to,
                         ))
                         .copied()
                 })
@@ -127,8 +127,8 @@ impl<'a> Tasks<'a> {
                 Some(group) => group.push((item, message)),
                 None => groups.push(vec![(item, message)]),
             }
-            if let Some(team) = &message.team {
-                teams.insert((item.id, team), index);
+            if let Some(to) = &message.group {
+                sent_to.insert((item.id, to), index);
             }
         }
 
@@ -285,8 +285,8 @@ impl Task<'_> {
             0 => String::new(),
             more => format!(" and {more} more"),
         };
-        let team = message.team.as_ref();
-        let team = team.map_or(String::new(), |team| format!("@{team}: "));
+        let group = message.group.as_ref();
+        let group = group.map_or(String::new(), |group| format!("@{group}: "));
         let note = match self.stage {
             Stage::Open => "",
             Stage::Underway => " An agent that was asked for a part of it has not replied.",
@@ -296,7 +296,7 @@ impl Task<'_> {
         Piece {
             rank,
             head: format!(
-                "\n## Task {}, {}, to {team}{}{more}.{note}\n{by}",
+                "\n## Task {}, {}, to {group}{}{more}.{note}\n{by}",
                 short(first.id),
                 at(first),
                 to.join(", "),

@@ -84,7 +84,7 @@ fn answer(n: u64, author: (u8, &str), from: &str, minutes: u64, text: &str) -> I
             author: data::id(1),
             sequence: 1,
         },
-        team: None,
+        group: None,
         text: text.into(),
     };
     data::event(n, author, minutes, Event::Answer(answer))

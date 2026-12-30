@@ -75,7 +75,7 @@ async fn with_news() -> Machine {
         Event::Answer(Answer {
             from,
             to: dialog,
-            team: None,
+            group: None,
             text: "second".into(),
         }),
     ];

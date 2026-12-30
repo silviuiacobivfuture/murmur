@@ -109,7 +109,7 @@ fn approval(sequence: u64) -> (EntryId, Activity) {
         from: Sender::Agent("builder".parse().unwrap()),
         to: "reviewer@station".parse().unwrap(),
         machine: MachineId([2; 32]),
-        team: None,
+        group: None,
         text: "is <b>this</b> & that ok?".into(),
         attachments: Vec::new(),
         reply_to: None,

@@ -155,7 +155,7 @@ fn a_machine_cannot_claim_a_task_it_never_got() {
         from: Sender::Agent("one".parse().unwrap()),
         to,
         machine: b.engine.id(),
-        team: None,
+        group: None,
         text: "hi".into(),
         attachments: vec![],
         reply_to: None,

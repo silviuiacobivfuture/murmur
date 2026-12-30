@@ -76,7 +76,7 @@ impl Engine {
         if message.from == Sender::User {
             let work = Answering {
                 to: id,
-                team: message.team.clone(),
+                group: message.group.clone(),
                 since,
             };
             // An answer to its question allows nothing new: the task stays.

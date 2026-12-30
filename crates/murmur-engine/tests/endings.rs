@@ -144,7 +144,7 @@ fn messages_that_nobody_takes_expire_and_the_sender_learns_it() {
             from: murmur_proto::Sender::User,
             to: "x@gamma".parse().unwrap(),
             machine: key(3).id(),
-            team: None,
+            group: None,
             text: "hi".into(),
             attachments: vec![],
             reply_to: None,

@@ -131,7 +131,7 @@ pub fn letter(n: u64, ago: u64, letter: &Letter) -> Item {
             .map_or(Sender::User, |name| Sender::Agent(name.parse().unwrap())),
         machine: id(to.machine.as_str()),
         to,
-        team: letter.group.map(|group| group.parse().unwrap()),
+        group: letter.group.map(|group| group.parse().unwrap()),
         text: letter.text.into(),
         attachments: vec![],
         reply_to: None,

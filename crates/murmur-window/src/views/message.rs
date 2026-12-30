@@ -163,7 +163,7 @@ fn title(
         },
     };
     let to = app.model.names.receiver(message);
-    let route = match (&author, &message.team, with) {
+    let route = match (&author, &message.group, with) {
         // An answer to the Human is not addressed to the group.
         (Some(here), Some(_), _) if *here == to => None,
         (_, Some(group), Recipient::Agent(_)) => Some(format!("to @{group}")),

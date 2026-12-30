@@ -91,7 +91,7 @@ fn opening(item: &Item, message: &Message) -> String {
         message.to,
     );
     // The format of entries kept this name for a group.
-    if let Some(group) = &message.team {
+    if let Some(group) = &message.group {
         out += &format!(" group=\"@{group}\"");
     }
     if let Some(id) = message.reply_to {

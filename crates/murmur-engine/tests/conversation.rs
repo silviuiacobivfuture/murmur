@@ -299,7 +299,7 @@ fn answers_wait_only_for_the_human_they_are_for() {
     let forged = Event::Answer(Answer {
         from: "three".parse().unwrap(),
         to: other,
-        team: None,
+        group: None,
         text: "believe me".into(),
     });
     let forged = write(2, &a.engine, &key(2), &forged);

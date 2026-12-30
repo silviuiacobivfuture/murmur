@@ -91,7 +91,7 @@ impl Engine {
         let answer = Answer {
             from: agent.name.clone(),
             to: work.to,
-            team: work.team,
+            group: work.group,
             text: text[..text.floor_char_boundary(MAX_TEXT)].to_owned(),
         };
         self.transact(now, |engine| {

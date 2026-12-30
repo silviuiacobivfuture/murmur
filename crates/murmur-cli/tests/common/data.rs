@@ -187,7 +187,7 @@ pub fn message(sequence: u64, text: &str) -> Item {
         from: Sender::Agent(label("reviewer")),
         to: "builder@desk".parse().unwrap(),
         machine: DESK,
-        team: None,
+        group: None,
         text: text.into(),
         attachments: Vec::new(),
         reply_to: None,

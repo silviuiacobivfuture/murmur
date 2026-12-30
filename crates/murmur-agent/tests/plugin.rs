@@ -171,7 +171,7 @@ fn agents_read_no_old_words() {
             let text = fs::read_to_string(&path).unwrap();
             for (number, line) in text.lines().enumerate() {
                 // Frozen formats, which this crate reads and never writes.
-                let is_format = ["Event::TeamSet", "message.team", "team: None"]
+                let is_format = ["Event::TeamSet", "team: None"]
                     .iter()
                     .any(|name| line.contains(name));
                 let words = line.split(|c: char| !c.is_ascii_alphabetic());

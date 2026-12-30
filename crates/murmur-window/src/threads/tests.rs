@@ -18,7 +18,7 @@ fn sent(n: u64, from: Option<&str>, to: &str, group: Option<&str>, text: &str) -
             from: from.map_or(Sender::User, |name| Sender::Agent(name.parse().unwrap())),
             to: to.parse().unwrap(),
             machine: MachineId([if to.ends_with("desk") { 1 } else { 2 }; 32]),
-            team: group.map(|name| name.parse().unwrap()),
+            group: group.map(|name| name.parse().unwrap()),
             text: text.into(),
             attachments: vec![],
             reply_to: None,
@@ -63,7 +63,7 @@ fn an_answer_appears_in_the_conversation_and_in_the_group() {
     answer.event = Event::Answer(murmur_proto::Answer {
         from: "a".parse().unwrap(),
         to: answer.id,
-        team: Some("web".parse().unwrap()),
+        group: Some("web".parse().unwrap()),
         text: "It works".into(),
     });
     let sorted = sorted(vec![
