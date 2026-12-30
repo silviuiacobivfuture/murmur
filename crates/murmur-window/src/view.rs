@@ -15,7 +15,6 @@ pub enum View {
     Agents,
     #[serde(alias = "Conversations")]
     Messages,
-    Teams,
     Clipboard,
     Transfers,
     Settings,
@@ -32,12 +31,11 @@ pub enum View {
 
 impl View {
     /// All that can be opened by themselves.
-    pub const ALL: [Self; 9] = [
+    pub const ALL: [Self; 8] = [
         Self::Home,
         Self::Agents,
         Self::Tasks,
         Self::Messages,
-        Self::Teams,
         Self::Clipboard,
         Self::Transfers,
         Self::Settings,
@@ -57,7 +55,6 @@ impl View {
             Self::Home => "Home",
             Self::Agents => "Agents",
             Self::Messages => "Messages",
-            Self::Teams => "Teams",
             Self::Clipboard => "Clipboard",
             Self::Transfers => "Transfers",
             Self::Settings => "Settings",
@@ -88,7 +85,6 @@ impl View {
     pub fn tab(self) -> Self {
         match self {
             Self::Work | Self::Tasks | Self::Task => Self::Agents,
-            Self::Teams => Self::Messages,
             Self::Transfers => Self::Clipboard,
             Self::Plane | Self::Rooms => Self::Settings,
             other => other,
@@ -100,7 +96,6 @@ impl View {
             Self::Home => icons::HOUSE,
             Self::Agents => icons::ROBOT,
             Self::Messages => icons::CHAT_TEXT,
-            Self::Teams => icons::USERS_THREE,
             Self::Clipboard => icons::CLIPBOARD_TEXT,
             Self::Transfers => icons::ARROWS_DOWN_UP,
             Self::Settings => icons::GEAR,

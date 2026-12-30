@@ -5,7 +5,7 @@ use eframe::egui::Ui;
 use murmur_core::Recipient;
 
 use crate::{
-    app::{App, View},
+    app::App,
     icons,
     kit::{self, Button, Entry},
     look,
@@ -49,22 +49,11 @@ pub fn about(app: &mut App, ui: &mut Ui, with: &Recipient) {
                 kit::badge(ui, icons::WARNING, "Not enabled now", Tone::Warn);
             }
         }
-        Recipient::Team(name) => {
-            let teams = app.model.status.iter().flat_map(|s| &s.teams);
-            let members: Vec<_> = teams
-                .filter(|t| t.name == *name)
-                .map(|t| t.members.len())
-                .collect();
-            let known = !members.is_empty();
-            let label = text::plural(members.iter().sum::<usize>() as u64, "agent", "agents");
-            if ui
-                .add(Button::new(&label).icon(icons::USERS_THREE))
-                .clicked()
-            {
-                match known {
-                    true => app.open_team(name.clone()),
-                    false => app.go(View::Teams),
-                }
+        Recipient::Group(name) => {
+            let label = text::plural(app.model.count_in(name) as u64, "agent", "agents");
+            let agents = Button::new(&label).icon(icons::USERS_THREE);
+            if ui.add(agents.tip(&app.model.about_group(name))).clicked() {
+                app.open_section(ui.ctx(), "agents");
             }
         }
     }
@@ -75,7 +64,7 @@ pub fn menu(app: &mut App, ui: &mut Ui, with: &Recipient) {
     let blocked = app.model.blocked();
     let found = match with {
         Recipient::Agent(who) => app.model.agent(who),
-        Recipient::Team(_) => None,
+        Recipient::Group(_) => None,
     };
     let theirs = found.and_then(|(machine, _)| people::theirs(machine));
     let rename = found.map(|(machine, agent)| Rename::agent(machine, agent));
@@ -84,7 +73,7 @@ pub fn menu(app: &mut App, ui: &mut Ui, with: &Recipient) {
         entries.push(Entry {
             glyph: icons::PENCIL_SIMPLE,
             name: "Rename",
-            about: "Its conversation, teams and settings stay.",
+            about: "Its conversation, roles and settings stay.",
             blocked: blocked.or(theirs.as_deref()),
         });
     }

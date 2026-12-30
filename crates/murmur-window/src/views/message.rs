@@ -164,9 +164,9 @@ fn title(
     };
     let to = app.model.names.receiver(message);
     let route = match (&author, &message.team, with) {
-        // An answer to the Human is not addressed to the team.
+        // An answer to the Human is not addressed to the group.
         (Some(here), Some(_), _) if *here == to => None,
-        (_, Some(team), Recipient::Agent(_)) => Some(format!("to @{team}")),
+        (_, Some(group), Recipient::Agent(_)) => Some(format!("to @{group}")),
         (Some(_), None, Recipient::Agent(here)) if *here != to => {
             Some(format!("to {}", app.model.words(&to)))
         }

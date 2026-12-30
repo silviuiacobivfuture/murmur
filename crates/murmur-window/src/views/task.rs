@@ -2,7 +2,7 @@
 
 use eframe::egui::{Align, Label, Layout, Rect, RichText, Ui, Vec2};
 use murmur_core::{Address, Recipient};
-use murmur_proto::{Finisher, Mark, Task, TaskInfo, TaskPart, TaskState, TaskStep};
+use murmur_proto::{Finisher, Mark, REVIEW_ROUNDS, Task, TaskInfo, TaskPart, TaskState, TaskStep};
 
 use super::{home, task_acts, task_card, tasks};
 use crate::{
@@ -46,7 +46,7 @@ pub fn show(app: &mut App, ui: &mut Ui) {
     ui.scope_builder(eframe::egui::UiBuilder::new().max_rect(place), |ui| {
         kit::column(ui, "task", theme::WIDEST, |ui| {
             ui.spacing_mut().item_spacing.y = 12.0;
-            title(app, ui, &task);
+            title(app, ui, &task, read.as_ref().map_or(0, |read| read.rounds));
             for mark in board::marks(&task) {
                 notice(app, ui, &task, &mark);
             }
@@ -81,7 +81,7 @@ fn top(app: &mut App, ui: &mut Ui, key: &str, task: Option<(&TaskInfo, Option<&s
             ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
                 kit::text(ui, key, theme::bold(theme::BODY), None);
                 if let Some((task, _)) = task {
-                    kit::faint(ui, format!("@{}", task.team));
+                    kit::faint(ui, task.project.as_str());
                 }
             });
         });
@@ -98,8 +98,8 @@ pub fn outside(ui: &mut Ui, word: &str, url: &str) {
     }
 }
 
-fn title(app: &App, ui: &mut Ui, task: &TaskInfo) {
-    let is_tight = kit::is_tight(ui);
+/// `rounds` is how often it was given back.
+fn title(app: &App, ui: &mut Ui, task: &TaskInfo, rounds: u8) {
     ui.vertical(|ui| {
         ui.spacing_mut().item_spacing.y = 6.0;
         let words = one_line(&task.title, 200);
@@ -108,30 +108,28 @@ fn title(app: &App, ui: &mut Ui, task: &TaskInfo) {
         ui.horizontal_wrapped(|ui| {
             let look = tasks::state(task.state);
             kit::badge(ui, look.icon, &look.word, look.tone);
-            match &task.worker {
-                Some(worker) => name(app, ui, worker),
-                None => {
-                    kit::faint(ui, "No agent has it yet");
-                }
-            }
-            if let Some(reviewer) = task.reviewer.as_ref().filter(|_| !is_tight) {
-                reviewed_by(app, ui, reviewer);
+            if rounds > 0 {
+                let times = text::plural(rounds.into(), "time", "times");
+                let tip = format!(
+                    "Given back {times}. After {REVIEW_ROUNDS} times only you can finish it."
+                );
+                let word = format!("Round {}", rounds.saturating_add(1));
+                kit::badge(ui, icons::ARROW_BEND_UP_LEFT, &word, Tone::Plain).on_hover_text(tip);
             }
             if !task.sent {
                 let tip = "murmur sends the last change as soon as Plane answers";
                 kit::badge(ui, icons::CLOCK, "Not in Plane yet", Tone::Warn).on_hover_text(tip);
             }
         });
-        // A line of its own on a phone, so that the name stays together.
-        if let Some(reviewer) = task.reviewer.as_ref().filter(|_| is_tight) {
-            ui.horizontal(|ui| reviewed_by(app, ui, reviewer));
+        for (part, who) in [("Worker", &task.worker), ("Reviewer", &task.reviewer)] {
+            kit::labelled_in(ui, 64.0, part, |ui| match who {
+                Some(who) => name(app, ui, who),
+                None => {
+                    kit::faint(ui, "Nobody yet");
+                }
+            });
         }
     });
-}
-
-fn reviewed_by(app: &App, ui: &mut Ui, reviewer: &Address) {
-    kit::faint(ui, "reviewed by");
-    name(app, ui, reviewer);
 }
 
 fn name(app: &App, ui: &mut Ui, who: &Address) {
@@ -327,9 +325,7 @@ fn step(app: &App, ui: &mut Ui, step: &TaskStep) -> Rect {
 
 /// What the others can do, so that nobody waits for something in vain.
 fn others(app: &App, ui: &mut Ui, task: &TaskInfo) {
-    let teams = app.task_teams();
-    let team = teams.iter().find(|team| team.name == task.team);
-    let settings = team.and_then(|team| team.settings.as_ref());
+    let settings = app.model.settings();
     let finisher = settings.map_or(Finisher::Reviewer, |settings| settings.finisher);
     let is_review = task.state == TaskState::Review;
     let lead = app.model.status.as_ref().and_then(|s| s.lead.clone());
@@ -362,10 +358,7 @@ fn others(app: &App, ui: &mut Ui, task: &TaskInfo) {
         if is_review && finisher == Finisher::Human {
             kit::note(
                 ui,
-                format!(
-                    "Only you finish the tasks of @{}. You can change that in the team.",
-                    task.team
-                ),
+                "Only you finish the tasks of this room. You can change that on its page.",
             );
         }
     });

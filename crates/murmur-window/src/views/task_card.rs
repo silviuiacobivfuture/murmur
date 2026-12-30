@@ -64,7 +64,7 @@ pub fn show(app: &mut App, ui: &mut Ui, room: &str, task: &TaskInfo, wish: TaskW
                 let words = RichText::new(title(task, wish)).font(theme::bold(theme::BODY));
                 ui.add(Label::new(words).wrap());
                 let time = text::when(task.since, text::now());
-                kit::faint(ui, format!("{} · @{} · {time}", task.key, task.team));
+                kit::faint(ui, format!("{} · {time}", task.key));
             });
         });
         kit::note(

@@ -346,7 +346,7 @@ mod tests {
         TaskInfo {
             key: "SHOP-1".into(),
             title: "Customers can pay by card".into(),
-            team: "shop".parse().unwrap(),
+            project: "SHOP".into(),
             state,
             marks,
             worker: None,

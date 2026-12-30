@@ -173,8 +173,8 @@ fn route(app: &App, who: &Address, talk: &Talk) -> Option<(String, Option<Actor>
         let route = if talk.asks { "asks you" } else { "to you" };
         return Some((route.into(), Some(Actor::Human)));
     }
-    if let Some(team) = &message.team {
-        return Some((format!("to @{team}"), Some(Actor::Peer)));
+    if let Some(group) = &message.team {
+        return Some((format!("to @{group}"), Some(Actor::Peer)));
     }
     if to == who {
         let on = || (format!("on {}", talk.entry.item.machine), None);

@@ -6,7 +6,7 @@ fn task(key: &str, state: TaskState, marks: Vec<Mark>) -> TaskInfo {
     TaskInfo {
         key: key.into(),
         title: "Customers can pay by card".into(),
-        team: "shop".parse().unwrap(),
+        project: "SHOP".into(),
         state,
         marks,
         worker: None,

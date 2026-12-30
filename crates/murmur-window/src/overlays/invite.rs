@@ -195,8 +195,7 @@ fn show_code(ui: &mut Ui, made: &Made, room: Option<&Label>) -> Next {
             ui,
             format!(
                 "Then, in each Claude session there that should work here, type `/murmur in \
-                 {room}`. Those agents appear here, and the owner of the room can put them \
-                 into teams."
+                 {room}`. Those agents appear here, and work in the room from then on."
             ),
         );
     }

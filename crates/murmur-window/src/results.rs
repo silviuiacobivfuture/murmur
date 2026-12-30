@@ -1,6 +1,6 @@
 //! Starts actions and shows what came of them.
 
-use murmur_proto::{Failure, PlaneAsk, Reply, Request};
+use murmur_proto::{DefaultsAsk, Failure, PlaneAsk, Reply, Request};
 
 use crate::{
     action::Action,
@@ -51,6 +51,7 @@ impl App {
                 | Request::CreateRoom { .. }
                 | Request::Join { .. }
                 | Request::ChangePassword { .. }
+                | Request::Defaults(DefaultsAsk::Password { .. } | DefaultsAsk::Pin { .. })
                 | Request::Plane(PlaneAsk::Check { .. } | PlaneAsk::Connect { .. })
         );
         let repeat = (!secret).then(|| request.clone());

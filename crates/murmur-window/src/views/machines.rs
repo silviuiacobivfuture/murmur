@@ -103,6 +103,11 @@ pub fn card(app: &mut App, ui: &mut Ui, machine: &MachineInfo) {
     if narrow {
         ui.horizontal_wrapped(|ui| machine_buttons(app, ui, machine, true));
     }
+    if let Some(status) = app.model.status.as_ref().filter(|_| machine.is_this)
+        && !status.rooms.is_empty()
+    {
+        kit::note(ui, super::room_people::in_rooms(status));
+    }
     kit::divider(ui);
     if let Some(name) = people::other(machine) {
         kit::note(
@@ -204,15 +209,7 @@ fn agent_buttons(
         (true, false) => ui.available_width(),
         (true, true) => ui.available_width() - theme::control(ui) - theme::GAP,
     };
-    let policy = look::policy(agent.policy.policy).word;
-    let own = agent.policy.source == PolicySource::Agent;
-    let current = Some(own.then_some(agent.policy.policy));
-    let word = if own {
-        policy.into_owned()
-    } else {
-        format!("Inherited ({policy})")
-    };
-    policy_menu(app, ui, machine, Some(&agent.name), current, &word, space);
+    own_policy(app, ui, machine, agent, space);
     if !narrow {
         agent_badges(app, ui, machine, agent);
     }
@@ -260,6 +257,24 @@ fn policy_waiting(app: &App, ui: &mut Ui, machine: &MachineInfo, agent: Option<&
         "It takes effect when {} is reachable again",
         machine.name
     ));
+}
+
+/// The setting of one agent, which counts before all others.
+pub fn own_policy(
+    app: &mut App,
+    ui: &mut Ui,
+    machine: &MachineInfo,
+    agent: &AgentInfo,
+    width: f32,
+) {
+    let policy = look::policy(agent.policy.policy).word;
+    let own = agent.policy.source == PolicySource::Agent;
+    let current = Some(own.then_some(agent.policy.policy));
+    let word = match own {
+        true => policy.into_owned(),
+        false => format!("Inherited ({policy})"),
+    };
+    policy_menu(app, ui, machine, Some(&agent.name), current, &word, width);
 }
 
 /// Chooses a policy. The first entry returns to what is inherited.
@@ -332,7 +347,7 @@ fn dismiss(machine: &MachineInfo, agent: &Name) -> Confirm {
     };
     Confirm::act(
         format!("Remove {address} from the room?"),
-        "It stops receiving messages and leaves its teams. The Claude session keeps running and \
+        "It stops receiving messages and has no role or project here any more. The Claude session keeps running and \
          can join again. Its messages stay in the history."
             .into(),
         "Remove agent",

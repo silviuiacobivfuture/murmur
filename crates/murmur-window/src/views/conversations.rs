@@ -1,4 +1,4 @@
-//! Messages by agent and team, with the list of conversations beside them.
+//! Messages by agent and group, with the list of conversations beside them.
 
 use std::collections::HashSet;
 
@@ -76,7 +76,7 @@ fn nothing(app: &App, ui: &mut Ui) {
     let help = if app.model.agents().next().is_none() {
         "You can write the first one as soon as an agent has joined."
     } else {
-        "Choose an agent or team to write the first one. Messages between agents appear here too."
+        "Choose an agent or group to write the first one. Messages between agents appear here too."
     };
     kit::empty(ui, icons::CHAT_TEXT, "No messages yet", help);
 }
@@ -99,7 +99,7 @@ pub fn listed(app: &App) -> Vec<Recipient> {
 }
 
 /// Conversations with messages first, then everybody else. At the end those
-/// whose agent or team does not exist any more.
+/// whose agent or group does not exist any more.
 fn lines(app: &App) -> Vec<Line> {
     let model = &app.model;
     let mut all: Vec<_> = model.sorted.threads.iter().map(|t| &t.with).collect();
@@ -133,7 +133,6 @@ fn list(app: &mut App, ui: &mut Ui, split: bool) {
         let icon_only = split || theme::is_small(ui);
         super::overview::new_message(app, ui, icon_only);
     });
-    super::parts(app, ui, split);
     let all = lines(app);
     // A small window needs the room for the list, as long as that is short.
     if !theme::is_small(ui) || !app.talk.filter.is_empty() || all.len() > SHORT {
@@ -245,7 +244,7 @@ fn item(app: &App, ui: &mut Ui, with: &Recipient) -> bool {
     };
     let named = match with {
         Recipient::Agent(who) => app.model.named(who),
-        Recipient::Team(_) => Named { title, place: None },
+        Recipient::Group(_) => Named { title, place: None },
     };
     // A whole address takes too much room from the title, and on a small window
     // every machine does. They go before the message then.
@@ -290,7 +289,7 @@ fn item(app: &App, ui: &mut Ui, with: &Recipient) -> bool {
 
 pub fn glyph(app: &App, with: &Recipient) -> (&'static str, Tone) {
     match with {
-        Recipient::Team(_) => (icons::USERS_THREE, Tone::Plain),
+        Recipient::Group(_) => (icons::USERS_THREE, Tone::Plain),
         Recipient::Agent(address) => match app.model.agent(address) {
             Some((machine, agent)) => {
                 let look = look::agent(agent.status, machine.online);
@@ -327,7 +326,7 @@ fn conversation(app: &mut App, ui: &mut Ui, with: &Recipient, alone: bool) {
                     // Where the list is hidden, the address is in the line below.
                     Recipient::Agent(who) if alone => app.model.named(who),
                     Recipient::Agent(who) => app.model.named_fully(who),
-                    Recipient::Team(_) => Named {
+                    Recipient::Group(_) => Named {
                         title: with.to_string(),
                         place: None,
                     },

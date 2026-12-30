@@ -1,4 +1,4 @@
-//! Writes a message to an agent or team, always as the Human.
+//! Writes a message to an agent or group, always as the Human.
 
 use eframe::egui::{
     self, Frame, Id, Key, KeyboardShortcut, Margin, Modifiers, RichText, Role, TextEdit, Ui,
@@ -252,15 +252,15 @@ pub fn cannot_send(app: &App, with: &Recipient, draft: &Draft) -> Option<&'stati
 
 /// Why a message would reach nobody.
 pub fn nobody(app: &App, with: &Recipient) -> Option<&'static str> {
-    let Recipient::Team(name) = with else {
-        let is_removed = app.model.is_removed(with);
-        return is_removed.then_some("This agent is not in the room any more");
-    };
-    let status = app.model.status.as_ref()?;
-    match status.teams.iter().find(|team| team.name == *name) {
-        None => Some("This team does not exist any more"),
-        Some(team) if team.members.is_empty() => Some("No agent is in this team yet"),
-        Some(_) => None,
+    match with {
+        Recipient::Agent(_) => {
+            let is_removed = app.model.is_removed(with);
+            is_removed.then_some("This agent is not in the room any more")
+        }
+        Recipient::Group(name) => {
+            let is_empty = app.model.status.is_some() && app.model.count_in(name) == 0;
+            is_empty.then_some("No agent is in this group now")
+        }
     }
 }
 
@@ -269,8 +269,12 @@ pub fn explain(app: &App, with: &Recipient) -> (String, Tone) {
     if let Some(reason) = nobody(app, with) {
         return (reason.into(), Tone::Warn);
     }
-    let Recipient::Agent(address) = with else {
-        return ("Sent as you to every agent in the team".into(), Tone::Plain);
+    let address = match with {
+        Recipient::Agent(address) => address,
+        Recipient::Group(name) => {
+            let about = app.model.about_group(name).to_lowercase();
+            return (format!("Sent as you to {about}"), Tone::Plain);
+        }
     };
     match app.model.agent(address) {
         Some((_, agent)) if agent.policy.policy == Policy::Block => (

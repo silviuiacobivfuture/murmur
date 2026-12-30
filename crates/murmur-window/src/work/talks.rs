@@ -106,7 +106,7 @@ impl Talks {
                 to: to.clone(),
                 state: item.state,
             };
-            // What went to a team is stored once for each member.
+            // What went to a group is stored once for each agent.
             if message.team.is_some()
                 && let Some(last) = self.all.last_mut()
                 && same_send(&last.entry, &item, message, &to)

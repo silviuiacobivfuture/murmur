@@ -2,10 +2,10 @@
 //! until it worked.
 
 use eframe::egui::{Id, Key, Modifiers, ScrollArea, Ui};
-use murmur_core::{Address, Label as Name};
+use murmur_core::Address;
 use murmur_proto::{
     Failure, MAX_TITLE, MIN_TITLE, PlaneId, Request, Sender, TaskAct, TaskAsk, TaskDraft, TaskInfo,
-    TeamInfo, TeamRole,
+    Work, WorkRole,
 };
 
 use super::{
@@ -35,7 +35,6 @@ pub struct TaskSheet {
     done_when: String,
     not: String,
     who: Option<Address>,
-    team: Option<Name>,
     project: Option<PlaneId>,
     failure: Option<Failure>,
     waiting: bool,
@@ -52,7 +51,6 @@ impl TaskSheet {
             done_when: String::new(),
             not: String::new(),
             who: None,
-            team: None,
             project: None,
             failure: None,
             waiting: false,
@@ -160,27 +158,31 @@ impl TaskSheet {
         }
     }
 
-    /// Members with the role that this needs. Who worked on a task never reviews
-    /// it.
+    /// Those of its project with the role that this needs. The lead reviews in all of
+    /// them, and who worked on a task never does.
     fn agents(&mut self, app: &App, ui: &mut Ui, act: Act, task: &TaskInfo) {
         let role = match act {
-            Act::Give => TeamRole::Worker,
-            _ => TeamRole::Reviewer,
+            Act::Give => WorkRole::Worker,
+            _ => WorkRole::Reviewer,
         };
-        let teams = app.task_teams();
-        let team = teams.iter().find(|team| team.name == task.team);
-        let members = team
-            .and_then(|team| team.settings.as_ref())
-            .map_or(&[][..], |settings| &settings.members);
-        let fits = |agent: &Address| act == Act::Give || task.worker.as_ref() != Some(agent);
-        let agents: Vec<_> = members
-            .iter()
-            .filter(|member| member.roles.contains(&role) && fits(&member.agent))
-            .map(|member| member.agent.clone())
-            .collect();
+        let all = app.model.settings().map_or(&[][..], |now| &now.agents);
+        let is_review = role == WorkRole::Reviewer;
+        let fits = |one: &&Work| {
+            let has_role = one.roles.contains(&role);
+            let is_its = has_role && one.project.as_ref() == Some(&task.project);
+            let leads = is_review && app.model.is_lead(&one.agent);
+            let did_it = is_review && task.worker.as_ref() == Some(&one.agent);
+            (is_its || leads) && !did_it
+        };
+        let agents = all.iter().filter(fits).map(|one| one.agent.clone());
+        let agents: Vec<_> = agents.collect();
         if agents.is_empty() {
-            let words = "has the role for this. Give one the role in the team first.";
-            kit::note(ui, format!("No agent of @{} {words}", task.team));
+            let words = format!(
+                "No agent of {} is a {} yet. Open an agent and give it that role.",
+                task.project,
+                role.word()
+            );
+            kit::note(ui, words);
             return;
         }
         ui.scope(|ui| {
@@ -241,23 +243,10 @@ impl TaskSheet {
         let label = "How can anybody tell that it is done?";
         long(ui, label, &mut self.done_when, None, false);
         long(ui, "What is not part of it?", &mut self.not, None, true);
-        let teams = app.task_teams();
-        let Some(team) = self.team_of(&teams) else {
-            return;
-        };
-        let names = teams
-            .iter()
-            .map(|team| (format!("@{}", team.name), String::new()));
-        let now = teams.iter().position(|one| one.name == team.name);
-        if let Some(chosen) = pick(ui, "Team", &names.collect::<Vec<_>>(), now) {
-            (self.team, self.project) = (Some(teams[chosen].name.clone()), None);
-        }
-        let projects = team
-            .settings
-            .map_or(Vec::new(), |settings| settings.projects);
+        let projects = app.task_projects();
         let names = projects
             .iter()
-            .map(|one| (one.name.clone(), one.key.clone()));
+            .map(|one| (one.key.clone(), one.name.clone()));
         let now = projects
             .iter()
             .position(|one| Some(&one.id) == self.project.as_ref());
@@ -269,13 +258,6 @@ impl TaskSheet {
             "Everybody in the project can read it in Plane. Leave out passwords and private \
              things.",
         );
-    }
-
-    fn team_of(&self, teams: &[TeamInfo]) -> Option<TeamInfo> {
-        let chosen = teams
-            .iter()
-            .find(|team| Some(&team.name) == self.team.as_ref());
-        chosen.or(teams.first()).cloned()
     }
 
     /// What is missing before it can be sent.
@@ -302,8 +284,7 @@ impl TaskSheet {
         if is_empty(&self.words) || is_empty(&self.done_when) {
             return Some("Say why, and when it is done".into());
         }
-        let team = self.team_of(&app.task_teams())?;
-        let projects = team.settings.map_or(0, |settings| settings.projects.len());
+        let projects = app.task_projects().len();
         (projects > 1 && self.project.is_none()).then(|| "Choose a project first".into())
     }
 
@@ -315,10 +296,10 @@ impl TaskSheet {
             }
             None => {
                 let said = |text: &str| text.trim().to_owned();
-                let ask = self.team_of(&app.task_teams()).map(|team| TaskAsk::Act {
+                let ask = TaskAsk::Act {
                     from: Sender::User,
                     act: TaskAct::New {
-                        team: team.name,
+                        team: None,
                         project: self.project.clone(),
                         draft: TaskDraft {
                             title: said(&self.title),
@@ -330,8 +311,8 @@ impl TaskSheet {
                         later: false,
                     },
                     sure,
-                });
-                (None, "Created the task", ask)
+                };
+                (None, "Created the task", Some(ask))
             }
         };
         let Some(ask) = ask else {

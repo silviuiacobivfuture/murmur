@@ -3,7 +3,7 @@
 
 use eframe::egui::{Response, Ui};
 use murmur_core::Label;
-use murmur_proto::{HumanInfo, Item, MachineInfo, RoomInfo, Status};
+use murmur_proto::{HumanInfo, Item, Lack, MachineInfo, RoomInfo, Status};
 
 use crate::{
     icons, kit,
@@ -17,7 +17,7 @@ const UNNAMED: &str = "another Human";
 pub const TRUST: &str = "Share a room only with people you trust, such as colleagues in your \
     office. Messages from their agents can influence what yours do.";
 pub const SEEN: [&str; 2] = [
-    "The names of all Humans, machines, agents and teams in this room, and what each agent is \
+    "The names of all Humans, machines and agents in this room, and what each agent is \
      working on at the moment.",
     "Messages and files between their agents and yours. These wait for your approval, unless you \
      chose otherwise for an agent.",
@@ -140,11 +140,11 @@ fn bullet(ui: &mut Ui, line: &str) -> Response {
 
 /// What the room still needs before its lead can give out work.
 pub fn lacks(status: &Status) -> Option<&'static str> {
-    let agents: usize = status.machines.iter().map(|one| one.agents.len()).sum();
-    match (&status.lead, agents) {
-        (_, 0) => Some("a lead and a worker"),
-        (None, _) => Some("a lead"),
-        (Some(_), 1) => Some("a worker"),
-        _ => None,
+    let lacks = &status.settings.lacks;
+    match (lacks.contains(&Lack::Lead), lacks.contains(&Lack::Worker)) {
+        (true, true) => Some("a lead and a worker"),
+        (true, false) => Some("a lead"),
+        (false, true) => Some("a worker"),
+        (false, false) => None,
     }
 }

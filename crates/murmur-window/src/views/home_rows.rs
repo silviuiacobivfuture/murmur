@@ -123,7 +123,7 @@ fn place(app: &App, ui: &mut Ui, spot: &Spot) -> bool {
     let is_here = app.is_here(&spot.room);
     let named = match &spot.who {
         Some(Recipient::Agent(agent)) => app.named_in(&spot.room, agent),
-        Some(team) => only(team.to_string()),
+        Some(group) => only(group.to_string()),
         None => only(spot.view.name().to_owned()),
     };
     let title = named.words();
@@ -143,7 +143,9 @@ fn place(app: &App, ui: &mut Ui, spot: &Spot) -> bool {
     }
     let about = about.join(" · ");
     let (glyph, tone) = match &spot.who {
-        Some(who) if is_here || matches!(who, Recipient::Team(_)) => conversations::glyph(app, who),
+        Some(who) if is_here || matches!(who, Recipient::Group(_)) => {
+            conversations::glyph(app, who)
+        }
         Some(_) => (icons::ROBOT, Tone::Plain),
         None => (spot.view.icon(), Tone::Plain),
     };

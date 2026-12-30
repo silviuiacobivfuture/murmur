@@ -9,8 +9,8 @@ use murmur_core::{Address, Recipient};
 use murmur_proto::{Event, InboxItem, Item, Leading, Waiting};
 
 use super::{
-    approvals, changes, dialogs, home_rows, lead, overview, questions, task_card, tasks, updates,
-    waiting_line,
+    approvals, changes, dialogs, home_rows, lead, needs_look, overview, questions, task_card,
+    tasks, updates, waiting_line,
 };
 use crate::{
     app::{App, View},
@@ -69,6 +69,7 @@ pub fn show(app: &mut App, ui: &mut Ui) {
             home_rows::places(app, ui, open.len());
             updates::running(app, ui);
             waiting(app, ui, &open);
+            needs_look::show(app, ui);
             updates::part(app, ui);
             new_answers(app, ui, &answers);
             tasks::part(app, ui);
@@ -82,6 +83,7 @@ pub fn show(app: &mut App, ui: &mut Ui) {
             column(ui, all - aside - BETWEEN, |ui| {
                 updates::running(app, ui);
                 waiting(app, ui, &open);
+                needs_look::show(app, ui);
                 updates::part(app, ui);
                 new_answers(app, ui, &answers);
                 tasks::part(app, ui);
@@ -340,15 +342,15 @@ fn new_answers(app: &mut App, ui: &mut Ui, all: &[InboxItem]) {
                 continue;
             }
             app.mark_read(ui.ctx(), std::slice::from_ref(entry), true);
-            if let Some((agent, team)) = answerer(app, entry) {
-                let view = match team {
+            if let Some((agent, group)) = answerer(app, entry) {
+                let view = match group {
                     Some(_) => View::Messages,
                     None => View::Work,
                 };
                 let spot = Spot {
                     room: entry.room.clone(),
                     view,
-                    who: Some(team.unwrap_or(agent)),
+                    who: Some(group.unwrap_or(agent)),
                 };
                 app.go_to(ui.ctx(), spot);
             }

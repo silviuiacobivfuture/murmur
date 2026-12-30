@@ -1,11 +1,12 @@
 //! What an agent did, newest at the end, with everything to open. Beside it,
-//! what it exchanged with others.
+//! what it exchanged with others, and everything about it.
 
 use eframe::egui::{Align, Frame, Layout, Margin, Panel, Rect, Ui, UiBuilder, Vec2};
 use murmur_core::{Address, Recipient};
 
 use super::{
-    composer, fleet, other_side, work_entry::Wish, work_lines, work_list, work_talks, work_tree,
+    agent_about, composer, fleet, other_side, work_entry::Wish, work_lines, work_list, work_talks,
+    work_tree,
 };
 use crate::{
     action::PinChange,
@@ -18,9 +19,10 @@ use crate::{
     work::{STEP, Tab, talks::Filter},
 };
 
-const TABS: [(Tab, &str, &str); 2] = [
+const TABS: [(Tab, &str, &str); 3] = [
     (Tab::Work, icons::WRENCH, "Work"),
     (Tab::With, icons::CHAT_TEXT, "With others"),
+    (Tab::About, icons::ROBOT, "About"),
 ];
 const FILTERS: [(Filter, &str, &str); 3] = [
     (Filter::All, icons::STACK, "Everybody"),
@@ -69,6 +71,7 @@ pub fn show(app: &mut App, ui: &mut Ui) {
         }))
         .show(ui, |ui| composer::show(app, ui, &with));
     match app.work.tab {
+        Tab::About => agent_about::show(app, ui, &who),
         Tab::Work => {
             if !(cannot_read(app, ui, &who) || nothing_read(app, ui, &who, &title)) {
                 list(app, ui, &who, work_tree::work);
@@ -175,7 +178,7 @@ fn carry_out(app: &mut App, wish: Wish) {
 /// Shows more when the start comes near.
 fn earlier(app: &mut App, ui: &Ui, who: &Address) {
     let has_hidden = match (app.work.tab, app.work.track(&None)) {
-        (_, None) => return,
+        (_, None) | (Tab::About, _) => return,
         (Tab::Work, Some(track)) if track.stuck.is_some() => return,
         (Tab::Work, Some(track)) => track.blocks.len() > app.work.shown,
         (Tab::With, Some(track)) => app.work.talks.merged(track).len() > app.work.shown,

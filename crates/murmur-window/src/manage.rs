@@ -1,4 +1,4 @@
-//! Rooms, teams, names, and changes that need the Human's yes: what is asked of
+//! Rooms, names, and changes that need the Human's yes: what is asked of
 //! the daemon, and how that is told.
 
 mod acts;
@@ -6,9 +6,12 @@ mod acts;
 use std::collections::HashMap;
 
 use murmur_core::{Address, Label, Recipient, Verdict};
-use murmur_proto::{ChangeInfo, EntryId, NamedChange, Reply};
+use murmur_proto::{Change, ChangeInfo, EntryId, Failure, NamedChange, Reply};
 
-use crate::{action::Action, kit::Undo};
+use crate::{
+    action::{Action, PinChange},
+    kit::Undo,
+};
 
 /// Something the Human asked for on these screens.
 #[derive(Clone, PartialEq, Eq, Debug)]
@@ -17,6 +20,7 @@ pub enum Manage {
     Preview(NamedChange),
     /// Asks for a change whose outcome the Human has just seen.
     Ask {
+        change: NamedChange,
         seen: String,
     },
     Answer {
@@ -48,17 +52,13 @@ pub enum Manage {
         /// The machine that does it once it is back.
         late: Option<Label>,
     },
-    /// The free fields of a team.
-    Texts(Label),
-    NameTeam {
-        from: Label,
-        to: Label,
-    },
-    Begin {
-        team: Label,
-        /// Those that are added afterwards.
-        agents: Vec<Address>,
-    },
+    /// What the shown room is for, and its language.
+    Texts,
+    Roles(Address),
+    /// The texts and roles of this template, for the shown room.
+    UseTemplate(Label),
+    /// What new rooms of this machine can begin with.
+    Default(Kept, PinChange),
     SaveTemplate(Label),
     DeleteTemplate(Label),
     Conversation {
@@ -68,6 +68,19 @@ pub enum Manage {
 }
 
 impl Manage {
+    /// The agent whose project this is about.
+    fn works(&self) -> Option<&Address> {
+        let change = match self {
+            Self::Preview(change) | Self::Ask { change, .. } => change,
+            Self::Answer { info, .. } => info.change.as_ref()?,
+            _ => return None,
+        };
+        match change {
+            Change::Work { agent, .. } => Some(agent),
+            _ => None,
+        }
+    }
+
     pub fn failed(&self) -> String {
         match self {
             Self::Preview(_)
@@ -84,10 +97,9 @@ impl Manage {
             Self::Password => "The password is unchanged".into(),
             Self::Leave(room) => format!("This machine did not leave {room}"),
             Self::Rename { from, .. } => format!("{from} was not renamed"),
-            Self::Texts(team) | Self::NameTeam { from: team, .. } => {
-                format!("Team @{team} was not changed")
-            }
-            Self::Begin { team, .. } => format!("Team @{team} was not created"),
+            Self::Texts | Self::UseTemplate(_) => "The room was not changed".into(),
+            Self::Roles(agent) => format!("The roles of {agent} are unchanged"),
+            Self::Default(kept, _) => format!("The default {} is unchanged", kept.word()),
             Self::SaveTemplate(name) | Self::DeleteTemplate(name) => {
                 format!("The template {name} is unchanged")
             }
@@ -122,15 +134,47 @@ impl Manage {
                 }
                 None => format!("Renamed {from} to {to}"),
             },
-            Self::Texts(team) => format!("Changed @{team}"),
-            Self::NameTeam { from, to } => format!("Renamed @{from} to @{to}"),
-            Self::Begin { team, .. } => format!("Created @{team}"),
+            Self::Texts => "Changed the room".into(),
+            Self::Roles(agent) => format!("Changed the roles of {agent}"),
+            Self::UseTemplate(name) => format!("The room has the texts of {name} now"),
+            Self::Default(kept, change) => {
+                let done = match change {
+                    PinChange::Set => "set",
+                    PinChange::Change => "changed",
+                    PinChange::Remove => "removed",
+                };
+                format!("The default {} is {done}", kept.word())
+            }
             Self::SaveTemplate(name) => format!("Saved the template {name}"),
             Self::DeleteTemplate(name) => format!("Deleted the template {name}"),
             Self::Conversation { with, undo } => {
                 let done = if *undo { "Put back" } else { "Removed" };
                 format!("{done} the conversation with {with}")
             }
+        }
+    }
+}
+
+/// What this machine keeps for new rooms. Nobody can read it, only use it.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Kept {
+    Password,
+    Pin,
+}
+
+impl Kept {
+    pub fn word(self) -> &'static str {
+        match self {
+            Self::Password => "password",
+            Self::Pin => "PIN",
+        }
+    }
+
+    /// What it is good for, wherever one is chosen.
+    pub fn about(self) -> &'static str {
+        match self {
+            Self::Password => "It lets a machine into the room as yours.",
+            Self::Pin => "It proves that it is you who decides, and not an agent.",
         }
     }
 }
@@ -144,7 +188,8 @@ impl From<Manage> for Action {
 /// What is open on these screens.
 #[derive(Default)]
 pub struct Managing {
-    opened: Option<Opened>,
+    /// The page of the shown room is open. `true` if that was not from the list.
+    opened: Option<bool>,
     /// The Human left the shown room, so another one has to be shown.
     left: Option<String>,
     /// A room was just created, so its agents are to be chosen.
@@ -152,35 +197,17 @@ pub struct Managing {
     pub undo: Option<(Undo, Recipient)>,
     /// Why messages wait, once the Human asked.
     pub verdicts: HashMap<EntryId, Verdict>,
-}
-
-struct Opened {
-    /// `None` for the room that is shown.
-    team: Option<Label>,
-    /// It was opened from somewhere else than its list.
-    is_direct: bool,
+    /// Why the project of this agent was not changed.
+    pub refusal: Option<(Address, Failure)>,
 }
 
 impl Managing {
-    pub fn team(&self) -> Option<&Label> {
-        self.opened.as_ref()?.team.as_ref()
-    }
-
     pub fn is_open(&self) -> bool {
         self.opened.is_some()
     }
 
     /// Goes back to the list. Says whether the page was not opened from there.
     pub fn close(&mut self) -> Option<bool> {
-        self.opened.take().map(|opened| opened.is_direct)
-    }
-
-    /// Stays with a team that has a new name.
-    fn renamed(&mut self, from: &Label, to: &Label) {
-        if let Some(opened) = &mut self.opened
-            && opened.team.as_ref() == Some(from)
-        {
-            opened.team = Some(to.clone());
-        }
+        self.opened.take()
     }
 }

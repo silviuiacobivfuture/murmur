@@ -21,7 +21,7 @@ use samples::{change, leaving, machine, wrong_name};
 const ROLES: [&str; 3] = ["worker", "reviewer", "tester"];
 const PARTS: [Part<'_>; 5] = [
     part("about", icons::CHAT_TEXT, "About"),
-    part("members", icons::USERS_THREE, "Members"),
+    part("in-project", icons::USERS_THREE, "Agents of a project"),
     part("name", icons::PENCIL_SIMPLE, "Name"),
     part("plane", icons::CHECK_SQUARE, "Tasks"),
     part("versions", icons::ARROWS_CLOCKWISE, "Versions"),
@@ -69,9 +69,9 @@ impl Gallery {
     pub fn ui(&mut self, ui: &mut Ui) {
         ui.spacing_mut().item_spacing.y = 12.0;
         self.head(ui);
-        kit::sections(ui, "team", &PARTS, |ui, part| match part {
+        kit::sections(ui, "room", &PARTS, |ui, part| match part {
             "about" => self.about(ui),
-            "members" => self.members(ui),
+            "in-project" => self.in_project(ui),
             "name" => self.names(ui),
             "plane" => self.plane(ui),
             _ => self.versions(ui),
@@ -146,7 +146,7 @@ impl Gallery {
         let row = ValueRow {
             about: Some("Written by api@desk, 10 min ago"),
             back: Some("Put back"),
-            help: Some("Every member reads them."),
+            help: Some("Every agent reads them."),
             is_long: true,
             ..ValueRow::new("rules", "Rules", &self.rules)
         };
@@ -157,8 +157,8 @@ impl Gallery {
         }
     }
 
-    fn members(&mut self, ui: &mut Ui) {
-        member(
+    fn in_project(&mut self, ui: &mut Ui) {
+        one_agent(
             ui,
             (icons::LIGHTNING, Tone::Accent),
             ["Website", "web@laptop"],
@@ -168,7 +168,7 @@ impl Gallery {
         );
         let chosen = self.roles.clone();
         let mut pressed = None;
-        member(
+        one_agent(
             ui,
             (icons::CHECK_CIRCLE, Tone::Good),
             ["API", "api@desk"],
@@ -289,7 +289,7 @@ impl Gallery {
     }
 }
 
-fn member(
+fn one_agent(
     ui: &mut Ui,
     (glyph, tone): (&str, Tone),
     [title, address]: [&str; 2],

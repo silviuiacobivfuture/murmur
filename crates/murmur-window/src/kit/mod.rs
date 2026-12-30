@@ -42,7 +42,7 @@ pub use menu::{Select, choice, entry_of_menu, menu};
 pub use offer::{Area, Offer, check};
 pub use refused::Refused;
 pub use row::{PADDING, Row, row};
-pub use sections::{Part, sections};
+pub use sections::{Part, go_to, sections};
 pub use segments::{segmented, segmented_wide};
 pub use steps::{Step, Went, role_chips, role_choice, steps};
 pub use undo::{Entry, Undo, Undone, action_menu};
@@ -88,10 +88,15 @@ pub fn label(ui: &mut Ui, name: &str) {
 
 /// The same with an explanation beside it, both on one baseline.
 pub fn labelled(ui: &mut Ui, name: &str, about: impl FnOnce(&mut Ui)) {
+    labelled_in(ui, theme::LABEL, name, about);
+}
+
+/// For names that are longer than "From".
+pub fn labelled_in(ui: &mut Ui, width: f32, name: &str, about: impl FnOnce(&mut Ui)) {
     ui.horizontal_top(|ui| {
         let down = Layout::top_down(Align::Min);
-        ui.allocate_ui_with_layout(Vec2::new(theme::LABEL, 18.0), down, |ui| {
-            ui.set_width(theme::LABEL);
+        ui.allocate_ui_with_layout(Vec2::new(width, 18.0), down, |ui| {
+            ui.set_width(width);
             // What its larger neighbour has above the baseline more than it.
             ui.add_space((theme::BODY - theme::SMALL).floor());
             faint(ui, name);

@@ -1,4 +1,4 @@
-//! Finds a view, agent or team by typing part of its name.
+//! Finds a view, agent or group by typing part of its name.
 
 use std::path::PathBuf;
 
@@ -69,11 +69,11 @@ impl Finder {
 
     pub fn show(&mut self, app: &mut App, ui: &mut Ui) -> Next {
         let (title, hint) = match &self.purpose {
-            Purpose::GoTo => ("Go to".to_owned(), "View, agent or @team"),
-            Purpose::Write => ("New message".to_owned(), "Agent, agent@machine or @team"),
+            Purpose::GoTo => ("Go to".to_owned(), "View, agent or @group"),
+            Purpose::Write => ("New message".to_owned(), "Agent, agent@machine or @group"),
             Purpose::Files(files) => {
                 let count = text::plural(files.len() as u64, "file", "files");
-                (format!("Send {count} to"), "Agent, agent@machine or @team")
+                (format!("Send {count} to"), "Agent, agent@machine or @group")
             }
         };
         if super::title(ui, &title) {
@@ -148,7 +148,7 @@ impl Finder {
                     .to_lowercase()
                     .contains(&query)
         });
-        // An agent that is not listed can still be written to by address. A team
+        // An agent that is not listed can still be written to by address. A group
         // that does not exist would reach nobody.
         if let Ok(typed @ Recipient::Agent(_)) = query.parse::<Recipient>()
             && !recipients.contains(&typed)
@@ -244,11 +244,8 @@ fn line(
             "Shared clipboard".to_owned(),
             "Every machine in the room can then save them".into(),
         ),
-        Found::Recipient(to @ Recipient::Team(name)) => {
-            let teams = app.model.status.iter().flat_map(|status| &status.teams);
-            let team = teams.into_iter().find(|team| team.name == *name);
-            let members = team.map_or(0, |team| team.members.len());
-            let about = text::plural(members as u64, "agent", "agents");
+        Found::Recipient(to @ Recipient::Group(name)) => {
+            let about = app.model.about_group(name);
             (icons::USERS_THREE, Tone::Plain, to.to_string(), about)
         }
         Found::Recipient(to @ Recipient::Agent(address)) => match app.model.agent(address) {

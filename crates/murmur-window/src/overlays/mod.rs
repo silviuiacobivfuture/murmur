@@ -5,6 +5,7 @@ mod address;
 pub mod ask_first;
 pub mod change;
 pub mod confirm;
+pub mod defaults;
 pub mod files;
 pub mod finder;
 pub mod help;
@@ -17,9 +18,10 @@ pub mod pair;
 pub mod pin;
 pub mod rename;
 pub mod room;
+mod room_first;
+mod room_found;
 pub mod task;
 mod task_fields;
-pub mod team;
 
 use eframe::egui::{
     self, Align2, Color32, CornerRadius, Frame, Id, Key, Label, Margin, Modal, Response, RichText,
@@ -42,13 +44,13 @@ pub enum Overlay {
     Help,
     Finder(finder::Finder),
     Files(files::FilePicker),
-    Team(team::TeamEdit),
     Task(Box<task::TaskSheet>),
     /// Plane, with what the sheet keeps.
     Disconnect(kit::Asking),
     Rename(rename::Rename),
     Room(Box<room::RoomEdit>),
     Members(members::Members),
+    Default(defaults::DefaultEdit),
     Change(Box<change::Sheet>),
     AskFirst(Box<ask_first::AskFirst>),
     Limits(limits::LimitsEdit),
@@ -79,7 +81,6 @@ impl Overlay {
     /// Keeps the dialog about the same agent when its name changes.
     pub fn renamed(&mut self, renames: &Renames) {
         match self {
-            Self::Team(edit) => edit.renamed(renames),
             Self::Files(picker) => picker.renamed(renames),
             Self::Pin(pin) => pin.renamed(renames),
             _ => {}
@@ -89,7 +90,12 @@ impl Overlay {
     fn holds_secret(&self) -> bool {
         matches!(
             self,
-            Self::Pin(_) | Self::Net(_) | Self::Invite(_) | Self::Accept(_) | Self::Room(_)
+            Self::Pin(_)
+                | Self::Net(_)
+                | Self::Invite(_)
+                | Self::Accept(_)
+                | Self::Room(_)
+                | Self::Default(_)
         )
     }
 
@@ -114,6 +120,7 @@ impl Overlay {
             | Self::Confirm(_)
             | Self::Pair(_)
             | Self::Pin(_)
+            | Self::Default(_)
             | Self::Name(_)
             | Self::Rename(_)
             | Self::Limits(_) => 420.0,
@@ -224,12 +231,12 @@ fn contents(overlay: &mut Overlay, app: &mut App, ui: &mut Ui) -> Next {
         Overlay::Help => help::show(app, ui),
         Overlay::Finder(finder) => finder.show(app, ui),
         Overlay::Files(picker) => picker.show(app, ui),
-        Overlay::Team(edit) => edit.show(app, ui),
         Overlay::Task(sheet) => sheet.show(app, ui),
         Overlay::Disconnect(asking) => plane_now::disconnect(app, ui, asking),
         Overlay::Rename(rename) => rename.show(app, ui),
         Overlay::Room(edit) => edit.show(app, ui),
         Overlay::Members(members) => members.show(app, ui),
+        Overlay::Default(edit) => edit.show(app, ui),
         Overlay::Change(sheet) => sheet.show(app, ui),
         Overlay::AskFirst(ask) => ask.show(app, ui),
         Overlay::Limits(edit) => edit.show(app, ui),

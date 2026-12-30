@@ -2,7 +2,7 @@
 
 use eframe::egui::{Ui, accesskit::Live};
 use murmur_core::{Line, Policy};
-use murmur_proto::{Item, Request, TeamAsk};
+use murmur_proto::{Item, Request, RoomAsk};
 
 use crate::{
     app::{App, View},
@@ -24,7 +24,7 @@ pub fn show(app: &mut App, ui: &mut Ui, room: &str, item: &Item) {
     let Some(verdict) = app.managing.verdicts.get(&item.id).cloned() else {
         let ask = Button::new("Why does it wait?").bare().small();
         if ui.add(ask.blocked(app.model.blocked())).clicked() {
-            let request = Request::Team(TeamAsk::Why { from, to });
+            let request = Request::Room(RoomAsk::Why { from, to });
             app.act_in(room, Manage::Why(item.id).into(), request);
         }
         return;
@@ -34,11 +34,14 @@ pub fn show(app: &mut App, ui: &mut Ui, room: &str, item: &Item) {
         _ if verdict.policy != Policy::Ask => "It would pass now. It waits because it came before \
                                                that, or because agents wrote for long without you."
             .into(),
-        Line::Member { team } => format!("{agent} is set to Ask in @{team}."),
         Line::Agent => format!("{to} is set to Ask."),
-        Line::Team { team } => format!("@{team} is set to Ask between its members."),
+        Line::Room => "This room is set to Ask between its agents.".into(),
         Line::Machine => format!("Agents on {machine} are set to Ask."),
         Line::Default => format!("Nothing is set for {to}, and murmur then asks you."),
+        Line::Kept => format!(
+            "A team that {agent} was in until 0.4 was set to Ask. Set {agent} itself to change \
+             that."
+        ),
     };
     let mut goes = false;
     ui.horizontal_wrapped(|ui| {
@@ -54,7 +57,8 @@ pub fn show(app: &mut App, ui: &mut Ui, room: &str, item: &Item) {
         return;
     }
     match verdict.because {
-        Line::Member { team } | Line::Team { team } => app.open_team(team),
+        Line::Room => app.open_section(ui.ctx(), "approvals"),
+        Line::Agent | Line::Kept => app.open_about(to),
         _ => app.go(View::Settings),
     }
 }

@@ -42,7 +42,7 @@ impl Renames {
     pub fn recipient(&self, old: &Recipient) -> Recipient {
         match old {
             Recipient::Agent(address) => Recipient::Agent(self.address(address)),
-            Recipient::Team(_) => old.clone(),
+            Recipient::Group(_) => old.clone(),
         }
     }
 }
@@ -204,7 +204,7 @@ mod tests {
                 human: None,
                 is_foreign: false,
             }],
-            teams: vec![],
+            teams: [],
             approvals: vec![],
             transfers: vec![],
             web: None,

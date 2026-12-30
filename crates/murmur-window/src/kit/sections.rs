@@ -1,7 +1,7 @@
 //! One long page instead of tabs, with a button for each part that leads there.
 
 use eframe::egui::{
-    Align, Id, Layout, Rect, Role, ScrollArea, Sense, Ui, Vec2, WidgetInfo,
+    Align, Context, Id, Layout, Rect, Role, ScrollArea, Sense, Ui, Vec2, WidgetInfo,
     scroll_area::ScrollBarVisibility, vec2,
 };
 
@@ -16,7 +16,7 @@ pub struct Part<'a> {
 }
 
 /// How wide the buttons are beside the page.
-const BESIDE: f32 = 180.0;
+const BESIDE: f32 = 204.0;
 /// Below this width of the window they are above it.
 const TWO_COLUMNS: f32 = 900.0;
 /// How far below the upper edge a part may begin to be the one that is read.
@@ -32,6 +32,15 @@ struct Read {
     is_held: bool,
 }
 
+/// Goes to a part of the page with this name as soon as it is shown.
+pub fn go_to(ctx: &Context, name: &str, part: &'static str) {
+    ctx.data_mut(|data| data.insert_temp(wanted(name), part));
+}
+
+fn wanted(name: &str) -> Id {
+    Id::unique(("wanted part", name))
+}
+
 /// Shows the parts one below the other. `contents` gets the id of each.
 pub fn sections(
     ui: &mut Ui,
@@ -41,6 +50,15 @@ pub fn sections(
 ) {
     let id = Id::unique(("sections", name));
     let mut read: Read = ui.data(|data| data.get_temp(id)).unwrap_or_default();
+    if let Some(part) = ui.data_mut(|data| data.remove_temp::<&'static str>(wanted(name)))
+        && let Some(index) = parts.iter().position(|one| one.id == part)
+    {
+        read = Read {
+            now: index,
+            jump: Some(index),
+            is_held: true,
+        };
+    }
     let is_wide = ui.ctx().content_rect().width() >= TWO_COLUMNS;
     let before = read.now;
     let place = ui.available_rect_before_wrap();

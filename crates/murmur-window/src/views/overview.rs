@@ -191,16 +191,18 @@ fn facts(machine: &MachineInfo) -> String {
     facts.join(" · ")
 }
 
-/// Where an agent works and which teams it is in.
+/// Where an agent works and what it does there.
 pub fn place_of(app: &App, address: &Address, agent: &AgentInfo) -> Vec<String> {
     let mut place = Vec::new();
     if !agent.folder.is_empty() {
         place.push(format!("Folder: {}", text::one_line(&agent.folder, 200)));
     }
-    let teams = app.model.teams_of(address);
-    if !teams.is_empty() {
-        let teams: Vec<_> = teams.iter().map(|team| format!("@{team}")).collect();
-        place.push(format!("Teams: {}", teams.join(", ")));
+    if let Some(work) = app.model.work_of(address) {
+        if !work.roles.is_empty() {
+            let roles: Vec<_> = work.roles.iter().map(|role| role.word()).collect();
+            place.push(format!("Roles: {}", roles.join(", ")));
+        }
+        place.extend(work.project.iter().map(|key| format!("Project: {key}")));
     }
     place
 }

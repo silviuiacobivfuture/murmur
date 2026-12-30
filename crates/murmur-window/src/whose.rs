@@ -136,7 +136,7 @@ impl Model {
     pub fn words_of(&self, with: &Recipient) -> String {
         match with {
             Recipient::Agent(who) => self.words(who),
-            Recipient::Team(_) => with.to_string(),
+            Recipient::Group(_) => with.to_string(),
         }
     }
 }

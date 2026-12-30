@@ -38,6 +38,7 @@ pub enum Tab {
     #[default]
     Work,
     With,
+    About,
 }
 
 pub struct Work {
@@ -147,6 +148,13 @@ impl App {
         }
         self.go(View::Work);
         self.overlay = None;
+    }
+
+    /// Shows what an agent does and who reaches it, beside its work.
+    pub(crate) fn open_about(&mut self, who: Address) {
+        self.open_work(who);
+        let filter = self.work.talks.filter;
+        self.work.choose(Tab::About, filter);
     }
 
     /// Forgets the agent as well, because another room is shown.

@@ -26,7 +26,7 @@ const KEY_PAGE: &str = "settings/profile/api-tokens";
 const SENT: &str = "A task’s title, text and state, the names of your agents without their \
                     machines, and what they say about the result.";
 const NOT_SENT: &str = "Messages, questions and what agents do, files, and the names of your \
-                        machines, folders, rooms and teams.";
+                        machines, folders and rooms.";
 
 /// Words that wrap beside a sign.
 fn sign(ui: &mut Ui, mark: &str, words: &str) {

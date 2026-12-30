@@ -7,7 +7,7 @@ use std::collections::{HashMap, HashSet};
 
 use murmur_core::Label;
 use murmur_proto::{
-    Failure, PlaneAsk, Reply, Request, Task, TaskAsk, TaskInfo, TaskState, TeamInfo,
+    Failure, PlaneAsk, ProjectInfo, Reply, Request, Task, TaskAsk, TaskInfo, TaskState,
 };
 
 pub use self::marks::{Marked, marked, marks, refusal};
@@ -85,7 +85,8 @@ pub type Closed = (Vec<TaskInfo>, Option<Failure>);
 #[derive(Default)]
 pub struct Board {
     room: Option<String>,
-    pub team: Option<Label>,
+    /// The key of the project whose tasks are listed. `None` for all.
+    pub project: Option<String>,
     pub listed: Listed,
     pub closed: Option<Closed>,
     /// The task that is open.
@@ -122,11 +123,10 @@ impl App {
         status.map_or(&[], |status| &status.tasks)
     }
 
-    /// The teams that work with tasks.
-    pub(crate) fn task_teams(&self) -> Vec<TeamInfo> {
-        let teams = self.model.status.iter().flat_map(|status| &status.teams);
-        let has_tasks = |team: &&TeamInfo| team.settings.as_ref().is_some_and(|s| s.tasks);
-        teams.filter(has_tasks).cloned().collect()
+    /// The projects that the agents of the room work in, if tasks are on.
+    pub(crate) fn task_projects(&self) -> &[ProjectInfo] {
+        let settings = self.model.settings().filter(|settings| settings.tasks);
+        settings.map_or(&[], |settings| &settings.projects)
     }
 
     pub(crate) fn open_task(&mut self, ctx: &eframe::egui::Context, room: &str, key: &str) {
@@ -166,7 +166,7 @@ impl App {
 
     pub(crate) fn read_closed(&mut self) {
         let ask = TaskAsk::List {
-            team: None,
+            project: None,
             closed: true,
         };
         if let Some(id) = self.link.ask(Request::Task(ask)) {

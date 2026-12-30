@@ -6,10 +6,7 @@ use eframe::egui::{Rect, ScrollArea, Ui, UiBuilder, Vec2, pos2};
 use murmur_core::Recipient;
 use murmur_proto::{Attachment, EntryId, Request};
 
-use super::{
-    composer,
-    message::{Wish, draw},
-};
+use super::message::{Wish, draw};
 
 use crate::{
     action::Action,
@@ -252,12 +249,8 @@ fn none(app: &mut App, ui: &mut Ui, with: &Recipient) {
         ui,
         icons::CHAT_TEXT,
         &title,
-        if composer::nobody(app, with).is_some() {
-            "You can write to it once an agent is in this team. Add one in Teams."
-        } else {
-            "Write below. Your own messages are delivered without approval, unless the agent's \
-             policy is Inbox or Block."
-        },
+        "Write below. Your own messages are delivered without approval, unless the agent's \
+         policy is Inbox or Block.",
     );
 }
 

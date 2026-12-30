@@ -1,63 +1,115 @@
-//! One room: its name, who is in it, password and PIN, networks, lead, storage,
-//! and leaving it.
+//! One room, with everything about how it works: whether it is ready, its agents,
+//! what it is for, approvals, tasks, people, password and PIN, networks, storage,
+//! its name, and leaving it.
 
 use std::sync::Arc;
 
 use eframe::egui::{Align, Layout, Ui};
-use murmur_core::{NameCheck, NameProblem, Named};
-use murmur_proto::{ArrangeAsk, MachineInfo, Request, Status};
+use murmur_core::{NameCheck, NameProblem, Named, Recipient};
+use murmur_proto::{ArrangeAsk, EVERYBODY, MachineInfo, Request, Status};
 
-use super::{home, humans, nets, overview, roles, storage};
+use super::{
+    fields::setting, home, nets, room_about, room_agents, room_people, room_ready, room_tasks,
+    storage,
+};
 use crate::{
     action::PinChange,
     app::{App, View},
     icons,
-    kit::{self, Button, Edited, Part, Refused, ValueRow, icon_button, machine_icon},
+    kit::{self, Button, Edited, Entry, Part, Refused, ValueRow, icon_button},
     manage::Manage,
-    overlays::{Overlay, ask_first::AskFirst, pin, pin::PinPrompt, room::What},
+    overlays::{Overlay, ask_first::AskFirst, pin, pin::PinPrompt, rename::Rename, room::What},
     people, text,
     theme::{self, Palette, Tone},
 };
 
-const PARTS: [(&str, &str, &str); 7] = [
-    ("name", icons::STACK, "Name"),
-    ("people", icons::USERS_THREE, "Who is in it"),
+const PARTS: [(&str, &str, &str); 10] = [
+    ("ready", icons::CROWN, "Ready to work"),
+    ("agents", icons::ROBOT, "Agents"),
+    ("about", icons::FILE, "What it is for"),
+    ("approvals", icons::HAND_PALM, "Approvals"),
+    ("tasks", icons::CHECKS, "Tasks and projects"),
+    ("people", icons::USERS_THREE, "People and machines"),
     ("safety", icons::LOCK, "Password and PIN"),
     ("nets", icons::PLUGS, "Networks"),
-    ("lead", icons::CROWN, "Lead"),
     ("storage", icons::FILES, "Storage"),
-    ("leave", icons::SIGN_IN, "Leave"),
+    ("name", icons::STACK, "Name and leaving"),
 ];
+
+/// Under which name the page keeps its place. Each room has its own.
+pub fn name_of(status: &Status) -> String {
+    let room = status.room.as_ref();
+    format!("room {}", room.map_or("", |room| room.as_str()))
+}
 
 pub fn show(app: &mut App, ui: &mut Ui, status: &Arc<Status>) {
     let Some(room) = status.room.as_ref() else {
         return;
     };
+    let small = theme::is_small(ui);
     kit::controls(ui, |ui| {
         if icon_button(ui, icons::ARROW_LEFT, "All rooms").clicked() {
             app.go_back();
         }
-        kit::text(ui, room.as_str(), theme::bold(theme::TITLE), None);
-        if let Some(mark) = people::shown(status).and_then(people::mark) {
-            let guest = Palette::of(ui).guest;
-            kit::text_in(ui, mark, theme::medium(theme::SMALL), guest);
-        }
+        kit::right(ui, |ui| {
+            menu(app, ui, room.as_str());
+            message_all(app, ui, small);
+            ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
+                kit::text(ui, room.as_str(), theme::bold(theme::TITLE), None);
+                if let Some(mark) = people::shown(status).and_then(people::mark) {
+                    let guest = Palette::of(ui).guest;
+                    kit::text_in(ui, mark, theme::medium(theme::SMALL), guest);
+                }
+            });
+        });
     });
     let parts = PARTS.map(|(id, glyph, title)| Part { id, glyph, title });
-    // Each room keeps its place on the page.
-    kit::sections(ui, &format!("room {room}"), &parts, |ui, part| match part {
-        "name" => name(app, ui, status),
-        "people" => people_of(app, ui, status),
+    kit::sections(ui, &name_of(status), &parts, |ui, part| match part {
+        "ready" => room_ready::show(app, ui, status),
+        "agents" => room_agents::show(app, ui, status),
+        "about" => room_about::show(app, ui, status),
+        "approvals" => room_tasks::approvals(app, ui, &status.settings),
+        "tasks" => room_tasks::show(app, ui, status),
+        "people" => room_people::show(app, ui, status),
         "safety" => safety(app, ui, status),
         "nets" => kit::card(ui, |ui| nets::show(app, ui, status)),
-        "lead" => roles::settings(app, ui, status),
         "storage" => kit::card(ui, |ui| storage::show(app, ui)),
-        _ => leave(app, ui, status),
+        _ => {
+            name(app, ui, status);
+            leave(app, ui, status);
+        }
     });
 }
 
+fn message_all(app: &mut App, ui: &mut Ui, small: bool) {
+    let Ok(all) = EVERYBODY.parse::<murmur_core::Label>() else {
+        return;
+    };
+    let nobody = (app.model.count_in(&all) == 0).then_some("No agent is in the room yet");
+    let mut button = Button::new("Message all").icon(icons::CHAT_TEXT).primary();
+    if small {
+        button = button.icon_only().tip("Message all");
+    }
+    if ui.add(button.blocked(nobody)).clicked() {
+        app.open(Recipient::Group(all));
+    }
+}
+
+fn menu(app: &mut App, ui: &mut Ui, room: &str) {
+    let entries = [Entry {
+        glyph: icons::FILE,
+        name: "Save as a template",
+        about: "Its texts and roles, for another room.",
+        blocked: app.model.blocked(),
+    }];
+    let label = format!("More for {room}");
+    if kit::action_menu(ui, "room menu", &label, &entries).is_some() {
+        app.overlay = Some(Overlay::Rename(Rename::template()));
+    }
+}
+
 /// Why the room itself cannot be changed from here.
-fn fixed(app: &App) -> Option<String> {
+pub fn fixed(app: &App) -> Option<String> {
     let blocked = app.model.blocked().map(Into::into);
     app.model.guest().or(blocked)
 }
@@ -101,62 +153,6 @@ fn name(app: &mut App, ui: &mut Ui, status: &Status) {
     }
 }
 
-fn people_of(app: &mut App, ui: &mut Ui, status: &Status) {
-    kit::card(ui, |ui| humans::show(app, ui, status));
-    kit::card(ui, |ui| {
-        for machine in &status.machines {
-            machine_line(ui, machine);
-        }
-        kit::line(ui, 28.0, |ui| {
-            kit::icon(ui, icons::DEVICE_MOBILE, theme::ICON_LIST, Tone::Plain);
-            kit::text(ui, "Phones", theme::medium(theme::BODY), None);
-            let phones: Vec<_> = status.phones.iter().map(|phone| phone.as_str()).collect();
-            kit::faint(
-                ui,
-                match phones.is_empty() {
-                    true => "None".into(),
-                    false => phones.join(", "),
-                },
-            );
-        });
-        let blocked = app.model.blocked();
-        let add = Button::new("Add agents").icon(icons::ROBOT);
-        if ui.add(add.blocked(blocked)).clicked() {
-            app.choose_members();
-        }
-        if let Some(lacks) = people::lacks(status) {
-            kit::note(ui, format!("Not ready: the room needs {lacks}."));
-        }
-        let more = Button::new("Machines and phones").icon(icons::GEAR);
-        if ui.add(more).clicked() {
-            app.go(View::Settings);
-        }
-        if status.machines.len() == 1 {
-            kit::note(ui, overview::ALONE);
-        }
-    });
-}
-
-fn machine_line(ui: &mut Ui, machine: &MachineInfo) {
-    kit::line(ui, 28.0, |ui| {
-        let glyph = machine_icon(machine.is_this);
-        kit::icon(ui, glyph, theme::ICON_LIST, Tone::Plain);
-        kit::right(ui, |ui| {
-            match machine.online {
-                true => kit::badge(ui, icons::CHECK_CIRCLE, "Online", Tone::Good),
-                false => kit::badge(ui, icons::WIFI_SLASH, "Offline", Tone::Plain),
-            };
-            ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
-                let name = machine.name.as_str();
-                kit::text(ui, name, theme::medium(theme::BODY), None);
-                people::badge(ui, machine);
-                let agents = text::plural(machine.agents.len() as u64, "agent", "agents");
-                kit::faint(ui, agents);
-            });
-        });
-    });
-}
-
 fn safety(app: &mut App, ui: &mut Ui, status: &Status) {
     let fixed = fixed(app);
     kit::card(ui, |ui| {
@@ -174,6 +170,27 @@ fn safety(app: &mut App, ui: &mut Ui, status: &Status) {
         });
     });
     kit::card(ui, |ui| control_pin(app, ui, status.pin_set));
+    kit::card(ui, |ui| defaults(app, ui));
+}
+
+/// What the next room begins with. It is set in the settings, for all rooms.
+fn defaults(app: &mut App, ui: &mut Ui) {
+    let word = |is_set: bool| if is_set { "set" } else { "not set" };
+    let about = match app.loaded.defaults() {
+        Some(Ok(now)) => {
+            let (password, pin) = (word(now.password), word(now.pin));
+            format!("Password: {password} · PIN: {pin}")
+        }
+        Some(Err(_)) => "Not known".into(),
+        None => "Asking".into(),
+    };
+    let open = setting(ui, "Defaults for new rooms", &about, |ui| {
+        let open = Button::new("Settings").named("Open the settings");
+        ui.add(open.icon(icons::GEAR)).clicked()
+    });
+    if open {
+        app.go(View::Settings);
+    }
 }
 
 fn control_pin(app: &mut App, ui: &mut Ui, set: bool) {

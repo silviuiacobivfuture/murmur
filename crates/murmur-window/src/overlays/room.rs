@@ -1,20 +1,21 @@
 //! Creates and joins rooms, and changes the password of the shown one.
 
-use eframe::egui::{Id, Key, ScrollArea, Ui};
+use eframe::egui::{Id, Key, Response, ScrollArea, Ui};
 use murmur_core::{Label, NameCheck, NameProblem, Named};
 use murmur_proto::{Failure, FoundRoom, Request, Secret, Status};
 
-use super::{Next, Overlay, accept::Accept, address::through};
+use super::{Next, Overlay, accept::Accept, address::through, room_first::First};
 use crate::{
     app::App,
     icons,
-    kit::{self, Button, Checked, Refused, Row, row},
+    kit::{self, Button, Checked, Refused},
+    loaded::Defaults,
     manage::Manage,
     theme::{self, Tone},
 };
 
 /// The daemon asks for as many characters.
-const SHORTEST: usize = 10;
+pub const SHORTEST: usize = 10;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum What {
@@ -30,12 +31,14 @@ pub struct RoomEdit {
     current: String,
     password: String,
     repeated: String,
-    address: String,
+    /// What protects a new room.
+    first: First,
+    pub(super) address: String,
     /// `None` while murmur looks for them.
-    found: Option<Vec<FoundRoom>>,
-    chosen: usize,
-    asked: bool,
-    failure: Option<Failure>,
+    pub(super) found: Option<Vec<FoundRoom>>,
+    pub(super) chosen: usize,
+    pub(super) asked: bool,
+    pub(super) failure: Option<Failure>,
     waiting: bool,
     focused: bool,
 }
@@ -47,9 +50,15 @@ struct Ready {
 }
 
 /// The fields whose earlier texts must be forgotten.
-pub fn secrets() -> [Id; 3] {
-    ["current", "password", "repeated"]
+pub fn secrets() -> [Id; 5] {
+    ["current", "password", "repeated", "new pin", "pin again"]
         .map(|name| Id::unique(("field", Id::unique(("checked", ("room edit", name))))))
+}
+
+/// What new rooms can begin with, as far as that is known.
+fn defaults(app: &App) -> Defaults {
+    let known = app.loaded.defaults().and_then(|known| known.as_ref().ok());
+    known.copied().unwrap_or_default()
 }
 
 fn plain(what: &str) -> Refused {
@@ -71,6 +80,7 @@ impl RoomEdit {
             current: String::new(),
             password: String::new(),
             repeated: String::new(),
+            first: First::default(),
             address: String::new(),
             found: None,
             chosen: 0,
@@ -133,14 +143,20 @@ impl RoomEdit {
             What::Create => {
                 let room = names.check(&self.name).map_err(|error| error.to_string())?;
                 let machine = machine()?;
-                check_new()?;
+                let now = defaults(app);
+                let is_default = self.first.takes_default(now);
+                if !is_default {
+                    check_new()?;
+                }
+                let pin = self.first.pin(now)?;
                 Ok(Ready {
                     manage: Manage::Create(room.clone()),
                     request: Request::CreateRoom {
                         room,
                         machine,
-                        password,
+                        password: (!is_default).then_some(password),
                         another: true,
+                        pin,
                     },
                 })
             }
@@ -244,6 +260,7 @@ impl RoomEdit {
             for secret in [&mut self.current, &mut self.password, &mut self.repeated] {
                 secret.clear();
             }
+            self.first.forget();
             self.waiting = app.act(ready.manage.into(), ready.request);
         }
         next
@@ -299,6 +316,31 @@ impl RoomEdit {
                 .refused(refused.as_ref())
                 .show(ui, &mut self.machine);
         }
+        let is_default = self.what == What::Create && {
+            let now = defaults(app);
+            self.first.choose_password(ui, now);
+            self.first.takes_default(now)
+        };
+        if !is_default {
+            let field = self.password_fields(ui, is_new);
+            first = first.or(Some(field));
+        }
+        if self.what == What::Create {
+            self.first.choose_pin(ui, defaults(app));
+        }
+        if self.what == What::Password {
+            kit::note(ui, "Machines that are in the room stay in it.");
+        }
+        if let Some(failure) = &self.failure {
+            super::failure_lines(ui, failure);
+        }
+        if let Some(first) = first {
+            super::focus_once(&mut self.focused, &first);
+        }
+    }
+
+    /// The password, and once more if it is a new one. Returns the first field.
+    fn password_fields(&mut self, ui: &mut Ui, is_new: bool) -> Response {
         let label = match is_new {
             true => "New password",
             false => "Password of the room",
@@ -315,7 +357,6 @@ impl RoomEdit {
             .refused(short.as_ref())
             .secret()
             .show(ui, &mut self.password);
-        let first = first.unwrap_or(field);
         if is_new {
             let differ = !self.repeated.is_empty() && self.repeated != self.password;
             let differ = differ.then(|| plain("The two passwords differ"));
@@ -324,52 +365,6 @@ impl RoomEdit {
                 .secret()
                 .show(ui, &mut self.repeated);
         }
-        if self.what == What::Password {
-            kit::note(ui, "Machines that are in the room stay in it.");
-        }
-        if let Some(failure) = &self.failure {
-            super::failure_lines(ui, failure);
-        }
-        super::focus_once(&mut self.focused, &first);
-    }
-
-    fn rooms(&mut self, ui: &mut Ui) {
-        ui.vertical(|ui| {
-            ui.spacing_mut().item_spacing.y = 4.0;
-            let Some(found) = &self.found else {
-                kit::faint(ui, "Looking on your other machines");
-                return;
-            };
-            if found.is_empty() {
-                kit::note(
-                    ui,
-                    "No other room was found. The machine it is on has to be on, and in the same \
-                     tailnet.",
-                );
-            }
-            for (index, room) in found.iter().enumerate() {
-                let is_chosen = self.address.trim().is_empty() && index == self.chosen;
-                let line = Row {
-                    id: Id::unique(("found room", room.id)),
-                    height: 44.0,
-                    selected: is_chosen,
-                    bleed: 0.0,
-                    name: &format!("{} on {}", room.name, room.machine),
-                };
-                let pressed = row(ui, &line, |ui| {
-                    kit::icon(ui, icons::STACK, theme::ICON_LIST, Tone::Plain);
-                    kit::text(ui, room.name.as_str(), theme::medium(theme::BODY), None);
-                    kit::faint(ui, format!("on {}", room.machine));
-                });
-                if pressed.clicked() {
-                    self.chosen = index;
-                    self.address.clear();
-                }
-            }
-            let again = Button::new("Look again").icon(icons::ARROWS_CLOCKWISE);
-            if ui.add(again.bare().small()).clicked() {
-                (self.asked, self.found, self.failure) = (false, None, None);
-            }
-        });
+        field
     }
 }

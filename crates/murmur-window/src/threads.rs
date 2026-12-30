@@ -7,13 +7,13 @@ use murmur_proto::{Delivery, EntryId, Event, Item, Message, Sender};
 
 use crate::{history::History, names::Names};
 
-/// A message to a team is stored once for each member. Copies written this
+/// A message to a group is stored once for each agent in it. Copies written this
 /// close together are shown as one message.
 const SAME_SEND_MILLIS: u64 = 2_000;
 /// Up to so many changes are taken over one by one.
 const FEW: usize = 50;
 
-/// All messages to and from one agent, or to one team.
+/// All messages to and from one agent, or to one group.
 pub struct Thread {
     pub with: Recipient,
     /// Oldest first.
@@ -109,8 +109,8 @@ impl Sorted {
                 if is_clip(item) {
                     self.clips.insert(0, item.clone());
                 } else if let Some(sent) = Sent::new(item, names) {
-                    for (with, is_team) in &sent.with {
-                        push(self.entries(with), &sent.entry, *is_team);
+                    for (with, is_group) in &sent.with {
+                        push(self.entries(with), &sent.entry, *is_group);
                     }
                 }
             } else if !self.replace(item, names) {
@@ -172,7 +172,7 @@ fn is_clip(item: &Item) -> bool {
 /// A message, and the conversations it belongs to.
 struct Sent {
     entry: Entry,
-    /// With whom, and whether that is a team.
+    /// With whom, and whether that is a group.
     with: Vec<(Recipient, bool)>,
 }
 
@@ -181,10 +181,10 @@ impl Sent {
         let item = as_message(item);
         let message = message(&item)?;
         let to = names.receiver(message);
-        let team = message.team.clone().map(Recipient::Team);
+        let group = message.team.clone().map(Recipient::Group);
         let author = names.author(&item, message);
         let author = author.filter(|author| *author != to);
-        let mut with: Vec<_> = team.into_iter().map(|team| (team, true)).collect();
+        let mut with: Vec<_> = group.into_iter().map(|group| (group, true)).collect();
         with.extend(author.map(|author| (Recipient::Agent(author), false)));
         with.push((Recipient::Agent(to.clone()), false));
         let copies = vec![Copy {
@@ -199,8 +199,8 @@ impl Sent {
     }
 }
 
-fn push(entries: &mut Vec<Entry>, entry: &Entry, is_team: bool) {
-    if is_team
+fn push(entries: &mut Vec<Entry>, entry: &Entry, is_group: bool) {
+    if is_group
         && let (Some(last), [copy], Some(message)) =
             (entries.last_mut(), &entry.copies[..], entry.message())
         && same_send(last, &entry.item, message, &copy.to)
@@ -222,8 +222,8 @@ fn threads(history: &History, names: &Names) -> Vec<Thread> {
         let Some(sent) = Sent::new(item, names) else {
             continue;
         };
-        for (with, is_team) in sent.with {
-            push(threads.entry(with).or_default(), &sent.entry, is_team);
+        for (with, is_group) in sent.with {
+            push(threads.entry(with).or_default(), &sent.entry, is_group);
         }
     }
     let mut threads: Vec<_> = threads
@@ -236,7 +236,7 @@ fn threads(history: &History, names: &Names) -> Vec<Thread> {
 
 /// What an agent tells or asks the Human is shown like any message of that agent.
 pub fn as_message(item: &Arc<Item>) -> Arc<Item> {
-    let (from, team, text, reply_to) = match &item.event {
+    let (from, group, text, reply_to) = match &item.event {
         Event::Answer(answer) => (&answer.from, &answer.team, &answer.text, Some(answer.to)),
         Event::Question(question) => (&question.from, &None, &question.text, None),
         _ => return item.clone(),
@@ -249,7 +249,7 @@ pub fn as_message(item: &Arc<Item>) -> Arc<Item> {
             machine: item.machine.clone(),
         },
         machine: item.id.author,
-        team: team.clone(),
+        team: group.clone(),
         text: text.clone(),
         attachments: Vec::new(),
         reply_to,

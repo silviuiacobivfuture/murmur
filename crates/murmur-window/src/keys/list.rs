@@ -157,7 +157,7 @@ pub const KEYS: &[Binding] = &[
     key(
         Here,
         "/",
-        "Find a view, agent or team",
+        "Find a view, agent or group",
         |app| !searches(app),
         |app, _| open_finder(app, Finder::go_to()),
     ),
@@ -219,7 +219,7 @@ pub const KEYS: &[Binding] = &[
     key(
         Everywhere,
         "ctrl+k",
-        "Go to a view, agent or team",
+        "Go to a view, agent or group",
         always,
         |app, _| open_finder(app, Finder::go_to()),
     ),

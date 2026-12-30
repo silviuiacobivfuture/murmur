@@ -360,7 +360,11 @@ impl PinPrompt {
 pub fn forget(ctx: &eframe::egui::Context) {
     let fields = ["current", "new", "repeated", "password", "room", "code"];
     let ids = fields.map(|name| Id::unique(("field", ("pin", name))));
-    for id in ids.into_iter().chain(super::room::secrets()) {
+    for id in ids
+        .into_iter()
+        .chain(super::room::secrets())
+        .chain(super::defaults::secrets())
+    {
         if let Some(mut state) = TextEdit::load_state(ctx, id) {
             state.clear_undoer();
             TextEdit::store_state(ctx, id, state);
