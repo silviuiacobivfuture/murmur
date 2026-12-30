@@ -1,4 +1,4 @@
-//! The screens for rooms and teams, compiled into the binary. The page loads
+//! The screens for rooms, compiled into the binary. The page loads
 //! them once one of them is opened, see `lateView` in `page/shell.js`.
 
 use std::sync::LazyLock;
@@ -10,8 +10,6 @@ use crate::assets::without_comments;
 const SCRIPT: &str = concat!(
     include_str!("../page/more/rooms.js"),
     include_str!("../page/more/members.js"),
-    include_str!("../page/more/teams.js"),
-    include_str!("../page/more/team.js"),
     include_str!("../page/more/start.js"),
 );
 

@@ -13,7 +13,7 @@ use crate::{
     daemon::{Daemon, unexpected},
     hub::{Hub, Problem},
     phones::Paired,
-    respond::{PAGE_CODES, Response, done, json},
+    respond::{Response, done, json},
     upload::{UploadId, Uploads},
 };
 
@@ -34,14 +34,6 @@ pub(crate) struct Decide {
 pub(crate) struct SetPolicy {
     scope: Scope,
     policy: Option<Policy>,
-}
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-pub(crate) struct SetTeam {
-    team: Label,
-    agent: Address,
-    member: bool,
 }
 
 #[derive(Deserialize)]
@@ -190,16 +182,6 @@ impl From<SetPolicy> for Request {
     }
 }
 
-impl From<SetTeam> for Request {
-    fn from(request: SetTeam) -> Self {
-        Self::SetTeam {
-            team: request.team,
-            agent: request.agent,
-            member: request.member,
-        }
-    }
-}
-
 /// Reads a request of type `T` and forwards it.
 pub(crate) async fn forward<T>(daemon: &Daemon, body: &[u8]) -> Result<Response, WebError>
 where
@@ -278,8 +260,15 @@ async fn with_files(
     Ok(reply)
 }
 
+/// The error of serde repeats what was sent, which can be a password in the wrong
+/// place. So only the place is told.
 pub(crate) fn parse<T: DeserializeOwned>(body: &[u8]) -> Result<T, WebError> {
-    serde_json::from_slice(body).map_err(|error| WebError::Invalid(error.to_string()))
+    serde_json::from_slice(body).map_err(|error| {
+        let (line, column) = (error.line(), error.column());
+        WebError::Invalid(format!(
+            "it is not what the page may send, at line {line}, column {column}"
+        ))
+    })
 }
 
 #[derive(Serialize)]
@@ -302,8 +291,7 @@ pub(crate) async fn status(
     paired: &Paired,
     here: bool,
 ) -> Result<Response, WebError> {
-    let mut status = daemon.status().await?;
-    status.use_codes(PAGE_CODES);
+    let status = daemon.status().await?;
     json(&Overview {
         now: unix_millis(SystemTime::now()),
         status,
@@ -326,6 +314,14 @@ mod tests {
             r#"{"to":"a@b","text":"x","reply_to":null,"files":["/etc/passwd"]}"#,
         ] {
             assert!(parse::<Send>(body.as_bytes()).is_err(), "{body}");
+        }
+    }
+
+    #[test]
+    fn what_was_sent_wrongly_is_not_repeated() {
+        for body in [r#"{"fast":"hunter2"}"#, r#"{"hunter2":true}"#] {
+            let error = parse::<SetSending>(body.as_bytes()).err().unwrap();
+            assert!(!format!("{error:?}").contains("hunter2"), "{error:?}");
         }
     }
 }

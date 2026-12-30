@@ -23,7 +23,8 @@ use std::{
 use murmur_client::{Lines, Listener, Stream};
 use murmur_core::{Address, PolicySource, Resolved};
 use murmur_proto::{
-    Activity, Delivery, EntryId, Failure, Reply, Request, Scope, Secret, Sent, Status, Storage,
+    Activity, DefaultsAsk, Delivery, EntryId, Failure, Reply, Request, Scope, Secret, Sent, Status,
+    Storage,
 };
 use murmur_web::{Book, Config, Phone, PhoneStore, Phones, Server};
 use tokio::{sync::broadcast, task::JoinHandle};
@@ -42,6 +43,8 @@ pub struct World {
     /// The other rooms of this machine, by their ID.
     pub elsewhere: Vec<(String, World)>,
     pub work: work::Work,
+    /// The password and the PIN that new rooms can take.
+    pub defaults: (Option<Secret>, Option<Secret>),
 }
 
 pub struct Daemon {
@@ -137,6 +140,7 @@ async fn client(
                 | Request::Select { .. }
                 | Request::Work(_)
                 | Request::Block(_)
+                | Request::Defaults(DefaultsAsk::Show)
         );
         if lines.write(&reply).await.is_err() {
             return;
@@ -174,6 +178,12 @@ fn answer(request: &Request, world: &mut World) -> Reply {
             return Reply::Items {
                 items: older.take((*limit).into()).cloned().collect(),
             };
+        }
+        Request::Defaults(ask) => {
+            if *ask != DefaultsAsk::Show {
+                world.asked.push(request.clone());
+            }
+            return people::defaults(&mut world.defaults, ask);
         }
         Request::Storage => return Reply::Storage(world.storage),
         Request::Nets => return Reply::Nets(nets::nets()),
@@ -228,11 +238,6 @@ fn answer(request: &Request, world: &mut World) -> Reply {
                 }
             }
         }
-        Request::SetTeam {
-            team,
-            agent,
-            member,
-        } => data::set_team(status, team, agent, *member),
         Request::RenameMachine { machine, name } => {
             if status.machines.iter().any(|m| m.name == *name) {
                 return Reply::Failed(Failure {
@@ -263,9 +268,17 @@ fn answer(request: &Request, world: &mut World) -> Reply {
         Request::Send { to, .. } => {
             let to: Vec<Address> = match to {
                 murmur_core::Recipient::Agent(address) => vec![address.clone()],
-                murmur_core::Recipient::Team(name) => {
-                    let team = status.teams.iter().find(|team| team.name == *name);
-                    team.unwrap().members.clone()
+                murmur_core::Recipient::Group(name) => {
+                    let agents = status.settings.agents.iter();
+                    let is_in = |work: &&murmur_proto::Work| {
+                        let own = work.project.as_deref().map(murmur_proto::group_of);
+                        name.as_str() == murmur_proto::EVERYBODY
+                            || own.as_deref() == Some(name.as_str())
+                    };
+                    agents
+                        .filter(is_in)
+                        .map(|work| work.agent.clone())
+                        .collect()
                 }
             };
             let sent = |to: Address| Sent {

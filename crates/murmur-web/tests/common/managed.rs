@@ -1,4 +1,4 @@
-//! Teams with a purpose, changes that wait for the Human, and what a daemon
+//! A room with a purpose, changes that wait for the Human, and what a daemon
 //! answers about them. Also used by the tests of the window, so that both show
 //! the same.
 
@@ -7,9 +7,9 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use murmur_core::{Address, Label, Line, MachineId, Policy, Timestamp, Verdict};
 use murmur_proto::{
     ApprovalOf, ArrangeAsk, Author, Change, ChangeAsk, ChangeInfo, EntryId, Failure, Flow,
-    FoundRoom, MemberInfo, NamedChange, Outcome, Place, RemovedTalk, Reply, Request, Status,
-    TeamAsk, TeamInfo, TeamPatch, TeamRole, TeamSettings, Template, TemplateFrom, TemplateInfo,
-    Wishes, Written,
+    FoundRoom, Lack, NamedChange, Outcome, Place, ProjectInfo, RemovedTalk, Reply, Request,
+    RoomAsk, RoomPatch, RoomSettings, Status, Template, TemplateFrom, TemplateInfo, Wishes, Work,
+    WorkRole, Written,
 };
 
 const MINUTE: u64 = 60_000;
@@ -34,22 +34,38 @@ fn written(text: &str, by: Author, machine: &Label, minutes: u64, before: Option
     }
 }
 
-/// Gives the first team texts and roles, and lets one of it ask for more freedom.
+fn agents(status: &Status) -> Vec<Address> {
+    let machines = status.machines.iter();
+    let agents = machines.flat_map(|machine| {
+        machine.agents.iter().map(|agent| Address {
+            agent: agent.name.clone(),
+            machine: machine.name.clone(),
+        })
+    });
+    agents.collect()
+}
+
+/// Gives the room texts, and its agents roles. One of them asks for more freedom.
 pub fn managed(status: &mut Status) {
-    let team = &mut status.teams[0];
-    let (first, second) = (team.members[0].clone(), team.members[1].clone());
+    let all = agents(status);
+    let first = all[0].clone();
     let machine = &first.machine;
     let by_agent = Author::Agent(first.agent.clone());
-    let member = |(index, agent): (usize, &Address)| MemberInfo {
+    let known = std::mem::take(&mut status.settings);
+    let work = |(index, agent): (usize, &Address)| Work {
         agent: agent.clone(),
         roles: match index {
-            1 => vec![TeamRole::Reviewer],
-            _ => vec![TeamRole::Worker],
+            1 => vec![WorkRole::Reviewer],
+            _ => vec![WorkRole::Worker],
         },
-        approval: (index == 1).then_some(Policy::Ask),
+        project: known
+            .agents
+            .iter()
+            .find(|one| one.agent == *agent)
+            .and_then(|one| one.project.clone()),
         counts: true,
     };
-    team.settings = Some(TeamSettings {
+    status.settings = RoomSettings {
         purpose: written(
             "Sell our coffee online, in three countries.",
             Author::Human,
@@ -71,12 +87,12 @@ pub fn managed(status: &mut Status) {
             2_000,
             None,
         ),
-        members: team.members.iter().enumerate().map(member).collect(),
+        agents: all.iter().enumerate().map(work).collect(),
         approval: Some(Policy::Ask),
-        ..TeamSettings::default()
-    });
+        ..known
+    };
     let change = Change::Approval {
-        of: ApprovalOf::Team(team.name.clone()),
+        of: ApprovalOf::Room,
         policy: Some(Policy::Auto),
     };
     status.changes = vec![ChangeInfo {
@@ -88,7 +104,7 @@ pub fn managed(status: &mut Status) {
         machine: first.machine.clone(),
         at: now() - 4 * MINUTE,
         why: "We ask you about 40 messages a day.".into(),
-        outcome: Some(outcome(&change, &[first, second])),
+        outcome: Some(outcome(&change, &all)),
         change: Some(change),
         blocked: None,
     }];
@@ -105,7 +121,6 @@ fn outcome(change: &NamedChange, members: &[Address]) -> Outcome {
         before: Policy::Ask,
         after: policy,
     };
-    let is_text = matches!(change, Change::Team { patch, .. } if !patch.deleted);
     Outcome {
         flows: match change {
             Change::Approval { .. } => members.iter().map(flow).collect(),
@@ -114,7 +129,7 @@ fn outcome(change: &NamedChange, members: &[Address]) -> Outcome {
         members: members.to_vec(),
         loosens: policy == Policy::Auto,
         notes: Vec::new(),
-        guarded: !is_text,
+        guarded: true,
         seen: SEEN.into(),
     }
 }
@@ -134,8 +149,8 @@ fn template(name: &str, about: &str, workers: u8) -> TemplateInfo {
             done: "Somebody else tried it.".into(),
             rules: "Say what you change before you begin.".into(),
             roles: vec![
-                place(TeamRole::Worker, workers),
-                place(TeamRole::Reviewer, 1),
+                place(WorkRole::Worker, workers),
+                place(WorkRole::Reviewer, 1),
             ],
             wishes: Wishes::default(),
             by_human: false,
@@ -144,14 +159,7 @@ fn template(name: &str, about: &str, workers: u8) -> TemplateInfo {
     }
 }
 
-fn change_team(status: &mut Status, team: &Label, patch: TeamPatch<Address>) {
-    if patch.deleted {
-        status.teams.retain(|one| one.name != *team);
-        return;
-    }
-    let found = status.teams.iter_mut().find(|one| one.name == *team);
-    let found = found.unwrap();
-    let mut settings = found.settings.take().unwrap_or_default();
+fn change_room(settings: &mut RoomSettings, patch: RoomPatch<Address>) {
     let texts = [
         (&mut settings.purpose, patch.purpose),
         (&mut settings.done, patch.done),
@@ -165,21 +173,62 @@ fn change_team(status: &mut Status, team: &Label, patch: TeamPatch<Address>) {
     }
     settings.language = patch.language.unwrap_or(settings.language);
     for one in patch.roles {
-        settings.members.retain(|known| known.agent != one.agent);
-        settings.members.push(MemberInfo {
-            agent: one.agent,
-            roles: one.roles,
-            approval: None,
-            counts: true,
-        });
-    }
-    found.settings = Some(settings);
-    if let Some(name) = patch.name {
-        found.name = name;
+        work_of(settings, &one.agent).roles = one.roles;
     }
 }
 
-/// Answers the requests about teams, changes and names.
+fn work_of<'a>(settings: &'a mut RoomSettings, agent: &Address) -> &'a mut Work {
+    let known = settings.agents.iter().position(|one| one.agent == *agent);
+    let place = known.unwrap_or_else(|| {
+        settings.agents.push(Work {
+            agent: agent.clone(),
+            roles: Vec::new(),
+            project: None,
+            counts: true,
+        });
+        settings.agents.len() - 1
+    });
+    &mut settings.agents[place]
+}
+
+/// What a yes does, as far as the screens show it.
+fn apply(status: &mut Status, change: NamedChange) {
+    let settings = &mut status.settings;
+    match change {
+        Change::Approval {
+            of: ApprovalOf::Room,
+            policy,
+        } => settings.approval = policy,
+        Change::Work { agent, project } => {
+            work_of(settings, &agent).project = project.as_ref().map(|one| one.key.clone());
+            if let Some(project) = project
+                && settings.projects.iter().all(|one| one.id != project.id)
+            {
+                settings.projects.push(ProjectInfo {
+                    id: project.id,
+                    name: project.key.clone(),
+                    key: project.key,
+                    review: None,
+                    open: 0,
+                });
+            }
+            let agents = &settings.agents;
+            settings
+                .projects
+                .retain(|one| agents.iter().any(|a| a.project.as_ref() == Some(&one.key)));
+        }
+        Change::RoomTasks { on } => settings.tasks = on,
+        Change::RoomFinisher { finisher } => settings.finisher = finisher,
+        Change::RoomLeadBegins { allowed } => settings.lead_begins = allowed,
+        Change::Lead { agent } => {
+            settings.lacks.retain(|one| *one != Lack::Lead);
+            status.lead = Some(agent);
+        }
+        _ => {}
+    }
+}
+
+/// Answers the requests about the room, changes and names.
 pub fn answer(request: &Request, status: &mut Status) -> Option<Reply> {
     match request {
         Request::FindRooms => {
@@ -193,42 +242,36 @@ pub fn answer(request: &Request, status: &mut Status) -> Option<Reply> {
                 silent: Vec::new(),
             });
         }
-        Request::Team(TeamAsk::Templates) => {
+        Request::Room(RoomAsk::Templates) => {
             return Some(Reply::Templates {
                 templates: vec![
                     template("build", "Makes something new and tries it.", 2),
-                    template("coffee", "Like @shop", 1),
+                    template("coffee", "Like the room shop", 1),
                 ],
             });
         }
-        Request::Team(TeamAsk::Why { .. }) => {
+        Request::Room(RoomAsk::Why { .. }) => {
             return Some(Reply::Why(Verdict {
                 policy: Policy::Ask,
                 because: Line::Default,
             }));
         }
-        Request::Team(TeamAsk::Change { team, patch, .. }) => {
-            change_team(status, team, patch.clone());
+        Request::Room(RoomAsk::Change { patch, .. }) => {
+            change_room(&mut status.settings, patch.clone());
         }
-        Request::Team(TeamAsk::FromTemplate { team, .. }) => status.teams.push(TeamInfo {
-            name: team.clone(),
-            members: Vec::new(),
-            settings: Some(TeamSettings::default()),
-        }),
-        Request::Team(TeamAsk::SaveTemplate { from, .. }) => {
-            assert!(matches!(from, TemplateFrom::Team { .. }));
+        Request::Room(RoomAsk::UseTemplate { template: name, .. }) => {
+            let used = template(name.as_str(), "Makes something new and tries it.", 2);
+            change_room(&mut status.settings, used.template.patch());
         }
-        Request::Team(TeamAsk::DeleteTemplate { .. }) => {}
+        Request::Room(RoomAsk::SaveTemplate { from, .. }) => {
+            assert!(matches!(from, TemplateFrom::Room { .. }));
+        }
+        Request::Room(RoomAsk::DeleteTemplate { .. }) => {}
         Request::Change(ChangeAsk::Preview { change }) => {
-            let members = status.teams.first().map(|team| team.members.clone());
-            return Some(Reply::Outcome(outcome(
-                change,
-                &members.unwrap_or_default(),
-            )));
+            return Some(Reply::Outcome(outcome(change, &agents(status))));
         }
         // It waits, as it does for an agent. The screen gives the yes at once.
         Request::Change(ChangeAsk::Ask { change, why, .. }) => {
-            let members = status.teams.first().map(|team| team.members.clone());
             let change = ChangeInfo {
                 id: EntryId {
                     author: MachineId([1; 32]),
@@ -238,7 +281,7 @@ pub fn answer(request: &Request, status: &mut Status) -> Option<Reply> {
                 machine: label("desk"),
                 at: now(),
                 why: why.clone(),
-                outcome: Some(outcome(change, &members.unwrap_or_default())),
+                outcome: Some(outcome(change, &agents(status))),
                 change: Some(change.clone()),
                 blocked: None,
             };
@@ -254,7 +297,10 @@ pub fn answer(request: &Request, status: &mut Status) -> Option<Reply> {
             if *allow && now.as_ref() != Some(seen) {
                 return Some(failed("change.outdated", "it would do something else now"));
             }
-            status.changes.retain(|one| one.id != *id);
+            let answered = status.changes.remove(place.unwrap_or_default());
+            if let Some(change) = answered.change.filter(|_| *allow) {
+                apply(status, change);
+            }
         }
         Request::Arrange(ArrangeAsk::FindClaudes) => {
             let claude = |session: &str, title: &str, agent| murmur_proto::FoundClaude {

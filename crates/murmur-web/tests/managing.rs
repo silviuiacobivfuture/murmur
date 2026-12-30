@@ -10,7 +10,9 @@ use common::{
     people::{self, HOME, OFFICE},
     setup,
 };
-use murmur_proto::{ArrangeAsk, ChangeAsk, Request, Secret, Sender};
+use murmur_proto::{
+    ArrangeAsk, ChangeAsk, DefaultsAsk, FirstPin, Request, RoomAsk, Secret, Sender,
+};
 use serde_json::{Value, json};
 
 const HOUSE: &str = "correct horse";
@@ -24,6 +26,10 @@ async fn shared() -> (Setup, String) {
 
 fn create() -> Value {
     json!({"name": "garden", "machine": "station", "password": HOUSE})
+}
+
+fn first_password() -> Value {
+    json!({"ask": "password", "new": HOUSE, "current": null})
 }
 
 fn join() -> Value {
@@ -47,6 +53,11 @@ fn managing() -> Vec<(&'static str, Value)> {
         (
             "asks/arrange",
             json!({"ask": "rename_room", "name": "garden"}),
+        ),
+        ("asks/defaults", first_password()),
+        (
+            "asks/defaults",
+            json!({"ask": "pin", "new": "7777", "current": null}),
         ),
     ]
 }
@@ -90,8 +101,9 @@ async fn a_room_is_created_and_joined_on_the_machine_itself() {
         Request::CreateRoom {
             room: "garden".parse().unwrap(),
             machine: machine.clone(),
-            password: password.clone(),
+            password: Some(password.clone()),
             another: true,
+            pin: FirstPin::None,
         },
         Request::Join {
             through: "100.64.0.7:47800".parse().unwrap(),
@@ -175,8 +187,13 @@ async fn without_a_pin_only_the_machine_itself_manages_rooms() {
     let near: Value = serde_json::from_slice(&setup.get(&path, &cookie).await.body).unwrap();
     assert_eq!(near["here"], true);
     // What manages nothing is still possible from there.
-    let answer = from_afar(HOME, "asks/team", json!({"ask": "templates"})).await;
-    assert_eq!(answer.status, 200, "{}", answer.text());
+    for (path, body) in [
+        ("asks/room", json!({"ask": "templates"})),
+        ("asks/defaults", json!({"ask": "show"})),
+    ] {
+        let answer = from_afar(HOME, path, body).await;
+        assert_eq!(answer.status, 200, "{}", answer.text());
+    }
 }
 
 #[tokio::test]
@@ -230,4 +247,115 @@ async fn the_page_always_speaks_for_the_human() {
         let answer = setup.ask(&cookie, HOME, unknown, &json!({})).await;
         assert_eq!(answer.status, 404, "{unknown}");
     }
+}
+
+/// The same for what changes the room itself.
+#[tokio::test]
+async fn nobody_else_can_be_named_as_who_changes_the_room() {
+    let (setup, cookie) = shared().await;
+    let agent = json!({"agent": "api-review"});
+    for body in [
+        json!({"ask": "change", "from": agent, "patch": {"purpose": "Sell more"}}),
+        json!({"ask": "use_template", "from": agent, "template": "build"}),
+    ] {
+        let answer = setup.ask(&cookie, HOME, "asks/room", &body).await;
+        assert_eq!(answer.status, 204, "{}", answer.text());
+    }
+    for one in setup.asked() {
+        let (Request::Room(RoomAsk::Change { from, .. })
+        | Request::Room(RoomAsk::UseTemplate { from, .. })) = one
+        else {
+            panic!("{one:?}");
+        };
+        assert_eq!(from, Sender::User);
+    }
+}
+
+#[tokio::test]
+async fn a_room_can_take_the_defaults_or_other_secrets() {
+    let (setup, cookie) = shared().await;
+    let bodies = [
+        json!({"name": "garden", "machine": "station", "password": null, "pin": "default"}),
+        json!({"name": "garden", "machine": "station", "password": HOUSE, "pin": {"new": "7777"}}),
+        json!({"name": "garden", "machine": "station", "password": null, "pin": "none"}),
+    ];
+    for body in &bodies {
+        let answer = setup.ask(&cookie, HOME, "create", body).await;
+        assert_eq!(answer.status, 200, "{}", answer.text());
+        assert!(!answer.text().contains(HOUSE) && !answer.text().contains("7777"));
+    }
+    let asked = setup.asked().into_iter().map(|one| match one {
+        Request::CreateRoom { password, pin, .. } => (password.map(|one| one.0), pin),
+        other => panic!("{other:?}"),
+    });
+    let expected = [
+        (None, FirstPin::Default),
+        (Some(HOUSE.into()), FirstPin::New(Secret("7777".into()))),
+        (None, FirstPin::None),
+    ];
+    assert_eq!(asked.collect::<Vec<_>>(), expected);
+}
+
+#[tokio::test]
+async fn the_defaults_are_set_with_the_ones_before_and_never_told() {
+    let (setup, cookie) = shared().await;
+    let ask = |body: Value| {
+        let (setup, cookie) = (&setup, cookie.as_str());
+        async move {
+            let answer = setup.ask(cookie, HOME, "asks/defaults", &body).await;
+            let text = answer.text();
+            let secrets = [HOUSE, "7777", "battery staple"];
+            assert!(!secrets.iter().any(|one| text.contains(one)), "{text}");
+            (answer.status, text)
+        }
+    };
+    let shown = |text: &str| -> Value { serde_json::from_str(text).unwrap() };
+    let show = json!({"ask": "show"});
+    let (_, text) = ask(show.clone()).await;
+    let none = json!({"reply": "defaults", "password": false, "pin": false});
+    assert_eq!(shown(&text), none);
+    assert_eq!(ask(first_password()).await.0, 204);
+    let pin = json!({"ask": "pin", "new": "7777", "current": null});
+    assert_eq!(ask(pin).await.0, 204);
+    let (_, text) = ask(show).await;
+    let both = json!({"reply": "defaults", "password": true, "pin": true});
+    assert_eq!(shown(&text), both);
+    let other = |current: Option<&str>| json!({"ask": "password", "new": "battery staple", "current": current});
+    for wrong in [None, Some("battery staple")] {
+        let (status, text) = ask(other(wrong)).await;
+        assert!(status == 409 && text.contains("pair.rejected"), "{text}");
+    }
+    assert_eq!(ask(other(Some(HOUSE))).await.0, 204);
+    let asked = setup.asked();
+    assert!(asked.iter().all(|one| matches!(one, Request::Defaults(_))));
+    assert!(!asked.contains(&Request::Defaults(DefaultsAsk::Show)));
+}
+
+/// Such as a password where a number belongs.
+#[tokio::test]
+async fn a_secret_in_the_wrong_place_is_not_repeated() {
+    let (setup, cookie) = shared().await;
+    for (path, body) in [
+        (
+            "create",
+            json!({"name": "garden", "machine": "station", "password": null, "pin": HOUSE}),
+        ),
+        (
+            "create",
+            json!({"name": "garden", "machine": "station", "password": null, HOUSE: 1}),
+        ),
+        ("join", json!({"through": HOUSE})),
+        ("password", json!({"new": [HOUSE]})),
+        ("pin", json!({"new": {"new": HOUSE}})),
+        ("unlock", json!({ HOUSE: "pin" })),
+        ("nets", json!({"change": HOUSE, "password": HOUSE})),
+        ("asks/defaults", json!({ "ask": HOUSE })),
+        ("asks/defaults", json!({"ask": "pin", "new": {HOUSE: 1}})),
+        ("asks/plane", json!({"ask": "connect", "key": {HOUSE: 1}})),
+    ] {
+        let answer = setup.ask(&cookie, HOME, path, &body).await;
+        assert_eq!(answer.status, 400, "{path}: {}", answer.text());
+        assert!(!answer.text().contains(HOUSE), "{path}: {}", answer.text());
+    }
+    assert_eq!(setup.asked(), []);
 }

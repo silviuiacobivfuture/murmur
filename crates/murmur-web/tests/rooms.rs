@@ -78,7 +78,7 @@ async fn each_address_belongs_to_one_room() {
         let path = format!("/api/{nowhere}/{path}");
         let gone = setup.get(&path, &cookie).await;
         assert_eq!(gone.status, 409, "{path}");
-        assert_eq!(parsed(&gone)["code"], "session.unknown");
+        assert_eq!(parsed(&gone)["code"], "room.unknown");
     }
     // Only a whole ID is one, and nothing else is offered below it.
     for path in ["office/status", "ffeeddcc/status"] {
@@ -138,7 +138,7 @@ async fn a_page_hears_that_its_room_is_gone() {
     setup.daemon.world.lock().unwrap().elsewhere.clear();
     setup.daemon.pause().await;
     setup.daemon.resume().await;
-    let seen = read_until(&mut office, "session.unknown").await;
+    let seen = read_until(&mut office, "room.unknown").await;
     assert!(seen.contains("daemon_lost"), "{seen}");
 }
 

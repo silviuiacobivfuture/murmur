@@ -15,7 +15,6 @@ use tokio::{sync::broadcast, time::Instant};
 use crate::{
     codes::unix_millis,
     daemon::{Daemon, is_gone},
-    respond::PAGE_CODES,
 };
 
 const MAX_PROBLEMS: usize = 20;
@@ -91,8 +90,7 @@ impl Hub {
             let started = Instant::now();
             let error = self.subscribe(&daemon).await;
             let ends = is_gone(&error);
-            let mut failure = error.failure();
-            failure.use_codes(PAGE_CODES);
+            let failure = error.failure();
             self.send(Update::Connection(Connection::DaemonLost(failure)));
             if ends {
                 return;
@@ -131,8 +129,7 @@ impl Hub {
         }
     }
 
-    fn pass_on(&self, mut activity: Activity, progress: &mut HashMap<u64, Instant>) {
-        activity.use_codes(PAGE_CODES);
+    fn pass_on(&self, activity: Activity, progress: &mut HashMap<u64, Instant>) {
         match &activity {
             Activity::Moved(transfer) if !is_due(transfer, progress) => return,
             Activity::Problem(failure) => self.remember(failure.clone()),

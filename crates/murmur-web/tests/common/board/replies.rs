@@ -24,10 +24,15 @@ pub fn answer(status: &mut Status, request: &Request) -> Reply {
 
 fn ask_task(status: &mut Status, ask: &TaskAsk) -> Reply {
     let (act, sure) = match ask {
-        TaskAsk::List { closed: with, .. } => {
+        TaskAsk::List {
+            closed: with,
+            project,
+        } => {
             let more = with.then(closed).into_iter().flatten();
+            let is_in = |task: &TaskInfo| project.as_ref().is_none_or(|key| *key == task.project);
+            let tasks = status.tasks.iter().cloned().chain(more);
             return Reply::Tasks(TaskList {
-                tasks: status.tasks.iter().cloned().chain(more).collect(),
+                tasks: tasks.filter(is_in).collect(),
                 more: false,
                 problem: None,
             });
@@ -38,7 +43,7 @@ fn ask_task(status: &mut Status, ask: &TaskAsk) -> Reply {
                     Reply::Failed(failure(
                         "task.unknown",
                         &format!("there is no task {key}"),
-                        "it is not in a project of your teams",
+                        "it is not in a project of this room",
                         "look at the list of tasks",
                     ))
                 },
@@ -48,7 +53,7 @@ fn ask_task(status: &mut Status, ask: &TaskAsk) -> Reply {
         TaskAsk::Refresh => return Reply::Done,
         TaskAsk::Act { act, sure, .. } => (act, *sure),
     };
-    if let TaskAct::New { team, draft, .. } = act {
+    if let TaskAct::New { project, draft, .. } = act {
         if draft.title.contains("card") && !sure {
             return Reply::Failed(failure(
                 "task.alike",
@@ -57,7 +62,12 @@ fn ask_task(status: &mut Status, ask: &TaskAsk) -> Reply {
                 "use one of them, or say that you want it anyway",
             ));
         }
-        let mut fresh = info("n-1", &draft.title, team.as_str(), TaskState::ToDo, 0);
+        let mut fresh = info("n-1", &draft.title, TaskState::ToDo, 0);
+        let known = status.settings.projects.iter();
+        let found = known
+            .into_iter()
+            .find(|one| Some(&one.id) == project.as_ref());
+        fresh.project = found.map_or_else(String::new, |one| one.key.clone());
         fresh.sent = false;
         status.tasks.push(fresh);
         return task(status, "n-1").map_or(Reply::Done, Reply::Task);
@@ -129,7 +139,7 @@ fn ask_plane(status: &mut Status, ask: &PlaneAsk) -> Reply {
             let wide = failure(
                 "plane.wide",
                 "the key also opens Bookkeeping",
-                "agents reach only the projects of their teams, but whoever gets hold of the key reaches them all",
+                "agents reach only the projects of their room, but whoever gets hold of the key reaches them all",
                 "take murmur's account out of the projects that agents do not need, or use an account of its own",
             );
             let own = failure("plane.own_account", "it is your own", "w", "f");
@@ -264,14 +274,12 @@ fn closed() -> [TaskInfo; 2] {
         info(
             "SHOP-2",
             "Customers can write a review of what they bought",
-            "shop",
             TaskState::Done,
             4_000,
         ),
         info(
             "WEB-1",
-            "The website has a page about the team",
-            "web",
+            "The website has a page about the shop",
             TaskState::Cancelled,
             8_000,
         ),

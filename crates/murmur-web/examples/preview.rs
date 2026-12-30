@@ -60,8 +60,7 @@ async fn main() {
                 for machine in &mut status.machines {
                     machine.agents.clear();
                 }
-                status.teams.truncate(1);
-                status.teams[0].members.clear();
+                status.settings = murmur_proto::RoomSettings::default();
             }
             "shared" => common::people::share(&mut world.lock().unwrap()),
             "managed" => common::managed::managed(&mut world.lock().unwrap().status),
@@ -140,7 +139,7 @@ async fn main() {
                 let status = &mut world.lock().unwrap().status;
                 status.machines.truncate(1);
                 status.machines[0].agents.clear();
-                status.teams.clear();
+                status.settings = murmur_proto::RoomSettings::default();
                 status.approvals.clear();
                 status.transfers.clear();
             }

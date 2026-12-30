@@ -2,7 +2,8 @@
 //! and one of ann, to which dan was invited.
 
 use murmur_proto::{
-    Failure, HumanInfo, Invitation, InvitationInfo, Reply, Request, RoomInfo, Status,
+    DefaultsAsk, Failure, HumanInfo, Invitation, InvitationInfo, Reply, Request, RoomInfo, Secret,
+    Status,
 };
 
 use super::{
@@ -96,7 +97,14 @@ fn office() -> World {
     status.machines[0].agents.truncate(1);
     status.machines[0].agents[0].name = label("reports");
     status.machines[0].agents[0].title = "Monthly reports".into();
-    status.teams.truncate(1);
+    for work in &mut status.settings.agents {
+        if work.agent.agent.as_str() == "api-review" {
+            work.agent.agent = label("reports");
+        }
+    }
+    let is_gone = |work: &murmur_proto::Work| work.agent.agent.as_str() == "release-notes";
+    status.settings.agents.retain(|work| !is_gone(work));
+    status.settings.lacks.clear();
     status.approvals.truncate(1);
     // An entry is in one room only.
     status.approvals[0].id.sequence = 4100;
@@ -204,6 +212,25 @@ pub fn answer(request: &Request, status: &mut Status) -> Reply {
         Request::Leave | Request::ChangePassword { .. } => {}
         other => panic!("the page must never ask for {other:?}"),
     }
+    Reply::Done
+}
+
+/// One that is set changes only with the one before.
+pub fn defaults(kept: &mut (Option<Secret>, Option<Secret>), ask: &DefaultsAsk) -> Reply {
+    let (place, new, current) = match ask {
+        DefaultsAsk::Show => {
+            return Reply::Defaults {
+                password: kept.0.is_some(),
+                pin: kept.1.is_some(),
+            };
+        }
+        DefaultsAsk::Password { new, current } => (&mut kept.0, new, current),
+        DefaultsAsk::Pin { new, current } => (&mut kept.1, new, current),
+    };
+    if place.is_some() && place != current {
+        return failure("pair.rejected", "that is not the one until now");
+    }
+    place.clone_from(new);
     Reply::Done
 }
 

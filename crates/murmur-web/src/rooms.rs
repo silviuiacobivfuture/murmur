@@ -6,7 +6,7 @@
 use std::{net::SocketAddr, time::Duration};
 
 use murmur_core::Label;
-use murmur_proto::{Reply, Request, Secret, Status};
+use murmur_proto::{FirstPin, Reply, Request, Secret, Status};
 use serde::{Deserialize, Serialize};
 
 use crate::{
@@ -29,7 +29,10 @@ struct Create {
     name: Label,
     /// What to call this machine there.
     machine: Label,
-    password: Secret,
+    /// `None` takes the default one of this machine.
+    password: Option<Secret>,
+    #[serde(default)]
+    pin: FirstPin,
 }
 
 #[derive(Deserialize)]
@@ -128,12 +131,14 @@ pub(crate) async fn create(daemon: &Daemon, body: &[u8]) -> Result<Response, Web
         name,
         machine,
         password,
+        pin,
     } = parse(body)?;
     let request = Request::CreateRoom {
         room: name,
         machine,
         password,
         another: true,
+        pin,
     };
     enter(daemon, &request).await
 }

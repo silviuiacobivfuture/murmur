@@ -117,8 +117,13 @@ pub fn twins(world: &mut World) {
             options: vec!["Keep them".into(), "Remove them".into()],
         }),
     )];
-    world.status.teams[0].members.extend([
-        "nightly@laptop".parse().unwrap(),
-        "nightly@build-box".parse().unwrap(),
-    ]);
+    let web = |agent: &str| murmur_proto::Work {
+        agent: agent.parse().unwrap(),
+        roles: vec![murmur_proto::WorkRole::Worker],
+        project: Some("WEB".into()),
+        counts: true,
+    };
+    let agents = &mut world.status.settings.agents;
+    agents.retain(|work| work.agent.agent.as_str() != "nightly");
+    agents.extend([web("nightly@laptop"), web("nightly@build-box")]);
 }
