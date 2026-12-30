@@ -123,7 +123,7 @@ fn has_pin(hub: &Hub) -> Result<bool, DaemonError> {
     if !hub.is_in_room() {
         return Ok(false);
     }
-    hub.with(|active| Ok(guard::stored_pin(&active.engine)?.1.is_some()))
+    hub.with(|active| Ok::<_, DaemonError>(guard::stored_pin(&active.engine)?.1.is_some()))
 }
 
 /// What a new room is protected with, as rooms keep it.

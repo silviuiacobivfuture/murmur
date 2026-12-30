@@ -210,7 +210,7 @@ pub enum TaskAct<A = AgentRef, T = TaskId> {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         text: Option<String>,
     },
-    /// By the machine that asks Plane: what became of an act there.
+    /// What became of an act in Plane.
     Carried {
         entry: EntryId,
         /// Set for a new one.
@@ -231,23 +231,22 @@ pub enum TaskAct<A = AgentRef, T = TaskId> {
 /// As clients write it.
 pub type NamedAct = TaskAct<Address, String>;
 
-/// One act in the log. It counts only if the machine that signed it is that of
-/// the agent in question, or one of the Human's for the Human.
+/// One act in the log. It counts only from the machine of the agent in question, or
+/// from one of the Human's.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct TaskEntry {
     pub by: Author,
-    /// The state it had for whoever did this. If Plane has another one by now,
-    /// nothing is written.
+    /// The state it had for whoever did this. If it changed since, nothing is written.
     pub saw: Option<TaskState>,
-    /// The form or a similar task spoke against it, and it was repeated.
+    /// It was repeated, although its form or a similar task spoke against it.
     #[serde(default, skip_serializing_if = "is_false")]
     pub sure: bool,
     /// The last act on this task that whoever did this knew. If it did not lead to
     /// `saw`, somebody moved the task in Plane since.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub after: Option<EntryId>,
-    /// By the daemon itself, by the rules for tasks, and by nobody in particular.
+    /// By the daemon itself, by the rules for tasks.
     #[serde(default, skip_serializing_if = "is_false")]
     pub murmur: bool,
     /// Which text the Human let agents work by, see `TaskInfo::seen`.
