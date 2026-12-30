@@ -71,7 +71,7 @@ fn tasks(shots: &Shots, start: &dyn Fn(&[&str]) -> Stage, end: &str) {
     shots.save(&mut stage, &format!("give-{end}"));
     let mut stage = start(&["plane"]);
     stage.view("Tasks");
-    shots.save(&mut stage, &format!("noteam-{end}"));
+    shots.save(&mut stage, &format!("noproject-{end}"));
 }
 
 fn steps(shots: &Shots, start: &dyn Fn(&[&str]) -> Stage, end: &str) {
