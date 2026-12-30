@@ -213,13 +213,20 @@ pub(crate) fn policy(status: &Status, me: &Address) -> String {
     let Some(resolved) = own.map(|agent| agent.policy) else {
         return String::new();
     };
-    let (name, effect) = match resolved.policy {
+    // As `murmur_core::resolve` decides: what is set for the agent goes before the room,
+    // and the room before the machine.
+    let settings = &status.settings;
+    let counts = room_text::work_of(settings, me).is_some_and(|work| work.counts);
+    let is_own = resolved.source == PolicySource::Agent;
+    let of_room = settings.approval.filter(|_| counts && !is_own);
+    let (name, effect) = match of_room.unwrap_or(resolved.policy) {
         Policy::Ask => ("ask", "the Human approves each message from another agent"),
         Policy::Auto => ("auto", "messages arrive at once and wake you"),
         Policy::Inbox => ("inbox", "messages arrive with your next turn"),
         Policy::Block => ("block", "messages to you are rejected"),
     };
     let source = match resolved.source {
+        _ if of_room.is_some() => "set for the agents of this room",
         PolicySource::Agent => "set for this agent",
         PolicySource::Machine => "set for this machine",
         PolicySource::Default => "default",

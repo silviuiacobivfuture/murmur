@@ -31,6 +31,7 @@ mod tools;
 mod transcript;
 mod typed;
 mod wait;
+mod woken;
 
 pub use context::{Answer, Context, LAUNCHER, Output};
 pub use error::AgentError;

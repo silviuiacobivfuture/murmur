@@ -111,7 +111,7 @@ pub(crate) struct TaskMoveArguments {
     /// Everybody can read it in Plane. Finished: what somebody can do now, without files or code. Waiting: what for. Give back: everything that is missing. Else the reason. Not for accept and goes_on
     #[serde(default)]
     text: String,
-    /// Only for finished: how you checked it yourself, and where the reviewer finds it
+    /// Only for finished: how you checked it yourself, and what the reviewer should look at. No paths and no agent@machine, since this is in Plane too: send those to the reviewer with `send`, before you finish
     #[serde(default)]
     checked: String,
     /// Repeats exactly the same after it was refused, because the refusal is wrong here

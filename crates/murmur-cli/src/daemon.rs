@@ -100,11 +100,11 @@ impl Daemon {
             .map_err(CliError::from)
     }
 
-    /// For requests that have nothing to report but success, or that the Human still
-    /// has to allow. `commands::finish` tells the two apart.
+    /// For requests that have nothing to report but success, also of an answer that was
+    /// sent, or that the Human still has to allow. `commands::finish` tells the two apart.
     pub async fn perform(&mut self, env: &mut Env, request: &Request) -> Result<Reply, CliError> {
         match self.request(env, request).await? {
-            reply @ (Reply::Done | Reply::ChangeWaits { .. }) => Ok(reply),
+            reply @ (Reply::Done | Reply::ChangeWaits { .. } | Reply::Sent { .. }) => Ok(reply),
             _ => Err(CliError::UnexpectedReply),
         }
     }

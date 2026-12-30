@@ -13,7 +13,7 @@ use super::show;
 use crate::{
     CliError, Env,
     args::{Asker, FinisherWord, Others, RoleWord, RoomText, Switch, Writer, language},
-    commands::{NO_ROOM, Outcome, changes, finish},
+    commands::{NO_ROOM, Outcome, changes, finish, plane},
     daemon::Daemon,
     prompt::Offer,
     text::clean,
@@ -94,7 +94,14 @@ pub async fn project(
             });
         }
         let ask = Request::Plane(PlaneAsk::Projects);
-        let Reply::PlaneProjects { projects } = daemon.request(env, &ask).await? else {
+        // Connecting right before can have used up what Plane allows in a minute.
+        let reply = loop {
+            match daemon.request(env, &ask).await {
+                Err(error) if plane::wait(env, &error).await => {}
+                reply => break reply?,
+            }
+        };
+        let Reply::PlaneProjects { projects } = reply else {
             return Err(CliError::UnexpectedReply);
         };
         let found = match &typed {

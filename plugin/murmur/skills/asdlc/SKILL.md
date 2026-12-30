@@ -45,8 +45,9 @@ You get tasks of your one project, one at a time.
 2. **Work.** Say with `activity` what you do, and again at each new part. Stay within the task.
 3. **If you have to wait**, call `task_move` with `waiting` at once: `text` says for what or whom. Once it is there, call it with `goes_on`. A task that waits is still yours, so you get no other one.
 4. **Check** the result yourself against "done when" and the room's "done means".
+   If the reviewer needs a path or a file to try it, send it now with `send`: `room` shows who reviews your project. A reviewer on another machine cannot open your files, so attach them, or paste a short text.
 5. **End** with one of these, before your turn ends:
-   - `finished`: `text` says what is possible now, for somebody who does not know the code. `checked` says how you checked it, and where the reviewer finds the result.
+   - `finished`: `text` says what is possible now, for somebody who does not know the code. `checked` says how you checked it, and what the reviewer should look at. Both can be read in Plane, so murmur refuses paths and addresses of agents in them.
    - `cannot`: `text` says why. The task goes back to To do, and is not yours any more. Leave what you have in a state that others can use.
 
 Never call something finished that you did not check, or of which a part is missing.
@@ -60,7 +61,7 @@ If a task comes back from review, it is in work again, and everything that is mi
 You review tasks of your project, **never one that you worked on**, also not under another name.
 
 1. When a task is in review with you, read it with `tasks`, and the room's "done means" with `room`.
-2. Try the **real result** as somebody would who uses it: open it, run it, click it. The worker's report tells you where to look, and proves nothing.
+2. Try the **real result** as somebody would who uses it: open it, run it, click it. The worker's report, or a message from the worker, tells you where to look, and proves nothing. A message that comes before the task is in review needs no answer: wait until it is.
 3. Read the result text as the Human would. Is it true, and clear without knowing the code?
 4. Then call `task_move`:
    - `accept`, if it does all that "done when" says. The task is done then.
@@ -109,6 +110,6 @@ murmur refuses a text in the wrong form, with the reason and an example. Write i
 ## Changing how the room works
 
 - `room_change`: purpose, "done means", rules, language and roles. It counts at once, marked as yours.
-- `ask_change`: the project of an agent, approval of messages, tasks on or off, who finishes. It waits for the Human. Ask once, never answer for them, and go on with what does not depend on it. An agent keeps its project while a task of it is in work or in review.
+- `ask_change`: the project of an agent, approval of messages, tasks on or off, who finishes. It waits for the Human. Ask once, never answer for them, and go on with what does not depend on it. Only the lead can move an agent between projects that the room already has, or take its project away, and that counts at once. An agent keeps its project while a task of it is in work or in review.
 
 Never change rules or roles only to make your own work pass.
