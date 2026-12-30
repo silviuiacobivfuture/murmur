@@ -62,7 +62,7 @@ async fn show(env: &mut Env) -> Outcome {
     let word = |is_set| if is_set { "set" } else { "not set" };
     let text = format!(
         "Default password: {}\nDefault PIN: {}\n\nNew rooms on this machine can take them, so \
-         that you do not type them each time. Nobody can read them again, also not you. Rooms \
+         that you do not type them each time. Nobody can read them again, not even you. Rooms \
          that are there already stay as they are.\n{}",
         word(set.password),
         word(set.pin),
