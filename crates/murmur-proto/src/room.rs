@@ -1,6 +1,8 @@
 //! What a room is for, what each of its agents does, and the limits of both.
 
-use murmur_core::{Address, EVERYBODY, Label, MachineId, Policy};
+use murmur_core::{
+    Address, EVERYBODY, Label, Line, MachineId, Policy, PolicySource, Resolved, Verdict,
+};
 use serde::{Deserialize, Serialize};
 
 use crate::{PlaneId, Refused};
@@ -225,7 +227,26 @@ pub fn group_of(key: &str) -> String {
     key.to_ascii_lowercase()
 }
 
+fn verdict(policy: Policy, because: Line) -> Verdict {
+    Verdict { policy, because }
+}
+
 impl RoomSettings {
+    /// What counts for messages of other agents of the room to this one, by the rule of
+    /// [`murmur_core::resolve`]. `own` is what the agent or its machine has.
+    pub fn reach(&self, agent: &Address, own: Resolved) -> Verdict {
+        let work = self.agents.iter().find(|one| one.agent == *agent);
+        let room = self
+            .approval
+            .filter(|_| work.is_some_and(|work| work.counts));
+        match (own.source, room) {
+            (PolicySource::Agent, _) => verdict(own.policy, Line::Agent),
+            (_, Some(policy)) => verdict(policy, Line::Room),
+            (PolicySource::Machine, None) => verdict(own.policy, Line::Machine),
+            (PolicySource::Default, None) => verdict(own.policy, Line::Default),
+        }
+    }
+
     /// Whether messages can go to this group, see `Recipient::Group`.
     pub fn has_group(&self, name: &Label) -> bool {
         name.as_str() == EVERYBODY

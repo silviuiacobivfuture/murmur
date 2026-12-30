@@ -11,6 +11,7 @@
 
 mod acts;
 mod checks;
+mod notes;
 mod people;
 mod refusals;
 mod review;

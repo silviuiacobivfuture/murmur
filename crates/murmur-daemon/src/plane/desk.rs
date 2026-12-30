@@ -77,6 +77,9 @@ pub(super) struct Desk {
     /// How often the label of a task was put right within the hour. Another program
     /// may insist on its own.
     pub(super) repairs: BTreeMap<TaskId, (Instant, u32)>,
+    /// What murmur itself said last about a task. It can take one from an agent in two
+    /// steps, for the same reason.
+    pub(super) said: BTreeMap<Id, String>,
 }
 
 pub(super) fn plane(key: &PlaneKey, timing: &PlaneTiming) -> Result<Plane, PlaneError> {
@@ -115,6 +118,7 @@ impl Desk {
             wishes: Vec::new(),
             kept: BTreeMap::new(),
             repairs: BTreeMap::new(),
+            said: BTreeMap::new(),
         })
     }
 

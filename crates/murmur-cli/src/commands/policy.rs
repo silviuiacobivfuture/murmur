@@ -1,13 +1,13 @@
 //! `murmur policy`: for agents and machines anywhere in the room.
 
-use murmur_core::{Address, EVERYBODY, Line, Policy, PolicySource, Verdict};
+use murmur_core::{Address, EVERYBODY, Line, Policy, Verdict};
 use murmur_proto::{
     AgentInfo, ApprovalOf, Change, MachineInfo, Reply, Request, RoomAsk, Scope, Status,
 };
 
 use super::{
     NO_ROOM, Outcome,
-    agents::{no_agents, policy_name, title},
+    agents::{no_agents, policy_name, reach, title},
     changes, finish, when_back,
 };
 use crate::{
@@ -186,7 +186,8 @@ async fn list(env: &mut Env) -> Outcome {
             .map(|(machine, agent)| {
                 let address = format!("{}@{}", agent.name, machine.name);
                 serde_json::json!({ "agent": address, "title": agent.title,
-                    "policy": agent.policy })
+                    "policy": agent.policy,
+                    "counts": reach(&status, machine, agent) })
             })
             .collect();
         let room = status.settings.approval;
@@ -215,17 +216,19 @@ fn agents(status: &Status) -> impl Iterator<Item = (&MachineInfo, &AgentInfo)> {
 fn view(look: &Look, status: &Status) -> String {
     let rows: Vec<_> = agents(status)
         .map(|(machine, agent)| {
-            let source = match agent.policy.source {
-                PolicySource::Agent => "the agent",
-                PolicySource::Machine => "its machine",
-                PolicySource::Default => "default",
+            let counts = reach(status, machine, agent);
+            let source = match counts.because {
+                Line::Agent => "the agent",
+                Line::Room => "the room",
+                Line::Machine => "its machine",
+                Line::Default | Line::Kept => "default",
             };
             vec![
                 cell(Tone::Strong, title(agent)),
                 format!("{}@{}", agent.name, machine.name).into(),
-                policy_name(agent.policy.policy).into(),
+                policy_name(counts.policy).into(),
                 source.into(),
-                cell(Tone::Quiet, effect(agent.policy.policy)),
+                cell(Tone::Quiet, effect(counts.policy)),
             ]
         })
         .collect();

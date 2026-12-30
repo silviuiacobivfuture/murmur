@@ -146,6 +146,7 @@ fn seen(hub: &Hub, engine: &Engine, around: &Around, task: &Task, seats: Seats) 
         reviewer: agent(&task.info.reviewer, seats.reviewer),
         reviewers,
         finisher: seats.finisher,
+        language: engine.room_settings().language,
         is_sure: around.is_sure,
         refused: seats.refused,
         missing: timing.missing.as_millis() as u64,

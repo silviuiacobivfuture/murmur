@@ -1,7 +1,7 @@
 //! Whether a message from another agent reaches one without asking the Human, and
 //! what decides that.
 
-use murmur_core::{Address, Policy, PolicySource};
+use murmur_core::{Address, Line, Policy, Verdict};
 use murmur_proto::{AgentInfo, MachineInfo};
 
 use crate::app::App;
@@ -14,20 +14,14 @@ pub fn of(
     agent: &AgentInfo,
     address: &Address,
 ) -> (Policy, String) {
-    let own = agent.policy;
-    if own.source == PolicySource::Agent {
-        return (own.policy, "Set for this agent.".into());
-    }
-    let approval = app.model.settings().and_then(|now| now.approval);
-    let counts = app.model.work_of(address).is_some_and(|work| work.counts);
-    if let Some(policy) = approval.filter(|_| counts) {
-        return (policy, "Set for the room.".into());
-    }
-    let why = match own.source {
-        PolicySource::Machine => format!("Set for {}.", machine.name),
-        _ => "Nothing is set, and murmur then asks you.".into(),
+    let Verdict { policy, because } = app.model.reach(address, agent);
+    let why = match because {
+        Line::Agent => "Set for this agent.".into(),
+        Line::Room => "Set for the room.".into(),
+        Line::Machine => format!("Set for {}.", machine.name),
+        Line::Default | Line::Kept => "Nothing is set, and murmur then asks you.".into(),
     };
-    (own.policy, why)
+    (policy, why)
 }
 
 pub fn sentence(policy: Policy) -> &'static str {

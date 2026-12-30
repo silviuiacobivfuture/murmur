@@ -357,7 +357,9 @@ impl View<'_> {
             }
         }
         if let Some((_, agent)) = app.model.agent(who) {
-            let word = policy(agent.policy.policy).word.to_lowercase();
+            let word = policy(app.model.reach(who, agent).policy)
+                .word
+                .to_lowercase();
             parts.push(bit(word, p.faint));
         }
         let mut line = Vec::new();

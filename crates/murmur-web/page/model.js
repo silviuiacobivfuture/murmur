@@ -138,6 +138,14 @@ const NOTHING_SET = {
 const roomNow = () => ({ ...NOTHING_SET, ...(state.status && state.status.settings) });
 // What an agent of this Human does here: { roles, project, counts }.
 const workOf = (who) => roomNow().agents.find(({ agent }) => at(agent) === who);
+
+// What counts for messages of other agents to this one, and where it is set. An agent's
+// own setting goes before the room's, and that before its machine's.
+function reach(machine, { name, policy: { policy, source } }) {
+  const { approval } = roomNow();
+  const isOfRoom = source !== 'agent' && approval && (workOf(`${name}@${machine.name}`) || {}).counts;
+  return isOfRoom ? [approval, 'room'] : [policy, source];
+}
 const NEEDS = { lead: 'a lead', worker: 'a worker' };
 // What the room still needs before its lead can give out work, or null.
 const roomLacks = () => Object.keys(NEEDS).filter((what) => roomNow().lacks.includes(what)).map((what) => NEEDS[what]).join(' and ') || null;

@@ -61,6 +61,10 @@ async fn the_policy_of_a_room_is_listed_and_explained() {
     let text = world.out.text();
     let line = "Between all agents of the room: auto. It does not count yet for reviewer@laptop";
     assert!(text.contains(line), "{text}");
+    // Each agent with what counts for it, and not only below all of them.
+    let row = |of: &str| text.lines().find(|line| line.contains(of)).unwrap();
+    assert!(row("builder@desk").contains("the room"), "{text}");
+    assert!(!row("reviewer@laptop").contains("the room"), "{text}");
 
     let mut world = World::new();
     world

@@ -2,7 +2,9 @@
 //! can review it. It only looks, and the daemon acts on it.
 
 use murmur_core::Address;
-use murmur_proto::{Finisher, Mark, REVIEW_ROUNDS, Task, TaskPart, TaskState};
+use murmur_proto::{Finisher, Language, Mark, REVIEW_ROUNDS, Task, TaskPart, TaskState};
+
+use super::notes;
 
 /// A worker that is away for this long gives its task back.
 pub const BACK_MILLIS: u64 = 30 * 60 * 1000;
@@ -44,6 +46,8 @@ pub struct Seen {
     /// Who could review it now, best first. The lead comes last.
     pub reviewers: Vec<Address>,
     pub finisher: Finisher,
+    /// Of the room's tasks, for what murmur says about this one.
+    pub language: Language,
     /// This machine was on the network long enough to judge others.
     pub is_sure: bool,
     /// The message with it was refused.
@@ -88,11 +92,12 @@ pub fn due(task: &Task, now: u64, seen: &Seen) -> Vec<Due> {
     match task.info.state {
         TaskState::ToDo => match (&task.info.worker, &seen.worker) {
             (Some(name), Some(worker)) if worker.fits && seen.refused => {
-                let why = format!("the message with it to {} was refused", name.agent);
-                vec![Due::Free(why)]
+                vec![Due::Free(notes::refused(&name.agent, seen.language))]
             }
-            (Some(name), Some(worker)) if !worker.fits => vec![Due::Free(left(name))],
-            (Some(name), None) => vec![Due::Free(left(name))],
+            (Some(name), Some(worker)) if !worker.fits => {
+                vec![Due::Free(notes::left(&name.agent, seen.language))]
+            }
+            (Some(name), None) => vec![Due::Free(notes::left(&name.agent, seen.language))],
             (Some(_), Some(worker)) if is_away(worker, seen, now, seen.missing) => {
                 vec![Due::Mark(Mark::AgentAway)]
             }
@@ -104,17 +109,13 @@ pub fn due(task: &Task, now: u64, seen: &Seen) -> Vec<Due> {
     }
 }
 
-fn left(agent: &Address) -> String {
-    format!("{} is not a worker for this project any more", agent.agent)
-}
-
 fn in_work(task: &Task, now: u64, seen: &Seen) -> Vec<Due> {
     // Somebody began it in Plane, and murmur knows nobody to look at.
     let Some(name) = &task.info.worker else {
         return Vec::new();
     };
     let Some(worker) = seen.worker.as_ref().filter(|worker| worker.fits) else {
-        return vec![Due::Back(left(name))];
+        return vec![Due::Back(notes::left(&name.agent, seen.language))];
     };
     let has_said = task
         .info
@@ -123,7 +124,7 @@ fn in_work(task: &Task, now: u64, seen: &Seen) -> Vec<Due> {
         .any(|mark| matches!(mark, Mark::Waits { .. } | Mark::Rewritten));
     let mark = match &worker.look {
         Look::Away if is_away(worker, seen, now, seen.back) => {
-            return vec![Due::Back(format!("{} was away for too long", name.agent))];
+            return vec![Due::Back(notes::was_away(&name.agent, seen.language))];
         }
         Look::Away if is_away(worker, seen, now, seen.missing) => Mark::AgentAway,
         Look::Asks => Mark::AsksYou,

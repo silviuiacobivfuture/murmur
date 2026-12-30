@@ -9,11 +9,10 @@ const REACHES = {
 
 // What counts for messages between the agents of this Human, and why. What is set
 // for the agent itself comes before what is set for the room.
-function reachOf(machine, { name, policy: { policy, source } }) {
-  if (source === 'agent') return [policy, 'Set for this agent.'];
-  const { approval } = roomNow();
-  if (approval && (workOf(`${name}@${machine.name}`) || {}).counts) return [approval, 'Set for the room.'];
-  return [policy, source === 'machine' ? `Set for ${machine.name}.` : 'Nothing is set, and murmur then asks you.'];
+function reachOf(machine, agent) {
+  const [policy, source] = reach(machine, agent);
+  const why = { agent: 'Set for this agent.', room: 'Set for the room.', machine: `Set for ${machine.name}.`, default: 'Nothing is set, and murmur then asks you.' };
+  return [policy, why[source]];
 }
 
 // The task that an agent has now: what it works on, or what it reviews.

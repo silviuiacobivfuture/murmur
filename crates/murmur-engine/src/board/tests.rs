@@ -1,7 +1,7 @@
 use murmur_core::{MachineId, Timestamp};
 use murmur_proto::{
-    AgentRef, Author, EntryId, Finisher, Mark, Task, TaskAct, TaskDraft, TaskEntry, TaskId,
-    TaskInfo, TaskPart, TaskState,
+    AgentRef, Author, EntryId, Finisher, Language, Mark, Task, TaskAct, TaskDraft, TaskEntry,
+    TaskId, TaskInfo, TaskPart, TaskState,
 };
 
 use super::{
@@ -300,6 +300,7 @@ fn seen(look: Look, since: u64) -> Seen {
         reviewer: None,
         reviewers: vec!["api@laptop".parse().unwrap(), "eye@laptop".parse().unwrap()],
         finisher: Finisher::Reviewer,
+        language: Language::English,
         is_sure: true,
         refused: false,
         missing: 120_000,
@@ -334,9 +335,10 @@ fn a_worker_that_is_away_is_marked_and_then_gives_the_task_back() {
 fn a_worker_that_lost_its_role_loses_the_task_at_once() {
     let mut gone = seen(Look::Working, 0);
     gone.worker.as_mut().unwrap().fits = false;
+    gone.language = Language::Romanian;
     assert!(matches!(
         &due(&task(TaskState::InWork), 1, &gone)[..],
-        [Due::Back(_)]
+        [Due::Back(why)] if why == "api nu mai lucrează la acest proiect"
     ));
     assert!(matches!(
         &due(&task(TaskState::ToDo), 1, &gone)[..],

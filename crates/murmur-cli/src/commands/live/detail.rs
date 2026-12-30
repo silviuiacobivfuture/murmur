@@ -278,7 +278,10 @@ fn agent_view(look: &Look, model: &Model, at: &Address) -> String {
             ("Folder", agents::folder(machine, &agent.folder)),
             (
                 "Messages",
-                format!("policy {}", agents::policy_text(agent.policy)),
+                format!(
+                    "policy {}",
+                    agents::policy_text(&agents::reach(status, machine, agent))
+                ),
             ),
             ("Project", project.map_or(String::new(), clean)),
         ],

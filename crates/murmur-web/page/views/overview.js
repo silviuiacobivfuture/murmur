@@ -75,7 +75,8 @@ function agentRow(machine, agent, running) {
   const title = titleOfAgent(agent);
   const whose = ofHuman(otherOf(machine));
   const mark = agentLook(machine, agent);
-  const policy = look('policy', agent.policy.policy);
+  const [counts, source] = reach(machine, agent);
+  const policy = look('policy', counts);
   const activity = oneLine(agent.activity, 200) || (agent.status === 'working' ? 'Working' : 'Nothing to report');
   const tip = [
     activity,
@@ -93,5 +94,5 @@ function agentRow(machine, agent, running) {
         word(`· ${activity}`, 'small faint')),
       running.length > 0 && word(`Subagents: ${subagentSummary(running)}`, 'small agent')),
     isLead(to) && leadBadge(),
-    badge(policy.icon, policy.word, policy.tone, `${policy.about} This is ${SOURCES[agent.policy.source]}.`));
+    badge(policy.icon, policy.word, policy.tone, `${policy.about} This is ${SOURCES[source]}.`));
 }

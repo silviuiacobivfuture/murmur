@@ -265,9 +265,16 @@ impl Desk {
         };
         let item = item.ok_or_else(|| changed("it is not in Plane any more"))?;
         self.write(project, item, entry, later, orders)?;
+        // The same reason again, right after the first one, is one that everybody read.
+        let last = self.said.remove(&item);
         if let Some(text) = comment(entry) {
-            let html = text_to_html(&text);
-            self.board.comment(project, item, &html, &external(id))?;
+            if !entry.murmur || last.as_ref() != Some(&text) {
+                let html = text_to_html(&text);
+                self.board.comment(project, item, &html, &external(id))?;
+            }
+            if entry.murmur {
+                self.said.insert(item, text);
+            }
         }
         Ok(None)
     }

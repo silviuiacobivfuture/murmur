@@ -1,6 +1,6 @@
 //! `murmur agents`.
 
-use murmur_core::{Address, NameCheck, Named, Policy, PolicySource, Resolved};
+use murmur_core::{Address, Line, NameCheck, Named, Policy, Verdict};
 use murmur_proto::{AgentInfo, ArrangeAsk, MachineInfo, Request, Status, Subagent};
 
 use super::{NO_ROOM, Outcome, finish, leading, when_back};
@@ -134,7 +134,7 @@ pub fn view(look: &Look, status: &Status) -> String {
                 state_cell(state),
                 cell(Tone::Quiet, look.since(agent.since)),
                 doing(machine, agent).into(),
-                policy_text(agent.policy).into(),
+                policy_text(&reach(status, machine, agent)).into(),
                 cell(Tone::Quiet, folder(machine, &agent.folder)),
             ]
         })
@@ -216,11 +216,21 @@ pub fn policy_name(policy: Policy) -> &'static str {
     }
 }
 
-pub fn policy_text(resolved: Resolved) -> String {
-    let source = match resolved.source {
-        PolicySource::Agent => "",
-        PolicySource::Machine => " (machine)",
-        PolicySource::Default => " (default)",
+/// What counts for messages of other agents to this one.
+pub fn reach(status: &Status, machine: &MachineInfo, agent: &AgentInfo) -> Verdict {
+    let address = Address {
+        agent: agent.name.clone(),
+        machine: machine.name.clone(),
     };
-    policy_name(resolved.policy).to_owned() + source
+    status.settings.reach(&address, agent.policy)
+}
+
+pub fn policy_text(verdict: &Verdict) -> String {
+    let source = match verdict.because {
+        Line::Agent => "",
+        Line::Room => " (room)",
+        Line::Machine => " (machine)",
+        Line::Default | Line::Kept => " (default)",
+    };
+    policy_name(verdict.policy).to_owned() + source
 }

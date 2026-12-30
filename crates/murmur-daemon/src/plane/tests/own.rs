@@ -100,3 +100,37 @@ fn a_failure_says_how_long_to_wait() {
     }
     assert_eq!(Failure::from(&PlaneError::WrongKey).wait(), None);
 }
+
+/// From an agent that left for good murmur takes a task in two steps, and gives the same
+/// reason for both. If the agent leaves again later, that is news.
+#[test]
+fn murmur_says_once_why_it_takes_a_task_from_an_agent() {
+    let fake = plane();
+    let mut desk = ready(&fake);
+    let task = TaskId::New(entry(1));
+    let stop = |saw| TaskEntry {
+        murmur: true,
+        ..act(
+            Some(saw),
+            TaskAct::Stop {
+                task: task.clone(),
+                why: "api left".into(),
+            },
+        )
+    };
+    let acts = [
+        new_task("One can log in"),
+        give(&task, "api"),
+        begin(&task),
+        stop(TaskState::InWork),
+        stop(TaskState::ToDo),
+        give(&task, "api"),
+        begin(&task),
+        stop(TaskState::InWork),
+    ];
+    let acts: Vec<_> = (1..).map(entry).zip(acts).collect();
+    for one in work(&mut desk, &mut orders(&acts)) {
+        assert_eq!(one.refused, None, "{one:?}");
+    }
+    assert_eq!(fake.world.lock().unwrap().comments.len(), 2);
+}

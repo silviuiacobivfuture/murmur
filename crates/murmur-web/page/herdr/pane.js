@@ -143,7 +143,7 @@ function footView(pane, who, found) {
   const more = menuKeyFor(`the pane ${paneTitle(pane)}`, () => paneMenu(pane));
   if (!who) return h('div', { key: 'foot', class: 'hd-foot' }, bit('grow', 'no agent yet'), more);
   const [one] = agentsOf(spaceId()).filter((other) => other.who === who);
-  const policy = found && look('policy', found.agent.policy.policy).word.toLowerCase();
+  const policy = found && look('policy', reach(found.machine, found.agent)[0]).word.toLowerCase();
   const parts = [
     found && found.agent.folder && ['folder', oneLine(found.agent.folder, 200)],
     ['who', who], one && [one.state, one.state], one && one.human && ['guest', `of ${one.human}`],

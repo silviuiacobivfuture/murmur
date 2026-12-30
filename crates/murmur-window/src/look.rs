@@ -2,7 +2,7 @@
 
 use std::borrow::Cow;
 
-use murmur_core::{Policy, PolicySource, Resolved};
+use murmur_core::{Line, Policy};
 use murmur_proto::{AgentStatus, Attachment, Delivery, Hold};
 
 use crate::{
@@ -119,11 +119,12 @@ pub fn explain_policy(policy: Policy) -> &'static str {
     }
 }
 
-pub fn source(resolved: Resolved) -> &'static str {
-    match resolved.source {
-        PolicySource::Agent => "set for this agent",
-        PolicySource::Machine => "set for its machine",
-        PolicySource::Default => "the default",
+pub fn source(because: Line) -> &'static str {
+    match because {
+        Line::Agent => "set for this agent",
+        Line::Room => "set for the room",
+        Line::Machine => "set for its machine",
+        Line::Default | Line::Kept => "the default",
     }
 }
 

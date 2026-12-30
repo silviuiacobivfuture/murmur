@@ -211,7 +211,8 @@ fn agent_row(app: &mut App, ui: &mut Ui, machine: &MachineInfo, agent: &AgentInf
     let address = names::address(machine, agent);
     let title = model::title(agent);
     let state = look::agent(agent.status, machine.online);
-    let policy = look::policy(agent.policy.policy);
+    let reach = app.model.reach(&address, agent);
+    let policy = look::policy(reach.policy);
     let running = fleet::subagents(machine, agent);
     let of = people::of(people::other(machine));
     let name = format!("{title}, {address}{of}, {}", state.word);
@@ -235,8 +236,8 @@ fn agent_row(app: &mut App, ui: &mut Ui, machine: &MachineInfo, agent: &AgentInf
         kit::right(ui, |ui| {
             let about = format!(
                 "{} {}",
-                look::explain_policy(agent.policy.policy),
-                format_args!("This is {}.", look::source(agent.policy))
+                look::explain_policy(reach.policy),
+                format_args!("This is {}.", look::source(reach.because))
             );
             kit::badge(ui, policy.icon, &policy.word, policy.tone).on_hover_text(about);
             if app.model.is_lead(&address) {

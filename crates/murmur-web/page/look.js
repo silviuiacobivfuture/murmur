@@ -59,6 +59,6 @@ function deliveryOf({ state: got, to }) {
 // An agent on an unreachable machine is never shown as online.
 const agentLook = (machine, agent) => look('agent', machine.online ? agent.status : 'unreachable');
 
-const SOURCES = { agent: 'set for this agent', machine: 'set for its machine', default: 'the default' };
+const SOURCES = { agent: 'set for this agent', room: 'set for the room', machine: 'set for its machine', default: 'the default' };
 
 const attachmentLine = (file) => `${oneLine(file.name, 80)}, ${size(file.size)}`;

@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use murmur_core::{Address, EVERYBODY, Label, MachineId, Policy, PolicySource, Recipient};
+use murmur_core::{Address, EVERYBODY, Label, MachineId, Policy, PolicySource, Recipient, Verdict};
 use murmur_proto::{
     AgentInfo, Delivery, Failure, MachineInfo, RoomSettings, Status, Transfer, Work, group_of,
 };
@@ -230,6 +230,14 @@ impl Model {
     pub fn work_of(&self, address: &Address) -> Option<&Work> {
         let agents = &self.settings()?.agents;
         agents.iter().find(|one| one.agent == *address)
+    }
+
+    /// What counts for messages of other agents to this one.
+    pub fn reach(&self, address: &Address, agent: &AgentInfo) -> Verdict {
+        match self.settings() {
+            Some(settings) => settings.reach(address, agent.policy),
+            None => RoomSettings::default().reach(address, agent.policy),
+        }
     }
 
     /// Everybody, and those of each project.
