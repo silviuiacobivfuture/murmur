@@ -171,8 +171,7 @@ pub enum Event {
         machine: MachineId,
         name: Label,
     },
-    /// Final: a removed machine must join again with a new key.
-    /// Entries it wrote after `last` are ignored by every machine.
+    /// Final: it must join again with a new key. What it wrote after `last` counts nowhere.
     MachineRemoved {
         machine: MachineId,
         last: u64,
@@ -334,8 +333,7 @@ pub enum Event {
         by: Author,
         patch: Packed<TeamPatch>,
     },
-    /// By the agent's own machine, which is the author. Conversation, settings,
-    /// teams, role and tasks follow.
+    /// By the agent's own machine, which is the author. All that is about it follows.
     AgentRenamed {
         from: Label,
         to: Label,

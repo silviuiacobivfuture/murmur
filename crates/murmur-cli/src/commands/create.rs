@@ -22,12 +22,14 @@ const TRIES: usize = 3;
 /// `None` as password is the default one of this machine.
 type Chosen = (Option<Secret>, FirstPin);
 
+/// `offers`: whether to ask about a default. `--yes` promises no questions.
 pub async fn room(
     env: &mut Env,
     daemon: &mut Daemon,
     name: &Label,
     (entry, protection): (&Entry, &Protection),
     another: bool,
+    offers: bool,
 ) -> Result<(), CliError> {
     let set = defaults::get(env, daemon).await?;
     check(protection, set)?;
@@ -69,7 +71,7 @@ pub async fn room(
         FirstPin::None => "The room has no PIN. `murmur pin set` sets one later.",
         FirstPin::Default | FirstPin::New(_) => "The PIN is set for the whole room.",
     });
-    if entry.password_stdin {
+    if entry.password_stdin || !offers {
         return Ok(());
     }
     keep(env, daemon, set, (password, pin)).await

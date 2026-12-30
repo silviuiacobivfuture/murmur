@@ -31,7 +31,7 @@ struct Line {
     to: To,
 }
 
-fn lines(app: &App, status: &Status) -> Vec<Line> {
+fn lines(status: &Status) -> Vec<Line> {
     let versions = status.versions.as_ref();
     let mut lines = Vec::new();
     for machine in status.machines.iter().filter(|machine| !machine.online) {
@@ -68,10 +68,10 @@ fn lines(app: &App, status: &Status) -> Vec<Line> {
             });
         }
     }
-    if let Some(lacks) = people::lacks(status) {
+    if let Some((lacks, room)) = people::lacks(status).zip(status.room.as_ref()) {
         lines.push(Line {
             glyph: icons::CROWN,
-            title: format!("{} is not ready", app.room_called(&app.here())),
+            title: format!("{room} is not ready"),
             about: format!("It needs {lacks}."),
             to: To::Room,
         });
@@ -88,7 +88,7 @@ pub fn show(app: &mut App, ui: &mut Ui) {
         .filter(|task| Group::of(task) == Group::Stuck)
         .cloned()
         .collect();
-    let lines = lines(app, &status);
+    let lines = lines(&status);
     if stuck.is_empty() && lines.is_empty() {
         return;
     }

@@ -239,7 +239,7 @@ async fn enroll(env: &mut Env, daemon: &mut Daemon, args: &args::Setup) -> Resul
     let protection = (&args.entry, &chosen);
     if let Some(name) = &args.create {
         let name = check_name(Named::Room, name)?;
-        create::room(env, daemon, &name, protection, false).await?;
+        create::room(env, daemon, &name, protection, false, !args.yes.yes).await?;
         return Ok(true);
     }
     if args.join.is_some() || args.through.is_some() {
@@ -276,6 +276,6 @@ async fn enroll(env: &mut Env, daemon: &mut Daemon, args: &args::Setup) -> Resul
         "a room name",
         "--create <name>",
     )?;
-    create::room(env, daemon, &name, protection, false).await?;
+    create::room(env, daemon, &name, protection, false, !args.yes.yes).await?;
     Ok(true)
 }

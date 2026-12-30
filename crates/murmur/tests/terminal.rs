@@ -174,10 +174,16 @@ fn setup_can_be_walked_through_with_keys_and_stopped_at_any_time() {
          New room password=correct horse battery<enter>\n\
          Repeat the password=correct horse battery<enter>\n\
          Set a PIN now?=<enter>\n\
+         Keep this password as the default=y\n\
          Add murmur to Claude Code?=n";
     let (shown, code) = typed(home, setup, &format!("{answers}{hotkeys}"));
     assert_eq!(code, 0, "{shown}");
-    for part in ["Step 5 of 5", "murmur is ready", "Three things to do next"] {
+    for part in [
+        "Step 5 of 5",
+        "Kept as the default",
+        "murmur is ready",
+        "Three things to do next",
+    ] {
         assert!(shown.contains(part), "{part}: {shown}");
     }
     assert!(!shown.contains("correct horse"), "{shown}");

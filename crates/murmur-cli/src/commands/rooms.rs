@@ -33,7 +33,7 @@ pub async fn run(env: &mut Env, command: Option<args::Room>) -> Outcome {
         } => {
             let name = check_name(Named::Room, &name)?;
             let mut daemon = Daemon::connect(env).await?;
-            create::room(env, &mut daemon, &name, (&entry, &protection), true).await?;
+            create::room(env, &mut daemon, &name, (&entry, &protection), true, true).await?;
             members::after_creating(env, &mut daemon).await?;
             let status = daemon.status().await?;
             welcome::show(env, status)

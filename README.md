@@ -245,7 +245,10 @@ murmur room project api@desk SHOP
 murmur room project web@laptop SHOP
 ```
 
-`murmur room` shows whether anything is missing.
+`murmur room` shows whether anything is missing. So does the page of the room in the window
+and on your phone, with each project, its agents and the tasks that need you:
+
+![A room with its two projects: who works in each, how many tasks are open, and those that wait for you or do not go on](docs/images/room.png)
 
 From then on, tell the lead what you want. `murmur tasks` shows what needs you first.
 
