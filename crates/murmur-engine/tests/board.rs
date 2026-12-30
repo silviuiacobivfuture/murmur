@@ -194,13 +194,14 @@ fn what_is_done_in_plane_counts_and_what_was_not_there_yet_stays() {
         carry(a, *id, None, 1_100);
     }
     assert!(a.unsent().is_empty());
+    let stand_in = only(a).info.key;
     // A list from before it was written changes nothing.
     let old = item(7, TaskState::ToDo, "murmur");
     let before = vec![unsent[0].0];
     a.set_plane(Some(listed(vec![old], before, 1_100)));
     assert_eq!(only(a).info.state, TaskState::InWork);
     assert_eq!(only(a).info.key, "SHOP-7");
-    for key in ["shop-7", old_key.as_str()] {
+    for key in ["shop-7", old_key.as_str(), stand_in.as_str()] {
         assert_eq!(a.task_id(key), Some(in_plane(7)), "{key}");
     }
     // The Human cancels it there.

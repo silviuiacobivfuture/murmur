@@ -18,6 +18,8 @@ pub struct Seats {
     pub finisher: Finisher,
     /// The message with it was refused, by the Human or since its agent left.
     pub refused: bool,
+    /// What it is called now is no stand-in, so agents can be told of it.
+    pub has_key: bool,
 }
 
 impl Engine {
@@ -66,6 +68,7 @@ impl Engine {
             reviewers,
             finisher: self.room_state().finisher,
             refused: told.any(|message| self.messages.state(message) == Some(Delivery::Rejected)),
+            has_key: view.has_key(),
         }
     }
 }

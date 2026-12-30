@@ -29,17 +29,24 @@ pub(super) struct View<'a> {
     is_ours: bool,
 }
 
+/// What a task is called that Plane has, until its list with the real key comes, as
+/// after a restart.
+fn stand_in(item: &PlaneId) -> String {
+    item.0[..item.0.floor_char_boundary(8)].to_owned()
+}
+
 impl View<'_> {
     pub(super) fn key(&self) -> String {
         match (&self.plane, &self.id) {
             (Some(plane), _) => plane.info.key.clone(),
             (None, TaskId::New(entry)) => short(*entry),
-            // Plane has it, but its list with the real key did not come yet.
-            (None, TaskId::Plane { item, .. }) => {
-                let end = item.0.floor_char_boundary(8);
-                item.0[..end].to_owned()
-            }
+            (None, TaskId::Plane { item, .. }) => stand_in(item),
         }
+    }
+
+    /// Whether `key` stays what people call it.
+    pub(super) fn has_key(&self) -> bool {
+        self.plane.is_some() || matches!(self.id, TaskId::New(_))
     }
 
     pub(super) fn project(&self) -> Option<&PlaneId> {
@@ -172,8 +179,7 @@ impl Engine {
         self.board.canonical(task)
     }
 
-    /// What people type, such as SHOP-12, or what it was called before Plane had
-    /// it.
+    /// What people type, such as SHOP-12, or what it was called before that was known.
     pub fn task_id(&self, key: &str) -> Option<TaskId> {
         let key = key.trim();
         let views = self.board.views();
@@ -181,6 +187,14 @@ impl Engine {
             .iter()
             .find(|view| view.key().eq_ignore_ascii_case(key));
         if let Some(view) = found {
+            return Some(view.id.clone());
+        }
+        let is_it = |view: &&View<'_>| match &view.id {
+            TaskId::Plane { item, .. } => stand_in(item).eq_ignore_ascii_case(key),
+            TaskId::New(_) => false,
+        };
+        let mut found = views.iter().filter(is_it);
+        if let (Some(view), None) = (found.next(), found.next()) {
             return Some(view.id.clone());
         }
         let mut made = self

@@ -255,8 +255,10 @@ async fn a_finished_task_waits_for_the_machine_of_the_lead_and_says_so() {
     assert_eq!((task.state, &task.reviewer), (TaskState::Review, &None));
 
     let a = a.resume(&addresses, away).await;
-    let _plane = plane.again(&a, &b);
     a.enable("s-one", "one").await;
+    // Until Plane's list is there, nobody knows what the task is called.
+    tokio::time::sleep(SHORT * 3).await;
+    let _plane = plane.again(&a, &b);
     let told = b.woken("s-eye").await;
     assert!(told.contains(&key) && told.contains("review"), "{told}");
     for machine in [&a, &b] {

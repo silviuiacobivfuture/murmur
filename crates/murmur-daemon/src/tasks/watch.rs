@@ -77,6 +77,7 @@ fn look(hub: &Hub) -> Result<(), DaemonError> {
         let lead = engine.last_lead().map(|lead| lead.machine);
         let has_no_lead = lead.is_some_and(|lead| around.is_gone(lead, missing));
         for (task, seats) in engine.open_tasks() {
+            let has_key = seats.has_key;
             let seen = seen(hub, engine, &around, &task, seats);
             let all = due(&task, now(), &seen);
             let is_back = is_back(&task, &seen);
@@ -91,11 +92,13 @@ fn look(hub: &Hub) -> Result<(), DaemonError> {
                         let id = task.id.clone();
                         marks.extend(id.map(|id| (id, vec![mark])));
                     }
+                    // After a restart Plane's list takes a moment, and comes by itself.
+                    Due::Review(_) if !has_key => {}
                     due if acts => steps.extend(step(engine, &task, due)),
                     _ => {}
                 }
             }
-            if acts && is_back {
+            if acts && is_back && has_key {
                 steps.extend(give_again(engine, &task));
             }
         }
