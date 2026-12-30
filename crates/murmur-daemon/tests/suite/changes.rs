@@ -287,8 +287,7 @@ async fn texts_of_the_room_need_no_yes_and_a_project_does() {
 /// Two leads would hand out the same tasks.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_project_is_in_one_room_of_a_machine() {
-    let (a, _b) = pair().await;
-    a.enable("sa", "one").await;
+    let (a, _b) = with_pin().await;
     let create = Request::CreateRoom {
         room: "office".parse().unwrap(),
         machine: "alpha".parse().unwrap(),
@@ -303,7 +302,8 @@ async fn a_project_is_in_one_room_of_a_machine() {
     };
     a.ask(ask(Sender::User, work.clone())).await.unwrap();
     let id = a.status().await.changes[0].clone();
-    a.ask(answer(id.id, true, seen(&id))).await.unwrap();
+    let yes = answer(id.id, true, seen(&id));
+    a.unlocked(PIN).await.request(&yes).await.unwrap();
 
     let mut other = a.client().await;
     let select = Request::Select {
@@ -322,7 +322,8 @@ async fn a_project_is_in_one_room_of_a_machine() {
         agent: "three@alpha".parse().unwrap(),
         project: Some(shop()),
     };
-    let refused = other.request(&ask(Sender::User, there)).await.unwrap_err();
+    let refused = other.request(&ask(Sender::User, there)).await;
+    let refused = refused.unwrap_err().failure();
     assert_eq!(refused.code, "project.elsewhere");
     assert!(refused.message.contains("home"), "{}", refused.message);
 }

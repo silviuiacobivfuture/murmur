@@ -48,6 +48,8 @@ pub enum Refused {
     },
 
     TasksOff,
+    /// Tasks are on, but no agent of the room has a project.
+    NoProject,
     TaskUnknown(String),
     TaskNotAllowed {
         state: TaskState,
@@ -156,6 +158,7 @@ impl fmt::Display for Refused {
                 write!(f, "the room {room} works in the project {project}")
             }
             Self::TasksOff => f.write_str("tasks are off"),
+            Self::NoProject => f.write_str("no agent in this room has a project"),
             Self::TaskUnknown(task) => write!(f, "there is no task {task}"),
             Self::TaskNotAllowed { state, who: parts } => {
                 let state = state.word();
@@ -226,6 +229,7 @@ impl Diagnostic for Refused {
             Self::ProjectInUse(_) => "project.in_use",
             Self::ProjectElsewhere { .. } => "project.elsewhere",
             Self::TasksOff => "task.off",
+            Self::NoProject => "task.no_project",
             Self::TaskUnknown(_) => "task.unknown",
             Self::TaskNotAllowed { .. } => "task.not_allowed",
             Self::TaskForm(_) => "task.form",
@@ -274,6 +278,7 @@ impl Diagnostic for Refused {
             Self::ProjectInUse(_) => "an agent works in one project, and its tasks are there",
             Self::ProjectElsewhere { .. } => "two leads would hand out the same tasks",
             Self::TasksOff => "the Human has to connect Plane and turn tasks on for the room",
+            Self::NoProject => "the room works on the projects that its agents have",
             Self::TaskUnknown(_) => {
                 "it was deleted, belongs to a project that no agent here has, or was not read yet"
             }
@@ -336,6 +341,10 @@ impl Diagnostic for Refused {
             Self::ProjectElsewhere { .. } => "move the agent there, or take the project from that room",
             Self::TasksOff => {
                 "ask the Human to connect Plane in the settings, and to turn tasks on for the room"
+            }
+            Self::NoProject => {
+                "give an agent a project in the settings, or with \
+                 `murmur agents project <agent> <project>`"
             }
             Self::TaskUnknown(_) => "`murmur tasks` lists them",
             Self::TaskNotAllowed { who: [], .. } => "look at the state of the task first",

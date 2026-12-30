@@ -124,7 +124,8 @@ pub struct Outcome {
     /// What else follows, one sentence each, such as a machine that is too old.
     #[serde(default)]
     pub notes: Vec<String>,
-    /// Whether this has to wait for a yes at all.
+    /// Always true. Programs of 0.4 cannot read this without it, and they still run
+    /// while a machine updates.
     pub guarded: bool,
     /// Stands for all of the above. A yes names it.
     pub seen: String,

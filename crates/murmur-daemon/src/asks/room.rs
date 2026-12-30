@@ -5,17 +5,11 @@ use murmur_proto::{Reply, RoomAsk, Template, TemplateFrom};
 use crate::{
     DaemonError, changes,
     clients::By,
-    house::House,
     hub::{Hub, now},
     tasks,
 };
 
-pub(super) async fn handle(
-    _house: &House,
-    hub: &Hub,
-    ask: RoomAsk,
-    by: &By,
-) -> Result<Reply, DaemonError> {
+pub(super) fn handle(hub: &Hub, ask: RoomAsk, by: &By) -> Result<Reply, DaemonError> {
     match ask {
         RoomAsk::Why { from, to } => {
             let verdict = hub.with(|active| active.engine.why(&from, &to))?;

@@ -38,8 +38,8 @@ pub(super) async fn handle(
             })
         }
         TaskAsk::Show { task } => hub.with(|active| {
-            if !active.engine.has_tasks() {
-                return Err(DaemonError::from(Refused::TasksOff));
+            if let Some(missing) = active.engine.no_tasks_because(true) {
+                return Err(DaemonError::from(missing));
             }
             let id = active.engine.task_id(&task);
             let all = tasks::all(hub, active).into_iter();
@@ -56,11 +56,8 @@ pub(super) async fn handle(
 /// Why there are none, or why they may be old.
 fn problem(active: &Active, plane: Option<PlaneInfo>) -> Option<Failure> {
     let engine = &active.engine;
-    if !engine.has_tasks() {
-        return Some(Failure::from(&Refused::TasksOff));
-    }
-    match plane.or_else(|| engine.plane().cloned()) {
-        None => Some(Failure::from(&Refused::PlaneNotConnected)),
-        Some(plane) => plane.problem,
+    match engine.no_tasks_because(plane.is_some()) {
+        Some(missing) => Some(Failure::from(&missing)),
+        None => plane.or_else(|| engine.plane().cloned())?.problem,
     }
 }

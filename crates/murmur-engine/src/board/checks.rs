@@ -40,7 +40,10 @@ impl Engine {
         }
         let projects = self.task_projects();
         match (&project, projects.as_slice()) {
-            (_, []) => return Err(Refused::TasksOff.into()),
+            (_, []) => {
+                let missing = self.no_tasks_because(true);
+                return Err(missing.unwrap_or(Refused::TasksOff).into());
+            }
             (None, [only]) => *project = Some(only.id.clone()),
             (None, several) => {
                 let keys: Vec<_> = several.iter().map(|one| one.key.as_str()).collect();

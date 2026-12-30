@@ -2,10 +2,14 @@
 
 use murmur_proto::{DefaultsAsk, FirstPin, Reply, Request, Secret};
 
-use crate::common::{Machine, network::Addresses, secret};
+use crate::common::{Addresses, Machine};
 
 const PASSWORD: &str = "staple battery horse";
 const PIN: &str = "4711";
+
+fn secret(text: &str) -> Option<Secret> {
+    Some(Secret(text.into()))
+}
 
 fn create(room: &str, password: Option<&str>, pin: FirstPin) -> Request {
     Request::CreateRoom {
@@ -69,6 +73,7 @@ async fn a_new_room_takes_the_default_password_and_pin() {
     };
     assert_eq!(b.code(join("another long password")).await, "pair.rejected");
     b.ask(join(PASSWORD)).await.unwrap();
+    b.until("the PIN", |status| status.pin_set).await;
     let mut human = b.unlocked(PIN).await;
     let rename = Request::RenameMachine {
         machine: "beta".parse().unwrap(),
@@ -103,7 +108,7 @@ async fn a_default_changes_only_for_whoever_knows_it_and_changes_no_room() {
     }
     assert_eq!(are_set(&a).await, (true, true));
     // They are neither readable in the file nor in the form that was typed.
-    let kept = std::fs::read_to_string(a.folder.path().join("defaults.json")).unwrap();
+    let kept = std::fs::read_to_string(a.folder.path().join("data/defaults.json")).unwrap();
     assert!(!kept.contains(PASSWORD) && !kept.contains(PIN), "{kept}");
 
     a.ask(password(Some("another long password"), Some(PASSWORD)))
@@ -111,7 +116,7 @@ async fn a_default_changes_only_for_whoever_knows_it_and_changes_no_room() {
         .unwrap();
     a.ask(pin(None, Some(PIN))).await.unwrap();
     a.stop().await;
-    a.restart().await;
+    a.resume().await;
     assert_eq!(are_set(&a).await, (true, false));
     // The room keeps what it was created with.
     a.unlocked(PIN).await;
@@ -129,6 +134,7 @@ async fn a_default_changes_only_for_whoever_knows_it_and_changes_no_room() {
         .request(&Request::Leave)
         .await
         .unwrap();
+    a.until_left().await;
     assert_eq!(are_set(&a).await, (true, true));
 }
 
@@ -146,7 +152,7 @@ async fn guessing_a_default_is_stopped() {
     assert_eq!(last, "pair.throttled");
     // Not even the right one helps then, nor a new start.
     a.stop().await;
-    a.restart().await;
+    a.resume().await;
     assert_eq!(a.code(pin(None, Some(PIN))).await, "pair.throttled");
     assert_eq!(are_set(&a).await, (false, true));
 }

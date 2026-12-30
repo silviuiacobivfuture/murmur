@@ -96,11 +96,6 @@ pub async fn make(
     let Reply::Outcome(mut effect) = daemon.request(env, &preview).await? else {
         return Err(CliError::UnexpectedReply);
     };
-    if !effect.guarded {
-        // Otherwise agents would take it for a proposal of somebody.
-        daemon.unlock(env, status).await?;
-        return daemon.perform(env, &ask).await;
-    }
     show(env, status, &change, &effect);
     if effect.loosens && !status.pin_set {
         return Err(refused(&Refused::ChangeNeedsPin));

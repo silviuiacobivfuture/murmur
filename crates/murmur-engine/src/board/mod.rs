@@ -252,6 +252,18 @@ impl Engine {
         !self.task_projects().is_empty()
     }
 
+    /// What has to be there before there can be tasks, in the order in which the
+    /// Human sets it up. `None` if all of it is.
+    pub fn no_tasks_because(&self, is_connected: bool) -> Option<Refused> {
+        if !self.room_state().tasks {
+            return Some(Refused::TasksOff);
+        }
+        if !is_connected && self.plane().is_none() {
+            return Some(Refused::PlaneNotConnected);
+        }
+        (!self.has_tasks()).then_some(Refused::NoProject)
+    }
+
     /// The projects that agents have here. None while tasks are off.
     fn task_projects(&self) -> Vec<ProjectRef> {
         match self.room_state().tasks {

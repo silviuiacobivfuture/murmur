@@ -131,11 +131,8 @@ pub(crate) fn act(
         if from == Sender::User && !by.is_proven && guard::stored_pin(engine)?.1.is_some() {
             return Err(DaemonError::Locked);
         }
-        if !engine.has_tasks() {
-            return Err(Refused::TasksOff.into());
-        }
-        if !is_connected && engine.plane().is_none() {
-            return Err(Refused::PlaneNotConnected.into());
+        if let Some(missing) = engine.no_tasks_because(is_connected) {
+            return Err(missing.into());
         }
         if let (Sender::Agent(agent), TaskAct::New { .. }) = (&from, &act) {
             let own = engine.last_name(engine.id());

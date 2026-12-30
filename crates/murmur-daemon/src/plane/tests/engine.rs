@@ -210,6 +210,17 @@ async fn a_task_goes_from_the_log_to_plane_and_back() {
     assert_eq!(fake.world.lock().unwrap().items.len(), 1);
     assert_eq!(fake.world.lock().unwrap().comments.len(), 1);
 
+    // It ends there, since an agent keeps its project while it works on a task.
+    let in_use = on(&log, &a, |engine| {
+        let change = engine.meant(works("web@beta", false)).unwrap();
+        engine.preview(&change).is_err()
+    });
+    assert!(in_use.await);
+    let cancelled = json!(id(25));
+    fake.world.lock().unwrap().edit(item, "state", cancelled);
+    let is_over = |task: &Task| task.info.state == TaskState::Cancelled;
+    until_task(&log, &a, "it is cancelled", is_over).await;
+
     // The Human takes the project from its agents, so nobody asks for it any more.
     let take = |engine: &mut Engine| {
         for agent in ["api@alpha", "web@beta"] {

@@ -79,7 +79,7 @@ async fn what_the_project_has_no_state_for_is_refused_before_it_is_noted() {
         let (a, ask) = (
             &a,
             TaskAsk::List {
-                team: None,
+                project: None,
                 closed: true,
             },
         );

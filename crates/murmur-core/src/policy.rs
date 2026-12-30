@@ -161,7 +161,10 @@ mod tests {
         let (web, room, desk) = (Some(Ask), Some(Auto), Some(Inbox));
         assert_eq!(line(resolve(web, room, desk, None)), (Ask, Line::Agent));
         assert_eq!(line(resolve(None, room, desk, None)), (Auto, Line::Room));
-        assert_eq!(line(resolve(None, None, desk, None)), (Inbox, Line::Machine));
+        assert_eq!(
+            line(resolve(None, None, desk, None)),
+            (Inbox, Line::Machine)
+        );
         assert_eq!(line(resolve(None, None, None, None)), (Ask, Line::Default));
         // What is kept from a team never lets more pass.
         for agent in all {

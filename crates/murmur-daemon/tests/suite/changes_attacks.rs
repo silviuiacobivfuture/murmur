@@ -4,8 +4,7 @@ use std::time::Duration;
 
 use murmur_core::Policy;
 use murmur_proto::{
-    AgentRef, ApprovalOf, Author, Change, EntryId, Event, Packed, Request, RoomPatch, Sender,
-    Status,
+    AgentRef, ApprovalOf, Author, Change, EntryId, Event, Packed, Request, RoomPatch, Status,
 };
 
 use super::{

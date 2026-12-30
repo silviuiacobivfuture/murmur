@@ -20,7 +20,7 @@ use std::{
 };
 
 use murmur_client::{Client, ClientError};
-use murmur_core::{Label, Policy};
+use murmur_core::Policy;
 use murmur_engine::{Engine, EngineError};
 use murmur_proto::{
     AgentRoles, Author, Change, Event, Item, NamedAct, PlaneId, ProjectRef, Refused, Reply,

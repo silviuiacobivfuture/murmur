@@ -246,6 +246,7 @@ impl Engine {
             members: addresses.collect(),
             loosens,
             notes: self.notes(change, &unknown),
+            guarded: true,
             seen: String::new(),
         };
         outcome.seen = self.seal(change, &outcome)?;

@@ -123,7 +123,7 @@ pub(crate) fn ask(
     hub.update(|engine| {
         let meant = engine.meant(change)?;
         if engine.move_as_lead(&by, &meant, now())? {
-            return Ok(Reply::Done);
+            return Ok::<_, DaemonError>(Reply::Done);
         }
         let id = engine.ask_change(by, meant, why, now())?;
         let change = info(hub, engine, id)?;
