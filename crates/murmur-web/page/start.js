@@ -46,6 +46,7 @@ function drawPage() {
   drawMenu();
   dropHint();
   giveFocus();
+  giveJump();
   if (tip.over && !tip.over.isConnected) hideTip();
   guardBack();
   if (inside) {
@@ -76,7 +77,6 @@ function currentView() {
     Task: () => taskView(),
     Plane: () => lateView(extra, 'plane'),
     Messages: conversationsView,
-    Teams: () => lateView(lazy, 'teamsView'),
     Clipboard: clipboardView,
     Transfers: transfersView,
     Settings: settingsView,

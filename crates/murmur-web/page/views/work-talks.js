@@ -72,7 +72,7 @@ function sortTalks(talks) {
     const to = receiverOf(message);
     const last = talks.entries.at(-1);
     const copy = { key: item.key, to, state: item.state };
-    // What went to a team is stored once for each member.
+    // What went to a group is stored once for each agent in it.
     if (last && message.team && isSameSend(last, item, message, to)) last.copies.push(copy);
     else talks.entries.push({ key: item.key, item, message, copies: [copy], asks: Boolean(stored.event.question), at: item.timestamp.millis });
   }

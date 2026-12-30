@@ -86,7 +86,7 @@ const world = {
 const statusOf = (id) => ({
   now: Date.now(), phone: 'phone', unlocked: world[id].open, problems: [],
   status: {
-    room: world[id].name, pin_set: Boolean(world[id].pin), transfers: [], phones: [], teams: [], questions: [],
+    room: world[id].name, pin_set: Boolean(world[id].pin), transfers: [], phones: [], questions: [],
     approvals: world[id].waiting.filter(([kind]) => kind === 'approval').map(([, item]) => item),
     machines: [{
       id: [id === HOME ? 1 : 2], name: 'lap', online: true, is_this: true,
@@ -313,14 +313,14 @@ context.innerWidth = 1280;
 assert.ok(!isResting());
 
 // The names of older versions still lead to their views.
-for (const [old, now] of [['Overview', 'Agents'], ['Conversations', 'Messages'], ['Approvals', 'Home'], ['Teams', 'Teams'], ['Transfers', 'Transfers']]) {
+for (const [old, now] of [['Overview', 'Agents'], ['Conversations', 'Messages'], ['Approvals', 'Home'], ['Transfers', 'Transfers']]) {
   run(`openView('${old}')`);
   assert.equal(run('state.view'), now);
   context.old = old;
   assert.ok(run('find({ purpose: "go", query: old })').some(({ view }) => view === now), old);
 }
 assert.deepEqual(run('TABS.map(([view]) => view).join()'), 'Home,Agents,Messages,Clipboard,Settings');
-assert.equal(run("tabOf('Teams') + tabOf('Transfers') + tabOf('Work')"), 'MessagesClipboardAgents');
+assert.equal(run("tabOf('Transfers') + tabOf('Work')"), 'ClipboardAgents');
 
 // So do places that they remembered: in the same tab at once, otherwise as what
 // Home offers to continue.

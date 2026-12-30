@@ -54,7 +54,6 @@ function failedText(action) {
     case 'policy': return `The policy of ${action.change.whose} was not changed`;
     case 'dismiss': return `${action.change.agent} was not removed`;
     case 'rename': return `${action.from} was not renamed`;
-    case 'team': return `Team @${action.team} was not changed`;
     case 'share': return 'The files were not put on the clipboard';
     case 'resume': return 'The paste did not continue';
     case 'forget': return 'The interrupted paste is still kept';
@@ -95,9 +94,6 @@ function doneText(action, reply) {
     }
     case 'dismiss': return `Removed ${change.agent} from the room`;
     case 'rename': return action.late ? `${action.from} will be renamed when ${action.late} is back` : `Renamed ${action.from} to ${action.to}`;
-    case 'team': return action.member
-      ? `Added ${action.agent} to @${action.team}`
-      : `Removed ${action.agent} from @${action.team}`;
     case 'share': return `Put ${plural(action.count, 'file', 'files')} on the shared clipboard`;
     case 'resume': return 'The paste continues';
     case 'forget': return 'Gave up the interrupted paste';
@@ -118,7 +114,7 @@ function doneText(action, reply) {
 }
 
 function sentText(to, messages) {
-  if (!messages.length) return `Nobody received it: ${to} has no members`;
+  if (!messages.length) return `Nobody received it: no agent is in ${to}`;
   const words = messages.map((sent) => look('delivery', deliveryOf({ state: sent.state, to: at(sent.to) })).word.toLowerCase());
   if (words.length === 1) return `To ${at(messages[0].to)}: ${words[0]}`;
   return `To ${to}: ${countBy(words).map(([word, count]) => `${count} ${word}`).join(', ')}`;

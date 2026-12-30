@@ -102,10 +102,11 @@ function oneTask(id = board.key) {
   const top = (...kids) => h('header', { class: 'line head' }, iconButton('ARROW_LEFT', 'Back', goBack, { tip: 'Back (Esc)' }), ...kids);
   if (!task) return [top(grow(h('h1', { class: 'cut title' }, id || 'Task'))), failure ? h('div', { key: 'failure', class: 'notice bad', role: 'alert' }, failureLines(failure)) : waitFor('Loading the task')];
   return [
-    top(grow(word(id, 'strong'), faint(`@${task.team}`)), task.url && outside('Open in Plane', task.url)),
+    top(grow(word(id, 'strong'), faint(task.project)), task.url && outside('Open in Plane', task.url)),
     column('task', WIDEST,
       h('div', { key: 'about', class: 'lines task-title' }, h('h1', { class: 'title' }, oneLine(task.title, 200)),
-        h('div', { class: 'line wraps' }, badge(...taskState(task.state)), whoOf(task), !task.sent && badge('CLOCK', 'Not in Plane yet', 'warn', 'murmur sends the last change as soon as Plane answers'))),
+        h('div', { class: 'line wraps' }, badge(...taskState(task.state)), isRead && roundOf(read), !task.sent && badge('CLOCK', 'Not in Plane yet', 'warn', 'murmur sends the last change as soon as Plane answers')),
+        whoOf(task)),
       marksOf(task).map((mark, index) => markNotice(mark, task, index)),
       !isPhone() && taskActs(task),
       failure && h('div', { key: 'failure', role: 'alert' }, failureLines(failure)),
@@ -121,13 +122,13 @@ function oneTask(id = board.key) {
 }
 
 const taskPart = (name, ...kids) => homePart(name, name, null, card({}, ...kids));
-// A page of another server. Only what a browser can open safely is a link.
-const outside = (label, url) => /^https?:\/\//.test(url) && h('a', { key: label, class: 'button', href: url, target: '_blank', rel: 'noopener noreferrer' }, label);
 
-const whoOf = ({ worker, reviewer }) => [
-  worker ? agentName(at(worker)) : faint('No agent has it yet'),
-  reviewer && h('span', { class: 'line' }, faint('reviewed by'), agentName(at(reviewer))),
-];
+const whoOf = ({ worker, reviewer }) => [['Worker', worker], ['Reviewer', reviewer]].map(([part, who]) => h('p', { key: part, class: 'line wraps' },
+  faint(part), who ? agentName(at(who), { full: true }) : faint('Nobody yet')));
+
+// As in murmur-proto: how often a task can be given back.
+const ROUNDS = 3;
+const roundOf = ({ rounds = 0 }) => rounds > 0 && badge('ARROW_BEND_UP_LEFT', `Round ${rounds + 1}`, 'plain', `Given back ${plural(rounds, 'time', 'times')}. After ${ROUNDS} times only you can finish it.`);
 
 function markNotice({ name, glyph, word: title, about, isYours }, { worker }, index) {
   const [label, go] = ['asks_you', 'needs_yes'].includes(name) ? ['Answer', () => openView('Home')] : ['Write to it', () => openConversation(at(worker))];
@@ -161,14 +162,14 @@ const OTHERS_DO = {
   give: 'give it to an agent', review: 'name who reviews it', to_do: 'move it to To do', later: 'move it to Later', edit: 'write it again',
 };
 function othersPart(task) {
-  const { state: how, worker, reviewer, team } = task;
-  const byHuman = (teamOf(`@${team}`)?.settings || {}).finisher === 'human';
+  const { state: how, worker, reviewer } = task;
+  const byHuman = roomNow().finisher === 'human';
   const can = (letter) => Object.keys(OTHERS_DO).filter((what) => mayDo(what, how, letter) && !(what === 'accept' && byHuman)).map((what) => OTHERS_DO[what]);
   const { lead } = state.status;
   const lines = [['w', worker], ['r', how === 'review' && reviewer], ['l', lead]].filter(([letter, who]) => who && can(letter).length);
   return lines.length > 0 && taskPart('Who else can do something', lines.map(([letter, who]) => h('p', { key: letter, class: 'line wraps' },
     agentName(at(who)), h('span', { class: 'soft' }, `can ${can(letter).join(', ').replace(/, ([^,]*)$/, ' or $1')}`))),
-  byHuman && how === 'review' && note(`Only you finish the tasks of @${team}. You can change that in the team.`));
+  byHuman && how === 'review' && note('Only you finish the tasks of this room. You can change that on its page.'));
 }
 
 // Asks for what an act needs. What was typed stays until it worked.
@@ -213,15 +214,19 @@ const longField = (id, label, value, change, help, isOptional) => h('label', { k
     draw();
   } })), help && h('span', { class: 'small soft' }, help));
 
-// Members with the role that this needs. Who worked on a task never reviews it.
-function agentsFor(what, { team, worker }) {
-  const { settings } = teamOf(`@${team}`) || {};
+// Agents of the project with the role that this needs, and to review also the
+// lead. Who worked on a task never reviews it.
+function agentsFor(what, { project, worker }) {
   const role = what === 'give' ? 'worker' : 'reviewer';
-  return ((settings && settings.members) || []).filter(({ roles }) => roles.includes(role)).map(({ agent }) => at(agent)).filter((who) => what === 'give' || !worker || who !== at(worker));
+  const fitting = roomNow().agents.filter((one) => one.project === project && one.roles.includes(role)).map(({ agent }) => at(agent));
+  const { lead } = state.status;
+  const all = what === 'review' && lead ? [...new Set([...fitting, at(lead)])] : fitting;
+  return all.filter((who) => what === 'give' || !worker || who !== at(worker));
 }
 
 function agentChoice(overlay, agents) {
-  if (!agents.length) return note(`No agent of @${overlay.task.team} has the role for this. Give one the role in the team first.`);
+  const { task: { project }, what } = overlay;
+  if (!agents.length) return note(`No agent of ${project} is a ${what === 'give' ? 'worker' : 'reviewer'} yet. Open an agent and give it that role.`);
   return h('div', { key: 'agents', class: 'choices', role: 'group', 'aria-label': 'Agent' }, agents.map((who) => {
     const found = agentAt(who);
     const mark = found && agentLook(found.machine, found.agent);
@@ -232,38 +237,36 @@ function agentChoice(overlay, agents) {
   }));
 }
 
-const chosenTeam = ({ team }) => taskTeams().find(({ name }) => name === team) || taskTeams()[0];
-function newTaskLacks({ text, project, ...overlay }) {
+// With only one there is nothing to choose.
+const projectFor = ({ project }) => (taskProjects().length === 1 ? taskProjects()[0] : taskProjects().find(({ id }) => id === project));
+function newTaskLacks({ text, project }) {
   const length = [...(text.title || '').trim()].length;
   if (length < MIN_TITLE || length > MAX_TITLE) return `The title needs ${MIN_TITLE} to ${MAX_TITLE} characters`;
   if (!(text.why || '').trim() || !(text.done_when || '').trim()) return 'Say why, and when it is done';
-  return chosenTeam(overlay).settings.projects.length > 1 && !project ? 'Choose a project first' : null;
+  return projectFor({ project }) ? null : 'Choose a project first';
 }
 
 function newTaskFields(overlay) {
   const { text } = overlay;
-  const team = chosenTeam(overlay);
-  const { projects } = team.settings;
   const set = (name) => (value) => { text[name] = value; };
-  const pick = (id, label, options, current, choose) => options.length > 1 && h('div', { key: id, class: 'line wraps' }, word(label, 'small medium'), menuButton(id, `${label}: ${current}`, current, options, null, (value) => {
-    choose(value);
-    draw();
-  }));
-  const project = projects.find(({ id }) => id === overlay.project);
+  const project = projectFor(overlay);
+  const options = taskProjects().map(({ id, key, name }) => [id, key, oneLine(name, 80)]);
   return [
     checkedField('task-title', 'What should somebody be able to do then?', text.title || '', set('title'), { help: `Everyday words, ${MIN_TITLE} to ${MAX_TITLE} characters. Such as: Customers can pay by card.`, maxlength: 200 }),
     longField('task-why', 'Why?', text.why, set('why')),
     longField('task-done', 'How can anybody tell that it is done?', text.done_when, set('done_when')),
     longField('task-not', 'What is not part of it?', text.not, set('not'), null, true),
-    pick('task-team', 'Team', taskTeams().map(({ name }) => [name, `@${name}`, '']), `@${team.name}`, (name) => Object.assign(overlay, { team: name, project: null })),
-    pick('task-project', 'Project', projects.map(({ id, name, key }) => [id, name, key]), project ? project.name : 'Choose', (id) => { overlay.project = id; }),
+    h('div', { key: 'project', class: 'line wraps' }, word('Project', 'small medium'), menuButton('task-project', `Project: ${project ? project.key : 'Choose'}`, project ? project.key : 'Choose', options, project && project.id, (id) => {
+      overlay.project = id;
+      draw();
+    })),
     note('Everybody in the project can read it in Plane. Leave out passwords and private things.'),
   ];
 }
 
-function newTaskBody({ text, project, ...overlay }) {
+function newTaskBody({ text, project }) {
   const said = (name) => (text[name] || '').trim();
-  return { team: chosenTeam(overlay).name, project: project || null, draft: { title: said('title'), why: said('why'), done_when: said('done_when'), not: said('not') }, module: null, later: false };
+  return { project: projectFor({ project }).id, draft: { title: said('title'), why: said('why'), done_when: said('done_when'), not: said('not') }, module: null, later: false };
 }
 
 OVERLAY_FOCUS.task = ({ what }) => (what === 'new' ? 'task-title' : TASK_ACTS[what][3] && what !== 'give' ? `task-${TASK_ACTS[what][3]}` : null);

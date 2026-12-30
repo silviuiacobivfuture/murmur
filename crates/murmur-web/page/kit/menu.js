@@ -16,9 +16,10 @@ function toggleMenu(menu) {
   wantFocus(`menu-${Math.max(menu.options.findIndex(([value]) => value === menu.current), 0)}`);
 }
 
-function menuButton(id, label, text, options, current, choose) {
+// `why` is why nothing can be chosen now, if that is so.
+function menuButton(id, label, text, options, current, choose, why = null) {
   const toggle = () => toggleMenu({ id, label, options, current, choose });
-  const reason = blocked();
+  const reason = blocked() || why;
   return h('button', {
     type: 'button', id, class: 'button menu-button', 'aria-label': label, 'aria-haspopup': 'menu',
     'aria-expanded': String(isMenuOpen(id)), 'aria-disabled': reason ? 'true' : null,

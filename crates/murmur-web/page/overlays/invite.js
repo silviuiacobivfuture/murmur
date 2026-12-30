@@ -69,5 +69,5 @@ const madeView = ({ whom, code, expires }) => [
   h('div', { key: 'code', class: 'well secret-code' }, h('pre', null, code)),
   line(button('Copy the invitation', () => copyText(code, 'Copied the invitation'), { id: 'copy-invitation', icon: 'COPY', look: 'primary' })),
   note('On the other computer, connected to the same Tailscale or Headscale network, install murmur and run `murmur accept`. It asks for this code. It is not shown again.'),
-  note(`Then, in each Claude session there that should work here, type \`/murmur in ${state.status.room}\`. Those agents appear here, and the owner of the room can put them into teams.`),
+  note(`Then, in each Claude session there that should work here, type \`/murmur in ${state.status.room}\`. Those agents appear here, and work in the room from then on.`),
 ];

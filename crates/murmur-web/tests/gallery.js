@@ -23,19 +23,19 @@ globalThis.gallery = (() => {
   const MACHINES = [
     { name: 'desk', isThis: true, version: '0.4.0' },
     { name: 'laptop', version: '0.3.1', away: '2 days', waits: '2 messages wait', update: { is: 'later' } },
-    { name: 'build-box', version: '0.3.1', waits: 'Rules of @shop wait', update: null },
+    { name: 'build-box', version: '0.3.1', waits: 'Rules of the room wait', update: null },
     { name: 'station', version: '0.3.1', update: { is: 'running', share: 0.6, said: 'Loading, 19 of 31 MB' } },
     { name: 'studio', version: '0.3.0', update: { is: 'failed', failure: FAILURE } },
     { name: 'tablet', version: '0.3.1', human: 'Ann', update: null },
     { name: 'phone-lab', version: '0.3.1', human: 'Ann', update: { is: 'asked' } },
   ];
 
-  const changeOfTeam = () => askChange({
+  const changeOfRoom = () => askChange({
     title: 'api@desk wants to change what needs your yes', on: 'desk',
-    changes: [['@shop: Approvals between members', 'Ask', 'Auto']],
+    changes: [['Between the agents of this room', 'Ask', 'Auto']],
     why: 'We ask you about 40 messages a day.', isAgent: true,
     effects: { title: 'From then on, without asking you:', lines: ['api, web → review', 'api, review, the lead → web', 'web, review, the lead → api'] },
-    rest: 'everybody outside @shop.', yes: 'Yes, change it', run: () => noted('yes'), no: { label: 'No', run: () => noted('no') },
+    rest: 'agents of others.', yes: 'Yes, change it', run: () => noted('yes'), no: { label: 'No', run: () => noted('no') },
   });
   const leaving = () => askChange({
     title: 'Leave the room shop?', on: 'desk',
@@ -43,7 +43,7 @@ globalThis.gallery = (() => {
     typed: 'shop', typedName: 'the room', yes: 'Leave the room', isDanger: true, run: () => noted('left'),
   });
 
-  const actions = () => actionMenu('shop-menu', 'More for @shop', [
+  const actions = () => actionMenu('shop-menu', 'More for shop', [
     { name: 'Rename', about: 'Messages and tasks stay with it', icon: 'PENCIL_SIMPLE', run: () => noted('rename') },
     { name: 'Remove conversation', about: 'Messages stay until their time to be kept is over', icon: 'TRASH', run: () => {
       noted('removed');
@@ -55,12 +55,12 @@ globalThis.gallery = (() => {
   const change = (name) => (value) => { shop[name] = value; };
   const PARTS = [
     ['about', 'CHAT_TEXT', 'About', () => h('div', { class: 'lines values' },
-      valueRow('purpose', 'Purpose', shop.purpose, { about: 'Written by you', save: change('purpose'), hint: 'What this team is for' }),
+      valueRow('purpose', 'Purpose', shop.purpose, { about: 'Written by you', save: change('purpose'), hint: 'What this room is for' }),
       valueRow('done', 'Done means', shop.done, { none: 'Not written yet', save: change('done') }),
       valueRow('rules', 'Rules', shop.rules, {
-        isLong: true, save: change('rules'), help: 'Every member reads them.', about: 'Written by api@desk, 10 min ago', back: { label: 'Put back', run: () => noted('back') },
+        isLong: true, save: change('rules'), help: 'Every agent reads them.', about: 'Written by api@desk, 10 min ago', back: { label: 'Put back', run: () => noted('back') },
       }))],
-    ['members', 'USERS_THREE', 'Members', () => h('div', { class: 'lines values' },
+    ['agents', 'ROBOT', 'Agents', () => h('div', { class: 'lines values' },
       h('div', { class: 'line wraps' }, icon('LIGHTNING', 18, 'accent'), grow(word('Website', 'medium'), h('span', { class: 'faint' }, 'web@laptop')), roleChips(['worker', 'reviewer'])),
       h('div', { class: 'line wraps' }, icon('CHECK_CIRCLE', 18, 'good'), grow(word('API', 'medium'), h('span', { class: 'faint' }, 'api@desk')),
         roleChoice('roles-api', 'api@desk', ['worker', 'reviewer', 'tester'], shop.roles, (name, isOn) => {
@@ -78,10 +78,10 @@ globalThis.gallery = (() => {
   ];
 
   const galleryView = () => [
-    header('@shop', '', button('Change', () => openOverlay(changeOfTeam()), { id: 'ask' }), button('Leave', () => openOverlay(leaving()), { id: 'leave', look: 'danger' }), actions()),
-    sections('team', '@shop', PARTS),
+    header('shop', '', button('Change', () => openOverlay(changeOfRoom()), { id: 'ask' }), button('Leave', () => openOverlay(leaving()), { id: 'leave', look: 'danger' }), actions()),
+    sections('room', 'shop', PARTS),
     undoLine(),
   ];
 
-  return { shop, view: galleryView, changeOfTeam, leaving };
+  return { shop, view: galleryView, changeOfRoom, leaving };
 })();

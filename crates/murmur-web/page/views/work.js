@@ -31,14 +31,14 @@ const newWork = () => ({
 });
 const work = { ...newWork(), machine: null, agent: null, tab: 'work', turn: 0, poll: null };
 
-function openWork(who) {
+function openWork(who, wanted = null) {
   const found = agentAt(who);
-  if (!found) return;
   const machine = hex(found.machine.id);
+  const tab = wanted || (found.machine.is_foreign ? 'with' : 'work');
   if (work.machine !== machine || work.agent !== found.agent.name) {
     forgetWork();
-    Object.assign(work, { machine, agent: found.agent.name, tab: found.machine.is_foreign ? 'with' : 'work', turn: here.turn });
-  }
+    Object.assign(work, { machine, agent: found.agent.name, tab, turn: here.turn });
+  } else if (wanted) work.tab = wanted;
   openView('Work');
 }
 
@@ -286,14 +286,14 @@ function workView(who = workedBy()) {
     Object.assign(work, { tab, fresh: 0, shown: WORK_STEP });
     draw();
   };
-  const tabs = segmented('work-tab', [['work', 'WRENCH', 'Work'], ['with', 'CHAT_TEXT', 'With others']], work.tab, choose);
+  const tabs = segmented('work-tab', [['work', 'WRENCH', 'Work'], ['with', 'CHAT_TEXT', 'With others'], ['about', 'FILE', 'About']], work.tab, choose);
   return h('div', { key: `work ${who}`, class: 'fills work' },
     h('header', { class: 'line head' }, iconButton('ARROW_LEFT', 'Back', goBack, { tip: 'Back (Esc)' }),
       agentName(who, { kind: 'title', tag: 'h1', grow: true }), conversationAbout(who), !isNarrow() && tabs, talkMenu(who)),
-    whereIs(who, true),
+    work.tab !== 'about' && whereIs(who, true),
     isNarrow() && tabs,
-    work.tab === 'work' ? workList(who, title) : talksList(who),
-    composer(who));
+    work.tab === 'about' ? lateView(roomScript, 'aboutView', who) : work.tab === 'work' ? workList(who, title) : talksList(who),
+    work.tab !== 'about' && composer(who));
 }
 
 const workScroll = (tab, name, ...kids) => h('div', { key: tab, class: 'fills listed' },

@@ -3,7 +3,7 @@
 // An open dialog is an object with its kind, what was typed in it, and for a
 // question about the PIN the dialog that was open before.
 
-const OVERLAY_WIDTHS = { help: 820, confirm: 420, pair: 420, pin: 420, rename: 420, limits: 420, net: 420, space: 420, name: 420, takeover: 600 };
+const OVERLAY_WIDTHS = { help: 820, confirm: 420, pair: 420, pin: 420, default: 420, rename: 420, limits: 420, net: 420, space: 420, name: 420, takeover: 600 };
 
 function openOverlay(overlay) {
   state.overlay = overlay;
@@ -15,7 +15,6 @@ function openOverlay(overlay) {
 const OVERLAY_FOCUS = {
   help: () => 'shortcuts',
   finder: () => 'finder',
-  team: (overlay) => (overlay.team ? 'team-filter' : 'team-name'),
   rename: () => 'new-name',
   room: ({ what }) => ({ create: 'room-edit-name', join: 'room-edit-address', password: state.status.pin_set ? 'room-edit-password' : 'room-edit-current' }[what]),
   members: () => null,

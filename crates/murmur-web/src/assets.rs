@@ -9,7 +9,7 @@ use hyper::{
 };
 
 use crate::{
-    extra, herdr, more,
+    extra, herdr, inside, more,
     respond::{Response, bytes, cached},
     squeeze::Lasting,
 };
@@ -76,6 +76,7 @@ const SCRIPT: &str = concat!(
     include_str!("../page/views/tasks.js"),
     include_str!("../page/views/updates.js"),
     include_str!("../page/views/settings.js"),
+    include_str!("../page/views/defaults.js"),
     include_str!("../page/views/humans.js"),
     include_str!("../page/views/joining.js"),
     include_str!("../page/views/places.js"),
@@ -156,6 +157,7 @@ static VERSION: LazyLock<String> = LazyLock::new(|| {
         &herdr::SERVED,
         &herdr::SERVED_STYLE,
         &more::SERVED,
+        &inside::SERVED,
         &extra::SERVED,
     ] {
         all.update(part.as_bytes());
@@ -184,7 +186,7 @@ type Part = LazyLock<Lasting>;
 
 /// Each is compressed once, when it is first asked for. Together they take so
 /// long that the first page after a start would open noticeably later.
-static LASTING: [(&str, Part); 12] = [
+static LASTING: [(&str, Part); 13] = [
     ("/", Part::new(|| Lasting::new(INDEX.as_bytes()))),
     // The same page. Its script sees the address and shows the other layout.
     ("/herdr", Part::new(|| Lasting::new(INDEX.as_bytes()))),
@@ -204,6 +206,10 @@ static LASTING: [(&str, Part); 12] = [
     (
         "/more.js",
         Part::new(|| Lasting::new(more::SERVED.as_bytes())),
+    ),
+    (
+        "/room.js",
+        Part::new(|| Lasting::new(inside::SERVED.as_bytes())),
     ),
     (
         "/page.css",
@@ -249,6 +255,7 @@ fn whole(path: &str) -> Option<Response> {
         "/herdr.js" => bytes("text/javascript; charset=utf-8", herdr::SERVED.as_str()),
         "/herdr.css" => bytes("text/css; charset=utf-8", herdr::SERVED_STYLE.as_str()),
         "/more.js" => bytes("text/javascript; charset=utf-8", more::SERVED.as_str()),
+        "/room.js" => bytes("text/javascript; charset=utf-8", inside::SERVED.as_str()),
         "/tasks.js" => bytes("text/javascript; charset=utf-8", extra::SERVED.as_str()),
         "/page.js" => bytes("text/javascript; charset=utf-8", SERVED.as_str()),
         "/page.css" => bytes("text/css; charset=utf-8", SERVED_STYLE.as_str()),
@@ -352,7 +359,10 @@ mod tests {
         let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("page");
         // These have lists of their own.
         let is_apart = |path: &PathBuf, name| path.starts_with(folder.join(name));
-        let is_page = |path: &PathBuf| !is_apart(path, "herdr") && !is_apart(path, "more");
+        let is_page = |path: &PathBuf| {
+            let mut apart = ["herdr", "more", "room"].into_iter();
+            !apart.any(|name| is_apart(path, name))
+        };
         for path in files(&folder).into_iter().filter(is_page) {
             let kind = path.extension().and_then(|kind| kind.to_str());
             let text = std::fs::read_to_string(&path).unwrap_or_default();

@@ -5,7 +5,6 @@ const VIEWS = [
   ['Agents', 'ROBOT'],
   ['Tasks', 'CHECK_SQUARE'],
   ['Messages', 'CHAT_TEXT'],
-  ['Teams', 'USERS_THREE'],
   ['Clipboard', 'CLIPBOARD_TEXT'],
   ['Transfers', 'ARROWS_DOWN_UP'],
   ['Settings', 'GEAR'],
@@ -14,7 +13,7 @@ const VIEWS = [
 // Views that share the place of another one in the navigation. `Work` is that of
 // one agent, so only `openAgent` leads to it. `Task` and `Plane` are not in it
 // either.
-const PARTS = new Map([['Teams', 'Messages'], ['Transfers', 'Clipboard'], ['Work', 'Agents'], ['Tasks', 'Agents'], ['Task', 'Agents'], ['Plane', 'Settings'], ['Rooms', 'Settings']]);
+const PARTS = new Map([['Transfers', 'Clipboard'], ['Work', 'Agents'], ['Tasks', 'Agents'], ['Task', 'Agents'], ['Plane', 'Settings'], ['Rooms', 'Settings']]);
 const tabOf = (view) => PARTS.get(view) || view;
 const TABS = VIEWS.filter(([view]) => !PARTS.has(view));
 // Names that older versions used. Browsers still remember them.
@@ -41,17 +40,19 @@ const state = {
   // Most recent first.
   transfers: [],
   view: 'Home',
-  // The team or room whose page is open in its view, and whether that was opened
-  // from elsewhere, to go back there.
-  opened: null,
+  // Whether the page of the room is open, and whether that was opened from
+  // elsewhere, to go back there.
+  opened: false,
   direct: false,
-  // Those for teams, or null until they were read.
+  // Those for rooms, or null until they were read.
   templates: null,
+  // What new rooms begin with: { password, pin }, whether each is set.
+  defaults: null,
   overlay: null,
   menu: null,
   // What was done last and can be taken back, see `offerUndo`.
   undo: null,
-  // The agent or team under dragged files, if any.
+  // The agent or group under dragged files, if any.
   drag: { active: false, target: null },
 };
 
@@ -103,7 +104,6 @@ function renamed(rename) {
   const follow = (action) => { if (action.kind === 'send') action.to = rename(action.to); };
   for (const action of pending.values()) follow(action);
   for (let overlay = state.overlay; overlay; overlay = overlay.under) {
-    if (overlay.kind === 'team') overlay.chosen = overlay.chosen.map(rename);
     if (overlay.held) overlay.held.forEach(follow);
   }
 }
@@ -119,9 +119,7 @@ const blocked = () => ({
 }[state.connection] || null);
 
 const machines = () => (state.status ? state.status.machines : []);
-const teams = () => (state.status ? state.status.teams : []);
 const machineById = (id) => machines().find((machine) => hex(machine.id) === id);
-const teamOf = (recipient) => teams().find((team) => `@${team.name}` === recipient);
 
 function agentAt(recipient) {
   const wanted = address(recipient);
@@ -132,13 +130,37 @@ function agentAt(recipient) {
 
 const allAgents = () => machines().flatMap((machine) =>
   machine.agents.map((agent) => `${agent.name}@${machine.name}`));
-const recipients = () => [...teams().map((team) => `@${team.name}`), ...allAgents()];
 
-// Whether only messages are left of an agent or a team. A machine that is away
+// How the room is set up. The computer leaves out what nobody has set.
+const NOTHING_SET = {
+  purpose: {}, done: {}, rules: {}, language: 'en', approval: null, agents: [], tasks: false, projects: [], finisher: 'reviewer', lead_begins: false, lacks: [],
+};
+const roomNow = () => ({ ...NOTHING_SET, ...(state.status && state.status.settings) });
+// What an agent of this Human does here: { roles, project, counts }.
+const workOf = (who) => roomNow().agents.find(({ agent }) => at(agent) === who);
+const NEEDS = { lead: 'a lead', worker: 'a worker' };
+// What the room still needs before its lead can give out work, or null.
+const roomLacks = () => Object.keys(NEEDS).filter((what) => roomNow().lacks.includes(what)).map((what) => NEEDS[what]).join(' and ') || null;
+
+// Groups that a message can go to: everybody, and the agents of each project.
+const EVERYBODY = '@all';
+const groupOfKey = (key) => `@${key.toLowerCase()}`;
+const projectOfGroup = (group) => roomNow().projects.find(({ key }) => groupOfKey(key) === group);
+const groups = () => [...(allAgents().length ? [EVERYBODY] : []), ...roomNow().projects.map(({ key }) => groupOfKey(key))];
+const inGroup = (group) => (group === EVERYBODY ? allAgents()
+  : roomNow().agents.filter(({ project }) => project && groupOfKey(project) === group).map(({ agent }) => at(agent)));
+function aboutGroup(group) {
+  if (group === EVERYBODY) return 'Every agent of the room';
+  const project = projectOfGroup(group);
+  return project ? `Agents of ${project.key}` : 'Not there any more';
+}
+const recipients = () => [...groups(), ...allAgents()];
+
+// Whether only messages are left of an agent or a group. A machine that is away
 // may not have told its agents yet, so they are not taken for removed.
 function isRemoved(who) {
   if (!state.status || !state.status.room || !sorted.byName.has(who)) return false;
-  if (isTeam(who)) return !teamOf(who);
+  if (isGroup(who)) return !groups().includes(who);
   const machine = machines().find((other) => other.name === address(who).machine);
   return !machine || (!agentAt(who) && Boolean(machine.is_this || machine.facts || machine.agents.length));
 }
@@ -146,10 +168,10 @@ function isRemoved(who) {
 // The agent's title, which is untrusted, or its name without one.
 const titleOfAgent = (agent) => oneLine(agent.title, 80) || agent.name;
 
-// The name to show for an agent or team. Titles are known only in the room that
+// The name to show for an agent or group. Titles are known only in the room that
 // is shown, and another one can have an agent with the same address.
 function titleOf(recipient, room = here.id) {
-  if (isTeam(recipient)) return recipient;
+  if (isGroup(recipient)) return recipient;
   if (room !== here.id) return address(recipient).agent;
   const found = agentAt(recipient);
   return found ? titleOfAgent(found.agent) : address(recipient).agent;

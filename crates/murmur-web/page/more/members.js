@@ -7,14 +7,6 @@ const aboutClaude = ({ agent, folder, is_open: isOpen }) => [
   oneLine(folder, 120), agent && `leaves ${agent.room}${agent.leads ? ', which is then without a lead' : ''}`, !isOpen && 'not open now',
 ].filter(Boolean).join(' · ');
 
-// What the room still needs before its lead can give out work, or null.
-function roomLacks() {
-  const count = allAgents().length;
-  if (!count) return 'a lead and a worker';
-  if (!state.status.lead) return 'a lead';
-  return count === 1 ? 'a worker' : null;
-}
-
 const membersEdit = () => ({ kind: 'members', asked: false, found: null, failure: null, taken: new Set(), lead: null, view: membersView, isSheet: true });
 
 async function findClaudes(edit) {

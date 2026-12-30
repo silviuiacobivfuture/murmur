@@ -34,7 +34,6 @@ function readPlane(typed) {
 }
 
 // The cloud has another address for programs than for people.
-const planePage = (address, path) => `${address.replace('//api.plane.so', '//app.plane.so')}/${path}`;
 const KEY_PAGE = 'settings/profile/api-tokens';
 
 // Which machines get the key.
@@ -193,7 +192,7 @@ function makeKey() {
 }
 
 const SENT = 'A task’s title, text and state, the names of your agents without their machines, and what they say about the result.';
-const NOT_SENT = 'Messages, questions and what agents do, files, and the names of your machines, folders, rooms and teams.';
+const NOT_SENT = 'Messages, questions and what agents do, files, and the names of your machines, folders and rooms.';
 
 function whatWasFound() {
   const { found, isSure, you } = setup;
@@ -225,15 +224,14 @@ const whatIsSent = () => h('section', { key: 'sent', class: 'well sent' },
   h('p', null, h('span', { class: 'medium' }, 'Goes to Plane: '), SENT), h('p', null, h('span', { class: 'medium' }, 'Never goes there: '), NOT_SENT),
   note('Plane is not part of murmur. What is in a task can be read by everybody in that project and by whoever runs the server, and is not encrypted by murmur.'));
 
-const teamsWith = (id) => teams().filter(({ settings }) => settings && settings.projects.some((project) => project.id === id)).map(({ name }) => `@${name}`);
 const projectLines = (projects) => h('ul', { class: 'plain-list' }, projects.map(({ id, key, name, writes, connected }) => h('li', { key: id, class: 'line wraps' },
   icon(writes ? 'CHECK' : 'PROHIBIT', 16, writes ? 'good' : 'plain'), word(oneLine(name, 60), 'medium'), faint(key),
-  !writes && faint('only to read, agents cannot work there'), connected && faint(`used by ${inWords(teamsWith(id)) || 'a team'}`))));
+  !writes && faint('only to read, agents cannot work there'), connected && faint(`used by ${inWords(inGroup(groupOfKey(key)).map((who) => nameIn(who))) || 'another room'}`))));
 
 function connectedPart() {
   const { address: to, workspace, account, you, asker, keepers, at: seen, unsent, problem } = plane();
   const { projects, busy, failure } = setup;
-  const used = teams().filter(({ settings }) => settings && settings.projects.length);
+  const used = roomNow().projects;
   const reason = blocked() || guest();
   const facts = [
     ['Address', `${to}/${workspace}`], ['Account', account.name], ['You', you ? you.name : 'Not chosen. Every task from Plane waits for your yes'],
@@ -246,14 +244,14 @@ function connectedPart() {
     problem && h('section', { key: 'problem', class: 'notice bad', role: 'alert' }, h('h2', { class: 'strong' }, 'Plane does not answer'), failureLines(problem)),
     card({ key: 'facts' }, h('div', { class: 'line' }, grow(problem ? badge('WARNING_CIRCLE', 'Connected, with a problem', 'bad') : badge('CHECK_CIRCLE', 'Connected', 'good')), outside('Open Plane', planePage(to, workspace))),
       h('dl', { class: 'facts' }, facts.map(([name, text]) => h('div', { key: name, class: 'value' }, h('dt', { class: 'value-name soft' }, name), h('dd', { class: 'grow text' }, text))))),
-    homePart('teams', 'Projects of your teams', null, card({},
-      used.map(({ name, settings }) => settings.projects.map(({ id, key, name: called, open }) => h('p', { key: `${name} ${id}`, class: 'line wraps' }, word(`@${name}`, 'strong'), word(oneLine(called, 60)), faint(`${key} · ${open} open`)))),
-      !used.length && note('No team has a project yet. Choose one in a team, and turn its tasks on. Agents then get tasks from it, and from no other.'),
-      h('div', { class: 'line' }, button(used.length ? 'Change in the teams' : 'Choose a project for a team', () => openView('Teams'), { look: used.length ? '' : 'primary' })))),
+    homePart('projects', 'Projects of your agents', null, card({},
+      used.map(({ id, key, name, open }) => h('p', { key: id, class: 'line wraps' }, word(key, 'strong'), word(oneLine(name, 60)), faint(`${open} open`))),
+      !used.length && note('No agent has a project yet. Choose one for an agent, and turn tasks on in the room. The agent then gets tasks from it, and from no other.'),
+      h('div', { class: 'line' }, button(used.length ? 'Change it in the room' : 'Choose a project for an agent', () => openPart('agents'), { look: used.length ? '' : 'primary' })))),
     homePart('key', 'The key', null, card({},
-      projects ? [h('p', { class: 'medium' }, wide.length ? 'It also opens projects that no team uses' : 'It opens only what your teams use'), projectLines(projects),
+      projects ? [h('p', { class: 'medium' }, wide.length ? 'It also opens projects that no agent uses' : 'It opens only what your agents use'), projectLines(projects),
         wide.length > 0 && note('Your agents cannot reach these through murmur. Still, take the account out of them in Plane, in case the key gets lost.')]
-        : note('Look now and then whether it opens more than your teams need.'),
+        : note('Look now and then whether it opens more than your agents need.'),
       failure && h('div', { key: 'failure', role: 'alert' }, failureLines(failure)),
       h('div', { class: 'line wraps' }, button(busy ? 'Looking' : 'Look what it opens', DOES.projects, { blocked: reason || (busy && 'It is on its way') || null }),
         button('Use another key', () => {
@@ -273,7 +271,7 @@ function disconnectSheet() {
       `The key is deleted on ${inWords(keepers) || 'every machine'}.`, 'Your agents get no more tasks, and this list is empty.',
       ...(unsent ? [`${plural(unsent, 'change', 'changes')} that Plane does not have yet ${unsent === 1 ? 'is' : 'are'} lost.`] : []),
     ] },
-    rest: `all tasks stay in Plane, as they are. Teams keep their projects. Delete the key in Plane too: ${planePage(to, KEY_PAGE)}`,
+    rest: `all tasks stay in Plane, as they are. Agents keep their projects. Delete the key in Plane too: ${planePage(to, KEY_PAGE)}`,
     run: () => act({ kind: 'plane-off', path: 'asks/plane', body: { ask: 'disconnect' } }),
   });
 }

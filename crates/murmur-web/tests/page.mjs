@@ -15,6 +15,8 @@ class Node {
     this.attributes[name] = value;
   }
   addEventListener() {}
+  getBoundingClientRect() { return { top: 0 }; }
+  querySelectorAll() { return []; }
   cloneNode() { return this; }
   get text() { return this.data ?? [this.attributes['aria-label'], ...this.kids.map((kid) => kid.text)].join(' '); }
 }
@@ -39,8 +41,7 @@ assert.equal(listed.pop(), 'page/start.js');
 vm.runInContext(listed.map((path) => fs.readFileSync(path, 'utf8')).join('\n'), context);
 const run = (code) => vm.runInContext(code, context);
 // The screens that are loaded later, as the module they are.
-run(`(() => { ${[...fs.readFileSync('src/more.rs', 'utf8').matchAll(/"\.\.\/(page\/[^"]+\.js)"/g)].map(([, path]) => fs.readFileSync(path, 'utf8')).join('\n')} })()`);
-const newTeam = "((one) => one.view(one))(Object.assign(lazy.made.teamEdit(null), CHANGE))";
+for (const file of ['more', 'inside']) run(`(() => { ${[...fs.readFileSync(`src/${file}.rs`, 'utf8').matchAll(/"\.\.\/(page\/[^"]+\.js)"/g)].map(([, path]) => fs.readFileSync(path, 'utf8')).join('\n')} })()`);
 // The files share one scope, where the later of two with one name would win.
 const functions = listed.flatMap((path) => [...fs.readFileSync(path, 'utf8').matchAll(/^(?:async )?function (\w+)/gm)].map(([, name]) => name));
 assert.deepEqual(functions.filter((name, index) => functions.indexOf(name) !== index), []);
@@ -74,23 +75,38 @@ context.innerWidth = 1920;
 assert.equal(run('viewWidth()'), 1360);
 context.innerWidth = 1280;
 
-// The server uses the names from before 0.4.0, and the page the new ones.
+// The server still has fields named as before 0.4.0. Nothing else is translated.
 const read = (value) => JSON.parse(run(`JSON.stringify(JSON.parse(${JSON.stringify(JSON.stringify(value))}, inNewWords))`));
 assert.deepEqual(read({
-  session: 'office', sessions: [{ id: 'a' }], orchestrator: { agent: 'docs' }, problems: [{ code: 'session.none' }], other: { session_name: 'b', claude_session: 'c', text: 'session.none' },
+  session: 'office', sessions: [{ id: 'a' }], orchestrator: { agent: 'docs' }, problems: [{ code: 'room.none' }], other: { session_name: 'b', claude_session: 'c', text: 'session.none' },
 }), {
   room: 'office', rooms: [{ id: 'a' }], lead: { agent: 'docs' }, problems: [{ code: 'room.none' }], other: { room_name: 'b', claude_session: 'c', text: 'session.none' },
 });
-assert.deepEqual(['session.unknown', 'main.not_in_session', 'orchestrator.away', 'page.off'].map((code) => read({ code }).code),
-  ['room.unknown', 'main.not_in_room', 'lead.away', 'page.off']);
 
-const show = (machines, teams) => {
-  context.given = { machines, teams };
+// Nothing is left of what rooms do instead: neither on the page nor in its texts.
+const left = [
+  /^page\/net\.js: const NEW_NAMES/, /\bteam\b(?=[:,?}\s)]| \|)/, /sessionStorage/, /[Cc]laude[ _]session/, /A team that \$\{agent\} was in until 0\.4/,
+];
+const files = fs.readdirSync('page', { recursive: true }).filter((name) => /\.(js|css|html)$/.test(name)).map((name) => `page/${name}`);
+assert.ok(files.length > 60, `${files.length}`);
+for (const path of files) {
+  for (const text of fs.readFileSync(path, 'utf8').split('\n')) {
+    assert.ok(!/teams|orchestrator|@team/i.test(text) || left[0].test(`${path}: ${text}`) || /const isReserved = /.test(text), `${path}: ${text}`);
+    // The group that a message went to is called so on the wire.
+    assert.ok(!/['"`>][^'"`<]*\bteam\b[^'"`<]*['"`<]/i.test(text) || left.slice(1).some((known) => known.test(text)), `${path}: ${text}`);
+  }
+}
+
+// `works` gives agents their project.
+const show = (machines, works = {}) => {
+  const agents = machines.filter((one) => !one.is_foreign).flatMap((one) => one.agents.map(({ name }) => ({ agent: { agent: name, machine: one.name }, roles: [], project: works[`${name}@${one.name}`] || null, counts: true })));
+  const projects = [...new Set(Object.values(works))].map((key) => ({ id: key, key, name: key, open: 0 }));
+  context.given = { machines, humans: [], phones: [], invitations: [], lead: null, settings: { agents, projects, lacks: [] } };
   run("Object.assign(state, { connection: 'online', status: given })");
 };
 const machine = (name, agents = []) => ({
   id: [...name].map((letter) => letter.charCodeAt(0)), name, online: true, is_this: name === 'desk',
-  agents: agents.map((agent) => ({ name: agent, title: '', status: 'idle', policy: { policy: 'ask', source: 'default' } })),
+  agents: agents.map((agent) => ({ name: agent, title: '', status: 'idle', activity: '', policy: { policy: 'ask', source: 'default' } })),
 });
 const offered = (purpose, query) => {
   context.query = query;
@@ -102,7 +118,7 @@ const explains = (text) => {
 };
 
 // Without agents, both lists say how one joins.
-show([machine('desk'), machine('studio')], []);
+show([machine('desk'), machine('studio')]);
 for (const view of ["finderView(finder('write'))", 'conversationList()']) {
   const text = textOf(view);
   assert.ok(text.includes('No agent has joined yet'), text);
@@ -110,7 +126,7 @@ for (const view of ["finderView(finder('write'))", 'conversationList()']) {
 }
 assert.ok(run('joiningHint(machines()[1])').includes('No agent has joined yet. Open a terminal on that machine'));
 
-// The name of a machine is never taken for a team.
+// The name of a machine is never taken for a project.
 for (const typed of ['@studio', 'studio', 'STU']) {
   assert.deepEqual(offered('write', typed), []);
   const text = textOf('finderView({ ...finder("write"), query })');
@@ -119,26 +135,25 @@ for (const typed of ['@studio', 'studio', 'STU']) {
 }
 
 // It is named too when other machines have agents.
-show([machine('desk', ['docs']), machine('studio')], [{ name: 'crew', members: [] }, { name: 'docs', members: ['docs@desk'] }]);
+show([machine('desk', ['docs']), machine('studio')], { 'docs@desk': 'SHOP' });
 run("talk.filter = '@studio'");
 assert.ok(textOf('conversationList()').includes('No agent has joined on studio'));
 run("talk.filter = ''");
 
-// An unknown team is not offered, but an agent can be written to by address.
+// An unknown group is not offered, but an agent can be written to by address.
 assert.deepEqual(offered('write', '@nobody'), []);
-assert.ok(textOf('finderView({ ...finder("write"), query })').includes('No agent or team has this name.'));
+assert.ok(textOf('finderView({ ...finder("write"), query })').includes('No agent or group has this name.'));
 assert.deepEqual(offered('write', 'later@studio'), ['later@studio']);
 
-// Nothing can be sent to a team without agents.
-assert.deepEqual(offered('write', '@crew'), ['@crew']);
+// A group is all agents of the room, or those of a project.
+assert.deepEqual(offered('write', '@shop'), ['@shop']);
+assert.deepEqual(offered('write', '@all'), ['@all']);
 const whyNot = (to) => run(`whyNotSend('${to}', { ...draftFor('${to}'), text: 'Hello' })`);
-assert.equal(whyNot('@crew'), 'No agent is in this team yet');
-assert.equal(whyNot('@gone'), 'This team does not exist any more');
-assert.equal(whyNot('@docs'), null);
+assert.match(whyNot('@gone'), /^No agent/);
+assert.equal(whyNot('@shop'), null);
+assert.equal(whyNot('@all'), null);
 assert.equal(whyNot('docs@desk'), null);
 run('log.loaded = true; log.complete = true');
-assert.ok(textOf("noMessages('@crew')").includes('You can write to it once an agent is in this team'));
-assert.ok(textOf("composerNote('@crew')").includes('No agent is in this team yet'));
 
 // An interrupted paste says what it is about, and can only continue if the rest is there.
 const paste = (state) => {
@@ -168,7 +183,7 @@ const storage = () => {
   };
 };
 Object.assign(context, { sessionStorage: storage(), localStorage: storage(), home: 'a'.repeat(32), office: 'b'.repeat(32) });
-run(`Object.assign(state, { view: 'Messages', status: { machines: [], teams: [], rooms: [{ id: home, is_shown: true }, { id: office }] } });
+run(`Object.assign(state, { view: 'Messages', status: { machines: [], rooms: [{ id: home, is_shown: true }, { id: office }] } });
   here.id = home; talk.selected = 'docs@desk';
   here.elsewhere = new Map([[office, { ...newTalk(), selected: 'mail@lap' }], ['c'.repeat(32), { ...newTalk(), selected: 'old@gone' }]]);
   rememberPlace();`);
@@ -189,18 +204,15 @@ assert.deepEqual([run('state.view'), run('here.id'), run('here.elsewhere.size')]
 
 // Agents of another Human: whose they are, and how they get here.
 const foreign = { ...machine('annpc', ['design']), is_foreign: true, human: 'ann' };
-show([machine('desk', ['docs']), foreign], []);
+show([machine('desk', ['docs']), foreign]);
 run("state.status.room = 'office'; state.status.rooms = [{ id: home, is_shown: true, is_own: true }, { id: office }]");
-assert.ok(textOf(newTeam.replace('CHANGE', "{ chosen: ['design@annpc'] }")).includes('ann sees everything that is written to this team'));
+assert.ok(textOf('roomScript.made.roomPage()').includes('Of others'));
+assert.ok(textOf("roomScript.made.aboutView('design@annpc')").includes('Only ann decides about it.'));
 foreign.agents = [];
-const empty = textOf(newTeam.replace('CHANGE', '{}'));
-assert.ok(empty.includes('ann types /murmur in office in each Claude session'), empty);
 assert.ok(run('joiningHint(machines()[1])').includes('ann types /murmur in office'));
-run('state.status.rooms[0].is_own = false');
-assert.ok(textOf(newTeam.replace('CHANGE', '{}')).includes('The owner of this room decides about agents of others'));
 
 // A message to a closed Claude says that it waits, and never that it wakes it.
-show([machine('desk', ['docs', 'web']), { ...machine('studio', ['mail']), online: false }], []);
+show([machine('desk', ['docs', 'web']), { ...machine('studio', ['mail']), online: false }]);
 run("state.status.machines[0].agents[0].status = 'offline'");
 const got = (state, to) => run(`look('delivery', deliveryOf({ state: '${state}', to: '${to}' })).word`);
 assert.equal(got('ready', 'docs@desk'), 'Waits until Claude is opened');
@@ -216,23 +228,23 @@ const say = (sequence, agent, on, team = null) => ({
   event: { message: { from: 'user', to: { agent, machine: on.name }, machine: on.id, team, text: `To ${agent}`, attachments: [], reply_to: null, hops: 0 } },
 });
 const [desk, studio, away] = [machine('desk', ['docs']), machine('studio'), { ...machine('laptop'), online: false }];
-show([desk, away], []);
+show([desk, away]);
 context.told = [say(1, 'docs', desk), say(2, 'old', desk), say(3, 'build', studio), say(4, 'later', away)];
 run("state.status.room = 'home'; Object.assign(log, { sorted: told }); sortThreads(true); Object.assign(talk, newTalk())");
 const rows = () => textOf('conversationLines().map((who) => conversationRow(who))');
 const lines = () => JSON.parse(run('JSON.stringify(conversationLines())'));
-assert.deepEqual(lines(), ['later@laptop', 'docs@desk', 2]);
+assert.deepEqual(lines(), ['later@laptop', 'docs@desk', '@all', 2]);
 assert.ok(rows().includes('Removed agents (2)'));
 assert.ok(!rows().includes('To old'));
 run('talk.withRemoved = true');
-assert.deepEqual(lines(), ['later@laptop', 'docs@desk', 2, 'build@studio', 'old@desk']);
+assert.deepEqual(lines(), ['later@laptop', 'docs@desk', '@all', 2, 'build@studio', 'old@desk']);
 assert.ok(rows().includes('To old'));
 assert.equal(whyNot('old@desk'), 'This agent is not in the room any more');
 assert.deepEqual(offered('write', 'old@desk'), []);
 run("talk.withRemoved = false; talk.filter = 'build'");
 assert.deepEqual(lines(), [1]);
-assert.ok(!textOf('conversationList()').includes('No agent or team has this name'));
+assert.ok(!textOf('conversationList()').includes('No agent or group has this name'));
 // It joined again.
 desk.agents.push(machine('desk', ['old']).agents[0]);
 run("talk.filter = ''");
-assert.deepEqual(lines(), ['later@laptop', 'old@desk', 'docs@desk', 1]);
+assert.deepEqual(lines(), ['later@laptop', 'old@desk', 'docs@desk', '@all', 1]);

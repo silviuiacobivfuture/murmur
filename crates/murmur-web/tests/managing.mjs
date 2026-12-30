@@ -1,4 +1,4 @@
-// Rooms, teams, changes that wait and names, as the page shows and asks for
+// Rooms and what is set in them, changes that wait and names, as the page shows and asks for
 // them. The server is imitated: it notes what is asked and gives what is set.
 
 import assert from 'node:assert/strict';
@@ -12,6 +12,8 @@ class Node {
   append(...kids) { this.kids.push(...kids); }
   setAttribute(name, value) { this.attributes[name] = value; }
   addEventListener() {}
+  getBoundingClientRect() { return { top: 0 }; }
+  querySelectorAll() { return []; }
   cloneNode() { return this; }
   remove() {}
   get text() { return this.data ?? [this.attributes['aria-label'], ...this.kids.map((kid) => kid.text)].join(' '); }
@@ -35,20 +37,19 @@ const status = {
     { id: HOME, name: 'home', owner: 'dan', is_own: true, is_shown: true, has_page: true, machines: 2, online: 1, waiting: 0, agents: ['api'], pin_set: true },
     { id: OFFICE, name: 'office', owner: 'ann', is_own: false, is_shown: false, has_page: false, machines: 3, online: 3, waiting: 2, agents: [], pin_set: false },
   ],
-  teams: [{
-    name: 'shop', members: [{ agent: 'api', machine: 'desk' }, { agent: 'web', machine: 'laptop' }],
-    settings: {
-      purpose: { text: 'Sell coffee', by: 'human', machine: 'desk', at: 5, before: null }, done: { text: 'It works', by: { agent: 'api' }, machine: 'desk', at: 5, before: 'It runs' },
-      rules: { text: '', by: null, machine: null, at: 0, before: null }, language: 'en', approval: 'ask', tasks: false, projects: [], finisher: 'reviewer', lead_begins: false,
-      members: [{ agent: { agent: 'api', machine: 'desk' }, roles: ['worker'], approval: null, counts: true }, { agent: { agent: 'web', machine: 'laptop' }, roles: [], approval: 'auto', counts: false }],
-    },
-  }],
+  settings: {
+    purpose: { text: 'Sell coffee', by: 'human', machine: 'desk', at: 5, before: null }, done: { text: 'It works', by: { agent: 'api' }, machine: 'desk', at: 5, before: 'It runs' },
+    rules: { text: '', by: null, machine: null, at: 0, before: null }, language: 'en', approval: 'ask', tasks: false, projects: [], finisher: 'reviewer', lead_begins: false,
+    agents: [{ agent: { agent: 'api', machine: 'desk' }, roles: ['worker'], project: null, counts: true }, { agent: { agent: 'web', machine: 'laptop' }, roles: [], project: null, counts: false }], lacks: ['worker'],
+  },
 };
+const defaults = { password: false, pin: false };
 const asked = [];
 const answers = {
   status: () => [200, { now: Date.now(), phone: 'phone', unlocked: true, here: false, problems: [], status }],
   history: () => [200, []], inbox: () => [200, { items: [], more: false }], storage: () => [200, null], nets: () => [200, null],
-  'asks/team': ({ ask }) => (ask === 'templates' ? [200, { templates: [{ template: { name: 'build', about: 'Makes things', roles: [{ role: 'worker', count: 2 }] }, built_in: true }] }] : [204]),
+  'asks/defaults': ({ ask }) => (ask === 'show' ? [200, { reply: 'defaults', password: defaults.password, pin: defaults.pin }] : [204]),
+  'asks/room': ({ ask }) => (ask === 'templates' ? [200, { templates: [{ template: { name: 'build', about: 'Makes things', roles: [{ role: 'worker', count: 2 }] }, built_in: true }] }] : [204]),
 };
 const later = () => new Promise((ok) => { setTimeout(ok, 2); });
 const fetch = async (path, { body }) => {
@@ -75,8 +76,8 @@ const run = (code) => vm.runInContext(code, context);
 run(listed('src/assets.rs'));
 // From here on, only what is on every screen is there.
 context.document.getElementById = (name) => (['overlay', 'menu', 'said'].includes(name) ? new Node() : null);
-// A module: its names are its own.
-run(`(() => { ${listed('src/more.rs')} })()`);
+// Modules: their names are their own.
+for (const file of ['more', 'inside']) run(`(() => { ${listed(`src/${file}.rs`)} })()`);
 run("state.phase = 'ready'; state.connection = 'online'");
 const show = (more = {}) => {
   context.more_status = { ...status, ...more };
@@ -92,6 +93,7 @@ const press = (view, label) => {
   assert.ok(found && found.onclick, `${label} in ${view.text}`);
   found.onclick();
 };
+const byId = (view, name) => view.find((node) => node.attributes.id === name)[0];
 const settled = async () => { for (let i = 0; i < 15; i += 1) await later(); };
 const overlay = () => draw('overlayView(state.overlay)');
 const last = (name) => asked.filter(([path]) => path === name).at(-1)?.[1];
@@ -127,12 +129,61 @@ has(overlay(), 'At least 10 characters');
 run("state.overlay.password = 'long enough 1'");
 answers.create = () => failure('room.name_taken');
 press(overlay(), 'Create');
-assert.deepEqual(last('create'), { name: 'work', machine: 'desk', password: 'long enough 1' });
+assert.deepEqual(last('create'), { name: 'work', machine: 'desk', password: 'long enough 1', pin: 'none' });
 assert.ok(!JSON.stringify(plain(run('({ ...state.overlay, sent: null })'))).includes('long enough'));
 await settled();
 // What failed is said where it was typed, and what is no secret stays there.
 has(overlay(), 'it says room.name_taken');
 assert.equal(run('state.overlay.name'), 'work');
+
+// Without defaults it says so, and a PIN can be typed for it.
+has(overlay(), 'No default password is set. You can set one in the settings.', 'No default PIN is set', 'Without one, nothing can pass without asking you');
+run("Object.assign(state.overlay, { password: 'long enough 1', repeated: 'long enough 1' })");
+byId(overlay(), 'PIN-new').onclick();
+has(overlay(), 'New PIN again');
+assert.equal(buttonIn(overlay(), 'Create').attributes['data-tip'], 'Enter the new PIN');
+run("Object.assign(state.overlay, { fresh: '1234', again: '4321' })");
+assert.equal(buttonIn(overlay(), 'Create').attributes['data-tip'], 'The two new PINs differ');
+run("state.overlay.again = '1234'");
+press(overlay(), 'Create');
+assert.deepEqual(last('create'), { name: 'work', machine: 'desk', password: 'long enough 1', pin: { new: '1234' } });
+assert.ok(!JSON.stringify(plain(run('({ ...state.overlay, sent: null })'))).includes('1234'));
+await settled();
+
+// With defaults nothing has to be typed, and nothing of them is known here.
+Object.assign(defaults, { password: true, pin: true });
+run("openOverlay(lazy.made.roomEdit('create')); state.overlay.name = 'work'");
+await settled();
+hasNot(overlay(), 'New password', 'New PIN');
+press(overlay(), 'Create');
+assert.deepEqual(last('create'), { name: 'work', machine: 'desk', password: null, pin: 'default' });
+await settled();
+byId(overlay(), 'PIN-none').onclick();
+press(overlay(), 'Create');
+assert.equal(last('create').pin, 'none');
+await settled();
+
+// The defaults themselves: set, changed and removed, always typed anew.
+run("closeOverlay(); openView('Settings')");
+await settled();
+has(draw('defaultsSettings()'), 'Change the default password', 'Remove the default PIN');
+run("openOverlay(lazy.made.defaultEdit('password', 'Change'))");
+assert.equal(buttonIn(overlay(), 'Change ').attributes['data-tip'], 'Enter the default password until now');
+run("Object.assign(state.overlay, { current: 'the old one 1', fresh: 'short', repeated: 'short' })");
+assert.equal(buttonIn(overlay(), 'Change ').attributes['data-tip'], 'At least 10 characters');
+run("Object.assign(state.overlay, { fresh: 'the new one 1', repeated: 'the new one 1' })");
+press(overlay(), 'Change ');
+assert.deepEqual(last('asks/defaults'), { ask: 'password', new: 'the new one 1', current: 'the old one 1' });
+assert.ok(!JSON.stringify(plain(run('({ ...state.overlay, sent: null })'))).includes('one 1'));
+await settled();
+run("openOverlay(lazy.made.defaultEdit('pin', 'Remove')); state.overlay.current = '1234'");
+press(overlay(), 'Remove ');
+assert.deepEqual(asked.filter(([path, body]) => path === 'asks/defaults' && body.ask === 'pin').at(-1)[1], { ask: 'pin', new: null, current: '1234' });
+await settled();
+defaults.password = false;
+await run('loadDefaults()');
+has(draw('defaultsSettings()'), 'Not set', 'Set the default password');
+run("closeOverlay(); openView('Rooms')");
 
 // Which Claudes take part: the one that leads is added first.
 answers['asks/arrange'] = () => [200, { claudes: [
@@ -183,18 +234,19 @@ has(overlay(), 'This is no address');
 // The page of a room has all that belongs to it.
 run('closeOverlay(); openRoom()');
 view = draw('currentView()');
-has(view, 'Who is in it', 'Password and PIN', 'Networks', 'Lead', 'Storage', 'Leave this room', 'show the old name until they are updated');
+has(view, 'Ready to work', 'What it is for', 'Tasks and projects', 'Password: not set · PIN: set', 'Password and PIN', 'Networks', 'Lead', 'Storage', 'Leave this room', 'show the old name until they are updated');
 run("startEdit('room-name', 'barn')");
 press(draw('currentView()'), 'Save');
 assert.deepEqual(last('asks/arrange'), { ask: 'rename_room', name: 'barn' });
 await settled();
 
 // Leaving needs the name only if everything is lost with it.
-view = draw("askView(lazy.made.leaving())");
+press(draw('currentView()'), 'Leave this room');
+view = overlay();
 has(view, 'What is deleted on desk', 'the other machines keep the room');
 hasNot(view, 'Type home');
 show({ machines: status.machines.slice(0, 1) });
-run('openOverlay(lazy.made.leaving())');
+press(draw('currentView()'), 'Leave this room');
 has(overlay(), 'all of it is lost', 'Type home');
 assert.equal(buttonIn(overlay(), 'Leave the room').attributes['aria-disabled'], 'true');
 run("state.overlay.entered = 'home'");
@@ -205,19 +257,24 @@ assert.equal(run('notices.problems.length'), 0);
 run('Object.assign(notices, { problems: [] })');
 show();
 
-// A team: who wrote each text, and what was there before.
-run("openTeam('shop')");
+// What it is for: who wrote each text, and what was there before.
+run('openRoom()');
 await settled();
 view = draw('currentView()');
-has(view, 'Sell coffee', 'Written by you', 'Written by api@desk', 'Waits for your yes', 'Tasks come from Plane');
+has(view, 'Sell coffee', 'Written by you', 'Written by api@desk', 'It does not count yet for:', 'Include web@laptop', 'Tasks come from Plane', 'Not ready', 'It needs a worker, which does the tasks.');
 press(view, 'Put back');
-assert.deepEqual(last('asks/team'), { ask: 'change', from: 'user', team: 'shop', patch: { done: 'It runs' }, why: '' });
-press(draw('currentView()'), 'reviewer');
-assert.deepEqual(last('asks/team').patch, { roles: [{ agent: { agent: 'api', machine: 'desk' }, roles: ['worker', 'reviewer'] }] });
+assert.deepEqual(last('asks/room'), { ask: 'change', from: 'user', patch: { done: 'It runs' }, why: '' });
+await settled();
+// What an agent does is on its own page.
+run("openAbout('api@desk')");
+view = draw('currentView()');
+has(view, 'The lead covers all projects, so it needs none.', 'You are asked before a message reaches it.', 'Set for the room.');
+press(view, 'reviewer');
+assert.deepEqual(last('asks/room').patch, { roles: [{ agent: { agent: 'api', machine: 'desk' }, roles: ['worker', 'reviewer'] }] });
 await settled();
 
 // More freedom: first what would pass, then the yes for exactly that.
-const change = { change: 'approval', of: { team: 'shop' }, policy: 'auto' };
+const change = { change: 'approval', of: 'room', policy: 'auto' };
 const flow = { from: [{ agent: 'api', machine: 'desk' }], to: { agent: 'web', machine: 'laptop' }, before: 'ask', after: 'auto' };
 const outcome = { flows: [flow], members: [], loosens: true, notes: ['laptop has murmur 0.3'], guarded: true, seen: 's1' };
 const waiting = { id: id(7), by: 'human', machine: 'desk', at: 5, why: '', change, outcome, blocked: null };
@@ -225,7 +282,7 @@ answers['asks/change'] = ({ ask }) => ({ preview: [200, outcome], ask: [200, { r
 context.change = change;
 await run('propose(change)');
 view = overlay();
-has(view, 'Approvals in @shop', 'Ask', 'Auto', 'From then on, without asking you', 'the lead → web on laptop', 'laptop has murmur 0.3', 'everybody outside @shop');
+has(view, 'Between the agents of this room', 'Ask', 'Auto', 'From then on, without asking you', 'the lead → web on laptop', 'laptop has murmur 0.3');
 press(view, 'Yes, change it');
 await settled();
 assert.deepEqual(asked.filter(([path]) => path === 'asks/change').map(([, body]) => [body.ask, body.seen]), [['preview', undefined], ['ask', undefined], ['answer', 's1']]);
@@ -307,11 +364,11 @@ await settled();
 run('state.overlay = null; notices.problems = []');
 // Each kind of change is described.
 const agent = { agent: 'api', machine: 'desk' };
-for (const one of [{ change: 'lead', agent }, { change: 'start_lead', machine: 'desk', folder: null }, { change: 'member', team: 'shop', agent, member: true }, { change: 'team', team: 'shop', patch: { deleted: true } },
-  { change: 'team', team: 'shop', patch: { name: 'store' } }, { change: 'tasks', team: 'shop', on: true }, { change: 'project', team: 'shop', project: 'p', key: 'SHOP', on: true, review: null }, { change: 'finisher', team: 'shop', finisher: 'human' },
-  { change: 'lead_begins', team: 'shop', allowed: true }, { change: 'plane', address: 'https://plane.example.com', workspace: 'w' }, { change: 'you', person: null }, { change: 'move_agent', agent, room: OFFICE },
+for (const one of [{ change: 'lead', agent }, { change: 'start_lead', machine: 'desk', folder: null }, { change: 'include', agent }, { change: 'work', agent, project: { id: 'p', key: 'SHOP', review: null } },
+  { change: 'work', agent, project: null }, { change: 'room_tasks', on: true }, { change: 'room_finisher', finisher: 'human' },
+  { change: 'room_lead_begins', allowed: true }, { change: 'plane', address: 'https://plane.example.com', workspace: 'w' }, { change: 'you', person: null }, { change: 'move_agent', agent, room: OFFICE },
   { change: 'plane_key', machine: 'laptop' }, { change: 'rename_room', name: 'barn' }, { change: 'leave', machine: 'desk' }, { change: 'approval', of: { machine: 'desk' }, policy: 'auto' }, { change: 'approval', of: { agent }, policy: null },
-  { change: 'approval', of: { member: { team: 'shop', agent } }, policy: null }, { change: 'later' }]) {
+  { change: 'approval', of: 'room', policy: null }, { change: 'later' }]) {
   context.one = one;
   for (const room of [HOME, OFFICE]) {
     const facts = run(`changeFacts(one, '${room}')`);
@@ -350,28 +407,86 @@ assert.equal(run("conversationLines().includes('docs@desk')"), true);
 
 // Why a message waits, in one sentence.
 context.item = { id: id(20), machine: 'desk', timestamp: { millis: 5, counter: 0 }, event: { message: { from: { agent: 'api' }, to: { agent: 'web', machine: 'laptop' }, machine: [2], team: null, text: 'x', attachments: [], reply_to: null, hops: 0 } } };
-answers['asks/team'] = () => [200, { policy: 'ask', because: { line: 'member', team: 'shop' } }];
+const byAsk = answers['asks/room'];
+answers['asks/room'] = () => [200, { policy: 'ask', because: { line: 'room' } }];
 press(draw('whyItWaits(item, here.id)'), 'Why does it wait?');
 await settled();
-assert.deepEqual(last('asks/team'), { ask: 'why', from: { agent: 'api', machine: 'desk' }, to: { agent: 'web', machine: 'laptop' } });
-has(draw('whyItWaits(item, here.id)'), 'web is set to Ask in @shop.', 'Change that');
+assert.deepEqual(last('asks/room'), { ask: 'why', from: { agent: 'api', machine: 'desk' }, to: { agent: 'web', machine: 'laptop' } });
+has(draw('whyItWaits(item, here.id)'), 'This room is set to Ask between its agents.', 'Change that');
+answers['asks/room'] = byAsk;
 
-// Without Plane a team leads there, and with it the team chooses its project.
-run("closeOverlay(); openTeam('shop')");
+// Without Plane the room leads there, and with it each agent gets a project.
+run('closeOverlay(); openRoom()');
 press(draw('currentView()'), 'Connect Plane');
 assert.equal(run('state.view'), 'Plane');
 const plane = { address: 'https://plane.example.com/shop', keepers: ['desk'], unsent: 0, problem: null, at: 5 };
 answers['asks/plane'] = () => [200, { projects: [{ id: 'p1', key: 'SHOP', name: 'Shop', open: 2, writes: true, connected: false, review: 'Review' }] }];
+const { settings } = status;
+const web = { agent: 'web', machine: 'laptop' };
+answers.status = () => [200, { now: Date.now(), phone: 'phone', unlocked: true, here: false, problems: [], status: context.more_status }];
 show({ plane });
-run("openTeam('shop')");
-has(draw('currentView()'), 'Work on tasks', 'Add project', 'Rules');
+run('openRoom()');
+has(draw('currentView()'), 'Work on tasks', 'No agent has a project yet', 'Rules');
 hasNot(draw('currentView()'), 'Connect Plane');
+run("openAbout('web@laptop')");
+draw('currentView()');
+await settled();
+view = draw('currentView()');
+has(view, 'Project of web@laptop: No project', 'It gets tasks from its project, and from no other.');
+byId(view, 'agent-project').onclick();
+assert.deepEqual(plain(run('state.menu.options.map(([, name]) => name)')), ['No project', 'SHOP']);
+
+// With a PIN that is asked for first.
+run('state.menu = null; state.unlocked = false');
+view = draw('currentView()');
+has(view, 'Your PIN shows the projects of Plane.');
+press(view, 'Unlock');
+assert.equal(run('state.overlay.kind'), 'pin');
+run('state.overlay = null; state.unlocked = true');
+byId(draw('currentView()'), 'agent-project').onclick();
+
+// Choosing one shows first what it means, and a refusal stands where it was chosen.
+const work = { ...outcome, flows: [], loosens: false, notes: [] };
+answers['asks/change'] = ({ ask }) => ({ preview: [200, work], ask: [200, { reply: 'change_waits', change: { ...waiting, outcome: work } }], answer: failure('project.elsewhere') }[ask]);
+run("state.menu.choose('SHOP')");
+await settled();
+assert.deepEqual(last('asks/change'), { ask: 'preview', change: { change: 'work', agent: web, project: { id: 'p1', key: 'SHOP', review: 'Review' } } });
+has(overlay(), 'SHOP');
+press(overlay(), 'Yes, change it');
+await settled();
+await settled();
+run('closeOverlay()');
+has(draw('currentView()'), 'it says project.elsewhere');
+assert.equal(run('notices.problems.length'), 0);
+
+// The last agent of a project does not leave its open tasks behind unseen.
+const shop = { id: 'p1', key: 'SHOP', name: 'Shop', review: 'Review', open: 1 };
+const left = { key: 'SHOP-3', title: 'Pay by card', project: 'SHOP', state: 'to_do', since: 5, marks: [], worker: null, reviewer: null, sent: true };
+show({ plane, tasks: [left], settings: { ...settings, tasks: true, projects: [shop], agents: [settings.agents[0], { ...settings.agents[1], project: 'SHOP' }] } });
+draw('currentView()');
+await settled();
+draw('currentView()');
+const free = { ...work, guarded: false };
+answers['asks/change'] = ({ ask }) => ({ preview: [200, free], ask: [204], answer: [204] }[ask]);
+run('state.menu = null');
+byId(draw('currentView()'), 'agent-project').onclick();
+run('state.menu.choose(null)');
+await settled();
+has(overlay(), 'It is the last agent of SHOP. 1 open task stays in Plane');
+assert.equal(last('asks/change').ask, 'preview');
+run('closeOverlay()');
+// The room has a card for it, and its agents below its name.
+run('openRoom()');
+has(draw('currentView()'), 'SHOP · Shop', 'Agents: web', 'To do 1', 'Show the tasks of SHOP', 'Without a project');
+assert.deepEqual(plain(run("recipients().filter((to) => to.startsWith('@'))")).sort(), ['@all', '@shop']);
+press(draw('currentView()'), 'Show the tasks of SHOP');
+assert.deepEqual([run('state.view'), run('tasksHere().project')], ['Tasks', 'SHOP']);
 
 // What waits is in one order, whatever it is about: different versions hold up
 // the rest, and a permission ends by itself.
 const since = (kind, more) => ({ room: HOME, room_name: 'home', since: 5, what: { kind, ...more } });
 const asks = { ...waiting, id: id(40), by: { agent: 'api' } };
-const task = { key: 'SHOP-9', title: 'Customers can pay with their card', team: 'shop', state: 'review', since: 5, marks: [{ mark: 'needs_finish' }], worker: null, reviewer: null };
+const task = { key: 'SHOP-9', title: 'Customers can pay with their card', project: 'SHOP', state: 'review', since: 5, marks: [{ mark: 'needs_finish' }], worker: null, reviewer: null };
 const permission = { id: id(41), machine: 'desk', timestamp: { millis: 5, counter: 0 }, event: { dialog: { from: 'api', ask: { permission: { tool: 'Bash', detail: 'echo hello', is_cut: false } } } } };
 const versions = { target: '0.4.1', later: false, running: false, machines: [{ machine: 'laptop', version: '0.4.0', is_newest: false, online: true, since: 0, waiting: 0, human: null, update: null }] };
 const items = [since('change', { change: asks }), since('task', { task, wish: 'finish' }), since('dialog', { item: permission }), since('versions', { versions })];

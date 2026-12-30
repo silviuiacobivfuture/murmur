@@ -10,6 +10,8 @@ class Node {
   append(...kids) { this.kids.push(...kids); }
   setAttribute(name, value) { this.attributes[name] = value; }
   addEventListener() {}
+  getBoundingClientRect() { return { top: 0 }; }
+  querySelectorAll() { return []; }
   cloneNode() { return this; }
   remove() {}
   get text() { return this.data ?? this.kids.map((kid) => kid.text).join(''); }
@@ -33,7 +35,7 @@ const listed = [...fs.readFileSync('src/assets.rs', 'utf8').matchAll(/"\.\.\/(pa
 vm.runInContext(listed.slice(0, -1).map((path) => fs.readFileSync(path, 'utf8')).join('\n'), context);
 const run = (code) => vm.runInContext(code, context);
 // The screens that are loaded later, as the module they are.
-run(`(() => { ${[...fs.readFileSync('src/more.rs', 'utf8').matchAll(/"\.\.\/(page\/[^"]+\.js)"/g)].map(([, path]) => fs.readFileSync(path, 'utf8')).join('\n')} })()`);
+for (const file of ['more', 'inside']) run(`(() => { ${[...fs.readFileSync(`src/${file}.rs`, 'utf8').matchAll(/"\.\.\/(page\/[^"]+\.js)"/g)].map(([, path]) => fs.readFileSync(path, 'utf8')).join('\n')} })()`);
 const draw = (code) => run(`h('div', null, ${code})`);
 
 const policy = { policy: 'ask', source: 'default' };
@@ -41,7 +43,7 @@ const agent = (name, title) => ({ name, title, status: 'working', policy, folder
 const machine = (id, name, agents) => ({ id: [id], name, is_this: id === 1, online: true, agents, queued: 0, facts: null });
 const event = (author, sequence, name, what) => ({ id: { author: [author], sequence }, machine: name, timestamp: { millis: sequence, counter: 0 }, event: what, state: 'delivered' });
 const status = (machines) => ({
-  room: 'home', machines, rooms: [], teams: [{ name: 'all', members: [{ agent: 'api', machine: 'desk' }, { agent: 'api', machine: 'laptop' }] }], approvals: [], questions: [], dialogs: [], role_requests: [],
+  room: 'home', machines, rooms: [], settings: { agents: [{ agent: { agent: 'api', machine: 'desk' }, roles: [], project: null, counts: true }, { agent: { agent: 'api', machine: 'laptop' }, roles: [], project: null, counts: false }], projects: [], lacks: [], approval: 'ask' }, approvals: [], questions: [], dialogs: [], role_requests: [],
   transfers: [], humans: [], problems: [], phones: [], devices: [], visits: [], invitations: [], roles: { order: [], leading: { state: 'here' } },
 });
 const both = [machine(1, 'desk', [agent('api', 'API'), agent('web', 'Website')]), machine(2, 'laptop', [agent('api', 'API'), agent('lint', '')])];
@@ -82,7 +84,8 @@ says('homeView()', 'api@laptop', 'Websitedesk', 'to message Website on desk');
 says('waitingCard(blocking()[0])', 'api@laptop');
 says("composer('api@laptop')", 'Write to api@laptop');
 says("conversation('api@laptop')", 'api@laptop');
-says('lazy.made.teamsView()', 'api@desk', 'api@laptop');
+says('roomScript.made.roomPage()', 'api@desk', 'api@laptop', 'Include api@laptop');
+says("roomScript.made.aboutView('api@laptop')", 'Roles of api@laptop');
 says('statusLine()', 'Served by desk');
 
 // One machine has nothing to tell apart.

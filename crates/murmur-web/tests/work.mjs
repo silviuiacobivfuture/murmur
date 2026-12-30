@@ -71,7 +71,7 @@ const agent = (name) => ({ name, title: '', status: 'working', folder: '', polic
 const machine = (n, name, more = {}) => ({ id: [n], name, online: true, is_this: n === 1, facts: null, agents: [agent('api')], ...more });
 const begin = (who, given, more = {}) => {
   context.given = {
-    machines: [machine(1, 'desk'), machine(2, 'laptop'), machine(3, 'annpc', { is_foreign: true, human: 'Ann' })], teams: [], questions: [], approvals: [],
+    machines: [machine(1, 'desk'), machine(2, 'laptop'), machine(3, 'annpc', { is_foreign: true, human: 'Ann' })], questions: [], approvals: [],
     rooms: [{ id: 'one', is_shown: true, is_own: true }], pin_set: false, ...more,
   };
   answers = given;

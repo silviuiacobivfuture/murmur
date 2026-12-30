@@ -1,4 +1,4 @@
-// Finds a view, agent or team by typing part of its name.
+// Finds a view, agent or group by typing part of its name.
 
 const FOUND_HEIGHT = 46;
 
@@ -8,7 +8,7 @@ const finder = (purpose, files = []) => ({ kind: 'finder', purpose, files, query
 function finderView(overlay) {
   const { purpose, files } = overlay;
   const title = { go: 'Go to', write: 'New message', files: `Send ${plural(files.length, 'file', 'files')} to` }[purpose];
-  const hint = purpose === 'go' ? 'View, agent or @team' : 'Agent, agent@machine or @team';
+  const hint = purpose === 'go' ? 'View, agent or @group' : 'Agent, agent@machine or @group';
   const found = find(overlay);
   overlay.count = found.length;
   overlay.selected = Math.min(overlay.selected, Math.max(found.length - 1, 0));
@@ -52,10 +52,10 @@ function find({ purpose, query }) {
   if (purpose === 'go' && query.trim() && contains(query, `layout: ${other}`)) found.push({ layout: other });
   if (purpose === 'files' && contains(query, 'shared clipboard')) found.push({ clipboard: true });
   const known = recipients().filter((to) => contains(query, to, titleOf(to)));
-  // An agent that is not listed can still be written to by address. A team that
+  // An agent that is not listed can still be written to by address. A group that
   // does not exist would reach nobody.
   const typed = query.trim().toLowerCase();
-  const isNew = !isTeam(typed) && typed.includes('@') && isRecipient(typed);
+  const isNew = !isGroup(typed) && typed.includes('@') && isRecipient(typed);
   if (isNew && !known.includes(typed) && !isRemoved(typed)) known.push(typed);
   // What begins with the letters is the likely one.
   const begins = (to) => !typed || [to, titleOf(to)].some((text) => text.toLowerCase().startsWith(typed));
@@ -74,10 +74,7 @@ function describeFound({ view, glyph, to, layout: other }) {
   if (other) return ['STACK', 'plain', `Layout: ${other}`, other === 'herdr' ? 'Several agents side by side' : 'The usual page'];
   if (view) return [glyph, 'plain', view, 'View'];
   if (!to) return ['CLIPBOARD_TEXT', 'plain', 'Shared clipboard', 'Every machine in the room can then save them'];
-  if (isTeam(to)) {
-    const team = teamOf(to);
-    return ['USERS_THREE', 'plain', to, plural(team ? team.members.length : 0, 'agent', 'agents')];
-  }
+  if (isGroup(to)) return ['USERS_THREE', 'plain', to, aboutGroup(to)];
   const found = agentAt(to);
   if (!found) return ['ROBOT', 'plain', to, 'Not in the list of agents'];
   const mark = agentLook(found.machine, found.agent);

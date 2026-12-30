@@ -63,10 +63,10 @@ function replyToMarked() {
 
 function messageRoute(who, item, message, author) {
   const to = receiverOf(message);
-  // An answer to the Human is not addressed to the team.
+  // An answer to the Human is not addressed to the group.
   if (author && message.team && author === to) return null;
-  if (message.team && !isTeam(who)) return `to @${message.team}`;
-  if (author && !message.team && !isTeam(who) && who !== to) return `to ${nameIn(to)}`;
+  if (message.team && !isGroup(who)) return `to @${message.team}`;
+  if (author && !message.team && !isGroup(who) && who !== to) return `to ${nameIn(to)}`;
   return author ? null : `on ${item.machine}`;
 }
 

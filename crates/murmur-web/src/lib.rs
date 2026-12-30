@@ -32,6 +32,7 @@ mod herdr;
 mod history;
 mod hub;
 mod hubs;
+mod inside;
 mod limits;
 mod live;
 mod more;

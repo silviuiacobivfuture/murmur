@@ -11,7 +11,7 @@ section.part { display: flex; flex-direction: column; gap: 12px; padding-bottom:
 .part > .heading:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 2px; }
 @media (min-width: 900px) {
   .sections { flex-direction: row; gap: 24px; }
-  .jumps { flex-direction: column; width: 168px; padding: 0; }
+  .jumps { flex-direction: column; width: 184px; padding: 0; }
   .jump { width: 100%; }
   .sections .column { max-width: 860px; }
 }
@@ -105,6 +105,7 @@ a.button { text-decoration: none; }
 .happened .step:last-child { padding-bottom: 0; }
 .age { margin-left: auto; }
 .sent { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; color: var(--soft); }
+.first { gap: 8px; }
 .facts { display: flex; flex-direction: column; gap: 8px; }
 .facts .value { min-height: 0; row-gap: 0; }
 .facts .value > * { padding: 0 !important; }

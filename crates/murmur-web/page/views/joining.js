@@ -4,9 +4,9 @@
 // name, { agents } if the room has none, { name } otherwise. `matched` is
 // what the search found.
 function whatIsMissing(query, matched) {
-  // People write a machine's name like a team's.
+  // People write a machine's name like a group's.
   const name = query.trim().toLowerCase().replace(/^@+/, '');
-  if (name && matched.every(isTeam)) {
+  if (name && matched.every(isGroup)) {
     const names = machines().filter((machine) => !machine.agents.length && machine.name.includes(name))
       .map((machine) => `${machine.name}${ofHuman(otherOf(machine))}`);
     if (names.length) return { on: names.join(' or ') };
@@ -20,7 +20,7 @@ function whatIsMissing(query, matched) {
 const joinCommand = () => (rooms().length > 1 && state.status.room ? `/murmur in ${state.status.room}` : '/murmur');
 
 function explainMissing({ on, name }) {
-  if (name) return note('No agent or team has this name.');
+  if (name) return note('No agent or group has this name.');
   return h('div', { key: 'joining', class: 'joining' },
     h('p', { class: 'medium' }, on ? `No agent has joined on ${on}` : 'No agent has joined yet'),
     note(on ? `On ${on}:` : 'On the machine where it should work:'),

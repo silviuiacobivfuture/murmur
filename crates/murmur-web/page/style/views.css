@@ -10,7 +10,6 @@
 .machine .row { margin-top: 4px; margin-bottom: 4px; content-visibility: auto; }
 .doing { gap: 5px; }
 .doing > .medium { flex: none; }
-.teams { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(460px, 100%), 1fr)); align-items: start; gap: 16px; }
 
 .about { flex: none; overflow-wrap: anywhere; }
 
@@ -20,8 +19,6 @@
 .conversations > .long { margin-right: -14px; padding-right: calc(14px - var(--bar)); scrollbar-gutter: stable; }
 .conversations .lines .faint { flex: none; }
 .conversations .lines .preview > .faint { flex: 0 1 auto; }
-.conversations > .segments { align-self: stretch; }
-.conversations > .segments > * { flex: 1; justify-content: center; }
 .fills:not(.conversations) > :is(.head, .about, .segments, .composer) { margin-right: var(--pad); }
 .fills > .head + .about { margin-top: -10px; }
 .fills > .long { padding-bottom: 8px; }
@@ -109,11 +106,8 @@ pre {
 .picture.inside { align-self: flex-start; max-width: min(420px, 100%); max-height: 260px; }
 .picture.whole { align-self: flex-start; max-height: 480px; }
 .row.card { flex-direction: row; padding: 14px 16px; gap: 12px; }
-.team-card { align-items: flex-start; }
-.template .row { flex: 1; width: auto; min-width: 0; }
 .why-waits { align-self: flex-start; }
 .room-card > .line { flex: none; }
 .with-pencil { position: relative; }
 .with-pencil > .button { position: absolute; top: 50%; right: -6px; transform: translateY(-50%); }
 .with-pencil .row { padding-right: 44px; }
-.member.lines { gap: 8px; }

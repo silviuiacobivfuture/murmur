@@ -1,4 +1,4 @@
-// Writes a message to an agent or team, always as the Human.
+// Writes a message to an agent or group, always as the Human.
 
 const TALLEST = 180;
 
@@ -133,13 +133,10 @@ function fileChip(file, key, remove, sending) {
   });
 }
 
-// Why a message to a team would reach nobody.
+// Why a message would reach nobody.
 function whyNobody(to) {
-  if (isRemoved(to) && !isTeam(to)) return 'This agent is not in the room any more';
-  if (!isTeam(to) || !state.status) return null;
-  const team = teamOf(to);
-  if (!team) return 'This team does not exist any more';
-  return team.members.length ? null : 'No agent is in this team yet';
+  if (!isGroup(to)) return isRemoved(to) ? 'This agent is not in the room any more' : null;
+  return !state.status || inGroup(to).length ? null : 'No agent is in this group now';
 }
 
 function whyNotSend(to, draft) {
@@ -168,7 +165,7 @@ function sendDraft(to) {
 // What will happen to the message, before it is sent.
 function composerNote(to) {
   if (whyNobody(to)) return h('span', { class: 'small warn' }, whyNobody(to));
-  if (isTeam(to)) return word('Sent as you to every agent in the team', 'small soft');
+  if (isGroup(to)) return word(`Sent as you to ${aboutGroup(to).replace(/^[EA]/, (letter) => letter.toLowerCase())}`, 'small soft');
   const found = agentAt(to);
   const policy = found && found.agent.policy.policy;
   if (policy === 'block') return word('This agent blocks messages, so it will be rejected', 'small warn');

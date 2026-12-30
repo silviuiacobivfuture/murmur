@@ -12,6 +12,7 @@ function settingsView() {
     column('settings', null,
       settingsPart('Machines and agents', 'Changes work from any machine in the room.', updateAll(), machines().map(machinePart)),
       settingsPart('Rooms', 'Name, people, password, PIN, networks, lead and storage.', placeSettings()),
+      settingsPart('Defaults for new rooms', 'Changing them changes no room that is there.', defaultsSettings()),
       settingsPart('Web page', 'Check on your agents from a phone in the same tailnet.', mobileSettings(status)),
       settingsPart('Tasks and Plane', 'What your agents work on, in a list that you see too.', planeSettings()),
       settingsPart('Notifications', `How ${thisMachine()} tells you that an agent needs you.`, popupSettings(status.popups)),
@@ -49,6 +50,7 @@ function machineSettings(machine) {
         icon: 'TRASH',
         blocked: machine.is_this ? 'Remove this machine from another one, or leave the room under Rooms' : blocked(),
       })),
+    machine.is_this && rooms().length > 0 && note(inRooms()),
     divider(),
     machine.is_foreign ? theirAgents(machine) : [h('div', { key: 'policy', class: 'line wraps' }, grow(word('Receive policy', 'medium'), faint(policyReach(machine))),
       policyWaiting(machine, null), policyButton(machine, null, current, label)),
@@ -117,7 +119,7 @@ function policyButton(machine, agent, current, label) {
 }
 
 const dismissAgent = (machine, agent) => askFirst(`Remove ${agent}@${machine.name} from the room?`,
-  'It stops receiving messages and leaves its teams. The Claude session keeps running and can join again. Its messages stay in the history.',
+  'It stops receiving messages and has no role or project here any more. The Claude session keeps running and can join again. Its messages stay in the history.',
   'Remove agent', {
     kind: 'dismiss', path: 'dismiss', body: { agent: { agent, machine: machine.name } },
     change: { change: 'dismiss', machine: hex(machine.id), agent },

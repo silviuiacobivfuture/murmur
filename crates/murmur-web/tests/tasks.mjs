@@ -69,11 +69,12 @@ const api = { agent: 'api', machine: 'desk' };
 const web = { agent: 'web', machine: 'laptop' };
 const agent = (name) => ({ name, title: '', status: 'idle', policy: { policy: 'ask', source: 'default' } });
 const machine = (id, name, agents, more) => ({ id: [id], name, online: true, is_this: id === 1, agents: agents.map(agent), ...more });
-const task = (key, state, marks = [], more = {}) => ({ key, title: `People can use ${key}`, team: 'shop', state, marks: marks.map((mark) => (typeof mark === 'string' ? { mark } : mark)), worker: null, reviewer: null, since: 5, sent: true, ...more });
+const task = (key, state, marks = [], more = {}) => ({ key, title: `People can use ${key}`, project: 'SHOP', state, marks: marks.map((mark) => (typeof mark === 'string' ? { mark } : mark)), worker: null, reviewer: null, since: 5, sent: true, ...more });
+const SHOP = { id: 'p1', key: 'SHOP', name: 'Shop', review: null, open: 3 };
 const status = {
   room: 'home', version: '0.4.0', problems: [], transfers: [], phones: [], approvals: [], questions: [], lead: api, pin_set: false,
   machines: [machine(1, 'desk', ['api']), machine(2, 'laptop', ['web'])],
-  teams: [{ name: 'shop', members: [api, web], settings: { tasks: true, finisher: 'reviewer', members: [{ agent: api, roles: ['reviewer'] }, { agent: web, roles: ['worker'] }], projects: [{ id: 'p1', key: 'SHOP', name: 'Shop', open: 3 }] } }],
+  settings: { tasks: true, finisher: 'reviewer', lead_begins: false, approval: null, language: 'en', lacks: [], agents: [{ agent: api, roles: ['reviewer'], project: 'SHOP', counts: true }, { agent: web, roles: ['worker'], project: 'SHOP', counts: true }], projects: [SHOP] },
   tasks: [], plane: null,
 };
 const show = (more = {}) => {
@@ -90,7 +91,7 @@ assert.match(drawn("lateView(extra, 'plane')").text, /Opening|not loaded/);
 vm.runInContext(`(() => {\n${text(listed('src/extra.rs'))}\n;globalThis.inside = { MAY, readPlane, setup, planePage, actsOf, TASK_ACTS }; })()`, context);
 const { inside } = context;
 
-// Off until Plane is connected, and then until a team has tasks.
+// Off until Plane is connected, and then until the room has tasks.
 show();
 assert.match(drawn('extra.made.list()').text, /Tasks are off/);
 press(drawn('extra.made.list()'), 'Connect Plane');
@@ -121,19 +122,24 @@ const order = [...list.text.matchAll(/People can use (S-\d)/g)].map(([, key]) =>
 assert.deepEqual(order, ['S-3', 'S-4', 'S-2', 'S-5', 'S-6', 'S-1']);
 assert.match(list.text, /Needs you \(2\).*Does not go on \(2\).*Waits: the texts.*In work \(1\).*To do \(1\)/);
 // Never an agent without its machine.
-assert.ok(nameOf(find(list, 'People can use S-6, S-6, @shop, In work, web@laptop')));
+assert.ok(nameOf(find(list, 'People can use S-6, S-6, SHOP, In work, web@laptop')));
 run("board.group = 'review'");
 assert.match(drawn('extra.made.list()').text, /No such tasks/);
 press(drawn('extra.made.list()'), 'Show all');
-// A team without tasks.
-show({ teams: [{ name: 'shop', members: [api] }], tasks: [] });
-assert.match(drawn('extra.made.list()').text, /No team works with tasks yet/);
-show({ teams: [{ name: 'shop', members: [api, web], settings: { tasks: true, finisher: 'human', members: [{ agent: api, roles: ['reviewer', 'worker'] }, { agent: web, roles: ['worker', 'reviewer'] }], projects: [{ id: 'p1', key: 'SHOP', name: 'Shop', open: 3 }] } }] });
+// A room without tasks, one without projects, and one that is not ready.
+const { settings: known } = status;
+show({ settings: { ...known, tasks: false }, tasks: [] });
+assert.match(drawn('extra.made.list()').text, /Tasks are off in this room.*Open the room/);
+show({ settings: { ...known, projects: [] } });
+assert.match(drawn('extra.made.list()').text, /No agent has a project yet/);
+show({ settings: { ...known, lacks: ['lead'] } });
+assert.match(drawn('extra.made.list()').text, /The room is not ready: it needs a lead\. The lead gives out no tasks until then\./);
+show({ settings: { tasks: true, finisher: 'human', lead_begins: false, approval: null, language: 'en', lacks: [], agents: [{ agent: api, roles: ['reviewer', 'worker'], project: 'SHOP', counts: true }, { agent: web, roles: ['worker', 'reviewer'], project: 'SHOP', counts: true }], projects: [SHOP] } });
 assert.match(drawn('extra.made.list()').text, /No open tasks/);
 show({ tasks: all });
 
 // The page of a task offers what is possible now, and says who can do the rest.
-const full = (key) => ({ ...status.tasks.find((one) => one.key === key), text: 'Why: many ask.', written_by: 'Ann', url: 'https://plane.example.com/shop/browse/S-3', result: 'It works', rounds: 0, steps: [{ at: 1, by: null, part: 'human', state: 'to_do', note: 'In Plane' }, { at: 2, by: api, part: 'lead', state: 'to_do', note: '', what: 'Given to web@laptop' }, { at: 3, by: web, part: 'worker', state: 'review', note: 'Ready' }] });
+const full = (key) => ({ ...status.tasks.find((one) => one.key === key), text: 'Why: many ask.', written_by: 'Ann', url: 'https://plane.example.com/shop/browse/S-3', result: 'It works', rounds: 1, steps: [{ at: 1, by: null, part: 'human', state: 'to_do', note: 'In Plane' }, { at: 2, by: api, part: 'lead', state: 'to_do', note: '', what: 'Given to web@laptop' }, { at: 3, by: web, part: 'worker', state: 'review', note: 'Ready' }] });
 answers['asks/task'] = (body) => [200, body.ask === 'show' ? { reply: 'task', ...full(body.task) } : { reply: 'done' }];
 const page = async (key) => {
   run(`openTask('${key}')`);
@@ -144,8 +150,9 @@ const page = async (key) => {
 };
 const review = await page('S-3');
 assert.match(review.text, /Only you can finish it now.*ResultIt works.*many ask.*Plane says that Ann wrote it. That is not proven.*web.*→ Review.*→ Given to web@laptop.*Somebody in Plane.*→ To do/);
-assert.match(review.text, /can give it back or say what it waits for/, 'the reviewer cannot finish it in this team');
-assert.match(review.text, /Only you finish the tasks of @shop/);
+assert.match(review.text, /can give it back or say what it waits for/, 'the reviewer cannot finish it in this room');
+assert.match(review.text, /Only you finish the tasks of this room/);
+assert.match(review.text, /SHOP.*Round 2.*Worker.*web.*Reviewer.*api/);
 // What Plane refused hides no text that waits for a yes, neither here nor on Home.
 const both = task('S-7', 'to_do', ['foreign', 'rewritten', { mark: 'refused', what: 'It could not be cancelled in Plane.', by: null, yours: true, unmade: false }]);
 show({ tasks: [...all, both] });
@@ -206,7 +213,7 @@ press(sheet(), 'Create the task');
 await settled();
 press(sheet(), 'Do it anyway');
 await settled();
-assert.deepEqual(sent().map(([, body]) => [body.act.draft.title, body.act.team, body.act.project, body.sure]), [['Customers can pay by card', 'shop', null, false], ['Customers can pay by card', 'shop', null, true]]);
+assert.deepEqual(sent().map(([, body]) => [body.act.draft.title, body.act.project, body.sure]), [['Customers can pay by card', 'p1', false], ['Customers can pay by card', 'p1', true]]);
 assert.equal(run('state.overlay'), null);
 
 // Cards on Home, two tasks of one room apart.
@@ -285,7 +292,7 @@ assert.deepEqual(sent()[0][1], { ask: 'connect', address: 'https://plane.example
 assert.equal(inside.setup.key, '');
 show({ pin_set: false });
 const connected = guide();
-assert.match(connected.text, /The key is ondesk and laptop.*@shop.*Shop/);
+assert.match(connected.text, /The key is ondesk and laptop.*SHOPShop3 open/);
 press(connected, 'Disconnect');
 assert.match(sheet().text, /The key is deleted on desk and laptop.*all tasks stay in Plane/);
 run('state.overlay = null');
@@ -354,8 +361,8 @@ for (const code of ['extra.made.list()', 'tasksPart()', 'extra.made.plane()', "e
 // the same lines in its own tests, see `page.rs` there. After a change on purpose:
 // `UPDATE=1 node tests/tasks.mjs`.
 const [worker, reviewer] = [{ agent: 'api', machine: 'beta' }, { agent: 'eye', machine: 'beta' }];
-const members = [{ agent: worker, roles: ['worker'] }, { agent: reviewer, roles: ['reviewer'] }];
-show({ plane, tasks: [], teams: [{ name: 'shop', members: [worker, reviewer], settings: { tasks: true, finisher: 'reviewer', members, projects: [{ id: 'p1', key: 'SHOP', name: 'Shop', open: 3 }] } }] });
+const working = [{ agent: worker, roles: ['worker'], project: 'SHOP', counts: true }, { agent: reviewer, roles: ['reviewer'], project: 'SHOP', counts: true }];
+show({ plane, tasks: [], settings: { ...known, finisher: 'reviewer', agents: working } });
 await settled();
 sent();
 const offered = [];

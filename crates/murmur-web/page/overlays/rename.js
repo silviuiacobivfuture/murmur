@@ -40,7 +40,7 @@ function renameAgent(machine, agent) {
   return nameEdit({
     title: `Rename ${to}`, what: 'agent', now: agent, leads: isLead(to), is: () => agentAt(to),
     taken: machine.agents.map(({ name }) => name), save,
-    help: (name) => `Others then write to ${name}@${machine.name}. Conversation, teams and settings stay.${machine.online ? '' : ` It is renamed when ${machine.name} is back.`}`,
+    help: (name) => `Others then write to ${name}@${machine.name}. Conversation, roles and settings stay.${machine.online ? '' : ` It is renamed when ${machine.name} is back.`}`,
     more: { label: "Use the Claude's name", run: () => save(null) },
   });
 }
@@ -50,12 +50,12 @@ const agentPencil = (machine, agent) => !machine.is_foreign && iconButton('PENCI
   blocked: blocked(), tip: 'Rename this agent',
 });
 
-// What can be done with an agent or a team besides writing to it.
+// What can be done with an agent or a group besides writing to it.
 function talkMenu(who) {
-  const found = !isTeam(who) && agentAt(who);
+  const found = !isGroup(who) && agentAt(who);
   return actionMenu('talk-menu', `More for ${who}`, [
     found && {
-      name: 'Rename', about: 'Its conversation, teams and settings stay.', icon: 'PENCIL_SIMPLE',
+      name: 'Rename', about: 'Its conversation, roles and settings stay.', icon: 'PENCIL_SIMPLE',
       blocked: blocked() || theirs(found.machine), run: () => openOverlay(renameAgent(found.machine, found.agent.name)),
     },
     sorted.byName.has(who) && {

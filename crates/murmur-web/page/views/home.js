@@ -20,6 +20,7 @@ function homeView() {
   const all = {
     next: continuePart(open.length),
     waiting: [runningPart(), waitingPart(open)],
+    look: needsLook(),
     answers: [updatesPart(), answersPart(answers)],
     tasks: tasksPart(),
     rooms: roomsPart(),
@@ -29,8 +30,8 @@ function homeView() {
     header('Home', about.filter(Boolean).join(', '), newMessage(isPhone())),
     isWide
       ? column('home', null, h('div', { class: 'line top beside' },
-        h('div', { class: 'column grow' }, all.waiting, all.answers, all.tasks), h('div', { class: 'column aside' }, all.next, workingPart(), all.rooms)))
-      : column('home', WIDEST, all.next, all.waiting, all.answers, all.tasks, all.rooms),
+        h('div', { class: 'column grow' }, all.waiting, all.look, all.answers, all.tasks), h('div', { class: 'column aside' }, all.next, workingPart(), all.rooms)))
+      : column('home', WIDEST, all.next, all.waiting, all.look, all.answers, all.tasks, all.rooms),
   ];
 }
 
@@ -143,6 +144,35 @@ const noticeLine = (key, glyph, tone, text, count, open) => h('button', {
   key, type: 'button', class: `notice ${(KINDS_OF_TONE[tone] || [tone])[0]} notice-row`, 'aria-label': count ? `${text}, ${count} waiting` : text, onclick: open,
 }, icon(glyph, 18, tone), word(text, 'medium grow'), Boolean(count) && h('span', { class: `count ${(KINDS_OF_TONE[tone] || [0, tone])[1]}` }, count));
 
+// What does not go on by itself in the shown room. Each line leads to where it is
+// solved.
+function needsLook() {
+  const stuck = openTasks().filter((task) => groupOf(task) === 'stuck');
+  const lines = [...awayLines(), ...oldLines(), roomLacks() && ['CROWN', `${state.status.room} is not ready`, `It needs ${roomLacks()}.`, () => openPart('ready')]].filter(Boolean);
+  if (!stuck.length && !lines.length) return null;
+  const showAll = () => {
+    Object.assign(tasksHere(), { project: '', group: 'stuck' });
+    openView('Tasks');
+  };
+  return homePart('look', 'Needs a look', stuck.length > MAX_HOME_TASKS && button(`All ${stuck.length}`, showAll, { look: 'bare', small: true, 'aria-label': `All ${stuck.length} tasks that do not go on` }),
+    card({ class: 'home-rows' }, stuck.slice(0, MAX_HOME_TASKS).map((task) => taskLine(task)),
+      lines.map(([glyph, title, about, open]) => row({ key: title, height: null, bleed: true, name: [title, about].filter(Boolean).join(', ') }, open, icon(glyph, 18, 'warn'),
+        h('span', { class: 'lines grow' }, word(title, 'medium'), about && h('span', { class: 'small soft' }, about))))));
+}
+
+const awayLines = () => machines().filter(({ online }) => !online).map(({ name, queued }) => {
+  const { since } = ((versionsNow() || {}).machines || []).find(({ machine }) => machine === name) || {};
+  const about = [since && `Since ${span(since)}`, queued > 0 && `${plural(queued, 'message waits', 'messages wait')} for it`];
+  return ['WIFI_SLASH', `${name} is offline`, about.filter(Boolean).join(' · '), () => openView('Settings')];
+});
+
+// Until the Human put them off, they have a card of their own.
+function oldLines() {
+  const { later, target, machines: all } = versionsNow() || {};
+  return later ? all.filter(({ is_newest: isNewest, online }) => !isNewest && online).map(({ machine, version }) =>
+    ['DOWNLOAD_SIMPLE', `${machine} has an old murmur`, `It has ${oneLine(versionName(version), 40)}, the newest is ${oneLine(target, 40)}`, () => openView('Settings')]) : [];
+}
+
 function answersPart(all) {
   if (!all.length) return null;
   const shown = all.slice(0, FIRST_ANSWERS + unfolded.answers);
@@ -157,11 +187,11 @@ function answersPart(all) {
 function answerRow(entry) {
   const { room, room_name: name, what: { item } } = entry;
   const who = answererOf(entry);
-  const { team, text } = item.event.answer;
+  const { team: group, text } = item.event.answer;
   const title = `${nameIn(who, room)} answered you`;
   return homeRow(room, { key: keyOf(entry), name: `${title}, ${name}: ${oneLine(text, 200)}` }, () => {
     markRead([entry], true);
-    goTo({ room, view: team ? 'Messages' : 'Work', who: team ? `@${team}` : who });
+    goTo({ room, view: group ? 'Messages' : 'Work', who: group ? `@${group}` : who });
   }, icon('ROBOT', 18, 'agent'),
   h('span', { class: 'lines grow' },
     h('span', { class: 'line' }, agentName(who, { room, after: 'answered you', grow: true }), h('span', { class: 'faint' }, when(item.timestamp.millis))),
@@ -196,7 +226,7 @@ function continueRow(place) {
     who && drafts.has(who) && !isEmptyDraft(drafts.get(who)) && 'Draft',
     rooms().length > 1 && roomCalled(room),
   ].filter(Boolean).join(' · ');
-  const [glyph, tone] = who ? isShown || isTeam(who) ? conversationIcon(who) : ['ROBOT', 'plain'] : [VIEWS.find(([name]) => name === view)[1], 'plain'];
+  const [glyph, tone] = who ? isShown || isGroup(who) ? conversationIcon(who) : ['ROBOT', 'plain'] : [VIEWS.find(([name]) => name === view)[1], 'plain'];
   return homeRow(room, { key: `${room} ${who || view}`, name: `Continue with ${title}, ${[who, about].filter(Boolean).join(', ')}` },
     () => goTo(place), icon(glyph, 18, tone), who ? agentName(who, { room }) : word(title, 'medium'), faint(about));
 }

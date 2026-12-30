@@ -77,7 +77,7 @@ const statusOf = (name) => ({
   now: Date.now(), phone: 'pixel', unlocked: false, problems: [],
   status: {
     room: 'home', machines: [machine('desk', name === 'desk', DESK), machine('laptop', name === 'laptop', LAPTOP)],
-    teams: [], approvals: [], questions: [], transfers: [], phones: ['pixel'], rooms: [], humans: [], visits: [], roles: {}, web: DESK,
+    approvals: [], questions: [], transfers: [], phones: ['pixel'], rooms: [], humans: [], visits: [], roles: {}, web: DESK,
   },
 });
 const pass = { machine: 'laptop', url: LAPTOP, code: CODE, mark: MARK, seal: SEAL };

@@ -18,7 +18,7 @@ function openView(name) {
     talk.shown = STEP;
   }
   trail.splice(0, trail.length - 20);
-  Object.assign(state, { view, menu: null, opened: null, direct: false });
+  Object.assign(state, { view, menu: null, opened: false, direct: false });
   here.left = null;
   lastMark.area = '';
   isWriting = false;
@@ -26,34 +26,35 @@ function openView(name) {
   draw();
 }
 
-// The page of a team or room. A second step back leads to where it was opened.
-function openTeam(name) {
-  const direct = state.view !== 'Teams';
-  openView('Teams');
-  Object.assign(state, { opened: name, direct });
-}
-
-function openRoom(id = here.id) {
+// The page of a room, at one of its parts if that is named. A second step back
+// leads to where it was opened.
+function openRoom(id = here.id, part = null) {
   if (whyNotGo(id)) return;
   switchRoom(id);
+  const direct = state.view !== 'Rooms';
   openView('Rooms');
-  state.opened = 'room';
+  Object.assign(state, { opened: true, direct });
+  if (part) jumpLater('room', part);
 }
+const openPart = (part) => openRoom(here.id, part);
 
 // Reads what a view shows and the status does not have.
 function loadFor(view) {
   if (view === 'Rooms') {
     loadStorage();
     loadNets();
+    withScript(roomScript, ({ loadTemplates }) => loadTemplates());
   }
-  if (view === 'Teams') withScript(lazy, ({ loadTemplates }) => loadTemplates());
+  if (['Rooms', 'Settings'].includes(view)) loadDefaults();
 }
 
 // Scripts of their own, which are loaded once somebody opens what is in them:
-// Rooms and Teams, see `more.rs`, and tasks and Plane, see `extra.rs`. Each
-// puts its parts into `made`, by their names.
+// Rooms, see `more.rs`, the page of one and what is set for an agent, see
+// `inside.rs`, and tasks and Plane, see `extra.rs`. Each puts its parts into
+// `made`, by their names.
 const laterScript = (path) => ({ path, made: null, loading: null, failure: null });
 const lazy = laterScript('/more.js');
+const roomScript = laterScript('/room.js');
 const extra = laterScript('/tasks.js');
 
 function loadScript(script) {
@@ -102,6 +103,13 @@ function openAgent(who) {
   else openConversation(who);
 }
 
+// What an agent does and how it is set, beside its work.
+function openAbout(who) {
+  state.overlay = null;
+  if (agentAt(who)) openWork(who, 'about');
+  else openConversation(who);
+}
+
 // Opens the agent that had to wait for the status.
 function openWaited() {
   const who = here.opening;
@@ -115,7 +123,7 @@ function openWaited() {
 // Why a place in this room cannot be opened now.
 const whyNotGo = (room) => (room === here.id ? null : mustStay());
 
-// Opens a place in any room: a view, or with `who` an agent or team.
+// Opens a place in any room: a view, or with `who` an agent or group.
 function goTo({ room, view, who }) {
   if (whyNotGo(room)) return;
   switchRoom(room);
@@ -133,7 +141,7 @@ function goBack() {
     // It goes back to the list only if it was chosen there.
     if (talk.direct && trail.length) state.view = trail.pop();
   } else if (state.opened) {
-    state.opened = null;
+    state.opened = false;
     if (state.direct && trail.length) state.view = trail.pop();
   } else state.view = trail.pop() || tabOf(state.view);
   draw();
