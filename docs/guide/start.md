@@ -129,7 +129,7 @@ Claude Code again.
 
 This Claude session is now the agent `api@desk`, if the machine is called desk. Without a
 name, the agent is called after the Claude session. Do the same on the other machine, for
-example with `/murmur web`.
+example with `/murmur review`.
 
 ## 5. Say something
 

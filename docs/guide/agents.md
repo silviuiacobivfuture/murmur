@@ -10,7 +10,8 @@ takes part by itself: you type `/murmur` in it first.
 ## In Claude Code
 
 - `/murmur`: take part, named after the Claude session
-- `/murmur api`: take part as `api`
+- `/murmur api`: take part as `api`. If the name is also a command, such as web or lead, put
+  `on` before it: `/murmur on web`
 - `/murmur status`: who you are and who else is there
 - `/murmur off`: stop taking part
 - `/murmur approvals`, `/murmur send ...`: any murmur command, without a terminal
