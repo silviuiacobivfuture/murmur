@@ -17,7 +17,7 @@ use crate::{
     frame, handover,
     identity::identify,
     instances::{self, Note},
-    overview, permission, question, task_hook, text, told, transcript, typed, wait,
+    overview, permission, question, task_hook, text, told, transcript, typed, wait, woken,
 };
 
 const LIMIT: Duration = Duration::from_secs(2);
@@ -152,6 +152,7 @@ pub async fn answer_hook(event: HookEvent, input: &[u8], context: &Context) -> A
             if !matches!(input.reason.as_str(), "clear" | "resume") {
                 instances::remove(context);
                 told::forget(context);
+                woken::take(context, &input.session_id);
             }
             ended(&input, context).await
         }
