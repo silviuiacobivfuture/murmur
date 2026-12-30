@@ -258,3 +258,28 @@ async fn whoever_asks_too_often_waits_and_types_nothing_again() {
     assert!(connected(&world).is_some());
     assert_secret(&world);
 }
+
+/// Connecting asks Plane so much that the next step of the guide comes too soon.
+#[tokio::test]
+async fn a_project_that_is_given_right_after_connecting_waits_too() {
+    let mut state = with_tasks();
+    state.pin_set = true;
+    let mut others = careful(state);
+    let mut is_first = true;
+    let daemon = move |request: &Request| match request {
+        Request::Plane(PlaneAsk::Projects) if std::mem::take(&mut is_first) => {
+            let Reply::Failed(mut failure) = refuse("plane.rate_limit") else {
+                panic!("no failure");
+            };
+            failure.why = "Plane allows 60 a minute; the next is possible in 0 s".into();
+            Reply::Failed(failure)
+        }
+        other => others(other),
+    };
+    let mut world = World::new();
+    world.person(&["y"]);
+    world.pins(&["1234"]);
+    let line = ["room", "project", "notes@desk", "SHOP"];
+    assert_eq!(world.run(&line, daemon).await, 0, "{}", world.err.text());
+    assert!(world.err.text().contains("goes on by itself in 1 s"));
+}

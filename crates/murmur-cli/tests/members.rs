@@ -173,3 +173,56 @@ async fn a_new_room_asks_for_its_agents() {
     assert_eq!(code, 0, "{shown}");
     assert_eq!(sessions(&world), [("a".into(), false), ("b".into(), false)]);
 }
+
+/// Else a bare "PIN:" comes after the room was made, and nobody knows for what.
+#[tokio::test]
+async fn whoever_has_a_pin_hears_that_the_room_is_there_and_why_it_is_asked() {
+    let mut others = room(some(), false);
+    let mut is_open = false;
+    let daemon = move |request: &Request| match request {
+        Request::Status => {
+            let Reply::Status(mut now) = others(request) else {
+                panic!("no status");
+            };
+            now.pin_set = true;
+            Reply::Status(now)
+        }
+        Request::Arrange(ArrangeAsk::FindClaudes) if !is_open => common::refuse("control.locked"),
+        Request::Unlock { .. } => {
+            is_open = true;
+            Reply::Done
+        }
+        other => others(other),
+    };
+    let mut world = World::new();
+    world.person(&["n"]);
+    world.pins(&["1234"]);
+    let line = [
+        "room",
+        "new",
+        "shop",
+        "--machine",
+        "desk",
+        "--default-password",
+        "--default-pin",
+    ];
+    let mut daemon = daemon;
+    let with_defaults = move |request: &Request| match request {
+        Request::Defaults(_) => Reply::Defaults {
+            password: true,
+            pin: true,
+        },
+        other => daemon(other),
+    };
+    assert_eq!(
+        world.run(&line, with_defaults).await,
+        0,
+        "{}",
+        world.err.text()
+    );
+    let said = world.err.text();
+    assert!(
+        said.contains("The room is there. murmur needs its PIN"),
+        "{said}"
+    );
+}

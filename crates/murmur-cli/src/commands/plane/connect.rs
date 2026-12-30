@@ -241,7 +241,7 @@ fn key_page(env: &mut Env, status: &Status, address: &str, is_own: bool) {
 
 /// Waits until Plane takes requests again, if it only had too many. It counts them for
 /// each key and minute, so nothing that was typed is wrong. The key stays in memory.
-async fn wait(env: &mut Env, error: &CliError) -> bool {
+pub(super) async fn wait(env: &mut Env, error: &CliError) -> bool {
     let Some(seconds) = error.failure().wait().filter(|wait| *wait <= MAX_WAIT) else {
         return false;
     };

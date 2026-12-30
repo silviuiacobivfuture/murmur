@@ -112,16 +112,27 @@ fn view(look: &Look, status: &Status, plane: &PlaneInfo) -> String {
         )
 }
 
+/// The projects that the key opens. Connecting right before can have used up what Plane
+/// allows in a minute, so this waits as `connect` does.
+pub async fn reachable(env: &mut Env, daemon: &mut Daemon) -> Result<Vec<PlaneProject>, CliError> {
+    let ask = Request::Plane(PlaneAsk::Projects);
+    loop {
+        match daemon.request(env, &ask).await {
+            Ok(Reply::PlaneProjects { projects }) => return Ok(projects),
+            Ok(_) => return Err(CliError::UnexpectedReply),
+            Err(error) if connect::wait(env, &error).await => {}
+            Err(error) => return Err(error),
+        }
+    }
+}
+
 async fn look(env: &mut Env) -> Outcome {
     let mut daemon = Daemon::connect(env).await?;
     let status = daemon.status().await?;
     if status.plane.is_none() {
         return Err(refused(&Refused::PlaneNotConnected));
     }
-    let ask = Request::Plane(PlaneAsk::Projects);
-    let Reply::PlaneProjects { projects: found } = daemon.request(env, &ask).await? else {
-        return Err(CliError::UnexpectedReply);
-    };
+    let found = reachable(env, &mut daemon).await?;
     if env.json {
         env.print_json(&serde_json::json!({ "projects": found }))?;
         return Ok(exit::OK);

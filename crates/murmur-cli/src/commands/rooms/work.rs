@@ -5,15 +5,15 @@ use std::path::Path;
 
 use murmur_core::Address;
 use murmur_proto::{
-    AgentRoles, Change, Finisher, Language, PlaneAsk, PlaneId, PlaneProject, ProjectRef, Reply,
-    Request, RoomAsk, RoomPatch, RoomSettings, Sender, Status, WorkRole,
+    AgentRoles, Change, Finisher, Language, PlaneId, PlaneProject, ProjectRef, Reply, Request,
+    RoomAsk, RoomPatch, RoomSettings, Sender, Status, WorkRole,
 };
 
 use super::show;
 use crate::{
     CliError, Env,
     args::{Asker, FinisherWord, Others, RoleWord, RoomText, Switch, Writer, language},
-    commands::{NO_ROOM, Outcome, changes, finish},
+    commands::{NO_ROOM, Outcome, changes, finish, plane},
     daemon::Daemon,
     prompt::Offer,
     text::clean,
@@ -93,10 +93,7 @@ pub async fn project(
                 flag: "its key, such as SHOP, after the agent",
             });
         }
-        let ask = Request::Plane(PlaneAsk::Projects);
-        let Reply::PlaneProjects { projects } = daemon.request(env, &ask).await? else {
-            return Err(CliError::UnexpectedReply);
-        };
+        let projects = plane::reachable(env, &mut daemon).await?;
         let found = match &typed {
             Some(typed) => named(&projects, typed)?,
             None => choose(env, &agent, &projects)?,
