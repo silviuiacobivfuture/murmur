@@ -101,6 +101,10 @@ A project needs a state in each group that your agents use: Unstarted for To do,
 In work, Completed for Done, Cancelled for Cancelled, and Backlog for Later. If one is missing,
 murmur says so before anything changes. Add it in Plane, then run `murmur tasks refresh`.
 
+Plane has no group for Review. If the project has a state such as "In review", murmur uses
+it. If not, a task that is in review stays In work there, with the label `murmur review`.
+`murmur room project api@desk SHOP --review "QA"` chooses another state.
+
 It cannot delete anything, and it does not touch members, states or settings.
 
 If you change a task in Plane while an agent works on it, your change counts. The agent
