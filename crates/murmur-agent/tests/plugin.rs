@@ -264,3 +264,13 @@ fn the_skill_says_what_the_engine_allows() {
         assert_eq!(to, expected, "{act:?} by {part:?} from {from:?}");
     }
 }
+
+#[test]
+fn the_templates_of_murmur_can_be_read() {
+    let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs/templates");
+    for name in ["build", "find-out", "keep-running"] {
+        let json = fs::read_to_string(folder.join(format!("{name}.json"))).unwrap();
+        let template = murmur_proto::Template::read(&json).unwrap();
+        assert_eq!(template.name.as_str(), name);
+    }
+}
