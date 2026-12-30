@@ -42,7 +42,8 @@ pub fn enabled(stage: &Stage, label: &str) -> bool {
 pub fn reads(request: &Request) -> bool {
     matches!(
         request,
-        Request::Storage
+        Request::Work(_)
+            | Request::Storage
             | Request::Nets
             | Request::Preview { .. }
             | Request::Defaults(DefaultsAsk::Show)
