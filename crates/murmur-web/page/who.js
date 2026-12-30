@@ -9,7 +9,7 @@ const isTwin = ({ agent, machine }) => machines().some((other) => other.name !==
 // alone is not enough. With `isFull`, that is also where the title is not the
 // name. With only one machine in the room there is nothing to tell apart.
 function placeOfName(to, isFull, room = here.id) {
-  if (isTeam(to)) return null;
+  if (isGroup(to)) return null;
   const { agent, machine } = address(to);
   const isShown = room === here.id;
   const title = titleOf(to, room);
@@ -34,7 +34,7 @@ function agentName(to, options = {}) {
   const place = placeOfName(to, full, room);
   // Without a title of its own, the name is not written twice.
   const isWhole = place && place.agent === titleOf(to, room);
-  return h('span', { class: `agent-name ${grows ? 'grow' : ''}`, 'data-tip': isTeam(to) ? null : to },
+  return h('span', { class: `agent-name ${grows ? 'grow' : ''}`, 'data-tip': isGroup(to) ? null : to },
     h(tag, { class: isWhole ? `whole ${kind}` : `cut ${kind}` }, isWhole ? placeMark(place, 'is-name') : titleOf(to, room)),
     after && h('span', { class: `after ${kind}` }, after), place && !isWhole && placeMark(place));
 }

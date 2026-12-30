@@ -66,7 +66,7 @@ const key = (tree, id, name, more = {}) => {
 const said = () => shop.said.splice(0).join();
 
 // Everything that can be pressed or written in has a name, and no two the same.
-for (const tree of [view(), draw('overlayView(gallery.changeOfTeam())'), draw('overlayView(gallery.leaving())')]) {
+for (const tree of [view(), draw('overlayView(gallery.changeOfRoom())'), draw('overlayView(gallery.leaving())')]) {
   const usable = tree.all.filter(({ nodeName }) => ['button', 'input', 'textarea'].includes(nodeName));
   const names = usable.map((node) => nameOf(node).trim());
   assert.ok(names.every(Boolean), names.join());
@@ -77,7 +77,7 @@ for (const tree of [view(), draw('overlayView(gallery.changeOfTeam())'), draw('o
 const current = () => view().all.filter((node) => node.attributes['aria-current'] === 'true').map((node) => node.text);
 assert.deepEqual(current(), ['About']);
 const place = Object.assign(new Node('DIV'), { scrollTop: 300, clientHeight: 500, scrollHeight: 2000 });
-known.set('scroll-team', place);
+known.set('scroll-room', place);
 [['about', -300], ['members', -100], ['name', 10], ['plane', 400], ['versions', 900]].forEach(([id, top]) => known.set(`part-${id}`, Object.assign(new Node('SECTION'), { top })));
 assert.deepEqual(current(), ['Name']);
 place.scrollTop = 1500;
@@ -168,7 +168,7 @@ assert.match(versions().text, /2 messages wait until laptop has 0\.4\.0/);
 assert.ok(!versions().all.some((node) => /laptop|station|desk/.test(node.attributes['aria-label'] || '') && node.nodeName === 'button'));
 
 // A menu of actions, and the way back.
-press(view(), 'More for @shop');
+press(view(), 'More for shop');
 const { options, choose, isActions } = run('state.menu');
 assert.ok(isActions);
 assert.equal(options[2][4], 'Only possible at desk');

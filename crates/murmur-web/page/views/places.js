@@ -45,6 +45,9 @@ function roomLine() {
   return mark && h('div', { key: 'whose', class: 'line whose' }, badge('USER', `${state.status.room} ${mark}`, 'guest'));
 }
 
+// The other machines do not say in which rooms they are.
+const inRooms = () => `In rooms: ${oneLine(rooms().map(({ name }) => name).join(', '), 200)}`;
+
 const placeSettings = () => card({ key: 'rooms' }, rooms().map((room) => h('div', { key: room.id, class: 'line' }, icon('STACK', 18),
   grow(word(room.name, 'medium'), markOf(room) && word(markOf(room), 'small guest'), faint(onlineOf(room))),
   button('Open', () => openRoom(room.id), { 'aria-label': `Open the room ${room.name}`, blocked: whyNotGo(room.id) }))),

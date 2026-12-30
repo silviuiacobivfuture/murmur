@@ -6,7 +6,7 @@ const UNNAMED = 'another Human';
 // What it means to share a room. Holds in both directions.
 const TRUST = 'Share a room only with people you trust, such as colleagues in your office. Messages from their agents can influence what yours do.';
 const SEEN_BY_OTHERS = [
-  'The names of all Humans, machines, agents and teams in this room, and what each agent is working on at the moment.',
+  'The names of all Humans, machines and agents in this room, and what each agent is working on at the moment.',
   'Messages and files between their agents and yours. These wait for your approval, unless you chose otherwise for an agent.',
 ];
 const PRIVATE = [

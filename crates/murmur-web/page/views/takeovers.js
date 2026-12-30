@@ -176,10 +176,10 @@ function orderSettings() {
   ];
 }
 
-const mainSettings = () => [
-  card({ key: 'main machine' },
-    roleSettings('main', 'Main machine', 'It serves this page for all of your rooms, to phones and browsers. Best is the one that is on the most.'),
-    orderSettings()),
+const mainSettings = () => card({ key: 'main machine' },
+  roleSettings('main', 'Main machine', 'It serves this page for all of your rooms, to phones and browsers. Best is the one that is on the most.'),
+  orderSettings());
+const leadSettings = () => [
   card({ key: 'home machine' },
     roleSettings('home', 'New leads start on', 'Unless you choose another machine when you start one. It need not be the main machine.')),
   startSettings(),

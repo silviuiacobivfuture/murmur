@@ -63,7 +63,7 @@ function groupOf(task) {
 const byGroup = (list) => Object.entries(TASK_GROUPS).map(([group, name]) => [group, name, list.filter((task) => groupOf(task) === group)]).filter(([, , found]) => found.length);
 
 // What is chosen in the list, and the task that is open. It belongs to one room.
-const newTasks = () => ({ team: '', group: '', closed: null, key: null, task: null, sign: '', failure: null, busy: false });
+const newTasks = () => ({ project: '', group: '', closed: null, key: null, task: null, sign: '', failure: null, busy: false });
 const board = { ...newTasks(), turn: 0 };
 // What belongs to another room is forgotten.
 function tasksHere() {
@@ -72,7 +72,11 @@ function tasksHere() {
 }
 const openTasks = () => (state.status && state.status.tasks) || [];
 const plane = () => state.status && state.status.plane;
-const taskTeams = () => teams().filter(({ settings }) => settings && settings.tasks);
+// Those that the agents of the room work in, if tasks are on.
+const taskProjects = () => (roomNow().tasks ? roomNow().projects : []);
+const planePage = (address, path) => `${address.replace('//api.plane.so', '//app.plane.so')}/${path}`;
+// A page of another server. Only what a browser can open safely is a link.
+const outside = (label, url) => /^https?:\/\//.test(url) && h('a', { key: label, class: 'button', href: url, target: '_blank', rel: 'noopener noreferrer' }, label);
 
 function openTask(key, room = here.id) {
   if (whyNotGo(room)) return;
@@ -84,11 +88,11 @@ function openTask(key, room = here.id) {
 
 // A line for a task, wherever one is listed. It opens the task.
 function taskLine(task, room = here.id) {
-  const { key, title, team, state: how, worker, reviewer, since } = task;
+  const { key, title, project, state: how, worker, reviewer, since } = task;
   const [glyph, name, tone] = taskState(how);
   const mark = markOfTask(task);
   const who = how === 'review' ? reviewer || worker : worker;
-  const about = [key, `@${team}`, name, who && at(who), mark && mark.word].filter(Boolean).join(', ');
+  const about = [key, project, name, who && at(who), mark && mark.word].filter(Boolean).join(', ');
   return row({ key: `task ${key}`, height: null, bleed: true, name: `${oneLine(title, 100)}, ${about}` }, () => openTask(key, room),
     icon(glyph, 18, tone),
     h('span', { class: 'lines grow' }, h('span', { class: 'medium two-lines' }, oneLine(title, 100)),
@@ -100,7 +104,8 @@ function taskLine(task, room = here.id) {
 const MAX_HOME_TASKS = 5;
 // On Home, below what waits for the Human, which has cards of its own.
 function tasksPart() {
-  const all = byGroup(openTasks()).flatMap(([, , list]) => list);
+  // Those that do not go on are above, see `needsLook`.
+  const all = byGroup(openTasks()).filter(([group]) => group !== 'stuck').flatMap(([, , list]) => list);
   if (!all.length) return null;
   return homePart('tasks', 'Tasks', button(`All ${all.length}`, () => openView('Tasks'), { look: 'bare', small: true, 'aria-label': `All ${all.length} tasks` }),
     card({ class: 'home-rows' }, all.slice(0, MAX_HOME_TASKS).map((task) => taskLine(task))));
@@ -138,11 +143,11 @@ function doTask(what, task, room, said, more = {}) {
 
 // A task that only the Human can let go on.
 function taskCard({ task, wish }, room) {
-  const { key, team, worker } = task;
+  const { key, worker } = task;
   const [[yes, sign, name, said], [no, other, refusal]] = WISHES[wish] || WISHES.finish;
   const reason = whyNoAct(key);
   return card({ key: `task ${key}`, class: 'ask-card' },
-    cardTitle('CHECK_SQUARE', 'warn', taskTitle({ task, wish }), `${key} · @${team} · ${when(task.since)}`),
+    cardTitle('CHECK_SQUARE', 'warn', taskTitle({ task, wish }), `${key} · ${when(task.since)}`),
     note(wishText(wish, task)),
     worker && h('p', { class: 'line' }, faint({ allow: 'For', refused: 'Its agent is' }[wish] || 'Done by'), agentName(at(worker), { room })),
     h('div', { key: 'answer', class: 'line wraps' }, button('Look at it', () => openTask(key, room), { look: 'primary', blocked: whyNotGo(room) }),

@@ -1,6 +1,6 @@
 // Sorts the history into conversations and clipboard items.
 
-// A message to a team is stored once for each member. Copies written this
+// A message to a group is stored once for each agent in it. Copies written this
 // close together are shown as one message.
 const SAME_SEND = 2000;
 
@@ -37,7 +37,7 @@ function sortMessage(item, message) {
   if (message.team) {
     const last = entriesWith(`@${message.team}`).at(-1);
     if (last && isSameSend(last, item, message, to)) last.copies.push(copy);
-    // Its own list of copies, because those of a team are together.
+    // Its own list of copies, because those of a group are together.
     else entriesWith(`@${message.team}`).push({ ...entry, copies: [copy] });
   }
   const author = authorOf(item, message);

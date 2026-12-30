@@ -92,9 +92,10 @@ function latency(micros) {
 
 const hex = (bytes) => bytes.map((byte) => byte.toString(16).padStart(2, '0')).join('');
 const idOf = (entry) => `${hex(entry.author)}.${entry.sequence}`;
-// An address as text: `agent@machine`. A team is `@team`.
+// An address as text: `agent@machine`. A group is `@all`, or
+// that of a project.
 const at = (address) => `${address.agent}@${address.machine}`;
-const isTeam = (recipient) => recipient.startsWith('@');
+const isGroup = (recipient) => recipient.startsWith('@');
 function address(text) {
   const [agent, machine] = text.split('@');
   return { agent, machine };

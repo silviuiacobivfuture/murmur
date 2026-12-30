@@ -36,7 +36,7 @@ function followNames(before, after) {
   }
   if (!agents.size && !machines.size) return null;
   return (recipient) => {
-    if (isTeam(recipient)) return recipient;
+    if (isGroup(recipient)) return recipient;
     if (agents.has(recipient)) return agents.get(recipient);
     const { agent, machine } = address(recipient);
     return `${agent}@${machines.get(machine) || machine}`;

@@ -55,11 +55,11 @@ function machineFacts(machine) {
   return facts.join(' · ') || 'Latency not measured yet';
 }
 
-// Where an agent works and which teams it is in.
+// Where an agent works and what it does there.
 function placeOf(to, agent) {
-  const inTeams = teams().filter((team) => team.members.some((member) => at(member) === to)).map((team) => `@${team.name}`);
+  const { roles = [], project } = workOf(to) || {};
   const folder = oneLine(agent.folder, 200);
-  return [folder && `Folder: ${folder}`, inTeams.length && `Teams: ${inTeams.join(', ')}`].filter(Boolean);
+  return [folder && `Folder: ${folder}`, roles.length && `Roles: ${roles.join(', ')}`, project && `Project: ${project}`].filter(Boolean);
 }
 
 function agentPart(machine, agent) {

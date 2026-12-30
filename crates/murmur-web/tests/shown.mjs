@@ -1,0 +1,97 @@
+// All that the Human has to see is there. The list belongs to the window, whose
+// test reads it as well, so that neither shows less than the other.
+
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+
+class Node {
+  constructor(data) { Object.assign(this, { data, kids: [], attributes: {}, style: { setProperty() {} } }); }
+  append(...kids) { this.kids.push(...kids); }
+  setAttribute(name, value) { this.attributes[name] = value; }
+  addEventListener() {}
+  getBoundingClientRect() { return { top: 0 }; }
+  querySelectorAll() { return []; }
+  cloneNode() { return this; }
+  remove() {}
+  get text() { return this.data ?? [this.attributes['aria-label'], ...this.kids.map((kid) => kid.text)].join('\n'); }
+}
+const SHOP = { id: 'p1', key: 'SHOP', name: 'Shop', review: 'r', open: 2 };
+const WEB = { id: 'p2', key: 'WEB', name: 'Website', review: null, open: 1 };
+const names = ['api', 'web', 'texts', 'tests'];
+const at = (index) => ({ agent: names[index], machine: index === 2 ? 'laptop' : 'desk' });
+const task = (key, title, state, more) => ({ key, title, project: key.split('-')[0], state, marks: [], worker: null, reviewer: null, since: 5, sent: true, seen: '', ...more });
+const tasks = [
+  task('SHOP-9', 'Customers can pay with their card', 'review', { worker: at(0), reviewer: at(1), marks: [{ mark: 'needs_finish' }] }),
+  task('SHOP-4', 'The shop has its price list', 'in_work', { worker: at(2), marks: [{ mark: 'waits', what: 'the texts for the price list' }] }), task('WEB-1', 'The website has a map', 'to_do'),
+];
+const agent = (name) => ({ name, title: '', status: 'idle', activity: 'Reads', folder: `~/code/${name}`, since: 1, policy: { policy: 'ask', source: 'default' } });
+const machine = (id, name, agents, more = {}) => ({ id: [id], name, is_this: id === 1, online: true, facts: null, round_trip_micros: null, queued: 0, agents: agents.map(agent), ...more });
+const change = { id: { author: [1], sequence: 7 }, by: { agent: 'api' }, machine: 'desk', at: 5, why: 'We ask often.', change: { change: 'approval', of: 'room', policy: 'auto' }, outcome: { flows: [], members: [], loosens: true, notes: [], guarded: true, seen: 's' }, blocked: null };
+const text = (written, before = null) => ({ text: written, by: 'human', machine: 'desk', at: 5, before });
+const ROOM = 'a'.repeat(32);
+const plane = { address: 'https://plane.example.com', workspace: 'shop', account: { id: 'u', name: 'murmur' }, you: null, asker: 'desk', keepers: ['desk'], at: 5, unsent: 0, problem: null };
+const status = {
+  version: '0.5.0', room: 'home', pin_set: true, lead: null, transfers: [], phones: [], questions: [], approvals: [], dialogs: [], role_requests: [], changes: [change], removed_talks: [], humans: [], invitations: [], visits: [], popups: 'simple', plane, tasks,
+  machines: [machine(1, 'desk', ['api', 'web', 'tests']), machine(2, 'laptop', ['texts'], { online: false, queued: 2 })],
+  rooms: [{ id: ROOM, name: 'home', is_own: true, is_shown: true, has_page: true, machines: 2, online: 1, waiting: 0, agents: [], pin_set: true }],
+  settings: {
+    purpose: text('Sell coffee'), done: text('It works', 'It runs'), rules: text(''), language: 'en', approval: 'ask', tasks: true, finisher: 'reviewer', lead_begins: false, projects: [SHOP, WEB], lacks: ['lead'],
+    agents: names.map((_, index) => ({ agent: at(index), roles: [index === 1 ? 'reviewer' : 'worker'], project: index < 3 ? 'SHOP' : 'WEB', counts: index !== 1 })),
+  },
+};
+const items = [{ kind: 'change', change }, { kind: 'task', task: tasks[0], wish: 'finish' }].map((what) => ({ room: ROOM, room_name: 'home', what }));
+const answers = {
+  status: () => ({ now: Date.now(), phone: 'phone', unlocked: true, here: false, problems: [], status }), history: () => [], inbox: () => ({ items, more: false }),
+  'asks/defaults': () => ({ reply: 'defaults', password: true, pin: false }), 'asks/room': () => ({ templates: [{ template: { name: 'build', about: 'Makes things' }, built_in: true }] }),
+  'asks/plane': () => ({ projects: [SHOP, WEB].map((one) => ({ ...one, writes: true })) }), 'asks/task': () => ({ reply: 'task', ...tasks[0], text: '', written_by: null, url: null, result: null, rounds: 1, steps: [] }),
+};
+const storage = () => ({ getItem: () => null, setItem() {}, removeItem() {} });
+const context = vm.createContext({
+  Node, URL, console, AbortSignal: {}, setInterval() {}, setTimeout, clearTimeout,
+  fetch: async (path) => ({ status: 200, ok: true, headers: { get: () => null }, text: async () => JSON.stringify((answers[path.replace(/^\/api\/([0-9a-f]{32}\/)?/, '').split('?')[0]] || (() => null))()) }),
+  document: {
+    hidden: false, activeElement: { nodeName: 'BODY' }, addEventListener() {}, querySelector: () => ({}), createElement: () => new Node(), createElementNS: () => new Node(), createTextNode: (data) => new Node(data),
+    getElementById: () => new Node(), documentElement: { dataset: {}, style: { setProperty() {} } }, body: new Node(),
+  },
+  matchMedia: () => ({ matches: false, addEventListener() {} }), addEventListener() {}, requestAnimationFrame() {}, EventSource: class { close() {} },
+  navigator: { platform: 'Linux', userAgent: '' }, location: { hash: '', pathname: '/', href: 'https://desk.example/' },
+  history: { state: null, pushState() {}, replaceState() {} }, sessionStorage: storage(), localStorage: storage(), innerWidth: 1280,
+});
+context.window = context;
+const listed = (file) => [...fs.readFileSync(file, 'utf8').matchAll(/"\.\.\/(page\/[^"]+\.js)"/g)].map(([, path]) => fs.readFileSync(path, 'utf8')).join('\n');
+const run = (code) => vm.runInContext(code, context);
+run(listed('src/assets.rs'));
+context.document.getElementById = (name) => (['overlay', 'menu', 'said'].includes(name) ? new Node() : null);
+for (const file of ['more', 'inside', 'extra']) run(`(() => { ${listed(`src/${file}.rs`)} })()`);
+context.given = answers.status();
+run('applyStatus(given); state.phase = "ready"; state.connection = "online"; inbox.items = []');
+const settled = () => new Promise((ok) => { setTimeout(ok, 60); });
+await settled();
+await run('loadInbox()');
+
+const SCREENS = {
+  home: "openView('Home')", room: 'openRoom()', agent: "openAbout('api@desk')", tasks: "openView('Tasks')", task: "openTask('SHOP-9')", settings: "openView('Settings')",
+};
+const draw = () => run("h('div', null, currentView())").text;
+const shown = {};
+for (const [screen, open] of Object.entries(SCREENS)) {
+  run(open);
+  draw();
+  await settled();
+  shown[screen] = draw();
+}
+
+// Those of the page alone.
+for (const [screen, ...texts] of [
+  ['room', 'Ready to work', 'What it is for', 'Password: set · PIN: not set', 'Agents: api on desk, web on desk, texts on laptop'], ['home', 'It needs a lead.', '2 messages wait for it'], ['agent', 'Project of api@desk: SHOP', 'Set for the room.'],
+]) for (const one of texts) assert.ok(shown[screen].includes(one), `${screen} | ${one} in ${shown[screen]}`);
+
+const LIST = process.env.SHOWN || '../murmur-window/tests/shown.txt';
+if (fs.existsSync(LIST)) {
+  const lines = fs.readFileSync(LIST, 'utf8').split('\n').filter((line) => line.trim() && !line.startsWith('#')).map((line) => line.split(' | '));
+  assert.ok(lines.length > 40, `${lines.length} lines`);
+  assert.deepEqual(lines.filter(([screen, one]) => !(shown[screen] || '').includes(one)).map((line) => line.join(' | ')), []);
+  console.log(`${lines.length} texts of the shared list are shown`);
+} else console.log('The shared list is not there yet, so only the texts of the page were looked for');
+process.exit(0);

@@ -4,7 +4,6 @@
 
 const FINISHERS = { reviewer: 'A reviewer', human: 'You' };
 const policyWord = (policy, none) => (policy ? look('policy', policy).word : none);
-const settingsOf = (name) => (teamOf(`@${name}`) || {}).settings || {};
 
 // Who asks: an address, or null if no agent did.
 const wisherOf = ({ by, machine }) => (by.agent ? `${by.agent}@${machine}` : null);
@@ -19,25 +18,21 @@ function wisherIn(info, room) {
 // known only of the room that is shown.
 function changeFacts(change, room = here.id) {
   const isKnown = room === here.id;
-  const team = change.team && `@${change.team}`;
-  const now = isKnown && change.team ? settingsOf(change.team) : {};
+  const now = isKnown ? roomNow() : {};
   const who = change.agent && at(change.agent);
   const onOff = (isOn) => (isOn ? 'On' : 'Off');
   switch (change.change) {
     case 'approval': return approvalFacts(change, isKnown);
     case 'lead': return { what: 'The lead', before: isKnown && state.status.lead && at(state.status.lead), after: who, means: `${who} then splits up work and gathers the results. It can allow nothing for you.` };
     case 'start_lead': return { what: 'A new lead', after: `starts on ${change.machine}`, means: `A new Claude starts on ${change.machine}, leads from then on and uses your Claude plan.` };
-    case 'member': return { what: `${who} in ${team}`, before: change.member ? 'Not in it' : 'Member', after: change.member ? 'Member' : 'Not in it', rest: `everybody outside ${team}.` };
-    case 'team': return change.patch.deleted
-      ? { what: `Team ${team}`, before: 'There', after: 'Deleted', means: 'Its texts, roles and settings are gone. The messages stay.' }
-      : { what: `Team ${team}`, before: change.patch.name && team, after: change.patch.name ? `@${change.patch.name}` : 'Other texts or roles' };
-    case 'tasks': return { what: `Tasks of ${team}`, before: onOff(!change.on), after: onOff(change.on), means: change.on ? `Agents of ${team} then work on tasks from Plane.` : `Agents of ${team} get no more tasks. What is in Plane stays there.` };
-    case 'project': return { what: `Project ${change.key} for ${team}`, before: onOff(!change.on), after: onOff(change.on), means: change.on ? `Agents of ${team} can then read and change the tasks in ${change.key}.` : `Agents of ${team} no longer reach ${change.key}.` };
-    case 'finisher': return { what: `Who finishes tasks of ${team}`, before: FINISHERS[now.finisher], after: FINISHERS[change.finisher], means: change.finisher === 'human' ? 'Each finished task then waits for you.' : 'A task is then done without you once a reviewer accepts it.' };
-    case 'lead_begins': return { what: `Tasks that others write for ${team}`, before: change.allowed ? 'Ask you first' : 'The lead begins', after: change.allowed ? 'The lead begins' : 'Ask you first', means: change.allowed ? 'Whoever can write in Plane can then set your agents to work.' : 'You are asked before one begins.' };
+    case 'include': return { what: who, before: 'Not yet', after: 'Counts too', means: 'What is set between the agents of this room then counts for it as well.' };
+    case 'work': return { what: `Project of ${who}`, before: isKnown && workOf(who) && (workOf(who).project || 'None'), after: change.project ? change.project.key : 'None', means: change.project ? `It can then read and change the tasks in ${change.project.key}, and gets work from there.` : 'It then gets no more tasks.' };
+    case 'room_tasks': return { what: 'Tasks of the room', before: onOff(!change.on), after: onOff(change.on), means: change.on ? 'Its agents then work on tasks from Plane, each in its own project.' : 'Its agents get no more tasks. What is in Plane stays there.' };
+    case 'room_finisher': return { what: 'Who finishes tasks', before: FINISHERS[now.finisher], after: FINISHERS[change.finisher], means: change.finisher === 'human' ? 'Each finished task then waits for you.' : 'A task is then done without you once a reviewer accepts it.' };
+    case 'room_lead_begins': return { what: 'Tasks that others write', before: change.allowed ? 'Ask you first' : 'The lead begins', after: change.allowed ? 'The lead begins' : 'Ask you first', means: change.allowed ? 'Whoever can write in Plane can then set your agents to work.' : 'You are asked before one begins.' };
     case 'plane': return { what: 'Plane', after: `${change.address}, ${change.workspace}`, means: 'Tasks are then read from there and written to it.' };
     case 'you': return { what: 'You in Plane', after: change.person ? change.person.name : 'Nobody', means: 'Tasks of this account count as yours, and may begin without asking you.' };
-    case 'move_agent': return { what: who, after: `goes to ${rooms().some(({ id }) => id === change.room) ? roomCalled(change.room) : 'another room'}`, means: 'It leaves its teams here, and its open messages end.' };
+    case 'move_agent': return { what: who, after: `goes to ${rooms().some(({ id }) => id === change.room) ? roomCalled(change.room) : 'another room'}`, means: 'Its project and roles here end, and so do its open messages.' };
     case 'rename_room': return { what: 'Name of the room', before: isKnown ? state.status.room : roomCalled(room), after: change.name, means: 'Everything in it stays. Others join with the new name.' };
     case 'leave': return { what: change.machine, after: 'leaves the room', means: `What ${change.machine} has of this room is deleted there.` };
     case 'plane_key': return { what: 'The key of Plane', after: `goes to ${change.machine} too`, means: `${change.machine} can then do in Plane all that the key allows. It is to stand in for the main machine, or to be it. Say no if you did not choose that.` };
@@ -46,16 +41,13 @@ function changeFacts(change, room = here.id) {
 }
 
 function approvalFacts({ of, policy }, isKnown) {
-  const { machine, agent, team, member } = of;
-  if (team || member) {
-    const now = isKnown ? settingsOf(team || member.team) : null;
-    const none = member ? 'As the team' : 'Not set';
-    const own = now && (member ? (now.members || []).find((one) => at(one.agent) === at(member.agent)) : now);
+  if (of === 'room') {
     return {
-      what: member ? `${at(member.agent)} in @${member.team}` : `Approvals in @${team}`, before: now && policyWord(own && own.approval, none), after: policyWord(policy, none),
-      rest: `everybody outside @${team || member.team}.`, isTrust: policy === 'auto',
+      what: 'Between the agents of this room', before: isKnown && policyWord(roomNow().approval, 'Not set'), after: policyWord(policy, 'Not set'),
+      rest: 'agents of other Humans.', isTrust: policy === 'auto',
     };
   }
+  const { machine, agent } = of;
   const found = isKnown && agent && agentAt(at(agent));
   const place = isKnown && machine && machines().find(({ name }) => name === machine);
   const none = agent ? 'As its machine' : 'Default (Ask)';
@@ -126,15 +118,18 @@ function changeCard(info, room = here.id) {
 }
 
 // Shows what a change of the Human would do, and makes it after the yes. What
-// lets nothing more pass needs none.
-async function propose(change) {
-  const send = (seen) => act({ kind: 'change', allow: true, seen, path: 'asks/change', body: { ask: 'ask', from: 'user', change } });
+// lets nothing more pass needs none, unless there is something to `warn` of.
+// `refuse` gets the reason if it did not happen.
+async function propose(change, { warn, refuse } = {}) {
+  const send = (seen) => act({ kind: 'change', allow: true, seen, refuse, path: 'asks/change', body: { ask: 'ask', from: 'user', change } });
   try {
     const outcome = await call('asks/change', { ask: 'preview', change });
-    if (outcome.guarded) openOverlay(changeSheet(change, outcome, here.id, () => propose(change), { title: 'Change this?', run: () => send(outcome.seen) }));
+    if (warn) outcome.notes = [warn, ...outcome.notes];
+    if (outcome.guarded || warn) openOverlay(changeSheet(change, outcome, here.id, () => propose(change, { warn, refuse }), { title: 'Change this?', run: () => send(outcome.seen) }));
     else await send(outcome.seen);
   } catch (failure) {
-    addProblem('Nothing was changed', failure);
+    if (refuse) refuse(failure);
+    else addProblem('Nothing was changed', failure);
   }
   draw();
 }
@@ -144,7 +139,7 @@ async function propose(change) {
 function changeWaits(action, { change: info }) {
   if (action.quiet) return;
   if (action.seen && info.outcome && info.outcome.seen === action.seen) {
-    act({ kind: 'change', allow: true, info, path: 'asks/change', body: { ask: 'answer', id: info.id, allow: true, seen: action.seen } });
+    act({ kind: 'change', allow: true, info, refuse: action.refuse, path: 'asks/change', body: { ask: 'answer', id: info.id, allow: true, seen: action.seen } });
   } else openChange(info, here.id, Boolean(action.seen));
 }
 
@@ -163,7 +158,7 @@ const verdicts = new Map();
 async function askWhy(item, room) {
   const message = messageOf(item);
   try {
-    verdicts.set(idOf(item.id), await call('asks/team', { ask: 'why', from: address(authorOf(item, message)), to: address(receiverOf(message)) }, 25000, room));
+    verdicts.set(idOf(item.id), await call('asks/room', { ask: 'why', from: address(authorOf(item, message)), to: address(receiverOf(message)) }, 25000, room));
   } catch (failure) {
     addProblem('Why it waits is not known', failure);
   }
@@ -175,14 +170,16 @@ function whyItWaits(item, room) {
   if (!authorOf(item, message)) return null;
   const verdict = verdicts.get(idOf(item.id));
   if (!verdict) return button('Why does it wait?', () => askWhy(item, room), { look: 'bare', small: true, blocked: blocked(), class: 'button bare small why-waits' });
-  const { policy, because: { line: kind, team } } = verdict;
-  const to = address(receiverOf(message));
+  const { policy, because: { line: kind } } = verdict;
+  const who = receiverOf(message);
+  const { agent, machine } = address(who);
   const says = policy !== 'ask' ? 'It would pass now. It waits because it came before that, or because agents wrote for long without you.' : {
-    member: `${to.agent} is set to Ask in @${team}.`, agent: `${at(to)} is set to Ask.`, team: `@${team} is set to Ask between its members.`,
-    machine: `Agents on ${to.machine} are set to Ask.`, default: `Nothing is set for ${at(to)}, and murmur then asks you.`,
+    agent: `${who} is set to Ask.`, room: 'This room is set to Ask between its agents.', machine: `Agents on ${machine} are set to Ask.`,
+    kept: `A team that ${agent} was in until 0.4 was set to Ask. Set ${agent} itself to change that.`, default: `Nothing is set for ${who}, and murmur then asks you.`,
   }[kind];
+  const change = { room: () => openPart('approvals'), agent: () => openAbout(who), kept: () => openAbout(who) }[kind] || (() => openView('Settings'));
   return h('div', { key: 'why it waits', class: 'line wraps' }, h('p', { class: 'note grow', role: 'status' }, says),
-    room === here.id && policy === 'ask' && button('Change that', () => (team ? openTeam(team) : openView('Settings')), { small: true }));
+    room === here.id && policy === 'ask' && button('Change that', change, { small: true }));
 }
 
 Object.assign(CARD_TEXTS, {

@@ -48,7 +48,7 @@ run(`function draw() {} function render() {}
   openOverlay = ({ kind, purpose }) => did('open', kind); goBack = () => { did('back'); return true; }; retryNow = () => did('retry');
   openConversation = (who) => did('messages', who); openAgent = (who) => did('work', who); goTo = ({ view, who }) => did(view, who);
   agentAt = () => ({}); wantFocus = (id) => did('focus', id); blocking = () => waits;
-  let waits = []; Object.assign(state, { phase: 'ready', connection: 'online', unlocked: true, view: 'Home', status: { machines: [], teams: [], approvals: [], questions: [], dialogs: [], transfers: [], phones: [], rooms: [] } });`);
+  let waits = []; Object.assign(state, { phase: 'ready', connection: 'online', unlocked: true, view: 'Home', status: { machines: [], approvals: [], questions: [], dialogs: [], transfers: [], phones: [], rooms: [] } });`);
 
 const press = (name, more = {}) => {
   done.length = 0;

@@ -31,7 +31,7 @@ async function act(action, again) {
     pending.delete(id);
     isDone = false;
     // A secret is never kept to be sent again.
-    const repeat = !again && !['unlock', 'pin', 'net', 'invite', 'accept', 'create', 'join', 'password'].includes(action.kind);
+    const repeat = !again && !['unlock', 'pin', 'net', 'invite', 'accept', 'create', 'join', 'password', 'default'].includes(action.kind);
     if (failure.code === LOCKED && repeat) {
       if (!isAway(action)) state.unlocked = false;
       holdForPin(action);
@@ -86,6 +86,10 @@ function refused(action, failure) {
   }
   if (action.kind === 'change' && failure.code === 'change.outdated') {
     showAgain(action);
+    return;
+  }
+  if (action.refuse) {
+    action.refuse(failure);
     return;
   }
   const asked = ['unlock', 'pin'].includes(action.kind) && pinFor(action.room);

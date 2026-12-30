@@ -14,14 +14,12 @@ const TURNED_OFF = {
   fix: 'turn it on in murmur on the computer, or run `murmur web enable` there',
 };
 
-// The server keeps the names from before 0.4.0, since a page from then may still
-// be open. They become the new ones here, wherever something is read.
+// The formats keep some names from before 0.4.0. They become the new ones here,
+// wherever something is read.
 const NEW_NAMES = { session: 'room', sessions: 'rooms', session_name: 'room_name', orchestrator: 'lead' };
-const newCode = (code) => ({ 'orchestrator.away': 'lead.away', 'main.not_in_session': 'main.not_in_room' }[code] || code.replace(/^session\./, 'room.'));
 
 // For `JSON.parse`, which calls it for each value.
-function inNewWords(name, value) {
-  if (name === 'code' && typeof value === 'string') return newCode(value);
+function inNewWords(_, value) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return value;
   for (const [old, now] of Object.entries(NEW_NAMES)) {
     if (!Object.hasOwn(value, old)) continue;

@@ -36,7 +36,7 @@ const apiPath = (path, id = here.id) => (id && path !== 'pair' ? `/api/${id}/${p
 // at Home, which offers to continue at the last place.
 let noted = '';
 
-// The agent or team that fills the view, or null.
+// The agent or group that fills the view, or null.
 function openedWith() {
   if (state.view === 'Work') return workedBy();
   return state.view === 'Messages' ? talk.selected : null;
@@ -56,9 +56,8 @@ function rememberPlace() {
   const talks = {};
   for (const [id, { selected }] of here.elsewhere) if (selected && known.has(id)) talks[id] = selected;
   if (talk.selected) talks[here.id] = talk.selected;
-  // It is kept under the old name, for a page from before 0.4.0.
-  const recent = here.recent.filter(({ room }) => known.has(room)).map(({ room, ...rest }) => ({ session: room, ...rest }));
-  const place = JSON.stringify({ view: state.view, session: here.id, talks, recent });
+  const recent = here.recent.filter(({ room }) => known.has(room));
+  const place = JSON.stringify({ view: state.view, room: here.id, talks, recent });
   if (place === noted) return;
   noted = place;
   try {
@@ -84,6 +83,7 @@ function forgetPlace() {
 function recallPlace() {
   try {
     const own = sessionStorage.getItem(REMEMBERED);
+    // Until 0.4 some of the names were others.
     const place = JSON.parse(own || localStorage.getItem(REMEMBERED), inNewWords) || {};
     const isId = (id) => /^[0-9a-f]{32}$/.test(id);
     for (const [id, selected] of Object.entries(place.talks || {})) {
@@ -202,7 +202,7 @@ function showRoom(id) {
 // Everything that belongs to one room, except what was written in it.
 function forgetRoom() {
   Object.assign(state, {
-    status: null, templates: null, transfers: [], overlay: null, menu: null, undo: null, unlocked: false, storage: null, nets: null,
+    status: null, opened: false, templates: null, transfers: [], overlay: null, menu: null, undo: null, unlocked: false, storage: null, nets: null,
     drag: { active: false, target: null },
   });
   Object.assign(clips, { query: '', selected: null, found: [], foundFor: '' });

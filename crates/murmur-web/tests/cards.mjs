@@ -65,7 +65,7 @@ const leading = (state, more) => ({ state, agent: { agent: 'lead', machine: 'des
 let status;
 const show = (changes = {}) => {
   status = {
-    room: 'office', pin_set: false, approvals: [], questions: [], teams: [], phones: [], transfers: [], dialogs: [], role_requests: [],
+    room: 'office', pin_set: false, approvals: [], questions: [], phones: [], transfers: [], dialogs: [], role_requests: [],
     machines: [machine('desk', {}), machine('laptop', { start_allowed: true }), machine('nas', null)],
     rooms: [{ id: 'a'.repeat(32), name: 'office', is_shown: true, is_own: true }, { id: 'b'.repeat(32), name: 'home', is_own: true }],
     roles: { main: holder('desk'), page_url: null, order: ['laptop', 'nas'], home: holder('desk'), leading: { state: 'here' } }, ...changes,
@@ -249,7 +249,7 @@ has(draw('homeView()'), 'A new lead is starting on laptop');
 // Settings: who can have a role, the order, and what happens during a request.
 show({ roles: { ...status.roles, leading: leading('waiting') } });
 assert.equal(run("waitingIn('Home')"), 0);
-let settings = draw('mainSettings()');
+let settings = draw('[mainSettings(), leadSettings()]');
 has(settings, 'Main machine desk', 'New leads start on', 'May start Claude on desk', 'You are waiting for the lead', 'laptop allows it.');
 press(settings, 'Move to');
 assert.deepEqual(plain(run('state.menu.options')).map(([name]) => name), ['laptop']);

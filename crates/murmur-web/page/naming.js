@@ -12,7 +12,7 @@ const toLabel = (text) =>
   text.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-/, '').slice(0, MAX_NAME).replace(/-+$/, '');
 
 const NAME_EXAMPLES = {
-  agent: 'api', machine: 'desk', room: 'home', team: 'shop', Human: 'ann', net: 'office', device: 'phone', template: 'build',
+  agent: 'api', machine: 'desk', room: 'home', Human: 'ann', net: 'office', device: 'phone', template: 'build',
 };
 // Also what looks like it, such as `1ead`.
 const plainName = (name) => name.replaceAll('-', '').replace(/[0134]/g, (digit) => ({ 0: 'o', 1: 'l', 3: 'e', 4: 'a' })[digit]);
@@ -38,11 +38,10 @@ function visibleLetter(letter) {
 // `what` is a key of NAME_EXAMPLES. Gives `{ name }`, or `{ code, says, free }`.
 // `leads`: this agent leads the room, and so may be called lead.
 function checkName(what, text, { taken = [], now = null, leads = false } = {}) {
-  let typed = text.trim();
-  if (what === 'team') typed = typed.replace(/^@/, '');
+  const typed = text.trim();
   const isForLead = (name) => what === 'agent' && !leads && isReserved(name);
-  const isForMurmur = (name) => ['agent', 'machine', 'team', 'Human'].includes(what) && isMurmurs(name);
-  const isForHuman = (name) => ['agent', 'machine', 'team'].includes(what) && isHumans(name);
+  const isForMurmur = (name) => ['agent', 'machine', 'Human'].includes(what) && isMurmurs(name);
+  const isForHuman = (name) => ['agent', 'machine'].includes(what) && isHumans(name);
   const refuse = (code, says) => {
     const base = toLabel(typed);
     const start = !base || isForLead(base) || isForMurmur(base) || isForHuman(base) ? NAME_EXAMPLES[what] : base;
@@ -72,4 +71,10 @@ function checkName(what, text, { taken = [], now = null, leads = false } = {}) {
 function nameHint(what, text, known) {
   const { says, free } = checkName(what, text, known);
   return says ? `${says}. ${free} is free` : null;
+}
+
+// What `checkedField` says about a name.
+function wrongName(what, text, known) {
+  const { code, says, free } = checkName(what, text, known);
+  return code && code !== 'name.same' ? { what: says, instead: free } : null;
 }

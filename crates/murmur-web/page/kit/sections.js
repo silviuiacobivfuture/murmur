@@ -31,6 +31,20 @@ function jumpTo(name, id) {
   showJump(id);
 }
 
+// Goes to a part of a page that is not drawn yet, once it is.
+let nextJump = null;
+function jumpLater(name, id) {
+  nextJump = { name, id, view: state.view };
+  draw();
+}
+function giveJump() {
+  if (!nextJump) return;
+  const { name, id, view } = nextJump;
+  const isThere = document.getElementById(`part-${id}`);
+  if (isThere || state.view !== view) nextJump = null;
+  if (isThere) jumpTo(name, id);
+}
+
 // On a phone the buttons are wider than the screen.
 function showJump(id) {
   document.getElementById(`jump-${id}`).scrollIntoView({ block: 'nearest', inline: 'center' });

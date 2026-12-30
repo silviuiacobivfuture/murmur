@@ -105,5 +105,5 @@ const planeSettings = () => {
   return card({ key: 'plane' }, h('div', { class: 'line wraps' }, grow(now
     ? badge(...(now.problem ? ['WARNING_CIRCLE', 'Connected, with a problem', 'bad'] : ['CHECK_CIRCLE', 'Connected', 'good'])) : badge('CIRCLE_DASHED', 'Off', 'plain'), now && faint(place)),
   now && button('Tasks', () => openView('Tasks'), { icon: 'CHECK_SQUARE' }), button(now ? 'Plane' : 'Connect Plane', () => openView('Plane'))),
-  note(now ? 'Which teams get tasks, and from which project, is set in each team.' : 'Off until you connect it. The tasks are kept in Plane, a program for projects that you or your company runs. murmur shows you each step.'));
+  note(now ? 'Whether agents get tasks is set for each room, and the project for each agent.' : 'Off until you connect it. The tasks are kept in Plane, a program for projects that you or your company runs. murmur shows you each step.'));
 };

@@ -1,12 +1,12 @@
-// All rooms of the machine that serves this page, and one page for each: its
-// name, who is in it, password and PIN, networks, lead, storage, and leaving it.
-// Only the room that is shown is known in full, so opening one shows it.
+// All rooms of the machine that serves this page, and making or joining one. The
+// page of a room is in the folder room. Only the room that is shown is known in full, so
+// opening one shows it.
 
 // The daemon asks for as many.
 const SHORTEST = 10;
 
 function roomsView() {
-  if (state.opened) return roomPage();
+  if (state.opened && state.status.room) return lateView(roomScript, 'roomPage');
   const reason = whyNotManage();
   return [
     header('Rooms', isPhone() ? '' : 'A room connects your machines and their agents',
@@ -34,65 +34,13 @@ function roomCard(room) {
     room.is_shown && rooms().length > 1 && badge('CHECK', 'Shown', 'good')));
 }
 
-// What `checkedField` says about a name.
-function wrongName(what, text, known) {
-  const { code, says, free } = checkName(what, text, known);
-  return code && code !== 'name.same' ? { what: says, instead: free } : null;
-}
-
-function roomPage() {
-  const { room, phones, pin_set: pinSet } = state.status;
-  const reason = whyNotManage();
-  const others = rooms().filter(({ is_shown: shown }) => !shown).map(({ name }) => name);
-  return [
-    h('header', { class: 'line head' }, iconButton('ARROW_LEFT', 'All rooms', goBack), grow(h('h1', { class: 'cut title' }, room), markOf(shownIn(state.status)) && word(markOf(shownIn(state.status)), 'small guest'))),
-    sections('room', room, [
-      ['name', 'STACK', 'Name', () => card(null, valueRow('room-name', 'Name', room, {
-        blocked: guest() || reason, check: (text) => wrongName('room', text, { taken: others }), help: 'Everything in the room stays. Others join with the new name from then on.',
-        save: (name) => act({ kind: 'rename', from: room, to: name, path: 'asks/arrange', body: { ask: 'rename_room', name } }),
-      }), machines().some(({ facts }) => facts && /^0\.3\./.test(facts.version)) && note('Machines with murmur 0.3 show the old name until they are updated.'))],
-      ['people', 'USERS_THREE', 'Who is in it', () => [
-        humanSettings(state.status),
-        card(null, machines().map((machine) => h('div', { key: machine.name, class: 'line' }, icon(machine.is_this ? 'DESKTOP' : 'LAPTOP', 18),
-          grow(word(machine.name, 'medium'), humanBadge(machine), faint(plural(machine.agents.length, 'agent', 'agents'))),
-          badge(...(machine.online ? ['CHECK_CIRCLE', 'Online', 'good'] : ['WIFI_SLASH', 'Offline', 'plain'])))),
-        h('div', { class: 'line' }, icon('DEVICE_MOBILE', 18), grow(word('Phones', 'medium'), faint(phones.join(', ') || 'None'))),
-        line(button('Add agents', () => openWithPin(membersEdit()), { icon: 'ROBOT', blocked: blocked() }), button('Machines and phones', () => openView('Settings'), { icon: 'GEAR' })), roomLacks() && note(`Not ready: the room needs ${roomLacks()}.`), machines().length === 1 && note(ALONE))]],
-      ['safety', 'LOCK', 'Password and PIN', () => [
-        card(null, h('div', { class: 'line wraps' }, grow(word('Password', 'medium'), faint('Lets a machine join as yours')),
-          button('Change', () => openWithPin(roomEdit('password')), { id: 'room-password', blocked: guest() || reason, 'aria-label': 'Change the password' }))),
-        pinSettings(pinSet)]],
-      ['nets', 'PLUGS', 'Networks', () => netSettings()],
-      ['lead', 'CROWN', 'Lead', () => mainSettings()],
-      ['storage', 'FILES', 'Storage', () => storageSettings()],
-      ['leave', 'SIGN_IN', 'Leave', () => card(null, note(`Takes ${thisMachine()} out of ${room}. You see what is lost before anything happens.`),
-        line(button('Leave this room', () => openWithPin(leaving()), { id: 'room-leave', look: 'danger', blocked: reason })))],
-    ]),
-  ];
-}
-
-function leaving() {
-  const { room } = state.status;
-  const isLast = machines().length === 1;
-  const own = thisMachine();
-  const count = (machines().find((machine) => machine.is_this) || { agents: [] }).agents.length;
-  return askChange({
-    title: `Leave ${room}?`, on: own, yes: 'Leave the room', isDanger: true, typed: isLast && room, typedName: 'the room',
-    effects: {
-      title: isLast ? 'No other machine is in it, so all of it is lost:' : `What is deleted on ${own}:`,
-      lines: ['Messages, clips and files of this room', count > 0 && `${plural(count, 'agent leaves', 'agents leave')} it. ${count === 1 ? 'Its Claude keeps' : 'Their Claudes keep'} running`, !isLast && 'To come back, it has to join again'].filter(Boolean),
-    },
-    rest: !isLast && 'the other machines keep the room and what they have.',
-    run: () => act({ kind: 'leave', name: room, path: 'leave', body: { name: room } }),
-  });
-}
-
 // Creating, joining and the password. `what` is one of these.
 function roomEdit(what) {
   const edit = {
-    kind: 'room', what, name: '', machine: what === 'password' ? '' : thisMachine(), current: '', password: '', repeated: '', address: '', found: null, chosen: null, failure: null, waiting: false, view: roomEditView, isSheet: true,
+    kind: 'room', what, name: '', machine: what === 'password' ? '' : thisMachine(), current: '', password: '', repeated: '', from: {}, fresh: '', again: '', address: '', found: null, chosen: null, failure: null, waiting: false, view: roomEditView, isSheet: true,
   };
   if (what === 'join') findRooms(edit);
+  if (what === 'create') loadDefaults();
   return edit;
 }
 
@@ -121,31 +69,38 @@ const ROOM_EDITS = {
 function roomEditView(edit) {
   const { what, chosen, address: typed, found } = edit;
   const [title, label] = ROOM_EDITS[what];
-  const isNew = what !== 'join';
+  const isCreate = what === 'create';
+  // What a new room begins with can be there already.
+  const isNew = what === 'password' || (isCreate && firstFrom(edit, 'password') === 'new');
+  const pin = firstFrom(edit, 'pin');
+  const isNewPin = isCreate && pin === 'new';
   const wrong = {
     name: what === 'create' && wrongName('room', edit.name, { taken: rooms().map(({ name }) => name) }),
     machine: what !== 'password' && wrongName('machine', edit.machine),
     password: isNew && edit.password.length < SHORTEST && { what: `At least ${SHORTEST} characters` },
     repeated: isNew && edit.repeated !== edit.password && { what: 'The two passwords differ' },
+    fresh: isNewPin && !edit.fresh && { what: 'Enter the new PIN' },
+    again: isNewPin && edit.again !== edit.fresh && { what: 'The two new PINs differ' },
   };
   const through = typed.trim() ? throughOf(typed) : chosen && chosen.address;
   const missing = (edit.waiting && 'Working on it') || (what === 'join' && !through && 'Choose a room or type an address')
-    || Object.values(wrong).filter(Boolean).map((one) => one.what)[0] || (!edit.password && 'Enter the room password');
+    || Object.values(wrong).filter(Boolean).map((one) => one.what)[0] || (what === 'join' && !edit.password && 'Enter the room password');
   const reason = blocked() || missing || null;
   edit.submit = () => {
     if (reason) return;
-    const { name, machine, password, current } = edit;
+    const { name, machine, password, current, fresh } = edit;
     const body = {
-      create: { name: name.trim(), machine: machine.trim(), password },
+      create: { name: name.trim(), machine: machine.trim(), password: isNew ? password : null, pin: isNewPin ? { new: fresh } : pin },
       join: { through, room: typed.trim() ? null : chosen && chosen.id, machine: machine.trim(), password },
       password: { new: password, current: current || null },
     }[what];
-    Object.assign(edit, { failure: null, waiting: true, current: '', password: '', repeated: '' });
+    Object.assign(edit, { failure: null, waiting: true, current: '', password: '', repeated: '', fresh: '', again: '' });
     edit.sent = { kind: what, name: name.trim(), path: what, patience: 90000, body };
     act(edit.sent);
   };
   const text = (key, name, options) => checkedField(`room-edit-${key}`, name, edit[key], (value) => { edit[key] = value; }, { wrong: (edit[key].trim() && wrong[key]) || null, ...options });
   const secret = (key, name, options) => text(key, name, { type: 'password', autocomplete: 'off', ...options });
+  const newPassword = [secret('password', 'New password', { help: `At least ${SHORTEST} characters. Your other machines join with it, and murmur cannot show it again.` }), secret('repeated', 'The same again')];
   return [
     overlayTitle(title),
     h('div', { key: 'fields', class: 'scroll ask-about' },
@@ -154,8 +109,8 @@ function roomEditView(edit) {
         text('address', 'Or the address of a machine that is in it', { hint: '100.64.0.7', wrong: typed.trim() && !through ? { what: 'This is no address', why: 'It looks like 100.64.0.7. `tailscale ip` on that machine shows it.' } : null })],
       what === 'password' && !state.status.pin_set && secret('current', 'Password until now', { help: 'If you forgot it, leave this empty. A PIN can then not be set with the new one.' }),
       what !== 'password' && text('machine', `Name of ${thisMachine()} in that room`),
-      secret('password', what === 'join' ? 'Password of the room' : 'New password', { help: isNew && `At least ${SHORTEST} characters. Your other machines join with it, and murmur cannot show it again.` }),
-      isNew && secret('repeated', 'The same again'),
+      isCreate ? [firstChoice(edit, 'password', newPassword), firstChoice(edit, 'pin', secret('fresh', 'New PIN'), secret('again', 'New PIN again'))]
+        : what === 'join' ? secret('password', 'Password of the room') : newPassword,
       what === 'password' && note('Machines that are in the room stay in it.'),
       edit.failure && h('div', { key: 'failure', role: 'alert' }, failureLines(edit.failure))),
     h('p', { key: 'on', class: 'line soft' }, icon('DESKTOP'), h('span', null, edit.waiting ? 'Working on it. This can take half a minute.' : `This is done on ${thisMachine()}.`)),
@@ -177,5 +132,4 @@ Object.assign(CARD_TEXTS, {
   create: [({ name }) => `The room ${name} was not created`, ({ name }) => `The room ${name} is there. Other machines join it with its password`],
   join: [() => `${thisMachine()} did not join the room`, (_, reply) => `${thisMachine()} is in the room ${reply.name} now`],
   password: [() => 'The password is unchanged', () => 'The password is changed. Machines in the room stay in it'],
-  leave: [({ name }) => `${thisMachine()} did not leave ${name}`, ({ name }) => `${thisMachine()} left ${name}`],
 });
