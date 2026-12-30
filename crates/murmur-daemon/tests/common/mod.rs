@@ -127,6 +127,7 @@ impl Machine {
                 None => Network::Fixed(self.addresses.clone()),
             },
             updater: Some(updater),
+            find_claude: self.starter.as_ref().map(|starter| starter.find.clone()),
             starter: self.starter.clone(),
             timing: self.timing,
             version: self.version.clone(),

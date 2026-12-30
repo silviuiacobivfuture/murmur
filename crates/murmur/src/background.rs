@@ -31,6 +31,7 @@ pub async fn run(matches: ArgMatches) -> Outcome {
         network: Network::tailnet(port),
         updater: Some(std::sync::Arc::new(spread::start)),
         starter: begin::starter(),
+        find_claude: Some(std::sync::Arc::new(murmur_agent::find_thoroughly)),
         timing: murmur_daemon::Timing::default(),
         version: murmur_daemon::VERSION.into(),
         news: crate::update::checker(),

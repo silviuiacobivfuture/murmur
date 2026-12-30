@@ -228,7 +228,8 @@ impl ArrangeAsk {
         match self {
             Self::RenameRoom { .. } => PIN.manages(),
             Self::RenameAgent { .. } => PIN.waits(),
-            Self::RemoveConversation { .. } => PIN,
+            // It names Claudes that never had to do with murmur.
+            Self::RemoveConversation { .. } | Self::FindClaudes => PIN,
         }
     }
 }

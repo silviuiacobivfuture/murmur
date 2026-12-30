@@ -15,6 +15,7 @@ mod leading;
 mod live;
 mod look;
 mod machines;
+mod members;
 mod messages;
 mod nets;
 mod network;

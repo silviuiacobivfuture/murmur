@@ -7,6 +7,7 @@
 mod asked;
 mod asks;
 mod change;
+mod claudes;
 mod codes;
 mod dialog;
 mod event;
@@ -43,6 +44,7 @@ pub use change::{
     ApprovalOf, Change, ChangeInfo, Flow, MAX_OPEN_CHANGES, MAX_ROOM_CHANGES, MAX_WHY, NamedChange,
     Outcome, REFUSED_MILLIS,
 };
+pub use claudes::{ElsewhereAgent, FoundClaude};
 pub use codes::Codes;
 pub use dialog::{
     Ask, Choice, Closed, Dialog, DialogReply, MAX_CHOICES, MAX_DETAIL, MAX_DIALOG, MAX_OFFERS,

@@ -1,0 +1,172 @@
+//! Asks which Claudes of this machine take part in a room, and who leads.
+
+use murmur_proto::{ArrangeAsk, FoundClaude, Reply, Request, Status};
+
+use super::{Outcome, join_command, success};
+use crate::{CliError, Env, daemon::Daemon, error::exit, prompt::Offer, text::clean};
+
+/// `murmur room agents`: for a room that is there.
+pub async fn run(env: &mut Env) -> Outcome {
+    let mut daemon = Daemon::connect(env).await?;
+    if !env.can_ask() || env.json {
+        return Err(CliError::NeedsInput {
+            what: "which Claude sessions to add",
+            flag: "/murmur in Claude Code",
+        });
+    }
+    offer(env, &mut daemon).await?;
+    let status = daemon.status().await?;
+    let text = match lacks(&status) {
+        Some(lacks) => format!("{lacks}\n"),
+        None => success(env, "The room is ready: it has a lead and a worker."),
+    };
+    env.print(&text)?;
+    Ok(exit::OK)
+}
+
+/// After a room was created. That succeeded, so a problem here is only shown.
+pub async fn after_creating(env: &mut Env, daemon: &mut Daemon) -> Result<(), CliError> {
+    if !env.can_ask() || env.json {
+        return Ok(());
+    }
+    match offer(env, daemon).await {
+        Err(error @ (CliError::Interrupted | CliError::Declined)) => Err(error),
+        Err(error) => {
+            env.warn(&error.failure());
+            Ok(())
+        }
+        Ok(()) => {
+            if let Some(lacks) = lacks(&daemon.status().await?) {
+                env.note(&lacks);
+            }
+            Ok(())
+        }
+    }
+}
+
+/// What a room still needs before its lead can give out work, or `None`.
+pub fn lacks(status: &Status) -> Option<String> {
+    let agents: usize = status.machines.iter().map(|one| one.agents.len()).sum();
+    let what = match (&status.lead, agents) {
+        (_, 0) => "a lead and a worker",
+        (None, _) => "a lead",
+        (Some(_), 1) => "a worker",
+        _ => return None,
+    };
+    let join = join_command(status);
+    Some(format!(
+        "The room is not ready yet: it needs {what}. `murmur room agents` adds Claude sessions \
+         of this machine. On your other machines, type `{join}` in Claude Code."
+    ))
+}
+
+async fn offer(env: &mut Env, daemon: &mut Daemon) -> Result<(), CliError> {
+    let request = Request::Arrange(ArrangeAsk::FindClaudes);
+    let (claudes, failure) = match daemon.request(env, &request).await? {
+        Reply::Claudes { claudes, failure } => (claudes, failure),
+        _ => return Err(CliError::UnexpectedReply),
+    };
+    env.concept(
+        "Agents",
+        "the Claude sessions that work together in a room. A room needs a lead, which gives out \
+         the work, and at least one worker.",
+    );
+    if let Some(failure) = &failure {
+        env.warn(failure);
+    }
+    if claudes.is_empty() {
+        env.note("No Claude session is open on this machine now.");
+        return Ok(());
+    }
+    if !env.agree(
+        "Add agents to the room now?",
+        true,
+        "/murmur in Claude Code",
+    )? {
+        return Ok(());
+    }
+    let offers: Vec<_> = claudes.iter().map(offered).collect();
+    let taken = env.choose_from("Which ones?", &offers, true, "/murmur in Claude Code")?;
+    let mut chosen: Vec<_> = taken
+        .iter()
+        .filter_map(|place| claudes.get(*place))
+        .collect();
+    let status = daemon.status().await?;
+    if status.lead.is_none() && chosen.len() > 1 {
+        let offers: Vec<_> = chosen.iter().map(|claude| offered(claude)).collect();
+        let lead = env.choose("Which one leads?", &offers, "murmur lead")?;
+        // The first agent of a room becomes its lead.
+        chosen[..=lead].rotate_right(1);
+    }
+    add(env, daemon, &chosen, status.lead.is_none()).await
+}
+
+async fn add(
+    env: &mut Env,
+    daemon: &mut Daemon,
+    chosen: &[&FoundClaude],
+    needs_lead: bool,
+) -> Result<(), CliError> {
+    let mut is_asleep = false;
+    for (place, claude) in chosen.iter().enumerate() {
+        let leads = needs_lead && place == 0;
+        let request = Request::EnableAgent {
+            claude_session: claude.claude_session.clone(),
+            name: None,
+            title: Some(claude.title.clone()).filter(|title| !title.is_empty()),
+            folder: claude.folder.clone().into(),
+            switch: claude.agent.is_some(),
+        };
+        // One that cannot come must not keep the others out.
+        match daemon.request(env, &request).await {
+            Ok(Reply::Enabled { address }) => {
+                let role = if leads { "It is the lead." } else { "" };
+                env.finished(format!("Added {address}. {role}").trim_end());
+                is_asleep |= claude.agent.is_none();
+            }
+            Ok(Reply::ChangeWaits { .. }) => {
+                env.note(&format!(
+                    "{} is in another room that has a PIN. Allow its move with `murmur requests`.",
+                    named(claude)
+                ));
+                if leads && chosen.len() > 1 {
+                    env.note(
+                        "Until then another one leads. `murmur lead <agent>` changes that later.",
+                    );
+                }
+            }
+            Ok(_) => return Err(CliError::UnexpectedReply),
+            Err(error @ CliError::Interrupted) => return Err(error),
+            Err(error) => env.warn(&error.failure()),
+        }
+    }
+    if is_asleep {
+        env.note(
+            "A Claude session that was open already gets messages from its next prompt on, so \
+             type something in each of them once.",
+        );
+    }
+    Ok(())
+}
+
+fn named(claude: &FoundClaude) -> String {
+    match (&claude.agent, claude.title.trim()) {
+        (Some(agent), _) => agent.name.to_string(),
+        (None, "") => "Claude session without a name".into(),
+        (None, title) => clean(title),
+    }
+}
+
+fn offered(claude: &FoundClaude) -> Offer {
+    let mut about = clean(&claude.folder);
+    if let Some(agent) = &claude.agent {
+        about += &format!(". Leaves the room {}", agent.room);
+        if agent.leads {
+            about += ", which is then without a lead";
+        }
+    }
+    if !claude.is_open {
+        about += ". Not open now";
+    }
+    Offer::new(named(claude), about)
+}

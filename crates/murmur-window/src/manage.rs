@@ -35,6 +35,9 @@ pub enum Manage {
     /// Why this message waits.
     Why(EntryId),
     Find,
+    /// Looks for Claude sessions of this machine that could join the room.
+    Claudes,
+    AddClaude(String),
     Create(Label),
     Join,
     Password,
@@ -74,6 +77,8 @@ impl Manage {
             Self::Answer { .. } => "Your no did not arrive".into(),
             Self::Why(_) => "Why it waits is not known".into(),
             Self::Find => "The rooms were not found".into(),
+            Self::Claudes => "The Claude sessions were not found".into(),
+            Self::AddClaude(name) => format!("{name} was not added"),
             Self::Create(room) => format!("The room {room} was not created"),
             Self::Join => "This machine did not join the room".into(),
             Self::Password => "The password is unchanged".into(),
@@ -96,7 +101,10 @@ impl Manage {
         match self {
             Self::Answer { allow: false, .. } => "Refused. Nothing changed".into(),
             Self::Answer { .. } | Self::Ask { .. } => "Changed".into(),
-            Self::Preview(_) | Self::Look { .. } | Self::Why(_) | Self::Find => String::new(),
+            Self::Preview(_) | Self::Look { .. } | Self::Why(_) | Self::Find | Self::Claudes => {
+                String::new()
+            }
+            Self::AddClaude(name) => format!("Added {name}"),
             Self::Create(room) => {
                 format!("The room {room} is there. Other machines join it with its password")
             }
@@ -139,6 +147,8 @@ pub struct Managing {
     opened: Option<Opened>,
     /// The Human left the shown room, so another one has to be shown.
     left: Option<String>,
+    /// A room was just created, so its agents are to be chosen.
+    pub(crate) is_new: bool,
     pub undo: Option<(Undo, Recipient)>,
     /// Why messages wait, once the Human asked.
     pub verdicts: HashMap<EntryId, Verdict>,

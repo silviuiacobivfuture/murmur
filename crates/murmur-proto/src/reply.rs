@@ -6,11 +6,11 @@ use murmur_core::{Address, Diagnostic, Label, MachineId, Popups, Resolved, Times
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    BlockText, ChangeInfo, Delivery, Device, DialogReply, EntryId, Event, Facts, HumanInfo,
-    InboxItem, InvitationInfo, Nets, Outcome, Pass, PasteInfo, Pasted, Picture, PlaneCheck,
-    PlaneInfo, PlaneProject, Reason, Release, RemovedTalk, RoleRequest, Roles, RoomInfo, Secret,
-    Storage, Task, TaskInfo, TaskList, TeamSettings, TemplateInfo, Transfer, UpdateNotice,
-    Versions, Visit, WorkPage, team::is_false,
+    BlockText, ChangeInfo, Delivery, Device, DialogReply, EntryId, Event, Facts, FoundClaude,
+    HumanInfo, InboxItem, InvitationInfo, Nets, Outcome, Pass, PasteInfo, Pasted, Picture,
+    PlaneCheck, PlaneInfo, PlaneProject, Reason, Release, RemovedTalk, RoleRequest, Roles,
+    RoomInfo, Secret, Storage, Task, TaskInfo, TaskList, TeamSettings, TemplateInfo, Transfer,
+    UpdateNotice, Versions, Visit, WorkPage, team::is_false,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -33,6 +33,13 @@ pub enum Reply {
         /// Computers that were asked and did not answer at all.
         #[serde(default)]
         silent: Vec<SocketAddr>,
+    },
+    /// Answers `FindClaudes`.
+    Claudes {
+        claudes: Vec<FoundClaude>,
+        /// Why Claude Code could not say which ones are open.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        failure: Option<Failure>,
     },
     /// Answers `Launch`: the Claude session to continue, if it is known.
     Restart {

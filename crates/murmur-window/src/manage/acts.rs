@@ -15,6 +15,7 @@ use crate::{
     overlays::{
         Overlay,
         change::Sheet,
+        members::Members,
         pin,
         room::{RoomEdit, What},
     },
@@ -156,6 +157,12 @@ impl App {
                     return None;
                 }
             }
+            Manage::Claudes => {
+                if let Some(Overlay::Members(members)) = &mut self.overlay {
+                    members.refused(failure);
+                }
+                return None;
+            }
             Manage::Answer { info, .. } if failure.code == "change.outdated" => {
                 let room = room.map_or_else(|| self.here(), Into::into);
                 self.look_at_change(info.id, room, true);
@@ -200,15 +207,29 @@ impl App {
                 }
                 return false;
             }
-            (Manage::Preview(_) | Manage::Look { .. } | Manage::Why(_) | Manage::Find, _) => {
+            (Manage::Claudes, Reply::Claudes { claudes, failure }) => {
+                if let Some(Overlay::Members(members)) = &mut self.overlay {
+                    members.found(claudes, failure);
+                }
+                return false;
+            }
+            (
+                Manage::Preview(_)
+                | Manage::Look { .. }
+                | Manage::Why(_)
+                | Manage::Find
+                | Manage::Claudes,
+                _,
+            ) => {
                 return false;
             }
             (Manage::Answer { info, allow, .. }, _) => {
                 let room = room.unwrap_or_else(|| self.here());
                 self.inbox.note_given((room, Some(info.id)), allow);
             }
-            (Manage::Create(_) | Manage::Join, reply) => {
+            (manage @ (Manage::Create(_) | Manage::Join), reply) => {
                 self.close_room_edit();
+                self.managing.is_new = matches!(manage, Manage::Create(_));
                 if let Reply::Status(status) = &reply {
                     self.entered = people::shown(status).map(|shown| shown.id.clone());
                 }
@@ -227,7 +248,13 @@ impl App {
                 self.loaded.want_templates();
             }
             (Manage::Conversation { with, undo }, _) => self.talk_removed(with, undo),
-            (Manage::Ask { .. } | Manage::Rename { .. } | Manage::Texts(_), _) => {}
+            (
+                Manage::Ask { .. }
+                | Manage::Rename { .. }
+                | Manage::Texts(_)
+                | Manage::AddClaude(_),
+                _,
+            ) => {}
         }
         true
     }
@@ -308,6 +335,11 @@ impl App {
         let machines = self.model.status.iter().flat_map(|status| &status.machines);
         let own = machines.into_iter().find(|machine| machine.is_this);
         own.map_or_else(|| "this machine".into(), |own| own.name.to_string())
+    }
+
+    /// Opens the dialog that adds Claudes of this machine to the shown room.
+    pub(crate) fn choose_members(&mut self) {
+        pin::before(self, Overlay::Members(Members::default()));
     }
 
     /// Opens the dialog for creating or joining a room, or for the password.

@@ -34,6 +34,7 @@ impl Real {
             network: Network::Fixed(Arc::default()),
             updater: None,
             starter: None,
+            find_claude: None,
             timing: Timing::default(),
             version: murmur_daemon::VERSION.into(),
             news: None,

@@ -387,8 +387,8 @@ It needs Rust 1.95 or newer and a C compiler.
 3. **Rooms shared by several Humans.** They can be used today. What is left is trying
    them out between real people, and finishing them.
 4. **Starting a lead on macOS and Windows.** On Linux, murmur does it already.
-5. Perhaps **a master lead** on the main machine, between you and the leads of all
-   rooms.
+5. **A router** on the main machine. You write to one place, and it finds the right room
+   and agent for your words.
 
 ## Licence
 

@@ -36,6 +36,18 @@ murmur room new client-work
 murmur setup --join client-work
 ```
 
+murmur asks which Claude sessions of this machine take part, and which one leads. It
+offers those that are open in Claude Code, and the agents of your other rooms here. The
+window and the page ask the same after you create a room. To do it later, use "Add agents"
+on the page of the room, or:
+
+```
+murmur room agents
+```
+
+A room is ready once it has a lead and at least one worker. Agents that are offline count.
+A Claude session that was open already gets messages from its next prompt on.
+
 List your rooms, and choose one for a command:
 
 ```

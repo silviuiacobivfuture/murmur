@@ -11,7 +11,7 @@ use tokio::{
 };
 
 use crate::{
-    DaemonError, Network, Starter, Timing,
+    DaemonError, FindClaude, Network, Starter, Timing,
     clients::{Visitor, attend},
     fleet::Updater,
     host,
@@ -46,6 +46,8 @@ pub struct Config {
     pub updater: Option<Updater>,
     /// `None` where murmur cannot start a Claude.
     pub starter: Option<Starter>,
+    /// Tells which Claudes are open. `None` where nobody can look for them.
+    pub find_claude: Option<FindClaude>,
     pub timing: Timing,
     /// Which murmur this is: `VERSION`, except in tests.
     pub version: String,

@@ -3,7 +3,7 @@
 use murmur_core::{Label, Named, check_name};
 use murmur_proto::{ArrangeAsk, Change, Request, RoomInfo, Status};
 
-use super::{NO_ROOM, Outcome, changes, finish, leading, perform, setup, welcome};
+use super::{NO_ROOM, Outcome, changes, finish, leading, members, perform, setup, welcome};
 use crate::{
     Env,
     args::{self, Asker},
@@ -38,9 +38,11 @@ pub async fn run(env: &mut Env, command: Option<args::Room>) -> Outcome {
                 true,
             )
             .await?;
+            members::after_creating(env, &mut daemon).await?;
             let status = daemon.status().await?;
             welcome::show(env, status)
         }
+        args::Room::Agents => members::run(env).await,
         args::Room::Rename { room, name, asker } => rename(env, room, &name, &asker).await,
         args::Room::Home { machine } => leading::place(env, machine).await,
         args::Room::Password { password_stdin } => password(env, password_stdin).await,

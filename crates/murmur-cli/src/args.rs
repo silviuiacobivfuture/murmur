@@ -307,6 +307,8 @@ pub enum Room {
         #[command(flatten)]
         entry: Entry,
     },
+    /// Choose which Claude sessions of this machine are agents of the room, and who leads
+    Agents,
     /// Give a room another name. Everything in it stays
     Rename {
         room: String,

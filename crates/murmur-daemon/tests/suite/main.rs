@@ -8,6 +8,7 @@ mod common;
 mod changes;
 mod changes_attacks;
 mod changes_move;
+mod claudes;
 mod clipboard;
 mod commands;
 mod contract;

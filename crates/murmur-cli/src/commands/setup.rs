@@ -5,7 +5,7 @@ use murmur_client::ClientError;
 use murmur_core::{Label, Named, check_name};
 use murmur_proto::{Request, Secret, Status};
 
-use super::{Outcome, background, doctor, look, network, pin, room, welcome};
+use super::{Outcome, background, doctor, look, members, network, pin, room, welcome};
 use crate::{
     CliError, Env, args,
     check::{self, Check, Level, Repair},
@@ -55,6 +55,7 @@ async fn steps(env: &mut Env, args: args::Setup) -> Outcome {
     let mut daemon = background::ensure(env, &args).await?;
     env.finished("murmur runs in the background.");
     let mut status = daemon.status().await?;
+    let mut is_new = false;
     match &status.room {
         Some(name) => {
             check_same(&args, name)?;
@@ -69,6 +70,7 @@ async fn steps(env: &mut Env, args: args::Setup) -> Outcome {
         None => {
             env.step();
             let created = enroll(env, &mut daemon, &args).await?;
+            is_new = created.is_some();
             status = daemon.status().await?;
             if let Some(net) = &status.net {
                 env.note(&format!(
@@ -97,6 +99,10 @@ async fn steps(env: &mut Env, args: args::Setup) -> Outcome {
         }
     }
     background::autostart(env, &args)?;
+    if is_new && !args.yes.yes {
+        members::after_creating(env, &mut daemon).await?;
+        status = daemon.status().await?;
+    }
     welcome::show(env, status)
 }
 

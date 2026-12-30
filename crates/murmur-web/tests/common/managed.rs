@@ -256,6 +256,29 @@ pub fn answer(request: &Request, status: &mut Status) -> Option<Reply> {
             }
             status.changes.retain(|one| one.id != *id);
         }
+        Request::Arrange(ArrangeAsk::FindClaudes) => {
+            let claude = |session: &str, title: &str, agent| murmur_proto::FoundClaude {
+                claude_session: session.into(),
+                title: title.into(),
+                folder: format!("/work/{session}"),
+                is_open: true,
+                agent,
+            };
+            let old = murmur_proto::ElsewhereAgent {
+                name: label("scout"),
+                room: label("attic"),
+                leads: true,
+            };
+            return Some(Reply::Claudes {
+                claudes: vec![claude("s1", "Till", None), claude("s2", "x", Some(old))],
+                failure: None,
+            });
+        }
+        Request::EnableAgent { .. } => {
+            return Some(Reply::Enabled {
+                address: "till@desk".parse().unwrap(),
+            });
+        }
         Request::Arrange(ArrangeAsk::RenameRoom { name }) => {
             for room in status.rooms.iter_mut().filter(|room| room.is_shown) {
                 room.name = name.clone();

@@ -145,6 +145,8 @@ pub enum ArrangeAsk {
         #[serde(default)]
         undo: bool,
     },
+    /// Which Claudes of this machine could join the room. `Reply::Claudes`.
+    FindClaudes,
 }
 
 /// About new versions. `Request::Update` installs one.

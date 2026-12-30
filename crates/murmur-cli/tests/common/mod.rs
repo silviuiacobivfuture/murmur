@@ -240,7 +240,10 @@ impl World {
         let reads = |r: &&Request| {
             !matches!(
                 r,
-                Request::Status | Request::History { .. } | Request::FindRooms
+                Request::Status
+                    | Request::History { .. }
+                    | Request::FindRooms
+                    | Request::Arrange(murmur_proto::ArrangeAsk::FindClaudes)
             )
         };
         requests.iter().filter(reads).cloned().collect()

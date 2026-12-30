@@ -9,6 +9,7 @@ use crate::assets::without_comments;
 /// the page has. Only `start.js`, which runs it, must be last.
 const SCRIPT: &str = concat!(
     include_str!("../page/more/rooms.js"),
+    include_str!("../page/more/members.js"),
     include_str!("../page/more/teams.js"),
     include_str!("../page/more/team.js"),
     include_str!("../page/more/start.js"),

@@ -119,6 +119,14 @@ fn people_of(app: &mut App, ui: &mut Ui, status: &Status) {
                 },
             );
         });
+        let blocked = app.model.blocked();
+        let add = Button::new("Add agents").icon(icons::ROBOT);
+        if ui.add(add.blocked(blocked)).clicked() {
+            app.choose_members();
+        }
+        if let Some(lacks) = people::lacks(status) {
+            kit::note(ui, format!("Not ready: the room needs {lacks}."));
+        }
         let more = Button::new("Machines and phones").icon(icons::GEAR);
         if ui.add(more).clicked() {
             app.go(View::Settings);

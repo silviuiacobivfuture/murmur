@@ -15,6 +15,8 @@ const here = {
   turn: 0,
   // One that was just joined, to be shown next.
   entered: null,
+  // Whether it was created here, so its agents are to be chosen.
+  isNew: false,
   // What was written in the rooms that are not shown, by ID.
   elsewhere: new Map(),
   // Whom the Human had open last, in any room: { room, view, who }.
@@ -134,6 +136,9 @@ function showEntered() {
   switchRoom(here.entered);
   here.entered = null;
   notices.done = done;
+  if (!here.isNew) return;
+  here.isNew = false;
+  withScript(lazy, ({ membersEdit }) => openOverlay(membersEdit()));
 }
 
 // Learns which room the computer shows if none was chosen.

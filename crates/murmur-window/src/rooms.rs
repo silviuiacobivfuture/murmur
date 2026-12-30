@@ -77,6 +77,9 @@ impl App {
             let done = self.notices.done.take();
             self.switch(ctx, &id);
             self.notices.done = done;
+            if std::mem::take(&mut self.managing.is_new) {
+                self.choose_members();
+            }
         }
     }
 

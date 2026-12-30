@@ -22,6 +22,17 @@ use crate::{
 /// The daemon may wait for news of an agent, and then for its machine.
 const WORK_PATIENCE: Duration = Duration::from_secs(40);
 
+/// A Claude session of this machine, as `ArrangeAsk::FindClaudes` lists it.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct AddClaude {
+    claude_session: String,
+    title: Option<String>,
+    folder: std::path::PathBuf,
+    /// Out of the room that it is in.
+    switch: bool,
+}
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct AskRole {
@@ -94,6 +105,18 @@ impl From<CancelRole> for Request {
 impl From<SetOrder> for Request {
     fn from(SetOrder { order }: SetOrder) -> Self {
         Self::SetMainOrder { order }
+    }
+}
+
+impl From<AddClaude> for Request {
+    fn from(add: AddClaude) -> Self {
+        Self::EnableAgent {
+            claude_session: add.claude_session,
+            name: None,
+            title: add.title,
+            folder: add.folder,
+            switch: add.switch,
+        }
     }
 }
 

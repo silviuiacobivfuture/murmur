@@ -61,6 +61,7 @@ pub(crate) async fn handle(
         | Reply::PlaneCheck(_)
         | Reply::PlaneProjects { .. }
         | Reply::Templates { .. }
+        | Reply::Claudes { .. }
         | Reply::Release { .. }) => json(&reply),
         _ => Err(unexpected()),
     }

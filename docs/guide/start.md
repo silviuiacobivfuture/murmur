@@ -78,6 +78,11 @@ Setup also offers a PIN. Say no for now, unless your agents run commands without
 asking you. You also need one before messages may pass without you, and can set it then
 with `murmur pin set`. `murmur docs security` explains it.
 
+Then setup asks which Claude Code sessions of this machine should work in the room, and
+which one leads. A room needs a lead, which gives out the work, and at least one worker.
+Until then it says that it is not ready. You can skip this and do it later with
+`murmur room agents`, or as in step 4.
+
 ## 3. Join from the second machine
 
 Install murmur there in the same way. Setup finds the room by itself and asks for

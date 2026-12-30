@@ -108,7 +108,7 @@ function succeeded(action, reply) {
     return;
   }
   if (state.overlay && state.overlay.sent === action) state.overlay = null;
-  if (action.kind === 'create' || action.kind === 'join') here.entered = reply.room;
+  if (action.kind === 'create' || action.kind === 'join') Object.assign(here, { entered: reply.room, isNew: action.kind === 'create' });
   if (action.kind === 'change' && action.info) inbox.given.set(idOf(action.info.id), action);
   if (action.kind === 'page') state.turnedOff = !action.on;
   if (action.sheet && state.overlay === action.sheet) state.overlay = null;

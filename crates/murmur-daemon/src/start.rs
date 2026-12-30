@@ -7,6 +7,7 @@ mod asleep;
 mod begin;
 mod claude;
 mod known;
+mod open;
 mod state;
 pub(crate) mod summary;
 mod watch;
@@ -18,10 +19,11 @@ use murmur_engine::{Engine, EngineError};
 use murmur_proto::{AgentStatus, EntryId, Order, Start};
 use tokio::time::{Instant, sleep_until};
 
-pub use self::claude::Starter;
+pub use self::claude::{FindClaude, Starter};
 pub(crate) use self::{
     asleep::{hook_ended, wake},
     begin::{handover, require_pin},
+    open::{Open, open_ones},
     state::State,
     watch::leading,
 };

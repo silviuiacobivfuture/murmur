@@ -95,6 +95,7 @@ impl Machine {
             network: Network::Fixed(addresses.clone()),
             updater: None,
             starter: None,
+            find_claude: None,
             timing,
             version: version.into(),
             news: None,

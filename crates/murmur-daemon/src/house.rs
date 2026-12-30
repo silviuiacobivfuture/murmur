@@ -18,7 +18,7 @@ use tokio::{
 };
 
 use crate::{
-    DaemonError, Starter, Timing, changes,
+    DaemonError, FindClaude, Starter, Timing, changes,
     clipboard::Pastes,
     dial, dialogs,
     fleet::Fleet,
@@ -60,6 +60,7 @@ pub(crate) struct House {
     pub(crate) timing: Timing,
     /// `None` where murmur cannot start a Claude.
     pub(crate) starter: Option<Starter>,
+    pub(crate) find_claude: Option<FindClaude>,
     /// `None` where nobody can look for a new version.
     pub(crate) news: Option<Checker>,
     pub(crate) main_role: main_role::State,
@@ -96,6 +97,7 @@ impl House {
             pastes: Pastes::open(Profile::open(&config.folder)?),
             timing: config.timing,
             starter: config.starter.clone(),
+            find_claude: config.find_claude.clone(),
             news: config.news.clone(),
             main_role: main_role::State::default(),
             page: web::Kept::default(),

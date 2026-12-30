@@ -10,6 +10,7 @@ pub mod finder;
 pub mod help;
 pub mod invite;
 pub mod limits;
+pub mod members;
 pub mod name;
 pub mod net;
 pub mod pair;
@@ -47,6 +48,7 @@ pub enum Overlay {
     Disconnect(kit::Asking),
     Rename(rename::Rename),
     Room(Box<room::RoomEdit>),
+    Members(members::Members),
     Change(Box<change::Sheet>),
     AskFirst(Box<ask_first::AskFirst>),
     Limits(limits::LimitsEdit),
@@ -96,6 +98,7 @@ impl Overlay {
         matches!(
             self,
             Self::Room(_)
+                | Self::Members(_)
                 | Self::Change(_)
                 | Self::AskFirst(_)
                 | Self::Task(_)
@@ -226,6 +229,7 @@ fn contents(overlay: &mut Overlay, app: &mut App, ui: &mut Ui) -> Next {
         Overlay::Disconnect(asking) => plane_now::disconnect(app, ui, asking),
         Overlay::Rename(rename) => rename.show(app, ui),
         Overlay::Room(edit) => edit.show(app, ui),
+        Overlay::Members(members) => members.show(app, ui),
         Overlay::Change(sheet) => sheet.show(app, ui),
         Overlay::AskFirst(ask) => ask.show(app, ui),
         Overlay::Limits(edit) => edit.show(app, ui),

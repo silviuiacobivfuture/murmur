@@ -18,6 +18,7 @@ const OVERLAY_FOCUS = {
   team: (overlay) => (overlay.team ? 'team-filter' : 'team-name'),
   rename: () => 'new-name',
   room: ({ what }) => ({ create: 'room-edit-name', join: 'room-edit-address', password: state.status.pin_set ? 'room-edit-password' : 'room-edit-current' }[what]),
+  members: () => null,
   pair: () => null,
   limits: () => 'limit-messages',
   space: () => 'limit-space',

@@ -214,6 +214,7 @@ impl Context {
             "/api/work" => roles::work(daemon, body).await,
             "/api/block" => roles::block(daemon, body).await,
             "/api/wait" => api::forward::<roles::Wait>(daemon, body).await,
+            "/api/claude" => owners.forward::<roles::AddClaude>(daemon, body).await,
             "/api/start" => owners.forward::<roles::Start>(daemon, body).await,
             "/api/allow" => owners.forward::<roles::AllowStart>(daemon, body).await,
             "/api/role" => owners.forward::<roles::AskRole>(daemon, body).await,
@@ -309,7 +310,7 @@ fn room_of(path: &str) -> (Option<String>, String) {
 
 /// Checked before the body is read.
 fn is_known(path: &str) -> bool {
-    const CHANGES: [&str; 48] = [
+    const CHANGES: [&str; 49] = [
         "decide",
         "policy",
         "team",
@@ -346,6 +347,7 @@ fn is_known(path: &str) -> bool {
         "work",
         "block",
         "wait",
+        "claude",
         "start",
         "allow",
         "role",

@@ -57,7 +57,7 @@ function roomPage() {
           grow(word(machine.name, 'medium'), humanBadge(machine), faint(plural(machine.agents.length, 'agent', 'agents'))),
           badge(...(machine.online ? ['CHECK_CIRCLE', 'Online', 'good'] : ['WIFI_SLASH', 'Offline', 'plain'])))),
         h('div', { class: 'line' }, icon('DEVICE_MOBILE', 18), grow(word('Phones', 'medium'), faint(phones.join(', ') || 'None'))),
-        line(button('Machines and phones', () => openView('Settings'), { icon: 'GEAR' })), machines().length === 1 && note(ALONE))]],
+        line(button('Add agents', () => openWithPin(membersEdit()), { icon: 'ROBOT', blocked: blocked() }), button('Machines and phones', () => openView('Settings'), { icon: 'GEAR' })), roomLacks() && note(`Not ready: the room needs ${roomLacks()}.`), machines().length === 1 && note(ALONE))]],
       ['safety', 'LOCK', 'Password and PIN', () => [
         card(null, h('div', { class: 'line wraps' }, grow(word('Password', 'medium'), faint('Lets a machine join as yours')),
           button('Change', () => openWithPin(roomEdit('password')), { id: 'room-password', blocked: guest() || reason, 'aria-label': 'Change the password' }))),

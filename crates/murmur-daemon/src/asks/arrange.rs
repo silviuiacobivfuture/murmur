@@ -4,6 +4,7 @@ use murmur_core::{Label, NameCheck, Named};
 use murmur_engine::EngineError;
 use murmur_proto::{ArrangeAsk, Refused, Reply};
 
+use super::claudes;
 use crate::{
     DaemonError,
     clients::By,
@@ -53,6 +54,7 @@ pub(super) async fn handle(
         ArrangeAsk::RenameAgent { agent, name } => {
             hub.update(|engine| engine.rename_agent(&agent, name, now()))?;
         }
+        ArrangeAsk::FindClaudes => return claudes::find(house, hub).await,
     }
     Ok(Reply::Done)
 }

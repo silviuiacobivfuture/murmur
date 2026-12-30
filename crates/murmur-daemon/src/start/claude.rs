@@ -46,7 +46,7 @@ const LIMIT: Duration = Duration::from_secs(45);
 const DRAIN: Duration = Duration::from_millis(500);
 const MAX_WHY: usize = 200;
 /// Belong to the Claude or the service from which the daemon was started.
-const NOT_INHERITED: [&str; 11] = [
+pub(super) const NOT_INHERITED: [&str; 11] = [
     START_KEY,
     "MURMUR_LAUNCHER",
     "CLAUDECODE",
@@ -61,6 +61,8 @@ const NOT_INHERITED: [&str; 11] = [
 ];
 
 type Ask<T> = Arc<dyn Fn() -> T + Send + Sync>;
+/// Where `claude` is. It may take a moment.
+pub type FindClaude = Ask<Option<PathBuf>>;
 
 /// How a Claude is started on this machine. Whoever runs the daemon knows it.
 #[derive(Clone)]
@@ -84,9 +86,11 @@ pub struct Starter {
 pub(super) struct Listed {
     /// The short one, for `claude stop`.
     id: Option<String>,
-    session_id: String,
+    pub(super) session_id: String,
     pid: Option<u32>,
     status: Option<String>,
+    pub(super) name: Option<String>,
+    pub(super) cwd: String,
 }
 
 impl Listed {
@@ -105,6 +109,12 @@ impl Listed {
     pub(super) fn is_busy(&self) -> bool {
         self.status.as_deref() == Some("busy")
     }
+}
+
+pub(super) fn listed(said: &str) -> Result<Vec<Listed>, DaemonError> {
+    let unreadable =
+        |_| RoleError::ClaudeFailed("its list of Claude sessions is unreadable".into());
+    Ok(serde_json::from_str(said).map_err(unreadable)?)
 }
 
 /// Everything that is needed to start one.
@@ -201,10 +211,7 @@ impl Runner {
     pub(super) async fn list(&self) -> Result<Vec<Listed>, DaemonError> {
         let mut claude = self.command(&self.program);
         claude.args(["agents", "--json", "--all"]);
-        let said = run(claude).await?;
-        let unreadable =
-            |_| RoleError::ClaudeFailed("its list of Claude sessions is unreadable".into());
-        Ok(serde_json::from_str(&said).map_err(unreadable)?)
+        listed(&run(claude).await?)
     }
 
     pub(super) async fn find(&self, session: &str) -> Result<Option<Listed>, DaemonError> {
@@ -290,7 +297,7 @@ fn started_id(said: &str) -> Option<String> {
 }
 
 /// Runs a command and returns what it said, or why it failed.
-async fn run(mut command: Command) -> Result<String, DaemonError> {
+pub(super) async fn run(mut command: Command) -> Result<String, DaemonError> {
     let failed = |why: &str| DaemonError::from(RoleError::ClaudeFailed(why.into()));
     let mut child = command.spawn().map_err(|e| failed(&e.to_string()))?;
     let (out, err) = (child.stdout.take(), child.stderr.take());

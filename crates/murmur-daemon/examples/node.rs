@@ -18,6 +18,7 @@ async fn main() {
         network: Network::tailnet(PORT),
         updater: None,
         starter: None,
+        find_claude: None,
         timing: murmur_daemon::Timing::default(),
         version: murmur_daemon::VERSION.into(),
         news: None,

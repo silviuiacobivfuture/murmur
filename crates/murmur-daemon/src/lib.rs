@@ -62,6 +62,6 @@ pub use network::{Network, PORT};
 pub use news::Checker;
 pub use plane::PlaneProblem;
 pub use serve::{Config, run};
-pub use start::Starter;
+pub use start::{FindClaude, Starter};
 pub use timing::{PlaneTiming, Timing};
 pub use versions::VERSION;

@@ -81,6 +81,41 @@ fn a_room_is_created_after_everything_is_right() {
 }
 
 #[test]
+fn claudes_are_added_and_the_one_that_leads_comes_first() {
+    let mut state = support::people::shared();
+    managed::managed(&mut state.status);
+    set_pin(&mut state, None);
+    state.status.lead = None;
+    let mut stage = Stage::new(Some(state), SIZE);
+    stage.view("Rooms");
+    stage.reach("Open home, yours");
+    shows(&stage, &["Not ready: the room needs a lead."]);
+    stage.reach("Add agents");
+    stage.wait_for("Till");
+    shows(&stage, &["leaves attic, which is then without a lead"]);
+    assert!(!enabled(&stage, "Add"));
+    stage.reach("Till, not taken");
+    stage.reach("scout, not taken");
+    shows(&stage, &["Till, taken", "scout, taken"]);
+    assert!(!enabled(&stage, "Add 2 agents"));
+    stage.reach("Let scout lead");
+    stage.click("Add 2 agents");
+    let added: Vec<_> = stage
+        .seen()
+        .into_iter()
+        .filter_map(|one| match one {
+            Request::EnableAgent {
+                claude_session,
+                switch,
+                ..
+            } => Some((claude_session, switch)),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(added, [("s2".into(), true), ("s1".into(), false)]);
+}
+
+#[test]
 fn a_found_room_is_joined_with_its_password() {
     let mut stage = managing(None);
     stage.view("Rooms");

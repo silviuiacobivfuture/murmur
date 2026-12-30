@@ -281,8 +281,18 @@ until the Human restarts it.
 So far this works only on Linux with systemd. Elsewhere murmur refuses, since it is
 not proven that such a Claude outlives the daemon and finds its login.
 
-A master lead, which leads the leads of all rooms, comes later.
-It will run only on the main machine, and pause when that is unclear.
+A router comes later. It runs only on the main machine, and pauses when that is
+unclear. The Human writes to one place, and it finds the room and the agent for it. It
+chooses only the address: murmur sends the words of the Human as they are.
+
+**Ready.** A room needs a lead and at least one worker, which is any other agent of it,
+also while it is offline. Nothing is refused without them, since every room begins empty.
+The screens say what is missing. Whoever creates a room is asked at once which Claudes of
+that machine take part, and which one leads: it is enabled first, as the first agent of
+a room leads it. `ArrangeAsk::FindClaudes` lists those that Claude Code has open, and the
+agents of other rooms of the machine. It needs the PIN, since it also names Claudes that
+never had to do with murmur. One that comes from another room follows the rules of
+`/murmur move`.
 
 ## When machines come and go
 

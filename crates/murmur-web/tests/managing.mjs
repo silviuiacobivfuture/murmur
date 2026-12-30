@@ -134,6 +134,32 @@ await settled();
 has(overlay(), 'it says room.name_taken');
 assert.equal(run('state.overlay.name'), 'work');
 
+// Which Claudes take part: the one that leads is added first.
+answers['asks/arrange'] = () => [200, { claudes: [
+  { claude_session: 's1', title: 'Shop', folder: '/work/shop', is_open: true },
+  { claude_session: 's2', title: 'x', folder: '/work/web', is_open: false, agent: { name: 'web', room: 'old', leads: true } },
+] }];
+{
+  const { lead } = status;
+  show({ lead: null });
+  run('openOverlay(lazy.made.membersEdit())');
+  overlay();
+  await settled();
+  has(overlay(), 'Shop', '/work/shop', 'web', 'leaves old, which is then without a lead', 'not open now');
+  assert.equal(buttonIn(overlay(), 'Add').attributes['aria-disabled'], 'true');
+  run("state.overlay.taken.add('s1').add('s2')");
+  has(overlay(), 'Add 2 agents');
+  assert.equal(buttonIn(overlay(), 'Add 2 agents').attributes['aria-disabled'], 'true');
+  press(overlay(), 'Let web lead');
+  const added = [];
+  answers.claude = (body) => { added.push(body); return [204, null]; };
+  press(overlay(), 'Add 2 agents');
+  await settled();
+  await settled();
+  assert.deepEqual(plain(added.map((one) => one && [one.claude_session, one.switch])), [['s2', true], ['s1', false]]);
+  show({ lead });
+}
+
 // Joining: a room that was found, or an address with or without its port.
 answers.find = () => [200, { rooms: [{ id: Array(16).fill(9), name: 'workshop', machine: 'attic', address: '100.64.0.9:47800' }], silent: [] }];
 run("openOverlay(lazy.made.roomEdit('join'))");

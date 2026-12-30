@@ -137,3 +137,14 @@ fn bullet(ui: &mut Ui, line: &str) -> Response {
     })
     .inner
 }
+
+/// What the room still needs before its lead can give out work.
+pub fn lacks(status: &Status) -> Option<&'static str> {
+    let agents: usize = status.machines.iter().map(|one| one.agents.len()).sum();
+    match (&status.lead, agents) {
+        (_, 0) => Some("a lead and a worker"),
+        (None, _) => Some("a lead"),
+        (Some(_), 1) => Some("a worker"),
+        _ => None,
+    }
+}
