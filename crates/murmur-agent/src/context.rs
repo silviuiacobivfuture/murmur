@@ -1,6 +1,6 @@
 //! What a command needs to know about where it runs.
 
-use std::{future::Future, path::PathBuf, process::ExitCode, time::Duration};
+use std::{future::Future, path::PathBuf, time::Duration};
 
 use murmur_client::{Client, instances::parent};
 use murmur_proto::{Reply, Request, START_KEY, Status};
@@ -66,16 +66,6 @@ pub struct Output {
     pub stdout: String,
     pub stderr: String,
     pub code: u8,
-}
-
-impl Output {
-    pub fn emit(&self) -> ExitCode {
-        use std::io::Write;
-        // If nobody reads the output, there is nobody to tell about it.
-        let _ = std::io::stdout().write_all(self.stdout.as_bytes());
-        let _ = std::io::stderr().write_all(self.stderr.as_bytes());
-        ExitCode::from(self.code)
-    }
 }
 
 /// What a hook prints, and the messages in it, or the summary for a new lead. They

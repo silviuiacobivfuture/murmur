@@ -77,12 +77,6 @@ impl Blobs {
         !mentioned.contains(name.as_ref()) || (kind == DOWNLOADING && age >= ABANDONED)
     }
 
-    /// The bytes used by files from other machines.
-    pub fn received_bytes(&self) -> Result<u64, StoreError> {
-        let files = self.received_files()?;
-        Ok(files.iter().map(|file| file.size).sum())
-    }
-
     /// Whether a file could be stored without filling the disk.
     pub fn has_space(&self, size: u64) -> Result<bool, StoreError> {
         let space = (self.space)()?;
