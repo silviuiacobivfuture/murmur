@@ -28,6 +28,7 @@ fn rooms(shown: &str) -> Vec<RoomInfo> {
         waiting,
         agents: agents.iter().map(|name| label(name)).collect(),
         pin_set: Some(false),
+        is_ready: (owner == "dan").then_some(false),
     };
     vec![
         one(HOME, "home", "dan", &["api-review", "release-notes"], 2),

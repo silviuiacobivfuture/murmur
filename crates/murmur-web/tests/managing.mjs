@@ -34,7 +34,7 @@ const status = {
     { id: [2], name: 'laptop', online: false, facts: { version: '0.3.1' }, round_trip_micros: null, queued: 0, agents: agents('web') },
   ],
   rooms: [
-    { id: HOME, name: 'home', owner: 'dan', is_own: true, is_shown: true, has_page: true, machines: 2, online: 1, waiting: 0, agents: ['api'], pin_set: true },
+    { id: HOME, name: 'home', owner: 'dan', is_own: true, is_ready: false, is_shown: true, has_page: true, machines: 2, online: 1, waiting: 0, agents: ['api'], pin_set: true },
     { id: OFFICE, name: 'office', owner: 'ann', is_own: false, is_shown: false, has_page: false, machines: 3, online: 3, waiting: 2, agents: [], pin_set: false },
   ],
   settings: {
@@ -104,7 +104,7 @@ await settled();
 // All rooms, with whose they are and whether they have a PIN.
 run("openView('Rooms')");
 let view = draw('currentView()');
-has(view, 'home', 'yours', 'office', 'of ann, not yours', '2 waiting', 'No PIN', 'New room', 'Join a room');
+has(view, 'home', 'yours', 'office', 'of ann, not yours', '2 waiting', 'Not ready', 'No PIN', 'New room', 'Join a room');
 
 // Without a PIN rooms are only managed on the machine itself, and it says so.
 show({ pin_set: false, rooms: status.rooms.map((room) => ({ ...room, pin_set: false })) });

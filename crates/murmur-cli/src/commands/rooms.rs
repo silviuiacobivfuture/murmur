@@ -148,6 +148,11 @@ pub fn view(look: &Look, status: &Status) -> String {
             owner(room),
             format!("{} of {} online", room.online, room.machines).into(),
             agents.join(", ").into(),
+            match room.is_ready {
+                Some(true) => cell(Tone::Good, "yes"),
+                Some(false) => cell(Tone::Warn, "no"),
+                None => "".into(),
+            },
             match waiting {
                 0 => "".into(),
                 _ => cell(Tone::Warn, format!("{waiting} for you")),
@@ -161,6 +166,7 @@ pub fn view(look: &Look, status: &Status) -> String {
         column("OWNER"),
         column("MACHINES").optional(3),
         column("AGENTS HERE").optional(2),
+        column("READY").optional(1),
         column("WAITING"),
         column("ID").optional(4),
     ];

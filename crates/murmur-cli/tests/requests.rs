@@ -250,6 +250,7 @@ async fn what_waits_in_another_room_is_answered_there() {
             agents: Vec::new(),
             has_page: false,
             pin_set: Some(false),
+            is_ready: None,
         });
     }
     let item = InboxItem {

@@ -264,11 +264,12 @@ impl House {
             let info = hub.with(|active| {
                 let engine = &active.engine;
                 let agents = engine.agents().into_iter().map(|agent| agent.name);
+                let is_own = !engine.is_foreign_room();
                 Ok::<_, DaemonError>(RoomInfo {
                     id: hex(&active.enrolment.room),
                     name: active.room_name(),
                     owner: engine.human_name(None),
-                    is_own: !engine.is_foreign_room(),
+                    is_own,
                     is_shown: std::ptr::eq(Arc::as_ptr(hub), current),
                     has_page: Arc::ptr_eq(hub, &page.hub),
                     machines: engine.machines().len(),
@@ -276,6 +277,7 @@ impl House {
                     waiting: inbox::waiting(self, hub, active),
                     agents: agents.collect(),
                     pin_set: Some(guard::stored_pin(engine)?.1.is_some()),
+                    is_ready: is_own.then(|| engine.lacks().is_empty()),
                 })
             });
             info.ok()

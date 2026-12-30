@@ -27,6 +27,10 @@ pub struct RoomInfo {
     /// Whether this Human has a PIN there. `None` from a daemon with 0.3.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub pin_set: Option<bool>,
+    /// Whether it has a lead and a worker. `None` for a room of another Human, who
+    /// sees to that.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub is_ready: Option<bool>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
