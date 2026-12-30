@@ -1,8 +1,8 @@
 //! Tasks as everybody sees them.
 
 use murmur_proto::{
-    AgentRef, Delivery, EntryId, MAX_TASKS, Mark, SharedTasks, Task, TaskAct, TaskEntry, TaskId,
-    TaskInfo, TaskState, TaskStep, TeamInfo,
+    AgentRef, Delivery, EntryId, MAX_TASKS, Mark, PlaneId, SharedTasks, Task, TaskAct, TaskEntry,
+    TaskId, TaskInfo, TaskState, TaskStep,
 };
 
 use super::{Acts, Board, id_at, refusals::Refusal, state::Fate, state::Fold};
@@ -39,6 +39,13 @@ impl View<'_> {
                 let end = item.0.floor_char_boundary(8);
                 item.0[..end].to_owned()
             }
+        }
+    }
+
+    pub(super) fn project(&self) -> Option<&PlaneId> {
+        match &self.id {
+            TaskId::Plane { project, .. } => Some(project),
+            TaskId::New(_) => self.fold.project.as_ref(),
         }
     }
 
@@ -149,8 +156,7 @@ impl Engine {
     /// All tasks that are known, by state, then the longest waiting first.
     pub fn tasks(&self) -> Vec<Task> {
         let views = self.board.views();
-        let teams = self.task_teams();
-        let tasks = views.iter().filter_map(|view| self.task(view, &teams));
+        let tasks = views.iter().filter_map(|view| self.task(view));
         let mut tasks: Vec<_> = tasks.collect();
         tasks.sort_by(|a, b| {
             let order = |task: &Task| (task.info.state, task.info.since);
@@ -208,8 +214,8 @@ impl Engine {
             .collect()
     }
 
-    /// `None` while nothing says for which team it is, until Plane's list arrives.
-    pub(super) fn task(&self, view: &View<'_>, teams: &[TeamInfo]) -> Option<Task> {
+    /// `None` for one that no agent here has the project of.
+    pub(super) fn task(&self, view: &View<'_>) -> Option<Task> {
         let fold = &view.fold;
         let address = |agent: &Option<AgentRef>| agent.as_ref().and_then(|a| self.address_of(a));
         let steps = fold.steps.iter().map(|step| TaskStep {
@@ -224,7 +230,7 @@ impl Engine {
         if view.state.is_open() {
             let waits = fold.waits.clone();
             marks.extend(waits.map(|what| Mark::Waits { what }));
-            if self.is_foreign_task(view, teams) {
+            if self.is_foreign_task(view) {
                 marks.push(Mark::Foreign);
                 if fold.is_rewritten() {
                     marks.push(Mark::Rewritten);
@@ -243,7 +249,7 @@ impl Engine {
             info: TaskInfo {
                 key: view.key(),
                 title: fold.title.clone(),
-                team: fold.team.clone()?,
+                project: self.project_for(view)?.key,
                 state: view.state,
                 marks,
                 worker: address(&fold.worker),
@@ -267,7 +273,7 @@ impl Engine {
     /// it yet as it is now. What Plane says about authors is no proof, so in doubt
     /// it is. Work that the Human never had to allow goes on, and work by a text
     /// that they allowed waits if somebody changed that.
-    pub(super) fn is_foreign_task(&self, view: &View<'_>, teams: &[TeamInfo]) -> bool {
+    pub(super) fn is_foreign_task(&self, view: &View<'_>) -> bool {
         let Some(task) = view.plane.filter(|_| !view.is_ours) else {
             return false;
         };
@@ -276,9 +282,7 @@ impl Engine {
         if fold.allowed.contains(&fold.seen) || !(is_new || fold.is_rewritten()) {
             return false;
         }
-        let team = teams.iter().find(|team| team.name == task.info.team);
-        let settings = team.and_then(|team| team.settings.as_ref());
-        if settings.is_some_and(|settings| settings.lead_begins) {
+        if self.room_state().lead_begins {
             return false;
         }
         task.info.marks.contains(&Mark::Foreign)

@@ -100,7 +100,7 @@ impl Engine {
             None => {
                 let known = self.agents_on(machine);
                 let of_others = |name: &Label| known.iter().any(|info| info.name == *name);
-                let mut names = self.team_state().former_names(&AgentRef {
+                let mut names = self.room_state().former_names(&AgentRef {
                     machine,
                     agent: agent.agent.clone(),
                 });

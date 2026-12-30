@@ -214,7 +214,6 @@ impl Engine {
             return Ok(());
         }
         self.free_lead_names(now)?;
-        self.tidy_teams(now)?;
         let mut answered = Vec::new();
         let mut arrived = Vec::new();
         for (id, message, state) in self.messages.open() {
@@ -255,7 +254,7 @@ impl Engine {
                 machine: id.author,
                 agent: name.clone(),
             },
-            // What a team says is about agents.
+            // What the room says is about agents.
             Sender::User => {
                 let own = self.agents.policy_of(&to.agent);
                 return Some(Policy::resolve(own, self.agents.machine_policy).policy);

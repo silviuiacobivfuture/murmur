@@ -6,9 +6,9 @@ use murmur_core::{Address, Label, Policy, Popups, Recipient, Timestamp};
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    ArrangeAsk, Ask, BlockAsk, ChangeAsk, DialogReply, EntryId, Failure, FileLimits, Limits,
-    NetChange, PhoneId, PlaneAsk, Role, Scope, Secret, Sender, TaskAsk, TeamAsk, TurnEnd,
-    UpdateAsk, WorkAsk,
+    ArrangeAsk, Ask, BlockAsk, ChangeAsk, DefaultsAsk, DialogReply, EntryId, Failure, FileLimits,
+    FirstPin, Limits, NetChange, PhoneId, PlaneAsk, Role, RoomAsk, Scope, Secret, Sender, TaskAsk,
+    TurnEnd, UpdateAsk, WorkAsk,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -29,10 +29,13 @@ pub enum Request {
         #[serde(rename = "session")]
         room: Label,
         machine: Label,
-        password: Secret,
+        /// `None` takes the default one of this machine.
+        password: Option<Secret>,
         /// Also if it is in one already. The connection is then about the new one.
         #[serde(default)]
         another: bool,
+        #[serde(default, skip_serializing_if = "FirstPin::is_none")]
+        pin: FirstPin,
     },
     /// The trusted nets, and the networks this machine could use.
     Nets,
@@ -240,12 +243,6 @@ pub enum Request {
         scope: Scope,
         policy: Option<Policy>,
     },
-    /// Adds an agent to a team or takes it out. A team exists while it has members.
-    SetTeam {
-        team: Label,
-        agent: Address,
-        member: bool,
-    },
     CopyText {
         text: String,
     },
@@ -391,10 +388,11 @@ pub enum Request {
     Work(WorkAsk),
     Block(BlockAsk),
     // New in 0.4.0, in groups. `rules` says who may ask for what.
-    Team(TeamAsk),
+    Room(RoomAsk),
     Change(ChangeAsk),
     Task(TaskAsk),
     Plane(PlaneAsk),
     Arrange(ArrangeAsk),
     Updates(UpdateAsk),
+    Defaults(DefaultsAsk),
 }

@@ -1,12 +1,9 @@
-//! Who has to do with a task, by the settings of its teams.
+//! Who has to do with a task, by its project and the roles of agents.
 
 use murmur_core::Address;
-use murmur_proto::{Delivery, Finisher, Task, TaskState, TeamInfo, TeamRole};
+use murmur_proto::{AgentRef, Delivery, Finisher, Task, TaskState, WorkRole};
 
-use super::{
-    checks::{has_role, settings_of},
-    view::View,
-};
+use super::view::View;
 use crate::Engine;
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -26,45 +23,48 @@ pub struct Seats {
 impl Engine {
     /// All tasks that are open, each with who can do something about it.
     pub fn open_tasks(&self) -> Vec<(Task, Seats)> {
-        let teams = self.task_teams();
         let views = self.board.views();
         let open = views.iter().filter(|view| view.state.is_open());
         let open = open.filter_map(|view| {
-            let task = self.task(view, &teams)?;
+            let task = self.task(view)?;
             // Nobody has to do with most of them yet.
             let is_given = task.info.worker.is_some() || view.state == TaskState::Review;
-            let seats = is_given.then(|| self.seats(view, &task, &teams));
+            let seats = is_given.then(|| self.seats(view, &task));
             Some((task, seats.unwrap_or_default()))
         });
         open.collect()
     }
 
-    fn seats(&self, view: &View<'_>, task: &Task, teams: &[TeamInfo]) -> Seats {
-        let teams = self.teams_for(view, teams);
+    fn seats(&self, view: &View<'_>, task: &Task) -> Seats {
+        let project = self.project_for(view);
         let has = |agent: &Address, role| {
             let machine = self.members.find(&agent.machine);
-            machine.is_some_and(|machine| self.is_same_human(machine))
-                && self.require_agent(agent).is_ok()
-                && has_role(agent, &teams, role)
+            let agent = machine.map(|machine| AgentRef {
+                machine,
+                agent: agent.agent.clone(),
+            });
+            let both = agent.zip(project.as_ref());
+            both.is_some_and(|(agent, project)| self.has_role(&agent, project, role))
         };
         let holds =
             |agent: &Option<Address>, role| agent.as_ref().is_some_and(|one| has(one, role));
-        let members = teams.iter().flat_map(|team| &team.members);
-        let reviewers = members.filter(|agent| has(agent, TeamRole::Reviewer));
-        let mut reviewers: Vec<_> = reviewers.cloned().collect();
+        let agents = self.own_agents().into_iter();
+        let addresses = agents.filter_map(|agent| self.address_of(&agent));
+        let mut reviewers: Vec<_> = addresses
+            .filter(|agent| has(agent, WorkRole::Reviewer))
+            .collect();
         reviewers.sort_by_key(ToString::to_string);
-        reviewers.dedup();
         let lead = self.lead();
         let given = view.fold.given.filter(|_| view.state == TaskState::ToDo);
         let mut told = given
             .into_iter()
             .flat_map(|given| self.history.replies(given));
         Seats {
-            worker: holds(&task.info.worker, TeamRole::Worker),
-            reviewer: holds(&task.info.reviewer, TeamRole::Reviewer)
+            worker: holds(&task.info.worker, WorkRole::Worker),
+            reviewer: holds(&task.info.reviewer, WorkRole::Reviewer)
                 || (lead.is_some() && task.info.reviewer == lead),
             reviewers,
-            finisher: settings_of(&teams, view).map_or_else(Finisher::default, |of| of.finisher),
+            finisher: self.room_state().finisher,
             refused: told.any(|message| self.messages.state(message) == Some(Delivery::Rejected)),
         }
     }

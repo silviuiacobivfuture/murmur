@@ -3,14 +3,14 @@
 use std::{fmt, net::SocketAddr, path::PathBuf};
 
 use murmur_core::{Address, Diagnostic, Label, MachineId, Popups, Resolved, Timestamp, Verdict};
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize, de::IgnoredAny};
 
 use crate::{
     BlockText, ChangeInfo, Delivery, Device, DialogReply, EntryId, Event, Facts, FoundClaude,
     HumanInfo, InboxItem, InvitationInfo, Nets, Outcome, Pass, PasteInfo, Pasted, Picture,
     PlaneCheck, PlaneInfo, PlaneProject, Reason, Release, RemovedTalk, RoleRequest, Roles,
-    RoomInfo, Secret, Storage, Task, TaskInfo, TaskList, TeamSettings, TemplateInfo, Transfer,
-    UpdateNotice, Versions, Visit, WorkPage, team::is_false,
+    RoomInfo, RoomSettings, Secret, Storage, Task, TaskInfo, TaskList, TemplateInfo, Transfer,
+    UpdateNotice, Versions, Visit, WorkPage, room::is_false,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -102,7 +102,7 @@ pub enum Reply {
     Work(WorkPage),
     Block(BlockText),
     Failed(Failure),
-    /// Answers `AskChange`, and `ChangeTeam` if it has to wait.
+    /// Answers `ChangeAsk::Ask`, and `RoomAsk::UseTemplate` if a wish has to wait.
     ChangeWaits {
         change: ChangeInfo,
     },
@@ -124,6 +124,11 @@ pub enum Reply {
     Templates {
         templates: Vec<TemplateInfo>,
     },
+    /// Answers `DefaultsAsk::Show`: which of them are set.
+    Defaults {
+        password: bool,
+        pin: bool,
+    },
     /// Answers `CheckUpdate`. `None` if there is nothing newer.
     Release {
         release: Option<Release>,
@@ -137,7 +142,13 @@ pub struct Status {
     #[serde(rename = "session")]
     pub room: Option<Label>,
     pub machines: Vec<MachineInfo>,
-    pub teams: Vec<TeamInfo>,
+    /// Always empty. A program with 0.4 or older cannot read a status without it, and
+    /// `murmur update` of such a version asks for one after the new daemon started.
+    #[serde(default, deserialize_with = "ignored")]
+    pub teams: [(); 0],
+    /// What the room is for, and what each agent does in it.
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub settings: RoomSettings,
     /// Messages on any machine that need an answer.
     pub approvals: Vec<Item>,
     /// Questions from agents on any machine that the Human has not answered.
@@ -197,7 +208,7 @@ pub struct Status {
     /// Changes that wait for the Human, oldest first.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub changes: Vec<ChangeInfo>,
-    /// Open tasks of all teams.
+    /// Open tasks of all projects.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub tasks: Vec<TaskInfo>,
     /// `None` while the room is not connected to Plane.
@@ -214,6 +225,14 @@ pub struct Status {
     /// What lists of conversations leave out.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub removed_talks: Vec<RemovedTalk>,
+}
+
+fn ignored<'de, D: Deserializer<'de>>(old: D) -> Result<[(); 0], D::Error> {
+    IgnoredAny::deserialize(old).map(|_| [])
+}
+
+fn is_default(settings: &RoomSettings) -> bool {
+    *settings == RoomSettings::default()
 }
 
 /// Something a screen may want to react to.
@@ -249,15 +268,6 @@ pub struct Sent {
     pub id: EntryId,
     pub to: Address,
     pub state: Delivery,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct TeamInfo {
-    pub name: Label,
-    pub members: Vec<Address>,
-    /// `None` from a daemon with 0.3.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub settings: Option<TeamSettings>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

@@ -144,7 +144,9 @@ impl Engine {
             | Event::RoomMoved { .. }
             | Event::RoomRenamed { .. }
             | Event::AgentRenamed { .. }
-            | Event::TeamSet { .. } => Sight::Shown,
+            | Event::TeamSet { .. }
+            // Their agents work by it too.
+            | Event::RoomSet { .. } => Sight::Shown,
         }
     }
 

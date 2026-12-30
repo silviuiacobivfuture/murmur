@@ -16,6 +16,7 @@ mod holds;
 mod inbox;
 mod invitation;
 mod net;
+mod old;
 mod packed;
 mod paste;
 mod people;
@@ -24,12 +25,12 @@ mod refused;
 mod reply;
 mod request;
 mod roles;
+mod room;
 mod rules;
 mod scope;
 mod storage;
 mod talk;
 mod task;
-mod team;
 mod template;
 mod transfer;
 mod turn;
@@ -39,7 +40,9 @@ mod wire;
 mod work;
 
 pub use asked::{Asked, READS};
-pub use asks::{ArrangeAsk, ChangeAsk, PlaneAsk, TaskAsk, TeamAsk, UpdateAsk};
+pub use asks::{
+    ArrangeAsk, ChangeAsk, DefaultsAsk, FirstPin, PlaneAsk, RoomAsk, TaskAsk, UpdateAsk,
+};
 pub use change::{
     ApprovalOf, Change, ChangeInfo, Flow, MAX_OPEN_CHANGES, MAX_ROOM_CHANGES, MAX_WHY, NamedChange,
     Outcome, REFUSED_MILLIS,
@@ -59,6 +62,7 @@ pub use holds::Hold;
 pub use inbox::{INBOX_ITEMS, InboxItem, MAX_READ, Waiting};
 pub use invitation::{InvalidInvitation, Invitation};
 pub use net::{FoundNet, NetChange, NetId, NetInfo, Nets};
+pub use old::{MemberRoles, OldApprovalOf, OldChange, TeamPatch};
 pub use packed::{NotUnderstood, Packed};
 pub use paste::{PasteInfo, PasteState, Pasted};
 pub use people::{HumanInfo, InvitationInfo, RoomInfo};
@@ -69,12 +73,16 @@ pub use plane::{
 pub use refused::Refused;
 pub use reply::{
     Activity, AgentInfo, AgentStatus, Failure, FoundRoom, Item, MachineInfo, Reply, Sent, Status,
-    TeamInfo,
 };
 pub use request::Request;
 pub use roles::{
     Holder, Holding, Leading, MAX_HANDOVER, OWN_PROMPT, Pass, PhoneId, ROLE_REQUEST_MILLIS, Role,
     RoleEnd, RoleFacts, RoleRequest, Roles, START_KEY, Start,
+};
+pub use room::{
+    AgentRef, AgentRoles, Author, EVERYBODY, Finisher, Lack, Language, MAX_DONE, MAX_PROJECTS,
+    MAX_PURPOSE, MAX_RULES, ProjectInfo, ProjectRef, RoomPatch, RoomSettings, Work, WorkRole,
+    Written, group_of,
 };
 pub use rules::{Needs, Rule};
 pub use scope::{Scope, Secret};
@@ -84,11 +92,6 @@ pub use task::{
     MAX_TASK_NOTE, MAX_TASK_TEXT, MAX_TASKS, MAX_TITLE, MIN_TITLE, Mark, NamedAct, REVIEW_ROUNDS,
     TASKS_PER_HOUR, Task, TaskAct, TaskDraft, TaskEntry, TaskId, TaskInfo, TaskList, TaskPart,
     TaskState, TaskStep, TaskWish,
-};
-pub use team::{
-    AgentRef, Author, Finisher, Language, MAX_DONE, MAX_MEMBERS, MAX_PROJECTS, MAX_PURPOSE,
-    MAX_RULES, MAX_TEAMS, MemberInfo, MemberRoles, ProjectInfo, TeamPatch, TeamRole, TeamSettings,
-    Written, team_name,
 };
 pub use template::{
     MAX_TEMPLATE, MAX_TEMPLATES, Place, Template, TemplateFrom, TemplateInfo, Wishes,

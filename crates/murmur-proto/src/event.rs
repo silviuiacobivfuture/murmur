@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::{
     AgentRef, Author, Change, Closed, Dialog, DialogReply, NetId, Packed, PhoneId, Role, RoleEnd,
-    Talk, TaskEntry, TeamPatch, Template, UpdateAnswer,
+    RoomPatch, Talk, TaskEntry, TeamPatch, Template, UpdateAnswer,
 };
 
 /// After this many messages between agents without a Human, one must approve.
@@ -60,7 +60,7 @@ pub struct Message {
     pub to: Address,
     /// The receiving machine. Decides delivery, whatever it is called now.
     pub machine: MachineId,
-    /// Set if it was sent to a whole team.
+    /// The group that it was sent to, if it was one. Named so until 0.4.
     pub team: Option<Label>,
     pub text: String,
     pub attachments: Vec<Attachment>,
@@ -77,7 +77,7 @@ pub struct Answer {
     pub from: Label,
     /// The Human's message.
     pub to: EntryId,
-    /// Set if that message went to a whole team.
+    /// The group that this message went to, if it was one.
     pub team: Option<Label>,
     pub text: String,
 }
@@ -175,7 +175,7 @@ pub enum Event {
         machine: MachineId,
         last: u64,
     },
-    /// Adds an agent to a team or takes it out. The latest change wins.
+    /// Until 0.4: added an agent to a team or took it out. See `old`.
     TeamChanged {
         team: Label,
         machine: MachineId,
@@ -326,7 +326,7 @@ pub enum Event {
     /// Machines with murmur 0.3 keep and pass on this and everything below,
     /// without effect. Bodies that later versions may add to are `Packed`.
     ///
-    /// Changes the free fields of a team. The latest change of each field wins.
+    /// Until 0.4: changed the free fields of a team. See `old`.
     TeamSet {
         team: Label,
         by: Author,
@@ -350,10 +350,10 @@ pub enum Event {
     ChangeAnswered {
         request: EntryId,
         allow: bool,
-        /// For whom it counts, in a change about a team.
+        /// For whom it counts, in a change about approvals.
         members: Vec<AgentRef>,
     },
-    /// A template for teams. `None` deletes it. The latest one of a name wins.
+    /// A template for rooms. `None` deletes it. The latest one of a name wins.
     Template {
         name: Label,
         body: Option<Packed<Template>>,
@@ -388,6 +388,11 @@ pub enum Event {
     Later {
         since: String,
         event: Vec<u8>,
+    },
+    /// Changes the free fields of the room. The latest change of each field wins.
+    RoomSet {
+        by: Author,
+        patch: Packed<RoomPatch>,
     },
 }
 

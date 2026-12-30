@@ -3,7 +3,7 @@
 use std::cmp::Reverse;
 
 use murmur_core::quote::{quoted, utc};
-use murmur_proto::{AgentInfo, AgentStatus, Ask, Event, Item, Sender};
+use murmur_proto::{AgentInfo, AgentStatus, Ask, Event, Item, ProjectInfo, Sender};
 
 use super::{
     layout::{Piece, Quote, Section},
@@ -13,7 +13,6 @@ use super::{
 use crate::Engine;
 
 const MAX_WORDS: usize = 160;
-const MAX_MEMBERS: usize = 20;
 /// IDs of messages that an agent has to answer.
 const MAX_LEFT: usize = 5;
 
@@ -186,19 +185,22 @@ fn asked(item: &Item) -> Option<Piece> {
     })
 }
 
-pub(super) fn teams(engine: &Engine) -> Section {
-    let teams = engine.teams();
-    let pieces = teams.iter().enumerate();
+pub(super) fn projects(engine: &Engine) -> Section {
+    let settings = engine.room_settings();
+    let line = |(rank, project): (usize, &ProjectInfo)| {
+        let agents = settings.agents.iter();
+        let here = agents.filter(|work| work.project.as_ref() == Some(&project.key));
+        let here: Vec<_> = here.map(|work| work.agent.clone()).collect();
+        Piece {
+            rank,
+            head: format!("- {}: {}\n", project.key, names(&here, here.len())),
+            text: None,
+        }
+    };
     Section {
-        title: "\n# Teams\n".into(),
+        title: "\n# Projects\n".into(),
         share: 2,
-        pieces: pieces
-            .map(|(rank, team)| Piece {
-                rank,
-                head: format!("- @{}: {}\n", team.name, names(&team.members, MAX_MEMBERS)),
-                text: None,
-            })
-            .collect(),
+        pieces: settings.projects.iter().enumerate().map(line).collect(),
         others: 0,
     }
 }

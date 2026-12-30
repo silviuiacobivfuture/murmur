@@ -8,10 +8,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use murmur_core::{Line, MachineId, Policy, PolicySource, Resolved, Verdict};
 use murmur_proto::{AgentInfo, AgentRef, ApprovalOf, Change, EntryId, Finisher, Flow, Outcome};
 
-use crate::{
-    Engine, EngineError,
-    team_state::{State, present, team_of},
-};
+use crate::{Engine, EngineError, room_state::State};
 
 /// What somebody set. `None` while that is not known, as for a machine that has not
 /// been there since this one started.
@@ -20,7 +17,7 @@ type Known = Option<Option<Policy>>;
 /// Everything that decides about messages between agents.
 #[derive(Clone)]
 struct View {
-    teams: State,
+    room: State,
     lead: Option<AgentRef>,
     agents: BTreeMap<AgentRef, Known>,
     machines: BTreeMap<MachineId, Known>,
@@ -40,16 +37,15 @@ impl View {
     fn verdict(&self, from: &AgentRef, to: &AgentRef) -> Verdict {
         let shares = self.own.contains(&from.machine) && self.own.contains(&to.machine);
         let own = (self.agent(to).flatten(), self.machine(to.machine).flatten());
-        self.teams
+        self.room
             .verdict((from, to), shares, self.lead.as_ref(), own)
     }
 
     /// Whether a verdict rests on something that is not known.
-    fn is_guess(&self, to: &AgentRef, because: &Line) -> bool {
+    fn is_guess(&self, to: &AgentRef, because: Line) -> bool {
         match because {
-            Line::Member { .. } | Line::Agent => false,
-            Line::Team { .. } => self.agent(to).is_none(),
-            Line::Machine => self.agent(to).is_none(),
+            Line::Agent => false,
+            Line::Room | Line::Machine | Line::Kept => self.agent(to).is_none(),
             Line::Default => self.agent(to).is_none() || self.machine(to.machine).is_none(),
         }
     }
@@ -63,14 +59,13 @@ impl View {
             Change::Approval {
                 of: ApprovalOf::Agent(agent),
                 policy,
-            } => _ = self.agents.insert(agent.clone(), Some(*policy)),
-            Change::Lead { agent } => self.lead = Some(agent.clone()),
-            Change::Team { team, patch } => {
-                let nobody = (murmur_proto::Author::Somebody, MachineId([0; 32]), 0);
-                self.teams.patch(team, patch, &nobody);
+            } => {
+                self.agents.insert(agent.clone(), Some(*policy));
+                self.room.kept.remove(agent);
             }
+            Change::Lead { agent } => self.lead = Some(agent.clone()),
             // No entry has this ID, and the setting is the latest one.
-            change => self.teams.grant(NEW, change, members),
+            change => self.room.grant(NEW, change, members),
         }
     }
 }
@@ -137,17 +132,11 @@ impl Engine {
                 agents.insert(agent, Some(told(info)));
             }
         }
-        let teams = self.team_state().clone();
-        for (name, team) in &teams.teams {
-            for member in self.members_of(name, team) {
-                agents.entry(member).or_insert(None);
-            }
-        }
         let own = machines.keys().filter(|id| self.is_same_human(**id));
         View {
             own: own.copied().collect(),
             lead: self.lead_ref(),
-            teams,
+            room: self.room_state().clone(),
             agents,
             machines,
         }
@@ -170,36 +159,24 @@ impl Engine {
         };
         let shares = self.is_same_human(from.machine) && self.is_same_human(to.machine);
         let lead = self.lead_ref();
-        self.team_state()
+        self.room_state()
             .verdict((from, to), shares, lead.as_ref(), settings)
     }
 
     /// For whom a yes to this change counts.
     pub(crate) fn named_in(&self, change: &Change) -> Vec<AgentRef> {
-        let Some(name) = team_of(change) else {
-            return Vec::new();
-        };
-        if let Change::Member { agent, member, .. } = change {
-            return member.then(|| agent.clone()).into_iter().collect();
-        }
-        let Some(team) = self.team_state().teams.get(name) else {
-            return Vec::new();
-        };
-        let mut members = self.members_of(name, team);
-        members.retain(|one| self.is_same_human(one.machine));
         match change {
+            Change::Include { agent, .. } => vec![agent.clone()],
             Change::Approval {
-                of: ApprovalOf::Member { agent, .. },
+                of: ApprovalOf::Room,
                 ..
-            } => members.retain(|one| one == agent || team.counts(one)),
-            Change::Approval { .. } => {}
-            _ => members.clear(),
+            } => self.own_agents(),
+            _ => Vec::new(),
         }
-        members
     }
 
     /// The agents that can get messages in another way after the change.
-    fn receivers(&self, change: &Change, before: &View, after: &View) -> BTreeSet<AgentRef> {
+    fn receivers(&self, change: &Change, after: &View) -> BTreeSet<AgentRef> {
         let all = || after.agents.keys().cloned();
         let mut found: BTreeSet<_> = match change {
             Change::Approval {
@@ -210,19 +187,9 @@ impl Engine {
                 of: ApprovalOf::Agent(agent),
                 ..
             } => [agent.clone()].into(),
-            Change::Approval { .. } | Change::Member { .. } | Change::Team { .. } => {
-                let of = |view: &View| {
-                    let team = team_of(change).and_then(|name| view.teams.teams.get(name));
-                    let members = team.map(|team| team.members.keys().cloned().collect::<Vec<_>>());
-                    members.unwrap_or_default()
-                };
-                of(before)
-                    .into_iter()
-                    .chain(of(after))
-                    .chain(after.lead.clone())
-                    .collect()
+            Change::Approval { .. } | Change::Include { .. } | Change::Lead { .. } => {
+                all().collect()
             }
-            Change::Lead { .. } => all().collect(),
             _ => BTreeSet::new(),
         };
         // Each Human decides about their own agents.
@@ -236,12 +203,9 @@ impl Engine {
         let mut after = before.clone();
         let members = self.named_in(change);
         after.make(change, &members);
-        if let Change::Member { agent, .. } = change {
-            after.agents.entry(agent.clone()).or_insert(None);
-        }
         let mut flows = Vec::new();
         let (mut is_looser, mut unknown) = (false, BTreeSet::new());
-        for to in self.receivers(change, &before, &after) {
+        for to in self.receivers(change, &after) {
             let Some(address) = self.address_of(&to) else {
                 continue;
             };
@@ -252,7 +216,7 @@ impl Engine {
                     continue;
                 }
                 let is_guess =
-                    before.is_guess(&to, &old.because) || after.is_guess(&to, &new.because);
+                    before.is_guess(&to, old.because) || after.is_guess(&to, new.because);
                 if is_guess {
                     unknown.insert(to.machine);
                 }
@@ -272,8 +236,7 @@ impl Engine {
             flows.extend(groups.into_values());
         }
         let loosens = is_looser || self.lets_more_pass(change, &before);
-        let guarded =
-            change.is_always_guarded() || loosens || !flows.is_empty() || self.is_guarded(change);
+        let guarded = true;
         let addresses = members.iter().filter_map(|one| self.address_of(one));
         let mut outcome = Outcome {
             flows,
@@ -294,17 +257,6 @@ impl Engine {
         Ok(hash.to_hex()[..32].to_owned())
     }
 
-    /// Whether the end of these memberships has to be confirmed, also if it does not
-    /// matter for the agents that are there now.
-    fn is_guarded(&self, change: &Change) -> bool {
-        let team = team_of(change).and_then(|name| self.team_state().teams.get(name));
-        team.is_some_and(|team| match change {
-            Change::Member { .. } => team.in_force().next().is_some(),
-            Change::Team { patch, .. } => patch.deleted && team.is_guarded(),
-            _ => false,
-        })
-    }
-
     /// For what agents that come later would meet, and what else they could then do
     /// without the Human.
     fn lets_more_pass(&self, change: &Change, before: &View) -> bool {
@@ -319,20 +271,12 @@ impl Engine {
                         let machine = before.machine(agent.machine).flatten();
                         before.agent(agent).flatten().or(machine)
                     }
-                    ApprovalOf::Team(team) => {
-                        let team = before.teams.teams.get(team);
-                        team.and_then(|team| present(&team.approval))
-                    }
-                    ApprovalOf::Member { team, agent } => {
-                        let team = before.teams.teams.get(team);
-                        let own = team.and_then(|team| team.own.get(agent));
-                        own.and_then(|own| present(own))
-                    }
+                    ApprovalOf::Room => before.room.present(),
                 };
                 loosens(held.unwrap_or_default(), *policy)
             }
-            // What is set for its machine counts then. The settings of a team hold only
-            // for those that they name, so they are all in the flows.
+            // What is set for its machine counts then. The setting of the room holds only
+            // for those that it names, so they are all in the flows.
             Change::Approval {
                 of: ApprovalOf::Agent(agent),
                 policy: None,
@@ -345,9 +289,10 @@ impl Engine {
             },
             Change::StartLead { .. } | Change::Plane { .. } | Change::MoveAgent { .. } => true,
             Change::You { person } => person.is_some(),
-            Change::Tasks { on, .. } | Change::Project { on, .. } => *on,
-            Change::LeadBegins { allowed, .. } => *allowed,
-            Change::Finisher { finisher, .. } => *finisher == Finisher::Reviewer,
+            Change::RoomTasks { on } => *on,
+            Change::Work { project, .. } => project.is_some(),
+            Change::RoomLeadBegins { allowed } => *allowed,
+            Change::RoomFinisher { finisher } => *finisher == Finisher::Reviewer,
             _ => false,
         }
     }

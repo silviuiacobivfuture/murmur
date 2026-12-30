@@ -1,4 +1,4 @@
-//! Tasks of teams, as they are now. They are the work of the room, so a new lead
+//! Tasks, as they are now. They are the work of the room, so a new lead
 //! goes on with them.
 
 use std::fmt::Write as _;
@@ -26,7 +26,7 @@ pub(super) fn section(engine: &Engine) -> Section {
     open.truncate(MAX_SHOWN);
     Section {
         title: format!(
-            "\n# Tasks of the teams ({count} open)\nmurmur's tasks tool shows each in full. Go \
+            "\n# Tasks ({count} open)\nmurmur's tasks tool shows each in full. Go \
              on with them, and do not give one twice.\n"
         ),
         share: 4,

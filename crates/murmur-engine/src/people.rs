@@ -193,14 +193,6 @@ impl Engine {
                 found.push((Named::Machine, name.to_string()));
             }
         }
-        if self.is_owners() {
-            let teams = self.teams().into_iter().map(|team| team.name);
-            found.extend(
-                teams
-                    .filter(is_murmurs)
-                    .map(|team| (Named::Team, format!("@{team}"))),
-            );
-        }
         let own = self.human_name(self.human_of(self.id()));
         let own = own.filter(is_murmurs);
         found.extend(own.map(|name| (Named::Human, name.to_string())));

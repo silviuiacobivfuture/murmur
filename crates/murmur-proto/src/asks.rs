@@ -1,39 +1,32 @@
 //! Requests that are new in 0.4.0, in groups. As JSON they look like
-//! `{"request":"team","ask":"change",...}`. A daemon of 0.3 refuses a group that
+//! `{"request":"room","ask":"change",...}`. A daemon of 0.3 refuses a group that
 //! it does not know, as it does any other request.
 
 use murmur_core::{Address, Label, Recipient};
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    EntryId, NamedAct, NamedChange, PlanePerson, Secret, Sender, TeamPatch, TemplateFrom,
+    EntryId, NamedAct, NamedChange, PlanePerson, RoomPatch, Secret, Sender, TemplateFrom,
     UpdateAnswer,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "ask", rename_all = "snake_case")]
-pub enum TeamAsk {
-    /// Changes the free fields of a team, and creates it if there is none with
-    /// this name. If agents could then write to each other in another way, it
-    /// waits for the Human, as `ChangeAsk::Ask`. `Reply::Done` or
-    /// `Reply::ChangeWaits`.
+pub enum RoomAsk {
+    /// Changes the texts of the room and the roles of its agents. `Reply::Done`.
     Change {
         from: Sender,
-        team: Label,
-        patch: TeamPatch<Address>,
-        #[serde(default)]
-        why: String,
+        patch: RoomPatch<Address>,
     },
     /// Which setting decides about a message between two agents. `Reply::Why`.
     Why {
         from: Address,
         to: Address,
     },
-    /// Creates a team with a template's texts. Its wishes become one request to
-    /// the Human. Replies as `Change`.
-    FromTemplate {
+    /// Gives the room a template's texts. Its wishes become requests to the Human.
+    /// `Reply::Done` or `Reply::ChangeWaits`.
+    UseTemplate {
         from: Sender,
-        team: Label,
         template: Label,
     },
     /// `Reply::Templates`.
@@ -76,8 +69,8 @@ pub enum ChangeAsk {
 pub enum TaskAsk {
     /// `Reply::Tasks`.
     List {
-        /// `None` for all teams.
-        team: Option<Label>,
+        /// The key of a project. `None` for all.
+        project: Option<String>,
         /// Also those that are done or cancelled.
         #[serde(default)]
         closed: bool,
@@ -162,4 +155,40 @@ pub enum UpdateAsk {
     Check,
     /// Whether this machine looks for new versions by itself.
     Look { enabled: bool },
+}
+
+/// The PIN of a room that is being created.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum FirstPin {
+    #[default]
+    None,
+    /// The default one of this machine.
+    Default,
+    New(Secret),
+}
+
+impl FirstPin {
+    pub(crate) fn is_none(&self) -> bool {
+        *self == Self::None
+    }
+}
+
+/// The password and the PIN that new rooms on this machine can take. They are kept so
+/// that nobody can read them, and changing them changes no room that is there.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "ask", rename_all = "snake_case")]
+pub enum DefaultsAsk {
+    /// Which of them are set. `Reply::Defaults`.
+    Show,
+    /// `new: None` removes it. One that is set needs `current`, or a program could
+    /// choose what protects the next room.
+    Password {
+        new: Option<Secret>,
+        current: Option<Secret>,
+    },
+    Pin {
+        new: Option<Secret>,
+        current: Option<Secret>,
+    },
 }

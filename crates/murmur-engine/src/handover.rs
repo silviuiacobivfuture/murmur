@@ -60,7 +60,7 @@ impl Engine {
 
     /// Open tasks of the Human and what became of them, who works on what, what
     /// waits for the Human, messages under way, the last results and decisions,
-    /// and teams, in at most `limit` bytes. What agents wrote is marked as theirs
+    /// and projects, in at most `limit` bytes. What agents wrote is marked as theirs
     /// and never as an instruction. It says that the conversation before is not
     /// part of it.
     ///
@@ -78,7 +78,7 @@ impl Engine {
             talk::unanswered(&past, &tasks),
             talk::results(&past, &tasks),
             talk::decisions(&past),
-            people::teams(self),
+            people::projects(self),
         ];
         Ok(layout::lay_out(&past.intro(), &sections, limit))
     }

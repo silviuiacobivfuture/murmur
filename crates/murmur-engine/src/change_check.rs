@@ -1,13 +1,12 @@
 //! Whether a change makes sense: what it is about is there, belongs to this Human,
 //! and is not so already.
 
-use murmur_core::{MachineId, NameError, Named, is_hidden};
-use murmur_proto::{AgentRef, ApprovalOf, Change, MAX_PROJECTS, Refused, TeamPatch};
+use std::collections::BTreeSet;
 
-use crate::{
-    Engine, EngineError,
-    team_state::{Team, present, team_of},
-};
+use murmur_core::{MachineId, NameError, Named, is_hidden};
+use murmur_proto::{AgentRef, ApprovalOf, Change, MAX_PROJECTS, Refused};
+
+use crate::{Engine, EngineError};
 
 /// Whether the Human sees a character as what it is.
 pub(crate) fn is_shown(c: char) -> bool {
@@ -23,9 +22,12 @@ pub(crate) fn tidy(mut change: Change) -> Change {
             tidy(address);
             tidy(workspace);
         }
-        Change::Project { project, key, .. } => {
-            tidy(&mut project.0);
-            tidy(key);
+        Change::Work {
+            project: Some(project),
+            ..
+        } => {
+            tidy(&mut project.id.0);
+            tidy(&mut project.key);
         }
         Change::You {
             person: Some(person),
@@ -49,7 +51,7 @@ impl Engine {
         self.require_agent(&address)
     }
 
-    fn require_own(&self, agent: &AgentRef) -> Result<(), EngineError> {
+    pub(crate) fn require_own(&self, agent: &AgentRef) -> Result<(), EngineError> {
         self.require_ref(agent)?;
         self.require_same_human(agent.machine)
     }
@@ -68,64 +70,44 @@ impl Engine {
         }
         let is_personal = matches!(
             change,
-            Change::Approval { .. }
-                | Change::Member { .. }
-                | Change::MoveAgent { .. }
-                | Change::Leave { .. }
+            Change::Approval { .. } | Change::MoveAgent { .. } | Change::Leave { .. }
         );
         if !is_personal && !self.is_owners() {
             return Err(Refused::NotRoomOwner.into());
         }
-        if let Change::Member {
-            team,
-            agent,
-            member,
-            ..
-        } = change
-        {
-            if *member {
-                self.require_ref(agent)?;
-            }
-            return self.require_joinable(team, agent, *member);
-        }
-        if let Change::Team { team, patch } = change {
-            return self.check_patch(team, patch);
-        }
-        let name = team_of(change);
-        let team = name.map(|name| {
-            let team = self.team_state().teams.get(name);
-            team.ok_or_else(|| EngineError::UnknownTeam(name.clone()))
-        });
-        let team = team.transpose()?;
         match change {
             Change::Approval { of, .. } => match of {
                 ApprovalOf::Machine(machine) => self.require_own_machine(*machine),
                 ApprovalOf::Agent(agent) => self.require_own(agent),
                 // Each Human decides about their own agents, one by one.
-                ApprovalOf::Team(_) if !self.is_owners() => Err(Refused::NotRoomOwner.into()),
-                ApprovalOf::Team(_) => Ok(()),
-                ApprovalOf::Member { team: name, agent } => {
-                    self.require_same_human(agent.machine)?;
-                    match team.is_some_and(|team| team.members.contains_key(agent)) {
-                        true => Ok(()),
-                        false => Err(self.not_member(name, agent)),
-                    }
-                }
+                ApprovalOf::Room if !self.is_owners() => Err(Refused::NotRoomOwner.into()),
+                ApprovalOf::Room => Ok(()),
             },
             // It speaks for the owner, so it is one of theirs.
-            Change::Lead { agent } | Change::MoveAgent { agent, .. } => self.require_own(agent),
+            Change::Lead { agent }
+            | Change::MoveAgent { agent, .. }
+            | Change::Include { agent, .. } => self.require_own(agent),
             Change::StartLead { machine, .. } | Change::Leave { machine } => {
                 self.require_own_machine(*machine)
             }
-            Change::Project {
-                project, on: true, ..
-            } => {
-                let teams = self.team_state().teams.values();
-                let known = teams.flat_map(|team| team.projects.iter().map(|one| &one.id));
-                let mut all: std::collections::BTreeSet<_> = known.collect();
-                all.insert(project);
+            Change::Work { agent, project } => {
+                self.require_own(agent)?;
+                let held = self.project_of(agent).map(|held| &held.id);
+                if held == project.as_ref().map(|new| &new.id) {
+                    return Ok(());
+                }
+                self.require_free(agent)?;
+                let Some(project) = project else {
+                    return Ok(());
+                };
+                // The one that it leaves may go with it.
+                let others = self.own_agents().into_iter().filter(|one| one != agent);
+                let mut all: BTreeSet<_> = others
+                    .filter_map(|one| self.project_of(&one).map(|held| held.id.clone()))
+                    .collect();
+                all.insert(project.id.clone());
                 match all.len() > MAX_PROJECTS {
-                    true => Err(Refused::TeamProjects(MAX_PROJECTS).into()),
+                    true => Err(Refused::RoomProjects(MAX_PROJECTS).into()),
                     false => Ok(()),
                 }
             }
@@ -135,9 +117,7 @@ impl Engine {
 
     /// Whether everything is so already.
     pub(crate) fn is_nothing(&self, change: &Change) -> bool {
-        let state = self.team_state();
-        let team = team_of(change).and_then(|name| state.teams.get(name));
-        let is_team = |same: &dyn Fn(&Team) -> bool| team.is_some_and(same);
+        let state = self.room_state();
         match change {
             Change::Approval { of, policy } => match of {
                 ApprovalOf::Machine(machine) if *machine == self.id() => {
@@ -145,47 +125,25 @@ impl Engine {
                 }
                 ApprovalOf::Agent(agent) if agent.machine == self.id() => {
                     self.agents.policy_of(&agent.agent) == *policy
+                        && !state.kept.contains_key(agent)
                 }
                 // It may have changed there since.
                 ApprovalOf::Machine(_) | ApprovalOf::Agent(_) => false,
-                ApprovalOf::Team(_) => is_team(&|team| {
+                ApprovalOf::Room => {
                     let named = self.named_in(change);
-                    let counts = |one: &AgentRef| match team.approval.last() {
-                        Some(last) => last.named.contains(one),
-                        None => true,
-                    };
-                    present(&team.approval) == *policy
-                        && (policy.is_none() || named.iter().all(counts))
-                }),
-                ApprovalOf::Member { agent, .. } => is_team(&|team| {
-                    let own = team.own.get(agent).map(|own| present(own));
-                    own.flatten() == *policy && (policy.is_none() || team.counts(agent))
-                }),
+                    let all_count = || named.iter().all(|one| state.counts(one));
+                    let keeps = named.iter().any(|one| state.kept.contains_key(one));
+                    state.present() == *policy && !keeps && (policy.is_none() || all_count())
+                }
             },
             Change::Lead { agent } => {
                 self.lead_ref().as_ref() == Some(agent) && self.lead().is_some()
             }
-            Change::Member { agent, member, .. } => match member {
-                true => is_team(&|team| team.members.contains_key(agent) && team.counts(agent)),
-                false => !is_team(&|team| team.members.contains_key(agent)),
-            },
-            Change::Team { patch, .. } => is_team(&|team| changes_nothing(team, patch)),
-            Change::Tasks { on, .. } => is_team(&|team| team.tasks == *on),
-            Change::Project {
-                project,
-                on,
-                key,
-                review,
-                ..
-            } => is_team(&|team| {
-                let held = team.projects.iter().find(|one| one.id == *project);
-                match held {
-                    Some(held) => *on && held.key == *key && held.review == *review,
-                    None => !on,
-                }
-            }),
-            Change::Finisher { finisher, .. } => is_team(&|team| team.finisher == *finisher),
-            Change::LeadBegins { allowed, .. } => is_team(&|team| team.lead_begins == *allowed),
+            Change::Include { agent, .. } => state.counts(agent),
+            Change::Work { agent, project } => state.work.get(agent) == project.as_ref(),
+            Change::RoomTasks { on } => state.tasks == *on,
+            Change::RoomFinisher { finisher } => state.finisher == *finisher,
+            Change::RoomLeadBegins { allowed } => state.lead_begins == *allowed,
             Change::Plane { address, workspace } => {
                 state.plane.as_ref() == Some(&(address.clone(), workspace.clone()))
             }
@@ -217,22 +175,4 @@ impl Engine {
             .map_err(|error: NameError| error)?;
         Ok(())
     }
-}
-
-fn changes_nothing(team: &Team, patch: &TeamPatch) -> bool {
-    let same = |text: &crate::team_state::Text, new: &Option<String>| {
-        new.as_ref().is_none_or(|new| *new == text.text)
-    };
-    !patch.deleted
-        && patch.name.is_none()
-        && same(&team.purpose, &patch.purpose)
-        && same(&team.done, &patch.done)
-        && same(&team.rules, &patch.rules)
-        && patch.language.is_none_or(|new| new == team.language)
-        && patch.roles.iter().all(|one| {
-            let held = team.members.get(&one.agent);
-            held.is_some_and(|held| {
-                held.len() == one.roles.len() && one.roles.iter().all(|r| held.contains(r))
-            })
-        })
 }

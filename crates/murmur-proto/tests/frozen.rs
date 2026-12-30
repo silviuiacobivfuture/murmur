@@ -8,8 +8,8 @@ mod frozen_wire;
 use std::collections::BTreeSet;
 
 use murmur_proto::{
-    ArrangeAsk, Asked, Change, ChangeAsk, Event, Facts, Invitation, Packed, PlaneAsk, Reply,
-    Request, TaskAct, TaskAsk, TeamAsk, TeamPatch, UpdateAsk, decode, encode,
+    ArrangeAsk, Asked, Change, ChangeAsk, DefaultsAsk, Event, Facts, Invitation, OldChange, Packed,
+    PlaneAsk, Reply, Request, RoomAsk, RoomPatch, TaskAct, TaskAsk, UpdateAsk, decode, encode,
 };
 use serde::{Serialize, de::DeserializeOwned};
 use serde_json::Value;
@@ -95,14 +95,25 @@ fn what_is_packed_into_entries_keeps_its_json() {
             .unwrap_or_else(|_| panic!("{}", packed.as_str()));
         assert_eq!(Packed::new(&value).unwrap().as_str(), packed.as_str());
     }
-    let (mut changes, mut acts) = (BTreeSet::new(), BTreeSet::new());
+    let (mut changes, mut acts, mut olds) = (BTreeSet::new(), BTreeSet::new(), BTreeSet::new());
     for event in same::<Event>(include_str!("frozen/events.txt")) {
         match &event {
             Event::TeamSet { patch, .. } => check(patch),
+            Event::RoomSet { patch, .. } => check(patch),
             Event::Template { body, .. } => body.iter().for_each(check),
             Event::ChangeAsked { change, .. } => {
-                check(change);
-                changes.extend(tags(change.as_str(), "change"));
+                // About a team, until 0.4.
+                let old = Packed::<OldChange>::raw(change.as_str().to_owned());
+                match change.read().is_err() {
+                    true => {
+                        check(&old);
+                        olds.extend(tags(change.as_str(), "change"));
+                    }
+                    false => {
+                        check(change);
+                        changes.extend(tags(change.as_str(), "change"));
+                    }
+                }
             }
             Event::Task(act) => {
                 check(act);
@@ -114,6 +125,8 @@ fn what_is_packed_into_entries_keeps_its_json() {
     }
     let known = kinds::<Change>(r#"{"change":"?"}"#);
     assert_eq!(known, changes, "each kind needs a line");
+    let known = kinds::<OldChange>(r#"{"change":"?"}"#);
+    assert_eq!(known, olds, "each kind needs a line");
     let known = kinds::<TaskAct>(r#"{"act":"?"}"#);
     assert_eq!(known, acts, "each kind needs a line");
 }
@@ -129,20 +142,22 @@ fn every_kind_in_a_group_of_requests_has_a_line() {
         asks.collect::<BTreeSet<_>>()
     };
     let unknown = r#"{"ask":"?"}"#;
-    assert_eq!(kinds::<TeamAsk>(unknown), asks("team"));
+    assert_eq!(kinds::<RoomAsk>(unknown), asks("room"));
     assert_eq!(kinds::<ChangeAsk>(unknown), asks("change"));
     assert_eq!(kinds::<TaskAsk>(unknown), asks("task"));
     assert_eq!(kinds::<PlaneAsk>(unknown), asks("plane"));
     assert_eq!(kinds::<ArrangeAsk>(unknown), asks("arrange"));
     assert_eq!(kinds::<UpdateAsk>(unknown), asks("updates"));
+    assert_eq!(kinds::<DefaultsAsk>(unknown), asks("defaults"));
 }
 
 /// Somebody has to see what they allow.
 #[test]
 fn a_change_with_something_unknown_in_it_is_not_understood() {
     for text in [
-        r#"{"change":"tasks","team":"shop","on":true,"also":1}"#,
-        r#"{"change":"sell","team":"shop"}"#,
+        r#"{"change":"room_tasks","on":true,"also":1}"#,
+        r#"{"change":"tasks","team":"shop","on":true}"#,
+        r#"{"change":"sell"}"#,
         r#"{"change":"approval","of":{"member":{"team":"shop","agent":{"machine":[],"agent":"a"}}},"policy":"auto"}"#,
         r#"{"change":"approval","of":{"everybody":true},"policy":"auto"}"#,
         "",
@@ -150,7 +165,7 @@ fn a_change_with_something_unknown_in_it_is_not_understood() {
         assert!(Packed::<Change>::raw(text.into()).read().is_err(), "{text}");
     }
     // Free fields loosen nothing, so what is known of them counts.
-    let patch = Packed::<TeamPatch>::raw(r#"{"purpose":"p","colour":"red"}"#.into());
+    let patch = Packed::<RoomPatch>::raw(r#"{"purpose":"p","colour":"red"}"#.into());
     assert_eq!(patch.read().unwrap().purpose.as_deref(), Some("p"));
 }
 

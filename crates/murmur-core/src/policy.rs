@@ -4,7 +4,7 @@ use std::str::FromStr;
 
 use serde::{Deserialize, Serialize};
 
-use crate::{CoreError, Label};
+use crate::CoreError;
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -88,32 +88,19 @@ impl Policy {
     }
 }
 
-/// What a team says about messages between two of its members. Only for a team
-/// that both share, and only where both belong to the same Human.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct TeamSays<'a> {
-    pub team: &'a Label,
-    /// For the receiver as a member of it.
-    pub member: Option<Policy>,
-    /// For all members.
-    pub all: Option<Policy>,
-}
-
 /// The line that counted, see [`resolve`].
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "line", rename_all = "snake_case")]
 pub enum Line {
-    /// The receiver, as a member of this team.
-    Member {
-        team: Label,
-    },
-    /// The receiver, everywhere.
+    /// The receiver.
     Agent,
-    Team {
-        team: Label,
-    },
+    /// Between the agents of the room.
+    Room,
+    /// The receiver's machine.
     Machine,
     Default,
+    /// A team said so until 0.4, and it lets less pass than any of these.
+    Kept,
 }
 
 /// What happens with a message from one agent to another, and why.
@@ -123,29 +110,29 @@ pub struct Verdict {
     pub because: Line,
 }
 
-/// The one rule for approvals. The first line that is set counts: the receiver as
-/// a member of a team they share, the receiver itself, the team, its machine,
-/// and else murmur asks. If several teams differ in the same line, the strictest
-/// counts, and of equal ones the first.
-pub fn resolve(shared: &[TeamSays<'_>], agent: Option<Policy>, machine: Option<Policy>) -> Verdict {
-    let strictest = |line: fn(&TeamSays<'_>) -> Option<Policy>| {
-        let set = shared
-            .iter()
-            .filter_map(|says| Some((line(says)?, says.team)));
-        set.min_by_key(|(policy, _)| policy.strictness())
-    };
-    let (policy, because) = if let Some((policy, team)) = strictest(|says| says.member) {
-        (policy, Line::Member { team: team.clone() })
-    } else if let Some(policy) = agent {
-        (policy, Line::Agent)
-    } else if let Some((policy, team)) = strictest(|says| says.all) {
-        (policy, Line::Team { team: team.clone() })
-    } else if let Some(policy) = machine {
-        (policy, Line::Machine)
-    } else {
-        (Policy::default(), Line::Default)
-    };
-    Verdict { policy, because }
+/// The one rule for approvals. The first line that is set counts: the receiver, the
+/// room, the receiver's machine. `kept` can only make it stricter.
+pub fn resolve(
+    agent: Option<Policy>,
+    room: Option<Policy>,
+    machine: Option<Policy>,
+    kept: Option<Policy>,
+) -> Verdict {
+    let lines = [
+        (agent, Line::Agent),
+        (room, Line::Room),
+        (machine, Line::Machine),
+        (Some(Policy::default()), Line::Default),
+    ];
+    let set = lines.into_iter().find_map(|(set, line)| Some((set?, line)));
+    let (policy, because) = set.unwrap_or((Policy::default(), Line::Default));
+    match kept.filter(|kept| policy.is_looser_than(*kept)) {
+        Some(policy) => Verdict {
+            policy,
+            because: Line::Kept,
+        },
+        None => Verdict { policy, because },
+    }
 }
 
 #[cfg(test)]
@@ -165,81 +152,25 @@ mod tests {
         assert_eq!(Policy::resolve(None, None).policy, Policy::Ask);
     }
 
-    /// The example of the guide: desk asks, @shop is auto, web asks in @shop.
+    /// The example of the guide: web asks, the room is auto, desk is inbox.
     #[test]
     fn the_first_line_that_is_set_counts() {
         use Policy::{Ask, Auto, Block, Inbox};
-        let (shop, audit): (Label, Label) = ("shop".parse().unwrap(), "audit".parse().unwrap());
-        let says = |team, member, all| TeamSays { team, member, all };
-        let member = |team: &Label| Line::Member { team: team.clone() };
-        let team = |team: &Label| Line::Team { team: team.clone() };
-        let in_shop = says(&shop, None, Some(Auto));
-        for (shared, agent, machine, policy, because) in [
-            (vec![in_shop], None, Some(Ask), Auto, team(&shop)),
-            (
-                vec![says(&shop, Some(Ask), Some(Auto))],
-                None,
-                Some(Ask),
-                Ask,
-                member(&shop),
-            ),
-            (vec![], None, Some(Ask), Ask, Line::Machine),
-            (vec![in_shop], Some(Inbox), Some(Ask), Inbox, Line::Agent),
-            (
-                vec![in_shop, says(&audit, None, Some(Ask))],
-                None,
-                None,
-                Ask,
-                team(&audit),
-            ),
-            (
-                vec![
-                    says(&shop, Some(Auto), Some(Auto)),
-                    says(&audit, None, Some(Block)),
-                ],
-                Some(Block),
-                None,
-                Auto,
-                member(&shop),
-            ),
-            (
-                vec![
-                    says(&shop, Some(Inbox), None),
-                    says(&audit, Some(Ask), None),
-                ],
-                None,
-                None,
-                Ask,
-                member(&audit),
-            ),
-            (
-                vec![says(&shop, None, None)],
-                None,
-                None,
-                Ask,
-                Line::Default,
-            ),
-        ] {
-            assert_eq!(
-                resolve(&shared, agent, machine),
-                Verdict { policy, because }
-            );
-        }
-    }
-
-    #[test]
-    fn without_teams_nothing_changes() {
-        let all = [
-            None,
-            Some(Policy::Ask),
-            Some(Policy::Auto),
-            Some(Policy::Inbox),
-            Some(Policy::Block),
-        ];
+        let all = [None, Some(Block), Some(Ask), Some(Inbox), Some(Auto)];
+        let line = |verdict: Verdict| (verdict.policy, verdict.because);
+        let (web, room, desk) = (Some(Ask), Some(Auto), Some(Inbox));
+        assert_eq!(line(resolve(web, room, desk, None)), (Ask, Line::Agent));
+        assert_eq!(line(resolve(None, room, desk, None)), (Auto, Line::Room));
+        assert_eq!(line(resolve(None, None, desk, None)), (Inbox, Line::Machine));
+        assert_eq!(line(resolve(None, None, None, None)), (Ask, Line::Default));
+        // What is kept from a team never lets more pass.
         for agent in all {
-            for machine in all {
-                let old = Policy::resolve(agent, machine).policy;
-                assert_eq!(resolve(&[], agent, machine).policy, old);
+            for room in all {
+                for kept in all {
+                    let plain = resolve(agent, room, desk, None).policy;
+                    let with = resolve(agent, room, desk, kept).policy;
+                    assert_eq!(with, kept.map_or(plain, |kept| kept.stricter(plain)));
+                }
             }
         }
     }

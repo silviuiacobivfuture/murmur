@@ -1,7 +1,7 @@
 //! Keeps everything that follows from the log right while entries arrive.
 
 mod keep;
-mod teams;
+mod room;
 
 use std::collections::BTreeSet;
 
@@ -22,7 +22,7 @@ use crate::{
     people::Names,
     phones::Phones,
     roles::Roles,
-    team_log::Teams,
+    room_log::RoomLog,
     templates::Templates,
     versions::inside,
 };
@@ -167,6 +167,7 @@ impl Engine {
             }
             Event::TeamChanged { .. }
             | Event::TeamSet { .. }
+            | Event::RoomSet { .. }
             | Event::AgentRenamed { .. }
             | Event::AgentDismissed { .. }
             | Event::ChangeAsked { .. }
@@ -174,7 +175,7 @@ impl Engine {
                 if let Event::AgentRenamed { from, to, .. } = event {
                     self.board.people.renamed(moment, from, to);
                 }
-                self.learn_of_teams(moment, received, event);
+                self.learn_of_room(moment, received, event);
             }
             Event::Reason { message, reason } => {
                 if message.author == id.author && !self.is_gone(*message) {
@@ -326,7 +327,7 @@ impl Engine {
     /// `spare` entries. Later the rest is read too, to learn all in one go.
     fn scan(&mut self, spare: u64) -> Result<u64, EngineError> {
         self.members.clear_names();
-        self.teams = Teams::default();
+        self.room_log = RoomLog::default();
         self.nets = Nets::default();
         self.names = Names::default();
         self.unsure.clear();

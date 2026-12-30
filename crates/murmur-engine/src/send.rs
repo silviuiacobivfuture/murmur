@@ -1,8 +1,8 @@
-//! Writes messages to agents and teams.
+//! Writes messages to agents and groups of them.
 
 use murmur_core::{Address, Label, MachineId, Recipient};
 use murmur_proto::{
-    AgentInfo, Attachment, Delivery, EntryId, Event, Message, Reason, Sender, Sent,
+    AgentInfo, AgentRef, Attachment, Delivery, EntryId, Event, Message, Reason, Sender, Sent,
 };
 
 use crate::{
@@ -29,7 +29,7 @@ pub struct Draft {
 }
 
 impl Engine {
-    /// Sends to an agent, or to every member of a team except the sender.
+    /// Sends to an agent, or to every agent of a group except the sender.
     pub fn send(
         &mut self,
         from: Sender,
@@ -60,12 +60,12 @@ impl Engine {
             task,
             together: draft.together && from == Sender::User,
         };
-        let (recipients, team) = match to {
+        let (recipients, group) = match to {
             Recipient::Agent(address) => {
                 self.require_agent(address)?;
                 (vec![address.clone()], None)
             }
-            Recipient::Team(team) => (self.reachable(team, &from)?, Some(team.clone())),
+            Recipient::Group(group) => (self.reachable(group, &from)?, Some(group.clone())),
         };
         let ids = self.transact(now, |engine| {
             let mut ids = Vec::with_capacity(recipients.len());
@@ -74,7 +74,7 @@ impl Engine {
                     from: from.clone(),
                     machine: engine.require_machine(&to.machine)?,
                     to: to.clone(),
-                    team: team.clone(),
+                    team: group.clone(),
                     text: draft.text.clone(),
                     attachments: draft.attachments.clone(),
                     reply_to: draft.reply_to,
@@ -107,22 +107,19 @@ impl Engine {
         Ok(())
     }
 
-    fn reachable(&self, team: &Label, from: &Sender) -> Result<Vec<Address>, EngineError> {
-        let own = self.own_name()?;
-        let is_sender = |member: &Address| {
-            member.machine == own && matches!(from, Sender::Agent(name) if *name == member.agent)
+    fn reachable(&self, group: &Label, from: &Sender) -> Result<Vec<Address>, EngineError> {
+        let own = self.id();
+        let is_sender = |one: &AgentRef| {
+            one.machine == own && matches!(from, Sender::Agent(name) if *name == one.agent)
         };
-        let members: Vec<_> = self
-            .teams()
-            .into_iter()
-            .filter(|info| info.name == *team)
-            .flat_map(|info| info.members)
-            .filter(|member| !is_sender(member))
-            .collect();
-        if members.is_empty() {
-            return Err(EngineError::UnknownTeam(team.clone()));
+        let members = self.members_of(group).into_iter();
+        let others = members.filter(|one| !is_sender(one));
+        let mut others: Vec<_> = others.filter_map(|one| self.address_of(&one)).collect();
+        others.sort_by_key(ToString::to_string);
+        match others.is_empty() {
+            true => Err(EngineError::UnknownGroup(group.clone())),
+            false => Ok(others),
         }
-        Ok(members)
     }
 
     /// Fails if the machine is not in the room, or is known not to have the

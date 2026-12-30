@@ -68,7 +68,12 @@ impl Engine {
         let new = self.address(claude_session)?;
         if let Some(old) = old.filter(|old| old.agent != new.agent) {
             let chosen = self.agents.session(claude_session)?.chosen;
-            self.rename_in_teams(&old.agent, Some(&new.agent), chosen, now)?;
+            let event = Event::AgentRenamed {
+                from: old.agent.clone(),
+                to: new.agent.clone(),
+                chosen,
+            };
+            self.record_for_room(event, now)?;
             self.follow_lead(Some(&old.agent), &new.agent, now)?;
         }
         Ok(new)
@@ -83,12 +88,17 @@ impl Engine {
                 machine: engine.id(),
                 agent: name.clone(),
             };
-            let teams = engine.team_state().strictest_for(&agent);
-            let strictest = match (own, teams) {
-                (Some(own), Some(teams)) => Some(own.stricter(teams)),
-                (own, teams) => own.or(teams),
+            let room = engine.room_state().strictest_for(&agent);
+            let strictest = match (own, room) {
+                (Some(own), Some(room)) => Some(own.stricter(room)),
+                (own, room) => own.or(room),
             };
-            engine.rename_in_teams(&name, None, false, now)?;
+            // So that nobody who gets this name later has its roles, project or settings.
+            let event = Event::AgentDismissed {
+                machine: agent.machine,
+                agent: agent.agent,
+            };
+            engine.record_for_room(event, now)?;
             for id in engine.open_for(claude_session) {
                 engine.progress(id, Delivery::Rejected, now)?;
             }
@@ -126,7 +136,7 @@ impl Engine {
             agent: one.agent,
             name,
         };
-        self.record_for_teams(event, now)?;
+        self.record_for_room(event, now)?;
         Ok(())
     }
 
@@ -161,7 +171,7 @@ impl Engine {
             machine: self.members.find(&agent.machine)?,
             agent: agent.agent.clone(),
         };
-        self.address_of(&self.team_state().new_name(&old)?)
+        self.address_of(&self.room_state().new_name(&old)?)
     }
 
     /// Only the lead may be called lead. An agent here that lost the role, or got the

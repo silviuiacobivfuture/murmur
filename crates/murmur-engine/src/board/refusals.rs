@@ -242,12 +242,11 @@ impl Engine {
 
     /// Everything that Plane refused and that still matters.
     pub fn unmet(&self) -> Vec<Unmet> {
-        let teams = self.task_teams();
         let views = self.board.views();
         let views = views.iter().filter(|view| !view.refusals.is_empty());
         let mut all = Vec::new();
         for view in views {
-            let Some(task) = self.task(view, &teams) else {
+            let Some(task) = self.task(view) else {
                 continue;
             };
             all.extend(view.refusals.iter().map(|one| {

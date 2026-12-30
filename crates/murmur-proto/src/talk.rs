@@ -10,7 +10,9 @@ use crate::AgentRef;
 #[serde(rename_all = "snake_case")]
 pub enum Talk {
     Agent(AgentRef),
-    Team(Label),
+    /// Everybody, or those of a project. The name in entries is that of 0.4.
+    #[serde(rename = "team")]
+    Group(Label),
 }
 
 /// A conversation that lists leave out, until there is a message in it that is

@@ -104,3 +104,12 @@
 {"agent_named":{"machine":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],"agent":"api","name":"web"}}
 {"later":{"since":"0.4.0","event":[2,1,120]}}
 {"task":"{\"by\":\"human\",\"saw\":\"in_work\",\"act\":{\"act\":\"put_away\",\"task\":{\"plane\":{\"project\":\"p1\",\"item\":\"i1\"}},\"acts\":[{\"author\":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],\"sequence\":3}]}}"}
+{"room_set":{"by":"human","patch":"{\"purpose\":\"p\",\"done\":\"d\",\"rules\":\"r\",\"language\":\"ro\",\"roles\":[{\"agent\":{\"machine\":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],\"agent\":\"api\"},\"roles\":[\"worker\",\"reviewer\"]}]}"}}
+{"change_asked":{"by":"somebody","why":"w","change":"{\"change\":\"approval\",\"of\":\"room\",\"policy\":\"ask\"}"}}
+{"change_asked":{"by":"somebody","why":"w","change":"{\"change\":\"include\",\"agent\":{\"machine\":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],\"agent\":\"api\"},\"settings\":[{\"author\":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],\"sequence\":3}]}"}}
+{"change_asked":{"by":"somebody","why":"w","change":"{\"change\":\"work\",\"agent\":{\"machine\":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],\"agent\":\"api\"},\"project\":{\"id\":\"p1\",\"key\":\"SHOP\",\"review\":\"s1\"}}"}}
+{"change_asked":{"by":"somebody","why":"w","change":"{\"change\":\"work\",\"agent\":{\"machine\":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],\"agent\":\"api\"},\"project\":null}"}}
+{"change_asked":{"by":"somebody","why":"w","change":"{\"change\":\"room_tasks\",\"on\":true}"}}
+{"change_asked":{"by":"somebody","why":"w","change":"{\"change\":\"room_finisher\",\"finisher\":\"human\"}"}}
+{"change_asked":{"by":"somebody","why":"w","change":"{\"change\":\"room_lead_begins\",\"allowed\":true}"}}
+{"task":"{\"by\":\"human\",\"saw\":null,\"act\":{\"act\":\"new\",\"project\":\"p1\",\"draft\":{\"title\":\"t\",\"why\":\"w\",\"done_when\":\"d\",\"not\":\"\"},\"module\":null,\"later\":false}}"}

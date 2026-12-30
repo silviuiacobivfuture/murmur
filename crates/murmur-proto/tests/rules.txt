@@ -30,6 +30,9 @@ decide  allow=false note=" ": nothing passes
 decide  allow=false note="no": pin passes
 decide  allow=true note="n": pin waits
 decide  allow=true: pin waits
+defaults password: proof passes manages
+defaults pin: proof passes manages
+defaults show: nothing passes
 dialog_done: nothing passes
 disable_agent: nothing passes
 dismiss_agent: pin passes
@@ -66,6 +69,12 @@ rename_machine: pin passes
 reset_pin: proof passes
 restart_agent: pin refused
 revoke_phone: pin passes
+room change: nothing passes
+room delete_template: nothing passes
+room save_template: nothing passes
+room templates: nothing passes
+room use_template: nothing passes
+room why: nothing passes
 save_file: nothing passes
 select: nothing passes
 send  from="user": pin waits
@@ -78,7 +87,6 @@ set_orchestrator: human refused
 set_pin: proof passes
 set_policy: human passes
 set_popups: pin passes
-set_team: outcome passes
 set_web: pin passes
 start_orchestrator: human refused
 status: nothing passes
@@ -90,12 +98,6 @@ task act from={"agent":"api"}: nothing waits
 task list: nothing passes
 task refresh: nothing passes
 task show: nothing passes
-team change: outcome passes
-team delete_template: nothing passes
-team from_template: outcome passes
-team save_template: nothing passes
-team templates: nothing passes
-team why: nothing passes
 transcript: nothing passes
 turn: nothing passes
 unlock: proof passes

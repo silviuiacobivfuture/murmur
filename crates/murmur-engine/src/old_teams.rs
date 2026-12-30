@@ -1,43 +1,30 @@
-//! All about the teams of a room at one moment, and how each entry changes it.
-//! It knows nothing about who may do what: `derive` leaves out what does not count.
-//!
-//! An approval setting counts only for a pair of agents that the Human saw when
-//! they said yes to it. So each setting names its members, and older ones are kept:
-//! if two machines were apart, a pair goes on with the last setting that named both,
-//! or with a stricter one that came later.
+//! Teams, which a room had until 0.4. Logs still hold what was said about them. It is
+//! read here as those versions read it, and `convert` makes the settings of a room of it.
+//! That never lets more pass than before. Nothing here is written any more.
 
 mod team;
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use murmur_core::{Label, MachineId, Policy, TeamSays, Verdict, resolve};
+use murmur_core::Label;
 use murmur_proto::{
-    AgentRef, ApprovalOf, Change, EntryId, Language, PlanePerson, TeamPatch, TeamRole,
+    AgentRef, EntryId, Finisher, Language, MAX_DONE, MAX_PURPOSE, MAX_RULES, OldApprovalOf,
+    OldChange, ProjectRef, TeamPatch, WorkRole,
 };
 
-use self::team::By;
-pub(crate) use self::team::{Project, Team, Text, present};
+use self::team::Team;
+use crate::room_state::{By, State, Text};
 
 #[derive(Debug, Clone, Default)]
-pub(crate) struct State {
-    pub(crate) teams: BTreeMap<Label, Team>,
-    /// What the owner last said about agents of a machine in a team. It stays
-    /// when such an agent gets another name.
-    let_in: BTreeSet<(Label, MachineId)>,
+pub(crate) struct OldTeams {
+    teams: BTreeMap<Label, Team>,
     /// Where teams and agents went that had this name.
     moved: BTreeMap<Label, Label>,
     renamed: BTreeMap<AgentRef, Label>,
-    /// Of the team that was changed last, for the next new one.
-    pub(crate) language: Language,
-    pub(crate) plane: Option<(String, String)>,
-    pub(crate) you: Option<PlanePerson>,
+    language: Language,
 }
 
-impl State {
-    pub(crate) fn is_let_in(&self, team: &Label, machine: MachineId) -> bool {
-        self.let_in.contains(&(team.clone(), machine))
-    }
-
+impl OldTeams {
     /// The present name of a team that had this one.
     pub(crate) fn team_name(&self, name: &Label) -> Label {
         follow(name.clone(), self.moved.len(), |name| {
@@ -56,16 +43,6 @@ impl State {
             })
         });
         (last != *agent).then_some(last)
-    }
-
-    /// All names that led to this one.
-    pub(crate) fn former_names(&self, agent: &AgentRef) -> Vec<Label> {
-        let of_machine = self
-            .renamed
-            .keys()
-            .filter(|old| old.machine == agent.machine);
-        let led_here = of_machine.filter(|old| self.new_name(old).as_ref() == Some(agent));
-        led_here.map(|old| old.agent.clone()).collect()
     }
 
     fn member(&self, team: &Team, agent: &AgentRef) -> AgentRef {
@@ -97,15 +74,7 @@ impl State {
         let team = self.teams.entry(team.clone()).or_default();
         team.is_owners = true;
         let roles = team.members.entry(agent.clone());
-        roles.or_insert_with(|| vec![TeamRole::Worker]);
-    }
-
-    pub(crate) fn let_in(&mut self, team: &Label, machine: MachineId, member: bool) {
-        let key = (team.clone(), machine);
-        match member {
-            true => _ = self.let_in.insert(key),
-            false => _ = self.let_in.remove(&key),
-        }
+        roles.or_insert_with(|| vec![WorkRole::Worker]);
     }
 
     fn drop_empty(&mut self, team: &Label) {
@@ -143,7 +112,7 @@ impl State {
         let name = self.team_name(name);
         if patch.deleted {
             self.teams.remove(&name);
-            return self.let_in.retain(|(team, _)| *team != name);
+            return;
         }
         let team = self.teams.entry(name.clone()).or_default();
         team.write(patch, by);
@@ -181,42 +150,21 @@ impl State {
         self.teams.insert(to.clone(), team);
         self.moved.remove(to);
         self.moved.insert(from.clone(), to.clone());
-        let let_in = std::mem::take(&mut self.let_in).into_iter();
-        let renamed = let_in.map(|(team, machine)| match team == *from {
-            true => (to.clone(), machine),
-            false => (team, machine),
-        });
-        self.let_in = renamed.collect();
     }
 
     /// What follows from a yes. `members`: for whom it counts.
-    pub(crate) fn grant(&mut self, id: EntryId, change: &Change, members: &[AgentRef]) {
-        match change {
-            Change::Plane { address, workspace } => {
-                let plane = Some((address.clone(), workspace.clone()));
-                if self.plane != plane {
-                    // Somebody from the old one is nobody there.
-                    self.you = None;
-                }
-                self.plane = plane;
-                return;
-            }
-            Change::You { person } => {
-                self.you.clone_from(person);
-                return;
-            }
-            Change::Member {
-                team,
-                agent,
-                member: false,
-                ..
-            } => return self.set_member(&self.team_name(team), &agent.clone(), false),
-            _ => {}
+    pub(crate) fn grant(&mut self, id: EntryId, change: &OldChange, members: &[AgentRef]) {
+        if let OldChange::Member {
+            team,
+            agent,
+            member: false,
+            ..
+        } = change
+        {
+            return self.set_member(&self.team_name(team), &agent.clone(), false);
         }
-        let Some(name) = team_of(change).map(|name| self.team_name(name)) else {
-            return;
-        };
-        if let Change::Member { agent, .. } = change {
+        let name = self.team_name(team_of(change));
+        if let OldChange::Member { agent, .. } = change {
             self.set_member(&name, agent, true);
         }
         let Some(team) = self.teams.get(&name) else {
@@ -224,8 +172,8 @@ impl State {
         };
         let known: Vec<_> = members.iter().map(|one| self.member(team, one)).collect();
         let about = match change {
-            Change::Approval {
-                of: ApprovalOf::Member { agent, .. },
+            OldChange::Approval {
+                of: OldApprovalOf::Member { agent, .. },
                 ..
             } => Some(self.member(team, agent)),
             _ => None,
@@ -240,47 +188,103 @@ impl State {
         team.grant(id, change, about, named);
     }
 
-    /// The one rule for approvals. `shares`: both agents are of the same Human.
-    pub(crate) fn verdict(
-        &self,
-        (from, to): (&AgentRef, &AgentRef),
-        shares: bool,
-        lead: Option<&AgentRef>,
-        (agent, machine): (Option<Policy>, Option<Policy>),
-    ) -> Verdict {
-        let teams = self.teams.iter().filter(|_| shares);
-        let says = teams.map(|(name, team)| {
-            let [member, all] = team.says(from, to, lead);
-            TeamSays {
-                team: name,
-                member,
-                all,
+    /// The settings of a room that come closest, and are never looser.
+    pub(crate) fn convert(&self) -> State {
+        let teams = || self.teams.values();
+        let mut room = State {
+            language: self.language,
+            tasks: teams().any(|team| team.tasks),
+            lead_begins: teams().any(|_| true) && teams().all(|team| team.lead_begins),
+            ..State::default()
+        };
+        if teams().any(|team| team.finisher == Finisher::Human) {
+            room.finisher = Finisher::Human;
+        }
+        room.purpose = self.joined(|team| &team.purpose, MAX_PURPOSE);
+        room.done = self.joined(|team| &team.done, MAX_DONE);
+        room.rules = self.joined(|team| &team.rules, MAX_RULES);
+        // A setting names those for whom it counts, so that of one team can stay as it is.
+        let mut set = teams().filter(|team| !team.approval.is_empty());
+        if let (Some(only), None) = (set.next(), set.next()) {
+            room.approval.clone_from(&only.approval);
+        }
+        let mut projects: BTreeMap<&AgentRef, Vec<ProjectRef>> = BTreeMap::new();
+        for team in teams() {
+            for (agent, roles) in &team.members {
+                let all: &mut Vec<WorkRole> = room.roles.entry(agent.clone()).or_default();
+                all.extend(roles);
+                all.sort_unstable();
+                all.dedup();
+                let known = projects.entry(agent).or_default();
+                // One that had no tasks gets none through another team.
+                let counts = team.tasks || !room.tasks;
+                for one in team.projects.iter().filter(|_| counts) {
+                    if known.iter().all(|held| held.id != one.id) {
+                        known.push(ProjectRef {
+                            id: one.id.clone(),
+                            key: one.key.clone(),
+                            review: one.review.clone(),
+                        });
+                    }
+                }
+                if let Some(policy) = team.strictest_for(agent) {
+                    let kept = room.kept.entry(agent.clone()).or_insert(policy);
+                    *kept = kept.stricter(policy);
+                }
             }
-        });
-        resolve(&says.collect::<Vec<_>>(), agent, machine)
+        }
+        // Between several, the Human chooses.
+        for (agent, mut projects) in projects {
+            if let (Some(only), true) = (projects.pop(), projects.is_empty()) {
+                room.work.insert(agent.clone(), only);
+            }
+        }
+        room
     }
 
-    /// The strictest thing that any team says about messages to an agent.
-    pub(crate) fn strictest_for(&self, agent: &AgentRef) -> Option<Policy> {
-        let all = self.teams.values().filter_map(|t| t.strictest_for(agent));
-        all.reduce(Policy::stricter)
+    /// The texts of all teams, each under the name of its team if there are several.
+    fn joined(&self, text: impl Fn(&Team) -> &Text, most: usize) -> Text {
+        let teams = self.teams.iter().map(|(name, team)| (name, text(team)));
+        let written: Vec<_> = teams.filter(|(_, text)| !text.text.is_empty()).collect();
+        let [(_, first), others @ ..] = written.as_slice() else {
+            return Text::default();
+        };
+        if others.is_empty() {
+            let mut only = (*first).clone();
+            only.text = only.text.chars().take(most).collect();
+            return only;
+        }
+        let parts = written
+            .iter()
+            .map(|(name, text)| format!("{name}: {}", text.text));
+        let all = parts.collect::<Vec<_>>().join("\n\n");
+        // It is the word of the last one who wrote, and of the Human only if all are.
+        let by = written.iter().filter_map(|(_, text)| text.by.clone());
+        let last = by.clone().max_by_key(|(.., at)| *at);
+        let other = by
+            .into_iter()
+            .find(|(by, ..)| *by != murmur_proto::Author::Human);
+        Text {
+            text: all.chars().take(most).collect(),
+            by: other.or(last),
+            before: None,
+        }
     }
 }
 
 /// The team that a change is about.
-pub(crate) fn team_of(change: &Change) -> Option<&Label> {
+fn team_of(change: &OldChange) -> &Label {
     match change {
-        Change::Approval {
-            of: ApprovalOf::Team(team) | ApprovalOf::Member { team, .. },
+        OldChange::Approval {
+            of: OldApprovalOf::Team(team) | OldApprovalOf::Member { team, .. },
             ..
         }
-        | Change::Member { team, .. }
-        | Change::Team { team, .. }
-        | Change::Tasks { team, .. }
-        | Change::Project { team, .. }
-        | Change::Finisher { team, .. }
-        | Change::LeadBegins { team, .. } => Some(team),
-        _ => None,
+        | OldChange::Member { team, .. }
+        | OldChange::Team { team, .. }
+        | OldChange::Tasks { team, .. }
+        | OldChange::Project { team, .. }
+        | OldChange::Finisher { team, .. }
+        | OldChange::LeadBegins { team, .. } => team,
     }
 }
 

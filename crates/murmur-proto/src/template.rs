@@ -1,10 +1,10 @@
-//! Templates for teams: texts and roles. A template can only wish for settings
+//! Templates for rooms: texts and roles. A template can only wish for settings
 //! that need the Human, and it names no agent, machine, project or key.
 
 use murmur_core::{Label, Policy, is_hidden, quote};
 use serde::{Deserialize, Serialize};
 
-use crate::{AgentRef, MAX_MEMBERS, Refused, TeamPatch, TeamRole, team::is_false};
+use crate::{AgentRef, Refused, RoomPatch, WorkRole, room::is_false};
 
 pub const MAX_TEMPLATES: usize = 30;
 /// Of the file, in bytes.
@@ -12,6 +12,8 @@ pub const MAX_TEMPLATE: usize = 16 * 1024;
 const VERSION: u16 = 1;
 /// Of what it is about, and of a hint, in characters.
 const MAX_LINE: usize = 300;
+/// Agents with one role.
+const MAX_PLACES: u8 = 50;
 
 /// What every version can read of a file.
 #[derive(Deserialize)]
@@ -55,17 +57,17 @@ pub struct Template {
     pub roles: Vec<Place>,
     #[serde(default)]
     pub wishes: Wishes,
-    /// The Human saved it, so its texts are their words in a team that they make with
-    /// it. The daemon says so, whatever a file claims.
+    /// The Human saved it, so its texts are their words in a room that they use it
+    /// for. The daemon says so, whatever a file claims.
     #[serde(default, skip_serializing_if = "is_false")]
     pub by_human: bool,
 }
 
-/// So many members with this role are of use.
+/// So many agents with this role are of use.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Place {
-    pub role: TeamRole,
+    pub role: WorkRole,
     pub count: u8,
     #[serde(default)]
     pub hint: String,
@@ -85,12 +87,8 @@ pub struct Wishes {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum TemplateFrom {
-    /// The texts and roles that a team has now.
-    Team {
-        team: Label,
-        name: Label,
-        about: String,
-    },
+    /// The texts and roles that the room has now.
+    Room { name: Label, about: String },
     /// From a file that the Human has seen.
     File(Template),
 }
@@ -152,9 +150,9 @@ impl Template {
             return refuse("it has characters that nobody can see, which could hide something");
         }
         for (index, place) in self.roles.iter().enumerate() {
-            if place.count == 0 || usize::from(place.count) > MAX_MEMBERS {
+            if place.count == 0 || place.count > MAX_PLACES {
                 return refuse(format!(
-                    "a team can have 1 to {MAX_MEMBERS} members with a role"
+                    "a room can have 1 to {MAX_PLACES} agents with a role"
                 ));
             }
             if self.roles[..index]
@@ -167,13 +165,13 @@ impl Template {
         Ok(())
     }
 
-    /// What a new team gets from it. The wishes are apart.
-    pub fn patch<A>(&self) -> TeamPatch<A> {
-        TeamPatch {
+    /// What a room gets from it. The wishes are apart.
+    pub fn patch<A>(&self) -> RoomPatch<A> {
+        RoomPatch {
             purpose: Some(self.purpose.clone()),
             done: Some(self.done.clone()),
             rules: Some(self.rules.clone()),
-            ..TeamPatch::default()
+            ..RoomPatch::default()
         }
     }
 }

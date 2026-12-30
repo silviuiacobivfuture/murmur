@@ -1,0 +1,114 @@
+#![allow(clippy::unwrap_used)]
+
+use murmur_core::Policy;
+use murmur_proto::ApprovalOf;
+
+use super::*;
+
+fn roll(dice: &mut u64, sides: u64) -> u64 {
+    *dice ^= *dice << 13;
+    *dice ^= *dice >> 7;
+    *dice ^= *dice << 17;
+    *dice % sides
+}
+
+fn agent(dice: &mut u64) -> AgentRef {
+    AgentRef {
+        machine: MachineId([roll(dice, 3) as u8; 32]),
+        agent: format!("a{}", roll(dice, 3)).parse().unwrap(),
+    }
+}
+
+fn step(dice: &mut u64, asked: &mut Vec<EntryId>, id: EntryId) -> Step {
+    let team = format!("t{}", roll(dice, 2)).parse().unwrap();
+    let policy = [None, Some(Policy::Auto), Some(Policy::Ask)][roll(dice, 3) as usize];
+    match roll(dice, 8) {
+        0..=1 => Step::Member {
+            team,
+            agent: agent(dice),
+            member: roll(dice, 3) > 0,
+            by_owner: true,
+        },
+        2 => Step::Set {
+            team,
+            by: Author::Human,
+            patch: TeamPatch {
+                name: Some(format!("t{}", roll(dice, 3)).parse().unwrap()),
+                deleted: roll(dice, 6) == 0,
+                ..TeamPatch::default()
+            },
+        },
+        3 => Step::Renamed {
+            from: agent(dice),
+            to: agent(dice).agent,
+        },
+        4 => Step::Gone(agent(dice)),
+        5..=6 => {
+            asked.push(id);
+            Step::Asked {
+                by: Author::Human,
+                why: String::new(),
+                change: Some(Change::Approval {
+                    of: match roll(dice, 2) {
+                        0 => ApprovalOf::Team(team),
+                        _ => ApprovalOf::Member {
+                            team,
+                            agent: agent(dice),
+                        },
+                    },
+                    policy,
+                }),
+            }
+        }
+        _ => Step::Answered {
+            request: asked[roll(dice, asked.len() as u64) as usize],
+            allow: roll(dice, 5) > 0,
+            members: (0..5).map(|_| agent(dice)).collect(),
+        },
+    }
+}
+
+/// Whether something was read in between or not, and whatever came first.
+#[test]
+fn a_thousand_orders_end_the_same() {
+    let mut dice = 0x9E37_79B9_7F4A_7C15;
+    for _ in 0..20 {
+        let mut asked = vec![EntryId {
+            author: MachineId([9; 32]),
+            sequence: 1,
+        }];
+        let seed = dice;
+        let mut all = |dice: &mut u64| -> Vec<_> {
+            *dice = seed;
+            asked.truncate(1);
+            let all = (1..=40).map(|sequence| {
+                let author = MachineId([roll(dice, 3) as u8; 32]);
+                let millis = 1_000 + sequence / 3;
+                let time = Timestamp { millis, counter: 0 };
+                let id = EntryId { author, sequence };
+                ((time, author, sequence), step(dice, &mut asked, id))
+            });
+            all.collect()
+        };
+        let mut expected = RoomLog::default();
+        for (at, step) in all(&mut dice) {
+            expected.learn(at, 5_000, step);
+        }
+        let expected = format!("{:?}", expected.folded());
+        let mut order = dice;
+        for _ in 0..50 {
+            let mut steps = all(&mut dice);
+            let mut teams = RoomLog::default();
+            while !steps.is_empty() {
+                let next = roll(&mut order, steps.len() as u64) as usize;
+                let (at, step) = steps.swap_remove(next);
+                teams.learn(at, 5_000, step);
+                if roll(&mut order, 2) == 0 {
+                    teams.folded();
+                }
+            }
+            assert_eq!(format!("{:?}", teams.folded()), expected);
+        }
+        dice = order;
+    }
+}

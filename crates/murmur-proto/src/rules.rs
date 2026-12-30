@@ -3,8 +3,8 @@
 //! in words, so nobody loosens a line without noticing.
 
 use crate::{
-    ArrangeAsk, ChangeAsk, DialogReply, Passage, PlaneAsk, Request, Sender, TaskAsk, TeamAsk,
-    UpdateAsk,
+    ArrangeAsk, ChangeAsk, DefaultsAsk, DialogReply, Passage, PlaneAsk, Request, RoomAsk, Sender,
+    TaskAsk, UpdateAsk,
 };
 
 /// What a client has to show first, in a room that has a PIN.
@@ -19,9 +19,6 @@ pub enum Needs {
     /// It loosens something, or would. Only by a yes to a request, see
     /// `Change`. Until then nothing changes, whoever asks.
     Human,
-    /// As `Human`, but only if the outcome differs for a pair of agents. The
-    /// daemon works that out, never the client.
-    Outcome,
 }
 
 /// All that is to know about a request before it is carried out.
@@ -167,23 +164,24 @@ impl Request {
             // Its settings end with the move.
             Self::EnableAgent { switch: true, .. } => HUMAN,
             Self::EnableAgent { .. } => OPEN,
-            Self::SetTeam { .. } => rule(Needs::Outcome),
 
-            Self::Team(ask) => ask.rule(),
+            Self::Room(ask) => ask.rule(),
             Self::Change(ask) => ask.rule(),
             Self::Task(ask) => ask.rule(),
             Self::Plane(ask) => ask.rule(),
             Self::Arrange(ask) => ask.rule(),
             Self::Updates(ask) => ask.rule(),
+            Self::Defaults(ask) => ask.rule(),
         }
     }
 }
 
-impl TeamAsk {
+impl RoomAsk {
     fn rule(&self) -> Rule {
         match self {
-            Self::Change { .. } | Self::FromTemplate { .. } => rule(Needs::Outcome),
-            Self::Why { .. }
+            Self::Change { .. }
+            | Self::UseTemplate { .. }
+            | Self::Why { .. }
             | Self::Templates
             | Self::SaveTemplate { .. }
             | Self::DeleteTemplate { .. } => OPEN,
@@ -230,6 +228,15 @@ impl ArrangeAsk {
             Self::RenameAgent { .. } => PIN.waits(),
             // It names Claudes that never had to do with murmur.
             Self::RemoveConversation { .. } | Self::FindClaudes => PIN,
+        }
+    }
+}
+
+impl DefaultsAsk {
+    fn rule(&self) -> Rule {
+        match self {
+            Self::Show => OPEN,
+            Self::Password { .. } | Self::Pin { .. } => rule(Needs::Proof).manages(),
         }
     }
 }

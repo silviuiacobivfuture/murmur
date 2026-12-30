@@ -3,11 +3,10 @@
 
 use std::collections::BTreeSet;
 
-use murmur_core::Address;
 use murmur_proto::{
-    AgentRef, Author, Finisher, MAX_TASK_NOTE, MAX_TASK_TEXT, MAX_TITLE, PlaneId, REVIEW_ROUNDS,
-    Refused, TASKS_PER_HOUR, TaskAct, TaskDraft, TaskEntry, TaskId, TaskPart, TaskState, TeamInfo,
-    TeamRole, TeamSettings,
+    AgentRef, Author, Finisher, Lack, MAX_TASK_NOTE, MAX_TASK_TEXT, MAX_TITLE, ProjectRef,
+    REVIEW_ROUNDS, Refused, TASKS_PER_HOUR, TaskAct, TaskDraft, TaskEntry, TaskPart, TaskState,
+    WorkRole,
 };
 
 use super::{
@@ -29,23 +28,17 @@ impl Engine {
             Author::Agent(agent) => Some(self.own_agent(agent)),
             Author::Human | Author::Somebody => None,
         };
-        let TaskAct::New {
-            team,
-            project,
-            draft,
-            ..
-        } = &mut entry.act
-        else {
+        let TaskAct::New { project, draft, .. } = &mut entry.act else {
             return Err(EngineError::Internal);
         };
-        if by_agent.is_some_and(|agent| self.present_lead() != Some(agent)) {
+        if by_agent.is_some() && self.present_lead() != by_agent {
             let (state, who) = (TaskState::ToDo, &[TaskPart::Human, TaskPart::Lead]);
             return Err(Refused::TaskNotAllowed { state, who }.into());
         }
-        let teams = self.task_teams();
-        let known = teams.iter().find(|known| known.name == *team);
-        let settings = known.and_then(|team| team.settings.as_ref());
-        let projects = &settings.ok_or(Refused::TasksOff)?.projects;
+        if by_agent.is_some() {
+            self.require_ready()?;
+        }
+        let projects = self.task_projects();
         match (&project, projects.as_slice()) {
             (_, []) => return Err(Refused::TasksOff.into()),
             (None, [only]) => *project = Some(only.id.clone()),
@@ -100,14 +93,20 @@ impl Engine {
         })
     }
 
-    /// The teams that have tasks and work in the project of this one.
-    pub(super) fn teams_for(&self, view: &View<'_>, teams: &[TeamInfo]) -> Vec<TeamInfo> {
-        let project = match &view.id {
-            TaskId::Plane { project, .. } => Some(project),
-            TaskId::New(_) => view.fold.project.as_ref(),
-        };
-        let has = |team: &&TeamInfo| project.is_some_and(|project| works_in(team, project));
-        teams.iter().filter(has).cloned().collect()
+    /// Work is handed out only in a room with a lead and somebody who works.
+    fn require_ready(&self) -> Result<(), Refused> {
+        match self.lacks().first() {
+            Some(Lack::Lead) => Err(Refused::RoomNotReady("lead")),
+            Some(Lack::Worker) => Err(Refused::RoomNotReady("worker")),
+            None => Ok(()),
+        }
+    }
+
+    /// The project of a task, if an agent here works in it and tasks are on.
+    pub(super) fn project_for(&self, view: &View<'_>) -> Option<ProjectRef> {
+        let project = view.project()?;
+        let mut projects = self.task_projects().into_iter();
+        projects.find(|one| one.id == *project)
     }
 
     pub(super) fn check_act(
@@ -116,10 +115,7 @@ impl Engine {
         entry: &TaskEntry,
         all: &[View<'_>],
     ) -> Result<(), EngineError> {
-        let teams = self.teams_for(view, &self.task_teams());
-        if teams.is_empty() {
-            return Err(Refused::TasksOff.into());
-        }
+        let project = self.project_for(view).ok_or(Refused::TasksOff)?;
         check_texts(&entry.act)?;
         let only_human = Refused::TaskNotAllowed {
             state: view.state,
@@ -135,10 +131,13 @@ impl Engine {
                 if entry.act.allowed(view.state).is_none() {
                     return Err(not_allowed(view, &entry.act).into());
                 }
-                if actor.is_some() && self.is_foreign_task(view, &teams) {
+                if actor.is_some() && self.is_foreign_task(view) {
                     return Err(only_human.into());
                 }
-                self.check_role(to, &teams, TeamRole::Worker)?;
+                if actor.is_some() {
+                    self.require_ready()?;
+                }
+                self.check_role(to, &project, WorkRole::Worker)?;
             }
             TaskAct::Review { by, .. } => {
                 if view.fold.has_worked(by) {
@@ -146,7 +145,7 @@ impl Engine {
                 }
                 // Without a reviewer the lead looks at it.
                 if self.present_lead().as_ref() != Some(by) {
-                    self.check_role(by, &teams, TeamRole::Reviewer)?;
+                    self.check_role(by, &project, WorkRole::Reviewer)?;
                 }
             }
             TaskAct::Allow { text, .. } => {
@@ -155,7 +154,7 @@ impl Engine {
                 }
             }
             TaskAct::Begin { .. } | TaskAct::Finish { .. } | TaskAct::Accept { .. }
-                if actor.is_some() && self.is_foreign_task(view, &teams) =>
+                if actor.is_some() && self.is_foreign_task(view) =>
             {
                 let what = "somebody else wrote its text anew after the Human allowed it. It \
                     waits until the Human allows it again";
@@ -177,8 +176,7 @@ impl Engine {
                 if view.fold.has_worked(actor) || self.has_begun(actor, view) {
                     return Err(Refused::TaskOwnWork.into());
                 }
-                let settings = settings_of(&teams, view);
-                let is_humans = settings.is_some_and(|of| of.finisher == Finisher::Human)
+                let is_humans = self.room_state().finisher == Finisher::Human
                     || view.fold.rounds >= REVIEW_ROUNDS;
                 if is_humans && matches!(entry.act, TaskAct::Accept { .. }) {
                     return Err(only_human.into());
@@ -205,55 +203,35 @@ impl Engine {
     fn check_role(
         &self,
         agent: &AgentRef,
-        teams: &[TeamInfo],
-        role: TeamRole,
+        project: &ProjectRef,
+        role: WorkRole,
     ) -> Result<(), EngineError> {
         let address = self
             .address_of(agent)
             .ok_or_else(|| Refused::TaskUnknown(agent.agent.to_string()))?;
-        let wrong = |why: &str| {
+        let wrong = |why: String| {
             let agent = address.to_string();
-            let why = why.to_owned();
             Err(Refused::TaskWrongAgent { agent, why }.into())
         };
         if !self.is_same_human(agent.machine) {
-            return wrong("it belongs to another Human");
+            return wrong("it belongs to another Human".into());
         }
         self.require_agent(&address)?;
-        if has_role(&address, teams, role) {
-            return Ok(());
+        match self.project_of(agent) {
+            Some(own) if own.id == project.id => {}
+            Some(own) => return wrong(format!("it works in {}, not in {}", own.key, project.key)),
+            None => return wrong("it has no project".into()),
         }
-        let is_member = teams.iter().any(|team| team.members.contains(&address));
-        match (is_member, role) {
-            (false, _) => wrong("it is in no team that works in this project"),
-            (true, TeamRole::Worker) => wrong("it does not have the role worker"),
-            (true, TeamRole::Reviewer) => wrong("it does not have the role reviewer"),
+        match self.roles_of(agent).contains(&role) {
+            true => Ok(()),
+            false => wrong(format!("it does not have the role {}", role.word())),
         }
     }
-}
 
-/// Those of the team that the task is for.
-pub(super) fn settings_of<'a>(teams: &'a [TeamInfo], view: &View<'_>) -> Option<&'a TeamSettings> {
-    let team = teams
-        .iter()
-        .find(|team| Some(&team.name) == view.fold.team.as_ref());
-    team.or(teams.first())?.settings.as_ref()
-}
-
-fn works_in(team: &TeamInfo, project: &PlaneId) -> bool {
-    let settings = team.settings.iter();
-    let mut projects = settings.flat_map(|settings| &settings.projects);
-    projects.any(|one| one.id == *project)
-}
-
-pub(super) fn has_role(agent: &Address, teams: &[TeamInfo], role: TeamRole) -> bool {
-    teams.iter().any(|team| {
-        // Settings can still have one that left.
-        let settings = team.settings.iter();
-        let mut members = settings.flat_map(|settings| &settings.members);
-        team.members.contains(agent)
-            && members.any(|one| one.agent == *agent && one.roles.contains(&role))
-    })
+    /// Whether an agent can have this part in tasks of a project.
+    pub(super) fn has_role(&self, agent: &AgentRef, project: &ProjectRef, role: WorkRole) -> bool {
+        self.check_role(agent, project, role).is_ok()
+    }
 }
 
 fn words(title: &str) -> BTreeSet<String> {

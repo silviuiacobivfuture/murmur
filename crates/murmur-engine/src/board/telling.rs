@@ -93,7 +93,7 @@ impl Engine {
         };
         // The Human sees it first, and then the agent.
         let is_open = matches!(act, TaskAct::Give { .. } | TaskAct::Allow { .. });
-        let must_wait = is_open && self.is_foreign_task(view, &self.task_teams());
+        let must_wait = is_open && self.is_foreign_task(view);
         let is_current = match act {
             TaskAct::Allow { .. } => view.state.is_open(),
             TaskAct::Give { .. } => {

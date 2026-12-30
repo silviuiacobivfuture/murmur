@@ -84,12 +84,13 @@ impl fmt::Display for Address {
     }
 }
 
-/// Who a message is for: `agent@machine`, or `@team`.
+/// Who a message is for: `agent@machine`, `@all` for every agent of the room, or a
+/// project such as `@shop` for those that work in it.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(try_from = "String", into = "String")]
 pub enum Recipient {
     Agent(Address),
-    Team(Label),
+    Group(Label),
 }
 
 impl FromStr for Recipient {
@@ -97,7 +98,7 @@ impl FromStr for Recipient {
 
     fn from_str(value: &str) -> Result<Self, CoreError> {
         match value.strip_prefix('@') {
-            Some(team) => team.parse().map(Self::Team),
+            Some(group) => group.parse().map(Self::Group),
             None => value.parse().map(Self::Agent),
         }
     }
@@ -121,7 +122,7 @@ impl fmt::Display for Recipient {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Agent(address) => address.fmt(f),
-            Self::Team(team) => write!(f, "@{team}"),
+            Self::Group(group) => write!(f, "@{group}"),
         }
     }
 }
@@ -147,7 +148,7 @@ mod tests {
     }
 
     #[test]
-    fn recipients_are_agents_or_teams() {
+    fn recipients_are_agents_or_groups() {
         for text in ["reviewer@laptop", "@frontend"] {
             assert_eq!(text.parse::<Recipient>().unwrap().to_string(), text);
         }

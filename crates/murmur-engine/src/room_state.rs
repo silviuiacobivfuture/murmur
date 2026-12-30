@@ -1,0 +1,261 @@
+//! How a room works at one moment, and how each entry changes it. It knows nothing
+//! about who may do what: `derive` leaves out what does not count.
+//!
+//! An approval setting counts only for a pair of agents that the Human saw when they
+//! said yes to it. So each setting names its agents, and older ones are kept: if two
+//! machines were apart, a pair goes on with the last setting that named both, or with a
+//! stricter one that came later.
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use murmur_core::{Label, MachineId, Policy, Verdict, resolve};
+use murmur_proto::{
+    AgentRef, ApprovalOf, Author, Change, EntryId, Finisher, Language, PlanePerson, ProjectRef,
+    RoomPatch, WorkRole,
+};
+
+/// Who wrote a text, on which machine, and when.
+pub(crate) type By = (Author, MachineId, u64);
+
+#[derive(Debug, Clone, Default)]
+pub(crate) struct Text {
+    pub(crate) text: String,
+    pub(crate) by: Option<By>,
+    pub(crate) before: Option<String>,
+}
+
+impl Text {
+    pub(crate) fn write(&mut self, new: Option<&String>, by: &By) {
+        if let Some(new) = new.filter(|new| **new != self.text) {
+            let old = std::mem::replace(&mut self.text, new.clone());
+            self.before = self.by.is_some().then_some(old);
+            self.by = Some(by.clone());
+        }
+    }
+}
+
+/// One yes to an approval setting. `id` is the request.
+#[derive(Debug, Clone)]
+pub(crate) struct Setting {
+    pub(crate) id: EntryId,
+    pub(crate) policy: Option<Policy>,
+    pub(crate) named: BTreeSet<AgentRef>,
+}
+
+#[derive(Debug, Clone, Default)]
+pub(crate) struct State {
+    pub(crate) purpose: Text,
+    pub(crate) done: Text,
+    pub(crate) rules: Text,
+    pub(crate) language: Language,
+    /// Of those for whom somebody said it. See `roles_of`.
+    pub(crate) roles: BTreeMap<AgentRef, Vec<WorkRole>>,
+    pub(crate) work: BTreeMap<AgentRef, ProjectRef>,
+    /// Between all agents, the latest last.
+    pub(crate) approval: Vec<Setting>,
+    /// What a team said about an agent until 0.4, if that lets less pass than what
+    /// counts now. It ends when the Human sets something for the agent or the room.
+    pub(crate) kept: BTreeMap<AgentRef, Policy>,
+    pub(crate) tasks: bool,
+    pub(crate) finisher: Finisher,
+    pub(crate) lead_begins: bool,
+    pub(crate) renamed: BTreeMap<AgentRef, Label>,
+    pub(crate) plane: Option<(String, String)>,
+    pub(crate) you: Option<PlanePerson>,
+}
+
+/// What counts between two agents, see the top of this file.
+pub(crate) fn between(settings: &[Setting], names: impl Fn(&Setting) -> bool) -> Option<Policy> {
+    let mut later: Option<Policy> = None;
+    for setting in settings.iter().rev() {
+        if names(setting) {
+            let policy = setting.policy?;
+            return Some(later.map_or(policy, |later| later.stricter(policy)));
+        }
+        later = match (later, setting.policy) {
+            (Some(one), Some(other)) => Some(one.stricter(other)),
+            (one, other) => one.or(other),
+        };
+    }
+    None
+}
+
+impl State {
+    /// Takes over what teams said until 0.4. All else stays.
+    pub(crate) fn take_over(&mut self, teams: Self) {
+        *self = Self {
+            renamed: std::mem::take(&mut self.renamed),
+            plane: self.plane.take(),
+            you: self.you.take(),
+            ..teams
+        };
+    }
+
+    /// The policy that the last setting is about.
+    pub(crate) fn present(&self) -> Option<Policy> {
+        self.approval.last()?.policy
+    }
+
+    /// The setting that the Human has to see before it counts for somebody new.
+    pub(crate) fn in_force(&self) -> Option<&Setting> {
+        self.approval.last().filter(|last| last.policy.is_some())
+    }
+
+    pub(crate) fn counts(&self, agent: &AgentRef) -> bool {
+        self.in_force()
+            .is_none_or(|last| last.named.contains(agent))
+    }
+
+    /// Whoever does not lead works, until somebody says otherwise.
+    pub(crate) fn roles_of(&self, agent: &AgentRef, leads: bool) -> Vec<WorkRole> {
+        let said = self.roles.get(agent).cloned();
+        said.unwrap_or_else(|| match leads {
+            true => Vec::new(),
+            false => vec![WorkRole::Worker],
+        })
+    }
+
+    /// The name that an agent got after this one. Names can go round in a circle.
+    pub(crate) fn new_name(&self, agent: &AgentRef) -> Option<AgentRef> {
+        let mut now = agent.clone();
+        for _ in 0..self.renamed.len() {
+            match self.renamed.get(&now) {
+                Some(next) => now.agent = next.clone(),
+                None => break,
+            }
+        }
+        (now != *agent).then_some(now)
+    }
+
+    /// All names that led to this one.
+    pub(crate) fn former_names(&self, agent: &AgentRef) -> Vec<Label> {
+        let of_machine = self.renamed.keys();
+        let of_machine = of_machine.filter(|old| old.machine == agent.machine);
+        let led_here = of_machine.filter(|old| self.new_name(old).as_ref() == Some(agent));
+        led_here.map(|old| old.agent.clone()).collect()
+    }
+
+    pub(crate) fn patch(&mut self, patch: &RoomPatch, by: &By) {
+        self.purpose.write(patch.purpose.as_ref(), by);
+        self.done.write(patch.done.as_ref(), by);
+        self.rules.write(patch.rules.as_ref(), by);
+        if let Some(language) = patch.language {
+            self.language = language;
+        }
+        for one in &patch.roles {
+            let mut roles = one.roles.clone();
+            roles.sort_unstable();
+            roles.dedup();
+            let agent = self.new_name(&one.agent);
+            self.roles
+                .insert(agent.unwrap_or_else(|| one.agent.clone()), roles);
+        }
+    }
+
+    /// An agent is gone from the room, with all that was said about it.
+    pub(crate) fn remove_agent(&mut self, agent: &AgentRef) {
+        self.roles.remove(agent);
+        self.work.remove(agent);
+        self.kept.remove(agent);
+        for setting in &mut self.approval {
+            setting.named.remove(agent);
+        }
+    }
+
+    pub(crate) fn rename_agent(&mut self, from: &AgentRef, to: &Label) {
+        let new = AgentRef {
+            machine: from.machine,
+            agent: to.clone(),
+        };
+        // The name now belongs to the one that was renamed.
+        self.remove_agent(&new);
+        if let Some(roles) = self.roles.remove(from) {
+            self.roles.insert(new.clone(), roles);
+        }
+        if let Some(project) = self.work.remove(from) {
+            self.work.insert(new.clone(), project);
+        }
+        if let Some(policy) = self.kept.remove(from) {
+            self.kept.insert(new.clone(), policy);
+        }
+        for setting in &mut self.approval {
+            if setting.named.remove(from) {
+                setting.named.insert(new.clone());
+            }
+        }
+        self.renamed.remove(&new);
+        self.renamed.insert(from.clone(), to.clone());
+    }
+
+    /// What follows from a yes. `named`: for whom it counts.
+    pub(crate) fn grant(&mut self, id: EntryId, change: &Change, named: &[AgentRef]) {
+        let present = |agent: &AgentRef| self.new_name(agent).unwrap_or_else(|| agent.clone());
+        let named: BTreeSet<_> = named.iter().map(present).collect();
+        match change {
+            Change::Approval { of, policy } => match of {
+                ApprovalOf::Room => {
+                    self.kept.retain(|agent, _| !named.contains(agent));
+                    self.approval.push(Setting {
+                        id,
+                        policy: *policy,
+                        named,
+                    });
+                }
+                ApprovalOf::Agent(agent) => _ = self.kept.remove(&present(agent)),
+                ApprovalOf::Machine(_) => {}
+            },
+            // For the settings that the Human saw then, and no other.
+            Change::Include { settings, .. } => {
+                let seen = self.approval.iter_mut();
+                for setting in seen.filter(|setting| settings.contains(&setting.id)) {
+                    setting.named.extend(named.iter().cloned());
+                }
+            }
+            Change::Work { agent, project } => {
+                let agent = present(agent);
+                match project {
+                    Some(project) => _ = self.work.insert(agent, project.clone()),
+                    None => _ = self.work.remove(&agent),
+                }
+            }
+            Change::RoomTasks { on } => self.tasks = *on,
+            Change::RoomFinisher { finisher } => self.finisher = *finisher,
+            Change::RoomLeadBegins { allowed } => self.lead_begins = *allowed,
+            Change::Plane { address, workspace } => {
+                let plane = Some((address.clone(), workspace.clone()));
+                if self.plane != plane {
+                    // Somebody from the old one is nobody there.
+                    self.you = None;
+                }
+                self.plane = plane;
+            }
+            Change::You { person } => self.you.clone_from(person),
+            _ => {}
+        }
+    }
+
+    /// The one rule for approvals. `shares`: both agents are of the same Human. The
+    /// lead is in every room that has one, so it counts as named.
+    pub(crate) fn verdict(
+        &self,
+        (from, to): (&AgentRef, &AgentRef),
+        shares: bool,
+        lead: Option<&AgentRef>,
+        (agent, machine): (Option<Policy>, Option<Policy>),
+    ) -> Verdict {
+        let is_named =
+            |setting: &Setting, agent| lead == Some(agent) || setting.named.contains(agent);
+        let names = |setting: &Setting| is_named(setting, from) && is_named(setting, to);
+        let room = shares.then(|| between(&self.approval, names)).flatten();
+        resolve(agent, room, machine, self.kept.get(to).copied())
+    }
+
+    /// The strictest thing that the room says about messages to an agent.
+    pub(crate) fn strictest_for(&self, agent: &AgentRef) -> Option<Policy> {
+        let room = between(&self.approval, |one| one.named.contains(agent));
+        match (room, self.kept.get(agent).copied()) {
+            (Some(one), Some(other)) => Some(one.stricter(other)),
+            (one, other) => one.or(other),
+        }
+    }
+}

@@ -3,7 +3,7 @@
 use std::collections::BTreeSet;
 
 use murmur_core::{MachineId, Policy};
-use murmur_proto::{ApprovalOf, Change};
+use murmur_proto::{ApprovalOf, Change, ProjectRef};
 
 use crate::Engine;
 
@@ -19,7 +19,7 @@ impl Engine {
         match change {
             Change::Approval {
                 policy: Some(Policy::Auto),
-                of: ApprovalOf::Team(_),
+                of: ApprovalOf::Room,
             } => notes.push(
                 "Every program on the machines of these agents can then write to them without you."
                     .into(),
@@ -38,21 +38,24 @@ impl Engine {
                 ..
             } => notes.push(format!("It starts in the folder {folder}.")),
             // The key is only what whoever asks calls it.
-            Change::Project {
-                project,
-                key,
-                on: true,
+            Change::Work {
+                project: Some(project),
                 ..
             } => {
-                let teams = self.team_state().teams.values();
-                let mut all = teams.flat_map(|team| &team.projects);
-                if all.any(|one| one.key == *key && one.id != *project) {
-                    notes.push(format!("Another project here is called {key} too."));
+                let is_other = |one: &ProjectRef| one.key == project.key && one.id != project.id;
+                if self.projects().iter().any(is_other) {
+                    notes.push(format!(
+                        "Another project here is called {} too.",
+                        project.key
+                    ));
                 }
-                notes.push(format!("The ID of this project in Plane is {}.", project.0));
+                notes.push(format!(
+                    "The ID of this project in Plane is {}.",
+                    project.id.0
+                ));
             }
             Change::MoveAgent { .. } => notes.push(
-                "It leaves its teams here, and its settings end. In the other room, what is set \
+                "Its roles, project and settings here end. In the other room, what is set \
                  for its machine there counts."
                     .into(),
             ),

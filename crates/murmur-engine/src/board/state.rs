@@ -7,7 +7,6 @@
 
 use std::collections::BTreeSet;
 
-use murmur_core::Label;
 use murmur_proto::{
     AgentRef, Author, EntryId, PlaneId, REVIEW_ROUNDS, Task, TaskAct, TaskDraft, TaskEntry,
     TaskPart, TaskState,
@@ -50,7 +49,6 @@ pub(super) struct Fold {
     pub(super) counted: BTreeSet<EntryId>,
     pub(super) title: String,
     pub(super) text: String,
-    pub(super) team: Option<Label>,
     pub(super) project: Option<PlaneId>,
     pub(super) worker: Option<AgentRef>,
     pub(super) reviewer: Option<AgentRef>,
@@ -82,15 +80,8 @@ impl Fold {
             by_agent: matches!(entry.by, Author::Agent(_)),
             ..Self::default()
         };
-        if let TaskAct::New {
-            team,
-            project,
-            draft,
-            ..
-        } = &entry.act
-        {
+        if let TaskAct::New { project, draft, .. } = &entry.act {
             fold.write(draft);
-            fold.team = Some(team.clone());
             fold.project.clone_from(project);
         }
         fold
@@ -245,14 +236,8 @@ impl Fold {
             self.waits = None;
         }
         match &entry.act {
-            TaskAct::New {
-                team,
-                project,
-                draft,
-                ..
-            } => {
+            TaskAct::New { project, draft, .. } => {
                 self.write(draft);
-                self.team = Some(team.clone());
                 self.project.clone_from(project);
                 self.by_agent = matches!(entry.by, Author::Agent(_));
             }
@@ -334,7 +319,6 @@ impl Fold {
             title: std::mem::take(&mut self.title),
             text: std::mem::take(&mut self.text),
             seen: std::mem::take(&mut self.seen),
-            team: self.team.take(),
             project: self.project.take(),
             counted: std::mem::take(&mut self.counted),
             ..Self::default()
@@ -381,6 +365,5 @@ impl Fold {
             "" => text_mark(&self.title, &self.text),
             seen => seen.to_owned(),
         };
-        self.team = Some(plane.info.team.clone());
     }
 }

@@ -30,18 +30,22 @@ pub enum Refused {
     /// It would change nothing.
     ChangeNothing,
 
-    TeamText {
+    RoomText {
         field: &'static str,
         count: usize,
         most: usize,
     },
-    TeamFull(usize),
-    TeamsFull(usize),
-    TeamNotMember {
-        team: String,
-        agent: String,
+    /// All agents of a room together have so many projects.
+    RoomProjects(usize),
+    /// It has no lead, or nobody who works.
+    RoomNotReady(&'static str),
+    /// The agent has this task, so its project stays.
+    ProjectInUse(String),
+    /// Another room of this machine works in the project.
+    ProjectElsewhere {
+        project: String,
+        room: String,
     },
-    TeamProjects(usize),
 
     TasksOff,
     TaskUnknown(String),
@@ -69,7 +73,7 @@ pub enum Refused {
     TaskPrivate(String),
 
     PlaneNotConnected,
-    /// A project that no team here works in.
+    /// A project that no agent here works in.
     PlaneProject(String),
     /// The machine that has the key is away.
     PlaneNoKey,
@@ -139,16 +143,18 @@ impl fmt::Display for Refused {
             Self::ChangeNeedsPin => f.write_str("this room has no PIN"),
             Self::ChangeByHand => f.write_str("only the Human can allow this"),
             Self::ChangeNothing => f.write_str("that is how it is already"),
-            Self::TeamText { field, count, most } => {
+            Self::RoomText { field, count, most } => {
                 write!(
                     f,
                     "the text of \"{field}\" has {count} characters, not {most} at most"
                 )
             }
-            Self::TeamFull(most) => write!(f, "a team has at most {most} members"),
-            Self::TeamsFull(most) => write!(f, "a room has at most {most} teams"),
-            Self::TeamNotMember { team, agent } => write!(f, "{agent} is not in @{team}"),
-            Self::TeamProjects(most) => write!(f, "a room has at most {most} projects"),
+            Self::RoomProjects(most) => write!(f, "a room has at most {most} projects"),
+            Self::RoomNotReady(what) => write!(f, "the room has no {what} yet"),
+            Self::ProjectInUse(task) => write!(f, "it still has the task {task}"),
+            Self::ProjectElsewhere { project, room } => {
+                write!(f, "the room {room} works in the project {project}")
+            }
             Self::TasksOff => f.write_str("tasks are off"),
             Self::TaskUnknown(task) => write!(f, "there is no task {task}"),
             Self::TaskNotAllowed { state, who: parts } => {
@@ -164,7 +170,7 @@ impl fmt::Display for Refused {
             Self::TaskTooMany(most) => write!(f, "there were {most} new tasks within an hour"),
             Self::TaskPrivate(what) => write!(f, "the text has {what} in it"),
             Self::PlaneNotConnected => f.write_str("this room is not connected to Plane"),
-            Self::PlaneProject(name) => write!(f, "no team here works in the project {name}"),
+            Self::PlaneProject(name) => write!(f, "no agent here works in the project {name}"),
             Self::PlaneNoKey => f.write_str("no machine that may ask Plane now has its key"),
             Self::PlaneOwnAccount(name) => write!(f, "this is the key of {name}, your own account"),
             Self::PlaneState { project, state } => {
@@ -214,11 +220,11 @@ impl Diagnostic for Refused {
             Self::ChangeNeedsPin => "change.needs_pin",
             Self::ChangeByHand => "change.by_hand",
             Self::ChangeNothing => "change.nothing",
-            Self::TeamText { .. } => "team.text_too_long",
-            Self::TeamFull(_) => "team.full",
-            Self::TeamsFull(_) => "team.too_many",
-            Self::TeamNotMember { .. } => "team.not_member",
-            Self::TeamProjects(_) => "team.projects",
+            Self::RoomText { .. } => "room.text_too_long",
+            Self::RoomProjects(_) => "room.projects",
+            Self::RoomNotReady(_) => "room.not_ready",
+            Self::ProjectInUse(_) => "project.in_use",
+            Self::ProjectElsewhere { .. } => "project.elsewhere",
             Self::TasksOff => "task.off",
             Self::TaskUnknown(_) => "task.unknown",
             Self::TaskNotAllowed { .. } => "task.not_allowed",
@@ -253,7 +259,7 @@ impl Diagnostic for Refused {
             Self::NotBuilt => "it is made ready for a later version",
             Self::ChangeUnknown => "it was withdrawn, is too old, or was made in another room",
             Self::ChangeAnswered => "the first answer counts, on whichever machine it was given",
-            Self::ChangeOutdated => "teams or settings changed after it was shown",
+            Self::ChangeOutdated => "agents or settings changed after it was shown",
             Self::ChangeUnreadable => "this machine cannot show what you would allow",
             Self::ChangesFull(_) => "many requests at once make it easy to allow the wrong one",
             Self::ChangeRepeated => "after a no, the same request is refused for a day",
@@ -262,14 +268,14 @@ impl Diagnostic for Refused {
             }
             Self::ChangeByHand => "a program or an agent must not loosen what protects the Human",
             Self::ChangeNothing => "nothing would be different afterwards",
-            Self::TeamText { .. } => "agents read it each time they start",
-            Self::TeamFull(_) | Self::TeamsFull(_) | Self::TeamProjects(_) => {
-                "more would not fit on a screen, or be read by an agent"
-            }
-            Self::TeamNotMember { .. } => "roles and settings in a team are only for its members",
-            Self::TasksOff => "the Human has to connect Plane and turn tasks on for a team",
+            Self::RoomText { .. } => "agents read it each time they start",
+            Self::RoomProjects(_) => "more would not fit on a screen, or be read by an agent",
+            Self::RoomNotReady(_) => "the lead hands out the work, and a worker does it",
+            Self::ProjectInUse(_) => "an agent works in one project, and its tasks are there",
+            Self::ProjectElsewhere { .. } => "two leads would hand out the same tasks",
+            Self::TasksOff => "the Human has to connect Plane and turn tasks on for the room",
             Self::TaskUnknown(_) => {
-                "it was deleted, belongs to a project of another team, or was not read yet"
+                "it was deleted, belongs to a project that no agent here has, or was not read yet"
             }
             Self::TaskNotAllowed { .. } => "a task goes from one state to the next in a fixed way",
             Self::TaskForm(_) => "everybody should understand a task, also without the code",
@@ -278,12 +284,12 @@ impl Diagnostic for Refused {
             Self::TaskChanged(_) => "Plane counts, and nothing was written there",
             Self::TaskOwnWork => "somebody else has to look at it",
             Self::TaskWrongAgent { .. } => {
-                "a worker needs that role, in a team that has the task's project"
+                "a worker needs that role, and the project of the task"
             }
             Self::TaskTooMany(_) => "a mistake could otherwise fill Plane with tasks",
             Self::TaskPrivate(_) => "everybody in the project can read it in Plane",
             Self::PlaneNotConnected => "tasks are kept in Plane, and murmur has no key for one",
-            Self::PlaneProject(_) => "agents only reach projects that the Human gave to their team",
+            Self::PlaneProject(_) => "agents only reach projects that the Human gave to one of them",
             Self::PlaneNoKey => "only the main machine and those that stand in for it ask Plane, and another machine gives them the key only once the Human says so there",
             Self::PlaneState { .. } => {
                 "a task has the same state in Plane as here, so nothing was changed"
@@ -292,7 +298,7 @@ impl Diagnostic for Refused {
                 "what agents do in Plane would look as if you did it, and they could reach all \
                  that you can"
             }
-            Self::Template(_) => "agents would read it as the rules of their team",
+            Self::Template(_) => "agents would read it as the rules of their room",
             Self::TemplateUnknown(_) => "it was deleted, or has another name",
             Self::TemplatesFull(_) => "more would be hard to choose from",
             Self::TemplateBuiltIn(_) => "it comes with every version",
@@ -323,13 +329,13 @@ impl Diagnostic for Refused {
                 "answer in murmur's window, on its page, or with `murmur requests` in a terminal"
             }
             Self::ChangeNothing => "there is nothing to do",
-            Self::TeamText { .. } => "make it shorter",
-            Self::TeamFull(_) => "take somebody out first, or make a second team",
-            Self::TeamsFull(_) => "delete a team that nobody needs",
-            Self::TeamNotMember { .. } => "add the agent to the team first",
-            Self::TeamProjects(_) => "take a project from a team first",
+            Self::RoomText { .. } => "make it shorter",
+            Self::RoomProjects(_) => "take a project from all of its agents first",
+            Self::RoomNotReady(_) => "add one with `murmur room agents`",
+            Self::ProjectInUse(_) => "finish that task first, or give it to somebody else",
+            Self::ProjectElsewhere { .. } => "move the agent there, or take the project from that room",
             Self::TasksOff => {
-                "ask the Human to connect Plane in the settings, and to turn tasks on for the team"
+                "ask the Human to connect Plane in the settings, and to turn tasks on for the room"
             }
             Self::TaskUnknown(_) => "`murmur tasks` lists them",
             Self::TaskNotAllowed { who: [], .. } => "look at the state of the task first",
@@ -342,13 +348,13 @@ impl Diagnostic for Refused {
             Self::TaskBusy(_) => "finish that one first, or give this one to somebody else",
             Self::TaskChanged(_) => "read the task again, and decide then",
             Self::TaskOwnWork => "ask the lead to name another reviewer",
-            Self::TaskWrongAgent { .. } => "choose another agent, or give it the role in the team",
+            Self::TaskWrongAgent { .. } => "choose another agent, or give this one the role and the project",
             Self::TaskTooMany(_) => "wait, or ask the Human to create it",
             Self::TaskPrivate(_) => "leave it out, or send it as a message to the agent",
             Self::PlaneNotConnected => {
                 "connect one in the settings, or with `murmur plane connect`"
             }
-            Self::PlaneProject(_) => "give the project to a team in its settings",
+            Self::PlaneProject(_) => "give the project to an agent, in the settings of the room",
             Self::PlaneNoKey => "say yes on a machine that has the key, turn that one on, or type the key on this one",
             Self::PlaneState { .. } => {
                 "the Human adds such a state to the project in Plane and refreshes the tasks here; \
@@ -357,8 +363,8 @@ impl Diagnostic for Refused {
             Self::PlaneOwnAccount(_) => {
                 "make an account for murmur in Plane, or confirm that you want to use yours"
             }
-            Self::Template(_) => "correct the file, or save it again from a team",
-            Self::TemplateUnknown(_) => "`murmur teams template` lists them",
+            Self::Template(_) => "correct the file, or save it again from a room",
+            Self::TemplateUnknown(_) => "`murmur room template` lists them",
             Self::TemplatesFull(_) => "delete one first",
             Self::TemplateBuiltIn(_) => "save your own under another name",
             Self::Versions { .. } => "update all machines with `murmur update --everywhere`",

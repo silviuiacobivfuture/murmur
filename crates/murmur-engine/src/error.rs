@@ -20,7 +20,7 @@ pub enum EngineError {
     UnknownAgent(Address),
     /// With the address that it has now.
     AgentRenamed(Address, Address),
-    UnknownTeam(Label),
+    UnknownGroup(Label),
     UnknownNet(Label),
     NetInUse(Label),
     TooManyNets,
@@ -38,8 +38,6 @@ pub enum EngineError {
     NotYours(Label),
     /// Only the Human who owns the room may do this.
     OwnerOnly,
-    /// A guest cannot put their agent into a team of the others.
-    SharedTeam(Label, Address),
     TooManyHumans,
     UnknownHuman(Label),
     /// A request to move a role that is not open, or not any more.
@@ -93,7 +91,7 @@ impl fmt::Display for EngineError {
             Self::UnknownMachine(name) => write!(f, "there is no machine named {name}"),
             Self::UnknownAgent(address) => write!(f, "there is no agent {address}"),
             Self::AgentRenamed(old, new) => write!(f, "{old} was renamed to {new}"),
-            Self::UnknownTeam(name) => write!(f, "there is no one to reach in team {name}"),
+            Self::UnknownGroup(name) => write!(f, "there is no one to reach as @{name}"),
             Self::UnknownNet(name) => write!(f, "there is no trusted net named {name}"),
             Self::NetInUse(name) => write!(f, "the room is on the net {name}"),
             Self::TooManyNets => f.write_str("there are too many trusted nets"),
@@ -107,7 +105,6 @@ impl fmt::Display for EngineError {
             Self::LastMachine => f.write_str("a machine cannot remove itself"),
             Self::NotYours(name) => write!(f, "{name} belongs to another Human"),
             Self::OwnerOnly => f.write_str("this room belongs to another Human"),
-            Self::SharedTeam(team, _) => write!(f, "@{team} has agents of other Humans"),
             Self::UnknownHuman(name) => write!(f, "nobody called {name} was invited here"),
             Self::TooManyHumans => f.write_str("there are too many Humans in this room"),
             Self::RequestEnded => f.write_str("this request is not open any more"),
@@ -132,7 +129,7 @@ impl Diagnostic for EngineError {
             Self::UnknownMachine(_) => "machine.unknown",
             Self::UnknownAgent(_) => "agent.unknown",
             Self::AgentRenamed(..) => "agent.renamed",
-            Self::UnknownTeam(_) => "team.unknown",
+            Self::UnknownGroup(_) => "group.unknown",
             Self::UnknownNet(_) => "net.unknown",
             Self::NetInUse(_) => "net.in_use",
             Self::TooManyNets => "net.too_many",
@@ -146,7 +143,6 @@ impl Diagnostic for EngineError {
             Self::LastMachine => "machine.is_this",
             Self::NotYours(_) => "human.not_yours",
             Self::OwnerOnly => "human.owner_only",
-            Self::SharedTeam(..) => "team.shared",
             Self::TooManyHumans => "human.too_many",
             Self::UnknownHuman(_) => "human.unknown",
             Self::RequestEnded => "role.unknown",
@@ -167,7 +163,7 @@ impl Diagnostic for EngineError {
             Self::UnknownMachine(_) => "it never joined this room, or it was removed",
             Self::UnknownAgent(_) => "no Claude instance on that machine enabled that name",
             Self::AgentRenamed(..) => "it got another name, and nobody else has the old one",
-            Self::UnknownTeam(_) => "it has no members other than the sender",
+            Self::UnknownGroup(_) => "it has no members other than the sender",
             Self::UnknownNet(_) => "it was never added, or it was removed or renamed",
             Self::NetInUse(_) => "this would cut the room off",
             Self::TooManyNets => "a room can have 32",
@@ -181,9 +177,6 @@ impl Diagnostic for EngineError {
             Self::LastMachine => "removal must come from another machine",
             Self::NotYours(_) => "each Human decides about their own machines and agents",
             Self::OwnerOnly => "only the Human who owns it can change this",
-            Self::SharedTeam(..) => {
-                "your agent would get what they write to it, so the owner of the room decides"
-            }
             Self::TooManyHumans => "the limit is 64",
             Self::UnknownHuman(_) => "they never joined, or have another name by now",
             Self::RequestEnded => "it was answered, withdrawn or replaced",
@@ -210,7 +203,7 @@ impl Diagnostic for EngineError {
                  Claude session"
             }
             Self::AgentRenamed(_, new) => return format!("use {new}"),
-            Self::UnknownTeam(_) => "run `murmur teams` to list teams, or add an agent to it",
+            Self::UnknownGroup(_) => "write to @all, or to the agents of a project, such as @shop",
             Self::UnknownNet(_) => "run `murmur net` to list them",
             Self::NetInUse(_) => "move the room to another net first",
             Self::TooManyNets => "remove one that you no longer use",
@@ -223,9 +216,6 @@ impl Diagnostic for EngineError {
             Self::TooManyQuestions => "wait for the answers, which arrive as messages",
             Self::LastMachine => "run `murmur leave` to leave the room",
             Self::NotYours(_) | Self::OwnerOnly => "ask them to do it",
-            Self::SharedTeam(team, agent) => {
-                return format!("ask the owner to run `murmur teams add {team} {agent}`");
-            }
             Self::UnknownHuman(_) => "run `murmur humans` to see who is in the room",
             Self::TooManyHumans => "create another room for the others",
             Self::RequestEnded => "ask again if the role still has to move",

@@ -68,7 +68,8 @@ impl Event {
             | Self::Dialog(_)
             | Self::DialogAnswer { .. }
             | Self::DialogClosed { .. } => 1,
-            Self::TeamSet { .. }
+            Self::RoomSet { .. }
+            | Self::TeamSet { .. }
             | Self::AgentRenamed { .. }
             | Self::ChangeAsked { .. }
             | Self::ChangeAnswered { .. }

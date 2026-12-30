@@ -1,13 +1,11 @@
-//! What a team is for, who does what in it, and its limits.
+//! What a room is for, what each of its agents does, and the limits of both.
 
-use murmur_core::{Address, Label, MachineId, NameError, Named, Policy, known_name};
+use murmur_core::{Address, Label, MachineId, Policy};
 use serde::{Deserialize, Serialize};
 
 use crate::{PlaneId, Refused};
 
-pub const MAX_TEAMS: usize = 64;
-pub const MAX_MEMBERS: usize = 50;
-/// In a room, for all teams together.
+/// That the agents of a room have, all together.
 pub const MAX_PROJECTS: usize = 10;
 /// In characters.
 pub const MAX_PURPOSE: usize = 500;
@@ -33,7 +31,7 @@ pub enum Author {
     Agent(Label),
 }
 
-/// In which language a team writes its tasks.
+/// In which language the tasks of a room are written.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Language {
@@ -87,12 +85,23 @@ impl Language {
     }
 }
 
-/// What an agent does with the tasks of a team. A member without any gets none.
+/// What an agent does with the tasks of its project. Without any it gets none.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
-pub enum TeamRole {
+pub enum WorkRole {
     Worker,
     Reviewer,
+}
+
+impl WorkRole {
+    pub const ALL: [Self; 2] = [Self::Worker, Self::Reviewer];
+
+    pub fn word(self) -> &'static str {
+        match self {
+            Self::Worker => "worker",
+            Self::Reviewer => "reviewer",
+        }
+    }
 }
 
 /// Who finishes a task that was reviewed.
@@ -105,12 +114,12 @@ pub enum Finisher {
     Human,
 }
 
-/// The free fields of a team. Only what is there changes. Fields that this
-/// version does not know have no effect, since none of these loosens anything.
-/// `A` is an [`AgentRef`] in entries and an [`Address`] in requests.
+/// The free fields of a room. Only what is there changes. Fields that this version
+/// does not know have no effect, since none of these loosens anything. `A` is an
+/// [`AgentRef`] in entries and an [`Address`] in requests.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(bound(deserialize = "A: Deserialize<'de>"))]
-pub struct TeamPatch<A = AgentRef> {
+pub struct RoomPatch<A = AgentRef> {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub purpose: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -119,28 +128,18 @@ pub struct TeamPatch<A = AgentRef> {
     pub rules: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub language: Option<Language>,
-    /// All roles of these members from now on.
+    /// All roles of these agents from now on.
     #[serde(default = "Vec::new", skip_serializing_if = "Vec::is_empty")]
-    pub roles: Vec<MemberRoles<A>>,
-    /// Its new name. Everything follows.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub name: Option<Label>,
-    /// Ends the team with all of its settings. Nothing else counts then.
-    #[serde(default, skip_serializing_if = "is_false")]
-    pub deleted: bool,
+    pub roles: Vec<AgentRoles<A>>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct MemberRoles<A = AgentRef> {
+pub struct AgentRoles<A = AgentRef> {
     pub agent: A,
-    pub roles: Vec<TeamRole>,
+    pub roles: Vec<WorkRole>,
 }
 
-pub(crate) fn is_false(value: &bool) -> bool {
-    !value
-}
-
-impl<A> Default for TeamPatch<A> {
+impl<A> Default for RoomPatch<A> {
     fn default() -> Self {
         Self {
             purpose: None,
@@ -148,14 +147,12 @@ impl<A> Default for TeamPatch<A> {
             rules: None,
             language: None,
             roles: Vec::new(),
-            name: None,
-            deleted: false,
         }
     }
 }
 
-impl<A> TeamPatch<A> {
-    /// Whether every text fits. Whether a new name is free depends on the room.
+impl<A> RoomPatch<A> {
+    /// Whether every text fits.
     pub fn check(&self) -> Result<(), Refused> {
         let texts = [
             ("purpose", &self.purpose, MAX_PURPOSE),
@@ -165,7 +162,7 @@ impl<A> TeamPatch<A> {
         for (field, text, most) in texts {
             let count = text.as_ref().map_or(0, |text| text.chars().count());
             if count > most {
-                return Err(Refused::TeamText { field, count, most });
+                return Err(Refused::RoomText { field, count, most });
             }
         }
         Ok(())
@@ -173,51 +170,98 @@ impl<A> TeamPatch<A> {
 
     /// The same patch with agents named in another way. Fails with the first one
     /// that has no other name.
-    pub fn map<B, E>(self, mut agent: impl FnMut(A) -> Result<B, E>) -> Result<TeamPatch<B>, E> {
+    pub fn map<B, E>(self, mut agent: impl FnMut(A) -> Result<B, E>) -> Result<RoomPatch<B>, E> {
         let roles = self.roles.into_iter().map(|one| {
-            Ok(MemberRoles {
+            Ok(AgentRoles {
                 agent: agent(one.agent)?,
                 roles: one.roles,
             })
         });
-        Ok(TeamPatch {
+        Ok(RoomPatch {
             roles: roles.collect::<Result<_, E>>()?,
             purpose: self.purpose,
             done: self.done,
             rules: self.rules,
             language: self.language,
-            name: self.name,
-            deleted: self.deleted,
         })
     }
 }
 
-/// A team's name, as somebody typed it. The engine checks those of new ones again.
-pub fn team_name(typed: &str) -> Result<Label, NameError> {
-    known_name(Named::Team, typed)
+/// A project of Plane that an agent works in.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ProjectRef {
+    pub id: PlaneId,
+    /// Such as SHOP. For display, by whoever asks.
+    pub key: String,
+    /// Which state is Review. `None` marks it with a label.
+    pub review: Option<PlaneId>,
 }
 
-/// All about a team, for display. `Status::teams` has it for each one, if the
-/// daemon is new enough.
+/// All about how a room works, for display.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
-pub struct TeamSettings {
+pub struct RoomSettings {
     pub purpose: Written,
     pub done: Written,
     pub rules: Written,
     pub language: Language,
-    /// Between its members. `None` if each agent's own setting counts.
+    /// Between its agents. `None` if each agent's own setting counts.
     pub approval: Option<Policy>,
-    /// In the order of `TeamInfo::members`.
-    pub members: Vec<MemberInfo>,
+    /// Every agent of the room that counts here, by address.
+    pub agents: Vec<Work>,
     pub tasks: bool,
+    /// Those that its agents have.
     pub projects: Vec<ProjectInfo>,
     pub finisher: Finisher,
     /// The lead may begin tasks that somebody else than the Human wrote.
     pub lead_begins: bool,
+    /// What it still needs before work can be handed out.
+    pub lacks: Vec<Lack>,
 }
 
-/// A text of a team, and who wrote it.
+/// The group of all agents, `@all`.
+pub const EVERYBODY: &str = "all";
+
+/// The name of the group of a project: its key, as names are written.
+pub fn group_of(key: &str) -> String {
+    key.to_ascii_lowercase()
+}
+
+impl RoomSettings {
+    /// Whether messages can go to this group, see `Recipient::Group`.
+    pub fn has_group(&self, name: &Label) -> bool {
+        name.as_str() == EVERYBODY
+            || self
+                .projects
+                .iter()
+                .any(|one| group_of(&one.key) == name.as_str())
+    }
+}
+
+/// What a room is not ready without. Agents that are offline count as there.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Lack {
+    Lead,
+    Worker,
+}
+
+/// What an agent does in the room.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Work {
+    pub agent: Address,
+    pub roles: Vec<WorkRole>,
+    /// The key of its project, such as SHOP.
+    #[serde(default)]
+    pub project: Option<String>,
+    /// Whether the room's approval setting counts for it. If not, that waits for a
+    /// yes of the Human.
+    #[serde(default)]
+    pub counts: bool,
+}
+
+/// A text of a room, and who wrote it.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Written {
@@ -232,23 +276,8 @@ pub struct Written {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct MemberInfo {
-    pub agent: Address,
-    pub roles: Vec<TeamRole>,
-    /// As a member of this team.
-    #[serde(default)]
-    pub approval: Option<Policy>,
-    /// Whether the team's approval settings count for it. If not, that waits for
-    /// a yes of the Human.
-    #[serde(default)]
-    pub counts: bool,
-}
-
-/// A project of Plane that a team works in.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ProjectInfo {
     pub id: PlaneId,
-    /// Such as SHOP.
     pub key: String,
     pub name: String,
     /// The state that stands for Review. `None` if a label does.
@@ -257,4 +286,8 @@ pub struct ProjectInfo {
     /// Tasks that are neither done nor cancelled.
     #[serde(default)]
     pub open: usize,
+}
+
+pub(crate) fn is_false(value: &bool) -> bool {
+    !value
 }

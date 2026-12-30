@@ -27,14 +27,14 @@ impl Status {
         (agent.status == AgentStatus::Offline).then_some(Hold::Claude)
     }
 
-    /// Whether an agent or a team was there and is not any more. A machine that
+    /// Whether an agent or a group was there and is not any more. A machine that
     /// is away may not have told its agents yet, so they are not taken for gone.
     pub fn is_gone(&self, with: &Recipient) -> bool {
         if self.room.is_none() {
             return false;
         }
         match with {
-            Recipient::Team(name) => !self.teams.iter().any(|team| team.name == *name),
+            Recipient::Group(name) => !self.settings.has_group(name),
             Recipient::Agent(address) => self.machine_named(address).is_none_or(|machine| {
                 let is_told =
                     machine.is_this || machine.facts.is_some() || !machine.agents.is_empty();

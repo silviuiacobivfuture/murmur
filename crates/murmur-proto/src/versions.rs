@@ -48,6 +48,7 @@ impl Event {
             | Self::AgentDismissed { .. }
             | Self::TeamChanged { .. }
             | Self::TeamSet { .. }
+            | Self::RoomSet { .. }
             | Self::Template { .. }
             | Self::ConversationRemoved { .. }
             | Self::UpdateAnswered { .. }

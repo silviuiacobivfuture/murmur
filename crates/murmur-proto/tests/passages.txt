@@ -36,6 +36,7 @@ role_answered: refused
 role_asked: refused
 role_closed: passes
 room_renamed: passes
+room_set: passes
 session_home: passes
 session_moved: passes
 task: waits

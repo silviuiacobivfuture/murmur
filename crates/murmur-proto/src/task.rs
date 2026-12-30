@@ -3,7 +3,7 @@
 use murmur_core::{Address, Label};
 use serde::{Deserialize, Serialize};
 
-use crate::{AgentRef, Author, EntryId, Failure, PlaneId, team::is_false};
+use crate::{AgentRef, Author, EntryId, Failure, PlaneId, room::is_false};
 
 /// Open tasks that machines tell each other, and that a status has.
 pub const MAX_TASKS: usize = 500;
@@ -134,8 +134,10 @@ pub struct TaskDraft {
 pub enum TaskAct<A = AgentRef, T = TaskId> {
     /// By an agent that is not the lead, it is a wish that the lead gets.
     New {
-        team: Label,
-        /// `None` if the team has only one.
+        /// Until 0.4 a task was for a team. Only read, to know that it was one.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        team: Option<Label>,
+        /// `None` if the room has only one.
         project: Option<PlaneId>,
         draft: TaskDraft,
         module: Option<PlaneId>,
@@ -313,7 +315,8 @@ pub struct TaskInfo {
     /// this.
     pub key: String,
     pub title: String,
-    pub team: Label,
+    /// The key of its project, such as SHOP.
+    pub project: String,
     pub state: TaskState,
     #[serde(default)]
     pub marks: Vec<Mark>,

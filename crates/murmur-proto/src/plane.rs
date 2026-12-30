@@ -2,7 +2,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::{EntryId, Failure, Secret, Task, TaskState, team::is_false};
+use crate::{EntryId, Failure, Secret, Task, TaskState, room::is_false};
 use murmur_core::MachineId;
 
 /// The ID that Plane gives to everything. `murmur-plane` checks its form.
@@ -132,7 +132,7 @@ pub struct PlaneProject {
     pub name: String,
     /// The account can write there. If not, it is only a guest or no member.
     pub writes: bool,
-    /// It is in use by a team. The key should open no others.
+    /// An agent works in it. The key should open no others.
     #[serde(default)]
     pub connected: bool,
     /// Where work is under way, by the order in Plane. One may stand for Review.

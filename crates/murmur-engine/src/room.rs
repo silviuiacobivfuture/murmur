@@ -1,0 +1,211 @@
+//! How the room works: what it is for, what each agent does in it, and in which project.
+//! The projects of a room are those that its agents have.
+
+use murmur_core::{Address, Label, MachineId};
+use murmur_proto::{
+    AgentRef, Author, EVERYBODY, EntryId, Event, Lack, Packed, ProjectInfo, ProjectRef, Refused,
+    RoomPatch, RoomSettings, TaskState, Work, WorkRole, Written, group_of,
+};
+
+use crate::{
+    Engine, EngineError,
+    room_state::{State, Text},
+};
+
+impl Engine {
+    pub(crate) fn room_state(&self) -> &State {
+        self.room_log.state()
+    }
+
+    pub(crate) fn address_of(&self, agent: &AgentRef) -> Option<Address> {
+        Some(Address {
+            agent: agent.agent.clone(),
+            machine: self.members.name(agent.machine)?,
+        })
+    }
+
+    /// Every agent of the room that is known here, whether its machine is there or not.
+    pub(crate) fn all_agents(&self) -> Vec<AgentRef> {
+        let of = |machine: MachineId| {
+            let known = match machine == self.id() {
+                true => self.agents(),
+                false => self.agents_on(machine),
+            };
+            known.into_iter().map(move |info| AgentRef {
+                machine,
+                agent: info.name,
+            })
+        };
+        let machines = self.machines().into_iter();
+        machines.flat_map(|(machine, _)| of(machine)).collect()
+    }
+
+    /// Those that this Human decides about. Only they get tasks and projects.
+    pub(crate) fn own_agents(&self) -> Vec<AgentRef> {
+        let mut agents = self.all_agents();
+        agents.retain(|one| self.is_same_human(one.machine));
+        agents
+    }
+
+    pub(crate) fn roles_of(&self, agent: &AgentRef) -> Vec<WorkRole> {
+        let leads = self.lead_ref().as_ref() == Some(agent);
+        self.room_state().roles_of(agent, leads)
+    }
+
+    pub(crate) fn project_of(&self, agent: &AgentRef) -> Option<&ProjectRef> {
+        self.room_state().work.get(agent)
+    }
+
+    /// Those of agents that are there, by key.
+    pub(crate) fn projects(&self) -> Vec<ProjectRef> {
+        let agents = self.own_agents();
+        let mut all: Vec<_> = agents
+            .iter()
+            .filter_map(|agent| self.project_of(agent).cloned())
+            .collect();
+        all.sort_by(|a, b| (&a.key, &a.id).cmp(&(&b.key, &b.id)));
+        all.dedup_by(|a, b| a.id == b.id);
+        all
+    }
+
+    /// What the room is not ready without. Agents that are away count as there.
+    pub fn lacks(&self) -> Vec<Lack> {
+        let lead = self.lead_ref();
+        let has_lead = lead.as_ref().is_some_and(|lead| {
+            let address = self.address_of(lead);
+            address.is_some_and(|address| self.require_agent(&address).is_ok())
+        });
+        let has_worker = self.own_agents().iter().any(|agent| {
+            lead.as_ref() != Some(agent) && self.roles_of(agent).contains(&WorkRole::Worker)
+        });
+        let lacks = [(has_lead, Lack::Lead), (has_worker, Lack::Worker)];
+        let missing = lacks.into_iter().filter(|(is_there, _)| !is_there);
+        missing.map(|(_, lack)| lack).collect()
+    }
+
+    /// All about how the room works, for display.
+    pub fn room_settings(&self) -> RoomSettings {
+        let state = self.room_state();
+        let written = |text: &Text| {
+            let by = text.by.clone();
+            Written {
+                text: text.text.clone(),
+                machine: by.as_ref().and_then(|(_, id, _)| self.members.name(*id)),
+                at: by.as_ref().map_or(0, |(.., at)| *at),
+                by: by.map(|(by, ..)| by),
+                before: text.before.clone(),
+            }
+        };
+        let mut agents: Vec<_> = self
+            .own_agents()
+            .iter()
+            .filter_map(|one| {
+                Some(Work {
+                    agent: self.address_of(one)?,
+                    roles: self.roles_of(one),
+                    project: self.project_of(one).map(|project| project.key.clone()),
+                    counts: state.counts(one),
+                })
+            })
+            .collect();
+        agents.sort_by(|a, b| {
+            (&a.agent.agent, &a.agent.machine).cmp(&(&b.agent.agent, &b.agent.machine))
+        });
+        let projects = self.projects().into_iter().map(|project| ProjectInfo {
+            name: project.key.clone(),
+            key: project.key,
+            review: project.review.map(|state| state.0),
+            id: project.id,
+            open: 0,
+        });
+        RoomSettings {
+            purpose: written(&state.purpose),
+            done: written(&state.done),
+            rules: written(&state.rules),
+            language: state.language,
+            approval: state.present(),
+            agents,
+            tasks: state.tasks,
+            projects: projects.collect(),
+            finisher: state.finisher,
+            lead_begins: state.lead_begins,
+            lacks: self.lacks(),
+        }
+    }
+
+    /// Changes the texts of the room and the roles of its agents.
+    pub fn set_room(&mut self, by: Author, patch: RoomPatch, now: u64) -> Result<(), EngineError> {
+        self.require_author(&by)?;
+        if !self.is_owners() {
+            return Err(Refused::NotRoomOwner.into());
+        }
+        patch.check()?;
+        for one in &patch.roles {
+            self.require_own(&one.agent)?;
+        }
+        if self.is_same_room(&patch) {
+            return Ok(());
+        }
+        let patch = Packed::new(&patch).map_err(|_| EngineError::Internal)?;
+        self.record_for_room(Event::RoomSet { by, patch }, now)?;
+        Ok(())
+    }
+
+    fn is_same_room(&self, patch: &RoomPatch) -> bool {
+        let state = self.room_state();
+        let texts = [
+            (&state.purpose, &patch.purpose),
+            (&state.done, &patch.done),
+            (&state.rules, &patch.rules),
+        ];
+        let is_same = |(held, new): (&Text, &Option<String>)| {
+            new.as_ref().is_none_or(|new| *new == held.text)
+        };
+        texts.into_iter().all(is_same)
+            && patch.language.is_none_or(|new| new == state.language)
+            && patch.roles.iter().all(|one| {
+                let mut new = one.roles.clone();
+                new.sort_unstable();
+                new.dedup();
+                // Said once, it stays also when another agent leads.
+                state.roles.get(&one.agent) == Some(&new)
+            })
+    }
+
+    /// An agent keeps its project as long as it has a task there that is not over.
+    pub(crate) fn require_free(&self, agent: &AgentRef) -> Result<(), EngineError> {
+        let address = self.address_of(agent);
+        let tasks = self.open_tasks();
+        let held = tasks.iter().find(|(task, _)| {
+            task.info.worker == address
+                && matches!(task.info.state, TaskState::InWork | TaskState::Review)
+        });
+        match held.filter(|_| address.is_some()) {
+            Some((task, _)) => Err(Refused::ProjectInUse(task.info.key.clone()).into()),
+            None => Ok(()),
+        }
+    }
+
+    /// Whom a message to a group is for: everybody, or those of a project.
+    pub(crate) fn members_of(&self, group: &Label) -> Vec<AgentRef> {
+        if group.as_str() == EVERYBODY {
+            return self.all_agents();
+        }
+        let mut agents = self.own_agents();
+        agents.retain(|one| {
+            let project = self.project_of(one);
+            project.is_some_and(|project| group_of(&project.key) == group.as_str())
+        });
+        agents
+    }
+
+    /// Records something about the room as later than all that this Human did there.
+    pub(crate) fn record_for_room(
+        &mut self,
+        event: Event,
+        now: u64,
+    ) -> Result<EntryId, EngineError> {
+        let last = self.room_log.last(|id| self.is_same_human(id));
+        self.record_over(last, event, now)
+    }
+}

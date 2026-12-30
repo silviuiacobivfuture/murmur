@@ -4,8 +4,8 @@
 #![allow(clippy::unwrap_used, clippy::panic)]
 
 use murmur_proto::{
-    Change, DialogReply, Event, Needs, Packed, Passage, PeerAsk, PeerMessage, Request, TaskAct,
-    TaskPart, TaskState,
+    DialogReply, Event, Needs, Packed, Passage, PeerAsk, PeerMessage, Request, TaskAct, TaskPart,
+    TaskState,
 };
 use serde_json::Value;
 
@@ -78,14 +78,6 @@ fn nothing_that_loosens_is_open() {
     ] {
         let request: Request = serde_json::from_str(line).unwrap();
         assert_eq!(request.rule().needs, Needs::Human, "{line}");
-    }
-    for line in include_str!("frozen/events.txt").lines() {
-        let Ok(Event::ChangeAsked { change, .. }) = serde_json::from_str(line) else {
-            continue;
-        };
-        let change = change.read().unwrap();
-        let by_outcome = matches!(change, Change::Member { .. } | Change::Team { .. });
-        assert_eq!(change.is_always_guarded(), !by_outcome, "{line}");
     }
 }
 

@@ -84,7 +84,7 @@ impl Engine {
         now: u64,
     ) -> Result<(), EngineError> {
         let with = match with {
-            Recipient::Team(team) => Talk::Team(team.clone()),
+            Recipient::Group(group) => Talk::Group(group.clone()),
             Recipient::Agent(address) => Talk::Agent(AgentRef {
                 machine: self.require_machine(&address.machine)?,
                 agent: address.agent.clone(),
@@ -107,7 +107,7 @@ impl Engine {
         removed
             .filter_map(|(with, (at, _))| {
                 let with = match with {
-                    Talk::Team(team) => Recipient::Team(team.clone()),
+                    Talk::Group(group) => Recipient::Group(group.clone()),
                     Talk::Agent(AgentRef { machine, agent }) => Recipient::Agent(Address {
                         agent: agent.clone(),
                         machine: self.name_of(*machine)?,

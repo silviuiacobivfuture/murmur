@@ -23,7 +23,7 @@ mod view;
 use std::collections::{BTreeMap, BTreeSet};
 
 use murmur_core::VersionVector;
-use murmur_proto::{EntryId, PlaneInfo, SharedTasks, TaskAct, TaskEntry, TaskId, TeamInfo};
+use murmur_proto::{EntryId, PlaneInfo, ProjectRef, SharedTasks, TaskAct, TaskEntry, TaskId};
 
 use self::{people::People, state::Fate, view::KEEP_MILLIS};
 pub use self::{
@@ -247,16 +247,17 @@ impl Engine {
         list.map(|list| &list.plane)
     }
 
-    /// Whether any team works with tasks.
+    /// Whether anybody works with tasks.
     pub fn has_tasks(&self) -> bool {
-        !self.task_teams().is_empty()
+        !self.task_projects().is_empty()
     }
 
-    /// The teams with tasks, as `Engine::teams` tells their settings.
-    fn task_teams(&self) -> Vec<TeamInfo> {
-        let mut teams = self.teams();
-        teams.retain(|team| team.settings.as_ref().is_some_and(|of| of.tasks));
-        teams
+    /// The projects that agents have here. None while tasks are off.
+    fn task_projects(&self) -> Vec<ProjectRef> {
+        match self.room_state().tasks {
+            true => self.projects(),
+            false => Vec::new(),
+        }
     }
 }
 

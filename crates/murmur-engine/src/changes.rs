@@ -10,7 +10,7 @@ use murmur_proto::{
 use crate::{
     Engine, EngineError,
     change_check::{is_shown, tidy},
-    team_log::Asked,
+    room_log::Asked,
 };
 
 /// What was allowed is carried out by the machine concerned, within this time.
@@ -21,21 +21,10 @@ const MAX_CARRIED: usize = 200;
 
 /// The same wish, whatever was set around it when somebody had it.
 fn is_same(one: &Change, other: &Change) -> bool {
-    let plain = |change: &Change| match change.clone() {
-        Change::Member {
-            team,
-            agent,
-            member,
-            ..
-        } => Change::Member {
-            team,
-            agent,
-            member,
-            settings: Vec::new(),
-        },
-        change => change,
-    };
-    plain(one) == plain(other)
+    match (one, other) {
+        (Change::Include { agent: one, .. }, Change::Include { agent: other, .. }) => one == other,
+        _ => one == other,
+    }
 }
 
 impl Engine {
@@ -59,7 +48,7 @@ impl Engine {
         );
         let mut named = named.ok()?;
         // Of use to machines only.
-        if let Change::Member { settings, .. } = &mut named {
+        if let Change::Include { settings, .. } = &mut named {
             settings.clear();
         }
         Some(named)
@@ -67,7 +56,7 @@ impl Engine {
 
     /// The change with present names, and with the settings that count now.
     fn as_of_now(&self, change: Change) -> Change {
-        let state = self.team_state();
+        let state = self.room_state();
         let agent = |agent: AgentRef| {
             Ok::<_, ()>(match self.is_there(&agent) {
                 true => agent,
@@ -77,28 +66,8 @@ impl Engine {
         let Ok(mut change) = change.clone().map(agent, Ok) else {
             return change;
         };
-        match &mut change {
-            Change::Approval {
-                of: ApprovalOf::Team(team) | ApprovalOf::Member { team, .. },
-                ..
-            }
-            | Change::Team { team, .. }
-            | Change::Tasks { team, .. }
-            | Change::Project { team, .. }
-            | Change::Finisher { team, .. }
-            | Change::LeadBegins { team, .. }
-            | Change::Member { team, .. } => *team = state.team_name(team),
-            _ => {}
-        }
-        if let Change::Member {
-            team,
-            member,
-            settings,
-            ..
-        } = &mut change
-        {
-            let team = state.teams.get(team).filter(|_| *member);
-            *settings = team.map(|team| team.setting_ids()).unwrap_or_default();
+        if let Change::Include { settings, .. } = &mut change {
+            *settings = state.in_force().map(|one| one.id).into_iter().collect();
         }
         change
     }
@@ -122,11 +91,12 @@ impl Engine {
     }
 
     fn open_changes(&self) -> impl Iterator<Item = (&EntryId, &Asked)> {
-        let asked = self.teams.folded().asked.iter();
+        let asked = self.room_log.folded().asked.iter();
         asked.filter(|(id, asked)| {
             asked.answer.is_none() && self.members.contains(id.author)
                 // About something that is gone, so it withdraws itself.
-                && asked.change.as_ref().is_none_or(|change| {
+                && !asked.change.is_old()
+                && asked.change.change().is_none_or(|change| {
                     let change = self.as_of_now(change.clone());
                     self.check_change(&change).is_ok() && self.named(&change).is_some()
                 })
@@ -149,7 +119,8 @@ impl Engine {
             return Err(Refused::ChangeNothing.into());
         }
         let is_it = |asked: &Asked| {
-            let held = asked.change.clone().map(|held| self.as_of_now(held));
+            let held = asked.change.change().cloned();
+            let held = held.map(|held| self.as_of_now(held));
             held.is_some_and(|held| is_same(&held, &change))
         };
         let open: Vec<_> = self.open_changes().collect();
@@ -167,7 +138,7 @@ impl Engine {
             if open.len() >= MAX_ROOM_CHANGES {
                 return Err(Refused::ChangesFull(MAX_ROOM_CHANGES).into());
             }
-            let all = self.teams.folded().asked.values();
+            let all = self.room_log.folded().asked.values();
             let answers = all
                 .filter(|asked| is_it(asked))
                 .filter_map(|asked| asked.answer);
@@ -200,7 +171,7 @@ impl Engine {
         let seen = self.outcome(&change)?.seen;
         let waits = self
             .open_changes()
-            .find(|(_, asked)| asked.change.as_ref() == Some(&change))
+            .find(|(_, asked)| asked.change.change() == Some(&change))
             .map(|(id, _)| *id);
         self.transact(now, |engine| {
             let id = match waits {
@@ -219,7 +190,7 @@ impl Engine {
         now: u64,
     ) -> Result<EntryId, EngineError> {
         let change = Packed::new(change).map_err(|_| EngineError::Internal)?;
-        self.record_for_teams(Event::ChangeAsked { by, why, change }, now)
+        self.record_for_room(Event::ChangeAsked { by, why, change }, now)
     }
 
     fn record_answer(
@@ -234,13 +205,14 @@ impl Engine {
             allow,
             members,
         };
-        self.record_for_teams(event, now)?;
+        self.record_for_room(event, now)?;
         Ok(())
     }
 
     fn open_change(&self, id: EntryId) -> Result<&Asked, EngineError> {
-        let asked = self.teams.folded().asked.get(&id);
+        let asked = self.room_log.folded().asked.get(&id);
         let asked = asked.filter(|_| self.members.contains(id.author));
+        let asked = asked.filter(|asked| !asked.change.is_old());
         let asked = asked.ok_or(Refused::ChangeUnknown)?;
         match asked.answer {
             Some(_) => Err(Refused::ChangeAnswered.into()),
@@ -250,7 +222,7 @@ impl Engine {
 
     /// The change that an open request is about, as things are now.
     pub fn change_asked(&self, id: EntryId) -> Result<Change, EngineError> {
-        let change = self.open_change(id)?.change.clone();
+        let change = self.open_change(id)?.change.change().cloned();
         Ok(self.as_of_now(change.ok_or(Refused::ChangeUnreadable)?))
     }
 
@@ -268,7 +240,7 @@ impl Engine {
             return self.record_answer(id, false, Vec::new(), now);
         }
         let (by, why) = (asked.by.clone(), asked.why.clone());
-        let original = asked.change.clone();
+        let original = asked.change.change().cloned();
         let change = self.change_asked(id)?;
         self.check_change(&change)?;
         if self.outcome(&change)?.seen != seen {
@@ -280,26 +252,17 @@ impl Engine {
             // Human says yes to one that holds what they saw.
             if original.as_ref() != Some(&change) {
                 engine.record_answer(id, false, Vec::new(), now)?;
-                request = engine.record_ask(by.clone(), why, &change, now)?;
+                request = engine.record_ask(by, why, &change, now)?;
             }
             let members = engine.named_in(&change);
-            if let Change::Member {
-                team,
-                agent,
-                member,
-                ..
-            } = &change
-            {
-                engine.change_member(team.clone(), agent.clone(), *member, now)?;
-            }
             engine.record_answer(request, true, members, now)?;
-            engine.follow_yes(by, change, now)
+            engine.follow_yes(change, now)
         })
     }
 
     /// What a yes leads to that is not read from the answer itself. Older machines
     /// understand it too.
-    fn follow_yes(&mut self, by: Author, change: Change, now: u64) -> Result<(), EngineError> {
+    fn follow_yes(&mut self, change: Change, now: u64) -> Result<(), EngineError> {
         match change {
             Change::Approval {
                 of: ApprovalOf::Machine(machine),
@@ -310,7 +273,6 @@ impl Engine {
                 policy,
             } => self.change_policy(machine, Some(agent), policy, now),
             Change::Lead { agent } => self.choose(agent.machine, agent.agent, now),
-            Change::Team { team, patch } => self.write_patch(by, team, patch, now),
             Change::RenameRoom { name } => self.rename_room(name, now),
             // The rest is in `State::grant`, or for the daemon.
             _ => Ok(()),
@@ -319,19 +281,19 @@ impl Engine {
 
     /// The Plane that the Human allowed for this room: address and workspace.
     pub fn allowed_plane(&self) -> Option<(&str, &str)> {
-        let plane = self.team_state().plane.as_ref();
+        let plane = self.room_state().plane.as_ref();
         plane.map(|(address, workspace)| (address.as_str(), workspace.as_str()))
     }
 
     /// Who the Human is in that Plane.
     pub fn you_in_plane(&self) -> Option<&PlanePerson> {
-        self.team_state().you.as_ref()
+        self.room_state().you.as_ref()
     }
 
     /// What waits for the Human, oldest first. `blocked` is for the daemon.
     pub fn changes(&self) -> Vec<ChangeInfo> {
         let infos = self.open_changes().filter_map(|(id, asked)| {
-            let change = asked.change.clone();
+            let change = asked.change.change().cloned();
             let change = change.map(|change| self.as_of_now(change));
             Some(ChangeInfo {
                 id: *id,
@@ -353,11 +315,11 @@ impl Engine {
     /// another room, or leaving this one. Until `note_carried`.
     pub fn granted(&self, now: u64) -> Result<Vec<(EntryId, Change)>, EngineError> {
         let own = self.id();
-        let asked = self.teams.folded().asked.iter();
+        let asked = self.room_log.folded().asked.iter();
         let granted = asked.filter_map(|(id, asked)| {
             let (allow, at) = asked.answer?;
             let is_due = allow && now < at.saturating_add(CARRY_OUT_MILLIS);
-            let change = asked.change.clone().filter(|_| is_due)?;
+            let change = asked.change.change().cloned().filter(|_| is_due)?;
             let is_ours = match &change {
                 Change::MoveAgent { agent, .. } => agent.machine == own,
                 Change::Leave { machine } => *machine == own,

@@ -32,7 +32,7 @@ pub struct AgentSeen {
     pub look: Look,
     /// In Unix milliseconds.
     pub since: u64,
-    /// It still has the role, in a team with this project.
+    /// It still has the role, and the project of the task.
     pub fits: bool,
 }
 

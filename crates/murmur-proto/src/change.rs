@@ -6,7 +6,7 @@ use murmur_core::{Address, Label, MachineId, Policy};
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    AgentRef, Author, EntryId, Failure, Finisher, PlaneId, PlanePerson, Request, Scope, TeamPatch,
+    AgentRef, Author, EntryId, Failure, Finisher, PlanePerson, ProjectRef, Request, Scope,
 };
 
 /// Open requests of one agent, and in a room.
@@ -23,8 +23,8 @@ pub const MAX_WHY: usize = 500;
 pub enum ApprovalOf<A = AgentRef, M = MachineId> {
     Machine(M),
     Agent(A),
-    Team(Label),
-    Member { team: Label, agent: A },
+    /// Between all agents of the room.
+    Room,
 }
 
 /// One change, in full. A version that does not know a kind or a field refuses
@@ -46,43 +46,27 @@ pub enum Change<A = AgentRef, M = MachineId> {
         /// See `Order::Start`.
         folder: Option<String>,
     },
-    /// Only waits if somebody could then write to somebody without asking.
-    Member {
-        team: Label,
+    /// Whether the room's approval settings count for an agent that came later. The
+    /// engine names them, by their requests: one that was made elsewhere at the same
+    /// time does not count for it.
+    Include {
         agent: A,
-        member: bool,
-        /// The approval settings that the Human saw with it, by their requests. The
-        /// engine writes them: a setting that was made elsewhere at the same time
-        /// does not count for this member.
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         settings: Vec<EntryId>,
     },
-    /// As `Member`: a rename or the end of a team.
-    Team {
-        team: Label,
-        patch: TeamPatch<A>,
+    /// Which project an agent works in. It has one at most, so this ends the one before.
+    Work {
+        agent: A,
+        project: Option<ProjectRef>,
     },
-    Tasks {
-        team: Label,
+    RoomTasks {
         on: bool,
     },
-    Project {
-        team: Label,
-        project: PlaneId,
-        /// For display, by whoever asks.
-        key: String,
-        /// `false` takes it from the team.
-        on: bool,
-        /// Which state is Review. `None` marks it with a label.
-        review: Option<PlaneId>,
-    },
-    Finisher {
-        team: Label,
+    RoomFinisher {
         finisher: Finisher,
     },
     /// Whether the lead may begin tasks that others wrote, without asking.
-    LeadBegins {
-        team: Label,
+    RoomLeadBegins {
         allowed: bool,
     },
     /// Which Plane. The key never is in an entry.
@@ -177,16 +161,6 @@ impl Request {
                 },
                 policy,
             },
-            Self::SetTeam {
-                team,
-                agent,
-                member,
-            } => Change::Member {
-                team,
-                agent,
-                member,
-                settings: Vec::new(),
-            },
             Self::SetLead { agent } => Change::Lead { agent },
             Self::StartLead { machine, folder } => Change::StartLead { machine, folder },
             _ => return None,
@@ -203,11 +177,7 @@ impl<A, M> ApprovalOf<A, M> {
         Ok(match self {
             Self::Machine(one) => ApprovalOf::Machine(machine(one)?),
             Self::Agent(one) => ApprovalOf::Agent(agent(one)?),
-            Self::Team(team) => ApprovalOf::Team(team),
-            Self::Member { team, agent: one } => ApprovalOf::Member {
-                team,
-                agent: agent(one)?,
-            },
+            Self::Room => ApprovalOf::Room,
         })
     }
 }
@@ -232,37 +202,23 @@ impl<A, M> Change<A, M> {
                 machine: machine(one)?,
                 folder,
             },
-            Self::Member {
-                team,
+            Self::Include {
                 agent: one,
-                member,
                 settings,
-            } => Change::Member {
-                team,
+            } => Change::Include {
                 agent: agent(one)?,
-                member,
                 settings,
             },
-            Self::Team { team, patch } => Change::Team {
-                team,
-                patch: patch.map(agent)?,
-            },
-            Self::Tasks { team, on } => Change::Tasks { team, on },
-            Self::Project {
-                team,
+            Self::Work {
+                agent: one,
                 project,
-                key,
-                on,
-                review,
-            } => Change::Project {
-                team,
+            } => Change::Work {
+                agent: agent(one)?,
                 project,
-                key,
-                on,
-                review,
             },
-            Self::Finisher { team, finisher } => Change::Finisher { team, finisher },
-            Self::LeadBegins { team, allowed } => Change::LeadBegins { team, allowed },
+            Self::RoomTasks { on } => Change::RoomTasks { on },
+            Self::RoomFinisher { finisher } => Change::RoomFinisher { finisher },
+            Self::RoomLeadBegins { allowed } => Change::RoomLeadBegins { allowed },
             Self::Plane { address, workspace } => Change::Plane { address, workspace },
             Self::You { person } => Change::You { person },
             Self::MoveAgent { agent: one, room } => Change::MoveAgent {
@@ -277,26 +233,5 @@ impl<A, M> Change<A, M> {
                 machine: machine(one)?,
             },
         })
-    }
-
-    /// Whether it always needs a yes, whatever its outcome is. The others need
-    /// one only if the outcome differs for a pair of agents.
-    pub fn is_always_guarded(&self) -> bool {
-        match self {
-            Self::Member { .. } | Self::Team { .. } => false,
-            Self::Approval { .. }
-            | Self::Lead { .. }
-            | Self::StartLead { .. }
-            | Self::Tasks { .. }
-            | Self::Project { .. }
-            | Self::Finisher { .. }
-            | Self::LeadBegins { .. }
-            | Self::Plane { .. }
-            | Self::You { .. }
-            | Self::MoveAgent { .. }
-            | Self::RenameRoom { .. }
-            | Self::Leave { .. }
-            | Self::PlaneKey { .. } => true,
-        }
     }
 }
