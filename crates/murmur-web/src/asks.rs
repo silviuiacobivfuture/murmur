@@ -1,9 +1,10 @@
-//! The groups of requests that are new in 0.4.0, one path for each. The page
-//! sends the `ask` of a group as JSON. It always speaks for the Human: a page
-//! that could name an agent as the sender would get around who may do what.
+//! The groups of requests, one path for each. The page sends the `ask` of a
+//! group as JSON. It always speaks for the Human: a page that could name an agent as
+//! the sender would get around who may do what.
 
 use murmur_proto::{
-    ArrangeAsk, ChangeAsk, PlaneAsk, Reply, Request, Sender, TaskAsk, TeamAsk, UpdateAsk,
+    ArrangeAsk, ChangeAsk, DefaultsAsk, PlaneAsk, Reply, Request, RoomAsk, Sender, TaskAsk,
+    UpdateAsk,
 };
 use serde::de::DeserializeOwned;
 
@@ -17,12 +18,14 @@ use crate::{
 };
 
 /// The paths below `/api/asks/`.
-pub(crate) const GROUPS: [&str; 6] = ["team", "change", "task", "plane", "arrange", "updates"];
+pub(crate) const GROUPS: [&str; 7] = [
+    "room", "change", "task", "plane", "arrange", "updates", "defaults",
+];
 
 fn read<T: DeserializeOwned>(body: &[u8], group: fn(T) -> Request) -> Result<Request, WebError> {
     let mut request = group(parse(body)?);
     match &mut request {
-        Request::Team(TeamAsk::Change { from, .. } | TeamAsk::FromTemplate { from, .. })
+        Request::Room(RoomAsk::Change { from, .. } | RoomAsk::UseTemplate { from, .. })
         | Request::Change(ChangeAsk::Ask { from, .. })
         | Request::Task(TaskAsk::Act { from, .. }) => *from = Sender::User,
         _ => {}
@@ -38,12 +41,13 @@ pub(crate) async fn handle(
     (paired, is_here): (&Paired, bool),
 ) -> Result<Response, WebError> {
     let request = match group {
-        "team" => read(body, Request::Team),
+        "room" => read::<RoomAsk>(body, Request::Room),
         "change" => read::<ChangeAsk>(body, Request::Change),
         "task" => read::<TaskAsk>(body, Request::Task),
         "plane" => read::<PlaneAsk>(body, Request::Plane),
         "arrange" => read::<ArrangeAsk>(body, Request::Arrange),
         "updates" => read::<UpdateAsk>(body, Request::Updates),
+        "defaults" => read::<DefaultsAsk>(body, Request::Defaults),
         _ => Err(WebError::NotOffered),
     }?;
     if request.rule().manages {
@@ -62,6 +66,7 @@ pub(crate) async fn handle(
         | Reply::PlaneProjects { .. }
         | Reply::Templates { .. }
         | Reply::Claudes { .. }
+        | Reply::Defaults { .. }
         | Reply::Release { .. }) => json(&reply),
         _ => Err(unexpected()),
     }

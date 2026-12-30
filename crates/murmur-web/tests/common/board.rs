@@ -7,11 +7,11 @@ mod replies;
 
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use murmur_core::{Address, Label};
+use murmur_core::Address;
 use murmur_proto::{
-    Failure, Finisher, MachineVersion, Mark, MemberInfo, PlaneId, PlaneInfo, PlanePerson,
-    ProjectInfo, Release, Status, TaskInfo, TaskState, TaskWish, TeamInfo, TeamRole, TeamSettings,
-    Update, UpdateNotice, Versions, Waiting,
+    Failure, Finisher, Lack, MachineVersion, Mark, PlaneId, PlaneInfo, PlanePerson, ProjectInfo,
+    Release, RoomSettings, Status, TaskInfo, TaskState, TaskWish, Update, UpdateNotice, Versions,
+    Waiting, Work, WorkRole,
 };
 
 pub use replies::answer;
@@ -37,10 +37,6 @@ pub fn failure(code: &str, message: &str, why: &str, fix: &str) -> Failure {
     }
 }
 
-fn label(text: &str) -> Label {
-    text.parse().unwrap()
-}
-
 fn person(id: &str, name: &str) -> PlanePerson {
     PlanePerson {
         id: PlaneId(id.into()),
@@ -63,11 +59,11 @@ fn agent(status: &Status, n: usize) -> Address {
     all[n % all.len()].clone()
 }
 
-fn info(key: &str, title: &str, team: &str, state: TaskState, minutes: u64) -> TaskInfo {
+fn info(key: &str, title: &str, state: TaskState, minutes: u64) -> TaskInfo {
     TaskInfo {
         key: key.into(),
         title: title.into(),
-        team: label(team),
+        project: key.split('-').next().unwrap().into(),
         state,
         marks: Vec::new(),
         worker: None,
@@ -75,29 +71,6 @@ fn info(key: &str, title: &str, team: &str, state: TaskState, minutes: u64) -> T
         since: ago(minutes),
         sent: true,
         seen: String::new(),
-    }
-}
-
-fn team(status: &Status, name: &str, first: usize, project: Option<ProjectInfo>) -> TeamInfo {
-    let members: Vec<_> = (first..first + 3).map(|n| agent(status, n)).collect();
-    let roles = [TeamRole::Worker, TeamRole::Worker, TeamRole::Reviewer];
-    let infos = members.iter().zip(roles).map(|(agent, role)| MemberInfo {
-        agent: agent.clone(),
-        roles: vec![role],
-        approval: None,
-        // One of them, to show how that looks.
-        counts: role == TeamRole::Worker,
-    });
-    TeamInfo {
-        name: label(name),
-        settings: Some(TeamSettings {
-            members: infos.collect(),
-            tasks: project.is_some(),
-            projects: project.into_iter().collect(),
-            finisher: Finisher::Reviewer,
-            ..TeamSettings::default()
-        }),
-        members,
     }
 }
 
@@ -127,13 +100,40 @@ pub fn connect(status: &mut Status) {
     });
 }
 
-/// Two teams with tasks in every state and with every mark.
+/// The first three agents have one project, and the others the other one.
+fn settings(status: &mut Status) {
+    let count: usize = status.machines.iter().map(|one| one.agents.len()).sum();
+    let roles = [WorkRole::Worker, WorkRole::Worker, WorkRole::Reviewer];
+    let work = |n| Work {
+        agent: agent(status, n),
+        roles: vec![roles[n % 3]],
+        project: Some(if n < 3 { "SHOP" } else { "WEB" }.into()),
+        // One of them does not, to show how that looks.
+        counts: n != 2,
+    };
+    status.settings = RoomSettings {
+        agents: (0..count).map(work).collect(),
+        tasks: true,
+        projects: vec![
+            project("p1", "SHOP", "Shop", 7),
+            project("p2", "WEB", "Website", 3),
+        ],
+        finisher: Finisher::Reviewer,
+        lacks: status
+            .lead
+            .is_none()
+            .then_some(Lack::Lead)
+            .into_iter()
+            .collect(),
+        ..std::mem::take(&mut status.settings)
+    };
+}
+
+/// Two projects with tasks in every state and with every mark.
 pub fn tasks(status: &mut Status) {
     use TaskState::{InWork, Later, Review, ToDo};
     connect(status);
-    let shop = team(status, "shop", 0, Some(project("p1", "SHOP", "Shop", 8)));
-    let web = team(status, "web", 2, Some(project("p2", "WEB", "Website", 3)));
-    status.teams = vec![shop, web];
+    settings(status);
     let who = |n| Some(agent(status, n));
     let marked = |mark, info: TaskInfo| TaskInfo {
         marks: vec![mark],
@@ -146,37 +146,23 @@ pub fn tasks(status: &mut Status) {
             info(
                 "SHOP-9",
                 "Customers get their money back without writing to us",
-                "shop",
                 Review,
                 5,
             ),
         ),
         marked(
             Mark::Foreign,
-            info(
-                "SHOP-21",
-                "The shop shows prices in Swiss francs",
-                "shop",
-                ToDo,
-                64,
-            ),
+            info("SHOP-21", "The shop shows prices in Swiss francs", ToDo, 64),
         ),
         marked(
             Mark::AsksYou,
-            info(
-                "SHOP-12",
-                "Customers can pay with their card",
-                "shop",
-                InWork,
-                12,
-            ),
+            info("SHOP-12", "Customers can pay with their card", InWork, 12),
         ),
         marked(
             Mark::Waits { what: waits },
             info(
                 "SHOP-17",
                 "Every page says what the delivery costs",
-                "shop",
                 InWork,
                 180,
             ),
@@ -186,7 +172,6 @@ pub fn tasks(status: &mut Status) {
             info(
                 "WEB-3",
                 "The home page opens quickly on a phone",
-                "web",
                 InWork,
                 45,
             ),
@@ -194,44 +179,34 @@ pub fn tasks(status: &mut Status) {
         info(
             "WEB-4",
             "Visitors find the opening hours without scrolling",
-            "web",
             Review,
             30,
         ),
-        info(
-            "SHOP-14",
-            "The basket is still full tomorrow",
-            "shop",
-            InWork,
-            20,
-        ),
+        info("SHOP-14", "The basket is still full tomorrow", InWork, 20),
         info(
             "SHOP-22",
             "Customers see when their parcel arrives",
-            "shop",
             ToDo,
             200,
         ),
         info(
             "WEB-7",
             "People can read the website with a screen reader",
-            "web",
             ToDo,
             1_500,
         ),
         info(
             "SHOP-30",
             "Regular customers get a voucher once a year",
-            "shop",
             Later,
             9_000,
         ),
     ];
-    for (n, worker) in [(0, 0), (2, 0), (3, 1), (4, 2), (5, 3), (6, 1)] {
+    for (n, worker) in [(0, 0), (2, 0), (3, 1), (4, 3), (5, 4), (6, 1)] {
         all[n].worker = who(worker);
     }
     all[0].reviewer = who(2);
-    all[5].reviewer = who(4);
+    all[5].reviewer = who(5);
     all[6].sent = false;
     status.tasks = all;
 }
@@ -316,9 +291,7 @@ pub fn play(scene: &str, status: &mut Status) -> bool {
             }
         }
         "human-finishes" => {
-            for settings in status.teams.iter_mut().filter_map(|t| t.settings.as_mut()) {
-                settings.finisher = Finisher::Human;
-            }
+            status.settings.finisher = Finisher::Human;
         }
         "versions" => versions(status),
         "versions-later" => {

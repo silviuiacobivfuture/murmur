@@ -42,7 +42,15 @@ async fn an_unpaired_phone_gets_the_page_and_nothing_else() {
             assert_eq!(answer.header("cache-control"), Some("no-store"));
         }
     }
-    for path in ["decide", "policy", "team", "send", "machine", "dismiss"] {
+    for path in [
+        "decide",
+        "policy",
+        "asks/room",
+        "asks/defaults",
+        "send",
+        "machine",
+        "dismiss",
+    ] {
         let answer = setup.post(&format!("/api/{path}"), "", "{}").await;
         assert_eq!(answer.status, 401, "{path}");
     }

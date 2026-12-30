@@ -30,13 +30,8 @@ async fn allowed_requests_reach_the_daemon_as_the_user() {
             204,
         ),
         (
-            "team",
-            json!({"team": "x", "agent": {"agent": "docs", "machine": "laptop"}, "member": true}),
-            204,
-        ),
-        (
             "send",
-            json!({"to": "@release", "text": "hi", "reply_to": null, "together": true}),
+            json!({"to": "@shop", "text": "hi", "reply_to": null, "together": true}),
             200,
         ),
         (
@@ -65,10 +60,10 @@ async fn allowed_requests_reach_the_daemon_as_the_user() {
         }
     );
     assert_eq!(
-        asked[4],
+        asked[3],
         Request::Send {
             from: Sender::User,
-            to: "@release".parse().unwrap(),
+            to: "@shop".parse().unwrap(),
             text: "hi".into(),
             files: Vec::new(),
             reply_to: None,
@@ -77,7 +72,7 @@ async fn allowed_requests_reach_the_daemon_as_the_user() {
             why: String::new()
         }
     );
-    assert!(matches!(asked[6], Request::DismissAgent { .. }));
+    assert!(matches!(asked[5], Request::DismissAgent { .. }));
 }
 
 #[tokio::test]
@@ -91,7 +86,7 @@ async fn agents_can_be_steered_from_the_page() {
             "decide",
             json!({"message": message, "allow": false, "note": "Use main"}),
         ),
-        ("orchestrator", agent.clone()),
+        ("lead", agent.clone()),
         ("restart", agent),
         ("update", json!({"machines": ["laptop"]})),
         ("update", json!({"machines": []})),
@@ -149,6 +144,10 @@ async fn everything_else_is_refused_even_when_paired() {
         "reset_pin",
         "file",
         "enable_agent",
+        "team",
+        "orchestrator",
+        "session",
+        "asks/team",
         "subscribe",
         "status",
         "",
@@ -168,8 +167,8 @@ async fn everything_else_is_refused_even_when_paired() {
         json!({"agent": {"agent": "docs", "machine": "laptop"}, "request": "leave"}),
     ];
     for path in [
-        "decide", "policy", "team", "send", "machine", "dismiss", "share", "discard", "remove",
-        "revoke", "page", "limits", "space", "sending", "pairing", "unlock", "lock", "pin",
+        "decide", "policy", "send", "machine", "dismiss", "share", "discard", "remove", "revoke",
+        "page", "limits", "space", "sending", "pairing", "unlock", "lock", "pin",
     ] {
         for body in &smuggled {
             let answer = setup

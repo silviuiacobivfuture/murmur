@@ -2,10 +2,10 @@
 
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use murmur_core::{Address, Label, MachineId, Policy, PolicySource, Resolved, Timestamp};
+use murmur_core::{Label, MachineId, Policy, PolicySource, Resolved, Timestamp};
 use murmur_proto::{
     AgentInfo, AgentStatus, Attachment, Delivery, Direction, EntryId, Event, Item, MachineInfo,
-    Message, Moving, Sender, Status, TeamInfo, Transfer,
+    Message, Moving, PlaneId, ProjectInfo, RoomSettings, Sender, Status, Transfer, Work, WorkRole,
 };
 
 use super::World;
@@ -123,22 +123,42 @@ pub fn transfer(done: u64) -> Transfer {
     }
 }
 
-pub fn set_team(status: &mut Status, team: &Label, agent: &Address, member: bool) {
-    let known = status.teams.iter().any(|t| t.name == *team);
-    if member && !known {
-        status.teams.push(TeamInfo {
-            name: team.clone(),
-            members: Vec::new(),
-            settings: None,
-        });
+pub fn project(id: &str, key: &str, name: &str, open: usize) -> ProjectInfo {
+    ProjectInfo {
+        id: PlaneId(id.into()),
+        key: key.into(),
+        name: name.into(),
+        review: Some("In Review".into()),
+        open,
     }
-    for found in status.teams.iter_mut().filter(|t| t.name == *team) {
-        found.members.retain(|m| m != agent);
-        if member {
-            found.members.push(agent.clone());
-        }
+}
+
+/// Two projects, and an agent that has none.
+fn settings() -> RoomSettings {
+    use WorkRole::{Reviewer, Worker};
+    let agents = [
+        ("docs@laptop", Worker, Some("WEB")),
+        ("design@studio", Reviewer, Some("WEB")),
+        ("release-notes@station", Worker, Some("SHOP")),
+        ("nightly@build-box", Worker, Some("SHOP")),
+        ("bench@build-box", Reviewer, Some("SHOP")),
+        ("api-review@station", Worker, None),
+    ];
+    let work = |(agent, role, project): (&str, _, Option<&str>)| Work {
+        agent: agent.parse().unwrap(),
+        roles: vec![role],
+        project: project.map(Into::into),
+        counts: true,
+    };
+    RoomSettings {
+        agents: agents.into_iter().map(work).collect(),
+        projects: vec![
+            project("p1", "SHOP", "Shop", 0),
+            project("p2", "WEB", "Website", 0),
+        ],
+        lacks: vec![murmur_proto::Lack::Lead],
+        ..RoomSettings::default()
     }
-    status.teams.retain(|t| !t.members.is_empty());
 }
 
 pub fn world() -> World {
@@ -239,17 +259,6 @@ pub fn world() -> World {
         52,
         "The install page needs a dark version of the wire diagram. Same size as the light one, please.",
     );
-    let teams = [
-        ("frontend", vec!["docs@laptop", "design@studio"]),
-        (
-            "release",
-            vec![
-                "release-notes@station",
-                "nightly@build-box",
-                "bench@build-box",
-            ],
-        ),
-    ];
     let mut delivered = message(
         16,
         (1, "station", ""),
@@ -303,11 +312,9 @@ pub fn world() -> World {
             13,
             (1, "station"),
             1_600,
-            Event::TeamChanged {
-                team: label("release"),
+            Event::AgentDismissed {
                 machine: id(2),
                 agent: label("bench"),
-                member: true,
             },
         ),
         event(
@@ -346,14 +353,7 @@ pub fn world() -> World {
             version: "0.1.0".into(),
             room: Some(label("home")),
             machines,
-            teams: teams
-                .into_iter()
-                .map(|(name, members)| TeamInfo {
-                    name: label(name),
-                    members: members.iter().map(|m| m.parse().unwrap()).collect(),
-                    settings: None,
-                })
-                .collect(),
+            settings: settings(),
             approvals: vec![first, second],
             transfers: vec![transfer(30_100_000)],
             web: None,
@@ -384,6 +384,7 @@ pub fn world() -> World {
         refuse: None,
         elsewhere: Vec::new(),
         work: super::work::Work::default(),
+        defaults: (None, None),
     }
 }
 

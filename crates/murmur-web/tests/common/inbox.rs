@@ -179,7 +179,7 @@ pub fn play(state: &str, world: &mut World) -> bool {
             world
                 .history
                 .insert(0, answer(602, (1, "station"), long, 5, &text));
-            let name = label("the-room-for-everything-around-the-yearly-report-of-the-team");
+            let name = label("the-room-for-everything-around-the-yearly-report-of-the-shop");
             for (_, one) in &mut world.elsewhere {
                 one.status.room = Some(name.clone());
             }
