@@ -1,5 +1,6 @@
 //! One module for each view.
 
+pub mod agent_about;
 pub mod all_rooms;
 pub mod approvals;
 pub mod begin;
@@ -9,7 +10,9 @@ pub mod choices;
 pub mod clipboard;
 pub mod composer;
 pub mod conversations;
+pub mod defaults;
 pub mod dialogs;
+pub mod fields;
 pub mod fleet;
 pub mod home;
 pub mod home_rows;
@@ -20,7 +23,9 @@ pub mod machines;
 pub mod message;
 pub mod messages;
 pub mod mobile;
+pub mod needs_look;
 pub mod nets;
+pub mod no_tasks;
 pub mod other_side;
 pub mod overview;
 pub mod pasting;
@@ -30,8 +35,14 @@ pub mod plane_now;
 pub mod plane_steps;
 pub mod popups;
 pub mod questions;
+pub mod reach;
 pub mod roles;
+pub mod room_about;
+pub mod room_agents;
 pub mod room_page;
+pub mod room_people;
+pub mod room_ready;
+pub mod room_tasks;
 pub mod sending;
 pub mod settings;
 pub mod storage;
@@ -41,10 +52,6 @@ pub mod task;
 pub mod task_acts;
 pub mod task_card;
 pub mod tasks;
-pub mod team_members;
-pub mod team_page;
-pub mod team_tasks;
-pub mod teams;
 pub mod transfers;
 pub mod updates;
 pub mod waiting;
@@ -96,7 +103,6 @@ pub fn show(app: &mut App, ui: &mut Ui) {
             View::Home => home::show(app, ui),
             View::Agents => overview::show(app, ui),
             View::Messages => conversations::show(app, ui),
-            View::Teams => teams::show(app, ui),
             View::Clipboard => clipboard::show(app, ui),
             View::Transfers => transfers::show(app, ui),
             View::Settings => settings::show(app, ui),

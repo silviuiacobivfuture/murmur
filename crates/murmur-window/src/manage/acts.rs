@@ -1,17 +1,17 @@
 //! Asks the daemon, and does what follows from its answers.
 
 use eframe::egui::Context;
-use murmur_core::{Address, Label, Recipient};
+use murmur_core::{Address, Recipient};
 use murmur_proto::{
-    ArrangeAsk, ChangeAsk, ChangeInfo, EntryId, Failure, NamedChange, Reply, Request, Sender,
-    TeamAsk, TeamPatch, Waiting,
+    AgentRoles, ArrangeAsk, Change, ChangeAsk, ChangeInfo, EntryId, Failure, NamedChange, Reply,
+    Request, RoomAsk, RoomPatch, Sender, Waiting, WorkRole,
 };
 
-use super::{Manage, Opened};
+use super::Manage;
 use crate::{
     action::Action,
     app::{App, View},
-    kit::Undo,
+    kit::{self, Undo},
     overlays::{
         Overlay,
         change::Sheet,
@@ -20,19 +20,11 @@ use crate::{
         room::{RoomEdit, What},
     },
     people,
+    views::room_page,
+    work::Tab,
 };
 
 impl App {
-    pub(crate) fn open_team(&mut self, team: Label) {
-        let is_direct = self.view != View::Teams;
-        self.go(View::Teams);
-        self.overlay = None;
-        self.managing.opened = Some(Opened {
-            team: Some(team),
-            is_direct,
-        });
-    }
-
     /// Shows a room and opens its page.
     pub(crate) fn open_room(&mut self, ctx: &Context, room: &str) {
         if self.cannot_go(room).is_some() {
@@ -43,15 +35,24 @@ impl App {
         }
         let is_direct = self.view != View::Rooms;
         self.go(View::Rooms);
-        self.managing.opened = Some(Opened {
-            team: None,
-            is_direct,
-        });
+        self.managing.opened = Some(is_direct);
+    }
+
+    /// Opens the page of the shown room at one of its parts.
+    pub(crate) fn open_section(&mut self, ctx: &Context, section: &'static str) {
+        self.overlay = None;
+        self.open_room(ctx, &self.here());
+        if let Some(status) = &self.model.status {
+            kit::go_to(ctx, &room_page::name_of(status), section);
+        }
     }
 
     /// Shows what a change of the Human would do, and makes it after the yes.
     /// What lets nothing more pass needs none.
     pub(crate) fn propose(&mut self, change: NamedChange) {
+        if matches!(change, Change::Work { .. }) {
+            self.managing.refusal = None;
+        }
         let request = Request::Change(ChangeAsk::Preview {
             change: change.clone(),
         });
@@ -61,10 +62,10 @@ impl App {
     pub(crate) fn make_change(&mut self, change: NamedChange, seen: String) {
         let request = Request::Change(ChangeAsk::Ask {
             from: Sender::User,
-            change,
+            change: change.clone(),
             why: String::new(),
         });
-        self.act(Manage::Ask { seen }.into(), request);
+        self.act(Manage::Ask { change, seen }.into(), request);
     }
 
     /// The yes names the outcome that was on the sheet.
@@ -93,21 +94,30 @@ impl App {
         self.act(action.into(), Request::Inbox);
     }
 
-    pub(crate) fn patch_team(&mut self, team: &Label, patch: TeamPatch<Address>) {
-        let action = match &patch.name {
-            Some(to) => Manage::NameTeam {
-                from: team.clone(),
-                to: to.clone(),
-            },
-            None => Manage::Texts(team.clone()),
+    /// Changes texts or roles of the shown room, which need no yes.
+    pub(crate) fn patch_room(&mut self, action: Manage, patch: RoomPatch<Address>) {
+        let from = Sender::User;
+        self.act(
+            action.into(),
+            Request::Room(RoomAsk::Change { from, patch }),
+        );
+    }
+
+    pub(crate) fn set_roles(&mut self, agent: Address, roles: Vec<WorkRole>) {
+        let patch = RoomPatch {
+            roles: vec![AgentRoles {
+                agent: agent.clone(),
+                roles,
+            }],
+            ..RoomPatch::default()
         };
-        let request = Request::Team(TeamAsk::Change {
-            from: Sender::User,
-            team: team.clone(),
-            patch,
-            why: String::new(),
-        });
-        self.act(action.into(), request);
+        self.patch_room(Manage::Roles(agent), patch);
+    }
+
+    /// Whether the Human sees the project of this agent now.
+    fn shows_project_of(&self, agent: &Address) -> bool {
+        let is_open = self.view == View::Work && self.work.tab == Tab::About;
+        is_open && self.work.who.as_ref() == Some(agent)
     }
 
     pub(crate) fn remove_talk(&mut self, with: Recipient, undo: bool) {
@@ -123,7 +133,7 @@ impl App {
     pub(crate) fn change_waits(&mut self, action: &Action, info: ChangeInfo) {
         let shown = match action {
             Action::Manage(manage) => match &**manage {
-                Manage::Ask { seen } => Some(seen),
+                Manage::Ask { seen, .. } => Some(seen),
                 _ => None,
             },
             _ => None,
@@ -146,6 +156,12 @@ impl App {
         manage: &Manage,
         failure: Failure,
     ) -> Option<Failure> {
+        if let Some(agent) = manage.works().filter(|_| failure.code != "change.outdated")
+            && self.shows_project_of(agent)
+        {
+            self.managing.refusal = Some((agent.clone(), failure));
+            return None;
+        }
         match manage {
             Manage::Find | Manage::Create(_) | Manage::Join | Manage::Password => {
                 if let Some(Overlay::Room(edit)) = &mut self.overlay {
@@ -154,6 +170,12 @@ impl App {
                 }
                 // The dialog was closed before the answer came.
                 if *manage == Manage::Find {
+                    return None;
+                }
+            }
+            Manage::Default(..) => {
+                if let Some(Overlay::Default(edit)) = &mut self.overlay {
+                    edit.refused(failure);
                     return None;
                 }
             }
@@ -239,10 +261,10 @@ impl App {
                 let done = Manage::Leave(name).succeeded(&reply);
                 self.managing.left = Some(done);
             }
-            (Manage::NameTeam { from, to }, _) => self.managing.renamed(&from, &to),
-            (Manage::Begin { team, agents }, _) => {
-                self.add_agents(&team, agents);
-                self.open_team(team);
+            (Manage::Default(..), _) => {
+                self.overlay
+                    .take_if(|open| matches!(open, Overlay::Default(_)));
+                self.loaded.want_defaults();
             }
             (Manage::SaveTemplate(_) | Manage::DeleteTemplate(_), _) => {
                 self.loaded.want_templates();
@@ -251,33 +273,14 @@ impl App {
             (
                 Manage::Ask { .. }
                 | Manage::Rename { .. }
-                | Manage::Texts(_)
+                | Manage::Texts
+                | Manage::Roles(_)
+                | Manage::UseTemplate(_)
                 | Manage::AddClaude(_),
                 _,
             ) => {}
         }
         true
-    }
-
-    /// One after the other, so that they are listed in the order of choice.
-    pub(crate) fn add_agents(&mut self, team: &Label, agents: Vec<Address>) {
-        for agent in agents {
-            self.set_member(team, agent, true);
-        }
-    }
-
-    pub(crate) fn set_member(&mut self, team: &Label, agent: Address, member: bool) {
-        let action = Action::Team {
-            team: team.clone(),
-            agent: agent.clone(),
-            member,
-        };
-        let request = Request::SetTeam {
-            team: team.clone(),
-            agent,
-            member,
-        };
-        self.act(action, request);
     }
 
     fn close_room_edit(&mut self) {

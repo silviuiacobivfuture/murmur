@@ -50,7 +50,6 @@ pub fn all(shots: &Shots) {
         ("Messages", "messages"),
         ("Clipboard", "clipboard"),
         ("Transfers", "transfers"),
-        ("Teams", "teams"),
         ("Home", "home"),
         ("Settings", "settings"),
     ];

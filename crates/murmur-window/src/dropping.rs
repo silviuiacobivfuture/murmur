@@ -17,7 +17,7 @@ use crate::{
 pub struct Drag {
     pub active: bool,
     pub position: Option<Pos2>,
-    /// The agent or team under the pointer, set by the view that shows it.
+    /// The agent or group under the pointer, set by the view that shows it.
     pub target: Option<Recipient>,
 }
 

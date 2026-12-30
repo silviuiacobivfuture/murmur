@@ -55,10 +55,6 @@ pub fn all(shots: &Shots) {
         stage.write("re");
         save(&mut stage, "dialog-finder");
         stage.key(Key::Escape);
-        stage.view("Teams");
-        stage.click("New team");
-        save(&mut stage, "dialog-team");
-        stage.key(Key::Escape);
         stage.ctrl(Key::Num5);
         press(&mut stage, "Receive policy for docs@desk: Inbox");
         save(&mut stage, "dialog-menu");
@@ -77,10 +73,10 @@ pub fn all(shots: &Shots) {
 
         let mut stage = new(data::busy());
         stage.ctrl(Key::K);
-        stage.write("@front");
+        stage.write("@web");
         stage.key(Key::Enter);
         stage.key(Key::Escape);
-        save(&mut stage, "with-team");
+        save(&mut stage, "with-group");
         stage.key(Key::K);
         save(&mut stage, "marked-message");
         let mut stage = new(data::busy());

@@ -4,7 +4,7 @@ use std::{sync::Arc, time::Duration};
 
 use murmur_client::Client;
 use murmur_daemon::{Config, Network, Timing, run};
-use murmur_proto::{Reply, Request, Secret};
+use murmur_proto::{FirstPin, Reply, Request, Secret};
 use tokio::{runtime::Runtime, sync::oneshot};
 
 use super::stage::Stage;
@@ -53,8 +53,9 @@ impl Real {
         self.ask(Request::CreateRoom {
             room: room.parse().unwrap(),
             machine: "desk".parse().unwrap(),
-            password: Secret(PASSWORD.into()),
+            password: Some(Secret(PASSWORD.into())),
             another: true,
+            pin: FirstPin::None,
         });
     }
 

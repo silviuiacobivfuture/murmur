@@ -1,0 +1,61 @@
+# What the Human has to see, in the window and on the page alike. Each line is a
+# screen and a text on it. The state: a managed room with tasks, as the test sets it
+# up: nobody leads, one agent does not count yet, and the task was given back once.
+# `murmur-window/tests/shown.rs` reads this, and the test of the page as well.
+home | Waiting for you
+home | asks for a change
+home | Needs a look
+home | is offline
+home | is not ready
+home | Waits: the texts for the price list
+room | Not ready
+room | It needs a lead, which splits up the work and gives it out.
+room | Until then the lead gives out no tasks. You still can.
+room | Choose the lead
+room | Add agents
+room | SHOP · Shop
+room | WEB · Website
+room | worker
+room | reviewer
+room | You are asked before a message reaches it.
+room | Purpose
+room | Done means
+room | Rules
+room | Put back
+room | Language
+room | Use a template
+room | Between agents
+room | It does not count yet for:
+room | Include
+room | Work on tasks
+room | Who finishes a task
+room | Tasks that others write
+room | Open in Plane
+room | Show the tasks of SHOP
+room | In rooms: 
+room | Main machine
+room | Password
+room | PIN
+room | Defaults for new rooms
+room | Networks
+room | Storage
+room | Leave this room
+agent | What it does
+agent | Roles
+agent | Project
+agent | Task
+agent | Doing
+agent | Since
+agent | Machine
+agent | Folder
+agent | Who reaches it
+agent | Its own setting
+tasks | The room is not ready: it needs a lead.
+tasks | Project: All projects
+task | Worker
+task | Reviewer
+task | Round 2
+settings | Defaults for new rooms
+settings | Changing them changes no room that is there.
+settings | It lets a machine into the room as yours.
+settings | It proves that it is you who decides, and not an agent.

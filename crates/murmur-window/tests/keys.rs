@@ -203,7 +203,7 @@ fn letters_can_be_turned_off() {
     hides(&stage, &["Allow the marked message"]);
     stage.key(Key::Escape);
     stage.press(Modifiers::ALT, Key::N);
-    shows(&stage, &["Agent, agent@machine or @team"]);
+    shows(&stage, &["Agent, agent@machine or @group"]);
 }
 
 #[test]

@@ -33,7 +33,7 @@ impl App {
         self.go(view);
     }
 
-    /// Opens the messages with an agent or a team.
+    /// Opens the messages with an agent or a group.
     pub(crate) fn open(&mut self, with: Recipient) {
         self.talk.direct = self.view != View::Messages;
         self.go(View::Messages);
@@ -123,7 +123,7 @@ impl App {
         }
     }
 
-    /// The agent or team that fills the view.
+    /// The agent or group that fills the view.
     pub(crate) fn opened_with(&self) -> Option<Recipient> {
         match self.view {
             View::Work => self.work.who.clone().map(Recipient::Agent),

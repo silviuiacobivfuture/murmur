@@ -202,7 +202,7 @@ impl App {
             .iter()
             .filter_map(|entry| match answerer(self, entry)?.0 {
                 Recipient::Agent(who) => Some((place(entry), who)),
-                Recipient::Team(_) => None,
+                Recipient::Group(_) => None,
             })
             .collect();
         let mut all = Vec::new();

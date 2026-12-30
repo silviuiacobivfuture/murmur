@@ -84,7 +84,6 @@ fn main() {
         "Conversation",
         "Work",
         "Clipboard",
-        "Teams",
         "Transfers",
         "Settings",
     ];
@@ -115,7 +114,7 @@ fn main() {
             frame(&mut stage) + frame(&mut stage)
         });
         let first = first.collect();
-        if !matches!(view, "Teams" | "Transfers") {
+        if view != "Transfers" {
             tell(&format!("{view}, opening"), first);
         }
         open(&mut stage, view);
@@ -153,7 +152,7 @@ fn news(stage: &mut Stage) {
                 from: Some("api-refactor"),
                 on: "desk",
                 to: TALK,
-                team: None,
+                group: None,
                 text: "One more thing that is new.",
                 state: murmur_proto::Delivery::Delivered,
             };

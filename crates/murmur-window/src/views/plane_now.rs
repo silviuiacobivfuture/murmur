@@ -11,7 +11,7 @@ use super::{
 };
 use crate::{
     action::Action,
-    app::{App, View},
+    app::App,
     icons,
     kit::{self, Answer, Ask, Asking, Button},
     overlays::{self, Next, Overlay},
@@ -32,7 +32,7 @@ pub fn show(app: &mut App, ui: &mut Ui, plane: &PlaneInfo) {
         });
     }
     kit::card(ui, |ui| facts(ui, plane));
-    part(ui, "Projects of your teams", |ui| teams(app, ui));
+    part(ui, "Projects of your agents", |ui| used(app, ui));
     part(ui, "The key", |ui| key(app, ui, plane));
     what_is_sent(ui);
 }
@@ -118,36 +118,31 @@ fn facts(ui: &mut Ui, plane: &PlaneInfo) {
     }
 }
 
-fn teams(app: &mut App, ui: &mut Ui) {
-    let teams = app.model.status.iter().flat_map(|status| &status.teams);
-    let projects = teams.flat_map(|team| {
-        let settings = team.settings.iter();
-        let projects = settings.flat_map(|settings| &settings.projects);
-        projects.map(|project| (team.name.clone(), project.clone()))
-    });
-    let used: Vec<_> = projects.collect();
-    for (team, project) in &used {
+fn used(app: &mut App, ui: &mut Ui) {
+    let settings = app.model.settings();
+    let used = settings.map_or(Vec::new(), |settings| settings.projects.clone());
+    for project in &used {
         ui.horizontal_wrapped(|ui| {
             let font = theme::bold(theme::BODY);
-            kit::text(ui, format!("@{team}"), font, None);
+            kit::text(ui, &project.key, font, None);
             let name = one_line(&project.name, 60);
             kit::text(ui, name, theme::regular(theme::BODY), None);
-            kit::faint(ui, format!("{} · {} open", project.key, project.open));
+            kit::faint(ui, format!("{} open", project.open));
         });
     }
     let change = match used.is_empty() {
         true => {
             kit::note(
                 ui,
-                "No team has a project yet. Choose one in a team, and turn its tasks on. Agents \
-                 then get tasks from it, and from no other.",
+                "No agent has a project yet. Choose one for an agent, and turn tasks on in the \
+                 room. The agent then gets tasks from it, and from no other.",
             );
-            Button::new("Choose a project for a team").primary()
+            Button::new("Choose a project for an agent").primary()
         }
-        false => Button::new("Change in the teams"),
+        false => Button::new("Change it in the room"),
     };
     if ui.add(change).clicked() {
-        app.go(View::Teams);
+        app.open_section(ui.ctx(), "agents");
     }
 }
 
@@ -156,8 +151,8 @@ fn key(app: &mut App, ui: &mut Ui, plane: &PlaneInfo) {
         Some(all) => {
             let is_wide = all.iter().any(|project| !project.connected);
             let title = match is_wide {
-                true => "It also opens projects that no team uses",
-                false => "It opens only what your teams use",
+                true => "It also opens projects that no agent uses",
+                false => "It opens only what your agents use",
             };
             kit::text(ui, title, theme::medium(theme::BODY), None);
             projects(app, ui, &all);
@@ -172,7 +167,7 @@ fn key(app: &mut App, ui: &mut Ui, plane: &PlaneInfo) {
         None => {
             kit::note(
                 ui,
-                "Look now and then whether it opens more than your teams need.",
+                "Look now and then whether it opens more than your agents need.",
             );
         }
     }
@@ -228,14 +223,11 @@ pub fn projects(app: &App, ui: &mut Ui, all: &[PlaneProject]) {
                 kit::faint(ui, "only to read, agents cannot work there");
             }
             if project.connected {
-                let teams = app.model.status.iter().flat_map(|status| &status.teams);
-                let uses = teams.filter(|team| {
-                    let settings = team.settings.as_ref();
-                    settings.is_some_and(|s| s.projects.iter().any(|one| one.id == project.id))
-                });
-                let names: Vec<_> = uses.map(|team| format!("@{}", team.name)).collect();
+                let agents = app.model.settings().into_iter().flat_map(|now| &now.agents);
+                let uses = agents.filter(|one| one.project.as_ref() == Some(&project.key));
+                let names: Vec<_> = uses.map(|one| app.model.words(&one.agent)).collect();
                 let names = match names.is_empty() {
-                    true => "a team".into(),
+                    true => "another room".into(),
                     false => in_words(&names),
                 };
                 kit::faint(ui, format!("used by {names}"));
@@ -271,7 +263,7 @@ pub fn disconnect(app: &mut App, ui: &mut Ui, asking: &mut Asking) -> Next {
     let own = machines.into_iter().find(|machine| machine.is_this);
     let own = own.map(|machine| machine.name.to_string());
     let rest = format!(
-        "all tasks stay in Plane, as they are. Teams keep their projects. Delete the key in \
+        "all tasks stay in Plane, as they are. Agents keep their projects. Delete the key in \
          Plane too: {page}"
     );
     let ask = Ask {

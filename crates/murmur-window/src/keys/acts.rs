@@ -30,7 +30,7 @@ pub fn is_free(app: &App) -> bool {
     !has_way_back(app)
 }
 
-/// One conversation, agent, team or room fills the view.
+/// One conversation, agent or room fills the view.
 pub fn has_way_back(app: &App) -> bool {
     app.is_alone() || app.managing.is_open()
 }

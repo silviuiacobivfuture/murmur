@@ -1,16 +1,23 @@
-//! Rooms, teams and what waits for a yes, named and sized as the pictures of
+//! Rooms and what waits for a yes, named and sized as the pictures of
 //! the page, for a comparison with it.
 
 use eframe::egui::{self, Key};
+use egui_kittest::kittest::Queryable;
 
 use super::{
     Shots, open,
-    support::{State, managed, people, stage::Stage},
+    support::{State, board, managed, people, settings, stage::Stage},
 };
 
 fn state(has_pin: bool) -> State {
     let mut state = people::shared();
+    assert!(board::play("tasks", &mut state.status));
     managed::managed(&mut state.status);
+    settings::own_only(&mut state.status);
+    // One of them came after the choice, and nobody leads.
+    state.status.settings.agents[1].counts = false;
+    state.status.settings.lacks = vec![murmur_proto::Lack::Lead];
+    state.defaults.password = Some("a long password".into());
     state.status.pin_set = has_pin;
     state.pin = has_pin.then(|| "4711".into());
     for room in &mut state.status.rooms {
@@ -19,9 +26,12 @@ fn state(has_pin: bool) -> State {
     state
 }
 
-/// Goes to a part of a page.
-fn part(stage: &mut Stage, name: &str) {
-    stage.reach(name);
+/// The change is the first that waits, so that it is drawn.
+fn only_change(has_pin: bool) -> State {
+    let mut state = state(has_pin);
+    state.status.tasks.clear();
+    state.status.approvals.clear();
+    state
 }
 
 pub fn all(shots: &Shots) {
@@ -37,12 +47,12 @@ pub fn all(shots: &Shots) {
             };
             let mut one = stage(state(true));
             save(&mut one, "home");
-            one.reach("Locked");
-            one.write("4711");
-            one.key(Key::Enter);
+            let mut one = stage(only_change(true));
+            unlock(&mut one);
             one.reach("See what it does");
             save(&mut one, "change");
-            one.key(Key::Escape);
+            let mut one = stage(state(true));
+            unlock(&mut one);
             one.view("Agents");
             save(&mut one, "agents");
             one.view("Settings");
@@ -58,32 +68,42 @@ pub fn all(shots: &Shots) {
             one.key(Key::Escape);
             one.reach("Open home, yours");
             save(&mut one, "room");
-            part(&mut one, "Password and PIN");
-            save(&mut one, "room-safety");
-            one.reach("Change the password");
-            save(&mut one, "password");
-            one.key(Key::Escape);
-            part(&mut one, "Leave");
+            // "Agents" is a view as well, so it is not pressed.
+            let first = one.window.get_all_by_label_contains("SHOP · Shop").next();
+            first.unwrap().scroll_to_me();
+            save(&mut one, "room-agents");
+            for (title, name) in [
+                ("What it is for", "about"),
+                ("Approvals", "approvals"),
+                ("Tasks and projects", "tasks"),
+                ("People and machines", "people"),
+                ("Password and PIN", "safety"),
+                ("Name and leaving", "name"),
+            ] {
+                one.reach(title);
+                save(&mut one, &format!("room-{name}"));
+            }
             one.reach("Leave this room");
             save(&mut one, "leave");
             one.key(Key::Escape);
-            one.view("Teams");
-            save(&mut one, "teams");
-            one.reach("New team from build");
-            save(&mut one, "new-team");
+            one.reach("Change the password");
+            save(&mut one, "password");
             one.key(Key::Escape);
-            one.reach("Open @");
-            save(&mut one, "team");
             one.reach("Edit Rules");
-            save(&mut one, "team-edit");
+            save(&mut one, "room-edit");
             one.key(Key::Escape);
-            part(&mut one, "Members");
-            save(&mut one, "team-members");
-            part(&mut one, "Approvals");
-            one.reach("Approvals between members");
+            one.reach("Approvals between the agents");
             choose(&mut one, "Auto");
             one.wait_for("From then on, without asking you:");
             save(&mut one, "propose");
+            one.key(Key::Escape);
+            one.open_work("reviewer@desk");
+            one.click("About");
+            one.wait_for("Who reaches it");
+            save(&mut one, "agent-about");
+            one.view("Settings");
+            one.reach("Change the default password");
+            save(&mut one, "default");
             one.key(Key::Escape);
             one.view("Agents");
             one.reach("Rename reviewer");
@@ -97,7 +117,7 @@ pub fn all(shots: &Shots) {
             one.reach("More for ");
             save(&mut one, "talk");
             // Without a PIN it is offered to set one.
-            let mut one = stage(state(false));
+            let mut one = stage(only_change(false));
             one.reach("See what it does");
             save(&mut one, "change-no-pin");
             one.reach("Set a PIN");
@@ -109,4 +129,10 @@ pub fn all(shots: &Shots) {
 fn choose(stage: &mut Stage, name: &str) {
     super::choose(stage, name);
     stage.settle();
+}
+
+fn unlock(stage: &mut Stage) {
+    stage.reach("Locked");
+    stage.write("4711");
+    stage.key(Key::Enter);
 }

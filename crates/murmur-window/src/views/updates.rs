@@ -384,7 +384,9 @@ pub fn plane(app: &mut App, ui: &mut Ui, status: &murmur_proto::Status) {
     kit::note(
         ui,
         match plane {
-            Some(_) => "Which teams get tasks, and from which project, is set in each team.",
+            Some(_) => {
+                "Whether agents get tasks is set for each room, and the project for each agent."
+            }
             None => {
                 "Off until you connect it. The tasks are kept in Plane, a program for projects \
                  that you or your company runs. murmur shows you each step."

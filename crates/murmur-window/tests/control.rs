@@ -1,4 +1,4 @@
-//! Actions from the window: PIN, approvals, teams, policies and names.
+//! Actions from the window: PIN, approvals, policies and names.
 // The window needs i3, and its stand-in for the daemon a Unix socket.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
@@ -117,14 +117,7 @@ fn a_waiting_message_can_be_answered_on_every_page() {
         };
         stage.seen().into_iter().filter_map(answer).collect()
     };
-    for page in [
-        "Agents",
-        "Messages",
-        "Clipboard",
-        "Transfers",
-        "Teams",
-        "Settings",
-    ] {
+    for page in ["Agents", "Messages", "Clipboard", "Transfers", "Settings"] {
         stage.view(page);
         assert!(stage.shows("Not delivered until you answer"), "{page:?}");
     }
@@ -135,24 +128,6 @@ fn a_waiting_message_can_be_answered_on_every_page() {
     stage.click("Deny");
     assert_eq!(answers(&stage), [(901, true), (902, false)]);
     assert!(!stage.shows("Not delivered until you answer"));
-}
-
-#[test]
-fn a_team_is_made_by_choosing_members_of_any_machine() {
-    let mut stage = Stage::new(Some(data::busy()), SIZE);
-    stage.view("Teams");
-    stage.click("New team");
-    stage.write("night");
-    stage.click("API refactor, api-refactor@desk");
-    stage.click("Design tokens, design-tokens@laptop");
-    stage.press(eframe::egui::Modifiers::COMMAND, Key::Enter);
-    stage.settle();
-    let state = stage.daemon.as_ref().unwrap().state.clone();
-    let state = state.lock().unwrap();
-    let team = &state.status.teams[2];
-    assert_eq!(team.name.as_str(), "night");
-    let members: Vec<_> = team.members.iter().map(ToString::to_string).collect();
-    assert_eq!(members, ["api-refactor@desk", "design-tokens@laptop"]);
 }
 
 #[test]

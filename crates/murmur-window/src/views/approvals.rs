@@ -142,7 +142,7 @@ fn request(
                 .is_some_and(|(machine, _)| machine.is_this),
         };
         let through = message.team.as_ref();
-        let through = through.map_or_else(String::new, |team| format!("through @{team}"));
+        let through = through.map_or_else(String::new, |group| format!("through @{group}"));
         let time = item.timestamp.millis;
         let when = text::when(time, now);
         let parties = [

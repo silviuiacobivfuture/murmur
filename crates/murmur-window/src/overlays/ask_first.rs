@@ -1,4 +1,4 @@
-//! Shows what is lost before the Human does it.
+//! Shows what is lost or replaced before the Human does it.
 
 use eframe::egui::Ui;
 use murmur_proto::Request;
@@ -21,6 +21,7 @@ pub struct AskFirst {
     /// The machine that does it.
     pub on: Option<String>,
     pub yes: &'static str,
+    pub is_danger: bool,
     pub then: (Action, Request),
     pub asking: Asking,
 }
@@ -34,6 +35,7 @@ impl AskFirst {
             typed: None,
             on: None,
             yes,
+            is_danger: true,
             then: (action, request),
             asking: Asking::default(),
         }
@@ -54,7 +56,7 @@ impl AskFirst {
             typed: self.typed.as_ref().map(|(name, of)| (name.as_str(), *of)),
             on: self.on.as_deref(),
             yes: self.yes,
-            is_danger: true,
+            is_danger: self.is_danger,
             blocked: app.model.blocked(),
             ..Ask::default()
         };

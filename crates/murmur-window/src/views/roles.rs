@@ -94,13 +94,16 @@ pub fn stand_in(ui: &mut Ui, status: &Status) {
     }
 }
 
+/// Which machine serves the page, and who stands in for it.
+pub fn main(app: &mut App, ui: &mut Ui, status: &Status) {
+    let about = "It serves the page for all of your rooms, to phones and browsers. Best is \
+                 the one that is on the most.";
+    role(app, ui, status, Role::Main, about);
+    order(app, ui, status);
+}
+
+/// Where new leads start, and whether that is allowed here.
 pub fn settings(app: &mut App, ui: &mut Ui, status: &Status) {
-    kit::card(ui, |ui| {
-        let about = "It serves the page for all of your rooms, to phones and browsers. Best is \
-                     the one that is on the most.";
-        role(app, ui, status, Role::Main, about);
-        order(app, ui, status);
-    });
     kit::card(ui, |ui| {
         let about = "Unless you choose another machine when you start one. It need not be the \
                      main machine.";

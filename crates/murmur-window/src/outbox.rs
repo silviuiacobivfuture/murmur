@@ -151,7 +151,7 @@ mod tests {
                 human: None,
                 is_foreign: false,
             }],
-            teams: vec![],
+            teams: [],
             approvals: vec![],
             transfers: vec![],
             web: None,

@@ -48,7 +48,7 @@ fn nothing() -> State {
 
 /// Goes to two agents first, so that there is something to continue with.
 fn visit(stage: &mut Stage) {
-    for who in ["frontend@laptop", "@frontend"] {
+    for who in ["frontend@laptop", "@web"] {
         stage.ctrl(Key::N);
         stage.write(who);
         stage.key(Key::Enter);
@@ -74,7 +74,6 @@ pub fn all(shots: &Shots) {
             for (name, view) in [
                 ("home-again", "Home"),
                 ("agents", "Agents"),
-                ("teams", "Teams"),
                 ("clipboard", "Clipboard"),
                 ("settings", "Settings"),
             ] {

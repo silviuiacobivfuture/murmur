@@ -3,7 +3,7 @@
 use super::*;
 use murmur_core::MachineId;
 
-fn sent(n: u64, from: Option<&str>, to: &str, team: Option<&str>, text: &str) -> Item {
+fn sent(n: u64, from: Option<&str>, to: &str, group: Option<&str>, text: &str) -> Item {
     Item {
         id: EntryId {
             author: MachineId([1; 32]),
@@ -18,7 +18,7 @@ fn sent(n: u64, from: Option<&str>, to: &str, team: Option<&str>, text: &str) ->
             from: from.map_or(Sender::User, |name| Sender::Agent(name.parse().unwrap())),
             to: to.parse().unwrap(),
             machine: MachineId([if to.ends_with("desk") { 1 } else { 2 }; 32]),
-            team: team.map(|name| name.parse().unwrap()),
+            team: group.map(|name| name.parse().unwrap()),
             text: text.into(),
             attachments: vec![],
             reply_to: None,
@@ -57,7 +57,7 @@ fn a_message_appears_with_both_agents() {
 }
 
 #[test]
-fn an_answer_appears_in_the_conversation_and_in_the_team() {
+fn an_answer_appears_in_the_conversation_and_in_the_group() {
     let mut answer = sent(2, None, "a@desk", None, "");
     answer.state = None;
     answer.event = Event::Answer(murmur_proto::Answer {
@@ -80,7 +80,7 @@ fn an_answer_appears_in_the_conversation_and_in_the_team() {
 }
 
 #[test]
-fn one_send_to_a_team_is_one_entry_with_every_recipient() {
+fn one_send_to_a_group_is_one_entry_with_every_recipient() {
     let sorted = sorted(vec![
         sent(1, None, "a@desk", Some("web"), "stop"),
         sent(2, None, "b@desk", Some("web"), "stop"),
@@ -98,8 +98,8 @@ fn what_is_taken_over_one_by_one_is_as_if_all_was_sorted_again() {
         .map(|n| {
             let from = (n % 3 != 0).then_some(["a", "b", "c"][n as usize % 3]);
             let to = ["a@desk", "b@desk", "d@laptop"][n as usize % 5 % 3];
-            let team = (n % 4 == 0).then_some("web");
-            sent(n, from, to, team, if n % 4 == 0 { "all" } else { "one" })
+            let group = (n % 4 == 0).then_some("web");
+            sent(n, from, to, group, if n % 4 == 0 { "all" } else { "one" })
         })
         .collect();
     items[7].event = Event::ClipText("copied".into());

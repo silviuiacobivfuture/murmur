@@ -1,5 +1,6 @@
 //! What views show but the status does not hold: small pictures, the use of
-//! storage, the trusted nets, templates and the projects of Plane. A view only says what it would like to show. It is asked for after
+//! storage, the trusted nets, templates, the projects of Plane and what new rooms
+//! begin with. A view only says what it would like to show. It is asked for after
 //! the frame, a few at a time.
 
 use std::{
@@ -14,8 +15,8 @@ use eframe::egui::{
 };
 use image::imageops;
 use murmur_proto::{
-    Attachment, Failure, Nets, PlaneAsk, PlaneProject, Reply, Request, Storage, TeamAsk,
-    TemplateInfo,
+    Attachment, DefaultsAsk, Failure, Nets, PlaneAsk, PlaneProject, Reply, Request, RoomAsk,
+    Storage, TemplateInfo,
 };
 
 use crate::{link::Link, text};
@@ -52,6 +53,7 @@ enum Asked {
     Nets,
     Templates,
     Projects,
+    Defaults,
 }
 
 #[derive(Default)]
@@ -63,6 +65,14 @@ pub struct Loaded {
     nets: Slot<Nets>,
     templates: Slot<Vec<TemplateInfo>>,
     projects: Slot<Vec<PlaneProject>>,
+    defaults: Slot<Defaults>,
+}
+
+/// Whether new rooms can begin with a password and a PIN of this machine.
+#[derive(Clone, Copy, Default, PartialEq, Eq, Debug)]
+pub struct Defaults {
+    pub password: bool,
+    pub pin: bool,
 }
 
 /// Something that is asked for again now and then while it is shown.
@@ -167,8 +177,7 @@ impl Loaded {
         self.templates.is_wanted.set(true);
     }
 
-    /// Those of the room. An older daemon has none, and a team can be made
-    /// without.
+    /// What a room can begin with.
     pub fn templates(&self) -> &[TemplateInfo] {
         match self.templates.get() {
             Some(Ok(templates)) => templates,
@@ -179,6 +188,14 @@ impl Loaded {
     /// What the key for Plane opens.
     pub fn projects(&self) -> Option<&Result<Vec<PlaneProject>, Failure>> {
         self.projects.get()
+    }
+
+    pub fn want_defaults(&self) {
+        self.defaults.is_wanted.set(true);
+    }
+
+    pub fn defaults(&self) -> Option<&Result<Defaults, Failure>> {
+        self.defaults.get()
     }
 
     /// Called after each frame. What does not fit now is wanted again by the
@@ -203,12 +220,17 @@ impl Loaded {
             (
                 self.templates.is_wanted.take(),
                 Asked::Templates,
-                Request::Team(TeamAsk::Templates),
+                Request::Room(RoomAsk::Templates),
             ),
             (
                 self.projects.is_wanted.take(),
                 Asked::Projects,
                 Request::Plane(PlaneAsk::Projects),
+            ),
+            (
+                self.defaults.is_wanted.take(),
+                Asked::Defaults,
+                Request::Defaults(DefaultsAsk::Show),
             ),
         ];
         for (is_wanted, what, request) in wanted {
@@ -254,6 +276,10 @@ impl Loaded {
             })),
             Some(Asked::Projects) => self.projects.set(result.map(|reply| match reply {
                 Reply::PlaneProjects { projects } => Some(projects),
+                _ => None,
+            })),
+            Some(Asked::Defaults) => self.defaults.set(result.map(|reply| match reply {
+                Reply::Defaults { password, pin } => Some(Defaults { password, pin }),
                 _ => None,
             })),
         }

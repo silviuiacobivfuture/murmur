@@ -25,7 +25,7 @@ pub enum Missing {
 pub fn missing(model: &Model, query: &str, matched: &[Recipient]) -> Option<Missing> {
     let is_agent = |found: &Recipient| matches!(found, Recipient::Agent(_));
     let query = query.trim().to_lowercase();
-    // People write a machine's name like a team's.
+    // People write a machine's name like a group's.
     let name = query.trim_start_matches('@');
     if !name.is_empty() && !matched.iter().any(is_agent) {
         let machines = model.status.iter().flat_map(|status| &status.machines);
@@ -57,7 +57,7 @@ pub fn command(model: &Model) -> String {
 pub fn explain(ui: &mut Ui, missing: &Missing, join: &str) {
     let (title, place) = match missing {
         Missing::Name => {
-            kit::note(ui, "No agent or team has this name.");
+            kit::note(ui, "No agent or group has this name.");
             return;
         }
         Missing::Agents => (

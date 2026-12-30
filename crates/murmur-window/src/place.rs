@@ -35,7 +35,7 @@ pub struct Spot {
     #[serde(rename = "session")]
     pub room: String,
     pub view: View,
-    /// The agent or team that is open there. The view alone if there is none.
+    /// The agent or group that is open there. The view alone if there is none.
     pub who: Option<Recipient>,
 }
 

@@ -24,12 +24,12 @@ pub fn is_with(item: &Item, agent: &Address) -> bool {
 pub fn talks() -> Vec<Item> {
     let own = "api-refactor@desk";
     let said = |n, minutes: u64, from, on, to, text: &str, state| {
-        let team = None;
+        let group = None;
         let letter_ = Letter {
             from,
             on,
             to,
-            team,
+            group,
             text,
             state,
         };

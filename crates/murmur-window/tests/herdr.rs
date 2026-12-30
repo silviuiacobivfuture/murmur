@@ -37,9 +37,10 @@ fn tabs(stage: &Stage) -> Vec<String> {
 
 /// What was asked of the daemon that does anything.
 fn sent(stage: &Stage) -> usize {
-    use murmur_proto::Request::{Inbox, MarkRead, Nets, Storage, Work};
-    let only_reads =
-        |r: &murmur_proto::Request| matches!(r, Work(_) | Inbox | MarkRead { .. } | Nets | Storage);
+    use murmur_proto::Request::{Inbox, MarkRead, Work};
+    let only_reads = |r: &murmur_proto::Request| {
+        support::look::reads(r) || matches!(r, Work(_) | Inbox | MarkRead { .. })
+    };
     stage.seen().iter().filter(|r| !only_reads(r)).count()
 }
 

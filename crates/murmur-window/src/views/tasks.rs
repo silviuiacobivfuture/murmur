@@ -5,7 +5,7 @@ use eframe::egui::{Align, Id, Label, Layout, Ui, text::LayoutJob};
 use murmur_core::Address;
 use murmur_proto::{Request, TaskAsk, TaskInfo, TaskState, TaskWish};
 
-use super::{home, home_rows};
+use super::{home, home_rows, no_tasks};
 use crate::{
     action::Action,
     app::{App, View},
@@ -41,7 +41,7 @@ pub fn show(app: &mut App, ui: &mut Ui) {
     let Some(status) = app.model.status.clone() else {
         return;
     };
-    let is_on = status.plane.is_some() && !app.task_teams().is_empty();
+    let is_on = status.plane.is_some() && !app.task_projects().is_empty();
     let count = status.tasks.len();
     let about = match is_on {
         true => format!("{count} open"),
@@ -55,6 +55,9 @@ pub fn show(app: &mut App, ui: &mut Ui) {
         }
     });
     super::parts(app, ui, false);
+    if is_on {
+        no_tasks::not_ready(app, ui, &status);
+    }
     if is_on && (count > 0 || app.board.listed != Listed::Open) {
         filters(app, ui);
     }
@@ -69,13 +72,13 @@ pub fn show(app: &mut App, ui: &mut Ui) {
             overlays::failure_lines(ui, problem);
         });
     }
-    let team = app.board.team.clone();
+    let project = app.board.project.clone();
     let is_listed = |task: &&TaskInfo| {
         let is_group = match app.board.listed {
             Listed::Only(group) => Group::of(task) == group,
             Listed::Open | Listed::Closed => true,
         };
-        is_group && team.as_ref().is_none_or(|team| task.team == *team)
+        is_group && project.as_ref().is_none_or(|key| task.project == *key)
     };
     let closed = app.board.closed.as_ref();
     let all = match app.board.listed {
@@ -89,7 +92,7 @@ pub fn show(app: &mut App, ui: &mut Ui) {
         overlays::failure_lines(ui, failure);
     }
     if listed.is_empty() {
-        return none(app, ui, is_on, count);
+        return no_tasks::none(app, ui, is_on, count);
     }
     kit::column(ui, "tasks", theme::WIDEST, |ui| {
         ui.spacing_mut().item_spacing.y = 8.0;
@@ -106,69 +109,12 @@ pub fn show(app: &mut App, ui: &mut Ui) {
     });
 }
 
-fn new_task(app: &mut App, ui: &mut Ui, button: Button<'_>) {
+pub fn new_task(app: &mut App, ui: &mut Ui, button: Button<'_>) {
     if ui
         .add(button.primary().blocked(app.model.blocked()))
         .clicked()
     {
         app.overlay = Some(Overlay::Task(Box::new(TaskSheet::new_task(&app.here()))));
-    }
-}
-
-/// What the list says without any task, and the one thing to do then.
-fn none(app: &mut App, ui: &mut Ui, is_on: bool, count: usize) {
-    let is_filtered = app.board.listed != Listed::Open || app.board.team.is_some();
-    let below = |ui: &mut Ui, contents: &mut dyn FnMut(&mut Ui)| {
-        ui.add_space(4.0);
-        ui.vertical_centered(|ui| contents(ui));
-    };
-    if app.model.status.as_ref().is_none_or(|s| s.plane.is_none()) {
-        kit::empty(
-            ui,
-            icons::CHECK_SQUARE,
-            "Tasks are off",
-            "With tasks, you write what you want, and your agents share the work. The list is \
-             kept in Plane, a program for projects that you or your company runs.",
-        );
-        below(ui, &mut |ui| {
-            if ui.add(Button::new("Connect Plane").primary()).clicked() {
-                app.go(View::Plane);
-            }
-        });
-    } else if !is_on {
-        kit::empty(
-            ui,
-            icons::USERS_THREE,
-            "No team works with tasks yet",
-            "Turn tasks on for a team, and choose its project.",
-        );
-        below(ui, &mut |ui| {
-            if ui.add(Button::new("Open teams").primary()).clicked() {
-                app.go(View::Teams);
-            }
-        });
-    } else if app.board.listed == Listed::Closed && app.board.closed.is_none() {
-        kit::loading(ui, "Loading tasks");
-    } else if is_filtered && (count > 0 || app.board.listed != Listed::Open) {
-        kit::empty(
-            ui,
-            icons::CHECK_SQUARE,
-            "No such tasks",
-            "No task fits what you chose above.",
-        );
-        below(ui, &mut |ui| {
-            if ui.add(Button::new("Show all")).clicked() {
-                (app.board.listed, app.board.team) = (Listed::Open, None);
-            }
-        });
-    } else {
-        kit::empty(
-            ui,
-            icons::CHECK_SQUARE,
-            "No open tasks",
-            "Write what you want to have. The lead gives it to an agent.",
-        );
-        below(ui, &mut |ui| new_task(app, ui, Button::new("New task")));
     }
 }
 
@@ -181,7 +127,10 @@ fn filters(app: &mut App, ui: &mut Ui) {
         listed.push((Listed::Only(group), group.name(), count));
     }
     listed.push((Listed::Closed, "Finished", "Done and cancelled".into()));
-    let teams: Vec<_> = app.task_teams().into_iter().map(|team| team.name).collect();
+    let projects = app.task_projects().iter();
+    let projects: Vec<_> = projects
+        .map(|one| (one.key.clone(), one_line(&one.name, 60)))
+        .collect();
     kit::controls(ui, |ui| {
         let now = listed.iter().position(|(one, ..)| *one == app.board.listed);
         let word = listed[now.unwrap_or(0)].1;
@@ -203,17 +152,18 @@ fn filters(app: &mut App, ui: &mut Ui) {
                 app.read_closed();
             }
         }
-        if teams.len() > 1 {
-            let mut options = vec![("All teams".to_owned(), String::new())];
-            options.extend(teams.iter().map(|team| (format!("@{team}"), String::new())));
-            let now = teams
+        if projects.len() > 1 {
+            let mut options = vec![("All projects".to_owned(), String::new())];
+            options.extend(projects.iter().cloned());
+            let now = projects
                 .iter()
-                .position(|team| Some(team) == app.board.team.as_ref());
+                .position(|(key, _)| Some(key) == app.board.project.as_ref());
             let now = now.map_or(0, |place| place + 1);
             let word = &options[now].0;
-            let name = format!("Team: {word}");
-            if let Some(chosen) = select("tasks-team", &name, word).show(ui, &options, Some(now)) {
-                app.board.team = chosen.checked_sub(1).map(|place| teams[place].clone());
+            let name = format!("Project: {word}");
+            if let Some(chosen) = select("tasks-project", &name, word).show(ui, &options, Some(now))
+            {
+                app.board.project = chosen.checked_sub(1).map(|at| projects[at].0.clone());
             }
         }
         if !small {
@@ -271,7 +221,7 @@ pub fn line(app: &mut App, ui: &mut Ui, room: &str, task: &TaskInfo) {
     let mut about = vec![
         title.clone(),
         task.key.clone(),
-        format!("@{}", task.team),
+        task.project.clone(),
         look.word.to_string(),
     ];
     about.extend(who.as_ref().map(Address::to_string));
@@ -345,15 +295,18 @@ pub fn line(app: &mut App, ui: &mut Ui, room: &str, task: &TaskInfo) {
     }
 }
 
-/// On Home, below what waits for the Human, which has cards of its own.
+/// On Home, without those that do not go on, which are shown further up.
 pub fn part(app: &mut App, ui: &mut Ui) {
     let groups = by_group(app.tasks());
-    let all: Vec<_> = groups.into_iter().flat_map(|(_, tasks)| tasks).collect();
+    let groups = groups
+        .into_iter()
+        .filter(|(group, _)| *group != Group::Stuck);
+    let all: Vec<_> = groups.flat_map(|(_, tasks)| tasks).collect();
     if all.is_empty() {
         return;
     }
     home::part(ui, "Tasks", |ui| {
-        let word = format!("All {}", all.len());
+        let word = format!("All {}", app.tasks().len());
         let name = format!("{word} tasks");
         if ui
             .add(Button::new(&word).named(&name).bare().small())

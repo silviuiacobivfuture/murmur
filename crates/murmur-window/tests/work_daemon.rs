@@ -7,7 +7,7 @@ mod support;
 use std::{fs, io::Write, path::Path, time::Duration};
 
 use eframe::egui::Key;
-use murmur_proto::{Request, Secret};
+use murmur_proto::{FirstPin, Request, Secret};
 use serde_json::{Value, json};
 use support::real::{PASSWORD, Real};
 
@@ -33,8 +33,9 @@ fn a_real_transcript_is_shown_and_followed() {
     real.ask(Request::CreateRoom {
         room: "home".parse().unwrap(),
         machine: "desk".parse().unwrap(),
-        password: Secret(PASSWORD.into()),
+        password: Some(Secret(PASSWORD.into())),
         another: false,
+        pin: FirstPin::None,
     });
     real.ask(Request::EnableAgent {
         claude_session: "sa".into(),

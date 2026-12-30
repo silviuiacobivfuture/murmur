@@ -1,0 +1,63 @@
+//! All that the Human has to see is there. The list is in `shown.txt`, and the page
+//! is held to the same one.
+#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+
+mod support;
+
+use murmur_proto::Lack;
+use support::{board, managed, people, settings, stage::Stage};
+
+const LIST: &str = include_str!("shown.txt");
+
+/// Tall enough for a whole page.
+fn stage() -> Stage {
+    let mut state = people::shared();
+    assert!(board::play("tasks", &mut state.status));
+    managed::managed(&mut state.status);
+    settings::own_only(&mut state.status);
+    state.status.settings.lacks = vec![Lack::Lead];
+    state.status.settings.agents[1].counts = false;
+    state.rounds = 1;
+    Stage::new(Some(state), (1280.0, 6_000.0))
+}
+
+fn texts(screen: &str) -> Vec<&'static str> {
+    let lines = LIST.lines().filter(|line| !line.starts_with('#'));
+    let lines = lines.map(|line| line.split_once(" | ").expect(line));
+    let texts = lines.filter(|(name, _)| *name == screen);
+    texts.map(|(_, text)| text).collect()
+}
+
+fn open(stage: &mut Stage, screen: &str) {
+    match screen {
+        "home" => stage.view("Home"),
+        "room" => stage.room("home"),
+        "agent" => {
+            stage.open_work("api-refactor@desk");
+            stage.click("About");
+        }
+        "tasks" => stage.view("Tasks"),
+        "task" => {
+            stage.view("Tasks");
+            stage.click_on("SHOP-9, ");
+            stage.wait_for("What happened");
+        }
+        "settings" => stage.view("Settings"),
+        other => panic!("no screen is called {other}"),
+    }
+    stage.settle();
+}
+
+#[test]
+fn the_window_shows_all_of_the_list() {
+    let mut missing = Vec::new();
+    for screen in ["home", "room", "agent", "tasks", "task", "settings"] {
+        let texts = texts(screen);
+        assert!(!texts.is_empty(), "{screen}");
+        let mut stage = stage();
+        open(&mut stage, screen);
+        let absent = texts.into_iter().filter(|text| !stage.shows(text));
+        missing.extend(absent.map(|text| format!("{screen} | {text}")));
+    }
+    assert!(missing.is_empty(), "{missing:#?}");
+}

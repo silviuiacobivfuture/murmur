@@ -30,11 +30,6 @@ pub enum Action {
         from: Label,
         to: Label,
     },
-    Team {
-        team: Label,
-        agent: Address,
-        member: bool,
-    },
     /// Holds the name for display only.
     Save(String),
     ShareFiles(u64),
@@ -97,7 +92,7 @@ pub enum Action {
     Wait,
     /// Whether a Claude may be started on this machine.
     AllowStart(Label, bool),
-    /// Rooms, teams, names and what waits for a yes.
+    /// Rooms, names and what waits for a yes.
     Manage(Box<Manage>),
 }
 
@@ -126,7 +121,6 @@ impl Action {
             }
             Self::Change(Change::Dismiss { agent, .. }) => format!("{agent} was not removed"),
             Self::RenameMachine { from, .. } => format!("{from} was not renamed"),
-            Self::Team { team, .. } => format!("Team @{team} was not changed"),
             Self::Save(name) => format!("{name} was not saved"),
             Self::ShareFiles(_) => "The files were not put on the clipboard".into(),
             Self::ContinuePaste => "The paste did not continue".into(),
@@ -189,12 +183,6 @@ impl Action {
                 format!("Removed {agent} from the room")
             }
             Self::RenameMachine { from, to } => format!("Renamed {from} to {to}"),
-            Self::Team {
-                team,
-                agent,
-                member: true,
-            } => format!("Added {agent} to @{team}"),
-            Self::Team { team, agent, .. } => format!("Removed {agent} from @{team}"),
             Self::Save(name) => match reply {
                 Reply::Saved { path } => format!("Saved {}", show_path(path)),
                 _ => format!("Saved {name}"),
@@ -295,7 +283,7 @@ fn sent(model: &Model, to: &Recipient, reply: &Reply) -> String {
         return format!("Sent to {to}");
     };
     match messages.as_slice() {
-        [] => format!("Nobody received it: {to} has no members"),
+        [] => format!("Nobody received it: no agent is in {to}"),
         [one] => format!(
             "To {}: {}",
             one.to,
@@ -330,7 +318,7 @@ mod tests {
     use murmur_proto::{Delivery, EntryId, Sent};
 
     #[test]
-    fn a_team_send_counts_each_state() {
+    fn a_message_to_a_group_counts_each_state() {
         let messages = [Delivery::Delivered, Delivery::Queued, Delivery::Delivered]
             .into_iter()
             .map(|state| Sent {

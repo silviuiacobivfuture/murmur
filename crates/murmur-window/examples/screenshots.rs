@@ -38,12 +38,11 @@ const LARGE: (f32, f32) = (1120.0, 740.0);
 const SMALL: (f32, f32) = (460.0, 620.0);
 
 /// In the order of the names of the pictures.
-const VIEWS: [&str; 7] = [
+const VIEWS: [&str; 6] = [
     "Agents",
     "Messages",
     "Clipboard",
     "Transfers",
-    "Teams",
     "Home",
     "Settings",
 ];
@@ -114,22 +113,13 @@ fn choose(stage: &mut Stage, name: &str) {
 /// Before any agent has joined.
 fn joining(shots: &Shots) {
     for (size, name) in [(LARGE, "joining"), (SMALL, "joining-small")] {
-        let mut state = data::empty();
-        state.status.teams.push(murmur_proto::TeamInfo {
-            name: "crew".parse().unwrap(),
-            members: Vec::new(),
-            settings: None,
-        });
-        let mut stage = open(Some(state), size);
+        let mut stage = open(Some(data::empty()), size);
         shots.save(&mut stage, &format!("{name}-overview"));
         stage.ctrl(Key::Num3);
         shots.save(&mut stage, &format!("{name}-conversations"));
         stage.ctrl(Key::N);
         stage.write("@desk");
         shots.save(&mut stage, &format!("{name}-machine"));
-        stage.key(Key::Escape);
-        stage.click_on("@crew");
-        shots.save(&mut stage, &format!("{name}-team"));
     }
 }
 
@@ -199,7 +189,6 @@ fn views(shots: &Shots) {
         "conversations",
         "clipboard",
         "transfers",
-        "teams",
         "approvals",
         "settings",
     ];
@@ -212,12 +201,12 @@ fn views(shots: &Shots) {
 
     stage.ctrl(Key::Num3);
     stage.ctrl(Key::K);
-    stage.write("@front");
+    stage.write("@web");
     stage.key(Key::Enter);
     stage.write("The freeze moves to 18:00.\nPlease finish the open reviews first.");
-    shots.save(&mut stage, "09-conversation-team-draft");
+    shots.save(&mut stage, "09-conversation-group-draft");
     stage.key(Key::Enter);
-    shots.save(&mut stage, "10-conversation-team-sent");
+    shots.save(&mut stage, "10-conversation-group-sent");
     stage.ctrl(Key::Num4);
     stage.ctrl(Key::F);
     stage.write("service-7 ");
@@ -246,10 +235,9 @@ fn dialogs(shots: &Shots) {
     stage.write("re");
     shots.save(&mut stage, "21-go-to");
     stage.key(Key::Escape);
-    stage.view("Teams");
-    stage.click("New team");
-    stage.click("API refactor, api-refactor@desk");
-    shots.save(&mut stage, "22-new-team");
+    stage.view("Rooms");
+    stage.reach("New room");
+    shots.save(&mut stage, "22-new-room");
     stage.key(Key::Escape);
     stage.ctrl(Key::Num5);
     // Only what can be seen can be clicked.
@@ -284,7 +272,6 @@ fn states(shots: &Shots) {
         ("Messages", "33-empty-conversations"),
         ("Clipboard", "34-empty-clipboard"),
         ("Transfers", "35-empty-transfers"),
-        ("Teams", "36-empty-teams"),
         ("Home", "37-empty-approvals"),
     ] {
         stage.view(key);
@@ -338,7 +325,6 @@ fn small(shots: &Shots) {
         "conversations",
         "clipboard",
         "transfers",
-        "teams",
         "approvals",
         "settings",
     ];

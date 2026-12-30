@@ -2,9 +2,7 @@
 
 use eframe::egui::{Key, Ui};
 use murmur_core::{Address, Label, MachineId, NameCheck, NameProblem, Named};
-use murmur_proto::{
-    AgentInfo, ArrangeAsk, MachineInfo, Request, TeamAsk, TeamInfo, TeamPatch, TemplateFrom,
-};
+use murmur_proto::{AgentInfo, ArrangeAsk, MachineInfo, Request, RoomAsk, TemplateFrom};
 
 use super::{Next, focus_once};
 use crate::{
@@ -15,13 +13,12 @@ use crate::{
     manage::Manage,
 };
 
-/// The name of a machine or team can change while this is open.
+/// The name of a machine can change while this is open.
 enum What {
     Machine(MachineId),
     Agent(MachineId, Label),
-    Team(Label),
-    /// A new template with the texts of this team.
-    Template(Label),
+    /// A new template with the texts of the shown room.
+    Template,
 }
 
 pub struct Rename {
@@ -58,12 +55,8 @@ impl Rename {
         Self::of(what, agent.name.as_str())
     }
 
-    pub fn team(team: &TeamInfo) -> Self {
-        Self::of(What::Team(team.name.clone()), team.name.as_str())
-    }
-
-    pub fn template(team: &TeamInfo) -> Self {
-        Self::of(What::Template(team.name.clone()), "")
+    pub fn template() -> Self {
+        Self::of(What::Template, "")
     }
 
     /// `None` if it is not there any more.
@@ -101,23 +94,12 @@ impl Rename {
                     taken: machine.agents.iter().map(|a| a.name.clone()).collect(),
                     leads: app.model.is_lead(&address),
                     help: format!(
-                        "Others then write to {typed}@{on}. Conversation, teams and settings \
+                        "Others then write to {typed}@{on}. Conversation, roles and settings \
                          stay.{late}"
                     ),
                 }
             }
-            What::Team(team) => {
-                status.teams.iter().find(|one| one.name == *team)?;
-                About {
-                    title: format!("Rename @{team}"),
-                    kind: Named::Team,
-                    now: Some(team.clone()),
-                    taken: status.teams.iter().map(|one| one.name.clone()).collect(),
-                    leads: false,
-                    help: format!("Agents then write to @{typed}."),
-                }
-            }
-            What::Template(_) => {
+            What::Template => {
                 let known = app.loaded.templates().iter();
                 About {
                     title: "Save as a template".into(),
@@ -149,7 +131,7 @@ impl Rename {
             .filter(|error| !matches!(error.problem, NameProblem::Same | NameProblem::Empty))
             .map(Refused::from);
         let label = match self.what {
-            What::Template(_) => "Name",
+            What::Template => "Name",
             _ => "New name",
         };
         let field = Checked::new("new name", label)
@@ -171,7 +153,7 @@ impl Rename {
             }
         }
         let button = match self.what {
-            What::Template(_) => "Save",
+            What::Template => "Save",
             _ => "Rename",
         };
         let reason = checked.as_ref().err().map(ToString::to_string);
@@ -202,21 +184,14 @@ impl Rename {
                 app.act(action, Request::RenameMachine { machine, name });
             }
             What::Agent(id, agent) => rename_agent(app, *id, agent, Some(name)),
-            What::Team(team) => {
-                let patch = TeamPatch {
-                    name: Some(name),
-                    ..TeamPatch::default()
-                };
-                app.patch_team(team, patch);
-            }
-            What::Template(team) => {
-                let from = TemplateFrom::Team {
-                    team: team.clone(),
+            What::Template => {
+                let room = app.room_called(&app.here());
+                let from = TemplateFrom::Room {
                     name: name.clone(),
-                    about: format!("Like @{team}"),
+                    about: format!("Like {room}"),
                 };
                 let replace = false;
-                let request = Request::Team(TeamAsk::SaveTemplate { from, replace });
+                let request = Request::Room(RoomAsk::SaveTemplate { from, replace });
                 app.act(Manage::SaveTemplate(name).into(), request);
             }
         }

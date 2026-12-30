@@ -4,13 +4,14 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use murmur_core::{MachineId, Policy, PolicySource, Resolved, Timestamp};
 use murmur_proto::{
-    AgentInfo, AgentStatus, Attachment, Delivery, EntryId, Event, Failure, Item, MachineInfo,
-    Message, Sender, Status, TeamInfo,
+    AgentInfo, AgentStatus, Attachment, Delivery, EntryId, Event, Failure, Item, Lack, MachineInfo,
+    Message, RoomSettings, Sender, Status,
 };
 
 use super::{
     State,
     past::{history, transfers},
+    settings,
 };
 
 pub const DESK: MachineId = MachineId([1; 32]);
@@ -112,7 +113,7 @@ pub struct Letter<'a> {
     pub from: Option<&'a str>,
     pub on: &'a str,
     pub to: &'a str,
-    pub team: Option<&'a str>,
+    pub group: Option<&'a str>,
     pub text: &'a str,
     pub state: Delivery,
 }
@@ -130,7 +131,7 @@ pub fn letter(n: u64, ago: u64, letter: &Letter) -> Item {
             .map_or(Sender::User, |name| Sender::Agent(name.parse().unwrap())),
         machine: id(to.machine.as_str()),
         to,
-        team: letter.team.map(|team| team.parse().unwrap()),
+        team: letter.group.map(|group| group.parse().unwrap()),
         text: letter.text.into(),
         attachments: vec![],
         reply_to: None,
@@ -147,7 +148,7 @@ pub fn empty() -> State {
             version: "0.1.0".into(),
             room: Some("home".parse().unwrap()),
             machines: vec![machine(DESK, "desk", true, vec![])],
-            teams: vec![],
+            teams: [],
             approvals: vec![],
             transfers: vec![],
             web: None,
@@ -168,6 +169,10 @@ pub fn empty() -> State {
             roles: murmur_proto::Roles::default(),
             role_requests: Vec::new(),
             dialogs: Vec::new(),
+            settings: RoomSettings {
+                lacks: vec![Lack::Lead, Lack::Worker],
+                ..RoomSettings::default()
+            },
             ..Status::default()
         },
         history: vec![],
@@ -177,6 +182,8 @@ pub fn empty() -> State {
         elsewhere: vec![],
         read: vec![],
         work: super::work::Work::default(),
+        defaults: super::defaults::Kept::default(),
+        rounds: 0,
     }
 }
 
@@ -258,19 +265,7 @@ fn agents() -> Vec<MachineInfo> {
 pub fn busy() -> State {
     let mut state = empty();
     state.status.machines = agents();
-    let parse = |names: &[&str]| names.iter().map(|name| name.parse().unwrap()).collect();
-    state.status.teams = vec![
-        TeamInfo {
-            name: "frontend".parse().unwrap(),
-            members: parse(&["frontend@laptop", "design-tokens@laptop", "reviewer@desk"]),
-            settings: None,
-        },
-        TeamInfo {
-            name: "release-crew".parse().unwrap(),
-            members: parse(&["release@build-box", "reviewer@desk"]),
-            settings: None,
-        },
-    ];
+    state.status.settings = settings::busy();
     let mut first = letter(
         901,
         2 * MINUTE,
@@ -278,7 +273,7 @@ pub fn busy() -> State {
             from: Some("frontend"),
             on: "laptop",
             to: "api-refactor@desk",
-            team: None,
+            group: None,
             text: "The settings page needs one more field in GET /v1/login: `expires_at`, as Unix \
                milliseconds.\n\nCould you add it next to `created_at`? I attached the failing \
                test and a screenshot of what the page shows without it.",
@@ -295,7 +290,7 @@ pub fn busy() -> State {
             from: Some("reviewer"),
             on: "desk",
             to: "design-tokens@laptop",
-            team: Some("frontend"),
+            group: Some("web"),
             text: "Two greys are nearly identical. Please merge gray-450 into gray-400.",
             state: Delivery::AwaitingApproval,
         },

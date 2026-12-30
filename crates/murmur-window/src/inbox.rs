@@ -373,8 +373,8 @@ impl App {
         let is_shown = |entry: &&InboxItem| {
             self.is_here(&entry.room)
                 && !self.inbox.tried.contains(&key_of(entry))
-                && answerer(self, entry).is_some_and(|(agent, team)| {
-                    shown.contains(&agent) || team.is_some_and(|team| shown.contains(&team))
+                && answerer(self, entry).is_some_and(|(agent, group)| {
+                    shown.contains(&agent) || group.is_some_and(|group| shown.contains(&group))
                 })
         };
         let seen: Vec<_> = new.iter().filter(is_shown).cloned().collect();
@@ -384,7 +384,7 @@ impl App {
     }
 }
 
-/// Who answered the Human, and the team if the message went to one.
+/// Who answered the Human, and the group if the message went to one.
 pub fn answerer(app: &App, entry: &InboxItem) -> Option<(Recipient, Option<Recipient>)> {
     let Waiting::Answer { item } = &entry.what else {
         return None;
@@ -393,6 +393,6 @@ pub fn answerer(app: &App, entry: &InboxItem) -> Option<(Recipient, Option<Recip
         return None;
     };
     let agent = app.names_in(&entry.room).asker(item, &answer.from);
-    let team = answer.team.clone().map(Recipient::Team);
-    Some((Recipient::Agent(agent), team))
+    let group = answer.team.clone().map(Recipient::Group);
+    Some((Recipient::Agent(agent), group))
 }

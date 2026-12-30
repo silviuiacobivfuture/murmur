@@ -247,26 +247,6 @@ fn a_room_that_ended_meanwhile_is_no_problem() {
     assert!(!stage.shows("is not on this machine any more"));
 }
 
-#[test]
-fn a_new_team_says_how_agents_of_others_get_into_it() {
-    let mut state = shared();
-    for machine in &mut state.status.machines {
-        if machine.is_foreign {
-            machine.agents.clear();
-        }
-    }
-    let mut stage = Stage::new(Some(state), LARGE);
-    stage.view("Teams");
-    stage.click("New team");
-    assert!(stage.shows("is in this room yet"));
-    assert!(stage.shows("types /murmur in"));
-    let mut stage = Stage::new(Some(shared()), LARGE);
-    to_office(&mut stage);
-    stage.view("Teams");
-    stage.click("New team");
-    assert!(stage.shows("The owner of this room decides about agents of others"));
-}
-
 /// The daemon checks the room password.
 #[test]
 fn a_new_pin_is_typed_twice_and_only_then_set() {

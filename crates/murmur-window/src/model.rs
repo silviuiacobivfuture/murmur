@@ -3,7 +3,10 @@
 use std::sync::Arc;
 
 use murmur_core::{Address, Label, MachineId, Policy, PolicySource, Recipient};
-use murmur_proto::{AgentInfo, Delivery, Failure, MachineInfo, Status, Transfer};
+use murmur_proto::{
+    AgentInfo, Delivery, EVERYBODY, Failure, MachineInfo, RoomSettings, Status, Transfer, Work,
+    group_of,
+};
 
 use crate::{
     history::History,
@@ -174,7 +177,7 @@ impl Model {
     pub fn title_of(&self, recipient: &Recipient) -> String {
         match recipient {
             Recipient::Agent(address) => self.title(address),
-            Recipient::Team(_) => recipient.to_string(),
+            Recipient::Group(_) => recipient.to_string(),
         }
     }
 
@@ -211,11 +214,8 @@ impl Model {
     }
 
     pub fn recipients(&self) -> Vec<Recipient> {
-        let teams = self.status.iter().flat_map(|status| &status.teams);
-        teams
-            .map(|team| Recipient::Team(team.name.clone()))
-            .chain(self.agents().map(Recipient::Agent))
-            .collect()
+        let groups = self.groups().into_iter().map(Recipient::Group);
+        groups.chain(self.agents().map(Recipient::Agent)).collect()
     }
 
     pub fn is_lead(&self, agent: &Address) -> bool {
@@ -223,13 +223,46 @@ impl Model {
         status.is_some_and(|status| status.lead.as_ref() == Some(agent))
     }
 
-    pub fn teams_of(&self, address: &Address) -> Vec<&Label> {
-        self.status
-            .iter()
-            .flat_map(|status| &status.teams)
-            .filter(|team| team.members.contains(address))
-            .map(|team| &team.name)
-            .collect()
+    pub fn settings(&self) -> Option<&RoomSettings> {
+        self.status.as_ref().map(|status| &status.settings)
+    }
+
+    /// What an agent of this Human does in the room.
+    pub fn work_of(&self, address: &Address) -> Option<&Work> {
+        let agents = &self.settings()?.agents;
+        agents.iter().find(|one| one.agent == *address)
+    }
+
+    /// Everybody, and those of each project.
+    fn groups(&self) -> Vec<Label> {
+        let projects = self.settings().map_or(&[][..], |now| &now.projects);
+        let projects = projects.iter().map(|one| group_of(&one.key));
+        let has_agents = self.agents().next().is_some();
+        let all = has_agents.then(|| EVERYBODY.to_owned());
+        let names = all.into_iter().chain(projects);
+        names.filter_map(|name| name.parse().ok()).collect()
+    }
+
+    /// How many agents a message to this group reaches.
+    pub fn count_in(&self, group: &Label) -> usize {
+        if group.as_str() == EVERYBODY {
+            return self.agents().count();
+        }
+        let agents = self.settings().map_or(&[][..], |now| &now.agents);
+        let keys = agents.iter().filter_map(|one| one.project.as_deref());
+        keys.filter(|key| group_of(key) == group.as_str()).count()
+    }
+
+    pub fn about_group(&self, group: &Label) -> String {
+        if group.as_str() == EVERYBODY {
+            return "Every agent of the room".into();
+        }
+        let mut projects = self.settings().into_iter().flat_map(|now| &now.projects);
+        let project = projects.find(|one| group_of(&one.key) == group.as_str());
+        project.map_or_else(
+            || "Not there any more".into(),
+            |one| format!("Agents of {}", one.key),
+        )
     }
 
     pub fn active_transfers(&self) -> usize {

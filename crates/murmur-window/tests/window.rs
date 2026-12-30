@@ -14,10 +14,9 @@ use egui_kittest::kittest::Queryable;
 use support::{State, data, stage::Stage};
 
 const SIZE: (f32, f32) = (1120.0, 740.0);
-const VIEWS: [&str; 7] = [
+const VIEWS: [&str; 6] = [
     "Home",
     "Agents",
-    "Teams",
     "Messages",
     "Clipboard",
     "Transfers",
