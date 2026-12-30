@@ -112,10 +112,10 @@ async fn who_leads_and_where_new_ones_start_is_shown() {
     let code = world.run(&["lead", "--json"], daemon(led, vec![])).await;
     assert_eq!(code, 0);
     let json = world.json();
-    for name in ["lead", "starts_on", "home", "request"] {
+    for name in ["lead", "starts_on", "request"] {
         assert!(json.get(name).is_some(), "{name}: {json}");
     }
-    assert_eq!(json["starts_on"], json["home"]);
+    assert_eq!(json["starts_on"]["machine"], "desk");
 }
 
 #[tokio::test]
