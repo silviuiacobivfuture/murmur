@@ -143,7 +143,7 @@ password, once.
 ## The first five minutes
 
 1. In a Claude Code session, type `/murmur api`. It is now the agent `api@desk`.
-2. On another machine, type `/murmur web` in a Claude Code session.
+2. On another machine, type `/murmur on web` in a Claude Code session.
 3. Write to one of them from any terminal, and read the answer:
 
 ```

@@ -89,8 +89,7 @@ async fn an_agent_that_stops_with_an_open_task_is_reminded_once() {
     assert_eq!(output, Output::default());
 }
 
-/// Claude Code says at the end of a turn that murmur began that a hook was active.
-/// Most tasks arrive like that, so their workers would never be reminded.
+/// Claude Code calls such a turn's hook active. Most tasks arrive like that.
 #[tokio::test]
 async fn an_agent_that_murmur_woke_is_reminded_once_too() {
     let fake = working().await;
@@ -385,8 +384,7 @@ async fn a_message_after_a_reminder_leaves_the_agent_working() {
     );
 }
 
-/// What an agent believes of this it tells the Human, who then looks for messages to
-/// allow that never come.
+/// Else it sends the Human to look for messages to allow that never come.
 #[tokio::test]
 async fn an_agent_is_told_the_policy_that_counts_in_its_room() {
     let fake = working().await;

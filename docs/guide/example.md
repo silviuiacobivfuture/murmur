@@ -19,7 +19,7 @@ is needed in both.
 
 ## Let both Claude sessions take part
 
-In Claude Code on desk type `/murmur api`, and on laptop `/murmur web`.
+In Claude Code on desk type `/murmur api`, and on laptop `/murmur on web`.
 
 ## An agent asks for something
 
