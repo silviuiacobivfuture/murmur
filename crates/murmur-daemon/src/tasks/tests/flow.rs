@@ -63,6 +63,21 @@ async fn a_task_goes_through_work_and_review_by_messages_alone() {
         .await;
 }
 
+/// The machine of the lead chooses the reviewer. Where that is also the worker's, both
+/// happen before the worker hears anything. A trial woke every worker for that, only to
+/// say that it should stop.
+#[tokio::test(flavor = "multi_thread")]
+async fn whoever_finished_a_task_is_not_told_that_it_is_in_review() {
+    let (a, b, _plane) = shop(timing()).await;
+    let key = begun(&a, &b).await;
+    let agent_eye = "eye@beta".parse().unwrap();
+    b.ask(Request::SetLead { agent: agent_eye }).await.unwrap();
+    b.act(agent("api"), finish(&key)).await.unwrap();
+    b.until("it has a reviewer", |s| s.tasks[0].reviewer.is_some())
+        .await;
+    assert_eq!(b.turn("s-api").await, "");
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn a_busy_worker_gets_the_next_task_after_the_first_and_one_that_is_off_at_its_start() {
     let (a, b, _plane) = shop(timing()).await;

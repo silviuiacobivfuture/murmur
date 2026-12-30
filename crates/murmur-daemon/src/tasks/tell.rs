@@ -93,6 +93,14 @@ pub(super) fn is_by(task: &Task, agent: &Address) -> bool {
     last.is_some_and(|step| step.part != TaskPart::Murmur && step.by.as_ref() == Some(agent))
 }
 
+/// Whether this agent itself brought the task into its state. What came after without
+/// changing that, such as the choice of a reviewer, is nothing it has to hear of.
+fn is_moved_by(task: &Task, agent: &Address) -> bool {
+    let mut steps = task.steps.iter().rev();
+    let moved = steps.find(|step| step.what.is_empty());
+    moved.is_some_and(|step| step.part != TaskPart::Murmur && step.by.as_ref() == Some(agent))
+}
+
 pub(super) fn note_of(task: &Task) -> String {
     let note = task.steps.last().map_or("", |step| step.note.as_str());
     match note {
@@ -141,7 +149,7 @@ fn own_news(
                 ));
             }
             told.push((id.clone(), now));
-        } else if before.is_some() && !is_by(task, me) && !comes_back {
+        } else if before.is_some() && !is_moved_by(task, me) && !comes_back {
             let state = info.state.word();
             let note = note_of(task);
             lines.push(format!(
