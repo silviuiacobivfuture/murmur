@@ -15,7 +15,7 @@
 //! - `port`: what comes from the engine.
 //!
 //! The key is never in the log, a status, an error or an event. Which Plane it is,
-//! who the Human is there, and which projects teams have, is in the log, with the
+//! who the Human is there, and which projects agents have, is in the log, with the
 //! Human's yes. A key that was typed for another Plane is not used.
 
 mod asker;

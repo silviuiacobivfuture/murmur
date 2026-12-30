@@ -36,7 +36,6 @@ fn nothing_new_gets_the_name() {
         is_refused(a.rename_agent(&"two@beta".parse().unwrap(), Some(label(name)), 1_000));
         is_refused(a.rename_machine(&label("beta"), label(name), 1_000));
         is_refused(a.name_human(None, label(name), 1_000));
-        is_refused(a.set_team(label(name), "one@alpha".parse().unwrap(), true, 1_000));
     }
     // Neither its folder nor its title gives it to an agent.
     assert_eq!(enable(a, "new", None).unwrap(), "agent");
@@ -63,43 +62,23 @@ fn what_has_it_goes_on_working_until_it_is_renamed() {
     let mut a = disk.engine(1);
     let own = key(1).id();
     let next = a.versions().seen(own) + 1;
-    let team = Event::TeamChanged {
-        team: label("murmur"),
-        machine: own,
-        agent: label("murmur"),
-        member: true,
-    };
     let machine = Event::MachineRenamed {
         machine: own,
         name: label("murmur"),
     };
-    let entries = vec![
-        forge(1, next, 2_000, &team),
-        forge(1, next + 1, 2_000, &machine),
-    ];
+    let entries = vec![forge(1, next, 2_000, &machine)];
     a.receive(entries, 2_000).unwrap();
     let found = a.called_murmur();
     let found: Vec<_> = found
         .iter()
         .map(|(what, name)| (*what, name.as_str()))
         .collect();
-    let all = [
-        (Named::Agent, "murmur@murmur"),
-        (Named::Machine, "murmur"),
-        (Named::Team, "@murmur"),
-    ];
+    let all = [(Named::Agent, "murmur@murmur"), (Named::Machine, "murmur")];
     assert_eq!(found, all);
 
-    // It is enabled again, joins its old team, writes and is written to.
+    // It is enabled again, writes and is written to.
     assert_eq!(enable(&mut a, "sa", Some("murmur")).unwrap(), "murmur");
     assert_eq!(enable(&mut a, "sa", None).unwrap(), "murmur");
-    a.set_team(
-        label("murmur"),
-        "other@murmur".parse().unwrap(),
-        true,
-        3_000,
-    )
-    .unwrap();
     let from = Sender::Agent(label("murmur"));
     let text = "News about tasks:\n- Stop your work.";
     let to = "other@murmur".parse().unwrap();
@@ -116,6 +95,5 @@ fn what_has_it_goes_on_working_until_it_is_renamed() {
     a.rename_agent(&old, Some(label("api")), 4_000).unwrap();
     a.rename_machine(&label("murmur"), label("alpha"), 4_000)
         .unwrap();
-    let left: Vec<_> = a.called_murmur().into_iter().map(|one| one.1).collect();
-    assert_eq!(left, ["@murmur"]);
+    assert!(a.called_murmur().is_empty());
 }

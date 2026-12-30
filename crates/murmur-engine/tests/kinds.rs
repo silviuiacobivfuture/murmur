@@ -139,7 +139,7 @@ fn unknown() -> Vec<(Vec<u8>, bool)> {
 #[test]
 fn an_unknown_kind_is_kept_and_passed_on_without_effect() {
     let (mut a, mut b, mut c) = trio();
-    let before = (a.engine.machines(), a.engine.teams());
+    let before = (a.engine.machines(), changes::view(&a.engine));
     let entries = next(&a.engine, 2, unknown());
     assert_eq!(a.engine.receive(entries.clone(), 1_000).unwrap(), 2);
     // What comes after it still arrives.
@@ -151,7 +151,7 @@ fn an_unknown_kind_is_kept_and_passed_on_without_effect() {
     for engine in [&a.engine, &c.engine] {
         let kept = all(engine);
         assert!(entries.iter().all(|entry| kept.contains(entry)));
-        assert_eq!((engine.machines(), engine.teams()), before);
+        assert_eq!((engine.machines(), changes::view(engine)), before);
         assert_eq!(pages(engine, 10).len(), 1);
     }
     b.engine.clean(1_000).unwrap();

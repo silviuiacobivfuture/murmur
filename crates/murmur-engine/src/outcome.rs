@@ -132,6 +132,10 @@ impl Engine {
                 agents.insert(agent, Some(told(info)));
             }
         }
+        // Of a machine that was not heard since the start, only the names are known.
+        for agent in self.all_agents() {
+            agents.entry(agent).or_insert(None);
+        }
         let own = machines.keys().filter(|id| self.is_same_human(**id));
         View {
             own: own.copied().collect(),

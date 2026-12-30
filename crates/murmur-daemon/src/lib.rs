@@ -9,6 +9,7 @@ mod asks;
 mod changes;
 mod clients;
 mod clipboard;
+mod defaults;
 mod dial;
 mod dialogs;
 mod dispatch;

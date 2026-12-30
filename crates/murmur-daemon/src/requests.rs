@@ -9,7 +9,7 @@ use murmur_proto::{Activity, Invitation, Reply, Request};
 use crate::{
     DaemonError, InvitationError, agents, asks, changes,
     clients::By,
-    clipboard, dispatch, files, find, fleet, guard,
+    clipboard, defaults, dispatch, files, find, fleet, guard,
     handover::{self, Handed},
     house::{House, Room},
     hub::{Active, now},
@@ -50,10 +50,12 @@ pub(crate) async fn handle(
             machine,
             password,
             another,
+            pin,
         } => {
             let create = async |room: Arc<Room>, known: Vec<(_, Label)>| {
                 let name = asks::room_name(&name, known.into_iter().map(|(_, known)| known))?;
-                join::create(&room.hub, &room.net, name, machine, password).await
+                let protection = defaults::protection(house, password, pin).await?;
+                join::create(&room.hub, &room.net, name, machine, protection).await
             };
             let entered = house.enter(another, create).await?;
             // The room is there. If the page cannot start, the Human is told.
@@ -280,7 +282,6 @@ pub(crate) async fn handle(
             Reply::Done
         }
         request @ (Request::SetPolicy { .. }
-        | Request::SetTeam { .. }
         | Request::SetLead { .. }
         | Request::StartLead { .. }) => changes::make(house, hub, &by, &request)?,
         Request::CopyText { text } => {
@@ -371,12 +372,13 @@ pub(crate) async fn handle(
         | Request::Transcript { .. }
         | Request::Work(_)
         | Request::Block(_)) => dispatch::handle(house, hub, request, &by).await?,
-        request @ (Request::Team(_)
+        request @ (Request::Room(_)
         | Request::Change(_)
         | Request::Task(_)
         | Request::Plane(_)
         | Request::Arrange(_)
         | Request::Updates(_)) => asks::handle(house, hub, request, &by).await?,
+        Request::Defaults(ask) => defaults::handle(house, hub, ask, &by).await?,
         // Handled by `clients`, since they use the connection themselves.
         Request::Select { .. }
         | Request::Subscribe

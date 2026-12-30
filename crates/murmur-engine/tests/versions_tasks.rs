@@ -5,26 +5,17 @@ mod common;
 #[path = "common/desk.rs"]
 mod desk;
 
-use common::shop::{act, agent, by, change, give, member, new, project, tasks};
+use common::shop::{act, agent, by, change, give, new, tasks, works};
 use desk::*;
 use murmur_engine::{Engine, Retention};
-use murmur_proto::{Change, TaskId, TaskState};
+use murmur_proto::{TaskId, TaskState};
 
 const YEAR: u64 = 365 * 24 * 60 * 60 * 1000;
 
 /// `one` leads, and `two` works.
-fn with_team() -> (Desk, Desk) {
+fn with_tasks() -> (Desk, Desk) {
     let (mut a, mut b) = both();
-    change(a.get(), member(agent(1, "one"), true));
-    change(a.get(), member(agent(2, "two"), true));
-    let project = Change::Project {
-        team: "shop".parse().unwrap(),
-        project: project(),
-        key: "SHOP".into(),
-        on: true,
-        review: None,
-    };
-    change(a.get(), project);
+    change(a.get(), works(agent(2, "two"), true));
     change(a.get(), tasks(true));
     meet((&mut a, Some(OLD)), (&mut b, Some(OLD)), 1_000);
     (a, b)
@@ -43,7 +34,7 @@ fn clean(engine: &mut Engine, now: u64) {
 
 #[test]
 fn a_task_that_waits_for_a_version_is_not_cleaned_away() {
-    let (mut a, mut b) = with_team();
+    let (mut a, mut b) = with_tasks();
     a.run(Some(NEW));
     let id = act(a.get(), by("one"), new("Customers can pay by card"));
     let task = TaskId::New(id);

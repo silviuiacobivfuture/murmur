@@ -49,7 +49,7 @@ pub(crate) struct Hub {
     /// Where local clients connect.
     pub(crate) socket: PathBuf,
     pub(crate) web: Web,
-    /// About tasks of teams.
+    /// About tasks.
     pub(crate) board: tasks::State,
     pub(crate) plane: plane::State,
     active: Mutex<Option<Active>>,

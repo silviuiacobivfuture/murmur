@@ -1,15 +1,15 @@
-//! A team that has tasks: `one` on alpha leads, `two` on beta works, and `eye`
+//! A room that has tasks: `one` on alpha leads, `two` on beta works, and `eye`
 //! there reviews. Its settings are made up, as is what Plane says.
 #![allow(dead_code)]
 
 use std::path::Path;
 
-use murmur_core::{Label, MachineId};
+use murmur_core::MachineId;
 use murmur_engine::{Engine, EngineError};
 use murmur_proto::{
-    AgentRef, Author, Change, EntryId, Finisher, Mark, MemberRoles, PlaneId, PlaneInfo,
-    PlanePerson, Refused, SharedTasks, Task, TaskAct, TaskDraft, TaskEntry, TaskId, TaskInfo,
-    TaskState, TeamPatch, TeamRole,
+    AgentRef, AgentRoles, Author, Change, EntryId, Finisher, Mark, PlaneId, PlaneInfo, PlanePerson,
+    ProjectRef, Refused, RoomPatch, SharedTasks, Task, TaskAct, TaskDraft, TaskEntry, TaskId,
+    TaskInfo, TaskState, WorkRole,
 };
 
 use super::{Machine, key, pair, sync};
@@ -18,11 +18,7 @@ pub fn project() -> PlaneId {
     PlaneId("11111111-0000-4000-8000-000000000001".into())
 }
 
-fn team() -> Label {
-    "shop".parse().unwrap()
-}
-
-/// What the Human changes in the team by themselves.
+/// What the Human changes in the room by themselves.
 pub fn change(engine: &mut Engine, change: Change) {
     let id = match engine.ask_change(Author::Human, change, "because", 1_000) {
         // Such as the role that everybody has at first.
@@ -34,48 +30,40 @@ pub fn change(engine: &mut Engine, change: Change) {
     engine.answer_change(id, true, &seen, 1_000).unwrap();
 }
 
-pub fn member(agent: AgentRef, member: bool) -> Change {
-    Change::Member {
-        team: team(),
-        agent,
-        member,
-        settings: vec![],
-    }
+/// The project of the shop, or none.
+pub fn works(agent: AgentRef, does: bool) -> Change {
+    let project = does.then(|| ProjectRef {
+        id: project(),
+        key: "SHOP".into(),
+        review: None,
+    });
+    Change::Work { agent, project }
 }
 
-pub fn roles(agent: AgentRef, roles: &[TeamRole]) -> Change {
+pub fn roles(engine: &mut Engine, agent: AgentRef, roles: &[WorkRole]) {
     let roles = roles.to_vec();
-    let patch = TeamPatch {
-        roles: vec![MemberRoles { agent, roles }],
-        ..TeamPatch::default()
+    let patch = RoomPatch {
+        roles: vec![AgentRoles { agent, roles }],
+        ..RoomPatch::default()
     };
-    Change::Team {
-        team: team(),
-        patch,
-    }
+    engine.set_room(Author::Human, patch, 1_000).unwrap();
 }
 
 pub fn tasks(on: bool) -> Change {
-    Change::Tasks { team: team(), on }
+    Change::RoomTasks { on }
 }
 
 pub fn finisher(finisher: Finisher) -> Change {
-    Change::Finisher {
-        team: team(),
-        finisher,
-    }
+    Change::RoomFinisher { finisher }
 }
 
 pub fn lead_begins(allowed: bool) -> Change {
-    Change::LeadBegins {
-        team: team(),
-        allowed,
-    }
+    Change::RoomLeadBegins { allowed }
 }
 
-/// As `pair`, with that team.
+/// As `pair`, with all of that.
 pub fn shop() -> (Machine, Machine) {
-    use TeamRole::{Reviewer, Worker};
+    use WorkRole::{Reviewer, Worker};
     let (mut a, mut b) = pair();
     let name = Some("eye".parse().unwrap());
     let folder = Path::new("/c");
@@ -89,17 +77,9 @@ pub fn shop() -> (Machine, Machine) {
         (agent(2, "eye"), &[Reviewer, Worker]),
     ];
     for (agent, has) in members {
-        change(&mut a.engine, member(agent.clone(), true));
-        change(&mut a.engine, roles(agent, has));
+        roles(&mut a.engine, agent.clone(), has);
+        change(&mut a.engine, works(agent, true));
     }
-    let project = Change::Project {
-        team: team(),
-        project: project(),
-        key: "SHOP".into(),
-        on: true,
-        review: None,
-    };
-    change(&mut a.engine, project);
     change(&mut a.engine, tasks(true));
     sync(&mut a.engine, &mut b.engine);
     assert_eq!(a.engine.lead().unwrap().to_string(), "one@alpha");
@@ -127,7 +107,7 @@ pub fn draft(title: &str) -> TaskDraft {
 
 pub fn new(title: &str) -> TaskAct {
     TaskAct::New {
-        team: "shop".parse().unwrap(),
+        team: None,
         project: None,
         draft: draft(title),
         module: None,
@@ -226,7 +206,7 @@ pub fn item(number: u32, state: TaskState, written_by: &str) -> Task {
         info: TaskInfo {
             key: format!("SHOP-{number}"),
             title: format!("Thing number {number}"),
-            team: "shop".parse().unwrap(),
+            project: "SHOP".into(),
             state,
             // As the asker does it, by the author.
             marks: match written_by {

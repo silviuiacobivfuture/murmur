@@ -221,8 +221,8 @@ pub enum TaskAct<A = AgentRef, T = TaskId> {
     /// The Human read what Plane refused, and wants to see it no longer.
     PutAway {
         task: T,
-        /// The acts that were refused. The engine fills them in, since only it knows
-        /// them, and so nobody puts away what was refused later.
+        /// The acts that were refused. The engine fills them in, so that nobody puts
+        /// away what was refused later.
         #[serde(default)]
         acts: Vec<EntryId>,
     },
@@ -243,9 +243,8 @@ pub struct TaskEntry {
     /// The form or a similar task spoke against it, and it was repeated.
     #[serde(default, skip_serializing_if = "is_false")]
     pub sure: bool,
-    /// The last act on this task that whoever did this knew. If `saw` is not the
-    /// state that it led to, somebody moved the task in Plane since. Without this,
-    /// two acts at the same time could not be told from that.
+    /// The last act on this task that whoever did this knew. If it did not lead to
+    /// `saw`, somebody moved the task in Plane since.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub after: Option<EntryId>,
     /// By the daemon itself, by the rules for tasks, and by nobody in particular.

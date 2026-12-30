@@ -56,6 +56,8 @@ pub(crate) struct State {
     /// What a team said about an agent until 0.4, if that lets less pass than what
     /// counts now. It ends when the Human sets something for the agent or the room.
     pub(crate) kept: BTreeMap<AgentRef, Policy>,
+    /// The same for whoever leads, who was in every team. Its own setting came first.
+    pub(crate) kept_for_lead: Option<Policy>,
     pub(crate) tasks: bool,
     pub(crate) finisher: Finisher,
     pub(crate) lead_begins: bool,
@@ -113,6 +115,14 @@ impl State {
             true => Vec::new(),
             false => vec![WorkRole::Worker],
         })
+    }
+
+    /// The agents of a machine about which something was said and that did not go.
+    pub(crate) fn agents_on(&self, machine: MachineId) -> Vec<AgentRef> {
+        let named = self.approval.iter().flat_map(|setting| &setting.named);
+        let said = self.roles.keys().chain(self.work.keys()).chain(named);
+        let there: BTreeSet<_> = said.filter(|one| one.machine == machine).collect();
+        there.into_iter().cloned().collect()
     }
 
     /// The name that an agent got after this one. Names can go round in a circle.
@@ -195,6 +205,7 @@ impl State {
             Change::Approval { of, policy } => match of {
                 ApprovalOf::Room => {
                     self.kept.retain(|agent, _| !named.contains(agent));
+                    self.kept_for_lead = None;
                     self.approval.push(Setting {
                         id,
                         policy: *policy,
@@ -247,7 +258,12 @@ impl State {
             |setting: &Setting, agent| lead == Some(agent) || setting.named.contains(agent);
         let names = |setting: &Setting| is_named(setting, from) && is_named(setting, to);
         let room = shares.then(|| between(&self.approval, names)).flatten();
-        resolve(agent, room, machine, self.kept.get(to).copied())
+        let kept = self.kept.get(to).copied();
+        let of_lead = self
+            .kept_for_lead
+            .filter(|_| lead == Some(to) && agent.is_none());
+        let kept = kept.into_iter().chain(of_lead).reduce(Policy::stricter);
+        resolve(agent, room, machine, kept)
     }
 
     /// The strictest thing that the room says about messages to an agent.

@@ -6,6 +6,7 @@ mod common;
 use std::path::Path;
 
 use common::{
+    changes::{work, yes},
     forged::claim,
     office::{enable, office, talk},
     *,
@@ -208,27 +209,25 @@ fn a_guest_is_never_the_lead() {
 }
 
 #[test]
-fn an_agent_whose_machine_was_removed_or_that_was_dismissed_leaves_its_teams() {
+fn an_agent_whose_machine_was_removed_or_that_was_dismissed_leaves_the_room() {
     let (mut a, mut b) = pair();
     enable(&mut a.engine, "sx", "extra");
     meet(&mut a.engine, &mut b.engine);
     for agent in ["one@alpha", "extra@alpha", "two@beta"] {
-        let agent = agent.parse().unwrap();
-        a.engine.set_team(name("shop"), agent, true, 1_000).unwrap();
+        yes(&mut a.engine, work(agent, Some("SHOP")));
     }
     meet(&mut a.engine, &mut b.engine);
-    // Alpha is away and still counts it, beta does not.
     b.engine
         .dismiss_agent(&"extra@alpha".parse().unwrap(), 1_000)
         .unwrap();
-    assert_eq!(members(&b.engine, "shop"), ["one@alpha", "two@beta"]);
+    let all = ["one@alpha", "two@beta"];
+    assert_eq!(members(&b.engine, "shop"), all);
     meet(&mut a.engine, &mut b.engine);
-    assert_eq!(members(&a.engine, "shop"), ["one@alpha", "two@beta"]);
+    assert_eq!(members(&a.engine, "shop"), all);
     assert_eq!(agents(&a.engine), ["one"]);
     a.engine.remove(&name("beta"), 2_000).unwrap();
     assert_eq!(members(&a.engine, "shop"), ["one@alpha"]);
-    let settings = a.engine.team_settings(&name("shop")).unwrap();
-    assert_eq!(settings.members.len(), 1);
+    assert_eq!(a.engine.room_settings().agents.len(), 1);
 }
 
 /// Another agent got the name since. What is still under way to that one must not

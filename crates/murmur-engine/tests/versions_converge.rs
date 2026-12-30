@@ -1,4 +1,4 @@
-//! What two versions of murmur wrote about teams, changes and tasks ends the same on
+//! What two versions of murmur wrote about the room, changes and tasks ends the same on
 //! every machine once all have one version, whatever order the entries came in.
 #![allow(clippy::unwrap_used, clippy::panic)]
 
@@ -7,9 +7,9 @@ mod common;
 mod desk;
 
 use common::{
+    changes::{self, accept, ask, room, view, yes},
     forged::{Dice, claim},
-    shop::{act, agent, by, entry, finish, give, new, project},
-    teams::{accept, ask, join, member_of, team, view, yes},
+    shop::{act, agent, by, entry, finish, give, new, works},
     *,
 };
 use desk::{Desk, NEW, OLD, is_later};
@@ -17,7 +17,7 @@ use murmur_core::Policy::{Ask, Auto, Block, Inbox};
 use murmur_core::VersionVector;
 use murmur_engine::{Engine, Retention};
 use murmur_proto::{
-    Author, Change, MemberRoles, TaskAct, TaskId, TaskState, TeamPatch, TeamRole, encode,
+    AgentRoles, Author, Change, RoomPatch, TaskAct, TaskId, TaskState, WorkRole, encode,
 };
 
 const DAY: u64 = 24 * 60 * 60 * 1000;
@@ -32,41 +32,28 @@ fn meet(a: (&mut Desk, &str), b: (&mut Desk, &str)) {
     }
 }
 
-/// `one` on alpha leads and `two` on beta works, in a team that has tasks. Gamma and
+/// `one` on alpha leads and `two` on beta works, in a room that has tasks. Gamma and
 /// delta may join.
 fn shop() -> (Desk, Desk) {
     let (mut a, mut b) = desk::both();
+    let of_b = b.get().agents();
     let engine = a.get();
     for (seed, name) in [(3, "gamma"), (4, "delta")] {
         let name = name.parse().unwrap();
         engine.admit(key(seed).id(), name, 1_000).unwrap();
     }
-    let name = || "shop".parse().unwrap();
-    for member in ["one@alpha", "two@beta"] {
-        let member = member.parse().unwrap();
-        engine.set_team(name(), member, true, 1_000).unwrap();
-    }
-    let roles = TeamPatch {
-        roles: vec![MemberRoles {
+    let roles = RoomPatch {
+        roles: vec![AgentRoles {
             agent: agent(2, "two"),
-            roles: vec![TeamRole::Worker, TeamRole::Reviewer],
+            roles: vec![WorkRole::Worker, WorkRole::Reviewer],
         }],
-        ..TeamPatch::default()
+        ..RoomPatch::default()
     };
-    engine
-        .set_team_fields(Author::Human, name(), roles, 1_000)
-        .unwrap();
-    yes(engine, team("shop", Some(Auto)));
-    let (team, on) = (name(), true);
-    yes(engine, Change::Tasks { team, on });
-    let works_in = Change::Project {
-        team: name(),
-        project: project(),
-        key: "SHOP".into(),
-        on: true,
-        review: None,
-    };
-    yes(engine, works_in);
+    engine.set_room(Author::Human, roles, 1_000).unwrap();
+    engine.set_remote_agents(key(2).id(), of_b);
+    yes(engine, room(Some(Auto)));
+    yes(engine, Change::RoomTasks { on: true });
+    shop::change(engine, works(agent(2, "two"), true));
     meet((&mut a, OLD), (&mut b, OLD));
     (a, b)
 }
@@ -85,13 +72,9 @@ fn random_step(engine: &mut Engine, dice: &mut Dice, is_a: bool, now: u64) {
     match dice.roll(10) {
         0 => {
             let change = match dice.roll(3) {
-                0 => team("shop", [Some(Auto), Some(Ask), None][dice.roll(3) as usize]),
-                1 => member_of(
-                    "shop",
-                    "one@alpha",
-                    [Some(Block), None][dice.roll(2) as usize],
-                ),
-                _ => join("crew", "one@alpha", dice.roll(3) > 0),
+                0 => room([Some(Auto), Some(Ask), None][dice.roll(3) as usize]),
+                1 => changes::agent("one@alpha", [Some(Block), None][dice.roll(2) as usize]),
+                _ => changes::work("one@alpha", [Some("CREW"), None][dice.roll(2) as usize]),
             };
             drop(ask(engine, Author::Human, change));
         }
@@ -112,12 +95,11 @@ fn random_step(engine: &mut Engine, dice: &mut Dice, is_a: bool, now: u64) {
             drop(engine.enable_agent(session, Some(name), None, folder, now));
         }
         3 => {
-            let patch = TeamPatch {
+            let patch = RoomPatch {
                 purpose: Some(format!("purpose {now}")),
-                ..TeamPatch::default()
+                ..RoomPatch::default()
             };
-            let name = "shop".parse().unwrap();
-            drop(engine.set_team_fields(Author::Human, name, patch, now));
+            drop(engine.set_room(Author::Human, patch, now));
         }
         4 | 5 => drop(engine.act(who(dice), new(&format!("Matter{now} x")), None, false, now)),
         _ => {
@@ -193,7 +175,7 @@ fn whatever_two_versions_wrote_ends_the_same_in_any_order() {
             }
         }
         meet((&mut a, NEW), (&mut b, OLD));
-        // Teams and changes pass at once, tasks do not.
+        // Settings and changes pass at once, tasks do not.
         assert_eq!(view(a.get()), view(b.get()), "seed {seed}");
         waited += usize::from(a.get().tasks() != b.get().tasks());
 
@@ -225,7 +207,7 @@ fn a_yes_to_a_change_that_was_asked_before_the_update_counts_at_once() {
             let (mut a, mut b) = shop();
             let engine = if asks_on_a { a.get() } else { b.get() };
             let who = by(if asks_on_a { "one" } else { "two" });
-            let id = ask(engine, who, member_of("shop", "two@beta", Some(Inbox))).unwrap();
+            let id = ask(engine, who, changes::agent("two@beta", Some(Inbox))).unwrap();
             meet((&mut a, OLD), (&mut b, OLD));
             a.run(Some(NEW));
             meet((&mut a, NEW), (&mut b, OLD));
@@ -235,8 +217,8 @@ fn a_yes_to_a_change_that_was_asked_before_the_update_counts_at_once() {
                 meet((&mut a, NEW), (&mut b, beta));
                 for desk in [&mut a, &mut b] {
                     let engine = desk.get();
-                    let line = teams::why(engine, "one@alpha", "two@beta");
-                    assert_eq!(line, "inbox member of shop", "{asks_on_a} {answers_on_a}");
+                    let line = changes::why(engine, "one@alpha", "two@beta");
+                    assert_eq!(line, "inbox agent", "{asks_on_a} {answers_on_a}");
                     assert!(engine.changes().is_empty());
                 }
             }
@@ -275,10 +257,10 @@ fn a_task_waits_for_an_update_and_follows_a_rename() {
         let of_b = Some(TaskId::New(of_b));
         assert!(tasks.iter().any(|task| task.id == of_b));
         assert_eq!(worker(desk.get()), "api@beta");
-        let settings = desk.get().teams().remove(0).settings.unwrap();
-        let mut members = settings.members.iter();
-        let member = members.find(|one| one.agent.to_string() == "api@beta");
-        assert!(member.unwrap().roles.contains(&TeamRole::Reviewer));
+        let settings = desk.get().room_settings();
+        let mut agents = settings.agents.iter();
+        let api = agents.find(|one| one.agent.to_string() == "api@beta");
+        assert!(api.unwrap().roles.contains(&WorkRole::Reviewer));
     }
     let begin = TaskAct::Begin { task };
     b.get().act_alone(by("api"), begin, vec![], 6_000).unwrap();
@@ -319,15 +301,15 @@ fn what_waits_is_not_deleted() {
 /// whatever they know, and may be deleted.
 #[test]
 fn knowledge_that_claims_to_wait_never_counts() {
-    use murmur_proto::Event::{AgentRenamed, ChangeAnswered, Later, Task, TeamSet};
+    use murmur_proto::Event::{AgentRenamed, ChangeAnswered, Later, RoomSet, Task};
     let (mut a, mut b) = shop();
-    let change = member_of("shop", "two@beta", Some(Block));
+    let change = changes::agent("two@beta", Some(Block));
     let asked = ask(a.get(), by("one"), change).unwrap();
     meet((&mut a, OLD), (&mut b, OLD));
     let before = all(a.get());
-    let patch = TeamPatch {
-        deleted: true,
-        ..TeamPatch::default()
+    let patch = RoomPatch {
+        purpose: Some("Another one".into()),
+        ..RoomPatch::default()
     };
     let wrap = |event: &murmur_proto::Event| Later {
         since: OLD.into(),
@@ -335,8 +317,7 @@ fn knowledge_that_claims_to_wait_never_counts() {
     };
     let act = murmur_proto::Packed::new(&entry(by("two"), new("Twice in there"))).unwrap();
     let inner = [
-        TeamSet {
-            team: "shop".parse().unwrap(),
+        RoomSet {
             by: Author::Human,
             patch: murmur_proto::Packed::new(&patch).unwrap(),
         },

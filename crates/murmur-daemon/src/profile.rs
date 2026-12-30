@@ -23,6 +23,8 @@ const ROOM: &str = "session.json";
 const LEAVING: &str = "leaving.json";
 pub(crate) const DATABASE: &str = "murmur.db";
 pub(crate) const FILES: &str = "files";
+/// Belongs to the machine and not to a room, so it is not in `CONTENTS`.
+pub(crate) const DEFAULTS: &str = "defaults.json";
 pub(crate) const PHONES: &str = "phones.json";
 /// Whether the web page is on here. Since there are main machines, the log says
 /// where it is (`main_role`), and this is for older versions.

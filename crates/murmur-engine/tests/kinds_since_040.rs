@@ -1,4 +1,4 @@
-//! The kinds of entries that are new in 0.4.0: whether they stay, who sees them,
+//! The kinds of entries that are new since 0.4.0: whether they stay, who sees them,
 //! and those that the Human's lists and notices need.
 #![allow(clippy::unwrap_used, clippy::panic)]
 
@@ -8,8 +8,8 @@ use common::{office::*, *};
 use murmur_core::{Entry, Timestamp, VersionVector};
 use murmur_engine::Engine;
 use murmur_proto::{
-    AgentRef, Author, Change, EntryId, Event, Message, Packed, Passage, Refused, Sender, Talk,
-    TaskAct, TaskEntry, TaskId, TeamPatch, UpdateAnswer, encode,
+    AgentRef, Author, Change, EntryId, Event, Message, Packed, Passage, Refused, RoomPatch, Sender,
+    Talk, TaskAct, TaskEntry, TaskId, TeamPatch, UpdateAnswer, encode,
 };
 
 fn message(seed: u8) -> Event {
@@ -62,6 +62,14 @@ fn kinds() -> Vec<(Event, bool, bool)> {
                 team: team(),
                 by: Author::Human,
                 patch: Packed::new(&TeamPatch::default()).unwrap(),
+            },
+            true,
+            true,
+        ),
+        (
+            Event::RoomSet {
+                by: Author::Human,
+                patch: Packed::new(&RoomPatch::default()).unwrap(),
             },
             true,
             true,

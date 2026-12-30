@@ -14,14 +14,16 @@ use tokio::{
 };
 
 use crate::{
-    DaemonError, InvitationError, find,
+    DaemonError, InvitationError,
+    defaults::Protection,
+    find,
     guard::blocking,
     hold::is_lasting,
     host::{UNSEEN, hear, say},
     hub::{Hub, Net, lock, now},
     nets,
     profile::{Enrolment, random},
-    shared::{self, PASSWORD},
+    shared::{self, PASSWORD, PIN},
 };
 
 pub(crate) const PROBE_TIMEOUT: Duration = Duration::from_secs(3);
@@ -43,14 +45,13 @@ pub(crate) async fn create(
     net: &Net,
     name: Label,
     machine: Label,
-    password: Secret,
+    protection: Protection,
 ) -> Result<(), DaemonError> {
     check_name(Named::Machine, machine.as_str()).map_err(EngineError::from)?;
     let _entering = hub.entering.lock().await;
     if hub.is_in_room() {
         return Err(DaemonError::AlreadyInRoom);
     }
-    let verifier = stretch(password).await?;
     // Without one, as with an old client, the room belongs to no net.
     let on = nets::refresh(hub).await;
     let enrolment = Enrolment {
@@ -70,7 +71,11 @@ pub(crate) async fn create(
                 engine.move_room(&name, now())
             })?;
         }
-        shared::change_here(hub, PASSWORD, verifier)
+        shared::change_here(hub, PASSWORD, protection.password)?;
+        match protection.pin {
+            Some(pin) => shared::change_here(hub, PIN, Some(pin)),
+            None => Ok(()),
+        }
     })
 }
 

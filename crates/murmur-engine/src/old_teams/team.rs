@@ -137,16 +137,23 @@ impl Team {
     }
 
     /// The strictest that counted for messages to this member, from any other one or
-    /// from the lead, who was in every team.
-    pub(super) fn strictest_for(&self, to: &AgentRef) -> Option<Policy> {
+    /// from the lead, who was in every team. `all`: also what was set for all members.
+    pub(super) fn strictest_for(&self, to: &AgentRef, all: bool) -> Option<Policy> {
         let others = self.members.keys().filter(|from| *from != to).map(Some);
         let says = others.chain([None]).flat_map(|from| {
             let names = |one: &Setting| {
                 one.named.contains(to) && from.is_none_or(|from| one.named.contains(from))
             };
             let own = self.own.get(to).and_then(|own| between(own, names));
-            [own, between(&self.approval, names)]
+            let between = between(&self.approval, names).filter(|_| all);
+            [own, between]
         });
         says.flatten().reduce(Policy::stricter)
+    }
+
+    /// The same for the lead.
+    pub(super) fn strictest_for_lead(&self) -> Option<Policy> {
+        let of = |from| between(&self.approval, |one| one.named.contains(from));
+        self.members.keys().filter_map(of).reduce(Policy::stricter)
     }
 }

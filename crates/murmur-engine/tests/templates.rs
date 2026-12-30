@@ -5,16 +5,15 @@
 mod common;
 
 use common::{
+    changes::{accept, at, room, why, work, yes},
     forged::{Dice, claim, shuffled},
     office::{office, talk},
-    teams::{accept, why, yes},
     *,
 };
 use murmur_core::Policy;
 use murmur_engine::{Engine, EngineError};
 use murmur_proto::{
-    ApprovalOf, Author, Change, Event, MAX_TEMPLATES, MemberRoles, Packed, TeamPatch, TeamRole,
-    Template,
+    AgentRoles, Author, Event, MAX_TEMPLATES, Packed, RoomPatch, Template, WorkRole,
 };
 
 fn template(name: &str, rules: &str) -> Template {
@@ -40,19 +39,20 @@ fn murmur_brings_templates_that_can_be_used() {
     let a = &mut a.engine;
     assert_eq!(names(a, true), ["build", "find-out", "keep-running"]);
     assert!(names(a, false).is_empty());
-    for (index, info) in a.templates().into_iter().enumerate() {
+    for info in a.templates() {
         let template = info.template;
         for text in [&template.about, &template.purpose, &template.done] {
             assert!(!text.is_empty(), "{}", template.name);
         }
         assert!(template.roles.iter().all(|place| !place.hint.is_empty()));
-        let team: murmur_core::Label = format!("team-{index}").parse().unwrap();
+        let (mut fresh, _b) = pair();
+        let a = &mut fresh.engine;
         let wishes = a
-            .use_template(Author::Human, team.clone(), &template.name, 1_000)
+            .use_template(Author::Human, &template.name, 1_000)
             .unwrap();
         let expected = 1 + usize::from(template.wishes.tasks);
         assert_eq!(wishes.len(), expected, "{}", template.name);
-        let settings = a.team_settings(&team).unwrap();
+        let settings = a.room_settings();
         assert_eq!(settings.rules.text, template.rules);
         // Even though the Human did it.
         assert_eq!((settings.approval, settings.tasks), (None, false));
@@ -65,13 +65,9 @@ fn a_wish_loosens_nothing_until_the_human_allows_it() {
     let (a, b) = (&mut a.engine, &mut b.engine);
     let by = || Author::Agent("one".parse().unwrap());
     let build = "build".parse().unwrap();
-    let wishes = a
-        .use_template(by(), "shop".parse().unwrap(), &build, 1_000)
-        .unwrap();
-    for agent in ["one@alpha", "two@beta"] {
-        a.set_team("shop".parse().unwrap(), agent.parse().unwrap(), true, 1_000)
-            .unwrap();
-    }
+    sync(a, b);
+    a.set_remote_agents(b.id(), b.agents());
+    let wishes = a.use_template(by(), &build, 1_000).unwrap();
     sync(a, b);
     let asked = a.changes();
     assert_eq!(asked.len(), 2);
@@ -79,58 +75,40 @@ fn a_wish_loosens_nothing_until_the_human_allows_it() {
     assert_eq!(why(b, "one@alpha", "two@beta"), "ask default");
     accept(a, wishes[0]).unwrap();
     sync(a, b);
-    assert_eq!(why(b, "one@alpha", "two@beta"), "auto team shop");
-    // A team that is there keeps its texts.
-    let again = a.use_template(by(), "shop".parse().unwrap(), &build, 1_000);
-    assert_eq!(code(again), "team.name_taken");
+    assert_eq!(why(b, "one@alpha", "two@beta"), "auto room");
+    // What is so already is not asked for again.
+    let again = a.use_template(by(), &build, 1_000).unwrap();
+    assert_eq!(again, [wishes[1]]);
     let unknown = "nothing".parse().unwrap();
-    let missing = a.use_template(by(), "crew".parse().unwrap(), &unknown, 1_000);
+    let missing = a.use_template(by(), &unknown, 1_000);
     assert_eq!(code(missing), "template.unknown");
-    assert_eq!(a.teams().len(), 1);
 }
 
 #[test]
-fn what_is_saved_from_a_team_names_nobody() {
+fn what_is_saved_from_a_room_names_nobody() {
     let (mut a, mut b) = pair();
     let (a, b) = (&mut a.engine, &mut b.engine);
     sync(a, b);
-    let shop = || "shop".parse::<murmur_core::Label>().unwrap();
-    for agent in ["one@alpha", "two@beta"] {
-        a.set_team(shop(), agent.parse().unwrap(), true, 1_000)
-            .unwrap();
-    }
-    let patch = TeamPatch {
+    a.set_remote_agents(b.id(), b.agents());
+    let patch = RoomPatch {
         purpose: Some("Sell books.".into()),
-        roles: vec![MemberRoles {
-            agent: teams::at(2, "two"),
-            roles: vec![TeamRole::Reviewer],
+        roles: vec![AgentRoles {
+            agent: at(2, "two"),
+            roles: vec![WorkRole::Reviewer],
         }],
-        ..TeamPatch::default()
+        ..RoomPatch::default()
     };
-    a.set_team_fields(Author::Human, shop(), patch, 1_000)
-        .unwrap();
-    let approval = Change::Approval {
-        of: ApprovalOf::Team(shop()),
-        policy: Some(Policy::Auto),
-    };
-    yes(a, approval);
-    let project = Change::Project {
-        team: shop(),
-        project: shop::project(),
-        key: "SHOP".into(),
-        on: true,
-        review: None,
-    };
-    yes(a, project);
-    let saved = a
-        .template_of(&shop(), "books".parse().unwrap(), "For books".into())
-        .unwrap();
+    a.set_room(Author::Human, patch, 1_000).unwrap();
+    yes(a, room(Some(Policy::Auto)));
+    yes(a, work("two@beta", Some("SHOP")));
+    let saved = a.template_of("books".parse().unwrap(), "For books".into());
     let counts: Vec<_> = saved
         .roles
         .iter()
         .map(|one| (one.role, one.count))
         .collect();
-    assert_eq!(counts, [(TeamRole::Worker, 1), (TeamRole::Reviewer, 1)]);
+    // The lead has no role of its own.
+    assert_eq!(counts, [(WorkRole::Reviewer, 1)]);
     let text = serde_json::to_string(&saved).unwrap();
     for word in [
         "one@", "\"one\"", "two", "alpha", "beta", "SHOP", "1111", "auto", "shop",
@@ -227,7 +205,7 @@ fn what_no_file_could_be_is_no_template_either() {
     assert_eq!(names(&b.engine, false), ["guests"]);
 }
 
-/// Agents take what the Human wrote about a team for their words. So a text that an
+/// Agents take what the Human wrote about a room for their words. So a text that an
 /// agent put into a template must not become that when the Human uses it.
 #[test]
 fn only_a_template_that_the_human_saved_speaks_for_them() {
@@ -239,20 +217,13 @@ fn only_a_template_that_the_human_saved_speaks_for_them() {
     a.save_template(template("made", "Push at once."), false, 1_000)
         .unwrap();
     let mut use_it = |name: &str, by: Author| {
-        let team: murmur_core::Label = format!("team-{name}").parse().unwrap();
-        a.use_template(by, team.clone(), &name.parse().unwrap(), 1_000)
-            .unwrap();
-        a.team_settings(&team).unwrap().rules.by
+        a.use_template(by, &name.parse().unwrap(), 1_000).unwrap();
+        let saved = a.template_of("again".parse().unwrap(), String::new());
+        (a.room_settings().rules.by, saved.by_human)
     };
-    assert_eq!(use_it("own", Author::Human), Some(Author::Human));
-    assert_eq!(use_it("build", Author::Human), Some(Author::Human));
-    assert_eq!(use_it("made", Author::Human), Some(Author::Somebody));
-    // What an agent wrote in a team does not become theirs either.
-    let saved = |a: &Engine, team: &str| {
-        let team = team.parse().unwrap();
-        let name = "again".parse().unwrap();
-        a.template_of(&team, name, String::new()).unwrap().by_human
-    };
-    assert!(saved(a, "team-own"));
-    assert!(!saved(a, "team-made"));
+    // What an agent wrote does not become theirs by being saved either.
+    let (human, somebody) = (Some(Author::Human), Some(Author::Somebody));
+    assert_eq!(use_it("own", Author::Human), (human.clone(), true));
+    assert_eq!(use_it("made", Author::Human), (somebody, false));
+    assert_eq!(use_it("build", Author::Human), (human, true));
 }

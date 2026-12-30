@@ -192,8 +192,8 @@ impl Desk {
     /// `None` if Plane does not have the task.
     fn place(&self, act: &TaskAct) -> Option<Result<Id, String>> {
         let id = match act {
-            TaskAct::New { team, project, .. } => {
-                let mut own = self.given.iter().filter(|given| given.team == *team);
+            TaskAct::New { project, .. } => {
+                let mut own = self.given.iter();
                 match project {
                     Some(wanted) => wanted.0.parse().ok(),
                     None => own

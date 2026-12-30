@@ -13,13 +13,8 @@ fn abandoned() -> (Machine, Machine) {
     let (alpha, beta) = (&mut a.engine, &mut b.engine);
     let minute = |n: u64| 1_800_000_000_000 + n * 60_000;
     let both = |alpha: &mut Engine, beta: &mut Engine, n| sync_at(alpha, beta, minute(n));
-    let team = |engine: &mut Engine, agent: &str| {
-        let team = "core".parse().unwrap();
-        let agent = agent.parse().unwrap();
-        engine.set_team(team, agent, true, minute(0)).unwrap();
-    };
-    team(alpha, "one@alpha");
-    team(alpha, "two@beta");
+    alpha.set_remote_agents(beta.id(), beta.agents());
+    changes::yes(alpha, changes::work("two@beta", Some("SHOP")));
     // Finished long ago.
     say(alpha, None, "one@alpha", "Fix the login page", minute(1));
     read(alpha, "sa", minute(1));
@@ -77,7 +72,7 @@ fn it_says_first_what_is_left_to_do_and_who_has_it() {
                 "# Waiting for the Human",
                 "# Last results, newest first",
                 "# What the Human decided, newest first",
-                "# Teams",
+                "# Projects",
             ]
         );
         let tasks = part(&text, "Open tasks");
@@ -99,7 +94,7 @@ fn it_says_first_what_is_left_to_do_and_who_has_it() {
         let decided = part(&text, "What the Human decided");
         assert!(decided.contains("\"May I skip the slow ones?\""));
         assert!(decided.contains("The Human wrote:\n| Skip them this once"));
-        assert!(part(&text, "Teams").contains("@core: one@alpha, two@beta"));
+        assert!(part(&text, "Projects").contains("two@beta"));
     }
 }
 
@@ -126,23 +121,18 @@ fn a_restart_or_removal_of_the_old_one_loses_nothing() {
 }
 
 #[test]
-fn a_message_to_a_team_is_one_task() {
+fn a_message_to_a_group_is_one_task() {
     let (mut a, mut b) = pair();
     sync(&mut a.engine, &mut b.engine);
-    for agent in ["one@alpha", "two@beta"] {
-        let agent = agent.parse().unwrap();
-        a.engine
-            .set_team("core".parse().unwrap(), agent, true, 1_000)
-            .unwrap();
-    }
-    say(&mut a.engine, None, "@core", "Tidy up", 1_000);
+    a.engine.set_remote_agents(b.engine.id(), b.engine.agents());
+    say(&mut a.engine, None, "@all", "Tidy up", 1_000);
     read(&mut a.engine, "sa", 1_000);
     answer(&mut a.engine, "sa", "Done here", 1_000);
     let text = told(&a.engine);
     let tasks = part(&text, "Open tasks");
     assert_eq!(tasks.matches("| Tidy up").count(), 1);
     assert!(tasks.contains("(1)"), "{tasks}");
-    let to = "to @core: one@alpha (answered), two@beta (waits until that machine can be reached).";
+    let to = "to @all: one@alpha (answered), two@beta (waits until that machine can be reached).";
     assert!(tasks.contains(to), "{tasks}");
     assert!(tasks.contains("| Done here"));
 }
@@ -172,7 +162,7 @@ fn a_flood_leaves_room_for_every_part_and_any_limit_holds() {
     for title in ["Open tasks", "Agents", "Waiting", "Between", "Last results"] {
         assert!(part(&text, title).contains("\n- ") || title == "Open tasks");
     }
-    assert!(part(&text, "Teams").contains("two@beta"));
+    assert!(part(&text, "Projects").contains("two@beta"));
     assert!(part(&text, "Open tasks").contains("\n| Then write the news"));
     assert!(text.contains("more did not fit"));
     // The Human's own words get more room than those of agents.

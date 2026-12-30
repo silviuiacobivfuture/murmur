@@ -80,7 +80,7 @@ impl Diagnostic for PlaneProblem {
             Self::Guest(_) => "a guest cannot change tasks",
             Self::NoProjects => "the account is in no project, or is only a guest",
             Self::Wide(_) => {
-                "agents reach only the projects of their teams, but whoever gets hold of the key \
+                "agents reach only the projects that you gave them, but whoever gets hold of the key \
                  reaches them all"
             }
             Self::Open(_) => {
@@ -99,9 +99,9 @@ impl Diagnostic for PlaneProblem {
     fn fix(&self) -> String {
         match self {
             Self::Gone(_) => {
-                "take the project from the team, or add murmur's account to it in Plane"
+                "take the project from its agents, or add murmur's account to it in Plane"
             }
-            Self::Archived(_) => "restore it in Plane, or take it from the team",
+            Self::Archived(_) => "restore it in Plane, or take it from its agents",
             Self::Out(_) | Self::NoProjects => {
                 "add murmur's account in Plane, in the project's settings under Members, as Member"
             }

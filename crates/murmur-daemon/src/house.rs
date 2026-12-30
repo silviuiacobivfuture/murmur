@@ -56,6 +56,8 @@ pub(crate) struct House {
     rooms: Mutex<Vec<Arc<Room>>>,
     /// Held while entering another room, so that two attempts cannot mix.
     entering: AsyncMutex<()>,
+    /// Held while the default password or PIN is used or changed.
+    pub(crate) defaults: AsyncMutex<()>,
     pub(crate) pastes: Pastes,
     pub(crate) timing: Timing,
     /// `None` where murmur cannot start a Claude.
@@ -94,6 +96,7 @@ impl House {
             port,
             rooms: Mutex::default(),
             entering: AsyncMutex::default(),
+            defaults: AsyncMutex::default(),
             pastes: Pastes::open(Profile::open(&config.folder)?),
             timing: config.timing,
             starter: config.starter.clone(),
@@ -180,6 +183,11 @@ impl House {
         hub.spawn(dial::watch_sleep(hub.clone()));
         hub.spawn(upkeep::run(hub.clone()));
         Ok(room)
+    }
+
+    /// What belongs to the machine and to no room.
+    pub(crate) fn profile(&self) -> Result<Profile, DaemonError> {
+        Profile::open(&self.folder)
     }
 
     pub(crate) fn rooms(&self) -> Vec<Arc<Room>> {

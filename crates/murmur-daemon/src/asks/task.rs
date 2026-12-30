@@ -17,7 +17,7 @@ pub(super) async fn handle(
     by: &By,
 ) -> Result<Reply, DaemonError> {
     match ask {
-        TaskAsk::List { team, closed } => {
+        TaskAsk::List { project, closed } => {
             let plane = plane::info(hub);
             hub.with(|active| {
                 let mut all: Vec<_> = tasks::all(hub, active)
@@ -26,7 +26,9 @@ pub(super) async fn handle(
                     .collect();
                 all.retain(|info| {
                     (closed || tasks::is_listed(info))
-                        && team.as_ref().is_none_or(|of| *of == info.team)
+                        && project
+                            .as_ref()
+                            .is_none_or(|of| of.eq_ignore_ascii_case(&info.project))
                 });
                 Ok::<_, DaemonError>(Reply::Tasks(TaskList {
                     more: all.len() > murmur_proto::MAX_TASKS,

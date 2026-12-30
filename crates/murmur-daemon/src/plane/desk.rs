@@ -3,7 +3,7 @@
 //! it gets orders, and says what came of them.
 //!
 //! Everything goes through `murmur_plane::Board`, which knows the projects of the
-//! teams and refuses all others before anything is sent.
+//! room and refuses all others before anything is sent.
 
 use std::{
     collections::BTreeMap,
@@ -119,7 +119,7 @@ impl Desk {
     }
 
     /// The one place that says what can be reached: exactly the projects that the
-    /// teams have now.
+    /// agents have now.
     fn follow(&mut self, given: &[Given]) {
         if self.given == given {
             return;

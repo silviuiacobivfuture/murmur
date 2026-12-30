@@ -9,7 +9,7 @@
 
 use murmur_engine::{Engine, EngineError};
 use murmur_pair::{Attempts, PairError, Verifier, check_pin, hash_pin};
-use murmur_proto::{Needs, Request, Secret, TeamAsk, decode, encode};
+use murmur_proto::{Needs, Request, Secret, decode, encode};
 
 use crate::{
     DaemonError,
@@ -46,7 +46,7 @@ pub(crate) enum Unlocked {
 fn is_protected(request: &Request) -> bool {
     match request.rule().needs {
         Needs::Nothing | Needs::Proof => false,
-        Needs::Human | Needs::Outcome => !can_wait(request),
+        Needs::Human => !can_wait(request),
         Needs::Pin => true,
     }
 }
@@ -56,11 +56,7 @@ fn is_protected(request: &Request) -> bool {
 /// themselves, so their clients ask for the PIN, and whoever has none uses
 /// `ChangeAsk::Ask`.
 fn can_wait(request: &Request) -> bool {
-    matches!(
-        request,
-        Request::EnableAgent { switch: true, .. }
-            | Request::Team(TeamAsk::Change { .. } | TeamAsk::FromTemplate { .. })
-    )
+    matches!(request, Request::EnableAgent { switch: true, .. })
 }
 
 /// Whether a client showed that the Human sits there. See `By::is_proven`.

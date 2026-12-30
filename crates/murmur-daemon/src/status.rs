@@ -2,7 +2,9 @@
 
 use murmur_core::Popups;
 use murmur_net::NetError;
-use murmur_proto::{AgentStatus, Facts, Failure, HumanInfo, MachineInfo, Refused, Roles, Status};
+use murmur_proto::{
+    AgentStatus, Facts, Failure, HumanInfo, MachineInfo, Refused, Roles, RoomSettings, Status, Task,
+};
 
 use crate::{
     DaemonError, changes, clipboard, guard,
@@ -21,7 +23,8 @@ pub(crate) fn status(house: &House, hub: &Hub) -> Result<Status, DaemonError> {
         version: hub.fleet.version().into(),
         room: None,
         machines: Vec::new(),
-        teams: Vec::new(),
+        teams: [],
+        settings: RoomSettings::default(),
         approvals: Vec::new(),
         questions: Vec::new(),
         lead: None,
@@ -103,7 +106,7 @@ pub(crate) fn status(house: &House, hub: &Hub) -> Result<Status, DaemonError> {
         status.popups = popups.map_or_else(Popups::default, |(_, popups)| popups);
         status.net = engine.room_net().and_then(|id| engine.net_name(id));
         drop(links);
-        status.teams = engine.teams();
+        status.settings = settings(hub, active);
         status.approvals = engine.approvals();
         status.questions = engine.questions();
         status.dialogs = engine.dialogs();
@@ -185,4 +188,18 @@ fn problems(hub: &Hub, active: &Active) -> Vec<DaemonError> {
             Refused::CalledMurmur { what, name }.into()
         });
     failed.chain(clocks).chain(freed).chain(old).collect()
+}
+
+/// How the room works, with how much there is to do in each project.
+fn settings(hub: &Hub, active: &Active) -> RoomSettings {
+    let mut settings = active.engine.room_settings();
+    if settings.tasks {
+        let tasks = tasks::all(hub, active);
+        for project in &mut settings.projects {
+            let is_open =
+                |task: &&Task| task.info.project == project.key && tasks::is_listed(&task.info);
+            project.open = tasks.iter().filter(is_open).count();
+        }
+    }
+    settings
 }

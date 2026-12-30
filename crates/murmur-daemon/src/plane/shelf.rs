@@ -203,7 +203,7 @@ impl Shelf {
             info: TaskInfo {
                 key: key(&given.key, item.number),
                 title: item.title.clone(),
-                team: given.team.clone(),
+                project: given.key.clone(),
                 state: state_of(given, lists, item),
                 marks: match is_own {
                     true => Vec::new(),

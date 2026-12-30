@@ -8,7 +8,7 @@ use std::collections::BTreeMap;
 use common::{memory::Memory, *};
 use murmur_core::Address;
 use murmur_engine::{Engine, Retention};
-use murmur_proto::{Delivery, EntryId, Event, Item};
+use murmur_proto::{Author, Delivery, EntryId, Event, Item};
 
 const DAY: u64 = 24 * 60 * 60 * 1000;
 const MACHINES: u8 = 5;
@@ -39,11 +39,21 @@ struct World {
     now: u64,
 }
 
-#[derive(Debug, PartialEq)]
+#[derive(Debug)]
 struct View {
     members: Vec<String>,
-    teams: String,
+    /// Of another Human only their own agents are shown, so `None` there.
+    room: Option<String>,
     versions: murmur_core::VersionVector,
+}
+
+impl PartialEq for View {
+    fn eq(&self, other: &Self) -> bool {
+        let rooms = self.room.as_ref().zip(other.room.as_ref());
+        self.members == other.members
+            && self.versions == other.versions
+            && rooms.is_none_or(|(one, other)| one == other)
+    }
 }
 
 fn view(engine: &Engine) -> View {
@@ -52,7 +62,7 @@ fn view(engine: &Engine) -> View {
         members: machines
             .map(|(id, name)| format!("{:?} {name} {:?}", id.0[0], engine.human_of(id)))
             .collect(),
-        teams: format!("{:?}", engine.teams()),
+        room: engine.is_owners().then(|| changes::view(engine)),
         versions: engine.versions().clone(),
     }
 }
@@ -130,9 +140,11 @@ impl World {
             (4..=5, Some(name)) => drop(engine.rename_machine(&name, label, now)),
             (6..=8, Some(machine)) => {
                 let agent = format!("agent{}", self.dice.roll(3)).parse().unwrap();
-                let team = "core".parse().unwrap();
-                let member = self.dice.roll(3) > 0;
-                drop(engine.set_team(team, Address { agent, machine }, member, now));
+                let agent = Address { agent, machine }.to_string();
+                let key = [Some("SHOP"), Some("CREW"), None][self.dice.roll(3) as usize];
+                if let Ok(id) = changes::ask(engine, Author::Human, changes::work(&agent, key)) {
+                    drop(changes::accept(engine, id));
+                }
             }
             (9..=10, Some(name)) => {
                 let to = format!("agent{}@{name}", self.dice.roll(3))
@@ -180,8 +192,26 @@ impl World {
         panic!("they never stopped talking");
     }
 
-    fn agree(&self, seed: u64) -> View {
-        let first = view(&self.engines[0]);
+    /// Which agents a machine has, the others hear from it.
+    fn hear(&mut self) {
+        let known: Vec<_> = self
+            .engines
+            .iter()
+            .map(|one| (one.id(), one.agents()))
+            .collect();
+        for engine in &mut self.engines {
+            let own = engine.id();
+            for (id, agents) in known.iter().filter(|one| one.0 != own) {
+                engine.set_remote_agents(*id, agents.clone());
+            }
+        }
+    }
+
+    fn agree(&mut self, seed: u64) -> View {
+        self.hear();
+        let owners = |engine: &&Engine| engine.is_owners();
+        let first = self.engines.iter().find(owners);
+        let first = view(first.unwrap_or(&self.engines[0]));
         for engine in &self.engines {
             assert_eq!(view(engine), first, "seed {seed}");
         }
@@ -246,6 +276,7 @@ fn cleaned_and_uncleaned_machines_agree_and_so_does_one_that_joins() {
         while world.engines[5].versions() != world.engines[1].versions() {
             world.deliver(1, 5);
         }
+        world.hear();
         assert_eq!(view(&world.engines[5]), view(&world.engines[1]));
         world.settle();
         let agreed = world.agree(seed);

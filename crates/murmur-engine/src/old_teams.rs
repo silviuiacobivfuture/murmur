@@ -6,7 +6,7 @@ mod team;
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use murmur_core::Label;
+use murmur_core::{Label, Policy};
 use murmur_proto::{
     AgentRef, EntryId, Finisher, Language, MAX_DONE, MAX_PURPOSE, MAX_RULES, OldApprovalOf,
     OldChange, ProjectRef, TeamPatch, WorkRole,
@@ -205,8 +205,16 @@ impl OldTeams {
         room.rules = self.joined(|team| &team.rules, MAX_RULES);
         // A setting names those for whom it counts, so that of one team can stay as it is.
         let mut set = teams().filter(|team| !team.approval.is_empty());
-        if let (Some(only), None) = (set.next(), set.next()) {
-            room.approval.clone_from(&only.approval);
+        let is_split = match (set.next(), set.next()) {
+            (Some(only), None) => {
+                room.approval.clone_from(&only.approval);
+                false
+            }
+            (_, other) => other.is_some(),
+        };
+        if is_split {
+            let says = teams().filter_map(Team::strictest_for_lead);
+            room.kept_for_lead = says.reduce(Policy::stricter);
         }
         let mut projects: BTreeMap<&AgentRef, Vec<ProjectRef>> = BTreeMap::new();
         for team in teams() {
@@ -227,7 +235,7 @@ impl OldTeams {
                         });
                     }
                 }
-                if let Some(policy) = team.strictest_for(agent) {
+                if let Some(policy) = team.strictest_for(agent, is_split) {
                     let kept = room.kept.entry(agent.clone()).or_insert(policy);
                     *kept = kept.stricter(policy);
                 }

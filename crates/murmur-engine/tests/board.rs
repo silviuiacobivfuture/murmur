@@ -7,7 +7,7 @@ use common::{shop::*, *};
 use murmur_engine::Telling;
 use murmur_proto::{
     Author, Delivery, Event, Finisher, Mark, Packed, Refused, Sender, TaskAct, TaskId, TaskPart,
-    TaskState, TeamRole,
+    TaskState, WorkRole,
 };
 
 const HUMAN: Author = Author::Human;
@@ -68,15 +68,15 @@ fn only_the_lead_and_the_human_make_and_give_tasks() {
 }
 
 #[test]
-fn only_agents_of_a_team_with_that_project_and_that_role_get_tasks() {
+fn only_agents_with_that_project_and_that_role_get_tasks() {
     let (mut a, _b) = shop();
     let a = &mut a.engine;
     let task = TaskId::New(act(a, by("one"), new("Customers can pay by card")));
-    change(a, member(agent(2, "two"), false));
+    change(a, works(agent(2, "two"), false));
     let refusal = refused(a, by("one"), give(&task, agent(2, "two")));
-    assert!(matches!(&refusal, Refused::TaskWrongAgent { why, .. } if why.contains("no team")));
-    change(a, member(agent(2, "two"), true));
-    change(a, roles(agent(2, "two"), &[TeamRole::Reviewer]));
+    assert!(matches!(&refusal, Refused::TaskWrongAgent { why, .. } if why.contains("project")));
+    change(a, works(agent(2, "two"), true));
+    roles(a, agent(2, "two"), &[WorkRole::Reviewer]);
     // Not even the Human, who can change the role first.
     let refusal = refused(a, HUMAN, give(&task, agent(2, "two")));
     assert!(matches!(&refusal, Refused::TaskWrongAgent { why, .. } if why.contains("worker")));
@@ -105,8 +105,8 @@ fn nobody_finishes_their_own_work_even_under_another_name() {
     b.enable_agent("sb", name, None, "/b".as_ref(), 1_000)
         .unwrap();
     sync(a, b);
-    change(a, member(agent(2, "eye"), true));
-    change(a, roles(agent(2, "eye"), &[TeamRole::Reviewer]));
+    change(a, works(agent(2, "eye"), true));
+    roles(a, agent(2, "eye"), &[WorkRole::Reviewer]);
     act(a, by("one"), review("eye"));
     sync(a, b);
     let accept = TaskAct::Accept { task: task.clone() };
@@ -118,7 +118,7 @@ fn nobody_finishes_their_own_work_even_under_another_name() {
 }
 
 #[test]
-fn the_fourth_round_and_a_setting_of_the_team_need_the_human() {
+fn the_fourth_round_and_a_setting_of_the_room_need_the_human() {
     let (mut a, mut b) = shop();
     let (a, b) = (&mut a.engine, &mut b.engine);
     let task = begun(a, b);
@@ -162,7 +162,7 @@ fn a_task_of_somebody_else_waits_for_the_human_and_their_own_does_not() {
     let who = &[TaskPart::Human];
     let state = TaskState::ToDo;
     assert_eq!(refusal, Refused::TaskNotAllowed { state, who });
-    // A team can leave that to its lead.
+    // A room can leave that to its lead.
     change(a, lead_begins(true));
     assert!(a.tasks().iter().all(|task| task.info.marks.is_empty()));
     change(a, lead_begins(false));

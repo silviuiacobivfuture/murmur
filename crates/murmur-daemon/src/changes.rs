@@ -12,8 +12,8 @@ use std::sync::Arc;
 use murmur_core::{Label, MachineId, Policy};
 use murmur_engine::{Engine, EngineError};
 use murmur_proto::{
-    ApprovalOf, Author, Change, ChangeInfo, EntryId, Failure, NamedChange, Outcome, Refused, Reply,
-    Request, Sender,
+    ApprovalOf, Author, Change, ChangeInfo, EntryId, Failure, NamedChange, Outcome, ProjectRef,
+    Refused, Reply, Request, Sender,
 };
 
 pub(crate) use self::carry::{leave, run};
@@ -26,8 +26,8 @@ use crate::{
     plane, start,
 };
 
-/// The first version that knows settings of teams.
-const KNOWS_TEAMS: (u64, u64) = (0, 4);
+/// The first version that knows settings of rooms.
+const KNOWS_ROOMS: (u64, u64) = (0, 5);
 
 pub(crate) fn author(by: &By) -> Author {
     match by.is_proven {
@@ -81,35 +81,37 @@ fn check_here(house: &House, hub: &Hub, change: &NamedChange) -> Result<(), Daem
         Change::StartLead { machine, folder } => {
             start::check_start(house, hub, machine, folder.clone())?;
         }
+        Change::Work {
+            project: Some(project),
+            ..
+        } => check_project(house, hub, project)?,
         _ => {}
     }
     Ok(())
 }
 
-/// A change that may be made by anybody, since it lets nothing pass that did not.
-fn apply(
-    engine: &mut Engine,
-    by: Author,
-    change: NamedChange,
-    meant: Change,
-) -> Result<(), EngineError> {
-    match (change, meant) {
-        (
-            Change::Member {
-                team,
-                agent,
-                member,
-                ..
-            },
-            _,
-        ) => engine.set_team(team, agent, member, now()),
-        (_, Change::Team { team, patch }) => engine.set_team_fields(by, team, patch, now()),
-        // All others always need a yes.
-        _ => Err(Refused::ChangeByHand.into()),
+/// Two leads must not hand out the same tasks, as far as this machine can tell.
+fn check_project(house: &House, hub: &Hub, project: &ProjectRef) -> Result<(), DaemonError> {
+    for room in house.rooms() {
+        if std::ptr::eq(Arc::as_ptr(&room.hub), hub) || !room.hub.is_in_room() {
+            continue;
+        }
+        let (projects, name) = room.hub.with(|active| {
+            let settings = active.engine.room_settings();
+            Ok::<_, DaemonError>((settings.projects, active.room_name()))
+        })?;
+        if projects.iter().any(|held| held.id == project.id) {
+            return Err(Refused::ProjectElsewhere {
+                project: project.key.clone(),
+                room: name.to_string(),
+            }
+            .into());
+        }
     }
+    Ok(())
 }
 
-/// For `ChangeAsk::Ask` and texts of teams: whatever needs a yes waits for it.
+/// Leaves a request that waits for the Human.
 pub(crate) fn ask(
     house: &House,
     hub: &Hub,
@@ -118,16 +120,12 @@ pub(crate) fn ask(
     why: &str,
 ) -> Result<Reply, DaemonError> {
     check_here(house, hub, &change)?;
-    let waits = hub.update(|engine| {
-        let meant = engine.meant(change.clone())?;
-        if !engine.preview(&meant)?.guarded {
-            apply(engine, by, change, meant)?;
-            return Ok(None);
-        }
+    let change = hub.update(|engine| {
+        let meant = engine.meant(change)?;
         let id = engine.ask_change(by, meant, why, now())?;
-        info(hub, engine, id).map(Some)
+        info(hub, engine, id)
     })?;
-    Ok(waits.map_or(Reply::Done, |change| Reply::ChangeWaits { change }))
+    Ok(Reply::ChangeWaits { change })
 }
 
 /// For the requests of 0.3, by which the Human simply makes a change. `guard` asked
@@ -146,12 +144,8 @@ pub(crate) fn make(
             Err(EngineError::Refused(Refused::ChangeNothing)) => return Ok(false),
             outcome => outcome?,
         };
-        if outcome.guarded {
-            check_yes(engine, by, &outcome)?;
-            engine.make_change(author(by), meant, now())?;
-        } else {
-            apply(engine, author(by), change.clone(), meant)?;
-        }
+        check_yes(engine, by, &outcome)?;
+        engine.make_change(author(by), meant, now())?;
         Ok::<_, DaemonError>(true)
     })?;
     if let Change::StartLead { machine, folder } = change
@@ -233,26 +227,23 @@ pub(crate) fn list(hub: &Hub, engine: &Engine) -> Result<Vec<ChangeInfo>, Daemon
     Ok(changes)
 }
 
-/// Machines that go on as before, since their murmur knows no settings of teams.
+/// Machines that go on as before, since their murmur knows no settings of rooms.
 fn outdated(hub: &Hub, engine: &Engine, change: &NamedChange) -> Vec<String> {
-    let team = match change {
-        Change::Approval {
-            of: ApprovalOf::Team(team) | ApprovalOf::Member { team, .. },
-            ..
-        }
-        | Change::Member { team, .. } => team,
-        _ => return Vec::new(),
-    };
-    let settings = engine.team_settings(team);
-    let members = settings
-        .map(|settings| settings.members)
-        .unwrap_or_default();
-    let is_old = |(id, name): &(MachineId, Label)| {
+    let is_of_room = matches!(
+        change,
+        Change::Include { .. }
+            | Change::Approval {
+                of: ApprovalOf::Room,
+                ..
+            }
+    );
+    let is_old = |(id, _): &(MachineId, Label)| {
         let facts = hub.fleet.of(*id);
         facts.is_some_and(|facts| is_older(&facts.version, hub.fleet.version()))
-            && members.iter().any(|member| member.agent.machine == *name)
+            && engine.is_same_human(*id)
     };
-    let old = engine.machines().into_iter().filter(is_old);
+    let machines = engine.machines().into_iter().filter(|_| is_of_room);
+    let old = machines.filter(is_old);
     old.map(|(_, name)| format!("{name} needs an update before this counts there."))
         .collect()
 }
@@ -261,11 +252,11 @@ fn outdated(hub: &Hub, engine: &Engine, change: &NamedChange) -> Vec<String> {
 fn is_older(version: &str, own: &str) -> bool {
     let mut parts = version.split('.').map(|part| part.parse::<u64>().ok());
     let version_of = (parts.next().flatten(), parts.next().flatten());
-    version != own && matches!(version_of, (Some(a), Some(b)) if (a, b) < KNOWS_TEAMS)
+    version != own && matches!(version_of, (Some(a), Some(b)) if (a, b) < KNOWS_ROOMS)
 }
 
-/// Moves a Claude to `room`, or asks for it in the room that it leaves: its teams
-/// and settings end there, so the PIN of the new one is not enough.
+/// Moves a Claude to `room`, or asks for it in the room that it leaves: its
+/// settings end there, so the PIN of the new one is not enough.
 pub(crate) fn move_here(
     house: &House,
     (from, room): (&Room, &Arc<Room>),
@@ -350,14 +341,14 @@ mod tests {
     use super::*;
 
     #[test]
-    fn only_versions_before_teams_had_settings_are_too_old() {
+    fn only_versions_before_rooms_had_settings_are_too_old() {
         for (version, own, expected) in [
-            ("0.3.1", "0.4.0", true),
+            ("0.4.0", "0.5.0", true),
             ("0.2.0", "0.3.1", true),
             ("0.3.1", "0.3.1", false),
-            ("0.4.0", "0.4.1", false),
-            ("1.0.0", "0.4.0", false),
-            ("later", "0.4.0", false),
+            ("0.5.0", "0.5.1", false),
+            ("1.0.0", "0.5.0", false),
+            ("later", "0.5.0", false),
         ] {
             assert_eq!(is_older(version, own), expected, "{version}");
         }

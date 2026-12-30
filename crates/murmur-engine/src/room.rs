@@ -29,12 +29,17 @@ impl Engine {
         let of = |machine: MachineId| {
             let known = match machine == self.id() {
                 true => self.agents(),
+                // As long as it was not heard since the start, the log says who was there.
+                false if !self.remote_agents.contains_key(&machine) => {
+                    return self.room_state().agents_on(machine);
+                }
                 false => self.agents_on(machine),
             };
-            known.into_iter().map(move |info| AgentRef {
+            let known = known.into_iter().map(|info| AgentRef {
                 machine,
                 agent: info.name,
-            })
+            });
+            known.collect()
         };
         let machines = self.machines().into_iter();
         machines.flat_map(|(machine, _)| of(machine)).collect()

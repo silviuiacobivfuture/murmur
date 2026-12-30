@@ -3,7 +3,7 @@
 use murmur_core::Policy;
 use murmur_engine::{Engine, EngineError};
 use murmur_proto::{
-    AgentRef, ApprovalOf, Author, Change, EntryId, NamedChange, Outcome, TeamPatch,
+    AgentRef, ApprovalOf, Author, Change, EntryId, NamedChange, Outcome, PlaneId, ProjectRef,
 };
 
 use super::key;
@@ -15,19 +15,9 @@ pub fn at(seed: u8, agent: &str) -> AgentRef {
     }
 }
 
-pub fn team(name: &str, policy: Option<Policy>) -> NamedChange {
+pub fn room(policy: Option<Policy>) -> NamedChange {
     Change::Approval {
-        of: ApprovalOf::Team(name.parse().unwrap()),
-        policy,
-    }
-}
-
-pub fn member_of(name: &str, agent: &str, policy: Option<Policy>) -> NamedChange {
-    Change::Approval {
-        of: ApprovalOf::Member {
-            team: name.parse().unwrap(),
-            agent: agent.parse().unwrap(),
-        },
+        of: ApprovalOf::Room,
         policy,
     }
 }
@@ -46,22 +36,23 @@ pub fn on(machine: &str, policy: Option<Policy>) -> NamedChange {
     }
 }
 
-pub fn join(name: &str, agent: &str, member: bool) -> NamedChange {
-    Change::Member {
-        team: name.parse().unwrap(),
+/// Lets the room's setting count for an agent that came later.
+pub fn include(agent: &str) -> NamedChange {
+    Change::Include {
         agent: agent.parse().unwrap(),
-        member,
         settings: Vec::new(),
     }
 }
 
-pub fn end(name: &str) -> NamedChange {
-    Change::Team {
-        team: name.parse().unwrap(),
-        patch: TeamPatch {
-            deleted: true,
-            ..TeamPatch::default()
-        },
+/// Gives an agent the project with this key, or none.
+pub fn work(agent: &str, key: Option<&str>) -> NamedChange {
+    Change::Work {
+        agent: agent.parse().unwrap(),
+        project: key.map(|key| ProjectRef {
+            id: PlaneId(format!("id-{key}")),
+            key: key.into(),
+            review: None,
+        }),
     }
 }
 
@@ -88,34 +79,35 @@ pub fn yes(engine: &mut Engine, change: NamedChange) {
     accept(engine, id).unwrap();
 }
 
-/// What decides about a message, such as "auto Team shop".
+/// What decides about a message, such as "auto room".
 pub fn why(engine: &Engine, from: &str, to: &str) -> String {
     use murmur_core::Line;
     let verdict = engine.why(&from.parse().unwrap(), &to.parse().unwrap());
     let verdict = verdict.unwrap();
     let line = match verdict.because {
-        Line::Member { team } => format!("member of {team}"),
-        Line::Agent => "agent".into(),
-        Line::Team { team } => format!("team {team}"),
-        Line::Machine => "machine".into(),
-        Line::Default => "default".into(),
+        Line::Agent => "agent",
+        Line::Room => "room",
+        Line::Machine => "machine",
+        Line::Default => "default",
+        Line::Kept => "kept",
     };
     format!("{:?} {line}", verdict.policy).to_lowercase()
 }
 
-/// Everything about teams that must be the same on all machines of a Human. The
-/// time at which something arrived is not.
+/// Everything about how the room works that must be the same on all machines of a
+/// Human. The time at which something arrived is not.
 pub fn view(engine: &Engine) -> String {
-    let mut teams = engine.teams();
-    for settings in teams.iter_mut().filter_map(|team| team.settings.as_mut()) {
-        for text in [
-            &mut settings.purpose,
-            &mut settings.done,
-            &mut settings.rules,
-        ] {
-            text.at = 0;
-        }
+    let mut settings = engine.room_settings();
+    for text in [
+        &mut settings.purpose,
+        &mut settings.done,
+        &mut settings.rules,
+    ] {
+        text.at = 0;
     }
+    // Which others are there is known from the machines, and not from the log.
+    settings.agents.retain(|one| one.project.is_some());
+    settings.lacks.clear();
     let mut changes = engine.changes();
     for change in &mut changes {
         change.at = 0;
@@ -123,5 +115,5 @@ pub fn view(engine: &Engine) -> String {
         change.outcome = None;
     }
     changes.sort_by_key(|change| change.id);
-    format!("{teams:#?} {changes:#?}")
+    format!("{settings:#?} {changes:#?}")
 }

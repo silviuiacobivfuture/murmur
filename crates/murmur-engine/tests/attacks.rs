@@ -4,8 +4,10 @@
 mod common;
 
 use common::{office::*, *};
-use murmur_engine::{Draft, Engine, EngineError};
-use murmur_proto::{Attachment, Delivery, EntryId, Event, Message, Sender};
+use murmur_engine::Draft;
+use murmur_proto::{
+    Attachment, Change, Delivery, EntryId, Event, Message, Packed, PlaneId, ProjectRef, Sender,
+};
 
 /// Otherwise the owner could decide about the agents of somebody they invited.
 #[test]
@@ -129,39 +131,38 @@ fn a_guest_cannot_take_the_name_of_somebody_elses_machine() {
     }
 }
 
+/// `@all` reaches everybody, and a project only those whom the owner gave it.
 #[test]
-fn a_guest_gets_what_is_written_to_a_team_only_if_the_owner_lets_them_in() {
+fn a_guest_is_in_no_project() {
     let (mut a, mut b, _) = office();
-    let team = |name: &str| -> murmur_core::Label { name.parse().unwrap() };
-    let members = |engine: &Engine| {
-        engine
-            .teams()
-            .iter()
-            .map(|t| t.members.len())
-            .collect::<Vec<_>>()
+    let refused = changes::ask(
+        &mut b.engine,
+        murmur_proto::Author::Human,
+        changes::work("two@beta", Some("SHOP")),
+    );
+    assert!(refused.is_err());
+    changes::yes(&mut a.engine, changes::work("one@alpha", Some("SHOP")));
+    // As a changed murmur would.
+    let change = Change::Work {
+        agent: changes::at(2, "two"),
+        project: Some(ProjectRef {
+            id: PlaneId("id-SHOP".into()),
+            key: "SHOP".into(),
+            review: None,
+        }),
     };
-    let two = || "two@beta".parse().unwrap();
-    // As a changed murmur would, before it hears of the owner's team.
-    b.engine.set_team(team("crew"), two(), true, 1_000).unwrap();
-    a.engine
-        .set_team(team("crew"), "one@alpha".parse().unwrap(), true, 1_000)
-        .unwrap();
+    let asked = Event::ChangeAsked {
+        by: murmur_proto::Author::Human,
+        why: String::new(),
+        change: Packed::new(&change).unwrap(),
+    };
+    let request = forged::claim(&mut a.engine, 2, 2_000, &asked);
+    let answered = Event::ChangeAnswered {
+        request,
+        allow: true,
+        members: vec![changes::at(2, "two")],
+    };
+    forged::claim(&mut a.engine, 2, 2_001, &answered);
     talk(&mut a.engine, &mut b.engine);
-    assert_eq!(members(&a.engine), [1]);
-    a.engine.set_team(team("crew"), two(), true, 1_000).unwrap();
-    talk(&mut a.engine, &mut b.engine);
-    assert_eq!(members(&a.engine), [2]);
-    // A new name of the agent changes nothing about that.
-    b.engine
-        .set_team(team("crew"), two(), false, 1_000)
-        .unwrap();
-    b.engine.set_team(team("crew"), two(), true, 1_000).unwrap();
-    talk(&mut a.engine, &mut b.engine);
-    assert_eq!(members(&a.engine), [2]);
-    a.engine
-        .set_team(team("crew"), two(), false, 1_000)
-        .unwrap();
-    talk(&mut a.engine, &mut b.engine);
-    let again = b.engine.set_team(team("crew"), two(), true, 1_000);
-    assert_eq!(again, Err(EngineError::SharedTeam(team("crew"), two())));
+    assert_eq!(members(&a.engine, "shop"), ["one@alpha"]);
 }

@@ -3,7 +3,7 @@
 
 mod common;
 
-use common::{forged::claim, office::office, teams::*, *};
+use common::{changes::*, forged::claim, office::office, *};
 use murmur_core::Diagnostic;
 use murmur_engine::{Engine, EngineError};
 use murmur_proto::{Author, Change, Event, NamedChange, Packed, PlaneId, PlanePerson};

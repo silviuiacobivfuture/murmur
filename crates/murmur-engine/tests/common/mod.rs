@@ -1,13 +1,13 @@
 //! Two or three engines that exchange their logs directly.
 #![allow(dead_code)]
 
+pub mod changes;
 pub mod forged;
 pub mod memory;
 pub mod office;
 pub mod roles;
 pub mod shop;
 pub mod talk;
-pub mod teams;
 
 use std::path::Path;
 
@@ -143,12 +143,18 @@ pub fn allow_all(engine: &mut Engine) {
         .unwrap();
 }
 
-pub fn members(engine: &Engine, team: &str) -> Vec<String> {
-    let teams = engine.teams();
-    let team = teams.iter().find(|info| info.name.as_str() == team);
-    team.map_or(vec![], |t| {
-        t.members.iter().map(ToString::to_string).collect()
-    })
+/// The agents of a project, by its group.
+pub fn members(engine: &Engine, group: &str) -> Vec<String> {
+    let agents = engine.room_settings().agents.into_iter();
+    let has = |project: &Option<String>| {
+        project
+            .as_ref()
+            .is_some_and(|key| murmur_proto::group_of(key) == group)
+    };
+    agents
+        .filter(|one| has(&one.project))
+        .map(|one| one.agent.to_string())
+        .collect()
 }
 
 /// An entry as `seed`'s machine would write it, whatever it claims.

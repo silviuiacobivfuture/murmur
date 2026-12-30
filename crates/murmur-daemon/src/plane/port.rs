@@ -3,20 +3,20 @@
 
 use std::collections::BTreeMap;
 
-use murmur_core::Label;
 use murmur_engine::Engine;
 use murmur_plane::Id;
-use murmur_proto::{AgentRef, Author, EntryId, PlaneKey, Task, TaskAct, TaskEntry, TaskId};
+use murmur_proto::{
+    AgentRef, Author, EntryId, PlaneKey, ProjectInfo, Task, TaskAct, TaskEntry, TaskId,
+};
 
 use crate::{DaemonError, hub::now};
 
-/// A project that the Human gave to a team.
+/// A project that agents of the room work in.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) struct Given {
     pub(super) id: Id,
     pub(super) key: String,
     pub(super) name: String,
-    pub(super) team: Label,
     /// The state that stands for Review, by its ID or name. `None` if a label does.
     pub(super) review: Option<String>,
 }
@@ -34,34 +34,24 @@ pub(super) fn is_allowed(engine: &Engine, address: &str, workspace: &str) -> boo
     engine.allowed_plane() == Some((address, workspace))
 }
 
-/// The projects of all teams that work with tasks. Nothing else is ever asked for.
+/// The projects that agents have, if the room works with tasks. Nothing else is ever asked for.
 pub(super) fn given(engine: &Engine) -> Vec<Given> {
     #[cfg(test)]
     if let Some(given) = super::tests::log::given(engine) {
         return given;
     }
-    let mut all: Vec<Given> = Vec::new();
-    for team in engine.teams() {
-        let Some(settings) = team.settings.filter(|settings| settings.tasks) else {
-            continue;
-        };
-        for project in settings.projects {
-            // Whatever is no ID cannot be asked for.
-            let Ok(id) = project.id.0.parse() else {
-                continue;
-            };
-            if all.iter().all(|given| given.id != id) {
-                all.push(Given {
-                    id,
-                    key: project.key,
-                    name: project.name,
-                    team: team.name.clone(),
-                    review: project.review,
-                });
-            }
-        }
-    }
-    all
+    let settings = engine.room_settings();
+    let projects = settings.projects.into_iter().filter(|_| settings.tasks);
+    // Whatever is no ID cannot be asked for.
+    let given = |project: ProjectInfo| {
+        Some(Given {
+            id: project.id.0.parse().ok()?,
+            key: project.key,
+            name: project.name,
+            review: project.review,
+        })
+    };
+    projects.filter_map(given).collect()
 }
 
 /// What the asker still has to carry out, in order.

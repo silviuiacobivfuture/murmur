@@ -104,7 +104,7 @@ fn told(survey: &Survey, human: Option<&str>, used: &[Id], has_workspace: bool) 
     }
 }
 
-/// What is missing in the projects, and what is too much. `used` are those of teams.
+/// What is missing in the projects, and what is too much. `used` are those of the room.
 fn problems(projects: &[Surveyed], used: &[Id]) -> Vec<PlaneProblem> {
     let name = |one: &Surveyed| one.project.name.clone();
     let mut found = Vec::new();
@@ -123,7 +123,7 @@ fn problems(projects: &[Surveyed], used: &[Id]) -> Vec<PlaneProblem> {
         .iter()
         .filter(|one| !used.contains(&one.project.id));
     let (inside, outside): (Vec<_>, Vec<_>) = others.partition(|one| one.project.is_member);
-    // Before a team has a project, those that it opens may be just the right ones.
+    // Before an agent has a project, those that it opens may be just the right ones.
     if !inside.is_empty() && (!used.is_empty() || inside.len() > MAX_PROJECTS) {
         found.push(PlaneProblem::Wide(inside.into_iter().map(name).collect()));
     }

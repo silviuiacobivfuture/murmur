@@ -1,7 +1,7 @@
 #![allow(clippy::unwrap_used)]
 
 use murmur_core::Policy;
-use murmur_proto::ApprovalOf;
+use murmur_proto::{AgentRoles, ApprovalOf, OldApprovalOf, WorkRole};
 
 use super::*;
 
@@ -19,17 +19,32 @@ fn agent(dice: &mut u64) -> AgentRef {
     }
 }
 
+/// What was said about teams is older than what is said about the room, as a machine
+/// has one version at a time. Machines that were apart can still mix the two.
 fn step(dice: &mut u64, asked: &mut Vec<EntryId>, id: EntryId) -> Step {
-    let team = format!("t{}", roll(dice, 2)).parse().unwrap();
+    let team: Label = format!("t{}", roll(dice, 2)).parse().unwrap();
     let policy = [None, Some(Policy::Auto), Some(Policy::Ask)][roll(dice, 3) as usize];
+    let is_old = id.sequence < 15 || (id.sequence < 25 && roll(dice, 2) == 0);
+    let mut ask = |change| {
+        asked.push(id);
+        Step::Asked {
+            by: Author::Human,
+            why: String::new(),
+            change,
+        }
+    };
     match roll(dice, 8) {
-        0..=1 => Step::Member {
+        0..=1 if is_old => Step::OldMember {
             team,
             agent: agent(dice),
             member: roll(dice, 3) > 0,
             by_owner: true,
         },
-        2 => Step::Set {
+        0..=1 => ask(Wish::Now(Change::Include {
+            agent: agent(dice),
+            settings: Vec::new(),
+        })),
+        2 if is_old => Step::OldSet {
             team,
             by: Author::Human,
             patch: TeamPatch {
@@ -38,27 +53,38 @@ fn step(dice: &mut u64, asked: &mut Vec<EntryId>, id: EntryId) -> Step {
                 ..TeamPatch::default()
             },
         },
+        2 => Step::Set {
+            by: Author::Human,
+            patch: RoomPatch {
+                purpose: Some(format!("text {}", roll(dice, 5))),
+                roles: vec![AgentRoles {
+                    agent: agent(dice),
+                    roles: vec![WorkRole::Reviewer],
+                }],
+                ..RoomPatch::default()
+            },
+        },
         3 => Step::Renamed {
             from: agent(dice),
             to: agent(dice).agent,
         },
         4 => Step::Gone(agent(dice)),
+        5..=6 if is_old => {
+            let of = match roll(dice, 2) {
+                0 => OldApprovalOf::Team(team),
+                _ => OldApprovalOf::Member {
+                    team,
+                    agent: agent(dice),
+                },
+            };
+            ask(Wish::Old(OldChange::Approval { of, policy }))
+        }
         5..=6 => {
-            asked.push(id);
-            Step::Asked {
-                by: Author::Human,
-                why: String::new(),
-                change: Some(Change::Approval {
-                    of: match roll(dice, 2) {
-                        0 => ApprovalOf::Team(team),
-                        _ => ApprovalOf::Member {
-                            team,
-                            agent: agent(dice),
-                        },
-                    },
-                    policy,
-                }),
-            }
+            let of = match roll(dice, 3) {
+                0 => ApprovalOf::Agent(agent(dice)),
+                _ => ApprovalOf::Room,
+            };
+            ask(Wish::Now(Change::Approval { of, policy }))
         }
         _ => Step::Answered {
             request: asked[roll(dice, asked.len() as u64) as usize],
@@ -98,16 +124,16 @@ fn a_thousand_orders_end_the_same() {
         let mut order = dice;
         for _ in 0..50 {
             let mut steps = all(&mut dice);
-            let mut teams = RoomLog::default();
+            let mut log = RoomLog::default();
             while !steps.is_empty() {
                 let next = roll(&mut order, steps.len() as u64) as usize;
                 let (at, step) = steps.swap_remove(next);
-                teams.learn(at, 5_000, step);
+                log.learn(at, 5_000, step);
                 if roll(&mut order, 2) == 0 {
-                    teams.folded();
+                    log.folded();
                 }
             }
-            assert_eq!(format!("{:?}", teams.folded()), expected);
+            assert_eq!(format!("{:?}", log.folded()), expected);
         }
         dice = order;
     }

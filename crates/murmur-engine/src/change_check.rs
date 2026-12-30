@@ -132,7 +132,8 @@ impl Engine {
                 ApprovalOf::Room => {
                     let named = self.named_in(change);
                     let all_count = || named.iter().all(|one| state.counts(one));
-                    let keeps = named.iter().any(|one| state.kept.contains_key(one));
+                    let keeps = state.kept_for_lead.is_some()
+                        || named.iter().any(|one| state.kept.contains_key(one));
                     state.present() == *policy && !keeps && (policy.is_none() || all_count())
                 }
             },

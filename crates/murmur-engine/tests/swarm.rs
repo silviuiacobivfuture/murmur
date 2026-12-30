@@ -3,7 +3,7 @@
 mod common;
 
 use common::*;
-use murmur_core::{Address, Diagnostic, MachineId, Policy};
+use murmur_core::{Diagnostic, MachineId, Policy};
 use murmur_engine::EngineError;
 use murmur_proto::{Delivery, EntryId, Event, Scope, Sender};
 
@@ -167,9 +167,8 @@ fn mistakes_are_reported_at_once() {
 #[test]
 fn machines_can_be_renamed_from_anywhere_without_losing_anything() {
     let (mut a, mut b) = pair();
-    let core = || "core".parse().unwrap();
-    let two: Address = "two@beta".parse().unwrap();
-    a.engine.set_team(core(), two, true, 1_000).unwrap();
+    a.engine.set_remote_agents(b.engine.id(), b.engine.agents());
+    changes::yes(&mut a.engine, changes::work("two@beta", Some("SHOP")));
     let before = send(&mut a.engine, None, "two@beta");
     let (beta, tower) = ("beta".parse().unwrap(), "tower".parse().unwrap());
     let taken = a
@@ -184,7 +183,7 @@ fn machines_can_be_renamed_from_anywhere_without_losing_anything() {
     let ready = b.engine.ready("sb", false).unwrap();
     let ids: Vec<_> = ready.iter().map(|item| item.id).collect();
     assert_eq!(ids, [before, after]);
-    assert_eq!(members(&b.engine, "core"), ["two@tower"]);
+    assert_eq!(members(&b.engine, "shop"), ["two@tower"]);
 }
 
 #[test]

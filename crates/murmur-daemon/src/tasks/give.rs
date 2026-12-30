@@ -15,7 +15,7 @@ use crate::{
     plane,
 };
 
-pub(super) fn agent_ref(engine: &Engine, agent: &Address) -> Result<AgentRef, EngineError> {
+pub(crate) fn agent_ref(engine: &Engine, agent: &Address) -> Result<AgentRef, EngineError> {
     Ok(AgentRef {
         machine: engine.find_agent(agent)?,
         agent: agent.agent.clone(),
@@ -222,11 +222,15 @@ fn wish(
     lead: Address,
     act: &NamedAct,
 ) -> Result<(), EngineError> {
-    let TaskAct::New { team, draft, .. } = act else {
+    let TaskAct::New { project, draft, .. } = act else {
         return Err(EngineError::Internal);
     };
+    let known = engine.room_settings().projects;
+    let mut wanted = known.iter().filter(|one| Some(&one.id) == project.as_ref());
+    let place = wanted.next().map(|one| format!(" for {}", one.key));
+    let place = place.unwrap_or_default();
     let text = format!(
-        "I propose a task for the team @{team}. Create it, add it to another one, or tell me why \
+        "I propose a task{place}. Create it, add it to another one, or tell me why \
          not.\n\n{}\n{}",
         draft.title.trim(),
         task_text(draft)

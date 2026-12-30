@@ -1,4 +1,4 @@
-//! Settings of teams end the same on every machine, whatever arrived first.
+//! Settings of a room end the same on every machine, whatever arrived first.
 #![allow(clippy::unwrap_used, clippy::panic)]
 
 mod common;
@@ -6,36 +6,38 @@ mod common;
 use std::path::Path;
 
 use common::{
+    changes::*,
     forged::{Dice, shuffled},
     memory::Memory,
-    teams::*,
     *,
 };
 use murmur_core::{Label, Policy::*};
 use murmur_engine::Engine;
-use murmur_proto::{Author, NamedChange, TeamPatch};
+use murmur_proto::{AgentRoles, Author, NamedChange, RoomPatch, WorkRole};
 
 fn name(text: &str) -> Label {
     text.parse().unwrap()
 }
 
-fn patch(change: impl FnOnce(&mut TeamPatch)) -> TeamPatch {
-    let mut patch = TeamPatch::default();
-    change(&mut patch);
-    patch
-}
+const AGENTS: [&str; 5] = ["a0@m1", "a1@m1", "a0@m2", "a1@m2", "a0@m3"];
 
 fn random_change(dice: &mut Dice) -> NamedChange {
-    let teams = ["shop", "crew"];
-    let team_name = teams[dice.roll(2) as usize];
-    let agents = ["a0@m1", "a1@m1", "a0@m2", "a1@m2", "a0@m3"];
-    let one = agents[dice.roll(5) as usize];
+    let one = AGENTS[dice.roll(5) as usize];
     let policy = [None, Some(Block), Some(Ask), Some(Inbox), Some(Auto)][dice.roll(5) as usize];
-    match dice.roll(7) {
-        0..=1 => team(team_name, policy),
-        2 => member_of(team_name, one, policy),
-        3..=5 => join(team_name, one, dice.roll(4) > 0),
-        _ => end(team_name),
+    match dice.roll(8) {
+        0..=2 => room(policy),
+        3 => agent(one, policy),
+        4 => include(one),
+        5 => work(
+            one,
+            [None, Some("SHOP"), Some("CREW")][dice.roll(3) as usize],
+        ),
+        6 => NamedChange::RoomTasks {
+            on: dice.roll(2) == 0,
+        },
+        _ => NamedChange::RoomLeadBegins {
+            allowed: dice.roll(2) == 0,
+        },
     }
 }
 
@@ -50,13 +52,25 @@ fn random_step(engine: &mut Engine, dice: &mut Dice, now: u64) {
         }
         2 => drop(engine.disable_agent(session, now)),
         3 => {
-            let new = [name("shop"), name("crew"), name("odd")][dice.roll(3) as usize].clone();
-            let fields = patch(|patch| match dice.roll(2) {
-                0 => patch.name = Some(new.clone()),
-                _ => patch.purpose = Some(format!("text {}", dice.roll(9))),
-            });
-            let team = [name("shop"), name("odd")][dice.roll(2) as usize].clone();
-            drop(engine.set_team_fields(Author::Somebody, team, fields, now));
+            let text = Some(format!("text {}", dice.roll(9)));
+            let patch = match dice.roll(3) {
+                0 => RoomPatch {
+                    purpose: text,
+                    ..RoomPatch::default()
+                },
+                1 => RoomPatch {
+                    rules: text,
+                    ..RoomPatch::default()
+                },
+                _ => RoomPatch {
+                    roles: vec![AgentRoles {
+                        agent: at(1 + dice.roll(3) as u8, &format!("a{}", dice.roll(2))),
+                        roles: WorkRole::ALL[dice.roll(2) as usize..].to_vec(),
+                    }],
+                    ..RoomPatch::default()
+                },
+            };
+            drop(engine.set_room(Author::Somebody, patch, now));
         }
         _ => {
             let Ok(change) = engine.meant(random_change(dice)) else {
@@ -132,9 +146,8 @@ fn any_order_of_the_entries_ends_the_same() {
             let (_disk, fresh) = shuffled(&engines[0], 4, &mut dice);
             assert_eq!(view(&fresh), agreed, "seed {seed}");
         }
-        let teams = engines[0].teams().into_iter();
-        let mut settings = teams.filter_map(|team| team.settings);
-        with_settings += usize::from(settings.any(|one| one.approval.is_some()));
+        let settings = engines[0].room_settings();
+        with_settings += usize::from(settings.approval.is_some());
     }
     assert!(with_settings > 3, "{with_settings}");
 }

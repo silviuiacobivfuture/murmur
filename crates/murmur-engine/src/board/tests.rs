@@ -1,4 +1,4 @@
-use murmur_core::{Label, MachineId, Timestamp};
+use murmur_core::{MachineId, Timestamp};
 use murmur_proto::{
     AgentRef, Author, EntryId, Finisher, Mark, Task, TaskAct, TaskDraft, TaskEntry, TaskId,
     TaskInfo, TaskPart, TaskState,
@@ -74,10 +74,9 @@ fn acts() -> Vec<TaskAct> {
         })
     };
     let text = || "x".to_owned();
-    let team: Label = "shop".parse().unwrap();
     vec![
         TaskAct::New {
-            team,
+            team: None,
             project: None,
             draft: draft(),
             module: None,
@@ -274,7 +273,7 @@ fn task(state: TaskState) -> Task {
         info: TaskInfo {
             key: "SHOP-1".into(),
             title: "t".into(),
-            team: "shop".parse().unwrap(),
+            project: "SHOP".into(),
             state,
             marks: vec![],
             worker: Some("api@laptop".parse().unwrap()),

@@ -35,7 +35,7 @@ pub(crate) enum Happened {
         to: TaskState,
     },
     Module,
-    /// It was deleted or archived, or left the projects of the teams.
+    /// It was deleted or archived, or left the projects of the room.
     Gone,
     /// Somebody set the label of an agent. That is a wish to the lead, since only
     /// the lead gives out tasks, and murmur took the label away again. Only the

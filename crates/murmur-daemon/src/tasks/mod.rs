@@ -34,7 +34,7 @@ use murmur_core::{Label, MachineId};
 use murmur_proto::{Facts, Mark, Task, TaskId, TaskInfo, TaskState, TaskWish, Waiting};
 
 pub(crate) use self::{
-    give::act,
+    give::{act, agent_ref},
     tell::{News, has_news, news},
     watch::run,
 };

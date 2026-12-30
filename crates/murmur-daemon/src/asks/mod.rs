@@ -5,8 +5,8 @@ mod arrange;
 mod change;
 mod claudes;
 mod plane;
+mod room;
 mod task;
-mod team;
 mod updates;
 
 pub(crate) use arrange::{check_room_name, room_name};
@@ -22,7 +22,7 @@ pub(crate) async fn handle(
     by: &By,
 ) -> Result<Reply, DaemonError> {
     match request {
-        Request::Team(ask) => team::handle(house, hub, ask, by).await,
+        Request::Room(ask) => room::handle(house, hub, ask, by).await,
         Request::Change(ask) => change::handle(house, hub, ask, by).await,
         Request::Task(ask) => task::handle(house, hub, ask, by).await,
         Request::Plane(ask) => plane::handle(house, hub, ask, by).await,
