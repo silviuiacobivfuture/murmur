@@ -23,8 +23,8 @@ mod demo {
     use murmur_client::{Lines, Listener};
     use murmur_core::Timestamp;
     use murmur_proto::{
-        Activity, Delivery, Direction, EntryId, Event, Holder, Holding, Item, Moving, Reply,
-        Request, Role, RoleRequest, Status, Transfer,
+        Activity, DefaultsAsk, Delivery, Direction, EntryId, Event, Holder, Holding, Item, Moving,
+        Reply, Request, Role, RoleRequest, Status, Transfer,
     };
 
     use super::common::{self, World, daemon, file, item, message, status};
@@ -36,6 +36,7 @@ mod demo {
 
     fn data() -> (Status, Vec<Item>) {
         let mut state = status();
+        state.lead = Some("notes@desk".parse().unwrap());
         state.web = Some("https://desk.example.ts.net:47801".into());
         state.phones = vec![common::label("pixel")];
         state.machines[1].online = true;
@@ -169,6 +170,10 @@ mod demo {
                         Request::FindRooms => Reply::Rooms {
                             rooms: Vec::new(),
                             silent: Vec::new(),
+                        },
+                        Request::Defaults(DefaultsAsk::Show) => Reply::Defaults {
+                            password: true,
+                            pin: false,
                         },
                         Request::PairPhone => Reply::PairCode {
                             url: "https://desk.example.ts.net:47801/pair#k3Jx9QpLm2Zt".into(),

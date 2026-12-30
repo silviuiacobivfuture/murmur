@@ -240,9 +240,16 @@ async fn fixing_asks_before_each_change() {
     assert_eq!(world.prompts.lock().unwrap().len(), 2);
 }
 
-/// File names in the sources that look like codes.
-/// `team.name_taken` goes once `Named::Team` is gone from murmur-core.
-const NOT_CODES: [&str; 3] = ["internal.key_check", "murmur.daemon", "team.name_taken"];
+/// What looks like a code in the sources and is none: file names, what older machines
+/// call some codes, and a name that murmur-core still has for what is gone.
+const NOT_CODES: [&str; 6] = [
+    "internal.key_check",
+    "murmur.daemon",
+    "main.not_in_session",
+    "orchestrator.away",
+    "ui.no_session",
+    "team.name_taken",
+];
 const FILE_ENDINGS: [&str; 17] = [
     "sock", "service", "db", "json", "txt", "exe", "conf", "d", "xml", "log", "key", "cmd", "rs",
     "plist", "pdf", "jpg", "dll",

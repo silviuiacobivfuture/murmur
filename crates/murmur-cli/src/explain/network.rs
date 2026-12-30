@@ -207,6 +207,11 @@ pub(super) const ENTRIES: &[Explanation] = &[
         &["Add --as <name>, with the agent's name from `murmur agents`."],
     ),
     entry(
+        "group.unknown",
+        "A message can go to @all, or to the agents of a project, such as @shop for the project SHOP. No agent here has a project with this name.",
+        &["Run `murmur room` to see who works in which project."],
+    ),
+    entry(
         "policy.unknown",
         "The receive policies are ask, auto, inbox and block.",
         &["Run `murmur policy --help` to see what each one does."],
