@@ -29,7 +29,6 @@ fn named(word: &str) -> Named {
         Named::Agent,
         Named::Machine,
         Named::Room,
-        Named::Team,
         Named::Human,
         Named::Net,
         Named::Phone,
@@ -88,15 +87,15 @@ fn only_what_reads_as_murmur_is_its_name() {
     ] {
         assert!(is_murmurs(name), "{name}");
     }
-    for name in ["murmur-2", "murmurs", "team-murmur", "murm", "api"] {
+    for name in ["murmur-2", "murmurs", "my-murmur", "murm", "api"] {
         assert!(!is_murmurs(name), "{name}");
     }
     // What has it from before can still be named.
     assert_eq!(
-        known_name(Named::Team, "@murmur").unwrap().as_str(),
+        known_name(Named::Machine, "murmur").unwrap().as_str(),
         "murmur"
     );
-    assert!(known_name(Named::Team, "Murmur").is_err());
+    assert!(known_name(Named::Machine, "Murmur").is_err());
 }
 
 #[test]
@@ -104,7 +103,7 @@ fn only_what_reads_as_the_role_is_reserved() {
     for name in ["lead", "LEAD", "1ead", "l3ad", "le-ad", "0rchestrator"] {
         assert!(is_reserved(name), "{name}");
     }
-    for name in ["lead-2", "leader", "leads", "team-lead", "api"] {
+    for name in ["lead-2", "leader", "leads", "api-lead", "api"] {
         assert!(!is_reserved(name), "{name}");
     }
 }

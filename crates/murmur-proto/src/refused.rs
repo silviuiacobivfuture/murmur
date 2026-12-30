@@ -343,8 +343,7 @@ impl Diagnostic for Refused {
                 "ask the Human to connect Plane in the settings, and to turn tasks on for the room"
             }
             Self::NoProject => {
-                "give an agent a project in the settings, or with \
-                 `murmur agents project <agent> <project>`"
+                "give an agent one in the settings, or with `murmur room project <agent>`"
             }
             Self::TaskUnknown(_) => "`murmur tasks` lists them",
             Self::TaskNotAllowed { who: [], .. } => "look at the state of the task first",

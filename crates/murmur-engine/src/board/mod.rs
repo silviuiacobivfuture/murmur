@@ -23,7 +23,9 @@ mod view;
 use std::collections::{BTreeMap, BTreeSet};
 
 use murmur_core::VersionVector;
-use murmur_proto::{EntryId, PlaneInfo, ProjectRef, SharedTasks, TaskAct, TaskEntry, TaskId};
+use murmur_proto::{
+    EntryId, PlaneInfo, ProjectRef, Refused, SharedTasks, TaskAct, TaskEntry, TaskId,
+};
 
 use self::{people::People, state::Fate, view::KEEP_MILLIS};
 pub use self::{

@@ -119,8 +119,16 @@ pub(super) const ENTRIES: &[Explanation] = &[
         ],
     ),
     entry(
+        "task.no_project",
+        "Tasks are on, but no agent of this room has a project, so there is nothing to work on.",
+        &[
+            "Agents: go on without tasks, and tell the Human if you need them.",
+            "The Human gives an agent a project in the settings of the room, or with `murmur room project <agent>`.",
+        ],
+    ),
+    entry(
         "task.off",
-        "Tasks are off in this room. They need a connection to Plane, tasks turned on, and an agent with a project.",
+        "Tasks are off in this room. They need a connection to Plane, and have to be turned on.",
         &[
             "Agents: go on without tasks, and tell the Human if you need them.",
             "The Human turns them on in the settings of the room, or with `murmur room tasks on`.",

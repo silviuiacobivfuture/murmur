@@ -240,15 +240,14 @@ async fn fixing_asks_before_each_change() {
     assert_eq!(world.prompts.lock().unwrap().len(), 2);
 }
 
-/// What looks like a code in the sources and is none: file names, what older machines
-/// call some codes, and a name that murmur-core still has for what is gone.
-const NOT_CODES: [&str; 6] = [
+/// What looks like a code in the sources and is none: file names, and what older
+/// machines call some codes.
+const NOT_CODES: [&str; 5] = [
     "internal.key_check",
     "murmur.daemon",
     "main.not_in_session",
     "orchestrator.away",
     "ui.no_session",
-    "team.name_taken",
 ];
 const FILE_ENDINGS: [&str; 17] = [
     "sock", "service", "db", "json", "txt", "exe", "conf", "d", "xml", "log", "key", "cmd", "rs",

@@ -20,7 +20,6 @@ pub enum Named {
     Agent,
     Machine,
     Room,
-    Team,
     Human,
     Net,
     Phone,
@@ -33,7 +32,6 @@ impl Named {
             Self::Agent => "agent",
             Self::Machine => "machine",
             Self::Room => "room",
-            Self::Team => "team",
             Self::Human => "Human",
             Self::Net => "net",
             Self::Phone => "device",
@@ -47,7 +45,6 @@ impl Named {
             Self::Agent => "api",
             Self::Machine => "desk",
             Self::Room => "home",
-            Self::Team => "shop",
             Self::Human => "ann",
             Self::Net => "office",
             Self::Phone => "phone",
@@ -146,11 +143,7 @@ impl<'a> NameCheck<'a> {
     }
 
     pub fn check(&self, typed: &str) -> Result<Label, NameError> {
-        let mut typed = typed.trim();
-        // A team is written `@team` everywhere.
-        if self.what == Named::Team {
-            typed = typed.strip_prefix('@').unwrap_or(typed);
-        }
+        let typed = typed.trim();
         let refuse = |problem| {
             Err(NameError {
                 what: self.what,
@@ -196,14 +189,14 @@ impl<'a> NameCheck<'a> {
 
     /// Only of what can seem to say or do something.
     fn is_for_murmur(&self, name: &str) -> bool {
-        use Named::{Agent, Human, Machine, Team};
-        !self.is_old && matches!(self.what, Agent | Machine | Team | Human) && is_murmurs(name)
+        use Named::{Agent, Human, Machine};
+        !self.is_old && matches!(self.what, Agent | Machine | Human) && is_murmurs(name)
     }
 
     /// A person can be called that, but nothing that works for them.
     fn is_for_human(&self, name: &str) -> bool {
-        use Named::{Agent, Machine, Team};
-        !self.is_old && matches!(self.what, Agent | Machine | Team) && is_humans(name)
+        use Named::{Agent, Machine};
+        !self.is_old && matches!(self.what, Agent | Machine) && is_humans(name)
     }
 
     /// A name that is free, and as close as possible to what was typed.
@@ -338,7 +331,6 @@ impl Diagnostic for NameError {
                 Named::Agent => "agent.name_taken",
                 Named::Machine => "machine.name_taken",
                 Named::Room => "room.name_taken",
-                Named::Team => "team.name_taken",
                 Named::Human => "human.name_taken",
                 Named::Net => "net.name_taken",
                 Named::Phone => "phone.name_taken",

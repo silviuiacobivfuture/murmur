@@ -1,5 +1,5 @@
 //! A server that answers about other things than it was asked for. Nothing of them
-//! may come through the board, which reaches only the projects of the teams.
+//! may come through the board, which reaches only the projects of the agents.
 
 #![allow(clippy::unwrap_used, clippy::panic)]
 

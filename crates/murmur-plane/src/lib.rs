@@ -12,7 +12,7 @@
 //! # fn main() -> Result<(), murmur_plane::PlaneError> {
 //! let plane = Plane::new(Address::parse("https://plane.example.com")?, ApiKey::new("...")?);
 //! println!("{:?}", plane.check()?);
-//! let workspace = plane.workspace("my-team")?;
+//! let workspace = plane.workspace("my-company")?;
 //! for project in workspace.projects()?.iter().filter(|project| project.is_member) {
 //!     let changes = workspace.project(project.id).changes(&Watch::new(), |_| true)?;
 //!     println!("{}: {} work items", project.name, changes.items.len());

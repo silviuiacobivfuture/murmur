@@ -42,7 +42,7 @@ fn boards(fake: &Fake) -> [Box<dyn Board>; 2] {
 }
 
 #[test]
-fn a_project_of_no_team_is_never_reached() {
+fn a_project_of_no_agent_is_never_reached() {
     let fake = Fake::start();
     for board in boards(&fake) {
         let item = board.create(id(PROJECT), &new("Login")).unwrap().value.item;

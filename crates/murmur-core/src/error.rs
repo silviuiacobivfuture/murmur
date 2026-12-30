@@ -81,7 +81,8 @@ impl Diagnostic for CoreError {
             Self::Name(error) => return error.fix(),
             Self::InvalidLabel(_) => "choose a name such as build-box",
             Self::InvalidAddress(_) => {
-                "use agent@machine, such as reviewer@laptop, or @team for a team"
+                "use agent@machine, such as reviewer@laptop, or @all for every agent, or @ and the \
+                 key of a project for its agents"
             }
             Self::UnknownPolicy(_) => "use ask to approve each message yourself",
         }

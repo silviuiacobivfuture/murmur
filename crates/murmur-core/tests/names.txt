@@ -6,9 +6,6 @@
 {"what":"agent","typed":"Build","code":"name.character","name":"build","says":"\"B\" cannot be in a name, only a to z, digits and hyphens"}
 {"what":"room","typed":"my room","code":"name.character","name":"my-room","says":"A space cannot be in a name, only a to z, digits and hyphens"}
 {"what":"agent","typed":"api@desk","code":"name.character","name":"api-desk","says":"\"@\" cannot be in a name, only a to z, digits and hyphens"}
-{"what":"team","typed":"@shop","name":"shop"}
-{"what":"team","typed":"@@shop","code":"name.character","name":"shop","says":"\"@\" cannot be in a name, only a to z, digits and hyphens"}
-{"what":"team","typed":"@","code":"name.empty","name":"shop","says":"Type a name"}
 {"what":"Human","typed":"Élodie","code":"name.character","name":"lodie","says":"\"É\" cannot be in a name, only a to z, digits and hyphens"}
 {"what":"Human","typed":"日本","code":"name.character","name":"ann","says":"\"日\" cannot be in a name, only a to z, digits and hyphens"}
 {"what":"agent","typed":"🚀 rocket","code":"name.character","name":"rocket","says":"\"🚀\" cannot be in a name, only a to z, digits and hyphens"}
@@ -33,11 +30,9 @@
 {"what":"agent","typed":"leader","name":"leader"}
 {"what":"agent","typed":"lead-2","name":"lead-2"}
 {"what":"machine","typed":"lead","name":"lead"}
-{"what":"team","typed":"lead","name":"lead"}
 {"what":"agent","typed":"api","taken":["web","api"],"code":"agent.name_taken","name":"api-2","says":"Another agent is already called api"}
 {"what":"machine","typed":"desk","taken":["desk","desk-2"],"code":"machine.name_taken","name":"desk-3","says":"Another machine is already called desk"}
 {"what":"room","typed":"home","taken":["home"],"code":"room.name_taken","name":"home-2","says":"Another room is already called home"}
-{"what":"team","typed":"shop","taken":["shop"],"code":"team.name_taken","name":"shop-2","says":"Another team is already called shop"}
 {"what":"Human","typed":"ann","taken":["ann"],"code":"human.name_taken","name":"ann-2","says":"Another Human is already called ann"}
 {"what":"net","typed":"office","taken":["office"],"code":"net.name_taken","name":"office-2","says":"Another net is already called office"}
 {"what":"device","typed":"phone","taken":["phone"],"code":"phone.name_taken","name":"phone-2","says":"Another device is already called phone"}
@@ -45,7 +40,6 @@
 {"what":"machine","typed":"desk","now":"desk","taken":["desk"],"code":"name.same","name":"desk-2","says":"This is its name already"}
 {"what":"agent","typed":"murmur","code":"name.reserved","name":"api","says":"Only murmur itself can be called murmur"}
 {"what":"machine","typed":"murmur","code":"name.reserved","name":"desk","says":"Only murmur itself can be called murmur"}
-{"what":"team","typed":"@mur-mur","code":"name.reserved","name":"shop","says":"Only murmur itself can be called murmur"}
 {"what":"Human","typed":"rnurmur","code":"name.reserved","name":"ann","says":"Only murmur itself can be called murmur"}
 {"what":"agent","typed":"murmur","leads":true,"code":"name.reserved","name":"api","says":"Only murmur itself can be called murmur"}
 {"what":"agent","typed":"Murmur","code":"name.character","name":"api","says":"\"M\" cannot be in a name, only a to z, digits and hyphens"}
@@ -54,6 +48,5 @@
 {"what":"room","typed":"murmur","name":"murmur"}
 {"what":"agent","typed":"human","code":"name.reserved","name":"api","says":"Only the Human can be called human"}
 {"what":"machine","typed":"hu-man","code":"name.reserved","name":"desk","says":"Only the Human can be called human"}
-{"what":"team","typed":"@hurnan","code":"name.reserved","name":"shop","says":"Only the Human can be called human"}
 {"what":"Human","typed":"human","name":"human"}
 {"what":"agent","typed":"humans","name":"humans"}

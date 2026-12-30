@@ -1,5 +1,5 @@
 //! All that murmur does to tasks in Plane, behind one trait. It reaches only the
-//! projects that the Human gave to teams, however wide the key opens, and has no
+//! projects that the Human gave to agents, however wide the key opens, and has no
 //! way to delete anything. [`PlaneBoard`] is the real one; `FalseBoard` is for
 //! tests of other crates.
 
@@ -17,7 +17,7 @@ use crate::{
 pub use fake::FalseBoard;
 
 /// All calls block, and answer with [`BoardError::NotAllowed`] before anything is
-/// sent if the project is not one of those of the teams.
+/// sent if the project is not one of those of the agents.
 pub trait Board: Send + Sync {
     /// The names that work items refer to by ID. One request for each list.
     fn lists(&self, project: Id) -> Result<Lists, BoardError>;
@@ -71,7 +71,7 @@ pub struct Lists {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum BoardError {
-    /// No team works in this project. Nothing was sent.
+    /// No agent works in this project. Nothing was sent.
     NotAllowed(Id),
     /// Somebody changed the work item. Nothing was written.
     Changed {
@@ -90,7 +90,7 @@ impl From<PlaneError> for BoardError {
 impl fmt::Display for BoardError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::NotAllowed(_) => f.write_str("no team works in this project"),
+            Self::NotAllowed(_) => f.write_str("no agent works in this project"),
             Self::Changed { what, .. } => write!(f, "somebody changed the {}", what.join(", ")),
             Self::Plane(error) => error.fmt(f),
         }
@@ -154,7 +154,7 @@ pub struct PlaneBoard {
 }
 
 impl PlaneBoard {
-    /// `projects` are those of the teams. Make a new board when they change.
+    /// `projects` are those of the agents. Make a new board when they change.
     pub fn new(workspace: InWorkspace, projects: impl IntoIterator<Item = Id>) -> Self {
         Self {
             workspace,

@@ -1,5 +1,5 @@
 //! What a key opens, for the Human who is about to give it to murmur. This looks
-//! beyond the projects of the teams, so nothing that agents do may use it.
+//! beyond the projects of the agents, so nothing that agents do may use it.
 
 use crate::{Id, InWorkspace, Member, Plane, PlaneError, Project, Role, Server, State, StateGroup};
 
