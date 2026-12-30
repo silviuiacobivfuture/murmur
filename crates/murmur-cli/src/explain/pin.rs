@@ -20,6 +20,11 @@ pub(super) const ENTRIES: &[Explanation] = &[
         ],
     ),
     entry(
+        "defaults.other_room",
+        "The first default password or PIN is set in the room of your page, or in your first room with a PIN. That PIN shows that it is you. Any program could create another room with a PIN of its own.",
+        &["Go to the room that murmur names, or add `--room <name>` to the command."],
+    ),
+    entry(
         "control.locked",
         "A PIN is set for this room. Sending as yourself, approving, and changing policies, machines, phones or the password need it. murmur asks only on a terminal, so that an agent cannot answer.",
         &[

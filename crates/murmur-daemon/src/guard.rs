@@ -12,7 +12,8 @@ use murmur_pair::{Attempts, PairError, Verifier, check_pin, hash_pin};
 use murmur_proto::{Needs, Request, Secret, decode, encode};
 
 use crate::{
-    DaemonError,
+    DaemonError, defaults,
+    house::House,
     hub::{Hub, now},
     join,
     shared::{self, PASSWORD, PIN, Stamped},
@@ -89,6 +90,7 @@ pub(crate) fn check(hub: &Hub, unlocked: &Unlocked, request: &Request) -> Result
 /// the room that keeps the page. Pairing a phone needed the PIN of that one
 /// only, so in the others the page has shown nothing yet.
 pub(crate) async fn unlock_client(
+    house: &House,
     hub: &Hub,
     home: &Hub,
     pin: Secret,
@@ -99,16 +101,21 @@ pub(crate) async fn unlock_client(
             false => Unlocked::No,
         });
     }
-    unlock(hub, Some(pin)).await.map(Unlocked::With)
+    unlock(house, hub, Some(pin)).await.map(Unlocked::With)
 }
 
 /// Returns the current PIN if `pin` is right, or if there is no PIN.
-async fn unlock(hub: &Hub, pin: Option<Secret>) -> Result<StoredPin, DaemonError> {
+async fn unlock(house: &House, hub: &Hub, pin: Option<Secret>) -> Result<StoredPin, DaemonError> {
     let current = hub.with(|active| stored_pin(&active.engine))?;
     let Some(hash) = current.1.clone() else {
         return Ok(current);
     };
     let pin = pin.ok_or(DaemonError::Locked)?;
+    // Any program can create rooms with the default PIN, and must not get new attempts
+    // at it with each.
+    if defaults::check_if_default(house, &hash, &pin).await? {
+        return Ok(current);
+    }
     attempt(hub, PIN_ATTEMPTS)?;
     blocking(move || check_pin(&pin.0, &hash)).await?;
     keep(hub, PIN_ATTEMPTS, &Attempts::default())?;
@@ -153,7 +160,7 @@ async fn store_new(hub: &Hub, new: Option<Secret>) -> Result<(), DaemonError> {
 }
 
 /// Changes the PIN or the password.
-pub(crate) async fn change(hub: &Hub, request: Request) -> Result<(), DaemonError> {
+pub(crate) async fn change(house: &House, hub: &Hub, request: Request) -> Result<(), DaemonError> {
     match request {
         Request::ChangePassword { password, current } => {
             change_password(hub, current, password).await
@@ -162,7 +169,7 @@ pub(crate) async fn change(hub: &Hub, request: Request) -> Result<(), DaemonErro
             current,
             new,
             password,
-        } => set_pin(hub, current, new, password).await,
+        } => set_pin(house, hub, current, new, password).await,
         Request::ResetPin { password, new } => reset_pin(hub, password, new).await,
         // `requests` names those that come here.
         _ => Err(EngineError::Internal.into()),
@@ -170,12 +177,13 @@ pub(crate) async fn change(hub: &Hub, request: Request) -> Result<(), DaemonErro
 }
 
 async fn set_pin(
+    house: &House,
     hub: &Hub,
     current: Option<Secret>,
     new: Option<Secret>,
     password: Option<Secret>,
 ) -> Result<(), DaemonError> {
-    let before = unlock(hub, current).await?;
+    let before = unlock(house, hub, current).await?;
     if before.1.is_none() && new.is_some() {
         prove_human(hub, password).await?;
     }

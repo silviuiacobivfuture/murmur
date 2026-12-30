@@ -30,6 +30,7 @@ impl Engine {
             engine.save_agents()?;
             let before = old.as_ref().map(|old| old.agent.clone());
             let address = engine.follow_rename(claude_session, old, now)?;
+            engine.free_names(now)?;
             if before.is_none() {
                 engine.follow_lead(None, &address.agent, now)?;
             }
@@ -53,10 +54,30 @@ impl Engine {
                 .agents
                 .enable(claude_session, None, Some(title), folder, true, now)?;
             engine.save_agents()?;
+            engine.free_names(now)?;
             let address = engine.address(claude_session)?;
             engine.set_lead(&address, now)?;
             Ok(address)
         })
+    }
+
+    /// A name whose former agent has another one now can go to somebody new. What is
+    /// said about it from then on is not about the former one.
+    fn free_names(&mut self, now: u64) -> Result<(), EngineError> {
+        let machine = self.id();
+        let names = self.agents().into_iter().map(|info| info.name);
+        let reused = names.filter(|name| {
+            let agent = AgentRef {
+                machine,
+                agent: name.clone(),
+            };
+            let state = self.room_state();
+            state.renamed.contains_key(&agent) && !state.knows(&agent)
+        });
+        for agent in reused.collect::<Vec<_>>() {
+            self.record_for_room(Event::AgentDismissed { machine, agent }, now)?;
+        }
+        Ok(())
     }
 
     pub(crate) fn follow_rename(
@@ -177,6 +198,7 @@ impl Engine {
     /// Only the lead may be called lead. An agent here that lost the role, or got the
     /// name from murmur 0.3, gets its former one.
     pub(crate) fn free_lead_names(&mut self, now: u64) -> Result<(), EngineError> {
+        self.free_names(now)?;
         // Before somebody was chosen, it could be this one.
         if self.last_lead().is_none() {
             return Ok(());

@@ -33,6 +33,7 @@ mod old_data;
 #[cfg(unix)]
 mod page_room;
 mod phones;
+mod projects;
 mod removal;
 mod rooms;
 mod secrets;

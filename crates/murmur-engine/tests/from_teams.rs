@@ -15,8 +15,8 @@ use common::{
 use murmur_core::{Label, Policy, Policy::*};
 use murmur_engine::Engine;
 use murmur_proto::{
-    AgentRef, Author, Change, Event, Finisher, OldApprovalOf, OldChange, Packed, PlaneId,
-    TeamPatch, WorkRole,
+    AgentRef, ApprovalOf, Author, Change, Event, Finisher, OldApprovalOf, OldChange, Packed,
+    PlaneId, TeamPatch, WorkRole,
 };
 
 fn name(text: &str) -> Label {
@@ -183,6 +183,25 @@ fn no_pair_of_agents_gets_more_through_than_before() {
         let mut own = [None; 3];
         for (index, own) in own.iter_mut().enumerate() {
             *own = all[dice.roll(5) as usize];
+            // As 0.4 wrote it: with a yes that comes after what the teams said.
+            let mut old = Before {
+                engine: &mut a.engine,
+                now: 5_000 + 10 * index as u64,
+            };
+            let change = Change::Approval {
+                of: ApprovalOf::Agent(refs[index].clone()),
+                policy: *own,
+            };
+            let request = old.says(&Event::ChangeAsked {
+                by: Author::Human,
+                why: String::new(),
+                change: Packed::new(&change).unwrap(),
+            });
+            old.says(&Event::ChangeAnswered {
+                request,
+                allow: true,
+                members: vec![],
+            });
             let scope = murmur_proto::Scope::Agent(address(AGENTS[index]).parse().unwrap());
             a.engine.set_policy(&scope, *own, 9_000).unwrap();
         }

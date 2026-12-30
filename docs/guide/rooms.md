@@ -76,6 +76,8 @@ rooms".
 - murmur keeps only a check of each, and cannot show them again. Keep them somewhere safe.
 - Changing or removing a default needs the one you have now, so that no agent can choose the
   PIN of your next room.
+- Set the first one in the room of your page, with its PIN if it has one. Any program can
+  create a room, so another room's PIN does not show that it is you.
 - A default changes no room that is already there. To join a room, you type its password.
 
 `murmur docs security` says what the PIN is good for.

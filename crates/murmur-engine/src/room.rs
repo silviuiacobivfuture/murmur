@@ -3,8 +3,8 @@
 
 use murmur_core::{Address, EVERYBODY, Label, MachineId};
 use murmur_proto::{
-    AgentRef, Author, EntryId, Event, Lack, Packed, ProjectInfo, ProjectRef, Refused, RoomPatch,
-    RoomSettings, TaskState, Work, WorkRole, Written, group_of,
+    AgentRef, ApprovalOf, Author, Change, EntryId, Event, Lack, Packed, ProjectInfo, ProjectRef,
+    Refused, RoomPatch, RoomSettings, TaskState, Work, WorkRole, Written, group_of,
 };
 
 use crate::{
@@ -156,6 +156,25 @@ impl Engine {
         Ok(())
     }
 
+    /// What a team of 0.4 said about an agent ends with a new setting for it. An
+    /// entry about the room comes first, since then teams count no longer.
+    pub(crate) fn leave_teams(&mut self, change: &Change, now: u64) -> Result<(), EngineError> {
+        let Change::Approval {
+            of: ApprovalOf::Agent(agent),
+            ..
+        } = change
+        else {
+            return Ok(());
+        };
+        if self.room_state().kept.contains_key(agent) {
+            let by = Author::Human;
+            let patch = Packed::new(&RoomPatch::<AgentRef>::default());
+            let patch = patch.map_err(|_| EngineError::Internal)?;
+            self.record_for_room(Event::RoomSet { by, patch }, now)?;
+        }
+        Ok(())
+    }
+
     fn is_same_room(&self, patch: &RoomPatch) -> bool {
         let state = self.room_state();
         let texts = [
@@ -178,6 +197,7 @@ impl Engine {
     }
 
     /// An agent keeps its project as long as it has a task there that is not over.
+    /// While tasks are off nobody could end one, so then it does not hold the agent.
     pub(crate) fn require_free(&self, agent: &AgentRef) -> Result<(), EngineError> {
         let address = self.address_of(agent);
         let tasks = self.open_tasks();

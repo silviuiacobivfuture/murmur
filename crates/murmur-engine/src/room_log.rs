@@ -161,6 +161,11 @@ impl Folded {
                 self.old.rename_agent(from, to);
                 state.rename_agent(from, to);
             }
+            Step::Gone(agent) if agent.machine == author => {
+                self.old.free_name(agent);
+                state.free_name(agent);
+            }
+            // Another machine may not know its present name yet.
             Step::Gone(agent) => {
                 let agent = state.new_name(agent).unwrap_or_else(|| agent.clone());
                 self.old.remove_agent(&agent);
@@ -205,6 +210,13 @@ impl Folded {
                 if asked.answer.is_none() {
                     asked.answer = Some((*allow, shown));
                     match &asked.change {
+                        // What a team said about a member counted before what the
+                        // Human set for the agent itself. An entry about
+                        // the room comes before a later one, see `leave_teams`.
+                        Wish::Now(Change::Approval {
+                            of: ApprovalOf::Agent(_),
+                            ..
+                        }) if *allow && !self.is_new => {}
                         Wish::Now(change) if *allow => {
                             self.is_new |= is_about_room(change);
                             state.grant(*request, change, members);

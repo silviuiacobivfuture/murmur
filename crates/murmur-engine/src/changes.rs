@@ -296,6 +296,7 @@ impl Engine {
                 engine.record_answer(id, false, Vec::new(), now)?;
                 request = engine.record_ask(by, why, &change, now)?;
             }
+            engine.leave_teams(&change, now)?;
             let members = engine.named_in(&change);
             engine.record_answer(request, true, members, now)?;
             engine.follow_yes(change, now)

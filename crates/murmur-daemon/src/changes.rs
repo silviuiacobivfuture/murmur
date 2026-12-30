@@ -12,8 +12,8 @@ use std::sync::Arc;
 use murmur_core::{Label, MachineId, Policy};
 use murmur_engine::{Engine, EngineError};
 use murmur_proto::{
-    ApprovalOf, Author, Change, ChangeInfo, EntryId, Failure, NamedChange, Outcome, ProjectRef,
-    Refused, Reply, Request, Sender,
+    ApprovalOf, Author, Change, ChangeInfo, EntryId, Failure, NamedChange, Outcome, ProjectInfo,
+    ProjectRef, Refused, Reply, Request, Sender,
 };
 
 pub(crate) use self::carry::{leave, run};
@@ -92,23 +92,30 @@ fn check_here(house: &House, hub: &Hub, change: &NamedChange) -> Result<(), Daem
 
 /// Two leads must not hand out the same tasks, as far as this machine can tell.
 fn check_project(house: &House, hub: &Hub, project: &ProjectRef) -> Result<(), DaemonError> {
-    for room in house.rooms() {
-        if std::ptr::eq(Arc::as_ptr(&room.hub), hub) || !room.hub.is_in_room() {
-            continue;
+    let mut held = projects_elsewhere(house, hub).into_iter();
+    match held.find(|(held, _)| held.id == project.id) {
+        Some((_, room)) => Err(Refused::ProjectElsewhere {
+            project: project.key.clone(),
+            room: room.to_string(),
         }
-        let (projects, name) = room.hub.with(|active| {
-            let settings = active.engine.room_settings();
-            Ok::<_, DaemonError>((settings.projects, active.room_name()))
-        })?;
-        if projects.iter().any(|held| held.id == project.id) {
-            return Err(Refused::ProjectElsewhere {
-                project: project.key.clone(),
-                room: name.to_string(),
-            }
-            .into());
-        }
+        .into()),
+        None => Ok(()),
     }
-    Ok(())
+}
+
+/// Those that agents have in the other rooms of this machine, with the room.
+pub(crate) fn projects_elsewhere(house: &House, hub: &Hub) -> Vec<(ProjectInfo, Label)> {
+    let rooms = house.rooms().into_iter();
+    let others = rooms.filter(|room| !std::ptr::eq(Arc::as_ptr(&room.hub), hub));
+    let held = others.filter_map(|room| {
+        let held = room.hub.with(|active| {
+            let projects = active.engine.room_settings().projects.into_iter();
+            let name = active.room_name();
+            Ok::<_, DaemonError>(projects.map(|one| (one, name.clone())).collect::<Vec<_>>())
+        });
+        held.ok()
+    });
+    held.flatten().collect()
 }
 
 /// Leaves a request that waits for the Human, unless the lead may do it alone.

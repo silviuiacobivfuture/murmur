@@ -209,6 +209,13 @@ Asked on 2026-12-26.
 | 160 | Machines with different versions do not work with each other. The Human gets an entry of its own kind and colour, with the version of every machine and "Update all" | Done | In 0.4.0. Messages wait and arrive after the update. Tried with 0.2.2, 0.3 and 0.4.0 as real programs |
 | 161 | On Windows too, a Claude that was killed is shown as closed | Done | The rest of 152, for 0.4.0. Run many times on Windows and macOS machines of GitHub. Needs Claude Code 2.1.214 or newer |
 | 162 | A Claude without a terminal, such as `claude -p --continue`, starts at once | Done | Found on 2026-12-29 in 0.3.1: if it was an agent in murmur, it waited at its start for a message. Tried with a real Claude before and after |
+| 163 | Rooms without teams: what a team had belongs to the room, and an agent is in one room | In work | Asked for on 2026-12-30, for 0.5.0. Team commands, screens and code are gone. Old rooms are converted, and nothing passes more easily |
+| 164 | Several projects of Plane in one room, one for each agent. The room's projects are those of its agents | In work | For 0.5.0. A new one needs the PIN. The lead moves agents between those that are there |
+| 165 | Every room has one lead, and needs at least one worker. Until then it says what is missing | In work | For 0.5.0 |
+| 166 | Creating a room asks which agents take part and who leads, in terminal, window and page | In work | For 0.5.0 |
+| 167 | A default password and a default PIN for new rooms | In work | For 0.5.0. Set in the settings or with `murmur defaults`. Changing one needs the old one |
+| 168 | The screens show all there is to know about a room, an agent, a project and a machine | In work | For 0.5.0. One list of texts is tested against window and page |
+| 169 | A router agent in place of a lead of all rooms: write to one place, and it finds the room and the agent | Open | After 0.5.0. To decide: whether it sends at once, or shows the address first |
 
 ## Waiting for a look on real machines
 

@@ -1,3 +1,4 @@
+mod defaults;
 mod role;
 mod work;
 
@@ -14,7 +15,7 @@ use murmur_store::StoreError;
 use murmur_tailnet::TailnetError;
 use murmur_web::WebError;
 
-pub use self::{role::RoleError, work::WorkError};
+pub use self::{defaults::DefaultsError, role::RoleError, work::WorkError};
 use crate::{ClipboardError, InvitationError, plane::PlaneProblem};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -26,10 +27,6 @@ pub enum DaemonError {
     PasswordNeeded,
     PasswordReplaced,
     NothingToProve,
-    /// A new room was to take the default password or PIN, and there is none.
-    NoDefault(&'static str),
-    /// The default password or PIN was to change without the one of now.
-    DefaultNeeded(&'static str),
     NotOffered,
     JoinIncomplete,
     FileUnavailable,
@@ -46,6 +43,7 @@ pub enum DaemonError {
     Clipboard(ClipboardError),
     Invitation(InvitationError),
     Role(RoleError),
+    Defaults(DefaultsError),
     Dialog(DialogError),
     Work(WorkError),
     Refused(Refused),
@@ -118,6 +116,7 @@ wrap!(
     Clipboard(ClipboardError),
     Invitation(InvitationError),
     Role(RoleError),
+    Defaults(DefaultsError),
     Dialog(DialogError),
     Work(WorkError),
     Refused(Refused),
@@ -182,23 +181,6 @@ impl DaemonError {
                 "you were invited, so no password shows that it is you and not a program",
                 "remove your other machines from the room, set the PIN and invite them again",
             ),
-            Self::NoDefault(what) => {
-                return (
-                    "defaults.not_set",
-                    format!("this machine has no default {what}"),
-                    "it was never set, or was removed".into(),
-                    "type one for this room, or set the default with `murmur defaults`",
-                );
-            }
-            Self::DefaultNeeded(what) => {
-                return (
-                    "defaults.old_needed",
-                    format!("the default {what} stays as it is"),
-                    "changing or removing it needs the one of now, so that no program can do it"
-                        .into(),
-                    "enter the one of now as well",
-                );
-            }
             Self::NotOffered => (
                 "room.not_offered",
                 "that machine has no room to join",

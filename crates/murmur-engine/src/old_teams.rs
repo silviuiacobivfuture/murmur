@@ -91,6 +91,12 @@ impl OldTeams {
         self.teams.retain(|_, team| !team.is_over());
     }
 
+    /// See `State::free_name`.
+    pub(crate) fn free_name(&mut self, agent: &AgentRef) {
+        self.renamed.remove(agent);
+        self.remove_agent(agent);
+    }
+
     pub(crate) fn rename_agent(&mut self, from: &AgentRef, to: &Label) {
         let new = AgentRef {
             machine: from.machine,

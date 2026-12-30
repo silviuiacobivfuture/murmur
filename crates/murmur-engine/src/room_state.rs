@@ -125,11 +125,20 @@ impl State {
         there.into_iter().cloned().collect()
     }
 
-    /// The name that an agent got after this one. Names can go round in a circle.
+    /// Whether something was said about an agent of this name that is still there.
+    pub(crate) fn knows(&self, agent: &AgentRef) -> bool {
+        self.roles.contains_key(agent)
+            || self.work.contains_key(agent)
+            || self.kept.contains_key(agent)
+            || self.approval.iter().any(|one| one.named.contains(agent))
+    }
+
+    /// The name that an agent got after this one. Names can go round in a circle, and
+    /// somebody else can have the old one by now.
     pub(crate) fn new_name(&self, agent: &AgentRef) -> Option<AgentRef> {
         let mut now = agent.clone();
         for _ in 0..self.renamed.len() {
-            match self.renamed.get(&now) {
+            match self.renamed.get(&now).filter(|_| !self.knows(&now)) {
                 Some(next) => now.agent = next.clone(),
                 None => break,
             }
@@ -160,6 +169,12 @@ impl State {
             self.roles
                 .insert(agent.unwrap_or_else(|| one.agent.clone()), roles);
         }
+    }
+
+    /// Its own machine says that whoever has this name now is not the one who had it.
+    pub(crate) fn free_name(&mut self, agent: &AgentRef) {
+        self.renamed.remove(agent);
+        self.remove_agent(agent);
     }
 
     /// An agent is gone from the room, with all that was said about it.

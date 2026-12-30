@@ -53,6 +53,8 @@ pub(crate) fn status(house: &House, hub: &Hub) -> Result<Status, DaemonError> {
     if !hub.is_in_room() {
         return Ok(status);
     }
+    // Before this room is locked, so that two never wait for each other.
+    let elsewhere = changes::projects_elsewhere(house, hub);
     hub.with(|active| {
         note_freed(active, now());
         let engine = &active.engine;
@@ -131,6 +133,15 @@ pub(crate) fn status(house: &House, hub: &Hub) -> Result<Status, DaemonError> {
         status.removed_talks = engine.removed_conversations();
         status.tasks = tasks::open(hub, active);
         status.problems = problems(hub, active).iter().map(Failure::from).collect();
+        // Another machine can say yes that is not in the other room, or join it later.
+        for (project, room) in elsewhere {
+            let mut own = status.settings.projects.iter();
+            if own.any(|one| one.id == project.id) {
+                let (project, room) = (project.key, room.to_string());
+                let clash = Refused::ProjectElsewhere { project, room };
+                status.problems.push(Failure::from(&clash));
+            }
+        }
         Ok::<_, DaemonError>(status)
     })
 }

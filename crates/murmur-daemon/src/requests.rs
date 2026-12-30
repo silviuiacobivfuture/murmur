@@ -123,7 +123,7 @@ pub(crate) async fn handle(
         secret @ (Request::ChangePassword { .. }
         | Request::SetPin { .. }
         | Request::ResetPin { .. }) => {
-            guard::change(hub, secret).await?;
+            guard::change(house, hub, secret).await?;
             Reply::Done
         }
         Request::RemoveMachine { machine } => {

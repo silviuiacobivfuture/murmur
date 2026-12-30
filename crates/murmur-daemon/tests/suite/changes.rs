@@ -5,7 +5,7 @@ use murmur_client::Client;
 use murmur_core::Policy;
 use murmur_proto::{
     ApprovalOf, ArrangeAsk, Change, ChangeAsk, ChangeInfo, EntryId, NamedChange, PlaneId,
-    ProjectRef, Reply, Request, RoomAsk, RoomPatch, Scope, Secret, Sender, Status, Waiting,
+    ProjectRef, Reply, Request, RoomAsk, RoomPatch, Scope, Sender, Status, Waiting,
 };
 
 use super::humans::office;
@@ -251,7 +251,7 @@ async fn no_program_gets_past_the_guard() {
     );
 }
 
-fn shop() -> ProjectRef {
+pub fn shop() -> ProjectRef {
     ProjectRef {
         id: PlaneId("11111111-0000-4000-8000-000000000001".into()),
         key: "SHOP".into(),
@@ -282,50 +282,6 @@ async fn texts_of_the_room_need_no_yes_and_a_project_does() {
     a.unlocked(PIN).await.request(&yes).await.unwrap();
     let has = |s: &Status| s.settings.projects.iter().any(|one| one.key == "SHOP");
     b.until("the project", has).await;
-}
-
-/// Two leads would hand out the same tasks.
-#[tokio::test(flavor = "multi_thread")]
-async fn a_project_is_in_one_room_of_a_machine() {
-    let (a, _b) = with_pin().await;
-    let create = Request::CreateRoom {
-        room: "office".parse().unwrap(),
-        machine: "alpha".parse().unwrap(),
-        password: Some(Secret("staple battery horse".into())),
-        another: true,
-        pin: murmur_proto::FirstPin::None,
-    };
-    a.ask(create).await.unwrap();
-    let work = Change::Work {
-        agent: "one@alpha".parse().unwrap(),
-        project: Some(shop()),
-    };
-    a.ask(ask(Sender::User, work.clone())).await.unwrap();
-    let id = a.status().await.changes[0].clone();
-    let yes = answer(id.id, true, seen(&id));
-    a.unlocked(PIN).await.request(&yes).await.unwrap();
-
-    let mut other = a.client().await;
-    let select = Request::Select {
-        room: "office".into(),
-    };
-    other.request(&select).await.unwrap();
-    let enable = Request::EnableAgent {
-        claude_session: "sc".into(),
-        name: Some("three".parse().unwrap()),
-        title: None,
-        folder: "/c".into(),
-        switch: false,
-    };
-    other.request(&enable).await.unwrap();
-    let there = Change::Work {
-        agent: "three@alpha".parse().unwrap(),
-        project: Some(shop()),
-    };
-    let refused = other.request(&ask(Sender::User, there)).await;
-    let refused = refused.unwrap_err().failure();
-    assert_eq!(refused.code, "project.elsewhere");
-    assert!(refused.message.contains("home"), "{}", refused.message);
 }
 
 /// The machine of another Human sees nothing of it, and cannot say yes.

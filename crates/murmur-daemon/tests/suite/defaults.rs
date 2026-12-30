@@ -156,3 +156,63 @@ async fn guessing_a_default_is_stopped() {
     assert_eq!(a.code(pin(None, Some(PIN))).await, "pair.throttled");
     assert_eq!(are_set(&a).await, (false, true));
 }
+
+/// Any program can create a room, without a PIN or with one of its own.
+#[tokio::test(flavor = "multi_thread")]
+async fn the_first_default_needs_the_pin_of_a_room_that_was_there_before() {
+    let a = Machine::start(&Addresses::default()).await;
+    let new = || FirstPin::New(Secret(PIN.into()));
+    a.ask(create("home", Some(PASSWORD), new())).await.unwrap();
+    assert_eq!(a.code(pin(Some("6666"), None)).await, "control.locked");
+    for (room, own) in [
+        ("empty", FirstPin::None),
+        ("own", FirstPin::New(Secret("9999".into()))),
+    ] {
+        let mut program = a.client().await;
+        let create = create(room, Some(PASSWORD), own);
+        program.request(&create).await.unwrap();
+        let unlock = Request::Unlock {
+            pin: Secret("9999".into()),
+        };
+        let _ = program.request(&unlock).await;
+        for request in [
+            pin(Some("6666"), None),
+            password(Some("known to a program"), None),
+        ] {
+            let refused = program.request(&request).await.unwrap_err().failure();
+            assert_eq!(refused.code, "defaults.other_room");
+            assert!(refused.message.contains("home"), "{}", refused.message);
+        }
+    }
+    assert_eq!(are_set(&a).await, (false, false));
+}
+
+/// A program could otherwise create one after the other and guess in each.
+#[tokio::test(flavor = "multi_thread")]
+async fn new_rooms_give_no_new_attempts_at_the_default_pin() {
+    let a = Machine::start(&Addresses::default()).await;
+    a.ask(pin(Some(PIN), None)).await.unwrap();
+    let home = create("home", Some(PASSWORD), FirstPin::Default);
+    a.ask(home).await.unwrap();
+    let mut wrong = 0;
+    for round in 0..8 {
+        let mut program = a.client().await;
+        let room = create(&format!("room-{round}"), Some(PASSWORD), FirstPin::Default);
+        program.request(&room).await.unwrap();
+        for guess in 0..4 {
+            let pin = Secret(format!("{:04}", round * 4 + guess));
+            let refused = program.request(&Request::Unlock { pin }).await;
+            wrong += usize::from(refused.unwrap_err().failure().code == "pin.wrong");
+        }
+        for request in [
+            Request::ResetPin {
+                password: Secret(PASSWORD.into()),
+                new: None,
+            },
+            Request::Leave,
+        ] {
+            program.request(&request).await.unwrap();
+        }
+    }
+    assert!(wrong < 10, "{wrong} guesses");
+}

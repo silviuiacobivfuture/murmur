@@ -2,17 +2,20 @@
 //! wants the same ones again. Like those of a room, they are only kept in a form that
 //! can check them. They belong to the machine and stay when it leaves a room.
 
+use std::sync::Arc;
+
 use murmur_pair::{Attempts, PairError, Verifier, check_pin, hash_pin};
 use murmur_proto::{DefaultsAsk, FirstPin, Reply, Secret};
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    DaemonError,
+    DaemonError, DefaultsError,
     clients::By,
     guard::{self, blocking},
-    house::House,
-    hub::{Hub, now},
+    house::{House, Room},
+    hub::{Active, Hub, now},
     profile::{DEFAULTS, Profile},
+    web,
 };
 
 /// One of the two, and how often a wrong one was given for it.
@@ -95,17 +98,11 @@ pub(crate) async fn handle(
     let mut all = load(&profile)?;
     match all.of(kind).value.clone() {
         Some(kept) => {
-            let current = current.ok_or(DaemonError::DefaultNeeded(kind.name()))?;
-            // Counted before it is checked, so that a crash cannot hide it.
-            let mut attempts = Attempts::restore(all.of(kind).attempts);
-            attempts.begin(now() / 1000)?;
-            all.of(kind).attempts = attempts.state();
-            profile.save(DEFAULTS, &all)?;
-            blocking(move || kind.check(&current, &kept)).await?;
+            let current = current.ok_or(DefaultsError::OldNeeded(kind.name()))?;
+            attempt(&profile, &mut all, kind, kept, current).await?;
         }
         // Whoever sets the first one knows what protects the next room.
-        None if !by.is_proven && has_pin(hub)? => return Err(DaemonError::Locked),
-        None => {}
+        None => check_first(house, hub, by)?,
     }
     let value = match new {
         Some(new) => Some(blocking(move || kind.store(&new)).await?),
@@ -119,11 +116,66 @@ pub(crate) async fn handle(
     Ok(Reply::Done)
 }
 
-fn has_pin(hub: &Hub) -> Result<bool, DaemonError> {
-    if !hub.is_in_room() {
+/// Counted before it is checked, so that a crash cannot hide it.
+async fn attempt(
+    profile: &Profile,
+    all: &mut Defaults,
+    kind: Kind,
+    kept: Vec<u8>,
+    typed: Secret,
+) -> Result<(), DaemonError> {
+    let mut attempts = Attempts::restore(all.of(kind).attempts);
+    attempts.begin(now() / 1000)?;
+    all.of(kind).attempts = attempts.state();
+    profile.save(DEFAULTS, all)?;
+    blocking(move || kind.check(&typed, &kept)).await?;
+    all.of(kind).attempts = Default::default();
+    profile.save(DEFAULTS, all)
+}
+
+/// Checks the PIN of a room if it is the default one. Its attempts are counted
+/// together, however many rooms have it.
+pub(crate) async fn check_if_default(
+    house: &House,
+    hash: &[u8],
+    typed: &Secret,
+) -> Result<bool, DaemonError> {
+    let _alone = house.defaults.lock().await;
+    let profile = house.profile()?;
+    let mut all = load(&profile)?;
+    let kept = all.pin.value.clone().filter(|kept| kept == hash);
+    let Some(kept) = kept else { return Ok(false) };
+    attempt(&profile, &mut all, Kind::Pin, kept, typed.clone()).await?;
+    Ok(true)
+}
+
+fn has_pin(room: &Room) -> Result<bool, DaemonError> {
+    if !room.hub.is_in_room() {
         return Ok(false);
     }
-    hub.with(|active| Ok::<_, DaemonError>(guard::stored_pin(&active.engine)?.1.is_some()))
+    let pin = |active: &mut Active| Ok::<_, DaemonError>(guard::stored_pin(&active.engine)?.1);
+    Ok(room.hub.with(pin)?.is_some())
+}
+
+/// Any program can create a room, with a PIN of its own or none. So only one that the
+/// Human had before shows that it is them: that of the page, or else the first one.
+fn check_first(house: &House, hub: &Hub, by: &By) -> Result<(), DaemonError> {
+    for room in [web::room(house)].into_iter().chain(house.rooms()) {
+        if !has_pin(&room)? {
+            continue;
+        }
+        return match std::ptr::eq(Arc::as_ptr(&room.hub), hub) {
+            true if by.is_proven => Ok(()),
+            true => Err(DaemonError::Locked),
+            false => Err(DefaultsError::OtherRoom(
+                room.hub
+                    .room()
+                    .map_or_else(String::new, |(_, name)| name.to_string()),
+            )
+            .into()),
+        };
+    }
+    Ok(())
 }
 
 /// What a new room is protected with, as rooms keep it.
@@ -144,14 +196,14 @@ pub(crate) async fn protection(
         None => kept
             .password
             .value
-            .ok_or(DaemonError::NoDefault(Kind::Password.name()))?,
+            .ok_or(DefaultsError::NotSet(Kind::Password.name()))?,
     };
     let pin = match pin {
         FirstPin::None => None,
         FirstPin::Default => Some(
             kept.pin
                 .value
-                .ok_or(DaemonError::NoDefault(Kind::Pin.name()))?,
+                .ok_or(DefaultsError::NotSet(Kind::Pin.name()))?,
         ),
         FirstPin::New(new) => Some(blocking(move || Kind::Pin.store(&new)).await?),
     };
