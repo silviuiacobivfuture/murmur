@@ -47,7 +47,7 @@ pub fn transfers() -> Vec<Transfer> {
     ]
 }
 
-/// Minutes ago, sender, its machine, receiver, team, text and state.
+/// Minutes ago, sender, its machine, receiver, group, text and state.
 type Said = (
     u64,
     Option<&'static str>,
@@ -93,7 +93,7 @@ pub fn history(mut items: Vec<Item>) -> Vec<Item> {
             None,
             "desk",
             "frontend@laptop",
-            Some("frontend"),
+            Some("web"),
             "Code freeze at 17:00 today. Finish what you have and push it.",
             Delivered,
         ),
@@ -102,7 +102,7 @@ pub fn history(mut items: Vec<Item>) -> Vec<Item> {
             None,
             "desk",
             "design-tokens@laptop",
-            Some("frontend"),
+            Some("web"),
             "Code freeze at 17:00 today. Finish what you have and push it.",
             Delivered,
         ),
@@ -111,7 +111,7 @@ pub fn history(mut items: Vec<Item>) -> Vec<Item> {
             None,
             "desk",
             "reviewer@desk",
-            Some("frontend"),
+            Some("web"),
             "Code freeze at 17:00 today. Finish what you have and push it.",
             Delivered,
         ),
@@ -143,12 +143,12 @@ pub fn history(mut items: Vec<Item>) -> Vec<Item> {
             Rejected,
         ),
     ];
-    for (index, (ago, from, on, to, team, text, state)) in chat.into_iter().enumerate() {
+    for (index, (ago, from, on, to, group, text, state)) in chat.into_iter().enumerate() {
         let one = Letter {
             from,
             on,
             to,
-            team,
+            group,
             text,
             state,
         };
@@ -218,7 +218,7 @@ fn older(n: u64) -> Item {
             from: Some(from),
             on,
             to,
-            team: None,
+            group: None,
             text: text.trim(),
             state: Delivery::Delivered,
         },

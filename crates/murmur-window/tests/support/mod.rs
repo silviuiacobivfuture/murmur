@@ -6,6 +6,7 @@
 pub mod board;
 pub mod cards;
 pub mod data;
+pub mod defaults;
 mod guard;
 pub mod herdr;
 pub mod inbox;
@@ -17,6 +18,7 @@ pub mod people;
 pub mod reading;
 pub mod real;
 pub mod sending;
+pub mod settings;
 pub mod stage;
 pub mod talks;
 pub mod twins;
@@ -31,7 +33,7 @@ use std::{
 use murmur_client::{Lines, Listener, Stream};
 use murmur_core::{Policy, PolicySource, Resolved};
 use murmur_proto::{
-    Activity, Attachment, EntryId, Failure, Item, Reply, Request, Scope, Status, TaskAsk, TeamInfo,
+    Activity, Attachment, EntryId, Failure, Item, Reply, Request, Scope, Status, TaskAsk,
 };
 use tokio::sync::{broadcast, oneshot};
 
@@ -50,6 +52,10 @@ pub struct State {
     pub read: Vec<EntryId>,
     /// What the agents did.
     pub work: work::Work,
+    /// What new rooms can begin with.
+    pub defaults: defaults::Kept,
+    /// How often a task was given back.
+    pub rounds: u8,
 }
 
 /// Runs until it is dropped.
@@ -257,7 +263,11 @@ impl State {
     fn apply(&mut self, request: &Request) -> Reply {
         match request {
             Request::Task(_) | Request::Plane(_) | Request::Updates(_) | Request::Update { .. } => {
-                return board::answer(&mut self.status, request);
+                let mut reply = board::answer(&mut self.status, request);
+                if let Reply::Task(task) = &mut reply {
+                    task.rounds = self.rounds;
+                }
+                return reply;
             }
             Request::SetPin { new, .. } => {
                 self.pin = new.as_ref().map(|pin| pin.0.clone());
@@ -302,11 +312,12 @@ impl State {
                     }
                 }
             }
-            Request::SetTeam {
-                team,
-                agent,
-                member,
-            } => self.set_team(team, agent, *member),
+            Request::Defaults(ask) => return self.defaults.answer(ask),
+            Request::SetLead { agent } => {
+                self.status.lead = Some(agent.clone());
+                let lacks = &mut self.status.settings.lacks;
+                lacks.retain(|one| *one != murmur_proto::Lack::Lead);
+            }
             Request::SaveFile { folder, .. } => {
                 return Reply::Saved {
                     path: folder.join("trace-2.json"),
@@ -347,24 +358,6 @@ impl State {
             }
         }
         Reply::Done
-    }
-
-    fn set_team(&mut self, name: &murmur_core::Label, agent: &murmur_core::Address, member: bool) {
-        let teams = &mut self.status.teams;
-        if !teams.iter().any(|team| team.name == *name) {
-            teams.push(TeamInfo {
-                name: name.clone(),
-                members: vec![],
-                settings: None,
-            });
-        }
-        for team in teams.iter_mut().filter(|team| team.name == *name) {
-            team.members.retain(|known| known != agent);
-            if member {
-                team.members.push(agent.clone());
-            }
-        }
-        teams.retain(|team| !team.members.is_empty());
     }
 }
 

@@ -4,7 +4,7 @@
 mod support;
 
 use eframe::egui::Key;
-use murmur_proto::{Request, TeamInfo};
+use murmur_proto::{PlaneId, ProjectInfo, Request};
 use support::{State, data, stage::Stage};
 
 const LARGE: (f32, f32) = (1120.0, 740.0);
@@ -20,11 +20,14 @@ fn nobody() -> State {
     state
 }
 
-fn team(state: &mut State, name: &str) {
-    state.status.teams.push(TeamInfo {
-        name: name.parse().unwrap(),
-        members: Vec::new(),
-        settings: None,
+/// Its last agent has just left it.
+fn project(state: &mut State, key: &str) {
+    state.status.settings.projects.push(ProjectInfo {
+        id: PlaneId("p9".into()),
+        key: key.into(),
+        name: key.into(),
+        review: None,
+        open: 0,
     });
 }
 
@@ -62,7 +65,7 @@ fn without_agents_both_lists_say_how_one_joins() {
 }
 
 #[test]
-fn the_name_of_a_machine_is_never_taken_for_a_team() {
+fn the_name_of_a_machine_is_never_taken_for_a_group() {
     for typed in ["@studio", "studio", "STU"] {
         let mut stage = Stage::new(Some(nobody()), LARGE);
         stage.ctrl(Key::N);
@@ -94,26 +97,25 @@ fn a_machine_is_named_too_when_others_have_agents() {
 }
 
 #[test]
-fn an_unknown_team_is_not_offered() {
+fn an_unknown_group_is_not_offered() {
     let mut stage = Stage::new(Some(data::busy()), LARGE);
     stage.ctrl(Key::N);
     stage.write("@nobody");
-    assert!(stage.shows("No agent or team has this name."));
+    assert!(stage.shows("No agent or group has this name."));
     stage.key(Key::Enter);
     assert!(!stage.shows("Write to @nobody"));
 }
 
 #[test]
-fn nothing_can_be_sent_to_a_team_without_agents() {
+fn nothing_can_be_sent_to_a_group_without_agents() {
     let mut state = nobody();
-    team(&mut state, "crew");
+    project(&mut state, "WEB");
     let mut stage = Stage::new(Some(state), LARGE);
     stage.ctrl(Key::N);
-    stage.write("@crew");
+    stage.write("@web");
     stage.key(Key::Enter);
-    assert!(stage.shows("Write to @crew"));
-    assert!(stage.shows("No agent is in this team yet"));
-    assert!(stage.shows("You can write to it once an agent is in this team"));
+    assert!(stage.shows("Write to @web"));
+    assert!(stage.shows("No agent is in this group now"));
     stage.write("Hello");
     stage.key(Key::Enter);
     assert!(stage.holds("Hello"));

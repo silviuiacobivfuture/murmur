@@ -25,7 +25,7 @@ fn to(n: u64, whom: &str, text: &str, state: Delivery) -> Item {
                 from: None,
                 on: "desk",
                 to: whom,
-                team: None,
+                group: None,
                 text,
                 state,
             },

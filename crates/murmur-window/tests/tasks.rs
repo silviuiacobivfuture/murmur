@@ -75,9 +75,9 @@ fn what_needs_the_human_is_first_and_only_the_possible_is_offered() {
     let mut stage = stage(&["tasks"]);
     stage.view("Tasks");
     shows(&stage, &["Needs you (", "Does not go on (", "Later ("]);
-    choose(&mut stage, "Team: All teams", "@web");
+    choose(&mut stage, "Project: All projects", "WEB");
     hides(&stage, &["SHOP-9, "]);
-    choose(&mut stage, "Team: @web", "All teams");
+    choose(&mut stage, "Project: WEB", "All projects");
     stage.click_on("SHOP-9, ");
     stage.wait_for("What happened");
     // Always with the machine.
@@ -119,17 +119,18 @@ fn escape_leads_back_from_a_task_and_no_letter_acts_on_it() {
 }
 
 #[test]
-fn a_task_is_given_only_to_members_with_the_role() {
+fn a_task_is_given_only_to_workers_of_its_project() {
     let mut stage = stage(&["tasks"]);
     stage.view("Tasks");
     stage.click_on("SHOP-22, ");
     stage.click("Give to an agent");
     let status = status(&stage);
-    let settings = status.teams[0].settings.as_ref().unwrap();
-    let agent = |place: usize| &settings.members[place].agent;
-    let (worker, reviewer) = (agent(0), agent(2));
+    let agent = |place: usize| &status.settings.agents[place].agent;
+    let (worker, reviewer, of_another) = (agent(0), agent(2), agent(3));
     shows(&stage, &[&format!(", {worker}, ")]);
-    hides(&stage, &[&format!(", {reviewer}, ")]);
+    for other in [reviewer, of_another] {
+        hides(&stage, &[&format!(", {other}, ")]);
+    }
     stage.click_on(&format!(", {worker}, "));
     stage.press(eframe::egui::Modifiers::COMMAND, Key::Enter);
     stage.wait_for("Gave SHOP-22");
@@ -144,12 +145,13 @@ fn a_doubt_about_a_new_task_keeps_what_was_typed() {
     let mut stage = stage(&["tasks"]);
     stage.view("Tasks");
     stage.click("New task");
-    assert!(!enabled(&stage, "Create the task"));
     stage.write("Customers can pay by card");
     for text in ["They ask for it", "An order was paid by card"] {
         stage.key(Key::Tab);
         stage.write(text);
     }
+    assert!(!enabled(&stage, "Create the task"), "which project?");
+    choose(&mut stage, "Project: Choose", "SHOP");
     stage.click("Create the task");
     stage.wait_for("there are similar tasks");
     assert!(stage.holds("They ask for it"));
@@ -213,14 +215,13 @@ fn what_plane_refused_waits_on_home_until_it_is_put_away() {
 }
 
 #[test]
-fn only_the_human_finishes_where_a_team_wants_that() {
+fn only_the_human_finishes_where_the_room_wants_that() {
     let mut stage = stage(&["tasks", "human-finishes"]);
     let status = status(&stage);
-    let settings = status.teams[0].settings.as_ref().unwrap();
-    assert_eq!(settings.finisher, Finisher::Human);
+    assert_eq!(status.settings.finisher, Finisher::Human);
     stage.view("Tasks");
     stage.click_on("SHOP-9, ");
-    stage.wait_for("Only you finish the tasks of @shop");
+    stage.wait_for("Only you finish the tasks of this room");
 }
 
 /// The dots in the field, or nothing.
@@ -310,9 +311,9 @@ fn a_locked_window_asks_for_the_pin_before_the_key_goes_out() {
 fn disconnecting_says_what_stays() {
     let mut stage = stage(&["tasks"]);
     stage.open_plane();
-    shows(&stage, &["The key is on", "Projects of your teams"]);
+    shows(&stage, &["The key is on", "Projects of your agents"]);
     stage.click("Look what it opens");
-    stage.wait_for("It also opens projects that no team uses");
+    stage.wait_for("It also opens projects that no agent uses");
     stage.click("Disconnect");
     shows(
         &stage,

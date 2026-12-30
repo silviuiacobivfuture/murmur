@@ -2,12 +2,13 @@
 //! and one of ann, to which dan was invited.
 
 use murmur_proto::{
-    Delivery, HumanInfo, Invitation, InvitationInfo, Reply, Request, RoomInfo, Secret,
+    Delivery, HumanInfo, Invitation, InvitationInfo, Reply, Request, RoomInfo, RoomSettings, Secret,
 };
 
 use super::{
     State,
     data::{self, Letter, MINUTE, letter},
+    settings,
 };
 
 pub const HOME: &str = "00112233445566778899aabbccddeeff";
@@ -76,7 +77,7 @@ pub fn shared() -> State {
             from: None,
             on: "laptop",
             to: "reviewer@desk",
-            team: None,
+            group: None,
             text: "Hello, bob here. Can your reviewer look at the login page?",
             state: Delivery::Delivered,
         },
@@ -86,6 +87,7 @@ pub fn shared() -> State {
         give(&mut state, name, "dan");
     }
     give(&mut state, "laptop", "bob");
+    settings::own_only(&mut state.status);
     state.status.humans = vec![
         human("dan", true, &["build-box", "desk"]),
         human("bob", false, &["laptop"]),
@@ -107,7 +109,15 @@ fn office() -> State {
     state.status.machines[0].agents.truncate(1);
     state.status.machines[0].agents[0].name = "reports".parse().unwrap();
     state.status.machines[0].agents[0].title = "Monthly reports".into();
-    state.status.teams.truncate(1);
+    state.status.settings = RoomSettings {
+        agents: vec![murmur_proto::Work {
+            agent: "reports@desk".parse().unwrap(),
+            roles: Vec::new(),
+            project: None,
+            counts: true,
+        }],
+        ..RoomSettings::default()
+    };
     state.status.approvals.truncate(1);
     state.history.truncate(1);
     give(&mut state, "desk", "dan");

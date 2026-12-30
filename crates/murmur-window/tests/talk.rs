@@ -52,14 +52,14 @@ fn a_message_goes_out_once_as_the_user_and_leaves_an_empty_field() {
 #[test]
 fn shift_enter_makes_a_new_line_and_empty_text_is_not_sent() {
     let mut stage = busy();
-    open(&mut stage, "@frontend");
+    open(&mut stage, "@web");
     stage.key(Key::Enter);
     stage.write("one");
     stage.press(Modifiers::SHIFT, Key::Enter);
     stage.write("two");
     assert!(sent(&stage).is_empty());
     stage.key(Key::Enter);
-    assert_eq!(sent(&stage), [("@frontend".into(), "one\ntwo".into())]);
+    assert_eq!(sent(&stage), [("@web".into(), "one\ntwo".into())]);
 }
 
 #[test]

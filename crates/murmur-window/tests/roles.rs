@@ -88,7 +88,7 @@ fn only_the_owner_of_a_room_chooses_another_lead() {
 fn the_settings_ask_for_a_move_and_change_the_order() {
     let mut stage = listed(cards::quiet());
     stage.room("home");
-    stage.reach("Lead");
+    stage.reach("Ready to work");
     shows(
         &stage,
         &[
@@ -98,12 +98,12 @@ fn the_settings_ask_for_a_move_and_change_the_order() {
             "laptop allows it.",
         ],
     );
-    stage.click("Move build-box up");
+    stage.reach("Move build-box up");
     let order = vec!["build-box".parse().unwrap(), "laptop".parse().unwrap()];
     assert_eq!(last(&stage), Some(Request::SetMainOrder { order }));
-    stage.click("Yes");
+    stage.reach("Yes");
     assert_eq!(last(&stage), Some(Request::AllowStart { allowed: true }));
-    choose(&mut stage, "Move the main machine to another one", "laptop");
+    stage.pick("Move the main machine to another one", "laptop");
     let to = "laptop".parse().unwrap();
     let role = Role::Main;
     assert_eq!(last(&stage), Some(Request::AskRole { role, to }));

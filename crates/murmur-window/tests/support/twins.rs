@@ -41,7 +41,7 @@ pub fn twins() -> State {
             from,
             on,
             to,
-            team: None,
+            group: None,
             text,
             state: Delivery::Delivered,
         };
@@ -107,7 +107,7 @@ pub fn twins() -> State {
             from: nightly,
             on: "build-box",
             to: "nightly@laptop",
-            team: None,
+            group: None,
             text: "Please run the two that fail here as well.",
             state: Delivery::AwaitingApproval,
         },
@@ -132,7 +132,12 @@ pub fn twins() -> State {
         }),
     )];
     let members = ["nightly@laptop", "nightly@build-box", "reviewer@laptop"];
-    let members = members.iter().map(|name| name.parse().unwrap());
-    state.status.teams[0].members.extend(members);
+    let members = members.iter().map(|name| murmur_proto::Work {
+        agent: name.parse().unwrap(),
+        roles: vec![murmur_proto::WorkRole::Worker],
+        project: Some("WEB".into()),
+        counts: true,
+    });
+    state.status.settings.agents.extend(members);
     state
 }

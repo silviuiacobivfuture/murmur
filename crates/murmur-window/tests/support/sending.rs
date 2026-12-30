@@ -1,21 +1,35 @@
 //! What the daemon does with a message of the Human.
 
-use murmur_core::Timestamp;
-use murmur_proto::{Delivery, EntryId, Event, Item, Message, Reply, Sender, Sent};
+use murmur_core::{Address, Label, Timestamp};
+use murmur_proto::{
+    Delivery, EVERYBODY, EntryId, Event, Item, Message, Reply, Sender, Sent, group_of,
+};
 
 use super::{State, data};
 
 impl State {
+    fn agents_in(&self, group: &Label) -> Vec<Address> {
+        if group.as_str() == EVERYBODY {
+            let machines = self.status.machines.iter();
+            let agents = machines.flat_map(|machine| {
+                let agents = machine.agents.iter();
+                agents.map(|agent| Address {
+                    agent: agent.name.clone(),
+                    machine: machine.name.clone(),
+                })
+            });
+            return agents.collect();
+        }
+        let agents = self.status.settings.agents.iter();
+        let is_in = |key: &String| group_of(key) == group.as_str();
+        let agents = agents.filter(|one| one.project.as_ref().is_some_and(is_in));
+        agents.map(|one| one.agent.clone()).collect()
+    }
+
     pub fn send(&mut self, to: &murmur_core::Recipient, text: &str, files: usize) -> Reply {
-        let (team, receivers) = match to {
+        let (group, receivers) = match to {
             murmur_core::Recipient::Agent(address) => (None, vec![address.clone()]),
-            murmur_core::Recipient::Team(name) => {
-                let team = self.status.teams.iter().find(|team| team.name == *name);
-                (
-                    Some(name.clone()),
-                    team.map_or(vec![], |team| team.members.clone()),
-                )
-            }
+            murmur_core::Recipient::Group(name) => (Some(name.clone()), self.agents_in(name)),
         };
         let mut messages = Vec::new();
         for to in receivers {
@@ -34,7 +48,7 @@ impl State {
                 from: Sender::User,
                 to: to.clone(),
                 machine: machine.map_or(data::LAPTOP, |machine| machine.id),
-                team: team.clone(),
+                team: group.clone(),
                 text: text.into(),
                 attachments: vec![data::file("attached.txt", 2_048); files],
                 reply_to: None,

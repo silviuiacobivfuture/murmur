@@ -39,7 +39,9 @@ fn every_view_says_on_which_machine_an_agent_is() {
         shows(&stage, &["Write to nightly@laptop"]);
         stage.open_work("shop@laptop");
         shows(&stage, &["… on laptop"]);
-        stage.view("Teams");
+        stage.view("Rooms");
+        stage.reach("Open home, yours");
+        stage.reach("Agents");
         shows(&stage, &["reviewer@desk", "reviewer@laptop"]);
         stage.ctrl(Key::N);
         shows(&stage, &["nightly@build-box", "nightly@laptop"]);

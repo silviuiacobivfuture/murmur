@@ -97,14 +97,7 @@ fn a_strange_text_is_drawn_in_every_view() {
         MissingGlyphPolicy::Tofu
     );
     assert!(stage.shows("你好世界"));
-    for view in [
-        "Agents",
-        "Messages",
-        "Teams",
-        "Clipboard",
-        "Transfers",
-        "Settings",
-    ] {
+    for view in ["Agents", "Messages", "Clipboard", "Transfers", "Settings"] {
         stage.view(view);
         assert!(stage.shows(view), "{view}");
     }

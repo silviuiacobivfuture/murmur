@@ -330,3 +330,35 @@ fn views_are_found_by_their_former_names() {
         shows(&stage, &[shown]);
     }
 }
+
+#[test]
+fn what_does_not_go_on_is_shown_once_and_leads_to_where_it_is_solved() {
+    let mut state = data::busy();
+    assert!(support::board::play("tasks", &mut state.status));
+    assert!(support::board::play("versions", &mut state.status));
+    assert!(support::board::play("versions-later", &mut state.status));
+    let mut stage = Stage::new(Some(state), (1280.0, 4_800.0));
+    shows(
+        &stage,
+        &[
+            "Needs a look",
+            "build-box is offline",
+            "laptop has an old murmur",
+            "It has 0.4.0, the newest is 0.4.1",
+            "is not ready",
+        ],
+    );
+    let stuck = stage.window.get_all_by_label_contains("SHOP-17, ");
+    assert_eq!(stuck.count(), 1);
+    stage.click_on("is not ready");
+    shows(&stage, &["Ready to work", "It needs a lead"]);
+}
+
+#[test]
+fn nothing_needs_a_look_where_all_is_well() {
+    let mut state = data::busy();
+    state.status.machines.retain(|machine| machine.online);
+    state.status.settings.lacks.clear();
+    let stage = Stage::new(Some(state), (1280.0, 4_800.0));
+    assert!(!stage.shows("Needs a look"));
+}

@@ -1,4 +1,4 @@
-//! Rooms, teams, names, and changes that need the Human's yes, as the window
+//! Rooms, names, and changes that need the Human's yes, as the window
 //! shows and asks for them. The page is tested for the same in `managing.mjs`.
 // The stand-in for the daemon needs a Unix socket.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
@@ -8,7 +8,7 @@ mod support;
 use eframe::egui::{Key, Modifiers};
 use egui_kittest::kittest::Queryable;
 use murmur_proto::{
-    ApprovalOf, ArrangeAsk, Change, ChangeAsk, Request, Secret, TeamAsk, TeamPatch,
+    ApprovalOf, ArrangeAsk, Change, ChangeAsk, FirstPin, Request, RoomAsk, RoomPatch, Secret,
 };
 use support::{
     State, board,
@@ -20,6 +20,7 @@ use support::{
 fn managing(pin: Option<&str>) -> Stage {
     let mut state = support::people::shared();
     managed::managed(&mut state.status);
+    support::settings::own_only(&mut state.status);
     set_pin(&mut state, pin);
     Stage::new(Some(state), SIZE)
 }
@@ -74,8 +75,9 @@ fn a_room_is_created_after_everything_is_right() {
     let expected = Request::CreateRoom {
         room: "office-2".parse().unwrap(),
         machine: "desk".parse().unwrap(),
-        password: Secret("short enough".into()),
+        password: Some(Secret("short enough".into())),
         another: true,
+        pin: FirstPin::None,
     };
     assert!(stage.seen().contains(&expected), "{:?}", stage.seen());
 }
@@ -84,12 +86,17 @@ fn a_room_is_created_after_everything_is_right() {
 fn claudes_are_added_and_the_one_that_leads_comes_first() {
     let mut state = support::people::shared();
     managed::managed(&mut state.status);
+    support::settings::own_only(&mut state.status);
     set_pin(&mut state, None);
     state.status.lead = None;
+    state.status.settings.lacks = vec![murmur_proto::Lack::Lead];
     let mut stage = Stage::new(Some(state), SIZE);
     stage.view("Rooms");
     stage.reach("Open home, yours");
-    shows(&stage, &["Not ready: the room needs a lead."]);
+    shows(
+        &stage,
+        &["Not ready", "It needs a lead, which splits up the work"],
+    );
     stage.reach("Add agents");
     stage.wait_for("Till");
     shows(&stage, &["leaves attic, which is then without a lead"]);
@@ -137,7 +144,10 @@ fn a_room_is_renamed_in_place_and_left_after_a_question() {
     let mut stage = managing(None);
     stage.view("Rooms");
     stage.reach("Open home, yours");
-    shows(&stage, &["Who is in it", "Password and PIN", "Storage"]);
+    shows(
+        &stage,
+        &["People and machines", "Password and PIN", "Storage"],
+    );
     stage.reach("Edit Name");
     stage.press(Modifiers::COMMAND, Key::A);
     stage.write("barn");
@@ -178,27 +188,15 @@ fn leaving_alone_needs_the_name_because_everything_is_lost() {
 #[test]
 fn more_freedom_is_shown_first_and_the_yes_is_for_exactly_that() {
     let mut stage = managing(Some("1234"));
-    stage.view("Teams");
-    stage.reach("Open @");
+    stage.room("home");
     shows(&stage, &["Sell our coffee online", "Written by you"]);
-    let team = stage
-        .daemon
-        .as_ref()
-        .unwrap()
-        .state
-        .lock()
-        .unwrap()
-        .status
-        .teams[0]
-        .name
-        .clone();
-    stage.pick("Approvals between members of", "Auto");
+    stage.pick("Approvals between the agents", "Auto");
     stage.wait_for("From then on, without asking you:");
-    shows(&stage, &["Yes, change it", "everybody outside @"]);
+    shows(&stage, &["Yes, change it", "agents of other Humans"]);
     stage.reach("Yes, change it");
     unlock(&mut stage, "1234");
     let change = Change::Approval {
-        of: ApprovalOf::Team(team),
+        of: ApprovalOf::Room,
         policy: Some(murmur_core::Policy::Auto),
     };
     let asked = changes(&stage);
@@ -254,35 +252,46 @@ fn a_setting_that_needs_a_pin_happens_once_one_is_set() {
 }
 
 #[test]
-fn texts_and_roles_change_at_once() {
+fn a_text_is_put_back_at_once() {
     let mut stage = managing(None);
-    stage.view("Teams");
-    stage.reach("Open @");
-    let last_patch = |stage: &Stage| match last(stage) {
-        Some(Request::Team(TeamAsk::Change { patch, .. })) => patch,
-        other => panic!("{other:?}"),
-    };
+    stage.room("home");
     stage.reach("Put back");
     let done = Some("It works.".to_owned());
-    let expected = TeamPatch {
+    let expected = RoomPatch {
         done,
-        ..TeamPatch::default()
+        ..RoomPatch::default()
     };
-    assert_eq!(last_patch(&stage), expected);
+    let patches = stage.seen().into_iter().filter_map(|one| match one {
+        Request::Room(RoomAsk::Change { patch, .. }) => Some(patch),
+        _ => None,
+    });
+    assert_eq!(patches.collect::<Vec<_>>(), [expected]);
 }
 
 #[test]
-fn a_team_begins_with_a_template() {
+fn a_template_says_what_it_replaces_and_is_used_after_a_yes() {
     let mut stage = managing(None);
-    stage.view("Teams");
-    stage.reach("New team from build");
-    shows(&stage, &["It wants 2 workers and 1 reviewer"]);
-    stage.reach("Create team");
-    let begun = stage.seen().into_iter().any(|one| {
-        matches!(one, Request::Team(TeamAsk::FromTemplate { team, .. }) if team.as_str() == "build")
+    stage.room("home");
+    stage.reach("What it is for");
+    stage.pick("Use a template", "build");
+    shows(
+        &stage,
+        &[
+            "Use the template build?",
+            "This is replaced:",
+            "agents, projects and messages",
+        ],
+    );
+    stage.reach("Use it");
+    let used = stage.seen().into_iter().any(|one| {
+        matches!(one, Request::Room(RoomAsk::UseTemplate { template, .. }) if template.as_str() == "build")
     });
-    assert!(begun);
-    shows(&stage, &["@build", "What it is for"]);
+    assert!(used);
+    stage.wait_for("Makes something new and tries it.");
+    stage.reach("Delete the template coffee");
+    stage.click("Delete");
+    let deleted = |one: &Request| matches!(one, Request::Room(RoomAsk::DeleteTemplate { .. }));
+    assert!(stage.seen().iter().any(deleted));
 }
 
 #[test]
@@ -326,36 +335,13 @@ fn why_a_message_waits_is_said_in_a_sentence() {
     shows(&stage, &["Change that"]);
 }
 
-/// What a team is, what it works on, and all that waits, together.
+/// What a room is for, what it works on, and all that waits, together.
 fn with_tasks() -> State {
     let mut state = support::people::shared();
     assert!(board::play("tasks", &mut state.status));
-    let tasks = state.status.teams[0].settings.clone().unwrap();
     managed::managed(&mut state.status);
-    let settings = state.status.teams[0].settings.as_mut().unwrap();
-    (settings.tasks, settings.projects) = (tasks.tasks, tasks.projects);
+    support::settings::own_only(&mut state.status);
     state
-}
-
-#[test]
-fn a_team_without_plane_leads_to_it() {
-    let mut stage = managing(None);
-    stage.view("Teams");
-    stage.reach("Open @");
-    stage.reach("Connect Plane");
-    stage.wait_for("Give murmur an account of its own");
-}
-
-#[test]
-fn a_team_has_its_rules_and_its_projects_on_one_page() {
-    let mut stage = Stage::new(Some(with_tasks()), (1280.0, 2_400.0));
-    stage.view("Teams");
-    stage.reach("Open @shop");
-    shows(
-        &stage,
-        &["No price changes without me", "Work on tasks", "SHOP"],
-    );
-    hides(&stage, &["Connect Plane"]);
 }
 
 /// They hold up the rest, which is in the order in which it came.

@@ -4,7 +4,7 @@ use std::time::Duration;
 
 use eframe::egui::{Key, accesskit::Role as Kind};
 use egui_kittest::kittest::{NodeT, Queryable};
-use murmur_proto::Request;
+use murmur_proto::{DefaultsAsk, PlaneAsk, Request, RoomAsk};
 
 use super::{State, stage::Stage};
 
@@ -38,23 +38,30 @@ pub fn enabled(stage: &Stage, label: &str) -> bool {
     !node.accesskit_node().is_disabled()
 }
 
+/// What a screen asks by itself, to show it.
+pub fn reads(request: &Request) -> bool {
+    matches!(
+        request,
+        Request::Storage
+            | Request::Nets
+            | Request::Preview { .. }
+            | Request::Defaults(DefaultsAsk::Show)
+            | Request::Room(RoomAsk::Templates)
+            | Request::Plane(PlaneAsk::Projects)
+    )
+}
+
 /// What was asked in one of the rooms, without opening pictures and such.
 pub fn seen_in(stage: &Stage, id: &str) -> Vec<Request> {
     let daemon = stage.daemon.as_ref().unwrap();
     let mut state = daemon.state.lock().unwrap();
     let mut seen = state.at(&Some(id.into())).seen.clone();
-    seen.retain(|request| {
-        !matches!(
-            request,
-            Request::Storage | Request::Nets | Request::Preview { .. }
-        )
-    });
+    seen.retain(|request| !reads(request));
     seen
 }
 
 /// The last request that changes something.
 pub fn last(stage: &Stage) -> Option<Request> {
-    let reads = |request: &Request| matches!(request, Request::Storage | Request::Nets);
     stage.seen().into_iter().rfind(|request| !reads(request))
 }
 
