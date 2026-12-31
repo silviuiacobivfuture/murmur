@@ -138,3 +138,4 @@
 {"change_asked":{"by":"somebody","why":"w","change":"{\"change\":\"program\",\"project\":\"p1\",\"key\":\"SHOP\",\"command\":\"scripts/check.sh\"}"}}
 {"change_asked":{"by":"somebody","why":"w","change":"{\"change\":\"program\",\"project\":\"p1\",\"key\":\"SHOP\",\"command\":null}"}}
 {"taken_back":{"message":{"author":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],"sequence":3}}}
+{"task":"{\"by\":{\"agent\":\"api\"},\"saw\":\"in_work\",\"sure\":true,\"act\":{\"act\":\"carried\",\"entry\":{\"author\":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],\"sequence\":3},\"task\":{\"plane\":{\"project\":\"p1\",\"item\":\"i1\"}},\"refused\":null,\"key\":\"SHOP-12\"}}"}

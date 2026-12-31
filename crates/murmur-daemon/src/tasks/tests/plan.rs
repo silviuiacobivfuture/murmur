@@ -127,6 +127,7 @@ async fn a_goal_is_reviewed_as_a_whole_and_finished_once_by_the_human() {
     a.act(agent("one"), give(&third)).await.unwrap();
     // It may hear before that what became of the others.
     while !b.woken("s-api").await.contains("yours now") {}
+    until(&b, &third, "work", |task| task.state == TaskState::InWork).await;
     b.act(agent("api"), finish(&third)).await.unwrap();
     until(&b, &third, "the reviewer", |task| task.reviewer.is_some()).await;
     b.act(agent("eye"), proof(&third)).await.unwrap();

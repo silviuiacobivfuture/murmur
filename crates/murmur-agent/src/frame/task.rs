@@ -2,7 +2,7 @@
 //! nobody here knows, so it is framed like the message of a stranger.
 
 use murmur_core::Address;
-use murmur_proto::{Mark, Task, TaskInfo, TaskPart, TaskState};
+use murmur_proto::{Mark, Task, TaskInfo, TaskPart, TaskState, TaskStep};
 
 use crate::text;
 
@@ -149,15 +149,22 @@ pub(crate) fn task(task: &Task, me: Option<&Address>, max: usize) -> String {
         out += &format!("Given back so far: {}\n", task.rounds);
     }
     let first = task.steps.len().saturating_sub(STEPS);
-    let steps = task.steps.iter().skip(first);
-    for step in steps.filter(|step| !step.note.trim().is_empty()) {
+    let steps = task.steps.iter().enumerate().skip(first);
+    // What is still missing. Whoever goes on with the task needs all of it.
+    let is_back = |step: &TaskStep| {
+        step.part == TaskPart::Reviewer && step.state == TaskState::InWork && step.what.is_empty()
+    };
+    let missing = task.steps.iter().rposition(is_back);
+    for (index, step) in steps.filter(|(_, step)| !step.note.trim().is_empty()) {
         let who = match (&step.by, step.part) {
             (Some(by), _) => by.to_string(),
             (None, TaskPart::Human) => "the Human".into(),
             (None, _) => "in Plane".into(),
         };
         let name = format!("{}, {who}, then {}", text::utc(step.at), state(step.state));
-        out += &labelled(&name, &step.note, STEP);
+        let is_missing = missing == Some(index) && info.state == TaskState::InWork;
+        let room = if is_missing { max / 4 } else { STEP };
+        out += &labelled(&name, &step.note, room);
     }
     out + "</murmur-task>\n"
 }
@@ -243,6 +250,18 @@ mod tests {
         );
         // Eight quotes of murmur, and one of the attack that is escaped.
         assert_eq!(opening.replace("\\\"", "").matches('"').count(), 10);
+    }
+
+    #[test]
+    fn what_a_review_missed_is_shown_whole() {
+        let mut task = attacked();
+        task.steps[0].state = TaskState::InWork;
+        task.steps[0].note = format!("{}The end", "The sum is wrong. ".repeat(60));
+        let shown = super::task(&task, None, 16_000);
+        assert!(shown.contains("The end"), "{shown}");
+        // Later it is only one of many steps.
+        task.info.state = TaskState::Review;
+        assert!(!super::task(&task, None, 16_000).contains("The end"));
     }
 
     #[test]

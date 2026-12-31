@@ -152,7 +152,14 @@ impl Engine {
         if let Author::Agent(name) = &entry.by {
             self.agents.named(name).ok_or(EngineError::NotEnabled)?;
         }
-        if let TaskAct::Carried { .. } = &entry.act {
+        if let TaskAct::Carried {
+            entry: act,
+            task,
+            key,
+            ..
+        } = &mut entry.act
+        {
+            *key = self.board.known_key(*act, task.as_ref());
             return self.write_entry(None, &entry, now);
         }
         let own = self.id();

@@ -344,6 +344,15 @@ impl Engine {
                 command,
                 ..
             } => format!("run on {}: {}", machine(*on), show_command(command)),
+            Change::Typed {
+                machine: on,
+                command,
+                ..
+            } => format!(
+                "typed in a Claude on {}: {}",
+                machine(*on),
+                show_command(command)
+            ),
         }
     }
 }
