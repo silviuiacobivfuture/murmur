@@ -95,6 +95,9 @@ start_orchestrator: human refused
 status: nothing passes
 storage: nothing passes
 subagent: nothing passes
+subagents stop: nothing passes
+subagents take: nothing passes
+subagents tell: pin waits
 subscribe: nothing passes
 task act from="user": pin waits
 task act from={"agent":"api"}: nothing waits

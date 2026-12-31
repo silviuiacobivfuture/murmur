@@ -138,6 +138,7 @@ impl Fleet {
             version: self.version.clone(),
             update: self.update(),
             subagents: engine.subagents(),
+            ended_subagents: engine.ended_subagents(now()),
             restartable: engine.agents_where(is_waiting),
             policy: Some(engine.machine_policy()),
             roles: Some(roles),

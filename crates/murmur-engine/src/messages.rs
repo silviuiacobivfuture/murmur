@@ -11,6 +11,8 @@ use murmur_proto::{Delivery, EntryId, HumanId, Message, Reason, Sender};
 
 use crate::members::Moment;
 
+mod asides;
+
 /// Messages wait this long for their agent, then expire.
 pub const MESSAGE_LIFETIME_MILLIS: u64 = 7 * 24 * 60 * 60 * 1000;
 /// Reports about messages that have not arrived. They normally follow at once.
@@ -68,6 +70,9 @@ struct Decided {
 pub(crate) struct Messages {
     /// Those that have not reached a final state.
     open: BTreeMap<EntryId, Open>,
+    /// Which of the open ones are for a subagent, by its ID. Their agents never
+    /// get them, so only `open_asides` and `all_open` give them.
+    asides: BTreeMap<EntryId, String>,
     tracked: HashMap<EntryId, Tracked>,
     /// Reports about messages that have not arrived here yet.
     early: BTreeMap<(EntryId, MachineId), Delivery>,
@@ -165,6 +170,7 @@ impl Messages {
         }
         if tracked.state().is_final() {
             self.open.remove(&id);
+            self.asides.remove(&id);
         }
     }
 
@@ -178,6 +184,7 @@ impl Messages {
             }
             !waits
         });
+        self.close_asides();
     }
 
     /// Messages from or to `own` that waited too long, with who gets them and since
@@ -199,6 +206,7 @@ impl Messages {
 
     pub(crate) fn forget(&mut self, id: EntryId) {
         self.open.remove(&id);
+        self.asides.remove(&id);
         self.tracked.remove(&id);
         self.decisions.retain(|(about, _), _| *about != id);
         self.reasons.remove(&id);
@@ -225,15 +233,24 @@ impl Messages {
         self.open.contains_key(&id)
     }
 
+    /// Those for agents.
     pub(crate) fn open(&self) -> impl Iterator<Item = (EntryId, &Message, Delivery)> {
+        self.all_open()
+            .filter(|(id, ..)| !self.asides.contains_key(id))
+    }
+
+    pub(crate) fn all_open(&self) -> impl Iterator<Item = (EntryId, &Message, Delivery)> {
         self.open.iter().filter_map(|(id, open)| {
             let state = self.tracked.get(id)?.state();
             Some((*id, &open.message, state))
         })
     }
 
+    /// One for an agent.
     pub(crate) fn open_message(&self, id: EntryId) -> Option<&Message> {
-        self.open.get(&id).map(|open| &open.message)
+        let open = self.open.get(&id);
+        open.filter(|_| !self.asides.contains_key(&id))
+            .map(|open| &open.message)
     }
 
     pub(crate) fn state(&self, id: EntryId) -> Option<Delivery> {

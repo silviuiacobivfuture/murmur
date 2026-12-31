@@ -275,6 +275,7 @@ fn with_facts() -> State {
         id: id.into(),
         kind: kind.into(),
         since: data::now() - 240_000,
+        ..murmur_proto::Subagent::default()
     };
     state.status.machines[0].facts = Some(murmur_proto::Facts {
         version: "0.1.2".into(),

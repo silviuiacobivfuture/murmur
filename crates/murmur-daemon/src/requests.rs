@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use murmur_core::Label;
 use murmur_engine::{Draft, Engine};
-use murmur_proto::{Activity, Invitation, Reply, Request};
+use murmur_proto::{Activity, Invitation, Reply, Request, SubagentEnd};
 
 use crate::{
     DaemonError, InvitationError, agents, asks, changes,
@@ -17,6 +17,7 @@ use crate::{
     shared::{self, POPUPS},
     start,
     status::status,
+    subagents,
     tasks::turns,
     upkeep, web,
 };
@@ -204,7 +205,10 @@ pub(crate) async fn handle(
             kind,
             running,
         } => {
-            hub.update(|engine| engine.subagent(&claude_session, id, &kind, running, now()))?;
+            hub.update(|engine| match running {
+                true => engine.subagent_runs(&claude_session, &id, &kind, now()),
+                false => engine.subagent_ended(&claude_session, &id, SubagentEnd::Done, "", now()),
+            })?;
             Reply::Done
         }
         Request::Update { machines } => {
@@ -380,6 +384,7 @@ pub(crate) async fn handle(
         | Request::Updates(_)) => asks::handle(house, hub, request, &by).await?,
         Request::Defaults(ask) => defaults::handle(house, hub, ask, &by).await?,
         Request::Route(ask) => route::handle(house, ask).await?,
+        Request::Subagents(ask) => return subagents::handle(hub, ask),
         // Handled by `clients`, since they use the connection themselves.
         Request::Select { .. }
         | Request::Subscribe

@@ -149,3 +149,7 @@
 {"request":"route","ask":"find","text":"x","files":["a"]}
 {"request":"route","ask":"show"}
 {"request":"route","ask":"set","always_ask":true}
+{"request":"subagents","ask":"tell","agent":{"agent":"api","machine":"desk"},"subagent":"s1","text":"t","through":true}
+{"request":"subagents","ask":"take","claude_session":"claude-1","id":"s1","kind":"Explore"}
+{"request":"subagents","ask":"stop","claude_session":"claude-1","id":"s1","kind":"Explore","said":"t","ends":false}
+{"request":"subagents","ask":"stop","claude_session":"claude-1","id":"s1","kind":"Explore","said":"t","ends":true,"failed":true}

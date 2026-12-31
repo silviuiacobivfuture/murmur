@@ -79,6 +79,7 @@ impl Event {
                 Order::Restart(_) | Order::Start { .. } => Passage::Refused,
             },
             Self::Message(_)
+            | Self::ToSubagent { .. }
             | Self::Reason { .. }
             | Self::Decision { .. }
             | Self::Answer(_)

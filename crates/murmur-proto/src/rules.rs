@@ -4,7 +4,7 @@
 
 use crate::{
     ArrangeAsk, ChangeAsk, DefaultsAsk, DialogReply, Passage, PlaneAsk, Request, RoomAsk, RouteAsk,
-    Sender, TaskAsk, UpdateAsk,
+    Sender, SubagentAsk, TaskAsk, UpdateAsk,
 };
 
 /// What a client has to show first, in a room that has a PIN.
@@ -173,6 +173,7 @@ impl Request {
             Self::Updates(ask) => ask.rule(),
             Self::Defaults(ask) => ask.rule(),
             Self::Route(ask) => ask.rule(),
+            Self::Subagents(ask) => ask.rule(),
         }
     }
 }
@@ -248,6 +249,16 @@ impl RouteAsk {
             // Sending is a request of its own, with the PIN of that room.
             Self::Find { .. } | Self::Show => OPEN,
             Self::Set { .. } => PIN,
+        }
+    }
+}
+
+impl SubagentAsk {
+    fn rule(&self) -> Rule {
+        match self {
+            // As a message of the Human to the agent.
+            Self::Tell { .. } => PIN.waits(),
+            Self::Take { .. } | Self::Stop { .. } => OPEN,
         }
     }
 }

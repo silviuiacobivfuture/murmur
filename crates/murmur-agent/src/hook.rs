@@ -17,7 +17,8 @@ use crate::{
     frame, handover,
     identity::identify,
     instances::{self, Note},
-    overview, permission, question, task_hook, text, told, transcript, typed, wait, woken,
+    overview, permission, question, subagent, task_hook, text, told, transcript, typed, wait,
+    woken,
 };
 
 const LIMIT: Duration = Duration::from_secs(2);
@@ -40,6 +41,8 @@ pub enum HookEvent {
     SessionEnd,
     SubagentStart,
     SubagentStop,
+    /// Any tool was used, by an agent or a subagent.
+    ToolUsed,
     /// Claude Code shows a question with choices.
     Question,
     /// Such a question was answered, wherever that was.
@@ -65,6 +68,7 @@ impl FromStr for HookEvent {
             "session-end" => Self::SessionEnd,
             "subagent-start" => Self::SubagentStart,
             "subagent-stop" => Self::SubagentStop,
+            "tool-used" => Self::ToolUsed,
             "question" => Self::Question,
             "answered" => Self::Answered,
             "permission" => Self::Permission,
@@ -105,6 +109,10 @@ pub async fn handle_hook(event: HookEvent, input: &[u8], context: &Context) -> O
 
 /// As `run_hook`, with the input given.
 pub async fn answer_hook(event: HookEvent, input: &[u8], context: &Context) -> Answer {
+    // Runs after every tool, and concerns only subagents.
+    if event == HookEvent::ToolUsed && !subagent::may_be_in_one(input) {
+        return Answer::default();
+    }
     let Ok(input) = serde_json::from_slice::<Input>(input) else {
         return Answer::default();
     };
@@ -124,6 +132,11 @@ pub async fn answer_hook(event: HookEvent, input: &[u8], context: &Context) -> A
         HookEvent::Handover => {
             return handover::take(&input, context).await.unwrap_or_default();
         }
+        HookEvent::ToolUsed => return subagent::used_tool(&input, context).await,
+        HookEvent::SubagentStop => return subagent::stop(&input, context).await,
+        HookEvent::StopFailure if !input.agent_id.is_empty() => {
+            return subagent::failed(&input, context).await;
+        }
         HookEvent::SessionStart => session_start(&input, context).await,
         HookEvent::Stop => task_hook::stop(&input, context).await,
         HookEvent::StopFailure => {
@@ -136,12 +149,12 @@ pub async fn answer_hook(event: HookEvent, input: &[u8], context: &Context) -> A
             let turn = input.broken("Interrupted by the Human", TurnEnd::Interrupted);
             report(turn, &input, context).await
         }
-        HookEvent::SubagentStart | HookEvent::SubagentStop => {
+        HookEvent::SubagentStart => {
             let request = Request::Subagent {
                 claude_session: input.session_id.clone(),
                 id: input.agent_id.clone(),
                 kind: input.agent_type.clone(),
-                running: event == HookEvent::SubagentStart,
+                running: true,
             };
             report(request, &input, context).await
         }

@@ -72,6 +72,19 @@
             "timeout": 10
           }
         ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "murmur",
+            "args": [
+              "hook",
+              "tool-used"
+            ],
+            "timeout": 5
+          }
+        ]
       }
     ],
     "Stop": [

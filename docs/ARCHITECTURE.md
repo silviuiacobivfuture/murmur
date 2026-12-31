@@ -525,6 +525,29 @@ into an error, an event or a log.
 - **Hidden at first.** Thinking and the results of tools begin closed. What looks
   like a password is hidden until it is opened, which cannot catch all of them.
 
+## Subagents
+
+- **Who runs.** The hooks `SubagentStart`, `PostToolUse` and `SubagentStop` say so. The list is
+  stored with the agent, so it outlasts a restart of the daemon. If a Claude ended while the
+  daemon did not run, the list is closed after a minute.
+- **What they do.** Every 3 seconds the daemon looks if the transcript of a running subagent
+  became longer. Only then it reads the end of it. Everybody on the machine can read the
+  status without a PIN. So `Facts` names only the tool, with its description or a file name.
+  Texts that look like they hold a secret are left out.
+- **A message.** `Event::ToSubagent` holds a normal message and the ID of the subagent. It is
+  an event of its own, so that no older version can take it for a message to the agent. The
+  engine keeps such messages apart (`messages/asides.rs`): what goes through the messages for
+  agents never finds one.
+- **Who may.** `Request::Subagents` needs the PIN, as a message of the Human does. The machine
+  of the agent checks again that the Human of that machine wrote it.
+- **Delivery.** The hook of the subagent takes what waits for its `agent_id`, prints it, and then
+  confirms it. `PostToolUse` prints `additionalContext`. `SubagentStop` blocks with the text as its
+  reason, but never when `stop_hook_active` is set. Claude Code gives both only to that subagent.
+- **Too late.** If the subagent is not in the list, the message is `Expired` at once. Nothing
+  else can expire it earlier than 7 days.
+- **Cost.** `PostToolUse` starts one process after every tool. If the input has no `agent_id`, that
+  process ends without a connection to the daemon.
+
 ## Looking after the other machines
 
 - **Facts.** Machines that speak protocol 2 tell each other their version, running

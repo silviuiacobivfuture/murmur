@@ -161,6 +161,22 @@ murmur send api@desk "Add expires_at to the answer"
 
 The agent wakes up. Its answer comes to Messages and to `murmur history`.
 
+### Write to a subagent
+
+I want to correct one subagent, so that the agent does not have to stop.
+
+1. Find the ID of the subagent with the first command.
+2. Send your message with the second command.
+3. If the subagent ended, use the third command. The agent then wakes it.
+
+```
+murmur agents
+murmur send api@desk "Look only at the tests" --to-subagent a3f09b1c
+murmur send api@desk "Look only at the tests" --to-subagent a3f09b1c --through-agent
+```
+
+The subagent gets the message after its next tool. murmur says if it ended before that.
+
 ### Write without an address
 
 I want to write only what I need, so that I do not search for the correct agent.

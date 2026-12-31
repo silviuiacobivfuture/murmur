@@ -105,6 +105,28 @@ pub(crate) fn take(
     Ok((items, handed))
 }
 
+/// As `take`, for one of the agent's subagents.
+pub(crate) fn take_for_subagent(
+    hub: &Arc<Hub>,
+    claude_session: &str,
+    subagent: &str,
+) -> Result<(Vec<Item>, Handed), DaemonError> {
+    let items = hub.with(|active| {
+        let mut items = active.engine.ready_for_subagent(claude_session, subagent)?;
+        let mut handing = lock(&hub.handing);
+        items.retain(|item| handing.insert(item.id));
+        Ok::<_, DaemonError>(items)
+    })?;
+    let handed = Handed {
+        hub: hub.clone(),
+        claude_session: claude_session.to_owned(),
+        ids: items.iter().map(|item| item.id).collect(),
+        news: None,
+        is_summary: false,
+    };
+    Ok((items, handed))
+}
+
 /// Reads the next request. It also shows what became of `handed`: any request
 /// means that the client has its messages, usually `Received`, which every
 /// version sends. For a summary only that counts. If it ends without one, they

@@ -1,9 +1,9 @@
 //! `murmur agents`.
 
 use murmur_core::{Address, Line, NameCheck, Named, Policy, Verdict};
-use murmur_proto::{AgentInfo, ArrangeAsk, MachineInfo, Request, Status, Subagent};
+use murmur_proto::{AgentInfo, ArrangeAsk, MachineInfo, Request, Status};
 
-use super::{NO_ROOM, Outcome, finish, leading, when_back};
+use super::{NO_ROOM, Outcome, finish, leading, subagents, when_back};
 use crate::{
     Env,
     args::Agents,
@@ -62,7 +62,7 @@ pub async fn run(env: &mut Env, command: Option<Agents>) -> Outcome {
     let text = if status.room.is_none() {
         NO_ROOM.into()
     } else {
-        view(&look, &status)
+        view(&look, &status) + &subagents::view(&look, &status)
     };
     env.print(&text)?;
     Ok(exit::OK)
@@ -107,7 +107,8 @@ fn list(status: &Status) -> serde_json::Value {
                     "machine_online": machine.online || machine.is_this,
                     "state": agent_state(machine, agent).1,
                     "lead": is_lead(status, machine, agent),
-                    "subagents": subagents(machine, agent),
+                    "subagents": subagents::running(machine, agent),
+                    "ended_subagents": subagents::ended(machine, agent),
                     "agent": agent,
                 })
             })
@@ -154,16 +155,10 @@ pub fn view(look: &Look, status: &Status) -> String {
     table(look, &columns, &rows)
 }
 
-fn subagents<'a>(machine: &'a MachineInfo, agent: &AgentInfo) -> &'a [Subagent] {
-    let facts = machine.facts.as_ref();
-    let all = facts.and_then(|facts| facts.subagents.get(&agent.name));
-    all.map_or(&[], Vec::as_slice)
-}
-
 /// Its activity, and the subagents that work for it, such as "2 Explore".
 pub fn doing(machine: &MachineInfo, agent: &AgentInfo) -> String {
     let mut kinds: Vec<(&str, usize)> = Vec::new();
-    for one in subagents(machine, agent) {
+    for one in subagents::running(machine, agent) {
         match kinds.iter_mut().find(|(kind, _)| *kind == one.kind) {
             Some((_, count)) => *count += 1,
             None => kinds.push((&one.kind, 1)),

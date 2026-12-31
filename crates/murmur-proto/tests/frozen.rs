@@ -9,8 +9,8 @@ use std::collections::BTreeSet;
 
 use murmur_proto::{
     ArrangeAsk, Asked, Change, ChangeAsk, DefaultsAsk, Event, Facts, Invitation, OldChange, Packed,
-    PlaneAsk, Reply, Request, RoomAsk, RoomPatch, RouteAsk, TaskAct, TaskAsk, UpdateAsk, decode,
-    encode,
+    PlaneAsk, Reply, Request, RoomAsk, RoomPatch, RouteAsk, SubagentAsk, TaskAct, TaskAsk,
+    UpdateAsk, decode, encode,
 };
 use serde::{Serialize, de::DeserializeOwned};
 use serde_json::Value;
@@ -101,6 +101,7 @@ fn what_is_packed_into_entries_keeps_its_json() {
         match &event {
             Event::TeamSet { patch, .. } => check(patch),
             Event::RoomSet { patch, .. } => check(patch),
+            Event::ToSubagent { subagent, .. } => check(subagent),
             Event::Template { body, .. } => body.iter().for_each(check),
             Event::ChangeAsked { change, .. } => {
                 // About a team, until 0.4.
@@ -151,6 +152,7 @@ fn every_kind_in_a_group_of_requests_has_a_line() {
     assert_eq!(kinds::<UpdateAsk>(unknown), asks("updates"));
     assert_eq!(kinds::<DefaultsAsk>(unknown), asks("defaults"));
     assert_eq!(kinds::<RouteAsk>(unknown), asks("route"));
+    assert_eq!(kinds::<SubagentAsk>(unknown), asks("subagents"));
 }
 
 /// Somebody has to see what they allow.

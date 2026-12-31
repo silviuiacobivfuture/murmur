@@ -4,6 +4,7 @@
 mod agents;
 mod answers;
 mod arrange;
+mod asides;
 mod board;
 mod change_check;
 mod changes;

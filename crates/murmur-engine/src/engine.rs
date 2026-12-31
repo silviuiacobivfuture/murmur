@@ -331,7 +331,7 @@ impl Engine {
 
     /// Shows the receiving machine under its present name.
     fn with_current_names(&self, mut event: Event) -> Event {
-        if let Event::Message(message) = &mut event
+        if let Event::Message(message) | Event::ToSubagent { message, .. } = &mut event
             && let Some(name) = self.members.name(message.machine)
         {
             message.to.machine = name;

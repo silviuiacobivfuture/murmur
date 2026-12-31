@@ -4,6 +4,7 @@
 //! Nothing of a transcript may get into an error, an event or a log. A request
 //! names an agent and never a file.
 
+mod glance;
 mod input;
 mod lines;
 mod local;
@@ -33,6 +34,7 @@ use tokio::{
     time::{Instant, sleep},
 };
 
+pub(crate) use self::glance::follow;
 use self::{local::Reading, open::Found};
 use crate::{
     DaemonError, WorkError,

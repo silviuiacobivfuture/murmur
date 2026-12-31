@@ -57,7 +57,7 @@ const NAMES: [(&str, &str); 9] = [
 /// Always empty, and only there for such machines.
 const GONE: &str = "teams";
 /// What is in these is named by people.
-const OF_PEOPLE: [&str; 3] = ["subagents", "turns", "answers"];
+const OF_PEOPLE: [&str; 4] = ["subagents", "ended_subagents", "turns", "answers"];
 
 fn name(value: &mut Value) {
     match value {
