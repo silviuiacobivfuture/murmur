@@ -136,8 +136,11 @@ password changes, so 0.6 joins them, and going back loses no room and no message
   pipe. No file has it, since an agent could read that.
 - The page is let in by its pass, as before. It counts as logged in.
 - `LoginAsk::In { once }` counts for one connection. A script uses it with `--password-stdin`.
-- The PIN of a room is a second question (`guard.rs`). It logs in at a further place while the Human is
-  logged in somewhere on the machine.
+- The PIN of a room is a second question (`guard.rs`). It logs in nowhere: any program can make a room
+  with a PIN that it knows.
+- A request that carries the password logs its place in only if its handler compared it with the one of
+  the group, it was right, and the request was carried out (`login::Compared`). The first password that
+  somebody chooses is compared with nothing, so clients send `LoginAsk::In` after it.
 - `login::check` decides, before `guard::check`. An agent gets `login.agent`, whatever it types.
 
 What stays open: whoever has a machine has the verifier, and can guess a weak password without limits.

@@ -14,6 +14,7 @@ use crate::{
     guard::{self, blocking},
     house::{House, Room},
     hub::{Active, Hub, now},
+    login::Compared,
     own,
     profile::{DEFAULTS, Profile},
     web,
@@ -247,6 +248,7 @@ pub(crate) async fn protection(
     house: &House,
     password: Option<Secret>,
     pin: FirstPin,
+    compared: &Compared,
 ) -> Result<Protection, DaemonError> {
     let _alone = house.defaults.lock().await;
     let kept = load(&house.profile()?)?;
@@ -254,7 +256,7 @@ pub(crate) async fn protection(
         // There is one for all. An older program still sends one, which has to be it.
         (Some(password), typed) => {
             if let Some(typed) = typed {
-                own::password::typed(house, typed).await?;
+                compared.note(&own::password::typed(house, typed).await?);
             }
             password
         }

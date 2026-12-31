@@ -43,6 +43,7 @@ mod fleet;
 mod humans;
 mod inbox;
 mod login;
+mod login_typed;
 mod machine;
 mod main_role;
 mod news;

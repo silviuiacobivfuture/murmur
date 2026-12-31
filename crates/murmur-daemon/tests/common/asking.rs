@@ -1,10 +1,22 @@
 //! Requests of the Human to a machine.
 
 use murmur_client::{Client, ClientError};
-use murmur_proto::{LoginAsk, Reply, Request, Secret};
+use murmur_proto::{LoginAsk, LoginReply, Reply, Request, Secret};
 use tokio::time::timeout;
 
 use super::{GUESTS, Machine, PASSWORD, PATIENCE, password, show_stacks};
+
+/// The password that is on this machine from now on, if it had none.
+fn brought(request: &Request) -> Option<&str> {
+    match request {
+        Request::CreateRoom { password, .. } => password.as_ref(),
+        Request::Join { password, .. }
+        | Request::ChangePassword { password, .. }
+        | Request::Login(LoginAsk::Join { password, .. }) => Some(password),
+        _ => None,
+    }
+    .map(|password| password.0.as_str())
+}
 
 impl Machine {
     /// As the Human, who types the password for what needs it each time, and chooses one
@@ -33,8 +45,30 @@ impl Machine {
                 first.is_ok() || code(&first) == "password.old_needed",
                 "{first:?}"
             );
+            self.log_in(GUESTS).await;
+        }
+        if let (true, Some(password)) = (reply.is_ok(), brought(&request)) {
+            self.log_in(password).await;
         }
         reply
+    }
+
+    /// To choose or bring a password logs nobody in, so the Human does it afterwards.
+    async fn log_in(&self, password: &str) {
+        let mut client = self.client().await;
+        let show = client.request(&Request::Login(LoginAsk::Show)).await;
+        if let Ok(Reply::Login(LoginReply::State(info))) = show
+            && info.has_password
+            && !info.logged_in
+        {
+            let password = Secret(password.into());
+            let log_in = LoginAsk::In {
+                password,
+                once: false,
+            };
+            // It can also be the one of a room.
+            let _ = client.request(&Request::Login(log_in)).await;
+        }
     }
 
     /// Several requests on one connection, of which the last one is answered.

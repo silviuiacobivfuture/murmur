@@ -188,6 +188,7 @@ pub async fn become_own(
         });
         let error = match or_interrupted(daemon.here(env, &ask)).await {
             Ok(_) => {
+                daemon.chosen(env, &password).await?;
                 env.note(&format!("{machine} is one of your machines now."));
                 return Ok(password);
             }

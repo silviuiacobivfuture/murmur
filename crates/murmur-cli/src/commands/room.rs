@@ -360,16 +360,15 @@ async fn join_any(
             room: choice.id,
             another,
         };
-        result = or_interrupted(daemon.perform(env, &request))
-            .await
-            .map(|_| ());
+        result = or_interrupted(daemon.perform(env, &request)).await;
         let unreachable = matches!(&result, Err(CliError::Client(ClientError::Refused(failure)))
             if matches!(failure.code.as_str(), "net.unreachable" | "net.lost"));
         if !unreachable {
             break;
         }
     }
-    result
+    result?;
+    daemon.chosen(env, password).await
 }
 
 pub async fn leave(env: &mut Env, yes: bool) -> Outcome {

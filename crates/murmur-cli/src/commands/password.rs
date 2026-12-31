@@ -68,7 +68,7 @@ async fn change(
         left -= 1;
         let password = new(env)?;
         let request = Request::ChangePassword {
-            password,
+            password: password.clone(),
             current: current.clone(),
         };
         match daemon.perform(env, &request).await {
@@ -76,6 +76,10 @@ async fn change(
                 if is_weak(&failure.code) && left > 0 && !env.is_piped =>
             {
                 env.warn(&failure);
+            }
+            Ok(_) if !had_one => {
+                daemon.chosen(env, &password).await?;
+                return Ok(false);
             }
             result => return result.map(|_| had_one),
         }

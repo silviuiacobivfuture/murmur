@@ -21,6 +21,7 @@ use crate::{
     hub::{Hub, lock, now},
     human::{self, Proven, proven},
     join::Brought,
+    login::Compared,
     shared::MAX_AHEAD,
 };
 
@@ -169,10 +170,17 @@ pub(super) async fn enter(
     house: &Arc<House>,
     rooms: Vec<[u8; 16]>,
     password: Secret,
+    compared: &Compared,
 ) -> Result<Vec<RoomThere>, DaemonError> {
     let typed = password::typed(house, password.clone()).await?;
     let group = house.own.group().ok_or(OwnError::NoPassword)?;
     let (mut failed, mut waiting) = (BTreeMap::new(), Vec::new());
+    // Not those that this machine is in already.
+    let here: BTreeSet<_> = in_rooms(house)
+        .iter()
+        .filter_map(|room| room.hub.room_id())
+        .collect();
+    let asked = rooms.iter().filter(|id| !here.contains(*id)).count();
     for room in rooms {
         let asked = PeerOwn::Enter { room };
         let shown = Some((Knows::Password, password.clone()));
@@ -196,6 +204,9 @@ pub(super) async fn enter(
             all.push(ticket);
             save(&active.engine, TICKETS, &all)
         })?;
+    }
+    if failed.len() < asked {
+        compared.note(&typed);
     }
     note(house)?;
     let mut all = list(house)?;

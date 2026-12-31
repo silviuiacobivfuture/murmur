@@ -94,7 +94,7 @@ async fn a_script_shows_the_password_for_one_command() {
         password: secret(PASSWORD),
         once: true,
     });
-    assert!(world.changes().contains(&once));
+    assert!(world.requests.lock().unwrap().contains(&once));
     assert_hidden(&world);
 }
 

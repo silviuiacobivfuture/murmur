@@ -16,6 +16,7 @@ use crate::{
     house::House,
     hub::{Hub, now},
     human,
+    login::Compared,
     own::{
         self,
         password::{Typed, learn, open},
@@ -55,7 +56,7 @@ pub(crate) enum Shown {
     },
     /// The PIN of the room, or anything if it has none.
     Pin(StoredPin),
-    Password,
+    Password(Typed),
 }
 
 /// Whether only the Human may ask for this, by the table in `murmur_proto`.
@@ -120,17 +121,17 @@ pub(crate) async fn unlock_client(
             // Somebody who took a machine can change the PIN, and must not keep the Human
             // from what ends that. One that is too short was meant as a PIN.
             let is_long = pin.0.chars().count() >= MIN_PASSWORD_CHARS;
-            match is_long && check_password(hub, pin).await.is_ok() {
-                true => Ok(Shown::Password),
-                false => Err(wrong),
+            if !is_long {
+                return Err(wrong);
             }
+            let typed = compare(hub, pin).await;
+            typed.map(Shown::Password).map_err(|_| wrong)
         }
         // Without a PIN, only the password can be meant.
         Ok((_, None))
             if own::keeper(hub).is_some() && pin.0.chars().count() >= MIN_PASSWORD_CHARS =>
         {
-            check_password(hub, pin).await?;
-            Ok(Shown::Password)
+            compare(hub, pin).await.map(Shown::Password)
         }
         shown => shown.map(Shown::Pin),
     }
@@ -199,14 +200,19 @@ async fn store_new(hub: &Hub, new: Option<Secret>, before: &StoredPin) -> Result
 }
 
 /// Changes the PIN.
-pub(crate) async fn change(house: &House, hub: &Hub, request: Request) -> Result<(), DaemonError> {
+pub(crate) async fn change(
+    house: &House,
+    hub: &Hub,
+    request: Request,
+    compared: &Compared,
+) -> Result<(), DaemonError> {
     match request {
         Request::SetPin {
             current,
             new,
             password,
-        } => set_pin(house, hub, current, new, password).await,
-        Request::ResetPin { password, new } => reset_pin(hub, password, new).await,
+        } => set_pin(house, hub, (current, new), password, compared).await,
+        Request::ResetPin { password, new } => reset_pin(hub, password, new, compared).await,
         // `requests` names those that come here.
         _ => Err(EngineError::Internal.into()),
     }
@@ -215,20 +221,25 @@ pub(crate) async fn change(house: &House, hub: &Hub, request: Request) -> Result
 async fn set_pin(
     house: &House,
     hub: &Hub,
-    current: Option<Secret>,
-    new: Option<Secret>,
+    (current, new): (Option<Secret>, Option<Secret>),
     password: Option<Secret>,
+    compared: &Compared,
 ) -> Result<(), DaemonError> {
     let before = unlock(house, hub, current).await?;
+    // A password that is not needed is not compared, so it shows nothing.
     if before.1.is_none() && new.is_some() {
-        prove_human(hub, password).await?;
+        prove_human(hub, password, compared).await?;
     }
     store_new(hub, new, &before).await
 }
 
 /// Before the first PIN. Any program can ask for one, and could then do all that
 /// needs a PIN, on every machine of the room.
-async fn prove_human(hub: &Hub, password: Option<Secret>) -> Result<(), DaemonError> {
+async fn prove_human(
+    hub: &Hub,
+    password: Option<Secret>,
+    compared: &Compared,
+) -> Result<(), DaemonError> {
     let (is_told, is_alone) = hub.with(|active| {
         let engine = &active.engine;
         let machines = engine.machines().into_iter();
@@ -243,7 +254,7 @@ async fn prove_human(hub: &Hub, password: Option<Secret>) -> Result<(), DaemonEr
     if !is_owner {
         return is_alone.then_some(()).ok_or(DaemonError::NothingToProve);
     }
-    prove(hub, password.ok_or(DaemonError::PasswordNeeded)?).await?;
+    compared.note(&prove(hub, password.ok_or(DaemonError::PasswordNeeded)?).await?);
     Ok(())
 }
 
@@ -267,7 +278,10 @@ async fn compare_where_kept(
         let is_other = own::keeper(hub).is_some_and(|now| !std::ptr::eq(&raw const *now, used));
         match result {
             Err(DaemonError::NoRoom) if is_other => {}
-            result => return result,
+            result => {
+                let is_humans = own::is_group(used);
+                return result.map(|typed| Typed { is_humans, ..typed });
+            }
         }
     }
 }
@@ -288,10 +302,18 @@ pub(crate) fn is_unproven(hub: &Hub) -> Result<bool, DaemonError> {
 
 /// For a forgotten PIN. The murmur password is a stronger secret, which only
 /// the Human knows.
-async fn reset_pin(hub: &Hub, password: Secret, new: Option<Secret>) -> Result<(), DaemonError> {
-    prove(hub, password).await?;
+async fn reset_pin(
+    hub: &Hub,
+    password: Secret,
+    new: Option<Secret>,
+    compared: &Compared,
+) -> Result<(), DaemonError> {
+    let typed = prove(hub, password).await?;
     keep(hub, PIN_ATTEMPTS, &Attempts::default())?;
     let before = hub.with(|active| stored_pin(&active.engine))?;
+    if before.1.is_some() || new.is_some() {
+        compared.note(&typed);
+    }
     store_new(hub, new, &before).await
 }
 

@@ -44,6 +44,7 @@ use crate::{
     house::{House, Room},
     hub::{Hub, lock, now},
     human::Proven,
+    login::Compared,
     profile::Profile,
     shared,
 };
@@ -115,6 +116,13 @@ impl Own {
 pub(crate) fn keeper(hub: &Hub) -> Option<Arc<Hub>> {
     let group = hub.fleet.house()?.own.group()?;
     (!std::ptr::eq(Arc::as_ptr(&group), hub)).then_some(group)
+}
+
+/// Whether this hub is the group of the Human's machines.
+pub(crate) fn is_group(hub: &Hub) -> bool {
+    let house = hub.fleet.house();
+    let group = house.and_then(|house| house.own.group());
+    group.is_some_and(|group| std::ptr::eq(Arc::as_ptr(&group), hub))
 }
 
 fn root(house: &House) -> PathBuf {
@@ -207,7 +215,11 @@ async fn step(house: &Arc<House>) -> Result<(), DaemonError> {
     Ok(())
 }
 
-pub(crate) async fn handle(house: &Arc<House>, ask: LoginAsk) -> Result<Reply, DaemonError> {
+pub(crate) async fn handle(
+    house: &Arc<House>,
+    ask: LoginAsk,
+    compared: &Compared,
+) -> Result<Reply, DaemonError> {
     let reply = match ask {
         LoginAsk::Find => enter::find(house).await?,
         LoginAsk::Join {
@@ -222,10 +234,10 @@ pub(crate) async fn handle(house: &Arc<House>, ask: LoginAsk) -> Result<Reply, D
             rooms: rooms::list(house)?,
         },
         LoginAsk::Enter { rooms, password } => LoginReply::Rooms {
-            rooms: rooms::enter(house, rooms, password).await?,
+            rooms: rooms::enter(house, rooms, password, compared).await?,
         },
         LoginAsk::Remove { machine, password } => LoginReply::Removed {
-            missed: lost::remove(house, &machine, password).await?,
+            missed: lost::remove(house, &machine, password, compared).await?,
         },
         LoginAsk::Forgot { new } => {
             lost::forgot(house, new).await?;

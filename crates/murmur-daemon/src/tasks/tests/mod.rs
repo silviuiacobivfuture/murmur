@@ -28,9 +28,9 @@ use murmur_client::{Client, ClientError};
 use murmur_core::Policy;
 use murmur_engine::{Engine, EngineError};
 use murmur_proto::{
-    AgentRoles, Author, Change, Event, Item, NamedAct, PlaneId, ProjectRef, Refused, Reply,
-    Request, RoomPatch, Scope, Secret, Sender, Status, TaskAct, TaskAsk, TaskDraft, TaskInfo,
-    TaskState, TurnEnd, WorkRole,
+    AgentRoles, Author, Change, Event, Item, LoginAsk, NamedAct, PlaneId, ProjectRef, Refused,
+    Reply, Request, RoomPatch, Scope, Secret, Sender, Status, TaskAct, TaskAsk, TaskDraft,
+    TaskInfo, TaskState, TurnEnd, WorkRole,
 };
 use tempfile::TempDir;
 use tokio::{sync::oneshot, task::JoinHandle, time::timeout};
@@ -142,7 +142,15 @@ impl Machine {
     async fn ask(&self, request: Request) -> Result<Reply, ClientError> {
         let mut client = Client::connect(&socket(&self.folder)).await?;
         let reply = timeout(PATIENCE, client.request(&request)).await;
-        reply.unwrap_or_else(|_| panic!("no reply to {request:?}"))
+        let reply = reply.unwrap_or_else(|_| panic!("no reply to {request:?}"))?;
+        // To choose or bring a password logs nobody in.
+        if matches!(request, Request::CreateRoom { .. } | Request::Join { .. }) {
+            let password = Secret(PASSWORD.into());
+            let once = false;
+            let log_in = Request::Login(LoginAsk::In { password, once });
+            client.request(&log_in).await?;
+        }
+        Ok(reply)
     }
 
     async fn status(&self) -> Status {

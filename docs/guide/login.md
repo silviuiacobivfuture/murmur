@@ -20,8 +20,9 @@ You log in once after the computer starts. The login counts for one place:
 - **The page:** a phone that you paired is logged in. In a room without a PIN, it cannot let more
   messages pass without your yes. See `murmur docs screens`.
 
-In a new terminal, murmur asks when it needs you. If the room has a PIN and you are logged in
-somewhere else on this machine, type the PIN there. That is enough.
+In a new terminal, murmur asks for the password when it needs you. If the room has a PIN, it then asks
+for the PIN too. The PIN alone does not log you in, because any program can make a room with a PIN that
+it knows.
 
 ```
 murmur login
