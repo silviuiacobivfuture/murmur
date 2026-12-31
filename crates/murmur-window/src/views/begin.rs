@@ -199,8 +199,8 @@ fn pick(
 ) -> Option<usize> {
     kit::controls(ui, |ui| {
         let left = Layout::left_to_right(Align::Center);
-        ui.allocate_ui_with_layout(Vec2::new(60.0, 18.0), left, |ui| {
-            ui.set_width(60.0);
+        ui.allocate_ui_with_layout(Vec2::new(76.0, 18.0), left, |ui| {
+            ui.set_width(76.0);
             let font = theme::regular(theme::BODY);
             kit::text(ui, name, font, Some(Tone::Plain));
         });

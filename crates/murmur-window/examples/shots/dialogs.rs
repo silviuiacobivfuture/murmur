@@ -67,7 +67,9 @@ pub fn all(shots: &Shots) {
             ("Settings", "Pair a phone", "dialog-pair"),
         ] {
             match view {
-                "room" => stage.room("home"),
+                // Its parts stay open for the second dialog.
+                "room" if name == "dialog-pin" => stage.room("home"),
+                "room" => {}
                 view => stage.view(view),
             }
             press(&mut stage, button);

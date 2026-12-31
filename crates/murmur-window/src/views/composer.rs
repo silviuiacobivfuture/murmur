@@ -48,6 +48,8 @@ pub fn show(app: &mut App, ui: &mut Ui, with: &Recipient) {
         },
     };
     let entry = kit::entry(ui, focused).corner_radius(theme::ROUND);
+    // The ring is outside of what the panel shows.
+    ui.set_clip_rect(ui.clip_rect().expand(2.0));
     entry.fill(p.card).inner_margin(margin).show(ui, |ui| {
         ui.set_width(ui.available_width());
         ui.spacing_mut().item_spacing.y = 6.0;

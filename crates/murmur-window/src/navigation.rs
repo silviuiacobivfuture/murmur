@@ -120,7 +120,7 @@ fn tab(app: &App, ui: &mut Ui, size: Vec2, index: usize, view: View) -> bool {
     let size = if size.x < 70.0 { 12.0 } else { theme::SMALL };
     painter.text(place, middle, view.name(), theme::medium(size), word);
     let colors = count.colors(ui);
-    bubble(ui, center + Vec2::new(15.0, 13.0), count.number, colors);
+    bubble(ui, center + Vec2::new(22.0, 13.0), count.number, colors);
     kit::focus_ring(ui, &response, RADIUS);
     response.clicked()
 }

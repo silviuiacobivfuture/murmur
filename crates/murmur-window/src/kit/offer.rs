@@ -170,12 +170,12 @@ pub fn check(ui: &mut Ui, on: &mut bool, label: &str) -> Response {
     let p = Palette::of(ui);
     let color = Color32::PLACEHOLDER;
     let painter = ui.painter();
-    let small = theme::regular(theme::BODY);
-    let word = painter.layout_no_wrap(label.into(), small, color);
+    let small = theme::regular(theme::SMALL);
     let space = ui.available_width();
+    let word = painter.layout(label.into(), small, color, space - BOX - 8.0);
     let size = Vec2::new(
         (BOX + 8.0 + word.size().x).min(space),
-        theme::pressable(ui, 32.0),
+        theme::pressable(ui, 32.0).max(word.size().y),
     );
     let (rect, mut response) = ui.allocate_exact_size(size, Sense::click());
     if response.clicked() {

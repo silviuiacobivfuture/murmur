@@ -2,7 +2,7 @@
 //! not approvals: they have a colour, an icon and a place of their own, and only the
 //! Human can accept them. An answer given here counts for this machine alone.
 
-use eframe::egui::{Align, Label, Layout, Margin, RichText, ScrollArea, Ui, Vec2};
+use eframe::egui::{Align, Label, Layout, RichText, ScrollArea, Ui, Vec2};
 use murmur_core::Label as Name;
 use murmur_proto::{EntryId, ROLE_REQUEST_MILLIS, Request, Role, RoleRequest, Waiting};
 
@@ -131,17 +131,15 @@ fn sides(ui: &mut Ui, request: &RoleRequest) {
     let width = ((ui.available_width() - ARROWS - 2.0 * GAP) / 2.0).max(60.0);
     let name_height = |name: &Name| {
         let font = theme::bold(theme::BODY);
-        let galley = ui
-            .painter()
-            .layout(name.to_string(), font, color, width - 16.0);
+        let galley = ui.painter().layout(name.to_string(), font, color, width);
         galley.size().y
     };
     let names = name_height(&request.holder).max(name_height(&request.to));
     ui.allocate_ui_with_layout(
-        Vec2::new(ui.available_width(), names + 92.0),
+        Vec2::new(ui.available_width(), names + 64.0),
         Layout::left_to_right(Align::Center),
         |ui| {
-            ui.set_height(names + 92.0);
+            ui.set_height(names + 64.0);
             ui.spacing_mut().item_spacing.x = GAP;
             let (holder, to) = (&request.holder, &request.to);
             side(
@@ -167,29 +165,23 @@ fn sides(ui: &mut Ui, request: &RoleRequest) {
 
 fn side(ui: &mut Ui, width: f32, names: f32, name: &Name, about: &str, accepted: bool) {
     let p = Palette::of(ui);
-    let frame = eframe::egui::Frame::new()
-        .fill(p.raised)
-        .corner_radius(theme::RADIUS)
-        .inner_margin(Margin::symmetric(8, 12));
-    frame.show(ui, |ui| {
-        ui.allocate_ui_with_layout(
-            Vec2::new(width - 16.0, names + 60.0),
-            Layout::top_down(Align::Center),
-            |ui| {
-                ui.set_min_size(Vec2::new(width - 16.0, names + 60.0));
-                ui.spacing_mut().item_spacing.y = 2.0;
-                kit::icon(ui, icons::DESKTOP, theme::ICON_CARD, theme::Tone::Plain);
-                cards::strong(ui, name.as_str());
-                kit::faint(ui, about);
-                let (word, color) = match accepted {
-                    true => ("Accepted", p.good),
-                    false => ("Not accepted yet", p.soft),
-                };
-                let word = RichText::new(word).font(theme::regular(theme::SMALL));
-                ui.add(Label::new(word.color(color)).truncate());
-            },
-        );
-    });
+    ui.allocate_ui_with_layout(
+        Vec2::new(width, names + 64.0),
+        Layout::top_down(Align::Center),
+        |ui| {
+            ui.set_min_size(Vec2::new(width, names + 64.0));
+            ui.spacing_mut().item_spacing.y = 2.0;
+            kit::icon(ui, icons::DESKTOP, theme::ICON_CARD, theme::Tone::Plain);
+            cards::strong(ui, name.as_str());
+            kit::faint(ui, about);
+            let (word, color) = match accepted {
+                true => ("Accepted", p.good),
+                false => ("Not accepted yet", p.soft),
+            };
+            let word = RichText::new(word).font(theme::regular(theme::SMALL));
+            ui.add(Label::new(word.color(color)).truncate());
+        },
+    );
 }
 
 fn fact(ui: &mut Ui, name: &str, about: &str) {

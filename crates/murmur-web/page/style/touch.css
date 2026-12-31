@@ -20,7 +20,7 @@
   .views .row, .views .row:hover { background: none !important; }
   .views .row:not(.selected) { color: var(--soft); }
   .views .row .cut { font-weight: 520; font-size: min(.8125rem, 15px); }
-  .views .count { position: absolute; top: 4px; left: calc(50% + 6px); min-width: 18px; height: 18px; padding: 0 5px; font-size: min(.8125rem, 14px); line-height: 18px; }
+  .views .count { position: absolute; top: 4px; left: calc(50% + 13px); min-width: 18px; height: 18px; padding: 0 5px; font-size: min(.8125rem, 14px); line-height: 18px; }
   .views .count.news { background: var(--accent); color: var(--on-accent); }
   .split, .clips { gap: var(--s4); }
   #status, #undo-line { bottom: calc(70px + env(safe-area-inset-bottom)); width: max-content; }
