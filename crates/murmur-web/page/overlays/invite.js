@@ -68,6 +68,6 @@ const madeView = ({ whom, code, expires }) => [
   note(`It works once, until ${exact(expires)}, and only while ${thisMachine()} is online. Send it in a way that nobody else can read.`),
   h('div', { key: 'code', class: 'well secret-code' }, h('pre', null, code)),
   line(button('Copy the invitation', () => copyText(code, 'Copied the invitation'), { id: 'copy-invitation', icon: 'COPY', look: 'primary' })),
-  note('On the other computer, connected to the same Tailscale or Headscale network, install murmur and run `murmur accept`. It asks for this code. It is not shown again.'),
+  note('Connect the other computer to the same Tailscale or Headscale network. Install murmur there. Then run `murmur accept`. It asks for this code. murmur does not show the code again.'),
   note(`Then, in each Claude session there that should work here, type \`/murmur in ${state.status.room}\`. Those agents appear here, and work in the room from then on.`),
 ];

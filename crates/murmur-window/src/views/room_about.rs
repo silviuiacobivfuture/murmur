@@ -58,7 +58,7 @@ fn texts(app: &mut App, ui: &mut Ui, status: &Status) {
             [
                 "Rules",
                 "None",
-                "What every agent keeps to. One on each line.",
+                "Every agent follows them. Write one on each line.",
             ],
         ),
     ];
@@ -80,7 +80,7 @@ fn language(app: &mut App, ui: &mut Ui, now: &RoomSettings) {
     let fixed = super::room_page::fixed(app);
     let options = Language::ALL.map(|one| (one.name().to_owned(), String::new()));
     let current = Language::ALL.iter().position(|one| *one == now.language);
-    let about = "In which the agents write their tasks";
+    let about = "The agents write their tasks in it";
     let chosen = setting(ui, "Language", about, |ui| {
         let select = Select {
             id: "language",

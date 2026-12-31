@@ -108,7 +108,7 @@ function roomEditView(edit) {
       what === 'create' && text('name', 'Name of the room', { hint: 'home', help: 'Such as home, or the name of a client.' }),
       what === 'join' && [foundRooms(edit, found, chosen, typed),
         text('address', 'Or the address of a machine that is in it', { hint: '100.64.0.7', wrong: typed.trim() && !through ? { what: 'This is no address', why: 'It looks like 100.64.0.7. `tailscale ip` on that machine shows it.' } : null })],
-      what === 'password' && !state.status.pin_set && secret('current', 'Password until now', { help: 'If you forgot it, leave this empty. A PIN can then not be set with the new one.' }),
+      what === 'password' && !state.status.pin_set && secret('current', 'Password until now', { help: 'If you forgot it, leave this empty. You then cannot set a PIN with the new one.' }),
       what !== 'password' && text('machine', `Name of ${thisMachine()} in that room`),
       isCreate ? [firstChoice(edit, 'password', newPassword), firstChoice(edit, 'pin', secret('fresh', 'New PIN'), secret('again', 'New PIN again'))]
         : what === 'join' ? secret('password', 'Password of the room') : newPassword,
@@ -120,7 +120,7 @@ function roomEditView(edit) {
 }
 
 const foundRooms = (edit, found, chosen, typed) => h('div', { key: 'found', class: 'lines', role: 'group', 'aria-label': 'Rooms that were found' },
-  !found ? faint('Looking on your other machines') : !found.length && note('No other room was found. The machine it is on has to be on, and in the same tailnet.'),
+  !found ? faint('Looking on your other machines') : !found.length && note('murmur found no other room. The machine of that room must be on, and in the same tailnet.'),
   (found || []).map((room) => row({
     key: hex(room.id), height: 44, selected: room === chosen && !typed.trim(), 'aria-pressed': String(room === chosen && !typed.trim()),
   }, () => {

@@ -55,7 +55,7 @@ pub fn show(app: &mut App, ui: &mut Ui, status: &Status) {
             ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
                 kit::text(ui, "Paired devices", theme::medium(theme::BODY), None);
                 if status.phones.is_empty() {
-                    kit::faint(ui, "None. Each is paired once by scanning a code");
+                    kit::faint(ui, "None. To pair one, scan a code once");
                 }
             });
         });
@@ -69,7 +69,7 @@ pub fn show(app: &mut App, ui: &mut Ui, status: &Status) {
                     if ui.add(remove).clicked() {
                         app.overlay = Some(Overlay::Confirm(Confirm::act(
                             format!("Remove the device {phone}?"),
-                            "It loses access at once and must be paired again to come back.".into(),
+                            "It loses access at once. To use it again, pair it again.".into(),
                             "Remove device",
                             Action::Revoke(phone.clone()),
                             Request::RevokePhone {

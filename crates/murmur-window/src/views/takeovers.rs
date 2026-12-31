@@ -317,7 +317,7 @@ fn elsewhere(request: &RoleRequest, own: Option<&Name>) -> String {
         Some(own) => {
             format!("{own} accepted. Nothing moves until you accept it in murmur on {missing} too.")
         }
-        None => format!("Accept it in murmur on {missing}. It cannot be accepted here."),
+        None => format!("Accept it in murmur on {missing}. You cannot accept it here."),
     }
 }
 

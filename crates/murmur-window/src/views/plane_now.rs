@@ -159,15 +159,15 @@ fn key(app: &mut App, ui: &mut Ui, plane: &PlaneInfo) {
             if is_wide {
                 kit::note(
                     ui,
-                    "Your agents cannot reach these through murmur. Still, take the account out \
-                     of them in Plane, in case the key gets lost.",
+                    "Your agents cannot reach these through murmur. But somebody who has the \
+                     key can reach them. So take the account out of them in Plane.",
                 );
             }
         }
         None => {
             kit::note(
                 ui,
-                "Look now and then whether it opens more than your agents need.",
+                "Check from time to time if it opens more than your agents need.",
             );
         }
     }

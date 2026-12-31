@@ -125,8 +125,8 @@ fn a_permission_shows_everything_or_warns_before_the_button() {
             "The whole command:",
             "restart releases.service",
             "It happens now on laptop, this one time.",
-            "The agent is told so",
-            "denied 10 minutes after",
+            "murmur tells the agent",
+            "within 10 minutes, murmur denies it",
         ],
     );
     hides(
@@ -253,7 +253,7 @@ fn a_takeover_is_refused_or_withdrawn_and_only_a_side_can_accept() {
     stage.click("Look at it");
     shows(
         &stage,
-        &["Accept it in murmur on build-box and on laptop. It cannot be accepted here."],
+        &["Accept it in murmur on build-box and on laptop. You cannot accept it here."],
     );
     hides(&stage, &["Accept for", "Refuse"]);
     stage.click("Withdraw");

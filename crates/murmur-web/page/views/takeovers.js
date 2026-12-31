@@ -85,7 +85,7 @@ function takeoverAnswer(request, room) {
       : `This is the answer of ${own} only. Nothing moves until you accept it in murmur on ${other} too.`), refuse), care];
   }
   return [
-    note(`Accept it in murmur on ${[!given && holder, !taken && to].filter(Boolean).join(' and on ')}. It cannot be accepted here.`),
+    note(`Accept it in murmur on ${[!given && holder, !taken && to].filter(Boolean).join(' and on ')}. You cannot accept it here.`),
     h('div', { key: 'answers', class: 'outcomes' }, withdraw()),
   ];
 }

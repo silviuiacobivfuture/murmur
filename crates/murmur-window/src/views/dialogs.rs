@@ -186,7 +186,7 @@ fn allow(
     if *is_cut {
         let warning = format!(
             "You do not see everything: the {what} is too long to show here. Allow it only if \
-             you know the rest. To be safe, deny it and ask the agent for smaller steps."
+             you know the rest. To be safe, deny it. Then ask the agent for smaller steps."
         );
         cards::caution(ui, &warning);
     }
@@ -200,7 +200,7 @@ fn allow(
             false => Button::new("Allow once").primary(),
         };
         let about = format!(
-            "It happens now on {}, this one time. For the next one you are asked again.{}",
+            "It happens now on {}, this one time. murmur asks you again for the next one.{}",
             item.machine,
             cards::needs_pin(app, room)
         );
@@ -209,7 +209,7 @@ fn allow(
             answer = Some(DialogReply::Allow(true));
         }
         let deny = Button::new("Deny").icon(icons::X).danger().blocked(busy);
-        let about = "It does not happen. The agent is told so and carries on without it.";
+        let about = "It does not happen. murmur tells the agent, and it goes on without it.";
         let deny = cards::pressing(ui, deny, about);
         if deny.clicked() {
             answer = Some(DialogReply::Allow(false));
@@ -219,7 +219,7 @@ fn allow(
             if wanted { allow } else { deny }.request_focus();
         }
     });
-    let end = "Without an answer it is denied 10 minutes after it was asked.";
+    let end = "If nobody answers within 10 minutes, murmur denies it.";
     let who = home::who_asks(app, room, item);
     if theme::is_small(ui) || app.herdr.is_open {
         kit::details(ui, end);
@@ -262,7 +262,7 @@ fn farewell(app: &App, ui: &mut Ui, ended: &Ended) -> bool {
         Some(Closed::Cancelled) => {
             "It needs no answer any more: the agent was stopped, or it went on without one."
         }
-        Some(Closed::Expired) => "Nobody answered within 10 minutes, so it was denied.",
+        Some(Closed::Expired) => "Nobody answered within 10 minutes, so murmur denied it.",
         Some(Closed::Murmur(_)) => "It was answered on another screen.",
         None => "It was answered elsewhere, or is not needed any more.",
     };

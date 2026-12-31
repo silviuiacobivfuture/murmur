@@ -33,7 +33,7 @@ function netSettings() {
       button('Trust this net', () => openOverlay(netEdit('add', { tailnet: oneLine(active.tailnet, 60) })), {
         icon: 'PLUS', blocked: reason,
       })),
-    others.length > 0 && note(`Also logged in there: ${others.join(', ')}. Switch to one in Tailscale to trust it.`),
+    others.length > 0 && note(`Also logged in there: ${others.join(', ')}. To trust one, switch to it in Tailscale.`),
     note(guest() || 'Every change asks for the room password. Machines on different nets cannot reach each other.'));
 }
 

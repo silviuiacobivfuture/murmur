@@ -187,8 +187,9 @@ fn show_code(ui: &mut Ui, made: &Made, room: Option<&Label>) -> Next {
     }
     kit::note(
         ui,
-        "On the other computer, connected to the same Tailscale or Headscale network, install \
-         murmur and run `murmur accept`. It asks for this code. It is not shown again.",
+        "Connect the other computer to the same Tailscale or Headscale network. Install murmur \
+         there. Then run `murmur accept`. It asks for this code. murmur does not show the \
+         code again.",
     );
     if let Some(room) = room {
         kit::note(

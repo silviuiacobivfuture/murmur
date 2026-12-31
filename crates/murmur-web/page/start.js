@@ -59,7 +59,7 @@ function currentView() {
   if (!state.status) {
     return state.connection === 'offline'
       ? empty('PLUGS', 'The computer is not answering',
-        'Everything here comes from it. See above what to do; this page connects by itself as soon as murmur answers.')
+        'Everything here comes from it. Follow the fix above. This page connects by itself when murmur answers.')
       : waitFor('Connecting to the murmur daemon');
   }
   if (!state.status.room) {

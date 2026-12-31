@@ -145,8 +145,8 @@ fn none(app: &App, ui: &mut Ui) {
             ui,
             icons::CLIPBOARD_TEXT,
             "Nothing on the shared clipboard yet",
-            "Copy something and press Ctrl+Alt+Shift+C to send it to all your machines. It then \
-             stays here to copy again.",
+            "Copy something. Then press Ctrl+Alt+Shift+C to send it to all your machines. It \
+             stays here, and you can copy it again.",
         );
     } else {
         kit::empty(

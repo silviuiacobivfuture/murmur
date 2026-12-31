@@ -108,7 +108,7 @@ function spaceView(overlay) {
     field(id, '0', overlay[name], (value) => { overlay[name] = value; }, { inputmode: 'decimal', 'aria-label': label }));
   return [
     overlayTitle('Change the limits for files'),
-    note(`${thisMachine()} deletes older files from other machines beyond the space. Larger files than the second number come when you ask for them; 0 means all of them.`),
+    note(`If the space is full, ${thisMachine()} deletes the oldest files from other machines. Files larger than the second number come when you ask for them. 0 means all of them.`),
     limit('limit-space', 'Space for files, in GB', 'space'),
     limit('limit-automatic', 'Largest file that comes by itself, in MB', 'automatic'),
     wrong && h('p', { key: 'wrong', class: 'small warn', role: 'alert' }, 'Enter numbers'),

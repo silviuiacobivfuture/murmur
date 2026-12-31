@@ -125,7 +125,7 @@ function guidePart() {
   const { address: to, workspace } = readPlane(setup.typed);
   const said = [null, to && `${to}/${workspace}`, null, null];
   return [
-    note('Plane is a program for projects that you or your company runs, or its paid cloud. Your agents get their tasks from it, and you see them here and there. It takes about ten minutes.'),
+    note('Plane is a program for projects that you or your company runs, or its paid cloud. Your agents get their tasks from it, and you see them here and in Plane. The setup takes about ten minutes.'),
     steps('Connect Plane', PLANE_STEPS.map((title, index) => {
       const isNow = index === step;
       const body = isNow && [made[index](), failure && h('div', { key: 'failure', class: 'notice bad', role: 'alert' }, failureLines(failure)), stepButtons(index, busy)];
@@ -159,7 +159,7 @@ const whyOwn = () => h('div', { class: 'two-ways' },
     listOf('–', ['You make it once. It counts as one more user of your Plane.'])),
   h('section', { class: 'card' }, h('h4', { class: 'strong' }, 'Your own account'),
     listOf('+', ['Nothing to set up.']),
-    listOf('–', ['What agents do looks as if you did it.', 'Whoever gets hold of the key can do all that you can, in every project.'])));
+    listOf('–', ['What agents do looks as if you did it.', 'Whoever has the key can do all that you can, in every project.'])));
 
 const whereItIs = () => {
   const { wrong } = readPlane(setup.typed);
@@ -176,14 +176,14 @@ function makeAccount() {
   return h('ol', { class: 'do-list' },
     stepTask('Invite it to Plane', 'Press “Add member”. Give an e-mail address that is not your own, and the role Member.', outside('Open the members', planePage(to, `${workspace}/settings/members`))),
     stepTask('Do you sign in with Gitea, GitHub, Google or a company login?', 'Then murmur needs a user there first, with that e-mail address. Sign in to Plane with it once, best in a private window.'),
-    stepTask('Add it to the projects for your agents', 'Choose the project, then “Members”, and add the account as Member. Leave it out of all other projects.', outside('Open the projects', planePage(to, `${workspace}/settings/projects`))));
+    stepTask('Add it to the projects for your agents', 'Open the project and choose “Members”. Add the account as Member. Leave it out of all other projects.', outside('Open the projects', planePage(to, `${workspace}/settings/projects`))));
 }
 
 function makeKey() {
   const { address: to } = readPlane(setup.typed);
   const page = planePage(to, KEY_PAGE);
   return [h('ol', { class: 'do-list' },
-    stepTask('Sign in to Plane as murmur’s account', 'Best in a private window, since you are signed in as yourself here. Then open this page there.', outside('Open the keys', page), button('Copy its address', () => copyText(page, 'Copied the address'), { icon: 'COPY' })),
+    stepTask('Sign in to Plane as murmur’s account', 'Use a private window, because you are signed in as yourself here. Then open this page there.', outside('Open the keys', page), button('Copy its address', () => copyText(page, 'Copied the address'), { icon: 'COPY' })),
     stepTask('Press “Add personal access token”', 'Call it murmur, without an end date. Plane shows the key only once: copy it.')),
   checkedField('plane-key', 'Paste the key here', setup.key, (value) => { setup.key = value; }, {
     type: 'password', help: `It is kept encrypted on ${inWords(keyMachines())}, and nowhere else. If the key has to go to another machine, murmur asks you first. murmur never shows it again, and no agent gets it.`,
@@ -203,7 +203,7 @@ function whatWasFound() {
     h('p', { key: 'account', class: 'line wraps' }, icon('CHECK_CIRCLE', 16, 'good'), h('span', null, 'The key is that of ', h('strong', null, oneLine(account.name, 60))), faint(version && `Plane ${version}`)),
     isOwnKey(found) && h('section', { key: 'own', class: 'notice warn', 'aria-label': 'Whose account' },
       h('div', { class: 'line top' }, icon('WARNING', 18, 'warn'), h('div', { class: 'lines grow' }, h('h4', { class: 'strong' }, isYours ? 'This is your own account' : 'This account manages the whole workspace'),
-        note(isYours ? 'What your agents do in Plane will look as if you did it, and the key opens all that you can.' : 'Whoever gets hold of the key can change everything there. An account with the role Member is enough.'))),
+        note(isYours ? 'What your agents do in Plane will look as if you did it, and the key opens all that you can.' : 'Whoever has the key can change everything there. An account with the role Member is enough.'))),
       h('label', { class: 'offer' }, h('input', { id: 'plane-sure', type: 'checkbox', checked: isSure, onchange: (event) => {
         setup.isSure = event.target.checked;
         draw();
@@ -222,7 +222,7 @@ function whatWasFound() {
 const sentence = (text) => `${text.charAt(0).toUpperCase()}${text.slice(1).replace(/\.$/, '')}.`;
 const whatIsSent = () => h('section', { key: 'sent', class: 'well sent' },
   h('p', null, h('span', { class: 'medium' }, 'Goes to Plane: '), SENT), h('p', null, h('span', { class: 'medium' }, 'Never goes there: '), NOT_SENT),
-  note('Plane is not part of murmur. What is in a task can be read by everybody in that project and by whoever runs the server, and is not encrypted by murmur.'));
+  note('Plane is not part of murmur. Everybody in a project can read its tasks, and so can whoever runs the server. murmur does not encrypt them.'));
 
 const projectLines = (projects) => h('ul', { class: 'plain-list' }, projects.map(({ id, key, name, writes, connected }) => h('li', { key: id, class: 'line wraps' },
   icon(writes ? 'CHECK' : 'PROHIBIT', 16, writes ? 'good' : 'plain'), word(oneLine(name, 60), 'medium'), faint(key),
@@ -250,8 +250,8 @@ function connectedPart() {
       h('div', { class: 'line' }, button(used.length ? 'Change it in the room' : 'Choose a project for an agent', () => openPart('agents'), { look: used.length ? '' : 'primary' })))),
     homePart('key', 'The key', null, card({},
       projects ? [h('p', { class: 'medium' }, wide.length ? 'It also opens projects that no agent uses' : 'It opens only what your agents use'), projectLines(projects),
-        wide.length > 0 && note('Your agents cannot reach these through murmur. Still, take the account out of them in Plane, in case the key gets lost.')]
-        : note('Look now and then whether it opens more than your agents need.'),
+        wide.length > 0 && note('Your agents cannot reach these through murmur. But somebody who has the key can reach them. So take the account out of them in Plane.')]
+        : note('Check from time to time if it opens more than your agents need.'),
       failure && h('div', { key: 'failure', role: 'alert' }, failureLines(failure)),
       h('div', { class: 'line wraps' }, button(busy ? 'Looking' : 'Look what it opens', DOES.projects, { blocked: reason || (busy && 'It is on its way') || null }),
         button('Use another key', () => {

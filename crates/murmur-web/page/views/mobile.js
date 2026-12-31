@@ -21,7 +21,7 @@ function mobileSettings({ web, phones, devices, visits }) {
     on && note(lastVisit(visits || [])),
     divider(),
     h('div', { class: 'line wraps' }, grow(word('Paired devices', 'medium'),
-      !phones.length && faint('None. Each is paired once by scanning a code')),
+      !phones.length && faint('None. To pair one, scan a code once')),
     button('Pair a phone', pairPhone, {
       icon: 'QR_CODE', blocked: blocked() || (on ? null : 'Turn on the web page first'),
     })),
@@ -42,6 +42,6 @@ const turnOff = () => askFirst('Turn off the web page?',
 
 const revokePhone = (phone) => askFirst(phone === state.phone ? 'Remove this device?' : `Remove the device ${phone}?`,
   phone === state.phone
-    ? 'It is the one you are using now. It loses access at once and must be paired again to come back.'
-    : 'It loses access at once and must be paired again to come back.',
+    ? 'It is the one you are using now. It loses access at once. To use it again, pair it again.'
+    : 'It loses access at once. To use it again, pair it again.',
   'Remove device', { kind: 'revoke', phone, path: 'revoke', body: { phone } });

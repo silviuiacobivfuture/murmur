@@ -23,7 +23,7 @@ function leadCard({ leading }, room) {
   return card({ key: 'lead', class: 'ask-card' },
     cardTitle('CROWN', waits ? 'plain' : 'warn', waits ? 'You are waiting for the lead' : 'The lead is away',
       `${at(agent)}${since ? ` · for ${span(since)}` : ''}`),
-    note('It leads the work of this room: it splits up tasks and gathers the results. Your other agents go on with what they have, but nobody leads them. What to do is up to you.'),
+    note('It leads the work of this room: it splits up tasks and gathers the results. Your other agents go on with what they have, but nobody leads them. You decide what to do.'),
     leading.failure && h('div', { key: 'failure', class: 'notice bad', role: 'alert' },
       h('h3', { class: 'strong' }, 'The last start did not work'), failureLines(leading.failure)),
     leaderChoices(leading, waits, room));

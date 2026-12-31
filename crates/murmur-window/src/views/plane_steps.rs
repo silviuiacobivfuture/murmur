@@ -71,7 +71,7 @@ pub fn why(ui: &mut Ui) {
         });
         sign(ui, "+", "Nothing to set up.");
         sign(ui, "–", "What agents do looks as if you did it.");
-        let words = "Whoever gets hold of the key can do all that you can, in every project.";
+        let words = "Whoever has the key can do all that you can, in every project.";
         sign(ui, "–", words);
     };
     if !beside {
@@ -177,7 +177,7 @@ pub fn account(app: &App, ui: &mut Ui) {
         ui,
         3,
         "Add it to the projects for your agents",
-        "Choose the project, then “Members”, and add the account as Member. Leave it out of all \
+        "Open the project and choose “Members”. Add the account as Member. Leave it out of all \
          other projects.",
         |ui| outside(ui, "Open the projects", &page("projects")),
     );
@@ -193,7 +193,7 @@ pub fn key(app: &mut App, ui: &mut Ui) {
         ui,
         1,
         "Sign in to Plane as murmur’s account",
-        "Best in a private window, since you are signed in as yourself here. Then open this page \
+        "Use a private window, because you are signed in as yourself here. Then open this page \
          there.",
         |ui| {
             kit::controls(ui, |ui| {
@@ -305,8 +305,8 @@ fn own_account(app: &mut App, ui: &mut Ui, is_yours: bool) {
         ),
         false => (
             "This account manages the whole workspace",
-            "Whoever gets hold of the key can change everything there. An account with the role \
-             Member is enough.",
+            "Whoever has the key can change everything there. An account with the role Member \
+             is enough.",
         ),
     };
     kit::notice(ui, Palette::of(ui).warn, |ui| {
@@ -382,8 +382,8 @@ pub fn what_is_sent(ui: &mut Ui) {
         }
         kit::note(
             ui,
-            "Plane is not part of murmur. What is in a task can be read by everybody in that \
-             project and by whoever runs the server, and is not encrypted by murmur.",
+            "Plane is not part of murmur. Everybody in a project can read its tasks, and so \
+             can whoever runs the server. murmur does not encrypt them.",
         );
     });
 }

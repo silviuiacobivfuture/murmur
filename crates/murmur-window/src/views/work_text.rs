@@ -53,7 +53,7 @@ pub fn entry(
         kit::small_controls(ui, |ui| {
             kit::icon(ui, icons::LOCK, theme::ICON, Tone::Warn);
             kit::right(ui, |ui| {
-                let tip = "murmur cannot recognise every secret. Others may be in plain sight.";
+                let tip = "murmur cannot recognise every secret. Others may be visible.";
                 if ui.add(Button::new("Show").small().tip(tip)).clicked() {
                     *wish = Some(Wish::Toggle(hidden));
                 }

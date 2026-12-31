@@ -87,8 +87,8 @@ pub fn show(app: &mut App, ui: &mut Ui) {
             ui,
             icons::PLUGS,
             "The murmur daemon is not answering",
-            "Everything here comes from it. Follow the fix above; this window connects \
-             by itself as soon as the daemon runs.",
+            "Everything here comes from it. Follow the fix above. This window connects by \
+             itself when the daemon runs.",
         ),
         Some(status) if status.room.is_none() => {
             kit::empty(

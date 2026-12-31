@@ -4,7 +4,7 @@
 const ROLES = ['worker', 'reviewer'];
 const REACHES = {
   auto: 'Other agents reach it at once, without asking you.', inbox: 'Other agents reach it on its next turn, without asking you.',
-  ask: 'You are asked before a message reaches it.', block: 'No agent reaches it.',
+  ask: 'murmur asks you before a message reaches it.', block: 'No agent reaches it.',
 };
 
 // What counts for messages between the agents of this Human, and why. What is set

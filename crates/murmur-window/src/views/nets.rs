@@ -77,7 +77,7 @@ pub fn show(app: &mut App, ui: &mut Ui, status: &Status) {
         let others = others.join(", ");
         kit::note(
             ui,
-            format!("Also logged in here: {others}. Switch to one in Tailscale to trust it."),
+            format!("Also logged in here: {others}. To trust one, switch to it in Tailscale."),
         );
     }
     kit::note(

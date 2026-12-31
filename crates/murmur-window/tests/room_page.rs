@@ -168,7 +168,7 @@ fn roles_and_project_are_chosen_on_the_page_of_an_agent() {
     let mut stage = about(working(), "api-refactor@desk");
     shows(
         &stage,
-        &["Splitting the login handler", "You are asked before"],
+        &["Splitting the login handler", "murmur asks you before"],
     );
     stage.reach("reviewer");
     let patch = match last(&stage) {

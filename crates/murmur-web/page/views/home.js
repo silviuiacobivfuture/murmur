@@ -90,7 +90,7 @@ function waitingPart(open) {
       draw();
     }),
     open.some(({ what }) => what.kind === 'approval')
-      && note("To stop being asked about messages, set the receiving agent's policy to Auto under Settings. Messages from your other agents then reach it at once, and can start work before you have read them."));
+      && note("If murmur asks you too often about messages, set the receiving agent's policy to Auto under Settings. Messages from your other agents then reach it at once, and can start work before you have read them."));
 }
 
 function nothingWaits() {

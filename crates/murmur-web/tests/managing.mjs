@@ -268,7 +268,7 @@ await settled();
 // What an agent does is on its own page.
 run("openAbout('api@desk')");
 view = draw('currentView()');
-has(view, 'The lead covers all projects, so it needs none.', 'You are asked before a message reaches it.', 'Set for the room.');
+has(view, 'The lead covers all projects, so it needs none.', 'murmur asks you before a message reaches it.', 'Set for the room.');
 press(view, 'reviewer');
 assert.deepEqual(last('asks/room').patch, { roles: [{ agent: { agent: 'api', machine: 'desk' }, roles: ['worker', 'reviewer'] }] });
 await settled();

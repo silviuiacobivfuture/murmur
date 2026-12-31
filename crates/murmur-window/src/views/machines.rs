@@ -197,7 +197,7 @@ fn agent_buttons(
     let blocked = app.model.blocked();
     let leaving = app.model.outbox.is_leaving(machine.id, &agent.name);
     let name = format!("Remove {address} from the room");
-    let refused = blocked.or(leaving.then_some("It is removed when its machine is back"));
+    let refused = blocked.or(leaving.then_some("murmur removes it when its machine is back"));
     if icon_button_if(ui, icons::TRASH, &name, refused).clicked() {
         app.overlay = Some(Overlay::Confirm(dismiss(machine, &agent.name)));
     }

@@ -131,7 +131,7 @@ impl Act {
                 is_optional: true,
             }),
             Self::Stop => words("Why?", "It goes back to To do, and its agent stops."),
-            Self::Later => words("Why?", "Nobody begins it until it is moved back."),
+            Self::Later => words("Why?", "Nobody begins it until you move it back."),
             Self::Cancel => words(
                 "Why?",
                 "Nobody works on it any more. You can open it again.",
@@ -143,7 +143,7 @@ impl Act {
     pub fn about(self) -> &'static str {
         match self.words() {
             _ if self == Self::PutAway => {
-                "The task stays as it is. You only see no longer what Plane refused."
+                "The task stays as it is. murmur only hides what Plane refused."
             }
             Some(words) => words.help,
             None => "Somebody who did not work on it looks at the result.",
