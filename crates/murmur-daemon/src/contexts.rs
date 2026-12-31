@@ -60,7 +60,7 @@ pub(crate) async fn handle(
             let id = hub.update(|engine| engine.propose_context(by, of, wish, now()))?;
             return waits(hub, Some(id));
         }
-        ContextAsk::Help(ask) => ContextReply::Help(help::ask(house, hub, ask).await?),
+        ContextAsk::Help(ask) => ContextReply::Help(help::ask(house, hub, ask, by).await?),
         ContextAsk::StopHelp { id } => {
             hub.fleet.helps.stop(&id);
             return Ok(Reply::Done);

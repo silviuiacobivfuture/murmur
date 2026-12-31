@@ -81,7 +81,9 @@ impl Event {
             | Self::UpdateAnswered { .. }
             | Self::AgentNamed { .. }
             | Self::Later { .. } => 2,
-            Self::Context(_) => 3,
+            // A client gets the answer itself, and nothing of the other.
+            Self::Settled(settled) => return settled.plain().is_known_to(reads),
+            Self::Context(_) | Self::Altered(_) => 3,
             Self::ToSubagent { .. } => 3,
         };
         since <= reads

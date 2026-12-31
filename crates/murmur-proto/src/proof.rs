@@ -11,7 +11,8 @@ use murmur_core::{Diagnostic, Label};
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    ControlReply, EntryId, PeerControl, PeerSsh, PeerSshReply, StartAsk, StartFolders, StartReply,
+    ControlReply, EntryId, HelpText, PeerControl, PeerHelp, PeerSsh, PeerSshReply, StartAsk,
+    StartFolders, StartReply,
 };
 
 /// Follows `PeerAsk::Proven`. Answered by a `ProofStep`.
@@ -83,6 +84,8 @@ pub enum PeerAsked {
     },
     Ssh(PeerSsh),
     Control(PeerControl),
+    /// Runs Claude there to write a text, see `HelpAsk`.
+    Help(PeerHelp),
     Allow {
         area: Area,
         /// The PIN of the room. `None` ends the yes.
@@ -105,6 +108,7 @@ pub enum PeerAnswer {
     Start(StartReply),
     Ssh(PeerSshReply),
     Control(ControlReply),
+    Help(HelpText),
     Unproven(ProofProblem),
     Failed(crate::Failure),
 }

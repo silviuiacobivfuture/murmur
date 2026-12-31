@@ -13,15 +13,17 @@ use murmur_engine::EngineError;
 use murmur_net::{NetError, Peer};
 use murmur_pair::{Asking, Joiner, PairError, Verifier};
 use murmur_proto::{
-    Area, Knows, Opening, PeerAnswer, PeerAsk, PeerAsked, PeerSshReply, ProofProblem, ProofStep,
-    Secret, StartAsk, StartFolders, WORK_PROTOCOL,
+    Area, HELP_SECONDS, Knows, Opening, PeerAnswer, PeerAsk, PeerAsked, PeerSshReply, ProofProblem,
+    ProofStep, Secret, StartAsk, StartFolders, WORK_PROTOCOL,
 };
 use quinn::{RecvStream, SendStream};
 use tokio::time::timeout;
 
 use super::{Proven, Shown, mark, own_name, password, yes};
 use crate::{
-    DaemonError, StartError, clients, control, fleet,
+    DaemonError, StartError, clients,
+    contexts::help,
+    control, fleet,
     guard::{self, blocking},
     host::{hear, say},
     hub::{Hub, is_removed, lock},
@@ -79,7 +81,11 @@ pub(crate) async fn ask(
         return Err(NetError::Incompatible.into());
     }
     let ask = serde_json::to_string(asked).map_err(|_| EngineError::Internal)?;
-    let answer = timeout(PATIENCE, exchange(hub, &peer, ask, typed)).await;
+    let patience = match asked {
+        PeerAsked::Help(_) => PATIENCE + Duration::from_secs(HELP_SECONDS),
+        _ => PATIENCE,
+    };
+    let answer = timeout(patience, exchange(hub, &peer, ask, typed)).await;
     let answer = match answer {
         Ok(Ok(answer)) => answer,
         Ok(Err(DaemonError::Net(_))) | Err(_) => return Err(Unheard::Away),
@@ -263,6 +269,7 @@ async fn prove(
         PeerAsked::Control(_) => Area::Control,
         PeerAsked::Allow { area, .. } => *area,
         PeerAsked::Start(_)
+        | PeerAsked::Help(_)
         | PeerAsked::Lead { .. }
         | PeerAsked::Wake { .. }
         | PeerAsked::Password { .. } => Area::Starts,
@@ -319,6 +326,16 @@ async fn carry_out(
             let (reply, then) = control::answer(&house, hub, peer.id, ask, &shown).await?;
             *next = then;
             return Ok(PeerAnswer::Control(reply));
+        }
+        PeerAsked::Help(help) => {
+            // It starts a Claude too, so it needs the same.
+            super::decides(hub, Area::Starts, &shown).await?;
+            super::require(hub, Area::Starts)?;
+            return tokio::select! {
+                text = help::for_peer(hub, &help) => Ok(PeerAnswer::Help(text?)),
+                // Nobody is left to wait for it.
+                _ = peer.connection.closed() => Err(NetError::Unreachable.into()),
+            };
         }
         PeerAsked::Lead { folder, replaces } => {
             start::ordered(hub, folder, replaces, shown).await?

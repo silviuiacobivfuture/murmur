@@ -219,6 +219,8 @@ pub fn summary(names: &Names, item: &Item) -> String {
         | Event::ConversationRemoved { .. }
         | Event::UpdateAnswered { .. }
         | Event::Context(_)
+        | Event::Settled(_)
+        | Event::Altered(_)
         | Event::Later { .. } => news::summary(names, item),
     }
 }

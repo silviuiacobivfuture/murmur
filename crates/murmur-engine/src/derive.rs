@@ -2,6 +2,7 @@
 
 mod keep;
 mod room;
+mod whose;
 
 use std::collections::BTreeSet;
 
@@ -12,6 +13,7 @@ use crate::{
     Engine, EngineError,
     answers::Answers,
     arrange::Arranged,
+    bound::Bound,
     contexts::Contexts,
     conversation::Talks,
     dialogs::{Dialogs, Here},
@@ -71,11 +73,17 @@ impl Engine {
         if let Some(event) = event.filter(|_| counts) {
             let removed = self.members.removed_at(entry.author);
             let at = removed.map_or(entry.timestamp, |at| at.min(entry.timestamp));
+            if event.is_answerable() {
+                self.note_answerable(id, entry);
+            }
             if self.is_held(id, event) {
                 self.hold(id, at, event);
                 return;
             }
-            self.apply(id, at, event, received);
+            match event {
+                Event::Settled(settled) => self.settle_bound(id, at, settled, received),
+                event => self.apply(id, at, event, received),
+            }
         }
     }
 
@@ -127,7 +135,7 @@ impl Engine {
         (held.iter().map(view).collect(), removed)
     }
 
-    fn apply(&mut self, id: EntryId, at: Timestamp, event: &Event, received: u64) {
+    pub(crate) fn apply(&mut self, id: EntryId, at: Timestamp, event: &Event, received: u64) {
         let moment = (at, id.author, id.sequence);
         self.talks.learn(id, event);
         match event {
@@ -246,8 +254,11 @@ impl Engine {
                 }
             }
             Event::Context(event) => self.learn_context(moment, received, event),
-            // Kept for the version that understands it.
-            Event::Later { .. } => {}
+            Event::Altered(altered) => {
+                self.note_altered(id.author, at.millis.min(received), altered);
+            }
+            // `take` opens it. The other is kept for the version that understands it.
+            Event::Settled(_) | Event::Later { .. } => {}
             Event::ClipText(_)
             | Event::ClipFiles(_)
             | Event::MachineRemoved { .. }
@@ -255,27 +266,6 @@ impl Engine {
             | Event::PolicySet { .. }
             | Event::AgentNamed { .. }
             | Event::Order { .. } => {}
-        }
-    }
-
-    /// Whether a machine may say where another one belongs. The owner's may for
-    /// every machine, others only for those of the same Human.
-    pub(crate) fn may_shape(&mut self, author: MachineId, machine: MachineId) -> bool {
-        self.note_unsure(machine);
-        self.members.is_owners(author) || self.members.same_human(author, machine)
-    }
-
-    /// Whether the Human of this machine is behind an entry by `author`.
-    pub(crate) fn is_own_word(&mut self, author: MachineId) -> bool {
-        self.note_unsure(author);
-        self.note_unsure(self.id());
-        self.is_same_human(author)
-    }
-
-    /// Notes that an entry was judged without knowing whose machine it is about.
-    pub(crate) fn note_unsure(&mut self, machine: MachineId) {
-        if self.members.human(machine).is_none() {
-            self.unsure.insert(machine);
         }
     }
 
@@ -351,6 +341,7 @@ impl Engine {
         self.arranged = Arranged::default();
         self.templates = Templates::default();
         self.contexts = Contexts::default();
+        self.bound = Bound::default();
         self.releases.begin();
         self.board.clear();
         self.read = Some(VersionVector::default());

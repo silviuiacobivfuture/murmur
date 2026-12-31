@@ -135,6 +135,8 @@ pub(crate) fn status(house: &House, hub: &Hub) -> Result<Status, DaemonError> {
         status.tasks = tasks::open(hub, active);
         status.guide = Some(guide::facts(engine));
         status.problems = problems(hub, active).iter().map(Failure::from).collect();
+        let altered = engine.altered_requests(now());
+        status.problems.extend(altered.iter().map(Failure::from));
         // Another machine can say yes that is not in the other room, or join it later.
         for (project, room) in elsewhere {
             let mut own = status.settings.projects.iter();

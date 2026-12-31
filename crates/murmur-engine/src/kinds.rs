@@ -8,6 +8,7 @@ use murmur_proto::Event;
 /// refuse an entry that says something else about itself.
 pub(crate) fn is_lasting(event: &Event) -> bool {
     match event {
+        Event::Settled(settled) => is_lasting(&settled.plain()),
         Event::MachineJoined { .. }
         | Event::MachineRemoved { .. }
         | Event::MachineRenamed { .. }
@@ -31,6 +32,7 @@ pub(crate) fn is_lasting(event: &Event) -> bool {
         | Event::TeamSet { .. }
         | Event::RoomSet { .. }
         | Event::Context(_)
+        | Event::Altered(_)
         | Event::AgentRenamed { .. }
         | Event::ChangeAsked { .. }
         | Event::ChangeAnswered { .. }

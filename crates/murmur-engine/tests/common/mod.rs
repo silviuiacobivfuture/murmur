@@ -14,7 +14,7 @@ use std::path::Path;
 use murmur_core::{Entry, Policy, Timestamp};
 use murmur_engine::{Draft, Engine, RoomId};
 use murmur_net::MachineKey;
-use murmur_proto::{EntryId, Event, Item, Scope, Sender, encode, signing_bytes};
+use murmur_proto::{EntryId, Event, Item, Scope, Sender, Verdict, encode, signing_bytes};
 use murmur_store::Store;
 use tempfile::TempDir;
 
@@ -161,7 +161,7 @@ pub fn members(engine: &Engine, group: &str) -> Vec<String> {
 pub fn forge(seed: u8, sequence: u64, millis: u64, event: &Event) -> Entry {
     use Event::{
         ClipFiles, ClipText, Decision, Dialog, DialogAnswer, DialogClosed, Later, Message,
-        Progress, Reason, Task, ToSubagent,
+        Progress, Reason, Settled, Task, ToSubagent,
     };
     let key = key(seed);
     let body = encode(event).unwrap();
@@ -179,7 +179,7 @@ pub fn forge(seed: u8, sequence: u64, millis: u64, event: &Event) -> Entry {
             | DialogClosed { .. }
             | Task(_)
             | Later { .. }
-    );
+    ) || matches!(event, Settled(one) if matches!(one.verdict, Verdict::Message { .. } | Verdict::Dialog(_)));
     let mut entry = Entry {
         author: key.id(),
         sequence,

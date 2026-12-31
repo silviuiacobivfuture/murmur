@@ -12,9 +12,10 @@ use std::{
 use murmur_client::ClientError;
 use murmur_core::{Label, MachineId};
 use murmur_engine::EngineError;
+use murmur_net::NetError;
 use murmur_proto::{
-    ContextAsk, ContextOf, HELP_SECONDS, HelpAsk, HelpText, MAX_CONTEXT, MAX_HELP_TURNS,
-    MAX_HELP_WISH, PeerHelp, PeerWork, PeerWorkReply, Request,
+    Area, ContextAsk, ContextOf, HelpAsk, HelpText, Knows, MAX_CONTEXT, MAX_HELP_TURNS,
+    MAX_HELP_WISH, PeerAnswer, PeerAsked, PeerHelp, PeerWork, ProofProblem, Request,
 };
 use serde_json::{Value, json};
 use tokio::sync::{Notify, Semaphore};
@@ -22,8 +23,10 @@ use tokio::sync::{Notify, Semaphore};
 use super::writer;
 use crate::{
     DaemonError, HelpError, RoleError,
+    clients::By,
     house::House,
     hub::{Hub, lock},
+    human,
     lines::Lines,
     start::FindClaude,
     status::status,
@@ -149,6 +152,7 @@ pub(crate) async fn ask(
     house: &House,
     hub: &Hub,
     mut ask: HelpAsk,
+    by: &By,
 ) -> Result<HelpText, DaemonError> {
     check(&mut ask)?;
     // Whom the text is for has to be known, also if somebody else decides about it.
@@ -164,7 +168,7 @@ pub(crate) async fn ask(
     let helps = &hub.fleet.helps;
     let help = PeerHelp { ask, facts };
     let done = helps
-        .until_stopped(&id, find_help(hub, &help, is_own, &at))
+        .until_stopped(&id, find_help(hub, &help, (is_own, by), &at))
         .await;
     let asked = lock(&at).take();
     if let (Err(DaemonError::Help(HelpError::Stopped)), Some((machine, name))) = (&done, asked) {
@@ -179,12 +183,12 @@ pub(crate) async fn ask(
 async fn find_help(
     hub: &Hub,
     help: &PeerHelp,
-    is_own: bool,
+    (is_own, by): (bool, &By),
     at: &Mutex<Option<(MachineId, Label)>>,
 ) -> Result<HelpText, DaemonError> {
     let other = async |machine: MachineId, name: Label| {
         *lock(at) = Some((machine, name.clone()));
-        let helped = there(hub, machine, &name, help).await;
+        let helped = there(hub, machine, name, help, by).await;
         *lock(at) = None;
         helped
     };
@@ -198,7 +202,7 @@ async fn find_help(
         }
         return here(hub, help).await;
     }
-    let error = match here(hub, help).await {
+    let mut error = match here(hub, help).await {
         Err(error) if is_missing(&error) => error,
         done => return done,
     };
@@ -211,7 +215,9 @@ async fn find_help(
     })?;
     for (machine, name) in own {
         match other(machine, name).await {
-            Err(error) if is_missing(&error) => {}
+            Err(other) if is_missing(&other) => {}
+            // The next one may do it. If none does, the Human reads what to change.
+            Err(other) if is_unallowed(&other) => error = other,
             done => return done,
         }
     }
@@ -235,18 +241,29 @@ fn is_missing(error: &DaemonError) -> bool {
     }
 }
 
+/// The Human did not say yes for that machine, or it cannot check them now.
+fn is_unallowed(error: &DaemonError) -> bool {
+    match error {
+        DaemonError::Proof(problem) => *problem != ProofProblem::WrongPin,
+        DaemonError::Client(ClientError::Refused(failure)) => failure.code == "start.not_allowed",
+        _ => false,
+    }
+}
+
+/// It runs Claude there, so that machine wants what it wants for a start.
 async fn there(
     hub: &Hub,
     machine: MachineId,
-    name: &Label,
+    name: Label,
     help: &PeerHelp,
+    by: &By,
 ) -> Result<HelpText, DaemonError> {
-    let patience = Duration::from_secs(HELP_SECONDS) + ON_THE_WAY;
-    let ask = PeerWork::Help(help.clone());
-    match work::ask_machine(hub, machine, name, &ask, patience).await? {
-        PeerWorkReply::Help(text) => Ok(text),
-        PeerWorkReply::Failed(failure) => Err(ClientError::Refused(failure).into()),
-        _ => Err(HelpError::Away(name.clone()).into()),
+    let pin = human::carried(hub, Area::Starts, by)?;
+    let ask = PeerAsked::Help(help.clone());
+    let asked = human::ask(hub, machine, &ask, Some((Knows::Pin, pin))).await;
+    match asked.map_err(|error| error.or_away(HelpError::Away(name)))? {
+        PeerAnswer::Help(text) => Ok(text),
+        _ => Err(NetError::Incompatible.into()),
     }
 }
 
