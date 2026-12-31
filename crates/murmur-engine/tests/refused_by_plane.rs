@@ -17,6 +17,7 @@ fn refuse(engine: &mut Engine, entry: EntryId) {
         entry,
         task: None,
         refused: Some(WHY.into()),
+        key: None,
     };
     engine
         .act_alone(Author::Somebody, act, vec![], 1_000)

@@ -224,6 +224,10 @@ pub enum TaskAct<A = AgentRef, T = TaskId> {
         task: Option<T>,
         /// Why nothing was written, if that is so.
         refused: Option<String>,
+        /// What Plane calls the task, such as SHOP-12, if that is known. Plane lists open
+        /// tasks only, so nobody could say it later. The engine fills it in.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        key: Option<String>,
     },
     /// The Human read what Plane refused, and wants to see it no longer.
     PutAway {

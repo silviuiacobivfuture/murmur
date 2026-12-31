@@ -120,7 +120,11 @@ impl Board {
             id: id.clone(),
             state,
             plane,
-            called: self.keys.get(id).map(String::as_str),
+            called: self
+                .keys
+                .get(id)
+                .map(String::as_str)
+                .or_else(|| self.logged_key(acts)),
             unsent,
             refusals: self.refusals(acts, &fold, state),
             is_unmade: false,

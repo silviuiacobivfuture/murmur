@@ -179,6 +179,7 @@ fn round(
             entry,
             task,
             refused,
+            key: None,
         };
         hubs[0].update(|engine| engine.act_alone(Author::Somebody, done, vec![], now()))?;
     }

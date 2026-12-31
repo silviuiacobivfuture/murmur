@@ -249,6 +249,7 @@ fn an_act_that_plane_refused_never_happened() {
         entry: done,
         task: None,
         refused: Some("changed".into()),
+        key: None,
     };
     a.act_alone(Author::Somebody, act, vec![], 1_000).unwrap();
     assert_eq!(only(a).info.state, TaskState::InWork);
