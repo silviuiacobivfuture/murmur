@@ -136,4 +136,29 @@ pub(super) const ENTRIES: &[Explanation] = &[
         "Something else went wrong. The error has all that is known.",
         &["Try again. If it repeats, run `murmur doctor` on both machines."],
     ),
+    entry(
+        "ssh.no_terminal",
+        "murmur can show a terminal in the page for machines with Linux and macOS. Windows has no way to do this that murmur can use.",
+        &["Run `murmur ssh laptop` in a terminal on another computer."],
+    ),
+    entry(
+        "ssh.not_the_page",
+        "A terminal in the page is for you alone. So murmur refuses all other programs, and agents too.",
+        &["Run `murmur ssh laptop` yourself."],
+    ),
+    entry(
+        "ssh.terminals_full",
+        "Each machine shows at most two terminals in the page at one time.",
+        &["Close one of them. If the page is gone, wait a minute. Then it closes by itself."],
+    ),
+    entry(
+        "ssh.terminal_gone",
+        "The terminal is closed. Its shell ended, or the page was away for more than a minute, or murmur restarted there. A terminal also closes after eight hours.",
+        &["Open a new one. For work that must go on, start `tmux` or `screen` in it."],
+    ),
+    entry(
+        "ssh.terminal_locked",
+        "Nobody typed in the terminal for ten minutes, so it wants the PIN again. The program in it goes on.",
+        &["Type the PIN in the page."],
+    ),
 ];

@@ -344,6 +344,9 @@ impl SshAsk {
             Self::Close { .. } | Self::Allow { allowed: false, .. } => OPEN.refused(),
             // The other machine wants to see the PIN as well.
             Self::Connect { .. } | Self::Allow { .. } | Self::Window { .. } => PIN.refused(),
+            Self::Terminal { act, .. } if act.needs_pin() => PIN.refused(),
+            // Only the page may ask, with the ID that it got for the PIN.
+            Self::Terminal { .. } => rule(Needs::Proof).refused(),
         }
     }
 }

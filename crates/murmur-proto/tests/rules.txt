@@ -117,6 +117,8 @@ ssh close: nothing refused
 ssh connect: pin refused
 ssh look: nothing refused
 ssh result: nothing refused
+ssh terminal: pin refused
+ssh terminal: proof refused
 ssh window: pin refused
 start again: pin refused
 start allow: proof refused

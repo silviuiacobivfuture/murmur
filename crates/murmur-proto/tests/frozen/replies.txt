@@ -79,3 +79,6 @@
 {"reply":"ran","state":"running"}
 {"reply":"ran","state":"done","code":0,"output":"o","errors":"e","is_cut":true,"too_long":true,"millis":5}
 {"reply":"ran","state":"failed","failure":{"code":"ssh.no_server","message":"m","why":"w","fix":"f"}}
+{"reply":"terminal","opened":{"id":"0a","user":"ana"}}
+{"reply":"terminal","said":{"text":"$ ","next":2,"ended":true,"locked":true}}
+{"reply":"terminal","done":null}

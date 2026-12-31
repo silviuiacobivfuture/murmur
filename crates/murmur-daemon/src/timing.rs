@@ -38,6 +38,8 @@ pub struct Timing {
     pub task_news: Duration,
     /// Between two looks for a new version of murmur.
     pub news: Duration,
+    /// How long the page may be away before its terminals end.
+    pub terminal_away: Duration,
     pub plane: PlaneTiming,
 }
 
@@ -97,6 +99,7 @@ impl Default for Timing {
             silent: Duration::from_millis(murmur_engine::SILENT_MILLIS),
             task_news: Duration::from_secs(120),
             news: Duration::from_millis(murmur_proto::UPDATE_CHECK_MILLIS),
+            terminal_away: Duration::from_secs(60),
             plane: PlaneTiming::USUAL,
         }
     }

@@ -44,6 +44,7 @@ mod storage;
 mod subagents;
 mod talk;
 mod task;
+mod terminal;
 mod template;
 mod transfer;
 mod trust;
@@ -136,6 +137,10 @@ pub use ssh::{
     SshAccess, SshAsk, SshInfo,
 };
 pub use ssh_problem::{SshProblem, server_steps};
+pub use terminal::{
+    TERMINAL_BYTES, TERMINAL_IDLE_SECONDS, TERMINAL_TYPED, TERMINAL_WAIT_MILLIS, TerminalAsk,
+    TerminalReply, TerminalSaid,
+};
 pub use start::{
     MAX_FOLDERS, MAX_MODEL, NewAgent, StartAsk, StartFolder, StartFolders, StartInfo, StartList,
     StartPlace, StartReply, StartRun, StartStep, StartWish, StartedAgent, Starts, start_terms,

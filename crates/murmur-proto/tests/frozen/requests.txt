@@ -201,3 +201,9 @@
 {"request":"ssh","ask":"allow","machine":"laptop","allowed":true,"port":null,"before":null,"password":"long words"}
 {"request":"ssh","ask":"result","id":{"author":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],"sequence":3},"wait_ms":5}
 {"request":"ssh","ask":"window","machine":"laptop","on":"desk"}
+{"request":"ssh","ask":"terminal","machine":"laptop","act":{"open":{"columns":80,"rows":24}}}
+{"request":"ssh","ask":"terminal","machine":"laptop","act":{"read":{"id":"0a","after":5,"wait_ms":9}}}
+{"request":"ssh","ask":"terminal","machine":"laptop","act":{"write":{"id":"0a","text":"ls\r"}}}
+{"request":"ssh","ask":"terminal","machine":"laptop","act":{"size":{"id":"0a","columns":80,"rows":24}}}
+{"request":"ssh","ask":"terminal","machine":"laptop","act":{"renew":{"id":"0a"}}}
+{"request":"ssh","ask":"terminal","machine":"laptop","act":{"close":{"id":"0a"}}}

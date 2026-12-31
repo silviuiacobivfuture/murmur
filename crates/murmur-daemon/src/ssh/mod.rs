@@ -6,13 +6,15 @@
 
 mod access;
 mod authorized;
+mod pty;
 mod run;
 mod server;
 mod shell;
+mod terminal;
 
 use std::{
     net::IpAddr,
-    path::Path,
+    path::{Path, PathBuf},
     sync::{Arc, Mutex},
     time::Duration,
 };
@@ -22,11 +24,13 @@ use murmur_net::{NetError, Peer};
 use murmur_proto::{
     Activity, Area, Change, EntryId, Knows, NamedChange, PeerAnswer, PeerAsked, PeerSsh,
     PeerSshReply, PeerWork, PeerWorkReply, ProofProblem, RUN_WAIT_MILLIS, Ran, Refused, Reply,
-    SshAsk, SshInfo, SshProblem, WorkAnswer, WorkRefusal,
+    SshAsk, SshInfo, SshProblem, TerminalAsk, TerminalReply, WorkAnswer, WorkRefusal,
 };
 use tokio::time::{Instant, timeout_at};
 
 pub(crate) use self::access::{allow, forbid};
+#[cfg(unix)]
+pub use self::pty::enter;
 use self::server::Place;
 use crate::{
     DaemonError, Network, WorkError, changes,
@@ -37,12 +41,17 @@ use crate::{
     work::remote::{self, Silence},
 };
 
+/// The command of murmur that starts the shell of a terminal, see `enter`. Nobody types
+/// it.
+pub const TERMINAL_HELPER: &str = "terminal-shell";
+
 /// In `Fleet`, since other machines ask without a `House`.
 #[derive(Default)]
 pub(crate) struct State {
     place: Mutex<Option<Place>>,
     keys: Arc<access::Keys>,
     runs: run::Runs,
+    terminals: terminal::Terminals,
 }
 
 impl State {
@@ -61,6 +70,11 @@ impl State {
         self.clean();
     }
 
+    /// Which program begins a terminal, and how long one waits for a page that is away.
+    pub(crate) fn offer_terminals(&self, helper: Option<PathBuf>, away: Duration) {
+        self.terminals.set(helper, away);
+    }
+
     fn place(&self) -> Option<Place> {
         lock(&self.place).clone()
     }
@@ -75,6 +89,7 @@ impl State {
     /// The daemon ends. Connections that are there already go on.
     pub(crate) fn close(&self) {
         self.runs.close();
+        self.terminals.close();
         self.clean();
     }
 }
@@ -225,6 +240,35 @@ pub(crate) async fn handle(
             }
             place.done(hub, PeerSsh::Window { machine }).await
         }
+        SshAsk::Terminal { machine, act } => {
+            if !by.is_page {
+                return Err(SshProblem::NotThePage.into());
+            }
+            let there = find(hub, &machine)?;
+            let reply = show_terminal(hub, &there, act, by).await?;
+            Ok(Reply::Terminal(reply))
+        }
+    }
+}
+
+async fn show_terminal(
+    hub: &Arc<Hub>,
+    there: &There,
+    act: TerminalAsk,
+    by: &By,
+) -> Result<TerminalReply, DaemonError> {
+    if there.is_here(hub) {
+        return terminal::carry_out(hub, hub.key.id(), act, Shown::Here(by)).await;
+    }
+    let needs_pin = act.needs_pin();
+    let ask = PeerSsh::Terminal(act);
+    let reply = match needs_pin {
+        true => there.prove(hub, ask, by).await?,
+        false => there.ask(hub, ask).await?,
+    };
+    match reply {
+        PeerSshReply::Terminal(reply) => Ok(reply),
+        _ => Err(NetError::Incompatible.into()),
     }
 }
 
@@ -275,6 +319,10 @@ pub(crate) async fn carry_out(
             // So that nobody can choose what the terminal is told.
             find(hub, &machine)?;
             open_window(hub, machine)?;
+        }
+        PeerSsh::Terminal(act) => {
+            let reply = terminal::carry_out(hub, peer.id, act, shown).await?;
+            return Ok(PeerSshReply::Terminal(reply));
         }
     }
     Ok(PeerSshReply::Done)

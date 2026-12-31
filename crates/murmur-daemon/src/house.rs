@@ -122,6 +122,8 @@ impl House {
         house.fleet.belongs_to(&house);
         house.fleet.news.load(&Profile::open(&config.folder)?);
         house.fleet.ssh.open(&house.network, &house.folder);
+        let away = config.timing.terminal_away;
+        house.fleet.ssh.offer_terminals(config.terminal.clone(), away);
         house.open_room(&config.folder, true).await?;
         for folder in block_in_place(|| house.folders())? {
             // One damaged room must not keep the others from working.

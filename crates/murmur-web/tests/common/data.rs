@@ -384,6 +384,7 @@ pub fn world() -> World {
         refuse: None,
         elsewhere: Vec::new(),
         work: super::work::Work::default(),
+        gauges: super::machines::Gauges::default(),
         defaults: (None, None),
         router: Default::default(),
     }

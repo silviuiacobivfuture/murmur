@@ -25,6 +25,7 @@ function drawPage() {
   if (state.view === 'More' && !isNarrow()) state.view = 'Home';
   lockUnattended();
   tendWork();
+  if (machinesScript.made) machinesScript.made.tendMachines();
   // Nothing secret stays once Plane's page is left.
   if (extra.made && (state.view !== 'Plane' || isUnattended())) extra.made.leave();
   const inside = state.phase !== 'unpaired' && !welcome.code;
@@ -48,7 +49,7 @@ function drawPage() {
   dropHint();
   giveFocus();
   giveJump();
-  giveMachine();
+  if (terminalScript.made) terminalScript.made.tendTerminal();
   if (tip.over && !tip.over.isConnected) hideTip();
   guardBack();
   if (inside) {
@@ -83,6 +84,8 @@ function currentView() {
     Settings: settingsView,
     Rooms: () => lateView(lazy, 'roomsView'),
     Machines: () => lateView(machinesScript, 'machinesView'),
+    Machine: () => lateView(machinesScript, 'machinePage'),
+    Terminal: () => lateView(terminalScript, 'terminalView'),
     More: moreView,
     Guide: () => lateView(lazy, 'guideView'),
   }[state.view]();

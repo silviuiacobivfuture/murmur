@@ -57,6 +57,7 @@ async fn node(folder: &Path, peers: &Path) {
         network: Network::Fixed(addresses.clone()),
         updater: None,
         starter: None,
+        terminal: None,
         find_claude: None,
         find_tools: None,
         timing: Timing::default(),

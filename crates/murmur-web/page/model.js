@@ -15,7 +15,7 @@ const SHARED = new Map([['Clipboard', ['Clipboard', 'Transfers']]]);
 // Views that share the place of another one in the navigation. `Work` is that of
 // one agent, so only `openAgent` leads to it. `Task` and `Plane` are not in it
 // either. `More` lists what a narrow screen has no room for.
-const PARTS = new Map([['Transfers', 'Clipboard'], ['Work', 'Agents'], ['Task', 'Tasks'], ['Plane', 'Settings'], ['Guide', 'Home']]);
+const PARTS = new Map([['Transfers', 'Clipboard'], ['Work', 'Agents'], ['Task', 'Tasks'], ['Plane', 'Settings'], ['Guide', 'Home'], ['Machine', 'Machines'], ['Terminal', 'Machines']]);
 const tabOf = (view) => PARTS.get(view) || view;
 const GUIDE = 'Set up your room';
 // Whether Home shows what the room still needs, and so nothing else has to say it.
@@ -55,6 +55,8 @@ const state = {
   templates: null,
   // What new rooms begin with: { password, pin }, whether each is set.
   defaults: null,
+  // The ID of the machine whose page or terminal is open.
+  machine: null,
   overlay: null,
   menu: null,
   // What was done last and can be taken back, see `offerUndo`.

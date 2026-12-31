@@ -75,6 +75,9 @@ pub use network::{Network, PORT};
 pub use news::Checker;
 pub use plane::PlaneProblem;
 pub use serve::{Config, run};
+#[cfg(unix)]
+pub use ssh::enter as enter_terminal;
+pub use ssh::TERMINAL_HELPER;
 pub use start::{FindClaude, NOT_INHERITED, Starter};
 pub use timing::{PlaneTiming, Timing};
 pub use versions::VERSION;

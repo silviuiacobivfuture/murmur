@@ -48,6 +48,7 @@ pub struct World {
     /// The other rooms of this machine, by their ID.
     pub elsewhere: Vec<(String, World)>,
     pub work: work::Work,
+    pub gauges: machines::Gauges,
     /// The password and the PIN that new rooms can take.
     pub defaults: (Option<Secret>, Option<Secret>),
     pub router: router::Router,
@@ -186,7 +187,11 @@ fn answer(request: &Request, world: &mut World) -> Reply {
         Request::Storage => return Reply::Storage(world.storage),
         Request::Nets => return Reply::Nets(nets::nets()),
         Request::Work(ask) => return work::page(&world.work, ask),
-        Request::Machine(_) => return machines::no_warnings(),
+        Request::Machine(ask) => return machines::about(&mut world.gauges, ask),
+        Request::Ssh(ask) => {
+            world.asked.push(request.clone());
+            return machines::ssh(&mut world.gauges, ask);
+        }
         Request::Block(ask) => return work::block(&world.work, ask),
         Request::Send { files, .. } | Request::CopyFiles { files } => {
             world.asked.push(request.clone());

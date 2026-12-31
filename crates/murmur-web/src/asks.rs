@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use murmur_proto::{
     ArrangeAsk, ChangeAsk, ContextAsk, DefaultsAsk, HELP_SECONDS, PlaneAsk, Reply, Request,
-    RoomAsk, RouteAsk, Sender, TaskAsk, UpdateAsk,
+    RoomAsk, RouteAsk, Sender, SshAsk, TaskAsk, UpdateAsk,
 };
 use serde::de::DeserializeOwned;
 
@@ -25,9 +25,12 @@ const CHOOSING: Duration = Duration::from_secs(55);
 /// Claude writes a text, perhaps on another machine, which gives up first.
 const WRITING: Duration = Duration::from_secs(HELP_SECONDS + 60);
 
+/// Another machine carries it out. The daemon gives up before.
+const AFAR: Duration = Duration::from_secs(75);
+
 /// The paths below `/api/asks/`.
-pub(crate) const GROUPS: [&str; 9] = [
-    "room", "change", "task", "plane", "arrange", "updates", "defaults", "route", "context",
+pub(crate) const GROUPS: [&str; 10] = [
+    "room", "change", "task", "plane", "arrange", "updates", "defaults", "route", "context", "ssh",
 ];
 
 fn read<T: DeserializeOwned>(body: &[u8], group: fn(T) -> Request) -> Result<Request, WebError> {
@@ -39,9 +42,18 @@ fn read<T: DeserializeOwned>(body: &[u8], group: fn(T) -> Request) -> Result<Req
         | Request::Context(ContextAsk::Set { from, .. } | ContextAsk::Propose { from, .. }) => {
             *from = Sender::User
         }
+        // They need a program with a key, or are for an agent.
+        Request::Ssh(SshAsk::Connect { .. } | SshAsk::Close { .. } | SshAsk::Result { .. }) => {
+            return Err(WebError::NotOffered);
+        }
         _ => {}
     }
     Ok(request)
+}
+
+/// Whether it opens a machine for all that comes later.
+fn opens(request: &Request) -> bool {
+    matches!(request, Request::Ssh(SshAsk::Allow { allowed: true, .. }))
 }
 
 pub(crate) async fn handle(
@@ -61,9 +73,10 @@ pub(crate) async fn handle(
         "defaults" => read::<DefaultsAsk>(body, Request::Defaults),
         "context" => read::<ContextAsk>(body, Request::Context),
         "route" => read::<RouteAsk>(body, Request::Route),
+        "ssh" => read::<SshAsk>(body, Request::Ssh),
         _ => Err(WebError::NotOffered),
     }?;
-    if request.rule().manages {
+    if request.rule().manages || opens(&request) {
         let status = daemon.status().await?;
         let checked = owners.check_managing(daemon, &status, paired, is_here);
         checked.await?;
@@ -71,6 +84,12 @@ pub(crate) async fn handle(
     let reply = match &request {
         // It takes long, and needs no PIN. On a connection of its own it holds up nothing.
         Request::Route(RouteAsk::Find { .. }) => daemon.ask_within(&request, CHOOSING).await?,
+        // It waits for what the program says, so it must hold up nothing else. The ID is
+        // enough for it, which only a page with the PIN gets.
+        Request::Ssh(SshAsk::Terminal { act, .. }) if !act.needs_pin() => {
+            daemon.ask_within(&request, AFAR).await?
+        }
+        Request::Ssh(_) => owners.ask_within(daemon, &request, AFAR).await?,
         Request::Context(ContextAsk::Help(_)) => daemon.ask_within(&request, WRITING).await?,
         // The PIN of another room is no way around that of the page.
         Request::Route(RouteAsk::Set { .. }) => {
@@ -96,6 +115,8 @@ pub(crate) async fn handle(
         | Reply::Release { .. }
         | Reply::Context(_)
         | Reply::Routed(_)
+        | Reply::Ssh(_)
+        | Reply::Terminal(_)
         | Reply::Router { .. }) => json(&reply),
         _ => Err(unexpected()),
     }

@@ -10,7 +10,7 @@ use crate::{
     Failure, FoundClaude, GuideFacts, HumanInfo, InboxItem, InvitationInfo, MachineReply, Nets,
     Outcome, Pass, PasteInfo, Pasted, Picture, PlaneCheck, PlaneInfo, PlaneProject, Ran, Reason,
     Release, RemovedTalk, RoleRequest, Roles, RoomInfo, RoomSettings, Routed, Secret, SshAccess,
-    SshInfo, StartReply, Storage, Task, TaskFlows, TaskInfo, TaskList, TemplateInfo, Transfer,
+    SshInfo, StartReply, Storage, Task, TaskFlows, TaskInfo, TaskList, TemplateInfo, TerminalReply, Transfer,
     UpdateNotice, Versions, Visit, WorkPage, room::is_false,
 };
 
@@ -152,6 +152,7 @@ pub enum Reply {
     Ssh(SshInfo),
     SshAccess(SshAccess),
     Ran(Ran),
+    Terminal(TerminalReply),
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
