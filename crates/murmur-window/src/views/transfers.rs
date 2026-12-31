@@ -23,8 +23,8 @@ pub fn show(app: &mut App, ui: &mut Ui) {
             ui,
             icons::ARROWS_DOWN_UP,
             "No transfers yet",
-            "Files on their way to or from another machine appear here with their progress. \
-             Drop a file anywhere on this window to send it.",
+            "Files on their way to or from another machine appear here with their progress. To \
+             send a file, drop it anywhere on this window.",
         );
         return;
     }
@@ -121,8 +121,8 @@ fn line(app: &App, ui: &mut Ui, transfer: &Transfer) {
     if transfer.failed {
         kit::note(
             ui,
-            "It stopped before it was complete. Check that the other machine is online, then \
-             send it again; parts that arrived are not sent twice.",
+            "It stopped before it was complete. Check that the other machine is online. Then \
+             send it again. murmur skips the parts that arrived.",
         );
     } else if !finished {
         kit::progress(ui, share as f32, Tone::Accent);

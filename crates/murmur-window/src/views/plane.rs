@@ -76,8 +76,8 @@ fn guide(app: &mut App, ui: &mut Ui) {
     kit::note(
         ui,
         "Plane is a program for projects that you or your company runs, or its paid cloud. Your \
-         agents get their tasks from it, and you see them here and there. It takes about ten \
-         minutes.",
+         agents get their tasks from it, and you see them here and in Plane. The setup \
+         takes about ten minutes.",
     );
     let setup = &app.board.setup;
     let now = setup.step;

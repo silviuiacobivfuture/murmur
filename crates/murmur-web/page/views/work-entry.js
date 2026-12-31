@@ -206,7 +206,7 @@ function entryText(place, entry) {
   if (entry.sensitive && !track.of.opened.has(`secret ${key}`)) {
     return h('div', { key, class: 'line secret' }, icon('LOCK', 16, 'warn'),
       h('span', { class: 'note grow' }, 'Hidden, because something in it looks like a password or token.'),
-      button('Show', () => toggleWork(`secret ${key}`, track.of), { small: true, tip: 'murmur cannot recognise every secret. Others may be in plain sight.' }));
+      button('Show', () => toggleWork(`secret ${key}`, track.of), { small: true, tip: 'murmur cannot recognise every secret. Others may be visible.' }));
   }
   if (!entry.text.trim()) return h('p', { key, class: 'note' }, 'Nothing.');
   const isPlain = ['text', 'thinking', 'notice'].includes(entry.kind);

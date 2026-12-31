@@ -151,7 +151,7 @@ has(draw("waitingCard({ room: 'b'.repeat(32), what: { kind: 'dialog', item } })"
 const permission = (detail, isCut, tool = 'Bash') => ask(2, { permission: { tool, detail, is_cut: isCut } });
 const command = 'echo start\n'.repeat(900);
 show({ dialogs: [permission(command, false)] });
-has(cards(), 'wants to run a command', 'The whole command, 901 lines', 'It happens now on laptop, this one time', 'It does not happen', 'denied 10 minutes after');
+has(cards(), 'wants to run a command', 'The whole command, 901 lines', 'It happens now on laptop, this one time', 'It does not happen', 'within 10 minutes, murmur denies it');
 assert.equal(cards().all((node) => node.tag === 'pre')[0].kids[0].data, command);
 hasNot(cards(), 'You do not see everything', 'invisible characters', 'PIN');
 press(cards(), 'Allow once');
@@ -197,7 +197,7 @@ has(moving, 'Start new leads of the room office on laptop?', 'Accept for desk', 
 hasNot(moving, 'Accept for both');
 has(takeover({ is_page: false, receiver_accepted: true }), 'laptop accepted already');
 moving = takeover({ is_page: false, is_side: false, holder_accepted: true });
-has(moving, 'Accept it in murmur on laptop.', 'cannot be accepted here');
+has(moving, 'Accept it in murmur on laptop.', 'cannot accept it here');
 hasNot(moving, 'Accept for', 'Refuse');
 press(moving, 'Withdraw');
 assert.equal(last().path, 'cancel');

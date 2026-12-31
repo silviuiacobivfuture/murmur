@@ -41,7 +41,7 @@ fn explains(stage: &Stage) {
         "1. Open a terminal and run `claude`.",
         "2. Type /murmur in it.",
         "It then appears here.",
-        "run `murmur plugin install` on that machine first",
+        "run `murmur plugin install` on that machine. Then start claude again",
         "Copy /murmur",
     ] {
         assert!(stage.shows(part), "{part}");

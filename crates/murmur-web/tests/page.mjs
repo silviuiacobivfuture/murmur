@@ -114,7 +114,7 @@ const offered = (purpose, query) => {
 };
 const explains = (text) => {
   for (const part of ['1. Open a terminal and run `claude`.', '2. Type /murmur in it.', 'It then appears here.',
-    'run `murmur plugin install` on that machine first', 'Copy /murmur']) assert.ok(text.includes(part), `${part} in ${text}`);
+    'run `murmur plugin install` on that machine. Then start claude again', 'Copy /murmur']) assert.ok(text.includes(part), `${part} in ${text}`);
 };
 
 // Without agents, both lists say how one joins.

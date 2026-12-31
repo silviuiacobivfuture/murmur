@@ -168,7 +168,7 @@ fn settings(app: &mut App, ui: &mut Ui, now: &RoomSettings) {
     }
     let (about, change) = match now.lead_begins {
         true => ("The lead begins them", "Ask me first"),
-        false => ("You are asked before one begins", "Let the lead begin"),
+        false => ("murmur asks you before one begins", "Let the lead begin"),
     };
     let changed = setting(ui, "Tasks that others write", about, |ui| {
         ui.add(Button::new(change).blocked(blocked)).clicked()

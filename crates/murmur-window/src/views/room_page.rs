@@ -226,16 +226,16 @@ fn control_pin(app: &mut App, ui: &mut Ui, set: bool) {
     if !set {
         kit::note(
             ui,
-            "Needed before anything may pass without asking you, such as with Auto. Also set one \
-             if your agents run commands without asking you: they could then use murmur to allow \
-             their own messages or write as you.",
+            "You need one before anything may pass without asking you, such as with Auto. If \
+             your agents run commands without asking you, set one too. Without it, they \
+             could allow their own messages or write as you.",
         );
     }
     kit::note(
         ui,
-        "With a PIN, sending as you, allowing messages and changing settings ask for it once. \
-         The window locks again after 10 minutes without input, or with Ctrl+L. Notifications \
-         can then no longer allow a message.",
+        "With a PIN, murmur asks for it once before you write messages, allow messages or \
+         change settings. The window locks again after 10 minutes without input, or with \
+         Ctrl+L. Notifications can then no longer allow a message.",
     );
     if let Some(change) = change {
         app.overlay = Some(Overlay::Pin(PinPrompt::edit(change)));

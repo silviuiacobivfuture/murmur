@@ -78,8 +78,8 @@ pub fn explain(ui: &mut Ui, missing: &Missing, join: &str) {
         kit::note(ui, "It then appears here.");
         step(
             ui,
-            "If Claude does not know /murmur, run `murmur plugin install` on that machine first, \
-             then start claude again.",
+            "If Claude does not know /murmur, run `murmur plugin install` on that machine. Then \
+             start claude again.",
             "murmur plugin install",
         );
     });
@@ -112,7 +112,7 @@ pub fn hint(machine: &MachineInfo, join: &str) -> String {
     }
     let which = if machine.is_this { "this" } else { "that" };
     format!(
-        "No agent has joined yet. Open a terminal on {which} machine, run `claude`, then type \
+        "No agent has joined yet. Open a terminal on {which} machine, run `claude`. Then type \
          {join} in it."
     )
 }

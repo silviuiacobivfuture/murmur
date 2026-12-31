@@ -76,7 +76,7 @@ function conversationsView() {
   return h('div', { key: 'split', class: 'split' },
     h('div', { class: 'fills conversations' }, conversationList()),
     selected ? conversation(selected, false) : h('div', { class: 'fills' }, empty('CHAT_TEXT', 'No messages yet', allAgents().length
-      ? 'Choose an agent or group to write the first one. Messages between agents appear here too.'
+      ? 'To write the first one, choose an agent or group. Messages between agents appear here too.'
       : 'You can write the first one as soon as an agent has joined.')));
 }
 

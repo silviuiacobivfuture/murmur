@@ -102,13 +102,13 @@ function permissionBody(item, { tool, detail, is_cut: isCut }, room) {
     h('p', { key: 'what', class: 'small soft' }, `${isCut ? 'Only a part of the' : 'The whole'} ${what}${lines > 12 ? `, ${lines} lines` : ''}:`),
     h('div', { key: 'detail', class: 'well command' }, h('pre', null, shown.trim() ? shown : '(nothing to show)')),
     shown !== detail.replace(/\r\n/g, '\n') && warning('hidden', `This ${what} has invisible characters, which are left out here. That can be a trick. If you do not know why, deny it.`),
-    isCut && warning('cut', `You do not see everything: the ${what} is too long to show here. Allow it only if you know the rest. To be safe, deny it and ask the agent for smaller steps.`),
+    isCut && warning('cut', `You do not see everything: the ${what} is too long to show here. Allow it only if you know the rest. To be safe, deny it. Then ask the agent for smaller steps.`),
     h('div', { key: 'answers', class: 'outcomes' },
       outcome(button(isCut ? 'Allow anyway' : 'Allow once', answer(true), { icon: 'CHECK', look: isCut ? '' : 'primary', blocked: reason, 'data-answer': 'yes' }),
-        `It happens now on ${item.machine}, this one time. For the next one you are asked again.${needsPin(room)}`),
+        `It happens now on ${item.machine}, this one time. murmur asks you again for the next one.${needsPin(room)}`),
       outcome(button('Deny', answer(false), { icon: 'X', look: 'danger', blocked: reason, 'data-answer': 'no' }),
-        'It does not happen. The agent is told so and carries on without it.')),
-    h('p', { key: 'end', class: 'faint' }, 'Without an answer it is denied 10 minutes after it was asked.'),
+        'It does not happen. murmur tells the agent, and it goes on without it.')),
+    h('p', { key: 'end', class: 'faint' }, 'If nobody answers within 10 minutes, murmur denies it.'),
   ];
 }
 
@@ -207,7 +207,7 @@ function endOf(key) {
 const ENDS = {
   terminal: 'It was answered in the terminal.',
   cancelled: 'It needs no answer any more: the agent was stopped, or it went on without one.',
-  expired: 'Nobody answered within 10 minutes, so it was denied.',
+  expired: 'Nobody answered within 10 minutes, so murmur denied it.',
 };
 
 function endedCard({ key, item, touched }) {

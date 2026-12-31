@@ -76,7 +76,8 @@ fn nothing(app: &App, ui: &mut Ui) {
     let help = if app.model.agents().next().is_none() {
         "You can write the first one as soon as an agent has joined."
     } else {
-        "Choose an agent or group to write the first one. Messages between agents appear here too."
+        "To write the first one, choose an agent or group. Messages between agents appear here \
+         too."
     };
     kit::empty(ui, icons::CHAT_TEXT, "No messages yet", help);
 }

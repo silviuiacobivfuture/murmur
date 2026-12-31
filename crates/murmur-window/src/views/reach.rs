@@ -28,7 +28,7 @@ pub fn sentence(policy: Policy) -> &'static str {
     match policy {
         Policy::Auto => "Other agents reach it at once, without asking you.",
         Policy::Inbox => "Other agents reach it on its next turn, without asking you.",
-        Policy::Ask => "You are asked before a message reaches it.",
+        Policy::Ask => "murmur asks you before a message reaches it.",
         Policy::Block => "No agent reaches it.",
     }
 }

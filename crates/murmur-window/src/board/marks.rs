@@ -87,14 +87,14 @@ pub(super) const MARKS: [Kind; 12] = [
         |mark| matches!(mark, Mark::Error { .. }),
         icons::WARNING,
         "Stopped by an error",
-        "Claude stopped with an error. Write to its agent to go on.",
+        "Claude stopped with an error. To go on, write to its agent.",
         false,
     ),
     kind(
         |mark| matches!(mark, Mark::Interrupted),
         icons::WARNING,
         "Interrupted",
-        "Its agent was interrupted. Write to it to go on.",
+        "Its agent was interrupted. To go on, write to it.",
         false,
     ),
     kind(

@@ -299,8 +299,8 @@ impl RoomEdit {
         }
         let status = app.model.status.as_deref();
         if self.what == What::Password && !status.is_some_and(|status| status.pin_set) {
-            let help = "If you forgot it, leave this empty. A PIN can then not be set with the \
-                        new one.";
+            let help = "If you forgot it, leave this empty. You then cannot set a PIN with the \
+                 new one.";
             let field = Checked::new(("room edit", "current"), "Password until now")
                 .help(Some(help))
                 .secret()

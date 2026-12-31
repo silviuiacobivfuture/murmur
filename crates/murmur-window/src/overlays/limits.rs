@@ -57,8 +57,9 @@ impl LimitsEdit {
             ),
             Old::Files(_) => (
                 "Change the limits for files",
-                "This machine deletes older files from other machines beyond the space. Larger \
-                 files than the second number come when you ask for them; 0 means all of them.",
+                "If the space is full, this machine deletes the oldest files from other \
+                 machines. Files larger than the second number come when you ask for them. \
+                 0 means all of them.",
                 [
                     "Space for files, in GB",
                     "Largest file that comes by itself, in MB",

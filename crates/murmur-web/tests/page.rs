@@ -71,6 +71,11 @@ fn the_page_shows_all_that_the_window_shows() {
 }
 
 #[test]
+fn no_sentence_on_a_screen_is_too_long() {
+    run("tests/sentences.mjs");
+}
+
+#[test]
 fn the_shared_controls_do_what_they_say() {
     run("tests/gallery.mjs");
 }

@@ -16,7 +16,7 @@ function transfersView() {
       ? column('transfers', WIDEST, group('In progress', active), group('Finished', over))
       : empty('ARROWS_DOWN_UP', 'No transfers yet',
         `Files on their way to or from another machine appear here with their progress. ${isTouch.matches
-          ? 'Attach a file to a message to send it.' : 'Drop a file anywhere on this page to send it.'}`),
+          ? 'Attach a file to a message to send it.' : 'To send a file, drop it anywhere on this page.'}`),
   ];
 }
 
@@ -38,6 +38,6 @@ function transferLine(transfer, index) {
       h('div', { class: 'lines grow' }, word(title, 'medium', oneLine(transfer.name, 400) || null),
         faint(`${doing} ${sending ? 'to' : 'from'} ${transfer.machine} · ${amount}`)),
       mark),
-    transfer.failed && note('It stopped before it was complete. Check that the other machine is online, then send it again; parts that arrived are not sent twice.'),
+    transfer.failed && note('It stopped before it was complete. Check that the other machine is online. Then send it again. murmur skips the parts that arrived.'),
     !transfer.failed && !finished && progress(share, title));
 }

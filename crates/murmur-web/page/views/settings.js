@@ -84,7 +84,7 @@ function agentSettings(machine, agent) {
       policyButton(machine, agent.name, own ? policy : null, own ? name : `Inherited (${name})`),
       agentPencil(machine, agent.name), restartButton(machine, agent.name),
       iconButton('TRASH', `Remove ${to} from the room`, () => openOverlay(dismissAgent(machine, agent.name)), {
-        blocked: blocked() || (leaving ? 'It is removed when its machine is back' : null),
+        blocked: blocked() || (leaving ? 'murmur removes it when its machine is back' : null),
       })),
   ];
 }
@@ -139,8 +139,8 @@ function pinSettings(set) {
       ? [button('Change', edit('change'), { blocked: blocked() }),
         button('Remove', edit('remove'), { icon: 'TRASH', blocked: blocked() })]
       : button('Set a PIN', edit('set'), { icon: 'LOCK', blocked: blocked() || (guest() && 'In a room of somebody else, run `murmur pin set` on the computer') })),
-    !set && note('Needed before anything may pass without asking you, such as with Auto. Also set one if your agents run commands without asking you: they could then use murmur to allow their own messages or write as you.'),
-    note(!isHome() ? 'With a PIN, this page asks for it once before you write messages or change anything in this room. It locks again 10 minutes after the last use.' : 'With a PIN, this page asks for it once before you remove machines, pair or remove devices, move the main machine or a home, start a Claude, let one run a command, turn the page off or change storage limits. It locks again 10 minutes after the last use. Paired devices write messages and answer approvals without it.'));
+    !set && note('You need one before anything may pass without asking you, such as with Auto. If your agents run commands without asking you, set one too. Without it, they could allow their own messages or write as you.'),
+    note(!isHome() ? 'With a PIN, this page asks for it once before you write messages or change anything in this room. It locks again 10 minutes after the last use.' : 'With a PIN, this page asks for it once before you remove machines, pair or remove devices, or change storage limits. It also asks before you move the main machine or the place for new leads. The same is true before you start a Claude, let one run a command, or turn the page off. It locks again 10 minutes after the last use. Paired devices write messages and answer approvals without it.'));
 }
 
 function pageSettings() {

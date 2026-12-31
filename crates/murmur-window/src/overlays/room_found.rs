@@ -20,8 +20,8 @@ impl RoomEdit {
             if found.is_empty() {
                 kit::note(
                     ui,
-                    "No other room was found. The machine it is on has to be on, and in the same \
-                     tailnet.",
+                    "murmur found no other room. The machine of that room must be on, and in \
+                     the same tailnet.",
                 );
             }
             for (index, room) in found.iter().enumerate() {

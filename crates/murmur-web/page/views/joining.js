@@ -27,7 +27,7 @@ function explainMissing({ on, name }) {
     joiningStep('1. Open a terminal and run `claude`.', 'claude'),
     joiningStep(`2. Type ${joinCommand()} in it.`, joinCommand()),
     note('It then appears here.'),
-    joiningStep('If Claude does not know /murmur, run `murmur plugin install` on that machine first, then start claude again.', 'murmur plugin install'));
+    joiningStep('If Claude does not know /murmur, run `murmur plugin install` on that machine. Then start claude again.', 'murmur plugin install'));
 }
 
 // An instruction with a button that copies its command.
@@ -39,5 +39,5 @@ const theyJoin = (human) => `${human} types ${joinCommand()} in each Claude sess
 // The same in short, for a machine that is named already.
 function joiningHint(machine) {
   if (machine.is_foreign) return `No agent of ${otherOf(machine)} has joined here yet. ${theyJoin(otherOf(machine))}`;
-  return `No agent has joined yet. Open a terminal on ${machine.is_this ? 'this' : 'that'} machine, run \`claude\`, then type ${joinCommand()} in it.`;
+  return `No agent has joined yet. Open a terminal on ${machine.is_this ? 'this' : 'that'} machine, run \`claude\`. Then type ${joinCommand()} in it.`;
 }

@@ -158,9 +158,9 @@ fn waiting(app: &mut App, ui: &mut Ui, open: &[InboxItem]) {
     if open.iter().any(is_message) {
         kit::note(
             ui,
-            "To stop being asked about messages, set the receiving agent's policy to Auto under \
-             Settings. Messages from your other agents then reach it at once, and can start work \
-             before you have read them.",
+            "If murmur asks you too often about messages, set the receiving agent's policy to \
+             Auto under Settings. Messages from your other agents then reach it at once, \
+             and can start work before you have read them.",
         );
     }
     ui.add_space(AFTER);

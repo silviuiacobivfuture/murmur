@@ -6,7 +6,7 @@
 const ROOM_TEXTS = [
   ['purpose', 'Purpose', 500, 'What is it for?', 'What this room is there for, in a few sentences. Each agent reads it.'],
   ['done', 'Done means', 1000, 'When is something finished?', 'How an agent knows that work is finished.'],
-  ['rules', 'Rules', 4000, 'None', 'What every agent keeps to. One on each line.'],
+  ['rules', 'Rules', 4000, 'None', 'Every agent follows them. Write one on each line.'],
 ];
 const LANGUAGES = [['ro', 'Română'], ['en', 'English'], ['de', 'Deutsch'], ['fr', 'Français'], ['es', 'Español'], ['it', 'Italiano']];
 
@@ -28,7 +28,7 @@ function textsPart() {
   const now = roomNow();
   return [
     card({ key: 'texts' }, ROOM_TEXTS.map((text) => roomText(now, text)),
-      setting('Language', 'In which the agents write their tasks', menuButton('room-language', 'Language of the room', new Map(LANGUAGES).get(now.language), LANGUAGES.map((one) => [...one, '']), now.language,
+      setting('Language', 'The agents write their tasks in it', menuButton('room-language', 'Language of the room', new Map(LANGUAGES).get(now.language), LANGUAGES.map((one) => [...one, '']), now.language,
         (language) => patchRoom({ language }), guest()))),
     templatesCard(now),
   ];
@@ -103,7 +103,7 @@ function projectsPart() {
       now.tasks && [setting('Who finishes a task', now.finisher === 'human' ? 'Each one waits for you' : 'Done once a reviewer accepts it',
         menuButton('room-finisher', 'Who finishes a task', FINISHERS[now.finisher], [['reviewer', 'A reviewer', 'Done once a reviewer accepts it.'], ['human', 'You', 'Each finished task waits for you.']], now.finisher,
           (finisher) => { if (finisher !== now.finisher) propose({ change: 'room_finisher', finisher }); }, guest())),
-      setting('Tasks that others write', now.lead_begins ? 'The lead begins them' : 'You are asked before one begins',
+      setting('Tasks that others write', now.lead_begins ? 'The lead begins them' : 'murmur asks you before one begins',
         button(now.lead_begins ? 'Ask me first' : 'Let the lead begin', () => propose({ change: 'room_lead_begins', allowed: !now.lead_begins }), { blocked: reason }))]),
     now.projects.map(projectCard),
     !now.projects.length && card({ key: 'none' }, note('No agent has a project yet. Open an agent and choose one.')),

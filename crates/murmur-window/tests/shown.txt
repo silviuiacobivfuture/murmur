@@ -17,7 +17,7 @@ room | SHOP · Shop
 room | WEB · Website
 room | worker
 room | reviewer
-room | You are asked before a message reaches it.
+room | murmur asks you before a message reaches it.
 room | Purpose
 room | Done means
 room | Rules

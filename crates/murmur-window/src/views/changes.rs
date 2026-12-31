@@ -154,7 +154,7 @@ pub fn facts(app: &App, room: &str, change: &NamedChange) -> Facts {
             let before = Some(word(!allowed).into());
             Facts::new("Tasks that others write", before, word(*allowed)).means(match allowed {
                 true => "Whoever can write in Plane can then set your agents to work.",
-                false => "You are asked before one begins.",
+                false => "murmur asks you before one begins.",
             })
         }
         Change::Plane { address, workspace } => {
