@@ -3,17 +3,22 @@
 
 mod marks;
 
-use std::collections::{HashMap, HashSet};
+use std::{
+    collections::{HashMap, HashSet},
+    sync::Arc,
+};
 
 use murmur_core::Label;
 use murmur_proto::{
     Failure, PlaneAsk, ProjectInfo, Reply, Request, Task, TaskAsk, TaskInfo, TaskState,
 };
 
-pub use self::marks::{Marked, marked, marks, refusal};
+pub use self::marks::{Marked, Why, marked, marks, refusal, why_risky};
 use crate::{
     app::{App, View},
+    flow::Flows,
     setup::{Setup, Wish},
+    views::way::Lifted,
 };
 
 /// The parts of the list, in their order.
@@ -72,11 +77,23 @@ pub enum Listed {
     Closed,
 }
 
-enum Asked {
+/// What the daemon was asked for the board.
+pub(crate) enum Asked {
     /// The task with this key.
     Task(String),
     Closed,
     Plane(Wish),
+    /// The way of work of all projects.
+    Flows,
+}
+
+/// What the page of one project shows.
+#[derive(Clone, Copy, Default, PartialEq, Eq, Debug)]
+pub enum Part {
+    #[default]
+    Way,
+    List,
+    Checks,
 }
 
 /// Finished tasks, with what is wrong with the list.
@@ -87,6 +104,11 @@ pub struct Board {
     room: Option<String>,
     /// The key of the project whose tasks are listed. `None` for all.
     pub project: Option<String>,
+    pub part: Part,
+    pub flows: Flows,
+    /// The lists that show all, by the project and their name.
+    pub whole: HashSet<(String, &'static str)>,
+    pub lifted: Option<Lifted>,
     pub listed: Listed,
     pub closed: Option<Closed>,
     /// The task that is open.
@@ -101,6 +123,16 @@ pub struct Board {
     pub shows_versions: bool,
     /// Machines whose Human was asked here, and for which version.
     pub asked_owners: HashSet<(Label, String)>,
+}
+
+impl Board {
+    pub(crate) fn is_asked(&self, what: impl Fn(&Asked) -> bool) -> bool {
+        self.asked.values().any(what)
+    }
+
+    pub(crate) fn asked(&mut self, id: u64, what: Asked) {
+        self.asked.insert(id, what);
+    }
 }
 
 impl App {
@@ -164,6 +196,15 @@ impl App {
         }
     }
 
+    /// The page of one project.
+    pub(crate) fn show_project(&mut self, key: &str, part: Part) {
+        self.tend_board();
+        self.board.project = Some(key.to_owned());
+        (self.board.part, self.board.listed) = (part, Listed::Open);
+        self.overlay = None;
+        self.go(View::Tasks);
+    }
+
     pub(crate) fn read_closed(&mut self) {
         let ask = TaskAsk::List {
             project: None,
@@ -214,6 +255,11 @@ impl App {
                 Err(failure) => board.failure = Some(failure),
             },
             (Asked::Task(_), _) => {}
+            (Asked::Flows, Ok(Reply::Flows(flows))) => {
+                (board.flows.known, board.flows.failure) = (Some(Arc::new(flows)), None);
+            }
+            (Asked::Flows, Ok(_)) => {}
+            (Asked::Flows, Err(failure)) => board.flows.failure = Some(failure),
             (Asked::Closed, Ok(Reply::Tasks(list))) => {
                 let closed = list.tasks.into_iter().filter(|task| !task.state.is_open());
                 board.closed = Some((closed.collect(), list.problem));

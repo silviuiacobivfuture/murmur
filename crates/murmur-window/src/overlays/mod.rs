@@ -38,6 +38,7 @@ mod room_found;
 pub mod router;
 pub mod task;
 mod task_fields;
+pub mod task_plan;
 
 use eframe::egui::{
     self, Align2, Color32, CornerRadius, Frame, Id, Key, Label, Margin, Modal, RichText, Stroke,

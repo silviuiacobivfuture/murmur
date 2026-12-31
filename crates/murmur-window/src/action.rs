@@ -63,6 +63,11 @@ pub enum Action {
         key: Option<String>,
         said: &'static str,
     },
+    /// What murmur checks in a project, and what is said afterwards.
+    Level {
+        key: String,
+        said: String,
+    },
     RefreshTasks,
     PlaneOff,
     AnswerUpdate {
@@ -185,6 +190,7 @@ impl Action {
             Self::Limits => "The storage limits are unchanged".into(),
             Self::Task { key: Some(key), .. } => format!("{key} is unchanged"),
             Self::Task { .. } => "The task was not created".into(),
+            Self::Level { key, .. } => format!("The checks of {key} are unchanged"),
             Self::RefreshTasks => "murmur did not look in Plane".into(),
             Self::PlaneOff => "Plane is still connected".into(),
             Self::AnswerUpdate { .. } => "murmur keeps asking about the new version".into(),
@@ -272,6 +278,7 @@ impl Action {
                 key: Some(key),
                 said,
             } => format!("{said} {key}"),
+            Self::Level { said, .. } => said.clone(),
             Self::Task { said, .. } => (*said).into(),
             Self::RefreshTasks => "Looking in Plane".into(),
             Self::PlaneOff => "Plane is disconnected".into(),

@@ -11,6 +11,7 @@ mod control;
 mod drafts;
 mod dropping;
 mod error;
+mod flow;
 mod format;
 #[doc(hidden)]
 pub mod gallery;

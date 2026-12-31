@@ -20,7 +20,7 @@ use crate::{
 /// What was read last. It stays while it is read again.
 #[derive(Default)]
 pub struct Flows {
-    pub known: Option<TaskFlows>,
+    pub known: Option<Arc<TaskFlows>>,
     pub failure: Option<Failure>,
     /// What was known when it was read, and in which ten minutes.
     sign: Option<(Arc<Status>, u64)>,
@@ -47,10 +47,6 @@ impl Flows {
         self.sign = None;
     }
 
-    pub fn of(&self, project: &str) -> Option<&ProjectFlow> {
-        let projects = &self.known.as_ref()?.projects;
-        projects.iter().find(|flow| flow.project == project)
-    }
 }
 
 impl App {

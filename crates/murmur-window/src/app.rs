@@ -259,6 +259,7 @@ impl App {
         self.note_input(ui.ctx());
         self.watch_drag(ui.ctx());
         self.watch_moving(ui.ctx());
+        self.watch_tasks(ui.ctx());
         let already_open = self.overlay.is_some();
         let before = self.view;
         marks::turn(ui.ctx());
@@ -274,6 +275,7 @@ impl App {
         }
         dropping::hint(self, ui.ctx());
         self.show_moving(ui.ctx());
+        self.show_lifted(ui.ctx());
         // The key that opened a dialog must not also act in it.
         if already_open {
             crate::overlays::show(self, ui.ctx());
