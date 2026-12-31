@@ -97,11 +97,10 @@ async fn defaults_and_rooms_are_made_from_afar() {
 #[tokio::test(flavor = "multi_thread")]
 async fn a_machine_is_brought_into_another_room_and_leaves_the_shared_one() {
     let (a, b, mut human) = open().await;
-    let there = "the work password";
     a.ask(Request::CreateRoom {
         room: "work".parse().unwrap(),
         machine: "alpha".parse().unwrap(),
-        password: Some(secret(there)),
+        password: Some(secret(PASSWORD)),
         another: true,
         pin: FirstPin::None,
     })
@@ -117,7 +116,7 @@ async fn a_machine_is_brought_into_another_room_and_leaves_the_shared_one() {
     };
     let refused = code(&mut human, bring("a wrong password")).await;
     assert_eq!(refused, "pair.rejected");
-    done(&mut human, bring(there)).await;
+    done(&mut human, bring(PASSWORD)).await;
     let is_in = |status: &Status| status.rooms.iter().any(|room| room.name.as_str() == "work");
     b.until("beta is in it", is_in).await;
     // The password counts there now, as if it had been typed there.
@@ -129,7 +128,7 @@ async fn a_machine_is_brought_into_another_room_and_leaves_the_shared_one() {
     let first = Request::SetPin {
         current: None,
         new: Some(secret("3344")),
-        password: Some(secret(there)),
+        password: Some(secret(PASSWORD)),
     };
     at_beta.request(&first).await.unwrap();
 

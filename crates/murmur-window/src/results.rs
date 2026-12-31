@@ -1,14 +1,15 @@
 //! Starts actions and shows what came of them.
 
-use murmur_proto::{ControlAsk, ControlReply, DefaultsAsk, Failure, PlaneAsk, Reply, Request};
+use murmur_proto::{ControlReply, Failure, Reply, Request};
 
 use crate::{
     action::Action,
     app::App,
     control,
     outbox::Change,
-    overlays::{Overlay, invite::Invite, permit, pin},
+    overlays::{Overlay, invite::Invite, login, permit, pin},
     people,
+    secrets::has_secret,
     views::cards,
 };
 
@@ -50,29 +51,7 @@ impl App {
         action: Action,
         request: Request,
     ) -> bool {
-        let secret = matches!(
-            request,
-            Request::Unlock { .. }
-                | Request::SetPin { .. }
-                | Request::ResetPin { .. }
-                | Request::ChangeNets { .. }
-                | Request::Invite { .. }
-                | Request::AcceptInvitation { .. }
-                | Request::CreateRoom { .. }
-                | Request::Join { .. }
-                | Request::ChangePassword { .. }
-                | Request::Defaults(DefaultsAsk::Password { .. } | DefaultsAsk::Pin { .. })
-                | Request::Control(ControlAsk::Permit {
-                    password: Some(_),
-                    ..
-                })
-                | Request::Control(ControlAsk::Do {
-                    password: Some(_),
-                    ..
-                })
-                | Request::Plane(PlaneAsk::Check { .. } | PlaneAsk::Connect { .. })
-        );
-        let repeat = (!secret).then(|| request.clone());
+        let repeat = (!has_secret(&request)).then(|| request.clone());
         let pending = Pending {
             action,
             room,
@@ -144,6 +123,9 @@ impl App {
                     pin::hold(&mut self.overlay, room, action, request);
                 }
             }
+            Err(failure) if control::NEEDS_LOGIN.contains(&failure.code.as_str()) => {
+                login::needed(self, (room, action, repeat), failure);
+            }
             Err(failure)
                 if failure.code == control::NEEDS_PIN
                     && room.is_none()
@@ -180,6 +162,11 @@ impl App {
                     pair.answered(Err(failure));
                 }
                 return;
+            }
+            Action::LogIn => {
+                if let Some(Overlay::LogIn(open)) = &mut self.overlay {
+                    return open.refused(failure);
+                }
             }
             Action::Unlock | Action::SetPin(_) => {
                 if let Some(pin) = pin::of(&mut self.overlay, room) {
@@ -244,6 +231,10 @@ impl App {
                 };
                 failure = rest;
             }
+            Action::Telling(telling) => match self.telling_refused(telling, failure) {
+                Some(rest) => failure = rest,
+                None => return,
+            },
             _ => {}
         }
         // This one names the room itself.
@@ -284,6 +275,13 @@ impl App {
                     pair.answered(Ok(reply));
                 }
                 return;
+            }
+            Action::LogIn => {
+                self.model.logins += 1;
+                match self.overlay.take() {
+                    Some(Overlay::LogIn(open)) => open.accepted(self),
+                    other => self.overlay = other,
+                }
             }
             Action::Unlock | Action::SetPin(_) => {
                 if let Some(pin) = pin::take(&mut self.overlay, room.as_deref()) {
@@ -345,6 +343,11 @@ impl App {
             }
             Action::Starting(starting) => {
                 if !self.started(starting, reply) {
+                    return;
+                }
+            }
+            Action::Telling(telling) => {
+                if !self.told_text(*telling, reply) {
                     return;
                 }
             }

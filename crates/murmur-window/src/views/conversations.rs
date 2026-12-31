@@ -2,7 +2,7 @@
 
 use std::collections::HashSet;
 
-use eframe::egui::{self, Align, Id, Layout, Panel, Ui, UiBuilder};
+use eframe::egui::{Align, Id, Layout, Ui, UiBuilder};
 use murmur_core::Recipient;
 
 use super::{
@@ -381,15 +381,7 @@ fn conversation(app: &mut App, ui: &mut Ui, with: &Recipient, alone: bool) {
     if !theme::is_small(ui) {
         other_side::whereabouts(app, ui, with, alone);
     }
-    Panel::bottom("composer")
-        .resizable(false)
-        .show_separator_line(false)
-        .frame(egui::Frame::new().inner_margin(egui::Margin {
-            top: 12,
-            bottom: if theme::is_small(ui) { 8 } else { 16 },
-            ..egui::Margin::ZERO
-        }))
-        .show(ui, |ui| composer::show(app, ui, with));
+    kit::foot(ui, "composer", |ui| composer::show(app, ui, with));
     find_here::show(app, ui, with);
     messages::show(app, ui, with);
 }

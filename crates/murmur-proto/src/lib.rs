@@ -29,6 +29,7 @@ mod machine;
 mod messages;
 mod net;
 mod old;
+mod own;
 mod packed;
 mod paste;
 mod people;
@@ -124,6 +125,11 @@ pub use machine::{
 pub use messages::MessageAsk;
 pub use net::{FoundNet, NetChange, NetId, NetInfo, Nets};
 pub use old::{MemberRoles, OldApprovalOf, OldChange, TeamPatch};
+pub use own::{
+    FORGOTTEN_MILLIS, Forgotten, ForgottenInfo, FoundHuman, LoginAsk, LoginInfo, LoginReply,
+    MAX_OWN_MACHINES, OwnFacts, OwnMachine, OwnRoom, OwnRooms, PasswordChange, PeerOwn,
+    PeerOwnAnswer, RoomState, RoomThere, TICKET_MILLIS, Ticket,
+};
 pub use packed::{NotUnderstood, Packed};
 pub use paste::{PasteInfo, PasteState, Pasted};
 pub use people::{HumanInfo, InvitationInfo, RoomAgent, RoomBrief, RoomInfo, RoomMachine};
@@ -163,8 +169,9 @@ pub use ssh::{
 };
 pub use ssh_problem::{SshProblem, server_steps};
 pub use start::{
-    MAX_FOLDERS, MAX_MODEL, NewAgent, StartAsk, StartFolder, StartFolders, StartInfo, StartList,
-    StartPlace, StartReply, StartRun, StartStep, StartWish, StartedAgent, Starts, start_terms,
+    AskedFor, MAX_FOLDERS, MAX_MODEL, NewAgent, StartAsk, StartFolder, StartFolders, StartInfo,
+    StartList, StartPlace, StartReply, StartRun, StartStep, StartWish, StartedAgent, Starts,
+    WishAnswer, start_terms,
 };
 pub use storage::{FileLimits, Limits, Picture, Storage};
 pub use subagents::{

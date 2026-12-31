@@ -2,8 +2,52 @@
 
 use murmur_core::Policy;
 use murmur_proto::{
-    ChangeAsk, ControlAsk, Request, RoomAsk, RouteAsk, Sender, StartAsk, TaskAsk, UpdateAsk,
+    ChangeAsk, ControlAsk, LoginAsk, LoginInfo, LoginReply, Reply, Request, RoomAsk, RouteAsk,
+    Secret, Sender, StartAsk, TaskAsk, UpdateAsk,
 };
+
+/// The murmur password. Without one nobody has to log in.
+#[derive(Default)]
+pub struct Login {
+    pub password: Option<&'static str>,
+    pub is_in: bool,
+    /// For the next request that wants it each time.
+    typed: bool,
+}
+
+/// What a window holds that is logged in.
+pub const KEY: &str = "the key of a window";
+
+impl Login {
+    /// `None` if it does not stand in the way.
+    pub fn answer(&mut self, request: &Request) -> Option<Reply> {
+        let password = self.password?;
+        let refuse = |code, message| Some(super::failure(code, message, "it is yours", "log in"));
+        match request {
+            Request::Login(LoginAsk::In {
+                password: typed, ..
+            }) if typed.0 == password => {
+                (self.is_in, self.typed) = (true, true);
+            }
+            Request::Login(LoginAsk::In { .. }) => {
+                return refuse("pair.rejected", "the password was not accepted");
+            }
+            Request::Login(LoginAsk::Key) => {
+                let key = Secret(KEY.into());
+                return Some(Reply::Login(LoginReply::Key { key }));
+            }
+            Request::Login(LoginAsk::Use { key }) => self.is_in |= key.0 == KEY,
+            Request::RemoveMachine { .. } if !std::mem::take(&mut self.typed) => {
+                return refuse("login.password", "this needs your murmur password");
+            }
+            request if protected(request) && !self.is_in => {
+                return refuse("login.needed", "you are not logged in here");
+            }
+            _ => return None,
+        }
+        Some(Reply::Login(LoginReply::State(LoginInfo::default())))
+    }
+}
 
 /// What a room without a PIN refuses.
 pub fn frees(request: &Request) -> bool {
@@ -20,6 +64,9 @@ pub fn protected(request: &Request) -> bool {
     // The yes has its own proof, and everybody can wish.
     if let Request::Start(ask) = request {
         return !matches!(ask, StartAsk::Allow { .. } | StartAsk::Wish { .. });
+    }
+    if let Request::Context(ask) = request {
+        return !super::starts::texts::is_open(ask);
     }
     matches!(
         request,

@@ -17,7 +17,6 @@ use std::{pin::Pin, sync::Arc};
 
 use murmur_core::{Label, MachineId};
 use murmur_net::NetError;
-use murmur_pair::Verifier;
 use murmur_proto::{
     Area, ControlAsk, ControlKind, ControlReply, Errand, Knows, PeerAnswer, PeerAsked, PeerControl,
     Reply, Request, Sealed, Secret,
@@ -288,14 +287,13 @@ async fn invite_there(
         let (_, room) = hub.room().ok_or(DaemonError::NoRoom)?;
         return Err(ControlError::NotYourRoom(room.to_string()).into());
     }
-    guard::check_password(hub, password.clone()).await?;
-    let verifier = blocking(move || Verifier::create(&password.0)).await?;
+    let typed = guard::compare(hub, password).await?;
     let Reply::Invited { code, .. } = invite::issue(into, None).await? else {
         return Err(NetError::Incompatible.into());
     };
     Ok(PeerControl::Bring {
         invitation: code,
         name,
-        verifier: verifier.to_bytes().to_vec(),
+        verifier: typed.verifier,
     })
 }

@@ -62,6 +62,7 @@ pub struct State {
     pub work: work::Work,
     /// What new rooms can begin with.
     pub defaults: defaults::Kept,
+    pub login: guard::Login,
     /// How often a task was given back.
     pub rounds: u8,
     /// Who gets a message without an address.
@@ -238,6 +239,9 @@ impl State {
             Request::Work(_) => {}
             _ => self.seen.push(request.clone()),
         }
+        if let Some(reply) = self.login.answer(request) {
+            return reply;
+        }
         if let Request::Unlock { pin } = request {
             *unlocked = self.pin.as_ref() == Some(&pin.0);
             return if *unlocked {
@@ -327,10 +331,9 @@ impl State {
                 }
             }
             Request::RenameMachine { machine, name } => {
-                for known in &mut self.status.machines {
-                    if known.name == *machine {
-                        known.name = name.clone();
-                    }
+                let mut all = self.status.machines.iter_mut();
+                if let Some(known) = all.find(|one| one.name == *machine) {
+                    known.name = name.clone();
                 }
             }
             Request::Arrange(ArrangeAsk::SetGuide { hidden, skipped }) => {
@@ -339,10 +342,12 @@ impl State {
                 }
             }
             _ if crowd::is_move(request) => {
-                let moved = crowd::answer(request, &mut self.status);
-                return moved.unwrap_or(Reply::Done);
+                return crowd::answer(request, &mut self.status).unwrap_or(Reply::Done);
             }
-            Request::Start(_) | Request::Subagents(_) | Request::Control(_) => {
+            Request::Start(_)
+            | Request::Subagents(_)
+            | Request::Control(_)
+            | Request::Context(_) => {
                 return starts::answer(&mut self.starting, &mut self.status, request);
             }
             Request::Defaults(ask) => return self.defaults.answer(ask),
@@ -353,9 +358,8 @@ impl State {
                 lacks.retain(|one| *one != murmur_proto::Lack::Lead);
             }
             Request::SaveFile { folder, .. } => {
-                return Reply::Saved {
-                    path: folder.join("trace-2.json"),
-                };
+                let path = folder.join("trace-2.json");
+                return Reply::Saved { path };
             }
             Request::Preview { .. } => {
                 return Reply::Preview {
@@ -367,12 +371,8 @@ impl State {
             Request::Storage => return Reply::Storage(data::storage()),
             Request::Nets => return Reply::Nets(data::nets()),
             Request::ChangeNets { password, .. } if password.0 != data::PASSWORD => {
-                return Reply::Failed(Failure {
-                    code: "pair.rejected".into(),
-                    message: "that is not the password".into(),
-                    why: "it differs".into(),
-                    fix: "try again".into(),
-                });
+                let message = "that is not the password";
+                return failure("pair.rejected", message, "it differs", "try again");
             }
             Request::Invite { password, .. } => return people::invited(password.as_ref()),
             Request::SetWeb { enabled } => {

@@ -52,6 +52,9 @@ async fn main() {
 async fn node(folder: &Path, peers: &Path) {
     let addresses: Arc<Mutex<Vec<SocketAddr>>> = Arc::default();
     let config = Config {
+        find_place: Some(std::sync::Arc::new(|_| {
+            murmur_client::place::Place::Terminal("tests".into())
+        })),
         socket: folder.join("daemon.sock"),
         folder: folder.join("data"),
         network: Network::Fixed(addresses.clone()),

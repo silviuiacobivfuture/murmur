@@ -97,7 +97,6 @@ pub fn view(look: &Look, machine: &str, settings: &MachineSettings) -> String {
     let net = nets.and_then(|nets| nets.active.as_ref());
     rows.extend([
         ("router", when.into()),
-        ("default password", set(settings.default_password).into()),
         ("default PIN", set(settings.default_pin).into()),
         (
             "files",

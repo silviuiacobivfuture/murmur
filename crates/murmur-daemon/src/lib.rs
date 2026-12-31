@@ -35,6 +35,7 @@ mod invite;
 mod join;
 mod lines;
 mod link;
+mod login;
 mod machine;
 mod main_role;
 mod members;
@@ -42,6 +43,7 @@ mod messages;
 mod nets;
 mod network;
 mod news;
+mod own;
 mod permission;
 mod phones;
 mod plane;
@@ -70,12 +72,13 @@ mod work;
 pub use clipboard::ClipboardError;
 pub use control::Program;
 pub use error::{
-    ControlError, DaemonError, DefaultsError, HelpError, MachineError, RoleError, RouteError,
-    StartError, WorkError,
+    ControlError, DaemonError, DefaultsError, HelpError, MachineError, OwnError, RoleError,
+    RouteError, StartError, WorkError,
 };
 pub use fleet::Updater;
 pub use guide::FindTools;
 pub use invite::InvitationError;
+pub use login::{FindPlace, LoginError};
 pub use network::{Network, PORT};
 pub use news::Checker;
 pub use plane::PlaneProblem;

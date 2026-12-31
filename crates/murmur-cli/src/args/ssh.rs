@@ -10,8 +10,8 @@ Examples:
 murmur uses your own SSH setup if that works. If not, it makes a key for this one
 connection. The other machine takes the key out again after at most a minute.
 
-The first --allow from another machine asks for the PIN and for the password of the
-room. On the machine itself, the PIN is enough.";
+The first --allow from another machine asks for the PIN and for your murmur
+password. On the machine itself, the PIN is enough.";
 
 #[derive(Debug, Args)]
 pub struct Ssh {

@@ -104,7 +104,8 @@ pub(super) fn verifier(
     knows: Knows,
 ) -> Result<Option<Vec<u8>>, DaemonError> {
     let yes = match knows {
-        Knows::Password => return password::proven(engine),
+        // Not of one room, see `proven_for`.
+        Knows::Password => return Ok(None),
         Knows::Pin | Knows::PinBefore => load(engine, area)?,
     };
     // Wrong by itself, so it does not count as a guess.

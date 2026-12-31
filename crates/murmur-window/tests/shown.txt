@@ -40,7 +40,7 @@ room | Password
 room | No PIN
 room | Set a PIN
 room | Without a PIN, an agent that runs commands could allow its own messages or write as you.
-room | The password lets a machine into the room as yours. You type it when you add a machine.
+room | Your murmur password is the same for all your rooms and machines. You type it to log in, and once on each new machine.
 room | The PIN proves that you decide, and not a program. You type it when you decide something. If you forget the PIN, set a new one with the password.
 room | On any network
 room | Show the people and machines
@@ -73,7 +73,6 @@ task | Reviewer
 task | Round 2
 settings | Defaults for new rooms
 settings | Changing them changes no room that is there.
-settings | It lets a machine into the room as yours.
 settings | It proves that it is you who decides, and not an agent.
 settings | Always show me who gets a message first
 settings | Off: murmur sends at once when it is sure, and asks when it is not.
@@ -98,6 +97,13 @@ settings | Tasks and Plane
 settings | Messages without an address
 settings | Rarely needed
 settings | Faster sending, keys of one letter
+settings | Text for all agents
+settings | What each of your agents has to know.
+room | Open the text
+agent | How it works
+agent | Its text
+agent | Open the text
+agent | What it reads
 talk | Today
 talk | Error codes
 talk | Copy the code

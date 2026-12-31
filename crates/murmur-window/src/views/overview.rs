@@ -21,7 +21,7 @@ const COLUMN: f32 = 420.0;
 const FIRST: &str = "An agent is a Claude that works in a folder of one of your machines. Start \
                      the first one from here, or from your phone.";
 pub const ALONE: &str = "Only this machine is in the room. To add another, install murmur there and \
-    run `murmur setup`. It finds this room and asks for its password.";
+    run `murmur setup`. It finds this machine and asks for your murmur password.";
 
 pub fn show(app: &mut App, ui: &mut Ui) {
     let Some(status) = app.model.status.clone() else {
@@ -125,7 +125,7 @@ fn projects(app: &mut App, ui: &mut Ui, status: &Arc<Status>) {
         let starts = status
             .machines
             .iter()
-            .any(|one| !starts::open(one).is_empty());
+            .any(|one| !starts::open(one).is_empty() || !starts::asked_for(one).is_empty());
         if !its.is_empty() || (key.is_none() && starts) {
             cards.push((key, name, its));
         }

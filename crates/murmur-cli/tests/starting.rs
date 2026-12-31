@@ -39,7 +39,7 @@ fn steps(steps: Vec<StartInfo>) -> impl FnMut(&Request) -> Reply + Send {
             for machine in &mut status.machines {
                 machine.facts.get_or_insert_default().starts = Some(Starts {
                     now: now.iter().cloned().collect(),
-                    agents: Vec::new(),
+                    ..Starts::default()
                 });
             }
             Reply::Status(status)

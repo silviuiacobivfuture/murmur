@@ -38,7 +38,7 @@ pub const ENTRIES: &[Explanation] = &[
     ),
     entry(
         "invite.own_machine",
-        "Machines of the Human who owns a room join it with the room password.",
+        "Machines of the Human who owns a room join it after a login with the murmur password.",
         &[
             "On your other machine, run `murmur join`.",
             "To invite somebody else, run `murmur invite <their name>`.",
@@ -46,8 +46,8 @@ pub const ENTRIES: &[Explanation] = &[
     ),
     entry(
         "invite.password_needed",
-        "Only the Human knows the room password. So no agent can let somebody in.",
-        &["Run `murmur invite <name>` in a terminal. Type the password there."],
+        "Only you know your murmur password. So no agent can let somebody in.",
+        &["Run `murmur invite <name>` in a terminal. Type your murmur password there."],
     ),
     entry(
         "invite.pin_needed",

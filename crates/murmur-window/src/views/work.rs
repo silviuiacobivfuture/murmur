@@ -1,12 +1,12 @@
 //! What an agent did, newest at the end, with everything to open. Beside it,
 //! what it exchanged with others, and everything about it.
 
-use eframe::egui::{Align, Frame, Layout, Margin, Panel, Rect, Ui, UiBuilder, Vec2};
+use eframe::egui::{Align, Layout, Rect, Ui, UiBuilder, Vec2};
 use murmur_core::{Address, Recipient};
 
 use super::{
-    agent_about, composer, fleet, other_side, subagent, subagents, work_entry::Wish, work_lines,
-    work_list, work_talks, work_tree,
+    agent_about, composer, fleet, other_side, painted, subagent, subagents, work_entry::Wish,
+    work_lines, work_list, work_talks, work_tree,
 };
 use crate::{
     action::PinChange,
@@ -14,10 +14,13 @@ use crate::{
     herdr::{self, look},
     icons,
     kit::{self, Button, icon_button},
-    overlays::{Overlay, pin::PinPrompt},
+    overlays::{Overlay, login, pin::PinPrompt},
     text, theme,
     work::{STEP, Tab, talks::Filter},
 };
+
+/// The room for how an agent is, and whose it is, after its name.
+const STATE: f32 = 220.0;
 
 const FILTERS: [(Filter, &str); 3] = [
     (Filter::All, "Everybody"),
@@ -49,9 +52,22 @@ pub fn show(app: &mut App, ui: &mut Ui) {
             if beside {
                 tabs(app, ui, filter);
             }
-            other_side::about(app, ui, &with);
+            if !beside {
+                other_side::about(app, ui, &with);
+            }
             ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
-                kit::agent_name(ui, &named, theme::bold(theme::PAGE), "").on_hover_text(&title);
+                let name = |ui: &mut Ui| {
+                    kit::agent_name(ui, &named, theme::bold(theme::PAGE), "").on_hover_text(&title);
+                };
+                if !beside {
+                    return name(ui);
+                }
+                // How it is belongs to the name, and not to the tabs.
+                ui.scope(|ui| {
+                    ui.set_max_width((ui.available_width() - STATE).max(80.0));
+                    name(ui);
+                });
+                other_side::about(app, ui, &with);
             });
         });
     });
@@ -64,15 +80,7 @@ pub fn show(app: &mut App, ui: &mut Ui) {
     }
     // What it may do is no conversation.
     if is_talk {
-        Panel::bottom("composer")
-            .resizable(false)
-            .show_separator_line(false)
-            .frame(Frame::new().inner_margin(Margin {
-                top: 12,
-                bottom: if theme::is_small(ui) { 8 } else { 16 },
-                ..Margin::ZERO
-            }))
-            .show(ui, |ui| composer::show(app, ui, &with));
+        kit::foot(ui, "composer", |ui| composer::show(app, ui, &with));
     }
     match app.work.tab {
         Tab::About => agent_about::show(app, ui, &who),
@@ -147,7 +155,7 @@ pub fn list(
         below(app, ui, place);
     }
     if let Some(wish) = wish {
-        carry_out(app, wish);
+        carry_out(app, ui, wish);
     } else if is_near {
         earlier(app, ui, who);
     }
@@ -181,7 +189,7 @@ fn below(app: &mut App, ui: &mut Ui, list: Rect) {
     }
 }
 
-fn carry_out(app: &mut App, wish: Wish) {
+fn carry_out(app: &mut App, ui: &Ui, wish: Wish) {
     match wish {
         Wish::Toggle(place) => app.work.toggle(place),
         Wish::More(track, piece) => app.load_block(&track, &piece),
@@ -195,6 +203,7 @@ fn carry_out(app: &mut App, wish: Wish) {
                 app.tell(who, id, text, true);
             }
         }
+        Wish::Go(goes) => painted::go(app, ui, goes),
         Wish::EarlierTalks => {
             app.work.talks.failure = None;
             app.load_talks(true);
@@ -281,6 +290,11 @@ fn nothing_read(app: &mut App, ui: &mut Ui, who: &Address, name: &str) -> bool {
                  only in a room with a PIN."
             ),
         ),
+        "login.needed" => (
+            icons::LOCK,
+            "You are not logged in".to_owned(),
+            "What an agent did can hold secrets, so it needs your login.".into(),
+        ),
         "work.outdated" => (
             icons::DOWNLOAD_SIMPLE,
             format!("murmur on {on} is too old for this"),
@@ -316,6 +330,13 @@ fn nothing_read(app: &mut App, ui: &mut Ui, who: &Address, name: &str) -> bool {
             let set = Button::new("Set a PIN").icon(icons::LOCK).primary();
             if ui.add(set.blocked(blocked)).clicked() {
                 app.overlay = Some(Overlay::Pin(PinPrompt::edit(PinChange::Set)));
+            }
+            return;
+        }
+        if failure.code == "login.needed" {
+            let log_in = Button::new("Log in").icon(icons::LOCK_OPEN).primary();
+            if ui.add(log_in.blocked(blocked)).clicked() {
+                login::hold(&mut app.overlay, None, &failure.code);
             }
             return;
         }

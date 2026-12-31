@@ -3,7 +3,7 @@
 use murmur_core::{Label, Named, check_name};
 use murmur_proto::{MachineInfo, Request, Status, Update};
 
-use super::{NO_ROOM, Outcome, finish, gauges, permits, settings, versions};
+use super::{NO_ROOM, Outcome, finish, gauges, password, permits, settings, versions};
 use crate::{
     Env,
     args::Machines,
@@ -55,7 +55,13 @@ pub async fn run(env: &mut Env, command: Option<Machines>) -> Outcome {
             let reply = daemon.perform(env, &request).await?;
             finish(env, &reply, &done)
         }
-        Machines::Remove { machine, yes } => {
+        Machines::Remove {
+            machine,
+            everywhere: true,
+            stolen,
+            yes,
+        } => password::remove_machine(env, &mut daemon, (machine.parse()?, stolen), yes.yes).await,
+        Machines::Remove { machine, yes, .. } => {
             let machine: Label = machine.parse()?;
             if !yes.yes {
                 env.note(&format!(

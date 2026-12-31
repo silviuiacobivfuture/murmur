@@ -1,5 +1,4 @@
 //! Requests to the local daemon, the same for all of its clients.
-
 use std::{collections::BTreeMap, net::SocketAddr, path::PathBuf};
 
 use murmur_core::{Address, Label, Policy, Popups, Recipient, Timestamp};
@@ -7,8 +6,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::{
     AppAsk, ArrangeAsk, Ask, BlockAsk, ChangeAsk, ContextAsk, ControlAsk, DefaultsAsk, DialogReply,
-    EntryId, Failure, FileLimits, FirstPin, Limits, LocalAsk, MachineAsk, MessageAsk, NetChange,
-    PhoneId, PlaneAsk, Role, RoomAsk, RouteAsk, Scope, Secret, Sender, SshAsk, StartAsk,
+    EntryId, Failure, FileLimits, FirstPin, Limits, LocalAsk, LoginAsk, MachineAsk, MessageAsk,
+    NetChange, PhoneId, PlaneAsk, Role, RoomAsk, RouteAsk, Scope, Secret, Sender, SshAsk, StartAsk,
     SubagentAsk, TaskAsk, TransferAsk, TurnEnd, UpdateAsk, WorkAsk,
 };
 
@@ -28,7 +27,7 @@ pub enum Request {
         #[serde(rename = "session")]
         room: Label,
         machine: Label,
-        /// `None` takes the default one of this machine.
+        /// Only if there is none yet.
         password: Option<Secret>,
         /// Also if it is in one already. The connection is then about the new one.
         #[serde(default)]
@@ -38,7 +37,7 @@ pub enum Request {
     },
     /// The trusted nets, and the networks this machine could use.
     Nets,
-    /// Always needs the room password, whatever the connection has shown.
+    /// Always needs the murmur password, whatever the connection has shown.
     ChangeNets {
         change: NetChange,
         password: Secret,
@@ -397,4 +396,5 @@ pub enum Request {
     Ssh(SshAsk),
     Control(ControlAsk),
     Local(LocalAsk),
+    Login(LoginAsk),
 }

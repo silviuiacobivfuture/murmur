@@ -6,6 +6,7 @@ mod follow;
 mod show;
 mod ssh_window;
 pub(crate) mod terminal;
+pub(crate) mod windows;
 
 use std::{
     fs::{File, OpenOptions, TryLockError},
@@ -51,6 +52,7 @@ pub async fn run(_: ArgMatches) -> Outcome {
     tokio::spawn(hotkeys::listener::keep());
     hotkeys::refresh::when_new();
     tokio::spawn(terminal::keep());
+    tokio::spawn(windows::keep());
     loop {
         // The daemon may be starting, stopping or being updated.
         let _ = follow::all(&news).await;
@@ -110,6 +112,9 @@ pub fn is_running() -> bool {
 
 /// Starts another murmur command, as if a hotkey had done it.
 pub(crate) fn again(arguments: &[&str]) {
+    if arguments.first() == Some(&"ui") && windows::open(arguments) {
+        return;
+    }
     let program = std::env::current_exe().unwrap_or_else(|_| "murmur".into());
     let started = std::process::Command::new(program).args(arguments).spawn();
     if let Ok(mut process) = started {

@@ -5,6 +5,11 @@
 mod permits;
 #[path = "subagents.rs"]
 pub mod subagents;
+#[path = "texts.rs"]
+pub mod texts;
+#[path = "wishes.rs"]
+mod wishes;
+pub use wishes::{asked, wish};
 
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -12,7 +17,7 @@ use murmur_core::Label;
 use murmur_proto::{
     ArrangeAsk, ControlAsk, ControlReply, Delivery, EntryId, Facts, Failure, FoundClaude, Reply,
     Request, Sent, StartAsk, StartFolder, StartFolders, StartInfo, StartList, StartPlace,
-    StartReply, StartStep, StartWish, StartedAgent, Status, SubagentAsk, start_terms,
+    StartReply, StartStep, StartedAgent, Status, SubagentAsk, start_terms,
 };
 
 pub const PIN: &str = "1234";
@@ -36,6 +41,7 @@ pub fn failure(code: &str, message: &str, why: &str, fix: &str) -> Failure {
 #[derive(Default)]
 pub struct Starting {
     pub allowed: Vec<Label>,
+    pub texts: Option<texts::Texts>,
     /// Nothing can start at all.
     pub missing: Option<Failure>,
     pub no_window: Option<Failure>,
@@ -142,17 +148,6 @@ pub fn put(status: &mut Status, machine: &str, info: StartInfo) {
     now.push(info);
 }
 
-pub fn wish(status: &mut Status, machine: &str) {
-    let mut wished = info("w1", "translator", StartStep::Wished);
-    wished.folder = String::new();
-    wished.since = now() - 6 * MINUTE;
-    wished.wish = Some(StartWish {
-        by: "Ann (somebody on tablet)".into(),
-        why: "The texts of the shop need a French version. <b>Today</b>, please.".into(),
-    });
-    put(status, machine, wished);
-}
-
 /// Those that murmur started, with whether they have a window.
 pub fn started(status: &mut Status, machine: &str, agent: &str, window: bool) {
     let starts = &mut facts(status, &machine.parse().unwrap()).starts;
@@ -175,6 +170,11 @@ pub fn answer(starting: &mut Starting, status: &mut Status, request: &Request) -
                     state: Delivery::Ready,
                 }],
             };
+        }
+        Request::Context(ask) => {
+            let texts = &mut starting.texts;
+            let texts = texts.get_or_insert_with(|| texts::Texts::sample(status));
+            return texts::answer(texts, status, ask);
         }
         Request::Control(ask) => return control(starting, status, ask),
         Request::Start(ask) => ask,
@@ -298,6 +298,7 @@ pub fn play(command: &str, starting: &mut Starting, status: &mut Status) -> bool
         "start mend" => (starting.missing, starting.refuse) = (None, None),
         "start password" => starting.password = true,
         "start wish" => wish(status, on),
+        "asked" => asked(status),
         "start background" => started(status, on, agent.as_str(), false),
         "subagents" => subagents::subagents(status, on, agent.as_str()),
         "stopped" => {
@@ -322,7 +323,11 @@ pub fn play(command: &str, starting: &mut Starting, status: &mut Status) -> bool
                 starts.now.push(shown);
             }
         }
-        _ => return false,
+        text => {
+            let texts = &mut starting.texts;
+            let texts = texts.get_or_insert_with(|| texts::Texts::sample(status));
+            return texts::play(text, texts, status);
+        }
     }
     true
 }

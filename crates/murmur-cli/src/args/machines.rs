@@ -58,9 +58,15 @@ pub enum Machines {
     },
     /// Give a machine another name
     Rename { machine: String, name: String },
-    /// Remove a machine from the room for good
+    /// Remove a machine from the room for good, or from all of murmur
     Remove {
         machine: String,
+        /// Out of every room, and it is not one of your machines any more
+        #[arg(long)]
+        everywhere: bool,
+        /// Somebody else may have it: also change your password now
+        #[arg(long, requires = "everywhere")]
+        stolen: bool,
         #[command(flatten)]
         yes: Yes,
     },

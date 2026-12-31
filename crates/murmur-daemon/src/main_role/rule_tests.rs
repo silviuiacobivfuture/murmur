@@ -19,6 +19,8 @@ const TIMING: Timing = Timing {
     silent: secs(60),
     task_news: secs(120),
     news: secs(600),
+    forgotten: secs(600),
+    pin_kept: secs(600),
     plane: crate::PlaneTiming::USUAL,
 };
 

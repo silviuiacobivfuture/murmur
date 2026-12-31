@@ -155,7 +155,7 @@ fn inviting_asks_for_names_and_password_and_shows_the_code_once() {
     stage.key(Key::Enter);
     stage.settle();
     assert!(stage.shows("that is not the password [pair.rejected]"));
-    stage.window.get_by_label("Room password").focus();
+    stage.window.get_by_label("Murmur password").focus();
     stage.settle();
     stage.write(data::PASSWORD);
     stage.key(Key::Enter);
@@ -260,7 +260,7 @@ fn a_room_that_ended_meanwhile_is_no_problem() {
     assert!(!stage.shows("is not on this machine any more"));
 }
 
-/// The daemon checks the room password.
+/// The daemon checks the murmur password.
 #[test]
 fn a_new_pin_is_typed_twice_and_only_then_set() {
     let mut stage = Stage::new(Some(data::busy()), TALL);

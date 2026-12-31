@@ -86,14 +86,14 @@ impl NewAgent {
             }
         });
         if allow.asks {
-            Checked::new(SECRET, "Room password")
+            Checked::new(SECRET, "Murmur password")
                 .help(Some("It goes with your yes, and is not kept."))
                 .secret()
                 .show(ui, &mut allow.password);
         }
         let lacks = allow.asks && allow.password.is_empty();
         let busy = self.waiting.is_some().then(|| format!("Asking {name}"));
-        let why_not = busy.or(lacks.then(|| "Type the room password".into()));
+        let why_not = busy.or(lacks.then(|| "Type your murmur password".into()));
         if ui.add(Button::new("Back to the folders")).clicked() {
             self.allow = None;
             self.failure = None;

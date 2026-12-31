@@ -90,7 +90,7 @@ const taskNow = (who) => openTasks().find(({ state: how, worker, reviewer }) => 
 function askMove(sheet, found, room) {
   const { machine } = found;
   const title = titleOf(sheet.who);
-  const why = blocked() || whyNotTo(found, room) || (sheet.waiting && 'Working on it') || (sheet.needsPassword && !sheet.password && 'Enter the room password first') || null;
+  const why = blocked() || whyNotTo(found, room) || (sheet.waiting && 'Working on it') || (sheet.needsPassword && !sheet.password && 'Enter your murmur password first') || null;
   const go = () => sendMove(sheet, found, room);
   const isClosed = sheet.failure && MOVE_NEEDS_YES.includes(sheet.failure.code);
   return [
@@ -104,7 +104,7 @@ function askMove(sheet, found, room) {
       h('ul', { class: 'move-list' }, whatMoves(sheet.who, found, room).map(([glyph, name, about, isWarning]) => h('li', { key: glyph }, icon(glyph, 18, isWarning ? 'warn' : 'plain'),
         h('div', { class: 'lines' }, h('span', { class: 'medium' }, name), h('span', { class: 'soft' }, about))))),
       note('Its Claude session, its folder and the work in that session stay as they are.'),
-      sheet.needsPassword && checkedField('move-password', 'Room password', sheet.password, (value) => { sheet.password = value; }, { type: 'password', autocomplete: 'off', help: `${machine.name} wants it, because only you know it.` })),
+      sheet.needsPassword && checkedField('move-password', 'Murmur password', sheet.password, (value) => { sheet.password = value; }, { type: 'password', autocomplete: 'off', help: `${machine.name} wants it, because only you know it.` })),
     !machine.is_this && h('p', { key: 'on', class: 'line soft' }, icon('LAPTOP'), h('span', null, `This is done on ${machine.name}.`)),
     h('div', { key: 'answers', class: 'line ends' }, button('Not now', closeOverlay, { id: 'move-later' }), rooms().length > 2 && button('Another room', setSheet(sheet, { room: null })),
       button(sheet.failure && !isClosed ? 'Try again' : 'Move', go, { id: 'move-yes', look: 'primary', blocked: why })),

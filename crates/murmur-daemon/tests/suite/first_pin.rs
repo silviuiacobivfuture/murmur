@@ -4,7 +4,7 @@
 use murmur_proto::*;
 
 use crate::common::{
-    claude::{PIN, human, leaderless, start_on},
+    claude::{PIN, human, human_code, leaderless, start_on},
     *,
 };
 
@@ -43,22 +43,22 @@ async fn it_needs_the_password() {
         password: Secret(password.into()),
         new: Some(Secret("9999".into())),
     };
-    a.ask(change(None, NEW)).await.unwrap();
-    assert_eq!(a.code(choose(Some(NEW))).await, "proof.wrong_password");
-    assert_eq!(a.code(reset(NEW)).await, "proof.wrong_password");
-    let again = a.code(change(Some(NEW), "even newer words")).await;
-    assert_eq!(again, "proof.wrong_password");
-    // Without a password that was proven here, and after a restart.
+    assert_eq!(a.code(change(None, NEW)).await, "password.old_needed");
+    // Version 0.6.0 took a new one without the old one, and noted that. The Human
+    // cannot tell then who chose it.
     let mut a = a;
     a.stop().await;
+    a.as_own = true;
     raw::set(&a, "password_proven", &(0_u64, None::<Vec<u8>>));
+    raw::set_unproven(&a, NEW);
     a.resume().await;
     assert_eq!(a.code(choose(Some(NEW))).await, "pin.password_replaced");
     assert_eq!(a.code(reset(NEW)).await, "pin.password_replaced");
     // The wrong attempts from before slow this one down.
     tokio::time::sleep(std::time::Duration::from_secs(3)).await;
-    // Changing it once more does not make it better.
-    a.ask(change(Some(NEW), PASSWORD)).await.unwrap();
+    // It does not lead to another one either. Only the way of 24 hours does.
+    let code = a.code(change(Some(NEW), PASSWORD)).await;
+    assert_eq!(code, "pin.password_replaced");
     let code = a.code(choose(Some(PASSWORD))).await;
     assert_eq!(code, "pin.password_replaced");
     assert!(!a.status().await.pin_set && !b.status().await.pin_set);
@@ -77,9 +77,8 @@ async fn the_human_sets_changes_and_removes_it() {
     b.ask(set(Some("1111"), Some("2222"), None)).await.unwrap();
     b.ask(set(Some("2222"), None, None)).await.unwrap();
     a.until("no PIN", |s| !s.pin_set).await;
-    // Somebody who forgot the password can still go on, and on another machine
-    // set a PIN.
-    a.ask(change(None, PASSWORD)).await.unwrap();
+    // The other machine heard of the new one.
+    a.ask(change(Some(NEW), PASSWORD)).await.unwrap();
     let there = async {
         while b.ask(set(None, Some(PIN), Some(PASSWORD))).await.is_err() {
             // Wrong attempts are slowed down.
@@ -88,8 +87,9 @@ async fn the_human_sets_changes_and_removes_it() {
     };
     tokio::time::timeout(PATIENCE, there).await.unwrap();
     a.until("the PIN", |s| s.pin_set).await;
-    // With the PIN, nobody asks for the old password.
-    human(&a, change(None, NEW)).await.unwrap();
+    // Nor does the PIN of a room change the password of all.
+    let refused = human_code(&a, change(None, NEW)).await;
+    assert_eq!(refused, "password.old_needed");
     human(&a, set(Some(PIN), None, None)).await.unwrap();
-    a.ask(set(None, Some(PIN), Some(NEW))).await.unwrap();
+    a.ask(set(None, Some(PIN), Some(PASSWORD))).await.unwrap();
 }

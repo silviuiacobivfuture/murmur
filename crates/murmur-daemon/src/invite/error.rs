@@ -63,14 +63,14 @@ impl InvitationError {
             ),
             Self::PasswordNeeded => (
                 "invite.password_needed",
-                "inviting another Human needs the room password",
+                "inviting another Human needs your murmur password",
                 "an agent must not be able to do it",
                 "run `murmur invite` in a terminal",
             ),
             Self::PinNeeded => (
                 "invite.pin_needed",
                 "adding a machine needs a PIN here",
-                "you have no room password, so nothing else shows that it is you",
+                "you have no murmur password yet, so nothing else shows that it is you",
                 "run `murmur pin set`, then try again",
             ),
         }

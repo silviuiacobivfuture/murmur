@@ -1,6 +1,6 @@
 //! The password and the PIN that new rooms on a machine can take.
 
-use murmur_proto::{DefaultsAsk, FirstPin, Reply, Request, Secret};
+use murmur_proto::{DefaultsAsk, FirstPin, LoginAsk, Reply, Request, Secret};
 
 use crate::common::{Addresses, Machine};
 
@@ -47,7 +47,7 @@ async fn a_new_room_takes_the_default_password_and_pin() {
     );
     assert_eq!(are_set(&a).await, (false, false));
     let nothing = create("home", None, FirstPin::None);
-    assert_eq!(a.code(nothing).await, "defaults.not_set");
+    assert_eq!(a.code(nothing).await, "password.none");
     let nothing = create("home", Some(PASSWORD), FirstPin::Default);
     assert_eq!(a.code(nothing).await, "defaults.not_set");
     // Nothing is left of an attempt.
@@ -118,7 +118,12 @@ async fn a_default_changes_only_for_whoever_knows_it_and_changes_no_room() {
     a.stop().await;
     a.resume().await;
     assert_eq!(are_set(&a).await, (true, false));
-    // The room keeps what it was created with.
+    // The room keeps what it was created with. Nobody typed its password so far.
+    let first = Request::Login(LoginAsk::In {
+        password: Secret(PASSWORD.into()),
+        once: false,
+    });
+    a.ask(first).await.unwrap();
     a.unlocked(PIN).await;
     // The first one after that needs the PIN of the room.
     assert_eq!(a.code(pin(Some("0815"), None)).await, "control.locked");

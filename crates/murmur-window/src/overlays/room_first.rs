@@ -1,5 +1,4 @@
-//! What protects a new room: the default password and PIN of this machine, or new
-//! ones.
+//! The PIN of a new room: the default one of this machine, a new one or none.
 
 use eframe::egui::Ui;
 use murmur_proto::{FirstPin, Secret};
@@ -21,17 +20,12 @@ enum From {
 /// What the Human chose. Until then the default counts where there is one.
 #[derive(Default)]
 pub struct First {
-    password: Option<From>,
     pin: Option<From>,
     new_pin: String,
     pin_again: String,
 }
 
 impl First {
-    pub fn takes_default(&self, now: Defaults) -> bool {
-        now.password && self.password != Some(From::New)
-    }
-
     fn pin_from(&self, now: Defaults) -> From {
         match self.pin {
             Some(From::Default) | None if now.pin => From::Default,
@@ -55,17 +49,6 @@ impl First {
         self.pin_again.clear();
     }
 
-    /// Whether the default or a new one. The fields for a new one come below.
-    pub fn choose_password(&mut self, ui: &mut Ui, now: Defaults) {
-        let current = match self.takes_default(now) {
-            true => From::Default,
-            false => From::New,
-        };
-        let options = [(From::Default, "Default"), (From::New, "New")];
-        let chosen = choose(ui, Kept::Password, &options, current, now.password);
-        self.password = chosen.or(self.password);
-    }
-
     pub fn choose_pin(&mut self, ui: &mut Ui, now: Defaults) {
         let current = self.pin_from(now);
         let options = [
@@ -73,7 +56,7 @@ impl First {
             (From::New, "New"),
             (From::None, "None"),
         ];
-        let chosen = choose(ui, Kept::Pin, &options, current, now.pin);
+        let chosen = choose(ui, &options, current, now.pin);
         self.pin = chosen.or(self.pin);
         match self.pin_from(now) {
             From::Default => {}
@@ -103,27 +86,17 @@ impl First {
 }
 
 /// Returns what was pressed, unless it is a default that is not there.
-fn choose(
-    ui: &mut Ui,
-    kept: Kept,
-    options: &[(From, &str)],
-    current: From,
-    has_default: bool,
-) -> Option<From> {
-    let title = match kept {
-        Kept::Password => "Password",
-        Kept::Pin => "PIN",
-    };
+fn choose(ui: &mut Ui, options: &[(From, &str)], current: From, has_default: bool) -> Option<From> {
+    let title = "PIN";
     let made = ui.vertical(|ui| {
         ui.spacing_mut().item_spacing.y = 6.0;
         kit::text(ui, title, theme::medium(theme::SMALL), None);
-        kit::note(ui, kept.about());
+        kit::note(ui, Kept::Pin.about());
         let chosen = ui.push_id(title, |ui| kit::segmented(ui, options, Some(current)));
         if !has_default {
-            let what = kept.word();
             kit::note(
                 ui,
-                format!("No default {what} is set. You can set one in the settings."),
+                "No default PIN is set. You can set one in the settings.",
             );
         }
         chosen.inner

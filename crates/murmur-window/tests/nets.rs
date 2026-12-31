@@ -33,5 +33,5 @@ fn a_change_needs_the_room_password() {
     stage.settle();
     assert_eq!(asked(&stage), vec![NetChange::Use { net }; 2]);
     assert!(stage.shows("This machine is on home now"));
-    assert!(!stage.shows("Room password"));
+    assert!(!stage.shows("Murmur password"));
 }

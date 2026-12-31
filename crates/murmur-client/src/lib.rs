@@ -7,6 +7,7 @@ pub mod instances;
 mod lines;
 #[cfg(windows)]
 mod owner;
+pub mod place;
 pub mod seen;
 mod socket;
 
@@ -14,7 +15,7 @@ use murmur_proto::{Asked, Codes, Reply, Request};
 
 pub use error::ClientError;
 pub use lines::Lines;
-pub use socket::{Listener, Stream, connect, default_path};
+pub use socket::{Listener, Stream, connect, default_path, process_of};
 
 /// A client's connection to the daemon.
 pub struct Client {

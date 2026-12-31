@@ -48,8 +48,11 @@ fn create(real: &mut Real, name: &str) {
     if stage.shows("Name of this machine") {
         fill(stage, "Name of this machine", "desk");
     }
-    fill(stage, "New password", PASSWORD);
-    fill(stage, "The same again", PASSWORD);
+    // And so is the password.
+    if stage.shows("New murmur password") {
+        fill(stage, "New murmur password", PASSWORD);
+        fill(stage, "The same again", PASSWORD);
+    }
     assert!(enabled(stage, "Create"));
     stage.click("Create");
 }
@@ -169,19 +172,15 @@ fn an_agent_is_renamed() {
     });
 }
 
+/// The login shows that it is the Human, so a room without a PIN needs none for it.
 #[test]
-fn more_freedom_needs_a_first_pin() {
+fn more_freedom_needs_only_the_login() {
     let mut real = with_agents();
     let stage = &mut real.stage;
     stage.view("Machines");
     stage.pick("Receive policy for desk", "Auto");
-    stage.wait_for("This needs a PIN first");
-    fill(stage, "Room password", PASSWORD);
-    fill(stage, "New PIN", "4711");
-    fill(stage, "New PIN again", "4711");
-    stage.click("Set PIN and go on");
     until(&mut real, "it passes", |status| {
         let mut agents = status.machines.iter().flat_map(|machine| &machine.agents);
-        status.pin_set && agents.all(|agent| agent.policy.policy == murmur_core::Policy::Auto)
+        !status.pin_set && agents.all(|agent| agent.policy.policy == murmur_core::Policy::Auto)
     });
 }

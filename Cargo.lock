@@ -2881,6 +2881,7 @@ version = "0.6.0"
 dependencies = [
  "murmur-core",
  "murmur-proto",
+ "rustix 1.1.7",
  "serde",
  "serde_json",
  "tempfile",

@@ -163,7 +163,7 @@ fn remember(
     Ok(known)
 }
 
-/// Carries out a change. Each one needs the room password.
+/// Carries out a change. Each one needs the murmur password.
 pub(crate) async fn change(
     hub: &Arc<Hub>,
     change: NetChange,

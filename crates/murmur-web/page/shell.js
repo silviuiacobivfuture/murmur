@@ -55,9 +55,10 @@ function loadFor(view) {
 
 // Scripts of their own, which are loaded once somebody opens what is in them:
 // Rooms, see `more.rs`, the page of one and what is set for an agent, see
-// `inside.rs`, the machines, see `machines.rs`, a
-// conversation, see `chat.rs`, tasks and Plane, see `extra.rs`, starting agents and their
-// subagents, see `agents.rs`, and the map on Home with moving agents, see `map.rs`. Each puts its parts into `made`, by their names.
+// `inside.rs`, the machines, see `machines.rs`, a conversation, see `chat.rs`, tasks and
+// Plane, see `extra.rs`, starting agents and their subagents, see `agents.rs`, the texts for
+// agents, see `context.rs`, and the map on Home with moving agents, see `map.rs`. Each puts
+// its parts into `made`, by their names.
 const laterScript = (path, style = null) => ({ path, style, made: null, loading: null, failure: null });
 const lazy = laterScript('/more.js');
 const roomScript = laterScript('/room.js');
@@ -65,6 +66,7 @@ const extra = laterScript('/tasks.js');
 const machinesScript = laterScript('/machines.js');
 const chat = laterScript('/chat.js', '/chat.css');
 const agentScript = laterScript('/agents.js');
+const contextScript = laterScript('/context.js', '/context.css');
 const mapScript = laterScript('/map.js');
 
 function loadScript(script) {
@@ -90,6 +92,8 @@ async function withScript(script, then) {
 // now comes back afterwards. `then` runs after the yes.
 const openPermit = (machine, part = null, then = null) => withScript(machinesScript, ({ permitSheet }) => permitSheet(machine, part && [part], then));
 
+// The text for all agents (`global`), for the shown room (`room`) or for one agent.
+const openText = (of, tab) => withScript(contextScript, ({ openContext }) => openContext(of, tab));
 // Everything that shows an agent takes files for it, and the agent itself can be taken
 // there too: dragged into another room, or with a menu.
 const agentUnder = (event) => {
@@ -198,7 +202,7 @@ function goTo({ room, view, who }) {
 }
 
 // Whether one conversation or agent fills the view, so that it needs a way back.
-const isAlone = () => Boolean(state.view === 'Rooms' && state.opened) || ['Work', 'Task', 'Plane', 'Guide'].includes(state.view) || (state.view === 'Messages' && !isSplit() && Boolean(talk.selected));
+const isAlone = () => Boolean(state.view === 'Rooms' && state.opened) || ['Work', 'Task', 'Plane', 'Guide', 'Text'].includes(state.view) || (state.view === 'Messages' && !isSplit() && Boolean(talk.selected));
 
 function goBack() {
   if (state.view === 'Messages' && isAlone()) {
@@ -226,6 +230,16 @@ function statusLine() {
   const { done } = notices;
   if (done && now() - done.at < SHOWN_DONE) return [icon('CHECK', 18, 'good'), h('p', { class: 'medium' }, done.text), openDone(done)];
   return pending.size > 0 && h('p', { key: 'busy', class: 'line soft awaited' }, icon('HOURGLASS', 18), 'Working on it');
+}
+
+// Where the view has a field at its end, the note gets room of its own above it.
+const hasNote = () => !state.overlay && Boolean(state.undo || (notices.done && now() - notices.done.at < SHOWN_DONE));
+function placeNote() {
+  const foot = hasNote() && document.querySelector('.composer:not(.routing), .format-bar');
+  if (!foot) return;
+  const { style } = document.body;
+  style.setProperty('--note', `${(document.getElementById('undo-line') || document.getElementById('status')).offsetHeight + 8}px`);
+  style.setProperty('--foot', `${innerHeight - foot.getBoundingClientRect().top + 4}px`);
 }
 
 const openDone = ({ open }) => open && button('Open', () => goTo(open), { blocked: whyNotGo(open.room) });

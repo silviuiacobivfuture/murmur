@@ -85,15 +85,6 @@ async fn a_forged_pin_and_password_give_no_first_yes() {
     assert_eq!(problem(&answer), "ssh.not_allowed");
     let answer = thief.ask(&PeerAsked::Start(new()), typed).await;
     assert_eq!(problem(&answer), "start.not_allowed");
-    // Nor can they make it take their password.
-    let verifier = murmur_pair::Verifier::create(THEIR_WORDS).unwrap();
-    let theirs = PeerAsked::Password {
-        verifier: verifier.to_bytes().to_vec(),
-    };
-    for typed in [None, typed, Some((Knows::Password, THEIR_WORDS))] {
-        let answer = thief.ask(&theirs, typed).await;
-        assert!(problem(&answer).starts_with("proof."), "{answer:?}");
-    }
     assert!(claude.calls("--bg").is_empty());
     // The password that was proven on beta opens it from any machine.
     let typed = Some((Knows::Password, PASSWORD));
@@ -101,6 +92,47 @@ async fn a_forged_pin_and_password_give_no_first_yes() {
         let answer = thief.ask(&yes(area, &mark), typed).await;
         assert_eq!(answer, PeerAnswer::Done);
     }
+}
+
+/// The same in the group of the machines, which keeps the password.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_machine_of_the_group_changes_no_password_and_opens_no_room() {
+    let (mut a, mut b) = with_pin().await;
+    let is_one = |status: &Status| status.login.as_ref().unwrap().machines.len() == 2;
+    b.until("one group", is_one).await;
+    a.until("one group", is_one).await;
+    a.stop().await;
+    let home = raw::room(&a);
+    (a.as_own, b.as_own) = (true, true);
+    let thief = Thief::connects(&a, &b).await;
+    let verifier = murmur_pair::Verifier::create(THEIR_WORDS).unwrap();
+    let theirs = PeerAsked::Own(PeerOwn::Changed {
+        verifier: verifier.to_bytes().to_vec(),
+        key: raw::Raw::id_of(&a),
+    });
+    let enter = PeerAsked::Own(PeerOwn::Enter { room: home });
+    // One that its own key signed, and not the password.
+    let ticket = Ticket {
+        machine: raw::Raw::id_of(&a),
+        key: raw::Raw::id_of(&a),
+        rooms: vec![home],
+        until: raw::now() + 1000,
+        signature: vec![7; 64],
+    };
+    let later = PeerAsked::Own(PeerOwn::EnterLater { room: home, ticket });
+    for ask in [&theirs, &enter, &later] {
+        for typed in [None, Some((Knows::Password, THEIR_WORDS))] {
+            let answer = thief.ask(ask, typed).await;
+            assert!(problem(&answer).starts_with("proof."), "{answer:?}");
+        }
+    }
+    // With the password it gets both, so the test asks for the right things.
+    let typed = Some((Knows::Password, PASSWORD));
+    let PeerAnswer::Own(PeerOwnAnswer::Come(_)) = thief.ask(&enter, typed).await else {
+        panic!("no invitation");
+    };
+    let answer = thief.ask(&theirs, typed).await;
+    assert_eq!(answer, PeerAnswer::Own(PeerOwnAnswer::Done));
 }
 
 /// Problems 1 and 6: the yes is there, and ends with the PIN that it was given with.
@@ -278,28 +310,22 @@ async fn a_room_of_a_program_inherits_no_yes_and_gives_none() {
         password: password(),
     };
     own.request(&pin).await.unwrap();
-    let unlock = Request::Unlock {
-        pin: secret(THEIRS),
-    };
-    own.request(&unlock).await.unwrap();
+    let pin = secret(THEIRS);
+    own.request(&Request::Unlock { pin }).await.unwrap();
     // Starts are allowed on beta, in the room of the Human.
     let start = Request::Start(new());
     assert_eq!(code(&mut own, start.clone()).await, "start.not_allowed");
     assert_eq!(code(&mut own, allow(None)).await, "ssh.other_room");
     let look = Request::Ssh(SshAsk::Look { machine: beta() });
-    let Reply::Ssh(info) = own.request(&look).await.unwrap() else {
-        panic!("no answer");
-    };
-    assert!(!info.allowed);
+    let told = own.request(&look).await.unwrap();
+    assert!(matches!(told, Reply::Ssh(info) if !info.allowed));
     assert!(claude.calls("--bg").is_empty());
     // The Human's own room can still start some.
     human(&b, start).await.unwrap();
     // For SSH, the Human's yes counts for both rooms after both agreed.
     human(&b, allow(None)).await.unwrap();
-    let Reply::Ssh(info) = own.request(&look).await.unwrap() else {
-        panic!("no answer");
-    };
-    assert!(info.allowed);
+    let told = own.request(&look).await.unwrap();
+    assert!(matches!(told, Reply::Ssh(info) if info.allowed));
 }
 
 /// Problem 5: beta was taken, and the Human wants to do something there.
@@ -365,11 +391,9 @@ async fn a_machine_that_is_asked_never_learns_the_pin() {
         let (done, heard) = tokio::join!(client.request(&request), listen);
         let code = done.unwrap_err().failure().code;
         assert!(code.starts_with("proof.wrong_"), "{code}");
-        let holds = |text: &str| {
-            heard
-                .windows(text.len())
-                .any(|part| part == text.as_bytes())
-        };
-        assert!(!holds(LONG) && !holds(PASSWORD), "{request:?}");
+        for typed in [LONG, PASSWORD].map(str::as_bytes) {
+            let mut parts = heard.windows(typed.len());
+            assert!(!parts.any(|part| part == typed), "{request:?}");
+        }
     }
 }

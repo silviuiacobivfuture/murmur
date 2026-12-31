@@ -1,7 +1,7 @@
 //! Changes that wait for the Human, on whole daemons: who can say yes, and what does
 //! not count as one.
 
-use murmur_client::Client;
+use murmur_client::{Client, place::Place};
 use murmur_core::Policy;
 use murmur_proto::{
     ApprovalOf, ArrangeAsk, Change, ChangeAsk, ChangeInfo, EntryId, NamedChange, PlaneId,
@@ -146,25 +146,38 @@ async fn the_human_is_told_who_lost_the_name_of_the_lead() {
 async fn without_a_pin_nothing_gets_looser_and_everything_stricter() {
     let (a, _b) = pair().await;
     a.enable("sa", "one").await;
+    let terminal = Place::Terminal("tests".into());
+    *a.place.lock().unwrap() = Place::Terminal("another".into());
     let policy = |policy| Request::SetPolicy {
         scope: Scope::Agent("one@alpha".parse().unwrap()),
         policy: Some(policy),
     };
     for looser in [Policy::Auto, Policy::Inbox] {
-        assert_eq!(a.code(policy(looser)).await, "change.needs_pin");
+        assert_eq!(a.code(policy(looser)).await, "login.needed");
     }
+    *a.place.lock().unwrap() = Place::Agent;
+    assert_eq!(a.code(policy(Policy::Auto)).await, "login.agent");
+    *a.place.lock().unwrap() = terminal.clone();
     a.ask(policy(Policy::Block)).await.unwrap();
     assert_eq!(policies(&a.status().await), [Policy::Block]);
     a.ask(policy(Policy::Ask)).await.unwrap();
     let asked = waits(a.ask(ask(one(), auto("alpha"))).await.unwrap());
-    assert_eq!(asked.blocked.as_ref().unwrap().code, "change.needs_pin");
+    // The login shows that it is the Human, so no PIN is missing.
+    assert_eq!(asked.blocked, None);
     let yes = answer(asked.id, true, seen(&asked));
-    assert_eq!(a.code(yes.clone()).await, "change.needs_pin");
-    // With the first PIN the same request can be allowed.
+    for (place, code) in [
+        (Place::Agent, "login.agent"),
+        (Place::Nowhere, "login.needed"),
+    ] {
+        *a.place.lock().unwrap() = place;
+        assert_eq!(a.code(yes.clone()).await, code);
+    }
+    *a.place.lock().unwrap() = terminal;
+    // With a PIN it wants that too.
     a.set_pin(None, Some(PIN)).await;
-    assert_eq!(a.status().await.changes[0].blocked, None);
     assert_eq!(a.code(yes.clone()).await, "control.locked");
-    a.unlocked(PIN).await.request(&yes).await.unwrap();
+    a.set_pin(Some(PIN), None).await;
+    a.ask(yes).await.unwrap();
     assert!(a.status().await.changes.is_empty());
 }
 

@@ -21,8 +21,8 @@ or leads to it:
   After you create or join a room, Home shows the list "Set up your room" with all steps.
 - **Lead, Agents, Machines.** Here you choose the lead and add agents.
 - **PIN.** Here you set, change or remove the PIN. If you forgot it, press "Change", then "Forgot
-  the PIN", and type the password of the room.
-- **Password.** Here you change it.
+  the PIN", and type your murmur password.
+- **Password.** Here you change your murmur password, for all rooms and machines.
 - **Approvals.** What passes between your agents without you. See `murmur docs work`.
 - **Tasks, Network.** They lead to their parts of the page.
 - **What is this?** It says what the lines mean, and what the password and the PIN are for.
@@ -32,7 +32,8 @@ Below it are these parts. The closed ones say how things are. Press one to open 
 - **Agents.** They are grouped by project, with what each one does now.
 - **Tasks and projects.** See `murmur docs work`.
 - **People and machines.** Its people, machines and phones. You invite colleagues here.
-- **What it is for.** Purpose, rules and templates.
+- **What it is for.** Purpose, rules and templates. "Open the text" at the rules opens the editor, see
+  `murmur docs context`.
 - **New leads.** The machine on which a new lead starts.
 - **Networks, Storage.**
 - **Name and leaving.** If you rename the room, everything in it stays. Before you leave,
@@ -40,7 +41,7 @@ Below it are these parts. The closed ones say how things are. Press one to open 
   then asks you to type its name first.
 
 To join, choose a room that murmur found in your network, or type the address of a machine
-that is in it. Both need the password of the room. If somebody sent you a code, choose "I
+that is in it. Both need your murmur password. If somebody sent you a code, choose "I
 have an invitation".
 
 The window always works on the machine it runs on. The page works on the machine that serves
@@ -82,41 +83,37 @@ what one room lacks.
 For a script, `murmur room new` also takes `--machine` for the name of this machine,
 `--password-stdin` and `--no-pin`. See "Setup in a script" in `murmur docs start`.
 
-## The password and the PIN of a new room
+## The PIN of a new room
 
-Each room has its own password, and its own PIN if you want one. To use the same ones for
-every new room, set them once on this machine:
+A room has no password of its own: your murmur password is for all of them. Each room can have a
+PIN. To use the same PIN for every new room, set it once on this machine:
 
 ```
-murmur defaults password
 murmur defaults pin
-murmur room new client-work --default-password --default-pin
+murmur room new client-work --default-pin
 murmur defaults
 ```
 
-`murmur defaults`, or `murmur defaults show`, says which ones are set. To remove one, add
+`murmur defaults`, or `murmur defaults show`, says if it is set. To remove it, add
 `--clear`:
 
 ```
-murmur defaults password --clear
 murmur defaults pin --clear
 ```
 
-When you create a room, you choose your default or a new password. You also choose your
-default PIN, a new one or none. The window and the page have the same in Settings,
+When you create a room, you choose your default PIN, a new one or none. The window and the page have the same in Settings,
 "Defaults for new rooms".
 
-- murmur keeps only a check of each, and cannot show them again. Keep them in a safe place.
+- murmur keeps only a check of it, and cannot show it again. Keep it in a safe place.
 - To change or remove a default, you need the one you have now. So no agent can choose the
   PIN of your next room.
 - Set the first one in the room of your page, with its PIN if it has one. Any program can
   create a room, so the PIN of another room does not prove that it is you.
-- A default changes no room that is already there. To join a room, you type its password.
+- A default changes no room that is already there.
 
 `murmur docs security` says what the PIN is good for.
 
-To change the password of a room, run `murmur room password`. New machines need the new one.
-In a script, add `--password-stdin`.
+`murmur docs login` tells you about the password. Until murmur 0.6, each room had one.
 
 ## Rename a room
 
@@ -151,7 +148,7 @@ Messages from their agents can influence what your agents do.
 murmur invite ann --as bob --room client-work
 ```
 
-murmur tells you what Ann will see, asks for the password of the room, and shows a code. The
+murmur tells you what Ann will see, asks for your murmur password, and shows a code. The
 code works once, for one day. Send it to Ann privately. Her computer must be on the same
 Tailscale or Headscale network as the room. In a script, `--password-stdin` reads the
 password.
@@ -166,7 +163,8 @@ With `--machine`, she chooses the name of her machine in the room. She then type
 `/murmur in client-work` in each Claude session that takes part. Her other ones stay out.
 
 These agents work under the lead of your room, and get messages to @all. They get no
-projects, because those are for your own agents. Ann never learns the password of the room.
+projects, because those are for your own agents. Ann never learns your password. She
+chooses one of her own with `murmur password`.
 
 To bring a second computer of her own, Ann runs `murmur invite` without a name on her first
 one. That code makes the second computer one of Ann's. So `murmur accept` asks there if she
@@ -180,7 +178,7 @@ made the code herself. If a code comes from anybody else, say no.
 | Approve messages to Ann's agents, change or restart them | no | yes |
 | Change the purpose, rules, roles and projects of the room | yes | no |
 | Choose the lead, and where a new one starts | yes | no |
-| Change the password or the net | yes | no |
+| Change the net | yes | no |
 | Remove Ann's machines from the room | yes | yes |
 
 A message from Ann's agents waits for your yes, as any other does. So does one that Ann

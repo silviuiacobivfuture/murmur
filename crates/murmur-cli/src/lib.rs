@@ -86,7 +86,10 @@ pub async fn run_with(
 ) -> u8 {
     let args: Vec<OsString> = args.into_iter().collect();
     let options = args.iter().take_while(|arg| *arg != "--");
-    env.json |= options.into_iter().any(|arg| arg == "--json");
+    for option in options {
+        env.json |= option == "--json";
+        env.is_piped |= option == env::PASSWORD_STDIN;
+    }
 
     // A script, or a person who cannot be asked, gets the help as always.
     if args.len() == 1 && env.can_ask() && env.width.is_some() && !env.inside_claude {
@@ -144,7 +147,18 @@ fn handles_secrets(args: &[OsString]) -> bool {
     });
     matches!(
         command,
-        Some("setup" | "join" | "room" | "defaults" | "pin" | "invite" | "accept" | "plane")
+        Some(
+            "setup"
+                | "join"
+                | "login"
+                | "password"
+                | "room"
+                | "defaults"
+                | "pin"
+                | "invite"
+                | "accept"
+                | "plane"
+        )
     )
 }
 
@@ -187,7 +201,11 @@ pub async fn ask(env: &mut Env, request: &Request) -> Result<Reply, Failure> {
         let mut daemon = daemon::Daemon::connect(env).await?;
         daemon.request(env, request).await
     };
-    reply.await.map_err(|error: CliError| Failure::from(&error))
+    reply.await.map_err(|error: CliError| match error {
+        // With the code of the daemon.
+        CliError::Client(error) => error.failure(),
+        error => Failure::from(&error),
+    })
 }
 
 /// Whether a line makes sense, without running it. For the examples in the

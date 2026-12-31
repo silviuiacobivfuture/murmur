@@ -1,6 +1,6 @@
 //! A machine that does not follow the rules.
 
-use std::{fs, net::SocketAddr, sync::Arc, time::Duration};
+use std::{fs, net::SocketAddr, path::PathBuf, sync::Arc, time::Duration};
 
 use murmur_core::{Entry, MachineId, Timestamp};
 use murmur_net::{Accepted, Endpoint, MachineKey, Members, NetError, Peer, Port, read_frame};
@@ -18,19 +18,29 @@ impl Members for Everyone {
     }
 }
 
+/// Of its room, or of the group of the Human's machines.
+pub fn data(machine: &Machine) -> PathBuf {
+    let data = machine.folder.path().join("data");
+    if !machine.as_own {
+        return data;
+    }
+    let mut places = fs::read_dir(data.join("own")).unwrap();
+    places.next().unwrap().unwrap().path()
+}
+
 pub(super) fn key(machine: &Machine) -> MachineKey {
-    let seed = fs::read(machine.folder.path().join("data/machine.key")).unwrap();
+    let seed = fs::read(data(machine).join("machine.key")).unwrap();
     MachineKey::from_seed(&seed.try_into().unwrap()).unwrap()
 }
 
 /// The room a machine is in, or none it could be in.
-pub(super) fn room(machine: &Machine) -> [u8; 16] {
+pub fn room(machine: &Machine) -> [u8; 16] {
     #[derive(serde::Deserialize)]
     struct Stored {
         #[serde(rename = "session")]
         room: [u8; 16],
     }
-    let json = fs::read(machine.folder.path().join("data/session.json"));
+    let json = fs::read(data(machine).join("session.json"));
     let stored = json.map(|json| serde_json::from_slice::<Stored>(&json).unwrap());
     stored.map_or([0; 16], |stored| stored.room)
 }
@@ -47,12 +57,21 @@ pub fn set<T: serde::Serialize>(machine: &Machine, name: &str, value: &T) {
     store(machine).set_setting(name, &bytes).unwrap();
 }
 
+/// Leaves a password that nobody proved, as 0.6.0 could.
+pub fn set_unproven(machine: &Machine, password: &str) {
+    let verifier = murmur_pair::Verifier::create(password).unwrap();
+    let changed = now();
+    let bytes = verifier.to_bytes().to_vec();
+    set(machine, "verifier", &(changed, bytes));
+    set(machine, "password_unproven", &(changed, changed));
+}
+
 fn store(machine: &Machine) -> murmur_store::Store {
     #[derive(serde::Deserialize)]
     struct Stored {
         storage_key: [u8; 32],
     }
-    let data = machine.folder.path().join("data");
+    let data = data(machine);
     let json = fs::read(data.join("session.json")).unwrap();
     let stored: Stored = serde_json::from_slice(&json).unwrap();
     murmur_store::Store::open(&data.join("murmur.db"), &stored.storage_key).unwrap()

@@ -9,7 +9,7 @@ use hyper::{
 };
 
 use crate::{
-    agents, chat, extra, herdr, inside, machines, map, more,
+    agents, chat, context, extra, herdr, inside, machines, map, more,
     respond::{Response, bytes, cached},
     short::{short_style, without_comments},
     squeeze::Lasting,
@@ -135,6 +135,8 @@ static VERSION: LazyLock<String> = LazyLock::new(|| {
         &machines::SERVED,
         &extra::SERVED,
         &agents::SERVED,
+        &context::SERVED,
+        &context::SERVED_STYLE,
         &map::SERVED,
         &map::SERVED_STYLE,
     ] {
@@ -164,7 +166,7 @@ type Part = LazyLock<Lasting>;
 
 /// Each is compressed once, when it is first asked for. Together they take so
 /// long that the first page after a start would open noticeably later.
-static LASTING: [(&str, Part); 19] = [
+static LASTING: [(&str, Part); 21] = [
     ("/", Part::new(|| Lasting::new(INDEX.as_bytes()))),
     // The same page. Its script sees the address and shows the other layout.
     ("/herdr", Part::new(|| Lasting::new(INDEX.as_bytes()))),
@@ -183,6 +185,14 @@ static LASTING: [(&str, Part); 19] = [
     (
         "/agents.js",
         Part::new(|| Lasting::new(agents::SERVED.as_bytes())),
+    ),
+    (
+        "/context.js",
+        Part::new(|| Lasting::new(context::SERVED.as_bytes())),
+    ),
+    (
+        "/context.css",
+        Part::new(|| Lasting::new(context::SERVED_STYLE.as_bytes())),
     ),
     (
         "/map.js",
@@ -262,6 +272,8 @@ fn whole(path: &str) -> Option<Response> {
         "/room.js" => bytes("text/javascript; charset=utf-8", inside::SERVED.as_str()),
         "/machines.js" => bytes("text/javascript; charset=utf-8", machines::SERVED.as_str()),
         "/tasks.js" => bytes("text/javascript; charset=utf-8", extra::SERVED.as_str()),
+        "/context.js" => bytes("text/javascript; charset=utf-8", context::SERVED.as_str()),
+        "/context.css" => bytes("text/css; charset=utf-8", context::SERVED_STYLE.as_str()),
         "/agents.js" => bytes("text/javascript; charset=utf-8", agents::SERVED.as_str()),
         "/map.js" => bytes("text/javascript; charset=utf-8", map::SERVED.as_str()),
         "/map.css" => bytes("text/css; charset=utf-8", map::SERVED_STYLE.as_str()),
@@ -361,8 +373,8 @@ mod tests {
     fn every_page_file_is_served() {
         let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("page");
         // These have lists of their own, or none yet.
-        let apart =
-            ["agents", "app", "chat", "herdr", "more", "room"].map(|name| folder.join(name));
+        let apart = ["agents", "app", "chat", "context", "herdr", "more", "room"]
+            .map(|name| folder.join(name));
         let is_page = |path: &PathBuf| !apart.iter().any(|one| path.starts_with(one));
         let late = [extra::SCRIPT, machines::SCRIPT, agents::SCRIPT, map::SCRIPT];
         for path in files(&folder).into_iter().filter(is_page) {

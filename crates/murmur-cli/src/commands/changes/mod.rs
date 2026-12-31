@@ -97,7 +97,8 @@ pub async fn make(
         return Err(CliError::UnexpectedReply);
     };
     show(env, status, &change, &effect);
-    if effect.loosens && !status.pin_set {
+    let has_password = status.login.as_ref().is_some_and(|it| it.has_password);
+    if effect.loosens && !status.pin_set && !has_password {
         return Err(refused(&Refused::ChangeNeedsPin));
     }
     env.confirm_with("Change this?", false)?;

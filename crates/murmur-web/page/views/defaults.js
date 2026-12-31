@@ -1,8 +1,8 @@
-// The password and the PIN that new rooms of this machine can begin with, as part
-// of the settings. Nobody can read them, only use them.
+// The PIN that new rooms of this machine can begin with, as part of the settings.
+// Nobody can read it, only use it. The default password until 0.6 can only go.
 
 const FIRST_KEYS = {
-  password: ['Password', 'password', 'It lets a machine into the room as yours.'],
+  password: ['Password', 'password', 'It counts for nothing now. Your murmur password took its place.'],
   pin: ['PIN', 'PIN', 'It proves that it is you who decides, and not an agent.'],
 };
 
@@ -25,8 +25,8 @@ function defaultsSettings() {
   const change = (kept, name) => button(name, () => withScript(lazy, ({ defaultEdit }) => openWithPin(defaultEdit(kept, name))), {
     id: `default-${kept}-${name}`, 'aria-label': `${name} the default ${FIRST_KEYS[kept][1]}`, blocked: whyNotManage(),
   });
-  return block({ key: 'defaults' }, Object.entries(FIRST_KEYS).map(([kept, [name, , about]], index) => [
+  return block({ key: 'defaults' }, Object.entries(FIRST_KEYS).filter(([kept]) => kept === 'pin' || now[kept]).map(([kept, [name, , about]], index) => [
     h('div', { key: kept, class: 'line wraps' }, grow(word(name, 'medium'), now[kept] ? badge('LOCK', 'Set', 'good') : badge('LOCK_OPEN', 'Not set', 'plain')),
-      (now[kept] ? ['Change', 'Remove'] : ['Set']).map((word) => change(kept, word))),
+      (!now[kept] ? ['Set'] : kept === 'pin' ? ['Change', 'Remove'] : ['Remove']).map((word) => change(kept, word))),
     note(about)]));
 }

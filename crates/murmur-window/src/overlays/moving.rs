@@ -231,7 +231,7 @@ impl MoveSheet {
                 "Its Claude session, its folder and the work in that session stay as they are.",
             );
             if self.needs_password {
-                let field = Field::new(("move", "password"), "Room password").secret();
+                let field = Field::new(("move", "password"), "Murmur password").secret();
                 let field = field.show(ui, &mut self.password);
                 focus_once(&mut self.focused, &field);
                 entered = field.lost_focus() && ui.input(|input| input.key_pressed(Key::Enter));
@@ -249,7 +249,7 @@ impl MoveSheet {
         let blocked = app.model.blocked().or(why.as_deref());
         let blocked = blocked.or(self.waiting.then_some("Working on it"));
         let missing = self.needs_password && self.password.is_empty();
-        let blocked = blocked.or(missing.then_some("Enter the room password first"));
+        let blocked = blocked.or(missing.then_some("Enter your murmur password first"));
         let word = match self.failure.is_some() && !is_closed {
             true => "Try again",
             false => "Move",

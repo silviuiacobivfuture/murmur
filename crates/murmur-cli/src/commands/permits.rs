@@ -12,7 +12,7 @@ use super::{Outcome, starting};
 use crate::{
     CliError, Env,
     args::{Allow, Part, Switch},
-    daemon::{Daemon, this_machine},
+    daemon::{Daemon, PASSWORD, this_machine},
     error::exit,
     look::{Look, Tone},
     prompt::Offer,
@@ -174,7 +174,7 @@ async fn all(
             let code = failure.code.as_str();
             if matches!(code, "proof.password" | "proof.paused") && password.is_none() {
                 env.note(&format!("{}. {}.", failure.message, failure.why));
-                let typed = env.pin("Password of the room: ")?;
+                let typed = env.pin(PASSWORD)?;
                 password = typed.filter(|typed| !typed.0.is_empty());
                 if password.is_some() {
                     continue;

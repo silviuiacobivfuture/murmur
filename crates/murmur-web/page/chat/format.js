@@ -66,6 +66,9 @@ function readText(text) {
   return blocks.map(({ line, ...block }) => (line === undefined ? block : { ...block, spans: spansOf(line) }));
 }
 
+// The words alone, without any marks, for a preview.
+const plainText = (text) => readText(text).map(({ spans, rows, text: code }) => (code ?? [spans || [], ...(rows || []).flat()].map((some) => some.map((span) => span.text).join('')).join(' '))).join('\n');
+
 const cellsOf = (line) => line.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map((cell) => cell.trim());
 
 function spansOf(text, look = {}, deep = 0) {

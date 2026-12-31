@@ -24,7 +24,7 @@ use crate::{
     hub::{Hub, lock, now},
     human,
     lines::Lines,
-    machine, news, ssh, start, tasks,
+    machine, news, own, ssh, start, tasks,
     versions::{self, compare},
     work,
 };
@@ -87,6 +87,7 @@ pub(crate) struct Fleet {
     pub(crate) ssh: ssh::State,
     pub(crate) human: human::State,
     pub(crate) control: control::State,
+    pub(crate) own: own::State,
 }
 
 impl Fleet {
@@ -188,6 +189,7 @@ impl Fleet {
             tools: *lock(&self.tools),
             warnings: self.gauges.warnings(),
             starts: Some(self.starts.starts(engine)),
+            own: own::facts(&self.own, engine),
         }
     }
 

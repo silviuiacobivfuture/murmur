@@ -22,12 +22,14 @@ function overviewView() {
   ];
 }
 
+const hasStarts = (machine) => startsOf(machine).now.length > 0 || (startsOf(machine).asked_for || []).length > 0;
+
 const firstAgent = () => h('div', { key: 'first', class: 'lines first-agent' }, note('An agent is a Claude that works in a folder of one of your machines. Start the first one from here, or from your phone.'));
 
 // The agents of each project, and those without one at the end.
 function projectCards(agents) {
   const whose = ({ machine, agent }) => (workOf(`${agent.name}@${machine.name}`) || {}).project || null;
-  const starting = machines().flatMap((machine) => startsOf(machine).now.length > 0 && latePart(agentScript, 'startRows', machine)).filter(Boolean);
+  const starting = machines().flatMap((machine) => hasStarts(machine) && latePart(agentScript, 'startRows', machine)).filter(Boolean);
   return [...roomNow().projects.map(({ key, name }) => [key, name]), [null, '']].map(([key, name]) => {
     const its = agents.filter((one) => whose(one) === key);
     if (!its.length && (key || !starting.length)) return null;
@@ -57,7 +59,7 @@ function machineCard(machine) {
       humanBadge(machine),
       !machine.online && badge('WIFI_SLASH', 'Offline', 'plain')),
     h('p', { class: 'faint cut facts' }, machineFacts(machine)),
-    startsOf(machine).now.length > 0 && latePart(agentScript, 'startRows', machine),
+    hasStarts(machine) && latePart(agentScript, 'startRows', machine),
     machine.agents.length
       ? machine.agents.map((agent) => agentPart(machine, agent))
       : note(joiningHint(machine)));

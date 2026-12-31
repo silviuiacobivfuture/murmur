@@ -14,6 +14,7 @@ use crate::{
     router::Routing,
     starting::Starting,
     text,
+    texts::Telling,
     views::{humans::invited, updates},
 };
 
@@ -83,6 +84,7 @@ pub enum Action {
     NameHuman(Label),
     RemoveHuman(Label),
     Unlock,
+    LogIn,
     SetPin(PinChange),
     /// What Claude Code asked for this agent.
     Dialog {
@@ -122,6 +124,8 @@ pub enum Action {
     Router(Routing),
     /// Agents that start or stop, and words for a subagent.
     Starting(Starting),
+    /// About a text for agents.
+    Telling(Box<Telling>),
     /// An agent that goes to another room.
     Move(Moved),
 }
@@ -131,7 +135,7 @@ pub enum PinChange {
     Set,
     Change,
     Remove,
-    /// A new one, with the room password in place of the old one.
+    /// A new one, with the murmur password in place of the old one.
     Forgot,
 }
 
@@ -188,6 +192,7 @@ impl Action {
             Self::NameHuman(_) => "Your name is unchanged".into(),
             Self::RemoveHuman(human) => format!("{human} was not removed"),
             Self::Unlock => "The window stays locked".into(),
+            Self::LogIn => "You are not logged in".into(),
             Self::SetPin(_) => "The PIN is unchanged".into(),
             Self::Dialog { agent, .. } => format!("Your answer to {agent} was not used"),
             Self::Role { to, role } => format!("{to} was not proposed as {role}"),
@@ -202,6 +207,7 @@ impl Action {
             Self::Manage(manage) => manage.failed(),
             Self::Router(routing) => routing.failed(),
             Self::Starting(starting) => starting.failed(),
+            Self::Telling(telling) => telling.failed(),
             Self::Move(moved) => moved.failed(),
         }
     }
@@ -282,6 +288,7 @@ impl Action {
             Self::NameHuman(name) => format!("The others in this room see you as {name} now"),
             Self::RemoveHuman(human) => format!("Removed {human} from the room"),
             Self::Unlock => "Unlocked".into(),
+            Self::LogIn => "Logged in".into(),
             Self::SetPin(PinChange::Set) => "PIN set".into(),
             Self::SetPin(PinChange::Change | PinChange::Forgot) => "PIN changed".into(),
             Self::SetPin(PinChange::Remove) => "PIN removed".into(),
@@ -311,6 +318,7 @@ impl Action {
             Self::Manage(manage) => manage.succeeded(reply),
             Self::Router(routing) => routing.succeeded(),
             Self::Starting(starting) => starting.succeeded(),
+            Self::Telling(telling) => telling.succeeded(),
             Self::Move(moved) => moved.succeeded(reply),
         }
     }

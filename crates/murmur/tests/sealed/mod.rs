@@ -88,6 +88,16 @@ impl Home {
         said
     }
 
+    /// What only the Human can do, as a script of theirs does it.
+    pub fn human(&self, arguments: &[&str]) -> String {
+        let arguments = [arguments, &["--password-stdin"]].concat();
+        let mut command = self.seal(PROGRAM, &arguments);
+        command.stdin(fs::File::open(self.path("password")).unwrap());
+        let output = command.output().unwrap();
+        assert!(output.status.success(), "{arguments:?}: {output:?}");
+        String::from_utf8(output.stdout).unwrap()
+    }
+
     /// Starts a test of the keys, and waits until it takes them.
     pub fn test(&self, seconds: &str) -> Child {
         let mut test = self.seal(PROGRAM, &["hotkeys", "test", "--seconds", seconds]);
@@ -143,8 +153,8 @@ impl Home {
         (output.status.success(), said)
     }
 
-    /// A daemon with a room of its own, and a stand-in for `tailscale`.
-    pub fn daemon(&self) -> Running {
+    /// A daemon without a room, and a stand-in for `tailscale`.
+    pub fn serve(&self) -> Running {
         let tailscale = self.path("bin/tailscale");
         let status = r#"{"BackendState":"Running","Self":{"HostName":"desk","OS":"linux",
             "UserID":1,"Online":true,"TailscaleIPs":["127.0.0.1"]}}"#;
@@ -159,6 +169,12 @@ impl Home {
         daemon.env_remove("DISPLAY").stderr(Stdio::null());
         let daemon = Running(daemon.spawn().unwrap());
         wait_for("the daemon did not start", || self.murmur(&["status"]).0);
+        daemon
+    }
+
+    /// The same with a room of its own.
+    pub fn daemon(&self) -> Running {
+        let daemon = self.serve();
         fs::write(self.path("password"), "correct horse battery\n").unwrap();
         let setup =
             "setup --create home --machine desk --password-stdin --no-autostart --no-pin --yes";

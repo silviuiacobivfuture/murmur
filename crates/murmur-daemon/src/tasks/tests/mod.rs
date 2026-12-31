@@ -96,6 +96,9 @@ impl Machine {
 
     async fn on(folder: TempDir, addresses: &Addresses, timing: Timing, version: &str) -> Self {
         let config = Config {
+            find_place: Some(std::sync::Arc::new(|_| {
+                murmur_client::place::Place::Terminal("tests".into())
+            })),
             folder: folder.path().join("data"),
             socket: socket(&folder),
             network: Network::Fixed(addresses.clone()),

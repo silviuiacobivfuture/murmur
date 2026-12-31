@@ -41,12 +41,18 @@ body.outside #side, body.outside #status { display: none; }
 .view { flex: 1; display: flex; flex-direction: column; gap: var(--s3); min-height: 0; }
 
 /* What happened, over whatever is below. It goes away by itself. */
-#status {
+#status, #overlay-note {
   position: fixed; z-index: 3; bottom: var(--s5); left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: var(--s2);
   max-width: min(560px, calc(100vw - 32px)); min-height: 44px; padding: var(--s2) var(--s4); pointer-events: none;
   background: var(--raised); border-radius: 14px; box-shadow: var(--shadow); animation: appear 120ms;
 }
-#status:empty { display: none; }
+#status:empty, #overlay-note:empty { display: none; }
+/* A sheet leaves this room free above it. */
+#overlay-note { top: var(--s2); bottom: auto; width: max-content; }
+/* The field at the end of a view makes room for it, see `placeNote`. */
+body.telling :is(.composer:not(.routing), .format-bar) { margin-top: var(--note); }
+body.telling:has(.composer:not(.routing), .format-bar) :is(#status, #undo-line) { bottom: var(--foot); }
+body:has(.composer:not(.routing), .format-bar):not(.telling) #status { display: none; }
 #status .button { pointer-events: auto; margin-left: var(--s2); }
 
 /* The one line for what waits or is wrong, above every view but Home. */
@@ -64,7 +70,7 @@ body.outside #side, body.outside #status { display: none; }
 .details dd { min-width: 0; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
 
 dialog {
-  margin: auto; max-width: calc(100vw - 24px); max-height: min(92dvh, 860px); padding: 0; overflow: hidden;
+  margin: auto; max-width: calc(100vw - 24px); max-height: min(100dvh - 120px, 860px); padding: 0; overflow: hidden;
   color: var(--text); background: var(--card); border: 0; border-radius: var(--r3); box-shadow: var(--shadow);
 }
 dialog[open] { display: flex; animation: appear 90ms ease-out; }

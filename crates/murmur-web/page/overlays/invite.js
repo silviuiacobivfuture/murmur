@@ -1,5 +1,5 @@
 // Invites another Human, or a further machine of one who was invited, and shows
-// the code. The room password is held only while this is open.
+// the code. The murmur password is held only while this is open.
 
 // `isUnnamed`: the others do not know this Human by a name yet.
 const inviteHuman = (own) => ({
@@ -18,7 +18,7 @@ function whyNotInvite(overlay) {
   if (!name) return 'Enter their name first';
   if (overlay.isUnnamed && !own) return 'Enter your name first';
   if (wrongInvite(overlay)) return wrongInvite(overlay);
-  return overlay.password ? null : 'Enter the room password first';
+  return overlay.password ? null : 'Enter your murmur password first';
 }
 
 function inviteView(overlay) {
@@ -33,8 +33,8 @@ function inviteView(overlay) {
       trustText(),
       typed('human-name', 'Their name, such as ann', 'name'),
       overlay.isUnnamed && typed('own-name', 'Your name, as they will see it', 'own'),
-      typed('invite-password', 'Room password', 'password', { type: 'password', autocomplete: 'off' }),
-    ] : note('It takes part in this room as yours, and gets neither the room password nor access to your other rooms.'),
+      typed('invite-password', 'Murmur password', 'password', { type: 'password', autocomplete: 'off' }),
+    ] : note('It takes part in this room as yours, and gets neither your murmur password nor access to your other rooms.'),
     overlay.failure && h('div', { key: 'failure', role: 'alert' }, failureLines(overlay.failure)),
     missing && missing === wrongInvite(overlay) && h('p', { key: 'wrong', class: 'small warn', role: 'alert' }, missing),
     overlayButtons(button('Create invitation', overlay.submit, { look: 'primary', blocked: reason })),

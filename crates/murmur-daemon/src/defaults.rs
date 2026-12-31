@@ -9,11 +9,12 @@ use murmur_proto::{DefaultsAsk, FirstPin, Reply, Sealed, Secret};
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    DaemonError, DefaultsError,
+    DaemonError, DefaultsError, OwnError,
     clients::By,
     guard::{self, blocking},
     house::{House, Room},
     hub::{Active, Hub, now},
+    own,
     profile::{DEFAULTS, Profile},
     web,
 };
@@ -125,6 +126,11 @@ fn set(
     profile.save(DEFAULTS, &all)
 }
 
+/// The default password of a version that had one.
+pub(crate) fn password(house: &House) -> Result<Option<Vec<u8>>, DaemonError> {
+    Ok(load(&house.profile()?)?.password.value)
+}
+
 pub(crate) fn is_set(house: &House, kind: Kind) -> Result<bool, DaemonError> {
     Ok(load(&house.profile()?)?.of(kind).value.is_some())
 }
@@ -156,9 +162,10 @@ pub(crate) async fn sealed(
         let missing = || DefaultsError::NotSet(kind.name());
         kept.value.ok_or_else(missing)
     };
-    let password = match sealed.password {
-        Some(password) => password,
-        None => default(Kind::Password, kept.password)?,
+    let password = match (own::password::for_room(house)?, sealed.password) {
+        (Some(password), _) => password,
+        (None, Some(password)) => password,
+        (None, None) => kept.password.value.ok_or(OwnError::NoPassword)?,
     };
     Verifier::from_bytes(&password)?;
     let pin = match sealed.pin {
@@ -243,12 +250,19 @@ pub(crate) async fn protection(
 ) -> Result<Protection, DaemonError> {
     let _alone = house.defaults.lock().await;
     let kept = load(&house.profile()?)?;
-    let password = match password {
-        Some(new) => blocking(move || Kind::Password.store(&new)).await?,
-        None => kept
-            .password
-            .value
-            .ok_or(DefaultsError::NotSet(Kind::Password.name()))?,
+    let password = match (own::password::for_room(house)?, password) {
+        // There is one for all. An older program still sends one, which has to be it.
+        (Some(password), typed) => {
+            if let Some(typed) = typed {
+                own::password::typed(house, typed).await?;
+            }
+            password
+        }
+        (None, Some(new)) => {
+            own::password::check_new(house, &new)?;
+            blocking(move || Kind::Password.store(&new)).await?
+        }
+        (None, None) => kept.password.value.ok_or(OwnError::NoPassword)?,
     };
     let pin = match pin {
         FirstPin::None => None,

@@ -17,7 +17,7 @@ pub enum Pin {
     Change,
     /// Remove the PIN
     Remove,
-    /// Replace or remove a forgotten PIN, with the room password
+    /// Replace or remove a forgotten PIN, with your murmur password
     Reset,
 }
 
@@ -202,7 +202,7 @@ pub enum Policy {
     },
 }
 
-/// The room password is always typed on a terminal, so none of these takes
+/// The murmur password is always typed on a terminal, so none of these takes
 /// it.
 #[derive(Debug, Subcommand)]
 pub enum Net {

@@ -4,7 +4,6 @@
 mod asked;
 
 use std::{
-    path::PathBuf,
     sync::{
         Arc,
         atomic::{AtomicU64, Ordering},
@@ -24,13 +23,12 @@ use tokio::{
 };
 
 use crate::{
-    WindowError,
+    Options, WindowError,
     control::{Control, Controls},
     inbox::Mark,
     target::Target,
     text,
 };
-
 use asked::{Command, history, inbox};
 
 /// Items asked for at a time.
@@ -89,7 +87,7 @@ pub struct Link {
 impl Link {
     /// Without a room it stays with the one that the daemon shows by itself.
     pub fn start(
-        socket: PathBuf,
+        options: &Options,
         room: Option<String>,
         wake: egui::Context,
     ) -> Result<Self, WindowError> {
@@ -102,8 +100,9 @@ impl Link {
         let (sender, updates) = sync_channel(WAITING_UPDATES);
         let retry = Arc::new(Notify::new());
         let touched = Arc::new(AtomicU64::new(text::now()));
-        let target = Arc::new(Target::new(socket.clone(), room));
-        let control = Arc::new(Controls::new(socket, target.clone(), touched.clone()));
+        let (socket, key) = (options.socket.clone(), options.key.clone());
+        let target = Arc::new(Target::new(socket, room, key));
+        let control = Arc::new(Controls::new(target.clone(), touched.clone()));
         let worker = Worker {
             control: control.clone(),
             target,

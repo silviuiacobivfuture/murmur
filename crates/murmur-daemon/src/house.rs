@@ -2,6 +2,8 @@
 //! key, history, files, PIN and connections. They share the port, the local
 //! socket, the web page, and what is known about running Claude instances.
 
+mod list;
+
 use std::{
     path::{Path, PathBuf},
     sync::{Arc, Mutex, atomic::Ordering},
@@ -10,7 +12,7 @@ use std::{
 
 use murmur_core::{Label, MachineId};
 use murmur_net::{Members, Port};
-use murmur_proto::{Activity, RoomInfo};
+use murmur_proto::Activity;
 use tokio::{
     sync::{Mutex as AsyncMutex, MutexGuard, Notify, Semaphore},
     task::{JoinSet, block_in_place},
@@ -22,10 +24,12 @@ use crate::{
     clipboard::Pastes,
     contexts, control, dial, dialogs,
     fleet::Fleet,
-    guard, guide,
+    guide,
     hub::{Hub, Net, lock, now},
-    inbox, machine, main_role, members, nets,
+    login::Logins,
+    machine, main_role, nets,
     news::{self, Checker},
+    own::{self, Own},
     phones, plane, presence,
     profile::Profile,
     route,
@@ -79,6 +83,10 @@ pub(crate) struct House {
     pub(crate) dialogs: dialogs::State,
     /// The network changed, so everything on it must be opened again.
     pub(crate) reopen: Notify,
+    /// The machines of the Human and their password, beside all rooms.
+    pub(crate) own: Own,
+    /// Where the Human is logged in.
+    pub(crate) login: Logins,
     tasks: Mutex<JoinSet<()>>,
 }
 
@@ -122,6 +130,8 @@ impl House {
             takeover: takeover::State::default(),
             dialogs: dialogs::State::default(),
             reopen: Notify::new(),
+            own: Own::default(),
+            login: Logins::new(config.find_place.clone()),
             tasks: Mutex::default(),
         });
         house.fleet.belongs_to(&house);
@@ -136,6 +146,7 @@ impl House {
             }
         }
         house.page.restore(&house);
+        own::open(&house).await?;
         upkeep::apply_sending(&house)?;
         house.spawn(main_role::run(house.clone()));
         house.spawn(takeover::run(house.clone()));
@@ -154,6 +165,7 @@ impl House {
         house.spawn(control::run_later(house.clone()));
         house.spawn(machine::run(house.clone()));
         house.spawn(work::follow(house.clone()));
+        house.spawn(own::run(house.clone()));
         Ok(house)
     }
 
@@ -180,21 +192,7 @@ impl House {
     }
 
     async fn open_room(&self, folder: &Path, is_first: bool) -> Result<Arc<Room>, DaemonError> {
-        let profile = Profile::open(folder)?;
-        let hub = Hub::open(
-            profile,
-            self.network.clone(),
-            self.socket.clone(),
-            self.fleet.clone(),
-        )?;
-        let members = Arc::new(Membership(Arc::downgrade(&hub)));
-        let net = Arc::new(self.port.open(hub.key.clone(), members));
-        net.serve(hub.room_id().as_ref());
-        let room = Arc::new(Room {
-            hub: hub.clone(),
-            net: net.clone(),
-            is_first,
-        });
+        let room = self.build(folder, is_first, false)?;
         {
             let mut rooms = lock(&self.rooms);
             match rooms.first_mut() {
@@ -203,11 +201,43 @@ impl House {
                 _ => rooms.push(room.clone()),
             }
         }
-        nets::refresh(&hub).await;
-        hub.spawn(dial::connector(hub.clone(), net));
-        hub.spawn(dial::watch_sleep(hub.clone()));
-        hub.spawn(upkeep::run(hub.clone()));
+        begin(&room).await;
         Ok(room)
+    }
+
+    /// The group of the own machines, which is in no list of rooms.
+    pub(crate) async fn open_own(&self, folder: &Path) -> Result<Arc<Room>, DaemonError> {
+        let place = self.build(folder, false, true)?;
+        begin(&place).await;
+        Ok(place)
+    }
+
+    fn build(
+        &self,
+        folder: &Path,
+        is_first: bool,
+        is_hidden: bool,
+    ) -> Result<Arc<Room>, DaemonError> {
+        let profile = Profile::open(folder)?;
+        let hub = Hub::open(
+            profile,
+            self.network.clone(),
+            self.socket.clone(),
+            self.fleet.clone(),
+        )?;
+        let members = Arc::new(Membership(Arc::downgrade(&hub)));
+        let net = Arc::new(match is_hidden {
+            true => self.port.open_hidden(hub.key.clone(), members),
+            false => self.port.open(hub.key.clone(), members),
+        });
+        net.serve(hub.room_id().as_ref());
+        Ok(Arc::new(Room { hub, net, is_first }))
+    }
+
+    /// For what goes on after a request.
+    pub(crate) fn shared(&self) -> Result<Arc<Self>, DaemonError> {
+        let closing = || murmur_engine::EngineError::Internal.into();
+        self.fleet.house().ok_or_else(closing)
     }
 
     /// What belongs to the machine and to no room.
@@ -242,7 +272,7 @@ impl House {
     }
 
     pub(crate) fn room_of(&self, endpoint: u64) -> Option<Arc<Room>> {
-        let mut rooms = self.rooms().into_iter();
+        let mut rooms = self.rooms().into_iter().chain(self.own.places());
         rooms.find(|room| room.net.number() == endpoint)
     }
 
@@ -257,60 +287,9 @@ impl House {
         self.rooms().into_iter().find(is_here)
     }
 
-    /// Finds a room by its name, or by the beginning of its ID.
-    pub(crate) fn find(&self, typed: &str) -> Result<Arc<Room>, DaemonError> {
-        let all: Vec<_> = self
-            .rooms()
-            .into_iter()
-            .filter_map(|room| Some((room.hub.room()?, room)))
-            .collect();
-        let named = all.iter().filter(|((_, name), _)| name.as_str() == typed);
-        let mut found: Vec<_> = named.collect();
-        if found.is_empty() && typed.len() >= 4 {
-            let typed = typed.to_lowercase();
-            let by_id = all
-                .iter()
-                .filter(|((id, _), _)| hex(id).starts_with(&typed));
-            found = by_id.collect();
-        }
-        match found.as_slice() {
-            [] => Err(DaemonError::UnknownRoom(typed.into())),
-            [(_, room)] => Ok(room.clone()),
-            _ => Err(DaemonError::AmbiguousRoom(typed.into())),
-        }
-    }
-
-    /// Every room, for display. `current` is the one that is being shown.
-    pub(crate) fn room_infos(&self, current: &Hub) -> Vec<RoomInfo> {
-        let page = web::room(self);
-        let info = |room: Arc<Room>| {
-            let hub = &room.hub;
-            let links = lock(&hub.links).len();
-            let info = hub.with(|active| {
-                let engine = &active.engine;
-                let agents = engine.agents().into_iter().map(|agent| agent.name);
-                let is_own = !engine.is_foreign_room();
-                let is_shown = std::ptr::eq(Arc::as_ptr(hub), current);
-                Ok::<_, DaemonError>(RoomInfo {
-                    id: hex(&active.enrolment.room),
-                    name: active.room_name(),
-                    owner: engine.human_name(None),
-                    is_own,
-                    is_shown,
-                    has_page: Arc::ptr_eq(hub, &page.hub),
-                    machines: engine.machines().len(),
-                    online: links + 1,
-                    waiting: inbox::waiting(self, hub, active),
-                    agents: agents.collect(),
-                    pin_set: Some(guard::stored_pin(engine)?.1.is_some()),
-                    is_ready: is_own.then(|| engine.lacks().is_empty()),
-                    brief: Some(engine.brief()),
-                    members: members::all(hub, engine, is_shown),
-                })
-            });
-            info.ok()
-        };
-        self.rooms().into_iter().filter_map(info).collect()
+    /// The password that was typed for a room is not compared with that of the room yet.
+    pub(crate) fn is_entering(&self) -> bool {
+        self.entering.try_lock().is_err()
     }
 
     /// Runs `enter` in an empty place, and removes the place again if
@@ -364,6 +343,16 @@ impl House {
         Ok(())
     }
 
+    /// Leaves a group of own machines for another one.
+    pub(crate) async fn close_own(&self, place: &Arc<Room>) -> Result<(), DaemonError> {
+        place.net.serve(None);
+        self.shut(place).await;
+        block_in_place(|| {
+            place.hub.profile.erase()?;
+            place.hub.profile.remove()
+        })
+    }
+
     /// Ends everything that a room does. Its peers are told at once.
     async fn shut(&self, room: &Room) {
         let mut tasks = room.hub.close();
@@ -379,7 +368,7 @@ impl House {
         self.fleet.ssh.close();
         let mut tasks = std::mem::take(&mut *lock(&self.tasks));
         tasks.shutdown().await;
-        for room in self.rooms() {
+        for room in self.rooms().into_iter().chain(self.own.places()) {
             self.shut(&room).await;
         }
         // Half-open connections would hold this up for seconds, and nothing
@@ -394,6 +383,14 @@ impl House {
     }
 }
 
-pub(crate) fn hex(id: &[u8; 16]) -> String {
+/// Lets it look for its other machines.
+async fn begin(Room { hub, net, .. }: &Room) {
+    nets::refresh(hub).await;
+    hub.spawn(dial::connector(hub.clone(), net.clone()));
+    hub.spawn(dial::watch_sleep(hub.clone()));
+    hub.spawn(upkeep::run(hub.clone()));
+}
+
+pub(crate) fn hex(id: &[u8]) -> String {
     id.iter().map(|byte| format!("{byte:02x}")).collect()
 }
