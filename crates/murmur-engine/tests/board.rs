@@ -249,6 +249,7 @@ fn an_act_that_plane_refused_never_happened() {
         entry: done,
         task: None,
         refused: Some("changed".into()),
+        key: None,
     };
     a.act_alone(Author::Somebody, act, vec![], 1_000).unwrap();
     assert_eq!(only(a).info.state, TaskState::InWork);
@@ -370,4 +371,29 @@ fn a_new_lead_is_told_of_the_open_tasks() {
     assert!(text.contains("| Customers can pay by card"), "{text}");
     act(a, HUMAN, TaskAct::Accept { task });
     assert!(!a.handover(9_000).unwrap().contains(&key));
+}
+
+/// Plane lists open tasks only, and people go on naming those that are done.
+#[test]
+fn a_task_that_is_done_keeps_its_key() {
+    let (mut a, mut b) = shop();
+    let (a, b) = (&mut a.engine, &mut b.engine);
+    begun(a, b);
+    let unsent = a.unsent();
+    carry(a, unsent[0].0, Some(in_plane(7)), 1_100);
+    for (id, _) in &unsent[1..] {
+        carry(a, *id, None, 1_100);
+    }
+    let open = item(7, TaskState::InWork, "murmur");
+    a.set_plane(Some(listed(vec![open], seen(a), 1_200)));
+    let done = TaskAct::Cancel {
+        task: in_plane(7),
+        why: "Nobody needs it.".into(),
+    };
+    let done = act(a, Author::Human, done);
+    carry(a, done, None, 1_300);
+    a.set_plane(Some(listed(vec![], seen(a), 1_400)));
+    assert_eq!(only(a).info.state, TaskState::Cancelled);
+    assert_eq!(only(a).info.key, "SHOP-7");
+    assert_eq!(a.task_id("SHOP-7"), Some(in_plane(7)));
 }
