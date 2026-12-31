@@ -49,7 +49,7 @@ pub fn mode_bar(app: &App, ui: &mut Ui, place: Rect) -> f32 {
         Mode::Usual => return 0.0,
         Mode::Prefix => (
             " PREFIX ",
-            "esc cancel, w workspace nav, g goto, v split right, - split down, ? keybinds",
+            "esc cancel, q exit herdr, w workspace nav, g goto, v split right, - split down, ? keybinds",
         ),
         Mode::Navigate => (
             " NAVIGATE ",

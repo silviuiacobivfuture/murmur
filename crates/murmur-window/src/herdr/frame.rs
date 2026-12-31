@@ -77,10 +77,22 @@ fn without_room(app: &mut App, ui: &mut Ui, place: Rect) {
     }
 }
 
+/// The way out is always there, so that nobody has to know a key for it.
+const EXIT: &str = "× exit";
+const EXIT_NAME: &str = "Back to murmur";
+
 fn tab_bar(app: &mut App, ui: &mut Ui, place: Rect) {
     let p = Palette::of(ui);
     let ch = look::ch(ui);
-    let mut place = place.with_max_y(place.top() + LINE);
+    let place = place.with_max_y(place.top() + LINE);
+    let (mut place, exit) = place.split_left_right_at_x(place.right() - word_width(ui, EXIT));
+    if word_at(ui, exit, EXIT, EXIT_NAME, p.soft)
+        .on_hover_text("Ctrl+B, then Q")
+        .clicked()
+    {
+        app.herdr_act(Act::Detach);
+        return;
+    }
     let waiting = app.inbox.open().len();
     let key = 3.0 * ch;
     if !app.herdr.spaces.has_sidebar && waiting > 0 {
@@ -239,6 +251,10 @@ fn phone_bar(app: &mut App, ui: &mut Ui, place: Rect) {
         right -= width;
         word_at(ui, area, sign, name, color).clicked()
     };
+    if key(ui, EXIT, EXIT_NAME, p.soft) {
+        app.herdr_act(Act::Detach);
+        return;
+    }
     let (sign, color) = match waiting {
         0 => ("switch", p.faint),
         _ => ("● switch", p.bad),
