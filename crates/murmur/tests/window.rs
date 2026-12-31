@@ -24,7 +24,8 @@ const SESSION: &str = "1a2b3c4d-11c1-5252-8f83-b44272c89a39";
 /// Runs what it gets, and notes how it was called.
 const TERMINAL: &str = r#"printf '%s\n' "$@" > "$HOME/terminal"
 shift
-exec "$@" < /dev/null > "$HOME/screen" 2>&1"#;
+"$@" < /dev/null > "$HOME/screen" 2>&1
+echo closed > "$HOME/closed""#;
 
 /// Does what Claude Code does with the hooks that murmur gave it, and stays until it
 /// is ended.
@@ -35,10 +36,12 @@ const CLAUDE: &str = r#"case "$1" in
 esac
 printf '%s\n' "$*" >> "$HOME/claude"
 pwd > "$HOME/folder"
+export CLAUDE_PID=$$
 input="{\"session_id\":\"SESSION\",\"cwd\":\"$HOME\",\"source\":\"startup\"}"
 echo "$input" | "PROGRAM" hook handover > "$HOME/greeting"
 echo "$input" | "PROGRAM" hook session-start > /dev/null
 trap 'exit 0' TERM
+echo ready >> "$HOME/ready"
 while :; do sleep 0.1; done"#;
 
 struct Running(Child);
@@ -215,11 +218,15 @@ fn an_agent_starts_in_a_window_and_its_window_ends_with_it() {
         machine["facts"]["restartable"][0] == "api"
     });
 
+    // It can be restarted before its hooks are done, and would not say `ready` then.
+    until_said(home, "ready", "ready");
     let address = json!({ "agent": "api", "machine": "desk" });
     let restart = json!({ "request": "restart_agent", "agent": address });
     let reply = client.ask(&restart);
     assert_ne!(reply["reply"], "failed", "{reply}");
     until_said(home, "claude", "--resume");
+    // Its hooks are done. One that outlives it would say that it is there.
+    until_said(home, "ready", "ready\nready");
     let again = read(home, "claude");
     let again = again.lines().last().unwrap();
     assert!(again.contains(&format!("--resume {SESSION}")), "{again}");
@@ -229,12 +236,10 @@ fn an_agent_starts_in_a_window_and_its_window_ends_with_it() {
 
     let reply = client.ask(&start(json!({ "ask": "stop", "agent": address })));
     assert_eq!(reply["start"], "done", "{reply}");
-    client.until("the window is closed", |machine| {
-        machine["agents"][0]["status"] == "offline"
-            && machine["facts"]["restartable"]
-                .as_array()
-                .unwrap()
-                .is_empty()
+    until_said(home, "closed", "closed");
+    // It can come back in a window of its own.
+    client.until("it is offline", |machine| {
+        machine["agents"][0]["status"] == "offline" && machine["facts"]["restartable"][0] == "api"
     });
 }
 
