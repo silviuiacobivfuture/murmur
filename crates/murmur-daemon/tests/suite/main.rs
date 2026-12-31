@@ -19,6 +19,14 @@ mod contexts_humans;
 #[cfg(unix)]
 mod contexts_page;
 mod contract;
+#[cfg(unix)]
+mod control;
+#[cfg(unix)]
+mod control_attacks;
+#[cfg(unix)]
+mod control_net;
+#[cfg(unix)]
+mod control_rooms;
 mod cut_off;
 mod daemons;
 mod defaults;

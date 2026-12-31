@@ -35,6 +35,10 @@ pub(crate) const PROMPT: &str = "start_context.md";
 pub(crate) const WARNINGS: &str = "warnings.json";
 /// As `DEFAULTS`: where agents may be started.
 pub(crate) const STARTS: &str = "starts.json";
+/// As `DEFAULTS`: another network that is only tried, see `control::trial`.
+pub(crate) const TRIAL: &str = "trial.json";
+/// As `DEFAULTS`: changes for machines that are away, see `control::later`.
+pub(crate) const LATER: &str = "later.json";
 pub(crate) const PHONES: &str = "phones.json";
 /// Whether the web page is on here. Since there are main machines, the log says
 /// where it is (`main_role`), and this is for older versions.

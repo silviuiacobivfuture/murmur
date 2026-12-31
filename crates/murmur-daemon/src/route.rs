@@ -36,7 +36,7 @@ pub(crate) async fn handle(house: &House, ask: RouteAsk) -> Result<Reply, Daemon
     }
 }
 
-fn always_asks(house: &House) -> Result<bool, DaemonError> {
+pub(crate) fn always_asks(house: &House) -> Result<bool, DaemonError> {
     let kept: Option<Kept> = house.profile()?.load(ROUTER)?;
     Ok(kept.unwrap_or_default().always_ask)
 }

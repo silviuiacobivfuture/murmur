@@ -7,7 +7,7 @@ use murmur_proto::{
 };
 
 use crate::{
-    DaemonError, changes, clipboard, guard, guide,
+    DaemonError, changes, clipboard, control, guard, guide,
     house::House,
     hub::{Active, Hub, is_removed, lock, now},
     invite, main_role, nets, news, phones, plane,
@@ -47,6 +47,7 @@ pub(crate) fn status(house: &House, hub: &Hub) -> Result<Status, DaemonError> {
         dialogs: Vec::new(),
         update_check_off: hub.fleet.news.is_off(),
         plane: plane::info(hub),
+        waiting: control::waiting(hub),
         // What else is new in 0.4.0 is not there yet.
         ..Status::default()
     };

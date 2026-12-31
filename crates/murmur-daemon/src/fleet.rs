@@ -19,6 +19,7 @@ use crate::{
     DaemonError, FindClaude, StartError,
     clients::By,
     contexts::help,
+    control,
     house::House,
     hub::{Hub, lock, now},
     human,
@@ -85,6 +86,7 @@ pub(crate) struct Fleet {
     pub(crate) gauges: machine::State,
     pub(crate) ssh: ssh::State,
     pub(crate) human: human::State,
+    pub(crate) control: control::State,
 }
 
 impl Fleet {

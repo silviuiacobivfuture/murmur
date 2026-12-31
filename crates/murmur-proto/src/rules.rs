@@ -3,8 +3,9 @@
 //! in words, so nobody loosens a line without noticing.
 
 use crate::{
-    AppAsk, ArrangeAsk, ChangeAsk, ContextAsk, DefaultsAsk, DialogReply, Passage, PlaneAsk,
-    Request, RoomAsk, RouteAsk, Sender, SshAsk, StartAsk, SubagentAsk, TaskAsk, UpdateAsk,
+    AppAsk, ArrangeAsk, ChangeAsk, ContextAsk, ControlAsk, DefaultsAsk, DialogReply, LocalAsk,
+    Passage, PlaneAsk, Request, RoomAsk, RouteAsk, Sender, SshAsk, StartAsk, SubagentAsk, TaskAsk,
+    UpdateAsk,
 };
 
 /// What a client has to show first, in a room that has a PIN.
@@ -178,6 +179,8 @@ impl Request {
             Self::Subagents(ask) => ask.rule(),
             Self::Start(ask) => ask.rule(),
             Self::Ssh(ask) => ask.rule(),
+            Self::Control(ask) => ask.rule(),
+            Self::Local(ask) => ask.rule(),
         }
     }
 }
@@ -344,6 +347,39 @@ impl SshAsk {
             Self::Close { .. } | Self::Allow { allowed: false, .. } => OPEN.refused(),
             // The other machine wants to see the PIN as well.
             Self::Connect { .. } | Self::Allow { .. } | Self::Window { .. } => PIN.refused(),
+        }
+    }
+}
+
+impl ControlAsk {
+    fn rule(&self) -> Rule {
+        match self {
+            // As what machines tell about themselves.
+            Self::Look { .. } => PIN.refused(),
+            // The other machine wants to see the PIN as well.
+            Self::Do { .. } | Self::Bring { .. } | Self::Allow { allowed: true, .. } => {
+                PIN.refused().manages()
+            }
+            Self::Allow { allowed: false, .. } => OPEN.refused(),
+            // Only what the Human began can stay, and only while it is tried.
+            Self::Keep { .. } => PIN.refused(),
+            Self::Waiting => OPEN,
+            Self::TakeBack { .. } => PIN,
+        }
+    }
+}
+
+impl LocalAsk {
+    fn rule(&self) -> Rule {
+        match self {
+            Self::Look | Self::Check => OPEN,
+            Self::Cursor { .. }
+            | Self::Terminal { .. }
+            | Self::InstallKeys { .. }
+            | Self::RemoveKeys
+            | Self::TestKeys { .. }
+            | Self::Repair
+            | Self::Restart => PIN.manages(),
         }
     }
 }

@@ -10,7 +10,9 @@ use std::fmt;
 use murmur_core::{Diagnostic, Label};
 use serde::{Deserialize, Serialize};
 
-use crate::{EntryId, PeerSsh, PeerSshReply, StartAsk, StartFolders, StartReply};
+use crate::{
+    ControlReply, EntryId, PeerControl, PeerSsh, PeerSshReply, StartAsk, StartFolders, StartReply,
+};
 
 /// Follows `PeerAsk::Proven`. Answered by a `ProofStep`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -46,6 +48,8 @@ pub enum Knows {
 pub enum Area {
     Ssh,
     Starts,
+    /// Its settings, see `ControlAsk`.
+    Control,
 }
 
 /// How a machine checks a PIN without learning it.
@@ -78,6 +82,7 @@ pub enum PeerAsked {
         agent: Label,
     },
     Ssh(PeerSsh),
+    Control(PeerControl),
     Allow {
         area: Area,
         /// The PIN of the room. `None` ends the yes.
@@ -99,6 +104,7 @@ pub enum PeerAnswer {
     Done,
     Start(StartReply),
     Ssh(PeerSshReply),
+    Control(ControlReply),
     Unproven(ProofProblem),
     Failed(crate::Failure),
 }
@@ -191,6 +197,7 @@ impl Diagnostic for ProofProblem {
                 let command = match area {
                     Area::Ssh => format!("murmur ssh {machine} --allow"),
                     Area::Starts => "murmur agents allow-start on".into(),
+                    Area::Control => "murmur machines allow-control on".into(),
                 };
                 return format!("run `{command}` on {machine} itself, and type the PIN");
             }
