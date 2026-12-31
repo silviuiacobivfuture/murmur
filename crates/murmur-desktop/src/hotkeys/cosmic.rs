@@ -6,7 +6,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use super::{Action, Hotkeys};
+use super::{Action, Combo, Hotkeys};
 use crate::{DesktopError, files, i3::Changes};
 
 const FILE: &str = "cosmic/com.system76.CosmicSettings.Shortcuts/v1/custom";
@@ -92,6 +92,26 @@ pub fn are_installed(config: &Path) -> bool {
     entries(&text).is_some_and(|entries| entries.into_iter().any(is_ours))
 }
 
+/// Which of these entries already uses a combination.
+fn user(entries: &[&str], combo: &Combo) -> Option<String> {
+    let wanted = combination(&combo.for_cosmic());
+    let other = entries.iter().find(|entry| combination(entry) == wanted)?;
+    let used = other.rsplit_once("):").map_or("", |(_, used)| used);
+    Some(format!(
+        "COSMIC: {}",
+        crate::text::one_line(used.trim(), 60)
+    ))
+}
+
+/// Whether something else uses it, or the file cannot be understood.
+pub fn is_taken(config: &Path, combo: &Combo) -> bool {
+    let text = read(&file(config)).unwrap_or_default();
+    entries(&text).is_none_or(|mut entries| {
+        entries.retain(|entry| !is_ours(entry));
+        user(&entries, combo).is_some()
+    })
+}
+
 /// Sets them all. Other shortcuts stay as they are written.
 pub fn install(config: &Path, hotkeys: &Hotkeys, program: &Path) -> Result<Changes, DesktopError> {
     hotkeys.validate()?;
@@ -106,23 +126,19 @@ pub fn install(config: &Path, hotkeys: &Hotkeys, program: &Path) -> Result<Chang
         return Err(DesktopError::UnsafeCommand(program.into_owned()));
     }
     let mut ours = Vec::new();
-    for action in Action::ALL {
-        let combo = hotkeys.get(action);
-        let entry = format!(
+    for (action, combo) in hotkeys.all() {
+        if let Some(by) = user(&kept, combo) {
+            return Err(DesktopError::HotkeyTaken {
+                combo: combo.to_string(),
+                by,
+            });
+        }
+        ours.push(format!(
             "({}, description: Some(\"{}\")): Spawn(\"{program} {}\")",
             combo.for_cosmic(),
             action.title(),
             action.arguments()
-        );
-        let wanted = combination(&entry);
-        if let Some(other) = kept.iter().find(|entry| combination(entry) == wanted) {
-            let used = other.rsplit_once("):").map_or("", |(_, used)| used);
-            return Err(DesktopError::HotkeyTaken {
-                combo: combo.to_string(),
-                by: format!("COSMIC: {}", crate::text::one_line(used.trim(), 60)),
-            });
-        }
-        ours.push(entry);
+        ));
     }
     kept.extend(ours.iter().map(String::as_str));
     write(&path, &text, &kept)

@@ -7,6 +7,7 @@ pub mod native;
 mod place;
 #[cfg(target_os = "linux")]
 pub mod portal;
+mod second;
 
 use std::{fmt, str::FromStr};
 
@@ -236,6 +237,10 @@ pub struct Hotkeys {
     pub add_files: Combo,
     pub history: Combo,
     pub window: Combo,
+    /// More combinations beside these, see `with_usual`. Versions that do not
+    /// know them leave them out.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub also: Vec<(Action, Combo)>,
 }
 
 /// As kept in the settings, also by versions that knew only three.
@@ -246,6 +251,8 @@ struct Stored {
     add_files: Option<Combo>,
     history: Combo,
     window: Combo,
+    #[serde(default)]
+    also: Vec<(Action, Combo)>,
 }
 
 impl From<Stored> for Hotkeys {
@@ -260,6 +267,7 @@ impl From<Stored> for Hotkeys {
             send_clipboard: stored.send_clipboard,
             history: stored.history,
             window: stored.window,
+            also: stored.also,
         }
     }
 }
@@ -280,6 +288,7 @@ impl Default for Hotkeys {
             add_files: combo("Equal"),
             history: combo("V"),
             window: combo("M"),
+            also: Vec::new(),
         }
     }
 }
@@ -305,10 +314,9 @@ impl Hotkeys {
 
     /// Checks that no combination is used twice.
     pub fn validate(&self) -> Result<(), DesktopError> {
-        for (at, action) in Action::ALL.iter().enumerate() {
-            let combo = self.get(*action);
-            let mut earlier = Action::ALL.iter().take(at);
-            if let Some(other) = earlier.find(|other| self.get(**other) == combo) {
+        for (at, (_, combo)) in self.all().enumerate() {
+            let mut earlier = self.all().take(at);
+            if let Some((other, _)) = earlier.find(|(_, other)| *other == combo) {
                 return Err(DesktopError::HotkeyTaken {
                     combo: combo.to_string(),
                     by: format!("murmur's own {other} hotkey"),

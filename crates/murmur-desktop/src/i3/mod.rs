@@ -16,7 +16,7 @@ use crate::{
     DesktopError, files,
     hotkeys::{Action, Combo, Hotkeys},
 };
-pub use loaded::is_loaded;
+pub use loaded::{belongs_to, is_loaded};
 pub use parse::{Binding, Folders};
 
 /// First line of the generated file. It marks the file as murmur's.
@@ -116,8 +116,7 @@ pub fn plan(config: &Path, folders: &Folders, setup: &Setup) -> Result<Plan, Des
 
 fn conflicts(hotkeys: &Hotkeys, existing: &parse::Config) -> Vec<Conflict> {
     let mut found = Vec::new();
-    for action in Action::ALL {
-        let combo = hotkeys.get(action);
+    for (action, combo) in hotkeys.all() {
         let conflict = |with| Conflict {
             action,
             combo: combo.clone(),
@@ -155,8 +154,8 @@ fn render(setup: &Setup) -> Result<String, DesktopError> {
         Ok(command.trim_end().to_owned())
     };
     let mut text = format!("{MARK}\n# To remove it, run `murmur hotkeys remove`.\n\n");
-    for action in Action::ALL {
-        let combo = setup.hotkeys.get(action).for_i3();
+    for (action, combo) in setup.hotkeys.all() {
+        let combo = combo.for_i3();
         let command = command(action.arguments())?;
         text.push_str(&format!("# {action}\n"));
         text.push_str(&format!("bindsym {combo} exec --no-startup-id {command}\n"));

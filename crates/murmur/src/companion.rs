@@ -14,17 +14,20 @@ use std::{
 use clap::ArgMatches;
 use murmur_cli::exit;
 use murmur_client::Client;
+use murmur_core::Popups;
 use murmur_desktop::{
     bar::Bar,
     notify::{Notifier, OpenWindow, Options},
 };
-use murmur_proto::{Activity, Failure};
+use murmur_proto::{Activity, Failure, Status};
 
 use crate::{Outcome, hotkeys, settings::Settings};
 
 /// The exit code when another one is running.
 pub const ALREADY: u8 = 5;
 const RETRY: Duration = Duration::from_secs(1);
+/// How long the daemon may take to say how to notify.
+const PATIENCE: Duration = Duration::from_secs(2);
 /// How long the daemon may take to answer a status bar.
 const BAR_PATIENCE: Duration = Duration::from_secs(1);
 
@@ -43,6 +46,7 @@ pub async fn run(_: ArgMatches) -> Outcome {
     std::thread::spawn(move || show::show(&incoming, &runtime));
     let program = std::env::current_exe().ok();
     tokio::spawn(hotkeys::listener::keep());
+    hotkeys::refresh::when_new();
     loop {
         // The daemon may be starting, stopping or being updated.
         let _ = follow::all(&news).await;
@@ -125,8 +129,22 @@ pub fn show_problem(problem: Failure) {
     let _ = notifier.notify(&Activity::Problem(problem));
 }
 
+/// Says that something was done. With notifications off, only errors are told.
+pub async fn tell_if_wanted(title: &str, body: impl Fn(Option<&Status>) -> String) {
+    let status = async {
+        let mut client = Client::connect(&murmur_client::default_path()).await?;
+        follow::ask_status(&mut client).await
+    };
+    let status = tokio::time::timeout(PATIENCE, status).await;
+    let status = status.ok().and_then(Result::ok);
+    let is_off = |status: &Status| status.popups == Popups::Off;
+    if !status.as_ref().is_some_and(is_off) {
+        tell(title, &body(status.as_ref()));
+    }
+}
+
 /// For commands that no terminal shows.
-pub fn tell(title: &str, body: &str) {
+fn tell(title: &str, body: &str) {
     let mut notifier = Notifier::new(options(), |_| {});
     let _ = notifier.tell(title, body);
 }

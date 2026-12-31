@@ -53,7 +53,7 @@ function noClips(searching) {
   return searching
     ? empty('MAGNIFYING_GLASS', 'Nothing matches', 'Try fewer or other words. The search covers text, file names and machine names.')
     : empty('CLIPBOARD_TEXT', 'Nothing on the shared clipboard yet',
-      'Copy something on a computer with murmur. Then press Ctrl+Alt+Shift+C to send it to all your machines. It stays here, and you can copy it again.');
+      'Copy something on a computer with murmur. Then press its keys for copy, to send it to all your machines. The command murmur hotkeys shows these keys. What you send stays here, and you can copy it again.');
 }
 
 function clipRow(item, css) {

@@ -88,9 +88,15 @@ fn parts(app: &App, letters: bool) -> Vec<(String, Lines)> {
         })
         .collect();
     let hotkeys = app.options.hotkeys.iter();
-    let hotkeys = hotkeys.map(|(keys, what)| (vec![keys.replace('+', " ")], (*what).to_owned()));
+    let hotkeys = hotkeys.map(|(keys, what)| (presses(keys), (*what).to_owned()));
     parts.push(("Anywhere on this machine".into(), hotkeys.collect()));
     parts
+}
+
+/// A key can have two combinations, each on a line of its own.
+fn presses(keys: &str) -> Vec<String> {
+    let each = keys.split(" or ");
+    each.map(|keys| keys.replace('+', " ")).collect()
 }
 
 /// How many parts are on the left so that both sides are about as long.

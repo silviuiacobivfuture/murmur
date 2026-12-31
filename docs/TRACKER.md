@@ -215,7 +215,7 @@ Asked on 2026-12-26.
 | 168 | The screens show all there is to know about a room, an agent, a project and a machine | Done | For 0.5.0. One list of texts is tested against window and page |
 | 169 | Docs that are complete and easy to understand, with every flow as a user story | Done | For 0.6.0. `murmur docs flows`. A test looks for every command in the guide |
 | 170 | Aviation-standard English as the convention | Done | The guide in 0.6.0, the older texts of terminal, errors, window and page in the version after it. The principles of ASD-STE100, in `docs/STYLE.md`. Tests limit the length of sentences |
-| 171 | Copy and paste keys that are easy to trust and to debug | Done | Reported on 2026-12-31. For the version after 0.6.0. Each press says what it did or why it failed. `murmur hotkeys test` shows which keys arrive. `murmur doctor` and `murmur fix` check the keys, and the guide has a section "Copy and paste do nothing" |
+| 171 | Copy and paste keys that are easy to trust and to debug | Done | Reported on 2026-12-31. For the version after 0.6.0. Each press says what it did or why it failed. `murmur hotkeys test` shows which keys arrive. `murmur doctor` and `murmur fix` check the keys, and the guide has a section "Copy and paste do nothing". An update adds the usual keys beside Super+Alt+Shift by itself, and says what it changed |
 
 ## Waiting for a look on real machines
 

@@ -36,8 +36,18 @@ fn path(action: Action) -> String {
     format!("{FOLDER}{}/", action.id())
 }
 
-fn schema(action: Action) -> String {
-    format!("{KEYS}.custom-keybinding:{}", path(action))
+/// Each has one combination, so the second set has entries of its own.
+fn second(action: Action) -> String {
+    format!("{FOLDER}{}-2/", action.id())
+}
+
+fn ours() -> impl Iterator<Item = String> {
+    let own = Action::ALL.into_iter().map(path);
+    own.chain(Action::ALL.into_iter().map(second))
+}
+
+fn schema(path: &str) -> String {
+    format!("{KEYS}.custom-keybinding:{path}")
 }
 
 /// Text in the form that gsettings reads.
@@ -65,6 +75,12 @@ pub fn are_installed(run: Run<'_>) -> bool {
 
 /// Something of GNOME's that already uses one of the combinations.
 pub fn conflict(run: Run<'_>, hotkeys: &Hotkeys) -> Option<DesktopError> {
+    let (_, combo, by) = taken(run, hotkeys).into_iter().next()?;
+    Some(DesktopError::HotkeyTaken { combo, by })
+}
+
+/// Each of these combinations that something else uses, and what that is.
+pub fn taken(run: Run<'_>, hotkeys: &Hotkeys) -> Vec<(Action, String, String)> {
     let taken = |combo: &super::Combo, line: &str| {
         let wanted = combo.for_gnome().to_lowercase();
         let used = line.split('\'').skip(1).step_by(2);
@@ -77,27 +93,24 @@ pub fn conflict(run: Run<'_>, hotkeys: &Hotkeys) -> Option<DesktopError> {
         lines += &run(&["list-recursively", schema]).unwrap_or_default();
     }
     for other in listed(run).unwrap_or_default() {
-        if !Action::ALL.iter().any(|action| path(*action) == other) {
-            let schema = format!("{KEYS}.custom-keybinding:{other}");
+        if !ours().any(|path| path == other) {
+            let schema = schema(&other);
             let binding = run(&["get", &schema, "binding"]).unwrap_or_default();
             let name = run(&["get", &schema, "name"]).unwrap_or_default();
             let name = name.trim().trim_matches('\'');
             lines += &format!("custom {name} {binding}\n");
         }
     }
-    Action::ALL.into_iter().find_map(|action| {
-        let combo = hotkeys.get(action);
+    let user = |(action, combo): (Action, &super::Combo)| {
         let line = lines.lines().find(|line| taken(combo, line))?;
         let mut words = line.split(' ').skip(1);
         let by = match line.starts_with("custom ") {
             true => line.split('\'').next().unwrap_or_default().trim(),
             false => words.next().unwrap_or_default(),
         };
-        Some(DesktopError::HotkeyTaken {
-            combo: combo.to_string(),
-            by: format!("GNOME ({by})"),
-        })
-    })
+        Some((action, combo.to_string(), format!("GNOME ({by})")))
+    };
+    hotkeys.all().filter_map(user).collect()
 }
 
 /// `<shift><control>c` and `<Control><Shift>c` mean the same.
@@ -115,15 +128,20 @@ pub fn install(run: Run<'_>, hotkeys: &Hotkeys, program: &Path) -> Result<(), De
         return Err(conflict);
     }
     let mut paths = listed(run)?;
-    for action in Action::ALL {
-        let schema = schema(action);
+    let mut set = Vec::new();
+    for (action, combo) in hotkeys.all() {
+        let path = match set.contains(&path(action)) {
+            true => second(action),
+            false => path(action),
+        };
+        let schema = schema(&path);
         // GNOME splits it into words as a shell does.
         let command = format!(
             "{} {}",
             quoted_for_shell(&program.to_string_lossy()),
             action.arguments()
         );
-        let binding = hotkeys.get(action).for_gnome();
+        let binding = combo.for_gnome();
         for (key, value) in [
             ("name", action.title()),
             ("command", &command),
@@ -131,12 +149,19 @@ pub fn install(run: Run<'_>, hotkeys: &Hotkeys, program: &Path) -> Result<(), De
         ] {
             run(&["set", &schema, key, &quoted(value)])?;
         }
-        if !paths.contains(&path(action)) {
-            paths.push(path(action));
+        if !paths.contains(&path) {
+            paths.push(path.clone());
         }
+        set.push(path);
     }
+    // A second set that is not wanted any more.
+    let old: Vec<_> = ours()
+        .filter(|path| paths.contains(path) && !set.contains(path))
+        .collect();
+    paths.retain(|path| !old.contains(path));
     // Last, so that no half-written one is ever active.
-    set_list(run, &paths)
+    set_list(run, &paths)?;
+    reset(run, &old)
 }
 
 fn quoted_for_shell(word: &str) -> String {
@@ -149,7 +174,7 @@ fn quoted_for_shell(word: &str) -> String {
 
 /// Takes out murmur's own. Returns whether there were any.
 pub fn remove(run: Run<'_>) -> Result<bool, DesktopError> {
-    let ours: Vec<_> = Action::ALL.iter().map(|action| path(*action)).collect();
+    let ours: Vec<_> = ours().collect();
     let mut paths = listed(run)?;
     let before = paths.len();
     paths.retain(|path| !ours.contains(path));
@@ -157,10 +182,15 @@ pub fn remove(run: Run<'_>) -> Result<bool, DesktopError> {
         return Ok(false);
     }
     set_list(run, &paths)?;
-    for action in Action::ALL {
-        run(&["reset-recursively", &schema(action)])?;
-    }
+    reset(run, &ours)?;
     Ok(true)
+}
+
+fn reset(run: Run<'_>, paths: &[String]) -> Result<(), DesktopError> {
+    for path in paths {
+        run(&["reset-recursively", &schema(path)])?;
+    }
+    Ok(())
 }
 
 #[cfg(test)]
@@ -216,12 +246,12 @@ mod tests {
         }
         assert!(are_installed(&run));
         assert_eq!(listed(&run).unwrap().len(), 5);
-        let command = run(&["get", &schema(Action::AddFiles), "command"]).unwrap();
+        let command = run(&["get", &schema(&path(Action::AddFiles)), "command"]).unwrap();
         assert_eq!(
             command,
             r"'\'/home/an o\'\\\'\'neil/murmur\' copy --add --notify'".to_owned() + "\n"
         );
-        let binding = run(&["get", &schema(Action::Window), "binding"]).unwrap();
+        let binding = run(&["get", &schema(&path(Action::Window)), "binding"]).unwrap();
         assert_eq!(binding, "'<Control><Alt><Shift>m'\n");
         assert!(remove(&run).unwrap());
         assert_eq!(*fake.0.borrow(), {
@@ -230,6 +260,32 @@ mod tests {
             expected.insert(list, format!("{other}\n"));
             expected
         });
+    }
+
+    #[test]
+    fn a_second_set_comes_and_goes() {
+        let fake = Fake::default();
+        let run = |arguments: &[&str]| fake.run(arguments);
+        let program = Path::new("/bin/murmur");
+        let own = Hotkeys::beside_moonlight();
+        let both = own.with_usual(|_| false);
+        for _ in 0..2 {
+            install(&run, &both, program).unwrap();
+        }
+        assert_eq!(listed(&run).unwrap().len(), 8);
+        let binding = |path: String| run(&["get", &schema(&path), "binding"]).unwrap();
+        assert_eq!(binding(path(Action::History)), "'<Alt><Shift><Super>v'\n");
+        assert_eq!(
+            binding(second(Action::History)),
+            "'<Control><Alt><Shift>v'\n"
+        );
+        // Its own second set is no conflict.
+        assert!(taken(&run, &Hotkeys::default()).is_empty());
+        install(&run, &own, program).unwrap();
+        assert_eq!(listed(&run).unwrap().len(), 4);
+        install(&run, &both, program).unwrap();
+        assert!(remove(&run).unwrap());
+        assert_eq!(fake.0.borrow().len(), 1);
     }
 
     #[test]

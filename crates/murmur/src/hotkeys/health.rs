@@ -3,10 +3,10 @@
 use std::time::{Duration, Instant};
 
 use murmur_cli::Hotkeys as Report;
-use murmur_desktop::hotkeys::{Hotkeys, Place};
+use murmur_desktop::hotkeys::{Action, Hotkeys, Place};
 use murmur_proto::Failure;
 
-use super::{KEYS, i3, installed_at, listener::State, place, rows};
+use super::{KEYS, i3, installed_at, listener::State, place, refresh::Refreshed, rows};
 use crate::{companion, settings::Settings};
 
 /// How long the desktop part may take to start after the service.
@@ -20,6 +20,8 @@ pub(super) struct Health {
     pub(super) loaded: Option<bool>,
     /// What went wrong when murmur asked the system for the keys.
     pub(super) refused: Option<Failure>,
+    /// Of the second set, those that another program has.
+    pub(super) missing: Vec<Action>,
     pub(super) settings: Settings,
 }
 
@@ -34,9 +36,42 @@ impl Health {
             loaded: (installed && place == Place::I3)
                 .then(i3::are_loaded)
                 .flatten(),
-            refused: state.and_then(|state| state.failure),
+            missing: state.iter().flat_map(|it| it.missing.clone()).collect(),
+            refused: state
+                .and_then(|state| state.failure)
+                .or_else(|| Refreshed::read().failure.filter(|_| installed)),
             settings,
         }
+    }
+}
+
+impl Health {
+    /// What to know about two sets of keys, or why there is only one.
+    pub(super) fn second_set(&self) -> Option<String> {
+        let hotkeys = &self.settings.hotkeys;
+        if !self.installed || hotkeys.own() != Hotkeys::beside_moonlight() {
+            return None;
+        }
+        if self.place == Place::Portal {
+            return Some("Your desktop holds only one set of keys for murmur.".into());
+        }
+        let usual = Hotkeys::default();
+        let works =
+            |action: &Action| hotkeys.of(*action).count() > 1 && !self.missing.contains(action);
+        let left_out = Action::ALL.into_iter().filter(|action| !works(action));
+        let left_out: Vec<_> = left_out.map(|it| usual.get(it).to_string()).collect();
+        let mut about = String::new();
+        if left_out.len() < Action::ALL.len() {
+            about += "Both sets of keys work. During a stream, Moonlight takes those with \
+                      Ctrl+Alt+Shift, so use the others then.";
+        }
+        if !left_out.is_empty() {
+            about += &format!(
+                " Another program uses {}, so murmur does not.",
+                left_out.join(", ")
+            );
+        }
+        Some(about.trim_start().to_owned())
     }
 }
 
@@ -45,7 +80,7 @@ pub(super) fn usual(hotkeys: &Hotkeys) -> Option<String> {
     let usual = Hotkeys::default();
     let options: Vec<_> = KEYS
         .iter()
-        .filter(|(action, ..)| hotkeys.get(*action) != usual.get(*action))
+        .filter(|(action, ..)| !hotkeys.of(*action).any(|it| it == usual.get(*action)))
         .map(|(action, option, ..)| format!("--{option} {}", usual.get(*action)))
         .collect();
     (!options.is_empty()).then(|| format!("murmur hotkeys install {}", options.join(" ")))
@@ -101,10 +136,7 @@ mod tests {
              --paste Ctrl+Alt+Shift+V --window Ctrl+Alt+Shift+M"
         );
         let mut one = Hotkeys::default();
-        one.set(
-            murmur_desktop::hotkeys::Action::Window,
-            "F9".parse().unwrap(),
-        );
+        one.set(Action::Window, "F9".parse().unwrap());
         assert_eq!(
             usual(&one).unwrap(),
             "murmur hotkeys install --window Ctrl+Alt+Shift+M"

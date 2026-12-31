@@ -4,22 +4,17 @@
 use std::{
     io::{BufRead, BufReader, Read, Write},
     path::PathBuf,
-    time::Duration,
 };
 
 use clap::ArgMatches;
 use murmur_cli::exit;
 use murmur_client::Client;
-use murmur_core::Popups;
 use murmur_desktop::clipboard::{self, Clip, Content};
 use murmur_proto::{Failure, Pasted, Reply, Request, Status};
 use tokio::task::block_in_place;
 
 use crate::{Outcome, companion, failure, start_again};
 
-/// How long the daemon may take to say how to notify. What was asked for is
-/// done already then.
-const PATIENCE: Duration = Duration::from_secs(2);
 const READY: &str = "ready";
 
 pub async fn copy(matches: ArgMatches) -> Outcome {
@@ -49,7 +44,7 @@ pub async fn copy(matches: ArgMatches) -> Outcome {
             let what = characters(&text);
             let mut client = connect().await?;
             ask(&mut client, &Request::CopyText { text }).await?;
-            return shared(&mut client, &what, notify).await;
+            return shared(&what, notify).await;
         }
         Content::Files(files) => files,
         Content::Image(png) => {
@@ -67,7 +62,7 @@ pub async fn copy(matches: ArgMatches) -> Outcome {
     let mut client = connect().await?;
     if !add {
         ask(&mut client, &Request::CopyFiles { files }).await?;
-        return shared(&mut client, &what, notify).await;
+        return shared(&what, notify).await;
     }
     let Reply::Added { files } = ask(&mut client, &Request::AddFiles { files }).await? else {
         return Err(unexpected());
@@ -85,10 +80,7 @@ pub async fn copy(matches: ArgMatches) -> Outcome {
     println!("Added. {count} on the clipboard of your machines now.");
     if notify {
         let title = format!("Added: {what}");
-        tell(&mut client, &title, |_| {
-            format!("{count} on the clipboard now.")
-        })
-        .await;
+        companion::tell_if_wanted(&title, |_| format!("{count} on the clipboard now.")).await;
     }
     Ok(exit::OK)
 }
@@ -112,7 +104,7 @@ pub async fn paste(matches: ArgMatches) -> Outcome {
             Pasted::Files(files) => counted(files),
         };
         let title = format!("Ready to paste: {what}");
-        tell(&mut client, &title, |_| "Paste it here as usual.".into()).await;
+        companion::tell_if_wanted(&title, |_| "Paste it here as usual.".into()).await;
     }
     Ok(exit::OK)
 }
@@ -139,32 +131,23 @@ fn counted(files: &[PathBuf]) -> String {
     both.into_iter().flatten().collect::<Vec<_>>().join(" and ")
 }
 
-async fn shared(client: &mut Client, what: &str, notify: bool) -> Outcome {
+async fn shared(what: &str, notify: bool) -> Outcome {
     println!("Shared with your other machines: {what}.");
     if notify {
-        tell(client, &format!("Shared: {what}"), whereto).await;
+        companion::tell_if_wanted(&format!("Shared: {what}"), whereto).await;
     }
     Ok(exit::OK)
 }
 
-fn whereto(status: &Status) -> String {
+fn whereto(status: Option<&Status>) -> String {
+    let Some(status) = status else {
+        return String::new();
+    };
     let mut others = status.machines.iter().filter(|machine| !machine.is_this);
     if others.any(|machine| machine.online) {
         "On your other machine, press its keys for paste.".into()
     } else {
         "No other machine is online now. They get it when they are back.".into()
-    }
-}
-
-/// Says that a key did its work. With notifications off, only errors are told.
-async fn tell(client: &mut Client, title: &str, body: impl Fn(&Status) -> String) {
-    let status = tokio::time::timeout(PATIENCE, client.request(&Request::Status)).await;
-    let Ok(Ok(Reply::Status(status))) = status else {
-        companion::tell(title, "");
-        return;
-    };
-    if status.popups != Popups::Off {
-        companion::tell(title, &body(&status));
     }
 }
 

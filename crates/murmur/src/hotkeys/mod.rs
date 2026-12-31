@@ -6,6 +6,7 @@ pub(crate) mod entry;
 mod health;
 mod i3;
 pub(crate) mod listener;
+pub(crate) mod refresh;
 mod setup;
 pub(crate) mod test;
 
@@ -76,7 +77,7 @@ pub fn command() -> Command {
 pub async fn run(matches: ArgMatches) -> Outcome {
     match matches.subcommand() {
         Some(("install", options)) => tokio::task::block_in_place(|| install(options)),
-        Some(("refresh", _)) => setup::refresh(),
+        Some(("refresh", options)) => refresh::run(options).await,
         Some(("test", options)) => test::run(options).await,
         Some(_) => {
             take_out()?;
@@ -162,6 +163,9 @@ fn show() -> Outcome {
         // Not wrapped, so that it can be copied.
         text += &format!("  {}\n", look.paint(Tone::Strong, &command));
     }
+    if let Some(about) = health.second_set() {
+        text += &look.hint(&about);
+    }
     if health.installed {
         text += &look.hint("If a key does nothing, run `murmur hotkeys test`.");
     }
@@ -184,8 +188,11 @@ fn table(look: &Look, rows: &[(String, &'static str)]) -> String {
 /// The keys with what they do, for people.
 pub fn listed(hotkeys: &Hotkeys) -> Vec<(String, &'static str)> {
     let keys = KEYS.iter();
-    keys.map(|(action, _, _, what)| (hotkeys.get(*action).to_string(), *what))
-        .collect()
+    keys.map(|(action, _, _, what)| {
+        let combos: Vec<_> = hotkeys.of(*action).map(ToString::to_string).collect();
+        (combos.join(" or "), *what)
+    })
+    .collect()
 }
 
 pub fn with_modifiers(modifiers: &str) -> Result<Hotkeys, Failure> {
@@ -251,7 +258,7 @@ pub fn suggested() -> Result<(Hotkeys, Option<String>), Failure> {
 }
 
 fn install(options: &ArgMatches) -> Outcome {
-    let mut hotkeys = Settings::read()?.hotkeys;
+    let mut hotkeys = Settings::read()?.hotkeys.own();
     let mut env = Env::real();
     let chosen = |option: &str| options.get_one::<String>(option);
     if KEYS.iter().all(|(_, option, ..)| chosen(option).is_none()) {
@@ -270,6 +277,7 @@ fn install(options: &ArgMatches) -> Outcome {
         }
     }
     let _ = env.print(&preview(&env.look(), &hotkeys)?);
+    let hotkeys = setup::complete(place(), &hotkeys);
     if options.get_flag("dry-run") {
         let place = place();
         if place == Place::I3 {
@@ -289,8 +297,9 @@ fn install(options: &ArgMatches) -> Outcome {
 
 /// The hotkeys, and whatever else already uses them.
 pub fn preview(look: &Look, hotkeys: &Hotkeys) -> Result<String, Failure> {
-    let mut text = table(look, &listed(hotkeys));
     let place = place();
+    let hotkeys = &setup::complete(place, hotkeys);
+    let mut text = table(look, &listed(hotkeys));
     if place != Place::I3 {
         if let Some(taken) = taken(place, hotkeys)? {
             text += &format!("  {}  {taken}\n", look.paint(Tone::Bad, "✗ taken"));

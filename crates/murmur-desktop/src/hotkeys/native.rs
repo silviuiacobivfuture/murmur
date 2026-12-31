@@ -12,14 +12,17 @@ use crate::DesktopError;
 /// macOS needs this to be created on the main thread and Windows on any one
 /// thread, and that thread must then run the system's event loop.
 pub struct NativeHotkeys {
+    /// Of the second set, those that another program has.
+    pub missing: Vec<Action>,
     _manager: GlobalHotKeyManager,
 }
 
 /// Registers the hotkeys and calls `pressed` for each press, while `go_on` says
-/// so. It is asked every second or so. Must be called on the main thread.
+/// so. It is asked every second or so. `ready` gets those of the second set that
+/// another program has. Must be called on the main thread.
 pub fn listen(
     hotkeys: &Hotkeys,
-    ready: impl FnOnce(),
+    ready: impl FnOnce(Vec<Action>),
     pressed: impl Fn(Action) + Send + 'static,
     go_on: impl Fn() -> bool,
 ) -> Result<(), DesktopError> {
@@ -28,8 +31,8 @@ pub fn listen(
     #[cfg(not(any(target_os = "macos", windows)))]
     {
         // On X11 the presses arrive on a thread of their own.
-        let _registered = NativeHotkeys::register(hotkeys, pressed)?;
-        ready();
+        let registered = NativeHotkeys::register(hotkeys, pressed)?;
+        ready(registered.missing.clone());
         while go_on() {
             std::thread::sleep(LOOK);
         }
@@ -53,7 +56,7 @@ mod events {
     };
 
     use super::{LOOK, NativeHotkeys};
-    use crate::DesktopError;
+    use crate::{DesktopError, hotkeys::Action};
 
     struct Waiting<R, F, G> {
         /// Taken once the loop runs.
@@ -66,15 +69,16 @@ mod events {
     impl<R, F, G> ApplicationHandler for Waiting<R, F, G>
     where
         R: FnOnce() -> Result<NativeHotkeys, DesktopError>,
-        F: FnOnce(),
+        F: FnOnce(Vec<Action>),
         G: Fn() -> bool,
     {
         fn new_events(&mut self, active: &ActiveEventLoop, _: StartCause) {
             if let Some((register, ready)) = self.begin.take() {
                 match register() {
                     Ok(registered) => {
+                        let missing = registered.missing.clone();
                         self.registered = Some(registered);
-                        ready();
+                        ready(missing);
                     }
                     Err(error) => self.result = Err(error),
                 }
@@ -92,7 +96,7 @@ mod events {
 
     pub(super) fn run(
         register: impl FnOnce() -> Result<NativeHotkeys, DesktopError>,
-        ready: impl FnOnce(),
+        ready: impl FnOnce(Vec<Action>),
         go_on: impl Fn() -> bool,
     ) -> Result<(), DesktopError> {
         let failed = |error: winit::error::EventLoopError| DesktopError::Hotkeys(error.to_string());
@@ -125,7 +129,8 @@ struct Active {
 }
 
 impl NativeHotkeys {
-    /// Registers all hotkeys, or none if one is not available. `pressed` is
+    /// Registers the Human's own hotkeys, or none if one is not available. The
+    /// second set gets what is free. `pressed` is
     /// called once for each press and should return quickly.
     pub fn register(
         hotkeys: &Hotkeys,
@@ -147,12 +152,24 @@ impl NativeHotkeys {
             })?;
             ids.push((hotkey.id(), action));
         }
+        let mut missing = Vec::new();
+        for (action, combo) in &hotkeys.also {
+            match convert(combo) {
+                Ok(hotkey) if manager.register(hotkey).is_ok() => {
+                    ids.push((hotkey.id(), *action));
+                }
+                _ => missing.push(*action),
+            }
+        }
         *ACTIVE.lock().unwrap_or_else(PoisonError::into_inner) = Some(Active {
             ids,
             pressed: Box::new(pressed),
         });
         GlobalHotKeyEvent::set_event_handler(Some(on_event));
-        Ok(Self { _manager: manager })
+        Ok(Self {
+            missing,
+            _manager: manager,
+        })
     }
 }
 

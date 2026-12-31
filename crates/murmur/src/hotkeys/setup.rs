@@ -2,7 +2,7 @@
 
 use std::time::Duration;
 
-use murmur_cli::{Env, Tone, exit};
+use murmur_cli::{Env, Tone};
 use murmur_desktop::{
     DesktopError,
     hotkeys::{Hotkeys, Place, cosmic, gnome},
@@ -10,26 +10,56 @@ use murmur_desktop::{
 use murmur_proto::Failure;
 
 use super::{
-    are_installed, config_folder, i3, installed_at, listener, listener::State, place, taken,
+    are_installed, config_folder, i3, listener, listener::State, place, refresh::Refreshed,
 };
-use crate::{Outcome, failure, settings::Settings};
+use crate::{failure, settings::Settings};
 
 /// How long the desktop part may take to use new hotkeys.
 const PATIENCE: Duration = Duration::from_secs(8);
 /// The same if the Human has to agree in a dialog of their desktop.
 const DIALOG: Duration = Duration::from_secs(60);
 
-fn save(hotkeys: &Hotkeys, listen: bool) -> Result<(), Failure> {
+pub(super) fn save(hotkeys: &Hotkeys, listen: bool) -> Result<(), Failure> {
     let mut settings = Settings::read()?;
     settings.hotkeys = hotkeys.clone();
     settings.listen = listen;
-    settings.save()
+    settings.save()?;
+    Refreshed::settle();
+    Ok(())
+}
+
+/// The keys with the second set, where they get one. The desktop portal has one
+/// combination for each action, and asks the Human about every change.
+pub(super) fn complete(place: Place, hotkeys: &Hotkeys) -> Hotkeys {
+    let usual = Hotkeys::default();
+    match place {
+        Place::I3 => {
+            let conflicts = i3::plan(&usual).map(|plan| plan.conflicts);
+            hotkeys.with_usual(|action| {
+                // Moonlight has its keys only during a stream.
+                let mut blocking = conflicts.iter().flatten().filter(|it| it.is_blocking());
+                conflicts.is_err() || blocking.any(|it| it.action == action)
+            })
+        }
+        Place::Gnome => {
+            let taken = std::cell::OnceCell::new();
+            hotkeys.with_usual(|action| {
+                let taken = taken.get_or_init(|| gnome::taken(&gnome::gsettings, &usual));
+                taken.iter().any(|(other, ..)| *other == action)
+            })
+        }
+        Place::Cosmic => hotkeys.with_usual(|it| cosmic::is_taken(&config_folder(), usual.get(it))),
+        // Whoever waits for them leaves out those that are taken.
+        Place::System => hotkeys.with_usual(|_| false),
+        Place::Portal | Place::Nowhere => hotkeys.own(),
+    }
 }
 
 /// Sets them up on this desktop and keeps them as this machine's setting.
 pub fn apply(hotkeys: &Hotkeys) -> Result<(), Failure> {
-    hotkeys.validate().map_err(|error| failure(&error))?;
     let place = place();
+    let hotkeys = &complete(place, hotkeys);
+    hotkeys.validate().map_err(|error| failure(&error))?;
     let program = std::env::current_exe().unwrap_or_else(|_| "murmur".into());
     let done = Env::real().look().paint(Tone::Good, "✓");
     match place {
@@ -83,18 +113,6 @@ fn listen(place: Place, hotkeys: &Hotkeys) -> Result<(), Failure> {
     }
 }
 
-/// After an update, which may know more hotkeys than those that were set up.
-/// Whatever cannot be done stays as it was, without a word.
-pub(super) fn refresh() -> Outcome {
-    let place = place();
-    let hotkeys = Settings::read()?.hotkeys;
-    let is_needed = !place.needs_listener() && installed_at(place);
-    if is_needed && taken(place, &hotkeys).is_ok_and(|taken| taken.is_none()) {
-        apply(&hotkeys)?;
-    }
-    Ok(exit::OK)
-}
-
 /// Takes out what murmur set up, on whichever desktop that was.
 pub fn take_out() -> Result<(), Failure> {
     let done = Env::real().look().paint(Tone::Good, "✓");
@@ -114,11 +132,13 @@ pub fn take_out() -> Result<(), Failure> {
         any |= gnome::remove(run).map_err(|error| failure(&error))?;
     }
     let mut settings = Settings::read()?;
-    if settings.listen {
+    let own = settings.hotkeys.own();
+    if settings.listen || settings.hotkeys != own {
+        any |= settings.listen;
         settings.listen = false;
+        settings.hotkeys = own;
         settings.save()?;
         State::forget();
-        any = true;
     }
     #[cfg(target_os = "linux")]
     super::entry::remove();

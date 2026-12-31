@@ -1253,3 +1253,10 @@ All of them end in the same commands, such as `murmur copy --notify`. `murmur ho
 uses this: while it runs, a file `hotkeys-test` with its end time is in the data folder. Those
 commands then add a line to it and do nothing else. So one test covers the whole way of a key
 on every desktop, and a test that was killed ends by itself.
+
+Whoever has exactly the Super+Alt+Shift set, which setup suggests beside Moonlight, gets the
+usual set as well (`Hotkeys::also`). Portals hold one combination for each action, so not
+there. It is stored beside the four that every version reads, so older versions leave it out.
+`murmur hotkeys refresh` adds it after an update. The desktop part runs that once for each
+installed version, since an update from an older version or another machine may have no
+desktop. What became of it is in `hotkeys-update.json`, for `murmur update` and `doctor`.

@@ -61,8 +61,8 @@ Your machine can have other keys than this guide names. Do these steps on both m
 3. Copy something. Run `murmur copy` in a terminal here, and `murmur paste` on the other machine.
 4. Run `murmur doctor`.
 
-During a stream, Moonlight can take the keys. Then choose other ones with
-`murmur hotkeys install --help`. `murmur docs clipboard` tells you more about each step.
+During a stream, Moonlight takes the keys with Ctrl+Alt+Shift. Then use the keys with
+Super+Alt+Shift, if `murmur hotkeys` shows them, or choose others. `murmur docs clipboard` tells you more about each step.
 
 ## The machines do not see each other
 

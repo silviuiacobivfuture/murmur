@@ -1,7 +1,7 @@
 //! Whether i3 uses the file that murmur wrote. A file alone sets no key: i3
 //! reads it when it starts and when it is told to reload.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use serde::Deserialize;
 
@@ -16,6 +16,7 @@ struct Loaded {
 
 #[derive(Deserialize)]
 struct Included {
+    path: PathBuf,
     raw_contents: String,
 }
 
@@ -27,4 +28,13 @@ pub fn is_loaded(config: &Path, answer: &[u8]) -> Option<bool> {
     let loaded: Loaded = serde_json::from_slice(answer).ok()?;
     let same = |file: &Included| file.raw_contents.trim_end() == written.trim_end();
     Some(loaded.included_configs.iter().any(same))
+}
+
+/// Whether the i3 that gave this answer runs with this config.
+pub fn belongs_to(config: &Path, answer: &[u8]) -> bool {
+    let loaded = serde_json::from_slice::<Loaded>(answer);
+    let first = loaded
+        .ok()
+        .and_then(|it| it.included_configs.into_iter().next());
+    first.is_some_and(|file| file.path == config)
 }

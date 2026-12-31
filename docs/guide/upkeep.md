@@ -20,6 +20,10 @@ murmur installs only signed releases. If the new version does not start, the old
 itself. After an update, start new Claude sessions, because Claude keeps the old plugin while it
 runs.
 
+An update also brings the keys and the Claude Code plugin in order, on every machine. `murmur
+update` shows one line for each, and says how many Claude sessions you must start again. If the
+keys fail, `murmur doctor` on that machine says why.
+
 If a machine is away, it updates when it is back. On a machine with 0.1.0, you must type
 `murmur update` once by hand.
 
