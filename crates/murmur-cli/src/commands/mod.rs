@@ -30,6 +30,7 @@ mod requests;
 mod roles;
 mod room;
 mod rooms;
+mod router;
 mod send;
 mod service;
 mod setup;
@@ -82,6 +83,8 @@ pub async fn run(command: args::Command, env: &mut Env) -> Outcome {
         Command::Agents { command } => agents::run(env, command).await,
         Command::Lead(args) => leading::run(env, args).await,
         Command::Send(args) => send::run(env, args).await,
+        Command::Tell(args) => router::tell(env, args).await,
+        Command::Router { when } => router::run(env, when).await,
         Command::Inbox(args) => history::inbox(env, args).await,
         Command::History(args) => history::run(env, args).await,
         Command::Clip { command } => clip::run(env, command).await,

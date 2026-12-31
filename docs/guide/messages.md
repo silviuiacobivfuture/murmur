@@ -15,6 +15,40 @@ answer comes back to you in `murmur ui` and `murmur history`.
 If the agent involves others for your task, they may work together without asking you.
 Add `--ask-each` to approve each of those messages.
 
+## Without an address
+
+Write what you want, and murmur finds the room and the agent for it:
+
+```
+murmur tell "The search page is slow"
+murmur tell "Use this logo on the invoices" --file logo.png
+murmur tell "Fix the login" --dry-run
+```
+
+In `murmur ui` and on the web page it is the first entry of New message: "Let murmur
+choose".
+
+- It looks at **your agents in all rooms of this machine**, at what each room is for, and
+  at your last messages. Agents of other Humans get a message only if you choose them.
+- A small Claude on this machine chooses, with your Claude Code login. That takes a few
+  seconds and uses a little of your plan. It has no tools and cannot write to anybody: it
+  only names the agent, and murmur sends your own words.
+- **If it is not sure, it asks you.** Nothing is sent before you chose.
+- **If Claude cannot be asked**, you see your agents and choose one yourself.
+- A room with a PIN asks for it, as always.
+- `--dry-run` only says who would get it.
+
+Sometimes it can be wrong. To see the address before every message, use the settings, or:
+
+```
+murmur router always
+murmur router unsure
+murmur router
+```
+
+`unsure` is how it is at first: murmur asks only if it is not sure. The setting is for
+this machine.
+
 ## What happened to my message?
 
 `murmur send` tells you at once, and `murmur history` tells you later:

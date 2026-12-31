@@ -63,6 +63,8 @@ async fn every_command_has_help() {
         "status",
         "agents",
         "send",
+        "tell",
+        "router",
         "inbox",
         "history",
         "clip",

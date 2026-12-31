@@ -285,9 +285,23 @@ until the Human restarts it.
 So far this works only on Linux with systemd. Elsewhere murmur refuses, since it is
 not proven that such a Claude outlives the daemon and finds its login.
 
-A router comes later. It runs only on the main machine, and pauses when that is
-unclear. The Human writes to one place, and it finds the room and the agent for it. It
-chooses only the address: murmur sends the words of the Human as they are.
+**Router.** A message without an address is not a role: `route.rs` finds an agent for it on
+the machine where the Human writes, among the rooms that this machine is in.
+
+- `RouteAsk::Find` only names places. The client then sends the Human's own words with
+  `Request::Send`, on a connection about that room and with the PIN of that one. So there is
+  one way to write to an agent, and no other place that has to check who may.
+- The choice is made by `claude -p` without tools, plugins, hooks or a session, and with a form
+  for its answer: numbers from the question, and whether it is sure. Whatever a message or an
+  agent says, the worst it can do is a wrong number. A number that was not in the question
+  counts as no answer.
+- The question goes through standard input, as other accounts can read arguments. It has the
+  message, names, purposes, projects, folders and activities, and the last six messages of the
+  Human, but nothing that agents wrote to each other.
+- Only the Human's own agents are candidates, and none that blocks messages. With a single one
+  Claude is not asked.
+- If it is not sure, nothing fits or Claude fails, the client shows the places and the Human
+  chooses. `router.json` says if they want that always. It belongs to the machine.
 
 **Ready.** A room needs a lead and at least one worker, which is any other agent of it,
 also while it is offline. Nothing is refused without them, since every room begins empty.

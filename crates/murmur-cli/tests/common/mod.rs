@@ -21,7 +21,7 @@ use std::{
 use jiff::tz::TimeZone;
 use murmur_cli::{Ask, Env, Host, Manager, Ran, Service, System, Talk, run_with};
 use murmur_client::{Lines, Listener};
-use murmur_proto::{DefaultsAsk, Reply, Request};
+use murmur_proto::{DefaultsAsk, Reply, Request, RouteAsk};
 use tempfile::TempDir;
 
 #[derive(Clone, Default)]
@@ -244,6 +244,7 @@ impl World {
                     | Request::History { .. }
                     | Request::FindRooms
                     | Request::Defaults(DefaultsAsk::Show)
+                    | Request::Route(RouteAsk::Find { .. } | RouteAsk::Show)
                     | Request::Arrange(murmur_proto::ArrangeAsk::FindClaudes)
             )
         };

@@ -329,6 +329,7 @@ murmur send design@annpc "Which colours should the new button have?" --room clie
 | `murmur status --live` | The same, kept on the screen, to look around and answer |
 | `murmur concepts` | What is what, with your own names |
 | `murmur send` | Write to an agent, to @all, or to the agents of a project, such as @shop |
+| `murmur tell` | Write without an address: murmur finds the room and the agent for it |
 | `murmur approvals` | Allow or deny messages between agents |
 | `murmur questions` | Answer your agents |
 | `murmur copy` | Share this machine's clipboard with your other machines |
@@ -404,8 +405,6 @@ It needs Rust 1.95 or newer and a C compiler.
 3. **Rooms shared by several Humans.** They can be used today. What is left is trying
    them out between real people, and finishing them.
 4. **Starting a lead on macOS and Windows.** On Linux, murmur does it already.
-5. **A router** on the main machine. You write to one place, and it finds the right room
-   and agent for your words.
 
 ## Licence
 

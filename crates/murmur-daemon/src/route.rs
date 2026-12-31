@@ -13,6 +13,9 @@ use serde::{Deserialize, Serialize};
 use self::candidates::Candidate;
 use crate::{DaemonError, RouteError, house::House, profile::ROUTER, start::FindClaude};
 
+/// Any program here may ask, and each question costs something.
+pub(crate) const AT_ONCE: usize = 3;
+
 /// Belongs to this machine, whatever rooms it is in.
 #[derive(Default, Serialize, Deserialize)]
 #[serde(default)]
@@ -77,7 +80,6 @@ async fn choose(
 ) -> Result<(Vec<usize>, bool), DaemonError> {
     let find: &FindClaude = house.find_claude.as_ref().ok_or(RouteError::NoClaude)?;
     let recent = tokio::task::block_in_place(|| candidates::recent(house));
-    // Any program here may ask, and each question costs something.
-    let _turn = house.routing.lock().await;
+    let _place = house.routing.acquire().await;
     choice::ask(find, &choice::input(text, files, all, &recent), all.len()).await
 }

@@ -60,10 +60,15 @@ pub async fn run(env: &mut Env, args: args::Send) -> Outcome {
         next: String::new(),
         together: args.sender.is_none() && !args.ask_each,
     };
-    let Reply::Sent { mut messages } = daemon.request(env, &request).await? else {
+    deliver(env, &mut daemon, &request).await
+}
+
+/// Sends it, and says what became of it.
+pub async fn deliver(env: &mut Env, daemon: &mut Daemon, request: &Request) -> Outcome {
+    let Reply::Sent { mut messages } = daemon.request(env, request).await? else {
         return Err(CliError::UnexpectedReply);
     };
-    let away = settle(&mut daemon, &mut messages).await;
+    let away = settle(daemon, &mut messages).await;
     let failed = |sent: &Sent| matches!(sent.state, Delivery::Rejected | Delivery::Expired);
     let code = if messages.iter().any(failed) {
         exit::FAILED
@@ -90,7 +95,7 @@ pub async fn run(env: &mut Env, args: args::Send) -> Outcome {
             })
             .collect();
         let mut text = lines.join("\n");
-        if code == exit::OK && args.sender.is_none() && env.width.is_some() {
+        if code == exit::OK && is_human(request) && env.width.is_some() {
             let look = env.look();
             text += &format!(
                 "\n{}",
@@ -100,6 +105,16 @@ pub async fn run(env: &mut Env, args: args::Send) -> Outcome {
         env.print(&text)?;
     }
     Ok(code)
+}
+
+fn is_human(request: &Request) -> bool {
+    matches!(
+        request,
+        Request::Send {
+            from: Sender::User,
+            ..
+        }
+    )
 }
 
 /// Waits a moment for machines that are online to confirm, so that what is shown

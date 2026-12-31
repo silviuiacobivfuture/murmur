@@ -12,7 +12,7 @@ use murmur_core::{Label, MachineId};
 use murmur_net::{Members, Port};
 use murmur_proto::{Activity, Request, RoomInfo};
 use tokio::{
-    sync::{Mutex as AsyncMutex, MutexGuard, Notify},
+    sync::{Mutex as AsyncMutex, MutexGuard, Notify, Semaphore},
     task::{JoinSet, block_in_place},
     time::timeout,
 };
@@ -28,6 +28,7 @@ use crate::{
     news::{self, Checker},
     phones, plane, presence,
     profile::Profile,
+    route,
     serve::Config,
     start, takeover, tasks, upkeep, web,
 };
@@ -58,8 +59,8 @@ pub(crate) struct House {
     entering: AsyncMutex<()>,
     /// Held while the default password or PIN is used or changed.
     pub(crate) defaults: AsyncMutex<()>,
-    /// Held while a Claude chooses who gets a message.
-    pub(crate) routing: AsyncMutex<()>,
+    /// One place for each Claude that chooses who gets a message.
+    pub(crate) routing: Semaphore,
     pub(crate) pastes: Pastes,
     pub(crate) timing: Timing,
     /// `None` where murmur cannot start a Claude.
@@ -99,7 +100,7 @@ impl House {
             rooms: Mutex::default(),
             entering: AsyncMutex::default(),
             defaults: AsyncMutex::default(),
-            routing: AsyncMutex::default(),
+            routing: Semaphore::new(route::AT_ONCE),
             pastes: Pastes::open(Profile::open(&config.folder)?),
             timing: config.timing,
             starter: config.starter.clone(),
