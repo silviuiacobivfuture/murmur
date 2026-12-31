@@ -22,7 +22,7 @@ fn the_whole_page_stays_small() {
     ];
     let small = |part: &str| gzip(part.as_bytes(), Compression::best()).unwrap().len();
     let sent: usize = parts.into_iter().map(small).sum();
-    assert!(sent + icons < 129_000, "{} bytes sent", sent + icons);
+    assert!(sent + icons < 128_000, "{} bytes sent", sent + icons);
     // Browsers keep it, so it is loaded once.
     assert!(FONT.len() < 200_000, "{} bytes", FONT.len());
 }

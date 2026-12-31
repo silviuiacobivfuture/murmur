@@ -22,7 +22,7 @@ function page() {
 test('the first bytes say that the page loads, before any script', () => {
   const said = html.indexOf('murmur is loading.');
   assert.ok(said > 0 && said < 2000, 'in the first packet');
-  assert.match(html, /<p id="late" class="early late">This takes long\. Load the page again\./);
+  assert.match(html, /<p id="late" class="early late">Load the page again\. If that does not help, update this browser/);
   // The guard comes before the page's own script and does not wait for it.
   const first = html.indexOf('<script src="/first.js');
   assert.ok(first > 0 && first < html.indexOf('<script src="/page.js'));

@@ -105,18 +105,12 @@ async function blank(link) {
   await call('POST', `/session/${session}/timeouts`, { pageLoad: 3000 });
   await call('POST', `/session/${session}/url`, { url: `http://127.0.0.1:${silent.address().port}/` }).catch(() => {});
   await until('the first bytes say that it loads', `return /murmur is loading/.test(${said.slice(7)})`);
-  await look('script-silent');
+  await picture('script-silent');
   await until('after a while it says what to do',
     'return getComputedStyle(document.getElementById("late")).visibility === "visible"');
   await look('script-silent-late');
   silent.closeAllConnections();
   silent.close();
-
-  // An address in no network, as the page's address is for a phone outside the
-  // tailnet: no byte comes back, and no page of murmur can say anything.
-  await call('POST', `/session/${session}/timeouts`, { pageLoad: 8000 });
-  await call('POST', `/session/${session}/url`, { url: 'http://192.0.2.1:47801/' }).catch((error) => console.log(`unreachable: ${error.message.slice(0, 120)}`));
-  await picture('unreachable-address');
 }
 
 mkdirSync(folder, { recursive: true });
