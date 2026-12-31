@@ -30,7 +30,7 @@ function passwordLine({ has_password: isSet }) {
 const choosePassword = () => withScript(lazy, ({ roomEdit }) => openWithPin(roomEdit('password')));
 
 function waitLines({ forgotten = [], is_behind: isBehind, others = [] }) {
-  const one = (title, about, name, run) => h('div', { key: title, class: 'lines' }, badge('WARNING', title, 'warn'), note(about), line(button(name, run, { blocked: blocked(), 'aria-label': `${name}: ${title}` })));
+  const one = (title, about, name, run) => h('div', { key: title, class: 'lines', css: { margin: '8px 0' } }, badge('WARNING', title, 'warn'), note(about), line(button(name, run, { blocked: blocked(), 'aria-label': `${name}: ${title}` })));
   return [
     forgotten.map(({ machine, counts_at: at }) => one(`A new password was chosen on ${machine}`, `It counts from ${exact(at)}. Until then the one of now stays. If you did not do that, or if you remember the old one, stop it.`, 'Stop it', () => actOwn('stop', { ask: 'stop' }))),
     isBehind && one('Your password changed while this machine was off', 'This machine cannot know if that was you. Enter the password from before the change here, and it takes the new one.', 'Enter it', () => ownSheet('in')),

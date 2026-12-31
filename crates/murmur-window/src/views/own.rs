@@ -201,12 +201,7 @@ fn machines(app: &mut App, ui: &mut Ui, info: &LoginInfo) {
     let mut remove = None;
     if !info.machines.is_empty() {
         ui.add_space(8.0);
-        kit::text(
-            ui,
-            "Your machines",
-            theme::medium(theme::BODY),
-            Some(Tone::Plain),
-        );
+        kit::text(ui, "Your machines", theme::medium(theme::BODY), None);
     }
     for machine in &info.machines {
         let (word, tone) = match (machine.is_this, machine.online) {

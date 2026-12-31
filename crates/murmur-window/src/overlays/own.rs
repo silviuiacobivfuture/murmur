@@ -114,6 +114,7 @@ impl OwnSheet {
 
     fn title(&self) -> (String, &'static str) {
         match &self.what {
+            What::Remove(machine) if self.missed.is_some() => (format!("{machine} is removed"), ""),
             What::Remove(machine) => (format!("Remove {machine} everywhere?"), "Remove everywhere"),
             What::Forgot => ("Choose a new password".into(), "Choose"),
             What::Find => ("Join your other machines".into(), "Join"),

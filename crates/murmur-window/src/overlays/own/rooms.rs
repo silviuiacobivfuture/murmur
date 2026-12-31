@@ -3,7 +3,7 @@
 use eframe::egui::Ui;
 use murmur_proto::{RoomState, RoomThere};
 
-use super::{super::focus_once, OwnSheet};
+use super::OwnSheet;
 use crate::{
     app::App,
     icons,
@@ -60,8 +60,8 @@ impl OwnSheet {
             self.look(app);
         }
         if rooms.iter().any(is_open) {
-            let field = self.secret(ui, ("password", "Murmur password"), None);
-            focus_once(&mut self.focused, &field);
+            // The rooms are the first question, so this does not take the focus.
+            self.secret(ui, ("password", "Murmur password"), None);
         }
     }
 
