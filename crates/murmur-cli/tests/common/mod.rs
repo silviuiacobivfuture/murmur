@@ -142,6 +142,8 @@ impl World {
             width: None,
             json: false,
             room: None,
+            on: None,
+            sure: false,
             folder: path.to_owned(),
             hostname: "Desk.local".into(),
             inside_claude: false,

@@ -10,6 +10,7 @@ mod change;
 mod claudes;
 mod codes;
 mod context;
+mod control;
 mod dialog;
 mod disk;
 mod event;
@@ -21,6 +22,7 @@ mod help;
 mod holds;
 mod inbox;
 mod invitation;
+mod local;
 mod machine;
 mod messages;
 mod net;
@@ -28,6 +30,7 @@ mod old;
 mod packed;
 mod paste;
 mod people;
+mod permit;
 mod plane;
 mod proof;
 mod refused;
@@ -73,6 +76,10 @@ pub use context::{
     ContextWish, KEPT_CONTEXTS, MAX_CONTEXT, MAX_CONTEXT_NOTE, check_context, context_gone,
     room_texts,
 };
+pub use control::{
+    Allowed, ControlAsk, ControlKind, ControlReply, ControlRoom, Errand, MAX_WAITING,
+    MachineSettings, PeerControl, Sealed, TRY_SECONDS, WAITS_MILLIS, WaitingChange,
+};
 pub use dialog::{
     Ask, Choice, Closed, Dialog, DialogReply, MAX_CHOICES, MAX_DETAIL, MAX_DIALOG, MAX_OFFERS,
     MAX_PICK, Offer, Permission, Pick,
@@ -100,6 +107,7 @@ pub use help::{
 pub use holds::Hold;
 pub use inbox::{INBOX_ITEMS, InboxItem, MAX_READ, Waiting};
 pub use invitation::{InvalidInvitation, Invitation};
+pub use local::{LocalAsk, LocalCheck, LocalKey, LocalKeys, LocalPlace, LocalReply, MAX_KEY_TEST};
 pub use machine::{
     AgentLoad, Battery, Charging, Cpu, Disk, DiskKind, Family, Gpu, Heat, Known, LIVE_EVERY_MILLIS,
     LIVE_WAIT_MILLIS, Live, MAX_POINTS, MachineAsk, MachineReply, MachineTopic, Memory, Missing,
@@ -112,6 +120,7 @@ pub use old::{MemberRoles, OldApprovalOf, OldChange, TeamPatch};
 pub use packed::{NotUnderstood, Packed};
 pub use paste::{PasteInfo, PasteState, Pasted};
 pub use people::{HumanInfo, InvitationInfo, RoomBrief, RoomInfo};
+pub use permit::{Permit, Permits, Permitted, permit_terms};
 pub use plane::{
     PlaneCheck, PlaneId, PlaneInfo, PlaneKey, PlaneLack, PlanePerson, PlaneProject, PlaneState,
     SharedSecret, SharedTasks,

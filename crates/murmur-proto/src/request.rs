@@ -6,10 +6,10 @@ use murmur_core::{Address, Label, Policy, Popups, Recipient, Timestamp};
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    AppAsk, ArrangeAsk, Ask, BlockAsk, ChangeAsk, ContextAsk, DefaultsAsk, DialogReply, EntryId,
-    Failure, FileLimits, FirstPin, Limits, MachineAsk, MessageAsk, NetChange, PhoneId, PlaneAsk,
-    Role, RoomAsk, RouteAsk, Scope, Secret, Sender, SshAsk, StartAsk, SubagentAsk, TaskAsk,
-    TransferAsk, TurnEnd, UpdateAsk, WorkAsk,
+    AppAsk, ArrangeAsk, Ask, BlockAsk, ChangeAsk, ContextAsk, ControlAsk, DefaultsAsk, DialogReply,
+    EntryId, Failure, FileLimits, FirstPin, Limits, LocalAsk, MachineAsk, MessageAsk, NetChange,
+    PhoneId, PlaneAsk, Role, RoomAsk, RouteAsk, Scope, Secret, Sender, SshAsk, StartAsk,
+    SubagentAsk, TaskAsk, TransferAsk, TurnEnd, UpdateAsk, WorkAsk,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -254,7 +254,6 @@ pub enum Request {
     Paste {
         resume: bool,
     },
-    /// Has the desktop here continue it.
     ContinuePaste,
     /// Gives up the interrupted paste.
     ForgetPaste,
@@ -283,7 +282,6 @@ pub enum Request {
     },
     /// How much this machine stores, and its limits.
     Storage,
-    /// Older messages and clips here are deleted beyond these.
     SetLimits {
         limits: Limits,
     },
@@ -399,4 +397,6 @@ pub enum Request {
     Transfers(TransferAsk),
     Start(StartAsk),
     Ssh(SshAsk),
+    Control(ControlAsk),
+    Local(LocalAsk),
 }

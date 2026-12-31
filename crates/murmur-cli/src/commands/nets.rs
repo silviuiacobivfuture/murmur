@@ -2,9 +2,9 @@
 //! room password, typed by the Human at a terminal.
 
 use murmur_core::{Label, Named, check_name};
-use murmur_proto::{NetChange, Nets, Reply, Request};
+use murmur_proto::{NetChange, Nets, Reply, Request, Secret};
 
-use super::{NO_ROOM, Outcome, finish};
+use super::{NO_ROOM, Outcome, finish, there};
 use crate::{
     CliError, Env,
     args::Net,
@@ -78,6 +78,15 @@ pub async fn run(env: &mut Env, command: Option<Net>) -> Outcome {
         }
         Net::Use { net, yes } => {
             let net: Label = net.parse()?;
+            if env.on.is_some() {
+                // That machine says what happens, and the PIN is enough.
+                env.sure = yes.yes;
+                let password = Secret::default();
+                let change = NetChange::Use { net };
+                let request = Request::ChangeNets { change, password };
+                let reply = daemon.perform(env, &request).await?;
+                return finish(env, &reply, "Done.");
+            }
             if !yes.yes {
                 env.note(CUTS);
             }
@@ -86,6 +95,9 @@ pub async fn run(env: &mut Env, command: Option<Net>) -> Outcome {
             (NetChange::Use { net }, done)
         }
     };
+    if env.on.is_some() {
+        return Err(there::not_there());
+    }
     let password = env.pin("Room password: ")?;
     let password = password.ok_or(CliError::PasswordNeedsTerminal)?;
     if password.0.is_empty() {

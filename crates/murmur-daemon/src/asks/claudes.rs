@@ -11,7 +11,7 @@ use crate::{
 
 /// Those that are open in Claude Code, and the agents of the other rooms here. If
 /// Claude Code does not answer, the agents are still offered, with the reason.
-pub(super) async fn find(house: &House, hub: &Hub) -> Result<Reply, DaemonError> {
+pub(crate) async fn find(house: &House, hub: &Hub) -> Result<Reply, DaemonError> {
     let opened = match &house.find_claude {
         Some(find) => start::open_ones(find).await,
         None => Ok(Vec::new()),

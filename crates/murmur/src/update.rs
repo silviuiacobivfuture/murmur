@@ -12,12 +12,12 @@ use std::{
 use clap::{Arg, ArgAction, ArgMatches, Command};
 use murmur_cli::{Env, exit};
 use murmur_client::Client;
-use murmur_proto::{Failure, Release, Reply, Request, UpdateAnswer};
+use murmur_proto::{Failure, LocalAsk, Release, Reply, Request, UpdateAnswer};
 use murmur_update::{Outcome as Updated, Progress, Service, Source, Updater, Version};
 use serde_json::{Value, json};
 use tokio::{runtime::Handle, task::spawn_blocking, time::timeout};
 
-use crate::{Outcome, failure, spread};
+use crate::{Outcome, failure, settings, spread};
 
 const RELEASES: &str = concat!(env!("CARGO_PKG_REPOSITORY"), "/releases");
 /// The minisign key that signs releases, as in the install scripts.
@@ -64,6 +64,17 @@ pub fn command() -> Command {
                 .conflicts_with("later")
                 .help("Leave out the version that is offered now"),
         )
+        .arg(
+            settings::on_argument()
+                .requires("rollback")
+                .help("Go back on this machine of yours instead of here"),
+        )
+        .arg(
+            flag("yes")
+                .short('y')
+                .requires("on")
+                .help("Go back without asking"),
+        )
         .arg(flag(spread::ASKED).hide(true))
         .arg(
             Arg::new("version")
@@ -74,10 +85,44 @@ pub fn command() -> Command {
         )
 }
 
+/// Before the daemon ends for it.
+pub fn can_roll_back() -> Result<(), Failure> {
+    let program = std::env::current_exe().map_err(|error| no_program(&error))?;
+    let updater = updater(&program).map_err(|error| failure(&error))?;
+    updater.can_roll_back().map_err(|error| failure(&error))
+}
+
+fn no_program(error: &std::io::Error) -> Failure {
+    Failure {
+        code: "update.io".into(),
+        message: "murmur could not find its own program file".into(),
+        why: error.to_string(),
+        fix: "install murmur again with the install script".into(),
+    }
+}
+
+/// For another machine of the Human, which says first what happens.
+async fn roll_back_there(mut env: Env, sure: bool) -> Outcome {
+    env.sure = sure;
+    let request = Request::Local(LocalAsk::Rollback);
+    let reply = murmur_cli::ask(&mut env, &request).await?;
+    let place = env.on.as_ref().map_or(String::new(), ToString::to_string);
+    let shown = match env.json {
+        true => env.print_json(&reply),
+        false => env.print(&format!(
+            "{place} goes back now. `murmur machines` shows its version when it is there again."
+        )),
+    };
+    shown.map(|()| exit::OK).map_err(|error| failure(&error))
+}
+
 pub async fn run(matches: ArgMatches) -> Outcome {
     // The daemon only starts one after the Human said yes.
     if !matches.get_flag("check") && !matches.get_flag(spread::ASKED) {
         murmur_cli::not_for_agents(&Env::real())?;
+    }
+    if let Some(there) = settings::on(&matches).await? {
+        return roll_back_there(there, matches.get_flag("yes")).await;
     }
     let machines: Vec<String> = matches
         .get_many("machine")
@@ -132,12 +177,7 @@ fn newest() -> Result<Release, Failure> {
 /// Also what went wrong after the program was replaced.
 async fn install(matches: ArgMatches) -> Result<(u8, Option<Failure>), Failure> {
     let json = matches!(matches.try_get_one::<bool>("json"), Ok(Some(true)));
-    let program = std::env::current_exe().map_err(|error| Failure {
-        code: "update.io".into(),
-        message: "murmur could not find its own program file".into(),
-        why: error.to_string(),
-        fix: "install murmur again with the install script".into(),
-    })?;
+    let program = std::env::current_exe().map_err(|error| no_program(&error))?;
     let current = env!("CARGO_PKG_VERSION");
     let updater = updater(&program).map_err(|error| failure(&error))?;
 

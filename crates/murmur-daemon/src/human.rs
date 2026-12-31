@@ -19,12 +19,13 @@ use murmur_engine::Engine;
 use murmur_proto::{Area, Knows, PinMark, ProofProblem, Secret, SshProblem};
 
 pub(crate) use self::{
-    far::{allow_there, answer, ask, forbid_there},
+    far::{Unheard, allow_there, answer, ask, forbid_there},
     password::{keep_password, proven, tell_password},
     yes::{allow, forbid, is_open, is_paused, pin_changed, require},
 };
 use crate::{
-    DaemonError, RoleError, clients::By, guard, house::House, hub::Hub, start::require_pin,
+    ControlError, DaemonError, RoleError, clients::By, guard, house::House, hub::Hub,
+    start::require_pin,
 };
 
 /// In `Fleet`.
@@ -47,6 +48,12 @@ pub(crate) enum Shown<'a> {
 #[derive(Debug, Clone, Copy, Default)]
 pub(crate) struct Proven(Option<Knows>);
 
+impl Shown<'_> {
+    pub(crate) fn is_password(&self) -> bool {
+        matches!(self, Self::Far(Proven(Some(Knows::Password))))
+    }
+}
+
 /// Fails unless the Human is behind a request that uses an area of this machine.
 /// Whether the area is open is another question, see `require`.
 pub(crate) async fn decides(hub: &Hub, area: Area, shown: &Shown<'_>) -> Result<(), DaemonError> {
@@ -60,6 +67,8 @@ pub(crate) async fn decides(hub: &Hub, area: Area, shown: &Shown<'_>) -> Result<
             Ok(())
         }
         Shown::Far(Proven(Some(Knows::Pin))) => Ok(()),
+        // It says more than the PIN, and replaces a default one.
+        Shown::Far(Proven(Some(Knows::Password))) if area == Area::Control => Ok(()),
         Shown::Far(_) => {
             // Without a yes there is nothing here that a proof could be checked with.
             require(hub, area)?;
@@ -74,6 +83,8 @@ fn needs_pin(engine: &Engine, area: Area) -> Result<(), DaemonError> {
         Area::Starts => require_pin(engine),
         Area::Ssh if guard::stored_pin(engine)?.1.is_none() => Err(SshProblem::NoPin.into()),
         Area::Ssh => Ok(()),
+        Area::Control if guard::stored_pin(engine)?.1.is_none() => Err(ControlError::NoPin.into()),
+        Area::Control => Ok(()),
     }
 }
 
@@ -93,6 +104,14 @@ async fn mark(hub: &Hub, pin: Secret) -> Result<PinMark, DaemonError> {
         changed,
         hash,
         verifier: verifier.to_bytes().to_vec(),
+    })
+}
+
+/// The password would show the Human, and only the PIN came.
+pub(crate) fn password_missing(hub: &Hub, area: Area) -> Result<DaemonError, DaemonError> {
+    Ok(match password::missing(hub, area)? {
+        ProofProblem::Password(name) => ControlError::PasswordNeeded(name).into(),
+        problem => problem.into(),
     })
 }
 

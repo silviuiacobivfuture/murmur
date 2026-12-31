@@ -69,7 +69,10 @@ mod tests {
         let file = folder.path().join("a b.txt");
         std::fs::write(&file, "x").unwrap();
         let address = format!("file://{}", file.display()).replace(' ', "%20");
-        assert_eq!(pasted_files(&format!("{address}\r\n")), [file.clone()]);
+        assert_eq!(
+            pasted_files(&format!("{address}\r\n")),
+            std::slice::from_ref(&file)
+        );
         assert!(pasted_files(&format!("{address}\nand more")).is_empty());
         assert!(pasted_files(&file.display().to_string()).is_empty());
         assert!(pasted_files("file:///no/such/file%2").is_empty());

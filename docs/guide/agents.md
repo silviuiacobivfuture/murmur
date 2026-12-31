@@ -152,6 +152,8 @@ Good to know:
   murmur find one.
 - To allow every folder, use `--any-folder`. To take the permission back, use
   `murmur agents allow-start off --on laptop`. This also removes the folders that you allowed.
+- `murmur machines allow on` gives this yes together with those for SSH and settings. See
+  `murmur docs afar`.
 - If the PIN changes, murmur pauses the permission. `murmur docs security` tells you what to type.
 
 Stop such an agent, start it again in its old conversation, or bring one from the background into a

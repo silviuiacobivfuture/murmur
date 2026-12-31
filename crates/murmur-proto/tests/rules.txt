@@ -9,6 +9,7 @@ answer_role  allow=false: nothing passes
 answer_role  allow=true: pin refused
 app set: pin passes
 arrange find_claudes: pin passes
+arrange move_agent: pin passes
 arrange remove_conversation: pin passes
 arrange rename_agent: pin waits
 arrange rename_room: pin passes manages
@@ -42,6 +43,16 @@ context stop_help: nothing passes
 context subagents: pin passes
 context withdraw: pin passes
 continue_paste: nothing passes
+control allow: pin refused manages
+control bring: pin refused manages
+control do: pin refused manages
+control keep: pin refused
+control look: pin refused
+control not_now: nothing passes
+control permit: pin refused manages
+control permits: pin passes
+control take_back: pin passes
+control waiting: nothing passes
 copy_files: nothing passes
 copy_text: nothing passes
 create_session: proof passes manages
@@ -68,6 +79,16 @@ join: proof passes manages
 launch: nothing passes
 launched: nothing passes
 leave: pin passes manages
+local check: nothing passes
+local cursor: pin passes manages
+local install_keys: pin passes manages
+local look: nothing passes
+local remove_keys: pin passes manages
+local repair: pin passes manages
+local restart: pin passes manages
+local rollback: pin passes manages
+local terminal: pin passes manages
+local test_keys: pin passes manages
 machine: pin refused
 mark_read: nothing passes
 messages again: pin waits

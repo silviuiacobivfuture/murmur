@@ -18,7 +18,7 @@ use serde::{Deserialize, Serialize};
 
 use super::{Proven, Shown, decides, mark, needs_pin, own_name, password};
 use crate::{
-    DaemonError, RoleError,
+    ControlError, DaemonError, RoleError,
     guard::{self, StoredPin},
     house::{House, Room},
     hub::{Hub, lock},
@@ -45,6 +45,7 @@ fn setting(area: Area) -> &'static str {
     match area {
         Area::Ssh => "ssh_yes",
         Area::Starts => "start_yes",
+        Area::Control => "control_yes",
     }
 }
 
@@ -87,6 +88,7 @@ pub(crate) fn require(hub: &Hub, area: Area) -> Result<(), DaemonError> {
         _ if is_open => Ok(()),
         _ if is_paused => Err(ProofProblem::Paused(own_name(hub)).into()),
         Area::Ssh => Err(SshProblem::NotAllowed(own_name(hub)).into()),
+        Area::Control => Err(ControlError::NotAllowed(own_name(hub)).into()),
         Area::Starts => {
             let name = hub.machine_name(hub.key.id()).ok_or(DaemonError::NoRoom)?;
             Err(RoleError::StartNotAllowed(name).into())
@@ -141,9 +143,9 @@ pub(crate) async fn allow(
         agreed.insert((area, hub.key.id()), (Instant::now(), mark.clone()));
         agreed.clone()
     };
-    // A yes that counts already is only said again.
+    // A yes that counts already is only said again. Rooms that came later may agree now.
     if is_open {
-        return save(hub, area, mark);
+        save(hub, area, mark)?;
     }
     let mut all = Vec::new();
     for room in with_pin(house)? {
@@ -151,6 +153,7 @@ pub(crate) async fn allow(
         let agreed = agreed.get(&(area, room.hub.key.id()));
         match agreed.filter(|(_, mark)| is_of(mark, &pin)) {
             Some((_, mark)) => all.push((room, mark.clone())),
+            None if is_open => return Ok(()),
             None => return Err(other_room(&room, area)?),
         }
     }
@@ -232,7 +235,7 @@ pub(crate) async fn pin_changed(
     new: Secret,
 ) -> Result<(), DaemonError> {
     let mut held = Vec::new();
-    for area in [Area::Ssh, Area::Starts] {
+    for area in [Area::Ssh, Area::Starts, Area::Control] {
         let yes = hub.with(|active| load(&active.engine, area))?;
         if yes.mark.as_ref().is_some_and(|mark| is_of(mark, before)) {
             held.push((area, yes));
@@ -268,5 +271,6 @@ fn other_room(room: &Room, area: Area) -> Result<DaemonError, DaemonError> {
     Ok(match area {
         Area::Ssh => SshProblem::OtherRoom(name.to_string()).into(),
         Area::Starts => RoleError::StartOtherPin(name).into(),
+        Area::Control => ControlError::OtherRoom(name.to_string()).into(),
     })
 }

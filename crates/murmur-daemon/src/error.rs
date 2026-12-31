@@ -1,3 +1,4 @@
+mod control;
 mod defaults;
 mod help;
 mod machine;
@@ -20,8 +21,8 @@ use murmur_tailnet::TailnetError;
 use murmur_web::WebError;
 
 pub use self::{
-    defaults::DefaultsError, help::HelpError, machine::MachineError, role::RoleError,
-    route::RouteError, start::StartError, work::WorkError,
+    control::ControlError, defaults::DefaultsError, help::HelpError, machine::MachineError,
+    role::RoleError, route::RouteError, start::StartError, work::WorkError,
 };
 use crate::{ClipboardError, InvitationError, plane::PlaneProblem};
 
@@ -55,6 +56,7 @@ pub enum DaemonError {
     Invitation(InvitationError),
     Role(RoleError),
     Defaults(DefaultsError),
+    Control(ControlError),
     Route(RouteError),
     Help(HelpError),
     Start(StartError),
@@ -123,6 +125,7 @@ macro_rules! wrap {
 }
 
 wrap!(
+    Control(ControlError),
     Help(HelpError),
     Engine(EngineError),
     Store(StoreError),
@@ -252,12 +255,10 @@ impl DaemonError {
                 return ("file.not_a_file", message, why.into(), "check the path");
             }
             Self::UnknownRoom(typed) => {
-                return (
-                    "room.unknown",
-                    format!("this machine is in no room called {typed}"),
-                    "it is the name of a room, or the beginning of its ID".into(),
-                    "run `murmur room list` to see them",
-                );
+                let message = format!("this machine is in no room called {typed}");
+                let why = "it is the name of a room, or the beginning of its ID";
+                let fix = "run `murmur room list` to see them";
+                return ("room.unknown", message, why.into(), fix);
             }
             Self::AmbiguousRoom(typed) => {
                 return (

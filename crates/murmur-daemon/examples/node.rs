@@ -23,6 +23,7 @@ async fn main() {
         timing: murmur_daemon::Timing::default(),
         version: murmur_daemon::VERSION.into(),
         news: None,
+        program: None,
     };
     let input_closed = async {
         let mut byte = [0];

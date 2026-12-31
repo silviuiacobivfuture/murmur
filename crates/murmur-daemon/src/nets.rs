@@ -194,8 +194,29 @@ pub(crate) async fn change(
     Ok(false)
 }
 
+/// The profile that is used now, for the way back. Fails if this machine could not
+/// switch to `name` anyway.
+pub(crate) async fn can_use(hub: &Hub, name: &Label) -> Result<String, DaemonError> {
+    let wanted = hub.with(|active| active.engine.find_net(name))?;
+    if !hub.with(|active| {
+        Ok::<_, DaemonError>(active.engine.may_work_on(active.engine.id(), &wanted))
+    })? {
+        return Err(DaemonError::NotOnNet(name.clone()));
+    }
+    let profiles = client(hub)?.profiles().await?;
+    let mut selected = profiles.into_iter().filter(|profile| profile.selected);
+    let back = selected.next().ok_or(DaemonError::NetUnidentified)?;
+    Ok(back.id)
+}
+
+pub(crate) async fn go_back(hub: &Hub, profile: &str) -> Result<(), DaemonError> {
+    client(hub)?.switch(profile).await?;
+    refresh(hub).await;
+    Ok(())
+}
+
 /// Returns whether the network changed. Everything has to be opened again then.
-async fn switch(hub: &Hub, name: &Label) -> Result<bool, DaemonError> {
+pub(crate) async fn switch(hub: &Hub, name: &Label) -> Result<bool, DaemonError> {
     let wanted = hub.with(|active| active.engine.find_net(name))?;
     if refresh(hub).await.as_ref() == Some(&wanted) {
         return Ok(false);

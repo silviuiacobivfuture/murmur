@@ -56,7 +56,7 @@ impl Thief {
     }
 
     /// Waits until `to` has read all that was sent.
-    async fn is_heard(&mut self, to: &Machine) {
+    pub async fn is_heard(&mut self, to: &Machine) {
         self.heard += 1;
         let marker = AgentInfo {
             name: format!("marker{}", self.heard).parse().unwrap(),

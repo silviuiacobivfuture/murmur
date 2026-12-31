@@ -268,10 +268,9 @@ fn more(app: &App, ui: &mut Ui, entry: &Entry, is_here: bool, wish: &mut Option<
         }
         let is_open = Popup::is_id_open(ui.ctx(), popup);
         ui.data_mut(|data| data.insert_temp(menu, is_open));
-        if is_open || app.talk.more == Some(id) {
-            if let Some(chosen) = choices(app, &more, entry) {
-                *wish = Some(chosen);
-            }
+        let is_open = is_open || app.talk.more == Some(id);
+        if let Some(chosen) = is_open.then(|| choices(app, &more, entry)).flatten() {
+            *wish = Some(chosen);
         }
     });
     if has_focus && !is_here {

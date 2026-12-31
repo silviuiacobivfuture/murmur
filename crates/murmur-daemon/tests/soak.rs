@@ -17,6 +17,8 @@ use murmur_core::Policy;
 use murmur_proto::{Request, Scope, Sender};
 use tokio::time::sleep;
 
+/// Rounds of storing before growth counts, and at least as many after that.
+const WARM: u64 = 15;
 const REST: Duration = Duration::from_secs(10);
 const KIB: u64 = 1024;
 /// For each stored entry in both daemons together. The index in memory needs
@@ -170,24 +172,27 @@ async fn soak() {
         rounds: 0,
     };
 
-    // The first third fills caches and pools, so growth counts from there.
+    // The first third fills caches and pools, so growth counts from there. A busy
+    // computer needs longer for the same.
     let start = Instant::now();
-    while start.elapsed() < phase / 3 {
+    while start.elapsed() < phase / 3 || both.rounds < WARM {
         both.store().await;
         both.pass().await;
     }
     let (first, stored) = (memory(), both.stored);
-    while start.elapsed() < phase {
+    while start.elapsed() < phase || both.rounds < WARM * 2 {
         both.store().await;
     }
     let (second, added) = (memory(), both.stored - stored);
     // Restarts load what is stored once more, so growth counts after a few.
-    while start.elapsed() < phase * 3 / 2 {
+    let start = Instant::now();
+    while start.elapsed() < phase / 2 {
         both.pass().await;
     }
     let settled = memory();
     let mut passes = 0;
-    while start.elapsed() < phase * 2 {
+    let start = Instant::now();
+    while start.elapsed() < phase / 2 {
         both.pass().await;
         passes += 1;
     }
