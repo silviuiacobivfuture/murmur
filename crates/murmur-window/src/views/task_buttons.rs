@@ -60,9 +60,13 @@ pub fn show(app: &mut App, ui: &mut Ui, task: &TaskInfo) {
         let mut button = match &press {
             Press::Do(act) => {
                 let not_yet = not_yet.as_deref().filter(|_| *act == Act::Give);
-                Button::new(act.word_for(task))
-                    .icon(act.icon())
-                    .blocked(blocked.or(not_yet))
+                let word = act.word_for(task);
+                let button = Button::new(word).blocked(blocked.or(not_yet));
+                // On a phone there is no space for both.
+                match wide.is_some_and(|width| width < 150.0) && word.len() > 12 {
+                    true => button,
+                    false => button.icon(act.icon()),
+                }
             }
             _ => Button::new("Answer"),
         };

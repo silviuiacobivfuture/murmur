@@ -250,10 +250,14 @@ fn age(app: &mut App, ui: &mut Ui) {
         app.act(Action::RefreshTasks, Request::Task(TaskAsk::Refresh));
     }
     // On a phone the space is for the tasks, as long as the list is fresh.
-    let is_fresh = theme::is_narrow(ui.ctx())
+    let is_narrow = theme::is_narrow(ui.ctx());
+    let is_fresh = is_narrow
         && plane.problem.is_none()
-        && plane.at.is_some_and(|at| text::now().saturating_sub(at) < FRESH);
-    if !is_fresh {
+        && plane
+            .at
+            .is_some_and(|at| text::now().saturating_sub(at) < FRESH);
+    // The problem above says the age as well.
+    if !(is_fresh || is_narrow && plane.unsent > 0) {
         let seen = plane.at.map(|at| text::when(at, text::now()));
         let seen = seen.map_or("Not read yet".into(), |seen| format!("Plane: {seen}"));
         kit::faint(ui, seen);
@@ -263,7 +267,10 @@ fn age(app: &mut App, ui: &mut Ui) {
         kit::badge(
             ui,
             icons::CLOCK,
-            &format!("{changes} not in Plane yet"),
+            &match is_narrow {
+                true => format!("{changes} not sent yet"),
+                false => format!("{changes} not in Plane yet"),
+            },
             Tone::Warn,
         );
     }

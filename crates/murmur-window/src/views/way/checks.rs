@@ -19,12 +19,18 @@ const MAX_COMMAND: usize = 400;
 pub fn show(app: &mut App, ui: &mut Ui, key: &str) {
     let Some(project) = app.project(key).cloned() else {
         let title = "This project is not in the room";
-        kit::empty(ui, icons::SHIELD_CHECK, title, "Give an agent this project first.");
+        kit::empty(
+            ui,
+            icons::SHIELD_CHECK,
+            title,
+            "Give an agent this project first.",
+        );
         ui.add_space(4.0);
         ui.vertical_centered(|ui| super::show_agents(app, ui, true));
         return;
     };
-    let is_level = |action: &Action| matches!(action, Action::Level { key: busy, .. } if busy == key);
+    let is_level =
+        |action: &Action| matches!(action, Action::Level { key: busy, .. } if busy == key);
     let is_busy = app.is_pending(is_level);
     let is_guest = app.model.guest().is_some();
     let blocked = app
@@ -105,7 +111,15 @@ fn each(app: &mut App, ui: &mut Ui, project: &ProjectInfo, blocked: Option<&str>
         ui.spacing_mut().item_spacing.y = 16.0;
         for check in Check::ALL {
             let is_forced = is_forced && check == Check::YouFinish;
-            line(app, ui, project, check, on.contains(&check), is_forced, blocked);
+            line(
+                app,
+                ui,
+                project,
+                check,
+                on.contains(&check),
+                is_forced,
+                blocked,
+            );
         }
     });
 }
@@ -122,7 +136,9 @@ fn line(
     const SWITCH: f32 = 84.0;
     let said = flow::said(check);
     let is_on = is_set || is_forced;
-    let why = is_forced.then_some("It is set for the whole room").or(blocked);
+    let why = is_forced
+        .then_some("It is set for the whole room")
+        .or(blocked);
     let mut is_turned = false;
     ui.horizontal_top(|ui| {
         ui.spacing_mut().item_spacing.x = 16.0;
@@ -220,7 +236,11 @@ fn program(app: &mut App, ui: &mut Ui, project: &ProjectInfo, blocked: Option<&s
         none: Some("None yet"),
         help: Some("Leave it empty to take it away. A change needs your PIN."),
         blocked,
-        ..ValueRow::new(&id, "Command", project.program.as_deref().unwrap_or_default())
+        ..ValueRow::new(
+            &id,
+            "Command",
+            project.program.as_deref().unwrap_or_default(),
+        )
     };
     let check = |typed: &str| {
         (typed.chars().count() > MAX_COMMAND).then(|| Refused {

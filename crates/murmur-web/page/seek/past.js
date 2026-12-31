@@ -59,7 +59,7 @@ function pastLine(one) {
   const [glyph, tone] = PAST_LOOKS[kind] || ['CLOCK', 'plain'];
   const who = byWhom(one);
   const text = [h('span', null, by.by === 'agent' && agentAt(who) ? agentName(who) : h('span', { class: `medium ${by.by === 'other' ? 'guest' : ''}` }, who), ' ', oneLine(what, 240)),
-    said && h('span', { class: 'soft two-lines' }, `“${clean(said)}”`),
+    said && h('span', { class: 'soft two-lines' }, `“${unmarked(said)}”`),
     h('span', { class: 'line wraps small soft' }, h('span', { 'data-tip': exact(time.millis) }, `${when(time.millis)} · on ${machine}`), task && faint(task), unproven && badge('WARNING', 'Without the PIN, so perhaps by a program', 'warn'))];
   const inside = [icon(glyph, 20, tone), h('span', { class: 'lines grow past-text' }, text)];
   return task ? row({ key: idOf(id), height: null, bleed: true, leads: true }, () => openTask(task), ...inside) : h('div', { key: idOf(id), class: 'line top past-line' }, ...inside);

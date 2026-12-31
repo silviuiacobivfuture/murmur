@@ -11,7 +11,7 @@ use crate::{
     app::{App, View},
     flow, icons,
     kit::{self, Button},
-    text::{self, clean},
+    text::{self, clean, unmarked},
     theme::{self, Palette, Tone},
 };
 
@@ -44,7 +44,11 @@ pub fn way(app: &App, ui: &mut Ui, task: &TaskInfo, read: Option<&Task>) {
     let finisher = app.model.settings().map(|now| now.finisher);
     let is_yours =
         waits_for_you || task.place.careful.is_some() || finisher == Some(Finisher::Human);
-    let lead = app.model.status.as_ref().and_then(|status| status.lead.clone());
+    let lead = app
+        .model
+        .status
+        .as_ref()
+        .and_then(|status| status.lead.clone());
     let name = |who: Option<&Address>, none: &str| {
         who.map_or_else(|| none.to_owned(), |who| app.model.title(who))
     };
@@ -185,7 +189,7 @@ fn with_sign(ui: &mut Ui, glyph: &str, tone: Tone, contents: impl FnOnce(&mut Ui
 }
 
 fn strong(ui: &mut Ui, words: &str) {
-    let words = RichText::new(clean(words)).font(theme::medium(theme::BODY));
+    let words = RichText::new(unmarked(words)).font(theme::medium(theme::BODY));
     ui.add(Label::new(words.color(Palette::of(ui).text)).wrap());
 }
 
@@ -200,7 +204,7 @@ pub fn proof(ui: &mut Ui, task: &Task) {
             with_sign(ui, icons::CHECK_CIRCLE, Tone::Good, |ui| {
                 strong(ui, &one.point);
                 kit::small(ui, "The reviewer tried it");
-                kit::note(ui, clean(&one.tried));
+                kit::note(ui, unmarked(&one.tried));
             });
         }
         let Some(program) = &task.program else { return };

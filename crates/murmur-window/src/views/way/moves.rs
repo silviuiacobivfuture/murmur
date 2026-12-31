@@ -90,10 +90,17 @@ pub fn id(key: &str) -> Id {
     Id::unique(("task on its way", key))
 }
 
-fn entries<T>(app: &App, task: &TaskInfo, moves: &[Move], show: impl FnOnce(&[Entry<'_>]) -> T) -> T {
+fn entries<T>(
+    app: &App,
+    task: &TaskInfo,
+    moves: &[Move],
+    show: impl FnOnce(&[Entry<'_>]) -> T,
+) -> T {
     let room = app.here();
     let blocked = task_card::blocked(app, &room, &task.key);
-    let about = moves.iter().map(|one| format!("It comes into {}.", one.to.word()));
+    let about = moves
+        .iter()
+        .map(|one| format!("It comes into {}.", one.to.word()));
     let about: Vec<_> = about.collect();
     let all = moves.iter().zip(&about).map(|(one, about)| Entry {
         glyph: flow::look(one.to).icon,
@@ -149,25 +156,40 @@ pub fn run(app: &mut App, ctx: &Context, task: &TaskInfo, chosen: Chosen) {
     }
 }
 
+/// What a key does with the marked task.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Press {
+    Menu,
+    On,
+    Back,
+}
+
+/// Whether a task on the way has the focus. It stays while a sheet is open above.
+pub fn is_marked(app: &App) -> bool {
+    app.view == View::Tasks && app.board.part == Part::Way && app.board.marked.is_some()
+}
+
 /// M opens the menu, and the arrows with Alt move it at once.
-pub fn keys(app: &mut App, ui: &Ui, task: &TaskInfo, moves: &[Move]) {
-    let pressed = |modifiers, key| ui.input_mut(|input| input.consume_key(modifiers, key));
-    if app.overlay.is_some() || Popup::is_any_open(ui.ctx()) {
-        return;
-    }
-    if app.prefs.has_letters() && !moves.is_empty() && pressed(Modifiers::NONE, Key::M) {
-        let place = ui.ctx().read_response(id(&task.key));
+pub fn press(app: &mut App, ctx: &Context, how: Press) -> bool {
+    let key = app.board.marked.clone();
+    let Some(task) = key.and_then(|key| known(app, &key)) else {
+        return false;
+    };
+    let moves = of(&task);
+    if how == Press::Menu {
+        let place = ctx.read_response(id(&task.key));
         let place = place.map_or(Pos2::ZERO, |row| row.rect.left_bottom());
         app.board.lifted = Some(Lifted::menu(&task.key, place));
-        return;
+        return true;
     }
-    let is_on = pressed(Modifiers::ALT, Key::ArrowRight);
-    if !is_on && !pressed(Modifiers::ALT, Key::ArrowLeft) {
-        return;
-    }
-    let now = flow::stage_of(task);
+    let is_on = how == Press::On;
+    let now = flow::stage_of(&task);
     let mut fitting = moves.iter().filter(|one| (one.to > now) == is_on);
-    let next = if is_on { fitting.next() } else { fitting.last() };
+    let next = if is_on {
+        fitting.next()
+    } else {
+        fitting.last()
+    };
     let blocked = task_card::blocked(app, &app.here(), &task.key);
     let why = match (next, is_on) {
         (None, true) => Some("It cannot go further now"),
@@ -176,9 +198,10 @@ pub fn keys(app: &mut App, ui: &Ui, task: &TaskInfo, moves: &[Move]) {
     };
     match (why, next) {
         (Some(why), _) => app.notices.done(why.to_owned(), None),
-        (None, Some(one)) => run(app, ui.ctx(), task, Chosen::Do(one.act)),
+        (None, Some(one)) => run(app, ctx, &task, Chosen::Do(one.act)),
         _ => {}
     }
+    true
 }
 
 /// A task under the pressed pointer, or whose menu is open.
@@ -277,7 +300,10 @@ impl App {
         let is_view = ctx
             .layer_id_at(at)
             .is_none_or(|layer| layer.order == Order::Background);
-        let Some((_, key)) = last.tasks.iter().find(|(rect, _)| is_view && rect.contains(at))
+        let Some((_, key)) = last
+            .tasks
+            .iter()
+            .find(|(rect, _)| is_view && rect.contains(at))
         else {
             return;
         };
@@ -425,7 +451,11 @@ fn places(ctx: &Context, task: &TaskInfo, moves: &[Move], at: Pos2) {
 
 fn ghost(ctx: &Context, task: &TaskInfo, at: Pos2, is_touch: bool) {
     // A finger hides what is below it.
-    let by = if is_touch { vec2(-40.0, -64.0) } else { Vec2::splat(12.0) };
+    let by = if is_touch {
+        vec2(-40.0, -64.0)
+    } else {
+        Vec2::splat(12.0)
+    };
     let area = Area::new(Id::unique("lifted task"))
         .order(Order::Tooltip)
         .interactable(false)

@@ -46,7 +46,6 @@ impl Flows {
     pub fn read_again(&mut self) {
         self.sign = None;
     }
-
 }
 
 impl App {
@@ -135,18 +134,12 @@ pub fn stuck(why: &StuckWhy) -> (String, &'static str) {
             "Its agent stopped with an error",
             "Write to the agent to go on.",
         ),
-        StuckWhy::Interrupted => (
-            "Its agent was interrupted",
-            "Write to the agent to go on.",
-        ),
+        StuckWhy::Interrupted => ("Its agent was interrupted", "Write to the agent to go on."),
         StuckWhy::Silent => (
             "Its agent says nothing about it",
             "Ask the agent how far it is.",
         ),
-        StuckWhy::Refused => (
-            "Plane did not take a change",
-            "Open the task to see it.",
-        ),
+        StuckWhy::Refused => ("Plane did not take a change", "Open the task to see it."),
         StuckWhy::Longer => (
             "Takes much longer than usual",
             "Ask the agent what is in the way.",

@@ -16,6 +16,30 @@ pub fn clean(text: &str) -> String {
         .collect()
 }
 
+/// A text of an agent without the marks for code, headings and strong words, where it
+/// is shown as plain text. `unmarked` in `text.js` does the same.
+pub fn unmarked(text: &str) -> String {
+    let text = clean(text);
+    let lines = text.split('\n');
+    let lines = lines.filter(|line| !line.trim_start().starts_with("```"));
+    let lines = lines.map(|line| {
+        let head = line.trim_start_matches('#');
+        let depth = line.len() - head.len();
+        let line = match head.strip_prefix(' ') {
+            Some(head) if (1..=6).contains(&depth) => head,
+            _ => line,
+        };
+        let parts = line.split('`').enumerate();
+        let parts = parts.map(|(index, part)| match index % 2 {
+            0 => part.replace("**", ""),
+            // In code they mean something.
+            _ => part.to_owned(),
+        });
+        parts.collect::<String>()
+    });
+    lines.collect::<Vec<_>>().join("\n")
+}
+
 /// The start of a text on one line, for lists and tooltips.
 pub fn one_line(text: &str, limit: usize) -> String {
     // Reading only the start keeps this cheap for very long texts.

@@ -33,12 +33,12 @@ mod router;
 mod support;
 #[path = "shots/tasks.rs"]
 mod tasks;
-#[path = "shots/way.rs"]
-mod way;
 #[path = "shots/texts.rs"]
 mod texts;
 #[path = "shots/twins.rs"]
 mod twins;
+#[path = "shots/way.rs"]
+mod way;
 #[path = "shots/widths.rs"]
 mod widths;
 #[path = "shots/work.rs"]

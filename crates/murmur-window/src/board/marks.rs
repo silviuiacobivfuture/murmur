@@ -215,10 +215,10 @@ impl Kind {
         let about = match &why {
             // It comes as sentences, and what to do follows them.
             Why::Mark(Mark::Refused { what, .. }) => {
-                format!("{} {}", text::clean(what), kind.about)
+                format!("{} {}", text::unmarked(what), kind.about)
             }
             Why::AsksFirst => format!("{} {}", why_risky(place), kind.about),
-            _ => format!("{} {}", kind.about, text::clean(more)),
+            _ => format!("{} {}", kind.about, text::unmarked(more)),
         };
         Marked {
             why,

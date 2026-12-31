@@ -109,6 +109,8 @@ pub struct Board {
     /// The lists that show all, by the project and their name.
     pub whole: HashSet<(String, &'static str)>,
     pub lifted: Option<Lifted>,
+    /// The key of the task on the way that has the focus.
+    pub marked: Option<String>,
     pub listed: Listed,
     pub closed: Option<Closed>,
     /// The task that is open.

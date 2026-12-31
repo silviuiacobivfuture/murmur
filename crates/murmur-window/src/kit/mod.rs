@@ -56,7 +56,7 @@ pub use sections::{Part, go_to, sections};
 pub use segments::segmented;
 pub use steps::{Step, Went, role_chips, role_choice, steps};
 pub use switch::switch;
-pub use tall::{Tall, sign, small, tall_row, two_lines, two_lines_in};
+pub use tall::{Tall, sign, small, tall_row, two_lines};
 pub use tip::tip;
 pub use undo::{Entry, Undo, Undone, action_menu, actions, actions_at};
 pub use versions::{Chosen, Updating, Versioned, versions};

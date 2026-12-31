@@ -4,8 +4,8 @@
 use eframe::egui::{Id, Key, Modifiers, ScrollArea, Ui};
 use murmur_core::Address;
 use murmur_proto::{
-    Failure, MAX_TITLE, MIN_TITLE, PlaneId, Planned, ProjectInfo, Request, Sender, TaskAct, TaskAsk,
-    TaskDraft, TaskInfo, Work, WorkRole,
+    Failure, MAX_TITLE, MIN_TITLE, PlaneId, Planned, ProjectInfo, Request, Sender, TaskAct,
+    TaskAsk, TaskDraft, TaskInfo, Work, WorkRole,
 };
 
 use super::{
@@ -298,7 +298,8 @@ impl TaskSheet {
         focus_once(&mut self.focused, &field);
         long(ui, "Why?", &mut self.words, None, false);
         let label = "How can anybody tell that it is done?";
-        let help = "One line for each point, if there are several. The reviewer tries each of them.";
+        let help =
+            "One line for each point, if there are several. The reviewer tries each of them.";
         long(ui, label, &mut self.done_when, Some(help), false);
         long(ui, "What is not part of it?", &mut self.not, None, true);
     }
@@ -307,7 +308,9 @@ impl TaskSheet {
     fn project_for<'a>(&self, app: &'a App) -> Option<&'a ProjectInfo> {
         match app.task_projects() {
             [one] => Some(one),
-            all => all.iter().find(|one| Some(&one.id) == self.project.as_ref()),
+            all => all
+                .iter()
+                .find(|one| Some(&one.id) == self.project.as_ref()),
         }
     }
 

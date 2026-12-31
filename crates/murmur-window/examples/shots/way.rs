@@ -94,8 +94,12 @@ fn one_task(shots: &Shots, start: &dyn Fn(&[&str]) -> Stage, end: &str) {
         ("SHOP-14", "round"),
     ] {
         let mut stage = start(&["way"]);
-        stage.scroll(400.0);
+        // High enough to press each of them.
+        let size = stage.window.ctx.content_rect().size();
+        stage.window.set_size(egui::vec2(size.x, 3_000.0));
+        stage.settle();
         stage.click_on(&format!("{key}, SHOP"));
+        stage.window.set_size(size);
         stage.settle();
         shots.save(&mut stage, &format!("{name}-{end}"));
         stage.scroll(4_000.0);
@@ -106,12 +110,27 @@ fn one_task(shots: &Shots, start: &dyn Fn(&[&str]) -> Stage, end: &str) {
             stage.click("Change the text");
             shots.save(&mut stage, &format!("edit-{end}"));
             stage.key(Key::Escape);
+            stage.settle();
             stage.click("More");
             stage.click("Goal, order and risk");
             shots.save(&mut stage, &format!("plan-{end}"));
         }
     }
     let mut stage = start(&["way"]);
+    stage.ctrl(Key::K);
+    stage.write("page");
+    shots.save(&mut stage, &format!("find-{end}"));
+    stage.click_on("Look for ");
+    std::thread::sleep(std::time::Duration::from_millis(300));
+    stage.wait_for("Messages and texts");
+    shots.save(&mut stage, &format!("seek-{end}"));
+    stage.click("What was decided");
+    stage.wait_for("Show: All");
+    shots.save(&mut stage, &format!("past-{end}"));
+    stage.view("Tasks");
+    stage.key(Key::F1);
+    shots.save(&mut stage, &format!("help-{end}"));
+    stage.key(Key::Escape);
     choose(&mut stage, "Which tasks: All open", "To do");
     stage.click("New task");
     shots.save(&mut stage, &format!("new-{end}"));

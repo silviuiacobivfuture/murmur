@@ -3,7 +3,7 @@
 
 mod checks;
 mod goals;
-mod moves;
+pub mod moves;
 mod people;
 mod stages;
 mod trend;
@@ -11,20 +11,14 @@ mod trend;
 use eframe::egui::{Id, Ui, vec2};
 use murmur_proto::{Preset, ProjectFlow, TaskFlows, Wanted};
 
-pub use self::{
-    checks::show as checks,
-    goals::plan,
-    moves::Lifted,
-    trend::overview,
-};
+pub use self::{checks::show as checks, goals::plan, moves::Lifted, trend::overview};
 use super::tasks;
 use crate::{
     app::{App, View},
     board::Part,
     flow, icons,
     kit::{self, Button, Tall},
-    overlays,
-    text,
+    overlays, text,
     theme::{self, Tone},
 };
 
@@ -56,6 +50,9 @@ pub fn show(app: &mut App, ui: &mut Ui, key: &str) {
     kit::column(ui, "way", theme::FRAME, |ui| {
         ui.spacing_mut().item_spacing.y = 8.0;
         moves::scroll(app, ui);
+        if app.overlay.is_none() {
+            app.board.marked = None;
+        }
         if let Some(failure) = app.board.flows.failure.clone() {
             let title = "This is what was read last";
             kit::text(ui, title, theme::bold(theme::BODY), None);
@@ -181,7 +178,9 @@ fn yours(app: &mut App, ui: &mut Ui, flow: &ProjectFlow) {
             let tall = theme::control(ui).max(36.0);
             let place = eframe::egui::Rect::from_min_size(side.min, vec2(beside, tall));
             let across = eframe::egui::Layout::right_to_left(eframe::egui::Align::Center);
-            let place = eframe::egui::UiBuilder::new().max_rect(place).layout(across);
+            let place = eframe::egui::UiBuilder::new()
+                .max_rect(place)
+                .layout(across);
             is_pressed = ui.scope_builder(place, |ui| ui.add(button).clicked()).inner;
         });
         if is_pressed || response.clicked() {

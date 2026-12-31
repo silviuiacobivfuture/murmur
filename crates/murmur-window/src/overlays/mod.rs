@@ -10,7 +10,7 @@ pub mod confirm;
 pub mod defaults;
 pub mod files;
 pub mod finder;
-mod found;
+pub mod found;
 pub mod help;
 pub mod invite;
 mod keys;

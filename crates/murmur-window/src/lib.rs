@@ -47,6 +47,7 @@ mod rooms;
 mod router;
 mod screen;
 mod secrets;
+mod seek;
 mod setup;
 mod shell;
 mod single;

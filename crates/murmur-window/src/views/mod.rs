@@ -59,6 +59,7 @@ pub mod room_ready;
 pub mod room_state;
 pub mod room_tasks;
 pub mod router;
+pub mod seek;
 pub mod sending;
 pub mod settings;
 mod short_flows;
@@ -78,8 +79,8 @@ pub mod texts;
 pub mod transfers;
 pub mod updates;
 pub mod waiting;
-pub mod ways;
 pub mod way;
+pub mod ways;
 pub mod why;
 pub mod work;
 pub mod work_entry;
@@ -134,6 +135,7 @@ pub fn show(app: &mut App, ui: &mut Ui) {
             View::Task => task::show(app, ui),
             View::Plane => plane::show(app, ui),
             View::Guide => guide::show(app, ui),
+            View::Search => seek::show(app, ui),
             View::Text => texts::show(app, ui),
         },
     });

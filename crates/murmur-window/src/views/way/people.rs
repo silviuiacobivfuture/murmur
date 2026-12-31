@@ -46,14 +46,15 @@ fn about(one: &FlowAgent) -> String {
         WorkRole::Reviewer => "Reviewer",
     });
     let roles = roles.collect::<Vec<_>>().join(" and ");
-    let roles = if roles.is_empty() { "No role yet" } else { &roles };
+    let roles = if roles.is_empty() {
+        "No role yet"
+    } else {
+        &roles
+    };
     let on = |word: &str, keys: &[String]| {
         (!keys.is_empty()).then(|| format!("{word} {}", keys.join(", ")))
     };
-    let doing = [
-        on("Works on", &one.doing),
-        on("Reviews", &one.reviewing),
-    ];
+    let doing = [on("Works on", &one.doing), on("Reviews", &one.reviewing)];
     let doing = doing.into_iter().flatten().collect::<Vec<_>>().join(". ");
     let doing = match (one.away, doing.is_empty()) {
         (true, _) => "Cannot be reached now",

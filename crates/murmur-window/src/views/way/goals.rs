@@ -36,7 +36,11 @@ pub fn list(app: &mut App, ui: &mut Ui, flow: &ProjectFlow) {
     if flow.goals.is_empty() {
         return;
     }
-    let title = if flow.goals.len() == 1 { "Goal" } else { "Goals" };
+    let title = if flow.goals.len() == 1 {
+        "Goal"
+    } else {
+        "Goals"
+    };
     kit::section_title(ui, title, |_| {});
     for goal in &flow.goals {
         line(app, ui, flow, goal);
@@ -70,7 +74,11 @@ fn line(app: &mut App, ui: &mut Ui, flow: &ProjectFlow, goal: &FlowGoal) {
         bar(ui, share);
         kit::small(ui, format!("{} · {said}", info.key));
         if let Some(mark) = &mark {
-            let tone = if mark.is_yours { Tone::Warn } else { Tone::Plain };
+            let tone = if mark.is_yours {
+                Tone::Warn
+            } else {
+                Tone::Plain
+            };
             kit::sign(ui, mark.glyph, &mark.word, tone).on_hover_text(&mark.about);
         }
         if asks > 0 {
@@ -109,12 +117,20 @@ pub fn plan(app: &mut App, ui: &mut Ui, task: &TaskInfo) {
     let Some(flows) = app.board.flows.known.clone() else {
         return;
     };
-    let flow = flows.projects.iter().find(|one| one.project == task.project);
+    let flow = flows
+        .projects
+        .iter()
+        .find(|one| one.project == task.project);
     let goal = flow.and_then(|flow| flow.goals.iter().find(|one| one.info.key == task.key));
     let (Some(flow), Some(goal)) = (flow, goal) else {
         return;
     };
-    let parts = in_order(goal.tasks.iter().filter_map(|key| found(flow, key)).collect());
+    let parts = in_order(
+        goal.tasks
+            .iter()
+            .filter_map(|key| found(flow, key))
+            .collect(),
+    );
     kit::section_title(ui, "The plan", |_| {});
     let (share, said) = far(goal);
     ui.scope(|ui| {
@@ -126,9 +142,9 @@ pub fn plan(app: &mut App, ui: &mut Ui, task: &TaskInfo) {
         let words = "The work has begun by itself. You can change the plan or stop it at any time.";
         kit::note(ui, words);
     }
-    let risky = parts.iter().filter(|one| {
-        one.info.state != TaskState::Done && one.info.place.asks_first
-    });
+    let risky = parts
+        .iter()
+        .filter(|one| one.info.state != TaskState::Done && one.info.place.asks_first);
     let risky: Vec<_> = risky.map(|one| one.info.key.as_str()).collect();
     if !risky.is_empty() {
         let count = plural(risky.len() as u64, "risky task asks", "risky tasks ask");
@@ -149,9 +165,8 @@ pub fn plan(app: &mut App, ui: &mut Ui, task: &TaskInfo) {
 
 fn step(app: &mut App, ui: &mut Ui, flow: &ProjectFlow, number: usize, task: &FlowTask) {
     let info = &task.info;
-    let is_in = |one: &&murmur_proto::FlowStage| {
-        one.tasks.iter().any(|other| other.info.key == info.key)
-    };
+    let is_in =
+        |one: &&murmur_proto::FlowStage| one.tasks.iter().any(|other| other.info.key == info.key);
     let stage = flow.stages.iter().find(is_in).map(|one| one.stage);
     let look = flow::look(stage.unwrap_or_else(|| flow::stage_of(info)));
     let title = format!("{number}. {}", one_line(&info.title, 100));

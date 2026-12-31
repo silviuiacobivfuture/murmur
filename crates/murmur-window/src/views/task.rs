@@ -11,7 +11,7 @@ use crate::{
     icons,
     kit::{self, Button, icon_button},
     overlays,
-    text::{self, clean, one_line},
+    text::{self, one_line, unmarked},
     theme::{self, Palette, Tone},
 };
 
@@ -49,7 +49,9 @@ pub fn show(app: &mut App, ui: &mut Ui) {
             ui.spacing_mut().item_spacing.y = 12.0;
             title(app, ui, &task, read.as_ref().map_or(0, |read| read.rounds));
             if !task.place.goal {
+                ui.add_space(4.0);
                 task_proof::way(app, ui, &task, read.as_ref());
+                ui.add_space(8.0);
             }
             for mark in board::marks(&task) {
                 notice(app, ui, &task, &mark);
@@ -211,7 +213,7 @@ pub(super) fn part(ui: &mut Ui, title: &str, contents: impl FnOnce(&mut Ui)) {
 }
 
 pub(super) fn body(ui: &mut Ui, words: &str) {
-    let words = RichText::new(clean(words)).font(theme::regular(theme::BODY));
+    let words = RichText::new(unmarked(words)).font(theme::regular(theme::BODY));
     let words = crate::herdr::look::lined(words.color(Palette::of(ui).text));
     ui.add(Label::new(words).wrap().selectable(true));
 }
@@ -277,7 +279,7 @@ fn step(app: &App, ui: &mut Ui, step: &TaskStep) -> Rect {
                         kit::text(ui, who, theme::medium(theme::BODY), None);
                     }
                 }
-                let what = match clean(&step.what) {
+                let what = match unmarked(&step.what) {
                     nothing if nothing.is_empty() => look.word.to_string(),
                     what => what,
                 };
@@ -286,7 +288,7 @@ fn step(app: &App, ui: &mut Ui, step: &TaskStep) -> Rect {
                 kit::faint(ui, time).on_hover_text(text::exact(step.at));
             });
             if !step.note.is_empty() && !is_plane {
-                kit::note(ui, clean(&step.note));
+                kit::note(ui, unmarked(&step.note));
             }
         });
         icon

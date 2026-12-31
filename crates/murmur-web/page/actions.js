@@ -19,6 +19,8 @@ const openSeekView = (text = null, part = 'find') => withScript(seekScript, ({ o
 const ACTIONS = [
   ['New message', 'write send', 'CHAT_TEXT', 'n alt+n', () => openOverlay(finder('write')), null],
   ['New task', 'write work', 'CHECK_SQUARE', '', () => openExtra('sheet', 'new', null), () => mayWork() && Boolean(plane() && taskProjects().length)],
+  ['Search messages, tasks and files', 'find text words look', 'MAGNIFYING_GLASS', 'alt+f', () => openSeekView(), null],
+  ['See what was decided', 'history log audit past who allowed', 'CLOCK', '', () => openSeekView(null, 'past'), null],
   ['Message all agents', 'everybody', 'USERS_THREE', '', () => openConversation(EVERYBODY), () => allAgents().length > 0],
   ['Go to what waits for you', 'answer allow deny', 'BELL_RINGING', 'o', () => openWaitingCard(), () => blocking().length > 0],
   ['New agent', 'start claude open run', 'PLUS', '', () => startAgent(), mayWork],
@@ -38,7 +40,7 @@ const ACTIONS = [
   ['Connect again now', 'reconnect', 'PLUGS', 'alt+r', () => retryNow(), () => !isOnline()],
   ['Use the dark theme', 'colours', 'MOON', '', useTheme('dark'), () => prefs.theme !== 'dark'],
   ['Use the light theme', 'colours', 'SUN', '', useTheme('light'), () => prefs.theme !== 'light'],
-  ['Keyboard shortcuts', 'help keys', 'KEYBOARD', '? f1', () => openOverlay({ kind: 'help' }), null],
+  ['Help and keyboard shortcuts', 'help keys guide', 'KEYBOARD', '? f1', () => openOverlay({ kind: 'help' }), null],
 ].map(([name, words, glyph, keysOf, run, when]) => ({ name, words, glyph, keys: keysOf, run, when }));
 
 const actionsNow = () => ACTIONS.filter(({ when: may }) => !may || may());

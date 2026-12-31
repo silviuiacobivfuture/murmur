@@ -1,13 +1,13 @@
-//! The list of keyboard shortcuts that do something now.
+//! The pages of the guide, and the keyboard shortcuts that do something now.
 
 use eframe::egui::{
-    Align, Event, Key, Layout, Role, ScrollArea, Sense, Ui, UiBuilder, Vec2, WidgetInfo, pos2,
-    text::LayoutJob,
+    Align, Event, Key, Layout, OpenUrl, Role, ScrollArea, Sense, Ui, UiBuilder, Vec2, WidgetInfo,
+    pos2, text::LayoutJob,
 };
 
 use super::Next;
 use crate::{
-    app::App,
+    app::{App, View},
     keys::{self, Group},
     kit,
     theme::{self, Palette},
@@ -18,11 +18,14 @@ const TWO: f32 = 712.0;
 const BETWEEN: f32 = 32.0;
 const LINE: f32 = 30.0;
 
+/// Where the guide is.
+const GUIDE: &str = concat!(env!("CARGO_PKG_REPOSITORY"), "/tree/main/docs/guide");
+
 /// Keys, and what they do.
 type Lines = Vec<(Vec<String>, String)>;
 
 pub fn show(app: &App, ui: &mut Ui) -> Next {
-    let closed = super::title(ui, "Keyboard shortcuts");
+    let closed = super::title(ui, "Help");
     let letters = app.prefs.has_letters();
     let parts = parts(app, letters);
     let tallest = (ui.ctx().content_rect().height() - 160.0).max(120.0);
@@ -31,6 +34,7 @@ pub fn show(app: &App, ui: &mut Ui) -> Next {
         let width = ui.available_width();
         ui.set_width(width);
         ui.spacing_mut().item_spacing.y = 0.0;
+        guide(app, ui);
         if width < TWO {
             for (title, lines) in &parts {
                 part(ui, title, lines);
@@ -66,6 +70,67 @@ pub fn show(app: &App, ui: &mut Ui) -> Next {
     } else {
         Next::Stay
     }
+}
+
+/// The pages of the guide, by what each is about, and the views that they explain.
+const PAGES: [(&str, &str, &[View]); 13] = [
+    ("start", "Getting started", &[View::Guide]),
+    ("flows", "What you can do with murmur", &[View::Home]),
+    (
+        "tasks",
+        "Tasks, goals and checks",
+        &[View::Tasks, View::Task],
+    ),
+    ("plane", "Plane", &[View::Plane]),
+    ("work", "How a room works", &[View::Agents, View::Work]),
+    (
+        "messages",
+        "Messages and files",
+        &[View::Messages, View::Transfers],
+    ),
+    ("approvals", "Approvals", &[]),
+    ("rooms", "Rooms and other people", &[View::Rooms]),
+    (
+        "screens",
+        "The window, the page and your phone",
+        &[View::Settings, View::More, View::Search],
+    ),
+    ("afar", "Your other machines", &[View::Machines]),
+    ("clipboard", "The shared clipboard", &[View::Clipboard]),
+    ("security", "Security and the PIN", &[]),
+    ("trouble", "When something does not work", &[]),
+];
+
+/// The one for the open view comes first.
+fn guide(app: &App, ui: &mut Ui) {
+    kit::heading(ui, "Read how it works");
+    ui.add_space(4.0);
+    let (here, others): (Vec<_>, Vec<_>) = PAGES
+        .into_iter()
+        .partition(|(.., views)| views.contains(&app.view));
+    let count = if ui.available_width() < 560.0 { 1 } else { 3 };
+    let all: Vec<_> = here.iter().chain(&others).enumerate().collect();
+    let each = all.len().div_ceil(count);
+    ui.columns(count, |columns| {
+        for (index, (file, title, _)) in all {
+            let ui = &mut columns[index / each];
+            let url = format!("{GUIDE}/{file}.md");
+            let name = match index < here.len() {
+                true => format!("{title}, about this view"),
+                false => (*title).to_owned(),
+            };
+            let button = kit::Button::new(title).named(&name).tip(&url);
+            if ui.add(button).clicked() {
+                ui.ctx().open_url(OpenUrl::new_tab(url));
+            }
+            if index < here.len() {
+                kit::small(ui, "About this view");
+            }
+        }
+    });
+    let words = "Without a network, run murmur docs in a terminal.";
+    kit::small(ui, words);
+    ui.add_space(20.0);
 }
 
 fn parts(app: &App, letters: bool) -> Vec<(String, Lines)> {
@@ -162,6 +227,8 @@ fn named(key: &str) -> String {
     match key {
         "down" => "↓".into(),
         "up" => "↑".into(),
+        "left" => "←".into(),
+        "right" => "→".into(),
         "ctrl" if cfg!(target_os = "macos") => "⌘".into(),
         "ctrl" => "Ctrl".into(),
         "alt" => "Alt".into(),
@@ -188,5 +255,21 @@ fn scroll(ui: &mut Ui, page: f32) {
     });
     if by != 0.0 {
         ui.scroll_with_delta(Vec2::new(0.0, by));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_page_leads_to_the_same_guide_and_every_page_is_there() {
+        let page = include_str!("../../../murmur-web/page/seek/guide.js");
+        let folder = concat!(env!("CARGO_MANIFEST_DIR"), "/../../docs/guide");
+        for (file, title, _) in PAGES {
+            assert!(page.contains(&format!("['{file}', '{title}'")), "{file}");
+            let path = std::path::Path::new(folder).join(format!("{file}.md"));
+            assert!(path.exists(), "{file}");
+        }
     }
 }

@@ -47,7 +47,7 @@ function readMark(found) {
   const name = markName(found);
   const [glyph, word, about, isYours] = MARKS[name];
   // What was refused comes as sentences.
-  if (name.startsWith('refused')) return { name, glyph, word, about: `${clean(what)} ${about}`, isYours };
+  if (name.startsWith('refused')) return { name, glyph, word, about: `${unmarked(what)} ${about}`, isYours };
   if (name === 'asks_first') return { name, glyph, word, about: `${kind} ${about}`, isYours };
   return { name, glyph, word: what ? `Waits: ${oneLine(what, 80)}` : word, about: [about, what || kind].filter(Boolean).join(' '), isYours };
 }

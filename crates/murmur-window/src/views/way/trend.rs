@@ -12,7 +12,7 @@ use super::APART;
 use crate::{
     app::App,
     board::Part,
-    flow, icons,
+    icons,
     kit::{self, Tall},
     text::{self, one_line, plural},
     theme::{self, Palette, Tone},
@@ -129,8 +129,20 @@ fn chart(ui: &mut Ui, trend: &Trend) {
     let small = theme::regular(theme::SMALL);
     let first = day_of(0, done.len(), now);
     let painter = ui.painter();
-    painter.text(below.left_center(), Align2::LEFT_CENTER, first, small.clone(), p.soft);
-    painter.text(below.right_center(), Align2::RIGHT_CENTER, "Now", small, p.soft);
+    painter.text(
+        below.left_center(),
+        Align2::LEFT_CENTER,
+        first,
+        small.clone(),
+        p.soft,
+    );
+    painter.text(
+        below.right_center(),
+        Align2::RIGHT_CENTER,
+        "Now",
+        small,
+        p.soft,
+    );
 }
 
 /// How long something takes.
@@ -151,7 +163,12 @@ fn numbers(ui: &mut Ui, trend: &Trend) {
         trend
             .you_ms
             .map(|time| (lasts(time), "of it a task waits for you")),
-        first.map(|percent| (format!("{percent} of 100"), "pass the review at the first try")),
+        first.map(|percent| {
+            (
+                format!("{percent} of 100"),
+                "pass the review at the first try",
+            )
+        }),
         Some((trend.came_back.to_string(), back)),
     ];
     let facts: Vec<_> = facts.into_iter().flatten().collect();
@@ -303,6 +320,7 @@ fn key(ui: &mut Ui, stage: Stage, word: &str) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::flow;
 
     #[test]
     fn a_time_says_how_long_it_is() {

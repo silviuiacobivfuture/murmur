@@ -113,7 +113,7 @@ function placeOfItem(item) {
 
 // The words that were found stand out, with a little of what is around them.
 function aroundWords(text, words) {
-  const flat = clean(text).replace(/\s+/g, ' ');
+  const flat = unmarked(text).replace(/\s+/g, ' ');
   const all = words.toLowerCase().split(/\s+/).filter(Boolean);
   const first = Math.min(...all.map((one) => flat.toLowerCase().indexOf(one)).filter((at_) => at_ >= 0), flat.length);
   const start = Math.max(0, first - 50);

@@ -1,6 +1,8 @@
 //! Rows whose height follows from what is in them, and signs that go on below.
 
-use eframe::egui::{Align, Id, Label, Layout, Response, RichText, Ui, UiBuilder, vec2};
+use eframe::egui::{
+    Align, Id, Label, Layout, Response, RichText, Ui, UiBuilder, text::LayoutJob, vec2,
+};
 
 use super::{PADDING, Row, icon, leads, row};
 use crate::theme::{self, Palette, Tone};
@@ -90,21 +92,7 @@ pub fn small(ui: &mut Ui, words: impl Into<String>) -> Response {
 /// The name of something, on at most two lines.
 pub fn two_lines(ui: &mut Ui, words: &str) -> Response {
     let (font, color) = (theme::medium(theme::BODY), Palette::of(ui).text);
-    two_lines_in(ui, words, font, color)
-}
-
-pub fn two_lines_in(
-    ui: &mut Ui,
-    words: &str,
-    font: eframe::egui::FontId,
-    color: eframe::egui::Color32,
-) -> Response {
-    let mut job = eframe::egui::text::LayoutJob::simple(
-        words.to_owned(),
-        font,
-        color,
-        ui.available_width(),
-    );
+    let mut job = LayoutJob::simple(words.to_owned(), font, color, ui.available_width());
     job.wrap.max_rows = 2;
     ui.add(Label::new(job).selectable(false))
 }

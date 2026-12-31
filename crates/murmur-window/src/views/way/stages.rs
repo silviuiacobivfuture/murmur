@@ -6,8 +6,8 @@ use eframe::egui::{
     Ui, UiBuilder, WidgetInfo, pos2, text::LayoutJob, vec2,
 };
 use murmur_proto::{
-    Check, FlowStage, FlowTask, Mark, Preset, ProjectFlow, Stage, StuckWhy, TaskFlows,
-    Turn, WorkRole,
+    Check, FlowStage, FlowTask, Mark, Preset, ProjectFlow, Stage, StuckWhy, TaskFlows, Turn,
+    WorkRole,
 };
 
 use super::{APART, is_whole, moves, trend::lasts, turn_whole};
@@ -32,7 +32,11 @@ const ARC: f32 = 34.0;
 pub fn show(app: &mut App, ui: &mut Ui, flows: &TaskFlows, flow: &ProjectFlow) {
     let is_free = flow.rules.preset == Preset::Off;
     let mut is_list = false;
-    let title = if is_free { "Tasks" } else { "The way of a task" };
+    let title = if is_free {
+        "Tasks"
+    } else {
+        "The way of a task"
+    };
     kit::section_title(ui, title, |ui| {
         is_list = ui.add(Button::new("As a list")).clicked();
     });
@@ -40,9 +44,10 @@ pub fn show(app: &mut App, ui: &mut Ui, flows: &TaskFlows, flow: &ProjectFlow) {
         app.show_project(&flow.project, Part::List);
     }
     // What waits for later is no step on the way.
-    let shown = flow.stages.iter().filter(|one| {
-        one.stage != Stage::Later && !(is_free && one.stage == Stage::Review)
-    });
+    let shown = flow
+        .stages
+        .iter()
+        .filter(|one| one.stage != Stage::Later && !(is_free && one.stage == Stage::Review));
     let shown: Vec<_> = shown.collect();
     let back = flow
         .stages
@@ -150,7 +155,13 @@ fn arc(ui: &Ui, above: Rect, work: f32, review: f32, word: &str) {
     painter.rect_filled(place, CornerRadius::ZERO, p.page);
     let glyph = theme::icon(theme::ICON_SMALL);
     let at = place.left_center() + vec2(8.0, 0.0);
-    painter.text(at, Align2::LEFT_CENTER, icons::ARROW_BEND_UP_LEFT, glyph, p.bad);
+    painter.text(
+        at,
+        Align2::LEFT_CENTER,
+        icons::ARROW_BEND_UP_LEFT,
+        glyph,
+        p.bad,
+    );
     let at = pos2(place.left() + 26.0, place.center().y - word.size().y / 2.0);
     painter.galley(at, word, p.bad);
 }
@@ -167,20 +178,21 @@ fn down(
         let back = back.filter(|_| one.stage == Stage::Review);
         let all = ui.available_rect_before_wrap();
         let look = flow::look(one.stage);
-        let place = kit::indented(ui, INDENT, |ui| {
-            ui.vertical(|ui| {
-                ui.set_width(ui.available_width());
-                ui.spacing_mut().item_spacing.y = 6.0;
-                stage(app, ui, flows, flow, one, back);
-            })
-            .response
-            .rect
+        let mut inside = all;
+        inside.min.x += INDENT;
+        let inside = UiBuilder::new().max_rect(inside);
+        let place = ui.scope_builder(inside, |ui| {
+            ui.set_width(ui.available_width());
+            ui.spacing_mut().item_spacing.y = 6.0;
+            stage(app, ui, flows, flow, one, back);
         });
+        let place = place.response.rect;
         let size = eframe::egui::Vec2::splat(theme::ICON_LIST);
         let dot = Rect::from_min_size(place.min - vec2(INDENT, -6.0), size);
-        ui.scope_builder(UiBuilder::new().max_rect(dot), |ui| {
-            kit::icon(ui, look.icon, theme::ICON_LIST, look.tone);
-        });
+        let color = Palette::of(ui).tone(look.tone);
+        let glyph = theme::icon(theme::ICON_LIST);
+        let painter = ui.painter();
+        painter.text(dot.center(), Align2::CENTER_CENTER, look.icon, glyph, color);
         if index + 1 < shown.len() {
             let line = Stroke::new(2.0, Palette::of(ui).selected);
             let below = dot.bottom() + 8.0..=place.bottom() + GAP - 2.0;
@@ -214,8 +226,14 @@ fn stage(
             valign: eframe::egui::Align::BOTTOM,
             ..TextFormat::simple(font, color)
         };
-        job.append(&one.count.to_string(), 0.0, format(theme::bold(26.0), count));
-        let name = format(theme::medium(theme::BODY), p.text);
+        job.append(
+            &one.count.to_string(),
+            0.0,
+            format(theme::bold(26.0), count),
+        );
+        let mut name = format(theme::medium(theme::BODY), p.text);
+        // Both stand on the same line.
+        name.line_height = Some(28.0);
         job.append(&look.word, 8.0, name);
         ui.add(Label::new(job).selectable(false));
         kit::small(ui, who_does(app, one.stage, flows, flow));
@@ -252,7 +270,9 @@ fn checked_before(ui: &mut Ui, stage: Stage, asks: &str) -> bool {
     response.widget_info(|| WidgetInfo::labeled(Role::Button, true, &words));
     kit::focus_ring(ui, &response, theme::RADIUS);
     let response = response.on_hover_cursor(CursorIcon::PointingHand);
-    response.on_hover_text("Change what murmur checks").clicked()
+    response
+        .on_hover_text("Change what murmur checks")
+        .clicked()
 }
 
 fn who_does(app: &App, stage: Stage, flows: &TaskFlows, flow: &ProjectFlow) -> String {
@@ -324,9 +344,14 @@ fn gate(app: &App, stage: Stage, flow: &ProjectFlow) -> (Vec<String>, Option<Str
 }
 
 fn program(app: &App, flow: &ProjectFlow) -> Vec<String> {
-    let command = app.project(&flow.project).and_then(|one| one.program.as_deref());
+    let command = app
+        .project(&flow.project)
+        .and_then(|one| one.program.as_deref());
     let command = command.filter(|_| flow.rules.has(Check::Program));
-    command.map(|command| one_line(command, 40)).into_iter().collect()
+    command
+        .map(|command| one_line(command, 40))
+        .into_iter()
+        .collect()
 }
 
 fn tasks(app: &mut App, ui: &mut Ui, flows: &TaskFlows, flow: &ProjectFlow, one: &FlowStage) {
@@ -409,7 +434,7 @@ fn line(
     });
     moves::task_shown(ui, response.rect, &info.key);
     if response.has_focus() {
-        moves::keys(app, ui, info, &moves);
+        app.board.marked = Some(info.key.clone());
     }
     if response.clicked() {
         chosen = Some(moves::Chosen::Open);
