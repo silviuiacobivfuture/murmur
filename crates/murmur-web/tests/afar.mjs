@@ -52,7 +52,7 @@ const listed = (file) => [...fs.readFileSync(file, 'utf8').matchAll(/"\.\.\/(pag
 const main = listed('src/assets.rs').filter((path) => path !== 'page/start.js');
 run(main.map((path) => fs.readFileSync(path, 'utf8')).join('\n'));
 run(`(() => { ${listed('src/machines.rs').filter((path) => !path.includes('/terminal/')).map((path) => fs.readFileSync(path, 'utf8')).join('\n')}
-Object.assign(window, { afarPart, setThere, afarEdit }); })()`);
+Object.assign(window, { afarPart, setThere, afarEdit, policyReach }); })()`);
 run(`draw = () => {}; load = async () => {};
 state.phase = 'ready'; state.connection = 'online'; state.unlocked = true;
 state.status = { pin_set: true, machines: [['desk', true], ['laptop', false]].map(([name, is_this], id) => ({ id: [id], name, is_this, online: true, agents: [] })), rooms: [], humans: [] };`);
