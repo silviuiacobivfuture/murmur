@@ -34,6 +34,7 @@ use crate::{
 
 const MAX_OPEN: usize = 2;
 /// Output that waits for the page. The program waits too then.
+#[cfg(unix)]
 pub(super) const MAX_WAITING: usize = 256 * 1024;
 const IDLE: Duration = Duration::from_secs(TERMINAL_IDLE_SECONDS as u64);
 const LONGEST: Duration = Duration::from_secs(8 * 60 * 60);
@@ -52,10 +53,12 @@ pub(super) struct Said {
 }
 
 impl Said {
+    #[cfg(any(unix, test))]
     pub(super) fn add(&mut self, bytes: &[u8]) {
         self.bytes.extend_from_slice(bytes);
     }
 
+    #[cfg(unix)]
     pub(super) fn is_full(&self) -> bool {
         self.bytes.len() >= MAX_WAITING
     }

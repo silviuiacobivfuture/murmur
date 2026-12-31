@@ -93,7 +93,7 @@ pub enum Silent {
 
 impl App {
     /// The page of one machine, by its name.
-    pub(crate) fn open_machine(&mut self, name: &murmur_core::Label) {
+    pub fn open_machine(&mut self, name: &murmur_core::Label) {
         let mut all = self.model.status.iter().flat_map(|status| &status.machines);
         let Some(id) = all.find(|one| one.name == *name).map(|one| one.id) else {
             return;
