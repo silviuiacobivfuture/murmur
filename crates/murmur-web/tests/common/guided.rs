@@ -102,6 +102,7 @@ pub fn play(stage: &str, status: &mut Status) -> bool {
             agents: Vec::new(),
             pin_set: Some(false),
             is_ready: Some(at > 2),
+            brief: None,
         }],
         machines,
         settings,
