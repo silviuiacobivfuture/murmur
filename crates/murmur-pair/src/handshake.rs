@@ -113,6 +113,13 @@ impl Verifier {
     /// Checks a password on this machine, by pairing with itself. Slow by
     /// design. Run it on a blocking thread.
     pub fn check(&self, password: &str) -> Result<(), PairError> {
+        self.open(password).map(|_| ())
+    }
+
+    /// As `check`. Returns a secret that only this password gives, and only together
+    /// with this verifier: the same one each time. Whoever holds the verifier alone does
+    /// not know it, but can check a guess with it, as with the verifier itself.
+    pub fn open(&self, password: &str) -> Result<Zeroizing<[u8; 32]>, PairError> {
         let nobody = murmur_core::MachineId([0; 32]);
         let context = Context {
             room: [0; 16],
@@ -122,8 +129,9 @@ impl Verifier {
         };
         let (joiner, request) = Joiner::start(password)?;
         let (pending, response) = self.respond(&request, &context)?;
-        let (_, finalization) = joiner.finish(&response, &context)?;
-        pending.finish(&finalization).map(|_| ())
+        let (_, finalization, secret) = joiner.finish_with_secret(&response, &context)?;
+        pending.finish(&finalization)?;
+        Ok(secret)
     }
 
     /// Answers a join request, or one that needs proof.
@@ -200,6 +208,15 @@ impl Joiner {
         response: &[u8],
         context: &impl Bind,
     ) -> Result<(SharedKey, Vec<u8>), PairError> {
+        let (key, finalization, _) = self.finish_with_secret(response, context)?;
+        Ok((key, finalization))
+    }
+
+    fn finish_with_secret(
+        self,
+        response: &[u8],
+        context: &impl Bind,
+    ) -> Result<(SharedKey, Vec<u8>, Zeroizing<[u8; 32]>), PairError> {
         let response =
             CredentialResponse::deserialize(response).map_err(|_| PairError::Malformed)?;
         let context = context.encode();
@@ -218,6 +235,8 @@ impl Joiner {
             )
             .map_err(|_| PairError::Rejected)?;
         let key = SharedKey::new(&result.session_key)?;
-        Ok((key, result.message.serialize().to_vec()))
+        let secret = result.export_key.first_chunk().ok_or(PairError::Internal)?;
+        let secret = Zeroizing::new(*secret);
+        Ok((key, result.message.serialize().to_vec(), secret))
     }
 }
