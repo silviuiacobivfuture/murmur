@@ -25,6 +25,22 @@ pub fn plain(rooms: usize) -> State {
     // What waits is above the map, and has pictures of its own.
     state.status.approvals.truncate(1);
     state.status.changes.clear();
+    for (number, from, on, to, minutes) in [
+        (71, "reviewer", "desk", "api-refactor@desk", 1),
+        (72, "frontend", "laptop", "reviewer@desk", 2),
+        (73, "design-tokens", "laptop", "docs@desk", 3),
+    ] {
+        let letter = data::Letter {
+            from: Some(from),
+            on,
+            to,
+            group: None,
+            text: "The new build is ready.",
+            state: murmur_proto::Delivery::Delivered,
+        };
+        let item = data::letter(number, minutes * data::MINUTE, &letter);
+        state.history.insert(0, item);
+    }
     state
 }
 

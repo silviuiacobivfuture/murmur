@@ -22,7 +22,16 @@ fn plain() -> State {
     let mut state = data::busy();
     managed::managed(&mut state.status);
     crowd::rooms(&mut state.status, 5);
+    state.status.approvals.clear();
+    state.status.changes.clear();
     state
+}
+
+/// Until what waits is known, which is above the map and would move it.
+fn steady(mut stage: Stage) -> Stage {
+    stage.wait_for("Nothing waits for you");
+    stage.settle();
+    stage
 }
 
 fn to_shop(agent: &str) -> Request {
@@ -110,7 +119,7 @@ fn touch(stage: &mut Stage, phase: TouchPhase, pos: Pos2) {
 
 #[test]
 fn the_map_says_who_works_and_leads_to_everybody() {
-    let mut stage = listed(plain());
+    let mut stage = steady(listed(plain()));
     shows(
         &stage,
         &[
@@ -142,7 +151,7 @@ fn lift_nothing(stage: &mut Stage, at: Pos2) {
 fn an_agent_is_dragged_to_a_room_after_the_sheet_and_comes_back() {
     let mut state = plain();
     state.elsewhere = vec![(SHOP.into(), plain())];
-    let mut stage = listed(state);
+    let mut stage = steady(listed(state));
     let from = on_map(&stage, REVIEWER);
     lift(&mut stage, from);
     shows(&stage, &["Move Code reviewer to", "Let go anywhere else"]);
@@ -174,7 +183,7 @@ fn an_agent_is_dragged_to_a_room_after_the_sheet_and_comes_back() {
 
 #[test]
 fn a_dragged_agent_stays_with_escape_and_when_it_is_dropped_anywhere() {
-    let mut stage = listed(plain());
+    let mut stage = steady(listed(plain()));
     let from = on_map(&stage, REVIEWER);
     lift(&mut stage, from);
     shows(&stage, &["Move Code reviewer to"]);
@@ -202,7 +211,7 @@ fn rest(stage: &mut Stage) {
 
 #[test]
 fn a_finger_scrolls_at_once_and_lifts_after_a_moment() {
-    let mut stage = Stage::new(Some(plain()), (390.0, 1_800.0));
+    let mut stage = steady(Stage::new(Some(plain()), (390.0, 1_800.0)));
     let from = on_map(&stage, REVIEWER);
     touch(&mut stage, TouchPhase::Start, from);
     touch(&mut stage, TouchPhase::Move, from + vec2(0.0, 40.0));
@@ -225,7 +234,7 @@ fn a_finger_scrolls_at_once_and_lifts_after_a_moment() {
 
 #[test]
 fn a_long_press_without_a_move_opens_the_menu() {
-    let mut stage = Stage::new(Some(plain()), (390.0, 1_800.0));
+    let mut stage = steady(Stage::new(Some(plain()), (390.0, 1_800.0)));
     let from = on_map(&stage, REVIEWER);
     touch(&mut stage, TouchPhase::Start, from);
     rest(&mut stage);
@@ -240,7 +249,7 @@ fn a_long_press_without_a_move_opens_the_menu() {
 
 #[test]
 fn the_keyboard_asks_for_the_agent_and_the_room() {
-    let mut stage = listed(plain());
+    let mut stage = steady(listed(plain()));
     stage.key(Key::M);
     shows(&stage, &["Which agent moves?"]);
     let row = stage.window.get_all_by_label_contains(REVIEWER).last();

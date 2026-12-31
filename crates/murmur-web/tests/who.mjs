@@ -19,6 +19,7 @@ class Node {
 }
 const storage = () => ({ getItem: () => null, setItem() {}, removeItem() {} });
 const context = vm.createContext({
+  draw() {},
   Node, URL, console, AbortSignal: {}, setInterval() {}, setTimeout() {}, clearTimeout() {},
   document: {
     hidden: false, createElement: () => new Node(), createElementNS: () => new Node(), createTextNode: (data) => new Node(data),

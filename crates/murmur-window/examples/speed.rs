@@ -154,10 +154,8 @@ fn map() {
     state.history.clear();
     let mut stage = Stage::new(Some(state), (1280.0, 1_600.0));
     for machine in ["desk", "laptop", "build-box"] {
-        let line = stage
-            .window
-            .query_by_label_contains(&format!(" on {machine}"));
-        line.into_iter().for_each(|line| line.click());
+        let name = format!(" on {machine}");
+        stage.window.get_by_label_contains(&name).click();
         stage.settle();
     }
     let resting = (0..200).map(|_| frame(&mut stage)).collect();
