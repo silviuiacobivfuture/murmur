@@ -1,7 +1,7 @@
 //! Tasks, and what the Human can do with them.
 
 use clap::{Args, Subcommand, ValueEnum};
-use murmur_proto::TaskState;
+use murmur_proto::{Risk, TaskState};
 
 pub const TASKS: &str = "\
 Examples:
@@ -10,6 +10,7 @@ Examples:
   murmur tasks flow SHOP                    The way of work of a project
   murmur tasks show SHOP-12
   murmur tasks new \"Customers can pay by card\" --project SHOP
+  murmur tasks plan SHOP-12 --part-of SHOP-10 --after SHOP-11 --risk money
   murmur tasks finish SHOP-12
   murmur tasks give-back SHOP-12 \"The receipt is missing\"
 
@@ -71,6 +72,46 @@ pub struct Draft {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+pub enum RiskWord {
+    /// Nothing bad can happen
+    Nothing,
+    /// Money can be lost
+    Money,
+    /// Private data can become known
+    PrivateData,
+    /// The wrong people can get in
+    Access,
+    /// It cannot be undone
+    NoWayBack,
+}
+
+impl From<RiskWord> for Risk {
+    fn from(word: RiskWord) -> Self {
+        match word {
+            RiskWord::Nothing => Self::Nothing,
+            RiskWord::Money => Self::Money,
+            RiskWord::PrivateData => Self::PrivateData,
+            RiskWord::Access => Self::Access,
+            RiskWord::NoWayBack => Self::NoWayBack,
+        }
+    }
+}
+
+/// What a task has to do with others.
+#[derive(Debug, Default, Args)]
+pub struct PlanWords {
+    /// The goal that it is a part of
+    #[arg(long, value_name = "GOAL")]
+    pub part_of: Option<String>,
+    /// The tasks that must be done before it, with a comma between them
+    #[arg(long, value_name = "TASKS", value_delimiter = ',')]
+    pub after: Vec<String>,
+    /// The worst that can happen if it is done wrong
+    #[arg(long, value_name = "RISK")]
+    pub risk: Option<RiskWord>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
 pub enum Place {
     ToDo,
     Later,
@@ -104,6 +145,17 @@ pub enum Tasks {
         /// Nobody begins it until you move it to To do
         #[arg(long)]
         later: bool,
+        /// It is a goal: a result that takes several tasks
+        #[arg(long)]
+        goal: bool,
+        #[command(flatten)]
+        plan: PlanWords,
+    },
+    /// Say what a task belongs to, what comes before it, or what can go wrong with it
+    Plan {
+        task: String,
+        #[command(flatten)]
+        plan: PlanWords,
     },
     /// Write a task again, if it was written in murmur
     Edit {

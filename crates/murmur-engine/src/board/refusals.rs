@@ -69,6 +69,8 @@ fn participle(act: &TaskAct) -> &'static str {
         TaskAct::Cancel { .. } => "cancelled",
         TaskAct::Unclear { .. } => "marked as not clear",
         TaskAct::Allow { .. } => "allowed",
+        TaskAct::Plan { .. } | TaskAct::Risk { .. } => "planned",
+        TaskAct::Follow { .. } => "moved along with its tasks",
         TaskAct::Carried { .. } | TaskAct::PutAway { .. } => "changed",
     }
 }
@@ -244,10 +246,10 @@ impl Engine {
     /// Everything that Plane refused and that still matters.
     pub fn unmet(&self) -> Vec<Unmet> {
         let views = self.board.views();
-        let views = views.iter().filter(|view| !view.refusals.is_empty());
+        let refused = views.iter().filter(|view| !view.refusals.is_empty());
         let mut all = Vec::new();
-        for view in views {
-            let Some(task) = self.task(view) else {
+        for view in refused {
+            let Some(task) = self.task(view, &views) else {
                 continue;
             };
             all.extend(view.refusals.iter().map(|one| {

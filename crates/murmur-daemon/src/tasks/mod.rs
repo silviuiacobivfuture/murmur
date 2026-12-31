@@ -11,6 +11,8 @@
 //! - `chosen`: whom somebody chose for a task in Plane.
 //! - `flow`: the way of work of each project, for a picture.
 //! - `levels`: how strictly it is checked.
+//! - `plan`: goals, the order of tasks, and what the Human has to say first.
+//! - `resolve`: from what people type to what the log names.
 //!
 //! The engine decides what counts, so nothing here has to be right for the state
 //! of a task to be the same everywhere.
@@ -21,6 +23,8 @@ mod flow;
 mod give;
 mod lead;
 mod levels;
+mod plan;
+mod resolve;
 mod tell;
 mod tried;
 pub(crate) mod turns;
@@ -43,8 +47,10 @@ use murmur_proto::{
 
 pub(crate) use self::{
     flow::flows,
-    give::{act, agent_ref},
+    give::act,
     levels::levels,
+    plan::plan,
+    resolve::agent_ref,
     tell::{News, has_news, news},
     watch::run,
 };
@@ -152,6 +158,7 @@ pub(crate) fn waiting(hub: &Hub, active: &Active) -> Vec<(u64, Waiting)> {
             _ if refused(&task) => TaskWish::Refused,
             _ if is_free(&settings, &task) => return None,
             _ if task.marks.contains(&Mark::Rewritten) => TaskWish::Allow,
+            TaskState::ToDo | TaskState::InWork if task.place.asks_first => TaskWish::Allow,
             TaskState::Review if task.marks.contains(&Mark::NeedsFinish) => TaskWish::Finish,
             TaskState::ToDo if task.marks.contains(&Mark::Foreign) => TaskWish::Allow,
             _ => return None,

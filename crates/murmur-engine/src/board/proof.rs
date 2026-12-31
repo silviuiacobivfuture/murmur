@@ -90,12 +90,14 @@ pub(super) fn paired(tried: &[String], points: &[String]) -> Vec<TriedPoint> {
     tried.iter().zip(points).map(pair).collect()
 }
 
-/// Whether only the Human can finish it, whatever a reviewer says.
-pub(super) fn is_for_human(rules: &FlowRules, view: &View<'_>) -> bool {
-    rules.has(Check::YouFinish) || view.fold.rounds >= rules.most_rounds
-}
-
 impl Engine {
+    /// Whether only the Human can finish it, whatever a reviewer says.
+    pub(super) fn is_for_human(&self, rules: &FlowRules, view: &View<'_>) -> bool {
+        rules.has(Check::YouFinish)
+            || view.fold.rounds >= rules.most_rounds
+            || self.is_yours(view, rules)
+    }
+
     /// Before a reviewer accepts. The Human owes nobody a proof.
     pub(super) fn check_proof(&self, view: &View<'_>, entry: &TaskEntry) -> Result<(), Held> {
         let (Author::Agent(_), false) = (&entry.by, entry.free) else {

@@ -588,6 +588,21 @@ murmur tasks flow SHOP
 
 It shows the stages, whose turn it is, and what does not go on.
 
+### Give the agents a bigger goal
+
+I want to say what I need once, so that the agents plan it and do the parts in the right order.
+
+- Tell the lead what you want. It answers with its plan, and the work begins.
+
+```
+murmur tasks new "Customers buy without calling us" --goal
+murmur tasks new "Customers can pay by card" --part-of SHOP-10 --risk money
+murmur tasks plan SHOP-12 --part-of SHOP-10 --after SHOP-11
+murmur tasks show SHOP-10
+```
+
+You allow risky tasks first, such as those with money. At the end, you finish the goal.
+
 ### Allow a task that somebody else wrote
 
 I want to read a task from others first, so that nobody else controls my agents.
@@ -611,7 +626,8 @@ murmur tasks finish SHOP-12
 murmur tasks give-back SHOP-12 "The receipt is missing"
 ```
 
-With `murmur room finisher reviewer`, a reviewer does this for you.
+If the project has a reviewer, that agent looks first. `murmur tasks show SHOP-12` then shows what
+it tried. With `murmur room finisher reviewer`, it also finishes the task for you.
 
 ### Change what happens to a task
 

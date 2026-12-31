@@ -38,6 +38,9 @@ pub struct ProjectFlow {
     pub rules: FlowRules,
     /// In order, and only those that this project has.
     pub stages: Vec<FlowStage>,
+    /// The goals that are open or were done lately. They are in no stage.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub goals: Vec<FlowGoal>,
     /// Who has this project, by name.
     pub people: Vec<FlowAgent>,
     /// What only the Human can do, the longest waiting first.
@@ -84,6 +87,16 @@ pub struct FlowStage {
     /// How long tasks were in it, the median of those that are done.
     #[serde(default)]
     pub usual_ms: Option<u64>,
+}
+
+/// A result that takes several tasks. `TaskPlace::parts` says how far it is.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FlowGoal {
+    #[serde(flatten)]
+    pub info: TaskInfo,
+    pub stage: Stage,
+    /// Its tasks, by key.
+    pub tasks: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

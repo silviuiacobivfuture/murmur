@@ -20,6 +20,51 @@ pub(crate) struct TasksArguments {
     pub(super) how: bool,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub(super) enum Danger {
+    Nothing,
+    /// Somebody can lose money
+    Money,
+    /// Others can see what is private
+    PrivateData,
+    /// The wrong people can get in, or the right ones cannot
+    Access,
+    /// It cannot be undone, such as when something is deleted
+    NoWayBack,
+}
+
+#[derive(Debug, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub(super) struct QuestionArguments {
+    /// One question, in simple words
+    pub(super) ask: String,
+    /// What you would do without an answer. The Human can choose it with one click
+    pub(super) proposed: String,
+}
+
+#[derive(Debug, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct TaskPlanArguments {
+    /// Such as SHOP-12
+    pub(super) task: String,
+    /// The key of the goal that it is a part of, such as SHOP-10
+    #[serde(default)]
+    pub(super) part_of: Option<String>,
+    /// The keys of all tasks that have to be done before it. murmur holds it back until then
+    #[serde(default)]
+    pub(super) after: Option<Vec<String>>,
+    /// The worst that can happen if it is done wrong. With anything but nothing, the Human allows it first and finishes it. Only the Human can take that back
+    #[serde(default)]
+    pub(super) can_go_wrong: Option<Danger>,
+    /// At most 3 questions that only the Human can answer, and without which the work could be for nothing. Nobody begins it before the answers
+    #[serde(default)]
+    pub(super) questions: Vec<QuestionArguments>,
+    /// Repeats exactly the same after it was refused, because the refusal is wrong here
+    #[serde(default)]
+    pub(super) sure: bool,
+}
+
 #[derive(Debug, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct TaskNewArguments {
@@ -38,6 +83,21 @@ pub(crate) struct TaskNewArguments {
     /// Only an idea for later, which nobody begins now
     #[serde(default)]
     pub(super) later: bool,
+    /// It is a goal: a result that takes several tasks. Nobody gets it as work. Its tasks name it in `part_of`
+    #[serde(default)]
+    pub(super) goal: bool,
+    /// The key of the goal that it is a part of, such as SHOP-10
+    #[serde(default)]
+    pub(super) part_of: Option<String>,
+    /// The keys of all tasks that have to be done before it. murmur holds it back until then
+    #[serde(default)]
+    pub(super) after: Option<Vec<String>>,
+    /// The worst that can happen if it is done wrong. With anything but nothing, the Human allows it first and finishes it. Needed for a new task, unless it is a goal
+    #[serde(default)]
+    pub(super) can_go_wrong: Option<Danger>,
+    /// At most 3 questions that only the Human can answer, and without which the work could be for nothing. Nobody begins it before the answers
+    #[serde(default)]
+    pub(super) questions: Vec<QuestionArguments>,
     /// The key of a task to write again with these texts, instead of a new one. Only by the lead
     #[serde(default)]
     pub(super) rewrite: Option<String>,

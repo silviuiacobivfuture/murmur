@@ -168,6 +168,7 @@ impl Engine {
             }
             entry.free = self.is_free_act(view, &entry);
             self.complete_proof(view, &mut entry.act);
+            self.complete_plan(&mut entry.act, &views);
             self.check_act(view, &entry, &views)?;
             let is_yes = matches!(entry.act, TaskAct::Allow { .. } | TaskAct::Give { .. });
             if is_yes && !entry.murmur && !matches!(entry.by, Author::Agent(_)) {
@@ -228,7 +229,7 @@ impl Engine {
     }
 
     /// For an error, as people would type it.
-    fn typed(&self, task: &TaskId) -> String {
+    pub(super) fn typed(&self, task: &TaskId) -> String {
         match task {
             TaskId::New(entry) => crate::handover::short(*entry),
             TaskId::Plane { item, .. } => item.0.clone(),

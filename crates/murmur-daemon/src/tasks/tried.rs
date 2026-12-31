@@ -18,6 +18,13 @@ pub(super) fn how(engine: &Engine, task: &Task) -> String {
     if rules.is_off() || !rules.has(Check::Review) {
         return String::new();
     }
+    let whole = match task.info.place.goal {
+        true => {
+            "\n\nThis is a whole goal. Somebody reviewed each of its tasks alone, so look for what \
+             only shows when all of them are used together, one after the other."
+        }
+        false => "",
+    };
     let each = match points(&task.text).len() {
         count if count > 1 && rules.has(Check::Proof) => {
             format!("one entry for each of the {count} points, in their order")
@@ -25,7 +32,7 @@ pub(super) fn how(engine: &Engine, task: &Task) -> String {
         _ => "one entry".into(),
     };
     format!(
-        "\n\nTry the result yourself, as somebody who needs it. If all of it is right, accept it \
+        "{whole}\n\nTry the result yourself, as somebody who needs it. If all of it is right, accept it \
          with `tried`: {each}, with what you did and what you saw. Else give it back."
     )
 }

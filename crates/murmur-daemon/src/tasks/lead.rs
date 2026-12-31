@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 
 use murmur_core::{Address, Label};
-use murmur_proto::{ChosenAgent, Mark, Task, TaskId, TaskState};
+use murmur_proto::{ChosenAgent, Mark, Risk, Task, TaskId, TaskState};
 
 use super::{
     chosen,
@@ -28,6 +28,13 @@ fn for_lead(task: &Task, lead: &Address, chosen: Option<&Label>) -> Option<Strin
     }
     if has(&Mark::Foreign) {
         return None;
+    }
+    if info.place.asks_first && !is_own {
+        let risk = info
+            .place
+            .careful
+            .map_or("each task does here", Risk::words);
+        return Some(format!("needs the Human's yes before it goes on: {risk}"));
     }
     if let Some(what) = waits {
         return Some(format!("waits for {}", said(what)));

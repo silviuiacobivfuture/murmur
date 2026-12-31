@@ -145,6 +145,7 @@ pub(crate) async fn call(
             "template_use" => caller.template_use(parse(arguments)?).await,
             "tasks" => caller.tasks(parse(arguments)?).await,
             "task_new" => caller.task_new(refusals, parse(arguments)?).await,
+            "task_plan" => caller.task_plan(refusals, parse(arguments)?).await,
             "task_give" => caller.task_give(parse(arguments)?).await,
             "task_move" => caller.task_move(refusals, parse(arguments)?).await,
             _ => Err(AgentError::UnknownTool(name.into())),

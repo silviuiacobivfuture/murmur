@@ -40,6 +40,8 @@ pub(super) fn note(act: &TaskAct) -> String {
         TaskAct::GiveBack { missing, .. } => missing,
         TaskAct::Wait { what, .. } | TaskAct::Unclear { what, .. } => what,
         TaskAct::Stop { why, .. } | TaskAct::Move { why, .. } | TaskAct::Cancel { why, .. } => why,
+        TaskAct::Plan { note, .. } => note,
+        TaskAct::Risk { risk, .. } => risk.words(),
         _ => "",
     }
     .trim()
@@ -64,6 +66,9 @@ impl Did {
             TaskAct::Edit { .. } => Self::Other("Written again"),
             TaskAct::Proof { .. } => Self::Other("Reviewed"),
             TaskAct::Allow { .. } => Self::Other("Allowed"),
+            TaskAct::Plan { goal: true, .. } => Self::Other("Made a goal"),
+            TaskAct::Plan { .. } => Self::Other("Planned"),
+            TaskAct::Risk { .. } => Self::Other("Looked at what can go wrong"),
             TaskAct::Unclear { .. } => Self::Other("Not clear"),
             TaskAct::Wait { what, .. } if what.trim().is_empty() => Self::Other("Goes on"),
             TaskAct::Wait { .. } => Self::Other("Waits"),

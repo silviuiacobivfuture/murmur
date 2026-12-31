@@ -54,6 +54,15 @@ fn ask_task(status: &mut Status, ask: &TaskAsk) -> Reply {
         TaskAsk::Flow { .. } => return Reply::Flows(murmur_proto::TaskFlows::default()),
         TaskAsk::Levels { .. } => return Reply::Levels(murmur_proto::ProjectLevels::default()),
         TaskAsk::Act { act, sure, .. } => (act, *sure),
+        TaskAsk::Plan {
+            task: murmur_proto::Planned::New(act),
+            sure,
+            ..
+        } => (act, *sure),
+        TaskAsk::Plan {
+            task: murmur_proto::Planned::Known(key),
+            ..
+        } => return task(status, key).map_or(Reply::Done, Reply::Task),
     };
     if let TaskAct::New { project, draft, .. } = act {
         if draft.title.contains("card") && !sure {
@@ -256,6 +265,7 @@ pub fn task(status: &Status, key: &str) -> Option<Task> {
     let is_reviewed = info.state == TaskState::Review;
     Some(Task {
 proof: Default::default(),
+answers: Vec::new(),
         text: "Why: we get about 20 letters a week that ask for this, and answering them takes a morning.\n\nDone when: a customer opens an old order, presses one button, and has the money within three days.\n\nNot part of it: orders that were paid in cash.".into(),
         written_by: "Ann".into(),
         module: None,

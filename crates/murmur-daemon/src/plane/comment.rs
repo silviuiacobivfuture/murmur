@@ -29,6 +29,7 @@ pub(super) fn comment(entry: &TaskEntry) -> Option<String> {
         | TaskAct::Move { why: text, .. }
         | TaskAct::Cancel { why: text, .. } => text.trim().into(),
         TaskAct::Proof { tried, points, .. } => proof(tried, points),
+        TaskAct::Plan { note, .. } => note.trim().into(),
         _ => return None,
     };
     let text = text.trim();

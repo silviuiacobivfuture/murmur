@@ -261,6 +261,13 @@ fn list() -> Vec<Tool> {
         )
         .with_annotations(adds()),
         Tool::new(
+            "task_plan",
+            "Say of a task that is there which goal it belongs to, what comes before it, or what the \
+             Human has to answer first. As its worker or reviewer: say what can go wrong with it.",
+            schema_for_type::<task_tools::TaskPlanArguments>(),
+        )
+        .with_annotations(adds()),
+        Tool::new(
             "task_give",
             "As the lead, give a task to a worker of its project, or name who reviews it.",
             schema_for_type::<task_tools::TaskGiveArguments>(),

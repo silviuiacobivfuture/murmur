@@ -4,7 +4,7 @@ use murmur_client::{
     instances::{Note, folder},
     seen::{Tool, Used, note},
 };
-use murmur_proto::{Level, Mark, Preset};
+use murmur_proto::{Check, Level, Mark, Preset};
 
 use super::{flow::code, *};
 
@@ -30,7 +30,7 @@ fn uses(machine: &Machine, session: &str, what: Tool) {
 #[tokio::test(flavor = "multi_thread")]
 async fn a_reviewer_that_did_nothing_is_refused_and_the_human_finishes_after_it() {
     let (a, b, plane) = shop(timing()).await;
-    let level = Level::of(Preset::Strict);
+    let level = Level::of(Preset::Normal).with(Check::YouFinish, true);
     let project = Some("SHOP".into());
     let set = Some(level);
     let ask = Request::Task(TaskAsk::Levels { project, set });

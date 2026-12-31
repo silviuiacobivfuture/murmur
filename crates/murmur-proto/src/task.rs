@@ -3,7 +3,7 @@
 use murmur_core::{Address, Label};
 use serde::{Deserialize, Serialize};
 
-use crate::{AgentRef, Author, EntryId, PlaneId, room::is_false};
+use crate::{AgentRef, Author, EntryId, PlaneId, Risk, room::is_false};
 
 /// Open tasks that machines tell each other, and that a status has.
 pub const MAX_TASKS: usize = 500;
@@ -87,6 +87,8 @@ pub struct TaskDraft {
 /// such as SHOP-12.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "act", rename_all = "snake_case", deny_unknown_fields)]
+// `default` below is about options, and asks nothing of what is in them.
+#[serde(bound(deserialize = "A: Deserialize<'de>, T: Deserialize<'de>"))]
 pub enum TaskAct<A = AgentRef, T = TaskId> {
     /// By an agent that is not the lead, it is a wish that the lead gets.
     New {
@@ -142,6 +144,34 @@ pub enum TaskAct<A = AgentRef, T = TaskId> {
         /// `TaskInfo::seen` of the text that it is about. For no other. By the engine.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         text: Option<String>,
+    },
+    /// What it has to do with others. What is left out stays as it is.
+    Plan {
+        task: T,
+        /// It is a goal: its tasks are the work.
+        #[serde(default, skip_serializing_if = "is_false")]
+        goal: bool,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        part_of: Option<T>,
+        /// Those that have to be done before it.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        after: Option<Vec<T>>,
+        /// Questions to the Human that have to be answered before it.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        asks: Vec<EntryId>,
+        /// The order in words, for those who read it in Plane. By the engine.
+        #[serde(default, skip_serializing_if = "String::is_empty")]
+        note: String,
+    },
+    /// What can go wrong with it. Only the Human says that it is less than before.
+    Risk {
+        task: T,
+        risk: Risk,
+    },
+    /// By murmur: a goal goes where its tasks are.
+    Follow {
+        task: T,
+        to: TaskState,
     },
     Wait {
         task: T,
@@ -263,6 +293,12 @@ impl<A, T> TaskAct<A, T> {
             (Self::Accept { .. }, Later | ToDo | InWork) => (&[Human], Done),
             (Self::Wait { .. }, ToDo | InWork) => (&[Human, Lead, Worker], from),
             (Self::Wait { .. }, Review) => (&[Human, Lead, Reviewer], from),
+            (Self::Plan { .. }, Later | ToDo | InWork | Review) => (LEADS, from),
+            (Self::Risk { .. }, Later | ToDo | InWork | Review) => {
+                (&[Human, Lead, Worker, Reviewer], from)
+            }
+            (Self::Follow { to: InWork, .. }, Later | ToDo | Review) => (LEADS, InWork),
+            (Self::Follow { to: Review, .. }, InWork) => (LEADS, Review),
             (Self::Stop { .. }, InWork) => (&[Human, Lead, Worker, Murmur], ToDo),
             (Self::Stop { .. }, ToDo) => (&[Human, Lead, Worker, Murmur], ToDo),
             (Self::Review { .. }, InWork | Review) => (LEADS, from),

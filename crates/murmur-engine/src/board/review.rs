@@ -45,6 +45,8 @@ pub struct Seen {
     pub reviewer: Option<AgentSeen>,
     /// Who could review it now, best first. The lead comes last.
     pub reviewers: Vec<Address>,
+    /// Of a goal: who worked on one of its tasks, so that they cannot review it.
+    pub barred: Vec<Address>,
     /// Of its project.
     pub rules: FlowRules,
     /// Of the room's tasks, for what murmur says about this one.
@@ -133,7 +135,8 @@ fn in_work(task: &Task, now: u64, seen: &Seen) -> Vec<Due> {
         .info
         .marks
         .iter()
-        .any(|mark| matches!(mark, Mark::Waits { .. } | Mark::Rewritten));
+        .any(|mark| matches!(mark, Mark::Waits { .. } | Mark::Rewritten))
+        || task.info.place.asks_first;
     let mark = match &worker.look {
         Look::Away if is_away(worker, seen, now, seen.back) => {
             return vec![Due::Back(notes::was_away(&name.agent, seen.language))];
@@ -175,7 +178,10 @@ fn stopped(task: &Task, reviewer: &AgentSeen) -> Option<Mark> {
 fn in_review(task: &Task, now: u64, seen: &Seen) -> Vec<Due> {
     // Only the Human can finish it. The reviewer looks at it first.
     let rules = &seen.rules;
-    let is_yours = rules.has(Check::YouFinish) && !task.proof.points.is_empty();
+    let is_theirs = rules.has(Check::YouFinish) || task.info.place.is_yours();
+    let is_yours = is_theirs && !task.proof.points.is_empty();
+    let may_review =
+        |task, agent: &Address| may_review(task, agent) && !seen.barred.contains(agent);
     if is_yours || !rules.has(Check::Review) || task.rounds >= rules.most_rounds {
         return vec![Due::Mark(Mark::NeedsFinish)];
     }

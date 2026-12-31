@@ -4,20 +4,22 @@
 
 mod arguments;
 mod free;
+mod plan;
 mod refusals;
 mod way;
 
 use murmur_core::Address;
 use murmur_proto::{
-    NamedAct, PlaneId, Reply, Request, RoomSettings, Sender, Task, TaskAct, TaskAsk, TaskDraft,
-    TaskState, as_done_when,
+    NamedAct, PlaneId, Planned, Reply, Request, Risk, RoomSettings, Sender, Task, TaskAct, TaskAsk,
+    TaskDraft, TaskPlan, TaskState, as_done_when,
 };
 
 use arguments::Step;
 pub(crate) use arguments::{
-    TaskGiveArguments, TaskMoveArguments, TaskNewArguments, TasksArguments,
+    TaskGiveArguments, TaskMoveArguments, TaskNewArguments, TaskPlanArguments, TasksArguments,
 };
 use free::{is_free, is_free_project, let_pass};
+use plan::{doubt, is_careful, plan_of};
 pub(crate) use refusals::Refusals;
 use refusals::number;
 
@@ -96,6 +98,24 @@ impl Caller<'_> {
         };
         let checked = let_pass(check_draft(&draft, language), is_free);
         let sure = refusals.judge(texts, checked, asked.sure, language)?;
+        let is_lead = me.status.lead.as_ref() == Some(&me.address);
+        let is_goal = asked.goal;
+        let place = (asked.part_of, asked.after);
+        let plan = plan_of(is_goal, place, asked.can_go_wrong, asked.questions);
+        let is_new = asked.rewrite.is_none();
+        let needs_risk = is_new && is_lead && !is_free && !is_goal;
+        if needs_risk && is_careful(&me.status.settings, project.as_ref()) {
+            if plan.risk.is_none() {
+                return Err(AgentError::Arguments(
+                    "`can_go_wrong` is missing: say the worst that can happen if this is done \
+                     wrong, or \"nothing\""
+                        .into(),
+                ));
+            }
+            let doubted = number(&["risk", &draft.title]);
+            let result = doubt(plan.risk, &[&draft.title, &draft.why, &draft.done_when]);
+            refusals.judge(doubted, result, asked.sure, language)?;
+        }
         let act = match asked.rewrite {
             Some(task) => TaskAct::Edit {
                 task: task.trim().into(),
@@ -109,9 +129,17 @@ impl Caller<'_> {
                 later: asked.later,
             },
         };
-        let is_lead = me.status.lead.as_ref() == Some(&me.address);
+        let is_risky = plan.risk.is_some_and(Risk::is_risky);
         let next = match (&act, is_lead) {
             _ if is_free => "",
+            (TaskAct::New { .. }, true) if is_goal => {
+                "Create its tasks now, each with this key in `part_of`. Then tell the Human in \
+                 simple words what the plan is. Do not wait for a yes."
+            }
+            (TaskAct::New { later: false, .. }, true) if is_risky => {
+                "murmur asks the Human first. Give it with task_give all the same: its worker gets \
+                 it after the yes."
+            }
             (TaskAct::New { later: true, .. }, true) => "Nobody begins it now.",
             (TaskAct::New { .. }, true) => "Give it with task_give to a worker of its project.",
             (TaskAct::New { .. }, false) => {
@@ -119,7 +147,15 @@ impl Caller<'_> {
             }
             _ => "Its worker is told what changed.",
         };
-        let answer = self.act(&me, act, sure, next).await;
+        let answer = match (is_new, &act) {
+            (true, _) => self.plan_new(&me, act, plan, sure, next).await,
+            (false, TaskAct::Edit { task, .. }) if plan != TaskPlan::default() => {
+                let task = Planned::Known(task.clone());
+                self.act(&me, act, sure, "").await?;
+                self.plan(&me, task, plan, sure, next).await
+            }
+            _ => self.act(&me, act, sure, next).await,
+        };
         refusals.note(texts, &answer);
         answer
     }
@@ -279,7 +315,11 @@ impl Caller<'_> {
         next: &str,
     ) -> Result<String, AgentError> {
         let from = Sender::Agent(me.address.agent.clone());
-        match self.request(TaskAsk::Act { from, act, sure }).await? {
+        self.done(TaskAsk::Act { from, act, sure }, next).await
+    }
+
+    async fn done(&mut self, ask: TaskAsk, next: &str) -> Result<String, AgentError> {
+        match self.request(ask).await? {
             Reply::Task(task) => {
                 let info = &task.info;
                 let (key, state) = (frame::key(&info.key), info.state.word());
@@ -287,7 +327,11 @@ impl Caller<'_> {
                     true => "",
                     false => " It is not in Plane yet; murmur takes care of that.",
                 };
-                Ok(format!("{key} is now in \"{state}\".{plane} {next}")
+                let held = match &info.place.not_ready {
+                    Some(why) => format!(" Nobody can begin it yet: {why}."),
+                    None => String::new(),
+                };
+                Ok(format!("{key} is now in \"{state}\".{plane}{held} {next}")
                     .trim_end()
                     .to_owned()
                     + "\n")

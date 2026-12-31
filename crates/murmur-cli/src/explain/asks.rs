@@ -166,8 +166,47 @@ pub(super) const ENTRIES: &[Explanation] = &[
     ),
     entry(
         "task.too_big",
-        "A task has 5 points at most, because somebody has to check all of them in one go.",
-        &["The lead makes several tasks out of it."],
+        "A task has 5 points at most, and a goal 12 tasks, because somebody has to check all of it in one go.",
+        &["The lead makes several tasks or goals out of it."],
+    ),
+    entry(
+        "task.not_ready",
+        "Another task must be done first. murmur holds this one back until then.",
+        &[
+            "Wait. murmur gives the task to its agent by itself when the other one is done.",
+            "To change the order, use `murmur tasks plan SHOP-12 --after SHOP-11`.",
+        ],
+    ),
+    entry(
+        "task.question_open",
+        "An agent asked you something about the task. Without the answer, the work can be for nothing.",
+        &["Answer the question: `murmur requests` has it. The task begins by itself after that."],
+    ),
+    entry(
+        "task.careful",
+        "A mistake in this task can do harm, for example to money or private data. So no agent goes on without your yes, and only you can say that nothing can go wrong.",
+        &[
+            "Read the task with `murmur tasks show SHOP-12`, then use `murmur tasks allow SHOP-12`.",
+            "If nothing can go wrong, use `murmur tasks plan SHOP-12 --risk nothing`.",
+        ],
+    ),
+    entry(
+        "task.goal",
+        "A goal is a result that takes several tasks. The tasks are the work, so no agent gets the goal itself.",
+        &["Give one of its tasks to an agent."],
+    ),
+    entry(
+        "task.circle",
+        "Two tasks would wait for each other, and nobody could begin either of them.",
+        &["Leave one of the two out of the order."],
+    ),
+    entry(
+        "task.needs_goal",
+        "The lead made 3 new tasks within a day that belong to no goal. Then nobody looks whether all of it works together.",
+        &[
+            "The lead makes a goal and puts the tasks below it.",
+            "You can create as many single tasks as you want.",
+        ],
     ),
     entry(
         "task.own_work",

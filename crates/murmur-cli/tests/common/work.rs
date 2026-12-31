@@ -58,6 +58,7 @@ pub fn task(key: &str, title: &str, state: TaskState, marks: Vec<Mark>) -> TaskI
         since: NOW - 3_600_000,
         sent: true,
         seen: "mark".into(),
+        place: Default::default(),
     }
 }
 
@@ -169,6 +170,7 @@ pub fn flows(tasks: &[TaskInfo]) -> TaskFlows {
         away: name.starts_with("reviewer"),
     };
     let flow = ProjectFlow {
+        goals: Vec::new(),
         project: "SHOP".into(),
         name: "The \x1b[31mshop".into(),
         rules: FlowRules::default(),
@@ -223,6 +225,7 @@ pub fn careful(status: Status) -> impl FnMut(&Request) -> Reply + Send {
         let info = info.unwrap_or(&known[0]);
         Task {
             proof: Default::default(),
+            answers: Vec::new(),
             info: info.clone(),
             text: "It says \x1b[31mthis".into(),
             written_by: "Mallory".into(),

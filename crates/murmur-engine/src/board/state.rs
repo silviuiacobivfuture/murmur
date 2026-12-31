@@ -14,6 +14,7 @@ use murmur_proto::{
 
 use super::{
     people::People,
+    plan::Plan,
     proof::paired,
     text::{Did, note, task_text, text_mark},
 };
@@ -72,12 +73,20 @@ pub(super) struct Fold {
     pub(super) seen: String,
     /// The Human let agents work by these texts, whoever wrote them.
     pub(super) allowed: BTreeSet<String>,
+    /// The same for risky work, knowing what can go wrong.
+    pub(super) cared: BTreeSet<String>,
+    /// Goals, order, and what can go wrong.
+    pub(super) plan: Plan,
+    /// When somebody made it with murmur, as far as that is known.
+    pub(super) made: Option<u64>,
     /// An agent created it, and may change its text and cancel it.
     pub(super) by_agent: bool,
     /// The last `Give`, which its message replies to.
     pub(super) given: Option<EntryId>,
     pub(super) steps: Vec<Step>,
     pub(super) since: u64,
+    /// The last act that counted, in the order of all entries.
+    pub(super) latest: Option<Moment>,
     /// When it was last opened again after it was done. Only for display, since some
     /// machines may have deleted what was before.
     pub(super) reopened: Option<u64>,
@@ -150,6 +159,7 @@ impl Fold {
         self.last = Some(id);
         self.counted.insert(id);
         self.since = at.0.millis;
+        self.latest = Some(at);
         self.steps.push(Step {
             at: at.0.millis,
             by: actor,
@@ -221,6 +231,8 @@ impl Fold {
                         .is_some_and(|one| !self.has_worked(one))
             }
             TaskAct::Cancel { .. } | TaskAct::Edit { .. } => is_human || self.by_agent,
+            TaskAct::Follow { .. } => self.plan.is_goal,
+            TaskAct::Risk { risk, .. } => is_human || !self.plan.is_lowered_by(*risk),
             _ => true,
         }
     }
@@ -249,7 +261,11 @@ impl Fold {
         // Anything but a remark about it ends what it waited for.
         let is_remark = matches!(
             entry.act,
-            TaskAct::Review { .. } | TaskAct::Allow { .. } | TaskAct::Carried { .. }
+            TaskAct::Review { .. }
+                | TaskAct::Allow { .. }
+                | TaskAct::Carried { .. }
+                | TaskAct::Plan { .. }
+                | TaskAct::Risk { .. }
         );
         if !is_remark {
             self.waits = None;
@@ -263,8 +279,13 @@ impl Fold {
                 self.write(draft);
                 self.project.clone_from(project);
                 self.by_agent = matches!(entry.by, Author::Agent(_));
+                self.made = Some(at.0.millis);
+                self.care_for_own(is_human);
             }
-            TaskAct::Edit { draft, .. } => self.write(draft),
+            TaskAct::Edit { draft, .. } => {
+                self.write(draft);
+                self.care_for_own(is_human);
+            }
             TaskAct::Give { to, .. } => {
                 let worker = people.present(to, at);
                 if self.reviewer.as_ref() == Some(&worker) {
@@ -320,7 +341,17 @@ impl Fold {
                 self.tried = paired(tried, points);
                 self.tried_for.clone_from(text);
             }
+            TaskAct::Plan { .. } => self.plan.take(&entry.act),
+            TaskAct::Risk { risk, .. } => {
+                // What the Human allowed before, they allowed without knowing this.
+                if !is_human && self.plan.risk != Some(*risk) && risk.is_risky() {
+                    self.cared.clear();
+                }
+                self.plan.take(&entry.act);
+                self.care_for_own(is_human);
+            }
             TaskAct::Accept { .. }
+            | TaskAct::Follow { .. }
             | TaskAct::Cancel { .. }
             | TaskAct::Carried { .. }
             | TaskAct::PutAway { .. } => {}
@@ -335,7 +366,22 @@ impl Fold {
 
     /// An entry that does not say for which text allows none.
     fn allow(&mut self, entry: &TaskEntry, is_human: bool) {
-        self.allowed.extend(entry.text.clone().filter(|_| is_human));
+        let text = entry.text.clone().filter(|_| is_human);
+        // Murmur repeats a yes for another text, but only one that there was.
+        if !entry.murmur || self.cared.contains(&self.seen) {
+            self.cared.extend(text.clone());
+        }
+        self.allowed.extend(text);
+    }
+
+    /// The Human knows what they wrote themselves.
+    fn care_for_own(&mut self, is_human: bool) {
+        self.cared.extend(is_human.then(|| self.seen.clone()));
+    }
+
+    /// Everybody who worked on it, or has it now.
+    pub(super) fn workers(&self) -> impl Iterator<Item = &AgentRef> {
+        self.worked.iter().chain(&self.worker)
     }
 
     /// What its reviewer tried, if the text is still the same.

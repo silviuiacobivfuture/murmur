@@ -129,3 +129,7 @@
 {"change_asked":{"by":"somebody","why":"w","change":"{\"change\":\"level\",\"project\":\"p1\",\"key\":\"SHOP\",\"level\":{\"preset\":\"own\",\"checks\":[\"ready\",\"order\",\"review\",\"proof\",\"program\",\"careful\",\"you_finish\",\"reminders\"]}}"}}
 {"change_asked":{"by":"human","why":"","change":"{\"change\":\"level\",\"project\":\"p1\",\"key\":\"SHOP\",\"level\":{\"preset\":\"normal\"},\"first\":true}"}}
 {"task":"{\"by\":{\"agent\":\"api\"},\"saw\":\"review\",\"act\":{\"act\":\"proof\",\"task\":{\"plane\":{\"project\":\"p1\",\"item\":\"i1\"}},\"tried\":[\"t\"],\"points\":[\"p\"],\"text\":\"ab12\"}}"}
+{"task":"{\"by\":{\"agent\":\"api\"},\"saw\":\"to_do\",\"act\":{\"act\":\"plan\",\"task\":{\"plane\":{\"project\":\"p1\",\"item\":\"i1\"}},\"goal\":true}}"}
+{"task":"{\"by\":{\"agent\":\"api\"},\"saw\":\"to_do\",\"act\":{\"act\":\"plan\",\"task\":{\"plane\":{\"project\":\"p1\",\"item\":\"i1\"}},\"part_of\":{\"plane\":{\"project\":\"p1\",\"item\":\"i9\"}},\"after\":[{\"plane\":{\"project\":\"p1\",\"item\":\"i9\"}}],\"asks\":[{\"author\":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],\"sequence\":3}],\"note\":\"n\"}}"}
+{"task":"{\"by\":{\"agent\":\"api\"},\"saw\":\"to_do\",\"act\":{\"act\":\"risk\",\"task\":{\"plane\":{\"project\":\"p1\",\"item\":\"i1\"}},\"risk\":\"no_way_back\"}}"}
+{"task":"{\"by\":{\"agent\":\"api\"},\"saw\":\"to_do\",\"act\":{\"act\":\"follow\",\"task\":{\"plane\":{\"project\":\"p1\",\"item\":\"i1\"}},\"to\":\"in_work\"}}"}

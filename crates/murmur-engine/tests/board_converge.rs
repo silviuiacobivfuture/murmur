@@ -7,7 +7,7 @@ mod common;
 use common::{memory::Memory, shop::*, *};
 use murmur_core::{Entry, VersionVector};
 use murmur_engine::{Engine, Retention};
-use murmur_proto::{Author, Level, Preset, TaskAct, TaskId, TaskState};
+use murmur_proto::{Author, Level, Preset, Risk, TaskAct, TaskId, TaskState};
 
 const DAY: u64 = 24 * 60 * 60 * 1000;
 
@@ -22,16 +22,32 @@ impl Dice {
     }
 }
 
-fn any_act(dice: &mut Dice, task: TaskId) -> TaskAct {
+fn any_act(dice: &mut Dice, task: TaskId, other: TaskId) -> TaskAct {
     let why = || "x".to_owned();
     let to = agent(2, ["two", "eye"][dice.roll(2)]);
-    match dice.roll(14) {
+    match dice.roll(19) {
         0..=2 => give(&task, to),
         3 | 4 => TaskAct::Begin { task },
         5 | 6 => finish(&task),
         7 => give_back(&task),
         8 => TaskAct::Accept { task },
         12 => proof(&task, &[TRIED]),
+        14 => TaskAct::Risk {
+            task,
+            risk: Risk::ALL[dice.roll(Risk::ALL.len())],
+        },
+        15 | 16 => TaskAct::Plan {
+            task,
+            goal: dice.roll(3) == 0,
+            part_of: (dice.roll(2) == 0).then(|| other.clone()),
+            after: (dice.roll(2) == 0).then(|| vec![other]),
+            asks: Vec::new(),
+            note: String::new(),
+        },
+        17 => TaskAct::Follow {
+            task,
+            to: [TaskState::InWork, TaskState::Review][dice.roll(2)],
+        },
         9 => TaskAct::Stop { task, why: why() },
         10 => TaskAct::Review { task, by: to },
         11 => TaskAct::Cancel { task, why: why() },
@@ -74,7 +90,8 @@ fn play(seed: u64, a: &mut Engine, b: &mut Engine) -> usize {
             )
         } else {
             let task = tasks[dice.roll(tasks.len())].id.clone().unwrap();
-            let what = any_act(&mut dice, task);
+            let other = tasks[dice.roll(tasks.len())].id.clone().unwrap();
+            let what = any_act(&mut dice, task, other);
             engine.act(who, what, None, false, now)
         };
         done += usize::from(acted.is_ok());

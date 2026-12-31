@@ -21,6 +21,7 @@ impl Fold {
             seen: std::mem::take(&mut self.seen),
             project: self.project.take(),
             counted: std::mem::take(&mut self.counted),
+            plan: std::mem::take(&mut self.plan),
             ..Self::default()
         };
     }
@@ -59,6 +60,7 @@ impl Fold {
                 self.since = plane.info.since;
             }
         }
+        self.plan.is_goal |= plane.info.place.goal;
         self.title.clone_from(&plane.info.title);
         self.text.clone_from(&plane.text);
         // A long text is cut here, but not for whoever asked Plane.

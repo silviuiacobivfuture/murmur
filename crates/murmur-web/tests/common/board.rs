@@ -71,6 +71,7 @@ fn info(key: &str, title: &str, state: TaskState, minutes: u64) -> TaskInfo {
         since: ago(minutes),
         sent: true,
         seen: String::new(),
+        place: Default::default(),
     }
 }
 

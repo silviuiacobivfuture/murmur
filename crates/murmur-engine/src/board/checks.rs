@@ -11,7 +11,6 @@ use murmur_proto::{
 
 use super::{
     acts::{SESSIONS, Sessions, not_allowed},
-    proof::is_for_human,
     text::task_text,
     view::View,
 };
@@ -156,6 +155,9 @@ impl Engine {
                 if entry.act.allowed(view.state).is_none() {
                     return Err(not_allowed(view, &entry.act).into());
                 }
+                if view.fold.plan.is_goal {
+                    return Err(Refused::Held(Held::Goal(view.key())).into());
+                }
                 if actor.is_some() && self.is_foreign_task(view) {
                     return Err(only_human.into());
                 }
@@ -165,7 +167,7 @@ impl Engine {
                 self.check_role(to, &project, WorkRole::Worker)?;
             }
             TaskAct::Review { by, .. } => {
-                if view.fold.has_worked(by) {
+                if self.has_worked_in(by, view, all) {
                     return Err(Refused::TaskOwnWork.into());
                 }
                 // Without a reviewer the lead looks at it.
@@ -188,7 +190,15 @@ impl Engine {
                     waits until the Human allows it again";
                 return Err(rewritten(what).into());
             }
+            TaskAct::Finish { .. } if actor.is_some() && self.needs_care(view) => {
+                let held = self.not_ready(view, all).unwrap_or(Held::Careful(None));
+                return Err(Refused::Held(held).into());
+            }
+            TaskAct::Plan { .. } | TaskAct::Risk { .. } => self.check_plan(view, entry, all)?,
             TaskAct::Begin { .. } => {
+                if let Some(held) = self.not_ready(view, all) {
+                    return Err(Refused::Held(held).into());
+                }
                 let busy = all.iter().find(|other| {
                     other.id != view.id
                         && other.state == TaskState::InWork
@@ -207,11 +217,11 @@ impl Engine {
             }
             TaskAct::Accept { .. } | TaskAct::Proof { .. } | TaskAct::GiveBack { .. } => {
                 let Some(actor) = &actor else { return Ok(()) };
-                if view.fold.has_worked(actor) || self.has_begun(actor, view) {
+                if self.has_worked_in(actor, view, all) || self.has_begun(actor, view) {
                     return Err(Refused::TaskOwnWork.into());
                 }
                 let is_accept = matches!(entry.act, TaskAct::Accept { .. });
-                if is_accept && is_for_human(&rules, view) {
+                if is_accept && self.is_for_human(&rules, view) {
                     return Err(only_human.into());
                 }
                 // Before the state says so better, nothing has to be proven.

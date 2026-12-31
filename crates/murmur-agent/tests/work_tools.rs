@@ -7,7 +7,8 @@ mod common;
 
 use common::work::{shopping, work};
 use murmur_proto::{
-    ChangeAsk, Failure, NamedAct, Needs, Refused, Request, RoomAsk, Sender, TaskAct, TaskAsk,
+    ChangeAsk, Failure, NamedAct, Needs, Planned, Refused, Request, RoomAsk, Sender, TaskAct,
+    TaskAsk,
 };
 use serde_json::{Value, json};
 
@@ -17,6 +18,11 @@ fn act(request: &Request) -> (&NamedAct, bool) {
             assert_eq!(*from, Sender::Agent("builder".parse().unwrap()));
             (act, *sure)
         }
+        Request::Task(TaskAsk::Plan {
+            task: Planned::New(act),
+            sure,
+            ..
+        }) => (act, *sure),
         other => panic!("{other:?}"),
     }
 }
@@ -42,6 +48,10 @@ async fn no_tool_can_do_what_needs_the_human() {
         ("tasks", json!({})),
         ("tasks", json!({"task": "SHOP-1"})),
         ("task_new", good()),
+        (
+            "task_plan",
+            json!({"task": "SHOP-1", "after": ["SHOP-2"], "can_go_wrong": "money"}),
+        ),
         (
             "task_give",
             json!({"task": "SHOP-1", "to": "api@desk", "note": "x"}),

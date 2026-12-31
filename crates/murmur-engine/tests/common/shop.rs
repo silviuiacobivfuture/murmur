@@ -226,6 +226,7 @@ pub fn in_plane(number: u32) -> TaskId {
 pub fn item(number: u32, state: TaskState, written_by: &str) -> Task {
     Task {
         proof: Default::default(),
+        answers: Vec::new(),
         info: TaskInfo {
             key: format!("SHOP-{number}"),
             title: format!("Thing number {number}"),
@@ -241,6 +242,7 @@ pub fn item(number: u32, state: TaskState, written_by: &str) -> Task {
             since: 900,
             sent: true,
             seen: String::new(),
+            place: Default::default(),
         },
         text: "In Plane".into(),
         written_by: written_by.into(),

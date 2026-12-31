@@ -3,7 +3,9 @@
 use murmur_core::Address;
 use serde::{Deserialize, Serialize};
 
-use crate::{Failure, TaskId, TaskPart, TaskProof, TaskState, room::is_false};
+use crate::{
+    Failure, TaskAnswer, TaskId, TaskPart, TaskPlace, TaskProof, TaskState, room::is_false,
+};
 
 /// Why a task does not go on at the moment. It keeps its state.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -72,6 +74,9 @@ pub struct TaskInfo {
     /// Tells its title and text from any other. `Allow` repeats it.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub seen: String,
+    /// What it has to do with other tasks, and with the Human.
+    #[serde(default, skip_serializing_if = "TaskPlace::is_empty")]
+    pub place: TaskPlace,
 }
 
 /// A task in full. What it says comes from Plane, where others can write.
@@ -100,6 +105,9 @@ pub struct Task {
     pub id: Option<TaskId>,
     #[serde(default, skip_serializing_if = "TaskProof::is_empty")]
     pub proof: TaskProof,
+    /// What the Human was asked about it. Only in an answer to `TaskAsk::Show`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub answers: Vec<TaskAnswer>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -137,7 +145,8 @@ pub struct TaskList {
 pub enum TaskWish {
     /// Answered with `Accept` or `GiveBack`.
     Finish,
-    /// Somebody else wrote it. Answered with `Allow` or `Cancel`.
+    /// Somebody else wrote it, or it is risky work, see `TaskPlace::asks_first`.
+    /// Answered with `Allow` or `Cancel`.
     Allow,
     /// Plane did not take what the Human did. Answered with `PutAway`, or by trying
     /// it again.

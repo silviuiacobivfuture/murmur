@@ -35,7 +35,7 @@ fn read<T: DeserializeOwned>(body: &[u8], group: fn(T) -> Request) -> Result<Req
     match &mut request {
         Request::Room(RoomAsk::Change { from, .. } | RoomAsk::UseTemplate { from, .. })
         | Request::Change(ChangeAsk::Ask { from, .. })
-        | Request::Task(TaskAsk::Act { from, .. })
+        | Request::Task(TaskAsk::Act { from, .. } | TaskAsk::Plan { from, .. })
         | Request::Context(ContextAsk::Set { from, .. } | ContextAsk::Propose { from, .. }) => {
             *from = Sender::User
         }

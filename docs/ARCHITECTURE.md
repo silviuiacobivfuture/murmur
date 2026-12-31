@@ -1410,6 +1410,9 @@ named by labels. All of them share one account of murmur's own, not one for each
 | Review | Done | reviewer, Human (accept) |
 | To do, In work | To do | worker, lead, Human, murmur (stop) |
 | Later, Done, Cancelled | To do | lead, Human (move) |
+| open | the same, with a place in a plan | lead, Human (plan) |
+| open | the same, with a risk | lead, worker, reviewer, Human (risk) |
+| Later, To do, In work | In work, Review | murmur, for a goal with its tasks (follow) |
 | open | Cancelled | lead, Human |
 
 - The key is never in the log, a status, an error or a tool. It goes only between
@@ -1487,6 +1490,23 @@ entries of one task in the order of their time, so every machine comes to the sa
   knows nothing, and refuses nothing.
 - An agent that owes a review begins no other task (`Engine::owes_review`), and its next
   message waits as long. A review that waits for something holds nothing back.
+- **The plan of a task** (`murmur_proto::plan`, `board/plan.rs`): `TaskAct::Plan` says whether it
+  is a goal, which goal it is a part of, what comes before it, and which requests ask the Human
+  about it. `TaskAct::Risk` says what can go wrong. `TaskAsk::Plan` writes a new task with all of
+  that in one step (`Engine::plan_task`), so no machine ever sees it without its place.
+- **What is not ready is held.** The lead can give out all tasks at once. The message to the worker
+  is in the log, but no machine delivers it while `not_ready` has a reason: a task before it is
+  open, a question has no answer, or risky work has no yes. So nobody has to be awake when the
+  reason goes away. `Begin` is refused as long.
+- Two machines that were apart can make a circle of what comes before what. Then no link
+  inside the circle counts, on every machine, since else all its tasks would wait for ever. On one
+  machine such an order is refused.
+- **A goal** goes with its tasks: murmur moves it with `Follow` when the first one begins and when
+  the last one is done. Its reviewer did not work on any of its tasks if there is such an agent.
+  Only the Human finishes a goal, and cancels its open tasks with it.
+- **Risky work** (`TaskPlace::careful`) needs an `Allow` for its text and for that risk, and only the
+  Human accepts it. A risk that comes later makes the yes void. An agent can make work riskier and
+  never less risky.
 - Entries about a task are deleted together, a month after it was closed and is in Plane.
 - `due` is a pure function: what time, absence and lost roles mean for a task.
 

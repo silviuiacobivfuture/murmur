@@ -119,7 +119,9 @@ impl Engine {
             true if must_wait => Place::Later,
             true if !is_free
                 && view.state == TaskState::ToDo
-                && (views.iter().any(is_busy) || has_first(view)) =>
+                && (views.iter().any(is_busy)
+                    || has_first(view)
+                    || self.not_ready(view, &views).is_some()) =>
             {
                 Place::Later
             }

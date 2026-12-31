@@ -29,6 +29,7 @@ mod old;
 mod packed;
 mod paste;
 mod people;
+mod plan;
 mod plane;
 mod points;
 mod proof;
@@ -90,8 +91,8 @@ pub use event::{
 pub use facts::{ChosenAgent, Facts, LastTurn, Update};
 pub use failure::Failure;
 pub use flow::{
-    FLOW_DAYS, FLOW_ENOUGH, FlowAgent, FlowStage, FlowTask, ForYou, MAX_FLOW_TASKS, ProjectFlow,
-    Stage, Stuck, StuckWhy, TaskFlows, Trend, Turn, Wanted,
+    FLOW_DAYS, FLOW_ENOUGH, FlowAgent, FlowGoal, FlowStage, FlowTask, ForYou, MAX_FLOW_TASKS,
+    ProjectFlow, Stage, Stuck, StuckWhy, TaskFlows, Trend, Turn, Wanted,
 };
 pub use guide::{
     ASK, AUTO, ClaudeThere, GUIDE, Guide, GuideFacts, GuideLine, GuideMark, GuideStep, INSTALL,
@@ -116,6 +117,10 @@ pub use old::{MemberRoles, OldApprovalOf, OldChange, TeamPatch};
 pub use packed::{NotUnderstood, Packed};
 pub use paste::{PasteInfo, PasteState, Pasted};
 pub use people::{HumanInfo, InvitationInfo, RoomBrief, RoomInfo};
+pub use plan::{
+    LOOSE_TASKS, MAX_AFTER, MAX_GOAL_TASKS, MAX_TASK_QUESTIONS, Planned, Risk, TaskAnswer,
+    TaskPlace, TaskPlan, TaskQuestion,
+};
 pub use plane::{
     PlaneCheck, PlaneId, PlaneInfo, PlaneKey, PlaneLack, PlanePerson, PlaneProject, PlaneState,
     SharedSecret, SharedTasks,

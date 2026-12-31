@@ -5,6 +5,7 @@ use super::*;
 fn task(state: TaskState) -> Task {
     Task {
         proof: Default::default(),
+        answers: Vec::new(),
         info: TaskInfo {
             key: "SHOP-1".into(),
             title: "t".into(),
@@ -16,6 +17,7 @@ fn task(state: TaskState) -> Task {
             since: 0,
             sent: true,
             seen: String::new(),
+            place: Default::default(),
         },
         text: String::new(),
         written_by: String::new(),
@@ -34,6 +36,7 @@ fn seen(look: Look, since: u64) -> Seen {
         worker: Some(AgentSeen { look, since, fits }),
         reviewer: None,
         reviewers: vec!["api@laptop".parse().unwrap(), "eye@laptop".parse().unwrap()],
+        barred: Vec::new(),
         rules: FlowRules::default(),
         language: Language::English,
         is_sure: true,

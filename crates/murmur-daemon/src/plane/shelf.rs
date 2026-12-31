@@ -5,7 +5,8 @@ use std::{collections::BTreeMap, time::Instant};
 use murmur_engine::text_mark;
 use murmur_plane::{Id, Lists, StateGroup, WorkItem};
 use murmur_proto::{
-    EntryId, Failure, MAX_TASK_TEXT, Mark, PlaneId, PlaneLack, Task, TaskId, TaskInfo, TaskState,
+    EntryId, Failure, MAX_TASK_TEXT, Mark, PlaneId, PlaneLack, Task, TaskId, TaskInfo, TaskPlace,
+    TaskState,
 };
 
 use super::{labels, port::Given};
@@ -197,6 +198,8 @@ impl Shelf {
         let person = author.and_then(|id| lists.members.iter().find(|one| one.user.id == id));
         let module = self.modules.get(&item.id);
         let module = module.and_then(|id| lists.modules.iter().find(|one| one.id == *id));
+        let goal = labels::find(lists, labels::GOAL);
+        let above = item.parent.and_then(|id| self.items.get(&id));
         let mut text = item.description.text.clone();
         text.truncate(text.floor_char_boundary(MAX_TASK_TEXT));
         Task {
@@ -216,6 +219,11 @@ impl Shelf {
                 sent: true,
                 // Of the whole text, and not only of what fits below.
                 seen: text_mark(&item.title, &item.description.text),
+                place: TaskPlace {
+                    goal: goal.is_some_and(|goal| item.labels.contains(&goal)),
+                    part_of: above.map(|above| key(&given.key, above.number)),
+                    ..TaskPlace::default()
+                },
             },
             text,
             written_by: person.map_or_else(String::new, |one| one.user.name.clone()),
@@ -225,6 +233,7 @@ impl Shelf {
             rounds: 0,
             steps: Vec::new(),
             id: Some(task_id(given.id, item.id)),
+            answers: Vec::new(),
         }
     }
 }

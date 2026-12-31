@@ -8,6 +8,7 @@ mod in_plane;
 mod levels;
 mod page;
 mod picture;
+mod plan;
 mod plane;
 mod proof;
 mod refused;

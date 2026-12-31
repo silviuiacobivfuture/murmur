@@ -218,8 +218,11 @@ impl TaskAsk {
             Self::Act {
                 from: Sender::User, ..
             } => PIN.waits(),
+            Self::Plan {
+                from: Sender::User, ..
+            } => PIN.waits(),
             // What an agent may do to a task is in `TaskAct::allowed`.
-            Self::Act { .. } => OPEN.waits(),
+            Self::Act { .. } | Self::Plan { .. } => OPEN.waits(),
         }
     }
 }

@@ -6,8 +6,8 @@ use murmur_core::{Address, Label, Recipient};
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    EntryId, Level, NamedAct, NamedChange, PlanePerson, RoomPatch, Secret, Sender, Step,
-    TemplateFrom, UpdateAnswer,
+    EntryId, Level, NamedAct, NamedChange, PlanePerson, Planned, RoomPatch, Secret, Sender, Step,
+    TaskPlan, TemplateFrom, UpdateAnswer,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -85,6 +85,15 @@ pub enum TaskAsk {
         from: Sender,
         act: NamedAct,
         /// Repeats what was refused once because of its form.
+        #[serde(default)]
+        sure: bool,
+    },
+    /// What a new task or one that is there has to do with others, what can go wrong,
+    /// and what the Human has to answer first. All of it happens or none. `Reply::Task`.
+    Plan {
+        from: Sender,
+        task: Planned<Address, String>,
+        plan: TaskPlan,
         #[serde(default)]
         sure: bool,
     },

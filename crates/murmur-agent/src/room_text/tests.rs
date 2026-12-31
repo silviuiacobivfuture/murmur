@@ -93,6 +93,7 @@ fn full(is_lead: bool) -> (Status, Address) {
         since: 0,
         sent: true,
         seen: String::new(),
+        place: Default::default(),
     };
     let lead = if is_lead { me.clone() } else { address(9, 9) };
     let status = Status {

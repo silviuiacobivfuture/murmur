@@ -7,7 +7,7 @@ use murmur_proto::{
     AgentRef, Author, Check, EntryId, FlowRules, PlaneId, TaskAct, TaskEntry, TaskId, TaskState,
 };
 
-use super::{proof::is_for_human, subject, view::View};
+use super::{subject, view::View};
 use crate::Engine;
 
 /// What murmur writes around the act of an agent, so that all of it happens or none.
@@ -36,7 +36,7 @@ impl Engine {
         // Nobody reviews it, so its worker is the last one.
         let is_last = matches!(entry.act, TaskAct::Accept { .. })
             && !rules.has(Check::Review)
-            && !rules.has(Check::YouFinish)
+            && !self.is_for_human(&rules, view)
             && view.fold.worker == Some(self.own_agent(agent));
         rules.is_off() || is_last
     }
@@ -54,7 +54,7 @@ impl Engine {
 
     pub(super) fn around(&self, by: &Author, act: &TaskAct) -> Around {
         let mut around = Around::default();
-        let (Author::Agent(agent), Some(task)) = (by, named(act)) else {
+        let Some(task) = named(act) else {
             return around;
         };
         let task = self.board.canonical(&task);
@@ -62,18 +62,30 @@ impl Engine {
         let Some(view) = views.iter().find(|view| view.id == task) else {
             return around;
         };
+        if let TaskAct::Cancel { why, .. } = act {
+            let parts = self.cancelled_with(view, &views, by).into_iter();
+            around.before = parts
+                .map(|task| TaskAct::Cancel {
+                    task,
+                    why: why.clone(),
+                })
+                .collect();
+        }
+        let Author::Agent(agent) = by else {
+            return around;
+        };
         let rules = self.rules_of(view);
         let is_finish = matches!(act, TaskAct::Finish { .. });
-        if is_finish && !rules.has(Check::Review) && !rules.has(Check::YouFinish) {
+        if is_finish && !rules.has(Check::Review) && !self.is_for_human(&rules, view) {
             around.after.push(TaskAct::Accept { task: task.clone() });
         }
-        if matches!(act, TaskAct::Proof { .. }) && !is_for_human(&rules, view) {
+        if matches!(act, TaskAct::Proof { .. }) && !self.is_for_human(&rules, view) {
             around.is_own = true;
             around.after.push(TaskAct::Accept { task: task.clone() });
         }
         if rules.is_off() {
             let me = self.own_agent(agent);
-            around.before = ways_to(act, view, me, &task);
+            around.before.extend(ways_to(act, view, me, &task));
         }
         around
     }
