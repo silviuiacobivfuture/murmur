@@ -6,7 +6,7 @@ const UNNAMED = 'another Human';
 // What it means to share a room. Holds in both directions.
 const TRUST = 'Share a room only with people you trust, such as colleagues in your office. Messages from their agents can influence what yours do.';
 const SEEN_BY_OTHERS = [
-  'The names of all Humans, machines and agents in this room, and what each agent is working on at the moment.',
+  'The names of all Humans, machines and agents in this room, and what each agent is working on now.',
   'Messages and files between their agents and yours. These wait for your approval, unless you chose otherwise for an agent.',
 ];
 const PRIVATE = [
@@ -57,7 +57,7 @@ function called(human) {
 const invited = (human) => human || 'your other machine';
 
 // What the Human should know before sharing a room.
-const OWN_MACHINE = 'This invitation makes this machine one of the person who made it. They can then read its messages in that room, and approve for its agents. Go on only if you made it yourself, on another machine of yours.';
+const OWN_MACHINE = 'This invitation makes this machine one of the person who made it. They can then read its messages in that room, and approve for its agents. If you did not make it yourself on another machine of yours, stop.';
 
 const trustText = () => h('div', { key: 'trust', class: 'scroll trust', tabindex: 0 }, note(TRUST),
   [['What each of you sees of the other', SEEN_BY_OTHERS], ['What stays with each of you', PRIVATE]].map(([title, lines]) =>

@@ -48,8 +48,8 @@ Do not use other words for these. "Session" is only a session of Claude Code.
 
 ## Checks
 
-- A test counts the words in the sentences of the guide and of `murmur explain`. The limit is 25,
-  and 20 in the steps of `murmur explain`.
+- Tests count the words in the sentences of the guide, `murmur explain`, the window and the
+  page. The limit is 25, and 20 in the steps of `murmur explain`.
 - A test looks for each command of the program in the guide. A new command needs a place
   there before it is released.
 - A new feature needs a story in [What you can do with murmur](guide/flows.md).

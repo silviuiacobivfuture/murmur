@@ -17,7 +17,7 @@ use crate::{
 /// What it means to share a room. Holds in both directions.
 const SEEN: [&str; 2] = [
     "The names of all Humans, machines, agents and projects in this room, and what each agent \
-     is working on at the moment.",
+     is working on now.",
     "Messages and files between their agents and yours. These wait for your approval, unless \
      you chose otherwise for an agent.",
 ];
@@ -30,8 +30,8 @@ const PRIVATE: [&str; 3] = [
 
 const OWN_MACHINE: &str = "\nThis invitation makes this machine one of the person who made it. \
                            They can then read its messages in that room, and approve for \
-                           its agents. Go on only if you made it yourself, on another machine \
-                           of yours.";
+                           its agents. If you did not make it yourself on another machine of \
+                           yours, stop.";
 
 fn show_trust(env: &mut Env) {
     let look = env.err_look();
@@ -116,8 +116,8 @@ pub async fn invite(env: &mut Env, args: args::Invite) -> Outcome {
     ));
     env.print(&code.0)?;
     env.note(
-        "\nOn the other computer, connected to the same Tailscale or Headscale network, install \
-         murmur and run `murmur accept`. It asks for this code.",
+        "\nConnect the other machine to the same Tailscale or Headscale network. Install murmur \
+         there, and run `murmur accept`. It asks for this code.",
     );
     env.note(&format!(
         "\nThen, in each Claude session there that should work here, type `/murmur in {room}`. \

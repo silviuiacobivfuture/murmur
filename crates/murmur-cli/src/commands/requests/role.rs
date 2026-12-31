@@ -16,8 +16,8 @@ use crate::{
     text::indent,
 };
 
-pub const CARE: &str = "An agent could have asked for this as well. Accept it only if you want it \
-                        yourself.";
+pub const CARE: &str = "An agent can also ask for this. If you do not want it yourself, refuse \
+                        it.";
 
 /// What this machine can say about a request.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

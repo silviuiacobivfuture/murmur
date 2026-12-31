@@ -43,7 +43,7 @@ async fn five_steps_lead_to_a_connection() {
     let text = world.err.text();
     for part in [
         "Step 1 of 5  Give murmur an account of its own",
-        "Whoever gets hold of the key can do all that you can, in every project.",
+        "Whoever has the key can do all that you can, in every project.",
         "the name of your workspace is missing",
         "https://plane.example.com/shop/settings/members",
         "Gitea, GitHub, Google or a company login",

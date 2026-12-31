@@ -284,7 +284,7 @@ fn answer(app: &mut App, ui: &mut Ui, takeover: &Takeover) {
     });
     kit::note(
         ui,
-        "An agent could have asked for this as well. Accept it only if you want it yourself.",
+        "An agent can also ask for this. If you do not want it yourself, refuse it.",
     );
     if let Some(allow) = allow.filter(|_| cards::is_steady(app)) {
         let action = Action::AnswerRole {

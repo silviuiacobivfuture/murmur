@@ -143,7 +143,7 @@ fn whose(env: &mut Env) -> Result<bool, CliError> {
             &["Nothing to set up."],
             &[
                 "What agents do looks as if you did it.",
-                "Whoever gets hold of the key can do all that you can, in every project.",
+                "Whoever has the key can do all that you can, in every project.",
             ],
         ),
     ];
@@ -339,7 +339,7 @@ fn show(env: &mut Env, found: &PlaneCheck) {
         );
     } else if found.is_admin {
         env.note(
-            "! This account manages the whole workspace. Whoever gets hold of the key can change \
+            "! This account manages the whole workspace. Whoever has the key can change \
              everything there. An account with the role Member is enough.",
         );
     }

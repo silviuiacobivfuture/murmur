@@ -67,7 +67,7 @@ function takeoverAnswer(request, room) {
   const withdraw = () => outcome(button('Withdraw', () => act({
     kind: 'role-cancel', path: 'cancel', room, key, request, body: { id: request.id },
   }), { icon: 'X', blocked: reason }), `Nothing changes, and the request ends.${pin}`);
-  const care = note('An agent could have asked for this as well. Accept it only if you want it yourself.');
+  const care = note('An agent can also ask for this. If you do not want it yourself, refuse it.');
   if (request.holder_away) {
     const alone = `${holder} cannot be reached and stays out of it. If it comes back, it finds ${to} in its place.`;
     if (request.is_page) return [h('div', { key: 'answers', class: 'outcomes' }, accept(`Accept without ${holder}`, alone), refuse), care];

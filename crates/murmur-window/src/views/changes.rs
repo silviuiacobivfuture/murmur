@@ -186,7 +186,7 @@ pub fn facts(app: &App, room: &str, change: &NamedChange) -> Facts {
         Change::PlaneKey { machine } => {
             Facts::new("The key of Plane", None, format!("goes to {machine} too")).means(format!(
                 "{machine} can then do in Plane all that the key allows. It is to stand in for \
-                 the main machine, or to be it. Say no if you did not choose that."
+                 the main machine, or to be it. If you did not choose that, say no."
             ))
         }
     }

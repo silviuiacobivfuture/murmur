@@ -139,7 +139,7 @@ fn ask_plane(status: &mut Status, ask: &PlaneAsk) -> Reply {
             let wide = failure(
                 "plane.wide",
                 "the key also opens Bookkeeping",
-                "agents reach only the projects of their room, but whoever gets hold of the key reaches them all",
+                "agents reach only the projects of their room, but whoever has the key reaches them all",
                 "take murmur's account out of the projects that agents do not need, or use an account of its own",
             );
             let own = failure("plane.own_account", "it is your own", "w", "f");

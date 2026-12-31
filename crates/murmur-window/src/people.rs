@@ -18,7 +18,7 @@ pub const TRUST: &str = "Share a room only with people you trust, such as collea
     office. Messages from their agents can influence what yours do.";
 pub const SEEN: [&str; 2] = [
     "The names of all Humans, machines and agents in this room, and what each agent is \
-     working on at the moment.",
+     working on now.",
     "Messages and files between their agents and yours. These wait for your approval, unless you \
      chose otherwise for an agent.",
 ];
@@ -111,8 +111,8 @@ pub fn called(human: &HumanInfo) -> String {
 /// Before a machine becomes one of whoever made the invitation.
 pub const OWN_MACHINE: &str = "This invitation makes this machine one of the person who made it. \
                                They can then read its messages in that room, and approve for \
-                               its agents. Go on only if you made it yourself, on another machine \
-                               of yours.";
+                               its agents. If you did not make it yourself on another machine of \
+                               yours, stop.";
 
 /// What the Human should know before sharing a room.
 pub fn trust(ui: &mut Ui) {
