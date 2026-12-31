@@ -9,6 +9,8 @@ use crate::{
     app::{App, View},
     icons,
     kit::{self, Button, Undone},
+    manage::Taken,
+    moving,
     navigation::{self, SIDE},
     text,
     theme::{self, Palette, Tone},
@@ -22,6 +24,7 @@ pub const SHOWN_DONE: u64 = 4_000;
 /// The navigation is at the side, and at the bottom of a narrow window. There it
 /// leaves when one conversation, agent or room fills the view.
 pub fn show(app: &mut App, ui: &mut Ui) {
+    moving::begin(ui.ctx());
     undo(app, ui.ctx());
     undo_text(app, ui.ctx());
     sent(app, ui.ctx());
@@ -53,16 +56,22 @@ pub fn show(app: &mut App, ui: &mut Ui) {
 
 /// What was just done and can be taken back, above every view.
 fn undo(app: &mut App, ctx: &egui::Context) {
-    let Some((undo, with)) = &mut app.managing.undo else {
+    let Some((undo, _)) = &mut app.managing.undo else {
         return;
     };
     let Some(undone) = undo.show(ctx) else {
         return;
     };
-    let with = with.clone();
-    app.managing.undo = None;
-    if undone == Undone::Back {
-        app.remove_talk(with, true);
+    let is_back = undone == Undone::Back;
+    match app.managing.undo.take() {
+        Some((_, Taken::Talk(with))) if is_back => app.remove_talk(with, true),
+        Some((_, Taken::Agent(back))) => {
+            if is_back {
+                app.move_back(back);
+            }
+            return;
+        }
+        _ => {}
     }
     // The button that had it is gone.
     let search = Id::unique(("field", "conversation filter"));

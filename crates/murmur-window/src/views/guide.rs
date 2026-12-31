@@ -38,6 +38,19 @@ pub fn is_on_home(app: &App) -> bool {
     of(app).is_some_and(|(_, guide)| guide.is_on_home())
 }
 
+/// Why there is no list.
+fn none(app: &App, ui: &mut Ui) {
+    let status = app.model.status.as_ref();
+    let is_in_room = status.is_some_and(|status| status.room.is_some());
+    kit::note(
+        ui,
+        match is_in_room {
+            true => "murmur on this machine is too old for the list. Update it.",
+            false => "Make or join a room first. The list then shows the next step.",
+        },
+    );
+}
+
 /// The list as a view of its own.
 pub fn show(app: &mut App, ui: &mut Ui) {
     let height = if theme::is_small(ui) { 44.0 } else { 36.0 };
@@ -52,7 +65,7 @@ pub fn show(app: &mut App, ui: &mut Ui) {
         }
     });
     let Some((status, guide)) = found else {
-        kit::note(ui, "The list appears when this machine is in a room.");
+        none(app, ui);
         return;
     };
     kit::column(ui, "guide", theme::WIDEST, |ui| {
@@ -122,7 +135,7 @@ pub fn quiet(app: &mut App, ui: &mut Ui) {
 /// In the settings: how far it is, and the way to the list.
 pub fn setting(app: &mut App, ui: &mut Ui) {
     let Some((_, guide)) = of(app) else {
-        kit::note(ui, "The list appears when this machine is in a room.");
+        none(app, ui);
         return;
     };
     kit::controls(ui, |ui| {

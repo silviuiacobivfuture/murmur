@@ -1,5 +1,5 @@
-//! The first screen: what waits for the Human in all rooms, the rooms, and
-//! where to go on. Nothing here changes the room that is shown, except going
+//! The first screen: what waits for the Human in all rooms, the map of who is there,
+//! and where to go on. Nothing here changes the room that is shown, except going
 //! to a place in another one.
 
 use std::collections::HashSet;
@@ -9,8 +9,8 @@ use murmur_core::{Address, Recipient};
 use murmur_proto::{Event, InboxItem, Item, Leading, Waiting};
 
 use super::{
-    approvals, changes, dialogs, guide, home_rows, lead, needs_look, overview, places, questions,
-    task_card, tasks, texts, updates,
+    approvals, changes, dialogs, guide, home_rows, lead, map, needs_look, overview, places,
+    questions, task_card, tasks, texts, updates,
 };
 use crate::{
     app::{App, View},
@@ -42,6 +42,7 @@ const MORE: usize = 10;
 pub struct Home {
     cards: usize,
     answers: usize,
+    pub map: map::Map,
     /// Messages that are shown in full.
     pub whole: HashSet<Key>,
 }
@@ -66,41 +67,61 @@ pub fn show(app: &mut App, ui: &mut Ui) {
             kit::text(ui, "Home", theme::bold(theme::TITLE), None);
         }
     });
-    let wide = app.width >= BESIDE;
-    let widest = if wide { f32::INFINITY } else { theme::WIDEST };
-    kit::column(ui, "home", widest, |ui| {
+    kit::column(ui, "home", f32::INFINITY, |ui| {
         ui.spacing_mut().item_spacing.y = 8.0;
-        if !wide {
-            updates::running(app, ui);
-            asked_first(app, ui, &open);
-            needs_look::show(app, ui);
-            updates::part(app, ui);
-            new_answers(app, ui, &answers);
-            home_rows::places(app, ui, open.len(), false);
-            tasks::part(app, ui);
-            home_rows::rooms(app, ui);
-            guide::quiet(app, ui);
-            return;
-        }
-        ui.horizontal_top(|ui| {
-            ui.spacing_mut().item_spacing.x = BETWEEN;
-            let all = ui.available_width();
-            let aside = (all * 0.3).clamp(*ASIDE.start(), *ASIDE.end());
-            column(ui, all - aside - BETWEEN, |ui| {
+        // What waits comes first, and the map has the whole width below it.
+        let has_new = !answers.is_empty() || updates::has_part(app);
+        pair(
+            app,
+            ui,
+            has_new,
+            |app, ui| {
                 updates::running(app, ui);
                 asked_first(app, ui, &open);
                 needs_look::show(app, ui);
+            },
+            |app, ui| {
                 updates::part(app, ui);
                 new_answers(app, ui, &answers);
+            },
+        );
+        map::show(app, ui);
+        let has_tasks = !app.tasks().is_empty();
+        pair(
+            app,
+            ui,
+            has_tasks,
+            |app, ui| {
                 tasks::part(app, ui);
                 guide::quiet(app, ui);
-            });
-            column(ui, aside, |ui| {
-                home_rows::places(app, ui, open.len(), true);
-                home_rows::working(app, ui);
-                home_rows::rooms(app, ui);
-            });
+            },
+            |app, ui| home_rows::places(app, ui, open.len()),
+        );
+    });
+}
+
+/// Two parts beside each other, if there is something for both and the room for it.
+/// Otherwise they are one below the other, in a width that can be read.
+fn pair(
+    app: &mut App,
+    ui: &mut Ui,
+    has_both: bool,
+    first: impl FnOnce(&mut App, &mut Ui),
+    second: impl FnOnce(&mut App, &mut Ui),
+) {
+    let all = ui.available_width();
+    if app.width < BESIDE || !has_both {
+        column(ui, all.min(theme::WIDEST), |ui| {
+            first(app, ui);
+            second(app, ui);
         });
+        return;
+    }
+    ui.horizontal_top(|ui| {
+        ui.spacing_mut().item_spacing.x = BETWEEN;
+        let aside = (all * 0.3).clamp(*ASIDE.start(), *ASIDE.end());
+        column(ui, all - aside - BETWEEN, |ui| first(app, ui));
+        column(ui, aside, |ui| second(app, ui));
     });
 }
 

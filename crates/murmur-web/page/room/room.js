@@ -135,7 +135,7 @@ function agentLine(who) {
   const about = [found ? lasting(seen.word, found.agent.since) : seen.word, doing].filter(Boolean).join(' · ');
   const whose = found && otherOf(found.machine);
   const where = [`${address(who).machine}${found && !found.machine.online ? ', offline' : ''}`, isLead(who) && 'Covers all projects', found && !whose && REACHES[reachOf(found.machine, found.agent)[0]]].filter(Boolean).join(' · ');
-  return row({ key: who, height: null, bleed: true, leads: true, name: [`Open ${titleOf(who)}`, who, isLead(who) && 'lead', ...(roles || []), about, where].filter(Boolean).join(', '), 'data-item': '' }, () => openAbout(who),
+  return row({ key: who, height: null, bleed: true, drop: who, leads: true, name: [`Open ${titleOf(who)}`, who, isLead(who) && 'lead', ...(roles || []), about, where].filter(Boolean).join(', '), 'data-item': '' }, () => openAbout(who),
     icon(seen.icon, 18, seen.tone),
     h('span', { class: 'lines grow' },
       h('span', { class: 'line wraps' }, agentName(who, { full: true, grow: true }), whose && word(`of ${whose}`, 'small guest'), isLead(who) && leadBadge(),

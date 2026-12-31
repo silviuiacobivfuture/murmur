@@ -55,6 +55,7 @@ fn elsewhere() -> (Status, Vec<InboxItem>) {
             pin_set: None,
             is_ready: None,
             brief: None,
+            members: Vec::new(),
             has_page: false,
         });
     }

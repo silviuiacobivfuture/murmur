@@ -5,6 +5,8 @@
 #[path = "../../../murmur-web/tests/common/board.rs"]
 pub mod board;
 pub mod cards;
+#[path = "../../../murmur-web/tests/common/crowd.rs"]
+pub mod crowd;
 pub mod data;
 pub mod defaults;
 mod guard;
@@ -325,16 +327,18 @@ impl State {
                 }
             }
             Request::RenameMachine { machine, name } => {
-                for known in &mut self.status.machines {
-                    if known.name == *machine {
-                        known.name = name.clone();
-                    }
+                let mut all = self.status.machines.iter_mut();
+                if let Some(known) = all.find(|one| one.name == *machine) {
+                    known.name = name.clone();
                 }
             }
             Request::Arrange(ArrangeAsk::SetGuide { hidden, skipped }) => {
                 if let Some(guide) = &mut self.status.guide {
                     (guide.hidden, guide.skipped) = (*hidden, skipped.clone());
                 }
+            }
+            _ if crowd::is_move(request) => {
+                return crowd::answer(request, &mut self.status).unwrap_or(Reply::Done);
             }
             Request::Start(_)
             | Request::Subagents(_)
@@ -350,9 +354,8 @@ impl State {
                 lacks.retain(|one| *one != murmur_proto::Lack::Lead);
             }
             Request::SaveFile { folder, .. } => {
-                return Reply::Saved {
-                    path: folder.join("trace-2.json"),
-                };
+                let path = folder.join("trace-2.json");
+                return Reply::Saved { path };
             }
             Request::Preview { .. } => {
                 return Reply::Preview {

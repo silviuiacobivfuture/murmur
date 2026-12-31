@@ -41,6 +41,11 @@ fn what_waits_in_another_room_is_answered_from_home() {
 }
 
 #[test]
+fn the_map_is_clear_and_a_move_says_what_changes() {
+    run("tests/map.mjs");
+}
+
+#[test]
 fn a_phone_finds_the_machine_that_took_over() {
     run("tests/passes.mjs");
 }

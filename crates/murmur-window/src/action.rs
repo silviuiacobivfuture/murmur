@@ -9,6 +9,7 @@ use crate::{
     look,
     manage::Manage,
     model::Model,
+    moving::request::Moved,
     outbox::Change,
     router::Routing,
     starting::Starting,
@@ -110,6 +111,8 @@ pub enum Action {
     Starting(Starting),
     /// About a text for agents.
     Telling(Box<Telling>),
+    /// An agent that goes to another room.
+    Move(Moved),
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -183,6 +186,7 @@ impl Action {
             Self::Router(routing) => routing.failed(),
             Self::Starting(starting) => starting.failed(),
             Self::Telling(telling) => telling.failed(),
+            Self::Move(moved) => moved.failed(),
         }
     }
 
@@ -287,6 +291,7 @@ impl Action {
             Self::Router(routing) => routing.succeeded(),
             Self::Starting(starting) => starting.succeeded(),
             Self::Telling(telling) => telling.succeeded(),
+            Self::Move(moved) => moved.succeeded(reply),
         }
     }
 }
