@@ -26,6 +26,8 @@ const END: f32 = 4.0;
 /// What the lines were made from.
 struct Sign {
     version: u64,
+    /// Of the history, which has what was written to a subagent.
+    history: u64,
     /// Kept, since another one could get its place in memory.
     status: Option<Arc<Status>>,
 }
@@ -34,13 +36,18 @@ impl Sign {
     fn of(app: &App) -> Self {
         Self {
             version: app.work.version,
+            history: match app.work.subagent {
+                Some(_) => app.model.history.version,
+                None => 0,
+            },
             status: app.model.status.clone(),
         }
     }
 
     fn is_same(&self, other: &Self) -> bool {
         let place = |sign: &Self| sign.status.as_ref().map(Arc::as_ptr);
-        self.version == other.version && place(self) == place(other)
+        (self.version, self.history) == (other.version, other.history)
+            && place(self) == place(other)
     }
 }
 
@@ -163,7 +170,7 @@ fn scroll(
         list.sign = Some(sign);
         list.lines = make(app, who);
     }
-    let width = ui.available_width() - 6.0;
+    let width = (ui.available_width() - 6.0).max(0.0);
     if (list.width - width).abs() > 0.5 {
         list.width = width;
         list.heights.clear();

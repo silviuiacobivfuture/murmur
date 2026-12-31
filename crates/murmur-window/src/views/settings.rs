@@ -1,16 +1,14 @@
-//! Machines and agents, the web page and phones, notifications and appearance.
-//! What belongs to one room is on its page, see `room_page.rs`.
+//! How this window, this machine and new rooms work. What belongs to one room is on
+//! its page, see `room_page.rs`, and what belongs to a machine in `machines.rs`.
 
-use std::sync::Arc;
-
-use eframe::egui::{Align, Id, Layout, Rect, Role, Sense, Ui, UiBuilder, Vec2, WidgetInfo, pos2};
+use eframe::egui::{Align, Layout, Ui};
 use murmur_proto::{GUIDE, Status};
 
 use crate::{
     action::show_path,
-    app::App,
+    app::{App, View},
     icons,
-    kit::{self, Button, segmented},
+    kit::{self, Button, Part, segmented},
     overlays::{Overlay, files::FilePicker},
     prefs::{At, Look},
     text,
@@ -22,161 +20,117 @@ pub fn show(app: &mut App, ui: &mut Ui) {
         return;
     };
     super::header(app, ui, "Settings", "", |_, _| {});
-    kit::column(ui, "settings", f32::INFINITY, |ui| {
-        ui.spacing_mut().item_spacing.y = 0.0;
-        for (index, (title, about, contents)) in PARTS.iter().enumerate() {
-            part(ui, index, title, about, |ui| contents(app, ui, &status));
+    kit::sections(ui, "settings", &parts(), |ui, id| {
+        ui.spacing_mut().item_spacing.y = 8.0;
+        if let Some(about) = about(app, id) {
+            kit::details(ui, about);
         }
-        ui.add_space(8.0);
-        kit::faint(
-            ui,
-            format!("murmur {}", text::one_line(&status.version, 40)),
-        );
+        contents(app, ui, &status, id);
     });
 }
 
-type Contents = fn(&mut App, &mut Ui, &Arc<Status>);
-
-/// What it is about, and beside or below it what can be set.
-const PARTS: [(&str, &str, Contents); 10] = [
-    (
-        GUIDE,
-        "What is done, and what is left until your room works.",
-        |app, ui, _| kit::card(ui, |ui| super::guide::setting(app, ui)),
-    ),
-    (
-        "Machines and agents",
-        "Changes work from any machine in the room.",
-        |app, ui, status| {
-            super::fleet::update_all(app, ui, status);
-            for machine in &status.machines {
-                let guess = 90.0 + 57.0 * (1 + machine.agents.len()) as f32;
-                kit::lazily(ui, ("machine", machine.id), guess, |ui| {
-                    kit::card_of_rows(ui, |ui| super::machines::card(app, ui, machine));
-                });
-            }
-        },
-    ),
-    (
-        "Defaults for new rooms",
-        "Changing them changes no room that is there.",
-        |app, ui, _| kit::card(ui, |ui| super::defaults::show(app, ui)),
-    ),
-    (
-        "Who gets a message",
-        "When you let murmur choose the agent for your words.",
-        |app, ui, _| kit::card(ui, |ui| super::router::show(app, ui)),
-    ),
-    (
-        "Web page",
-        "Check on your agents from a phone in the same tailnet.",
-        |app, ui, status| kit::card(ui, |ui| super::mobile::show(app, ui, status)),
-    ),
-    (
-        "Tasks and Plane",
-        "What your agents work on, in a list that you see too.",
-        |app, ui, status| kit::card(ui, |ui| super::updates::plane(app, ui, status)),
-    ),
-    (
-        "Notifications",
-        "How this machine tells you that an agent needs you.",
-        |app, ui, status| kit::card(ui, |ui| super::popups::show(app, ui, status.popups)),
-    ),
-    (
-        "New versions",
-        "murmur tells you when there is one.",
-        |app, ui, status| kit::card(ui, |ui| super::updates::settings(app, ui, status)),
-    ),
-    (
-        "Experimental",
-        "May change or go away.",
-        |app, ui, status| {
-            kit::card(ui, |ui| super::sending::show(app, ui, status.fast_sending));
-        },
-    ),
-    ("This window", "Kept on this machine.", |app, ui, _| {
-        kit::card(ui, |ui| window(app, ui))
-    }),
-];
-
-/// From this width on the title has a column of its own.
-const BESIDE: f32 = 960.0;
-const LABELS: f32 = 260.0;
-const GAP: f32 = 40.0;
-
-fn part(ui: &mut Ui, index: usize, title: &str, about: &str, contents: impl FnOnce(&mut Ui)) {
-    let id = Id::unique(("settings", index));
-    let is_wide = ui.available_width() >= BESIDE;
-    if is_wide && index > 0 {
-        kit::divider(ui);
-    }
-    ui.add_space(if is_wide { 20.0 } else { 8.0 });
-    let place = ui.available_rect_before_wrap();
-    let label = |ui: &mut Ui| {
-        ui.spacing_mut().item_spacing.y = 4.0;
-        kit::heading(ui, title);
-        kit::note(ui, about);
+fn parts() -> [Part<'static>; 9] {
+    let part = |id, glyph, title, folded: Option<&str>| Part {
+        id,
+        glyph,
+        title,
+        folded: folded.map(ToOwned::to_owned),
     };
-    let drawn = ui.scope(|ui| {
-        ui.spacing_mut().item_spacing.y = 12.0;
-        if !is_wide {
-            ui.scope(label);
-            contents(ui);
-            return;
-        }
-        let mut beside = place;
-        beside.min.x += LABELS + GAP;
-        let cards = ui.scope_builder(UiBuilder::new().max_rect(beside), contents);
-        // It stays in sight as long as what it is about.
-        let last = (cards.response.rect.bottom() - LOWEST).max(place.top());
-        let top = (ui.clip_rect().top() + 6.0).clamp(place.top(), last) + 14.0;
-        let size = Vec2::new(LABELS, LOWEST - 14.0);
-        let place = Rect::from_min_size(pos2(place.left(), top), size);
-        label(&mut ui.new_child(UiBuilder::new().max_rect(place)));
-    });
-    let rect = drawn.response.rect;
-    let response = ui.interact(rect, id, Sense::focusable_noninteractive());
-    response.widget_info(|| WidgetInfo::labeled(Role::Group, true, title));
-    kit::marks::note(ui, id, rect, false);
-    let around = rect.expand2(Vec2::new(8.0, 6.0));
-    kit::focus_ring(ui, &response.with_new_rect(around), theme::ROUND);
-    ui.add_space(20.0);
+    let rare = Some("Faster sending, keys of one letter");
+    [
+        part("guide", icons::CHECKS, GUIDE, None),
+        part("window", icons::SUN, "This window", None),
+        part("popups", icons::BELL_RINGING, "Notifications", None),
+        part("web", icons::DEVICE_MOBILE, "Web page", None),
+        part("plane", icons::CHECK_SQUARE, "Tasks and Plane", None),
+        part(
+            "router",
+            icons::TREE_STRUCTURE,
+            "Messages without an address",
+            None,
+        ),
+        part("defaults", icons::STACK, "Defaults for new rooms", None),
+        part("rare", icons::GEAR, "Rarely needed", rare),
+        part("version", icons::DOWNLOAD_SIMPLE, "Version", None),
+    ]
 }
 
-/// Room for a title and what it is about.
-const LOWEST: f32 = 90.0;
+/// What it is about, and for whom it counts.
+fn about(app: &App, id: &str) -> Option<String> {
+    let own = app.this_machine_name();
+    let about = match id {
+        "guide" => "What is done, and what is left until your room works.".into(),
+        "window" => format!("For this window on {own} only."),
+        "popups" => format!("For {own}: how it tells you that an agent needs you."),
+        "web" => {
+            format!("For {own}. Check on your agents from a phone in the same tailnet.")
+        }
+        "plane" => {
+            "For all of your rooms: what your agents work on, in a list that you see too.".into()
+        }
+        "router" => format!("For {own}: murmur finds the room and agent for your words."),
+        "defaults" => "Changing them changes no room that is there.".into(),
+        _ => return None,
+    };
+    Some(about)
+}
+
+fn contents(app: &mut App, ui: &mut Ui, status: &Status, id: &str) {
+    match id {
+        "guide" => super::guide::setting(app, ui),
+        "window" => window(app, ui),
+        "popups" => super::popups::show(app, ui, status.popups),
+        "web" => super::mobile::show(app, ui, status),
+        "plane" => super::updates::plane(app, ui, status),
+        "router" => super::router::show(app, ui),
+        "defaults" => super::defaults::show(app, ui),
+        "rare" => {
+            super::sending::show(app, ui, status.fast_sending);
+            letters(app, ui);
+        }
+        _ => version(app, ui, status),
+    }
+}
+
+fn version(app: &mut App, ui: &mut Ui, status: &Status) {
+    let version = text::one_line(&status.version, 40);
+    let words = format!("murmur {version} on {}", app.this_machine_name());
+    kit::controls(ui, |ui| {
+        kit::right(ui, |ui| {
+            if ui.add(Button::new("Machines")).clicked() {
+                app.go(View::Machines);
+            }
+            ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
+                kit::text(ui, words, theme::regular(theme::BODY), None);
+            });
+        });
+    });
+}
 
 pub fn window(app: &mut App, ui: &mut Ui) {
     kit::controls(ui, |ui| {
         kit::text(ui, "Theme", theme::medium(theme::BODY), None);
         let options = [
-            (Look::Dark, icons::MOON, "Dark"),
-            (Look::Light, icons::SUN, "Light"),
-            (Look::System, icons::CIRCLE_HALF, "System"),
+            (Look::Dark, "Dark"),
+            (Look::Light, "Light"),
+            (Look::System, "System"),
         ];
         if let Some(look) = segmented(ui, &options, Some(app.prefs.theme)) {
-            app.prefs.theme = look;
-            ui.ctx().set_theme(look);
-            app.save_prefs();
+            app.use_theme(ui.ctx(), look);
         }
     });
-    kit::divider(ui);
     where_it_opens(app, ui);
-    kit::divider(ui);
     kit::controls(ui, |ui| {
         kit::text(ui, "Layout", theme::medium(theme::BODY), None);
         let options = [
-            (crate::prefs::Layout::Murmur, icons::HOUSE, "murmur"),
-            (crate::prefs::Layout::Herdr, icons::STACK, "herdr"),
+            (crate::prefs::Layout::Murmur, "murmur"),
+            (crate::prefs::Layout::Herdr, "herdr"),
         ];
         if let Some(layout) = segmented(ui, &options, Some(app.prefs.layout)) {
             app.set_layout(layout);
         }
     });
-    kit::faint(ui, "herdr shows several agents side by side");
-    kit::divider(ui);
-    letters(app, ui);
-    kit::divider(ui);
+    kit::details(ui, "herdr shows several agents side by side");
     kit::controls(ui, |ui| {
         kit::right(ui, |ui| {
             if ui.add(Button::new("Change").icon(icons::FOLDER)).clicked() {
@@ -206,8 +160,8 @@ fn where_it_opens(app: &mut App, ui: &mut Ui) {
     kit::controls(ui, |ui| {
         kit::text(ui, "Window", theme::medium(theme::BODY), None);
         let options = [
-            (At::Middle, icons::FRAME_CORNERS, "In the middle"),
-            (At::Edge, icons::SQUARE_HALF, "At the right edge"),
+            (At::Middle, "In the middle"),
+            (At::Edge, "At the right edge"),
         ];
         if let Some(at) = segmented(ui, &options, Some(app.prefs.at())) {
             app.prefs.at = Some(at);
@@ -221,14 +175,13 @@ fn letters(app: &mut App, ui: &mut Ui) {
     const NAME: &str = "Keys of one letter";
     kit::controls(ui, |ui| {
         kit::text(ui, NAME, theme::medium(theme::BODY), None);
-        let options = [
-            (true, icons::KEYBOARD, "On"),
-            (false, icons::PROHIBIT, "Off"),
-        ];
+        let options = [(true, "On"), (false, "Off")];
         if let Some(letters) = segmented(ui, &options, Some(app.prefs.has_letters())) {
             app.prefs.letters = Some(letters);
             app.save_prefs();
         }
     });
-    kit::faint(ui, "Off if you speak to this machine instead of typing");
+    let about = "For this window only. Turn them off if you speak to this machine instead of \
+                 typing.";
+    kit::note(ui, about);
 }

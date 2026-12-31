@@ -1,4 +1,6 @@
+mod control;
 mod defaults;
+mod files;
 mod help;
 mod machine;
 mod role;
@@ -20,8 +22,8 @@ use murmur_tailnet::TailnetError;
 use murmur_web::WebError;
 
 pub use self::{
-    defaults::DefaultsError, help::HelpError, machine::MachineError, role::RoleError,
-    route::RouteError, start::StartError, work::WorkError,
+    control::ControlError, defaults::DefaultsError, help::HelpError, machine::MachineError,
+    role::RoleError, route::RouteError, start::StartError, work::WorkError,
 };
 use crate::{ClipboardError, InvitationError, plane::PlaneProblem};
 
@@ -37,6 +39,10 @@ pub enum DaemonError {
     NotOffered,
     JoinIncomplete,
     FileUnavailable,
+    /// The Human stopped a file on its way.
+    Cancelled,
+    /// It is not on its way any more, or nothing is left to fetch.
+    TransferOver,
     NotAFile(PathBuf),
     PageOff,
     Io(String),
@@ -51,6 +57,7 @@ pub enum DaemonError {
     Invitation(InvitationError),
     Role(RoleError),
     Defaults(DefaultsError),
+    Control(ControlError),
     Route(RouteError),
     Help(HelpError),
     Start(StartError),
@@ -119,6 +126,7 @@ macro_rules! wrap {
 }
 
 wrap!(
+    Control(ControlError),
     Help(HelpError),
     Engine(EngineError),
     Store(StoreError),
@@ -224,24 +232,16 @@ impl DaemonError {
                     "set the time automatically on both machines, then try again",
                 );
             }
-            Self::FileUnavailable => (
-                "file.unavailable",
-                "the file is not here yet",
-                "no machine that has it is online",
-                "switch on the machine that sent it, then try again",
-            ),
             Self::NotAFile(path) => {
                 let message = format!("{} cannot be sent", path.display());
                 let why = "it is no file or folder, or its path is not absolute";
                 return ("file.not_a_file", message, why.into(), "check the path");
             }
             Self::UnknownRoom(typed) => {
-                return (
-                    "room.unknown",
-                    format!("this machine is in no room called {typed}"),
-                    "it is the name of a room, or the beginning of its ID".into(),
-                    "run `murmur room list` to see them",
-                );
+                let message = format!("this machine is in no room called {typed}");
+                let why = "it is the name of a room, or the beginning of its ID";
+                let fix = "run `murmur room list` to see them";
+                return ("room.unknown", message, why.into(), fix);
             }
             Self::AmbiguousRoom(typed) => {
                 return (
@@ -348,12 +348,7 @@ impl DaemonError {
                     "check the folder's permissions and free space",
                 );
             }
-            _ => (
-                "daemon.internal",
-                "murmur failed",
-                "",
-                "run `murmur doctor`",
-            ),
+            other => files::parts(other),
         };
         (code, message.into(), why.into(), fix)
     }

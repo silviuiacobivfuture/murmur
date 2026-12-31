@@ -18,16 +18,16 @@ const sameNet = (one, other) => Boolean(one && other) && one.server === other.se
 function netSettings() {
   const { nets } = state;
   if (!nets) {
-    return card({ key: 'nets' }, netsFailure
+    return block({ key: 'nets' }, netsFailure
       ? [failureLines(netsFailure), line(button('Try again', loadNets))] : note('Loading'));
   }
   const { trusted, active, found } = nets;
   const others = found.filter((net) => !net.trusted && !net.is_active).map((net) => oneLine(net.tailnet, 60));
   const reason = blocked() || guest();
   const isNew = active && !trusted.some((net) => sameNet(net.id, active));
-  return card({ key: 'nets' },
+  return block({ key: 'nets' },
     !trusted.length && note('No net is trusted yet, so this room works on any network.'),
-    trusted.map((net) => [netLine(net, nets), netMachines(net), h('div', { key: `line ${net.name}`, class: 'divider' })]),
+    trusted.map((net) => [netLine(net, nets), netMachines(net)]),
     isNew && h('div', { key: 'new', class: 'line wraps' },
       grow(word(oneLine(active.tailnet, 60), 'medium'), faint(`${thisMachine()} is on it now`)),
       button('Trust this net', () => openOverlay(netEdit('add', { tailnet: oneLine(active.tailnet, 60) })), {

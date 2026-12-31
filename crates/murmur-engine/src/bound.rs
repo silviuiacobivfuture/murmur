@@ -41,7 +41,19 @@ pub(crate) struct Bound {
     told: BTreeMap<(EntryId, EntryId, MachineId), u64>,
 }
 
+impl Bound {
+    /// An answer to what is gone does nothing, as after a restart.
+    pub(crate) fn forget(&mut self, id: EntryId) {
+        self.marks.remove(&id);
+    }
+}
+
 impl Engine {
+    /// How many entries can still be answered. It must follow what is kept.
+    pub fn answerable(&self) -> usize {
+        self.bound.marks.len()
+    }
+
     /// Over all that the author signed: who, which number, when, and the hash of the
     /// body.
     fn mark_of(&self, entry: &Entry) -> [u8; 32] {

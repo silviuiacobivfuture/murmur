@@ -1,0 +1,161 @@
+# Set one machine from another
+
+You can see and change the settings of each of your machines from all the others. On most commands
+you add `--on` and the name of the machine. This page lists them, and says what is safe.
+
+## Allow it once for each machine
+
+A machine lets your other machines in only after your yes. The room needs a PIN. One yes opens three
+parts:
+
+| Part | What your other machines and your phone can do there |
+|---|---|
+| `control` | Change its settings, its rooms and its network, repair murmur and start it again |
+| `starts` | Start new agents. A started Claude has your rights on that computer |
+| `ssh` | Open a terminal, which can do all that you can do there |
+
+**Warning:** after this, whoever knows the PIN can do all of this from each of your machines.
+
+```
+murmur machines allow
+murmur machines allow on
+murmur machines allow on --on desk
+murmur machines allow on --on-all
+murmur machines allow on --without ssh
+murmur machines allow off --on desk
+```
+
+- Without `on` or `off`, the command shows what is open on each machine.
+- `on` says what it opens. Then it asks where new agents can start, and for the PIN.
+- For another machine, it also asks for the password of the room. You type both only once, also with
+  `--on-all`.
+- `--on-all` tells you the result for each machine. If one is off, murmur names it. Run the command
+  again when it is back.
+- `--without` leaves a part as it is.
+- `off` closes all three parts, and needs no PIN.
+
+New agents can start where your agents worked before. To allow more, use `--folder` or
+`--any-folder`:
+
+```
+murmur machines allow on --folder ~/work
+```
+
+Setup asks you once about this machine. After an update, `murmur` asks you once too. If you choose
+"Not now", it does not ask again. Nothing opens by itself.
+
+If the PIN of the room changes, all three parts pause. Run the command with `on` again, and give the
+password too.
+
+If the machine has other rooms with a PIN, allow it in each of them within 10 minutes. On that
+machine, run the command once for each room, with `--room` and its name.
+
+In the window or on the page, open Machines. In the menu of a machine, choose **Allow other machines
+here**. There you can leave out a part, or say yes for all of your machines at once.
+
+You can also set each part alone:
+
+```
+murmur machines allow-control on --on desk
+murmur agents allow-start on --on desk
+murmur ssh desk --allow
+```
+
+## See the settings of a machine
+
+```
+murmur config --on desk
+murmur hotkeys --on desk
+murmur storage --on desk
+murmur room list --on desk
+```
+
+The first command shows all settings in one list. To look needs the PIN, but not the yes from above.
+
+## Change a machine
+
+| Command | What it does on `desk` |
+|---|---|
+| `murmur config set notifications off --on desk` | Changes a setting, see `murmur docs upkeep` |
+| `murmur hotkeys install --on desk` | Sets up or repairs the hotkeys |
+| `murmur hotkeys test --on desk` | Shows which keys arrive, while somebody presses them there |
+| `murmur hotkeys remove --on desk` | Takes the hotkeys out |
+| `murmur storage keep --files 20GB --on desk` | Changes how much the machine keeps |
+| `murmur router always --on desk` | Changes when `murmur tell` asks you |
+| `murmur defaults password --on desk` | Sets the default password for new rooms |
+| `murmur defaults pin --on desk` | Sets the default PIN for new rooms |
+| `murmur room new shop --on desk` | Creates a room there |
+| `murmur room rename shop store --on desk` | Gives a room there another name |
+| `murmur join work --on desk` | Brings the machine into a room that this machine is in |
+| `murmur room agents --on desk` | Shows the Claude sessions there, and adds those that you choose |
+| `murmur agents move api@desk shop` | Moves an agent to another room of that machine |
+| `murmur accept --on desk` | Takes an invitation of another Human there |
+| `murmur plane connect --on desk` | Gives the key of Plane to that machine |
+| `murmur doctor --on desk` | Looks for problems |
+
+Nobody can see a default password or PIN again, also not from afar. If one is set already, murmur
+asks for the password of the room before it replaces it.
+
+You can bring a machine only into a room that is yours. For the room of another Human, use
+`murmur invite` and `murmur accept`.
+
+To name another room of that machine, add `--room` and its name.
+
+Give the key of Plane to your main machine, because that one asks Plane. The key goes there through the
+encrypted connection between the two machines. It is not kept where you type it, and it is in no log.
+
+## Changes that need care
+
+murmur says first what will happen, and asks you. `--yes` answers for you.
+
+```
+murmur net use work --on desk
+murmur leave --on desk
+murmur doctor --fix --on desk
+murmur service restart --on desk
+murmur update --rollback --on desk
+```
+
+- **`net use`** moves the machine to another network. The machine only tries it at first. If this
+  machine does not reach it there in 2 minutes, it goes back by itself. So you cannot lose it.
+- **`leave`** takes the machine out of the room and deletes the data of the room there. After that
+  you do not reach it through this room.
+- **`doctor --fix`** repairs only what needs no answer: hotkeys, the plugin and the background
+  service. It does not change Tailscale or a firewall.
+- **`service restart`** starts murmur again. The machine is back in some seconds.
+- **`update --rollback`** goes back to the version before the last update. Until your machines have
+  the same version, messages wait. `murmur update --machine desk` updates it again.
+
+## If the machine is off
+
+murmur keeps small changes until the machine is back, for up to 7 days: `config set`, `router` and
+`agents move`. The setting `terminal` does not wait. All other changes are refused, because they could surprise you later.
+
+```
+murmur machines waiting
+murmur machines waiting --take-back 3f9c2a7b
+```
+
+The first command shows what waits. The second one forgets a change. Home shows moves that wait, with
+"Take back". The PIN is never on the disk.
+If murmur starts again before the machine is back, run the command for the change once more.
+
+## What works for all machines without this
+
+- **The page:** `murmur web enable`, `murmur web disable`, `murmur web pair` and `murmur web revoke`
+  work from each of your machines.
+- **The PIN and the password** of a room count for all machines in it.
+- **Names and updates:** `murmur machines rename` and `murmur update --machine`.
+
+## What needs somebody at the machine
+
+- The first installation, and the first setup.
+- To switch a machine on.
+- To log in to Tailscale or to Claude.
+- Questions of the system itself, such as the firewall of a Mac.
+
+## Who can do this
+
+- Only your own machines. A machine of another Human is refused.
+- Agents and other programs cannot do it, because they do not know the PIN.
+- The machine that changes checks the PIN itself, and never learns it.

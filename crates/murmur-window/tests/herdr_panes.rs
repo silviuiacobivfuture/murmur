@@ -233,10 +233,10 @@ fn without_a_room_or_a_daemon_there_is_a_way_back() {
     }
     let mut stage = opened(state());
     let state = stage.daemon.take().unwrap().state.clone();
-    stage.wait_for("Disconnected");
+    stage.wait_for("Not connected");
     assert_eq!(stage.panes().len(), 1);
     stage.daemon = Some(Fake::share(stage.socket(), state));
-    while stage.shows("Disconnected") {
+    while stage.shows("Not connected") {
         stage.settle();
     }
     assert_eq!(stage.panes(), ["Code reviewer, has the focus"]);

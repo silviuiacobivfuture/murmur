@@ -1,8 +1,8 @@
 //! `murmur service`.
 
-use murmur_proto::Reply;
+use murmur_proto::{LocalAsk, Reply};
 
-use super::{Outcome, finish};
+use super::{Outcome, finish, there};
 use crate::{
     Env,
     args::Service,
@@ -11,7 +11,7 @@ use crate::{
     service::{Action, ServiceState},
 };
 
-pub fn run(env: &mut Env, command: Option<Service>) -> Outcome {
+pub async fn run(env: &mut Env, command: Option<Service>) -> Outcome {
     let (action, done) = match command.unwrap_or(Service::Status) {
         Service::Status => return status(env),
         Service::Enable => (
@@ -24,7 +24,14 @@ pub fn run(env: &mut Env, command: Option<Service>) -> Outcome {
         ),
         Service::Start => (Action::Start, "murmur is started."),
         Service::Stop => (Action::Stop, "murmur is stopped."),
-        Service::Restart => (Action::Restart, "murmur is restarted."),
+        Service::Restart { on, yes } => {
+            there::set(env, on.on).await?;
+            if env.on.is_some() {
+                env.sure = yes.yes;
+                return there::local(env, LocalAsk::Restart).await;
+            }
+            (Action::Restart, "murmur is restarted.")
+        }
     };
     env.service.apply(action, env.system.as_mut())?;
     finish(env, &Reply::Done, done)

@@ -74,5 +74,6 @@ pub(super) fn counter(knows: Knows, area: Area) -> &'static str {
         (Knows::Password, _) => "far_password_attempts",
         (_, Area::Ssh) => "far_ssh_pin_attempts",
         (_, Area::Starts) => "far_start_pin_attempts",
+        (_, Area::Control) => "far_control_pin_attempts",
     }
 }

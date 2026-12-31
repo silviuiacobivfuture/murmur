@@ -230,7 +230,7 @@ fn without_a_pin_a_yes_offers_to_set_one_and_a_no_needs_none() {
 #[test]
 fn a_setting_that_needs_a_pin_happens_once_one_is_set() {
     let mut stage = managing(None);
-    stage.view("Settings");
+    stage.view("Machines");
     stage.pick("Receive policy for ", "Auto");
     shows(&stage, &["This needs a PIN first"]);
     let policies = |stage: &Stage| {
@@ -308,8 +308,8 @@ fn a_conversation_comes_back_with_undo() {
 #[test]
 fn an_agent_gets_only_a_name_that_is_free() {
     let mut stage = managing(None);
-    stage.view("Agents");
-    stage.reach("Rename reviewer");
+    stage.open_work("reviewer@desk");
+    stage.act("More for reviewer@desk", "Rename");
     stage.press(Modifiers::COMMAND, Key::A);
     stage.write("lead");
     shows(&stage, &["Only the lead of a room can be called lead"]);

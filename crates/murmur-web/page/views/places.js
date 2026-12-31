@@ -7,40 +7,33 @@ const toggleRooms = () => toggleMenu({
 });
 const opensRooms = () => ({ id: 'rooms', 'aria-haspopup': 'menu', 'aria-expanded': String(isMenuOpen('rooms')) });
 
-const roomMenu = (glyph, count) => iconButton(glyph, elsewhereName(count), toggleRooms, opensRooms());
-
-// On a phone the name of the room itself opens the menu.
-const roomButton = (name) => (rooms().length < 2
-  ? button(name, () => openRoom(), { class: 'room-name', 'aria-label': `${name}. Open its page` })
-  : button(name, toggleRooms, { icon: 'CARET_UP_DOWN', class: 'room-name', ...opensRooms(), 'aria-label': `${name}. ${elsewhereName(waitingElsewhere())}` }));
-
-// Names the room at the top of the navigation. With several of them it is a
-// menu to choose from.
+// Names the room at the top of the navigation, and leads to its page. With several
+// there is also a menu to choose from.
 function roomTitle() {
   const name = (state.status && state.status.room) || 'murmur';
   const mark = markOf(shownIn(state.status));
   const count = waitingElsewhere();
   return h('div', { class: 'room' },
-    line(button(name, () => openRoom(), { look: 'bare', class: 'name room-open', tip: `${name}. Open its page`, 'aria-label': `${name}. Open its page` }),
-      rooms().length > 1 && roomMenu('CARET_UP_DOWN', count)),
+    line(h('div', { class: 'line grow' }, button(name, () => openRoom(), { look: 'bare', class: 'button name room-open', tip: `${name}. Open its page`, 'aria-label': `${name}. Open its page` })),
+      rooms().length > 1 && iconButton('CARET_UP_DOWN', elsewhereName(count), toggleRooms, opensRooms())),
     mark && h('p', { key: 'mark', class: 'small medium guest', 'data-tip': mark }, mark),
     count > 0 && h('div', { key: 'elsewhere', class: 'line' }, badge('BELL_RINGING', `${count} in other rooms`, 'warn')),
-    connection());
+    servedBy(), connection());
 }
 
-// The menu where only icons fit. With one room there is nothing to choose.
-function smallRooms() {
-  const count = waitingElsewhere();
-  if (rooms().length < 2) return null;
-  return h('div', { class: 'rooms' }, roomMenu('CARET_UP_DOWN', count),
-    count > 0 && h('span', { class: 'count urgent' }, Math.min(count, 99)));
+// The title of Home where the navigation is at the bottom: the room itself, with
+// the menu of rooms if there are several.
+function roomChoice() {
+  const { room } = state.status;
+  const has = rooms().length > 1;
+  return h('button', {
+    type: 'button', class: 'room-choice line', ...(has ? opensRooms() : {}), 'aria-label': has ? `${room}. ${elsewhereName(waitingElsewhere())}` : `${room}. Open its page`, onclick: has ? toggleRooms : () => openRoom(),
+  }, h('span', { class: 'cut' }, room), has && icon('CARET_UP_DOWN', 20));
 }
 
-// Says above a view whose room it is, where the navigation has no room.
-function roomLine() {
-  const mark = markOf(shownIn(state.status));
-  return mark && h('div', { key: 'whose', class: 'line whose' }, badge('USER', `${state.status.room} ${mark}`, 'guest'));
-}
+// Said only while it is not as it should be.
+const connection = () => state.connection !== 'online' && h('p', { class: `connection ${state.connection === 'offline' ? 'bad' : ''}` },
+  icon(state.connection === 'offline' ? 'PLUGS' : 'HOURGLASS', 14, 'own'), state.connection === 'offline' ? 'Disconnected' : 'Connecting');
 
 // The other machines do not say in which rooms they are.
 const inRooms = () => `In rooms: ${oneLine(rooms().map(({ name }) => name).join(', '), 200)}`;

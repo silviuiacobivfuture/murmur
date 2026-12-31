@@ -90,7 +90,8 @@ async fn change(env: &mut Env, kind: Kind, clear: bool) -> Outcome {
             &format!("There is no default {word}, so nothing changes."),
         );
     }
-    let current = match is_set {
+    // Another machine takes the password of the room instead of the one of now.
+    let current = match is_set && env.on.is_none() {
         true => Some(typed(
             env,
             &format!("Current default {word}: "),

@@ -70,7 +70,7 @@ fn a_real_transcript_is_shown_and_followed() {
     });
 
     let stage = &mut real.stage;
-    stage.wait_for("Connected");
+    stage.wait_until_connected();
     stage.open_work("one@desk");
     stage.wait_for("There is one file.");
     assert!(stage.shows("Please list the files"));

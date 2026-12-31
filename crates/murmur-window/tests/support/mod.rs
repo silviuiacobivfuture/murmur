@@ -5,6 +5,9 @@
 #[path = "../../../murmur-web/tests/common/board.rs"]
 pub mod board;
 pub mod cards;
+pub mod chat;
+#[path = "../../../murmur-web/tests/common/crowd.rs"]
+pub mod crowd;
 pub mod data;
 pub mod defaults;
 mod guard;
@@ -23,6 +26,8 @@ pub mod routing;
 pub mod sending;
 pub mod settings;
 pub mod stage;
+#[path = "../../../murmur-web/tests/common/starts.rs"]
+pub mod starts;
 pub mod talks;
 pub mod twins;
 pub mod work;
@@ -36,8 +41,7 @@ use std::{
 use murmur_client::{Lines, Listener, Stream};
 use murmur_core::{Policy, PolicySource, Resolved};
 use murmur_proto::{
-    Activity, ArrangeAsk, Attachment, EntryId, Failure, Item, Reply, Request, Scope, Status,
-    TaskAsk,
+    Activity, ArrangeAsk, EntryId, Failure, Item, Reply, Request, Scope, Status, TaskAsk,
 };
 use tokio::sync::{broadcast, oneshot};
 
@@ -62,6 +66,8 @@ pub struct State {
     pub rounds: u8,
     /// Who gets a message without an address.
     pub routing: routing::Routing,
+    /// Where agents can start.
+    pub starting: starts::Starting,
 }
 
 /// Runs until it is dropped.
@@ -332,6 +338,13 @@ impl State {
                     (guide.hidden, guide.skipped) = (*hidden, skipped.clone());
                 }
             }
+            _ if crowd::is_move(request) => {
+                let moved = crowd::answer(request, &mut self.status);
+                return moved.unwrap_or(Reply::Done);
+            }
+            Request::Start(_) | Request::Subagents(_) | Request::Control(_) => {
+                return starts::answer(&mut self.starting, &mut self.status, request);
+            }
             Request::Defaults(ask) => return self.defaults.answer(ask),
             Request::Route(ask) => return self.routing.answer(ask),
             Request::SetLead { agent } => {
@@ -372,6 +385,9 @@ impl State {
                 };
             }
             _ => {
+                if let Some(reply) = chat::answer(request, self) {
+                    return reply;
+                }
                 if let Some(reply) = managed::answer(request, &mut self.status) {
                     return reply;
                 }
@@ -380,8 +396,4 @@ impl State {
         }
         Reply::Done
     }
-}
-
-pub fn attachment(name: &str) -> Attachment {
-    data::file(name, 1_000)
 }

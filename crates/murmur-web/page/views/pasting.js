@@ -8,7 +8,7 @@ function pasteCard() {
   const title = running ? `Pasting from ${paste.from}` : `The paste from ${paste.from} was interrupted`;
   const resume = () => act({ kind: 'resume', path: 'paste', body: { resume: true } });
   const forget = () => act({ kind: 'forget', path: 'paste', body: { resume: false } });
-  return card({ key: 'paste', class: 'pasting', 'aria-label': title },
+  return block({ key: 'paste', class: 'pasting', 'aria-label': title },
     line(icon('CLIPBOARD_TEXT', 20, 'accent'), grow(word(title, 'medium')),
       !running && button('Give up', forget, { blocked: blocked() }),
       !running && button('Continue', resume, {

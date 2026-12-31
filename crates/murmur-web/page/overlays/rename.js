@@ -45,23 +45,44 @@ function renameAgent(machine, agent) {
   });
 }
 
-// The pencil beside an agent.
-const agentPencil = (machine, agent) => !machine.is_foreign && iconButton('PENCIL_SIMPLE', `Rename ${agent}@${machine.name}`, () => openOverlay(renameAgent(machine, agent)), {
-  blocked: blocked(), tip: 'Rename this agent',
-});
-
 // What can be done with an agent or a group besides writing to it.
 function talkMenu(who) {
   const found = !isGroup(who) && agentAt(who);
+  const facts = found && factsOf(found.machine);
+  const withMachines = (name) => () => withScript(machinesScript, (made) => openOverlay(made[name](found.machine, found.agent.name)));
   return actionMenu('talk-menu', `More for ${who}`, [
     found && {
       name: 'Rename', about: 'Its conversation, roles and settings stay.', icon: 'PENCIL_SIMPLE',
       blocked: blocked() || theirs(found.machine), run: () => openOverlay(renameAgent(found.machine, found.agent.name)),
     },
+    found && {
+      name: 'Move to a room', about: 'You see first what changes.', icon: 'STACK', run: () => withScript(mapScript, ({ openMove }) => openMove(who)),
+      blocked: blocked() || theirs(found.machine) || (rooms().length < 2 ? 'This machine is in no other room' : null),
+    },
+    // For agents that were started with `murmur claude`.
+    facts && facts.restartable.includes(found.agent.name) && {
+      name: 'Restart', about: 'Its Claude continues the conversation.', icon: 'ARROWS_CLOCKWISE', blocked: blocked(), run: withMachines('restartAgent'),
+    },
+    ...startEntries(found),
     sorted.byName.has(who) && {
       name: 'Remove conversation', about: 'It comes back with a new message.', icon: 'TRASH', blocked: blocked(), run: () => removeTalk(who),
     },
+    found && {
+      name: 'Remove from the room', about: 'Its Claude keeps running and can join again.', icon: 'TRASH', run: withMachines('dismissAgent'),
+      blocked: blocked() || theirs(found.machine) || (isLeaving(hex(found.machine.id), found.agent.name) ? 'murmur removes it when its machine is back' : null),
+    },
   ].filter(Boolean));
+}
+
+// For agents that ended, and for those that murmur started.
+function startEntries(found) {
+  if (!found || found.machine.is_foreign || !found.machine.online || !factsOf(found.machine)?.starts) return [];
+  const { machine, agent } = found;
+  const known = startsOf(machine).agents.find((one) => one.agent === agent.name);
+  const entry = (name, about, icon, does) => ({ name, about, icon, blocked: blocked(), run: () => withScript(agentScript, (made) => made[does](`${agent.name}@${machine.name}`)) });
+  if (agent.status === 'offline') return [entry('Start again', 'In its folder, with its old conversation.', 'ARROWS_CLOCKWISE', 'startAgain')];
+  if (!known) return [];
+  return [!known.window && entry('Show its window', `It opens on ${machine.name}.`, 'DESKTOP', 'showWindow'), entry('Stop', 'Its conversation stays.', 'X', 'stopAgent')];
 }
 
 async function removeTalk(who) {

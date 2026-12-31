@@ -1,16 +1,16 @@
-//! The first screen: what waits for the Human in all rooms, the rooms, and
-//! where to go on. Nothing here changes the room that is shown, except going
+//! The first screen: what waits for the Human in all rooms, the map of who is there,
+//! and where to go on. Nothing here changes the room that is shown, except going
 //! to a place in another one.
 
 use std::collections::HashSet;
 
-use eframe::egui::{Align, Layout, Role, Sense, Ui, UiBuilder, Vec2, WidgetInfo};
+use eframe::egui::{Align, Layout, Role, Sense, Ui, Vec2, WidgetInfo};
 use murmur_core::{Address, Recipient};
 use murmur_proto::{Event, InboxItem, Item, Leading, Waiting};
 
 use super::{
-    approvals, changes, dialogs, guide, home_rows, lead, needs_look, overview, questions,
-    task_card, tasks, updates, waiting_line,
+    approvals, changes, dialogs, guide, home_rows, lead, map, needs_look, overview, places,
+    questions, task_card, tasks, updates,
 };
 use crate::{
     app::{App, View},
@@ -22,7 +22,7 @@ use crate::{
     place::Spot,
     text,
     theme::{self, Actor, Palette, Tone},
-    threads,
+    threads, top,
 };
 
 /// From this width on there are two columns.
@@ -42,6 +42,7 @@ const MORE: usize = 10;
 pub struct Home {
     cards: usize,
     answers: usize,
+    pub map: map::Map,
     /// Messages that are shown in full.
     pub whole: HashSet<Key>,
 }
@@ -57,45 +58,70 @@ pub fn show(app: &mut App, ui: &mut Ui) {
         let new = text::plural(answers.len() as u64, "new answer", "new answers");
         about.push(new);
     }
-    let small = theme::is_small(ui);
-    super::header(app, ui, "Home", &about.join(", "), |app, ui| {
-        overview::new_message(app, ui, small);
-    });
-    let wide = app.width >= BESIDE;
-    let widest = if wide { f32::INFINITY } else { theme::WIDEST };
-    kit::column(ui, "home", widest, |ui| {
-        ui.spacing_mut().item_spacing.y = 8.0;
-        if !wide {
-            home_rows::places(app, ui, open.len());
-            updates::running(app, ui);
-            asked_first(app, ui, &open);
-            needs_look::show(app, ui);
-            updates::part(app, ui);
-            new_answers(app, ui, &answers);
-            tasks::part(app, ui);
-            home_rows::rooms(app, ui);
-            guide::quiet(app, ui);
-            return;
+    let is_narrow = theme::is_narrow(ui.ctx());
+    let new = |app: &mut App, ui: &mut Ui| overview::new_message(app, ui, is_narrow);
+    let about = about.join(", ");
+    super::header_with(app, ui, &about, new, |app, ui| match is_narrow {
+        true => places::choice(app, ui),
+        false => {
+            kit::text(ui, "Home", theme::bold(theme::TITLE), None);
         }
-        ui.horizontal_top(|ui| {
-            ui.spacing_mut().item_spacing.x = BETWEEN;
-            let all = ui.available_width();
-            let aside = (all * 0.3).clamp(*ASIDE.start(), *ASIDE.end());
-            column(ui, all - aside - BETWEEN, |ui| {
+    });
+    kit::column(ui, "home", f32::INFINITY, |ui| {
+        ui.spacing_mut().item_spacing.y = 8.0;
+        // What waits comes first, and the map has the whole width below it.
+        let has_new = !answers.is_empty() || updates::has_part(app);
+        pair(
+            app,
+            ui,
+            has_new,
+            |app, ui| {
                 updates::running(app, ui);
                 asked_first(app, ui, &open);
                 needs_look::show(app, ui);
+            },
+            |app, ui| {
                 updates::part(app, ui);
                 new_answers(app, ui, &answers);
+            },
+        );
+        map::show(app, ui);
+        let has_tasks = !app.tasks().is_empty();
+        pair(
+            app,
+            ui,
+            has_tasks,
+            |app, ui| {
                 tasks::part(app, ui);
                 guide::quiet(app, ui);
-            });
-            column(ui, aside, |ui| {
-                home_rows::places(app, ui, open.len());
-                home_rows::working(app, ui);
-                home_rows::rooms(app, ui);
-            });
+            },
+            |app, ui| home_rows::places(app, ui, open.len()),
+        );
+    });
+}
+
+/// Two parts beside each other, if there is something for both and the room for it.
+/// Otherwise they are one below the other, in a width that can be read.
+fn pair(
+    app: &mut App,
+    ui: &mut Ui,
+    has_both: bool,
+    first: impl FnOnce(&mut App, &mut Ui),
+    second: impl FnOnce(&mut App, &mut Ui),
+) {
+    let all = ui.available_width();
+    if app.width < BESIDE || !has_both {
+        column(ui, all.min(theme::WIDEST), |ui| {
+            first(app, ui);
+            second(app, ui);
         });
+        return;
+    }
+    ui.horizontal_top(|ui| {
+        ui.spacing_mut().item_spacing.x = BETWEEN;
+        let aside = (all * 0.3).clamp(*ASIDE.start(), *ASIDE.end());
+        column(ui, all - aside - BETWEEN, |ui| first(app, ui));
+        column(ui, aside, |ui| second(app, ui));
     });
 }
 
@@ -109,19 +135,7 @@ fn column(ui: &mut Ui, width: f32, contents: impl FnOnce(&mut Ui)) {
 }
 
 /// Below a part.
-pub const AFTER: f32 = 16.0;
-
-/// A part of the screen with its title, and an action at the right.
-pub fn part(ui: &mut Ui, title: &str, action: impl FnOnce(&mut Ui)) {
-    kit::line(ui, 32.0, |ui| {
-        kit::right(ui, |ui| {
-            action(ui);
-            ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
-                kit::heading(ui, title);
-            });
-        });
-    });
-}
+pub const AFTER: f32 = 4.0;
 
 /// Returns whether more is wanted.
 fn more(ui: &mut Ui, left: usize) -> bool {
@@ -139,7 +153,7 @@ fn asked_first(app: &mut App, ui: &mut Ui, open: &[InboxItem]) {
 }
 
 fn waiting(app: &mut App, ui: &mut Ui, open: &[InboxItem]) {
-    part(ui, "Waiting for you", |_| {});
+    kit::section_title(ui, "Waiting for you", |_| {});
     failure(app, ui);
     if let Some(status) = app.model.status.clone()
         && matches!(status.roles.leading, Leading::Starting { .. })
@@ -156,11 +170,12 @@ fn waiting(app: &mut App, ui: &mut Ui, open: &[InboxItem]) {
     let shown = open.len().min(first + app.home.cards);
     let next = approvals::next(app).map(|entry| key_of(&entry));
     for (index, entry) in open[..shown].iter().enumerate() {
-        if index > 0 {
-            ui.add_space(8.0);
-        }
         let first = next.as_ref() == Some(&key_of(entry));
-        waits(app, ui, entry, first);
+        // The first is the one to answer now.
+        match index {
+            0 => waits(app, ui, entry, first),
+            _ => kit::later(ui, |ui| waits(app, ui, entry, first)),
+        }
     }
     dialogs::ended(app, ui);
     if more(ui, open.len() - shown) {
@@ -171,7 +186,7 @@ fn waiting(app: &mut App, ui: &mut Ui, open: &[InboxItem]) {
         kit::note(
             ui,
             "If murmur asks you too often about messages, set the receiving agent's policy to \
-             Auto under Settings. Messages from your other agents then reach it at once, \
+             Auto on its page. Messages from your other agents then reach it at once, \
              and can start work before you have read them.",
         );
     }
@@ -197,7 +212,7 @@ fn failure(app: &App, ui: &mut Ui) {
 }
 
 fn nothing(app: &App, ui: &mut Ui) {
-    kit::card(ui, |ui| {
+    kit::block(ui, |ui| {
         if !app.inbox.is_loaded() {
             kit::faint(ui, "Looking in all rooms");
             return;
@@ -250,7 +265,7 @@ fn waits(app: &mut App, ui: &mut Ui, entry: &InboxItem, first: bool) {
     let rect = drawn.response.rect;
     // Not for the pointer, which has the buttons in it.
     let response = ui.interact(rect, id, Sense::focusable_noninteractive());
-    let name = waiting_line::title(app, entry);
+    let name = top::title(app, entry);
     response.widget_info(|| WidgetInfo::labeled(Role::Group, true, &name));
     kit::marks::note(ui, id, rect, false);
     kit::focus_ring(ui, &response, theme::ROUND);
@@ -265,15 +280,8 @@ pub fn its_work(app: &mut App, ui: &mut Ui, room: &str, who: Option<Address>) {
     };
     let name = format!("See the work of {}", app.words_in(room, &who));
     let see = Button::new("See its work").named(&name).icon(icons::WRENCH);
-    let see = see.small().bare().tip("V").blocked(app.cannot_go(room));
-    // Its word ends where the card does.
-    let mut place = ui.available_rect_before_wrap();
-    place.max.x += 8.0;
-    let across = Layout::right_to_left(Align::Center);
-    let mut beyond = ui.new_child(UiBuilder::new().max_rect(place).layout(across));
-    let see = beyond.add(see);
-    ui.add_space(see.rect.width() - 8.0);
-    if see.clicked() && !app.inbox.is_settling() {
+    let see = see.small().tip("V").blocked(app.cannot_go(room));
+    if ui.add(see).clicked() && !app.inbox.is_settling() {
         let spot = Spot {
             room: room.to_owned(),
             view: View::Work,
@@ -334,12 +342,7 @@ pub fn card(app: &mut App, ui: &mut Ui, entry: &InboxItem, first: bool) {
         Waiting::Task { task, wish } => task_card::show(app, ui, room, task, *wish),
         // It has no card yet.
         Waiting::Context { .. } => {
-            kit::text(
-                ui,
-                waiting_line::title(app, entry),
-                theme::medium(theme::BODY),
-                None,
-            );
+            kit::text(ui, top::title(app, entry), theme::medium(theme::BODY), None);
             kit::note(
                 ui,
                 "Run `murmur requests` in a terminal to read it and to answer.",
@@ -354,8 +357,8 @@ fn new_answers(app: &mut App, ui: &mut Ui, all: &[InboxItem]) {
     if all.is_empty() {
         return;
     }
-    part(ui, "New answers", |ui| {
-        let read = Button::new("Mark all as read").icon(icons::CHECKS).bare();
+    kit::section_title(ui, "New answers", |ui| {
+        let read = Button::new("Mark all as read").icon(icons::CHECKS);
         if ui.add(read.blocked(app.model.blocked())).clicked() {
             app.mark_read(ui.ctx(), all, true);
         }

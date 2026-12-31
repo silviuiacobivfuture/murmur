@@ -9,6 +9,7 @@ mod support;
 use std::time::{Duration, Instant};
 
 use eframe::egui::{Event, Key, Modifiers};
+use egui_kittest::kittest::Queryable;
 use murmur_proto::{Actor, AgentInfo};
 use support::{State, data, stage::Stage, work};
 
@@ -89,7 +90,7 @@ fn main() {
     ];
     for view in views.into_iter().filter(|view| view.contains(&wanted)) {
         let first = (0..9).map(|_| {
-            stage.ctrl(if view == "Home" { Key::Num3 } else { Key::Num1 });
+            stage.ctrl(if view == "Home" { Key::Num2 } else { Key::Num1 });
             let app = stage.window.state_mut().as_mut().unwrap();
             match view {
                 "Work" => app.open_work(TALK.parse().unwrap()),
@@ -101,13 +102,13 @@ fn main() {
                     .key_press_modifiers(Modifiers::COMMAND, Key::Num1),
                 "Agents" => stage
                     .window
-                    .key_press_modifiers(Modifiers::COMMAND, Key::Num3),
+                    .key_press_modifiers(Modifiers::COMMAND, Key::Num2),
                 "Clipboard" => stage
                     .window
-                    .key_press_modifiers(Modifiers::COMMAND, Key::Num5),
+                    .key_press_modifiers(Modifiers::COMMAND, Key::Num7),
                 "Settings" => stage
                     .window
-                    .key_press_modifiers(Modifiers::COMMAND, Key::Num6),
+                    .key_press_modifiers(Modifiers::COMMAND, Key::Num8),
                 _ => {}
             }
             // The key counts in the first, and the view is drawn in the next.
@@ -137,9 +138,52 @@ fn main() {
         });
         tell("Conversation, typing", typed.collect());
     }
+    if "Map".contains(&wanted) {
+        map();
+    }
     if "News".contains(&wanted) {
         news(&mut stage);
     }
+}
+
+/// 50 agents that all are shown, and messages between them that move along their lines.
+fn map() {
+    let mut state = data::busy();
+    support::crowd::rooms(&mut state.status, 8);
+    support::crowd::fill(&mut state.status, 50);
+    state.history.clear();
+    let mut stage = Stage::new(Some(state), (1280.0, 1_600.0));
+    for machine in ["desk", "laptop", "build-box"] {
+        let name = format!(" on {machine}");
+        stage.window.get_by_label_contains(&name).click();
+        stage.settle();
+    }
+    let resting = (0..200).map(|_| frame(&mut stage)).collect();
+    tell("Map, resting", resting);
+    let mut moving = Vec::new();
+    for n in 0..8_u64 {
+        let daemon = stage.daemon.as_ref().unwrap();
+        daemon.change(|state| {
+            let to = &state.status.machines[1];
+            let to = format!("{}@{}", to.agents[n as usize].name, to.name);
+            let from = state.status.machines[0].agents[n as usize].name.to_string();
+            let letter = data::Letter {
+                from: Some(&from),
+                on: "desk",
+                to: &to,
+                group: None,
+                text: "The new build is ready.",
+                state: murmur_proto::Delivery::Delivered,
+            };
+            let item = data::letter(90_000_000 + n, 0, &letter);
+            state.history.insert(0, item);
+        });
+        let end = Instant::now() + Duration::from_millis(700);
+        while Instant::now() < end {
+            moving.push(frame(&mut stage));
+        }
+    }
+    tell("Map, messages", moving);
 }
 
 /// From the frame that has a new message to the end of it.

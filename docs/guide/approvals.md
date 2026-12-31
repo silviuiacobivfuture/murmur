@@ -93,7 +93,9 @@ more freedom waits for you:
 - another Plane
 
 You find it on Home as "asks for a change". Press "See what it does". It shows who could then
-write to whom without asking you, what still asks you, and what stays as it is.
+write to whom without asking you, what still asks you, and what stays as it is. If many agents
+may write to each other, it says their names once. "Show each" then shows the list for each
+agent.
 
 Your yes counts for exactly what you saw, on any of your machines. If something changed
 meanwhile, murmur shows it again and asks once more. An agent perhaps wrote the reason, so

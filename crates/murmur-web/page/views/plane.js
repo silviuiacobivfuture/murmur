@@ -154,10 +154,10 @@ function stepButtons(index, busy) {
 const isOwnKey = (found) => Boolean(found) && (found.is_own_account || found.is_admin);
 
 const whyOwn = () => h('div', { class: 'two-ways' },
-  h('section', { class: 'card' }, h('div', { class: 'line wraps' }, h('h4', { class: 'strong' }, 'An account only for murmur'), badge('CHECK', 'Better', 'good')),
+  h('section', { class: 'block' }, h('div', { class: 'line wraps' }, h('h4', { class: 'strong' }, 'An account only for murmur'), badge('CHECK', 'Better', 'good')),
     listOf('+', ['In Plane you see what your agents did, and what you did.', 'Its key opens only the projects that you choose.']),
     listOf('–', ['You make it once. It counts as one more user of your Plane.'])),
-  h('section', { class: 'card' }, h('h4', { class: 'strong' }, 'Your own account'),
+  h('section', { class: 'block' }, h('h4', { class: 'strong' }, 'Your own account'),
     listOf('+', ['Nothing to set up.']),
     listOf('–', ['What agents do looks as if you did it.', 'Whoever has the key can do all that you can, in every project.'])));
 
@@ -242,13 +242,13 @@ function connectedPart() {
   const wide = projects && projects.filter(({ connected }) => !connected);
   return [
     problem && h('section', { key: 'problem', class: 'notice bad', role: 'alert' }, h('h2', { class: 'strong' }, 'Plane does not answer'), failureLines(problem)),
-    card({ key: 'facts' }, h('div', { class: 'line' }, grow(problem ? badge('WARNING_CIRCLE', 'Connected, with a problem', 'bad') : badge('CHECK_CIRCLE', 'Connected', 'good')), outside('Open Plane', planePage(to, workspace))),
+    block({ key: 'facts' }, h('div', { class: 'line' }, grow(problem ? badge('WARNING_CIRCLE', 'Connected, with a problem', 'bad') : badge('CHECK_CIRCLE', 'Connected', 'good')), outside('Open Plane', planePage(to, workspace))),
       h('dl', { class: 'facts' }, facts.map(([name, text]) => h('div', { key: name, class: 'value' }, h('dt', { class: 'value-name soft' }, name), h('dd', { class: 'grow text' }, text))))),
-    homePart('projects', 'Projects of your agents', null, card({},
+    section('projects', 'Projects of your agents', null, block({},
       used.map(({ id, key, name, open }) => h('p', { key: id, class: 'line wraps' }, word(key, 'strong'), word(oneLine(name, 60)), faint(`${open} open`))),
       !used.length && note('No agent has a project yet. Choose one for an agent, and turn tasks on in the room. The agent then gets tasks from it, and from no other.'),
       h('div', { class: 'line' }, button(used.length ? 'Change it in the room' : 'Choose a project for an agent', () => openPart('agents'), { look: used.length ? '' : 'primary' })))),
-    homePart('key', 'The key', null, card({},
+    section('key', 'The key', null, block({},
       projects ? [h('p', { class: 'medium' }, wide.length ? 'It also opens projects that no agent uses' : 'It opens only what your agents use'), projectLines(projects),
         wide.length > 0 && note('Your agents cannot reach these through murmur. But somebody who has the key can reach them. So take the account out of them in Plane.')]
         : note('Check from time to time if it opens more than your agents need.'),

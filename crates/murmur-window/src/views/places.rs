@@ -1,46 +1,45 @@
 //! The room that is shown: its name and the menu of rooms in the navigation.
 
 use eframe::egui::{
-    Align, Label, Layout, Popup, Response, RichText, Role, Sense, Ui, Vec2, WidgetInfo, pos2,
+    Align, FontId, Label, Layout, Popup, Response, RichText, Role, Sense, Ui, Vec2, WidgetInfo,
+    pos2,
+    text::{LayoutJob, TextWrapping},
 };
 use murmur_proto::Status;
 
 use crate::{
-    app::App,
+    app::{App, View},
     icons,
     kit::{self, Button, icon_button},
-    navigation,
     overlays::{Overlay, accept::Accept},
     people,
     theme::{self, Palette, Tone},
 };
 
-/// Names the room at the top of the navigation. With several of them it is
-/// a menu to choose from.
+/// Names the room at the top of the navigation, and leads to its page. With
+/// several of them there is also a menu to choose from.
 pub fn title(app: &mut App, ui: &mut Ui) {
     let status = app.model.status.clone();
     let name = status.as_ref().and_then(|s| s.room.as_ref());
     let name = name.map_or("murmur", |name| name.as_str());
-    if app.rooms().len() < 2 {
-        ui.horizontal(|ui| opener(app, ui, name));
-    } else {
-        let elsewhere = app.waiting_elsewhere();
-        ui.horizontal(|ui| {
-            kit::right(ui, |ui| {
-                let open = icon_button(ui, icons::CARET_UP_DOWN, &open_name(elsewhere));
-                ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
-                    opener(app, ui, name);
-                });
-                menu(app, ui, &open);
+    let elsewhere = app.waiting_elsewhere();
+    kit::line(ui, 36.0, |ui| {
+        if app.rooms().len() < 2 {
+            return opener(app, ui, name);
+        }
+        kit::right(ui, |ui| {
+            let open = icon_button(ui, icons::CARET_UP_DOWN, &open_name(elsewhere));
+            ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
+                opener(app, ui, name);
             });
+            menu(app, ui, &open);
         });
-    }
+    });
     if let Some(mark) = status.as_deref().and_then(mark) {
         let guest = Palette::of(ui).guest;
         let mark = RichText::new(mark).font(theme::medium(theme::SMALL));
         ui.add(Label::new(mark.color(guest)).wrap());
     }
-    let elsewhere = app.waiting_elsewhere();
     if elsewhere > 0 {
         let more = format!("{elsewhere} in other rooms");
         kit::badge(ui, icons::BELL_RINGING, &more, Tone::Warn);
@@ -49,14 +48,19 @@ pub fn title(app: &mut App, ui: &mut Ui) {
 
 /// The name of the room, which leads to its page.
 fn opener(app: &mut App, ui: &mut Ui, name: &str) {
-    let words = RichText::new(name).font(theme::bold(theme::NAME));
+    opener_in(app, ui, name, theme::bold(16.0));
+}
+
+fn opener_in(app: &mut App, ui: &mut Ui, name: &str, font: FontId) {
+    let words = RichText::new(name).font(font);
     let label = Label::new(words).truncate().sense(Sense::click());
-    let response = ui.add(label).on_hover_text(open_page(name));
+    let response = kit::tip(ui.add(label), &open_page(name));
     response.widget_info(|| WidgetInfo::labeled(Role::Button, true, open_page(name)));
     kit::focus_ring(ui, &response, theme::RADIUS);
     let response = response.on_hover_cursor(eframe::egui::CursorIcon::PointingHand);
     if response.clicked() {
-        show_page(app, ui);
+        let room = app.here();
+        app.open_room(ui.ctx(), &room);
     }
 }
 
@@ -64,78 +68,58 @@ fn open_page(name: &str) -> String {
     format!("{name}. Open its page")
 }
 
-fn show_page(app: &mut App, ui: &Ui) {
-    let room = app.here();
-    app.open_room(ui.ctx(), &room);
-}
-
-/// The menu where only icons fit. With one room there is nothing to choose.
-pub fn small(app: &mut App, ui: &mut Ui) {
+/// The title of Home on a narrow window: the room itself, with the menu of rooms
+/// if there are several.
+pub fn choice(app: &mut App, ui: &mut Ui) {
+    let name = app.room_called(&app.here());
     if app.rooms().len() < 2 {
-        return;
+        let words = theme::bold(theme::TITLE);
+        return opener_in(app, ui, &name, words);
     }
-    let elsewhere = app.waiting_elsewhere();
-    let open = icon_button(ui, icons::CARET_UP_DOWN, &open_name(elsewhere));
-    let center = open.rect.right_top() + Vec2::new(-5.0, 8.0);
-    navigation::bubble(ui, center, elsewhere, Tone::Warn);
+    let label = format!("{name}. {}", open_name(app.waiting_elsewhere()));
+    let color = Palette::of(ui).text;
+    let painter = ui.painter();
+    let faint = Palette::of(ui).faint;
+    let glyph = icons::CARET_UP_DOWN.to_owned();
+    let glyph = painter.layout_no_wrap(glyph, theme::icon(theme::ICON_LIST), faint);
+    let widest = ui.available_width() - glyph.size().x - 8.0;
+    let mut job = LayoutJob::simple_singleline(name, theme::bold(theme::TITLE), color);
+    job.wrap = TextWrapping::truncate_at_width(widest);
+    let word = painter.layout_job(job);
+    let size = Vec2::new(word.size().x + 8.0 + glyph.size().x, 32.0);
+    let (id, place) = ui.allocate_space(size);
+    // A finger needs more than the line has.
+    let open = ui.interact(place.expand2(Vec2::new(4.0, 6.0)), id, Sense::click());
+    open.widget_info(|| WidgetInfo::labeled(Role::Button, true, &label));
+    let at = |size: Vec2| place.center().y - size.y / 2.0;
+    let next = pos2(place.left() + word.size().x + 8.0, at(glyph.size()));
+    let painter = ui.painter();
+    painter.galley(pos2(place.left(), at(word.size())), word, color);
+    painter.galley(next, glyph, faint);
+    kit::focus_ring(ui, &open, theme::RADIUS);
     menu(app, ui, &open);
 }
 
-/// The room, whose it is, and what the view is about, below the title of a
-/// view on a small window.
-pub fn below(app: &mut App, ui: &mut Ui, about: &str) {
-    let status = app.model.status.clone();
-    let name = status.as_ref().and_then(|s| s.room.as_ref());
-    let name = name.map_or("murmur", |name| name.as_str());
-    ui.spacing_mut().item_spacing.x = 6.0;
-    if app.rooms().len() > 1 {
-        let label = format!("{name}. {}", open_name(app.waiting_elsewhere()));
-        let open = name_button(ui, name, &label, Some(icons::CARET_UP_DOWN));
-        menu(app, ui, &open);
-    } else if name_button(ui, name, &open_page(name), None).clicked() {
-        show_page(app, ui);
+/// Which room a view is about, where the navigation has no room to say it: only if
+/// there are several, or it is somebody else's.
+pub fn whose(app: &App) -> Option<(String, Option<String>)> {
+    let status = app.model.status.as_deref()?;
+    let mark = mark(status);
+    let is_needed = mark.is_some() || (app.rooms().len() > 1 && app.view != View::Home);
+    let name = status.room.as_ref()?.to_string();
+    is_needed.then_some((name, mark))
+}
+
+pub fn whose_line(app: &App, ui: &mut Ui, name: &str, mark: Option<String>) {
+    ui.spacing_mut().item_spacing.x = 4.0;
+    if app.view != View::Home {
+        let small = theme::regular(theme::SMALL);
+        kit::text(ui, format!("In {name}"), small, Some(Tone::Plain));
     }
-    crate::shell::this_machine(app, ui, "");
-    if let Some(mark) = status.as_deref().and_then(mark) {
+    if let Some(mark) = mark {
         let guest = Palette::of(ui).guest;
         kit::text_in(ui, mark, theme::medium(theme::SMALL), guest);
     }
-    if !about.is_empty() {
-        kit::faint(ui, format!("· {about}"));
-    }
-}
-
-/// As small as the text around it, but not for a finger.
-fn name_button(ui: &mut Ui, name: &str, label: &str, glyph: Option<&str>) -> Response {
-    let color = Palette::of(ui).soft;
-    let painter = ui.painter();
-    let icon = glyph.unwrap_or_default().to_owned();
-    let icon = painter.layout_no_wrap(icon, theme::icon(theme::ICON_SMALL), color);
-    let gap = if glyph.is_some() { 4.0 } else { 0.0 };
-    let word = painter.layout_no_wrap(name.into(), theme::medium(theme::SMALL), color);
-    let width = icon.size().x + gap + word.size().x;
-    let (id, place) = ui.allocate_space(Vec2::new(width.min(ui.available_width()), 20.0));
-    let touched = place.expand2(Vec2::new(4.0, 12.0));
-    let response = ui.interact(touched, id, Sense::click());
-    response.widget_info(|| WidgetInfo::labeled(Role::Button, true, label));
-    let at = |size: Vec2| place.center().y - size.y / 2.0;
-    let (left, top) = (place.left(), at(icon.size()));
-    let next = pos2(left + icon.size().x + gap, at(word.size()));
-    let painter = ui.painter().with_clip_rect(place.intersect(ui.clip_rect()));
-    painter.galley(pos2(left, top), icon, color);
-    painter.galley(next, word, color);
-    kit::focus_ring(ui, &response, theme::RADIUS);
-    response
-}
-
-/// Says above a view whose room it is, where the navigation has no room.
-pub fn line(app: &App, ui: &mut Ui) {
-    let status = app.model.status.as_deref();
-    let Some((status, mark)) = status.and_then(|status| Some((status, mark(status)?))) else {
-        return;
-    };
-    let name = status.room.as_ref().map_or("", |name| name.as_str());
-    kit::guest_badge(ui, &format!("{name} {mark}"));
 }
 
 fn mark(status: &Status) -> Option<String> {

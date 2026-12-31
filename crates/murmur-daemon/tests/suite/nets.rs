@@ -41,11 +41,11 @@ pub fn install(folder: &Path) -> Tailscale {
     Tailscale::with_program(program)
 }
 
-async fn start(addresses: &Addresses) -> Machine {
+pub async fn start(addresses: &Addresses) -> Machine {
     Machine::start_on(addresses, install).await
 }
 
-fn active(machine: &Machine) -> String {
+pub fn active(machine: &Machine) -> String {
     let text = std::fs::read_to_string(machine.folder.path().join("active"));
     text.unwrap().trim().into()
 }
@@ -81,7 +81,7 @@ fn online(status: &Status) -> usize {
 }
 
 /// Two machines in a room on the net `home`, and `work` trusted as well.
-async fn two() -> (Machine, Machine) {
+pub async fn two() -> (Machine, Machine) {
     let addresses = Addresses::default();
     let (a, b) = (start(&addresses).await, start(&addresses).await);
     a.create("alpha").await;

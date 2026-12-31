@@ -11,8 +11,7 @@ function tasksView() {
   const isOn = Boolean(plane() && taskProjects().length);
   return [
     header('Tasks', isOn ? `${all.length} open` : '', isOn && newTaskButton({ icon: 'PLUS', bareIcon: isPhone() })),
-    parts('Agents'),
-    isOn && roomLacks() && h('div', { key: 'not ready', class: 'notice warn' }, h('div', { class: 'line wraps' }, h('div', { class: 'grow' }, note(`The room is not ready: it needs ${roomLacks()}. The lead gives out no tasks until then.`)), button('Open the room', () => openPart('state')))),
+    isOn && roomLacks() && h('div', { key: 'not ready', class: 'line wraps' }, icon('WARNING', 18, 'warn'), h('div', { class: 'grow' }, note(`The room is not ready: it needs ${roomLacks()}. The lead gives out no tasks until then.`)), button('Open the room', () => openPart('state'))),
     isOn && (all.length > 0 || group !== '') && taskFilters(),
     plane() && plane().problem && h('div', { key: 'problem', class: 'notice bad' }, h('h2', { class: 'strong' }, 'Plane does not answer. This list may be old'), failureLines(plane().problem)),
     group === 'closed' && closed && closed.failure && h('div', { key: 'failure' }, failureLines(closed.failure)),
@@ -20,7 +19,7 @@ function tasksView() {
   ];
 }
 
-const taskGroup = ([group, name, list]) => homePart(group, `${name} (${list.length})`, null, card({ class: 'home-rows' }, list.map((task) => taskLine(task))));
+const taskGroup = ([group, name, list]) => section(group, `${name} (${list.length})`, null, block({ class: 'rows' }, list.map((task) => taskLine(task))));
 
 function noTasks(isOn, isFiltered) {
   const { closed, group } = board;

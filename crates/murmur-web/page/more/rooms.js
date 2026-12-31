@@ -9,15 +9,14 @@ function roomsView() {
   if (state.opened && state.status.room) return lateView(roomScript, 'roomPage');
   const reason = whyNotManage();
   return [
-    header('Rooms', isPhone() ? '' : 'A room connects your machines and their agents',
+    header('Rooms', isNarrow() ? '' : 'A room connects your machines and their agents',
       button('Join a room', () => openWithPin(roomEdit('join')), { icon: 'SIGN_IN', blocked: reason, bareIcon: isPhone() }),
-      button('New room', () => openWithPin(roomEdit('create')), { icon: 'PLUS', look: 'primary', blocked: reason, bareIcon: isPhone() })),
-    column('rooms', WIDEST, rooms().map(roomCard),
+      button('New room', () => openWithPin(roomEdit('create')), { icon: 'PLUS', blocked: reason, bareIcon: isPhone() })),
+    column('rooms', WIDEST, block({ class: 'rows' }, rooms().map(roomCard)),
       !rooms().length && roomCard({ id: here.id, name: state.status.room, is_own: true, is_shown: true, machines: machines().length, online: machines().filter(({ online }) => online).length, agents: allAgents(), waiting: 0, pin_set: state.status.pin_set, is_ready: !roomNow().lacks.length, brief: { lead: state.status.lead, approval: roomNow().approval, tasks: roomNow().tasks, net: state.status.net } }),
       reason && note(`${reason}: making, joining or leaving a room, its name and its password.`),
       note('Most people need one room. Make another one to keep work apart, or to work with a colleague.'),
-      note('An agent moves to another room with `/murmur move` in its Claude Code session.'),
-      card({ key: 'defaults' }, h('div', { class: 'line wraps' }, h('div', { class: 'lines grow' }, word('Defaults for new rooms', 'medium'), h('span', { class: 'small soft' }, defaultsWords())), button('Settings', () => openView('Settings'), { icon: 'GEAR', 'aria-label': 'Open the settings' })))),
+      rooms().length > 1 && note(isPhone() ? 'To move an agent, hold it for a moment and drag it to another room.' : 'To move an agent, drag it to another room, or press M.')),
   ];
 }
 
@@ -29,9 +28,16 @@ function briefOf({ brief, is_shown: isShown }) {
   return `Lead: ${who} · Approvals: ${policyWord(approval, 'not set')} · Tasks: ${tasks ? 'on' : 'off'} · ${net ? `only on ${net}` : 'any network'}`;
 }
 
+// All of them if they are known, or else those of this machine.
+function agentsOf({ members = [], agents, is_shown: isShown }) {
+  const all = isShown ? allAgents().length : members.reduce((sum, machine) => sum + machine.agents.length, 0);
+  if (isShown || members.length) return all ? plural(all, 'agent', 'agents') : 'No agent yet';
+  return agents.length ? `${plural(agents.length, 'agent', 'agents')} on this machine` : 'No agent on this machine';
+}
+
 function roomCard(room) {
   const mark = markOf(room);
-  const lines = [[onlineOf(room), room.agents.length ? `Agents here: ${oneLine(room.agents.join(', '), 120)}` : 'No agents of this machine'].join(' · '), briefOf(room)].filter(Boolean);
+  const lines = [[onlineOf(room), agentsOf(room)].join(' · '), briefOf(room)].filter(Boolean);
   const reason = whyNotGo(room.id);
   const states = [
     typeof room.is_ready === 'boolean' && (room.is_ready ? ['CHECK_CIRCLE', 'Ready', 'good'] : ['WARNING', 'Not ready', 'warn']),
@@ -40,18 +46,18 @@ function roomCard(room) {
     room.is_shown && rooms().length > 1 && ['CHECK', 'Shown', 'plain'],
   ].filter(Boolean);
   return row({
-    key: room.id, height: null, class: 'row card room-card wraps', 'data-item': '', name: [`Open ${room.name}`, mark || 'yours', ...states.map(([, text]) => text), ...lines].join(', '),
+    key: room.id, height: null, class: 'row bleed room-card', leads: true, 'data-item': '', name: [`Open ${room.name}`, mark || 'yours', ...states.map(([, text]) => text), ...lines].join(', '),
     'aria-disabled': reason ? 'true' : null, tip: reason, 'data-why': reason ? '' : null,
   }, reason ? null : () => openRoom(room.id), icon('STACK', 20, mark ? 'guest' : 'plain'),
   h('span', { class: 'lines grow' }, h('span', { class: 'line' }, word(room.name, 'heading'), mark ? word(mark, 'small guest') : faint('yours')),
-    lines.map((text) => h('span', { class: 'small soft' }, text))),
-  h('span', { class: 'line wraps' }, states.map((one) => badge(...one))));
+    lines.map((text) => h('span', { class: 'small soft two-lines' }, text)),
+    states.length > 0 && h('span', { class: 'states' }, states.map((one) => badge(...one)))));
 }
 
 // Creating, joining and the password. `what` is one of these.
 function roomEdit(what) {
   const edit = {
-    kind: 'room', what, name: '', machine: what === 'password' ? '' : thisMachine(), current: '', password: '', repeated: '', from: {}, fresh: '', again: '', address: '', found: null, chosen: null, failure: null, waiting: false, view: roomEditView, isSheet: true,
+    kind: 'room', what, name: '', machine: what === 'password' ? '' : thisMachine(), current: '', password: '', repeated: '', from: {}, fresh: '', again: '', address: '', found: null, silent: 0, chosen: null, failure: null, waiting: false, view: roomEditView, isSheet: true,
   };
   if (what === 'join') findRooms(edit);
   if (what === 'create') loadDefaults();
@@ -62,7 +68,9 @@ async function findRooms(edit) {
   Object.assign(edit, { found: null, failure: null });
   try {
     const known = rooms().map(({ id }) => id);
-    edit.found = (await call('find', {}, 60000)).rooms.filter(({ id }) => !known.includes(hex(id)));
+    const { rooms: all, silent = [] } = await call('find', {}, 60000);
+    edit.silent = silent.length;
+    edit.found = all.filter(({ id }) => !known.includes(hex(id)));
     [edit.chosen] = edit.found;
   } catch (failure) {
     Object.assign(edit, { found: [], failure });
@@ -140,6 +148,7 @@ const foundRooms = (edit, found, chosen, typed) => h('div', { key: 'found', clas
     Object.assign(edit, { chosen: room, address: '' });
     draw();
   }, icon('STACK', 18), word(room.name, 'medium'), faint(`on ${room.machine}`))),
+  found && edit.silent > 0 && note(`${plural(edit.silent, 'machine', 'machines')} did not answer. Turn on the one with your room, then look again.`),
   found && line(button('Look again', () => { findRooms(edit); draw(); }, { icon: 'ARROWS_CLOCKWISE', look: 'bare', small: true })));
 
 Object.assign(CARD_TEXTS, {

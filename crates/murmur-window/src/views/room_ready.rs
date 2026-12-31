@@ -5,7 +5,6 @@ use eframe::egui::Ui;
 use murmur_core::Address;
 use murmur_proto::{Request, Status, WorkRole};
 
-use super::fields::SELECT;
 use crate::{
     action::Action,
     app::App,
@@ -47,7 +46,6 @@ fn choose(
         id: name,
         name,
         word,
-        width: SELECT.min(ui.available_width()),
         blocked,
     };
     let chosen = menu.show(ui, &options, None)?;

@@ -9,11 +9,11 @@ use murmur_proto::{Activity, Invitation, Reply, Request, SubagentEnd};
 use crate::{
     DaemonError, InvitationError, agents, asks, changes,
     clients::By,
-    clipboard, defaults, dispatch, files, find, fleet, guard,
+    clipboard, control, defaults, dispatch, entering, files, find, fleet, guard,
     handover::{self, Handed},
     house::{House, Room},
     hub::{Active, now},
-    invite, join, main_role, nets, phones, preview, route,
+    invite, join, main_role, messages, nets, phones, preview, route,
     shared::{self, POPUPS},
     ssh, start,
     status::status,
@@ -33,8 +33,12 @@ pub(crate) enum After {
     Entered(Arc<Room>),
     /// This machine has left the room.
     Forget,
+    /// Begin all connections again, since they keep the way they began with.
+    Reconnect,
     /// Open everything again, on another net.
     Reopen,
+    /// Try this net, and then open everything again.
+    Try(Label),
 }
 
 pub(crate) async fn handle(
@@ -53,14 +57,8 @@ pub(crate) async fn handle(
             another,
             pin,
         } => {
-            let create = async |room: Arc<Room>, known: Vec<(_, Label)>| {
-                let name = asks::room_name(&name, known.into_iter().map(|(_, known)| known))?;
-                let protection = defaults::protection(house, password, pin).await?;
-                join::create(&room.hub, &room.net, name, machine, protection).await
-            };
-            let entered = house.enter(another, create).await?;
-            // The room is there. If the page cannot start, the Human is told.
-            let _ = main_role::begin(house, &entered.hub).await;
+            let protection = defaults::protection(house, password, pin).await?;
+            let entered = entering::create(house, name, machine, another, protection).await?;
             return Ok((Reply::Done, After::Entered(entered)));
         }
         Request::Nets => Reply::Nets(nets::nets(hub).await?),
@@ -105,11 +103,7 @@ pub(crate) async fn handle(
             if invitation.is_own && !own {
                 return Err(InvitationError::JoinsInviter.into());
             }
-            let accept = async |room: Arc<Room>, known: Vec<([u8; 16], _)>| {
-                let known = known.into_iter().map(|(id, _)| id).collect();
-                join::accept(&room.hub, &room.net, invitation, machine, known).await
-            };
-            let entered = house.enter(another, accept).await?;
+            let entered = entering::accept(house, (invitation, None), machine, another).await?;
             return Ok((Reply::Done, After::Entered(entered)));
         }
         Request::NameHuman { name } => {
@@ -346,7 +340,7 @@ pub(crate) async fn handle(
         }
         Request::SetFastSending { enabled } => {
             upkeep::set_fast_sending(house, enabled)?;
-            Reply::Done
+            return Ok((Reply::Done, After::Reconnect));
         }
         Request::SetWeb { enabled } => {
             main_role::set_page(house, hub, enabled).await?;
@@ -386,7 +380,11 @@ pub(crate) async fn handle(
         Request::Defaults(ask) => defaults::handle(house, hub, ask, &by).await?,
         Request::Route(ask) => route::handle(house, ask).await?,
         Request::Subagents(ask) => return subagents::handle(hub, ask),
+        Request::Messages(ask) => messages::handle(hub, ask)?,
+        Request::Transfers(ask) => messages::transfers(hub, &ask)?,
         Request::Ssh(ask) => ssh::handle(house, hub, ask, &by).await?,
+        Request::Control(ask) => return control::handle(house, room, ask, by).await,
+        Request::Local(ask) => control::local(house, ask).await?,
         // Handled by `clients`, since they use the connection themselves.
         Request::Select { .. }
         | Request::Subscribe

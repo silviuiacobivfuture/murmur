@@ -24,16 +24,27 @@ const heading = (text, tip = null) => h('h2', { class: 'cut heading', 'data-tip'
 const line = (...kids) => h('div', { class: 'line' }, ...kids);
 // Fills the line, so that what follows is at the right end.
 const grow = (...kids) => h('div', { class: 'line grow' }, ...kids);
-const card = (props, ...kids) => h('section', { ...props, class: `card ${(props && props.class) || ''}` }, ...kids);
-const divider = () => h('div', { class: 'divider' });
+// What belongs together, without a frame: space keeps it apart from the rest.
+const block = (props, ...kids) => h('section', { ...props, class: `block ${(props && props.class) || ''}` }, ...kids);
+// A group with a heading, and at its right a word that does something.
+const section = (key, title, action, ...kids) => h('section', { key, class: 'section' },
+  h('div', { class: 'line part' }, grow(heading(title)), action), ...kids);
+
+// A name, what it means, and at the right what changes it.
+const setting = (name, about, control) => h('div', { key: `set ${name}`, class: 'line wraps' }, h('div', { class: 'lines grow' }, word(name, 'medium'), h('span', { class: 'small soft' }, about)), control);
 
 // An icon and a word, so that a state never depends on its colour.
 const badge = (glyph, text, tone, tip = null) =>
-  h('span', { class: `badge ${tone}`, 'data-tip': tip }, icon(glyph, 14, tone), h('span', { class: 'cut' }, text));
+  h('span', { class: `badge ${tone}`, 'data-tip': tip }, icon(glyph, 16, tone), h('span', { class: 'cut' }, text));
+
+// Two who are there and one who works, with what is missing in the middle.
+const drawnFor = (glyph) => svg('svg', { class: 'art', viewBox: '0 0 180 112', 'aria-hidden': 'true' },
+  svg('path', { class: 'way', d: 'M46 72Q90 8 134 60' }), svg('circle', { cx: 36, cy: 82, r: 22 }), svg('circle', { cx: 144, cy: 74, r: 22 }),
+  svg('circle', { class: 'lit', cx: 90, cy: 32, r: 14 }), svg('path', { class: 'glyph', transform: 'translate(132 62) scale(.094)', d: ICONS[glyph] }));
 
 // What an empty list says: what belongs here and how to get it.
 const empty = (glyph, title, help, ...more) => h('div', { key: `empty ${title}`, class: 'empty' },
-  icon(glyph, 36), h('h2', { class: 'heading' }, title), note(help), ...more);
+  drawnFor(glyph), h('h2', { class: 'heading' }, title), note(help), ...more);
 
 // Seen only if it takes longer than a moment, so that nothing flashes.
 const waitFor = (what) => h('div', { key: `awaited ${what}`, class: 'fills awaited' }, empty('HOURGLASS', what, 'This usually takes a moment.'));
@@ -56,10 +67,12 @@ const progress = (share, name) => {
   }, h('div', { css: { width: `${percent}%` } }));
 };
 
-// The title line of a view, with its actions at the right. On a phone it also
-// holds what the navigation has elsewhere.
-const header = (title, about, ...actions) => (isPhone() ? phoneHeader(title, about, actions) : h('header', { class: 'line head' },
-  grow(h('h1', { class: 'cut title' }, title), about && word(about, 'soft')), ...actions));
+// The title line of a view, with its actions at the right. Where the navigation is
+// at the bottom, it also has the search and whose room it is.
+const header = (title, about, ...actions) => h('header', { class: 'line head' },
+  h('div', { class: 'lines grow' }, h('h1', { class: 'cut title' }, title),
+    isNarrow() && whoseLine(), about && h('p', { class: 'small soft cut' }, about)),
+  ...actions, isNarrow() && searchButton());
 
 // What, why and how to fix it.
 const failureLines = (failure) => [

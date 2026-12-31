@@ -11,11 +11,13 @@ const LOOKS = {
     away: ['WIFI_SLASH', 'Waits for its machine', 'plain', 'Its machine cannot be reached now. The agent gets this when it is back'],
     delivered: ['CHECKS', 'Delivered', 'plain', 'The agent has it'],
     rejected: ['PROHIBIT', 'Rejected', 'bad', "Denied, or blocked by the agent's receive policy"],
-    expired: ['HOURGLASS', 'Expired', 'bad', 'It could not be delivered in time. Send it again'],
+    expired: ['WARNING_CIRCLE', 'Not delivered in time', 'bad', 'Its agent could not be reached for too long'],
+    taken: ['ARROW_BEND_UP_LEFT', 'Taken back', 'plain', 'The agent did not get it'],
   },
   agent: {
-    working: ['LIGHTNING', 'Working', 'accent'],
-    idle: ['CHECK_CIRCLE', 'Idle', 'good'],
+    working: ['LIGHTNING', 'Working', 'agent'],
+    idle: ['CHECK_CIRCLE', 'Idle', 'plain'],
+    // Its last turn ended by an error, so it waits for somebody.
     offline: ['CIRCLE_DASHED', 'Offline', 'plain'],
     unreachable: ['WIFI_SLASH', 'Unreachable', 'plain'],
   },
@@ -42,12 +44,13 @@ const UNKNOWN = ['CIRCLE_DASHED', 'Unknown', 'plain', 'This page does not know t
 
 function look(kind, name) {
   const [icon, word, tone, about] = LOOKS[kind][name] || (String(name).startsWith('until ')
-    ? ['ARROWS_CLOCKWISE', `Waits ${name}`, 'update', 'Machines with different versions of murmur do not work together. It goes out after the update'] : UNKNOWN);
+    ? ['ARROWS_CLOCKWISE', `Waits ${name}`, 'warn', 'Machines with different versions of murmur do not work together. It goes out after the update'] : UNKNOWN);
   return { icon, word, tone, about };
 }
 
 // What keeps a message from its agent, or else how far it got.
-function deliveryOf({ state: got, to }) {
+function deliveryOf({ state: got, to, taken }) {
+  if (taken) return 'taken';
   const until = ['queued', 'ready', 'received'].includes(got) && versionWait(to);
   if (until) return until;
   const found = ['ready', 'received'].includes(got) && agentAt(to);
@@ -57,7 +60,27 @@ function deliveryOf({ state: got, to }) {
 }
 
 // An agent on an unreachable machine is never shown as online.
-const agentLook = (machine, agent) => look('agent', machine.online ? agent.status : 'unreachable');
+const agentLook = (machine, agent) => stoppedOf(machine, agent) || look('agent', machine.online ? agent.status : 'unreachable');
+
+// Errors as Claude Code names them: in words, and what helps.
+const STOPS = {
+  rate_limit: ['limit reached', 'Claude has used up what your plan allows for now. When the limit ends, write to it to go on.'],
+  billing_error: ['billing', 'Claude could not be paid. Look at your plan, then write to it to go on.'],
+  authentication_failed: ['signed out', 'Sign in with /login in its terminal, then write to it to go on.'],
+  server_error: ['error at Claude', 'This usually passes. Write to it to go on.'],
+  max_output_tokens: ['answer too long', 'Write to it to go on in smaller steps.'],
+};
+
+// An agent whose last turn did not end well, until it works again.
+function stoppedOf(machine, agent) {
+  const last = machine.online && agent.status === 'idle' && machine.facts && machine.facts.turns && machine.facts.turns[agent.name];
+  if (!last || !last.end) return null;
+  if (last.end === 'interrupted') return { icon: 'WARNING', word: 'Interrupted', tone: 'warn', about: 'Somebody stopped it. Write to it to go on.', at: last.at };
+  if (!last.end.error) return null;
+  const { kind } = last.end.error;
+  const [word, about] = Object.hasOwn(STOPS, kind) ? STOPS[kind] : [oneLine(kind, 40).replaceAll('_', ' ') || 'an error', 'Write to it to go on.'];
+  return { icon: 'WARNING_CIRCLE', word: `Stopped: ${word}`, tone: 'bad', about, at: last.at };
+}
 
 const SOURCES = { agent: 'set for this agent', room: 'set for the room', machine: 'set for its machine', default: 'the default' };
 

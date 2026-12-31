@@ -1,0 +1,22 @@
+[
+  {"text":"Hello *there*, **you** and __me__.\nSecond line.\n\nNew part.","blocks":[{"is":"text","spans":[{"text":"Hello "},{"i":true,"text":"there"},{"text":", "},{"b":true,"text":"you"},{"text":" and "},{"b":true,"text":"me"},{"text":".\nSecond line."}]},{"is":"text","spans":[{"text":"New part."}]}]},
+  {"text":"# Title #\n## `code` in it\ntext","blocks":[{"is":"head","level":1,"spans":[{"text":"Title"}]},{"is":"head","level":2,"spans":[{"c":true,"text":"code"},{"text":" in it"}]},{"is":"text","spans":[{"text":"text"}]}]},
+  {"text":"- one\n- two\n  goes on\n  - deeper\n1. first\n12) next\n- [ ] open\n- [x] done","blocks":[{"is":"item","depth":0,"mark":"•","spans":[{"text":"one"}]},{"is":"item","depth":0,"mark":"•","spans":[{"text":"two\ngoes on"}]},{"is":"item","depth":1,"mark":"•","spans":[{"text":"deeper"}]},{"is":"item","depth":0,"mark":"1.","spans":[{"text":"first"}]},{"is":"item","depth":0,"mark":"12)","spans":[{"text":"next"}]},{"is":"item","depth":0,"mark":"☐","spans":[{"text":"open"}]},{"is":"item","depth":0,"mark":"☑","spans":[{"text":"done"}]}]},
+  {"text":"Before\n```rust\nfn main() {}\n  | x |\n```\nAfter","blocks":[{"is":"text","spans":[{"text":"Before"}]},{"is":"code","lang":"rust","text":"fn main() {}\n  | x |"},{"is":"text","spans":[{"text":"After"}]}]},
+  {"text":"```\nnever closed\n**x**","blocks":[{"is":"code","lang":"","text":"never closed\n**x**"}]},
+  {"text":"| Handler | Codes |\n|---|--:|\n| login | **4** |\n| refunds | 12 | too many |\n| few\nend","blocks":[{"is":"table","rows":[[[{"text":"Handler"}],[{"text":"Codes"}]],[[{"text":"login"}],[{"b":true,"text":"4"}]],[[{"text":"refunds"}],[{"text":"12"}]],[[{"text":"few"}],[]]]},{"is":"text","spans":[{"text":"end"}]}]},
+  {"text":"> quoted *words*\n> more\nplain","blocks":[{"is":"quote","spans":[{"text":"quoted "},{"i":true,"text":"words"},{"text":"\nmore"}]},{"is":"text","spans":[{"text":"plain"}]}]},
+  {"text":"a\n\n---\n\nb","blocks":[{"is":"text","spans":[{"text":"a"}]},{"is":"rule"},{"is":"text","spans":[{"text":"b"}]}]},
+  {"text":"See https://example.com/a_b_c(d). Or (https://example.com/x), and http://[::1]/ not.","blocks":[{"is":"text","spans":[{"text":"See "},{"text":"https://example.com/a_b_c(d)","to":"https://example.com/a_b_c(d)"},{"text":". Or ("},{"text":"https://example.com/x","to":"https://example.com/x"},{"text":"), and http://[::1]/ not."}]}]},
+  {"text":"[your bank](https://evil.example/login) and [bad](javascript:alert(1)) and [x](https://exämple.com/)","blocks":[{"is":"text","spans":[{"text":"your bank","to":"https://evil.example/login"},{"text":" and [bad](javascript:alert(1)) and [x](https://exämple.com/)"}]}]},
+  {"text":"snake_case_name and 2 * 3 * 4 and **not closed and *neither","blocks":[{"is":"text","spans":[{"text":"snake_case_name and 2 * 3 * 4 and **not closed and *neither"}]}]},
+  {"text":"***both*** and **bold *slanted* bold** ~~gone~~ ~half~","blocks":[{"is":"text","spans":[{"b":true,"i":true,"text":"both"},{"text":" and "},{"b":true,"text":"bold "},{"b":true,"i":true,"text":"slanted"},{"b":true,"text":" bold"},{"text":" "},{"s":true,"text":"gone"},{"text":" ~half~"}]}]},
+  {"text":"``a ` b`` `x` ` ` `open","blocks":[{"is":"text","spans":[{"c":true,"text":"a ` b"},{"text":" "},{"c":true,"text":"x"},{"text":" "},{"c":true,"text":" "},{"text":" `open"}]}]},
+  {"text":"\\*not\\* <b>html</b> &amp; <script>alert(1)</script>","blocks":[{"is":"text","spans":[{"text":"*not* <b>html</b> &amp; <script>alert(1)</script>"}]}]},
+  {"text":"api@desk works on SHOP-12, see #SHOP-13","blocks":[{"is":"text","spans":[{"text":"api@desk works on SHOP-12, see #SHOP-13"}]}]},
+  {"text":"","blocks":[]},
+  {"text":"  \n\n","blocks":[]},
+  {"text":"a|b\nc|d","blocks":[{"is":"text","spans":[{"text":"a|b\nc|d"}]}]},
+  {"text":"éa*b*é 🦊 *🦊* _é_a _é_","blocks":[{"is":"text","spans":[{"text":"éa"},{"i":true,"text":"b"},{"text":"é 🦊 "},{"i":true,"text":"🦊"},{"text":" "},{"i":true,"text":"é_a _é"}]}]},
+  {"text":"* * *\n*x*\n+ plus\n• dot\n12345. no","blocks":[{"is":"item","depth":0,"mark":"•","spans":[{"text":"* *\n"},{"i":true,"text":"x"}]},{"is":"item","depth":0,"mark":"•","spans":[{"text":"plus"}]},{"is":"item","depth":0,"mark":"•","spans":[{"text":"dot\n12345. no"}]}]}
+]

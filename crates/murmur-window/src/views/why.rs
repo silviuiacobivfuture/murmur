@@ -22,7 +22,7 @@ pub fn show(app: &mut App, ui: &mut Ui, room: &str, item: &Item) {
     };
     let to = names.receiver(message);
     let Some(verdict) = app.managing.verdicts.get(&item.id).cloned() else {
-        let ask = Button::new("Why does it wait?").bare().small();
+        let ask = Button::new("Why does it wait?").small();
         if ui.add(ask.blocked(app.model.blocked())).clicked() {
             let request = Request::Room(RoomAsk::Why { from, to });
             app.act_in(room, Manage::Why(item.id).into(), request);

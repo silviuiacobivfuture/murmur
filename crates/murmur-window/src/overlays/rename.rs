@@ -145,7 +145,6 @@ impl Rename {
         if let What::Agent(id, agent) = &self.what {
             let own = Button::new("Use the Claude's name")
                 .icon(icons::ARROW_BEND_UP_LEFT)
-                .bare()
                 .small();
             if ui.add(own.blocked(blocked)).clicked() {
                 rename_agent(app, *id, agent, None);

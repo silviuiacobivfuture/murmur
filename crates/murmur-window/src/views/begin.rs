@@ -199,21 +199,15 @@ fn pick(
 ) -> Option<usize> {
     kit::controls(ui, |ui| {
         let left = Layout::left_to_right(Align::Center);
-        ui.allocate_ui_with_layout(Vec2::new(60.0, 18.0), left, |ui| {
-            ui.set_width(60.0);
+        ui.allocate_ui_with_layout(Vec2::new(76.0, 18.0), left, |ui| {
+            ui.set_width(76.0);
             let font = theme::regular(theme::BODY);
             kit::text(ui, name, font, Some(Tone::Plain));
         });
-        let space = ui.available_width();
         let menu = Select {
             id: name,
             name: &format!("{name}: {word}"),
             word,
-            width: if theme::is_small(ui) {
-                space
-            } else {
-                space.min(320.0)
-            },
             blocked,
         };
         menu.show(ui, options, current)
@@ -231,7 +225,7 @@ pub fn settings(app: &mut App, ui: &mut Ui, status: &Status) {
             kit::faint(ui, "Not known yet");
             return;
         };
-        let options = [(false, icons::PROHIBIT, "No"), (true, icons::ROBOT, "Yes")];
+        let options = [(false, "No"), (true, "Yes")];
         if let Some(allowed) = segmented(ui, &options, Some(facts.start_allowed))
             && app.model.is_online()
         {

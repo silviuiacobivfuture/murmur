@@ -322,3 +322,23 @@ fn reports_about_deleted_messages_do_not_pile_up() {
     clean(&mut a.engine, 18 * DAY);
     assert_eq!(a.engine.storage().unwrap().bytes, 0);
 }
+
+#[test]
+fn a_deleted_message_leaves_no_mark_behind() {
+    let (mut a, mut b) = pair();
+    allow_all(&mut b.engine);
+    for n in 0..30 {
+        exchange(&mut a.engine, &mut b.engine, "two@beta", "sb", 2_000 + n);
+    }
+    let later = 2_000 + 60 * DAY;
+    for mut machine in [a, b] {
+        let before = machine.engine.answerable();
+        assert!(before >= 30);
+        machine.engine.set_retention(limit(5), later).unwrap();
+        clean(&mut machine.engine, later);
+        let left = machine.engine.answerable();
+        assert!(left <= before - 25, "{left} of {before}");
+        // Reading the log again finds the same.
+        assert_eq!(machine.restart().engine.answerable(), left);
+    }
+}

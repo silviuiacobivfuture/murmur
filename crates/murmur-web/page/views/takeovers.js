@@ -1,6 +1,5 @@
 // Requests to move the main machine, or where new leads start. They are not
-// approvals: they have a colour, an icon and a place of their own, and only the
-// Human can accept them.
+// approvals: only the Human can accept them, and they have an icon of their own.
 
 // As in murmur-proto.
 const ROLE_REQUEST = 10 * MINUTE;
@@ -40,11 +39,11 @@ function takeoverCard(request, room) {
   const side = (name, about, accepted) => h('div', { class: 'side' }, icon('DESKTOP', 20),
     h('span', { class: 'strong wrapped' }, name), h('span', { class: 'faint' }, about),
     h('span', { class: `small ${accepted ? 'good' : 'soft'}` }, accepted ? 'Accepted' : 'Not accepted yet'));
-  return card({ key: `takeover ${idOf(request.id)}`, class: 'ask-card takeover-card', 'aria-label': title },
-    cardTitle('ARROWS_LEFT_RIGHT', 'takeover', title,
+  return block({ key: `takeover ${idOf(request.id)}`, class: 'ask-card', 'aria-label': title },
+    cardTitle('ARROWS_LEFT_RIGHT', 'warn', title,
       `Asked for on ${from}, ${when(since)} · ${left > 0 ? `open for about ${left} more min` : 'about to end'}`),
     h('div', { key: 'sides', class: 'sides' }, side(holder, 'has it now', request.holder_accepted),
-      icon('ARROWS_LEFT_RIGHT', 28, 'takeover'), side(to, 'would get it', request.receiver_accepted)),
+      icon('ARROWS_LEFT_RIGHT', 24, 'plain'), side(to, 'would get it', request.receiver_accepted)),
     h('dl', { key: 'moves', class: 'moves' }, [...MOVES[role](request), ['If it fails', `${to} has a minute to take over. If it cannot, everything stays as it is.`]].map(([name, text]) =>
       h('div', { key: name }, h('dt', null, name), h('dd', null, text)))),
     takeoverAnswer(request, room));
@@ -53,14 +52,14 @@ function takeoverCard(request, room) {
 function takeoverAnswer(request, room) {
   const { holder, to, holder_accepted: given, receiver_accepted: taken } = request;
   if (given && taken) {
-    return h('div', { key: 'moving', class: 'line top' }, icon('HOURGLASS', 16, 'takeover'), note('Both machines accepted. It is moving now, which takes up to a minute.'));
+    return h('div', { key: 'moving', class: 'line top' }, icon('HOURGLASS', 18, 'plain'), note('Both machines accepted. It is moving now, which takes up to a minute.'));
   }
   const key = idOf(request.id);
   const busy = isPending((action) => ['role-answer', 'role-cancel'].includes(action.kind) && action.key === key);
   const reason = blocked() || (busy ? 'Your answer is on its way' : null);
   const pin = needsPin(room);
   const accept = (label, text) => outcome(button(label, () => answerRole(request, true, room), {
-    icon: 'ARROWS_LEFT_RIGHT', look: 'primary takes', blocked: reason,
+    icon: 'ARROWS_LEFT_RIGHT', look: 'primary', blocked: reason,
   }), text + pin);
   const refuse = outcome(button('Refuse', () => answerRole(request, false, room), { icon: 'X', blocked: reason }),
     'Nothing changes, and the request ends on both machines.');
@@ -97,20 +96,6 @@ function takeovers() {
   return [...new Map(all.reverse().map((one) => [idOf(one.request.id), one])).values()].reverse();
 }
 
-// Above every view, since it is open for a short time only.
-function takeoverBar() {
-  const [first, ...more] = takeovers();
-  if (!first) return null;
-  const { request, room } = first;
-  const title = takeoverTitle(request, room);
-  const look = () => openOverlay({ kind: 'takeover', key: idOf(request.id) });
-  if (isNarrow()) return noticeLine('takeover', 'ARROWS_LEFT_RIGHT', 'takeover', title, more.length && more.length + 1, look);
-  return h('section', { key: `takeover ${idOf(request.id)}`, class: 'notice takeover-notice', 'aria-label': 'Takeover' },
-    h('div', { class: 'line top asking' }, icon('ARROWS_LEFT_RIGHT', 18, 'takeover'), h('div', { class: 'lines grow' }, h('h2', { class: 'strong' }, title),
-      note(request.holder_accepted && request.receiver_accepted ? 'It is moving now.' : `It would move there from ${request.holder}. Nothing moves until you accept it.`)),
-    line(button(more.length ? `Look at it, ${more.length} more` : 'Look at it', look, { look: 'primary takes' }))));
-}
-
 // Closes by itself once the request has ended.
 function takeoverView({ key }) {
   const found = takeovers().find(({ request }) => idOf(request.id) === key);
@@ -131,7 +116,7 @@ const holderStates = ({ machine, state: how, standing_in: other }) => ({
   missing: [`${machine} cannot be reached`, 'warn', `If ${machine} is away for 2 minutes, another machine takes over by itself.`],
   replaced: [`${other} stands in`, 'warn', `${machine} is away, so ${other} does its work. Once ${machine} is back for good, it asks you for it. If it never comes back, move this to ${other}.`],
   returning: [`${machine} is back`, 'plain', `${machine} was away. In a few minutes it asks you whether it gets this back.`],
-  moving: ['Moving', 'takeover', 'You accepted that it moves. This takes up to a minute.'],
+  moving: ['Moving', 'plain', 'You accepted that it moves. This takes up to a minute.'],
 }[how]);
 
 function roleSettings(role, name, about) {
@@ -143,7 +128,7 @@ function roleSettings(role, name, about) {
   const how = holder && holderStates(holder);
   const closed = role === 'home' && guest();
   let change = null;
-  if (request) change = button('Answer the request', () => openOverlay({ kind: 'takeover', key: idOf(request.id) }), { icon: 'ARROWS_LEFT_RIGHT', look: 'primary takes' });
+  if (request) change = button('Answer the request', () => openOverlay({ kind: 'takeover', key: idOf(request.id) }), { icon: 'ARROWS_LEFT_RIGHT', look: 'primary' });
   else if (fit.length && !closed) {
     change = menuButton(`role-${role}`, role === 'main' ? 'Move the main machine to another one' : 'Start new leads on another machine', 'Move to', fit.map((machine) =>
       [machine.name, machine.name, 'Asks you to accept it first. Nothing moves before that.']), null, (to) => askRole(role, to));
@@ -167,7 +152,6 @@ function orderSettings() {
     act({ kind: 'order', path: 'order', body: { order: next } });
   };
   return [
-    divider(),
     word(`If ${main ? main.machine : 'it'} is away`, 'medium'),
     note('After 2 minutes, the first of these that is on takes over by itself, and murmur tells you.'),
     names.map((name, index) => h('div', { key: `order ${name}`, class: 'line' }, faint(`${index + 1}.`), grow(word(name)),
@@ -176,19 +160,18 @@ function orderSettings() {
   ];
 }
 
-const mainSettings = () => card({ key: 'main machine' },
+const mainSettings = () => block({ key: 'main machine' },
   roleSettings('main', 'Main machine', 'It serves this page for all of your rooms, to phones and browsers. Best is the one that is on the most.'),
   orderSettings());
 const leadSettings = () => [
-  card({ key: 'home machine' },
+  block({ key: 'home machine' },
     roleSettings('home', 'New leads start on', 'Unless you choose another machine when you start one. It need not be the main machine.')),
   startSettings(),
 ];
 
-// One quiet line above every view while another machine does the work.
-function standInLine() {
+// Said above every view while another machine does the work.
+function standInText() {
   const { main } = rolesNow();
   if (!main || main.state !== 'replaced' || !main.standing_in) return null;
-  const [text, tone, about] = holderStates(main);
-  return h('div', { key: 'stand-in', class: 'line whose' }, badge('DESKTOP', `${text} for ${main.machine}`, tone, about));
+  return `${holderStates(main)[0]} for ${main.machine}`;
 }

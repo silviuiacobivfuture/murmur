@@ -116,7 +116,6 @@ impl Sheet {
             rest,
             is_trust,
         } = changes::facts(app, &room, change);
-        let flows = changes::flows(app, &room, outcome);
         let mut notes: Vec<_> = means.into_iter().collect();
         if is_trust {
             notes.push("This trusts every program on the machines of these agents.".into());
@@ -125,26 +124,27 @@ impl Sheet {
             notes.extend(last_of_project(app, change));
         }
         notes.extend(outcome.notes.iter().map(|note| text::clean(note)));
-        let groups = flows
-            .into_iter()
-            .chain((!notes.is_empty()).then_some(("Good to know:", notes)));
-        let groups: Vec<_> = groups.collect();
-        let lines: Vec<Vec<&str>> = groups
-            .iter()
-            .map(|(_, lines)| lines.iter().map(String::as_str).collect())
-            .collect();
-        let effects: Vec<_> = groups
-            .iter()
-            .zip(&lines)
-            .map(|((title, _), lines)| (*title, lines.as_slice()))
-            .collect();
+        let good = (!notes.is_empty()).then_some(("Good to know:", notes));
+        let groups = |is_short| {
+            let mut groups = changes::flows(app, &room, outcome, is_short);
+            groups.extend(good.clone());
+            groups
+        };
+        let (short, each) = (groups(true), groups(false));
+        let count = |groups: &changes::Groups| -> usize {
+            groups.iter().map(|(_, lines)| lines.len()).sum()
+        };
+        let is_shorter = count(&short) < count(&each);
+        let (short, each) = (borrowed(&short), borrowed(&each));
+        let (short, each) = (titled(&short), titled(&each));
         let rows = [Change {
             what: &what,
             from: before.as_deref().unwrap_or_default(),
             to: &after,
         }];
         ask.changes = &rows;
-        ask.effects = &effects;
+        ask.effects = if is_shorter { &short } else { &each };
+        ask.each = if is_shorter { &each } else { &[] };
         ask.rest = rest.as_deref();
         let status = app.model.status.as_deref();
         let has_pin = status.is_some_and(|status| status.pin_set);
@@ -164,6 +164,20 @@ impl Sheet {
         }
         ask.show(ui, &mut self.asking)
     }
+}
+
+fn borrowed(groups: &changes::Groups) -> Vec<(&str, Vec<&str>)> {
+    let groups = groups.iter();
+    groups
+        .map(|(title, lines)| (*title, lines.iter().map(String::as_str).collect()))
+        .collect()
+}
+
+fn titled<'a>(groups: &'a [(&'a str, Vec<&'a str>)]) -> Vec<(&'a str, &'a [&'a str])> {
+    let groups = groups.iter();
+    groups
+        .map(|(title, lines)| (*title, lines.as_slice()))
+        .collect()
 }
 
 /// Without its last agent the room does not reach a project any more.

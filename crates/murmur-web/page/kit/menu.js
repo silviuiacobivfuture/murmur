@@ -3,7 +3,7 @@
 // The open menu is { id, options, current, choose }, where an option is a value,
 // a name and what it means. `why` tells why nothing can be chosen now. With
 // `isActions` nothing is chosen but done, and an option has also its icon and
-// the reason why it cannot be done now.
+// the reason why it cannot be done now. One without a button has its place in `at`.
 
 const isMenuOpen = (id) => Boolean(state.menu && state.menu.id === id);
 
@@ -17,8 +17,8 @@ function toggleMenu(menu) {
 }
 
 // `why` is why nothing can be chosen now, if that is so.
-function menuButton(id, label, text, options, current, choose, why = null) {
-  const toggle = () => toggleMenu({ id, label, options, current, choose });
+function menuButton(id, label, text, options, current, choose, why = null, isActions = false) {
+  const toggle = () => toggleMenu({ id, label, options, current, choose, isActions });
   const reason = blocked() || why;
   return h('button', {
     type: 'button', id, class: 'button menu-button', 'aria-label': label, 'aria-haspopup': 'menu',
@@ -37,7 +37,7 @@ function closeMenu() {
 function drawMenu() {
   const box = document.getElementById('menu');
   const { menu } = state;
-  const anchor = menu && document.getElementById(menu.id);
+  const anchor = menu && (menu.at || document.getElementById(menu.id));
   if (!anchor) state.menu = null;
   box.hidden = !anchor;
   if (!anchor) return;
@@ -55,12 +55,12 @@ function drawMenu() {
     }, glyph || value === menu.current ? icon(glyph || 'CHECK', 16, 'own') : h('span', { class: 'no-icon' }),
     h('span', null, h('span', { class: 'medium' }, name), h('span', { class: 'small soft' }, cannot || about)));
   }), why && note(why)));
-  const about = anchor.getBoundingClientRect();
+  const about = menu.at || anchor.getBoundingClientRect();
   const { width, height } = box.getBoundingClientRect();
   const below = about.bottom + 4;
   const top = below + height > innerHeight - 8 ? Math.max(8, about.top - height - 4) : below;
   box.style.top = `${top}px`;
-  box.style.left = `${Math.max(8, Math.min(about.right, innerWidth - 8) - width)}px`;
+  box.style.left = `${Math.max(8, menu.at ? Math.min(about.left, innerWidth - 8 - width) : Math.min(about.right, innerWidth - 8) - width)}px`;
 }
 
 const menuBox = document.getElementById('menu');

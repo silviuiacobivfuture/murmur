@@ -22,6 +22,19 @@ const newTalk = () => ({
   expanded: new Set(),
   // How many of the latest messages can be scrolled to.
   shown: 60,
+  // The first new message when it was opened, and how many were.
+  fresh: null,
+  // Whether its end is out of sight, and the message to go to next.
+  away: false,
+  jump: null,
+  // What is looked for, and the message that was found.
+  find: null,
+  found: null,
+  // Messages that something is done with now.
+  busy: new Set(),
+  // Names that are offered while one writes.
+  names: null,
+  isRestored: false,
   ...newCards(),
 });
 const talk = newTalk();
@@ -34,7 +47,7 @@ const isSplit = () => viewWidth() >= SPLIT;
 function selectConversation(who) {
   if (talk.selected !== who) {
     talk.expanded.clear();
-    talk.shown = STEP;
+    Object.assign(talk, { shown: STEP, fresh: null, away: false, jump: null, find: null, found: null, names: null });
   }
   talk.selected = who;
 }
@@ -111,7 +124,7 @@ function conversationList() {
   const isAmongRemoved = missing && missing.name && all.length > listed.length;
   return [
     // Beside the messages there is no room for the word.
-    header('Messages', '', newMessage(isSplit())),
+    header('Messages', '', newMessage(isSplit() || isNarrow())),
     // A phone needs the room for the list, as long as that is short.
     (!isPhone() || talk.filter || all.length > 12) && field('conversation-filter', 'Find by name', talk.filter, (value) => { talk.filter = value; }, { icon: 'MAGNIFYING_GLASS' }),
     missing && !isAmongRemoved && explainMissing(missing),
@@ -133,7 +146,9 @@ function removedRow(count, css) {
 function conversationRow(who, css) {
   if (typeof who === 'number') return removedRow(who, css);
   const title = titleOf(who);
-  const last = (sorted.byName.get(who) || []).at(-1);
+  const all = sorted.byName.get(who) || [];
+  const last = all.at(-1);
+  const news = last && !(talk.selected === who && isSplit() && !talk.away) ? unreadOf(who, all).length : 0;
   const [glyph, tone] = conversationIcon(who);
   // On a phone the machine is below, where it takes no room from the title. So is
   // a whole address beside a title.
@@ -147,7 +162,7 @@ function conversationRow(who, css) {
   h('span', { class: 'lines grow' },
     h('span', { class: 'line' }, isBelow ? h('span', { class: 'cut medium grow' }, title) : agentName(who, { grow: true }),
       last && h('span', { class: 'faint' }, when(last.item.timestamp.millis))),
-    h('span', { class: 'line preview' }, isBelow && placeMark(place), faint(conversationPreview(who, last)))));
+    h('span', { class: 'line preview' }, isBelow && placeMark(place), faint(conversationPreview(who, last)), news > 0 && h('span', { class: 'count news', 'aria-label': `${news} new` }, news > 99 ? '99+' : news))));
 }
 
 function conversationPreview(who, last) {
@@ -155,8 +170,8 @@ function conversationPreview(who, last) {
   if (draft && !isEmptyDraft(draft)) return `Draft: ${oneLine(draft.text, 80)}`;
   if (!last) return 'No messages yet';
   const author = authorOf(last.item, last.message);
-  const { text, attachments } = last.message;
-  const body = oneLine(text, 80) || plural(attachments.length, 'file', 'files');
+  const { text, attachments, subagent } = last.message;
+  const body = (subagent ? 'To a subagent: ' : '') + (oneLine(text, 80) || plural(attachments.length, 'file', 'files'));
   if (!author) return `${otherAuthor(last.item) || 'You'}: ${body}`;
   return author === who ? body : `${nameIn(author)}: ${body}`;
 }
@@ -174,11 +189,15 @@ function conversation(who, alone) {
   return h('div', { key: `with ${who}`, class: 'fills' },
     h('header', { class: 'line head' },
       alone && iconButton('ARROW_LEFT', 'Back', goBack),
-      agentName(who, { kind: 'title', tag: 'h1', full: !alone, grow: true }),
-      conversationAbout(who),
+      isPhone() ? h('span', { class: 'lines grow' }, h('h1', { class: 'cut title' }, title), h('span', { class: 'line talk-state' }, conversationAbout(who), placeOfName(who) && placeMark(placeOfName(who))))
+        : [agentName(who, { kind: 'title', tag: 'h1', full: !alone, grow: true }), conversationAbout(who)],
+      iconButton('MAGNIFYING_GLASS', 'Search in this conversation', () => withScript(chat, ({ openFind }) => openFind()), { tip: 'Search here (F)' }),
       !isGroup(who) && agentAt(who) && button('Its work', () => openAgent(who), { icon: 'WRENCH', bareIcon: alone, 'aria-label': `See the work of ${title}`, tip: 'What it did (V)' }), talkMenu(who)),
-    whereIs(who, alone),
-    messageList(who),
+    // A phone has room for the messages only. The page of the agent tells the rest.
+    !isPhone() && whereIs(who, alone),
+    chat.made && chat.made.findBar(who),
+    lateView(chat, 'messageList', who),
+    chat.made && chat.made.jumpButton(who),
     composer(who));
 }
 

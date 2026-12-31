@@ -41,8 +41,8 @@ pub fn fonts() -> FontDefinitions {
     fallback.push(ALWAYS.into());
     let weights = [
         ("sans", 410.0, FontFamily::Proportional),
-        ("sans-medium", 520.0, FontFamily::Name("medium".into())),
-        ("sans-bold", 630.0, FontFamily::Name("bold".into())),
+        ("sans-medium", 570.0, FontFamily::Name("medium".into())),
+        ("sans-bold", 640.0, FontFamily::Name("bold".into())),
     ];
     for (name, weight, family) in weights {
         let mut data = FontData::from_static(SANS);
@@ -79,7 +79,7 @@ pub fn apply(style: &mut egui::Style, p: Palette) {
     spacing.item_spacing = Vec2::splat(GAP);
     spacing.button_padding = Vec2::new(12.0, 6.0);
     // Lines are as high as their text. Controls set their own height.
-    spacing.interact_size.y = 20.0;
+    spacing.interact_size.y = 21.0;
     spacing.menu_margin = Margin::same(6);
     spacing.tooltip_width = 400.0;
     spacing.scroll = ScrollStyle {
@@ -90,8 +90,9 @@ pub fn apply(style: &mut egui::Style, p: Palette) {
     let visuals = &mut style.visuals;
     visuals.override_text_color = None;
     visuals.panel_fill = p.page;
-    visuals.window_fill = p.card;
-    visuals.window_stroke = Stroke::new(1.0, p.line);
+    // Menus and tips float, and dialogs have a frame of their own.
+    visuals.window_fill = p.raised;
+    visuals.window_stroke = Stroke::NONE;
     visuals.window_corner_radius = CornerRadius::same(DIALOG);
     visuals.menu_corner_radius = CornerRadius::same(ROUND);
     // Only what lies above the rest has one.
@@ -107,7 +108,7 @@ pub fn apply(style: &mut egui::Style, p: Palette) {
     visuals.window_shadow = shadow;
     visuals.popup_shadow = shadow;
     visuals.extreme_bg_color = p.page;
-    visuals.text_edit_bg_color = Some(p.page);
+    visuals.text_edit_bg_color = Some(p.card);
     visuals.faint_bg_color = p.raised;
     visuals.hyperlink_color = p.accent;
     visuals.weak_text_color = Some(p.faint);

@@ -10,7 +10,7 @@
 
 mod choice;
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 
 use murmur_core::{Label, MachineId, Timestamp};
 use murmur_proto::{EntryId, Event, Role, RoleEnd};
@@ -24,7 +24,7 @@ pub(crate) struct Roles {
     lead_on: Option<(Moment, MachineId)>,
     requests: BTreeMap<EntryId, Known>,
     /// Requests that were closed by somebody who may do that.
-    ended: BTreeSet<EntryId>,
+    ended: BTreeMap<EntryId, Ended>,
     /// By the choice of lead that the Human waits for: when they last
     /// said so, and when that arrived here.
     waits: BTreeMap<EntryId, (Moment, u64)>,
@@ -36,7 +36,19 @@ struct Known {
     asked: Option<Request>,
     /// What each machine said, on its page or not.
     answers: BTreeMap<(MachineId, bool), bool>,
-    closed_by: BTreeSet<(MachineId, bool)>,
+    /// What each machine said about its end, and when that arrived here.
+    closed_by: BTreeMap<(MachineId, bool), (RoleEnd, u64)>,
+}
+
+/// A request that is over.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Ended {
+    pub id: EntryId,
+    pub role: Role,
+    pub to: MachineId,
+    pub how: RoleEnd,
+    /// When that arrived here.
+    pub at: u64,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -83,12 +95,19 @@ pub struct Asked {
 }
 
 impl Known {
-    /// Whether somebody closed it who may do that.
-    fn is_ended(&self) -> bool {
-        self.asked.as_ref().is_some_and(|asked| {
-            let (_, author, _) = asked.at;
-            let mut closed = self.closed_by.iter();
-            closed.any(|&(by, withdraws)| by == asked.holder || withdraws && by == author)
+    /// How it ended, if somebody closed it who may do that.
+    fn end(&self, id: EntryId) -> Option<Ended> {
+        let asked = self.asked.as_ref()?;
+        let (_, author, _) = asked.at;
+        let mut closed = self.closed_by.iter();
+        let counts = |by, withdraws| by == asked.holder || withdraws && by == author;
+        let (_, &(how, at)) = closed.find(|&(&(by, withdraws), _)| counts(by, withdraws))?;
+        Some(Ended {
+            id,
+            role: asked.role,
+            to: asked.to,
+            how,
+            at,
         })
     }
 }
@@ -141,7 +160,8 @@ impl Roles {
                 *said &= *allow;
             }),
             Event::RoleClosed { request, how } => self.about(*request, |known| {
-                known.closed_by.insert((author, *how == RoleEnd::Withdrawn));
+                let by = (author, *how == RoleEnd::Withdrawn);
+                known.closed_by.entry(by).or_insert((*how, received));
             }),
             Event::LeadWait { chosen } => {
                 let wait = (at, received);
@@ -155,14 +175,14 @@ impl Roles {
     }
 
     fn about(&mut self, id: EntryId, note: impl FnOnce(&mut Known)) {
-        if self.ended.contains(&id) {
+        if self.ended.contains_key(&id) {
             return;
         }
         let known = self.requests.entry(id).or_default();
         note(known);
-        if known.is_ended() {
+        if let Some(ended) = known.end(id) {
             self.requests.remove(&id);
-            self.ended.insert(id);
+            self.ended.insert(id, ended);
         }
     }
 }
@@ -233,6 +253,11 @@ impl Engine {
                 }
             })
             .collect()
+    }
+
+    /// Requests that somebody closed.
+    pub fn roles_ended(&self) -> Vec<Ended> {
+        self.roles.ended.values().copied().collect()
     }
 
     /// Whom a role was given to after `asked`.

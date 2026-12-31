@@ -3,13 +3,13 @@
 use std::{fs, path::PathBuf};
 
 use clap::{Arg, ArgMatches, Command};
-use murmur_cli::{Env, exit};
+use murmur_cli::{CliError, Env, exit};
 use murmur_core::Popups;
 use murmur_desktop::{hotkeys::Hotkeys, notify::CursorMode};
-use murmur_proto::{Failure, Request, UpdateAsk};
+use murmur_proto::{Failure, LocalAsk, Reply, Request, UpdateAsk};
 use serde::{Deserialize, Serialize};
 
-use crate::Outcome;
+use crate::{Outcome, failure};
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(default)]
@@ -81,49 +81,133 @@ fn wrong(name: &str, value: &str, values: &str) -> Failure {
     }
 }
 
-async fn set_popups(value: &str) -> Outcome {
-    let found = Popups::ALL.into_iter().find(|mode| mode.as_str() == value);
-    let popups = found.ok_or_else(|| wrong("notifications", value, "simple, buttons or off"))?;
-    murmur_cli::ask(&mut Env::real(), &Request::SetPopups { popups }).await?;
-    println!("Saved. {}", popups.about());
-    Ok(exit::OK)
+/// `--on`, as other commands have it.
+pub(crate) fn on_argument() -> Arg {
+    Arg::new("on")
+        .long("on")
+        .global(true)
+        .value_name("MACHINE")
+        .help("Do it on this machine of yours instead of here")
 }
 
-async fn set_sending(value: &str) -> Outcome {
-    let enabled = match value {
-        "on" => true,
-        "off" => false,
-        _ => return Err(wrong(SENDING, value, "on or off")),
+/// The environment for another machine, or `None` for this one.
+pub(crate) async fn on(matches: &ArgMatches) -> Result<Option<Env>, Failure> {
+    let Some(on) = matches.get_one::<String>("on") else {
+        return Ok(None);
     };
-    murmur_cli::ask(&mut Env::real(), &Request::SetFastSending { enabled }).await?;
-    println!("Saved. {}", murmur_proto::FAST_SENDING);
-    Ok(exit::OK)
+    let mut env = Env::real();
+    env.json = matches!(matches.try_get_one::<bool>("json"), Ok(Some(true)));
+    let set = murmur_cli::set_on(&mut env, Some(on.clone())).await;
+    set.map_err(|error| Failure::from(&error))?;
+    Ok(env.on.is_some().then_some(env))
 }
 
-async fn set_check(value: &str) -> Outcome {
-    let enabled = match value {
-        "on" => true,
-        "off" => false,
-        _ => return Err(wrong(CHECK, value, "on or off")),
-    };
-    let look = Request::Updates(UpdateAsk::Look { enabled });
-    murmur_cli::ask(&mut Env::real(), &look).await?;
-    println!(
-        "Saved. {}",
-        match enabled {
-            true => {
-                "This machine looks once a day for a new version, and asks you before anything is \
-                 installed. It sends nothing about you."
+pub(crate) fn not_there(what: &str) -> Failure {
+    Failure::from(&CliError::Usage {
+        message: format!("{what} works only on the machine itself"),
+        fix: "leave out --on, or run it there".into(),
+    })
+}
+
+pub(crate) fn odd() -> Failure {
+    Failure::from(&CliError::UnexpectedReply)
+}
+
+/// Shows or changes them on another machine.
+async fn there(mut env: Env, matches: &ArgMatches) -> Outcome {
+    let place = env.on.as_ref().map_or(String::new(), ToString::to_string);
+    if let Some((_, set)) = matches.subcommand() {
+        let word = |name| set.get_one::<String>(name).map_or("", String::as_str);
+        let (request, about) = change(word("name"), word("value"))?;
+        let reply = murmur_cli::ask(&mut env, &request).await?;
+        let shown = match &reply {
+            _ if env.json => env.print_json(&reply),
+            Reply::Control(reply) => {
+                let text = murmur_cli::told(&env, reply);
+                env.print(&text)
             }
-            false => "This machine does not look for new versions any more. The others may.",
+            _ => env.print(&format!("Saved on {place}. {about}")),
+        };
+        return shown.map(|()| exit::OK).map_err(|error| failure(&error));
+    }
+    let settings = murmur_cli::settings(&mut env).await;
+    let settings = settings.map_err(|error| failure(&error))?;
+    let shown = if env.json {
+        env.print_json(&settings)
+    } else {
+        let text = murmur_cli::settings_view(&env.look(), &place, &settings);
+        env.print(&text)
+    };
+    shown.map(|()| exit::OK).map_err(|error| failure(&error))
+}
+
+/// The request that changes a setting, and what the new value means.
+fn change(name: &str, value: &str) -> Result<(Request, &'static str), Failure> {
+    let switch = || match value {
+        "on" => Ok(true),
+        "off" => Ok(false),
+        _ => Err(wrong(name, value, "on or off")),
+    };
+    Ok(match name {
+        "notifications" => {
+            let found = Popups::ALL.into_iter().find(|mode| mode.as_str() == value);
+            let popups = found.ok_or_else(|| wrong(name, value, "simple, buttons or off"))?;
+            (Request::SetPopups { popups }, popups.about())
         }
-    );
-    Ok(exit::OK)
+        SENDING => {
+            let enabled = switch()?;
+            let request = Request::SetFastSending { enabled };
+            (request, murmur_proto::FAST_SENDING)
+        }
+        CHECK => {
+            let enabled = switch()?;
+            let about = match enabled {
+                true => {
+                    "This machine looks once a day for a new version, and asks you before \
+                     anything is installed. It sends nothing about you."
+                }
+                false => "This machine does not look for new versions any more. The others may.",
+            };
+            (Request::Updates(UpdateAsk::Look { enabled }), about)
+        }
+        TERMINAL => {
+            let program = Some(value.trim()).filter(|value| !matches!(*value, "" | "auto"));
+            let program = program.map(String::from);
+            let ask = LocalAsk::Terminal { program };
+            (Request::Local(ask), "New agents get a window of it.")
+        }
+        _ => {
+            let mode = value.parse::<CursorMode>();
+            mode.map_err(|_| wrong("cursor", value, CURSOR))?;
+            let shows = value.into();
+            let ask = LocalAsk::Cursor { shows };
+            (Request::Local(ask), "It applies from the next event on.")
+        }
+    })
+}
+
+pub(crate) fn set_cursor(value: &str) -> Result<(), Failure> {
+    let mut settings = Settings::read()?;
+    settings.cursor = value.parse().map_err(|_| wrong("cursor", value, CURSOR))?;
+    settings.save()?;
+    println!("Saved. It applies from the next event on.");
+    Ok(())
+}
+
+pub(crate) fn set_terminal(value: &str) -> Result<(), Failure> {
+    let mut settings = Settings::read()?;
+    settings.terminal = Some(value.trim())
+        .filter(|value| !matches!(*value, "" | "auto"))
+        .map(String::from);
+    settings.save()?;
+    println!("Saved. New agents on this machine get a window of it.");
+    Ok(())
 }
 
 pub fn command() -> Command {
     Command::new("config")
-        .about("Show or change this machine's own settings")
+        .about("Show or change a machine's own settings")
+        .arg(on_argument())
         .subcommand(
             Command::new("set")
                 .about("Change a setting")
@@ -148,32 +232,24 @@ pub fn command() -> Command {
 }
 
 pub async fn run(matches: ArgMatches) -> Outcome {
-    let mut settings = Settings::read()?;
+    if let Some(env) = on(&matches).await? {
+        return there(env, &matches).await;
+    }
     if let Some((_, set)) = matches.subcommand() {
         let word = |name| set.get_one::<String>(name).map_or("", String::as_str);
         let value = word("value");
-        if word("name") == "notifications" {
-            return set_popups(value).await;
+        match word("name") {
+            "cursor" => set_cursor(value)?,
+            TERMINAL => set_terminal(value)?,
+            name => {
+                let (request, about) = change(name, value)?;
+                murmur_cli::ask(&mut Env::real(), &request).await?;
+                println!("Saved. {about}");
+            }
         }
-        if word("name") == SENDING {
-            return set_sending(value).await;
-        }
-        if word("name") == CHECK {
-            return set_check(value).await;
-        }
-        if word("name") == TERMINAL {
-            settings.terminal = Some(value.trim())
-                .filter(|value| !matches!(*value, "" | "auto"))
-                .map(String::from);
-            settings.save()?;
-            println!("Saved. New agents on this machine get a window of it.");
-            return Ok(exit::OK);
-        }
-        settings.cursor = value.parse().map_err(|_| wrong("cursor", value, CURSOR))?;
-        settings.save()?;
-        println!("Saved. It applies from the next event on.");
         return Ok(exit::OK);
     }
+    let settings = Settings::read()?;
     // The daemon keeps this one, and may not be running.
     let status = murmur_cli::status(&Env::real()).await.ok();
     let fast = status.as_ref().map(|status| status.fast_sending);

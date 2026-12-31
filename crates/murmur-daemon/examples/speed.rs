@@ -62,6 +62,7 @@ async fn node(folder: &Path, peers: &Path) {
         timing: Timing::default(),
         version: murmur_daemon::VERSION.into(),
         news: None,
+        program: None,
     };
     fs::create_dir_all(peers).unwrap();
     let own = peers.join(folder.file_name().unwrap());

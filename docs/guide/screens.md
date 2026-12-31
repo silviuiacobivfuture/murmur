@@ -33,7 +33,7 @@ text that you did not send. The page in the browser remembers this too, but not 
 - **In i3,** it always floats, and i3 decides where. Some desktops on Wayland also choose the place
   of windows themselves.
 
-You can choose the place here, or under Settings:
+You can choose the place here, or in Settings, "This window":
 
 ```
 murmur ui --at middle
@@ -55,29 +55,125 @@ The first time, the browser asks if it may control murmur.
 
 ## How the window and the page are arranged
 
-The views are at the left. On a phone and in a narrow window they are at the bottom.
+On a wide screen, the views are at the left. On a phone and in a narrow window, four of them are at
+the bottom: Home, Agents, Messages and Tasks. "More" beside them opens the other four.
 
-- **Home** shows what waits for you, and beside it the agents that work now.
+| View | What you find there |
+|---|---|
+| **Home** | What waits for you, new answers, and the map: your machines, their agents and your other rooms |
+| **Agents** | All agents of the room, and what they do |
+| **Tasks** | The tasks of the room. If tasks are off, how to turn them on |
+| **Messages** | Your conversations with agents and groups |
+| **Rooms** | Your rooms. Open one to see its state, set its PIN and change how it works. See `murmur docs rooms` |
+| **Machines** | The computers of the room: their agents, names, versions and policies. The three dots at a machine have "Rename" and "Remove from the room" |
+| **Clipboard** | What you copied. "Transfers" shows files that move now |
+| **Settings** | What counts for this window, page or computer |
+
 - **Set up your room** is on Home until your room works. It shows what is done, what is next, and
-  one button for it. "Hide" removes it, and "Open the list" under Settings shows it again.
-- **Rooms** lists your rooms. Open one to see its state, set its PIN and change how it works. See
-  `murmur docs rooms`.
-- In all other views, a bar above the content shows what waits.
-- On a wide screen, everything stays in one frame in the middle, so that lines do not get too long.
-- To see the Reply button of a message, put the pointer over the message.
+  one button for it. "Hide" removes it. "Open the list" in Settings shows it again.
+- **One line for what waits.** In all other views, one line at the top shows what is most urgent and
+  how many things there are. Press it to go to them.
+- **No connection.** The same line shows this, and how old the shown values are. Press it to see
+  the cause and to try again.
+- To see the Reply button of a message on a computer, put the pointer over the message. On a phone,
+  press the three dots below it.
 
 Home also shows "Needs a look". There you find what does not go on: tasks that cannot continue,
 machines that are off or have an old murmur, and a room without a lead or a worker.
 
+## The map on Home
+
+The map shows the machines of the open room and the agents on each. The mark and the words of an
+agent tell its state: it works, waits for you, stopped, is idle or is offline. A crown marks the lead. A small
+tree with a number shows how many subagents work now.
+
+- **Who talks to whom.** A line goes from one agent to another after a message. When a message
+  arrives, a dot moves along the line. The line goes away after 5 minutes. A dashed line is a
+  message that waits for your yes. The map does not move if your system asks for less motion.
+- **Many agents.** If a room has more than 30 agents, or 12 on a phone, the agents that do nothing
+  are behind one line for each machine. Press it to see them.
+- **On a phone,** the map is a list.
+- **Other rooms** are below. Each shows how many of its agents work, wait or are offline. Press one
+  to open it.
+
+Press an agent to open it. With the keyboard, Tab goes to the map, the arrows go from one agent to
+another, and Enter opens the marked one.
+
+### Move an agent to another room
+
+1. Drag the agent. On a phone, hold it for a moment first. Your rooms then come up at the bottom.
+2. Drop it on a room. To leave the agent where it is, drop it anywhere else or press Escape.
+3. Read what changes: its lead role, its task, open messages, roles and project, and who can reach it.
+4. Press "Move". Nothing happens before that.
+
+You can also press `m`, or choose "Move to a room" in the menu of an agent. The menu opens with the
+right mouse button, or if you hold the agent and let go.
+
+After the move, "Undo" brings the agent back for some seconds. Its roles and its project do not come
+back. If the machine of the agent is off, the move waits for up to 7 days. "Moves that wait" on Home
+shows it, with "Take back".
+
+If the room has projects, you can also drop the agent on a project. An agent of another Human stays:
+only they can move it.
+
+## Find a place or do something: Ctrl+K
+
+Ctrl+K opens the search. On a phone, press the magnifying glass. Type a part of a name and press
+Enter. It finds:
+
+- views, agents, @groups, rooms and machines
+- actions, for example "New room", "Join a room", "Pair a phone", "Look for new versions" or
+  "Use the light theme".
+
+An action shows its key, if it has one. The search shows only the actions that you can do now.
+
+## Your agents
+
+"Agents" shows each agent with its state: it works, waits for you, stopped or is not there. Choose
+"By machine" or "By project" at the top. The second one is there when the room has projects.
+
+### Start a new one
+
+Press "New agent" in "Agents", or type it in the search with Ctrl+K. This works from your phone too.
+
+1. Choose the machine. If it does not let murmur start agents yet, press "Allow it". The same yes
+   can also open its settings and SSH, see `murmur docs afar`.
+2. Choose the folder: a recent one, another one, or a new one.
+3. Look at the name. Roles, project and model are optional.
+4. Press "Start agent". murmur first says what will happen.
+
+murmur then shows each step until the agent is in the room. If it stops, you see why, and what to
+do. You can close this, and find the start again in "Agents".
+
+On a machine of another Human, you write what the agent is for, and they decide. Their question is on
+their Home and in their "Agents". It goes away after 24 hours. murmur does not tell you if they said
+no.
+
 ## One agent
 
-Open an agent to see three parts:
+Open an agent to see four parts:
 
 - **Work:** what it does now.
+- **Subagents:** the parts of its work that it gave away. See below.
 - **With others:** its messages.
-- **About:** its roles, project and task, its machine and folder, and since when it works. It also
-  shows who reaches the agent without your yes, and why. You can change the roles, the project and
-  that setting here.
+- **About:** what it does now, its roles and project, and its machine and folder. It also shows who
+  reaches the agent without your yes, and why. You can change the roles, the project and that
+  setting here.
+
+The three dots at the name of the agent have what you do seldom: rename it, restart it, remove your
+conversation with it, or remove it from the room. For an agent that murmur started, they also have
+"Stop" and "Show its window". "Start again" opens an agent that ended, with its old conversation.
+
+### Its subagents
+
+"Subagents" shows them as a small tree below their agent. Those that work are first. Each line has
+the task, how long it takes, and the last tool. One that ended stays for 30 minutes, with how it
+ended and its last words.
+
+Open one to see all that it did, and to write to it:
+
+- **It works:** it gets your message after its next tool.
+- **It ended:** the message goes through its agent, which can wake it.
 
 ## Without the mouse
 
@@ -91,13 +187,19 @@ Single letters work while you do not type in a field. Escape leaves a field:
 | `j` `k`, or the arrows | next and previous in a list, card or message |
 | Enter | open what is marked. On a card that waits: go to its field |
 | `a` `d` | allow or deny the marked message |
-| `1` to `6`, or Ctrl+1 to 6 | open a view |
+| `1` to `8`, or Ctrl+1 to 8 | open a view, in the order of the list at the left |
 | `o` | go to what waits for you |
 | `w` | write to the open agent |
 | `r` | reply to the marked message, or to the last one |
+| `y` | copy the marked message |
+| `e` | change the marked message, if no agent has it yet |
+| `m` | everything that you can do with the marked message |
+| `f` | search in the open conversation |
+| `g` | go to the newest message |
 | `v` | change between an agent's work and its messages |
-| `/` | search here. Ctrl+K finds a view, agent or @group from anywhere |
+| `/` | search here. Ctrl+K finds places and actions from anywhere |
 | `n`, or Alt+N | new message, to somebody you choose or that [murmur finds](messages.md) |
+| `m` | move the marked or open agent to another room |
 | `s` | choose a room, or open "Rooms" if there is only one |
 | Escape | back. In the window, when there is nothing to go back to: close it |
 
@@ -106,13 +208,18 @@ has the frame, `a` marks the first one and answers nothing. The two keys do noth
 after a list changed, or while you hold the key down. A letter never answers a command: the key goes
 to the button, and Enter presses it.
 
-You can turn single letters off, for example if you use speech input. Open Settings, then "This
-window" or "This page". The keys with Ctrl and Alt still work.
+Tab goes to each control, and the control in use has a frame around it. If a control needs an
+explanation, you see it when the control has the frame, and also under the pointer.
+
+You can turn single letters off, for example if you use speech input. Open Settings, "Rarely
+needed". The keys with Ctrl and Alt still work.
+
+In a browser, Ctrl+L, Ctrl+R and Ctrl+D belong to the browser. The page does not use them.
 
 ## Tasks
 
 Tasks are off until you connect Plane, a program for projects that you or your company runs. Open
-Settings, "Tasks and Plane", and press "Connect Plane". Five steps lead you through it, with buttons
+"Tasks" and press "Connect Plane". You find the same in Settings, "Tasks and Plane". Five steps lead you through it, with buttons
 that open the correct page of your Plane:
 
 1. Choose between an account for murmur and your own account. An account for murmur is better. You
@@ -130,7 +237,7 @@ murmur sends nothing before the fourth step. After you connect:
 1. Open the room and turn on "Work on tasks".
 2. Open each agent, and choose its project under "About".
 
-"Tasks" is beside "Agents". It shows first what needs you, then what does not go on. Open a task to
+"Tasks" shows first what needs you, then what does not go on. Open a task to
 see its text, who works on it and on which machine, what happened, and what you can do now. Home also
 shows the tasks that wait only for you. These are tasks that somebody else wrote in Plane, and tasks
 that you want to finish yourself.
@@ -153,8 +260,8 @@ its own.
 Messages that wait because of this show until when they wait.
 
 When there is a new version, Home shows what is new. You can install it everywhere, press "Later" to
-see the question again tomorrow, or skip this version. Under Settings, "New versions", you can turn
-this off or look immediately.
+see the question again tomorrow, or skip this version. In "Machines", under "New versions", you can
+turn this off or look immediately.
 
 ## Several agents side by side
 
@@ -162,7 +269,7 @@ The layout `herdr` shows rooms and agents at the left, tabs, and panes. Each pan
 does. It looks and works like the terminal program with that name. Use it when you want to watch
 several agents at the same time.
 
-- To open it, choose the layout under Settings, or type "layout" in the search with Ctrl+K. On the
+- To open it, choose the layout in Settings, or type "layout" in the search with Ctrl+K. On the
   page, `/herdr` opens it too.
 - To see all keys, press Ctrl+B and then `?`. You can also use the menus.
 - To go back, press Ctrl+B and then `q`. Or choose "detach: back to murmur" in the menu.

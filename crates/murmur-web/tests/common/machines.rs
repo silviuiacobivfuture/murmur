@@ -8,3 +8,11 @@ pub fn no_warnings() -> Reply {
         now: Vec::new(),
     })
 }
+
+/// What a machine with the present version says about itself.
+pub fn present() -> murmur_proto::Facts {
+    murmur_proto::Facts {
+        version: env!("CARGO_PKG_VERSION").into(),
+        ..Default::default()
+    }
+}

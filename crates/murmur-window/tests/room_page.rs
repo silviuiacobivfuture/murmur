@@ -4,7 +4,8 @@
 
 mod support;
 
-use egui_kittest::kittest::Queryable;
+use eframe::egui;
+use egui_kittest::kittest::{NodeT as _, Queryable};
 use murmur_core::Policy;
 use murmur_proto::{Change, ChangeAsk, Lack, Request, RoomAsk, WorkRole};
 use support::{
@@ -78,7 +79,7 @@ fn a_ready_room_says_so_and_offers_nothing_to_solve() {
     state.status.lead = Some("reviewer@desk".parse().unwrap());
     state.status.settings.lacks = Vec::new();
     let mut stage = room(state);
-    shows(&stage, &["It has a lead and at least one worker."]);
+    shows(&stage, &["Ready"]);
     hides(&stage, &["Not ready", "Choose a worker"]);
     stage.view("Home");
     hides(&stage, &["is not ready"]);
@@ -121,7 +122,7 @@ fn without_a_choice_for_the_room_nobody_is_left_out_of_it() {
     let mut state = shared();
     state.status.settings.agents[1].counts = false;
     let stage = room(state);
-    shows(&stage, &["Not set: each agent's own setting counts."]);
+    shows(&stage, &["Not set"]);
     hides(&stage, &["It does not count yet for:"]);
 }
 
@@ -314,16 +315,22 @@ fn the_overview_says_all_states_and_the_closed_parts_say_theirs() {
             "Not ready",
             "No PIN",
             "Set a PIN",
-            "The password lets a machine into the room as yours.",
-            "The PIN proves that you decide, and not a program.",
-            "Not set: each agent's own setting counts.",
+            "Without a PIN, an agent that runs commands",
+            "Not set",
             "Off, Plane is not connected",
             "On any network",
             "Open Networks: On any network",
             "Open Name and leaving: Its name is home",
         ],
     );
+    let meaning = [
+        "The password lets a machine into the room as yours.",
+        "The PIN proves that you decide, and not a program.",
+    ];
     hides(&stage, &["Leave this room", "Set, "]);
+    hides(&stage, &meaning);
+    stage.reach("What is this?");
+    shows(&stage, &meaning);
     stage.reach("Show the networks");
     shows(&stage, &["Close Networks: ", "Every change asks for"]);
     stage.reach("Close Networks: ");
@@ -338,7 +345,9 @@ fn a_forgotten_pin_is_replaced_with_the_password() {
     let mut stage = Stage::new(Some(state), TALL);
     stage.view("Rooms");
     stage.reach("Open home, ");
-    shows(&stage, &["Set, locked", "Change the PIN", "Remove the PIN"]);
+    shows(&stage, &["Set, locked"]);
+    stage.reach("Change or remove the PIN");
+    shows(&stage, &["Change the PIN", "Remove the PIN"]);
     stage.reach("Forgot the PIN");
     shows(&stage, &["The room password replaces the PIN"]);
     for text in ["a guess", data::PASSWORD] {
@@ -372,6 +381,13 @@ fn a_guest_sees_why_the_pin_cannot_be_reset() {
     stage.view("Rooms");
     stage.reach("Open office, ");
     stage.wait_for("Set, locked");
-    assert!(enabled(&stage, "Change the PIN"));
-    assert!(!enabled(&stage, "Forgot the PIN"));
+    stage.reach("Change or remove the PIN");
+    let is_offered = |name| {
+        let entry = stage
+            .window
+            .get_by_role_and_label(egui::accesskit::Role::MenuItem, name);
+        !entry.accesskit_node().is_disabled()
+    };
+    assert!(is_offered("Change the PIN"));
+    assert!(!is_offered("Forgot the PIN"));
 }

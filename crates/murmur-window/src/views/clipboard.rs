@@ -73,12 +73,12 @@ pub fn show(app: &mut App, ui: &mut Ui) {
         format!("{}{more}", text::plural(found, "match", "matches"))
     };
     super::header(app, ui, "Clipboard", &about, |_, _| {});
-    super::parts(app, ui, false);
+    super::parts(app, ui);
     super::pasting::show(app, ui);
     let field = kit::controls(ui, |ui| {
         kit::right(ui, |ui| {
             let mut share = Button::new("Share files").icon(icons::PAPERCLIP);
-            if theme::is_small(ui) {
+            if theme::is_narrow(ui.ctx()) {
                 share = share.icon_only().tip("Share files");
             }
             if ui.add(share.blocked(app.model.blocked())).clicked() {
@@ -298,7 +298,7 @@ fn preview(app: &mut App, ui: &mut Ui) {
     let Some(item) = selected(app) else {
         return;
     };
-    kit::card(ui, |ui| {
+    kit::block(ui, |ui| {
         ui.set_min_height(ui.available_height());
         let time = item.timestamp.millis;
         match &item.event {
@@ -333,7 +333,6 @@ fn preview(app: &mut App, ui: &mut Ui) {
                 ScrollArea::vertical().auto_shrink(false).show(ui, |ui| {
                     for (index, file) in files.iter().enumerate() {
                         ui.push_id(index, |ui| {
-                            kit::divider(ui);
                             kit::controls(ui, |ui| {
                                 kit::icon(ui, icons::FILE, theme::ICON_LIST, Tone::Plain);
                                 kit::right(ui, |ui| {

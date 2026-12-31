@@ -270,9 +270,18 @@ impl Owners {
     /// Asks where the PIN was given. Without a PIN in the room it is allowed
     /// anywhere.
     pub async fn ask(&self, daemon: &Daemon, request: &Request) -> Result<Reply, WebError> {
+        self.ask_within(daemon, request, PATIENCE).await
+    }
+
+    pub async fn ask_within(
+        &self,
+        daemon: &Daemon,
+        request: &Request,
+        patience: Duration,
+    ) -> Result<Reply, WebError> {
         match &daemon.open {
-            Some(open) => open.ask(request, PATIENCE).await,
-            None => ask(&mut connect(daemon).await?, request, PATIENCE).await,
+            Some(open) => open.ask(request, patience).await,
+            None => ask(&mut connect(daemon).await?, request, patience).await,
         }
     }
 }

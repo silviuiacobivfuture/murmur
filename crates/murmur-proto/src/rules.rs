@@ -2,9 +2,11 @@
 //! request has a line, or this does not compile. `tests/rules.rs` holds a copy
 //! in words, so nobody loosens a line without noticing.
 
+mod agents;
+
 use crate::{
-    AppAsk, ArrangeAsk, ChangeAsk, ContextAsk, DefaultsAsk, DialogReply, Passage, PlaneAsk,
-    Request, RoomAsk, RouteAsk, Sender, SshAsk, StartAsk, SubagentAsk, TaskAsk, UpdateAsk,
+    ArrangeAsk, ChangeAsk, ContextAsk, ControlAsk, DefaultsAsk, DialogReply, LocalAsk, Passage,
+    PlaneAsk, Request, RoomAsk, RouteAsk, Sender, SshAsk, StartAsk, TaskAsk, UpdateAsk,
 };
 
 /// What a client has to show first, in a room that has a PIN.
@@ -176,8 +178,13 @@ impl Request {
             Self::Context(ask) => ask.rule(),
             Self::App(ask) => ask.rule(),
             Self::Subagents(ask) => ask.rule(),
+            Self::Messages(ask) => ask.rule(),
+            // As saving a file, or not.
+            Self::Transfers(_) => OPEN,
             Self::Start(ask) => ask.rule(),
             Self::Ssh(ask) => ask.rule(),
+            Self::Control(ask) => ask.rule(),
+            Self::Local(ask) => ask.rule(),
         }
     }
 }
@@ -241,7 +248,7 @@ impl ArrangeAsk {
             Self::RenameRoom { .. } => PIN.manages(),
             Self::RenameAgent { .. } => PIN.waits(),
             // It names Claudes that never had to do with murmur.
-            Self::RemoveConversation { .. } | Self::FindClaudes => PIN,
+            Self::RemoveConversation { .. } | Self::FindClaudes | Self::MoveAgent { .. } => PIN,
             // Only what a list shows.
             Self::SetGuide { .. } => OPEN,
         }
@@ -301,24 +308,6 @@ impl ContextAsk {
     }
 }
 
-impl AppAsk {
-    fn rule(&self) -> Rule {
-        match self {
-            Self::Set { .. } => PIN,
-        }
-    }
-}
-
-impl SubagentAsk {
-    fn rule(&self) -> Rule {
-        match self {
-            // As a message of the Human to the agent.
-            Self::Tell { .. } => PIN.waits(),
-            Self::Take { .. } | Self::Stop { .. } => OPEN,
-        }
-    }
-}
-
 impl StartAsk {
     fn rule(&self) -> Rule {
         match self {
@@ -352,6 +341,44 @@ impl SshAsk {
             Self::Close { .. } | Self::Allow { allowed: false, .. } => OPEN.refused(),
             // The other machine wants to see the PIN as well.
             Self::Connect { .. } | Self::Allow { .. } | Self::Window { .. } => PIN.refused(),
+        }
+    }
+}
+
+impl ControlAsk {
+    fn rule(&self) -> Rule {
+        match self {
+            // As what machines tell about themselves. Only what the Human began can stay.
+            Self::Look { .. } | Self::Keep { .. } => PIN.refused(),
+            // The other machine wants to see the PIN as well.
+            Self::Do { .. } | Self::Bring { .. } | Self::Allow { allowed: true, .. } => {
+                PIN.refused().manages()
+            }
+            Self::Permit { allowed: true, .. } => PIN.refused().manages(),
+            Self::Allow { allowed: false, .. } | Self::Permit { allowed: false, .. } => {
+                OPEN.refused()
+            }
+            Self::Permits => PIN,
+            // It opens nothing.
+            Self::NotNow => OPEN,
+            Self::Waiting => OPEN,
+            Self::TakeBack { .. } => PIN,
+        }
+    }
+}
+
+impl LocalAsk {
+    fn rule(&self) -> Rule {
+        match self {
+            Self::Look | Self::Check => OPEN,
+            Self::Cursor { .. }
+            | Self::Terminal { .. }
+            | Self::InstallKeys { .. }
+            | Self::RemoveKeys
+            | Self::TestKeys { .. }
+            | Self::Repair
+            | Self::Restart
+            | Self::Rollback => PIN.manages(),
         }
     }
 }

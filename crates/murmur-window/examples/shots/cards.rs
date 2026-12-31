@@ -11,8 +11,8 @@ use super::{
 };
 
 const LIST: Key = Key::Num1;
-const OTHER: Key = Key::Num3;
-const SETTINGS: Key = Key::Num6;
+const OTHER: Key = Key::Num2;
+const SETTINGS: Key = Key::Num8;
 
 struct Series<'a> {
     shots: &'a Shots,
@@ -130,11 +130,8 @@ fn settings(series: &Series) {
     cards::replace(&mut state.status);
     let mut stage = series.stage(state, 1_300.0, LIST);
     stage.click("Wait for it");
-    stage.ctrl(SETTINGS);
-    let last = stage.window.get_by_label("Start a new one");
-    last.scroll_to_me();
-    series.save(&mut stage, "settings-waiting");
+    stage.room("home");
+    series.save(&mut stage, "room-waiting");
     let mut stage = series.stage(cards::quiet(), 1_300.0, SETTINGS);
-    stage.window.get_by_label("Set a PIN").scroll_to_me();
     series.save(&mut stage, "settings");
 }

@@ -20,22 +20,19 @@ const keptText = ({ messages, clips: kept }) => {
 function storageSettings() {
   const used = state.storage;
   if (!used) {
-    return card({ key: 'storage' }, storageFailure
+    return block({ key: 'storage' }, storageFailure
       ? [failureLines(storageFailure), line(button('Try again', loadStorage))] : note('Loading'));
   }
   const change = (name, edit) => button('Change', () => openOverlay(edit), { blocked: blocked(), 'aria-label': `Change the limits for ${name}` });
   const fact = (name, about, more, edit) => [
     h('div', { key: name, class: 'line tall-line' }, grow(word(name, 'medium'), faint(about)), edit && change(name, edit)),
     more && note(more)];
-  const rule = (name) => h('div', { key: `line ${name}`, class: 'divider' });
   const total = used.limits.bytes === null ? '' : `, and at most ${size(used.limits.bytes)} in total`;
-  return card({ key: 'storage' },
+  return block({ key: 'storage' },
     fact('History', `${plural(used.kept, 'message or clip', 'messages and clips')}, ${size(used.bytes)}`,
       `Keeps ${keptText(used.limits)}${total}`, limitsEdit(used.limits)),
-    rule('history'),
     fact('Files', `${size(used.received)} of ${size(used.files.space)} from other machines`, used.files.automatic
       ? `Come by themselves up to ${size(used.files.automatic)} each` : 'Come only when you ask for them', spaceEdit(used.files)),
-    rule('files'),
     fact('Disk', `${size(used.disk_free)} free of ${size(used.disk_total)}`),
     note('The last 8 days and open messages are always kept.'));
 }

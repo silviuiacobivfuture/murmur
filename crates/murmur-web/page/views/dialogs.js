@@ -86,7 +86,7 @@ function dialogCard(item, room) {
   const ask = askOf(item);
   const time = item.timestamp.millis;
   const title = `${nameIn(dialogFrom(item), room)} ${dialogAsks(ask)}`;
-  return card({ key, class: 'ask-card', 'aria-label': title },
+  return block({ key, class: 'ask-card', 'aria-label': title },
     cardTitle(ask.permission ? 'SHIELD_CHECK' : 'BELL_RINGING', 'warn', title, `${dialogFrom(item)} · ${when(time)}`),
     ask.permission ? permissionBody(item, ask.permission, room) : questionsBody(item, ask.questions, room));
 }
@@ -177,7 +177,7 @@ function choiceView(id, { text, header: topic, options, several }, pick, about, 
       : h('div', { key: 'add', class: 'line' }, button('Add a note', () => {
         change({ noted: true });
         wantFocus(`note ${id}`);
-      }, { icon: 'PENCIL_SIMPLE', look: 'bare', small: true, blocked: reason })));
+      }, { icon: 'PLUS', look: 'bare', small: true, blocked: reason })));
 }
 
 // Compares what is open with what was open before. What ended elsewhere while
@@ -217,7 +217,7 @@ function endedCard({ key, item, touched }) {
     talk.ended = talk.ended.filter((other) => other.key !== key);
     draw();
   };
-  return card({ key, class: 'ask-card' },
+  return block({ key, class: 'ask-card' },
     cardTitle('CHECK_CIRCLE', 'plain', `Settled: ${nameIn(dialogFrom(item))} ${dialogAsks(askOf(item))}`, `${dialogFrom(item)} · ${when(item.timestamp.millis)}`),
     note(`${text}${touched ? ' What you chose here was not sent.' : ''}`),
     line(button('OK', leave)));

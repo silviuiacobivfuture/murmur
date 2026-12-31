@@ -8,8 +8,19 @@ use std::{
 use murmur_core::Recipient;
 use murmur_proto::EntryId;
 
-use super::{cards::Cards, messages};
+use super::{cards::Cards, messages, names_offered::Names};
 use crate::names::Renames;
+
+/// A message that gets other words.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct Edit {
+    /// Its copies that can still be changed.
+    pub messages: Vec<EntryId>,
+    /// What was in the field, which comes back.
+    pub before: String,
+    /// How many files it has. They stay.
+    pub files: usize,
+}
 
 /// A message being written.
 #[derive(Default, Clone)]
@@ -21,11 +32,17 @@ pub struct Draft {
     pub sending: bool,
     /// Whether the Human wants to approve each message this one leads to.
     pub ask_each: bool,
+    pub edit: Option<Edit>,
 }
 
 impl Draft {
     pub fn is_empty(&self) -> bool {
         self.text.trim().is_empty() && self.files.is_empty()
+    }
+
+    /// Whether there is anything to keep.
+    pub fn is_unused(&self) -> bool {
+        self.is_empty() && self.reply.is_none() && !self.ask_each && self.edit.is_none()
     }
 }
 
@@ -45,6 +62,22 @@ pub struct Talk {
     pub direct: bool,
     /// The composer takes the focus in the next frame.
     pub focus: bool,
+    /// Names that are offered while the Human writes.
+    pub names: Option<Names>,
+    /// What is looked for in the open conversation. `None` while the field is closed.
+    pub find: Option<String>,
+    /// The field for that takes the focus in the next frame.
+    pub find_focus: bool,
+    /// The message that was gone to, which is marked.
+    pub found: Option<EntryId>,
+    /// A message to go to, as soon as it is loaded.
+    pub seek: Option<EntryId>,
+    /// The first new message when it was opened, and how many there were.
+    pub fresh: Option<(Option<EntryId>, usize)>,
+    /// Goes on the clipboard at the end of this frame.
+    pub copy: Option<String>,
+    /// The menu of this message opens.
+    pub more: Option<EntryId>,
     /// The list scrolls to the conversation that is open.
     pub reveal: bool,
 }
@@ -54,6 +87,8 @@ impl Talk {
         if self.selected.as_ref() != Some(&with) {
             self.layout = messages::Heights::default();
             self.expanded.clear();
+            (self.names, self.find, self.found) = (None, None, None);
+            (self.seek, self.fresh, self.more) = (None, None, None);
         }
         self.selected = Some(with);
         self.focus = true;
@@ -82,9 +117,35 @@ impl Talk {
     /// A message was sent, or failed and stays to be sent again.
     pub fn sent(&mut self, to: &Recipient, ok: bool) {
         if ok {
+            self.names = None;
             self.drafts.remove(to);
         } else if let Some(draft) = self.drafts.get_mut(to) {
             draft.sending = false;
+        }
+    }
+
+    /// Puts a message into the field, to change its words.
+    pub fn edit(&mut self, with: &Recipient, text: String, mut edit: Edit) {
+        let draft = self.drafts.entry(with.clone()).or_default();
+        edit.before = match draft.edit.take() {
+            Some(last) => last.before,
+            None => std::mem::take(&mut draft.text),
+        };
+        (draft.text, draft.reply, draft.edit) = (text, None, Some(edit));
+        self.focus = true;
+    }
+
+    /// Leaves the message as it is, and brings back what was in the field.
+    pub fn stop_edit(&mut self, with: &Recipient) {
+        let Some(draft) = self.drafts.get_mut(with) else {
+            return;
+        };
+        if let Some(edit) = draft.edit.take() {
+            (draft.text, draft.sending) = (edit.before, false);
+            self.focus = true;
+        }
+        if draft.is_unused() {
+            self.drafts.remove(with);
         }
     }
 
@@ -92,6 +153,15 @@ impl Talk {
     pub fn sending(&mut self, to: &Recipient) {
         if let Some(draft) = self.drafts.get_mut(to) {
             draft.sending = true;
+        }
+    }
+
+    /// The letters that are looked for, as they are compared.
+    pub fn finding(&self) -> String {
+        let find = self.find.as_deref().unwrap_or_default().trim();
+        match find.chars().count() {
+            0 | 1 => String::new(),
+            _ => find.to_lowercase(),
         }
     }
 

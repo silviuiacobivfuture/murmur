@@ -233,6 +233,15 @@ impl Updater {
         })
     }
 
+    /// Whether there is a version to go back to. Changes nothing.
+    pub fn can_roll_back(&self) -> Result<(), UpdateError> {
+        let place = Place::open(location::resolve(&self.program)?)?;
+        match place.previous().exists() {
+            true => Ok(()),
+            false => Err(UpdateError::NoPrevious(place.previous().to_path_buf())),
+        }
+    }
+
     /// Swaps the program with the previous version, so that doing it twice
     /// returns to where it started. Needs no network and no [`Source`].
     pub fn roll_back(&self, service: &mut dyn Service) -> Result<Outcome, UpdateError> {

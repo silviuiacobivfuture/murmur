@@ -7,7 +7,7 @@ mod answer;
 mod list;
 
 pub use answer::{card_id, open as open_waiting};
-pub use list::KEYS;
+pub use list::all;
 
 use std::time::Instant;
 
@@ -17,6 +17,7 @@ use crate::{
     app::{App, View},
     inbox,
     kit::marks::{self, Place, Scroll},
+    views::find_here,
 };
 
 /// Where a key is told.
@@ -29,9 +30,24 @@ pub enum Group {
 
 type Run = fn(&mut App, &Context) -> bool;
 
+/// What does it. A key returns whether there was something to do.
+#[derive(Clone, Copy)]
+enum Does {
+    Run(Run),
+    /// One of `actions.rs`.
+    Deed(fn(&mut App, &Context)),
+    /// egui or a field does it.
+    Nothing,
+}
+
+impl Does {
+    fn is_ours(self) -> bool {
+        !matches!(self, Self::Nothing)
+    }
+}
+
 /// What is pressed, what that does in words, when it works, and what does it.
-/// That returns whether there was something to do. Without it, egui does it or
-/// a field.
+#[derive(Clone, Copy)]
 pub struct Binding {
     pub group: Group,
     /// Those apart by a space do the same.
@@ -39,7 +55,7 @@ pub struct Binding {
     /// Empty for those that have another name on the list.
     pub about: &'static str,
     works: fn(&App) -> bool,
-    run: Option<Run>,
+    run: Does,
 }
 
 /// What keys have asked for, until the view does it.
@@ -90,7 +106,7 @@ impl Binding {
     /// The keys that work with or without those of one letter.
     pub fn shown(&self, letters: bool) -> impl Iterator<Item = &'static str> {
         let all = self.presses.split(' ');
-        all.filter(move |press| letters || !is_letter(press) && *press != "1–6")
+        all.filter(move |press| letters || !is_letter(press) && *press != "1–8")
     }
 }
 
@@ -202,7 +218,7 @@ fn press(app: &mut App, ctx: &Context, name: &str, held: bool) -> bool {
         let is_told = |one: &Binding| one.presses.split(' ').any(|press| press == name);
         return matches!(name, "enter" | "space")
             || view_of(name).is_some()
-            || KEYS.iter().any(|one| one.run.is_some() && is_told(one));
+            || all().any(|one| one.run.is_ours() && is_told(&one));
     }
     if is_arrow && marks::is_in_choice(ctx) {
         return false;
@@ -222,14 +238,17 @@ fn press(app: &mut App, ctx: &Context, name: &str, held: bool) -> bool {
         app.talk.focus = view == View::Messages && name.starts_with("ctrl+");
         return true;
     }
-    let mut all = KEYS.iter();
-    let found = all.find_map(|one| {
-        let run = one
-            .run
-            .filter(|_| one.presses.split(' ').any(|p| p == name))?;
-        (one.works)(app).then_some(run)
-    });
-    found.is_some_and(|run| run(app, ctx))
+    let is_it = |one: &Binding| {
+        one.run.is_ours() && one.presses.split(' ').any(|press| press == name) && (one.works)(app)
+    };
+    match all().find(is_it).map(|one| one.run) {
+        Some(Does::Run(run)) => run(app, ctx),
+        Some(Does::Deed(run)) => {
+            run(app, ctx);
+            true
+        }
+        _ => false,
+    }
 }
 
 /// Remembers the field that has the focus, since egui takes it on Escape before
@@ -249,6 +268,10 @@ fn leave_field(app: &mut App, ctx: &Context) -> bool {
     ctx.memory_mut(|memory| memory.move_focus(FocusDirection::None));
     match app.asked.wrote_in.take() {
         Some((id, _)) if id == Id::unique("composer") => marks::ask(ctx, Place::Messages),
+        Some((id, _)) if id == find_here::field() => {
+            find_here::close(app);
+            marks::ask(ctx, Place::Messages);
+        }
         Some((_, rect)) => {
             if let Some(card) = marks::around(ctx, rect) {
                 marks::mark(ctx, card.id);

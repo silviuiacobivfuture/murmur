@@ -8,12 +8,12 @@
 .said-by { min-height: 22px; }
 .said-by > .faint, .fold-line > .faint { flex: none; }
 .said-by .cut.small { flex: 0 9999 auto; }
-.typed { flex: none; border-top: 1px dashed var(--border); padding-top: 2px; }
+.typed { flex: none; padding-top: 2px; }
 
 .fold, .failed-notice { flex: none; display: flex; flex-direction: column; min-width: 0; }
 .fold-line {
-  display: flex; align-items: center; gap: 8px; width: 100%; min-width: 0; min-height: 32px; padding: 3px 16px;
-  border-radius: 8px; color: var(--soft);
+  display: flex; align-items: center; gap: 8px; width: calc(100% + 16px); min-width: 0; min-height: 36px; margin: 0 -8px; padding: 4px 8px;
+  border-radius: var(--r1); color: var(--soft);
 }
 .fold-line > .medium { flex: none; }
 .fold.open > .fold-line { color: var(--text); }
@@ -23,31 +23,28 @@
 }
 .open > .fold-line > .caret { transform: rotate(90deg); }
 .fold-body {
-  display: flex; flex-direction: column; gap: 6px; min-width: 0; margin: 2px 0 8px 20px; padding: 2px 0 2px 12px;
-  border-left: 1px solid var(--edge);
+  display: flex; flex-direction: column; gap: 6px; min-width: 0; margin: 2px 0 8px 18px;
 }
 .fold-body > *, .track > * { flex: none; }
 .subagent > .fold-line .medium { color: var(--agent); }
-.subagent > .fold-body { border-left: 2px solid var(--agent); }
 .track { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-.track .message { padding: 6px 12px; }
+.track .message { padding: 6px 0; }
+.track .message.mine { padding: 10px 14px; }
 
 .entry-text { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; min-width: 0; }
 .entry-text > * { max-width: 100%; }
-.entry-text pre { width: 100%; max-height: 340px; padding: 10px 12px; overflow: auto; }
+.entry-text pre { width: 100%; max-height: 340px; padding: 12px 14px; overflow: auto; }
 .thought .text { color: var(--soft); }
-.failed-notice {
-  gap: 4px; padding: 10px 14px; border-radius: 12px; background: color-mix(in srgb, var(--bad) 12%, var(--card));
-}
+.failed-notice { gap: 4px; }
 
 @media (hover: hover) {
   .fold-line:hover { background: var(--raised); }
 }
-@media (pointer: coarse), (max-width: 600px) {
-  .fold-line { min-height: 44px; padding: 3px 6px; }
-  .fold-body { margin-left: 8px; padding-left: 8px; }
+@media (pointer: coarse), (max-width: 599.98px) {
+  .fold-line { min-height: 44px; }
+  .fold-body { margin-left: 12px; }
 }
-@media (max-width: 600px) {
+@media (max-width: 599.98px) {
   /* What happened needs the room more than when. */
   .fold-line > .cut { white-space: normal; overflow-wrap: anywhere; }
   .fold-body .fold-line > .faint { display: none; }

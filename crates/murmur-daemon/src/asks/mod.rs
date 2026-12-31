@@ -10,6 +10,7 @@ mod task;
 mod updates;
 
 pub(crate) use arrange::{check_room_name, room_name};
+pub(crate) use claudes::find as find_claudes;
 use murmur_engine::EngineError;
 use murmur_proto::{Reply, Request};
 

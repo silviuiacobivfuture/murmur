@@ -34,7 +34,8 @@ murmur room agents
   it lacks, who leads, its agents by project, its texts, approvals, machines and people.
 - `murmur room agents` lets you choose which Claude sessions of this machine take part.
 
-In the window and on the page, open the room to see and change the same.
+In the window and on the page, open the room to see and change the same. "Add agents" there also
+finds the open Claude sessions of your other machines. Each of them needs your yes once.
 
 ## Write to several agents
 

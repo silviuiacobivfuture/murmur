@@ -22,7 +22,7 @@ use crate::{
     https::Scheme,
     hubs::Hubs,
     limits::Attempts,
-    live,
+    live, messages,
     owner::{self, Owners},
     passes::{self, Book},
     people,
@@ -212,6 +212,10 @@ impl Context {
             "/api/paste" => api::forward::<api::Paste>(daemon, body).await,
             "/api/popups" => api::forward::<api::SetPopups>(daemon, body).await,
             "/api/send" => api::send(daemon, uploads, body, paired).await,
+            "/api/takeback" => messages::write::<messages::TakeBack>(daemon, body).await,
+            "/api/again" => messages::write::<messages::Again>(daemon, body).await,
+            "/api/tell" => messages::write::<messages::Tell>(daemon, body).await,
+            "/api/transfer" => messages::write::<messages::Transfer>(daemon, body).await,
             "/api/share" => api::share(daemon, uploads, body, paired).await,
             "/api/discard" => api::discard(uploads, body, paired),
             "/api/unlock" => owners.unlock(daemon, body, paired).await,
@@ -351,7 +355,7 @@ fn is_known(path: &str) -> bool {
         "restart", "update", "popups", "paste", "sending", "invite", "uninvite", "name", "exclude",
         "accept", "dialog", "read", "work", "block", "about", "wait", "claude", "start", "allow",
         "role", "answer", "cancel", "order", "passes", "create", "join", "find", "leave",
-        "password", "key",
+        "password", "key", "takeback", "again", "tell", "transfer",
     ];
     let Some(name) = path.strip_prefix("/api/") else {
         return false;

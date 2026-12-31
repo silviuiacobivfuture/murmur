@@ -35,6 +35,7 @@ fn rooms(shown: &str) -> Vec<RoomInfo> {
             tasks: false,
             net: None,
         }),
+        members: Vec::new(),
     };
     vec![
         one(

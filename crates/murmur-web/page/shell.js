@@ -1,13 +1,14 @@
-// The parts around every view: navigation, errors and the status line.
+// Opening views, rooms and agents, and what is told below every view.
 
-// Below this width the navigation shows only icons.
-const NARROW = 820;
+// Below this width the navigation is at the bottom, and a dialog comes from there.
+// The style has the same limits.
+const NARROW = 900;
 const isNarrow = () => innerWidth < NARROW;
-// Below this one it is at the bottom, with names. The style has the same limit.
+// Below this one everything is for a finger.
 const PHONE = 600;
 const isPhone = () => innerWidth < PHONE;
 // The width that a view has.
-const viewWidth = () => Math.min(innerWidth - (isPhone() ? 24 : (isNarrow() ? 60 + 32 : 208 + 48)), 1360);
+const viewWidth = () => Math.min(innerWidth - (isNarrow() ? 32 : 224 + 64), 1360);
 
 function openView(name) {
   if (layout.isOpen) setLayout('murmur');
@@ -16,6 +17,7 @@ function openView(name) {
     trail.push(state.view);
     // It opens at its end again, so nothing further up has to be made.
     talk.shown = STEP;
+    talk.fresh = null;
   }
   trail.splice(0, trail.length - 20);
   Object.assign(state, { view, menu: null, opened: false, direct: false });
@@ -45,21 +47,30 @@ function loadFor(view) {
     loadNets();
     withScript(roomScript, ({ loadTemplates }) => loadTemplates());
   }
-  if (['Rooms', 'Settings'].includes(view)) loadDefaults();
-  if (view === 'Settings') withScript(lazy, ({ loadRouting }) => loadRouting());
+  if (view === 'Settings') {
+    loadDefaults();
+    withScript(lazy, ({ loadRouting }) => loadRouting());
+  }
 }
 
 // Scripts of their own, which are loaded once somebody opens what is in them:
 // Rooms, see `more.rs`, the page of one and what is set for an agent, see
-// `inside.rs`, and tasks and Plane, see `extra.rs`. Each puts its parts into
-// `made`, by their names.
-const laterScript = (path) => ({ path, made: null, loading: null, failure: null });
+// `inside.rs`, the machines, see `machines.rs`, a
+// conversation, see `chat.rs`, tasks and Plane, see `extra.rs`, starting agents and their
+// subagents, see `agents.rs`, and the map on Home with moving agents, see `map.rs`. Each puts its parts into `made`, by their names.
+const laterScript = (path, style = null) => ({ path, style, made: null, loading: null, failure: null });
 const lazy = laterScript('/more.js');
 const roomScript = laterScript('/room.js');
 const extra = laterScript('/tasks.js');
+const machinesScript = laterScript('/machines.js');
+const chat = laterScript('/chat.js', '/chat.css');
+const agentScript = laterScript('/agents.js');
+const mapScript = laterScript('/map.js');
 
 function loadScript(script) {
   script.failure = null;
+  if (script.style) document.head.append(h('link', { rel: 'stylesheet', href: `${script.style}${pageVersion()}` }));
+  script.style = null;
   script.loading ||= import(`${script.path}${pageVersion()}`).catch(() => { script.failure = OFFLINE; }).then(() => {
     script.loading = null;
     draw();
@@ -74,14 +85,53 @@ async function withScript(script, then) {
   else addProblem('The page did not open', script.failure);
 }
 
+// Asks for one yes for what the other machines and this page may do on a machine. `part`
+// (control, starts or ssh) is chosen at the start, and without it all are. What is open
+// now comes back afterwards. `then` runs after the yes.
+const openPermit = (machine, part = null, then = null) => withScript(machinesScript, ({ permitSheet }) => permitSheet(machine, part && [part], then));
+
+// Everything that shows an agent takes files for it, and the agent itself can be taken
+// there too: dragged into another room, or with a menu.
+const agentUnder = (event) => {
+  const from = state.phase === 'ready' && !layout.isOpen && event.target.closest && event.target.closest('[data-drop]');
+  return from && !isGroup(from.getAttribute('data-drop')) ? from : null;
+};
+document.addEventListener('pointerdown', (event) => {
+  const from = agentUnder(event);
+  if (!from) return;
+  if (mapScript.made) mapScript.made.pressAgent(event, from);
+  else loadScript(mapScript);
+});
+document.addEventListener('contextmenu', (event) => {
+  const from = agentUnder(event);
+  if (!from) return;
+  event.preventDefault();
+  const place = { left: event.clientX, right: event.clientX, top: event.clientY, bottom: event.clientY };
+  // A long press has its own way there.
+  if (event.pointerType !== 'touch') withScript(mapScript, ({ agentMenu }) => agentMenu(from.getAttribute('data-drop'), place));
+});
+// Moves the agent that has the focus or is open, or asks for one.
+function moveAgent() {
+  const near = document.activeElement.closest('[data-drop]');
+  const who = near ? near.getAttribute('data-drop') : openedWith();
+  withScript(mapScript, ({ openMove }) => openMove(who && !isGroup(who) && agentAt(who) ? who : null));
+}
+
 // A view of a script, and until it is there, what there is to say.
 function lateView(script, name, ...more) {
   const { made, loading: isComing, failure } = script;
   if (made) return made[name](...more);
   if (!isComing && !failure) loadScript(script);
   return failure
-    ? empty('PLUGS', 'This page was not loaded', `${failure.message}. Fix: ${failure.fix}.`, line(button('Try again', () => loadScript(script), { look: 'primary' }), button('Back', goBack)))
+    ? failedView('This page was not loaded', failure, () => loadScript(script), button('Back', goBack))
     : waitFor('Opening');
+}
+
+// A part of a view that is only there once its script came. It takes no room before.
+function latePart(script, name, ...more) {
+  if (script.made) return script.made[name](...more);
+  if (!script.loading && !script.failure) loadScript(script);
+  return null;
 }
 
 // A tap in the navigation. Where only one conversation fits, this leads to the
@@ -124,6 +174,20 @@ function openWaited() {
 // Why a place in this room cannot be opened now.
 const whyNotGo = (room) => (room === here.id ? null : mustStay());
 
+// Shows one machine among the others.
+let machineNext = null;
+function openMachine(name) {
+  openView('Machines');
+  machineNext = name;
+}
+function giveMachine() {
+  const found = machineNext && document.querySelector(`[data-machine="${machineNext}"]`);
+  if (!found) return;
+  machineNext = null;
+  found.scrollIntoView({ block: 'start' });
+  found.focus({ focusVisible: true, preventScroll: true });
+}
+
 // Opens a place in any room: a view, or with `who` an agent or group.
 function goTo({ room, view, who }) {
   if (whyNotGo(room)) return;
@@ -134,7 +198,7 @@ function goTo({ room, view, who }) {
 }
 
 // Whether one conversation or agent fills the view, so that it needs a way back.
-const isAlone = () => ['Work', 'Task', 'Plane', 'Guide'].includes(state.view) || (state.view === 'Messages' && !isSplit() && Boolean(talk.selected));
+const isAlone = () => Boolean(state.view === 'Rooms' && state.opened) || ['Work', 'Task', 'Plane', 'Guide'].includes(state.view) || (state.view === 'Messages' && !isSplit() && Boolean(talk.selected));
 
 function goBack() {
   if (state.view === 'Messages' && isAlone()) {
@@ -144,120 +208,9 @@ function goBack() {
   } else if (state.opened) {
     state.opened = false;
     if (state.direct && trail.length) state.view = trail.pop();
-  } else state.view = trail.pop() || tabOf(state.view);
+  } else if (state.view === 'Work' && work.subagent) work.subagent = null;
+  else state.view = trail.pop() || tabOf(state.view);
   draw();
-}
-
-function waitingIn(name) {
-  const view = viewCalled(name);
-  if (view === 'Home') return blocking().length;
-  return view === 'Clipboard' ? state.transfers.filter((transfer) => !isOver(transfer)).length + (uploadingNow() ? 1 : 0) : 0;
-}
-
-// How much a view has for the Human, what that is, and its colour.
-function countOf(view) {
-  const waiting = waitingIn(view);
-  if (view !== 'Home') return [waiting, 'moving', 'news'];
-  return waiting ? [waiting, 'waiting', 'urgent'] : [newAnswers().length, 'new', 'news'];
-}
-
-// Chooses between the views that share a place in the navigation.
-const parts = (tab) => segmented(tab, VIEWS.filter(([view]) => tabOf(view) === tab).map(([view, glyph]) => [view, glyph, view]), state.view, openView);
-
-function navigation() {
-  const narrow = isNarrow();
-  if (isPhone()) return h('div', { class: 'views' }, TABS.map(([view, glyph], index) => navigationRow(view, glyph, index)));
-  return [
-    narrow ? smallRooms() : roomTitle(),
-    h('div', { class: 'views' }, TABS.map(([view, glyph], index) => navigationRow(view, glyph, index))),
-    h('div', { class: 'grow' }),
-    h('div', { class: 'tools' }, narrow
-      ? [
-        iconButton('MAGNIFYING_GLASS', 'Go to', () => openOverlay(finder('go')), { tip: `Go to (${COMMAND}+K)` }),
-        iconButton('KEYBOARD', 'Keyboard shortcuts', () => openOverlay({ kind: 'help' }), { tip: 'Keyboard shortcuts (?)' }),
-      ]
-      : [
-        toolButton('Go to', () => openOverlay(finder('go')), 'MAGNIFYING_GLASS', `${COMMAND}+K`),
-        toolButton('Shortcuts', () => openOverlay({ kind: 'help' }), 'KEYBOARD', '?'),
-      ]),
-  ];
-}
-
-// A button that also shows its key.
-function toolButton(name, open, glyph, key) {
-  const made = button(name, open, { icon: glyph, look: 'bare' });
-  made.append(h('kbd', { 'aria-hidden': 'true' }, key));
-  return made;
-}
-
-function navigationRow(view, glyph, index) {
-  const isSmall = isNarrow();
-  const [count, what, tone] = countOf(view);
-  const label = count ? `${view}, ${count} ${what}` : view;
-  const selected = tabOf(state.view) === view;
-  return row({
-    key: view, id: `view-${index}`, height: null, selected, name: label,
-    tip: `${label} (${prefs.letters ? '' : `${COMMAND}+`}${index + 1})`,
-  }, () => openTab(view),
-  icon(glyph, isPhone() ? 20 : 18, selected ? 'accent' : 'plain'),
-  (!isSmall || isPhone()) && word(view, `medium ${selected ? '' : 'soft'}`),
-  !isSmall && h('span', { class: 'grow' }),
-  count > 0 && h('span', { class: `count ${tone}` }, isSmall ? Math.min(count, 99) : count));
-}
-
-// A phone has the room and the search in the title line.
-function phoneHeader(title, about, actions) {
-  const { room, pin_set: pinSet } = state.status;
-  const whose = markOf(shownIn(state.status));
-  return h('header', { class: 'line head' },
-    h('div', { class: 'lines grow' }, h('h1', { class: 'cut title' }, title),
-      h('div', { class: 'line' }, roomButton(room), servedBy(true),
-        whose && word(whose, 'small medium guest whose-mark'), about && faint(`· ${about}`))),
-    pinSet && lockButton(true),
-    iconButton('MAGNIFYING_GLASS', 'Go to', () => openOverlay(finder('go'))), actions);
-}
-
-function connection() {
-  const [glyph, text, tone] = {
-    online: ['CHECK_CIRCLE', 'Connected', 'good'],
-    connecting: ['HOURGLASS', 'Connecting', 'plain'],
-    offline: ['PLUGS', 'Disconnected', 'bad'],
-  }[state.connection];
-  return h('p', { class: `connection ${tone}` }, icon(glyph, 14, tone), text);
-}
-
-// Errors stay above the view, in full, until they are dismissed.
-function problems() {
-  const boxes = [];
-  if (state.connection === 'offline') {
-    const title = state.status
-      ? 'Disconnected. This is the last known state; unsent text is kept'
-      : 'Not connected';
-    boxes.push(awayNotice() || problemBox(title, state.turnedOff ? TURNED_OFF : state.offline, 'Reconnects by itself',
-      button('Try now', retryNow, { small: true })));
-  }
-  const [first] = notices.problems;
-  if (first) {
-    const more = notices.problems.length - 1;
-    boxes.push(problemBox(first.title, first, more ? `${plural(more, 'problem', 'problems')} more` : '',
-      button('Dismiss', dismissProblem, { small: true, tip: `${COMMAND}+D` })));
-  }
-  return boxes;
-}
-
-function problemBox(title, failure, extra, action) {
-  const what = `${failure.message}${failure.code ? ` [${failure.code}]` : ''}`;
-  const copy = `${title}\n${clean(`${what}\nWhy: ${failure.why}\nFix: ${failure.fix}`)}`;
-  const details = [['What', what], ['Why', failure.why], ['Fix', failure.fix]];
-  return h('section', { key: `problem ${title}`, class: 'notice bad', 'aria-label': title },
-    h('div', { class: 'line notice-line' }, icon('WARNING_CIRCLE', 18, 'bad'),
-      grow(h('h2', { class: 'strong' }, title)),
-      extra && faint(extra),
-      button('Copy', () => copyText(copy, 'Copied the error'), {
-        icon: 'COPY', look: 'bare', small: true, tip: 'Copy the full error',
-      }), action),
-    h('dl', { class: 'details' }, details.map(([name, detail]) =>
-      h('div', null, h('dt', null, name), h('dd', null, detail)))));
 }
 
 // How far an upload of this page is.
@@ -266,47 +219,27 @@ function uploadText() {
   return file && `${oneLine(file.name, 60)}: ${Math.floor(file.share * 100)}%`;
 }
 
-// For phones, which have no status line. The count at Clipboard leads here.
-const uploadLine = () => isPhone() && uploadText() && line(icon('ARROWS_DOWN_UP', 16, 'accent'), word(uploadText()));
+const uploadLine = () => uploadText() && line(icon('ARROWS_DOWN_UP', 18, 'accent'), word(uploadText()));
 
-// One quiet line with the last result and anything still going on. A phone shows
-// only a result, and only for a moment.
+// What came of the last thing that the Human did, for a moment.
 function statusLine() {
-  if (isPhone()) {
-    const { done } = notices;
-    return done && now() - done.at < SHOWN_DONE && [icon('CHECK', 16, 'good'), h('p', { class: 'medium' }, done.text), openDone(done)];
-  }
-  const moving = state.transfers.find((transfer) => !isOver(transfer));
-  const percent = (share) => `${Math.floor(share * 100)}%`;
-  return [
-    h('div', { class: 'line grow' }, lastResult()),
-    uploadText() ? faint(uploadText())
-      : moving && faint(`${transferTitle(moving)}: ${percent(moving.done / Math.max(moving.total, 1))}`),
-    servedBy(),
-    lockButton(),
-  ];
-}
-
-const openDone = ({ open }) => open && button('Open', () => goTo(open), { look: 'bare', small: true, blocked: whyNotGo(open.room) });
-
-function lastResult() {
-  if (pending.size) return [icon('HOURGLASS', 14), faint('Working on it')];
   const { done } = notices;
-  return done
-    ? [icon('CHECK', 14, 'good'), word(`${done.text} · ${when(done.at)}`, 'small soft'), openDone(done)]
-    : faint('Ready');
+  if (done && now() - done.at < SHOWN_DONE) return [icon('CHECK', 18, 'good'), h('p', { class: 'medium' }, done.text), openDone(done)];
+  return pending.size > 0 && h('p', { key: 'busy', class: 'line soft awaited' }, icon('HOURGLASS', 18), 'Working on it');
 }
+
+const openDone = ({ open }) => open && button('Open', () => goTo(open), { blocked: whyNotGo(open.room) });
 
 // Whether changes to who has access need the PIN, for rooms that have one.
 function lockButton(bareIcon = false) {
   if (!state.status || !state.status.pin_set) return null;
   return isLocked()
     ? button('Locked', toggleLock, {
-      icon: 'LOCK', look: 'bare', small: true, bareIcon,
-      tip: `${isHome() ? 'Changing who has access needs the PIN' : 'What you do in this room needs its PIN'}. Click to unlock (${COMMAND}+L)`,
+      icon: 'LOCK', look: 'bare', bareIcon,
+      tip: `${isHome() ? 'Changing who has access needs the PIN' : 'What you do in this room needs its PIN'}. Click to unlock (L)`,
     })
     : button('Unlocked', toggleLock, {
-      icon: 'LOCK_OPEN', look: 'bare', small: true, bareIcon,
-      tip: `Locks 10 minutes after the last use. Click to lock (${COMMAND}+L)`,
+      icon: 'LOCK_OPEN', look: 'bare', bareIcon,
+      tip: `Locks 10 minutes after the last use. Click to lock (L)`,
     });
 }

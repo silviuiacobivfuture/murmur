@@ -8,7 +8,7 @@ use murmur_proto::{Activity, Asked, Failure, Reply, Request, RoomInfo, Secret, S
 use tokio::sync::{OwnedSemaphorePermit, broadcast::error::RecvError};
 
 use crate::{
-    DaemonError, contexts, dialogs,
+    DaemonError, changes, contexts, control, dialogs,
     dispatch::instance,
     fleet,
     guard::{self, Unlocked},
@@ -18,7 +18,7 @@ use crate::{
     inbox::{self, Pile},
     lines::Lines,
     requests::{After, handle},
-    web,
+    upkeep, web,
 };
 
 /// What is known about the client.
@@ -235,9 +235,30 @@ fn act(house: &Arc<House>, room: &Arc<Room>, after: After) -> Then {
                 }
             });
         }
+        After::Reconnect => upkeep::reconnect(house),
         After::Reopen => house.reopen.notify_one(),
+        After::Try(net) => house.spawn(control::try_net(house.clone(), room.clone(), net)),
     }
     Then::Stay(None)
+}
+
+/// For another machine, whose answer is on its way.
+pub(crate) fn carry_on(house: &Arc<House>, room: &Arc<Room>, after: After) {
+    if !matches!(after, After::Forget) {
+        act(house, room, after);
+        return;
+    }
+    // The others hear of it and end their connections, so not before the answer.
+    let (its, room) = (house.clone(), room.clone());
+    house.spawn(async move {
+        match changes::leave(&room.hub).await {
+            Ok(()) => {
+                room.hub.is_leaving.store(true, Ordering::Relaxed);
+                act(&its, &room, After::Forget);
+            }
+            Err(error) => room.hub.problem(&error),
+        }
+    });
 }
 
 /// Where a request belongs, if not here.

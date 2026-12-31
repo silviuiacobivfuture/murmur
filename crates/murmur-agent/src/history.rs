@@ -86,7 +86,7 @@ fn entry(item: &Item, max: usize, me: &Identity) -> String {
             let shown = text::block(&answer.text, max);
             return format!("{sent}: you answered the Human\n{}\n", shown.text);
         }
-        Event::Order { .. } => return String::new(),
+        Event::Order { .. } | Event::TakenBack { .. } => return String::new(),
         // Between the Human, their machines, and Claude Code itself.
         Event::Main { .. }
         | Event::LeadPlace { .. }

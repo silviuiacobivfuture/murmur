@@ -3,6 +3,7 @@
 #![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used, clippy::panic))]
 
 mod action;
+mod actions;
 mod app;
 mod board;
 mod chrome;
@@ -10,6 +11,7 @@ mod control;
 mod drafts;
 mod dropping;
 mod error;
+mod format;
 #[doc(hidden)]
 pub mod gallery;
 mod going;
@@ -25,6 +27,8 @@ mod loaded;
 mod look;
 mod manage;
 mod model;
+mod motion;
+mod moving;
 mod names;
 mod native;
 mod navigation;
@@ -35,6 +39,7 @@ mod people;
 mod place;
 mod pointer;
 mod prefs;
+mod reads;
 mod results;
 mod rooms;
 mod router;
@@ -42,10 +47,12 @@ mod screen;
 mod setup;
 mod shell;
 mod single;
+mod starting;
 mod target;
 mod text;
 mod theme;
 mod threads;
+mod top;
 mod view;
 mod views;
 mod whose;

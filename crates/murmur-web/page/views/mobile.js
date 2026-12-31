@@ -14,12 +14,11 @@ function pairedSince(devices, phone) {
 function mobileSettings({ web, phones, devices, visits }) {
   const on = Boolean(web);
   const changing = isPending((action) => action.kind === 'page') ? 'Already changing' : null;
-  return card({ key: 'mobile' },
+  return block({ key: 'mobile' },
     line(grow(on ? badge('CHECK_CIRCLE', 'On', 'good') : badge('CIRCLE_DASHED', 'Off', 'plain'),
       word(on ? oneLine(web, 200) : 'Nothing is reachable from a phone')),
     button(on ? 'Turn off' : 'Turn on', () => (on ? openOverlay(turnOff()) : act(setPage(true))), { blocked: blocked() || changing })),
     on && note(lastVisit(visits || [])),
-    divider(),
     h('div', { class: 'line wraps' }, grow(word('Paired devices', 'medium'),
       !phones.length && faint('None. To pair one, scan a code once')),
     button('Pair a phone', pairPhone, {

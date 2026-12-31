@@ -86,6 +86,9 @@ async fn main() {
                 common::twins::twins(&mut world.lock().unwrap());
                 activity = Activity::HistoryChanged;
             }
+            chat if common::chat::play(chat, &mut world.lock().unwrap()) => {
+                activity = Activity::HistoryChanged;
+            }
             "steering" => common::steering::steering(&mut world.lock().unwrap().status),
             "work" => {
                 let mut world = world.lock().unwrap();
@@ -107,7 +110,7 @@ async fn main() {
                 world.lock().unwrap().work.refuse = Some(failure);
             }
             "work-answer" => world.lock().unwrap().work.refuse = None,
-            "progress" => activity = Activity::Moved(data::transfer(41_000_000)),
+            "progress" => activity = Activity::Moved(common::chat::transfer(41_000_000)),
             "problem" => {
                 activity = Activity::Problem(Failure {
                     code: "net.unreachable".into(),
@@ -155,7 +158,23 @@ async fn main() {
                     &mut world.lock().unwrap().status
                 ));
             }
+            "told" => {
+                let mut world = world.lock().unwrap();
+                let mut told =
+                    common::starts::subagents::told(&world.status, "station", "api-review");
+                told.reverse();
+                world.history.splice(0..0, told);
+                activity = Activity::HistoryChanged;
+            }
+            start
+                if {
+                    let world = &mut *world.lock().unwrap();
+                    common::starts::play(start, &mut world.starting, &mut world.status)
+                } => {}
             board if common::board::play(board, &mut world.lock().unwrap().status) => {}
+            map if common::map::play(map, &mut world.lock().unwrap()) => {
+                activity = Activity::HistoryChanged;
+            }
             inbox if common::inbox::play(inbox, &mut world.lock().unwrap()) => {}
             other => eprintln!("unknown command {other}"),
         }

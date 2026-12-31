@@ -21,9 +21,11 @@
 //! - `roles`: roles, dialogs, the inbox, and what agents did.
 //! - `unlocked`: for which phone and room the PIN was given.
 
+mod agents;
 mod api;
 mod asks;
 mod assets;
+mod chat;
 mod codes;
 mod daemon;
 mod download;
@@ -38,6 +40,9 @@ mod hubs;
 mod inside;
 mod limits;
 mod live;
+mod machines;
+mod map;
+mod messages;
 mod more;
 mod owner;
 mod passes;
@@ -49,6 +54,7 @@ mod roles;
 mod rooms;
 mod routes;
 mod server;
+mod short;
 mod signature;
 mod signpost;
 mod squeeze;

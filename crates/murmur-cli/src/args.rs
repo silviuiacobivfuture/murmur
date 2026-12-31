@@ -4,8 +4,10 @@
 mod aside;
 mod context;
 mod groups;
+mod humans;
 mod levels;
 mod machines;
+mod on;
 mod plane;
 mod roles;
 mod room;
@@ -21,8 +23,10 @@ use clap::{Args, Parser, Subcommand, ValueEnum};
 pub use aside::*;
 pub use context::{CONTEXT, Context, Text as ContextText, Which};
 pub use groups::*;
+pub use humans::*;
 pub use levels::{CheckWord, LevelWord};
 pub use machines::*;
+pub use on::On;
 pub use plane::*;
 pub use roles::*;
 pub use room::*;
@@ -58,7 +62,7 @@ pub enum Command {
     /// Join a room that another machine created
     Join(Join),
     /// Leave the room and delete its data from this machine
-    Leave(Yes),
+    Leave(Leave),
     /// See all about a room, choose how it works, or create one more
     #[command(after_help = ROOM)]
     Room {
@@ -73,6 +77,8 @@ pub enum Command {
     },
     /// Keep a password and a PIN that new rooms on this machine can take
     Defaults {
+        #[command(flatten)]
+        on: On,
         #[command(subcommand)]
         command: Option<Defaults>,
     },
@@ -108,6 +114,8 @@ pub enum Command {
     Router {
         #[arg(value_enum)]
         when: Option<AskFirst>,
+        #[command(flatten)]
+        on: On,
     },
     /// Show messages for agents on this machine
     Inbox(Inbox),
@@ -170,6 +178,8 @@ pub enum Command {
     Main(Main),
     /// Choose the networks this room may use, and switch between them
     Net {
+        #[command(flatten)]
+        on: On,
         #[command(subcommand)]
         command: Option<Net>,
     },
@@ -185,6 +195,8 @@ pub enum Command {
     Watch,
     /// Show how much this machine stores, or change how much it keeps
     Storage {
+        #[command(flatten)]
+        on: On,
         #[command(subcommand)]
         command: Option<Storage>,
     },
@@ -217,11 +229,19 @@ Policies:
   inbox  Deliver on the agent's next turn, without waking it
   block  Reject, and tell the sender";
 
-#[derive(Debug, Default, Args)]
+#[derive(Debug, Clone, Default, Args)]
 pub struct Yes {
     /// Do not ask for confirmation
     #[arg(long, short)]
     pub yes: bool,
+}
+
+#[derive(Debug, Default, Args)]
+pub struct Leave {
+    #[command(flatten)]
+    pub on: On,
+    #[command(flatten)]
+    pub yes: Yes,
 }
 
 #[derive(Debug, Default, Args)]
@@ -270,51 +290,11 @@ pub struct Join {
     /// Do not ask whether to join one more, if this machine is in a room
     #[arg(long)]
     pub another: bool,
+    /// Bring this machine of yours into a room that the one here is in
+    #[arg(long, value_name = "MACHINE", requires = "room", conflicts_with_all = ["through", "another"])]
+    pub on: Option<String>,
     #[command(flatten)]
     pub entry: Entry,
-}
-
-#[derive(Debug, Args)]
-pub struct Invite {
-    /// What to call them; leave it out for another machine of your own in a
-    /// room that you were invited to
-    pub human: Option<String>,
-    /// What they should call you
-    #[arg(long = "as", value_name = "NAME", requires = "human")]
-    pub own: Option<String>,
-    /// Make an invitation useless that nobody has used yet
-    #[arg(long)]
-    pub cancel: bool,
-    /// Read the room password from the first line of standard input
-    #[arg(long)]
-    pub password_stdin: bool,
-    #[command(flatten)]
-    pub yes: Yes,
-}
-
-#[derive(Debug, Args)]
-pub struct Accept {
-    /// The invitation; leave it out to be asked for it
-    pub code: Option<String>,
-    /// This machine's name in the room [default: its tailnet name]
-    #[arg(long, value_name = "NAME")]
-    pub machine: Option<String>,
-    #[command(flatten)]
-    pub yes: Yes,
-}
-
-#[derive(Debug, Subcommand)]
-pub enum Humans {
-    /// Show who is in the room, and with which machines
-    List,
-    /// Choose what the others call you
-    Name { name: String },
-    /// Remove an invited Human and all of their machines
-    Remove {
-        human: String,
-        #[command(flatten)]
-        yes: Yes,
-    },
 }
 
 #[derive(Debug, Args)]

@@ -1,12 +1,12 @@
 //! All rooms of this machine, to create, join and open them. Only the one that
 //! is shown is known in full, so opening one shows it.
 
-use eframe::egui::{Align, Id, Layout, Ui};
+use eframe::egui::{Align, Id, Label, Layout, Ui, text::LayoutJob};
 use murmur_proto::{RoomBrief, RoomInfo, Status};
 
-use super::{fields::setting, home, room_page};
+use super::{home, room_page};
 use crate::{
-    app::{App, View},
+    app::App,
     icons,
     kit::{self, Button},
     look,
@@ -22,14 +22,8 @@ pub fn show(app: &mut App, ui: &mut Ui) {
     if app.managing.is_open() {
         return room_page::show(app, ui, &status);
     }
-    let small = theme::is_small(ui);
-    let about = match small {
-        true => "",
-        false => "A room connects your machines and their agents",
-    };
-    super::header(app, ui, "Rooms", about, |app, ui| {
-        edit_buttons(app, ui, small)
-    });
+    let small = theme::is_narrow(ui.ctx());
+    super::header(app, ui, "Rooms", "", |app, ui| edit_buttons(app, ui, small));
     let mut opened = None;
     kit::column(ui, "rooms", theme::WIDEST, |ui| {
         ui.spacing_mut().item_spacing.y = 12.0;
@@ -48,11 +42,13 @@ pub fn show(app: &mut App, ui: &mut Ui) {
             "Most people need one room. Make another one to keep work apart, or to work with a \
              colleague.",
         );
-        kit::note(
-            ui,
-            "An agent moves to another room with `/murmur move` in its Claude Code session.",
-        );
-        kit::card(ui, |ui| defaults(app, ui));
+        if rooms.len() > 1 {
+            let words = match small {
+                true => "To move an agent, hold it for a moment and drag it to another room.",
+                false => "To move an agent, drag it to another room, or press M.",
+            };
+            kit::note(ui, words);
+        }
         ui.add_space(home::AFTER);
     });
     if let Some(room) = opened {
@@ -63,7 +59,7 @@ pub fn show(app: &mut App, ui: &mut Ui) {
 /// From the right end.
 fn edit_buttons(app: &mut App, ui: &mut Ui, icon_only: bool) {
     let blocked = app.model.blocked();
-    let mut new = Button::new("New room").icon(icons::PLUS).primary();
+    let mut new = Button::new("New room").icon(icons::PLUS);
     let mut join = Button::new("Join a room").icon(icons::SIGN_IN);
     if icon_only {
         new = new.icon_only().tip("New room");
@@ -119,7 +115,17 @@ fn room_of(status: &Status) -> Option<RoomInfo> {
             tasks: status.settings.tasks,
             net: status.net.clone(),
         }),
+        members: Vec::new(),
     })
+}
+
+/// The one that is shown, and how many more there are.
+pub fn in_short(app: &App) -> String {
+    let name = app.room_called(&app.here());
+    match app.rooms().len().saturating_sub(1) {
+        0 => name,
+        more => format!("{name} and {more} more"),
+    }
 }
 
 pub fn machines(all: usize, online: usize) -> String {
@@ -133,7 +139,7 @@ fn online(room: &RoomInfo) -> String {
 }
 
 /// How the room works, as far as this machine knows it.
-fn in_short(app: &App, room: &RoomInfo) -> Option<String> {
+fn works(app: &App, room: &RoomInfo) -> Option<String> {
     let brief = room.brief.as_ref()?;
     let lead = match &brief.lead {
         Some(lead) if room.is_shown => app.model.title(lead),
@@ -173,52 +179,59 @@ fn states(room: &RoomInfo, is_one_of_many: bool) -> Vec<(&'static str, String, T
     all
 }
 
+/// How many agents are in it. A daemon with 0.7 tells only those of this machine.
+fn agents(app: &App, room: &RoomInfo) -> String {
+    let count = match (room.is_shown, room.members.is_empty()) {
+        (true, _) => app.model.agents().count(),
+        (_, false) => room.members.iter().map(|one| one.agents.len()).sum(),
+        _ if room.agents.is_empty() => return "No agent on this machine".into(),
+        _ => {
+            let own = text::plural(room.agents.len() as u64, "agent", "agents");
+            return format!("{own} on this machine");
+        }
+    };
+    match count {
+        0 => "No agent yet".into(),
+        count => text::plural(count as u64, "agent", "agents"),
+    }
+}
+
 fn card(app: &App, ui: &mut Ui, room: &RoomInfo, is_one_of_many: bool) -> bool {
     let mark = people::mark(room);
-    let names: Vec<_> = room.agents.iter().map(|name| name.as_str()).collect();
-    let agents = match names.is_empty() {
-        true => "No agents of this machine".into(),
-        false => format!("Agents here: {}", text::one_line(&names.join(", "), 120)),
-    };
-    // Below this the badges take the place of the text beside them.
-    let small = theme::is_small(ui) || ui.available_width() < 720.0;
+    let agents = agents(app, room);
     let states = states(room, is_one_of_many);
-    let mut lines = match small {
-        true => vec![online(room), agents],
-        false => vec![format!("{} · {agents}", online(room))],
-    };
-    let brief = in_short(app, room);
-    match brief {
-        // Beside each other there is no room for all of it.
-        Some(brief) if small => match brief.split_once(" · Tasks") {
-            Some((first, rest)) => lines.extend([first.to_owned(), format!("Tasks{rest}")]),
-            None => lines.push(brief),
-        },
-        brief => lines.extend(brief),
-    }
+    let mut lines = vec![format!("{} · {agents}", online(room))];
+    lines.extend(works(app, room));
     let mut name = vec![format!("Open {}", room.name)];
     name.push(mark.clone().unwrap_or_else(|| "yours".into()));
     name.extend(states.iter().map(|(_, word, _)| word.clone()));
     name.extend(lines.iter().cloned());
-    let badges = if small { 26.0 } else { 0.0 };
+    let color = Palette::of(ui).soft;
+    // Beside the icon and the caret. Each takes two lines at most.
+    let width = ui.available_width() - 2.0 * (theme::ICON_CARD + 12.0);
+    let lines = lines.into_iter().map(|line| {
+        let mut job = LayoutJob::simple(line, theme::regular(theme::SMALL), color, width);
+        job.wrap.max_rows = 2;
+        ui.painter().layout_job(job)
+    });
+    let lines: Vec<_> = lines.collect();
+    let text: f32 = lines.iter().map(|line| line.size().y + 2.0).sum();
+    let badges = if states.is_empty() { 0.0 } else { 24.0 };
     let line = kit::CardRow {
         id: Id::unique(("room", &room.id)),
-        height: 22.0 + 20.0 * lines.len() as f32 + badges,
+        height: 24.0 + text + badges,
         name: &name.join(", "),
         blocked: app.cannot_go(&room.id),
     };
     let pressed = line.show(ui, |ui| {
+        ui.spacing_mut().item_spacing.x = 12.0;
         let glyph = match mark {
             Some(_) => Palette::of(ui).guest,
             None => Palette::of(ui).soft,
         };
         kit::text_in(ui, icons::STACK, theme::icon(theme::ICON_CARD), glyph);
         kit::right(ui, |ui| {
-            if !small {
-                for (glyph, word, tone) in states.iter().rev() {
-                    kit::badge(ui, glyph, word, *tone);
-                }
-            }
+            kit::leads(ui);
             ui.with_layout(Layout::top_down(Align::Min), |ui| {
                 ui.spacing_mut().item_spacing.y = 2.0;
                 kit::line(ui, 22.0, |ui| {
@@ -231,38 +244,16 @@ fn card(app: &App, ui: &mut Ui, room: &RoomInfo, is_one_of_many: bool) -> bool {
                         None => kit::faint(ui, "yours"),
                     };
                 });
-                if small {
-                    kit::line(ui, 24.0, |ui| {
-                        for (glyph, word, tone) in &states {
-                            kit::badge(ui, glyph, word, *tone);
-                        }
-                    });
-                }
                 for line in lines {
-                    kit::text(ui, line, theme::regular(theme::SMALL), Some(Tone::Plain));
+                    ui.add(Label::new(line));
                 }
+                kit::line(ui, badges, |ui| {
+                    for (glyph, word, tone) in &states {
+                        kit::badge(ui, glyph, word, *tone);
+                    }
+                });
             });
         });
     });
     pressed.clicked()
-}
-
-/// What the next room begins with. It is set in the settings.
-fn defaults(app: &mut App, ui: &mut Ui) {
-    let word = |is_set: bool| if is_set { "set" } else { "not set" };
-    let about = match app.loaded.defaults() {
-        Some(Ok(now)) => {
-            let (password, pin) = (word(now.password), word(now.pin));
-            format!("Password: {password} · PIN: {pin}")
-        }
-        Some(Err(_)) => "Not known".into(),
-        None => "Asking".into(),
-    };
-    let open = setting(ui, "Defaults for new rooms", &about, |ui| {
-        let open = Button::new("Settings").named("Open the settings");
-        ui.add(open.icon(icons::GEAR)).clicked()
-    });
-    if open {
-        app.go(View::Settings);
-    }
 }

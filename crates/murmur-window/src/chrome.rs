@@ -259,7 +259,7 @@ fn strip(ui: &mut Ui, frame: Rect) -> Option<Asked> {
         theme::icon(theme::ICON_SMALL),
         if is_marked { p.text } else { p.soft },
     );
-    match close.on_hover_text(NAME).clicked() {
+    match crate::kit::tip(close, NAME).clicked() {
         true => Some(Asked::Close),
         false => is_moved.then_some(Asked::Drag),
     }

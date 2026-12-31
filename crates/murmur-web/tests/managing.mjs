@@ -77,7 +77,7 @@ run(listed('src/assets.rs'));
 // From here on, only what is on every screen is there.
 context.document.getElementById = (name) => (['overlay', 'menu', 'said'].includes(name) ? new Node() : null);
 // Modules: their names are their own.
-for (const file of ['more', 'inside']) run(`(() => { ${listed(`src/${file}.rs`)} })()`);
+for (const file of ['more', 'inside', 'machines', 'chat', 'agents']) run(`(() => { ${listed(`src/${file}.rs`)} })()`);
 run("state.phase = 'ready'; state.connection = 'online'");
 const show = (more = {}) => {
   context.more_status = { ...status, ...more };
@@ -218,6 +218,41 @@ answers['asks/arrange'] = () => [200, { claudes: [
   show({ lead });
 }
 
+// Those of another own machine come after the one yes for it.
+{
+  const { machines } = status;
+  const other = { ...machines[0], id: Array(16).fill(8), name: 'attic', is_this: false, is_foreign: false, online: true, agents: [] };
+  show({ machines: [machines[0], other] });
+  let isOpen = false;
+  const asked = [];
+  answers['asks/control'] = (body) => {
+    asked.push(body);
+    if (body.ask === 'permits') return [200, { result: 'permits', machines: [{ machine: 'attic', is_this: false, parts: [{ part: 'control', allowed: 'no', terms: ['It opens attic.'] }] }] }];
+    if (body.ask === 'permit') isOpen = true;
+    if (body.ask === 'permit') return [200, { result: 'permitted', parts: body.parts.map((part) => ({ part })) }];
+    if (!isOpen) return [409, { code: 'control.not_allowed', message: 'no', why: 'no', fix: 'allow it' }];
+    return [200, { result: 'done', answer: { reply: 'claudes', claudes: [{ claude_session: 's9', title: 'Prices', folder: '/work/prices', is_open: true }] } }];
+  };
+  run('openOverlay(lazy.made.membersEdit())');
+  overlay();
+  await settled();
+  has(overlay(), 'attic', 'It does not show its sessions to your other machines yet.');
+  press(overlay(), 'Allow it on attic');
+  await settled();
+  has(overlay(), 'Allow your other machines to work on attic?', 'It opens attic.');
+  run("state.overlay.password = 'the password'; draw()");
+  press(overlay(), 'Allow');
+  await settled();
+  await settled();
+  has(overlay(), 'Add agents to the room', 'Prices', '/work/prices');
+  run("state.overlay.taken.add('s9')");
+  press(overlay(), 'Add 1 agent');
+  await settled();
+  const last = asked.at(-1);
+  assert.deepEqual(plain([last.ask, last.machine, last.change.request, last.change.claude_session]), ['do', 'attic', 'enable_agent', 's9']);
+  show({ machines });
+}
+
 // Joining: a room that was found, or an address with or without its port.
 answers.find = () => [200, { rooms: [{ id: Array(16).fill(9), name: 'workshop', machine: 'attic', address: '100.64.0.9:47800' }], silent: [] }];
 run("openOverlay(lazy.made.roomEdit('join'))");
@@ -241,10 +276,15 @@ has(overlay(), 'This is no address');
 // The page of a room has all that belongs to it.
 run('closeOverlay(); openRoom()');
 view = draw('currentView()');
-has(view, 'Overview', 'Set, unlocked now', 'Change the PIN', 'Remove the PIN', 'Forgot the PIN', 'If you forget the PIN, set a new one with the password.', 'Networks: On any network', 'Name and leaving: Its name is home');
-hasNot(view, 'Leave this room', 'Defaults for new rooms');
+has(view, 'Overview', 'Set, unlocked now', 'Change or remove the PIN', 'What is this?', 'Networks: On any network', 'Name and leaving: Its name is home');
+hasNot(view, 'Leave this room', 'Defaults for new rooms', 'If you forget the PIN');
+press(view, 'What is this?');
+view = draw('currentView()');
+has(view, 'If you forget the PIN, set a new one with the password.', 'A room is ready if it has a lead');
+press(view, 'Change or remove the PIN');
+assert.deepEqual(plain(run('state.menu.options')).map(([, name]) => name), ['Change the PIN', 'Remove the PIN', 'Forgot the PIN']);
 // A forgotten PIN is replaced with the password of the room.
-press(view, 'Forgot the PIN');
+run("state.menu.choose('forgot')");
 has(overlay(), 'The room password replaces the PIN');
 assert.equal(buttonIn(overlay(), 'Set new PIN').attributes['data-tip'], 'Enter the room password first');
 run("Object.assign(state.overlay, { password: 'the password', fresh: '1234', repeated: '1234' })");
@@ -302,6 +342,17 @@ answers['asks/change'] = ({ ask }) => ({ preview: [200, outcome], ask: [200, { r
 context.change = change;
 await run('propose(change)');
 view = overlay();
+{
+  // The same names are said once, and each line on request.
+  const [one, two, three, away] = ['one', 'two', 'three', 'away'].map((agent) => ({ agent, machine: 'desk' }));
+  const among = [[[two, three], one], [[one, three], two], [[one, two], three]].map(([from, to]) => ({ from, to }));
+  context.flows = among;
+  assert.deepEqual(plain(run('inShort(flows, true).map((says) => says(String))')), ['These 3 agents may write to each other: two@desk, three@desk, one@desk']);
+  context.flows = among.slice(0, 2);
+  assert.deepEqual(plain(run('inShort(flows, true).map((says) => says(String))')), ['two@desk, three@desk, one@desk → one@desk, two@desk']);
+  context.flows = [...among, { from: [one], to: away }, { from: [two], to: away }];
+  assert.deepEqual(plain(run('inShort(flows, false).map((says) => says(String))')), ['Messages between these 3 agents: two@desk, three@desk, one@desk', 'one@desk → away@desk', 'two@desk → away@desk']);
+}
 has(view, 'Between the agents of this room', 'Ask', 'Auto', 'From then on, without asking you', 'the lead → web on laptop', 'laptop has murmur 0.3');
 press(view, 'Yes, change it');
 await settled();
@@ -346,7 +397,8 @@ assert.deepEqual([times(), run('state.overlay'), run('notices.problems.length')]
 isSet = false;
 await run(policy);
 run('closeOverlay()');
-has(draw('problems()'), 'no PIN was set');
+has(draw('topLine()'), 'Look at it');
+has(draw('problemView({ about: notices.problems[0] })'), 'no PIN was set');
 run('notices.problems = []');
 answers.policy = () => failure('control.locked');
 show();

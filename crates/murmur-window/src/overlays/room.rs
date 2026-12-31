@@ -36,6 +36,8 @@ pub struct RoomEdit {
     pub(super) address: String,
     /// `None` while murmur looks for them.
     pub(super) found: Option<Vec<FoundRoom>>,
+    /// How many computers were asked and did not answer.
+    pub(super) silent: usize,
     pub(super) chosen: usize,
     pub(super) asked: bool,
     pub(super) failure: Option<Failure>,
@@ -83,6 +85,7 @@ impl RoomEdit {
             first: First::default(),
             address: String::new(),
             found: None,
+            silent: 0,
             chosen: 0,
             asked: false,
             failure: None,
@@ -92,7 +95,8 @@ impl RoomEdit {
     }
 
     /// Those that this machine is not in yet.
-    pub fn found(&mut self, mut rooms: Vec<FoundRoom>, status: Option<&Status>) {
+    pub fn found(&mut self, mut rooms: Vec<FoundRoom>, silent: usize, status: Option<&Status>) {
+        self.silent = silent;
         let known = status.map_or(&[][..], |status| &status.rooms);
         let hex = |id: &[u8]| {
             id.iter()
@@ -213,10 +217,9 @@ impl RoomEdit {
         // Enter takes the focus away, also when something is still missing.
         self.focused &= !enter;
         let below = 32.0 + theme::control(ui) + 24.0;
-        let is_whole = theme::is_small(ui);
         ScrollArea::vertical()
             .max_height((ui.available_height() - below).max(80.0))
-            .auto_shrink([false, !is_whole])
+            .auto_shrink([false, true])
             .show(ui, |ui| {
                 ui.spacing_mut().item_spacing.y = 12.0;
                 self.fields(app, ui);

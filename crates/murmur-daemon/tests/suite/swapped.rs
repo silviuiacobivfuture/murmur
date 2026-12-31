@@ -38,6 +38,8 @@ async fn swap(
         to_one.writes_after(thief, after, &first),
         to_other.writes_after(thief, after, &second)
     );
+    // A connection that closes takes with it what nobody has read yet.
+    tokio::join!(to_one.is_heard(one), to_other.is_heard(other));
     EntryId {
         author: raw::Raw::id_of(thief),
         sequence: after + 1,
