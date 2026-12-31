@@ -8,7 +8,7 @@ use std::net::IpAddr;
 use murmur_core::Label;
 use serde::{Deserialize, Serialize};
 
-use crate::{Change, EntryId, Failure, Secret, SshProblem};
+use crate::{Change, EntryId, Failure, Secret, SshProblem, TerminalAsk, TerminalReply};
 
 /// How long the server takes the key of one connection.
 pub const SSH_SECONDS: u32 = 60;
@@ -62,6 +62,9 @@ pub enum SshAsk {
         #[serde(default)]
         on: Option<Label>,
     },
+    /// A terminal of `machine` in the page, which alone may ask. It can also be the
+    /// machine that answers. `Reply::Terminal`.
+    Terminal { machine: Label, act: TerminalAsk },
 }
 
 /// Answers `SshAsk::Look`.
@@ -128,7 +131,8 @@ pub struct RunResult {
     pub millis: u64,
 }
 
-/// What one machine asks another. `Connect` and `Run` need a proof, see `PeerAsked`.
+/// What one machine asks another. `Connect`, `Run` and what `TerminalAsk::needs_pin` says
+/// need a proof, see `PeerAsked`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum PeerSsh {
@@ -153,6 +157,7 @@ pub enum PeerSsh {
     Window {
         machine: Label,
     },
+    Terminal(TerminalAsk),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -162,5 +167,6 @@ pub enum PeerSshReply {
     Info(SshInfo),
     Access(SshAccess),
     Ran(Ran),
+    Terminal(TerminalReply),
     Failed(SshProblem),
 }

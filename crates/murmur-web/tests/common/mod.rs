@@ -2,6 +2,7 @@
 //! pieces needed to run the page against it.
 #![allow(dead_code)]
 
+pub mod afar;
 pub mod board;
 pub mod cards;
 pub mod chat;
@@ -16,6 +17,7 @@ pub mod managed;
 pub mod map;
 pub mod nets;
 pub mod people;
+pub mod permits;
 mod phones;
 pub mod router;
 pub mod starts;
@@ -23,10 +25,8 @@ pub mod steering;
 pub mod twins;
 pub mod work;
 
-use std::{
-    path::PathBuf,
-    sync::{Arc, Mutex},
-};
+use std::path::PathBuf;
+use std::sync::{Arc, Mutex};
 
 use murmur_client::{Lines, Listener, Stream};
 use murmur_core::{Address, PolicySource, Resolved};
@@ -111,8 +111,7 @@ async fn client(
     activity: broadcast::Sender<(Option<String>, Activity)>,
 ) {
     let mut lines = Lines::new(stream);
-    let mut unlocked = false;
-    let mut place = None;
+    let (mut unlocked, mut place) = (false, None);
     while let Ok(Some(request)) = lines.read::<Request>().await {
         if request == Request::Subscribe {
             let mut updates = activity.subscribe();
@@ -188,14 +187,19 @@ fn answer(request: &Request, world: &mut World) -> Reply {
             world.asked.push(request.clone());
             return router::answer(&mut world.router, ask);
         }
-        Request::Control(_) | Request::Start(_) | Request::Subagents(_) | Request::Context(_) => {
+        Request::Control(_)
+        | Request::Start(_)
+        | Request::Subagents(_)
+        | Request::Context(_)
+        | Request::Ssh(_) => {
             world.asked.push(request.clone());
             return starts::answer(&mut world.starting, &mut world.status, request);
         }
+        Request::Find(ask) => return board::found::find(&world.status, world.history.iter(), ask),
         Request::Storage => return Reply::Storage(world.storage),
         Request::Nets => return Reply::Nets(nets::nets()),
         Request::Work(ask) => return work::page(&world.work, ask),
-        Request::Machine(_) => return machines::no_warnings(),
+        Request::Machine(ask) => return machines::about(&mut world.starting.open.gauges, ask),
         Request::Block(ask) => return work::block(&world.work, ask),
         Request::Send { files, .. } | Request::CopyFiles { files } => {
             world.asked.push(request.clone());
@@ -318,12 +322,7 @@ fn answer(request: &Request, world: &mut World) -> Reply {
         Request::SetWeb { enabled } => {
             status.web = enabled.then(|| "http://station.example.ts.net:47801/".into());
         }
-        Request::PairPhone => {
-            return Reply::PairCode {
-                url: format!("http://127.0.0.1:1/#pair={}", "7".repeat(32)),
-                expires: data::now() + 300_000,
-            };
-        }
+        Request::PairPhone => return people::code(),
         Request::SetPin { new, .. } | Request::ResetPin { new, .. } => {
             status.pin_set = new.is_some();
             world.pin = new.as_ref().map(|pin| pin.0.clone());
@@ -374,8 +373,7 @@ pub async fn setup(port: u16) -> Setup {
 pub async fn setup_with(port: u16, book: Option<Arc<dyn Book>>) -> Setup {
     let folder = tempfile::tempdir().unwrap();
     let daemon = Daemon::start(folder.path().join("daemon.sock")).await;
-    let store = Memory::default();
-    let https = Https::default();
+    let (store, https) = (Memory::default(), Https::default());
     let phones = Phones::open(Box::new(store.clone())).unwrap();
     let config = Config {
         listen: ([127, 0, 0, 1], port).into(),

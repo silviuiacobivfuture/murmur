@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use murmur_client::{Stream, process_of};
-use murmur_proto::{LoginAsk, LoginReply, Needs, Request, Secret};
+use murmur_proto::{LoginAsk, LoginReply, Needs, Request, Secret, TaskAsk};
 use tokio::sync::OwnedSemaphorePermit;
 
 use crate::{
@@ -185,7 +185,12 @@ fn needs_author(request: &Request) -> bool {
     let is_open = request.rule().needs == Needs::Nothing;
     let is_asked = matches!(
         request,
-        Request::Room(_) | Request::Change(_) | Request::Context(_) | Request::Login(_)
+        Request::Room(_)
+            | Request::Change(_)
+            | Request::Context(_)
+            | Request::Login(_)
+            // To check less needs the Human.
+            | Request::Task(TaskAsk::Levels { .. })
     );
     !is_open || is_asked
 }

@@ -197,6 +197,7 @@ pub fn facts(change: &NamedChange, status: Option<&Status>) -> Facts {
         Change::Run { machine, .. } => {
             Facts::new(machine.as_str(), None, "runs one command for an agent")
         }
+        Change::Typed { command, .. } => Facts::new("murmur then does", None, clean(command)),
     }
 }
 
@@ -301,6 +302,12 @@ pub fn effects(look: &Look, facts: &Facts, outcome: Option<&Outcome>) -> String 
 
 /// "api@desk asks for a change", and the same for the others.
 pub fn wisher(info: &ChangeInfo) -> String {
+    if matches!(info.change, Some(murmur_proto::Change::Typed { .. })) {
+        return match &info.by {
+            Author::Agent(agent) => format!("Typed in {agent}@{}", info.machine),
+            _ => format!("Typed in a Claude on {}", info.machine),
+        };
+    }
     match &info.by {
         Author::Agent(agent) => format!("{agent}@{} asks for a change", info.machine),
         Author::Human => "You asked for a change".into(),
@@ -311,6 +318,7 @@ pub fn wisher(info: &ChangeInfo) -> String {
 /// In one line, for lists.
 pub fn title(info: &ChangeInfo, status: Option<&Status>) -> String {
     let what = match &info.change {
+        Some(murmur_proto::Change::Typed { command, .. }) => clean(command),
         Some(change) => facts(change, status).line(),
         None => "only a newer murmur can show it".into(),
     };

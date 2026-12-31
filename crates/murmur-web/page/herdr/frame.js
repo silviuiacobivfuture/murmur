@@ -61,6 +61,9 @@ function agentLine(one) {
   bit('lines grow', bit('line', bit('cut name grow', title), stateWord(current)), bit('line', at && placeMark(at), bit(`cut ${one.human ? 'guest' : 'dim'}`, about))));
 }
 
+// The way out is always there, so that nobody has to know a key for it.
+const exitKey = () => wordKey('× exit', () => setLayout('murmur'), 'Back to murmur', { key: 'exit', class: 'hd-exit', 'data-tip': 'Ctrl+B, then Q' });
+
 function tabBar() {
   const { tabs, tab: now } = space();
   const waiting = blocking().length;
@@ -73,7 +76,7 @@ function tabBar() {
       'aria-label': `Tab ${tabLabel(tab, index)}`, 'data-tip': paneNames(tab), onclick: () => goTab(index),
     }, `${tabLabel(tab, index)}${tab.zoom ? ' Z' : ''}`)),
     wordKey('+', () => addTab(), 'New tab', { key: 'add' })),
-    arrow('>', 1, 'Later tabs'));
+    arrow('>', 1, 'Later tabs'), exitKey());
 }
 
 function phoneBar() {
@@ -88,11 +91,11 @@ function phoneBar() {
     bit('lines grow', bit('cut', mark(stateOfSpace(room)), ' ', h('b', null, spaceName(room)), dim(`  tab ${tabLabel(tabNow(), space().tab)} · ${panes.indexOf(paneNow()) + 1}/${panes.length}`)),
       bit(`cut ${count('blocked') ? 'blocked' : 'dim'}`, about)),
     step(-1, '‹', 'Pane before'), step(1, '›', 'Next pane'),
-    wordKey(waiting ? '● switch' : 'switch', toggleSidebar, `Switch workspace, tab or agent. ${waiting} waiting for you`, { class: waiting ? 'blocked' : '' }));
+    wordKey(waiting ? '● switch' : 'switch', toggleSidebar, `Switch workspace, tab or agent. ${waiting} waiting for you`, { class: waiting ? 'blocked' : '' }), exitKey());
 }
 
 const BARS = {
-  prefix: 'esc cancel, w workspace nav, g goto, v split right, - split down, ? keybinds',
+  prefix: 'esc cancel, q exit herdr, w workspace nav, g goto, v split right, - split down, ? keybinds',
   navigate: 'esc back, ↑/↓ workspace, enter open, tab pane, ? keybinds',
   resize: 'h/l width, j/k height, esc done',
   copy: 'j/k line, ctrl+d/u page, g/G start and end, esc done',

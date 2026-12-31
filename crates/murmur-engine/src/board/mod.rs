@@ -54,6 +54,11 @@ use crate::{Engine, members::Moment};
 /// it wrote nothing.
 type Said = (Option<TaskId>, Option<String>);
 
+/// Far more than Plane lists at once.
+const MOST_KEYS: usize = 4_000;
+/// Of the key of a task, in bytes. Plane allows 12 characters before the number.
+const MAX_KEY: usize = 64;
+
 #[derive(Debug, Default)]
 pub(crate) struct Board {
     acts: BTreeMap<EntryId, (Moment, TaskEntry)>,
@@ -63,6 +68,12 @@ pub(crate) struct Board {
     plane: Option<SharedTasks>,
     /// A newer one, for which entries are still on their way.
     coming: Option<SharedTasks>,
+    /// What Plane called tasks. It lists only open ones, and people go on naming those
+    /// that are done.
+    keys: BTreeMap<TaskId, String>,
+    /// The same from the log, by the act that was brought to Plane then. It is still
+    /// there after a restart, and on machines that were off.
+    logged_keys: BTreeMap<EntryId, (Moment, String)>,
 }
 
 /// The acts of one task, in order.
@@ -73,6 +84,12 @@ fn id_at(at: Moment) -> EntryId {
         author: at.1,
         sequence: at.2,
     }
+}
+
+/// Whether it looks like the key of a task. People type it, and agents read it.
+fn is_key(key: &str) -> bool {
+    let is_plain = |c: char| c.is_alphanumeric() || c == '-' || c == '_';
+    !key.is_empty() && key.len() <= MAX_KEY && key.chars().all(is_plain)
 }
 
 /// The task that an act is about.
@@ -88,6 +105,7 @@ impl Board {
     pub(crate) fn clear(&mut self) {
         self.acts.clear();
         self.carried.clear();
+        self.logged_keys.clear();
         self.people = People::default();
     }
 
@@ -97,7 +115,13 @@ impl Board {
                 entry,
                 task,
                 refused,
+                key,
             } => {
+                let key = key.filter(|key| is_key(key));
+                let before = self.logged_keys.get(&entry).map(|(at, _)| *at);
+                if let Some(key) = key.filter(|_| before < Some(at)) {
+                    self.logged_keys.insert(entry, (at, key));
+                }
                 let said = self.carried.entry(entry).or_default();
                 said.insert(at, (task, refused));
             }
@@ -114,6 +138,26 @@ impl Board {
             Some(said) if said.values().any(|(_, refused)| refused.is_none()) => Fate::Written,
             Some(_) => Fate::Refused,
         }
+    }
+
+    /// What Plane calls the task of an act, as far as anybody here knows.
+    fn known_key(&self, act: EntryId, task: Option<&TaskId>) -> Option<String> {
+        let of_act = || {
+            let (_, entry) = self.acts.get(&act)?;
+            Some(self.canonical(&subject(act, &entry.act)?))
+        };
+        let task = task.cloned().or_else(of_act)?;
+        self.keys.get(&task).cloned().or_else(|| {
+            let groups = self.groups();
+            self.logged_key(groups.get(&task)?).map(ToOwned::to_owned)
+        })
+    }
+
+    fn logged_key(&self, acts: &Acts<'_>) -> Option<&str> {
+        let known = acts
+            .iter()
+            .filter_map(|(at, ..)| self.logged_keys.get(&id_at(*at)));
+        known.max_by_key(|(at, _)| *at).map(|(_, key)| key.as_str())
     }
 
     /// The one name for a task that has two: once Plane has it, that is its own.
@@ -191,12 +235,24 @@ impl Board {
             seen.all(|seen| versions.seen(seen.author) >= seen.sequence)
         };
         if let Some(list) = self.coming.take_if(has_all) {
+            let named = list.tasks.iter();
+            let named = named.filter_map(|task| Some((task.id.clone()?, task.info.key.clone())));
+            self.keys.extend(named);
+            if self.keys.len() > MOST_KEYS {
+                let is_known = |id: &TaskId| {
+                    self.acts
+                        .values()
+                        .any(|(_, entry)| entry.act.task() == Some(id))
+                };
+                self.keys.retain(|id, _| is_known(id));
+            }
             self.plane = Some(list);
         }
     }
 
     pub(crate) fn forget(&mut self, id: EntryId) {
         self.acts.remove(&id);
+        self.logged_keys.remove(&id);
         self.carried.retain(|_, said| {
             said.retain(|at, _| id_at(*at) != id);
             !said.is_empty()

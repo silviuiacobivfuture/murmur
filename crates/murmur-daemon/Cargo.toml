@@ -28,11 +28,11 @@ quinn = { version = "0.11.12", default-features = false }
 semver = "1.0.28"
 serde.workspace = true
 serde_json.workspace = true
-tokio = { workspace = true, features = ["io-util", "macros", "process", "rt-multi-thread", "sync", "time"] }
+tokio = { workspace = true, features = ["io-util", "macros", "process", "rt-multi-thread", "signal", "sync", "time"] }
 zeroize = "1"
 
 [target.'cfg(unix)'.dependencies]
-rustix = { version = "1", default-features = false, features = ["fs", "process", "std"] }
+rustix = { version = "1", default-features = false, features = ["fs", "process", "pty", "std", "termios"] }
 
 [target.'cfg(windows)'.dependencies]
 # How long the computer runs.

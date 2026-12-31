@@ -6,9 +6,11 @@ mod common;
 use std::path::Path;
 
 use common::{shop::*, *};
-use murmur_engine::{Engine, EngineError};
+use murmur_core::Policy;
+use murmur_engine::{Engine, EngineError, Telling};
 use murmur_proto::{
-    Author, Change, EntryId, Held, Level, Preset, Refused, TaskAct, TaskId, TaskState,
+    Author, Change, EntryId, Held, Level, Preset, Refused, Scope, Sender, TaskAct, TaskId,
+    TaskState,
 };
 
 const HUMAN: Author = Author::Human;
@@ -73,6 +75,40 @@ fn one_works_after_the_other_in_the_same_folder() {
             .count(),
         2
     );
+}
+
+/// Both were free to begin in the same moment, and both heard so.
+#[test]
+fn whoever_was_told_too_early_is_told_again() {
+    let (mut a, mut b) = shop();
+    let (a, b) = (&mut a.engine, &mut b.engine);
+    moves_to(b, "/b");
+    let beta = Scope::Machine("beta".parse().unwrap());
+    b.set_policy(&beta, Some(Policy::Auto), 1_000).unwrap();
+    let first = made(a, "Customers can pay by card");
+    let second = made(a, "A receipt arrives by letter");
+    for (task, who) in [(&first, "two"), (&second, "eye")] {
+        let to = Telling {
+            from: Sender::Agent("one".parse().unwrap()),
+            to: format!("{who}@beta").parse().unwrap(),
+            text: "Yours".into(),
+        };
+        let give = give(task, agent(2, who));
+        a.act_alone(by("one"), give, vec![to], 1_000).unwrap();
+    }
+    sync(a, b);
+    let read = |engine: &mut Engine, session: &str| {
+        let items = engine.ready(session, false).unwrap();
+        items.iter().map(|item| item.id).collect::<Vec<_>>()
+    };
+    let (one, other) = (read(b, "sb"), read(b, "sc"));
+    assert_eq!((one.len(), other.len()), (1, 1));
+    b.delivered("sb", &one, 1_000).unwrap();
+    b.delivered("sc", &other, 1_000).unwrap();
+    // The first has begun, so the second waits.
+    assert!(!b.was_told_too_early(&first) && !b.was_told_too_early(&second));
+    act(b, by("two"), finish(&first));
+    assert!(b.was_told_too_early(&second));
 }
 
 #[test]

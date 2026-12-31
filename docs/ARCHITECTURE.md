@@ -145,6 +145,20 @@ password changes, so 0.6 joins them, and going back loses no room and no message
   somebody chooses is compared with nothing, so clients send `LoginAsk::In` after it.
 - `login::check` decides, before `guard::check`. An agent gets `login.agent`, whatever it types.
 
+### What is typed in a Claude
+
+A Claude has no login, so a command after `/murmur` that needs one becomes a change that waits for the
+Human (`Change::Typed`). murmur does not believe who typed it.
+
+- The client sends the request with the words for it. The words come from the request
+  (`Request::command`), and the daemon makes them again and compares them. A request with a part that
+  no word shows cannot wait.
+- The yes carries the mark of what was shown, as for each change.
+- Only the machine where it was typed runs it, and only if that machine wrote the entry. It notes that
+  before it runs it, so a restart never runs it twice.
+- It can wait for one hour. At most 5 are open for each machine, and 20 can come in an hour.
+- Only what needs a login and nothing more can wait. A PIN or a password each time cannot.
+
 What stays open: whoever has a machine has the verifier, and can guess a weak password without limits.
 So murmur refuses short and common ones, and `murmur machines remove --everywhere --stolen` asks for
 a new one.
@@ -308,23 +322,28 @@ What stays open:
 `Activity::OpenSsh` to its desktop part, which starts `murmur ssh <machine>` in a terminal. The PIN is
 typed in that terminal, and never crosses the screens.
 
-### A terminal in the page (designed, not built)
+### A terminal in the page
 
-For the phone, and for machines without a desktop:
+For the phone, and for machines without a desktop: `SshAsk::Terminal`, `ssh/terminal.rs`, `ssh/pty.rs`.
 
 - The daemon of the target owns the pty, as the user who runs murmur. No SSH server is necessary. The
-  page talks to the main machine, and that one to the target over the existing link, with a stream of
-  its own.
-- Each terminal needs the PIN when it opens, checked by the target through `human.rs`, and the
-  same yes for the machine as `murmur ssh`. After 10 minutes without a key press it asks again.
+  page talks to the machine that serves it, and that one to the target over the existing link. The page
+  asks for new output, and the target holds the question until there is some. So there is no second kind of
+  connection, and a lost answer is asked for again by its place in the output.
+- The daemon may not run unsafe code, which a new controlling terminal needs. So it starts murmur itself
+  with a hidden command, `terminal-shell`. That one takes the pty and becomes the shell of the user.
+- `Open` and `Renew` need the PIN, checked by the target through `human.rs`, and the same yes for the
+  machine as `murmur ssh`. All other steps need the random ID, which only counts for the machine that
+  opened it. After 10 minutes without a key press it asks for the PIN again.
 - Limits: 2 terminals for each target, 256 KiB of output on the way, then the program there waits. It
   ends one minute after the page is gone, and at the latest after 8 hours.
 - Agents cannot use it. The request is refused for every client that is not a page with the PIN.
-- xterm.js draws it (MIT licence). It is one more script in the page, loaded only when a terminal opens.
-  Its size has to be measured before it is added.
-- Threats: a script in the page could type, so the rules for scripts stay strict and output only goes to
-  the library as text. Links, the clipboard and window titles from the output stay off. The main machine
-  sees what crosses the page, so it must be one of the Human's own.
+- The page draws it itself (`page/terminal`), in a script that loads only when a terminal opens. The usual
+  library, xterm.js, is larger than the whole page, and it adds styles that the page forbids.
+- Threats: a script in the page could type, so the rules for scripts stay strict and output becomes
+  text and never markup. Links, the clipboard and window titles from the output do nothing. The machine
+  that serves the page sees what crosses it, so it must be one of the Human's own.
+- Windows has no such pty here: `ssh.no_terminal`.
 
 ## Receive policy
 
@@ -1022,7 +1041,8 @@ way for this, and not one for each setting: `Request::Control`, `Area::Control`,
 - **The other machine** gets it as `PeerAsked::Control`, on the same way as SSH and starts, with the
   same proof (see "Who decides"). It checks the list again, the yes and the proof, and then calls
   its own `requests::handle`.
-- **The page** uses `/api/asks/control` with the same `ControlAsk`.
+- **The page** uses `/api/asks/control` with the same `ControlAsk`. The screens of window and page send
+  each change as `ControlAsk::Do`, also for the machine itself. So there is one way for all of them.
 
 | Kind | What | What the Human shows | If the machine is away |
 |---|---|---|---|
@@ -1662,7 +1682,12 @@ entries of one task in the order of their time, so every machine comes to the sa
   machine such an order is refused.
 - **A goal** goes with its tasks: murmur moves it with `Follow` when the first one begins and when
   the last one is done. Its reviewer did not work on any of its tasks if there is such an agent.
-  Only the Human finishes a goal, and cancels its open tasks with it.
+  Only the Human finishes a goal, and cancels its open tasks with it. Nobody works on a goal itself,
+  so the lead hears it if the review gives it back. When a goal is done in which work was done twice,
+  the lead is asked once for a sentence for the room's text (`tasks/lead.rs`).
+- **Told too early.** Two agents can hear in the same moment that they can begin, and then the first
+  one holds the other back. `was_told_too_early` finds the other when nothing holds it any more, and
+  the machine of the lead gives it the task again.
 - **Risky work** (`TaskPlace::careful`) needs an `Allow` for its text and for that risk, and only the
   Human accepts it. A risk that comes later makes the yes void. An agent can make work riskier and
   never less risky.

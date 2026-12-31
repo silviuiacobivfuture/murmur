@@ -5,8 +5,8 @@ use std::{path::Path, time::Duration};
 use murmur_client::{Client, ClientError};
 use murmur_core::{Label, Timestamp};
 use murmur_proto::{
-    ChangeAsk, ContextAsk, ControlReply, HELP_SECONDS, Item, LoginAsk, LoginInfo, LoginReply,
-    Reply, Request, Secret, Sender, Status,
+    ChangeAsk, ContextAsk, ControlReply, Failure, HELP_SECONDS, Item, LoginAsk, LoginInfo,
+    LoginReply, NamedChange, Reply, Request, Secret, Sender, Status,
 };
 use tokio::time::timeout;
 
@@ -82,12 +82,25 @@ impl Daemon {
         env: &mut Env,
         request: &Request,
     ) -> Result<Reply, CliError> {
+        match self.send(request).await {
+            // Each command holds what is awaited here, so the rare and large part is on the
+            // heap. The stack is small on Windows.
+            Err(CliError::Client(ClientError::Refused(refused))) => {
+                Box::pin(self.proven(env, request, refused)).await
+            }
+            result => result,
+        }
+    }
+
+    /// Asks for what was missing, and sends the request again.
+    async fn proven(
+        &mut self,
+        env: &mut Env,
+        request: &Request,
+        mut refused: Failure,
+    ) -> Result<Reply, CliError> {
         let mut shown: Vec<String> = Vec::new();
         loop {
-            let refused = match self.send(request).await {
-                Err(CliError::Client(ClientError::Refused(failure))) => failure,
-                result => return result,
-            };
             let proof = match refused.code.as_str() {
                 // Once each, so that a wrong answer of the daemon asks nobody for ever.
                 code if shown.iter().any(|one| one == code) => {
@@ -103,6 +116,11 @@ impl Daemon {
                 _ => return Err(CliError::Client(ClientError::Refused(refused))),
             };
             let Some(proof) = proof else {
+                if let Some(session) = env.typed_in.clone()
+                    && let Some(waits) = self.ask_typed(env, &session, request).await?
+                {
+                    return Ok(waits);
+                }
                 // An agent, or a script. It can still ask the Human for the change.
                 let change = request.change();
                 let change = change.ok_or(CliError::Client(ClientError::Refused(refused)))?;
@@ -116,7 +134,53 @@ impl Daemon {
             self.send(&proof).await?;
             self.is_unlocked |= refused.code == "control.locked";
             shown.push(refused.code);
+            refused = match self.send(request).await {
+                Err(CliError::Client(ClientError::Refused(failure))) => failure,
+                result => return result,
+            };
         }
+    }
+
+    /// Leaves what was typed in a Claude to the Human, since an agent could type it too.
+    /// `None` if it needs more than a login, or cannot wait.
+    async fn ask_typed(
+        &mut self,
+        env: &Env,
+        session: &str,
+        request: &Request,
+    ) -> Result<Option<Reply>, CliError> {
+        let status = self.status().await?;
+        let Some(machine) = this_machine(&status) else {
+            return Ok(None);
+        };
+        let Some(change) = NamedChange::typed(machine.clone(), request) else {
+            return Ok(None);
+        };
+        // On its own, since a request about a Claude goes to the room of that Claude.
+        let find = Request::FindAgent {
+            claude_session: session.into(),
+        };
+        let found = match Self::open(&env.socket).await {
+            Ok(mut other) => other.send(&find).await,
+            Err(error) => Err(error),
+        };
+        let agent = match found {
+            Ok(Reply::Enabled { address, .. }) => address.agent,
+            _ => return self.ask_from(Sender::User, change).await.map(Some),
+        };
+        match self.ask_from(Sender::Agent(agent), change.clone()).await {
+            // It is in another room.
+            Err(error) if error.failure().code == "agent.not_enabled" => {
+                self.ask_from(Sender::User, change).await.map(Some)
+            }
+            result => result.map(Some),
+        }
+    }
+
+    async fn ask_from(&mut self, from: Sender, change: NamedChange) -> Result<Reply, CliError> {
+        let why = String::new();
+        self.send(&Request::Change(ChangeAsk::Ask { from, change, why }))
+            .await
     }
 
     /// What logs in here, once somebody typed it.
@@ -153,7 +217,7 @@ impl Daemon {
     pub async fn unlock(&mut self, env: &mut Env, status: &Status) -> Result<(), CliError> {
         let has_password = status.login.as_ref().is_some_and(|it| it.has_password);
         if has_password && !self.login_info().await?.logged_in {
-            let proof = self.login(env).await?;
+            let proof = Box::pin(self.login(env)).await?;
             let proof = proof.ok_or(CliError::PasswordNeedsTerminal)?;
             self.send(&proof).await?;
         }

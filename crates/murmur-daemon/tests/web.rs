@@ -3,7 +3,7 @@
 
 mod common;
 
-use common::{Addresses, Machine};
+use common::{Addresses, Machine, PASSWORD};
 use murmur_core::{Policy, PolicySource};
 use murmur_proto::{Reply, Request, Scope, Secret};
 use tokio::{
@@ -160,22 +160,25 @@ async fn a_paired_phone_controls_the_room_until_revoked() {
 async fn a_phone_sees_every_room_but_each_keeps_its_own_pin() {
     let machine = Machine::start(&Addresses::default()).await;
     machine.create("alpha").await;
-    let another = Request::CreateRoom {
+    let another = |password: &str| Request::CreateRoom {
         room: "office".parse().unwrap(),
         machine: "alpha".parse().unwrap(),
-        password: Some(Secret("staple battery horse".into())),
+        password: Some(Secret(password.into())),
         another: true,
         pin: murmur_proto::FirstPin::None,
     };
     let mut office = machine.client().await;
-    office.request(&another).await.unwrap();
+    // There is one password for all rooms, and another one makes none.
+    let refused = office.request(&another("staple battery horse")).await;
+    assert_eq!(refused.unwrap_err().failure().code, "pair.rejected");
+    office.request(&another(PASSWORD)).await.unwrap();
     let room = "office".into();
     office.request(&Request::Select { room }).await.unwrap();
     let new = Some(Secret("4071".into()));
     let pin = Request::SetPin {
         current: None,
         new,
-        password: Some(Secret("staple battery horse".into())),
+        password: Some(Secret(PASSWORD.into())),
     };
     office.request(&pin).await.unwrap();
     machine

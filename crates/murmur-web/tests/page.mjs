@@ -170,7 +170,6 @@ assert.ok(!paste('running').includes('Continue'));
 context.own = { ...machine('desk', ['docs']), facts: { policy: { policy: 'auto', source: 'machine' } } };
 run("own.agents[0].policy = { policy: 'ask', source: 'agent' }");
 assert.equal(run('machinePolicy(own)'), 'auto');
-assert.ok(run('policyReach(own)').includes('for new agents'));
 run("own.facts.policy = { policy: 'ask', source: 'default' }");
 assert.equal(run('machinePolicy(own)'), null);
 

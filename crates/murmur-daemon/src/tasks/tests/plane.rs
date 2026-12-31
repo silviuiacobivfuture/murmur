@@ -1,10 +1,11 @@
 //! With the part that really asks Plane, and a small Plane on this machine. What
 //! happens there must reach the lead, whoever is off in between.
 
-use murmur_proto::{PlaneAsk, PlanePerson};
+use murmur_proto::{PlaneAsk, PlanePerson, TaskPlan};
 use serde_json::json;
 
 use super::{
+    plan::{key_of, plan, until},
     shop::{give_project, room},
     *,
 };
@@ -134,6 +135,57 @@ fn is_noted(machine: &Machine) -> bool {
         Ok::<_, DaemonError>(super::super::chosen::load(&active.engine))
     };
     !machine.hub.with(chosen).unwrap().is_empty()
+}
+
+/// Plane lists open tasks only, and after a restart nobody remembers what it said before.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_task_that_is_done_keeps_its_key_after_a_restart() {
+    let addresses = Addresses::default();
+    let (mut a, mut b, fake) = connected(&addresses).await;
+    let title = "Customers can pay by card";
+    plan(&a, title, TaskPlan::default()).await.unwrap();
+    let key = key_of(&a, &b, title).await;
+    a.act(agent("one"), give(&key)).await.unwrap();
+    b.woken("s-api").await;
+    until(&b, &key, "work", |task| task.state == TaskState::InWork).await;
+    b.act(agent("api"), finish(&key)).await.unwrap();
+    until(&b, &key, "the reviewer", |task| task.reviewer.is_some()).await;
+    b.act(agent("eye"), proof(&key)).await.unwrap();
+    let is_done = async {
+        let done = json!(id(21));
+        while fake.world.lock().unwrap().items[0]["state"] != done {
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+    };
+    timeout(PATIENCE, is_done).await.unwrap();
+    // Plane was asked once more, and has nothing open.
+    for machine in [&a, &b] {
+        machine.until("the end", |s| s.tasks.is_empty()).await;
+        let all_said = |machine: &Machine| {
+            let unsent = |active: &mut crate::hub::Active| {
+                Ok::<_, DaemonError>(active.engine.unsent().is_empty())
+            };
+            machine.hub.with(unsent).unwrap()
+        };
+        let said = async {
+            while !all_said(machine) {
+                tokio::time::sleep(Duration::from_millis(20)).await;
+            }
+        };
+        timeout(PATIENCE, said).await.unwrap();
+    }
+    a.stop().await;
+    b.stop().await;
+    let a = a.resume(&addresses, fast()).await;
+    let b = b.resume(&addresses, fast()).await;
+    for machine in [&a, &b] {
+        machine.until("Plane answers", asks("alpha")).await;
+        let show = Request::Task(TaskAsk::Show { task: key.clone() });
+        let Reply::Task(task) = machine.ask(show).await.unwrap() else {
+            panic!("no task");
+        };
+        assert_eq!((&task.info.key, task.info.state), (&key, TaskState::Done));
+    }
 }
 
 /// How often a text has another in it.

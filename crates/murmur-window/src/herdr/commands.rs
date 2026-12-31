@@ -33,7 +33,7 @@ const PANES: &str = "panes";
 pub static COMMANDS: [Command; 29] = [
     key(GLOBAL, "?", "keybinds", Some(Act::Keys)),
     key(GLOBAL, "s", "settings", Some(Act::Settings)),
-    key(GLOBAL, "q", "detach: back to murmur", Some(Act::Detach)),
+    key(GLOBAL, "q", "exit: back to murmur", Some(Act::Detach)),
     key(GLOBAL, "shift+r", "reload", Some(Act::Reload)),
     key(GLOBAL, "o", "open what waits for you", Some(Act::Waiting)),
     key(GLOBAL, "b", "toggle sidebar", Some(Act::Sidebar)),

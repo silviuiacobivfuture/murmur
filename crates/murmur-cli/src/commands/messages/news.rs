@@ -44,6 +44,9 @@ pub(super) fn summary(names: &Names, item: &Item) -> String {
                 let (machine, command) = (names.get(*machine), show_command(command));
                 return format!("{} asks to run on {machine}: {command}", author(by));
             }
+            if let Some(Change::Typed { command, .. }) = &what {
+                return format!("Typed in {}: {command}", author(by));
+            }
             let what = what.map_or("something that a newer murmur knows", |c| wish(&c));
             format!("{} asks to change {what}", author(by))
         }
@@ -163,5 +166,6 @@ fn wish(change: &Change) -> &'static str {
         Change::RenameRoom { .. } => "the name of the room",
         Change::Leave { .. } => "which machines are in the room",
         Change::Run { .. } => "what runs on another machine",
+        Change::Typed { .. } => "what you typed in a Claude",
     }
 }

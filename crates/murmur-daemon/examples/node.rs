@@ -21,6 +21,7 @@ async fn main() {
         network: Network::tailnet(PORT),
         updater: None,
         starter: None,
+        terminal: None,
         find_claude: None,
         find_tools: None,
         timing: murmur_daemon::Timing::default(),

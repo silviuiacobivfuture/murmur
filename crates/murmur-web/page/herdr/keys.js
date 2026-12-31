@@ -11,7 +11,7 @@ const setMode = (mode) => {
 const COMMANDS = [
   ['global', '?', 'keybinds', () => openKeys()],
   ['global', 's', 'settings', () => openOverlay({ kind: 'herdr-settings', view: herdrSettings })],
-  ['global', 'q', 'detach: back to murmur', () => setLayout('murmur')],
+  ['global', 'q', 'exit: back to murmur', () => setLayout('murmur')],
   ['global', 'shift+r', 'reload', () => retryNow()],
   ['global', 'o', 'open what waits for you', () => openWaiting()],
   ['global', 'b', 'toggle sidebar', () => toggleSidebar()],

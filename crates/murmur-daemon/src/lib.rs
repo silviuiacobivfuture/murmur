@@ -53,6 +53,7 @@ mod profile;
 mod relay;
 mod requests;
 mod route;
+mod search;
 mod serve;
 mod shared;
 mod slots;
@@ -83,6 +84,9 @@ pub use network::{Network, PORT};
 pub use news::Checker;
 pub use plane::PlaneProblem;
 pub use serve::{Config, run};
+pub use ssh::TERMINAL_HELPER;
+#[cfg(unix)]
+pub use ssh::enter as enter_terminal;
 pub use start::{FindClaude, NOT_INHERITED, Starter};
 pub use timing::{PlaneTiming, Timing};
 pub use versions::VERSION;

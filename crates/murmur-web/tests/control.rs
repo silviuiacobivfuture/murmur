@@ -35,7 +35,7 @@ async fn a_change_for_another_machine_needs_the_pin_of_the_room() {
     let answer = setup.post("/api/asks/control", &cookie, &body).await;
     assert_eq!(answer.status, 200, "{}", answer.text());
     let shown: Value = serde_json::from_slice(&answer.body).unwrap();
-    assert_eq!(shown["result"], "warns");
+    assert_eq!(shown["result"], "done");
     let asked = setup.daemon.asked();
     let is_it = |request: &Request| {
         matches!(request, Request::Control(ControlAsk::Do { machine, .. })

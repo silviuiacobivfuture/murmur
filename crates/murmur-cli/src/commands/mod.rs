@@ -58,8 +58,10 @@ mod web;
 mod welcome;
 mod yes;
 
+use std::pin::Pin;
+
 use murmur_core::Label;
-use murmur_proto::{Reply, Request, Status};
+use murmur_proto::{Change, Reply, Request, Status};
 
 use crate::{
     CliError, Env, args,
@@ -81,69 +83,76 @@ pub use welcome::{Extras, join_command, last_page};
 const NO_ROOM: &str = "This machine is not in a room yet. Run `murmur setup` to create \
                           or join one.";
 
+/// Starts what a command does in a frame of its own. Otherwise that of `run` has room for all
+/// of them, which was half of the stack that a thread has.
+#[inline(never)]
+fn apart<T>(start: impl FnOnce() -> T) -> Pin<Box<T>> {
+    Box::pin(start())
+}
+
 pub async fn run(command: args::Command, env: &mut Env) -> Outcome {
     use args::Command;
     match command {
-        Command::Setup(args) => setup::run(env, args).await,
-        Command::Login(args) => login::run(env, args).await,
-        Command::Logout(args) => login::out(env, args.everywhere).await,
-        Command::Password { command } => password::run(env, command).await,
-        Command::Join(args) => room::join(env, args).await,
+        Command::Setup(args) => apart(move || setup::run(env, args)).await,
+        Command::Login(args) => apart(move || login::run(env, args)).await,
+        Command::Logout(args) => apart(move || login::out(env, args.everywhere)).await,
+        Command::Password { command } => apart(move || password::run(env, command)).await,
+        Command::Join(args) => apart(move || room::join(env, args)).await,
         Command::Leave(args) => {
             there::set(env, args.on.on).await?;
-            room::leave(env, args.yes.yes).await
+            apart(move || room::leave(env, args.yes.yes)).await
         }
-        Command::Room { command } => rooms::run(env, command).await,
-        Command::Context { command } => contexts::run(env, command).await,
+        Command::Room { command } => apart(move || rooms::run(env, command)).await,
+        Command::Context { command } => apart(move || contexts::run(env, command)).await,
         Command::Defaults { on, command } => {
             there::set(env, on.on).await?;
-            defaults::run(env, command).await
+            apart(move || defaults::run(env, command)).await
         }
-        Command::Invite(args) => humans::invite(env, args).await,
+        Command::Invite(args) => apart(move || humans::invite(env, args)).await,
         Command::Accept(args) => {
             there::set(env, args.on.on.clone()).await?;
-            humans::accept(env, args).await
+            apart(move || humans::accept(env, args)).await
         }
-        Command::Humans { command } => humans::run(env, command).await,
-        Command::Status { live: true } => watch::run(env).await,
-        Command::Status { live: false } => status::run(env).await,
-        Command::Concepts => concepts::run(env).await,
-        Command::Agents { command } => agents::run(env, command).await,
-        Command::Lead(args) => leading::run(env, args).await,
-        Command::Send(args) => send::run(env, args).await,
-        Command::Tell(args) => router::tell(env, args).await,
+        Command::Humans { command } => apart(move || humans::run(env, command)).await,
+        Command::Status { live: true } => apart(move || watch::run(env)).await,
+        Command::Status { live: false } => apart(move || status::run(env)).await,
+        Command::Concepts => apart(move || concepts::run(env)).await,
+        Command::Agents { command } => apart(move || agents::run(env, command)).await,
+        Command::Lead(args) => apart(move || leading::run(env, args)).await,
+        Command::Send(args) => apart(move || send::run(env, args)).await,
+        Command::Tell(args) => apart(move || router::tell(env, args)).await,
         Command::Router { when, on } => {
             there::set(env, on.on).await?;
-            router::run(env, when).await
+            apart(move || router::run(env, when)).await
         }
-        Command::Inbox(args) => history::inbox(env, args).await,
-        Command::History(args) => history::run(env, args).await,
-        Command::Clip { command } => clip::run(env, command).await,
-        Command::Files { command } => files::run(env, command).await,
-        Command::Transfers => files::transfers(env).await,
-        Command::Approvals { command } => approvals::run(env, command).await,
-        Command::Questions { command } => questions::run(env, command).await,
-        Command::Requests { command } => requests::run(env, command).await,
-        Command::Main(args) => roles::main(env, args).await,
-        Command::Policy { command } => policy::run(env, command).await,
-        Command::Tasks { command } => tasks::run(env, command).await,
-        Command::Plane { command } => plane::run(env, command).await,
-        Command::Machines { command } => machines::run(env, command).await,
-        Command::Ssh(args) => ssh::run(env, args).await,
+        Command::Inbox(args) => apart(move || history::inbox(env, args)).await,
+        Command::History(args) => apart(move || history::run(env, args)).await,
+        Command::Clip { command } => apart(move || clip::run(env, command)).await,
+        Command::Files { command } => apart(move || files::run(env, command)).await,
+        Command::Transfers => apart(move || files::transfers(env)).await,
+        Command::Approvals { command } => apart(move || approvals::run(env, command)).await,
+        Command::Questions { command } => apart(move || questions::run(env, command)).await,
+        Command::Requests { command } => apart(move || requests::run(env, command)).await,
+        Command::Main(args) => apart(move || roles::main(env, args)).await,
+        Command::Policy { command } => apart(move || policy::run(env, command)).await,
+        Command::Tasks { command } => apart(move || tasks::run(env, command)).await,
+        Command::Plane { command } => apart(move || plane::run(env, command)).await,
+        Command::Machines { command } => apart(move || machines::run(env, command)).await,
+        Command::Ssh(args) => apart(move || ssh::run(env, args)).await,
         Command::Net { on, command } => {
             there::set(env, on.on).await?;
-            nets::run(env, command).await
+            apart(move || nets::run(env, command)).await
         }
-        Command::Pin(command) => pin::run(env, command).await,
-        Command::Web { command } => web::run(env, command).await,
-        Command::Watch => watch::run(env).await,
+        Command::Pin(command) => apart(move || pin::run(env, command)).await,
+        Command::Web { command } => apart(move || web::run(env, command)).await,
+        Command::Watch => apart(move || watch::run(env)).await,
         Command::Storage { on, command } => {
             there::set(env, on.on).await?;
-            storage::run(env, command).await
+            apart(move || storage::run(env, command)).await
         }
-        Command::Service { command } => service::run(env, command).await,
-        Command::Fix(args) => fix::run(env, args).await,
-        Command::Doctor(args) => doctor::run(env, args).await,
+        Command::Service { command } => apart(move || service::run(env, command)).await,
+        Command::Fix(args) => apart(move || fix::run(env, args)).await,
+        Command::Doctor(args) => apart(move || doctor::run(env, args)).await,
         Command::Docs { topic } => docs::run(env, topic.as_deref()),
         Command::Explain { code } => explain::run(env, code.as_deref()),
     }
@@ -168,6 +177,12 @@ fn finish(env: &mut Env, reply: &Reply, done: &str) -> Outcome {
         let look = env.look();
         let blocked = change.blocked.as_ref();
         let text = match blocked {
+            _ if let Some(Change::Typed { command, .. }) = &change.change => format!(
+                "Not done yet. This waits for your yes for one hour: {command}\nAllow it in \
+                 murmur's window, on the page, on your phone, or in a terminal with `murmur \
+                 requests accept {}`.",
+                crate::ids::short(change.id)
+            ),
             Some(failure) => format!("{WAITS} {failure}"),
             None => WAITS.into(),
         };

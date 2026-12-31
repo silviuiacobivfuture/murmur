@@ -6,6 +6,7 @@ use murmur_core::Label;
 use murmur_engine::EngineError;
 use murmur_proto::Change;
 
+use super::typed;
 use crate::{
     DaemonError, agents,
     house::{House, Room},
@@ -54,6 +55,7 @@ async fn carry_out(house: &Arc<House>, room: &Arc<Room>) {
                     Err(error) => Err(error),
                 }
             }
+            typed @ Change::Typed { .. } => typed::run(house, room, &typed).await,
             _ => Ok(()),
         };
         if let Err(error) = done {

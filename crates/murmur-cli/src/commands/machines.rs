@@ -1,7 +1,7 @@
 //! `murmur machines`.
 
 use murmur_core::{Label, Named, check_name};
-use murmur_proto::{MachineInfo, Request, Status, Update};
+use murmur_proto::{MachineInfo, Reply, Request, Status, Update};
 
 use super::{NO_ROOM, Outcome, finish, gauges, password, permits, settings, versions};
 use crate::{
@@ -93,7 +93,10 @@ pub async fn update(env: &mut Env, machines: &[String]) -> Outcome {
     let request = Request::Update {
         machines: machines.clone(),
     };
-    daemon.perform(env, &request).await?;
+    let reply = daemon.perform(env, &request).await?;
+    if matches!(reply, Reply::ChangeWaits { .. }) {
+        return finish(env, &reply, "");
+    }
     let is_wanted = |name: &Label| machines.is_empty() || machines.contains(name);
     let mut lines = Vec::new();
     for machine in status.machines.iter().filter(|m| is_wanted(&m.name)) {

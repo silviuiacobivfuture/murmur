@@ -151,6 +151,7 @@ impl World {
             folder: path.to_owned(),
             hostname: "Desk.local".into(),
             inside_claude: false,
+            typed_in: None,
             zone: TimeZone::UTC,
             now: || NOW,
             system: Box::new(FakeSystem {

@@ -52,6 +52,7 @@ pub fn play(command: &str, world: &mut World) -> bool {
             let lead = format!("{}@{}", machine.agents[0].name, machine.name);
             world.status.lead = Some(lead.parse().unwrap());
         }
+        ["asks", count] => crowd::ask(&mut world.status, count.parse().unwrap()),
         ["waits"] => crowd::wait(&mut world.status),
         _ => return false,
     }

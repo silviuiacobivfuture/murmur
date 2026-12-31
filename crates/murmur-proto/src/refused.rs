@@ -1,7 +1,7 @@
 //! Why murmur refuses what is new in 0.4.0. One list for the engine, the daemon
 //! and the tools, so that each reason has one code and one text.
 
-use std::fmt;
+mod words;
 
 use murmur_core::Diagnostic;
 
@@ -23,6 +23,9 @@ pub enum Refused {
     ChangesFull(usize),
     /// The Human said no to the same less than a day ago.
     ChangeRepeated,
+    /// Something typed in a Claude, more than an hour ago.
+    TypedOver,
+    TypedFull,
     /// It loosens something, and the room has no PIN.
     ChangeNeedsPin,
     /// Whoever asks cannot say yes.
@@ -133,83 +136,6 @@ fn who(parts: &[TaskPart]) -> String {
     }
 }
 
-impl fmt::Display for Refused {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::NotBuilt => f.write_str("this version of murmur cannot do that yet"),
-            Self::ChangeUnknown => f.write_str("there is no such request"),
-            Self::ChangeAnswered => f.write_str("this request was answered already"),
-            Self::ChangeOutdated => f.write_str("the outcome is not the one you saw"),
-            Self::ChangeUnreadable => f.write_str("a newer version of murmur made this request"),
-            Self::ChangesFull(count) => write!(f, "{count} requests wait for the Human already"),
-            Self::ChangeRepeated => f.write_str("the Human said no to this"),
-            Self::ChangeNeedsPin => f.write_str("this room has no PIN"),
-            Self::ChangeByHand => f.write_str("only the Human can allow this"),
-            Self::ChangeNothing => f.write_str("that is how it is already"),
-            Self::RoomText { field, count, most } => {
-                write!(
-                    f,
-                    "the text of \"{field}\" has {count} characters, not {most} at most"
-                )
-            }
-            Self::RoomProjects(most) => write!(f, "a room has at most {most} projects"),
-            Self::RoomNotReady(what) => write!(f, "the room has no {what} yet"),
-            Self::ProjectInUse(task) => write!(f, "it still has the task {task}"),
-            Self::ProjectElsewhere { project, room } => {
-                write!(f, "the room {room} works in the project {project}")
-            }
-            Self::TasksOff => f.write_str("tasks are off"),
-            Self::NoProject => f.write_str("no agent in this room has a project"),
-            Self::TaskUnknown(task) => write!(f, "there is no task {task}"),
-            Self::TaskNotAllowed { state, who: parts } => {
-                let state = state.word();
-                write!(f, "in the state \"{state}\", {} can do that", who(parts))
-            }
-            Self::TaskForm(problem) => write!(f, "the text of the task does not fit: {problem}"),
-            Self::TaskAlike(keys) => write!(f, "there are similar tasks: {}", keys.join(", ")),
-            Self::TaskBusy(task) => write!(f, "it works on {task} already"),
-            Self::TaskChanged(what) => write!(f, "the task changed in the meantime: {what}"),
-            Self::TaskOwnWork => f.write_str("whoever worked on a task cannot review it"),
-            Self::Held(held) => held.fmt(f),
-            Self::TaskWrongAgent { agent, why } => write!(f, "{agent} cannot get it: {why}"),
-            Self::TaskTooMany(most) => write!(f, "there were {most} new tasks within an hour"),
-            Self::TaskPrivate(what) => write!(f, "the text has {what} in it"),
-            Self::PlaneNotConnected => f.write_str("this room is not connected to Plane"),
-            Self::PlaneProject(name) => write!(f, "no agent here works in the project {name}"),
-            Self::PlaneNoKey => f.write_str("no machine that may ask Plane now has its key"),
-            Self::PlaneOwnAccount(name) => write!(f, "this is the key of {name}, your own account"),
-            Self::PlaneState { project, state } => {
-                let word = state.word();
-                write!(
-                    f,
-                    "the project {project} has no state for \"{word}\" in Plane"
-                )
-            }
-            Self::Template(problem) => write!(f, "this template cannot be used: {problem}"),
-            Self::TemplateUnknown(name) => write!(f, "there is no template {name}"),
-            Self::TemplatesFull(most) => write!(f, "a room keeps at most {most} templates"),
-            Self::TemplateBuiltIn(name) => write!(f, "the template {name} belongs to murmur"),
-            Self::Versions {
-                machine,
-                theirs,
-                ours,
-            } => write!(
-                f,
-                "{machine} has murmur {theirs}, and this machine has {ours}"
-            ),
-            Self::NotRoomOwner => f.write_str("this room belongs to another Human"),
-            Self::OnlyHere(machine) => {
-                write!(f, "without a PIN, this is only possible on {machine}")
-            }
-            Self::NotReleased(version) => write!(f, "there is no release of murmur {version}"),
-            Self::CalledMurmur { what, name } => {
-                write!(f, "the {what} {name} has the name of murmur itself")
-            }
-            Self::NameFreed { old, new } => write!(f, "the agent {old} is called {new} now"),
-        }
-    }
-}
-
 impl std::error::Error for Refused {}
 
 impl Diagnostic for Refused {
@@ -222,6 +148,8 @@ impl Diagnostic for Refused {
             Self::ChangeUnreadable => "change.unreadable",
             Self::ChangesFull(_) => "change.too_many",
             Self::ChangeRepeated => "change.refused",
+            Self::TypedOver => "typed.over",
+            Self::TypedFull => "typed.full",
             Self::ChangeNeedsPin => "change.needs_pin",
             Self::ChangeByHand => "change.by_hand",
             Self::ChangeNothing => "change.nothing",
@@ -270,6 +198,8 @@ impl Diagnostic for Refused {
             Self::ChangeUnreadable => "this machine cannot show what you would allow",
             Self::ChangesFull(_) => "many requests at once make it easy to allow the wrong one",
             Self::ChangeRepeated => "after a no, the same request is refused for a day",
+            Self::TypedOver => "what is typed in a Claude waits for a yes for one hour",
+            Self::TypedFull => "an agent can type them too, and must not flood the Human",
             Self::ChangeNeedsPin => {
                 "it lets more pass without you, and without a PIN any program here could allow it"
             }
@@ -333,6 +263,8 @@ impl Diagnostic for Refused {
             }
             Self::ChangesFull(_) => "wait until the Human answered some of them",
             Self::ChangeRepeated => "do not ask again; the Human can change it themselves",
+            Self::TypedOver => "type the command again",
+            Self::TypedFull => "answer those that wait, or run the command in a terminal",
             Self::ChangeNeedsPin => "set one with `murmur pin set`, then try again",
             Self::ChangeByHand => {
                 "answer in murmur's window, on its page, or with `murmur requests` in a terminal"

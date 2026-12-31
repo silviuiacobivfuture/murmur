@@ -147,7 +147,7 @@ fn a_waiting_message_can_be_answered_on_every_page() {
 #[test]
 fn a_machine_is_renamed_and_a_taken_name_is_refused() {
     let mut stage = Stage::new(Some(data::busy()), SIZE);
-    stage.view("Machines");
+    stage.machine("desk");
     stage.act("More for desk", "Rename");
     stage.ctrl(Key::A);
     stage.write("laptop");
@@ -166,8 +166,9 @@ fn a_machine_is_renamed_and_a_taken_name_is_refused() {
 #[test]
 fn removing_an_agent_asks_first() {
     let mut stage = Stage::new(Some(data::busy()), SIZE);
-    stage.view("Machines");
+    stage.machine("desk");
     stage.reach("Open API refactor, ");
+    stage.open_work("api-refactor@desk");
     let is_dismiss = |request: &Request| matches!(request, Request::DismissAgent { .. });
     stage.act("More for api-refactor@desk", "Remove from the room");
     stage.key(Key::Enter);
@@ -312,9 +313,12 @@ fn versions_subagents_updates_and_restarts_are_within_reach() {
     stage.ctrl(Key::Num2);
     assert!(stage.shows("Subagents: 2 Explore"));
     stage.view("Machines");
-    assert!(stage.shows("murmur 0.1.2") && stage.shows("murmur 0.1.1 or older"));
     stage.reach("Update every machine");
-    stage.reach("Open API refactor, ");
+    stage.machine("laptop");
+    assert!(stage.shows("murmur 0.1.1 or older"));
+    stage.machine("desk");
+    assert!(stage.shows("murmur 0.1.2"));
+    stage.open_work("api-refactor@desk");
     stage.act("More for api-refactor@desk", "Restart");
     stage.click("Restart agent");
     let is_update =

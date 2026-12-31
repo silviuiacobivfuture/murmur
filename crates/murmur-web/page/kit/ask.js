@@ -6,6 +6,7 @@
 // optional:
 //   on      the machine that does it, said before the yes
 //   changes [[what, before, after]]
+//   code    what runs, in full
 //   why     the reason given, and isAgent if an agent could have written it
 //   effects { title, lines }, in plain words, or several of these
 //   each    the exact list, if effects says it shorter; it is shown on request
@@ -23,7 +24,7 @@ const changeLine = ([what, before, after]) => h('p', { class: 'change' },
     h('span', { class: 'hidden' }, 'to')], h('span', { class: 'strong' }, after)));
 
 function askView(overlay) {
-  const { on, changes = [], why, isAgent, effects, each, rest, typed, typedName = 'it', yes, no, run, isDanger, also } = overlay;
+  const { on, changes = [], why, isAgent, effects, each, rest, code, typed, typedName = 'it', yes, no, run, isDanger, also } = overlay;
   const isTyped = !typed || overlay.entered.trim() === typed;
   const choose = (then) => () => {
     state.overlay = null;
@@ -34,6 +35,7 @@ function askView(overlay) {
     overlayTitle(overlay.title),
     h('div', { key: 'about', class: 'scroll ask-about' },
       changes.length > 0 && h('div', { class: 'well changes' }, changes.map(changeLine)),
+      code && h('div', { class: 'well said' }, h('pre', { 'aria-label': 'The command' }, code)),
       why && h('div', { class: 'why' }, h('span', { class: 'faint' }, 'Why'), h('p', { class: 'text' }, why)),
       [each && overlay.isExact ? each : effects].flat().filter(Boolean).map(({ title, lines }) => h('div', { key: title, class: 'lines effects' }, h('p', { class: 'medium' }, title),
         h('ul', null, lines.map((text) => h('li', null, text))))),

@@ -16,6 +16,7 @@ mod disk;
 mod event;
 mod facts;
 mod failure;
+mod find;
 mod flow;
 mod guide;
 mod held;
@@ -55,9 +56,11 @@ mod talk;
 mod task;
 mod task_shown;
 mod template;
+mod terminal;
 mod transfer;
 mod trust;
 mod turn;
+mod typed;
 mod updates;
 mod verdict;
 mod versions;
@@ -99,6 +102,9 @@ pub use event::{
 };
 pub use facts::{ChosenAgent, Facts, LastTurn, Update};
 pub use failure::Failure;
+pub use find::{
+    FOUND_AT_ONCE, FindAsk, Findings, MAX_FIND, MIN_FIND, Past, PastBy, PastKind, PastLine,
+};
 pub use flow::{
     FLOW_DAYS, FLOW_ENOUGH, FlowAgent, FlowGoal, FlowStage, FlowTask, ForYou, MAX_FLOW_TASKS,
     ProjectFlow, Stage, Stuck, StuckWhy, TaskFlows, Trend, Turn, Wanted,
@@ -187,9 +193,14 @@ pub use task_shown::{Mark, Task, TaskInfo, TaskList, TaskProgram, TaskStep, Task
 pub use template::{
     MAX_TEMPLATE, MAX_TEMPLATES, Place, Template, TemplateFrom, TemplateInfo, Wishes,
 };
+pub use terminal::{
+    TERMINAL_BYTES, TERMINAL_IDLE_SECONDS, TERMINAL_TYPED, TERMINAL_WAIT_MILLIS, TerminalAsk,
+    TerminalReply, TerminalSaid,
+};
 pub use transfer::{Device, Direction, Moving, Transfer, TransferAsk, Visit};
 pub use trust::{PageAuthority, SignedFor, TrustFacts};
 pub use turn::TurnEnd;
+pub use typed::{MAX_OPEN_TYPED, MAX_TYPED_AN_HOUR, TYPED_MILLIS};
 pub use updates::{
     MAX_RELEASE_NOTES, Release, UPDATE_CHECK_MILLIS, UPDATE_LATER_MILLIS, UpdateAnswer,
     UpdateNotice,

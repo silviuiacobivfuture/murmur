@@ -104,7 +104,7 @@ pub fn of_murmur(app: &App) -> About {
             (!app.herdr.is_small).then_some(("hide sidebar", Act::Sidebar)),
             has_pin.then_some((lock, Act::Lock)),
             Some(("reload", Act::Reload)),
-            Some(("detach: back to murmur", Act::Detach)),
+            Some(("exit: back to murmur", Act::Detach)),
         ]),
     }
 }

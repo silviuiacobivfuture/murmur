@@ -55,25 +55,36 @@ function loadFor(view) {
 
 // Scripts of their own, which are loaded once somebody opens what is in them:
 // Rooms, see `more.rs`, the page of one and what is set for an agent, see
-// `inside.rs`, the machines, see `machines.rs`, a conversation, see `chat.rs`, tasks and
-// Plane, see `extra.rs`, starting agents and their subagents, see `agents.rs`, the texts for
-// agents, see `context.rs`, and the map on Home with moving agents, see `map.rs`. Each puts
-// its parts into `made`, by their names.
+// `inside.rs`, the machines and a terminal of one, see `machines.rs`, a conversation, see
+// `chat.rs`, tasks, see `extra.rs`, Plane, see `plane.rs`, starting agents and their
+// subagents, see `agents.rs`, the texts for agents, see `context.rs`, and the map on Home
+// with moving agents, see `map.rs`. The way of work of the projects is in `flow.rs`, and
+// search with the history in `seek.rs`. Each puts its parts into `made`, by their names.
+// `style` is there before the parts are shown.
 const laterScript = (path, style = null) => ({ path, style, made: null, loading: null, failure: null });
 const lazy = laterScript('/more.js');
 const roomScript = laterScript('/room.js');
-const extra = laterScript('/tasks.js');
-const machinesScript = laterScript('/machines.js');
+const extra = laterScript('/tasks.js', '/flow.css');
+const machinesScript = laterScript('/machines.js', '/machines.css');
+const terminalScript = laterScript('/terminal.js', '/machines.css');
 const chat = laterScript('/chat.js', '/chat.css');
 const agentScript = laterScript('/agents.js');
+const flowScript = laterScript('/flow.js', '/flow.css');
+const planeScript = laterScript('/plane.js');
+const seekScript = laterScript('/seek.js', '/flow.css');
 const contextScript = laterScript('/context.js', '/context.css');
 const mapScript = laterScript('/map.js');
 
+const loadStyle = (path) => path && !document.getElementById(path) && new Promise((done, failed) => {
+  const link = h('link', { id: path, rel: 'stylesheet', href: `${path}${pageVersion()}` });
+  link.addEventListener('load', done);
+  link.addEventListener('error', () => failed(link.remove()));
+  document.head.append(link);
+});
+
 function loadScript(script) {
   script.failure = null;
-  if (script.style) document.head.append(h('link', { rel: 'stylesheet', href: `${script.style}${pageVersion()}` }));
-  script.style = null;
-  script.loading ||= import(`${script.path}${pageVersion()}`).catch(() => { script.failure = OFFLINE; }).then(() => {
+  script.loading ||= Promise.resolve(loadStyle(script.style)).then(() => import(`${script.path}${pageVersion()}`)).catch(() => { script.failure = OFFLINE; }).then(() => {
     script.loading = null;
     draw();
   });
@@ -178,18 +189,11 @@ function openWaited() {
 // Why a place in this room cannot be opened now.
 const whyNotGo = (room) => (room === here.id ? null : mustStay());
 
-// Shows one machine among the others.
-let machineNext = null;
-function openMachine(name) {
-  openView('Machines');
-  machineNext = name;
-}
-function giveMachine() {
-  const found = machineNext && document.querySelector(`[data-machine="${machineNext}"]`);
-  if (!found) return;
-  machineNext = null;
-  found.scrollIntoView({ block: 'start' });
-  found.focus({ focusVisible: true, preventScroll: true });
+// Opens the page of a machine, or its terminal.
+function openMachine(name, view = 'Machine') {
+  const machine = machines().find((other) => other.name === name);
+  if (machine) state.machine = hex(machine.id);
+  openView(machine ? view : 'Machines');
 }
 
 // Opens a place in any room: a view, or with `who` an agent or group.
@@ -202,7 +206,7 @@ function goTo({ room, view, who }) {
 }
 
 // Whether one conversation or agent fills the view, so that it needs a way back.
-const isAlone = () => Boolean(state.view === 'Rooms' && state.opened) || ['Work', 'Task', 'Plane', 'Guide', 'Text'].includes(state.view) || (state.view === 'Messages' && !isSplit() && Boolean(talk.selected));
+const isAlone = () => Boolean(state.view === 'Rooms' && state.opened) || ['Work', 'Task', 'Plane', 'Guide', 'Text', 'Search', 'Machine', 'Terminal'].includes(state.view) || (state.view === 'Messages' && !isSplit() && Boolean(talk.selected));
 
 function goBack() {
   if (state.view === 'Messages' && isAlone()) {

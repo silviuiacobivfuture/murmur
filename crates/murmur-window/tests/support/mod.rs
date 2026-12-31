@@ -2,6 +2,8 @@
 //! never touches anything outside its socket.
 #![allow(dead_code)]
 
+#[path = "../../../murmur-web/tests/common/afar.rs"]
+pub mod afar;
 #[path = "../../../murmur-web/tests/common/board.rs"]
 pub mod board;
 pub mod cards;
@@ -16,10 +18,15 @@ pub mod guided;
 pub mod herdr;
 pub mod inbox;
 pub mod look;
+mod machine_page;
+#[path = "../../../murmur-web/tests/common/machines.rs"]
+pub mod machines;
 #[path = "../../../murmur-web/tests/common/managed.rs"]
 pub mod managed;
 pub mod past;
 pub mod people;
+#[path = "../../../murmur-web/tests/common/permits.rs"]
+pub mod permits;
 pub mod reading;
 pub mod real;
 pub mod routing;
@@ -39,9 +46,8 @@ use std::{
 };
 
 use murmur_client::{Lines, Listener, Stream};
-use murmur_core::{Policy, PolicySource, Resolved};
 use murmur_proto::{
-    Activity, ArrangeAsk, EntryId, Failure, Item, Reply, Request, Scope, Status, TaskAsk,
+    Activity, ArrangeAsk, EntryId, Failure, Item, Reply, Request, SshAsk, Status, TaskAsk,
 };
 use tokio::sync::{broadcast, oneshot};
 
@@ -203,6 +209,7 @@ impl Server {
                     | Request::Work(_)
                     | Request::Block(_)
                     | Request::Machine(_)
+                    | Request::Ssh(SshAsk::Look { .. })
                     | Request::Task(TaskAsk::List { .. } | TaskAsk::Show { .. })
             );
             if !reads {
@@ -313,28 +320,8 @@ impl State {
             Request::Decide { message, .. } => {
                 self.status.approvals.retain(|item| item.id != *message);
             }
-            Request::SetPolicy {
-                scope: Scope::Agent(address),
-                policy,
-            } => {
-                for machine in self.status.machines.iter_mut().filter(|m| m.online) {
-                    let here = machine.name == address.machine;
-                    for agent in &mut machine.agents {
-                        if here && agent.name == address.agent {
-                            agent.policy =
-                                policy.map_or(Policy::resolve(None, None), |policy| Resolved {
-                                    policy,
-                                    source: PolicySource::Agent,
-                                });
-                        }
-                    }
-                }
-            }
-            Request::RenameMachine { machine, name } => {
-                let mut all = self.status.machines.iter_mut();
-                if let Some(known) = all.find(|one| one.name == *machine) {
-                    known.name = name.clone();
-                }
+            Request::SetPolicy { .. } | Request::RenameMachine { .. } => {
+                machine_page::change(request, &mut self.status);
             }
             Request::Arrange(ArrangeAsk::SetGuide { hidden, skipped }) => {
                 if let Some(guide) = &mut self.status.guide {
@@ -347,25 +334,28 @@ impl State {
             Request::Start(_)
             | Request::Subagents(_)
             | Request::Control(_)
-            | Request::Context(_) => {
+            | Request::Context(_)
+            | Request::Ssh(_) => {
                 return starts::answer(&mut self.starting, &mut self.status, request);
             }
             Request::Defaults(ask) => return self.defaults.answer(ask),
             Request::Route(ask) => return self.routing.answer(ask),
             Request::SetLead { agent } => {
                 self.status.lead = Some(agent.clone());
-                let lacks = &mut self.status.settings.lacks;
-                lacks.retain(|one| *one != murmur_proto::Lack::Lead);
+                self.status
+                    .settings
+                    .lacks
+                    .retain(|one| *one != murmur_proto::Lack::Lead);
             }
             Request::SaveFile { folder, .. } => {
                 let path = folder.join("trace-2.json");
                 return Reply::Saved { path };
             }
             Request::Preview { .. } => {
-                return Reply::Preview {
-                    picture: Some(data::picture()),
-                };
+                let picture = Some(data::picture());
+                return Reply::Preview { picture };
             }
+            Request::Machine(ask) => return machines::about(&mut self.starting.open.gauges, ask),
             Request::Work(ask) => return work::page(&self.work, ask),
             Request::Block(ask) => return work::block(&self.work, ask),
             Request::Storage => return Reply::Storage(data::storage()),

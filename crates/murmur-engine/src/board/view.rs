@@ -1,5 +1,7 @@
 //! Tasks as everybody sees them.
 
+use std::collections::BTreeMap;
+
 use murmur_proto::{
     AgentRef, Delivery, EntryId, MAX_TASKS, Mark, PlaneId, SharedTasks, Task, TaskAct, TaskEntry,
     TaskId, TaskInfo, TaskProof, TaskState, TaskStep,
@@ -19,6 +21,8 @@ pub(super) struct View<'a> {
     pub(super) state: TaskState,
     /// What Plane said last, if it lists it.
     pub(super) plane: Option<&'a Task>,
+    /// What Plane called it, also after it is done.
+    called: Option<&'a str>,
     /// Acts that count and are not in Plane, in order.
     pub(super) unsent: Vec<EntryId>,
     /// What Plane did not take of it, see `Board::refusals`.
@@ -40,13 +44,15 @@ impl View<'_> {
         match (&self.plane, &self.id) {
             (Some(plane), _) => plane.info.key.clone(),
             (None, TaskId::New(entry)) => short(*entry),
-            (None, TaskId::Plane { item, .. }) => stand_in(item),
+            (None, TaskId::Plane { item, .. }) => self
+                .called
+                .map_or_else(|| stand_in(item), ToOwned::to_owned),
         }
     }
 
     /// Whether `key` stays what people call it.
     pub(super) fn has_key(&self) -> bool {
-        self.plane.is_some() || matches!(self.id, TaskId::New(_))
+        self.plane.is_some() || self.called.is_some() || matches!(self.id, TaskId::New(_))
     }
 
     /// Whether somebody made it with murmur, and not in Plane.
@@ -76,6 +82,7 @@ impl Board {
                 fold,
                 state: TaskState::Cancelled,
                 plane: None,
+                called: None,
                 unsent: Vec::new(),
                 refusals: vec![refusal],
                 is_unmade: true,
@@ -115,6 +122,11 @@ impl Board {
             id: id.clone(),
             state,
             plane,
+            called: self
+                .keys
+                .get(id)
+                .map(String::as_str)
+                .or_else(|| self.logged_key(acts)),
             unsent,
             refusals: self.refusals(acts, &fold, state),
             is_unmade: false,
@@ -137,6 +149,17 @@ impl Board {
         let others = others.filter(|id| !groups.contains_key(id));
         views.extend(others.filter_map(|id| self.view(id, &Vec::new())));
         views
+    }
+
+    /// The key and the title of the task that each act was about, for those that counted.
+    pub(crate) fn named_acts(&self) -> BTreeMap<EntryId, (String, String)> {
+        let views = self.views();
+        let named = views.iter().flat_map(|view| {
+            let title = view.fold.title.clone();
+            let acts = view.fold.counted.iter();
+            acts.map(move |id| (*id, (view.key(), title.clone())))
+        });
+        named.collect()
     }
 }
 
