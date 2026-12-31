@@ -86,7 +86,11 @@ impl Stage {
         };
         let wishes = Arc::new(Mutex::new(Wishes::default()));
         let noted = wishes.clone();
-        let builder = Harness::builder().with_size(vec2(size.0, size.1));
+        // The time of the window goes on with its frames, as on a real screen, and never
+        // with the clock. The harness would take a quarter of a second for each.
+        let builder = Harness::builder()
+            .with_size(vec2(size.0, size.1))
+            .with_step_dt(1.0 / 60.0);
         let window = adjust(builder).build_ui_state(
             move |ui, app: &mut Option<App>| {
                 let app = app.get_or_insert_with(|| {

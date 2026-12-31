@@ -288,6 +288,16 @@ fn the_human_can_always_be_asked() {
         daemon.state.lock().unwrap().routing.always_ask
     };
     assert!(is_set(&stage));
+    // It can be read for 4 seconds, and then leaves.
+    for (frames, is_shown) in [(220, true), (40, false)] {
+        for _ in 0..frames {
+            stage.window.step();
+        }
+        assert_eq!(
+            stage.shows("murmur always asks who gets a message"),
+            is_shown
+        );
+    }
     stage.click("Always show me who gets a message first");
     stage.wait_for("murmur asks only when it is not sure");
     assert!(!is_set(&stage));
