@@ -93,6 +93,13 @@ pub enum Action {
     Wait,
     /// Whether a Claude may be started on this machine.
     AllowStart(Label, bool),
+    /// What is open on the machines of the Human.
+    Permits,
+    /// One yes for what the other machines may do on one, or its end.
+    Permit {
+        machine: Label,
+        allowed: bool,
+    },
     /// Rooms, names and what waits for a yes.
     Manage(Box<Manage>),
     /// A message for which murmur finds the agent.
@@ -164,6 +171,8 @@ impl Action {
             Self::Start(machine) => format!("No lead was started on {machine}"),
             Self::Wait => "murmur keeps asking about the lead".into(),
             Self::AllowStart(..) => "Whether Claude may start here is unchanged".into(),
+            Self::Permits => "What is allowed on your machines is not known".into(),
+            Self::Permit { machine, .. } => format!("What is allowed on {machine} is unchanged"),
             Self::Manage(manage) => manage.failed(),
             Self::Router(routing) => routing.failed(),
         }
@@ -261,6 +270,11 @@ impl Action {
             Self::Wait => "Waiting for the lead".into(),
             Self::AllowStart(machine, true) => format!("A Claude may start on {machine}"),
             Self::AllowStart(machine, false) => format!("No Claude starts on {machine}"),
+            Self::Permits => String::new(),
+            Self::Permit { machine, allowed } => match allowed {
+                true => format!("Your other machines can work on {machine}"),
+                false => format!("Your other machines cannot work on {machine} any more"),
+            },
             Self::Manage(manage) => manage.succeeded(reply),
             Self::Router(routing) => routing.succeeded(),
         }

@@ -78,6 +78,11 @@ async function withScript(script, then) {
   else addProblem('The page did not open', script.failure);
 }
 
+// Asks for one yes for what the other machines and this page may do on a machine. `part`
+// (control, starts or ssh) is chosen at the start, and without it all are. What is open
+// now comes back afterwards. `then` runs after the yes.
+const openPermit = (machine, part = null, then = null) => withScript(machinesScript, ({ permitSheet }) => permitSheet(machine, part && [part], then));
+
 // A view of a script, and until it is there, what there is to say.
 function lateView(script, name, ...more) {
   const { made, loading: isComing, failure } = script;
