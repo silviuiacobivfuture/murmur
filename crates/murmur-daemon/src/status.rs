@@ -10,7 +10,7 @@ use crate::{
     DaemonError, changes, clipboard, control, guard, guide,
     house::House,
     hub::{Active, Hub, is_removed, lock, now},
-    invite, main_role, nets, news, own, phones, plane,
+    invite, main_role, nets, news, own, phones, plane, reach,
     shared::{self, MAX_AHEAD, POPUPS},
     start, takeover, tasks, upkeep, versions, web,
 };
@@ -57,7 +57,7 @@ pub(crate) fn status(house: &House, hub: &Hub) -> Result<Status, DaemonError> {
     }
     // Before this room is locked, so that two never wait for each other.
     let elsewhere = changes::projects_elsewhere(house, hub);
-    hub.with(|active| {
+    let mut status = hub.with(|active| {
         note_freed(active, now());
         let engine = &active.engine;
         let links = lock(&hub.links);
@@ -151,7 +151,9 @@ pub(crate) fn status(house: &House, hub: &Hub) -> Result<Status, DaemonError> {
             }
         }
         Ok::<_, DaemonError>(status)
-    })
+    })?;
+    status.reach = reach::read(&page.hub, &status);
+    Ok(status)
 }
 
 /// Long enough for somebody who looks at murmur once a day.

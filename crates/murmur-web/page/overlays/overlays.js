@@ -47,13 +47,13 @@ function overlayView(overlay) {
     case 'help': return helpView();
     case 'finder': return finderView(overlay);
     case 'rename': return renameView(overlay);
-    case 'pair': return pairView(overlay);
+    case 'pair': return lateView(sheets, 'pairView', overlay);
     case 'pin': return pinView(overlay);
     case 'limits': return limitsView(overlay);
     case 'space': return spaceView(overlay);
     case 'net': return netView(overlay);
-    case 'invite': return inviteView(overlay);
-    case 'accept': return acceptView(overlay);
+    case 'invite': return lateView(sheets, 'inviteView', overlay);
+    case 'accept': return lateView(sheets, 'acceptView', overlay);
     case 'name': return nameView(overlay);
     case 'takeover': return takeoverView(overlay);
     // Sheets and the layout herdr bring their own.

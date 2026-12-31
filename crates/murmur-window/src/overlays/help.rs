@@ -113,19 +113,21 @@ fn guide(app: &App, ui: &mut Ui) {
     let each = all.len().div_ceil(count);
     ui.columns(count, |columns| {
         for (index, (file, title, _)) in all {
-            let ui = &mut columns[index / each];
-            let url = format!("{GUIDE}/{file}.md");
-            let name = match index < here.len() {
-                true => format!("{title}, about this view"),
-                false => (*title).to_owned(),
-            };
-            let button = kit::Button::new(title).named(&name).tip(&url);
-            if ui.add(button).clicked() {
-                ui.ctx().open_url(OpenUrl::new_tab(url));
-            }
-            if index < here.len() {
-                kit::small(ui, "About this view");
-            }
+            let from_left = Layout::top_down(Align::Min);
+            columns[index / each].with_layout(from_left, |ui| {
+                let url = format!("{GUIDE}/{file}.md");
+                let name = match index < here.len() {
+                    true => format!("{title}, about this view"),
+                    false => (*title).to_owned(),
+                };
+                let button = kit::Button::new(title).named(&name).tip(&url);
+                if ui.add(button).clicked() {
+                    ui.ctx().open_url(OpenUrl::new_tab(url));
+                }
+                if index < here.len() {
+                    kit::small(ui, "About this view");
+                }
+            });
         }
     });
     let words = "Without a network, run murmur docs in a terminal.";

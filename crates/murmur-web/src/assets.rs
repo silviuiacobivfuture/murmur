@@ -11,7 +11,7 @@ use hyper::{
 use crate::{
     agents, chat, context, extra, flow, herdr, inside, machines, map, more, plane,
     respond::{Response, bytes, cached},
-    seek,
+    seek, sheets,
     short::{short_style, without_comments},
     squeeze::Lasting,
 };
@@ -82,17 +82,13 @@ const SCRIPT: &str = concat!(
     include_str!("../page/views/joining.js"),
     include_str!("../page/views/places.js"),
     include_str!("../page/views/changes.js"),
-    include_str!("../page/views/mobile.js"),
     include_str!("../page/views/storage.js"),
     include_str!("../page/views/nets.js"),
     include_str!("../page/overlays/overlays.js"),
-    include_str!("../page/overlays/accept.js"),
     include_str!("../page/overlays/confirm.js"),
     include_str!("../page/overlays/finder.js"),
     include_str!("../page/overlays/help.js"),
-    include_str!("../page/overlays/invite.js"),
     include_str!("../page/overlays/name.js"),
-    include_str!("../page/overlays/pair.js"),
     include_str!("../page/overlays/pin.js"),
     include_str!("../page/overlays/rename.js"),
     include_str!("../page/start.js"),
@@ -132,6 +128,7 @@ static VERSION: LazyLock<String> = LazyLock::new(|| {
         &chat::SERVED,
         &chat::SERVED_STYLE,
         &more::SERVED,
+        &sheets::SERVED,
         &inside::SERVED,
         &machines::SERVED,
         &machines::SERVED_TERMINAL,
@@ -182,7 +179,7 @@ macro_rules! text {
 
 /// Each is compressed once, when it is first asked for. Together they take so
 /// long that the first page after a start would open noticeably later.
-static LASTING: [(&str, Part); 27] = [
+static LASTING: [(&str, Part); 28] = [
     ("/", text!(INDEX)),
     // The same page. Its script sees the address and shows the other layout.
     ("/herdr", text!(INDEX)),
@@ -202,6 +199,7 @@ static LASTING: [(&str, Part); 27] = [
     ("/chat.js", text!(chat::SERVED)),
     ("/chat.css", text!(chat::SERVED_STYLE)),
     ("/more.js", text!(more::SERVED)),
+    ("/sheets.js", text!(sheets::SERVED)),
     ("/room.js", text!(inside::SERVED)),
     ("/machines.js", text!(machines::SERVED)),
     ("/machines.css", text!(machines::SERVED_STYLE)),
@@ -251,6 +249,7 @@ fn whole(path: &str) -> Option<Response> {
         "/chat.js" => script(&chat::SERVED),
         "/chat.css" => style(&chat::SERVED_STYLE),
         "/more.js" => script(&more::SERVED),
+        "/sheets.js" => script(&sheets::SERVED),
         "/room.js" => script(&inside::SERVED),
         "/machines.js" => script(&machines::SERVED),
         "/machines.css" => style(&machines::SERVED_STYLE),
@@ -266,6 +265,7 @@ fn whole(path: &str) -> Option<Response> {
         "/map.js" => script(&map::SERVED),
         "/map.css" => style(&map::SERVED_STYLE),
         "/page.js" => script(&SERVED),
+        "/first.js" => script(crate::early::FIRST),
         "/page.css" => style(&SERVED_STYLE),
         "/sans.woff" => cached(bytes("font/woff", FONT)),
         "/icon.svg" => bytes("image/svg+xml", include_str!("../page/icon.svg")),

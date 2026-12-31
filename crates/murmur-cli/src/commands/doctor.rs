@@ -76,7 +76,10 @@ fn finish(env: &mut Env, checks: &[Check], show: bool) -> Outcome {
 pub async fn examine(env: &mut Env) -> Vec<Check> {
     let mut checks = check::judge(&check::gather(env).await);
     let status = match Daemon::connect(env).await {
-        Ok(mut daemon) => daemon.status().await,
+        Ok(mut daemon) => match daemon.status().await {
+            Ok(status) => Ok(Box::pin(super::web::settled(&mut daemon, status)).await),
+            Err(error) => Err(error),
+        },
         Err(error) => Err(error),
     };
     checks.push(daemon(&status));
@@ -91,7 +94,7 @@ pub async fn examine(env: &mut Env) -> Vec<Check> {
             checks.push(versions::check(status));
             checks.push(pin(status));
             checks.extend(password::check(&env.look(), status));
-            checks.push(web(status));
+            checks.extend(check::web(status, &env.host, &env.look()));
             checks.extend(status.plane.as_ref().map(|it| plane(status, it)));
             checks.extend(super::ssh::examine(env, status).await);
         }
@@ -252,18 +255,6 @@ fn pin(status: &Status) -> Check {
         "not set; `murmur pin set` stops agents with shell access from simply acting as you"
     };
     Check::ok("PIN", false, found)
-}
-
-/// The state of single phones belongs to `murmur web`: an idle one is no fault.
-fn web(status: &Status) -> Check {
-    let found = if status.web.is_some() {
-        "on; if a phone cannot open it, `murmur web` says why"
-    } else if status.roles.page_url.is_some() {
-        "on another machine, since only the main one serves it"
-    } else {
-        "off; `murmur web pair` turns it on and connects a phone"
-    };
-    Check::ok("Web page", false, found)
 }
 
 /// Only if it is connected, since most rooms have none.

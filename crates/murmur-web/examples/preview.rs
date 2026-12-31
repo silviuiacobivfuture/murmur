@@ -7,7 +7,7 @@
 mod common;
 
 use common::data;
-use murmur_proto::{Activity, AgentStatus, Failure};
+use murmur_proto::{Activity, AgentStatus, Failure, NearPhone, PhoneState, PhoneSystem, Reach};
 use tokio::io::{AsyncBufReadExt, BufReader};
 
 #[tokio::main(flavor = "current_thread")]
@@ -138,6 +138,24 @@ async fn main() {
                 let (status, history) = serde_json::from_str(&text).unwrap();
                 let mut world = world.lock().unwrap();
                 (world.status, world.history) = (status, history);
+            }
+            // A phone of the Human that left the tailnet 9 hours ago, and one that is back.
+            phone @ ("phone-away" | "phone-here") => {
+                let now = data::now();
+                let (state, since) = match phone {
+                    "phone-away" => (PhoneState::Away, Some(now - 9 * 3_600_000)),
+                    _ => (PhoneState::Idle, None),
+                };
+                world.lock().unwrap().status.reach = Some(Reach {
+                    phones: Some(vec![NearPhone {
+                        name: "pocket".into(),
+                        system: PhoneSystem::Ios,
+                        state,
+                        since,
+                    }]),
+                    page: None,
+                    at: now,
+                });
             }
             "empty" => {
                 let status = &mut world.lock().unwrap().status;

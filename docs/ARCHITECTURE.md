@@ -433,6 +433,20 @@ they can serve are considered, so one with murmur 0.2.1 is never main.
 A machine that served the page before keeps a **signpost** at its address. It
 shows no room, only where the page is now, and lets paired phones through.
 
+**Whether a phone can come** (`reach.rs`, `murmur_proto::Reach`). A phone outside
+the tailnet gets no byte from the page, so no page can explain itself there. Each
+machine therefore reads from its own Tailscale client which phones and tablets
+of the same user are connected, and puts that in `Status::reach` for its own
+screens. It is never sent to another machine, so no Guest sees it. A machine
+with a tag, or a tailnet that names no systems, gives "cannot tell" and no claim.
+A machine without the page also opens a TCP connection to the page's port on the
+main one, as a phone would: silence there means a firewall or a machine that is
+off. The tailnet is asked when a status is read and the answer is older than 3
+seconds, and every 3 seconds while a pairing code is valid. The sentences are in
+`murmur-proto/src/reach.rs`, for the terminal and the window, and again in
+`page/sheets/reach.js`; `tests/reach.mjs` compares them. `page/first.js` runs
+before the page's own script and says why that one did not start.
+
 - **Each works it out alone** (`main_role/rule.rs`), from its connections and from
   what the others say: whether they can serve, whether they do, and for which
   choice (`RoleFacts::under`). A new choice therefore counts at once, and the page
@@ -1286,8 +1300,10 @@ in the browser.
   change the page loads the 20 newest entries, and more only if there is a gap.
 - The first load is about 128 kB. The page of a room, tasks, machines, and what is used rarely
   are scripts of their own, which load when they are opened (`/room.js`, `/tasks.js`,
-  `/machines.js`, `/agents.js`, `/context.js`, `/more.js`, `/flow.js`, `/seek.js`). The messages, the clipboard and the
-  transfers are in `/chat.js`.
+  `/machines.js`, `/agents.js`, `/context.js`, `/more.js`, `/flow.js`, `/seek.js`). The
+  messages, the clipboard and the transfers are in `/chat.js`. The settings of the web page,
+  the pairing code and the sheets for an invitation are in `/sheets.js`. `/first.js` is not
+  counted: it only says why the page did not start.
 - On from the start in a new room, else `murmur web enable` or `murmur ui` turns
   it on, once for all machines. The main machine starts it by itself. It listens only on
   the tailnet address. A click on a notification never turns it on.

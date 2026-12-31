@@ -228,3 +228,41 @@ async fn a_window_stays_logged_in_with_its_key() {
         .unwrap();
     assert!(!is_in(&mut next).await);
 }
+
+/// How many groups are on the disk of a machine. A second one is there while it goes from
+/// one to the other.
+fn groups(machine: &Machine) -> usize {
+    let Ok(all) = std::fs::read_dir(machine.folder.path().join("data/own")) else {
+        return 0;
+    };
+    let is_whole = |one: &std::fs::DirEntry| one.path().join("session.json").exists();
+    all.flatten().filter(is_whole).count()
+}
+
+/// Two machines with one password come into one group a moment after they met.
+#[tokio::test(flavor = "multi_thread")]
+async fn murmur_can_stop_while_a_machine_goes_into_the_group() {
+    let mut tries = tokio::task::JoinSet::new();
+    for _ in 0..12 {
+        tries.spawn(async {
+            let addresses = Addresses::default();
+            let mut a = Machine::start(&addresses).await;
+            let mut b = Machine::start(&addresses).await;
+            a.create("alpha").await;
+            b.join("beta", PASSWORD).await.unwrap();
+            let end = tokio::time::Instant::now() + Duration::from_secs(10);
+            while tokio::time::Instant::now() < end {
+                if let Some(goes) = [&mut a, &mut b].into_iter().find(|one| groups(one) > 1) {
+                    goes.stop().await;
+                    goes.resume().await;
+                    return Some(is_in(&mut goes.client().await).await);
+                }
+                tokio::task::yield_now().await;
+            }
+            None
+        });
+    }
+    let tries = tries.join_all().await;
+    assert!(tries.contains(&Some(true)), "{tries:?}");
+    assert!(!tries.contains(&Some(false)), "{tries:?}");
+}
