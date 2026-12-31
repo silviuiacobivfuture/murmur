@@ -5,8 +5,8 @@ use eframe::egui::{Align, Frame, Layout, Margin, Panel, Rect, Ui, UiBuilder, Vec
 use murmur_core::{Address, Recipient};
 
 use super::{
-    agent_about, composer, fleet, other_side, work_entry::Wish, work_lines, work_list, work_talks,
-    work_tree,
+    agent_about, composer, fleet, other_side, subagent, subagents, work_entry::Wish, work_lines,
+    work_list, work_talks, work_tree,
 };
 use crate::{
     action::PinChange,
@@ -19,11 +19,6 @@ use crate::{
     work::{STEP, Tab, talks::Filter},
 };
 
-const TABS: [(Tab, &str); 3] = [
-    (Tab::Work, "Work"),
-    (Tab::With, "With others"),
-    (Tab::About, "About"),
-];
 const FILTERS: [(Filter, &str); 3] = [
     (Filter::All, "Everybody"),
     (Filter::Human, "Human"),
@@ -36,6 +31,9 @@ pub fn show(app: &mut App, ui: &mut Ui) {
         let help = "Choose one in Agents.";
         return kit::empty(ui, icons::ROBOT, "No agent is chosen", help);
     };
+    if let Some(id) = app.work.subagent.clone() {
+        return subagent::show(app, ui, &who, &id);
+    }
     let with = Recipient::Agent(who.clone());
     let title = app.model.title(&who);
     let named = app.model.named(&who);
@@ -57,12 +55,15 @@ pub fn show(app: &mut App, ui: &mut Ui) {
             });
         });
     });
-    other_side::whereabouts(app, ui, &with, true);
+    let is_talk = matches!(app.work.tab, Tab::Work | Tab::With);
+    if is_talk {
+        other_side::whereabouts(app, ui, &with, true);
+    }
     if !beside {
         tabs(app, ui, filter);
     }
     // What it may do is no conversation.
-    if app.work.tab != Tab::About {
+    if is_talk {
         Panel::bottom("composer")
             .resizable(false)
             .show_separator_line(false)
@@ -75,6 +76,7 @@ pub fn show(app: &mut App, ui: &mut Ui) {
     }
     match app.work.tab {
         Tab::About => agent_about::show(app, ui, &who),
+        Tab::Subagents => subagents::show(app, ui, &who),
         Tab::Work => {
             if !(cannot_read(app, ui, &who) || nothing_read(app, ui, &who, &title)) {
                 list(app, ui, &who, work_tree::work);
@@ -102,7 +104,19 @@ pub fn pane(app: &mut App, ui: &mut Ui, who: &Address, title: &str) {
 }
 
 fn tabs(app: &mut App, ui: &mut Ui, filter: Filter) {
-    if let Some(tab) = choice(ui, "tab", &TABS, app.work.tab) {
+    let found = app.work.who.as_ref().and_then(|who| app.model.agent(who));
+    let running = found.map_or(0, |(machine, agent)| subagents::running(machine, agent));
+    let subagents = match running {
+        0 => "Subagents".to_owned(),
+        count => format!("Subagents {count}"),
+    };
+    let tabs = [
+        (Tab::Work, "Work"),
+        (Tab::Subagents, &subagents),
+        (Tab::With, "With others"),
+        (Tab::About, "About"),
+    ];
+    if let Some(tab) = choice(ui, "tab", &tabs, app.work.tab) {
         app.work.choose(tab, filter);
     }
 }
@@ -118,7 +132,12 @@ fn choice<T: Copy + PartialEq>(
         .inner
 }
 
-fn list(app: &mut App, ui: &mut Ui, who: &Address, make: fn(&App, &Address) -> work_lines::Lines) {
+pub fn list(
+    app: &mut App,
+    ui: &mut Ui,
+    who: &Address,
+    make: fn(&App, &Address) -> work_lines::Lines,
+) {
     let place = ui.available_rect_before_wrap();
     let mut wish = None;
     let is_near = work_list::show(app, ui, who, make, &mut wish);
@@ -171,6 +190,11 @@ fn carry_out(app: &mut App, wish: Wish) {
             app.retry_work(&track);
             app.load_work(&track);
         }
+        Wish::Through(text) => {
+            if let (Some(who), Some(id)) = (app.work.who.clone(), app.work.subagent.clone()) {
+                app.tell(who, id, text, true);
+            }
+        }
         Wish::EarlierTalks => {
             app.work.talks.failure = None;
             app.load_talks(true);
@@ -181,7 +205,8 @@ fn carry_out(app: &mut App, wish: Wish) {
 /// Shows more when the start comes near.
 fn earlier(app: &mut App, ui: &Ui, who: &Address) {
     let has_hidden = match (app.work.tab, app.work.track(&None)) {
-        (_, None) | (Tab::About, _) => return,
+        _ if app.work.subagent.is_some() => return,
+        (_, None) | (Tab::About | Tab::Subagents, _) => return,
         (Tab::Work, Some(track)) if track.stuck.is_some() => return,
         (Tab::Work, Some(track)) => track.blocks.len() > app.work.shown,
         (Tab::With, Some(track)) => app.work.talks.merged(track).len() > app.work.shown,
@@ -198,7 +223,7 @@ fn earlier(app: &mut App, ui: &Ui, who: &Address) {
 }
 
 /// Why the work cannot be shown at all, with what helps.
-fn cannot_read(app: &mut App, ui: &mut Ui, who: &Address) -> bool {
+pub fn cannot_read(app: &mut App, ui: &mut Ui, who: &Address) -> bool {
     let Some(machine) = app.machine_of(who) else {
         let title = "This agent is not enabled now";
         kit::empty(

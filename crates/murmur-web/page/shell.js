@@ -54,13 +54,14 @@ function loadFor(view) {
 
 // Scripts of their own, which are loaded once somebody opens what is in them:
 // Rooms, see `more.rs`, the page of one and what is set for an agent, see
-// `inside.rs`, the machines, see `machines.rs`, and tasks and Plane, see `extra.rs`. Each puts its parts into
-// `made`, by their names.
+// `inside.rs`, the machines, see `machines.rs`, tasks and Plane, see `extra.rs`, and starting
+// agents and their subagents, see `agents.rs`. Each puts its parts into `made`, by their names.
 const laterScript = (path) => ({ path, made: null, loading: null, failure: null });
 const lazy = laterScript('/more.js');
 const roomScript = laterScript('/room.js');
 const extra = laterScript('/tasks.js');
 const machinesScript = laterScript('/machines.js');
+const agentScript = laterScript('/agents.js');
 
 function loadScript(script) {
   script.failure = null;
@@ -78,6 +79,11 @@ async function withScript(script, then) {
   else addProblem('The page did not open', script.failure);
 }
 
+// Asks for one yes for what the other machines and this page may do on a machine. `part`
+// (control, starts or ssh) is chosen at the start, and without it all are. What is open
+// now comes back afterwards. `then` runs after the yes.
+const openPermit = (machine, part = null, then = null) => withScript(machinesScript, ({ permitSheet }) => permitSheet(machine, part && [part], then));
+
 // A view of a script, and until it is there, what there is to say.
 function lateView(script, name, ...more) {
   const { made, loading: isComing, failure } = script;
@@ -86,6 +92,13 @@ function lateView(script, name, ...more) {
   return failure
     ? failedView('This page was not loaded', failure, () => loadScript(script), button('Back', goBack))
     : waitFor('Opening');
+}
+
+// A part of a view that is only there once its script came. It takes no room before.
+function latePart(script, name, ...more) {
+  if (script.made) return script.made[name](...more);
+  if (!script.loading && !script.failure) loadScript(script);
+  return null;
 }
 
 // A tap in the navigation. Where only one conversation fits, this leads to the
@@ -162,7 +175,8 @@ function goBack() {
   } else if (state.opened) {
     state.opened = false;
     if (state.direct && trail.length) state.view = trail.pop();
-  } else state.view = trail.pop() || tabOf(state.view);
+  } else if (state.view === 'Work' && work.subagent) work.subagent = null;
+  else state.view = trail.pop() || tabOf(state.view);
   draw();
 }
 

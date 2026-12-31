@@ -238,7 +238,7 @@ async fn the_password_is_changed_replaced_and_kept() {
         password: secret("completely new"),
         current: Some(secret(PASSWORD)),
     };
-    assert_eq!(world.changes(), [change.clone()]);
+    assert_eq!(world.changes(), std::slice::from_ref(&change));
     assert_hidden(&world);
     // The one of now, and the new one below it.
     let mut world = World::new();

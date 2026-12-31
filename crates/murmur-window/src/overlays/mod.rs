@@ -16,7 +16,14 @@ pub mod login;
 pub mod members;
 pub mod name;
 pub mod net;
+pub mod new_agent;
+mod new_agent_allow;
+mod new_agent_asks;
+mod new_agent_folders;
+mod new_agent_form;
+mod new_agent_goes;
 pub mod pair;
+pub mod permit;
 pub mod pin;
 pub mod problem;
 pub mod rename;
@@ -50,6 +57,7 @@ pub enum Overlay {
     Files(files::FilePicker),
     Router(router::Unaddressed),
     Task(Box<task::TaskSheet>),
+    NewAgent(Box<new_agent::NewAgent>),
     /// Plane, with what the sheet keeps.
     Disconnect(kit::Asking),
     Rename(rename::Rename),
@@ -61,6 +69,7 @@ pub enum Overlay {
     Limits(limits::LimitsEdit),
     Net(net::NetEdit),
     Pair(pair::Pair),
+    Permit(Box<permit::Permit>),
     Pin(pin::PinPrompt),
     LogIn(login::LogIn),
     Problem(problem::Problem),
@@ -90,15 +99,20 @@ impl Overlay {
         match self {
             Self::Files(picker) => picker.renamed(renames),
             Self::Pin(pin) => pin.renamed(renames),
+            Self::Permit(sheet) => sheet.renamed(renames),
             _ => {}
         }
     }
 
     fn holds_secret(&self) -> bool {
+        if let Self::NewAgent(sheet) = self {
+            return sheet.asks_secret();
+        }
         matches!(
             self,
             Self::Pin(_)
                 | Self::LogIn(_)
+                | Self::Permit(_)
                 | Self::Net(_)
                 | Self::Invite(_)
                 | Self::Accept(_)
@@ -151,9 +165,17 @@ pub fn show(app: &mut App, ctx: &egui::Context) {
     if overlay.holds_secret() {
         pin::forget(ctx);
     }
+    let overlay = match close {
+        true => overlay,
+        false => match permit::keep_below(app, overlay) {
+            Some(overlay) => overlay,
+            None => return,
+        },
+    };
     match overlay {
         Overlay::Pin(pin) if close => pin.cancelled(app),
         Overlay::LogIn(login) if close => login.cancelled(app),
+        Overlay::Permit(sheet) if close => sheet.close(app),
         // They were part of writing the message, which goes on.
         Overlay::Finder(finder)
             if close && finder.is_part_of_message() && app.router.choice.is_some() =>
@@ -242,6 +264,7 @@ fn contents(overlay: &mut Overlay, app: &mut App, ui: &mut Ui) -> Next {
         Overlay::Files(picker) => picker.show(app, ui),
         Overlay::Router(message) => message.show(app, ui),
         Overlay::Task(sheet) => sheet.show(app, ui),
+        Overlay::NewAgent(sheet) => sheet.show(app, ui),
         Overlay::Disconnect(asking) => plane_now::disconnect(app, ui, asking),
         Overlay::Rename(rename) => rename.show(app, ui),
         Overlay::Room(edit) => edit.show(app, ui),
@@ -252,6 +275,7 @@ fn contents(overlay: &mut Overlay, app: &mut App, ui: &mut Ui) -> Next {
         Overlay::Limits(edit) => edit.show(app, ui),
         Overlay::Net(edit) => edit.show(app, ui),
         Overlay::Pair(pair) => pair.show(app, ui),
+        Overlay::Permit(sheet) => sheet.show(app, ui),
         Overlay::Pin(pin) => pin.show(app, ui),
         Overlay::LogIn(login) => login.show(app, ui),
         Overlay::Problem(problem) => problem.show(app, ui),

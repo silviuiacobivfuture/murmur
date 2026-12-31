@@ -43,6 +43,7 @@ mod screen;
 mod setup;
 mod shell;
 mod single;
+mod starting;
 mod target;
 mod text;
 mod theme;

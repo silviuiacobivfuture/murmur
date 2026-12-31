@@ -71,7 +71,7 @@ function currentView() {
   }
   return {
     Home: homeView,
-    Agents: overviewView,
+    Agents: () => lateView(agentScript, 'overviewView'),
     // Opened by `openAgent`, and not in the navigation.
     Work: () => workView(),
     Tasks: () => lateView(extra, 'list'),

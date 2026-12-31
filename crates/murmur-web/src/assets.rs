@@ -9,7 +9,7 @@ use hyper::{
 };
 
 use crate::{
-    extra, herdr, inside, machines, more,
+    agents, extra, herdr, inside, machines, more,
     respond::{Response, bytes, cached},
     squeeze::Lasting,
 };
@@ -57,7 +57,6 @@ const SCRIPT: &str = concat!(
     include_str!("../page/topline.js"),
     include_str!("../page/shell.js"),
     include_str!("../page/unpaired.js"),
-    include_str!("../page/views/overview.js"),
     include_str!("../page/views/home.js"),
     include_str!("../page/views/work-entry.js"),
     include_str!("../page/views/work-talks.js"),
@@ -162,6 +161,7 @@ static VERSION: LazyLock<String> = LazyLock::new(|| {
         &inside::SERVED,
         &machines::SERVED,
         &extra::SERVED,
+        &agents::SERVED,
     ] {
         all.update(part.as_bytes());
     }
@@ -189,7 +189,7 @@ type Part = LazyLock<Lasting>;
 
 /// Each is compressed once, when it is first asked for. Together they take so
 /// long that the first page after a start would open noticeably later.
-static LASTING: [(&str, Part); 14] = [
+static LASTING: [(&str, Part); 15] = [
     ("/", Part::new(|| Lasting::new(INDEX.as_bytes()))),
     // The same page. Its script sees the address and shows the other layout.
     ("/herdr", Part::new(|| Lasting::new(INDEX.as_bytes()))),
@@ -204,6 +204,10 @@ static LASTING: [(&str, Part); 14] = [
     (
         "/tasks.js",
         Part::new(|| Lasting::new(extra::SERVED.as_bytes())),
+    ),
+    (
+        "/agents.js",
+        Part::new(|| Lasting::new(agents::SERVED.as_bytes())),
     ),
     ("/page.js", Part::new(|| Lasting::new(SERVED.as_bytes()))),
     (
@@ -265,6 +269,7 @@ fn whole(path: &str) -> Option<Response> {
         "/room.js" => bytes("text/javascript; charset=utf-8", inside::SERVED.as_str()),
         "/machines.js" => bytes("text/javascript; charset=utf-8", machines::SERVED.as_str()),
         "/tasks.js" => bytes("text/javascript; charset=utf-8", extra::SERVED.as_str()),
+        "/agents.js" => bytes("text/javascript; charset=utf-8", agents::SERVED.as_str()),
         "/page.js" => bytes("text/javascript; charset=utf-8", SERVED.as_str()),
         "/page.css" => bytes("text/css; charset=utf-8", SERVED_STYLE.as_str()),
         "/sans.woff" => cached(bytes("font/woff", FONT)),
@@ -368,7 +373,7 @@ mod tests {
         // These have lists of their own, or none yet.
         let is_apart = |path: &PathBuf, name| path.starts_with(folder.join(name));
         let is_page = |path: &PathBuf| {
-            let mut apart = ["app", "herdr", "more", "room"].into_iter();
+            let mut apart = ["agents", "app", "herdr", "more", "room"].into_iter();
             !apart.any(|name| is_apart(path, name))
         };
         for path in files(&folder).into_iter().filter(is_page) {
@@ -378,7 +383,8 @@ mod tests {
                 Some("js") => {
                     let is_served = SCRIPT.contains(&text)
                         || extra::SCRIPT.contains(&text)
-                        || machines::SCRIPT.contains(&text);
+                        || machines::SCRIPT.contains(&text)
+                        || agents::SCRIPT.contains(&text);
                     assert!(is_served, "{}", path.display());
                 }
                 Some("css") => assert!(STYLE.contains(&text), "{}", path.display()),

@@ -21,6 +21,7 @@
 //! - `roles`: roles, dialogs, the inbox, and what agents did.
 //! - `unlocked`: for which phone and room the PIN was given.
 
+mod agents;
 mod api;
 mod asks;
 mod assets;

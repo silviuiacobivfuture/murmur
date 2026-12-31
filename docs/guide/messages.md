@@ -19,8 +19,8 @@ git diff | murmur send review@desk
 
 ## To a subagent
 
-An agent can start subagents for parts of its work. To correct one of them, write to it
-directly:
+An agent can start subagents for parts of its work. To correct one of them, write to it directly. In
+the window and on the page, open the agent, then "Subagents". In a terminal:
 
 ```
 murmur agents

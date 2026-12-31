@@ -71,7 +71,7 @@ const fn deed(
     }
 }
 
-pub const ACTIONS: [Deed; 19] = [
+pub const ACTIONS: [Deed; 20] = [
     deed(
         ("New message", "write send"),
         icons::CHAT_TEXT,
@@ -105,6 +105,13 @@ pub const ACTIONS: [Deed; 19] = [
         |app, ctx| {
             keys::open_waiting(app, ctx);
         },
+    ),
+    deed(
+        ("New agent", "start claude open run"),
+        icons::PLUS,
+        "",
+        may_work,
+        |app, _| app.new_agent(),
     ),
     deed(
         ("Add agents", "claude session member"),

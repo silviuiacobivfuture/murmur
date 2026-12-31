@@ -77,7 +77,7 @@ run(listed('src/assets.rs'));
 // From here on, only what is on every screen is there.
 context.document.getElementById = (name) => (['overlay', 'menu', 'said'].includes(name) ? new Node() : null);
 // Modules: their names are their own.
-for (const file of ['more', 'inside', 'machines']) run(`(() => { ${listed(`src/${file}.rs`)} })()`);
+for (const file of ['more', 'inside', 'machines', 'agents']) run(`(() => { ${listed(`src/${file}.rs`)} })()`);
 run("state.phase = 'ready'; state.connection = 'online'");
 const show = (more = {}) => {
   context.more_status = { ...status, ...more };
@@ -219,6 +219,41 @@ answers['asks/arrange'] = () => [200, { claudes: [
   await settled();
   assert.deepEqual(plain(added.map((one) => one && [one.claude_session, one.switch])), [['s2', true], ['s1', false]]);
   show({ lead });
+}
+
+// Those of another own machine come after the one yes for it.
+{
+  const { machines } = status;
+  const other = { ...machines[0], id: Array(16).fill(8), name: 'attic', is_this: false, is_foreign: false, online: true, agents: [] };
+  show({ machines: [machines[0], other] });
+  let isOpen = false;
+  const asked = [];
+  answers['asks/control'] = (body) => {
+    asked.push(body);
+    if (body.ask === 'permits') return [200, { result: 'permits', machines: [{ machine: 'attic', is_this: false, parts: [{ part: 'control', allowed: 'no', terms: ['It opens attic.'] }] }] }];
+    if (body.ask === 'permit') isOpen = true;
+    if (body.ask === 'permit') return [200, { result: 'permitted', parts: body.parts.map((part) => ({ part })) }];
+    if (!isOpen) return [409, { code: 'control.not_allowed', message: 'no', why: 'no', fix: 'allow it' }];
+    return [200, { result: 'done', answer: { reply: 'claudes', claudes: [{ claude_session: 's9', title: 'Prices', folder: '/work/prices', is_open: true }] } }];
+  };
+  run('openOverlay(lazy.made.membersEdit())');
+  overlay();
+  await settled();
+  has(overlay(), 'attic', 'It does not show its sessions to your other machines yet.');
+  press(overlay(), 'Allow it on attic');
+  await settled();
+  has(overlay(), 'Allow your other machines to work on attic?', 'It opens attic.');
+  run("state.overlay.password = 'the password'; draw()");
+  press(overlay(), 'Allow');
+  await settled();
+  await settled();
+  has(overlay(), 'Add agents to the room', 'Prices', '/work/prices');
+  run("state.overlay.taken.add('s9')");
+  press(overlay(), 'Add 1 agent');
+  await settled();
+  const last = asked.at(-1);
+  assert.deepEqual(plain([last.ask, last.machine, last.change.request, last.change.claude_session]), ['do', 'attic', 'enable_agent', 's9']);
+  show({ machines });
 }
 
 // Joining: a room that was found, or an address with or without its port.

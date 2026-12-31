@@ -137,7 +137,7 @@ function contextTitle({ answer, human }) {
 // solved.
 function needsLook() {
   const stuck = openTasks().filter((task) => groupOf(task) === 'stuck');
-  const lines = [...awayLines(), ...oldLines(), !isGuided() && roomLacks() && ['CROWN', `${state.status.room} is not ready`, `It needs ${roomLacks()}.`, () => openPart('state')]].filter(Boolean);
+  const lines = [...wishLines(), ...awayLines(), ...oldLines(), !isGuided() && roomLacks() && ['CROWN', `${state.status.room} is not ready`, `It needs ${roomLacks()}.`, () => openPart('state')]].filter(Boolean);
   if (!stuck.length && !lines.length) return null;
   const showAll = () => {
     Object.assign(tasksHere(), { project: '', group: 'stuck' });
@@ -148,6 +148,10 @@ function needsLook() {
       lines.map(([glyph, title, about, open]) => row({ key: title, height: null, bleed: true, leads: true, name: [title, about].filter(Boolean).join(', ') }, open, icon(glyph, 18, 'warn'),
         h('span', { class: 'lines grow' }, word(title, 'medium'), about && h('span', { class: 'small soft' }, about))))));
 }
+
+// Somebody else asks for an agent on a machine of this Human. The answer is in Agents.
+const wishLines = () => machines().flatMap((machine) => startsOf(machine).now.filter(({ step }) => step === 'wished').map(({ wish }) =>
+  ['HAND_PALM', `${oneLine((wish || {}).by || 'Somebody', 80)} asks for an agent`, `On ${machine.name}`, () => openView('Agents')]));
 
 const awayLines = () => machines().filter(({ online }) => !online).map(({ name, queued }) => {
   const { since } = ((versionsNow() || {}).machines || []).find(({ machine }) => machine === name) || {};

@@ -43,6 +43,9 @@ function machineSettings(machine) {
 function machineMenu(machine) {
   const entries = [
     !machine.is_foreign && { name: 'Rename', about: 'Its agents and messages stay.', icon: 'PENCIL_SIMPLE', blocked: blocked(), run: () => openOverlay(rename(machine)) },
+    !machine.is_foreign && {
+      name: 'Allow other machines here', about: 'They and your phone can then work on it.', icon: 'LOCK_OPEN', run: () => permitSheet(machine.name), blocked: blocked(),
+    },
     !(machine.is_foreign && guest()) && {
       name: 'Remove from the room', about: 'It can join again with your murmur password.', icon: 'TRASH', run: () => openOverlay(removeMachine(machine)),
       blocked: machine.is_this ? 'Remove this machine from another one, or leave the room on its page' : blocked(),
@@ -105,4 +108,4 @@ function restartAgent(machine, agent) {
 }
 
 // Gives the page what it needs of these screens.
-machinesScript.made = { machinesView, restartAgent, dismissAgent };
+machinesScript.made = { machinesView, permitSheet, restartAgent, dismissAgent };

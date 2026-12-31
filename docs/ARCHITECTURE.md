@@ -1246,7 +1246,7 @@ in the browser.
   change the page loads the 20 newest entries, and more only if there is a gap.
 - The first load is about 128 kB. The page of a room, tasks, machines, and what is used rarely
   are scripts of their own, which load when they are opened (`/room.js`, `/tasks.js`,
-  `/machines.js`, `/more.js`).
+  `/machines.js`, `/agents.js`, `/more.js`).
 - On from the start in a new room, else `murmur web enable` or `murmur ui` turns
   it on, once for all machines. The main machine starts it by itself. It listens only on
   the tailnet address. A click on a notification never turns it on.

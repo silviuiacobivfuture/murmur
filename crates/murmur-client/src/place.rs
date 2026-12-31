@@ -9,6 +9,7 @@
 //! On Windows a program can name any other one as its parent, and there are no sessions.
 //! So there no client is ever in a terminal, and each one shows a secret itself.
 
+#[cfg(unix)]
 use crate::instances;
 
 /// More parents than any real client has.

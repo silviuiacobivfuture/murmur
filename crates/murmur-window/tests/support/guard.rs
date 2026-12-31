@@ -2,8 +2,8 @@
 
 use murmur_core::Policy;
 use murmur_proto::{
-    ChangeAsk, LoginAsk, LoginInfo, LoginReply, Reply, Request, RoomAsk, RouteAsk, Secret, Sender,
-    TaskAsk, UpdateAsk,
+    ChangeAsk, ControlAsk, LoginAsk, LoginInfo, LoginReply, Reply, Request, RoomAsk, RouteAsk,
+    Secret, Sender, StartAsk, TaskAsk, UpdateAsk,
 };
 
 /// The murmur password. Without one nobody has to log in.
@@ -61,6 +61,10 @@ pub fn frees(request: &Request) -> bool {
 }
 
 pub fn protected(request: &Request) -> bool {
+    // The yes has its own proof, and everybody can wish.
+    if let Request::Start(ask) = request {
+        return !matches!(ask, StartAsk::Allow { .. } | StartAsk::Wish { .. });
+    }
     matches!(
         request,
         Request::Send {
@@ -83,6 +87,8 @@ pub fn protected(request: &Request) -> bool {
             | Request::Room(RoomAsk::Change { .. } | RoomAsk::UseTemplate { .. })
             | Request::Update { .. }
             | Request::Plane(_)
+            | Request::Subagents(_)
+            | Request::Control(ControlAsk::Permit { allowed: true, .. } | ControlAsk::Do { .. },)
             | Request::Route(RouteAsk::Set { .. })
             | Request::Task(TaskAsk::Act { .. })
             | Request::Updates(UpdateAsk::Answer { .. } | UpdateAsk::Look { .. })

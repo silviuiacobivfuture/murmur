@@ -26,10 +26,12 @@ const newWork = () => ({
   fresh: 0,
   // Something was just opened, so what was pressed must stay where it is.
   held: false,
+  subagent: null,
   atEnd: isAtEnd,
   talks: newTalks(),
 });
 const work = { ...newWork(), machine: null, agent: null, tab: 'work', turn: 0, poll: null };
+// `subagent` is the one that is open, by its ID.
 
 function openWork(who, wanted = null) {
   const found = agentAt(who);
@@ -37,14 +39,14 @@ function openWork(who, wanted = null) {
   const tab = wanted || (found.machine.is_foreign ? 'with' : 'work');
   if (work.machine !== machine || work.agent !== found.agent.name) {
     forgetWork();
-    Object.assign(work, { machine, agent: found.agent.name, tab, turn: here.turn });
+    Object.assign(work, { machine, agent: found.agent.name, tab, turn: here.turn, subagent: null });
   } else if (wanted) work.tab = wanted;
   openView('Work');
 }
 
 function forgetWork() {
   stopWork();
-  Object.assign(work, newWork());
+  Object.assign(work, newWork(), { subagent: work.subagent });
 }
 
 function stopWork() {
@@ -88,7 +90,7 @@ function isStuck({ failure }, who) {
 function tendWork() {
   if (work.turn !== here.turn || state.phase === 'unpaired') {
     if (work.agent) forgetWork();
-    Object.assign(work, { machine: null, agent: null, turn: here.turn });
+    Object.assign(work, { subagent: null, machine: null, agent: null, turn: here.turn });
     if (state.view === 'Work') state.view = 'Agents';
     return;
   }
@@ -279,21 +281,29 @@ function isAtEnd() {
   return !list || !list.isConnected || list.scrollHeight - list.scrollTop - list.clientHeight < 4;
 }
 
+function subagentTab(who) {
+  const found = agentAt(who);
+  const count = found ? subagentsOf(found.machine, found.agent.name).length : 0;
+  return count ? `Subagents ${count}` : 'Subagents';
+}
+
 function workView(who = workedBy()) {
   if (!who) return empty('ROBOT', 'No agent is chosen', 'Choose one in Agents.');
+  if (work.subagent) return lateView(agentScript, 'subagentView', who);
   const title = titleOf(who);
   const choose = (tab) => {
     Object.assign(work, { tab, fresh: 0, shown: WORK_STEP });
     draw();
   };
-  const tabs = segmented('work-tab', [['work', 'WRENCH', 'Work'], ['with', 'CHAT_TEXT', 'With others'], ['about', 'FILE', 'About']], work.tab, choose);
+  const tabs = segmented('work-tab', [['work', 'WRENCH', 'Work'], ['subagents', 'TREE_STRUCTURE', subagentTab(who)], ['with', 'CHAT_TEXT', 'With others'], ['about', 'FILE', 'About']], work.tab, choose);
+  const isTalk = ['work', 'with'].includes(work.tab);
   return h('div', { key: `work ${who}`, class: 'fills work' },
     h('header', { class: 'line head' }, iconButton('ARROW_LEFT', 'Back', goBack, { tip: 'Back (Esc)' }),
       agentName(who, { kind: 'title', tag: 'h1', grow: true }), conversationAbout(who), !isNarrow() && tabs, talkMenu(who)),
-    work.tab !== 'about' && whereIs(who, true),
+    isTalk && whereIs(who, true),
     isNarrow() && tabs,
-    work.tab === 'about' ? lateView(roomScript, 'aboutView', who) : work.tab === 'work' ? workList(who, title) : talksList(who),
-    work.tab !== 'about' && composer(who));
+    work.tab === 'about' ? lateView(roomScript, 'aboutView', who) : work.tab === 'subagents' ? lateView(agentScript, 'subagentsView', who) : work.tab === 'work' ? workList(who, title) : talksList(who),
+    isTalk && composer(who));
 }
 
 const workScroll = (tab, name, ...kids) => h('div', { key: tab, class: 'fills listed' },
@@ -380,21 +390,4 @@ function whyNoTrack(who, track = trackOf(null)) {
     case 'work.away': return empty('WIFI_SLASH', `${machine.name} cannot be reached`, 'What an agent did stays on its machine. It appears here when that machine is back.', again);
     default: return empty('WARNING_CIRCLE', 'The work was not loaded', `${failure.message}. ${failure.why}. Fix: ${failure.fix}.`, again);
   }
-}
-
-// Shows more when the start comes near.
-function moreWork(tab) {
-  if (tab === 'with') {
-    if (talkEntries(workedBy()).length > work.shown) {
-      work.shown += WORK_STEP;
-      draw();
-    } else loadTalks(true);
-    return;
-  }
-  const track = trackOf(null);
-  if (track.failure || !track.loaded) return;
-  if (blocksOf(track).length > work.shown) {
-    work.shown += WORK_STEP;
-    draw();
-  } else loadWork(track);
 }

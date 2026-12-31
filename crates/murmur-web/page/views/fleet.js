@@ -39,6 +39,23 @@ const subagentsOf = (machine, agent) => {
   return (facts && facts.subagents[agent]) || [];
 };
 
+// What a machine tells about agents that start there, and those that murmur started.
+const startsOf = (machine) => (factsOf(machine) || {}).starts || { now: [], agents: [] };
+const startAgent = () => withScript(agentScript, ({ openNewAgent }) => openNewAgent());
+
 // What works for an agent right now, such as "2 Explore, 1 Plan".
 const subagentSummary = (list) => countBy(list.map((one) => oneLine(one.kind, 40)))
   .map(([kind, count]) => `${count} ${kind}`).join(', ');
+
+const ALONE = 'Only one machine is in the room. To add another, install murmur there and run `murmur setup`. It finds this machine and asks for your murmur password.';
+
+const newMessage = (bareIcon = false) => button('New message', () => openOverlay(finder('write')), {
+  icon: 'CHAT_TEXT', bareIcon, tip: bareIcon ? 'New message (Alt+N)' : 'Alt+N',
+});
+
+// Where an agent works and what it does there.
+function placeOf(to, agent) {
+  const { roles = [], project } = workOf(to) || {};
+  const folder = oneLine(agent.folder, 200);
+  return [folder && `Folder: ${folder}`, roles.length && `Roles: ${roles.join(', ')}`, project && `Project: ${project}`].filter(Boolean);
+}

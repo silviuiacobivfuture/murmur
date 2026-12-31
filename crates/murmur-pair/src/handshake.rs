@@ -191,6 +191,9 @@ pub struct Joiner {
     password: Zeroizing<String>,
 }
 
+/// The key, the message for the other side, and what only this password gives.
+type Finished = (SharedKey, Vec<u8>, Zeroizing<[u8; 32]>);
+
 impl Joiner {
     pub fn start(password: &str) -> Result<(Self, Vec<u8>), PairError> {
         let start = ClientLogin::<Suite>::start(&mut OsRng, password.as_bytes())
@@ -216,7 +219,7 @@ impl Joiner {
         self,
         response: &[u8],
         context: &impl Bind,
-    ) -> Result<(SharedKey, Vec<u8>, Zeroizing<[u8; 32]>), PairError> {
+    ) -> Result<Finished, PairError> {
         let response =
             CredentialResponse::deserialize(response).map_err(|_| PairError::Malformed)?;
         let context = context.encode();

@@ -5,7 +5,7 @@ use eframe::egui::Ui;
 use murmur_core::Address;
 use murmur_proto::{AgentInfo, Change, MachineInfo, PlaneProject, ProjectRef, Work, WorkRole};
 
-use super::{fields::setting, fleet, home, policies, reach, room_agents, tasks};
+use super::{fields::setting, fleet, home, policies, reach, room_agents, starts, subagents, tasks};
 use crate::{
     app::{App, View},
     icons,
@@ -24,11 +24,16 @@ pub fn show(app: &mut App, ui: &mut Ui, who: &Address) {
     let other = people::other(&machine).map(str::to_owned);
     kit::column(ui, "agent about", theme::WIDEST, |ui| {
         ui.spacing_mut().item_spacing.y = 12.0;
+        // What it does now comes first, then what it is for, then what is set for it.
+        part(ui, "Now", |ui| now(app, ui, &machine, &agent, who));
         if other.is_none() {
             part(ui, "What it does", |ui| does(app, ui, who));
         }
-        part(ui, "Now", |ui| now(ui, &machine, &agent));
-        part(ui, "Where", |ui| place(ui, &machine, &agent));
+        part(ui, "Where it runs", |ui| {
+            place(ui, &machine, &agent);
+            ui.add_space(8.0);
+            starts::part(app, ui, &machine, &agent);
+        });
         part(ui, "Who reaches it", |ui| match &other {
             Some(human) => {
                 kit::note(ui, format!("Only {human} decides about it."));
@@ -83,7 +88,6 @@ fn does(app: &mut App, ui: &mut Ui, who: &Address) {
     } else {
         project(app, ui, who, work.as_ref());
     }
-    task(app, ui, who);
 }
 
 /// Those that murmur can write in, and why there is nothing to choose.
@@ -186,18 +190,32 @@ fn task(app: &mut App, ui: &mut Ui, who: &Address) {
     }
 }
 
-fn now(ui: &mut Ui, machine: &MachineInfo, agent: &AgentInfo) {
+fn now(app: &mut App, ui: &mut Ui, machine: &MachineInfo, agent: &AgentInfo, who: &Address) {
     let activity = one_line(&agent.activity, 200);
     let doing = match activity.is_empty() {
         true => "Nothing to report",
         false => &activity,
     };
     fact(ui, "Doing", doing);
-    let state = look::agent(agent.status, machine.online).word;
+    let state = look::agent_of(machine, agent).word;
     let since = text::lasting(&state, agent.since, text::now());
     fact(ui, "Since", &since);
-    if let Some(running) = fleet::subagents(machine, agent) {
-        fact(ui, "Subagents", &running);
+    if people::other(machine).is_some() {
+        return;
+    }
+    ui.add_space(8.0);
+    task(app, ui, who);
+    let about = match fleet::subagents(machine, agent) {
+        Some(running) => running,
+        None if subagents::all(machine, agent).is_empty() => return,
+        None => "None work now. Some ended a short time ago.".into(),
+    };
+    let show = setting(ui, "Subagents", &about, |ui| {
+        let name = format!("Show the subagents of {who}");
+        ui.add(Button::new("Show").named(&name)).clicked()
+    });
+    if show {
+        app.open_subagent(None);
     }
 }
 

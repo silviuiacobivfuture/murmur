@@ -50,6 +50,9 @@ password too.
 If the machine has other rooms with a PIN, allow it in each of them within 10 minutes. On that
 machine, run the command once for each room, with `--room` and its name.
 
+In the window or on the page, open Machines. In the menu of a machine, choose **Allow other machines
+here**. There you can leave out a part, or say yes for all of your machines at once.
+
 You can also set each part alone:
 
 ```

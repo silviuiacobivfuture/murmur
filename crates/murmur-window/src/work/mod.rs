@@ -37,6 +37,7 @@ pub const STEP: usize = 60;
 pub enum Tab {
     #[default]
     Work,
+    Subagents,
     With,
     About,
 }
@@ -54,6 +55,10 @@ pub struct Work {
     /// Entries that came while the Human was reading further up.
     pub fresh: usize,
     pub list: List,
+    /// The subagent that is open, by its ID.
+    pub subagent: Id,
+    /// What the Human writes to subagents, by their IDs.
+    pub told: HashMap<String, String>,
     /// Changes with everything above, so that the list knows when to rebuild.
     pub version: u64,
     asked: HashMap<u64, Asked>,
@@ -73,6 +78,8 @@ impl Default for Work {
             shown: STEP,
             fresh: 0,
             list: List::default(),
+            subagent: None,
+            told: HashMap::new(),
             version: 0,
             asked: HashMap::new(),
             poll: None,
@@ -108,6 +115,8 @@ impl Work {
         *self = Self {
             who: self.who.take(),
             tab: self.tab,
+            subagent: self.subagent.take(),
+            told: std::mem::take(&mut self.told),
             version: self.version + 1,
             ..Self::default()
         };
@@ -124,6 +133,7 @@ impl Work {
     /// Goes to the end of another list.
     pub fn choose(&mut self, tab: Tab, filter: talks::Filter) {
         self.tab = tab;
+        self.subagent = None;
         self.talks.filter = filter;
         self.shown = STEP;
         self.fresh = 0;
@@ -143,6 +153,7 @@ impl App {
                 who: Some(who),
                 tab: if is_foreign { Tab::With } else { Tab::Work },
                 version: self.work.version + 1,
+                told: std::mem::take(&mut self.work.told),
                 ..Work::default()
             };
         }
@@ -155,6 +166,13 @@ impl App {
         self.open_work(who);
         let filter = self.work.talks.filter;
         self.work.choose(Tab::About, filter);
+    }
+
+    /// Shows one of its subagents. `None` goes back to all of them.
+    pub(crate) fn open_subagent(&mut self, id: Id) {
+        let filter = self.work.talks.filter;
+        self.work.choose(Tab::Subagents, filter);
+        self.work.subagent = id;
     }
 
     /// Forgets the agent as well, because another room is shown.

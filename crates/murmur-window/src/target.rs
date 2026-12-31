@@ -17,12 +17,14 @@ const FILE_ANSWER: Duration = Duration::from_secs(30 * 60);
 /// The code of the answer when this machine is not in the room any more.
 const UNKNOWN: &str = "room.unknown";
 
+type Tell = Arc<dyn Fn(&Secret) + Send + Sync>;
+
 /// Keeps the window logged in. Only this process knows it, and whoever opens the next
 /// window for the Human, through `tell`.
 #[derive(Clone, Default)]
 pub struct Key {
     held: Arc<Mutex<Option<Secret>>>,
-    tell: Option<Arc<dyn Fn(&Secret) + Send + Sync>>,
+    tell: Option<Tell>,
 }
 
 impl Key {
