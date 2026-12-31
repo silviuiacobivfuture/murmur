@@ -1507,9 +1507,14 @@ named by labels. All of them share one account of murmur's own, not one for each
 | To do | In work | murmur, when the worker begins |
 | In work | Review | worker, Human (finish) |
 | Review | In work | reviewer, Human (give back) |
+| Review | Review, with proof | reviewer (proof) |
 | Review | Done | reviewer, Human (accept) |
 | To do, In work | To do | worker, lead, Human, murmur (stop) |
 | Later, Done, Cancelled | To do | lead, Human (move) |
+| open | the same, with a place in a plan | lead, Human (plan) |
+| open | the same, with a risk | lead, worker, reviewer, Human (risk) |
+| In work | In work, with what murmur saw of the checks | murmur (checked) |
+| Later, To do, In work | In work, Review | murmur, for a goal with its tasks (follow) |
 | open | Cancelled | lead, Human |
 
 - The key is never in the log, a status, an error or a tool. It goes only between
@@ -1560,8 +1565,62 @@ entries of one task in the order of their time, so every machine comes to the sa
   `board/flow.rs`): stages, whose turn it is, what waits for the Human, what is stuck, and
   medians of the last 14 days. It is worked out from the board when somebody asks, on any
   machine of the Human, and never from Plane. `FlowRules` lists each check with on or off
-  and the preset. As long as projects have no setting of their own, `FlowRules::of_room`
-  says what counts in all of them. There is no number about an agent in it.
+  and the preset. There is no number about an agent in it.
+- How strictly a project is checked is a `Level` (`murmur_proto::level`): a preset, or each
+  check. It is a change of the room like others (`Change::Level`), so all machines agree.
+  `FlowRules::new` works out what counts, together with who finishes tasks in the room. A
+  project without a level is Light, as before there were levels. With the yes that brings a
+  project into the room for the first time, murmur also writes Normal, marked as `first`,
+  which counts only as long as nobody set anything. `TaskAsk::Levels` reads and sets it.
+  Fewer checks than before is a change that loosens, so it needs the PIN.
+- With the level Off, `due` finds nothing to do, no news is told, `Stop` holds nobody back,
+  and the text at the start has no word about tasks. An agent that uses a task there all the
+  same gets what it asks for in one go (`board/free.rs`). `TaskEntry::free` tells the other
+  machines not to look for a role. Only the machine that writes sets it, by the level, as it
+  checks roles. Approvals, the PIN, the list of projects for Plane and private texts are not
+  part of the level, and stay.
+- A reviewer accepts with `TaskAct::Proof`: one entry for each point of "done when"
+  (`murmur_proto::points` finds them in the text, `board/proof.rs` checks the entries). The
+  engine writes `Accept` in the same transaction, unless only the Human finishes the task.
+  Then the task stays in Review with its proof, and that is the stage "You finish it". A proof
+  names the text it is about (`text_mark`), so with another text it is void, and the reviewer
+  looks again. An `Accept` from before there were proofs counts as it did.
+- The hook of `PostToolUse` writes when a Claude used a tool, changed a file or ran a command
+  into a file beside the note of its process (`murmur_client::seen`). A command is only a
+  number there, since it can hold a key. With the check `proof`, the daemon refuses a reviewer
+  that did nothing since the task came (`tasks/tried.rs`). If the hooks never said anything, it
+  knows nothing, and refuses nothing.
+- An agent that owes a review begins no other task (`Engine::owes_review`), and its next
+  message waits as long. A review that waits for something holds nothing back.
+- **The plan of a task** (`murmur_proto::plan`, `board/plan.rs`): `TaskAct::Plan` says whether it
+  is a goal, which goal it is a part of, what comes before it, and which requests ask the Human
+  about it. `TaskAct::Risk` says what can go wrong. `TaskAsk::Plan` writes a new task with all of
+  that in one step (`Engine::plan_task`), so no machine ever sees it without its place.
+- **What is not ready is held.** The lead can give out all tasks at once. The message to the worker
+  is in the log, but no machine delivers it while `not_ready` has a reason: a task before it is
+  open, a question has no answer, or risky work has no yes. So nobody has to be awake when the
+  reason goes away. `Begin` is refused as long.
+- Two machines that were apart can make a circle of what comes before what. Then no link
+  inside the circle counts, on every machine, since else all its tasks would wait for ever. On one
+  machine such an order is refused.
+- **A goal** goes with its tasks: murmur moves it with `Follow` when the first one begins and when
+  the last one is done. Its reviewer did not work on any of its tasks if there is such an agent.
+  Only the Human finishes a goal, and cancels its open tasks with it.
+- **Risky work** (`TaskPlace::careful`) needs an `Allow` for its text and for that risk, and only the
+  Human accepts it. A risk that comes later makes the yes void. An agent can make work riskier and
+  never less risky.
+- **The command that checks a project** (`Change::Program`, `tasks/program.rs`): the agent runs it,
+  and murmur only looks at what the hooks noted. Claude Code runs `PostToolUse` for a command that
+  ended well and `PostToolUseFailure` for one that did not (tried with 2.1.358). A command in
+  the background counts as nothing. murmur never runs it: an agent can change what the command
+  does, and would get around its own permissions. What murmur saw is `TaskAct::Checked`, written in
+  one step with `Finish`. Changes through a shell command such as `sed -i` are not seen.
+- **Two agents in one copy of the files** (`board/copy.rs`): the machine of a worker holds its task
+  while another agent there works in the same copy, by the nearest folder with `.git`. Only that
+  machine knows, so other machines show the task as given and not yet begun. A task that waits, or
+  whose agent is off, holds nobody.
+- **Handover** (`tasks/handover.rs`): the message to a new worker says who had the task, and where
+  its files are. What agents said is in the marked lines.
 - Entries about a task are deleted together, a month after it was closed and is in Plane.
 - `due` is a pure function: what time, absence and lost roles mean for a task.
 

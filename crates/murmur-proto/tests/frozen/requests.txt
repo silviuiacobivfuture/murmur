@@ -201,6 +201,13 @@
 {"request":"ssh","ask":"allow","machine":"laptop","allowed":true,"port":null,"before":null,"password":"long words"}
 {"request":"ssh","ask":"result","id":{"author":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],"sequence":3},"wait_ms":5}
 {"request":"ssh","ask":"window","machine":"laptop","on":"desk"}
+{"request":"task","ask":"levels","project":null}
+{"request":"task","ask":"levels","project":"SHOP","set":{"preset":"normal"}}
+{"request":"task","ask":"levels","project":"SHOP","set":{"preset":"own","checks":["ready","you_finish"]}}
+{"request":"task","ask":"act","from":{"agent":"api"},"act":{"act":"proof","task":"SHOP-12","tried":["t"]},"sure":false}
+{"request":"task","ask":"plan","from":"user","task":{"known":"SHOP-12"},"plan":{"part_of":"SHOP-10","after":["SHOP-11"],"risk":"money"},"sure":false}
+{"request":"task","ask":"plan","from":{"agent":"api"},"task":{"new":{"act":"new","project":null,"draft":{"title":"t","why":"w","done_when":"d","not":""},"module":null,"later":false}},"plan":{"goal":true,"questions":[{"ask":"a","proposed":"p"}]},"sure":true}
+{"request":"task","ask":"levels","project":"SHOP","program":"scripts/check.sh"}
 {"request":"control","ask":"look","machine":"laptop"}
 {"request":"control","ask":"look","machine":"laptop","room":"work"}
 {"request":"control","ask":"do","machine":"laptop","change":{"request":"set_popups","popups":"off"}}

@@ -7,6 +7,7 @@ pub mod instances;
 mod lines;
 #[cfg(windows)]
 mod owner;
+pub mod seen;
 mod socket;
 
 use murmur_proto::{Asked, Codes, Reply, Request};

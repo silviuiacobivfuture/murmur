@@ -2,6 +2,7 @@
 
 use murmur_proto::{Mark, Task, TaskInfo, TaskPart, TaskState, TaskStep, TaskWish};
 
+use super::place::{answers, asks_first, place, program, risk};
 use crate::{
     look::{Look, State, Tone},
     text::{clean, clean_lines, count, indent},
@@ -99,6 +100,20 @@ fn reasons(task: &TaskInfo) -> Vec<Reason> {
     let marks = task.marks.iter();
     let marks = marks.filter(|mark| !(is_rewritten && **mark == Mark::Foreign));
     let mut all: Vec<_> = marks.map(reason).collect();
+    if asks_first(task) {
+        all.push(Reason {
+            rank: 3,
+            word: "Needs your yes first".into(),
+            about: format!(
+                "{} No agent goes on with it before you allow it, and you finish it at the end.",
+                risk(&task.place)
+            ),
+            is_yours: true,
+        });
+    }
+    if !task.place.questions.is_empty() {
+        all.push(reason(&Mark::AsksYou));
+    }
     all.sort_by_key(|reason| reason.rank);
     let mut is_first = true;
     all.retain(|reason| std::mem::take(&mut is_first) || reason.is_yours);
@@ -112,6 +127,9 @@ pub fn wish(task: &TaskInfo) -> Option<TaskWish> {
         return Some(TaskWish::Refused);
     }
     if task.marks.contains(&Mark::Rewritten) {
+        return Some(TaskWish::Allow);
+    }
+    if asks_first(task) {
         return Some(TaskWish::Allow);
     }
     if task.marks.contains(&Mark::NeedsFinish) {
@@ -239,12 +257,25 @@ pub fn full(look: &Look, task: &Task) -> String {
             look.width,
         );
     }
+    text += &place(look, task);
     if let Some(url) = &task.url {
         text += &format!("  {}\n", clean(url));
     }
+    text += &program(look, task);
+    text += &answers(look, task);
     if !task.result.trim().is_empty() {
         text += &format!("\n{}", look.heading("Result"));
         text += &indent(clean_lines(&task.result).trim(), 2, look.width);
+    }
+    if !task.proof.points.is_empty() {
+        text += &format!("\n{}", look.heading("What its reviewer tried"));
+        for one in &task.proof.points {
+            let point = clean(&one.point);
+            if !point.trim().is_empty() {
+                text += &indent(&format!("✓ {}", point.trim()), 2, look.width);
+            }
+            text += &indent(clean_lines(&one.tried).trim(), 4, look.width);
+        }
     }
     text += &format!("\n{}", look.heading("What it says"));
     text += &match clean_lines(&task.text).trim() {
@@ -321,6 +352,12 @@ pub fn card(look: &Look, task: &TaskInfo, wish: TaskWish) -> String {
             "Somebody else changed this task in Plane after you allowed it. Read it again: your \
              agents do what it says."
                 .to_owned()
+        }
+        TaskWish::Allow if asks_first(task) => {
+            format!(
+                "{} Read it first, and allow it only if you want it done.",
+                risk(&task.place)
+            )
         }
         TaskWish::Allow => {
             "Somebody else wrote this task in Plane. Read it first: your agents do what it says."

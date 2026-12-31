@@ -5,7 +5,7 @@ use std::fmt;
 
 use murmur_core::Diagnostic;
 
-use crate::{TaskPart, TaskState};
+use crate::{Held, TaskPart, TaskState};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Refused {
@@ -65,6 +65,7 @@ pub enum Refused {
     /// It is different from what was seen. This is what changed.
     TaskChanged(String),
     TaskOwnWork,
+    Held(Held),
     /// Neither the role nor the project fits.
     TaskWrongAgent {
         agent: String,
@@ -169,6 +170,7 @@ impl fmt::Display for Refused {
             Self::TaskBusy(task) => write!(f, "it works on {task} already"),
             Self::TaskChanged(what) => write!(f, "the task changed in the meantime: {what}"),
             Self::TaskOwnWork => f.write_str("whoever worked on a task cannot review it"),
+            Self::Held(held) => held.fmt(f),
             Self::TaskWrongAgent { agent, why } => write!(f, "{agent} cannot get it: {why}"),
             Self::TaskTooMany(most) => write!(f, "there were {most} new tasks within an hour"),
             Self::TaskPrivate(what) => write!(f, "the text has {what} in it"),
@@ -237,6 +239,7 @@ impl Diagnostic for Refused {
             Self::TaskBusy(_) => "task.busy",
             Self::TaskChanged(_) => "task.changed",
             Self::TaskOwnWork => "task.own_work",
+            Self::Held(held) => held.code(),
             Self::TaskWrongAgent { .. } => "task.wrong_agent",
             Self::TaskTooMany(_) => "task.too_many",
             Self::TaskPrivate(_) => "task.private",
@@ -288,6 +291,7 @@ impl Diagnostic for Refused {
             Self::TaskBusy(_) => "an agent works on one task at a time",
             Self::TaskChanged(_) => "Plane counts, and nothing was written there",
             Self::TaskOwnWork => "somebody else has to look at it",
+            Self::Held(held) => return held.why(),
             Self::TaskWrongAgent { .. } => {
                 "a worker needs that role, and the project of the task"
             }
@@ -356,6 +360,7 @@ impl Diagnostic for Refused {
             Self::TaskBusy(_) => "finish that one first, or give this one to somebody else",
             Self::TaskChanged(_) => "read the task again, and decide then",
             Self::TaskOwnWork => "ask the lead to name another reviewer",
+            Self::Held(held) => return held.fix(),
             Self::TaskWrongAgent { .. } => "choose another agent, or give this one the role and the project",
             Self::TaskTooMany(_) => "wait, or ask the Human to create it",
             Self::TaskPrivate(_) => "leave it out, or send it as a message to the agent",

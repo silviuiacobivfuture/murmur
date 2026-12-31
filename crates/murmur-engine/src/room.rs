@@ -4,8 +4,8 @@
 use murmur_core::{Address, EVERYBODY, Label, MachineId};
 use murmur_proto::{
     AgentRef, ApprovalOf, Author, Change, ContextOf, ContextRefused, ContextWay, ContextWish,
-    EntryId, Event, Lack, Packed, ProjectInfo, ProjectRef, Refused, RoomBrief, RoomPatch,
-    RoomSettings, TaskState, Work, WorkRole, Written, group_of,
+    EntryId, Event, Lack, Level, Packed, Preset, ProjectInfo, ProjectRef, Refused, RoomBrief,
+    RoomPatch, RoomSettings, TaskState, Work, WorkRole, Written, group_of,
 };
 
 use crate::{
@@ -134,6 +134,8 @@ impl Engine {
             name: project.key.clone(),
             key: project.key,
             review: project.review.map(|state| state.0),
+            level: state.level_of(&project.id),
+            program: state.programs.get(&project.id).cloned(),
             id: project.id,
             open: 0,
         });
@@ -209,6 +211,35 @@ impl Engine {
             self.record_for_room(Event::RoomSet { by, patch }, now)?;
         }
         Ok(())
+    }
+
+    /// How murmur checks a project that nobody had here before this change. `None` if
+    /// it brings none.
+    pub(crate) fn new_project(&self, change: &Change) -> Option<Change> {
+        let Change::Work { project, .. } = change else {
+            return None;
+        };
+        let project = project.as_ref()?;
+        let is_new = self.room_state().is_new_project(&project.id);
+        is_new.then(|| Change::Level {
+            project: project.id.clone(),
+            key: project.key.clone(),
+            level: Level::of(Preset::Normal),
+            first: true,
+        })
+    }
+
+    /// Writes it down, since projects from before the levels have no such entry.
+    pub(crate) fn begin_level(
+        &mut self,
+        first: Option<Change>,
+        now: u64,
+    ) -> Result<(), EngineError> {
+        let Some(first) = first else {
+            return Ok(());
+        };
+        let id = self.record_ask(Author::Human, String::new(), &first, now)?;
+        self.record_answer(id, true, Vec::new(), now)
     }
 
     fn is_same_room(&self, patch: &RoomPatch) -> bool {

@@ -55,9 +55,23 @@ impl Engine {
             after: None,
             murmur: false,
             text: None,
+            free: false,
             act,
         };
-        self.write_act(entry, tell, now)
+        let around = self.around(&entry.by, &entry.act);
+        let by = entry.by.clone();
+        self.transact(now, |engine| {
+            for act in around.before {
+                engine.act_alone(by.clone(), act, Vec::new(), now)?;
+            }
+            let id = engine.write_act(entry, tell, now)?;
+            for act in around.after {
+                let mut entry = alone(by.clone(), act);
+                entry.murmur = !around.is_own;
+                engine.write_act(entry, Vec::new(), now)?;
+            }
+            Ok(id)
+        })
     }
 
     /// What murmur does by itself because of the rules for tasks. That it says so
@@ -69,16 +83,24 @@ impl Engine {
         tell: Vec<Telling>,
         now: u64,
     ) -> Result<EntryId, EngineError> {
-        let entry = TaskEntry {
-            by,
-            saw: None,
-            sure: false,
-            after: None,
-            murmur: true,
-            text: None,
-            act,
-        };
-        self.write_act(entry, tell, now)
+        self.write_act(alone(by, act), tell, now)
+    }
+
+    /// `act_telling`, right after what murmur saw of the same agent. Both or none.
+    pub fn act_after(
+        &mut self,
+        by: Author,
+        (first, act): (Option<TaskAct>, TaskAct),
+        sure: bool,
+        tell: Vec<Telling>,
+        now: u64,
+    ) -> Result<EntryId, EngineError> {
+        self.transact(now, |engine| {
+            if let Some(first) = first {
+                engine.act_alone(by.clone(), first, Vec::new(), now)?;
+            }
+            engine.act_telling(by, act, None, sure, tell, now)
+        })
     }
 
     /// The Human wrote these tasks anew in Plane, before that is in the list. If
@@ -106,6 +128,7 @@ impl Engine {
                 after: None,
                 murmur: true,
                 text: Some(text.clone()),
+                free: false,
                 act: TaskAct::Allow {
                     task: task.clone(),
                     text: None,
@@ -160,6 +183,9 @@ impl Engine {
                 let never = "Plane never took it, so it has to be created again".to_owned();
                 return Err(Refused::TaskChanged(never).into());
             }
+            entry.free = self.is_free_act(view, &entry);
+            self.complete_proof(view, &mut entry.act);
+            self.complete_plan(&mut entry.act, &views);
             self.check_act(view, &entry, &views)?;
             let is_yes = matches!(entry.act, TaskAct::Allow { .. } | TaskAct::Give { .. });
             if is_yes && !entry.murmur && !matches!(entry.by, Author::Agent(_)) {
@@ -220,11 +246,25 @@ impl Engine {
     }
 
     /// For an error, as people would type it.
-    fn typed(&self, task: &TaskId) -> String {
+    pub(super) fn typed(&self, task: &TaskId) -> String {
         match task {
             TaskId::New(entry) => crate::handover::short(*entry),
             TaskId::Plane { item, .. } => item.0.clone(),
         }
+    }
+}
+
+/// What murmur writes by itself.
+fn alone(by: Author, act: TaskAct) -> TaskEntry {
+    TaskEntry {
+        by,
+        saw: None,
+        sure: false,
+        after: None,
+        murmur: true,
+        text: None,
+        free: false,
+        act,
     }
 }
 

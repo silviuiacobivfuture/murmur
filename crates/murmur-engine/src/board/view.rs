@@ -2,7 +2,7 @@
 
 use murmur_proto::{
     AgentRef, Delivery, EntryId, MAX_TASKS, Mark, PlaneId, SharedTasks, Task, TaskAct, TaskEntry,
-    TaskId, TaskInfo, TaskState, TaskStep,
+    TaskId, TaskInfo, TaskProof, TaskState, TaskStep,
 };
 
 use super::{Acts, Board, id_at, refusals::Refusal, state::Fate, state::Fold};
@@ -47,6 +47,11 @@ impl View<'_> {
     /// Whether `key` stays what people call it.
     pub(super) fn has_key(&self) -> bool {
         self.plane.is_some() || matches!(self.id, TaskId::New(_))
+    }
+
+    /// Whether somebody made it with murmur, and not in Plane.
+    pub(super) fn is_ours(&self) -> bool {
+        self.is_ours
     }
 
     pub(super) fn project(&self) -> Option<&PlaneId> {
@@ -163,7 +168,7 @@ impl Engine {
     /// All tasks that are known, by state, then the longest waiting first.
     pub fn tasks(&self) -> Vec<Task> {
         let views = self.board.views();
-        let tasks = views.iter().filter_map(|view| self.task(view));
+        let tasks = views.iter().filter_map(|view| self.task(view, &views));
         let mut tasks: Vec<_> = tasks.collect();
         tasks.sort_by(|a, b| {
             let order = |task: &Task| (task.info.state, task.info.since);
@@ -214,8 +219,15 @@ impl Engine {
             for id in &view.unsent {
                 if let Some((at, entry)) = self.board.acts.get(id) {
                     let mut entry = entry.clone();
-                    if let Some(task) = super::subject_mut(&mut entry.act) {
+                    if let Some(task) = entry.act.task_mut() {
                         *task = view.id.clone();
+                    }
+                    if let TaskAct::Plan {
+                        part_of: Some(goal),
+                        ..
+                    } = &mut entry.act
+                    {
+                        *goal = self.board.canonical(goal);
                     }
                     unsent.push((*at, *id, entry));
                 }
@@ -229,7 +241,7 @@ impl Engine {
     }
 
     /// `None` for one that no agent here has the project of.
-    pub(super) fn task(&self, view: &View<'_>) -> Option<Task> {
+    pub(super) fn task(&self, view: &View<'_>, all: &[View<'_>]) -> Option<Task> {
         let fold = &view.fold;
         let address = |agent: &Option<AgentRef>| agent.as_ref().and_then(|a| self.address_of(a));
         let steps = fold.steps.iter().map(|step| TaskStep {
@@ -271,6 +283,7 @@ impl Engine {
                 since: fold.since.max(changed.unwrap_or(0)),
                 sent: view.unsent.is_empty(),
                 seen: fold.seen.clone(),
+                place: self.place_of(view, all),
             },
             text: fold.text.clone(),
             written_by: plane.map_or_else(String::new, |task| task.written_by.clone()),
@@ -280,6 +293,18 @@ impl Engine {
             rounds: fold.rounds,
             steps: steps.collect(),
             id: Some(view.id.clone()),
+            answers: Vec::new(),
+            program: fold
+                .program
+                .clone()
+                .filter(|_| view.state != TaskState::InWork),
+            proof: TaskProof {
+                points: match view.state {
+                    // Of a closed one everybody may see why.
+                    TaskState::Review | TaskState::Done => fold.proof().to_vec(),
+                    _ => Vec::new(),
+                },
+            },
         })
     }
 
@@ -291,6 +316,9 @@ impl Engine {
         let Some(task) = view.plane.filter(|_| !view.is_ours) else {
             return false;
         };
+        if self.rules_of(view).is_off() {
+            return false;
+        }
         let is_new = matches!(view.state, TaskState::Later | TaskState::ToDo);
         let fold = &view.fold;
         if fold.allowed.contains(&fold.seen) || !(is_new || fold.is_rewritten()) {
@@ -303,7 +331,7 @@ impl Engine {
     }
 
     /// Whether a message about the task waits for the Human.
-    fn needs_yes(&self, fold: &Fold) -> bool {
+    pub(super) fn needs_yes(&self, fold: &Fold) -> bool {
         self.messages.open().any(|(_, message, state)| {
             state == Delivery::AwaitingApproval
                 && message.reply_to.is_some_and(|act| fold.last_told(act))

@@ -143,6 +143,89 @@ pub(super) const ENTRIES: &[Explanation] = &[
         ],
     ),
     entry(
+        "task.no_proof",
+        "An agent accepts the result of another one only with proof. It says for each point of the task what it did and what it saw.",
+        &[
+            "The reviewer tries each point and says so.",
+            "You can finish a task yourself without that.",
+            "To ask for less, choose another level for the project: `murmur room level`.",
+        ],
+    ),
+    entry(
+        "task.nothing_tried",
+        "The reviewer used no tool since the task came for review. So it only read what the worker said, and that is no proof.",
+        &["The reviewer tries the result, and decides after that."],
+    ),
+    entry(
+        "task.review_first",
+        "Work that is nearly done comes before new work. So an agent that has a result to review begins no other task.",
+        &[
+            "The agent accepts the result, gives it back, or says what the review waits for.",
+            "murmur gives it the next task after that.",
+        ],
+    ),
+    entry(
+        "task.too_big",
+        "A task has 5 points at most, and a goal 12 tasks, because somebody has to check all of it in one go.",
+        &["The lead makes several tasks or goals out of it."],
+    ),
+    entry(
+        "task.not_ready",
+        "Another task must be done first. murmur holds this one back until then.",
+        &[
+            "Wait. murmur gives the task to its agent by itself when the other one is done.",
+            "To change the order, use `murmur tasks plan SHOP-12 --after SHOP-11`.",
+        ],
+    ),
+    entry(
+        "task.question_open",
+        "An agent asked you something about the task. Without the answer, the work can be for nothing.",
+        &["Answer the question: `murmur requests` has it. The task begins by itself after that."],
+    ),
+    entry(
+        "task.careful",
+        "A mistake in this task can do harm, for example to money or private data. So no agent goes on without your yes, and only you can say that nothing can go wrong.",
+        &[
+            "Read the task with `murmur tasks show SHOP-12`, then use `murmur tasks allow SHOP-12`.",
+            "If nothing can go wrong, use `murmur tasks plan SHOP-12 --risk nothing`.",
+        ],
+    ),
+    entry(
+        "task.goal",
+        "A goal is a result that takes several tasks. The tasks are the work, so no agent gets the goal itself.",
+        &["Give one of its tasks to an agent."],
+    ),
+    entry(
+        "task.circle",
+        "Two tasks would wait for each other, and nobody could begin either of them.",
+        &["Leave one of the two out of the order."],
+    ),
+    entry(
+        "task.needs_goal",
+        "The lead made 3 new tasks within a day that belong to no goal. Then nobody looks whether all of it works together.",
+        &[
+            "The lead makes a goal and puts the tasks below it.",
+            "You can create as many single tasks as you want.",
+        ],
+    ),
+    entry(
+        "task.no_check",
+        "The project has a command that has to end well before an agent finishes a task. murmur did not see that after the last change of the agent.",
+        &[
+            "The agent runs exactly this command, not in the background, and repairs what it finds.",
+            "See or change the command with `murmur room program SHOP`.",
+            "Turn the check off with `murmur room check SHOP program off`.",
+        ],
+    ),
+    entry(
+        "task.same_copy",
+        "Another agent works on a task in the same folder. Two agents at once would mix up their changes.",
+        &[
+            "Wait. murmur gives the task to its agent when the other task is finished.",
+            "Start one of the agents in a copy of its own, such as a git worktree.",
+        ],
+    ),
+    entry(
         "task.own_work",
         "Whoever worked on a task cannot review it, also under another name.",
         &["The lead names another reviewer. If there is none, the Human finishes the task."],

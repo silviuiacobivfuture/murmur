@@ -1,0 +1,64 @@
+//! What tasks have to do with each other, from whoever plans them: goals, their order,
+//! what can go wrong, and what the Human has to answer first.
+
+use murmur_core::Address;
+use murmur_engine::{Engine, EngineError};
+use murmur_proto::{Author, Planned, Reply, Sender, TaskAct, TaskId, TaskPlan};
+
+use super::{
+    give::{Asked, check_asked, shown, wish_of},
+    resolve::{find, resolve},
+    turns,
+};
+use crate::{
+    DaemonError,
+    clients::By,
+    hub::{Hub, now},
+};
+
+/// With IDs in place of what people type.
+fn known(engine: &Engine, plan: TaskPlan) -> Result<TaskPlan<TaskId>, EngineError> {
+    let id = |key: String| find(engine, &key);
+    let after = plan.after.map(|all| all.into_iter().map(id).collect());
+    Ok(TaskPlan {
+        goal: plan.goal,
+        part_of: plan.part_of.map(id).transpose()?,
+        after: after.transpose()?,
+        risk: plan.risk,
+        questions: plan.questions,
+    })
+}
+
+/// Answers `TaskAsk::Plan`.
+pub(crate) fn plan(
+    hub: &Hub,
+    from: &Sender,
+    task: Planned<Address, String>,
+    plan: TaskPlan,
+    sure: bool,
+    by: &By,
+) -> Result<Reply, DaemonError> {
+    let asked = Asked::new(hub, from, by);
+    let done = hub.update(|engine| {
+        check_asked(engine, from, &asked)?;
+        let task = match task {
+            Planned::New(act) => {
+                if wish_of(engine, from, &act)? {
+                    return Ok::<_, DaemonError>(None);
+                }
+                match resolve(engine, act)? {
+                    act @ TaskAct::New { .. } => Planned::New(act),
+                    _ => return Err(EngineError::Internal.into()),
+                }
+            }
+            Planned::Known(key) => Planned::Known(find(engine, &key)?),
+        };
+        let plan = known(engine, plan)?;
+        let id = engine.plan_task(&asked.author, task, plan, sure, now())?;
+        if let Author::Agent(agent) = &asked.author {
+            turns::acted(engine, agent)?;
+        }
+        Ok(Some(id))
+    })?;
+    shown(hub, done)
+}

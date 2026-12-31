@@ -9,7 +9,7 @@ use crate::text::clean;
 pub fn possible(task: &TaskInfo) -> String {
     let key = clean(&task.key);
     let (to, text) = (String::new, String::new);
-    let is_foreign = task.marks.contains(&Mark::Foreign);
+    let is_foreign = task.marks.contains(&Mark::Foreign) || task.place.asks_first;
     let is_refused = |mark: &Mark| matches!(mark, Mark::Refused { .. });
     let is_refused = task.marks.iter().any(is_refused);
     let is_unmade = |mark: &Mark| matches!(mark, Mark::Refused { unmade: true, .. });

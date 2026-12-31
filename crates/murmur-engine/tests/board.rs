@@ -35,13 +35,14 @@ fn a_task_goes_from_the_lead_to_a_worker_a_reviewer_and_done() {
     act(b, by("eye"), give_back(&task));
     assert_eq!(only(b).info.state, TaskState::InWork);
     act(b, by("two"), finish(&task));
-    act(b, by("eye"), TaskAct::Accept { task });
+    act(b, by("eye"), proof(&task, &[TRIED]));
     sync(a, b);
     let done = only(a);
     assert_eq!(done, only(b));
     assert_eq!((done.info.state, done.rounds), (TaskState::Done, 1));
     assert_eq!(done.result, "Cards work.\n\nChecked: Paid with one.");
-    assert_eq!(a.unsent().len(), 8);
+    assert_eq!(a.unsent().len(), 9);
+    assert_eq!(done.proof.points[0].tried, TRIED);
 }
 
 #[test]

@@ -126,4 +126,15 @@
 {"settled":{"request":{"author":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],"sequence":3},"seen":[2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2],"verdict":{"dialog":{"allow":true}}}}
 {"settled":{"request":{"author":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],"sequence":3},"seen":[2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2],"verdict":{"context":{"to":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],"answer":"{\"how\":\"accepted\",\"note\":\"n\",\"at\":0}"}}}}
 {"altered":{"request":{"author":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],"sequence":3},"answer":{"author":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],"sequence":3}}}
+{"change_asked":{"by":"somebody","why":"w","change":"{\"change\":\"level\",\"project\":\"p1\",\"key\":\"SHOP\",\"level\":{\"preset\":\"own\",\"checks\":[\"ready\",\"order\",\"review\",\"proof\",\"program\",\"careful\",\"you_finish\",\"reminders\"]}}"}}
+{"change_asked":{"by":"human","why":"","change":"{\"change\":\"level\",\"project\":\"p1\",\"key\":\"SHOP\",\"level\":{\"preset\":\"normal\"},\"first\":true}"}}
+{"task":"{\"by\":{\"agent\":\"api\"},\"saw\":\"review\",\"act\":{\"act\":\"proof\",\"task\":{\"plane\":{\"project\":\"p1\",\"item\":\"i1\"}},\"tried\":[\"t\"],\"points\":[\"p\"],\"text\":\"ab12\"}}"}
+{"task":"{\"by\":{\"agent\":\"api\"},\"saw\":\"to_do\",\"act\":{\"act\":\"plan\",\"task\":{\"plane\":{\"project\":\"p1\",\"item\":\"i1\"}},\"goal\":true}}"}
+{"task":"{\"by\":{\"agent\":\"api\"},\"saw\":\"to_do\",\"act\":{\"act\":\"plan\",\"task\":{\"plane\":{\"project\":\"p1\",\"item\":\"i1\"}},\"part_of\":{\"plane\":{\"project\":\"p1\",\"item\":\"i9\"}},\"after\":[{\"plane\":{\"project\":\"p1\",\"item\":\"i9\"}}],\"asks\":[{\"author\":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],\"sequence\":3}],\"note\":\"n\"}}"}
+{"task":"{\"by\":{\"agent\":\"api\"},\"saw\":\"to_do\",\"act\":{\"act\":\"risk\",\"task\":{\"plane\":{\"project\":\"p1\",\"item\":\"i1\"}},\"risk\":\"no_way_back\"}}"}
+{"task":"{\"by\":{\"agent\":\"api\"},\"saw\":\"to_do\",\"act\":{\"act\":\"follow\",\"task\":{\"plane\":{\"project\":\"p1\",\"item\":\"i1\"}},\"to\":\"in_work\"}}"}
+{"task":"{\"by\":{\"agent\":\"api\"},\"saw\":\"in_work\",\"murmur\":true,\"act\":{\"act\":\"checked\",\"task\":{\"plane\":{\"project\":\"p1\",\"item\":\"i1\"}},\"command\":\"scripts/check.sh\",\"passed\":7}}"}
+{"task":"{\"by\":{\"agent\":\"api\"},\"saw\":\"in_work\",\"murmur\":true,\"act\":{\"act\":\"checked\",\"task\":{\"plane\":{\"project\":\"p1\",\"item\":\"i1\"}},\"command\":\"scripts/check.sh\"}}"}
+{"change_asked":{"by":"somebody","why":"w","change":"{\"change\":\"program\",\"project\":\"p1\",\"key\":\"SHOP\",\"command\":\"scripts/check.sh\"}"}}
+{"change_asked":{"by":"somebody","why":"w","change":"{\"change\":\"program\",\"project\":\"p1\",\"key\":\"SHOP\",\"command\":null}"}}
 {"taken_back":{"message":{"author":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],"sequence":3}}}

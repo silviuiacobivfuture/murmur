@@ -111,6 +111,8 @@ async fn what_waits_for_the_human_and_who_is_away_is_in_it() {
         checked: "Paid with one.".into(),
     };
     a.act(Sender::User, result).await.unwrap();
+    until(&b, Stage::Review, of("eye@beta")).await;
+    b.act(agent("eye"), proof(&key)).await.unwrap();
     let flows = until(&b, Stage::You, Some(Turn::You)).await;
     let yours = &flows.projects[0].for_you;
     assert_eq!(

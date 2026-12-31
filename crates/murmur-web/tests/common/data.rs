@@ -112,6 +112,8 @@ pub fn event(n: u64, author: (u8, &str), minutes: u64, event: Event) -> Item {
 
 pub fn project(id: &str, key: &str, name: &str, open: usize) -> ProjectInfo {
     ProjectInfo {
+        program: None,
+        level: murmur_proto::Level::default(),
         id: PlaneId(id.into()),
         key: key.into(),
         name: name.into(),
@@ -120,7 +122,6 @@ pub fn project(id: &str, key: &str, name: &str, open: usize) -> ProjectInfo {
     }
 }
 
-/// Two projects, and an agent that has none.
 fn settings() -> RoomSettings {
     use WorkRole::{Reviewer, Worker};
     let agents = [

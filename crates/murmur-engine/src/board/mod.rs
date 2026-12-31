@@ -7,13 +7,22 @@
 //!
 //! `state` folds the acts of one task, `people` knows who led when, `view` puts
 //! tasks together for display, `checks` and `acts` write a new act, `telling` looks
-//! after messages about tasks, `refusals` knows what Plane did not take, and `review` says what follows as time goes by.
+//! after messages about tasks, `free` is for projects without checks, `proof` for what a
+//! reviewer has to say, `plan` and `planning` for goals and the order of tasks, `refusals` knows what Plane did not take, and `review` says what
+//! follows as time goes by.
 
 mod acts;
 mod checks;
+mod consent;
+mod copy;
 mod flow;
+mod free;
+mod moved;
 mod notes;
 mod people;
+mod plan;
+mod planning;
+mod proof;
 mod refusals;
 mod review;
 mod seats;
@@ -31,6 +40,7 @@ use murmur_proto::{
 
 pub use self::{
     flow::{FlowRoom, LEAD_AWAY, flow},
+    plan::Parts,
     refusals::Unmet,
     review::{AgentSeen, BACK_MILLIS, Due, Look, SILENT_MILLIS, Seen, due, may_review},
     seats::Seats,
@@ -65,46 +75,11 @@ fn id_at(at: Moment) -> EntryId {
     }
 }
 
-/// The task that an act is about. `None` for a report about another act.
+/// The task that an act is about.
 fn subject(id: EntryId, act: &TaskAct) -> Option<TaskId> {
     match act {
         TaskAct::New { .. } => Some(TaskId::New(id)),
-        TaskAct::Edit { task, .. }
-        | TaskAct::Give { task, .. }
-        | TaskAct::Begin { task }
-        | TaskAct::Finish { task, .. }
-        | TaskAct::GiveBack { task, .. }
-        | TaskAct::Accept { task }
-        | TaskAct::Wait { task, .. }
-        | TaskAct::Stop { task, .. }
-        | TaskAct::Review { task, .. }
-        | TaskAct::Move { task, .. }
-        | TaskAct::Cancel { task, .. }
-        | TaskAct::Unclear { task, .. }
-        | TaskAct::PutAway { task, .. }
-        | TaskAct::Allow { task, .. } => Some(task.clone()),
-        TaskAct::Carried { .. } => None,
-    }
-}
-
-/// As `subject`, to write another name for the same task.
-fn subject_mut(act: &mut TaskAct) -> Option<&mut TaskId> {
-    match act {
-        TaskAct::Edit { task, .. }
-        | TaskAct::Give { task, .. }
-        | TaskAct::Begin { task }
-        | TaskAct::Finish { task, .. }
-        | TaskAct::GiveBack { task, .. }
-        | TaskAct::Accept { task }
-        | TaskAct::Wait { task, .. }
-        | TaskAct::Stop { task, .. }
-        | TaskAct::Review { task, .. }
-        | TaskAct::Move { task, .. }
-        | TaskAct::Cancel { task, .. }
-        | TaskAct::Unclear { task, .. }
-        | TaskAct::PutAway { task, .. }
-        | TaskAct::Allow { task, .. } => Some(task),
-        TaskAct::New { .. } | TaskAct::Carried { .. } => None,
+        act => act.task().cloned(),
     }
 }
 

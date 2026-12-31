@@ -65,7 +65,7 @@ fn depends(request: &Request) -> bool {
             | Request::AnswerDialog { .. }
             | Request::AnswerRole { .. }
             | Request::EnableAgent { .. }
-            | Request::Task(murmur_proto::TaskAsk::Act { .. })
+            | Request::Task(murmur_proto::TaskAsk::Act { .. } | murmur_proto::TaskAsk::Plan { .. })
             | Request::Change(murmur_proto::ChangeAsk::Answer { .. })
             | Request::Context(
                 murmur_proto::ContextAsk::Set { .. }
@@ -195,6 +195,8 @@ fn only_these_moves_of_a_task_are_possible() {
             let expected = match (from, to) {
                 _ if !moves => true,
                 (Later, ToDo) | (ToDo, Later | InWork) => true,
+                // A goal goes with its tasks, whatever its own state was.
+                (Later, InWork) => matches!(act, TaskAct::Follow { .. }),
                 (InWork, Review | ToDo) | (Review, InWork | Done) => true,
                 (Done | Cancelled, ToDo) => true,
                 (Later | ToDo | InWork, Done) => who == [TaskPart::Human],

@@ -7,9 +7,9 @@ use std::path::Path;
 use murmur_core::MachineId;
 use murmur_engine::{Engine, EngineError};
 use murmur_proto::{
-    AgentRef, AgentRoles, Author, Change, EntryId, Finisher, Mark, PlaneId, PlaneInfo, PlanePerson,
-    ProjectRef, Refused, RoomPatch, SharedTasks, Task, TaskAct, TaskDraft, TaskEntry, TaskId,
-    TaskInfo, TaskState, WorkRole,
+    AgentRef, AgentRoles, Author, Change, EntryId, Finisher, Level, Mark, PlaneId, PlaneInfo,
+    PlanePerson, ProjectRef, Refused, RoomPatch, SharedTasks, Task, TaskAct, TaskDraft, TaskEntry,
+    TaskId, TaskInfo, TaskState, WorkRole,
 };
 
 use super::{Machine, key, pair, sync};
@@ -59,6 +59,16 @@ pub fn finisher(finisher: Finisher) -> Change {
 
 pub fn lead_begins(allowed: bool) -> Change {
     Change::RoomLeadBegins { allowed }
+}
+
+/// How strictly murmur checks the shop.
+pub fn level(level: Level) -> Change {
+    Change::Level {
+        project: project(),
+        key: "SHOP".into(),
+        level,
+        first: false,
+    }
 }
 
 /// As `pair`, with all of that.
@@ -122,6 +132,18 @@ pub fn give(task: &TaskId, to: AgentRef) -> TaskAct {
         note: String::new(),
     }
 }
+
+/// A reviewer accepts with this.
+pub fn proof(task: &TaskId, tried: &[&str]) -> TaskAct {
+    TaskAct::Proof {
+        task: task.clone(),
+        tried: tried.iter().map(|one| (*one).to_owned()).collect(),
+        points: Vec::new(),
+        text: None,
+    }
+}
+
+pub const TRIED: &str = "I paid with a card, and the order was paid.";
 
 pub fn finish(task: &TaskId) -> TaskAct {
     TaskAct::Finish {
@@ -203,6 +225,9 @@ pub fn in_plane(number: u32) -> TaskId {
 /// A task as Plane lists it.
 pub fn item(number: u32, state: TaskState, written_by: &str) -> Task {
     Task {
+        proof: Default::default(),
+        answers: Vec::new(),
+        program: None,
         info: TaskInfo {
             key: format!("SHOP-{number}"),
             title: format!("Thing number {number}"),
@@ -218,6 +243,7 @@ pub fn item(number: u32, state: TaskState, written_by: &str) -> Task {
             since: 900,
             sent: true,
             seen: String::new(),
+            place: Default::default(),
         },
         text: "In Plane".into(),
         written_by: written_by.into(),
@@ -261,6 +287,7 @@ pub fn entry(by: Author, act: TaskAct) -> TaskEntry {
         after: None,
         murmur: false,
         text: None,
+        free: false,
         act,
     }
 }

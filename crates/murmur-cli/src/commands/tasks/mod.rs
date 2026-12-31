@@ -2,6 +2,7 @@
 
 mod act;
 mod flow;
+mod place;
 mod possible;
 mod show;
 mod write;
@@ -72,7 +73,7 @@ pub async fn read(env: &mut Env, daemon: &mut Daemon, key: &str) -> Result<Task,
 }
 
 /// A project of this room, by its key or its name.
-fn project<'a>(status: &'a Status, typed: &str) -> Result<&'a ProjectInfo, CliError> {
+pub fn project<'a>(status: &'a Status, typed: &str) -> Result<&'a ProjectInfo, CliError> {
     let typed = typed.trim();
     let projects = &status.settings.projects;
     let is_it = |one: &&ProjectInfo| one.key.eq_ignore_ascii_case(typed) || one.name == typed;

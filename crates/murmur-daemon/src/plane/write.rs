@@ -14,11 +14,10 @@ use murmur_plane::{
     Board, BoardError, External, Id, NewWorkItem, PlaneError, WorkItem, WorkItemChange,
     text_to_html,
 };
-use murmur_proto::{
-    Author, EntryId, Failure, MAX_TASK_NOTE, Refused, TaskAct, TaskEntry, TaskId, TaskState,
-};
+use murmur_proto::{EntryId, Failure, Refused, TaskAct, TaskEntry, TaskId, TaskState};
 
 use super::{
+    comment::comment,
     desk::{Desk, Done, Orders, failure},
     shelf::{state_for, task_id},
 };
@@ -71,55 +70,9 @@ pub(super) fn external(entry: EntryId) -> External {
     }
 }
 
-/// The task that an act is about. `None` for a new one.
-pub(super) fn subject(act: &TaskAct) -> Option<&TaskId> {
-    match act {
-        TaskAct::Edit { task, .. }
-        | TaskAct::Give { task, .. }
-        | TaskAct::Begin { task }
-        | TaskAct::Finish { task, .. }
-        | TaskAct::GiveBack { task, .. }
-        | TaskAct::Accept { task }
-        | TaskAct::Wait { task, .. }
-        | TaskAct::Stop { task, .. }
-        | TaskAct::Review { task, .. }
-        | TaskAct::Move { task, .. }
-        | TaskAct::Cancel { task, .. }
-        | TaskAct::Unclear { task, .. }
-        | TaskAct::PutAway { task, .. }
-        | TaskAct::Allow { task, .. } => Some(task),
-        TaskAct::New { .. } | TaskAct::Carried { .. } => None,
-    }
-}
-
 /// Whether an act is about the task that this entry made.
 fn is_new(entry: &TaskEntry, made: EntryId) -> bool {
-    subject(&entry.act) == Some(&TaskId::New(made))
-}
-
-/// What an act says to those who look in Plane, if anything.
-fn comment(entry: &TaskEntry) -> Option<String> {
-    let text = match &entry.act {
-        TaskAct::Finish {
-            result, checked, ..
-        } => format!("{}\n\n{}", result.trim(), checked.trim()),
-        TaskAct::GiveBack { missing: text, .. }
-        | TaskAct::Wait { what: text, .. }
-        | TaskAct::Stop { why: text, .. }
-        | TaskAct::Move { why: text, .. }
-        | TaskAct::Cancel { why: text, .. } => text.trim().into(),
-        _ => return None,
-    };
-    let text = text.trim();
-    if text.is_empty() {
-        return None;
-    }
-    // Neither the Human nor a machine is named there.
-    let text = match &entry.by {
-        Author::Agent(agent) => format!("{agent}: {text}"),
-        Author::Human | Author::Somebody => text.to_owned(),
-    };
-    Some(text.chars().take(MAX_TASK_NOTE).collect())
+    entry.act.task() == Some(&TaskId::New(made))
 }
 
 impl Desk {
@@ -202,7 +155,7 @@ impl Desk {
                         .map(|one| one.id),
                 }
             }
-            other => match subject(other)? {
+            other => match other.task()? {
                 TaskId::Plane { project, .. } => project.0.parse().ok(),
                 TaskId::New(entry) => return self.find_new(*entry).map(|(project, _)| Ok(project)),
             },
@@ -220,7 +173,7 @@ impl Desk {
         account.is_none() || item.created_by.is_none_or(|by| Some(by) == account)
     }
 
-    fn find_new(&self, entry: EntryId) -> Option<(Id, Id)> {
+    pub(super) fn find_new(&self, entry: EntryId) -> Option<(Id, Id)> {
         if let Some(made) = self.made.get(&entry) {
             return Some(*made);
         }
@@ -258,7 +211,7 @@ impl Desk {
             }
             return Ok(Some(task_id(project, item)));
         }
-        let item = match subject(&entry.act) {
+        let item = match entry.act.task() {
             Some(TaskId::Plane { item, .. }) => item.0.parse().ok(),
             Some(TaskId::New(entry)) => self.find_new(*entry).map(|(_, item)| item),
             None => None,
