@@ -100,6 +100,7 @@ pub fn message(n: u64, from: (u8, &str, &str), to: (u8, &str), minutes: u64, tex
         reason: None,
         other_human: None,
         by_murmur: false,
+        taken_back: false,
     }
 }
 
@@ -112,6 +113,7 @@ pub fn event(n: u64, author: (u8, &str), minutes: u64, event: Event) -> Item {
 pub fn transfer(done: u64) -> Transfer {
     Transfer {
         picture: None,
+        cancelled: false,
         id: 71,
         direction: Direction::Receiving,
         what: Moving::File,

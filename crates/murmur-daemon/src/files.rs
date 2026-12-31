@@ -2,6 +2,7 @@
 
 mod progress;
 mod serve;
+mod stop;
 
 use std::{
     collections::HashSet,
@@ -21,7 +22,10 @@ use quinn::RecvStream;
 use tokio::{task::block_in_place, time::timeout};
 
 use self::progress::Progress;
-pub(crate) use self::serve::answer_requests;
+pub(crate) use self::{
+    serve::answer_requests,
+    stop::{Stops, again, cancel},
+};
 use crate::{
     DaemonError,
     host::{hear, say},
@@ -193,7 +197,7 @@ async fn fetch_all(hub: &Arc<Hub>, files: &[Attachment]) -> bool {
         match fetch_unasked(hub, file, &mut keep).await {
             Ok(is_new) => arrived |= is_new,
             // Tried again when a machine that has it connects.
-            Err(DaemonError::FileUnavailable | DaemonError::Net(_)) => {}
+            Err(DaemonError::FileUnavailable | DaemonError::Net(_) | DaemonError::Cancelled) => {}
             Err(error) => hub.problem(&error),
         }
     }
@@ -206,7 +210,8 @@ async fn fetch_unasked(
     keep: &mut HashSet<Hash>,
 ) -> Result<bool, DaemonError> {
     let blobs = hub.blobs()?;
-    if blobs.contains(&file.hash) || blobs.was_evicted(&file.hash) {
+    let is_unwanted = hub.stops.is_unwanted(&file.hash);
+    if is_unwanted || blobs.contains(&file.hash) || blobs.was_evicted(&file.hash) {
         return Ok(false);
     }
     let Some(_claim) = Claim::take(hub, file.hash) else {
@@ -245,6 +250,7 @@ impl Drop for Claim<'_> {
 /// Gets a file someone asked for from any connected machine that has it.
 /// Returns at once if it is already here.
 pub(crate) async fn fetch(hub: &Arc<Hub>, file: &Attachment) -> Result<(), DaemonError> {
+    hub.stops.want(&file.hash);
     let blobs = hub.blobs()?;
     let mut changes = hub.changes.subscribe();
     let _claim = loop {
@@ -277,6 +283,7 @@ async fn download(hub: &Hub, blobs: &Blobs, file: &Attachment) -> Result<(), Dae
         match result {
             Ok(()) => return Ok(()),
             Err(DaemonError::FileUnavailable) => {}
+            Err(DaemonError::Cancelled) => return result,
             Err(error) => outcome = error,
         }
     }
@@ -317,15 +324,27 @@ async fn fetch_from(
         };
     }
     let mut progress = Progress::new(hub, peer, file, Direction::Receiving, request.offset);
-    let mut buffer = vec![0; CHUNK];
-    let mut left = file.size - request.offset;
-    while left > 0 {
-        let length = left.min(CHUNK as u64) as usize;
-        let chunk = &mut buffer[..length];
-        read_exact(&mut receive, chunk).await?;
-        block_in_place(|| partial.push(chunk))?;
-        left -= length as u64;
-        progress.add(length);
+    let id = progress.id();
+    let copy = async {
+        let mut buffer = vec![0; CHUNK];
+        let mut left = file.size - request.offset;
+        while left > 0 {
+            let length = left.min(CHUNK as u64) as usize;
+            let chunk = &mut buffer[..length];
+            read_exact(&mut receive, chunk).await?;
+            block_in_place(|| partial.push(chunk))?;
+            left -= length as u64;
+            progress.add(length);
+        }
+        Ok::<_, DaemonError>(())
+    };
+    let result = tokio::select! {
+        result = copy => result,
+        () = hub.stops.asked(id) => Err(DaemonError::Cancelled),
+    };
+    if let Err(error) = result {
+        progress.stopped(file, error == DaemonError::Cancelled);
+        return Err(error);
     }
     block_in_place(|| blobs.finish(&file.hash, partial))?;
     progress.finish();

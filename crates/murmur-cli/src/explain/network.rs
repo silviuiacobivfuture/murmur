@@ -317,6 +317,16 @@ pub(super) const ENTRIES: &[Explanation] = &[
         ],
     ),
     entry(
+        "file.cancelled",
+        "You stopped this file on its way. murmur keeps the part that arrived, and does not fetch the rest by itself.",
+        &["To get the rest, use \"Try again\" in Transfers, or save the file."],
+    ),
+    entry(
+        "file.transfer_over",
+        "You wanted to stop a file or to fetch the rest of it. It is not on its way any more, or murmur started again since then.",
+        &["Look if the file is there. If not, save it from the message or the clipboard."],
+    ),
+    entry(
         "file.unavailable",
         "The entry is here, but the file's contents are not, and no machine that has them is online.",
         &["Turn on the machine that sent it. Then try again."],

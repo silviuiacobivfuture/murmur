@@ -4,6 +4,7 @@
 
 pub mod board;
 pub mod cards;
+pub mod chat;
 pub mod data;
 mod guard;
 pub mod guided;
@@ -196,6 +197,9 @@ fn answer(request: &Request, world: &mut World) -> Reply {
         }
         _ => world.asked.push(request.clone()),
     }
+    if let Some(reply) = chat::answer(request, world) {
+        return reply;
+    }
     let status = &mut world.status;
     // An offline machine applies changes when it returns, so nothing changes.
     let online = |status: &Status, name: &murmur_core::Label| {
@@ -323,7 +327,8 @@ fn answer(request: &Request, world: &mut World) -> Reply {
         Request::ChangeNets { .. } => {}
         Request::Preview { hash, .. } => {
             // Only what starts with this is a picture.
-            let picture = (hash[0] == 7).then(data::picture);
+            let small = (hash[0] == 7).then(data::picture);
+            let picture = small.or_else(|| chat::picture(hash));
             return Reply::Preview { picture };
         }
         Request::AskRole { .. }

@@ -71,6 +71,7 @@ mod demo {
         state.approvals = vec![message(9, text)];
         state.transfers = vec![Transfer {
             picture: None,
+            cancelled: false,
             id: 1,
             direction: Direction::Receiving,
             what: Moving::File,

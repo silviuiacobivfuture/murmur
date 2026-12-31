@@ -17,6 +17,7 @@ function openView(name) {
     trail.push(state.view);
     // It opens at its end again, so nothing further up has to be made.
     talk.shown = STEP;
+    talk.fresh = null;
   }
   trail.splice(0, trail.length - 20);
   Object.assign(state, { view, menu: null, opened: false, direct: false });
@@ -54,16 +55,20 @@ function loadFor(view) {
 
 // Scripts of their own, which are loaded once somebody opens what is in them:
 // Rooms, see `more.rs`, the page of one and what is set for an agent, see
-// `inside.rs`, the machines, see `machines.rs`, and tasks and Plane, see `extra.rs`. Each puts its parts into
+// `inside.rs`, the machines, see `machines.rs`, a
+// conversation, see `chat.rs`, and tasks and Plane, see `extra.rs`. Each puts its parts into
 // `made`, by their names.
-const laterScript = (path) => ({ path, made: null, loading: null, failure: null });
+const laterScript = (path, style = null) => ({ path, style, made: null, loading: null, failure: null });
 const lazy = laterScript('/more.js');
 const roomScript = laterScript('/room.js');
 const extra = laterScript('/tasks.js');
 const machinesScript = laterScript('/machines.js');
+const chat = laterScript('/chat.js', '/chat.css');
 
 function loadScript(script) {
   script.failure = null;
+  if (script.style) document.head.append(h('link', { rel: 'stylesheet', href: `${script.style}${pageVersion()}` }));
+  script.style = null;
   script.loading ||= import(`${script.path}${pageVersion()}`).catch(() => { script.failure = OFFLINE; }).then(() => {
     script.loading = null;
     draw();

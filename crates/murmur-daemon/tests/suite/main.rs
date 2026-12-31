@@ -38,6 +38,7 @@ mod news;
 mod nets;
 mod old_clients;
 mod old_data;
+mod own_messages;
 #[cfg(unix)]
 mod page_room;
 mod phones;

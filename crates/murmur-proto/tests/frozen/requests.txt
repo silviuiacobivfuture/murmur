@@ -201,3 +201,8 @@
 {"request":"ssh","ask":"allow","machine":"laptop","allowed":true,"port":null,"before":null,"password":"long words"}
 {"request":"ssh","ask":"result","id":{"author":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],"sequence":3},"wait_ms":5}
 {"request":"ssh","ask":"window","machine":"laptop","on":"desk"}
+{"request":"messages","ask":"take_back","messages":[{"author":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],"sequence":3}]}
+{"request":"messages","ask":"again","messages":[{"author":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],"sequence":3}]}
+{"request":"messages","ask":"again","messages":[{"author":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],"sequence":3}],"text":"t"}
+{"request":"transfers","ask":"cancel","id":4}
+{"request":"transfers","ask":"again","id":4}

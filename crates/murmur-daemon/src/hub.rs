@@ -27,6 +27,7 @@ pub(crate) use self::active::Active;
 use crate::{
     DaemonError, Network,
     door::Door,
+    files,
     fleet::{self, Fleet},
     hold::Hold,
     link::Link,
@@ -74,6 +75,7 @@ pub(crate) struct Hub {
     pub(crate) waits: Mutex<HashMap<String, u64>>,
     /// Files being received, so that none is written twice at once.
     pub(crate) fetching: Mutex<HashSet<Hash>>,
+    pub(crate) stops: files::Stops,
     /// Messages being handed to an agent, so that none is given out twice.
     pub(crate) handing: Mutex<HashSet<EntryId>>,
     announced: Mutex<HashSet<EntryId>>,
@@ -125,6 +127,7 @@ impl Hub {
             told_removed: AtomicBool::new(false),
             waits: Mutex::default(),
             fetching: Mutex::default(),
+            stops: files::Stops::default(),
             handing: Mutex::default(),
             announced: Mutex::default(),
             tasks: Mutex::new(Some(JoinSet::new())),

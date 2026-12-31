@@ -67,6 +67,7 @@ fn kinds() -> Vec<(Event, bool, bool)> {
     };
     let change = Change::Lead { agent: api.clone() };
     vec![
+        (Event::TakenBack { message: request }, false, false),
         (
             Event::TeamSet {
                 team: team(),

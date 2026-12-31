@@ -33,6 +33,7 @@ mod phones;
 mod privacy;
 mod renames;
 mod resend;
+mod rewrite;
 mod roles;
 mod room;
 mod room_log;

@@ -391,6 +391,11 @@ pub enum Event {
     /// An answer of the Human, as above.
     Settled(Settled),
     Altered(Altered),
+    /// By the Human who wrote a message, before the agent had it, as above. If the agent
+    /// got it first after all, this does nothing.
+    TakenBack {
+        message: EntryId,
+    },
 }
 
 #[cfg(test)]

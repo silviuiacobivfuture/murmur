@@ -188,6 +188,7 @@ mod tests {
     fn moved(id: u64, what: Moving, done: u64, total: u64) -> Transfer {
         Transfer {
             picture: None,
+            cancelled: false,
             id,
             direction: Direction::Sending,
             what,

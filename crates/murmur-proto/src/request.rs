@@ -7,9 +7,9 @@ use serde::{Deserialize, Serialize};
 
 use crate::{
     AppAsk, ArrangeAsk, Ask, BlockAsk, ChangeAsk, ContextAsk, DefaultsAsk, DialogReply, EntryId,
-    Failure, FileLimits, FirstPin, Limits, MachineAsk, NetChange, PhoneId, PlaneAsk, Role, RoomAsk,
-    RouteAsk, Scope, Secret, Sender, SshAsk, StartAsk, SubagentAsk, TaskAsk, TurnEnd, UpdateAsk,
-    WorkAsk,
+    Failure, FileLimits, FirstPin, Limits, MachineAsk, MessageAsk, NetChange, PhoneId, PlaneAsk,
+    Role, RoomAsk, RouteAsk, Scope, Secret, Sender, SshAsk, StartAsk, SubagentAsk, TaskAsk,
+    TransferAsk, TurnEnd, UpdateAsk, WorkAsk,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -395,6 +395,8 @@ pub enum Request {
     Machine(MachineAsk),
     App(AppAsk),
     Subagents(SubagentAsk),
+    Messages(MessageAsk),
+    Transfers(TransferAsk),
     Start(StartAsk),
     Ssh(SshAsk),
 }

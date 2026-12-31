@@ -22,6 +22,7 @@ mod holds;
 mod inbox;
 mod invitation;
 mod machine;
+mod messages;
 mod net;
 mod old;
 mod packed;
@@ -105,6 +106,7 @@ pub use machine::{
     Net as NetLoad, POINT_EVERY_MILLIS, Point, Pressure, Process, Specs, Speed, Swap, SwapKind,
     SwapPlace,
 };
+pub use messages::MessageAsk;
 pub use net::{FoundNet, NetChange, NetId, NetInfo, Nets};
 pub use old::{MemberRoles, OldApprovalOf, OldChange, TeamPatch};
 pub use packed::{NotUnderstood, Packed};
@@ -154,7 +156,7 @@ pub use task::{
 pub use template::{
     MAX_TEMPLATE, MAX_TEMPLATES, Place, Template, TemplateFrom, TemplateInfo, Wishes,
 };
-pub use transfer::{Device, Direction, Moving, Transfer, Visit};
+pub use transfer::{Device, Direction, Moving, Transfer, TransferAsk, Visit};
 pub use trust::{PageAuthority, SignedFor, TrustFacts};
 pub use turn::TurnEnd;
 pub use updates::{

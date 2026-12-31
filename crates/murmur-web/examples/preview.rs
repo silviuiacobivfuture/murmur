@@ -86,6 +86,9 @@ async fn main() {
                 common::twins::twins(&mut world.lock().unwrap());
                 activity = Activity::HistoryChanged;
             }
+            chat if common::chat::play(chat, &mut world.lock().unwrap()) => {
+                activity = Activity::HistoryChanged;
+            }
             "steering" => common::steering::steering(&mut world.lock().unwrap().status),
             "work" => {
                 let mut world = world.lock().unwrap();

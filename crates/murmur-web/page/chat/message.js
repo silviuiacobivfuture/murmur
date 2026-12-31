@@ -1,0 +1,133 @@
+// One message: its words and files, when it was written, and how far it got.
+
+// Longer texts are cut until they are opened.
+const EXCERPT = 2500;
+// More recipients than this are summed up by state.
+const LISTED = 4;
+
+// All that decides how a message looks. What was written never changes.
+const messageSign = (who, { key, item, message, copies }) => [
+  who, namesNow(), noPicture.size, item.cut, item.broken, talk.expanded.has(key), copies.map((copy) => `${copy.to} ${deliveryOf(copy)}`), blocked(), isMenuOpen(`more ${key}`),
+  message.reply_to && log.items.has(idOf(message.reply_to)), sorted.answered.has(key), isPhone(), hasTask(message) && openTasks().length,
+  findNow(), talk.found === key, talk.busy.has(key), message.subagent && wayToSubagent({ message, copies }),
+  openApprovals().filter((open) => copies.some((copy) => copy.key === idOf(open.id))).map((open) => [idOf(open.id), isAnswering(open)]),
+].join('|');
+const hasTask = ({ text }) => /[A-Z]-\d/.test(text);
+
+function messageView(who, entry) {
+  const { item, message, key } = entry;
+  const author = authorOf(item, message);
+  const actor = actorOf(who, item, author);
+  const isMine = actor === 'human';
+  return h('article', { key, class: `spoken ${isMine ? 'mine' : ''} ${talk.found === key ? 'found-one' : ''}`, 'data-message': '', 'data-item': key, tabindex: -1, 'aria-label': `${isMine ? 'You' : nameOfWriter(item, author)}, ${exact(item.timestamp.millis)}` },
+    messageTitle(who, entry, author, actor),
+    h('div', { class: 'bubble' },
+      message.reply_to && quote(message.reply_to),
+      messageBody(entry),
+      message.attachments.map((file) => fileView(file))),
+    messageFoot(entry, isMine),
+    messageQuestion(entry));
+}
+
+const nameOfWriter = (item, author) => (author ? titleOf(author) : otherAuthor(item) || 'You');
+
+// Only where it is not plain already who wrote it, and to whom.
+function messageTitle(who, entry, author, actor) {
+  const { item, message } = entry;
+  const human = otherAuthor(item);
+  const route = messageRoute(who, item, message, author);
+  if (message.subagent) return h('div', { class: 'line message-title' }, icon('TREE_STRUCTURE', 16, 'agent'), word(`To its subagent ${subagentName(message.subagent)}`, 'small soft'));
+  if (actor === 'human' ? !route : author === who && !route && !human) return null;
+  return h('div', { class: 'line message-title' }, icon(ACTORS[actor], 16, actor),
+    h('h2', { class: 'cut medium small', 'data-tip': author }, nameOfWriter(item, author)), authorPlace(author, who),
+    author && human && badge('USER', `of ${human}`, 'guest'), route && faint(route));
+}
+
+const subagentName = ({ id, kind, task }) => oneLine([kind, task && `“${task}”`].filter(Boolean).join(' ') || id, 80);
+
+function messageRoute(who, item, message, author) {
+  const to = receiverOf(message);
+  // An answer to the Human is not addressed to the group.
+  if (author && message.team && author === to) return null;
+  if (message.team && !isGroup(who)) return `to @${message.team}`;
+  if (author && !message.team && !isGroup(who) && who !== to) return `to ${nameIn(to)}`;
+  return author || item.machine === thisMachine() ? null : `on ${item.machine}`;
+}
+
+// Leads to the message that this one answers.
+function quote(answered) {
+  const key = idOf(answered);
+  const item = log.items.get(key);
+  const said = item && messageOf(asMessage(item));
+  return h('button', { type: 'button', class: 'line quote', 'data-tip': 'Go to this message', onclick: () => jumpTo(key) }, icon('ARROW_BEND_UP_LEFT', 14),
+    faint(said ? `${nameOfWriter(item, authorOf(item, said))}: ${oneLine(said.text, 120) || plural(said.attachments.length, 'file', 'files')}` : 'An earlier message'));
+}
+
+function messageBody({ key, item, message }) {
+  if (!message.text.trim()) return null;
+  const find = findNow();
+  const expanded = talk.expanded.has(key);
+  const [body, cut] = expanded ? [message.text, false] : excerpt(message.text, EXCERPT);
+  const toggle = () => {
+    if (expanded) talk.expanded.delete(key);
+    else talk.expanded.add(key);
+    if (item.cut) loadWhole(key);
+    draw();
+  };
+  return [
+    h('div', { key: 'text', class: 'said-text' }, paintText(body, find)),
+    expanded && item.cut && note(item.broken ? 'The rest was not loaded.' : 'Loading the rest'),
+    (cut || expanded || item.cut) && h('div', { key: 'whole', class: 'line' },
+      button(expanded ? 'Show less' : 'Show the whole message', toggle, { small: true })),
+  ];
+}
+
+// A picture is shown and opens large. Other files are a line.
+function fileView(file) {
+  const name = oneLine(file.name, 80);
+  const picture = filePicture(file, 'inside');
+  return [
+    picture && h('button', { key: `see ${hex(file.hash)}`, type: 'button', class: 'see', 'aria-label': `Open the picture ${name}`, onclick: () => openFile(file) }, picture),
+    h('div', { key: `file ${hex(file.hash)} ${file.name}`, class: 'line file' }, icon('FILE', 18),
+      h('span', { class: 'lines grow' }, word(name, 'medium', oneLine(file.name, 400)), faint(size(file.size))),
+      isReadable(file) && button('Read', () => openFile(file), { small: true, blocked: blocked(), 'aria-label': `Read ${name}` }),
+      iconButton('DOWNLOAD_SIMPLE', `Save ${name}`, () => saveFile(file), { small: true, blocked: blocked() })),
+  ];
+}
+
+// When it was, how far it got, and what can be done about that.
+function messageFoot(entry, isMine) {
+  const { key, item, copies } = entry;
+  const many = copies.length > LISTED;
+  const each = !many || talk.expanded.has(key);
+  const marks = copies.filter((copy) => copy.state).map((copy) => [copy, markOfCopy(copy, entry)]);
+  const states = each
+    ? marks.map(([copy, mark]) => badge(mark.icon, copies.length === 1 ? mark.word : `${nameIn(copy.to)}: ${mark.word}`, mark.tone, `${copy.to}. ${mark.about}`))
+    : countBy(marks.map(([, mark]) => mark.word)).map(([name, count]) => {
+      const [, mark] = marks.find(([, one]) => one.word === name);
+      return badge(mark.icon, `${count} ${name.toLowerCase()}`, mark.tone, mark.about);
+    });
+  const failed = marks.map(([, mark]) => mark).find((mark) => mark.tone === 'bad' || mark.explains);
+  const toggle = () => {
+    if (each) talk.expanded.delete(key);
+    else talk.expanded.add(key);
+    draw();
+  };
+  const time = h('time', { class: 'faint', 'data-tip': exact(item.timestamp.millis) }, clockOf(item.timestamp.millis));
+  const acts = waysOn(entry);
+  return [
+    h('div', { key: 'foot', class: 'states foot' }, time, states, many && button(each ? 'Show totals' : 'Show each agent', toggle, { small: true, look: 'bare' }), !isMine && moreOf(entry), isMine && moreOf(entry)),
+    failed && h('p', { key: 'why', class: 'note small' }, failed.about),
+    acts.length > 0 && h('div', { key: 'acts', class: 'states acts' }, acts),
+  ];
+}
+
+// The answer to an agent's question can be given where the message is read.
+function messageQuestion({ copies }) {
+  const open = openApprovals().filter((item) =>
+    copies.some((copy) => copy.key === idOf(item.id)) && !isAnswering(item));
+  if (!open.length) return null;
+  return [reasonLines(open[0]), h('div', { key: 'question', class: 'line question' },
+    answerButtons((allow) => open.forEach((item) => decide(item, allow))),
+    faint('Not delivered until you answer'))];
+}

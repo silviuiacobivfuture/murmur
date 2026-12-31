@@ -24,6 +24,7 @@
 mod api;
 mod asks;
 mod assets;
+mod chat;
 mod codes;
 mod daemon;
 mod download;
@@ -39,6 +40,7 @@ mod inside;
 mod limits;
 mod live;
 mod machines;
+mod messages;
 mod more;
 mod owner;
 mod passes;

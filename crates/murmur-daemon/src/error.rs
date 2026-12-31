@@ -37,6 +37,10 @@ pub enum DaemonError {
     NotOffered,
     JoinIncomplete,
     FileUnavailable,
+    /// The Human stopped a file on its way.
+    Cancelled,
+    /// It is not on its way any more, or nothing is left to fetch.
+    TransferOver,
     NotAFile(PathBuf),
     PageOff,
     Io(String),
@@ -229,6 +233,18 @@ impl DaemonError {
                 "the file is not here yet",
                 "no machine that has it is online",
                 "switch on the machine that sent it, then try again",
+            ),
+            Self::Cancelled => (
+                "file.cancelled",
+                "the file did not arrive, because you stopped it",
+                "murmur does not fetch a file that you stopped",
+                "fetch the rest in Transfers, or save the file",
+            ),
+            Self::TransferOver => (
+                "file.transfer_over",
+                "this file is not on its way any more",
+                "it arrived, or it ended before murmur started again",
+                "to get the file, save it from the message or the clipboard",
             ),
             Self::NotAFile(path) => {
                 let message = format!("{} cannot be sent", path.display());

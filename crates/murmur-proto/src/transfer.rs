@@ -37,6 +37,19 @@ pub struct Transfer {
     /// The file, if it is a picture that `Request::Preview` may show.
     #[serde(default)]
     pub picture: Option<[u8; 32]>,
+    /// The Human stopped it here. `failed` is set too, for older programs.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub cancelled: bool,
+}
+
+/// `Request::Transfers`: about a file, by the ID of its transfer.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "ask", rename_all = "snake_case")]
+pub enum TransferAsk {
+    /// Stops it. murmur does not fetch this file by itself any more.
+    Cancel { id: u64 },
+    /// Fetches the rest of a file that stopped on its way to this machine.
+    Again { id: u64 },
 }
 
 /// The last time a device reached the web page, paired or not.

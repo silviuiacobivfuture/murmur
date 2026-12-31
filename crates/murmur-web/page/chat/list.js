@@ -1,0 +1,124 @@
+// The messages of one conversation, the latest at the bottom, with the days between
+// them, a line before the first new one, and what its agent does now.
+
+const entriesOf = (who) => sorted.byName.get(who) || [];
+
+function clockOf(millis) {
+  const date = new Date(millis);
+  return `${two(date.getHours())}:${two(date.getMinutes())}`;
+}
+
+const dayOf = (millis) => new Date(millis).toDateString();
+function dayName(millis) {
+  if (dayOf(millis) === dayOf(now())) return 'Today';
+  if (dayOf(millis) === dayOf(now() - DAY)) return 'Yesterday';
+  const date = new Date(millis);
+  const year = date.getFullYear() === new Date(now()).getFullYear() ? '' : ` ${date.getFullYear()}`;
+  return `${DAYS[date.getDay()]} ${date.getDate()} ${MONTHS[date.getMonth()]}${year}`;
+}
+
+function messageList(who) {
+  const all = entriesOf(who);
+  if (!all.length) return noMessages(who);
+  noteFresh(who, all);
+  const entries = all.slice(-talk.shown);
+  const more = all.length > entries.length || hasOlder();
+  const rows = [];
+  let day = null;
+  for (const entry of entries) {
+    const at = entry.item.timestamp.millis;
+    if (dayOf(at) !== day) rows.push(h('p', { key: `day ${dayOf(at)}`, class: 'faint day' }, dayName(at)));
+    day = dayOf(at);
+    if (talk.fresh.first === entry.key) rows.push(h('p', { key: 'new', id: 'first-new', class: 'first-new', role: 'separator' }, `${talk.fresh.count} new`));
+    rows.push(part('article', entry.key, messageSign(who, entry), () => messageView(who, entry)));
+  }
+  return h('div', {
+    key: `messages ${who}`, id: 'messages', class: 'scroll edge messages', 'data-with': who, tabindex: 0,
+    'aria-label': `Messages with ${nameIn(who)}`,
+    onscroll: ({ target }) => {
+      if (more) moreMessages();
+      const isAway = target.scrollHeight - target.scrollTop - target.clientHeight > 160;
+      if (isAway === talk.away) return;
+      talk.away = isAway;
+      draw();
+    },
+  },
+  more && h('p', { key: 'more', class: 'earlier' }, log.failure
+    ? button('Load earlier messages', () => {
+      log.failure = null;
+      loadOlder();
+    }, { small: true, blocked: blocked() })
+    : faint('Loading earlier messages')),
+  rows, nowLine(who));
+}
+
+// What was new when the conversation was opened keeps its line until it is left.
+function noteFresh(who, all) {
+  if (talk.fresh) return;
+  const news = unreadOf(who, all);
+  talk.fresh = { first: news.length ? news[0].key : null, count: news.length };
+}
+
+function noMessages(who) {
+  if (!log.loaded) return waitFor('Loading messages');
+  if (hasOlder() && !log.failure) {
+    loadOlder();
+    return waitFor('Looking for earlier messages');
+  }
+  return empty('CHAT_TEXT', `No messages with ${nameIn(who)} yet`, whyNobody(who)
+    ? 'You can write to it once an agent is in it.'
+    : "Write below. Your own messages are delivered without approval, unless the agent's policy is Inbox or Block.");
+}
+
+// Who works now, and with what. An agent that stopped says so, and what to do.
+function nowLine(who) {
+  const about = (glyph, tone, text, more) => h('div', { key: 'now', class: 'now', role: 'note' }, h('p', { class: `line ${tone}` }, icon(glyph, 16, tone), h('span', { class: 'medium small' }, text)), more);
+  if (isGroup(who)) {
+    const busy = inGroup(who).filter((one) => agentLook(agentAt(one).machine, agentAt(one).agent).icon === 'LIGHTNING');
+    return busy.length > 0 && about('LIGHTNING', 'agent', busy.length > 3 ? `${busy.length} agents work now` : `${busy.map((one) => nameIn(one)).join(', ')} ${busy.length === 1 ? 'works' : 'work'} now`);
+  }
+  const found = agentAt(who);
+  if (!found || !found.machine.online) return null;
+  const { agent, machine } = found;
+  if (agent.status === 'working') return about('LIGHTNING', 'agent', `Works: ${oneLine(agent.activity, 120) || 'no details yet'}`, faint(lasting('Since', agent.since).replace('Since for', 'For')));
+  const stopped = stoppedOf(machine, agent);
+  return stopped && about(stopped.icon, stopped.tone, `${stopped.word}, ${when(stopped.at)}`, note(stopped.about));
+}
+
+// Down to the newest. If something new is further up than that, first to there.
+function jumpButton(who) {
+  const list = document.getElementById('messages');
+  if (!talk.away || !list || list.getAttribute('data-with') !== who) return null;
+  const news = unreadOf(who, entriesOf(who)).length;
+  return h('div', { key: 'jump', class: 'jump' }, button(news ? `${news} new` : 'Newest', toNewest, { icon: 'ARROW_DOWN', id: 'to-newest', tip: 'To the newest message (G)' }));
+}
+
+function toNewest() {
+  const list = document.getElementById('messages');
+  if (!list) return false;
+  list.scrollTop = list.scrollHeight;
+  talk.away = false;
+  draw();
+  return true;
+}
+
+// Shows one message, also if it was not loaded yet.
+async function jumpTo(key) {
+  const who = talk.selected;
+  for (let tries = 0; !log.items.has(key) && hasOlder() && tries < 20; tries += 1) {
+    await loadHistory(log.sorted[0].timestamp);
+    if (log.failure) break;
+  }
+  if (talk.selected !== who) return;
+  const all = entriesOf(who);
+  const place = all.findIndex((entry) => entry.copies.some((copy) => copy.key === key));
+  if (place < 0) {
+    addProblem('This message was not found', { code: 'page.message', message: 'it is not in this conversation', why: 'its time to be kept is over, or it was to somebody else', fix: 'look for it in the other conversations' });
+    draw();
+    return;
+  }
+  talk.shown = Math.max(talk.shown, all.length - place + 10);
+  talk.jump = all[place].key;
+  talk.found = talk.jump;
+  draw();
+}

@@ -223,6 +223,7 @@ mod tests {
         for done in 0..=100 {
             let transfer = Transfer {
                 picture: None,
+                cancelled: false,
                 id: 1,
                 direction: Direction::Sending,
                 what: Moving::File,

@@ -3,8 +3,9 @@
 //! in words, so nobody loosens a line without noticing.
 
 use crate::{
-    AppAsk, ArrangeAsk, ChangeAsk, ContextAsk, DefaultsAsk, DialogReply, Passage, PlaneAsk,
-    Request, RoomAsk, RouteAsk, Sender, SshAsk, StartAsk, SubagentAsk, TaskAsk, UpdateAsk,
+    AppAsk, ArrangeAsk, ChangeAsk, ContextAsk, DefaultsAsk, DialogReply, MessageAsk, Passage,
+    PlaneAsk, Request, RoomAsk, RouteAsk, Sender, SshAsk, StartAsk, SubagentAsk, TaskAsk,
+    UpdateAsk,
 };
 
 /// What a client has to show first, in a room that has a PIN.
@@ -176,6 +177,9 @@ impl Request {
             Self::Context(ask) => ask.rule(),
             Self::App(ask) => ask.rule(),
             Self::Subagents(ask) => ask.rule(),
+            Self::Messages(ask) => ask.rule(),
+            // As saving a file, or not.
+            Self::Transfers(_) => OPEN,
             Self::Start(ask) => ask.rule(),
             Self::Ssh(ask) => ask.rule(),
         }
@@ -307,6 +311,17 @@ impl SubagentAsk {
             // As a message of the Human to the agent.
             Self::Tell { .. } => PIN.waits(),
             Self::Take { .. } | Self::Stop { .. } => OPEN,
+        }
+    }
+}
+
+impl MessageAsk {
+    fn rule(&self) -> Rule {
+        match self {
+            // What the Human wrote is not for a program to stop.
+            Self::TakeBack { .. } => PIN,
+            // As any message of the Human.
+            Self::Again { .. } => PIN.waits(),
         }
     }
 }

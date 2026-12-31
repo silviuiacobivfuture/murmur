@@ -1,26 +1,7 @@
-// The messages of one conversation, the latest at the bottom.
+// Where one is in the messages of a conversation. The list itself is in `chat/list.js`.
 
 // Messages added each time the start is reached.
 const STEP = 60;
-
-function messageList(who) {
-  const all = sorted.byName.get(who) || [];
-  if (!all.length) return noMessages(who);
-  const entries = all.slice(-talk.shown);
-  const more = all.length > entries.length || hasOlder();
-  return h('div', {
-    key: `messages ${who}`, id: 'messages', class: 'scroll edge messages', 'data-with': who, tabindex: 0,
-    'aria-label': `Messages with ${nameIn(who)}`,
-    onscroll: () => { if (more) moreMessages(); },
-  },
-  more && h('p', { key: 'more', class: 'earlier' }, log.failure
-    ? button('Load earlier messages', () => {
-      log.failure = null;
-      loadOlder();
-    }, { small: true, blocked: blocked() })
-    : faint('Loading earlier messages')),
-  entries.map((entry) => part('article', entry.key, messageSign(who, entry), () => messageView(who, entry))));
-}
 
 // Loads more when the start comes near.
 function moreMessages() {
@@ -35,17 +16,6 @@ function moreMessages() {
     talk.shown += STEP;
     draw();
   } else loadOlder();
-}
-
-function noMessages(who) {
-  if (!log.loaded) return waitFor('Loading messages');
-  if (hasOlder() && !log.failure) {
-    loadOlder();
-    return waitFor('Looking for earlier messages');
-  }
-  return empty('CHAT_TEXT', `No messages with ${nameIn(who)} yet`, whyNobody(who)
-    ? 'You can write to it once an agent is in it.'
-    : "Write below. Your own messages are delivered without approval, unless the agent's policy is Inbox or Block.");
 }
 
 // What was visible before an update stays where it is, and the end stays at
@@ -74,7 +44,18 @@ function noteScroll() {
 function keepScroll(before) {
   const list = document.getElementById('messages');
   if (!list) return;
-  if (!before || before.list !== list || before.atEnd) list.scrollTop = list.scrollHeight;
+  const wanted = talk.jump && [...list.querySelectorAll('[data-item]')].find((one) => one.getAttribute('data-item') === talk.jump);
+  if (wanted) {
+    talk.jump = null;
+    wanted.scrollIntoView({ block: 'center' });
+    talk.away = list.scrollHeight - list.scrollTop - list.clientHeight > 160;
+    if (!isTyping()) wanted.focus({ preventScroll: true });
+  } else if (!before || before.list !== list) {
+    list.scrollTop = list.scrollHeight;
+    // The first new one is at the top, if not all of them fit.
+    const first = document.getElementById('first-new');
+    if (first) list.scrollTop = Math.min(list.scrollTop, first.offsetTop - 12);
+  } else if (before.atEnd) list.scrollTop = list.scrollHeight;
   else if (before.anchor && before.anchor.isConnected) {
     const offset = before.anchor.getBoundingClientRect().top - list.getBoundingClientRect().top;
     list.scrollTop += offset - before.offset;

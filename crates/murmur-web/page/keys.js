@@ -13,6 +13,8 @@ const pressedAlt = (event) => event.altKey && !event.ctrlKey && !event.metaKey &
 const isPlain = (event) => !event.altKey && !event.ctrlKey && !event.metaKey;
 
 const isIn = (...views) => () => views.includes(state.view);
+const inTalk = () => state.view === 'Messages' && Boolean(talk.selected);
+const onMarked = (what) => Boolean(chat.made) && chat.made.withMarked(what);
 const withAgent = () => ['Work', 'Messages'].includes(state.view) && openedWith();
 const searchField = () => document.getElementById({ Messages: 'conversation-filter', Clipboard: 'clip-search' }[state.view]);
 const asksHere = (kinds) => () => state.view === 'Home' && blocking().some((entry) => kinds.includes(isPermission(entry) ? 'permission' : entry.what.kind));
@@ -37,7 +39,12 @@ const KEYS = [
   [HERE, 'd', 'At a command: go to Deny', asksHere(['permission']), () => answerMarked(false)],
   [HERE, 'enter', 'Answer the marked card, or add a note', asksHere(['approval', 'question', 'dialog']), () => writeInMarked()],
   [HERE, 'w', 'Write', withAgent, () => focusOn('composer')],
-  [HERE, 'r', 'Reply to the marked message, or the last one', () => state.view === 'Messages' && Boolean(talk.selected), () => replyToMarked()],
+  [HERE, 'r', 'Reply to the marked message, or the last one', () => inTalk, () => onMarked('reply')],
+  [HERE, 'y', 'Copy it', inTalk, () => onMarked('copy')],
+  [HERE, 'e', 'Change it, while it waits or after it failed', inTalk, () => onMarked('edit')],
+  [HERE, 'm', 'More for it', inTalk, () => onMarked('more')],
+  [HERE, 'f', 'Search in this conversation', inTalk, () => Boolean(chat.made) && chat.made.openFind()],
+  [HERE, 'g', 'To the newest message', inTalk, () => Boolean(chat.made) && chat.made.toNewest()],
   [HERE, 'v', 'Its work, or its messages', () => (state.view === 'Home' ? blocking().length > 0 : withAgent() && !isGroup(withAgent())), () => changeSide()],
   [HERE, '/', 'Search here', () => ['Messages', 'Clipboard'].includes(state.view), () => search()],
   [HERE, '/', 'Find anything', () => !['Messages', 'Clipboard'].includes(state.view), () => search()],

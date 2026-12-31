@@ -9,7 +9,7 @@ use hyper::{
 };
 
 use crate::{
-    extra, herdr, inside, machines, more,
+    chat, extra, herdr, inside, machines, more,
     respond::{Response, bytes, cached},
     squeeze::Lasting,
 };
@@ -27,6 +27,7 @@ const SCRIPT: &str = concat!(
     include_str!("../page/prefs.js"),
     include_str!("../page/people.js"),
     include_str!("../page/rooms.js"),
+    include_str!("../page/kept.js"),
     include_str!("../page/net.js"),
     include_str!("../page/passes.js"),
     include_str!("../page/model.js"),
@@ -64,11 +65,9 @@ const SCRIPT: &str = concat!(
     include_str!("../page/views/work.js"),
     include_str!("../page/views/conversations.js"),
     include_str!("../page/views/messages.js"),
-    include_str!("../page/views/message.js"),
     include_str!("../page/views/composer.js"),
     include_str!("../page/views/pasting.js"),
     include_str!("../page/views/clipboard.js"),
-    include_str!("../page/views/transfers.js"),
     include_str!("../page/views/waiting.js"),
     include_str!("../page/views/questions.js"),
     include_str!("../page/views/approvals.js"),
@@ -127,9 +126,26 @@ pub(crate) fn without_comments(script: &str) -> String {
 }
 
 /// The styles, made smaller in the same way, and without spaces that mean nothing.
-static SERVED_STYLE: LazyLock<String> = LazyLock::new(|| without_style_comments(STYLE));
+static SERVED_STYLE: LazyLock<String> = LazyLock::new(|| short_style(STYLE));
 
-pub(crate) fn without_style_comments(style: &str) -> String {
+/// Without comments, and without spaces that mean nothing.
+pub(crate) fn short_style(style: &str) -> String {
+    let style = without_style_comments(style).replace('\n', "");
+    [
+        (" {", "{"),
+        ("{ ", "{"),
+        (" }", "}"),
+        (": ", ":"),
+        ("; ", ";"),
+        (", ", ","),
+        (" > ", ">"),
+        (";}", "}"),
+    ]
+    .iter()
+    .fold(style, |style, (long, short)| style.replace(long, short))
+}
+
+fn without_style_comments(style: &str) -> String {
     let mut kept = String::new();
     let mut rest = style;
     while let Some((before, after)) = rest.split_once("/*") {
@@ -158,6 +174,8 @@ static VERSION: LazyLock<String> = LazyLock::new(|| {
         &SERVED_STYLE,
         &herdr::SERVED,
         &herdr::SERVED_STYLE,
+        &chat::SERVED,
+        &chat::SERVED_STYLE,
         &more::SERVED,
         &inside::SERVED,
         &machines::SERVED,
@@ -189,7 +207,7 @@ type Part = LazyLock<Lasting>;
 
 /// Each is compressed once, when it is first asked for. Together they take so
 /// long that the first page after a start would open noticeably later.
-static LASTING: [(&str, Part); 14] = [
+static LASTING: [(&str, Part); 16] = [
     ("/", Part::new(|| Lasting::new(INDEX.as_bytes()))),
     // The same page. Its script sees the address and shows the other layout.
     ("/herdr", Part::new(|| Lasting::new(INDEX.as_bytes()))),
@@ -206,6 +224,14 @@ static LASTING: [(&str, Part); 14] = [
         Part::new(|| Lasting::new(extra::SERVED.as_bytes())),
     ),
     ("/page.js", Part::new(|| Lasting::new(SERVED.as_bytes()))),
+    (
+        "/chat.js",
+        Part::new(|| Lasting::new(chat::SERVED.as_bytes())),
+    ),
+    (
+        "/chat.css",
+        Part::new(|| Lasting::new(chat::SERVED_STYLE.as_bytes())),
+    ),
     (
         "/more.js",
         Part::new(|| Lasting::new(more::SERVED.as_bytes())),
@@ -261,6 +287,8 @@ fn whole(path: &str) -> Option<Response> {
         "/" | "/herdr" => bytes("text/html; charset=utf-8", INDEX.as_str()),
         "/herdr.js" => bytes("text/javascript; charset=utf-8", herdr::SERVED.as_str()),
         "/herdr.css" => bytes("text/css; charset=utf-8", herdr::SERVED_STYLE.as_str()),
+        "/chat.js" => bytes("text/javascript; charset=utf-8", chat::SERVED.as_str()),
+        "/chat.css" => bytes("text/css; charset=utf-8", chat::SERVED_STYLE.as_str()),
         "/more.js" => bytes("text/javascript; charset=utf-8", more::SERVED.as_str()),
         "/room.js" => bytes("text/javascript; charset=utf-8", inside::SERVED.as_str()),
         "/machines.js" => bytes("text/javascript; charset=utf-8", machines::SERVED.as_str()),
@@ -368,7 +396,7 @@ mod tests {
         // These have lists of their own, or none yet.
         let is_apart = |path: &PathBuf, name| path.starts_with(folder.join(name));
         let is_page = |path: &PathBuf| {
-            let mut apart = ["app", "herdr", "more", "room"].into_iter();
+            let mut apart = ["app", "chat", "herdr", "more", "room"].into_iter();
             !apart.any(|name| is_apart(path, name))
         };
         for path in files(&folder).into_iter().filter(is_page) {
