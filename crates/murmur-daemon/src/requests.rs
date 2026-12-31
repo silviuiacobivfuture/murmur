@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use murmur_core::Label;
 use murmur_engine::{Draft, Engine};
-use murmur_proto::{Activity, Invitation, Reply, Request};
+use murmur_proto::{Activity, AppAsk, Invitation, Reply, Request};
 
 use crate::{
     DaemonError, InvitationError, agents, asks, changes,
@@ -18,7 +18,7 @@ use crate::{
     start,
     status::status,
     tasks::turns,
-    upkeep, web,
+    trust, upkeep, web,
 };
 
 const MAX_HISTORY: u16 = 500;
@@ -381,6 +381,10 @@ pub(crate) async fn handle(
         | Request::Updates(_)) => asks::handle(house, hub, request, &by).await?,
         Request::Defaults(ask) => defaults::handle(house, hub, ask, &by).await?,
         Request::Route(ask) => route::handle(house, ask).await?,
+        Request::App(AppAsk::Set { enabled }) => {
+            trust::set(house, hub, enabled)?;
+            Reply::Done
+        }
         // Handled by `clients`, since they use the connection themselves.
         Request::Select { .. }
         | Request::Subscribe

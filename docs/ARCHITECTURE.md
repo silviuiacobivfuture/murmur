@@ -445,6 +445,119 @@ kept, ask again when the page is reloaded, or keep nothing in a private window. 
 then shows its own error, which murmur cannot change. So the settings show the
 address of every machine that may stand in, to put on the home screen as well.
 
+## The phone app
+
+**This part is not finished, and it is off.** No screen or help shows it. The page
+over http stays as it is, whether this is on or off. A browser has push, a real app and
+keys that no script can read only on a page over https.
+
+### Https without a domain
+
+- The page speaks http and https on the same port. The first byte of a connection tells
+  which of them it is. TLS 1.3 only. A handshake has 10 seconds, and each connection
+  counts for the limits from its first moment. There is no `Strict-Transport-Security`,
+  so a phone can always go back to http.
+- Each machine that can serve the page makes a P-256 key, which never leaves it. It
+  tells the Human's other machines the public half (`TrustFacts` in the facts).
+- The machine that serves the page signs for them, a few seconds after the last one
+  asked. It makes an authority in memory, signs one certificate for each machine that
+  asks, and drops the key. The key is never written or sent, and no code can read it as
+  bytes. AWS-LC overwrites its memory.
+- The authority counts only for the exact addresses and names of these machines
+  (critical name constraints). A phone that trusts it trusts it for no other website.
+- A machine checks what it gets before it uses it: its own address, its own key and the
+  dates. The limit may have only single addresses, and names in the same network. It takes
+  a certificate only from the machine that serves the page.
+- Certificates last 820 days. A machine asks for the next one 60 days before the end,
+  and uses the old one until then. In that time phones can install the new authority.
+- A new machine or a new address gets a new authority. The others keep theirs, so a phone
+  installs one more and nothing changes for the pages that it knows.
+
+**Who gets a certificate.** Only a member of the room that belongs to the same Human,
+has the same version, and is connected. The connection proves the key of the machine. The
+address is that from which the connection comes, and the address of its page must be the
+same. The name is the one that Tailscale on the signing machine knows for this address.
+One machine gets at most 4 in a day.
+
+**Where it is kept.** The key, the certificates and the wish of the Human are in the
+encrypted settings of the room that has the page, and not in the log. A machine that is
+removed turns https off and deletes them. The newest wish of the Human's machines counts
+on all of them, except one from more than a day in the future.
+
+**Older versions** ignore the new fields, and `page_url` stays the address over http. A
+machine that goes back to 0.6.0 has only http, and keeps what it does not know.
+
+### Requests that the phone signs
+
+A cookie is a secret that travels with each request. So a phone on a page over https can
+register the public half of a key once (`POST /api/key`, signed with that key). From then
+on its cookie alone opens nothing on this machine: each request under `/api/` needs a
+signature, also those that only read. The live updates that were open before end. Phones
+without a key work as before, since browsers offer no keys over http.
+
+The phone signs this text, whose lines are separated by single line feeds:
+
+```text
+murmur-phone-v1
+<method>
+<path and query, as sent, without the signature>
+<time of the server in Unix milliseconds, 13 digits>
+<nonce of the server, 32 hex digits>
+<random, 32 hex digits>
+<SHA-256 of the body, 64 hex digits>
+```
+
+- **Signature:** ECDSA with P-256 and SHA-256, as 64 bytes (r, then s), in base64url
+  without padding.
+- **How it is sent:** `time.nonce.random.body.signature` in the header
+  `x-murmur-signed`. The browser asks for live updates, pictures and downloads by itself
+  and sends no headers, so a `GET` can have it as the last part of the query
+  (`signed=…`). The server removes it before it reads the query. A request with both is
+  refused.
+- **Nonce:** `GET /api/nonce` gives it together with the time of the server, for the
+  cookie alone. Neither is a secret. A new nonce comes after 10 minutes, and the one
+  before works for 10 more. A restart ends all of them.
+- **Time:** at most 60 seconds from that of the server.
+- **Once:** the server remembers the hash of each signed text as long as its nonce
+  works. It does not compare signatures, since anybody can make a second one for the same
+  text. It remembers only what the phone really signed, so a stranger cannot fill it.
+- **Body:** it is compared before anything is done with it. An upload is compared at the
+  end, and deleted if it differs.
+- **No way back:** a second key is refused (`web.key_known`), and a pass does not replace
+  a phone that has a key. A phone that lost its key is paired again.
+
+The server side is `crates/murmur-web/src/signature.rs`, and that of the page is
+`page/app/signing.js`, which nothing loads yet. Both are tested with the same example.
+
+| Attack | What happens |
+| --- | --- |
+| Somebody copies the cookie | It opens nothing. Without a key it opens the page, as before. |
+| Somebody copies a signed request | It works once. A copy that comes first makes the real one fail. |
+| Somebody changes a request | The signature does not fit. |
+| Somebody sends an old request | Its time, its nonce or its hash is refused. |
+| Another device has the address now | It has no certificate that the phone trusts. |
+| A machine asks for a foreign address or name | It gets no certificate, and phones would refuse one. |
+| A machine offers its own authority | The others take it only from the machine that serves the page. |
+
+**What this does not stop.**
+
+- A script that runs in the page can use the key while the page is open, and can sign
+  requests for the life of a nonce. It cannot take the key away.
+- Whoever has the cookie before the phone registers can register first. The phone then
+  gets `web.key_known` or `web.unsigned`, so it must register right after pairing.
+- A pass and a pairing code still let in whoever has them, on machines where the phone
+  has no key yet. A key belongs to one address, so a phone has one for each machine.
+- After a phone registered, the page over http is closed to its cookie from there too.
+- A browser may delete the key, as Safari does for pages that were not opened for a week.
+  Then the phone is paired again.
+- Going back to 0.6.0 ends this protection, because that version does not know keys.
+- A machine of the Human with a changed murmur can keep the key of an authority that it
+  made. It can put more single addresses, or more names in the same network, in the limit.
+  It can also turn the phone app on or off for all machines.
+- The certificate of a removed machine stays valid until it ends, for its own address.
+  If this address goes to another device, that device does not have the key.
+- A new name in the tailnet counts from the next certificate on. The address works.
+
 ## Dialogs
 
 What Claude Code itself asks: questions with choices, and for a lead that
@@ -773,7 +886,8 @@ in the browser.
   under the name `<machine>-browser`, and still asks there first. The code reaches
   the browser in a private file, since other accounts can read program arguments.
 - Traffic is encrypted by the tailnet. Cookies are HttpOnly and SameSite=Strict;
-  the Host and Origin headers are checked, and no third-party content is loaded.
+  the Host and Origin headers are checked, and no third-party content is loaded. Over
+  https the cookie has its own name (`__Host-…`) and is Secure.
 - To find out why a phone cannot connect, the daemon remembers in memory when each
   other address last reached the page. `murmur web` combines that with what
   Tailscale says about the user's phones: none seen, offline, or online but never

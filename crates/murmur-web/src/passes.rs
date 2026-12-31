@@ -29,6 +29,7 @@ use crate::{
     api::parse,
     codes::{hash, random_hex, unhex},
     daemon::{Daemon, unexpected},
+    https::Scheme,
     phones::{Given, Paired, Phones},
     respond::{Response, json},
 };
@@ -85,13 +86,16 @@ pub fn mark_of(hash: [u8; 32]) -> String {
 }
 
 /// Shows at one address that the machine there knows the whole hash of a pass.
-/// `url` is that of the page, or its host.
+/// `url` is that of the page, or its host. It is the same over http and https.
 pub fn seal_of(hash: [u8; 32], url: &str) -> String {
-    let host = url.strip_prefix("http://").unwrap_or(url);
+    let mut schemes = [Scheme::Http, Scheme::Https].into_iter();
+    let host = schemes.find_map(|scheme| url.strip_prefix(scheme.prefix()));
+    let host = host.unwrap_or(url);
     let host = host.split('/').next().unwrap_or_default();
-    // Browsers leave this port out.
+    // Browsers leave these ports out.
     let host = host
         .strip_suffix(":80")
+        .or(host.strip_suffix(":443"))
         .unwrap_or(host)
         .to_ascii_lowercase();
     blake3::keyed_hash(&hash, host.as_bytes())
@@ -115,6 +119,7 @@ pub(crate) async fn give(
     daemon: &Daemon,
     body: &[u8],
     paired: &Paired,
+    scheme: Scheme,
 ) -> Result<Response, WebError> {
     let Give { held } = parse(body)?;
     if held.len() > MAX_HELD {
@@ -125,13 +130,22 @@ pub(crate) async fn give(
         return json(&Vec::<()>::new());
     };
     match daemon.ask(&Request::PhonePasses { phone, held }).await? {
-        Reply::Passes { passes } => json(&passes),
+        Reply::Passes { mut passes } => {
+            for pass in &mut passes {
+                // A page over https cannot ask one over http.
+                let secure = pass.secure_url.take();
+                if let Some(url) = secure.filter(|_| scheme == Scheme::Https) {
+                    pass.url = url;
+                }
+            }
+            json(&passes)
+        }
         _ => Err(unexpected()),
     }
 }
 
-/// Whether the page is served here, at the address `host`, for a phone that is still on the page of
-/// another machine. Any page may ask, but only who has a pass gets an answer.
+/// Whether the page is served here, at the address `host`, for a phone that is
+/// still on the page of another machine. Any page may ask, but only who has a pass gets an answer.
 /// So a stranger's page learns nothing from it.
 pub(crate) async fn here(
     book: Option<Arc<dyn Book>>,

@@ -10,7 +10,7 @@ use std::{
 
 use murmur_core::Label;
 use murmur_proto::{Activity, PhoneId, Reply, Secret, Visit};
-use murmur_web::{Config, Phone, PhoneStore, Phones, Server, Signpost, WebError};
+use murmur_web::{Config, Https, Phone, PhoneStore, Phones, Server, Signpost, WebError};
 use tokio::sync::{Mutex, broadcast};
 
 use crate::{
@@ -32,6 +32,8 @@ pub(crate) struct Web {
     pub(crate) given: phones::Given,
     /// Whose page this is.
     pub(crate) hub: Arc<OnceLock<Weak<Hub>>>,
+    /// `trust` gives it a certificate.
+    pub(crate) https: Https,
     server: Mutex<Option<Running>>,
     /// Where the page is, if it is shown here.
     address: std::sync::Mutex<Option<String>>,
@@ -67,6 +69,7 @@ impl Web {
             phones: Phones::open(Box::new(store))?,
             given: phones::Given::default(),
             hub: Arc::default(),
+            https: Https::default(),
             server: Mutex::default(),
             address: std::sync::Mutex::default(),
             port: std::sync::Mutex::default(),
@@ -183,6 +186,7 @@ pub(crate) async fn show(hub: &Hub, what: Show) -> Result<(), DaemonError> {
             downloads: hub.profile.path(DOWNLOADS),
             pass: Some(web.pass.clone()),
             book: Some(Arc::new(phones::Known(web.hub.clone()))),
+            https: web.https.clone(),
         };
         let paired = web.phones.clone();
         let started = match what {

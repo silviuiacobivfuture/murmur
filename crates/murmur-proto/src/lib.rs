@@ -38,6 +38,7 @@ mod talk;
 mod task;
 mod template;
 mod transfer;
+mod trust;
 mod turn;
 mod updates;
 mod versions;
@@ -47,7 +48,7 @@ mod work;
 
 pub use asked::{Asked, READS};
 pub use asks::{
-    ArrangeAsk, ChangeAsk, DefaultsAsk, FirstPin, PlaneAsk, RoomAsk, TaskAsk, UpdateAsk,
+    AppAsk, ArrangeAsk, ChangeAsk, DefaultsAsk, FirstPin, PlaneAsk, RoomAsk, TaskAsk, UpdateAsk,
 };
 pub use change::{
     ApprovalOf, Change, ChangeInfo, Flow, MAX_OPEN_CHANGES, MAX_ROOM_CHANGES, MAX_WHY, NamedChange,
@@ -120,6 +121,7 @@ pub use template::{
     MAX_TEMPLATE, MAX_TEMPLATES, Place, Template, TemplateFrom, TemplateInfo, Wishes,
 };
 pub use transfer::{Device, Direction, Moving, Transfer, Visit};
+pub use trust::{PageAuthority, SignedFor, TrustFacts};
 pub use turn::TurnEnd;
 pub use updates::{
     MAX_RELEASE_NOTES, Release, UPDATE_CHECK_MILLIS, UPDATE_LATER_MILLIS, UpdateAnswer,

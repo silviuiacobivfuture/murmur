@@ -6,12 +6,13 @@ mod common;
 
 use common::setup;
 use murmur_core::Diagnostic;
-use murmur_web::{Config, Server, Signpost};
+use murmur_web::{Config, Https, Server, Signpost};
 
 fn to(machine: &str, url: Option<&str>) -> Signpost {
     Signpost {
         machine: machine.parse().unwrap(),
         url: url.map(Into::into),
+        secure_url: None,
     }
 }
 
@@ -28,6 +29,7 @@ async fn it_tells_where_the_page_is_and_nothing_else() {
         downloads: setup.folder.path().join("downloads"),
         pass: Some(murmur_proto::Secret("pass-of-the-page".into())),
         book: None,
+        https: Https::default(),
     };
     let page = Server::can_start(config.listen).await.unwrap_err();
     assert_eq!(page.code(), "web.address_in_use");
@@ -95,5 +97,6 @@ fn clone(config: &Config) -> Config {
         downloads: config.downloads.clone(),
         pass: config.pass.clone(),
         book: config.book.clone(),
+        https: config.https.clone(),
     }
 }

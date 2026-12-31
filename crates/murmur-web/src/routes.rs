@@ -7,6 +7,7 @@ use hyper::{
     Method, Request,
     body::{Body as _, Incoming},
     header::{HeaderValue, SET_COOKIE},
+    http::request::Parts,
 };
 use murmur_core::Label;
 use serde::{Deserialize, Serialize};
@@ -18,6 +19,7 @@ use crate::{
     download::Downloads,
     gate::{Gate, require},
     history,
+    https::Scheme,
     hubs::Hubs,
     limits::Attempts,
     live,
@@ -28,6 +30,7 @@ use crate::{
     pictures,
     respond::{self, Response},
     roles, rooms,
+    signature::Signatures,
     squeeze::squeeze,
     upload::Uploads,
     visits::Visits,
@@ -44,6 +47,7 @@ pub(crate) struct Context {
     pub phones: Arc<Phones>,
     pub book: Option<Arc<dyn Book>>,
     pub codes: Codes,
+    pub signatures: Signatures,
     pub attempts: Attempts,
     pub visits: Visits,
     pub daemon: Daemon,
@@ -56,10 +60,11 @@ pub(crate) struct Context {
 impl Context {
     pub async fn answer(&self, from: IpAddr, request: Request<Incoming>) -> Response {
         let asked = request.headers().clone();
+        let scheme = Scheme::of(request.extensions());
         let mut response = self.route(from, request).await.unwrap_or_else(|error| {
             let mut response = respond::error(&error);
             if error == WebError::NotPaired {
-                self.add_cookie(&mut response, &self.gate.clear_cookie());
+                self.add_cookies(&mut response, &self.gate.clear_cookies(scheme));
             }
             response
         });
@@ -70,7 +75,8 @@ impl Context {
     }
 
     async fn route(&self, from: IpAddr, request: Request<Incoming>) -> Result<Response, WebError> {
-        let (parts, body) = request.into_parts();
+        let (mut parts, body) = request.into_parts();
+        let scheme = Scheme::of(&parts.extensions);
         let path = parts.uri.path();
         let reads = parts.method == Method::GET;
         if reads && path == "/api/here" {
@@ -85,17 +91,27 @@ impl Context {
         if writes && path == "/api/pair" {
             self.attempts.check(from)?;
             require(&parts.headers, JSON)?;
-            return self.pair(from, &read(body, MAX_BODY).await?).await;
+            return self
+                .pair((from, scheme), &read(body, MAX_BODY).await?)
+                .await;
         }
-        let token = self.gate.token(&parts.headers);
         if writes && path == "/api/enter" {
             self.attempts.check(from)?;
             require(&parts.headers, JSON)?;
-            let had = token.and_then(|token| self.phones.authenticate(token));
-            return self.enter(from, &read(body, MAX_BODY).await?, had).await;
+            let token = self.gate.token(&parts).map(str::to_owned);
+            let had = token.map(|token| self.signatures.admit(&self.phones, &mut parts, &token));
+            let had = had.transpose()?.flatten();
+            let body = read(body, MAX_BODY).await?;
+            had.as_ref().map_or(Ok(()), |had| had.vouch(&body))?;
+            return self.enter((from, scheme), &body, had).await;
         }
-        let paired = self.identify(from, token)?;
-        let (room, path) = room_of(path);
+        let token = self.cookie(from, &parts)?;
+        if reads && path == "/api/nonce" {
+            return self.signatures.fresh();
+        }
+        let paired = self.signatures.admit(&self.phones, &mut parts, &token)?;
+        let paired = paired.ok_or(WebError::NotPaired)?;
+        let (room, path) = room_of(parts.uri.path());
         let mut daemon = Daemon {
             room,
             ..self.daemon.clone()
@@ -103,6 +119,7 @@ impl Context {
         daemon.open = self.owners.unlocked.find(&daemon, &paired);
         let (daemon, path) = (&daemon, path.as_str());
         if reads {
+            paired.vouch(&[])?;
             return match path {
                 "/api/status" => {
                     let hub = self.hubs.of(daemon).await?;
@@ -142,6 +159,14 @@ impl Context {
             _ => MAX_BODY,
         };
         let body = read(body, limit).await?;
+        paired.vouch(&body)?;
+        if path == "/api/key" {
+            let phones = &self.phones;
+            return self.signatures.register(phones, parts, &body, paired).await;
+        }
+        if path == "/api/passes" {
+            return passes::give(daemon, &body, &paired, scheme).await;
+        }
         let is_here = self.gate.is_here(from);
         self.change(daemon, path, &body, (&paired, is_here)).await
     }
@@ -207,7 +232,6 @@ impl Context {
             }
             "/api/name" => owners.forward::<people::NameHuman>(daemon, body).await,
             "/api/exclude" => owners.forward::<people::RemoveHuman>(daemon, body).await,
-            "/api/passes" => passes::give(daemon, body, paired).await,
             "/api/dialog" => roles::answer_dialog(owners, daemon, body).await,
             "/api/read" => api::forward::<roles::MarkRead>(daemon, body).await,
             "/api/work" => roles::work(daemon, body).await,
@@ -225,19 +249,23 @@ impl Context {
         }
     }
 
-    /// A wrong token counts as a failed attempt; a missing one is just a phone
-    /// that is not paired yet.
-    fn identify(&self, from: IpAddr, token: Option<&str>) -> Result<Paired, WebError> {
-        let token = token.ok_or(WebError::NotPaired)?;
-        if let Some(paired) = self.phones.authenticate(token) {
-            return Ok(paired);
+    /// The cookie of a paired phone. A wrong one counts as a failed attempt; a
+    /// missing one is just a phone that is not paired yet.
+    fn cookie(&self, from: IpAddr, parts: &Parts) -> Result<String, WebError> {
+        let token = self.gate.token(parts).ok_or(WebError::NotPaired)?;
+        if self.phones.authenticate(token).is_some() {
+            return Ok(token.to_owned());
         }
         self.attempts.check(from)?;
         self.attempts.failed(from);
         Err(WebError::NotPaired)
     }
 
-    async fn pair(&self, from: IpAddr, body: &[u8]) -> Result<Response, WebError> {
+    async fn pair(
+        &self,
+        (from, scheme): (IpAddr, Scheme),
+        body: &[u8],
+    ) -> Result<Response, WebError> {
         #[derive(Deserialize)]
         #[serde(deny_unknown_fields)]
         struct Pair {
@@ -250,19 +278,19 @@ impl Context {
         let (book, phones) = (self.book.clone(), self.phones.clone());
         let paired = passes::pair(book, phones, code, name).await;
         let (name, token) = paired.inspect_err(|error| self.note(from, error))?;
-        self.welcome(name, Some(&token))
+        self.welcome(name, scheme, Some(&token))
     }
 
     async fn enter(
         &self,
-        from: IpAddr,
+        (from, scheme): (IpAddr, Scheme),
         body: &[u8],
         had: Option<Paired>,
     ) -> Result<Response, WebError> {
         let (book, phones) = (self.book.clone(), self.phones.clone());
         let entered = passes::enter(book, phones, body, had).await;
         let (name, token) = entered.inspect_err(|error| self.note(from, error))?;
-        self.welcome(name, token.as_deref())
+        self.welcome(name, scheme, token.as_deref())
     }
 
     /// Counts a wrong guess.
@@ -272,21 +300,28 @@ impl Context {
         }
     }
 
-    fn welcome(&self, name: Label, token: Option<&str>) -> Result<Response, WebError> {
+    fn welcome(
+        &self,
+        name: Label,
+        scheme: Scheme,
+        token: Option<&str>,
+    ) -> Result<Response, WebError> {
         #[derive(Serialize)]
         struct Welcome {
             name: Label,
         }
         let mut response = respond::json(&Welcome { name })?;
         if let Some(token) = token {
-            self.add_cookie(&mut response, &self.gate.set_cookie(token));
+            self.add_cookies(&mut response, &[self.gate.set_cookie(scheme, token)]);
         }
         Ok(response)
     }
 
-    fn add_cookie(&self, response: &mut Response, cookie: &str) {
-        if let Ok(value) = HeaderValue::from_str(cookie) {
-            response.headers_mut().insert(SET_COOKIE, value);
+    fn add_cookies(&self, response: &mut Response, cookies: &[String]) {
+        for cookie in cookies {
+            if let Ok(value) = HeaderValue::from_str(cookie) {
+                response.headers_mut().append(SET_COOKIE, value);
+            }
         }
     }
 }
@@ -310,12 +345,13 @@ fn room_of(path: &str) -> (Option<String>, String) {
 
 /// Checked before the body is read.
 fn is_known(path: &str) -> bool {
-    const CHANGES: [&str; 47] = [
+    const CHANGES: [&str; 48] = [
         "decide", "policy", "machine", "dismiss", "send", "share", "upload", "discard", "unlock",
         "lock", "pin", "remove", "pairing", "revoke", "page", "limits", "space", "nets", "lead",
         "restart", "update", "popups", "paste", "sending", "invite", "uninvite", "name", "exclude",
         "accept", "dialog", "read", "work", "block", "wait", "claude", "start", "allow", "role",
         "answer", "cancel", "order", "passes", "create", "join", "find", "leave", "password",
+        "key",
     ];
     let Some(name) = path.strip_prefix("/api/") else {
         return false;

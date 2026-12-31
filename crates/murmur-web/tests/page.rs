@@ -51,6 +51,11 @@ fn a_key_never_answers_what_was_not_marked() {
 }
 
 #[test]
+fn a_phone_signs_what_it_asks_for() {
+    run("tests/signing.mjs");
+}
+
+#[test]
 fn the_page_checks_names_as_the_program_does() {
     run("tests/names.mjs");
 }

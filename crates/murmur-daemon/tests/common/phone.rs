@@ -47,6 +47,7 @@ pub fn pass_to(host: &str, code: &str) -> Pass {
         machine: "alpha".parse().unwrap(),
         seal: murmur_web::seal_of(hash, &url),
         url,
+        secure_url: None,
         code: Secret(code.into()),
         mark: murmur_web::mark_of(hash),
     }
@@ -155,6 +156,12 @@ impl Browser {
                 token: token.into(),
             }
         }))
+    }
+
+    /// The line of a request that has its cookie.
+    pub fn cookie(&self) -> String {
+        let headers = self.headers();
+        headers[headers.find("Cookie").unwrap()..].to_owned()
     }
 
     fn headers(&self) -> String {

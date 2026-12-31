@@ -8,9 +8,9 @@ mod frozen_wire;
 use std::collections::BTreeSet;
 
 use murmur_proto::{
-    ArrangeAsk, Asked, Change, ChangeAsk, DefaultsAsk, Event, Facts, Invitation, OldChange, Packed,
-    PlaneAsk, Reply, Request, RoomAsk, RoomPatch, RouteAsk, TaskAct, TaskAsk, UpdateAsk, decode,
-    encode,
+    AppAsk, ArrangeAsk, Asked, Change, ChangeAsk, DefaultsAsk, Event, Facts, Invitation, OldChange,
+    Packed, PlaneAsk, Reply, Request, RoomAsk, RoomPatch, RouteAsk, TaskAct, TaskAsk, UpdateAsk,
+    decode, encode,
 };
 use serde::{Serialize, de::DeserializeOwned};
 use serde_json::Value;
@@ -151,6 +151,7 @@ fn every_kind_in_a_group_of_requests_has_a_line() {
     assert_eq!(kinds::<UpdateAsk>(unknown), asks("updates"));
     assert_eq!(kinds::<DefaultsAsk>(unknown), asks("defaults"));
     assert_eq!(kinds::<RouteAsk>(unknown), asks("route"));
+    assert_eq!(kinds::<AppAsk>(unknown), asks("app"));
 }
 
 /// Somebody has to see what they allow.

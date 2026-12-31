@@ -11,7 +11,7 @@ use hyper::{
     http::request::Parts,
 };
 
-use crate::WebError;
+use crate::{WebError, https::Scheme};
 
 /// The longest lifetime browsers allow a cookie.
 const COOKIE_LIFETIME: Duration = Duration::from_secs(400 * 24 * 60 * 60);
@@ -36,8 +36,8 @@ impl Gate {
             hosts.push(format!("{name}:{port}"));
             plain.push(name);
         }
-        // Browsers leave out the default port.
-        if port == 80 {
+        // Browsers leave out the default ports.
+        if port == 80 || port == 443 {
             hosts.append(&mut plain);
         }
         Self {
@@ -80,38 +80,63 @@ impl Gate {
                 Err(WebError::WrongOrigin)
             };
         }
-        let expected = format!("http://{host}");
+        let expected = format!("{}{host}", Scheme::of(&request.extensions).prefix());
         match single(&request.headers, &ORIGIN) {
             Some(origin) if origin.eq_ignore_ascii_case(&expected) => Ok(()),
             _ => Err(WebError::WrongOrigin),
         }
     }
 
-    pub fn token<'a>(&self, headers: &'a HeaderMap) -> Option<&'a str> {
-        headers
-            .get_all(COOKIE)
-            .iter()
-            .filter_map(|value| value.to_str().ok())
-            .flat_map(|value| value.split(';'))
-            .filter_map(|pair| pair.trim().split_once('='))
-            .find(|(name, _)| *name == self.cookie)
-            .map(|(_, token)| token)
+    /// Over https a browser can have two cookies, since it also sends that of http.
+    /// So a phone that was paired there is known here as well.
+    pub fn token<'a>(&self, request: &'a Parts) -> Option<&'a str> {
+        let find = |wanted: &str| {
+            let cookies = request.headers.get_all(COOKIE).iter();
+            let mut pairs = cookies
+                .filter_map(|value| value.to_str().ok())
+                .flat_map(|value| value.split(';'))
+                .filter_map(|pair| pair.trim().split_once('='));
+            pairs.find(|(name, _)| *name == wanted).map(|(_, t)| t)
+        };
+        let secure = Scheme::is_secure(request).then(|| self.name(Scheme::Https));
+        let secure = secure.and_then(|name| find(&name));
+        secure.or_else(|| find(&self.cookie))
     }
 
-    pub fn set_cookie(&self, token: &str) -> String {
-        self.cookie(token, COOKIE_LIFETIME)
+    pub fn set_cookie(&self, scheme: Scheme, token: &str) -> String {
+        self.cookie(scheme, token, COOKIE_LIFETIME)
     }
 
-    pub fn clear_cookie(&self) -> String {
-        self.cookie("", Duration::ZERO)
+    /// One for each cookie that can come with a request.
+    pub fn clear_cookies(&self, scheme: Scheme) -> Vec<String> {
+        let schemes = match scheme {
+            Scheme::Http => &[Scheme::Http][..],
+            Scheme::Https => &[Scheme::Https, Scheme::Http],
+        };
+        let clear = |scheme: &Scheme| self.cookie(*scheme, "", Duration::ZERO);
+        schemes.iter().map(clear).collect()
     }
 
-    /// `Secure` is left out because browsers would then drop the cookie: the
-    /// page is served over plain HTTP inside the encrypted tailnet.
-    fn cookie(&self, value: &str, lifetime: Duration) -> String {
+    /// They must differ: over http a browser neither sends a `Secure` cookie nor lets
+    /// one of the same name be set. With this prefix it takes the cookie only
+    /// over https, and only from this host.
+    fn name(&self, scheme: Scheme) -> String {
+        match scheme {
+            Scheme::Http => self.cookie.clone(),
+            Scheme::Https => format!("__Host-{}", self.cookie),
+        }
+    }
+
+    /// Over http `Secure` is left out, because browsers would then drop the cookie.
+    /// The tailnet encrypts that connection.
+    fn cookie(&self, scheme: Scheme, value: &str, lifetime: Duration) -> String {
+        let secure = match scheme {
+            Scheme::Http => "",
+            Scheme::Https => "; Secure",
+        };
         format!(
-            "{}={value}; Path=/; Max-Age={}; HttpOnly; SameSite=Strict",
-            self.cookie,
+            "{}={value}; Path=/; Max-Age={}; HttpOnly; SameSite=Strict{secure}",
+            self.name(scheme),
             lifetime.as_secs()
         )
     }
@@ -180,6 +205,42 @@ mod tests {
             }
         }
         assert_eq!(check(&gate, "POST", &[good]), Err(WebError::WrongOrigin));
+    }
+
+    #[test]
+    fn https_has_its_own_origin_and_cookie() {
+        let gate = Gate::new("100.64.0.1:8787".parse().unwrap(), &[]);
+        let request = |scheme: Scheme, origin: &str, cookie: &str| {
+            let request = Request::post("/").header("host", "100.64.0.1:8787");
+            let request = request.header("origin", origin).header("cookie", cookie);
+            let request = request.extension(scheme).body(()).unwrap();
+            request.into_parts().0
+        };
+        for (scheme, origin, is_good) in [
+            (Scheme::Https, "https://100.64.0.1:8787", true),
+            (Scheme::Https, "http://100.64.0.1:8787", false),
+            (Scheme::Http, "https://100.64.0.1:8787", false),
+            (Scheme::Https, "https://100.64.0.1:47801", false),
+            (Scheme::Https, "https://100.64.0.2:8787", false),
+        ] {
+            let checked = gate.check(&request(scheme, origin, ""));
+            assert_eq!(checked.is_ok(), is_good, "{scheme:?} {origin}");
+        }
+        let both = "murmur-8787=a; __Host-murmur-8787=b";
+        for (scheme, cookie, token) in [
+            (Scheme::Http, both, Some("a")),
+            (Scheme::Https, both, Some("b")),
+            (Scheme::Https, "murmur-8787=a", Some("a")),
+            // Nobody else could have set it, and no browser sends it.
+            (Scheme::Http, "__Host-murmur-8787=b", None),
+        ] {
+            assert_eq!(gate.token(&request(scheme, "", cookie)), token);
+        }
+        let set = gate.set_cookie(Scheme::Https, "b");
+        assert!(set.starts_with("__Host-murmur-8787=b; Path=/; ") && set.ends_with("; Secure"));
+        assert!(!gate.set_cookie(Scheme::Http, "a").contains("Secure"));
+        assert_eq!(gate.clear_cookies(Scheme::Http).len(), 1);
+        assert_eq!(gate.clear_cookies(Scheme::Https).len(), 2);
     }
 
     #[test]

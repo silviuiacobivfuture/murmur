@@ -15,11 +15,13 @@ use crate::{
     Config, Phones, Server, WebError, assets,
     daemon::Daemon,
     gate::{Gate, require},
+    https::Scheme,
     limits::Attempts,
     passes,
     respond::{self, Response},
     routes::{JSON, MAX_BODY, read},
     server::{Site, accept, bind},
+    signature::Signatures,
     squeeze::squeeze,
     visits::Visits,
 };
@@ -33,6 +35,8 @@ pub struct Signpost {
     pub machine: Label,
     /// Its address, if somebody can be reached there.
     pub url: Option<String>,
+    /// The same over https, if that machine has it.
+    pub secure_url: Option<String>,
 }
 
 pub(crate) struct Post {
@@ -40,6 +44,7 @@ pub(crate) struct Post {
     pub(crate) phones: Arc<Phones>,
     pub(crate) visits: Visits,
     attempts: Attempts,
+    signatures: Signatures,
     daemon: Daemon,
     to: Mutex<Signpost>,
 }
@@ -68,6 +73,7 @@ impl Server {
             phones,
             visits: Visits::default(),
             attempts: Attempts::default(),
+            signatures: Signatures::default(),
             daemon: Daemon {
                 socket: config.daemon,
                 pass: config.pass,
@@ -79,7 +85,7 @@ impl Server {
         let site = Site::Post(post);
         Ok(Self {
             address,
-            tasks: vec![tokio::spawn(accept(listener, site.clone()))],
+            tasks: vec![tokio::spawn(accept(listener, site.clone(), config.https))],
             site,
         })
     }
@@ -95,13 +101,15 @@ impl Server {
 impl Signpost {
     /// The address comes from another machine and becomes a link.
     fn checked(mut self) -> Self {
-        let is_address = |url: &String| {
-            let host = url.strip_prefix("http://");
+        let is_address = |scheme: Scheme, url: &String| {
+            let host = url.strip_prefix(scheme.prefix());
             let known = |c: char| c.is_ascii_alphanumeric() || ".:-[]".contains(c);
             host.map(|host| host.strip_suffix('/').unwrap_or(host))
                 .is_some_and(|host| !host.is_empty() && host.chars().all(known))
         };
-        self.url = self.url.filter(is_address);
+        self.url = self.url.filter(|url| is_address(Scheme::Http, url));
+        let secure = self.secure_url;
+        self.secure_url = secure.filter(|url| is_address(Scheme::Https, url));
         self
     }
 }
@@ -111,15 +119,26 @@ impl Post {
         self.lock().clone()
     }
 
+    /// Who came over https is sent there over https as well, if that is possible.
+    fn to_over(&self, scheme: Scheme) -> Signpost {
+        let to = self.to();
+        let secure = to.secure_url.clone().filter(|_| scheme == Scheme::Https);
+        Signpost {
+            url: secure.or(to.url),
+            ..to
+        }
+    }
+
     fn lock(&self) -> std::sync::MutexGuard<'_, Signpost> {
         self.to.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     pub(crate) async fn answer(&self, from: IpAddr, request: Request<Incoming>) -> Response {
-        let (parts, body) = request.into_parts();
-        let routed = self.route(from, &parts, body).await;
+        let (mut parts, body) = request.into_parts();
+        let scheme = Scheme::of(&parts.extensions);
+        let routed = self.route(from, &mut parts, body).await;
         let mut response = routed.unwrap_or_else(|error| match error {
-            WebError::Moved(_) => self.moved(&error),
+            WebError::Moved(_) => self.moved(&error, scheme),
             error => respond::error(&error),
         });
         squeeze(&parts.headers, &mut response);
@@ -131,35 +150,42 @@ impl Post {
     async fn route(
         &self,
         from: IpAddr,
-        parts: &Parts,
+        parts: &mut Parts,
         body: Incoming,
     ) -> Result<Response, WebError> {
         self.gate.check(parts)?;
-        let token = self.gate.token(&parts.headers);
-        let paired = token.and_then(|token| self.phones.authenticate(token));
+        let scheme = Scheme::of(&parts.extensions);
+        let token = self.gate.token(parts).map(str::to_owned);
+        let phones = &self.phones;
+        let is_known = |token: &String| phones.authenticate(token).is_some();
+        let is_paired = token.as_ref().is_some_and(is_known);
         match parts.uri.path() {
             // The phone's own page knows how to use a pass.
-            "/" | "/herdr" if paired.is_some() => assets::answer(parts).ok_or(WebError::NotOffered),
+            "/" | "/herdr" if is_paired => assets::answer(parts).ok_or(WebError::NotOffered),
             "/" | "/herdr" => Ok(respond::bytes(
                 "text/html; charset=utf-8",
-                self.to().page().into_bytes(),
+                self.to_over(scheme).page().into_bytes(),
             )),
+            "/api/nonce" if parts.method == Method::GET && is_paired => self.signatures.fresh(),
             "/api/passes" if parts.method == Method::POST && token.is_some() => {
                 self.attempts.check(from)?;
-                let Some(paired) = paired else {
+                let token = token.unwrap_or_default();
+                let Some(paired) = self.signatures.admit(phones, parts, &token)? else {
                     self.attempts.failed(from);
                     return Err(WebError::Moved(self.to().machine));
                 };
                 require(&parts.headers, JSON)?;
-                passes::give(&self.daemon, &read(body, MAX_BODY).await?, &paired).await
+                let body = read(body, MAX_BODY).await?;
+                paired.vouch(&body)?;
+                passes::give(&self.daemon, &body, &paired, scheme).await
             }
             path if path.starts_with("/api/") => Err(WebError::Moved(self.to().machine)),
             _ => assets::answer(parts).ok_or(WebError::NotOffered),
         }
     }
 
-    fn moved(&self, error: &WebError) -> Response {
-        let Signpost { machine, url } = self.to();
+    fn moved(&self, error: &WebError, scheme: Scheme) -> Response {
+        let Signpost { machine, url, .. } = self.to_over(scheme);
         let moved = Moved {
             code: error.code(),
             message: error.to_string(),
@@ -215,13 +241,22 @@ mod tests {
     fn to(url: &str) -> Signpost {
         let machine = "laptop".parse().unwrap();
         let url = Some(url.into());
-        Signpost { machine, url }.checked()
+        let secure_url = url.clone();
+        Signpost {
+            machine,
+            url,
+            secure_url,
+        }
+        .checked()
     }
 
     #[test]
     fn it_leads_only_to_addresses() {
         for good in ["http://100.64.0.2:47801/", "http://[fd7a::1]:47801"] {
             assert_eq!(to(good).url.as_deref(), Some(good));
+            assert_eq!(to(good).secure_url, None);
+            let secure = good.replace("http", "https");
+            assert_eq!(to(&secure).secure_url, Some(secure));
             assert!(to(good).page().contains(&format!("href=\"{good}\"")));
         }
         for bad in [
@@ -233,6 +268,8 @@ mod tests {
             "",
         ] {
             assert_eq!(to(bad).url, None, "{bad}");
+            let secure = to(&bad.replace("http:", "https:")).secure_url;
+            assert!(secure.is_none() || bad.starts_with("https:"), "{bad}");
         }
         let page = to("").page();
         assert!(page.contains("The page is on laptop now"));

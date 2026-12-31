@@ -200,3 +200,11 @@ pub enum DefaultsAsk {
         current: Option<Secret>,
     },
 }
+
+/// Murmur as an app on phones, which needs https.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "ask", rename_all = "snake_case")]
+pub enum AppAsk {
+    /// On all machines that can serve the page. No screen offers it yet.
+    Set { enabled: bool },
+}

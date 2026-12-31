@@ -1,0 +1,19 @@
+[package]
+name = "murmur-cert"
+description = "Certificates with which phones can open murmur's page over https."
+version.workspace = true
+license-file.workspace = true
+publish = false
+edition.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+aws-lc-rs = { version = "1.20", default-features = false, features = ["aws-lc-sys"] }
+base64 = "0.22"
+rcgen = { version = "0.14.12", default-features = false, features = ["aws_lc_rs"] }
+rustls = { version = "0.23.49", default-features = false, features = ["aws_lc_rs", "std"] }
+time = { version = "0.3", default-features = false, features = ["std"] }
+zeroize = "1"
+
+[lints]
+workspace = true

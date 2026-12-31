@@ -31,6 +31,7 @@ pub fn password() -> Option<Secret> {
 pub mod browser;
 #[cfg(unix)]
 pub mod claude;
+pub mod https;
 pub mod inbox;
 pub mod liar;
 pub mod pages;

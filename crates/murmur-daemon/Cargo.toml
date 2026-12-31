@@ -12,6 +12,7 @@ base64 = "0.22"
 blake3 = "1.8"
 getrandom = "0.4"
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "gif", "webp"] }
+murmur-cert.workspace = true
 murmur-client.workspace = true
 murmur-core.workspace = true
 murmur-engine.workspace = true
@@ -36,8 +37,10 @@ rustix = { version = "1", default-features = false, features = ["fs", "std"] }
 [dev-dependencies]
 murmur-agent.workspace = true
 murmur-cli.workspace = true
+rustls = { version = "0.23.49", default-features = false, features = ["aws_lc_rs", "std"] }
 tempfile = "3"
 tokio = { workspace = true, features = ["io-std", "io-util", "net", "test-util"] }
+tokio-rustls = { version = "0.26", default-features = false, features = ["aws_lc_rs"] }
 
 [lints]
 workspace = true

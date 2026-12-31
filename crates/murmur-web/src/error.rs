@@ -19,6 +19,10 @@ pub enum WebError {
     BadCode,
     /// Of a phone that comes from another machine.
     BadPass,
+    /// The phone has a key, and did not sign this with it.
+    Unsigned,
+    /// The phone has another key already.
+    KeyKnown,
     Throttled {
         retry_after_secs: u64,
     },
@@ -78,6 +82,8 @@ impl fmt::Display for WebError {
             Self::NotPaired => "this phone is not paired",
             Self::BadCode => "this pairing code does not work",
             Self::BadPass => "this device could not get in with its pass",
+            Self::Unsigned => "this device did not sign the request",
+            Self::KeyKnown => "this device has another key already",
             Self::Throttled { .. } => "too many failed attempts",
             Self::WrongHost => "the page was opened at an unknown address",
             Self::WrongOrigin => "the request came from another page",
@@ -116,6 +122,8 @@ impl Diagnostic for WebError {
             Self::NotPaired => "web.not_paired",
             Self::BadCode => "web.bad_code",
             Self::BadPass => "web.bad_pass",
+            Self::Unsigned => "web.unsigned",
+            Self::KeyKnown => "web.key_known",
             Self::Throttled { .. } => "web.throttled",
             Self::WrongHost => "web.wrong_host",
             Self::WrongOrigin => "web.wrong_origin",
@@ -148,6 +156,8 @@ impl Diagnostic for WebError {
             Self::NotPaired => "it was never paired, or was revoked",
             Self::BadCode => "codes work once, for 5 minutes, and a newer one replaces them",
             Self::BadPass => "a pass works once, for 90 days, and not after the device was removed",
+            Self::Unsigned => "its cookie alone opens nothing, because the device has a key",
+            Self::KeyKnown => "a device gets its key once",
             Self::Throttled { retry_after_secs } => {
                 return format!("this device must wait {retry_after_secs} seconds");
             }
@@ -186,6 +196,8 @@ impl Diagnostic for WebError {
             Self::NotPaired | Self::BadCode | Self::BadPass => {
                 "make a new code with murmur on any of your machines, and scan it"
             }
+            Self::Unsigned => "reload the page; if it repeats, pair this device again",
+            Self::KeyKnown => "pair this device again",
             Self::Throttled { .. } => "wait, then try again with a new code",
             Self::WrongHost => "open the address shown by `murmur status`",
             Self::WrongOrigin => "open the page itself and try there",

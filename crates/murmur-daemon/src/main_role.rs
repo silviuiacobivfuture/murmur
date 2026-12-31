@@ -195,10 +195,12 @@ fn tell(house: &House, new: RoleFacts, picture: Picture) {
     let is_new = {
         let mut roles = lock(&fleet.roles);
         let new = RoleFacts {
-            // Those belong to `start`.
+            // Those belong to `start` and `trust`.
             start_allowed: roles.start_allowed,
             start: roles.start.clone(),
             asks_permission: roles.asks_permission,
+            secure_url: roles.secure_url.clone(),
+            trust: roles.trust.clone(),
             ..new
         };
         let is_new = *roles != new;

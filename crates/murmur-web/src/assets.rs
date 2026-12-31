@@ -356,10 +356,10 @@ mod tests {
     #[test]
     fn every_page_file_is_served() {
         let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("page");
-        // These have lists of their own.
+        // These have lists of their own, or none yet.
         let is_apart = |path: &PathBuf, name| path.starts_with(folder.join(name));
         let is_page = |path: &PathBuf| {
-            let mut apart = ["herdr", "more", "room"].into_iter();
+            let mut apart = ["app", "herdr", "more", "room"].into_iter();
             !apart.any(|name| is_apart(path, name))
         };
         for path in files(&folder).into_iter().filter(is_page) {

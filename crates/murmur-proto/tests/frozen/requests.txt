@@ -160,3 +160,4 @@
 {"request":"machine","machine":null,"about":{"set_warnings":{"disk":100,"disk_bytes":50000000000,"heat":true,"memory":50}}}
 {"request":"task","ask":"flow","project":"SHOP"}
 {"request":"task","ask":"flow","project":null}
+{"request":"app","ask":"set","enabled":true}

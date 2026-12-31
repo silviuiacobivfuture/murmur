@@ -10,6 +10,7 @@ rust-version = "1.95"
 license-file = "LICENSE"
 
 [workspace.dependencies]
+murmur-cert = { path = "crates/murmur-cert" }
 murmur-core = { path = "crates/murmur-core" }
 murmur-client = { path = "crates/murmur-client" }
 murmur-daemon = { path = "crates/murmur-daemon" }

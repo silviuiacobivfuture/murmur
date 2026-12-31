@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>murmur trial</title>
+<meta name="theme-color" content="#101216">
+<meta name="apple-mobile-web-app-title" content="murmur trial">
+<link rel="stylesheet" href="/trial.css">
+<link rel="icon" href="/icon-192.png">
+<link rel="apple-touch-icon" href="/icon-180.png">
+<link rel="manifest" href="{{manifest}}">
+<body data-outside="{{outside}}" data-key="{{key}}">
+<h1>murmur trial</h1>
+
+<section id="add" hidden>
+  <h2>Put the trial on the Home Screen</h2>
+  <ol data-for="iphone">
+    <li>Tap the Share button of Safari.</li>
+    <li>Tap Add to Home Screen.</li>
+    <li>Tap Add.</li>
+    <li>Close Safari.</li>
+    <li>Open "murmur trial" from the Home Screen.</li>
+  </ol>
+  <ol data-for="other">
+    <li>Open the menu of the browser.</li>
+    <li>Choose Install app, or Add to Home screen.</li>
+    <li>Open "murmur trial" from there.</li>
+  </ol>
+</section>
+<section id="allow" hidden>
+  <h2>Turn on notifications</h2>
+  <p id="say">Tap the button. Then tap Allow.</p>
+  <button id="turn-on">Turn on notifications</button>
+</section>
+<section>
+  <h2>What works</h2>
+  <ul id="checks"></ul>
+</section>
+<script src="/shared.js"></script>
+<script src="/app.js"></script>
+</body>
+</html>

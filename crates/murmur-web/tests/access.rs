@@ -8,7 +8,7 @@ use std::time::Duration;
 
 use common::{http::*, setup};
 use murmur_core::Diagnostic;
-use murmur_web::{Config, Phones, Server, WebError};
+use murmur_web::{Config, Https, Phones, Server, WebError};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
 #[tokio::test]
@@ -213,6 +213,7 @@ async fn it_listens_only_where_it_may() {
             downloads: folder.path().join("downloads"),
             pass: None,
             book: None,
+            https: Https::default(),
         };
         let phones = Phones::open(Box::<common::Memory>::default()).unwrap();
         Server::start(config, phones).await

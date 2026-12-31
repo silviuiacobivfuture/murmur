@@ -242,7 +242,9 @@ async fn fixing_asks_before_each_change() {
 
 /// What looks like a code in the sources and is none: file names, and what older
 /// machines call some codes.
-const NOT_CODES: [&str; 7] = [
+const NOT_CODES: [&str; 9] = [
+    "murmur.invalid",
+    "murmur.mobileconfig",
     "internal.key_check",
     "kern.memorystatus_vm_pressure_level",
     "pyvenv.cfg",

@@ -218,7 +218,7 @@ async fn the_page_is_kept_and_names_its_version() {
     let kept = Some("private, max-age=31536000");
     assert_eq!(page.header("cache-control"), kept);
     let policy = page.header("content-security-policy").unwrap();
-    assert!(policy.contains("connect-src 'self' http://*:47801;"));
+    assert!(policy.contains("connect-src 'self' http://*:47801 https://*:47801;"));
     let text = page.text();
     let version = text.split("/page.js?v=").nth(1).unwrap();
     let version = version.split('"').next().unwrap();

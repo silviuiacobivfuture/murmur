@@ -30,7 +30,7 @@ use crate::{
     profile::Profile,
     route,
     serve::Config,
-    start, takeover, tasks, upkeep, web,
+    start, takeover, tasks, trust, upkeep, web,
 };
 
 /// Where all rooms but the first are kept, one folder for each. The
@@ -132,6 +132,7 @@ impl House {
         house.spawn(presence::run(house.clone()));
         house.spawn(dialogs::run(house.clone()));
         house.spawn(phones::run(house.clone()));
+        house.spawn(trust::run(house.clone()));
         house.spawn(tasks::run(house.clone()));
         house.spawn(news::run(house.clone()));
         house.spawn(guide::run(house.clone()));
