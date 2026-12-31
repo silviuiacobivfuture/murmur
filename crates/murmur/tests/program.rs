@@ -2,6 +2,7 @@
 #![cfg(unix)]
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
+mod address;
 use std::{
     fs,
     io::{BufRead, BufReader, Write},
@@ -16,11 +17,10 @@ use std::{
 use serde_json::{Value, json};
 use tempfile::TempDir;
 
-/// Every page has the same address here, also in another working copy.
+/// Outside of Linux, every page has the same address here.
 fn page_lock() -> fs::File {
-    let lock = fs::File::create("/tmp/murmur-test-page.lock").unwrap();
-    lock.lock().unwrap();
-    lock
+    let lock = fs::File::create("/tmp/murmur-test-page.lock");
+    lock.and_then(|it| it.lock().map(|()| it)).unwrap()
 }
 const PROGRAM: &str = env!("CARGO_BIN_EXE_murmur");
 const PATIENCE: Duration = Duration::from_secs(20);
@@ -50,7 +50,7 @@ impl Home {
             "BackendState": "Running",
             "Self": {
                 "HostName": "desk", "OS": "linux", "UserID": 1, "Online": true,
-                "TailscaleIPs": ["127.0.0.1"]
+                "TailscaleIPs": [address::own()]
             }
         });
         let tailscale = bin.join("tailscale");

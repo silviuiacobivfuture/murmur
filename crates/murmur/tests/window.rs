@@ -4,6 +4,8 @@
 #![cfg(target_os = "linux")]
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
+mod address;
+
 use std::{
     fs,
     io::{BufRead, BufReader, Write},
@@ -148,8 +150,9 @@ fn begin_at(home: &Path, display: &str, terminal: &str) -> (Client, [Running; 2]
     let list = home.join(".claude/plugins/installed_plugins.json");
     fs::write(list, plugins.to_string()).unwrap();
     let net = r#"echo '{"BackendState":"Running","Self":{"HostName":"desk","OS":"linux","UserID":1,"Online":true,"TailscaleIPs":["127.0.0.1"]}}'"#;
+    let net = net.replace("127.0.0.1", &address::own());
     for (name, body) in [
-        ("tailscale", net),
+        ("tailscale", net.as_str()),
         ("claude", CLAUDE),
         ("myterm", TERMINAL),
         ("systemctl", "exit 1"),
