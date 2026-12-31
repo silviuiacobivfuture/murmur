@@ -19,7 +19,7 @@ use std::{
     time::Instant,
 };
 
-use murmur_client::place::Place;
+use murmur_client::place::{Caller, Place};
 use murmur_proto::{LoginAsk, LoginReply, Needs, Request, Secret, Status};
 use tokio::task::block_in_place;
 
@@ -54,6 +54,8 @@ struct Pin {
 #[derive(Default)]
 pub(crate) struct Seat {
     process: Option<u32>,
+    /// The same one, with its beginning. Used up once the place is known.
+    caller: Option<Caller>,
     /// Looked for once it is needed, since most requests need none.
     place: Option<Place>,
     /// It showed the key of a window.
@@ -68,6 +70,7 @@ impl Seat {
     pub(crate) fn new(process: Option<u32>) -> Self {
         Self {
             process,
+            caller: process.map(Caller::new),
             ..Self::default()
         }
     }
@@ -86,12 +89,12 @@ impl Seat {
         if let Some(place) = &self.place {
             return place.clone();
         }
-        let place = match (&house.login.find, self.process) {
-            (Some(find), process) => find(process.unwrap_or_default()),
-            (None, Some(process)) => {
+        let place = match (&house.login.find, self.caller.take()) {
+            (Some(find), _) => find(self.process.unwrap_or_default()),
+            (None, Some(caller)) => {
                 let claudes = murmur_client::instances::notes(&house.socket);
                 let claudes: Vec<_> = claudes.into_iter().map(|(pid, _)| pid).collect();
-                block_in_place(|| murmur_client::place::of(process, &claudes))
+                block_in_place(|| caller.place(&claudes))
             }
             (None, None) => Place::Nowhere,
         };
