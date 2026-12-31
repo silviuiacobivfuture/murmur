@@ -185,12 +185,14 @@ async fn soak() {
     }
     let (second, added) = (memory(), both.stored - stored);
     // Restarts load what is stored once more, so growth counts after a few.
-    while start.elapsed() < phase * 3 / 2 {
+    let start = Instant::now();
+    while start.elapsed() < phase / 2 {
         both.pass().await;
     }
     let settled = memory();
     let mut passes = 0;
-    while start.elapsed() < phase * 2 {
+    let start = Instant::now();
+    while start.elapsed() < phase / 2 {
         both.pass().await;
         passes += 1;
     }
