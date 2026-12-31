@@ -11,6 +11,7 @@ use crate::{
     house::{House, Room},
     hub::Hub,
     human,
+    login::Compared,
     requests::handle,
 };
 
@@ -43,6 +44,8 @@ pub(super) async fn run(
         is_in: true,
         is_agent: false,
         reads: murmur_proto::READS,
+        // Nobody looks at it afterwards, so a password in the request logs nobody in.
+        compared: Compared::default(),
     };
     let (_, after) = Box::pin(handle(house, room, request, by)).await?;
     carry_on(house, room, after);

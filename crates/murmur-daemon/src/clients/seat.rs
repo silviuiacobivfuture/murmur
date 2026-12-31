@@ -1,7 +1,9 @@
 //! What a local client has shown, in the room that it is with.
 
+use std::sync::Arc;
+
 use murmur_client::{Stream, process_of};
-use murmur_proto::{Needs, Request, Secret};
+use murmur_proto::{LoginAsk, LoginReply, Needs, Request, Secret, TaskAsk};
 use tokio::sync::OwnedSemaphorePermit;
 
 use crate::{
@@ -10,7 +12,7 @@ use crate::{
     house::House,
     hub::Hub,
     lines::Lines,
-    login::{self, Seat as Login, Typed},
+    login::{self, Compared, Seat as Login, Typed},
     web,
 };
 
@@ -31,6 +33,8 @@ pub(crate) struct By {
     pub(crate) is_agent: bool,
     /// See `Asked`.
     pub(crate) reads: u16,
+    /// What its handler says about a password in the request.
+    pub(crate) compared: Compared,
 }
 
 pub(crate) struct Visitor {
@@ -95,7 +99,9 @@ impl Seat {
         match guard::unlock_client(house, hub, &page.hub, typed.clone()).await? {
             Shown::Page { is_here: true } => self.unlocked = Unlocked::Page,
             Shown::Page { is_here: false } => {}
-            Shown::Password => login::typed(house, hub, &mut self.login, Typed::Password)?,
+            Shown::Password(typed) => {
+                login::typed(house, hub, &mut self.login, Typed::Password(typed))?;
+            }
             Shown::Pin(stored) => {
                 if stored.1.is_some() {
                     // The page is no place where the Human logs in.
@@ -111,9 +117,24 @@ impl Seat {
         Ok(())
     }
 
-    /// See `login::came_with`.
-    pub(super) fn has_password(&mut self, house: &House, request: &Request) -> bool {
-        !self.is_page && login::came_with(house, &mut self.login, request)
+    /// The requests that are about the place of the client itself.
+    pub(super) async fn log_in(
+        &mut self,
+        house: &Arc<House>,
+        ask: LoginAsk,
+    ) -> Result<LoginReply, DaemonError> {
+        match self.is_page {
+            true => login::page::ask(house, &mut self.login, ask).await,
+            false => login::ask(house, &mut self.login, ask).await,
+        }
+    }
+
+    /// After a request that was carried out. The page is no place where the Human logs in.
+    pub(super) fn enter(&mut self, house: &House, compared: &Compared) -> Result<(), DaemonError> {
+        match self.is_page {
+            true => Ok(()),
+            false => compared.enter(house, &mut self.login),
+        }
     }
 
     /// Whether it may ask for this.
@@ -124,7 +145,11 @@ impl Seat {
         request: &Request,
     ) -> Result<(), DaemonError> {
         // The Human paired the phone of the page, which counts as a login in every room.
-        if !self.is_page {
+        if self.is_page {
+            if login::page::check(house, hub, &mut self.login, request)? {
+                return Ok(());
+            }
+        } else {
             if login::check(house, hub, &mut self.login, request)? {
                 return Ok(());
             }
@@ -150,6 +175,7 @@ impl Seat {
             is_in: looks && !self.is_page && self.login.is_in(house),
             is_agent: looks && self.login.is_agent(house),
             reads,
+            compared: Compared::default(),
         }
     }
 }
@@ -159,7 +185,12 @@ fn needs_author(request: &Request) -> bool {
     let is_open = request.rule().needs == Needs::Nothing;
     let is_asked = matches!(
         request,
-        Request::Room(_) | Request::Change(_) | Request::Context(_) | Request::Login(_)
+        Request::Room(_)
+            | Request::Change(_)
+            | Request::Context(_)
+            | Request::Login(_)
+            // To check less needs the Human.
+            | Request::Task(TaskAsk::Levels { .. })
     );
     !is_open || is_asked
 }

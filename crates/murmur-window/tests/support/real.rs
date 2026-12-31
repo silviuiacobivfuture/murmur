@@ -4,7 +4,7 @@ use std::{sync::Arc, time::Duration};
 
 use murmur_client::Client;
 use murmur_daemon::{Config, Network, Timing, run};
-use murmur_proto::{FirstPin, Reply, Request, Secret};
+use murmur_proto::{FirstPin, LoginAsk, Reply, Request, Secret};
 use tokio::{runtime::Runtime, sync::oneshot};
 
 use super::stage::Stage;
@@ -63,6 +63,11 @@ impl Real {
             another: true,
             pin: FirstPin::None,
         });
+        // To choose the password logs nobody in.
+        self.ask(Request::Login(LoginAsk::In {
+            password: Secret(PASSWORD.into()),
+            once: false,
+        }));
     }
 
     pub fn enable(&self, claude: &str, title: &str) {

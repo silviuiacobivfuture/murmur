@@ -68,7 +68,7 @@ async fn change(
         left -= 1;
         let password = new(env)?;
         let request = Request::ChangePassword {
-            password,
+            password: password.clone(),
             current: current.clone(),
         };
         match daemon.perform(env, &request).await {
@@ -76,6 +76,10 @@ async fn change(
                 if is_weak(&failure.code) && left > 0 && !env.is_piped =>
             {
                 env.warn(&failure);
+            }
+            Ok(_) if !had_one => {
+                daemon.chosen(env, &password).await?;
+                return Ok(false);
             }
             result => return result.map(|_| had_one),
         }
@@ -163,8 +167,9 @@ pub async fn remove_machine(
     };
     for room in &missed {
         env.note(&format!(
-            "In the room {room} a machine has the same name, and murmur does not know if it is \
-             this one. If it is, run `murmur machines remove {machine} --room {room}`."
+            "In the room {room} there is a machine of yours that murmur does not know. It can be \
+             the one that you removed, with another name. Look with `murmur machines --room \
+             {room}`, and remove it with `murmur machines remove <name> --room {room}`."
         ));
     }
     let mut done = format!("Removed {machine} from all your machines and rooms.");

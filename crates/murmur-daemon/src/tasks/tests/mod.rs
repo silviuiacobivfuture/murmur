@@ -25,13 +25,13 @@ use std::{
     time::Duration,
 };
 
-use murmur_client::{Client, ClientError};
+use murmur_client::{Client, ClientError, place::Place};
 use murmur_core::Policy;
 use murmur_engine::{Engine, EngineError};
 use murmur_proto::{
-    AgentRoles, Author, Change, Event, Item, NamedAct, PlaneId, ProjectRef, Refused, Reply,
-    Request, RoomPatch, Scope, Secret, Sender, Status, TaskAct, TaskAsk, TaskDraft, TaskInfo,
-    TaskState, TurnEnd, WorkRole,
+    AgentRoles, Author, Change, Event, Item, LoginAsk, NamedAct, PlaneId, ProjectRef, Refused,
+    Reply, Request, RoomPatch, Scope, Secret, Sender, Status, TaskAct, TaskAsk, TaskDraft,
+    TaskInfo, TaskState, TurnEnd, WorkRole,
 };
 use tempfile::TempDir;
 use tokio::{sync::oneshot, task::JoinHandle, time::timeout};
@@ -55,6 +55,8 @@ type Addresses = Arc<Mutex<Vec<SocketAddr>>>;
 
 struct Machine {
     folder: TempDir,
+    /// Where its clients sit from now on.
+    place: Arc<Mutex<Place>>,
     hub: Arc<Hub>,
     stop: Option<oneshot::Sender<()>>,
     task: Option<JoinHandle<Result<(), DaemonError>>>,
@@ -95,10 +97,10 @@ impl Machine {
     }
 
     async fn on(folder: TempDir, addresses: &Addresses, timing: Timing, version: &str) -> Self {
+        let place = Arc::new(Mutex::new(Place::Terminal("tests".into())));
+        let at = place.clone();
         let config = Config {
-            find_place: Some(std::sync::Arc::new(|_| {
-                murmur_client::place::Place::Terminal("tests".into())
-            })),
+            find_place: Some(Arc::new(move |_| at.lock().unwrap().clone())),
             folder: folder.path().join("data"),
             socket: socket(&folder),
             network: Network::Fixed(addresses.clone()),
@@ -127,6 +129,7 @@ impl Machine {
         let machine = Self {
             folder,
             hub,
+            place,
             stop: Some(stop),
             task: Some(task),
         };
@@ -144,7 +147,15 @@ impl Machine {
     async fn ask(&self, request: Request) -> Result<Reply, ClientError> {
         let mut client = Client::connect(&socket(&self.folder)).await?;
         let reply = timeout(PATIENCE, client.request(&request)).await;
-        reply.unwrap_or_else(|_| panic!("no reply to {request:?}"))
+        let reply = reply.unwrap_or_else(|_| panic!("no reply to {request:?}"))?;
+        // To choose or bring a password logs nobody in.
+        if matches!(request, Request::CreateRoom { .. } | Request::Join { .. }) {
+            let password = Secret(PASSWORD.into());
+            let once = false;
+            let log_in = Request::Login(LoginAsk::In { password, once });
+            client.request(&log_in).await?;
+        }
+        Ok(reply)
     }
 
     async fn status(&self) -> Status {

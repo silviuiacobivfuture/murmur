@@ -79,10 +79,13 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: Linux x86_64, os: ubuntu-24.04 }
-          - { name: Linux arm64, os: ubuntu-24.04-arm }
-          - { name: macOS, os: macos-15 }
-          - { name: Windows, os: windows-2025 }
+          - { name: Linux x86_64, os: ubuntu-24.04, part: test }
+          - { name: Linux arm64, os: ubuntu-24.04-arm, part: test }
+          # These are slower, so each half has a computer of its own.
+          - { name: macOS screens, os: macos-15, part: test_screens }
+          - { name: macOS rest, os: macos-15, part: test_rest }
+          - { name: Windows screens, os: windows-2025, part: test_screens }
+          - { name: Windows rest, os: windows-2025, part: test_rest }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     steps:
@@ -102,8 +105,9 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: ". -> target/test"
+          key: ${{ matrix.part }}
           save-if: ${{ github.ref == 'refs/heads/main' }}
-      - run: scripts/check.sh test
+      - run: scripts/check.sh ${{ matrix.part }}
       - name: Clipboard on Wayland
         if: runner.os == 'Linux'
         run: scripts/test-wayland.sh

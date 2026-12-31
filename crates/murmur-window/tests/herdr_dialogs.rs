@@ -240,7 +240,7 @@ fn menus_have_what_the_keys_do() {
     stage.key(Key::Escape);
     stage.click("Menu of murmur");
     stage.press_at(pos2(700.0, 300.0));
-    assert!(!stage.shows("detach: back to murmur"), "a press beside it");
+    assert!(!stage.shows("exit: back to murmur"), "a press beside it");
     stage.click("Menu of murmur");
     stage.click("goto");
     assert!(stage.shows("10 agents"));
@@ -292,6 +292,6 @@ fn a_phone_shows_one_pane_and_the_rest_in_a_drawer() {
     stage.click(switch);
     stage.click("Menu of murmur");
     assert!(!stage.shows("hide sidebar"));
-    stage.click("detach: back to murmur");
+    stage.click("exit: back to murmur");
     assert!(stage.panes().is_empty() && !stage.shows("spaces"));
 }

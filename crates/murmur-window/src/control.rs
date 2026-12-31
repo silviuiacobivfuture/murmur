@@ -63,6 +63,19 @@ impl Control {
     /// Carries out a request. The second value tells whether the window is
     /// unlocked now, if that changed.
     pub async fn ask(&self, request: &Request) -> (Result<Reply, ClientError>, Option<bool>) {
+        let (result, unlocked) = self.carry_out(request).await;
+        if result.is_ok()
+            && let Some(password) = brought(request)
+            && self.target.chosen(password).await
+        {
+            // Connections from before do not have the login.
+            self.lock().await;
+            return (result, Some(false));
+        }
+        (result, unlocked)
+    }
+
+    async fn carry_out(&self, request: &Request) -> (Result<Reply, ClientError>, Option<bool>) {
         match request {
             Request::Unlock { pin } => match self.unlock(pin).await {
                 Ok(()) => (Ok(Reply::Done), Some(true)),
@@ -188,6 +201,19 @@ impl Control {
         self.client
             .try_lock()
             .is_ok_and(|mut client| client.take().is_some())
+    }
+}
+
+/// The password that this machine has from now on, if it had none.
+fn brought(request: &Request) -> Option<&Secret> {
+    match request {
+        Request::CreateRoom { password, .. } => password.as_ref(),
+        Request::Join { password, .. }
+        | Request::ChangePassword {
+            password,
+            current: None,
+        } => Some(password),
+        _ => None,
     }
 }
 

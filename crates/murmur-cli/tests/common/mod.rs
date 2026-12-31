@@ -254,7 +254,10 @@ impl World {
                     | Request::History { .. }
                     | Request::FindRooms
                     | Request::Context(ContextAsk::Show { .. } | ContextAsk::Proposals)
-                    | Request::Login(LoginAsk::Show | LoginAsk::Find | LoginAsk::Rooms)
+                    | Request::Login(
+                        // It only says who sits there.
+                        LoginAsk::In { .. } | LoginAsk::Show | LoginAsk::Find | LoginAsk::Rooms
+                    )
                     | Request::Defaults(DefaultsAsk::Show)
                     | Request::Route(RouteAsk::Find { .. } | RouteAsk::Show)
                     | Request::Arrange(murmur_proto::ArrangeAsk::FindClaudes)

@@ -107,7 +107,7 @@ const dismissAgent = (machine, agent) => askFirst(`Remove ${agent}@${machine.nam
     change: { change: 'dismiss', machine: hex(machine.id), agent },
   });
 
-const removeMachine = (machine) => askFirst(`Remove ${machine.name} from the room?`,
+const removeMachine = (machine) => askWithPassword(`Remove ${machine.name} from the room?`,
   'This cannot be undone. The machine can join again with your murmur password. It keeps what it already received, but gets nothing new.',
   'Remove machine', { kind: 'remove', machine: machine.name, path: 'remove', body: { machine: machine.name } });
 

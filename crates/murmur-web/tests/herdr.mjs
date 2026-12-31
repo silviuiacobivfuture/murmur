@@ -262,7 +262,7 @@ const items = drawn().all((node) => node.attributes.role === 'menuitem').map((no
 for (const name of ['Rename pane', 'Split right', 'Split down', 'Zoom', 'Close pane']) assert.ok(items.includes(name), name);
 assert.ok(key('Escape'));
 press('Menu of murmur');
-assert.ok(drawn().text.includes('detach: back to murmur'));
+assert.ok(drawn().text.includes('exit: back to murmur'));
 key('Escape');
 
 // On a phone one pane is there at a time, and the rest is in the drawer.
@@ -279,5 +279,13 @@ pre('q');
 assert.deepEqual([context.location.pathname, run('prefs.layout'), run('layout.isOpen'), run('watch.poll')], ['/', 'murmur', false, null]);
 run("setLayout('herdr')");
 assert.equal(context.location.pathname, '/herdr');
+// The same by a button that is always there, on a phone too.
+for (const width of [1280, 390]) {
+  context.innerWidth = width;
+  press('Back to murmur');
+  assert.deepEqual([context.location.pathname, run('layout.isOpen')], ['/', false], `at ${width}`);
+  run("setLayout('herdr')");
+}
+context.innerWidth = 1280;
 assert.equal(run('feeds.size'), 0);
 process.exit(0);

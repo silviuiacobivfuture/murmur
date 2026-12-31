@@ -164,8 +164,8 @@ async fn each_room_asks_for_its_own_pin() {
     assert_eq!(setup.status_of(&cookie, OFFICE).await["unlocked"], true);
     assert_eq!(setup.status_of(&cookie, HOME).await["unlocked"], false);
     assert_eq!(ask(OFFICE, "policy", policy.clone()).await.0, 204);
-    let remove = json!({"machine": "studio"});
-    assert_eq!(ask(HOME, "remove", remove).await.0, 409);
+    let revoke = json!({"phone": "old"});
+    assert_eq!(ask(HOME, "revoke", revoke).await.0, 409);
     // Another phone has not given it.
     let other = setup.pair().await;
     let path = format!("{OFFICE}/policy");
@@ -175,7 +175,7 @@ async fn each_room_asks_for_its_own_pin() {
 }
 
 #[tokio::test]
-async fn humans_are_invited_named_and_removed_with_the_pin() {
+async fn humans_are_invited_and_named_with_the_pin_and_removed_with_the_password() {
     let (setup, cookie) = shared().await;
     setup.pins(Some("1111"), None);
     let invite = |password: &str| json!({"human": "erin", "owner": null, "password": password});
@@ -183,7 +183,6 @@ async fn humans_are_invited_named_and_removed_with_the_pin() {
         ("invite", invite(PASSWORD)),
         ("uninvite", json!({"human": "carol"})),
         ("name", json!({"name": "daniel"})),
-        ("exclude", json!({"human": "bob"})),
     ];
     for (path, body) in &steps {
         let (status, text) = setup.ask(&cookie, path, body.clone()).await;
@@ -205,11 +204,14 @@ async fn humans_are_invited_named_and_removed_with_the_pin() {
         let (status, text) = setup.ask(&cookie, path, body).await;
         assert_eq!(status, 204, "{path}: {text}");
     }
+    let bob = json!({"human": "bob", "password": PASSWORD});
+    let (status, text) = setup.ask(&cookie, "exclude", bob).await;
+    assert_eq!(status, 204, "{text}");
     let status = parsed(&setup.get("/api/status", &cookie).await);
     assert_eq!(status["status"]["humans"].as_array().unwrap().len(), 1);
     assert_eq!(status["status"]["humans"][0]["name"], "daniel");
     // Nothing more than each request needs is accepted.
-    let more = json!({"human": "bob", "password": "x"});
+    let more = json!({"human": "bob", "pin": "x"});
     assert_eq!(setup.ask(&cookie, "exclude", more).await.0, 400);
 }
 

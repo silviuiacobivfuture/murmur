@@ -57,11 +57,6 @@ impl Kept {
         true
     }
 
-    pub(super) fn is_any(&mut self) -> bool {
-        self.tidy();
-        !self.all.is_empty()
-    }
-
     pub(super) fn note(&mut self, place: String) {
         self.all.retain(|login| login.place != place);
         let (since, used) = (now(), now());
@@ -88,9 +83,9 @@ pub(super) fn load(house: &House) -> Result<Kept, DaemonError> {
         return Ok(fresh);
     };
     let kept: Kept = group.with(|active| self::load_from(&active.engine))?;
-    Ok(match boot.is_some() && kept.boot == boot {
-        true => kept,
-        false => fresh,
+    Ok(match (&kept.boot, &boot) {
+        (Some(before), Some(now)) if boot::is_same(before, now) => Kept { boot, ..kept },
+        _ => fresh,
     })
 }
 
@@ -201,7 +196,7 @@ mod tests {
         kept.end(Some("terminal 1 a"));
         assert!(!kept.uses("terminal 1 a") && kept.uses("window b"));
         kept.end(None);
-        assert!(!kept.is_any());
+        assert!(!kept.uses("window b"));
         for number in 0..MOST + 3 {
             kept.note(format!("window {number}"));
         }
@@ -211,7 +206,7 @@ mod tests {
 
     #[test]
     fn this_computer_has_one_mark_until_it_restarts() {
-        assert_eq!(boot::id(), boot::id());
-        assert_eq!(boot::id().is_some(), cfg!(unix));
+        let (before, now) = (boot::id().unwrap(), boot::id().unwrap());
+        assert!(boot::is_same(&before, &now));
     }
 }

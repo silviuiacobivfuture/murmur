@@ -156,17 +156,29 @@ pub fn parent() -> Option<u32> {
 /// when that ended, so its number may belong to a later one by now.
 #[cfg(windows)]
 pub fn parent() -> Option<u32> {
+    let own = std::process::id();
+    let (parent, _) = listed(own)?;
+    (began(parent)? <= began(own)?).then_some(parent)
+}
+
+/// The parent of a process that runs, and the name of its program.
+#[cfg(windows)]
+pub(crate) fn listed(pid: u32) -> Option<(u32, String)> {
     use winsafe::{HPROCESSLIST, co};
 
-    let own = std::process::id();
     let mut all = HPROCESSLIST::CreateToolhelp32Snapshot(co::TH32CS::SNAPPROCESS, None).ok()?;
     // Ends at this one, since winsafe forgets to close a list read to its end.
-    let parent = all.iter_processes().find_map(|process| {
+    all.iter_processes().find_map(|process| {
         let process = process.ok()?;
-        (process.th32ProcessID == own).then_some(process.th32ParentProcessID)
-    })?;
-    let began = |pid| -> Option<u64> { started(pid)?.split_once(' ')?.1.parse().ok() };
-    (began(parent)? <= began(own)?).then_some(parent)
+        let name = || process.szExeFile().to_string();
+        (process.th32ProcessID == pid).then(|| (process.th32ParentProcessID, name()))
+    })
+}
+
+/// To compare two processes. `None` if one ended, or if that cannot be told.
+#[cfg(windows)]
+pub(crate) fn began(pid: u32) -> Option<u64> {
+    started(pid)?.split_once(' ')?.1.parse().ok()
 }
 
 #[cfg(windows)]

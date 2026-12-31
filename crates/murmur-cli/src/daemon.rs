@@ -199,9 +199,17 @@ impl Daemon {
                  murmur now."
             ));
         }
-        // The PIN is the short way, if the Human is logged in elsewhere.
         let typed = env.human_password(PASSWORD)?;
-        Ok(typed.map(|pin| Request::Unlock { pin }))
+        Ok(typed.map(|password| log_in(password, false)))
+    }
+
+    /// After somebody chose the first password here, or brought one along. Choosing it logs
+    /// nobody in. If this fails, the next command asks.
+    pub async fn chosen(&mut self, env: &Env, password: &Secret) -> Result<(), CliError> {
+        if !self.login_info().await?.logged_in {
+            let _ = self.send(&log_in(password.clone(), env.is_piped)).await;
+        }
+        Ok(())
     }
 
     /// Shows that the Human is here: logged in, and with the PIN if the room has one.

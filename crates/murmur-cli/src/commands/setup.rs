@@ -264,7 +264,8 @@ async fn log_in(env: &mut Env, daemon: &mut Daemon, args: &args::Setup) -> Resul
     if env.choose("What would you like?", &offers, FLAG)? == 1 {
         return Ok(false);
     }
-    let password = login::become_own(env, daemon, &way, args.entry.machine.as_deref()).await?;
+    let name = args.entry.machine.as_deref();
+    let password = login::become_own(env, daemon, &way, (name, None)).await?;
     let count = login::rooms(env, daemon, &password, None).await?;
     if count > 0 && daemon.status().await?.room.is_none() {
         // It comes in later, and setup has no room to go on with.
